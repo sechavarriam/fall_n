@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The shell thickness profile of io::vtk::FrameExporter must model io::vtk::Thickness; a
 // profile without offset(i) is rejected.
 
@@ -18,7 +21,7 @@ struct CountOnly {
     [[nodiscard]] static constexpr std::size_t num_offsets() { return 3; }
 };
 
-}  // namespace
+} // namespace
 
 static_assert(sizeof(fall_n::io::vtk::FrameExporter<ShellModel,
                                                     fall_n::io::vtk::RectangleOutline<1>,

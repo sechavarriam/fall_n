@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that a continuum point and a continuum element answer from the committed history of the
 // material when they evaluate it through kin::Measures.
 //
@@ -37,7 +40,7 @@ namespace {
 using Vector6 = Eigen::Vector<double, 6>;
 
 // Load, unload, reversal and reload beyond the first peak, as factors of the amplitude.
-constexpr std::array<double, 14> cycle{0.3, 0.6, 1.0, 0.6, 0.2, 0.0, -0.5,
+constexpr std::array<double, 14> cycle{0.3,  0.6,  1.0, 0.6, 0.2, 0.0, -0.5,
                                        -1.0, -0.6, 0.0, 0.4, 0.8, 1.2, 0.5};
 
 // Small-strain carrier of the strain e in engineering Voigt form.
@@ -106,13 +109,13 @@ RouteGap drive_both_routes(const Material<Space>& material,
 }
 
 template <typename Space, std::size_t dim>
-void check_routes(std::string_view name, const Material<Space>& material,
+void check_routes(std::string_view name,
+                  const Material<Space>& material,
                   const std::vector<kin::Measures<dim>>& path)
 {
     const RouteGap gap = drive_both_routes(material, path);
-    INFO(name << ": |dσ| " << gap.stress << " of " << gap.stress_scale << ", |dD| "
-              << gap.tangent << " of " << gap.tangent_scale << ", effect of the history "
-              << gap.history);
+    INFO(name << ": |dσ| " << gap.stress << " of " << gap.stress_scale << ", |dD| " << gap.tangent
+              << " of " << gap.tangent_scale << ", effect of the history " << gap.history);
     // Without an effect of the history the comparison would say nothing.
     REQUIRE(gap.history > 1.0e-2 * gap.stress_scale);
     CHECK(gap.stress <= 1.0e-12 * gap.stress_scale);
@@ -133,9 +136,9 @@ std::vector<kin::Measures<3>> strain_cycle(double amplitude)
 
 Material<mat::Solid3D> j2_solid()
 {
-    return Material<mat::Solid3D>{mat::J2Material3D{{
-            .E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-                                  mat::InelasticUpdate{}};
+    return Material<mat::Solid3D>{
+        mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        mat::InelasticUpdate{}};
 }
 
 Material<mat::Solid3D> ko_bathe_solid()
@@ -144,7 +147,7 @@ Material<mat::Solid3D> ko_bathe_solid()
                                   mat::InelasticUpdate{}};
 }
 
-}  // namespace
+} // namespace
 
 // =============================================================================
 //  Material point
@@ -155,18 +158,20 @@ TEST_CASE("both evaluation routes read the committed history: small-strain 3D la
     check_routes("J2", j2_solid(), strain_cycle(5.0e-3));
     check_routes("Ko-Bathe 3D, cracking", ko_bathe_solid(), strain_cycle(1.0e-3));
     check_routes("Ko-Bathe 3D, crushing", ko_bathe_solid(), strain_cycle(-2.0e-3));
-    check_routes("cyclic crack band",
-                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::CyclicCrackBand3D>{
-                                            {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0,
-                                             .Gf = 0.1, .band_width = 100.0}},
-                                        mat::InelasticUpdate{}},
-                 strain_cycle(1.0e-3));
-    check_routes("fixed crack band",
-                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::FixedCrackBand3D>{
-                                            {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0,
-                                             .Gf = 0.1, .band_width = 100.0}},
-                                        mat::InelasticUpdate{}},
-                 strain_cycle(1.0e-3));
+    check_routes(
+        "cyclic crack band",
+        Material<mat::Solid3D>{
+            mat::InelasticMaterial<mat::CyclicCrackBand3D>{
+                {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}},
+            mat::InelasticUpdate{}},
+        strain_cycle(1.0e-3));
+    check_routes(
+        "fixed crack band",
+        Material<mat::Solid3D>{
+            mat::InelasticMaterial<mat::FixedCrackBand3D>{
+                {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}},
+            mat::InelasticUpdate{}},
+        strain_cycle(1.0e-3));
 }
 
 TEST_CASE("both evaluation routes read the committed history: plane laws")
@@ -185,9 +190,11 @@ TEST_CASE("both evaluation routes read the committed history: plane laws")
 TEST_CASE("both evaluation routes read the committed history: finite-strain damage laws")
 {
     Eigen::Matrix3d H;
+    // clang-format off: one matrix row per line
     H << 0.10, 0.03, 0.00,
          0.00, -0.04, 0.02,
          0.01, 0.00, -0.03;
+    // clang-format on
     std::vector<kin::Measures<3>> path;
     for (const double factor : cycle) {
         path.push_back(total_lagrangian(factor * H));
@@ -207,9 +214,9 @@ TEST_CASE("both evaluation routes read the committed history: finite-strain dama
 // ProblemUpdate evaluates the law directly when its local problem is not a problem of that law.
 TEST_CASE("both evaluation routes read the committed history: direct evaluation of ProblemUpdate")
 {
-    const Material<mat::Solid3D> material{mat::J2Material3D{{
-            .E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-                                          mat::ProblemUpdate<mat::DamageProblem>{}};
+    const Material<mat::Solid3D> material{
+        mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
+        mat::ProblemUpdate<mat::DamageProblem>{}};
     check_routes("J2 under ProblemUpdate", material, strain_cycle(5.0e-3));
 }
 
@@ -218,8 +225,8 @@ TEST_CASE("an injected history answers through both evaluation routes")
 {
     mat::KoBathe3D source{30.0};
     for (const double factor : {0.5, 1.0}) {
-        source.commit(mat::make_strain<mat::Strain<6>>(
-            small_strain<3>(Vector6{-2.0e-3 * factor, 4.0e-4 * factor, 4.0e-4 * factor, 0.0, 0.0, 0.0})));
+        source.commit(mat::make_strain<mat::Strain<6>>(small_strain<3>(
+            Vector6{-2.0e-3 * factor, 4.0e-4 * factor, 4.0e-4 * factor, 0.0, 0.0, 0.0})));
     }
 
     Material<mat::Solid3D> target = ko_bathe_solid();
@@ -240,21 +247,23 @@ TEST_CASE("an injected history answers through both evaluation routes")
 namespace {
 
 struct CycleResult {
-    double force_gap{0.0};       // largest |f_element − f(σ of the strain route)|
-    double force_scale{0.0};     // largest |f_element|
-    double residual_force{0.0};  // |f_element| at u = 0 after the last commit away from it
-    double residual_gap{0.0};    // |f_element − f(σ of the strain route)| at that state
-    double work{0.0};            // ∮ f · du of the element, trapezoidal rule
-    double reference_work{0.0};  // ∮ σ : dε of the point on the strain route, unit volume
+    double force_gap{0.0};      // largest |f_element − f(σ of the strain route)|
+    double force_scale{0.0};    // largest |f_element|
+    double residual_force{0.0}; // |f_element| at u = 0 after the last commit away from it
+    double residual_gap{0.0};   // |f_element − f(σ of the strain route)| at that state
+    double work{0.0};           // ∮ f · du of the element, trapezoidal rule
+    double reference_work{0.0}; // ∮ σ : dε of the point on the strain route, unit volume
 };
 
 // Nodal forces of the uniform stress sigma on the unit cube, f_I = σ s_I / 4.
 Eigen::VectorXd uniform_stress_forces(const Vector6& sigma)
 {
     Eigen::Matrix3d S;
+    // clang-format off: one matrix row per line
     S << sigma[0], sigma[5], sigma[4],
          sigma[5], sigma[1], sigma[3],
          sigma[4], sigma[3], sigma[2];
+    // clang-format on
     Eigen::VectorXd f(24);
     for (int node = 0; node < 8; ++node) {
         const Eigen::Vector3d s{node % 2 == 0 ? -1.0 : 1.0, (node / 2) % 2 == 0 ? -1.0 : 1.0,
@@ -265,7 +274,8 @@ Eigen::VectorXd uniform_stress_forces(const Vector6& sigma)
 }
 
 // One hexahedron through factors × amplitude × direction, with a commit at every step.
-CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitude,
+CycleResult drive_element(const Material<mat::Solid3D>& material,
+                          double amplitude,
                           const std::vector<double>& factors)
 {
     Domain<3> domain;
@@ -284,9 +294,11 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
 
     const Vector6 direction{1.0, -0.3, -0.3, 0.0, 0.0, 0.2};
     Eigen::Matrix3d strain_direction;
+    // clang-format off: one matrix row per line
     strain_direction << direction[0], 0.5 * direction[5], 0.0,
                         0.5 * direction[5], direction[1], 0.0,
                         0.0, 0.0, direction[2];
+    // clang-format on
 
     Vec u = nullptr;
     VecDuplicate(model.displacement(), &u);
@@ -340,19 +352,20 @@ CycleResult drive_element(const Material<mat::Solid3D>& material, double amplitu
     return result;
 }
 
-void check_element(std::string_view name, const Material<mat::Solid3D>& material,
-                   double amplitude)
+void check_element(std::string_view name, const Material<mat::Solid3D>& material, double amplitude)
 {
     const CycleResult unloaded = drive_element(material, amplitude, {0.25, 0.5, 0.75, 1.0, 0.0});
-    INFO(name << ": |f| at u = 0 " << unloaded.residual_force << " of "
-              << unloaded.force_scale << ", gap to the strain route " << unloaded.residual_gap);
+    INFO(name << ": |f| at u = 0 " << unloaded.residual_force << " of " << unloaded.force_scale
+              << ", gap to the strain route " << unloaded.residual_gap);
     CHECK(unloaded.residual_force > 1.0e-2 * unloaded.force_scale);
     CHECK(unloaded.residual_gap <= 1.0e-12 * unloaded.force_scale);
 
     std::vector<double> closed_cycle;
     for (const double peak : {1.0, -1.0}) {
-        for (int step = 1; step <= 10; ++step) closed_cycle.push_back(0.1 * step * peak);
-        for (int step = 9; step >= 0; --step) closed_cycle.push_back(0.1 * step * peak);
+        for (int step = 1; step <= 10; ++step)
+            closed_cycle.push_back(0.1 * step * peak);
+        for (int step = 9; step >= 0; --step)
+            closed_cycle.push_back(0.1 * step * peak);
     }
     const CycleResult cycled = drive_element(material, amplitude, closed_cycle);
     INFO(name << ": work of the closed cycle " << cycled.work << ", strain route "
@@ -363,7 +376,7 @@ void check_element(std::string_view name, const Material<mat::Solid3D>& material
     CHECK(std::abs(cycled.work - cycled.reference_work) <= 1.0e-12 * cycled.force_scale);
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("hexahedron: residual forces after yielding and work of a closed cycle")
 {

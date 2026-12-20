@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -35,26 +38,39 @@ namespace fall_n::io::vtk {
 /// \param top_dim    topological dimension of the cell: 1 line, 2 surface, 3 volume [-]
 /// \param num_nodes  number of nodes of the cell [-]
 /// \return the VTK cell type id, a VTKCellType value
-inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nodes) {
+inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nodes)
+{
     if (top_dim == 1) {
-        if (num_nodes == 2) return VTK_LINE;
-        if (num_nodes == 3) return VTK_QUADRATIC_EDGE;
+        if (num_nodes == 2)
+            return VTK_LINE;
+        if (num_nodes == 3)
+            return VTK_QUADRATIC_EDGE;
         return VTK_LAGRANGE_CURVE;
     }
     if (top_dim == 2) {
-        if (num_nodes == 3) return VTK_TRIANGLE;
-        if (num_nodes == 4) return VTK_QUAD;
-        if (num_nodes == 8) return VTK_QUADRATIC_QUAD;
-        if (num_nodes == 6) return VTK_QUADRATIC_TRIANGLE;
-        if (num_nodes == 9) return VTK_BIQUADRATIC_QUAD;
+        if (num_nodes == 3)
+            return VTK_TRIANGLE;
+        if (num_nodes == 4)
+            return VTK_QUAD;
+        if (num_nodes == 8)
+            return VTK_QUADRATIC_QUAD;
+        if (num_nodes == 6)
+            return VTK_QUADRATIC_TRIANGLE;
+        if (num_nodes == 9)
+            return VTK_BIQUADRATIC_QUAD;
         return VTK_LAGRANGE_QUADRILATERAL;
     }
     if (top_dim == 3) {
-        if (num_nodes ==  4) return VTK_TETRA;
-        if (num_nodes ==  8) return VTK_HEXAHEDRON;
-        if (num_nodes == 10) return VTK_QUADRATIC_TETRA;
-        if (num_nodes == 20) return VTK_QUADRATIC_HEXAHEDRON;
-        if (num_nodes == 27) return VTK_TRIQUADRATIC_HEXAHEDRON;
+        if (num_nodes == 4)
+            return VTK_TETRA;
+        if (num_nodes == 8)
+            return VTK_HEXAHEDRON;
+        if (num_nodes == 10)
+            return VTK_QUADRATIC_TETRA;
+        if (num_nodes == 20)
+            return VTK_QUADRATIC_HEXAHEDRON;
+        if (num_nodes == 27)
+            return VTK_TRIQUADRATIC_HEXAHEDRON;
         return VTK_LAGRANGE_HEXAHEDRON;
     }
     return VTK_EMPTY_CELL;
@@ -89,33 +105,38 @@ inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nod
 /// \param num_nodes  number of nodes of the cell [-]
 /// \param out        buffer of at least num_nodes entries (not owned; not checked)
 /// \return the number of entries written, num_nodes
-inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes,
-                                      vtkIdType* out)
+inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes, vtkIdType* out)
 {
     // Copies one tabulated permutation into `out` and returns its length.
     auto emit = [out](std::initializer_list<vtkIdType> perm) -> std::size_t {
         std::size_t n = 0;
-        for (vtkIdType v : perm) out[n++] = v;
+        for (vtkIdType v : perm)
+            out[n++] = v;
         return n;
     };
 
     // 1D ──────────────────────────────────────────────────────────────────
     if (top_dim == 1) {
-        if (num_nodes == 2) return emit({0, 1});
-        if (num_nodes == 3) return emit({0, 2, 1});
+        if (num_nodes == 2)
+            return emit({0, 1});
+        if (num_nodes == 3)
+            return emit({0, 2, 1});
     }
 
     // 2D ──────────────────────────────────────────────────────────────────
     if (top_dim == 2) {
-        if (num_nodes == 3) return emit({0, 1, 2});     // VTK_TRIANGLE — identity permutation
-        if (num_nodes == 4) return emit({0, 1, 3, 2});
+        if (num_nodes == 3)
+            return emit({0, 1, 2}); // VTK_TRIANGLE — identity permutation
+        if (num_nodes == 4)
+            return emit({0, 1, 3, 2});
         if (num_nodes == 6) {
             // VTK_QUADRATIC_TRIANGLE
             // fall_n edge midpoints: (0,1)=3, (0,2)=4, (1,2)=5
             // VTK edge midpoints:    (0,1)=3, (1,2)=4, (0,2)=5
             return emit({0, 1, 2, 3, 5, 4});
         }
-        if (num_nodes == 8) return emit({0, 1, 2, 3, 4, 5, 6, 7});  // VTK_QUADRATIC_QUAD
+        if (num_nodes == 8)
+            return emit({0, 1, 2, 3, 4, 5, 6, 7}); // VTK_QUADRATIC_QUAD
         if (num_nodes == 9) {
             // VTK_BIQUADRATIC_QUAD
             //
@@ -134,8 +155,10 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
 
     // 3D ──────────────────────────────────────────────────────────────────
     if (top_dim == 3) {
-        if (num_nodes == 4) return emit({0, 1, 2, 3});          // VTK_TETRA — identity permutation
-        if (num_nodes == 8) return emit({0, 1, 3, 2, 4, 5, 7, 6});
+        if (num_nodes == 4)
+            return emit({0, 1, 2, 3}); // VTK_TETRA — identity permutation
+        if (num_nodes == 8)
+            return emit({0, 1, 3, 2, 4, 5, 7, 6});
         if (num_nodes == 27) {
             // VTK_TRIQUADRATIC_HEXAHEDRON
             //
@@ -153,11 +176,11 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
             //
             // Checked against vtkTriQuadraticHexahedron::GetParametricCoords().
             return emit({
-                0, 2, 8, 6, 18, 20, 26, 24,   // corners
-                1, 5, 7, 3, 19, 23, 25, 21,   // mid-edge (bottom + top faces)
-                9, 11, 17, 15,                 // mid-edge (z-direction)
-                12, 14, 10, 16,                // face centers (x−, x+, y−, y+)
-                4, 22, 13                      // face z−, face z+, body center
+                0,  2,  8,  6,  18, 20, 26, 24, // corners
+                1,  5,  7,  3,  19, 23, 25, 21, // mid-edge (bottom + top faces)
+                9,  11, 17, 15,                 // mid-edge (z-direction)
+                12, 14, 10, 16,                 // face centers (x−, x+, y−, y+)
+                4,  22, 13                      // face z−, face z+, body center
             });
         }
         if (num_nodes == 10) {
@@ -168,16 +191,13 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
         }
         if (num_nodes == 20) {
             // VTK_QUADRATIC_HEXAHEDRON: the serendipity order is the VTK order.
-            return emit({
-                0, 1, 2, 3, 4, 5, 6, 7,
-                8, 9, 10, 11, 12, 13, 14, 15,
-                16, 17, 18, 19
-            });
+            return emit({0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19});
         }
     }
 
     // Any other pair: identity permutation.
-    for (std::size_t i = 0; i < num_nodes; ++i) out[i] = static_cast<vtkIdType>(i);
+    for (std::size_t i = 0; i < num_nodes; ++i)
+        out[i] = static_cast<vtkIdType>(i);
     return num_nodes;
 }
 
@@ -193,7 +213,8 @@ inline std::size_t node_ordering_into(std::size_t top_dim, std::size_t num_nodes
 /// \return elem.num_nodes()
 /// \pre elem.num_nodes() ≤ 64, the size of the internal permutation buffer (not checked)
 template <typename ElementLike>
-std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out) {
+std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out)
+{
     // Capacity of the permutation buffer: the 64 nodes of a cubic Lagrange hexahedron.
     constexpr std::size_t MAX = 64;
     vtkIdType perm[MAX];
@@ -207,4 +228,4 @@ std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out) {
     return nn;
 }
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

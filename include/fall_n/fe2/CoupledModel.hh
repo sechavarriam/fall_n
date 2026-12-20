@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -26,8 +29,9 @@ namespace fall_n::fe2 {
 /// \tparam B  bridge type
 template <typename B>
 concept ProfileBridge = requires(B& bridge, std::span<const double> stations) {
-    { bridge.extract_profile(std::size_t{}, stations) }
-        -> std::convertible_to<std::vector<SectionKinematics>>;
+    {
+        bridge.extract_profile(std::size_t{}, stations)
+    } -> std::convertible_to<std::vector<SectionKinematics>>;
 };
 
 /// Bridge to the macro model, coupling sites and local models of a two-scale FE² problem.
@@ -47,19 +51,18 @@ concept ProfileBridge = requires(B& bridge, std::span<const double> stations) {
 /// \tparam Local   local model type; models fe2::LocalModel
 template <typename Bridge, LocalModel Local>
 class CoupledModel {
-    Bridge macro_bridge_;                 ///< bridge to the macro model, owned
-    std::vector<Site> sites_{};                 ///< coupling site of every local model
-    std::vector<Local>  local_models_{};  ///< local models, owned, in site order
+    Bridge macro_bridge_;               ///< bridge to the macro model, owned
+    std::vector<Site> sites_{};         ///< coupling site of every local model
+    std::vector<Local> local_models_{}; ///< local models, owned, in site order
 
 public:
-    using bridge_type = Bridge;  ///< type of the bridge to the macro model
-    using local_type  = Local;   ///< type of the local models
+    using bridge_type = Bridge; ///< type of the bridge to the macro model
+    using local_type = Local;   ///< type of the local models
 
     /// Coupled model with no site.
     ///
     /// \param macro_bridge  bridge to the macro model, moved in
-    explicit CoupledModel(Bridge macro_bridge)
-        : macro_bridge_{std::move(macro_bridge)} {}
+    explicit CoupledModel(Bridge macro_bridge) : macro_bridge_{std::move(macro_bridge)} {}
 
     /// Coupled model with one site per entry of locals, in the order of locals.
     ///
@@ -74,8 +77,7 @@ public:
     ///
     /// \param macro_bridge  bridge to the macro model, moved in
     /// \param locals        site and local model of every coupling site, moved in
-    CoupledModel(Bridge macro_bridge,
-                 std::vector<std::pair<Site, Local>> locals)
+    CoupledModel(Bridge macro_bridge, std::vector<std::pair<Site, Local>> locals)
         : macro_bridge_{std::move(macro_bridge)}
     {
         sites_.reserve(locals.size());
@@ -97,23 +99,17 @@ public:
     }
 
     /// Number of local models [-]; equal to the number of sites while add() is the only writer.
-    [[nodiscard]] std::size_t num_sites() const noexcept {
-        return local_models_.size();
-    }
+    [[nodiscard]] std::size_t num_sites() const noexcept { return local_models_.size(); }
 
     /// Bridge to the macro model.
     [[nodiscard]] auto& bridge() noexcept { return macro_bridge_; }
     /// Bridge to the macro model, read-only.
-    [[nodiscard]] const auto& bridge() const noexcept {
-        return macro_bridge_;
-    }
+    [[nodiscard]] const auto& bridge() const noexcept { return macro_bridge_; }
 
     /// Local models, one per site, in site order.
     [[nodiscard]] auto& locals() noexcept { return local_models_; }
     /// Local models, one per site, in site order, read-only.
-    [[nodiscard]] const auto& locals() const noexcept {
-        return local_models_;
-    }
+    [[nodiscard]] const auto& locals() const noexcept { return local_models_; }
 
     /// Coupling sites, in the order of locals().
     [[nodiscard]] auto& sites() noexcept { return sites_; }
@@ -125,17 +121,13 @@ public:
     /// \param i  index of the site [-]
     /// \pre i < sites().size() (checked: at() throws std::out_of_range, and because the function
     ///      is noexcept the throw terminates the program)
-    [[nodiscard]] Site& site(std::size_t i) noexcept {
-        return sites_.at(i);
-    }
+    [[nodiscard]] Site& site(std::size_t i) noexcept { return sites_.at(i); }
 
     /// Coupling site i, read-only.
     ///
     /// \param i  index of the site [-]
     /// \pre i < sites().size() (checked: an index out of range terminates the program)
-    [[nodiscard]] const Site& site(std::size_t i) const noexcept {
-        return sites_.at(i);
-    }
+    [[nodiscard]] const Site& site(std::size_t i) const noexcept { return sites_.at(i); }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
 
 #pragma once
 
@@ -14,7 +16,6 @@
 #include <fall_n/mat/BeamResultants.hh>
 #include <fall_n/mat/ShellStrain.hh>
 #include <fall_n/mat/ShellResultants.hh>
-
 
 namespace fall_n::mat {
 
@@ -33,9 +34,9 @@ template <std::size_t N>
 class ContinuumSpace {
 public:
     /// Small strain ε in Voigt notation, shear stored as engineering strain γ_ij = 2ε_ij [-].
-    using strain_type        = Strain<N>;
+    using strain_type = Strain<N>;
     /// Stress σ in Voigt notation, the work conjugate of strain_type [F/L²].
-    using stress_type        = Stress<N>;
+    using stress_type = Stress<N>;
 
     /// Spatial dimension of the space: 1, 2 or 3 for N = 1, 3 or 6.
     static constexpr std::size_t dim = strain_type::dim;
@@ -48,7 +49,7 @@ public:
 
 private:
     /// Private: a space is a tag type and has no objects.
-    constexpr ContinuumSpace()  = default;
+    constexpr ContinuumSpace() = default;
     /// Private: a space is a tag type and has no objects.
     constexpr ~ContinuumSpace() = default;
 };
@@ -62,7 +63,6 @@ using Plane2D = ContinuumSpace<3>;
 /// Three-dimensional continuum space: components xx, yy, zz, yz, xz, xy.
 using Solid3D = ContinuumSpace<6>;
 
-
 /// Constitutive space of a beam section with N generalized strains in a Dim-dimensional model.
 ///
 /// The space pairs the section strain BeamStrain<N, Dim> with the stress resultants
@@ -72,14 +72,15 @@ using Solid3D = ContinuumSpace<6>;
 ///
 /// \tparam N    number of generalized strain and resultant components of the section.
 /// \tparam Dim  spatial dimension of the structural model, 1 ≤ Dim ≤ 3.
-template <std::size_t N, std::size_t Dim> requires (N > 0 && Dim > 0 && Dim <= 3)
+template <std::size_t N, std::size_t Dim>
+    requires(N > 0 && Dim > 0 && Dim <= 3)
 class BeamSpace {
 public:
     /// Section strain (axial strain, curvatures, shear strains, twist rate); see BeamStrain.
-    using strain_type        = BeamStrain<N, Dim>;
+    using strain_type = BeamStrain<N, Dim>;
     /// Section resultants (axial force, moments, shear forces, torque), the work conjugate of
     /// strain_type; see BeamResultants.
-    using stress_type        = BeamResultants<N>;
+    using stress_type = BeamResultants<N>;
 
     /// Spatial dimension of the structural model.
     static constexpr std::size_t dim = Dim;
@@ -90,7 +91,7 @@ public:
 
 private:
     /// Private: a space is a tag type and has no objects.
-    constexpr BeamSpace()  = default;
+    constexpr BeamSpace() = default;
     /// Private: a space is a tag type and has no objects.
     constexpr ~BeamSpace() = default;
 };
@@ -105,7 +106,6 @@ using Timoshenko2D = BeamSpace<3, 2>;
 /// (N, M), without shear deformation.
 using EulerBernoulli2D = BeamSpace<2, 2>;
 
-
 /// Constitutive space of a shell section with N generalized strains in a Dim-dimensional model.
 ///
 /// The space pairs the mid-surface strain ShellStrain<N, Dim> with the stress resultants
@@ -116,15 +116,15 @@ using EulerBernoulli2D = BeamSpace<2, 2>;
 /// \tparam Dim  spatial dimension of the structural model, 1 ≤ Dim ≤ 3 (3 for a physical
 ///              shell).
 template <std::size_t N, std::size_t Dim>
-    requires (N > 0 && Dim > 0 && Dim <= 3)
+    requires(N > 0 && Dim > 0 && Dim <= 3)
 class ShellSpace {
 public:
     /// Mid-surface strain (membrane strains, curvatures, transverse shear strains); see
     /// ShellStrain.
-    using strain_type        = ShellStrain<N, Dim>;
+    using strain_type = ShellStrain<N, Dim>;
     /// Section resultants per unit length (membrane forces, moments, transverse shear
     /// forces), the work conjugate of strain_type; see ShellResultants.
-    using stress_type        = ShellResultants<N>;
+    using stress_type = ShellResultants<N>;
 
     /// Spatial dimension of the structural model.
     static constexpr std::size_t dim = Dim;
@@ -135,7 +135,7 @@ public:
 
 private:
     /// Private: a space is a tag type and has no objects.
-    constexpr ShellSpace()  = default;
+    constexpr ShellSpace() = default;
     /// Private: a space is a tag type and has no objects.
     constexpr ~ShellSpace() = default;
 };
@@ -144,4 +144,4 @@ private:
 /// (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃) conjugate to (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).
 using Shell3D = ShellSpace<8, 3>;
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

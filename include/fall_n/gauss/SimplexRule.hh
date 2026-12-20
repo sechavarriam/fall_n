@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -38,8 +41,7 @@ namespace fall_n::gauss {
 /// \tparam TopDim  dimension of the simplex, 1..3
 /// \tparam Order   polynomial order of the element, 1 or 2. Other pairs do not compile.
 template <std::size_t TopDim, std::size_t Order>
-class SimplexRule
-{
+class SimplexRule {
     /// Table type that detail::default_simplex<TopDim, Order>() returns.
     using rule_type = decltype(detail::default_simplex<TopDim, Order>());
     /// View of the reference coordinates ξ of one point, TopDim entries.
@@ -57,7 +59,8 @@ public:
     /// \param i  point index
     /// \pre   i < num_points (assumed, not checked)
     /// \return a view of TopDim coordinates into static storage, valid for the whole program
-    static constexpr auto xi(std::size_t i) noexcept {
+    static constexpr auto xi(std::size_t i) noexcept
+    {
         const auto& p = rule_.xi(i);
         return LocalCoordView{p.data(), p.size()};
     }
@@ -66,9 +69,7 @@ public:
     ///
     /// \param i  point index
     /// \pre   i < num_points (assumed, not checked)
-    static constexpr double weight(std::size_t i) noexcept {
-        return rule_.weight(i);
-    }
+    static constexpr double weight(std::size_t i) noexcept { return rule_.weight(i); }
 
     /// Applies the rule to f and returns Σ_i w_i f(ξ_i), without any element Jacobian.
     ///
@@ -81,7 +82,8 @@ public:
     /// \param f  integrand, invocable with a std::span<const double>
     /// \pre   f does not throw (assumed). The operator is noexcept.
     /// \return the weighted sum over all num_points points
-    constexpr decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept {
+    constexpr decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept
+    {
         using ReturnType = std::invoke_result_t<decltype(f), LocalCoordView>;
 
         if constexpr (std::is_arithmetic_v<std::decay_t<ReturnType>>) {
@@ -121,4 +123,4 @@ public:
     constexpr ~SimplexRule() noexcept = default;
 };
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss

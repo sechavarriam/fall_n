@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -28,11 +31,10 @@ namespace fall_n {
 /// \tparam E  element type; in the requirements e is a mutable element and ce a const one
 template <typename E>
 concept FiniteElement = requires(E e, E const ce, Mat K, Vec u, Vec f) {
-
     // Number of nodes, number of integration points, and the DMPlex point of the cell.
-    { ce.num_nodes()              } -> std::convertible_to<std::size_t>;
+    { ce.num_nodes() } -> std::convertible_to<std::size_t>;
     { ce.num_points() } -> std::convertible_to<std::size_t>;
-    { ce.plex_id()               } -> std::convertible_to<PetscInt>;
+    { ce.plex_id() } -> std::convertible_to<PetscInt>;
 
     // Sets the number of degrees of freedom of every node of the element.
     e.declare_dofs();
@@ -48,4 +50,4 @@ concept FiniteElement = requires(E e, E const ce, Mat K, Vec u, Vec f) {
     e.revert();
 };
 
-}  // namespace fall_n
+} // namespace fall_n

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -57,12 +60,9 @@ struct ContinuumOptions {
         fd
     };
     /// Cohesive surface tangent of K_T (default frozen).
-    SurfaceTangent surface_tangent{
-        SurfaceTangent::frozen};
+    SurfaceTangent surface_tangent{SurfaceTangent::frozen};
     /// Measure in which the cohesive law evaluates the traction (default current_spatial).
-    TractionMeasure
-        traction{
-            TractionMeasure::current_spatial};
+    TractionMeasure traction{TractionMeasure::current_spatial};
     /// Relative step of the fd surface tangent [-]. The step of DOF j is
     /// h = max(min_h, h_rel · max(|u_j|, s, 10⁻¹²)) with s = max(1, |u_e|/√n).
     double h_rel{1.0e-6};
@@ -73,7 +73,8 @@ struct ContinuumOptions {
 };
 
 /// Text labels of ContinuumOptions::SurfaceTangent, as written to output files.
-[[nodiscard]] constexpr std::array<util::Label<ContinuumOptions::SurfaceTangent>, 3> labels(ContinuumOptions::SurfaceTangent) noexcept
+[[nodiscard]] constexpr std::array<util::Label<ContinuumOptions::SurfaceTangent>, 3>
+labels(ContinuumOptions::SurfaceTangent) noexcept
 {
     using enum ContinuumOptions::SurfaceTangent;
     return {{{frozen, "frozen_surface_frame"},
@@ -113,14 +114,14 @@ struct CutCellReport {
     double volume{0.0};
     /// Volumes of the two sides of the plane in the cell [L³].
     struct SideVolume {
-        double positive{0.0};  ///< volume of the side φ > 0 [L³]
-        double negative{0.0};  ///< volume of the side φ < 0 [L³]
+        double positive{0.0}; ///< volume of the side φ > 0 [L³]
+        double negative{0.0}; ///< volume of the side φ < 0 [L³]
     };
     /// Gauss points of the cell by side of the plane [-].
     struct SideCount {
-        int positive{0};  ///< points with φ > cut_atol [-]
-        int negative{0};  ///< points with φ < −cut_atol [-]
-        int band{0};      ///< points with |φ| ≤ cut_atol [-]
+        int positive{0}; ///< points with φ > cut_atol [-]
+        int negative{0}; ///< points with φ < −cut_atol [-]
+        int band{0};     ///< points with |φ| ≤ cut_atol [-]
     };
     /// Volumes of the two sides with the corrected Gauss weights [L³]. A Gauss point in the
     /// band of the plane counts half to each side.
@@ -166,8 +167,7 @@ struct CutCellReport {
 /// \tparam Space   continuum constitutive space of the bulk points, with
 ///                          Space::dim = 3 (checked by the constructor at run time)
 /// \tparam KinematicPolicy  model of xfem::Formulation (default kin::SmallStrain)
-template <typename Space,
-          typename KinematicPolicy = kin::SmallStrain>
+template <typename Space, typename KinematicPolicy = kin::SmallStrain>
     requires Formulation<KinematicPolicy>
 class Continuum {
 public:
@@ -221,8 +221,7 @@ private:
     };
 
     /// Plane position of a standard DOF slot.
-    static constexpr std::size_t no_plane_ =
-        std::numeric_limits<std::size_t>::max();
+    static constexpr std::size_t no_plane_ = std::numeric_limits<std::size_t>::max();
 
     /// Cell of the element: nodes, DOFs, shape functions and quadrature rule. Not owned.
     mesh::Cell<dim>* geometry_{nullptr};
@@ -248,8 +247,7 @@ private:
     /// True when dof_slots_ and dof_indices_ are filled.
     bool dofs_cached_{false};
     /// Weight scales of every Gauss point per plane, filled on first use.
-    mutable std::vector<std::vector<double>>
-        plane_scales_cache_{};
+    mutable std::vector<std::vector<double>> plane_scales_cache_{};
     /// Weight scales s_g of the Gauss points, the product over the planes.
     mutable std::vector<double> bulk_scales_cache_{};
     /// True when bulk_scales_cache_ is filled.
@@ -277,19 +275,18 @@ private:
         for (std::size_t i = 0; i < num_nodes(); ++i) {
             const auto x = node_position_(i);
             switch (crack.side(x, options_.cut_atol)) {
-                case Side::positive:
-                    has_positive = true;
-                    break;
-                case Side::negative:
-                    has_negative = true;
-                    break;
-                case Side::on_interface:
-                    has_interface = true;
-                    break;
+            case Side::positive:
+                has_positive = true;
+                break;
+            case Side::negative:
+                has_negative = true;
+                break;
+            case Side::on_interface:
+                has_interface = true;
+                break;
             }
         }
-        return (has_positive && has_negative) ||
-               (has_interface && (has_positive || has_negative));
+        return (has_positive && has_negative) || (has_interface && (has_positive || has_negative));
     }
 
     /// Descriptors of plain level sets: id = sequence = position + 1, unspecified source, active
@@ -300,13 +297,8 @@ private:
         std::vector<CrackPlane> planes;
         planes.reserve(cracks.size());
         for (std::size_t i = 0; i < cracks.size(); ++i) {
-            planes.emplace_back(cracks[i],
-                                static_cast<int>(i + 1),
-                                static_cast<int>(i + 1),
-                                PlaneSource::unspecified,
-                                0,
-                                0.0,
-                                true);
+            planes.emplace_back(cracks[i], static_cast<int>(i + 1), static_cast<int>(i + 1),
+                                PlaneSource::unspecified, 0, 0.0, true);
         }
         return planes;
     }
@@ -332,8 +324,7 @@ private:
     /// Enriches every node of the cell for each active plane that cuts it.
     void initialize_mask_()
     {
-        enrichment_mask_.assign(
-            cracks_.size(), std::vector<std::uint8_t>(num_nodes(), 0));
+        enrichment_mask_.assign(cracks_.size(), std::vector<std::uint8_t>(num_nodes(), 0));
         for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
             if (!is_cut_(plane)) {
                 continue;
@@ -347,33 +338,23 @@ private:
     /// True when some plane enriches some node.
     [[nodiscard]] bool has_enrichment_() const noexcept
     {
-        return std::ranges::any_of(
-            enrichment_mask_,
-            [](const auto& plane_mask) {
-                return std::ranges::any_of(
-                    plane_mask,
-                    [](std::uint8_t flag) { return flag != 0; });
-            });
+        return std::ranges::any_of(enrichment_mask_, [](const auto& plane_mask) {
+            return std::ranges::any_of(plane_mask, [](std::uint8_t flag) { return flag != 0; });
+        });
     }
 
     /// True when some plane enriches local node `node`.
-    [[nodiscard]] bool is_enriched_(
-        std::size_t node) const noexcept
+    [[nodiscard]] bool is_enriched_(std::size_t node) const noexcept
     {
-        return std::ranges::any_of(
-            enrichment_mask_,
-            [node](const auto& plane_mask) {
-                return node < plane_mask.size() && plane_mask[node] != 0;
-            });
+        return std::ranges::any_of(enrichment_mask_, [node](const auto& plane_mask) {
+            return node < plane_mask.size() && plane_mask[node] != 0;
+        });
     }
 
     /// True when the plane at position `plane` enriches local node `node`.
-    [[nodiscard]] bool is_enriched_(
-        std::size_t plane,
-        std::size_t node) const noexcept
+    [[nodiscard]] bool is_enriched_(std::size_t plane, std::size_t node) const noexcept
     {
-        return plane < enrichment_mask_.size() &&
-               node < enrichment_mask_[plane].size() &&
+        return plane < enrichment_mask_.size() && node < enrichment_mask_[plane].size() &&
                enrichment_mask_[plane][node] != 0;
     }
 
@@ -394,7 +375,8 @@ private:
         for (std::size_t node = 0; node < num_nodes(); ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < dim) {
-                throw Error{ErrorKind::usage,
+                throw Error{
+                    ErrorKind::usage,
                     "fall_n::xfem::Continuum: found a node with fewer than three displacement "
                     "DOFs."};
             }
@@ -405,9 +387,9 @@ private:
             if (!is_enriched_(node)) {
                 continue;
             }
-            if (node_dofs.size() <
-                num_node_dofs<dim>(cracks_.size())) {
-                throw Error{ErrorKind::usage,
+            if (node_dofs.size() < num_node_dofs<dim>(cracks_.size())) {
+                throw Error{
+                    ErrorKind::usage,
                     "fall_n::xfem::Continuum: enriched node does not expose enriched PETSc DOFs."};
             }
             for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
@@ -415,14 +397,10 @@ private:
                     continue;
                 }
                 const double h_node = heaviside(
-                    cracks_[plane].signed_distance(node_position_(node)),
-                    options_.cut_atol);
+                    cracks_[plane].signed_distance(node_position_(node)), options_.cut_atol);
                 for (std::size_t c = 0; c < dim; ++c) {
                     dof_slots_.push_back({node, c, true, plane, h_node});
-                    dof_indices_.push_back(
-                        node_dofs[enriched_component<dim>(
-                            plane,
-                            c)]);
+                    dof_indices_.push_back(node_dofs[enriched_component<dim>(plane, c)]);
                 }
             }
         }
@@ -441,16 +419,12 @@ private:
     [[nodiscard]] Eigen::Matrix<double, Eigen::Dynamic, 3>
     physical_gradients_(const std::array<double, 3>& xi) const
     {
-        return kin::material_gradients<dim>(
-            geometry_,
-            num_nodes(),
-            xi);
+        return kin::material_gradients<dim>(geometry_, num_nodes(), xi);
     }
 
     /// Kinematic state of the enriched field at ξ for the element DOFs u_e, under KinematicPolicy.
-    [[nodiscard]] kin::Evaluation<dim> kinematics_(
-        const std::array<double, 3>& xi,
-        const Eigen::VectorXd& u_e) const
+    [[nodiscard]] kin::Evaluation<dim> kinematics_(const std::array<double, 3>& xi,
+                                                   const Eigen::VectorXd& u_e) const
     {
         const auto grad = physical_gradients_(xi);
         const auto x = mapped_point_(xi);
@@ -458,32 +432,20 @@ private:
             const auto& slot = dof_slots_[local_col];
             double scale = 1.0;
             if (slot.enriched && slot.plane < cracks_.size()) {
-                const double h_x = heaviside(
-                    cracks_[slot.plane].signed_distance(x),
-                    options_.cut_atol);
+                const double h_x =
+                    heaviside(cracks_[slot.plane].signed_distance(x), options_.cut_atol);
                 scale = h_x - slot.node_heaviside;
             }
-            return xfem::DofSlot{
-                .node = slot.node,
-                .component = slot.component,
-                .scale = scale};
+            return xfem::DofSlot{.node = slot.node, .component = slot.component, .scale = scale};
         };
-        return detail::kinematics<
-            KinematicPolicy,
-            dim>(
-            grad,
-            dof_slots_.size(),
-            slot_at,
-            u_e);
+        return detail::kinematics<KinematicPolicy, dim>(grad, dof_slots_.size(), slot_at, u_e);
     }
 
     /// ∂F/∂u_j at ξ, the derivative of F along column j: scale_j e_k ⊗ ∂N_I/∂X [1/L].
     ///
     /// Zero when j is not a column of the element.
-    [[nodiscard]] Eigen::Matrix3d
-    dF_du_(
-        const std::array<double, 3>& xi,
-        std::size_t local_col) const
+    [[nodiscard]] Eigen::Matrix3d dF_du_(const std::array<double, 3>& xi,
+                                         std::size_t local_col) const
     {
         Eigen::Matrix3d dF = Eigen::Matrix3d::Zero();
         if (local_col >= dof_slots_.size()) {
@@ -495,27 +457,20 @@ private:
         const auto& slot = dof_slots_[local_col];
         double scale = 1.0;
         if (slot.enriched && slot.plane < cracks_.size()) {
-            const double h_x = heaviside(
-                cracks_[slot.plane].signed_distance(x),
-                options_.cut_atol);
+            const double h_x = heaviside(cracks_[slot.plane].signed_distance(x), options_.cut_atol);
             scale = h_x - slot.node_heaviside;
         }
         for (std::size_t j = 0; j < dim; ++j) {
-            dF(static_cast<Eigen::Index>(slot.component),
-               static_cast<Eigen::Index>(j)) =
-                scale *
-                grad(static_cast<Eigen::Index>(slot.node),
-                     static_cast<Eigen::Index>(j));
+            dF(static_cast<Eigen::Index>(slot.component), static_cast<Eigen::Index>(j)) =
+                scale * grad(static_cast<Eigen::Index>(slot.node), static_cast<Eigen::Index>(j));
         }
         return dF;
     }
 
     /// Reference position x(ξ) of natural coordinates ξ [L].
-    [[nodiscard]] Eigen::Vector3d mapped_point_(
-        const std::array<double, 3>& xi) const
+    [[nodiscard]] Eigen::Vector3d mapped_point_(const std::array<double, 3>& xi) const
     {
-        const auto p = geometry_->position(
-            std::span<const double>{xi.data(), xi.size()});
+        const auto p = geometry_->position(std::span<const double>{xi.data(), xi.size()});
         return {p[0], p[1], p[2]};
     }
 
@@ -533,20 +488,17 @@ private:
     {
         std::array<double, 3> xi{0.0, 0.0, 0.0};
         for (int iter = 0; iter < 12; ++iter) {
-            const auto mapped = geometry_->position(
-                std::span<const double>{xi.data(), xi.size()});
+            const auto mapped = geometry_->position(std::span<const double>{xi.data(), xi.size()});
             const Eigen::Vector3d x{mapped[0], mapped[1], mapped[2]};
             const Eigen::Vector3d residual = x - target;
             if (residual.norm() < 1.0e-11) {
                 return xi;
             }
-            const auto J = geometry_->jacobian(
-                std::span<const double>{xi.data(), xi.size()});
+            const auto J = geometry_->jacobian(std::span<const double>{xi.data(), xi.size()});
             if (J.cols() != 3) {
                 return std::nullopt;
             }
-            const Eigen::Vector3d delta =
-                J.colPivHouseholderQr().solve(residual);
+            const Eigen::Vector3d delta = J.colPivHouseholderQr().solve(residual);
             if (!delta.allFinite()) {
                 return std::nullopt;
             }
@@ -556,8 +508,7 @@ private:
             }
         }
 
-        const auto mapped = geometry_->position(
-            std::span<const double>{xi.data(), xi.size()});
+        const auto mapped = geometry_->position(std::span<const double>{xi.data(), xi.size()});
         const Eigen::Vector3d x{mapped[0], mapped[1], mapped[2]};
         if ((x - target).norm() < 1.0e-8) {
             return xi;
@@ -572,8 +523,7 @@ private:
     /// perimeter of the face: the edges of a hex8, the corner–midside halves of a hex27. When
     /// the faces give no edge and the cell has 8 nodes, the 12 edges of a hex8 in tensor
     /// numbering are used.
-    [[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>>
-    candidate_edges_() const
+    [[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>> candidate_edges_() const
     {
         std::vector<std::pair<std::size_t, std::size_t>> edges;
         auto add_edge = [&](std::size_t a, std::size_t b) {
@@ -641,38 +591,34 @@ private:
             for (const auto n : face_nodes) {
                 const Eigen::Vector3d r = node_position_(n) - fc;
                 if (r.norm() <= 0.25 * rmax) {
-                    continue;  // node inside the face, such as its center
+                    continue; // node inside the face, such as its center
                 }
                 ring.emplace_back(std::atan2(r.dot(t2), r.dot(t1)), n);
             }
             if (ring.size() < 3) {
                 continue;
             }
-            std::ranges::sort(ring, {},
-                              &std::pair<double, std::size_t>::first);
+            std::ranges::sort(ring, {}, &std::pair<double, std::size_t>::first);
             for (std::size_t i = 0; i < ring.size(); ++i) {
-                add_edge(ring[i].second,
-                         ring[(i + 1) % ring.size()].second);
+                add_edge(ring[i].second, ring[(i + 1) % ring.size()].second);
             }
         }
 
         if (edges.empty() && num_nodes() == 8) {
-            static constexpr std::array<std::pair<std::size_t, std::size_t>,
-                                        12>
-                hex8_edges{{
-                    {0, 1},
-                    {1, 3},
-                    {3, 2},
-                    {2, 0},
-                    {4, 5},
-                    {5, 7},
-                    {7, 6},
-                    {6, 4},
-                    {0, 4},
-                    {1, 5},
-                    {2, 6},
-                    {3, 7},
-                }};
+            static constexpr std::array<std::pair<std::size_t, std::size_t>, 12> hex8_edges{{
+                {0, 1},
+                {1, 3},
+                {3, 2},
+                {2, 0},
+                {4, 5},
+                {5, 7},
+                {7, 6},
+                {6, 4},
+                {0, 4},
+                {1, 5},
+                {2, 6},
+                {3, 7},
+            }};
             edges.assign(hex8_edges.begin(), hex8_edges.end());
         }
         return edges;
@@ -690,14 +636,12 @@ private:
     ///
     /// \return the points, empty when the position is out of range, the plane enriches no
     ///         node, the cell gives no candidate edge or the polygon has fewer than 3 vertices
-    [[nodiscard]] std::vector<SurfacePoint> crack_surface_points_(
-        std::size_t plane) const
+    [[nodiscard]] std::vector<SurfacePoint> crack_surface_points_(std::size_t plane) const
     {
         if (plane >= cracks_.size()) {
             return {};
         }
-        if (!std::ranges::any_of(enrichment_mask_[plane],
-                                 [](std::uint8_t f) { return f != 0; })) {
+        if (!std::ranges::any_of(enrichment_mask_[plane], [](std::uint8_t f) { return f != 0; })) {
             return {};
         }
 
@@ -730,10 +674,8 @@ private:
             if (b_on) {
                 add_unique(xb);
             }
-            if ((da < -options_.cut_atol &&
-                 db > options_.cut_atol) ||
-                (da > options_.cut_atol &&
-                 db < -options_.cut_atol)) {
+            if ((da < -options_.cut_atol && db > options_.cut_atol) ||
+                (da > options_.cut_atol && db < -options_.cut_atol)) {
                 const double t = da / (da - db);
                 add_unique(xa + t * (xb - xa));
             }
@@ -751,26 +693,19 @@ private:
 
         Eigen::Vector3d tangent_1;
         if (std::abs(crack.normal.x()) < 0.9) {
-            tangent_1 =
-                crack.normal.cross(Eigen::Vector3d::UnitX()).normalized();
+            tangent_1 = crack.normal.cross(Eigen::Vector3d::UnitX()).normalized();
         } else {
-            tangent_1 =
-                crack.normal.cross(Eigen::Vector3d::UnitY()).normalized();
+            tangent_1 = crack.normal.cross(Eigen::Vector3d::UnitY()).normalized();
         }
-        const Eigen::Vector3d tangent_2 =
-            crack.normal.cross(tangent_1).normalized();
+        const Eigen::Vector3d tangent_2 = crack.normal.cross(tangent_1).normalized();
 
-        std::ranges::sort(
-            polygon,
-            [&](const Eigen::Vector3d& a, const Eigen::Vector3d& b) {
-                const Eigen::Vector3d ra = a - centroid;
-                const Eigen::Vector3d rb = b - centroid;
-                const double aa =
-                    std::atan2(ra.dot(tangent_2), ra.dot(tangent_1));
-                const double ab =
-                    std::atan2(rb.dot(tangent_2), rb.dot(tangent_1));
-                return aa < ab;
-            });
+        std::ranges::sort(polygon, [&](const Eigen::Vector3d& a, const Eigen::Vector3d& b) {
+            const Eigen::Vector3d ra = a - centroid;
+            const Eigen::Vector3d rb = b - centroid;
+            const double aa = std::atan2(ra.dot(tangent_2), ra.dot(tangent_1));
+            const double ab = std::atan2(rb.dot(tangent_2), rb.dot(tangent_1));
+            return aa < ab;
+        });
 
         std::vector<SurfacePoint> surface;
         surface.reserve(3 * polygon.size());
@@ -790,8 +725,7 @@ private:
                 continue;
             }
             for (const auto& b : bary) {
-                const Eigen::Vector3d xq =
-                    b[0] * p0 + b[1] * p1 + b[2] * p2;
+                const Eigen::Vector3d xq = b[0] * p0 + b[1] * p1 + b[2] * p2;
                 if (auto xi = natural_coordinates_(xq)) {
                     surface.push_back({*xi, area / 3.0});
                 }
@@ -814,11 +748,10 @@ private:
     /// \param f_e            force to add to [F], or nullptr
     /// \param K_e            tangent to add to [F/L], or nullptr
     /// \param advance_state  when true, stores the updated cohesive state of every point
-    void add_frozen_terms_(
-        const Eigen::VectorXd& u_e,
-        Eigen::VectorXd* f_e,
-        Eigen::MatrixXd* K_e,
-        bool advance_state)
+    void add_frozen_terms_(const Eigen::VectorXd& u_e,
+                           Eigen::VectorXd* f_e,
+                           Eigen::MatrixXd* K_e,
+                           bool advance_state)
     {
         if (cohesive_states_.size() != cracks_.size()) {
             cohesive_states_.resize(cracks_.size());
@@ -844,19 +777,15 @@ private:
                     if (!is_enriched_(plane, node)) {
                         continue;
                     }
-                    const double N = geometry_->shape(
-                        node,
-                        std::span<const double>{sp.xi.data(),
-                                                sp.xi.size()});
+                    const double N =
+                        geometry_->shape(node, std::span<const double>{sp.xi.data(), sp.xi.size()});
                     if (std::abs(N) <= 1.0e-14) {
                         continue;
                     }
                     enriched_weights.emplace_back(node, 2.0 * N);
                 }
 
-                for (std::size_t local_col = 0;
-                     local_col < dof_slots_.size();
-                     ++local_col) {
+                for (std::size_t local_col = 0; local_col < dof_slots_.size(); ++local_col) {
                     const auto& slot = dof_slots_[local_col];
                     if (!slot.enriched || slot.plane != plane) {
                         continue;
@@ -876,35 +805,21 @@ private:
                 }
 
                 const auto area_map =
-                    map_area<
-                        KinematicPolicy>(
-                        cracks_[plane].normal,
-                        kinematics_(sp.xi, u_e));
-                const auto traction_measure =
-                    select_frame(
-                        options_.traction,
-                        area_map);
-                const double surface_weight =
-                    sp.weight_area * traction_measure.area_ratio;
+                    map_area<KinematicPolicy>(cracks_[plane].normal, kinematics_(sp.xi, u_e));
+                const auto traction_measure = select_frame(options_.traction, area_map);
+                const double surface_weight = sp.weight_area * traction_measure.area_ratio;
 
-                const auto split =
-                    split_jump(traction_measure.normal, jump);
-                const auto response = evaluate_cohesive_law(
-                    cohesive_,
-                    cohesive_state[qp],
-                    traction_measure.normal,
-                    split.opening,
-                    split.slip);
+                const auto split = split_jump(traction_measure.normal, jump);
+                const auto response =
+                    evaluate_cohesive_law(cohesive_, cohesive_state[qp], traction_measure.normal,
+                                          split.opening, split.slip);
 
                 if (advance_state) {
-                    cohesive_state[qp] =
-                        advance_cohesive_state(response);
+                    cohesive_state[qp] = advance_cohesive_state(response);
                 }
 
                 if (f_e != nullptr) {
-                    for (std::size_t local_col = 0;
-                         local_col < dof_slots_.size();
-                         ++local_col) {
+                    for (std::size_t local_col = 0; local_col < dof_slots_.size(); ++local_col) {
                         const auto& slot = dof_slots_[local_col];
                         if (!slot.enriched || slot.plane != plane) {
                             continue;
@@ -921,8 +836,7 @@ private:
                         }
                         (*f_e)[static_cast<Eigen::Index>(local_col)] +=
                             surface_weight * coeff *
-                            response.traction[
-                                static_cast<Eigen::Index>(slot.component)];
+                            response.traction[static_cast<Eigen::Index>(slot.component)];
                     }
                 }
 
@@ -957,12 +871,10 @@ private:
                             if (cb == 0.0) {
                                 continue;
                             }
-                            (*K_e)(static_cast<Eigen::Index>(a),
-                                   static_cast<Eigen::Index>(b)) +=
+                            (*K_e)(static_cast<Eigen::Index>(a), static_cast<Eigen::Index>(b)) +=
                                 surface_weight * ca * cb *
-                                response.tangent(
-                                    static_cast<Eigen::Index>(sa.component),
-                                    static_cast<Eigen::Index>(sb.component));
+                                response.tangent(static_cast<Eigen::Index>(sa.component),
+                                                 static_cast<Eigen::Index>(sb.component));
                         }
                     }
                 }
@@ -973,73 +885,46 @@ private:
     /// ∂t/∂n at a fixed jump and state, by central differences on the normal [F/L²].
     ///
     /// Each perturbed normal n ± h e_j is normalized again, with h = max(h_normal, 10⁻¹²).
-    [[nodiscard]] Eigen::Matrix3d normal_tangent_(
-        const Eigen::Vector3d& normal,
-        const Eigen::Vector3d& jump,
-        const CohesiveCrackState& state) const
+    [[nodiscard]] Eigen::Matrix3d normal_tangent_(const Eigen::Vector3d& normal,
+                                                  const Eigen::Vector3d& jump,
+                                                  const CohesiveCrackState& state) const
     {
-        const double h = std::max(
-            options_.h_normal,
-            1.0e-12);
+        const double h = std::max(options_.h_normal, 1.0e-12);
         Eigen::Matrix3d tangent = Eigen::Matrix3d::Zero();
         for (Eigen::Index column = 0; column < 3; ++column) {
             Eigen::Vector3d direction = Eigen::Vector3d::Zero();
             direction[column] = 1.0;
 
-            const Eigen::Vector3d n_plus =
-                unit_normal(normal + h * direction);
-            const Eigen::Vector3d n_minus =
-                unit_normal(normal - h * direction);
+            const Eigen::Vector3d n_plus = unit_normal(normal + h * direction);
+            const Eigen::Vector3d n_minus = unit_normal(normal - h * direction);
 
             const auto split_plus = split_jump(n_plus, jump);
-            const auto response_plus = evaluate_cohesive_law(
-                cohesive_,
-                state,
-                n_plus,
-                split_plus.opening,
-                split_plus.slip);
+            const auto response_plus = evaluate_cohesive_law(cohesive_, state, n_plus,
+                                                             split_plus.opening, split_plus.slip);
 
             const auto split_minus = split_jump(n_minus, jump);
             const auto response_minus = evaluate_cohesive_law(
-                cohesive_,
-                state,
-                n_minus,
-                split_minus.opening,
-                split_minus.slip);
+                cohesive_, state, n_minus, split_minus.opening, split_minus.slip);
 
-            tangent.col(column) =
-                (response_plus.traction - response_minus.traction) /
-                (2.0 * h);
+            tangent.col(column) = (response_plus.traction - response_minus.traction) / (2.0 * h);
         }
         return tangent;
     }
 
     /// Cohesive force alone at u_e [F], without advancing the states.
-    [[nodiscard]] Eigen::VectorXd cohesive_force_(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::VectorXd cohesive_force_(const Eigen::VectorXd& u_e)
     {
-        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()));
-        add_frozen_terms_(
-            u_e,
-            &f_e,
-            nullptr,
-            false);
+        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
+        add_frozen_terms_(u_e, &f_e, nullptr, false);
         return f_e;
     }
 
     /// Cohesive tangent alone at u_e with a frozen frame [F/L].
-    [[nodiscard]] Eigen::MatrixXd frozen_tangent_(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::MatrixXd frozen_tangent_(const Eigen::VectorXd& u_e)
     {
-        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()),
-            static_cast<Eigen::Index>(dof_indices_.size()));
-        add_frozen_terms_(
-            u_e,
-            nullptr,
-            &K_e,
-            false);
+        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()),
+                                                    static_cast<Eigen::Index>(dof_indices_.size()));
+        add_frozen_terms_(u_e, nullptr, &K_e, false);
         return K_e;
     }
 
@@ -1050,8 +935,7 @@ private:
     ///     K_ab += A_q c_a (dγ_b t_{k_a} + γ_q (∂t/∂n dn_b)_{k_a}).
     /// It adds nothing for a traction frame on the reference surface or for a formulation
     /// without a surface derivative (small strain, corotational) [BonetWood2008].
-    [[nodiscard]] Eigen::MatrixXd nanson_tangent_(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::MatrixXd nanson_tangent_(const Eigen::VectorXd& u_e)
     {
         Eigen::MatrixXd K_e = frozen_tangent_(u_e);
         if (cohesive_states_.size() != cracks_.size()) {
@@ -1078,18 +962,14 @@ private:
                     if (!is_enriched_(plane, node)) {
                         continue;
                     }
-                    const double N = geometry_->shape(
-                        node,
-                        std::span<const double>{sp.xi.data(),
-                                                sp.xi.size()});
+                    const double N =
+                        geometry_->shape(node, std::span<const double>{sp.xi.data(), sp.xi.size()});
                     if (std::abs(N) > 1.0e-14) {
                         enriched_weights.emplace_back(node, 2.0 * N);
                     }
                 }
 
-                for (std::size_t local_col = 0;
-                     local_col < dof_slots_.size();
-                     ++local_col) {
+                for (std::size_t local_col = 0; local_col < dof_slots_.size(); ++local_col) {
                     const auto& slot = dof_slots_[local_col];
                     if (!slot.enriched || slot.plane != plane) {
                         continue;
@@ -1108,46 +988,25 @@ private:
                 }
 
                 const auto gp = kinematics_(sp.xi, u_e);
-                const auto area_map =
-                    map_area<
-                        KinematicPolicy>(cracks_[plane].normal, gp);
-                const auto traction_measure =
-                    select_frame(
-                        options_.traction,
-                        area_map);
-                const auto split =
-                    split_jump(traction_measure.normal, jump);
-                const auto response = evaluate_cohesive_law(
-                    cohesive_,
-                    cohesive_state[qp],
-                    traction_measure.normal,
-                    split.opening,
-                    split.slip);
+                const auto area_map = map_area<KinematicPolicy>(cracks_[plane].normal, gp);
+                const auto traction_measure = select_frame(options_.traction, area_map);
+                const auto split = split_jump(traction_measure.normal, jump);
+                const auto response =
+                    evaluate_cohesive_law(cohesive_, cohesive_state[qp], traction_measure.normal,
+                                          split.opening, split.slip);
                 const Eigen::Matrix3d dt_dn =
-                    normal_tangent_(
-                        traction_measure.normal,
-                        jump,
-                        cohesive_state[qp]);
+                    normal_tangent_(traction_measure.normal, jump, cohesive_state[qp]);
 
                 for (std::size_t b = 0; b < dof_slots_.size(); ++b) {
                     if (traction_measure.is_reference) {
                         continue;
                     }
-                    const auto differential =
-                        area_derivative<
-                            KinematicPolicy>(
-                            cracks_[plane].normal,
-                            gp,
-                            dF_du_(
-                                sp.xi,
-                                b));
-                    if (!differential
-                             .has_derivative) {
+                    const auto differential = area_derivative<KinematicPolicy>(
+                        cracks_[plane].normal, gp, dF_du_(sp.xi, b));
+                    if (!differential.has_derivative) {
                         continue;
                     }
-                    const Eigen::Vector3d dtraction =
-                        dt_dn *
-                        differential.d_normal;
+                    const Eigen::Vector3d dtraction = dt_dn * differential.d_normal;
 
                     for (std::size_t a = 0; a < dof_slots_.size(); ++a) {
                         const auto& sa = dof_slots_[a];
@@ -1166,15 +1025,10 @@ private:
                         }
                         const auto row = static_cast<Eigen::Index>(a);
                         const auto col = static_cast<Eigen::Index>(b);
-                        const auto component =
-                            static_cast<Eigen::Index>(sa.component);
-                        K_e(row, col) +=
-                            sp.weight_area * ca *
-                            (differential
-                                     .d_area_ratio *
-                                 response.traction[component] +
-                             traction_measure.area_ratio *
-                                 dtraction[component]);
+                        const auto component = static_cast<Eigen::Index>(sa.component);
+                        K_e(row, col) += sp.weight_area * ca *
+                                         (differential.d_area_ratio * response.traction[component] +
+                                          traction_measure.area_ratio * dtraction[component]);
                     }
                 }
             }
@@ -1193,8 +1047,7 @@ private:
     ///
     /// \throws fall_n::Error of any kind but domain that the force evaluation throws; such an
     ///         error is not a trial state outside a domain, so the tangent does not hide it
-    [[nodiscard]] Eigen::MatrixXd fd_tangent_(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::MatrixXd fd_tangent_(const Eigen::VectorXd& u_e)
     {
         Eigen::MatrixXd K_e = frozen_tangent_(u_e);
         Eigen::VectorXd f0;
@@ -1208,13 +1061,9 @@ private:
         }
 
         const double vector_scale =
-            std::max(1.0, u_e.norm() /
-                              std::sqrt(
-                                  std::max<Eigen::Index>(u_e.size(), 1)));
-        const double rel_step =
-            std::max(options_.h_rel, 0.0);
-        const double abs_step =
-            std::max(options_.min_h, 0.0);
+            std::max(1.0, u_e.norm() / std::sqrt(std::max<Eigen::Index>(u_e.size(), 1)));
+        const double rel_step = std::max(options_.h_rel, 0.0);
+        const double abs_step = std::max(options_.min_h, 0.0);
 
         auto force_or_empty = [&](const Eigen::VectorXd& trial) {
             try {
@@ -1229,9 +1078,7 @@ private:
 
         for (Eigen::Index column = 0; column < u_e.size(); ++column) {
             const double h = std::max(
-                abs_step,
-                rel_step *
-                    std::max({std::abs(u_e[column]), vector_scale, 1.0e-12}));
+                abs_step, rel_step * std::max({std::abs(u_e[column]), vector_scale, 1.0e-12}));
             if (!(h > 0.0)) {
                 continue;
             }
@@ -1259,43 +1106,25 @@ private:
     ///
     /// With the nanson or fd tangent, the force and the state update come from the frozen-frame
     /// pass and the tangent from the selected one.
-    void add_cohesive_terms_(
-        const Eigen::VectorXd& u_e,
-        Eigen::VectorXd* f_e,
-        Eigen::MatrixXd* K_e,
-        bool advance_state)
+    void add_cohesive_terms_(const Eigen::VectorXd& u_e,
+                             Eigen::VectorXd* f_e,
+                             Eigen::MatrixXd* K_e,
+                             bool advance_state)
     {
         if (K_e != nullptr &&
-            options_.surface_tangent ==
-                ContinuumOptions::SurfaceTangent::
-                    nanson) {
-            add_frozen_terms_(
-                u_e,
-                f_e,
-                nullptr,
-                advance_state);
+            options_.surface_tangent == ContinuumOptions::SurfaceTangent::nanson) {
+            add_frozen_terms_(u_e, f_e, nullptr, advance_state);
             *K_e += nanson_tangent_(u_e);
             return;
         }
 
-        if (K_e != nullptr &&
-            options_.surface_tangent ==
-                ContinuumOptions::SurfaceTangent::
-                    fd) {
-            add_frozen_terms_(
-                u_e,
-                f_e,
-                nullptr,
-                advance_state);
+        if (K_e != nullptr && options_.surface_tangent == ContinuumOptions::SurfaceTangent::fd) {
+            add_frozen_terms_(u_e, f_e, nullptr, advance_state);
             *K_e += fd_tangent_(u_e);
             return;
         }
 
-        add_frozen_terms_(
-            u_e,
-            f_e,
-            K_e,
-            advance_state);
+        add_frozen_terms_(u_e, f_e, K_e, advance_state);
     }
 
     /// Element stiffness at u_e with the bulk tangent bulk_tangent(gp, strain) and the cohesive
@@ -1307,14 +1136,12 @@ private:
     /// \tparam BulkTangent  callable (std::size_t gp, const strain_type&) returning the
     ///                      constitutive tangent D of Gauss point gp
     template <typename BulkTangent>
-    [[nodiscard]] Eigen::MatrixXd assemble_tangent_(
-        const Eigen::VectorXd& u_e,
-        BulkTangent&& bulk_tangent)
+    [[nodiscard]] Eigen::MatrixXd assemble_tangent_(const Eigen::VectorXd& u_e,
+                                                    BulkTangent&& bulk_tangent)
     {
         ensure_dof_cache_();
-        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()),
-            static_cast<Eigen::Index>(dof_indices_.size()));
+        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()),
+                                                    static_cast<Eigen::Index>(dof_indices_.size()));
         const auto bulk_scales = bulk_scales_();
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
@@ -1325,14 +1152,9 @@ private:
             const auto kin = kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain);
             const auto C = bulk_tangent(gp, strain);
-            const auto C_hat =
-                kin::assembly_tangent_matrix<KinematicPolicy, dim>(
-                    C,
-                    kin);
-            const double volume_factor =
-                KinematicPolicy::is_spatial ? kin.detF : 1.0;
-            K_e += bulk_scales[gp] * w * Jdet * volume_factor *
-                   (kin.B.transpose() * C_hat * kin.B);
+            const auto C_hat = kin::assembly_tangent_matrix<KinematicPolicy, dim>(C, kin);
+            const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
+            K_e += bulk_scales[gp] * w * Jdet * volume_factor * (kin.B.transpose() * C_hat * kin.B);
         }
 
         add_cohesive_terms_(u_e, nullptr, &K_e, false);
@@ -1340,8 +1162,7 @@ private:
     }
 
     /// Strain object of the constitutive space from a Voigt vector [-].
-    [[nodiscard]] strain_type strain_state_(
-        const Eigen::Matrix<double, 6, 1>& strain) const
+    [[nodiscard]] strain_type strain_state_(const Eigen::Matrix<double, 6, 1>& strain) const
     {
         strain_type out;
         out.set_components(strain);
@@ -1349,8 +1170,8 @@ private:
     }
 
     /// Symmetric tensor of an engineering-shear Voigt strain {11, 22, 33, 23, 13, 12} [-].
-    [[nodiscard]] static Eigen::Matrix3d strain_tensor_(
-        const Eigen::Matrix<double, 6, 1>& strain) noexcept
+    [[nodiscard]] static Eigen::Matrix3d
+    strain_tensor_(const Eigen::Matrix<double, 6, 1>& strain) noexcept
     {
         Eigen::Matrix3d eps = Eigen::Matrix3d::Zero();
         eps(0, 0) = strain[0];
@@ -1369,10 +1190,8 @@ private:
     /// cube is the natural cell of a hexahedron, so the result is meaningful for hexahedra only.
     ///
     /// \return 0 when the plane position is out of range or samples_per_axis ≤ 0
-    [[nodiscard]] double sampled_volume_(
-        std::size_t plane,
-        bool positive_side,
-        int samples_per_axis = 16) const
+    [[nodiscard]] double
+    sampled_volume_(std::size_t plane, bool positive_side, int samples_per_axis = 16) const
     {
         if (plane >= cracks_.size() || samples_per_axis <= 0) {
             return 0.0;
@@ -1383,18 +1202,15 @@ private:
         for (int i = 0; i < samples_per_axis; ++i) {
             for (int j = 0; j < samples_per_axis; ++j) {
                 for (int k = 0; k < samples_per_axis; ++k) {
-                    const std::array<double, 3> xi{
-                        -1.0 + (static_cast<double>(i) + 0.5) * h,
-                        -1.0 + (static_cast<double>(j) + 0.5) * h,
-                        -1.0 + (static_cast<double>(k) + 0.5) * h};
+                    const std::array<double, 3> xi{-1.0 + (static_cast<double>(i) + 0.5) * h,
+                                                   -1.0 + (static_cast<double>(j) + 0.5) * h,
+                                                   -1.0 + (static_cast<double>(k) + 0.5) * h};
                     const auto x = mapped_point_(xi);
                     const double phi = crack.signed_distance(x);
-                    if ((positive_side && phi >= 0.0) ||
-                        (!positive_side && phi < 0.0)) {
+                    if ((positive_side && phi >= 0.0) || (!positive_side && phi < 0.0)) {
                         volume += h * h * h *
                                   geometry_->measure_density(
-                                      std::span<const double>{xi.data(),
-                                                              xi.size()});
+                                      std::span<const double>{xi.data(), xi.size()});
                     }
                 }
             }
@@ -1409,15 +1225,13 @@ private:
     /// give each side its sampled volume. All scales are 1 when the plane is inactive or does
     /// not cut the cell, when a side has no Gauss volume (≤ max(10⁻¹⁴, 10⁻¹⁰ V_ref)) or when a
     /// ratio is not finite and positive.
-    [[nodiscard]] std::vector<double> plane_scales_(
-        std::size_t plane) const
+    [[nodiscard]] std::vector<double> plane_scales_(std::size_t plane) const
     {
         if (plane_scales_cache_.size() != cracks_.size()) {
             plane_scales_cache_.assign(cracks_.size(), {});
         }
         if (plane < plane_scales_cache_.size() &&
-            plane_scales_cache_[plane].size() ==
-                num_points()) {
+            plane_scales_cache_[plane].size() == num_points()) {
             return plane_scales_cache_[plane];
         }
 
@@ -1437,9 +1251,7 @@ private:
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
-            const double weight =
-                geometry_->weight(gp) *
-                geometry_->measure_density(ref_pt);
+            const double weight = geometry_->weight(gp) * geometry_->measure_density(ref_pt);
             const double phi = crack.signed_distance(mapped_point_(xi));
             if (phi > options_.cut_atol) {
                 side[gp] = 1;
@@ -1453,13 +1265,9 @@ private:
             }
         }
 
-        const double sampled_positive =
-            sampled_volume_(plane, true);
-        const double sampled_negative =
-            sampled_volume_(plane, false);
-        const double scale = std::max(
-            1.0e-14,
-            1.0e-10 * (sampled_positive + sampled_negative));
+        const double sampled_positive = sampled_volume_(plane, true);
+        const double sampled_negative = sampled_volume_(plane, false);
+        const double scale = std::max(1.0e-14, 1.0e-10 * (sampled_positive + sampled_negative));
         if (raw_positive <= scale || raw_negative <= scale) {
             if (plane < plane_scales_cache_.size()) {
                 plane_scales_cache_[plane] = scales;
@@ -1495,11 +1303,9 @@ private:
     /// Weight scales s_g of the Gauss points, the product of the scales of every plane [-].
     ///
     /// All 1 when no node is enriched. Cached on first use.
-    [[nodiscard]] std::vector<double>
-    bulk_scales_() const
+    [[nodiscard]] std::vector<double> bulk_scales_() const
     {
-        if (bulk_scales_cached_ &&
-            bulk_scales_cache_.size() == num_points()) {
+        if (bulk_scales_cached_ && bulk_scales_cache_.size() == num_points()) {
             return bulk_scales_cache_;
         }
         std::vector<double> scales(num_points(), 1.0);
@@ -1531,18 +1337,16 @@ public:
     /// \param cohesive  parameters of the cohesive law
     /// \param options   tolerances and tangent choices
     /// \throws fall_n::Error as the descriptor constructor
-    Continuum(
-        mesh::Cell<dim>* geometry,
-        material_type material,
-        PlaneLevelSet crack,
-        CohesiveParameters cohesive,
-        ContinuumOptions options = {})
-        : Continuum(
-              geometry,
-              std::move(material),
-              std::vector<PlaneLevelSet>{std::move(crack)},
-              std::move(cohesive),
-              options)
+    Continuum(mesh::Cell<dim>* geometry,
+              material_type material,
+              PlaneLevelSet crack,
+              CohesiveParameters cohesive,
+              ContinuumOptions options = {})
+        : Continuum(geometry,
+                    std::move(material),
+                    std::vector<PlaneLevelSet>{std::move(crack)},
+                    std::move(cohesive),
+                    options)
     {
     }
 
@@ -1550,18 +1354,13 @@ public:
     ///
     /// \param cracks  level sets of the planes; the other parameters as in the one-plane form
     /// \throws fall_n::Error as the descriptor constructor
-    Continuum(
-        mesh::Cell<dim>* geometry,
-        material_type material,
-        std::vector<PlaneLevelSet> cracks,
-        CohesiveParameters cohesive,
-        ContinuumOptions options = {})
+    Continuum(mesh::Cell<dim>* geometry,
+              material_type material,
+              std::vector<PlaneLevelSet> cracks,
+              CohesiveParameters cohesive,
+              ContinuumOptions options = {})
         : Continuum(
-              geometry,
-              std::move(material),
-              make_planes_(cracks),
-              std::move(cohesive),
-              options)
+              geometry, std::move(material), make_planes_(cracks), std::move(cohesive), options)
     {
     }
 
@@ -1577,28 +1376,26 @@ public:
     /// \param options       tolerances and tangent choices
     /// \throws fall_n::Error of kind usage when geometry is null or crack_planes is empty, and
     ///         of kind unsupported when Space::dim ≠ 3
-    Continuum(
-        mesh::Cell<dim>* geometry,
-        material_type material,
-        std::vector<CrackPlane> crack_planes,
-        CohesiveParameters cohesive,
-        ContinuumOptions options = {})
+    Continuum(mesh::Cell<dim>* geometry,
+              material_type material,
+              std::vector<CrackPlane> crack_planes,
+              CohesiveParameters cohesive,
+              ContinuumOptions options = {})
         : geometry_{geometry},
           crack_planes_{std::move(crack_planes)},
           cohesive_{std::move(cohesive)},
           options_{options}
     {
         if (geometry_ == nullptr) {
-            throw Error{ErrorKind::usage,
-                "fall_n::xfem::Continuum: requires a geometry."};
+            throw Error{ErrorKind::usage, "fall_n::xfem::Continuum: requires a geometry."};
         }
         if constexpr (Space::dim != dim) {
             throw Error{ErrorKind::unsupported,
-                "fall_n::xfem::Continuum: currently supports 3D materials."};
+                        "fall_n::xfem::Continuum: currently supports 3D materials."};
         }
         if (crack_planes_.empty()) {
             throw Error{ErrorKind::usage,
-                "fall_n::xfem::Continuum: requires at least one crack plane."};
+                        "fall_n::xfem::Continuum: requires at least one crack plane."};
         }
         cracks_.clear();
         cracks_.reserve(crack_planes_.size());
@@ -1616,18 +1413,12 @@ public:
     }
 
     /// Bulk material points, one per Gauss point in rule order.
-    constexpr const auto& material_points() const noexcept
-    {
-        return material_points_;
-    }
+    constexpr const auto& material_points() const noexcept { return material_points_; }
     /// Bulk material points, one per Gauss point in rule order.
     constexpr auto& material_points() noexcept { return material_points_; }
 
     /// Cell of the element, not owned.
-    [[nodiscard]] mesh::Cell<dim>* cell() const noexcept
-    {
-        return geometry_;
-    }
+    [[nodiscard]] mesh::Cell<dim>* cell() const noexcept { return geometry_; }
 
     /// Number of nodes of the cell.
     [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
@@ -1642,10 +1433,7 @@ public:
     }
 
     /// DMPlex point id of the cell.
-    [[nodiscard]] constexpr PetscInt plex_id() const noexcept
-    {
-        return geometry_->plex_id();
-    }
+    [[nodiscard]] constexpr PetscInt plex_id() const noexcept { return geometry_->plex_id(); }
 
     /// True when some plane enriches some node of the element.
     [[nodiscard]] bool is_cut() const { return has_enrichment_(); }
@@ -1662,8 +1450,7 @@ public:
     /// inactive plane, with the volumes left at 0 in both cases. Otherwise the volumes, the
     /// area and the counts are filled and the status is "uncut", "degenerated" (cut, with area
     /// ≤ min_area) or "cut".
-    [[nodiscard]] CutCellReport
-    cut_report(std::size_t plane) const
+    [[nodiscard]] CutCellReport cut_report(std::size_t plane) const
     {
         CutCellReport report{};
         if (plane >= cracks_.size()) {
@@ -1688,9 +1475,7 @@ public:
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
-            const double raw_weight =
-                geometry_->weight(gp) *
-                geometry_->measure_density(ref_pt);
+            const double raw_weight = geometry_->weight(gp) * geometry_->measure_density(ref_pt);
             const double weight = raw_weight * volume_scales[gp];
             report.volume += raw_weight;
             const double phi = crack.signed_distance(mapped_point_(xi));
@@ -1707,15 +1492,11 @@ public:
             }
         }
 
-        report.reference_volume.positive =
-            sampled_volume_(plane, true);
-        report.reference_volume.negative =
-            sampled_volume_(plane, false);
+        report.reference_volume.positive = sampled_volume_(plane, true);
+        report.reference_volume.negative = sampled_volume_(plane, false);
         const double denom = std::max(1.0e-14, report.volume);
         report.error =
-            std::abs(report.gauss_volume.positive -
-                     report.reference_volume.positive) /
-            denom;
+            std::abs(report.gauss_volume.positive - report.reference_volume.positive) / denom;
 
         if (!is_cut_(plane)) {
             report.status = "uncut";
@@ -1728,19 +1509,13 @@ public:
     }
 
     /// Plane descriptors of the element.
-    [[nodiscard]] const std::vector<CrackPlane>& planes()
-        const noexcept
-    {
-        return crack_planes_;
-    }
+    [[nodiscard]] const std::vector<CrackPlane>& planes() const noexcept { return crack_planes_; }
 
     /// Copy of the restorable state: bulk points, cohesive states and planes.
     [[nodiscard]] Checkpoint checkpoint() const
     {
         return Checkpoint{
-            .points = material_points_,
-            .cohesive = cohesive_states_,
-            .planes = crack_planes_};
+            .points = material_points_, .cohesive = cohesive_states_, .planes = crack_planes_};
     }
 
     /// Restores a checkpoint, matching the cohesive states of each plane by plane id.
@@ -1756,19 +1531,12 @@ public:
             bind_points();
         }
 
-        std::vector<std::vector<CohesiveCrackState>> restored(
-            crack_planes_.size());
-        for (std::size_t target_plane = 0;
-             target_plane < crack_planes_.size();
-             ++target_plane) {
-            for (std::size_t prior_plane = 0;
-                 prior_plane < state.planes.size();
-                 ++prior_plane) {
-                if (state.planes[prior_plane].id ==
-                    crack_planes_[target_plane].id) {
+        std::vector<std::vector<CohesiveCrackState>> restored(crack_planes_.size());
+        for (std::size_t target_plane = 0; target_plane < crack_planes_.size(); ++target_plane) {
+            for (std::size_t prior_plane = 0; prior_plane < state.planes.size(); ++prior_plane) {
+                if (state.planes[prior_plane].id == crack_planes_[target_plane].id) {
                     if (prior_plane < state.cohesive.size()) {
-                        restored[target_plane] =
-                            state.cohesive[prior_plane];
+                        restored[target_plane] = state.cohesive[prior_plane];
                     }
                     break;
                 }
@@ -1781,8 +1549,7 @@ public:
     [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
         return static_cast<std::size_t>(std::ranges::count_if(
-            crack_planes_,
-            [](const CrackPlane& plane) { return plane.active; }));
+            crack_planes_, [](const CrackPlane& plane) { return plane.active; }));
     }
 
     /// One mat::CrackRecord per crack-surface point of every plane, at the displacements of
@@ -1797,8 +1564,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \return the records, empty when no node is enriched
-    [[nodiscard]] std::vector<mat::CrackRecord>
-    crack_records(Vec u_local)
+    [[nodiscard]] std::vector<mat::CrackRecord> crack_records(Vec u_local)
     {
         std::vector<mat::CrackRecord> records;
         if (!has_enrichment_()) {
@@ -1832,19 +1598,15 @@ public:
                     if (!is_enriched_(plane, node)) {
                         continue;
                     }
-                    const double N = geometry_->shape(
-                        node,
-                        std::span<const double>{sp.xi.data(),
-                                                sp.xi.size()});
+                    const double N =
+                        geometry_->shape(node, std::span<const double>{sp.xi.data(), sp.xi.size()});
                     if (std::abs(N) <= 1.0e-14) {
                         continue;
                     }
                     enriched_weights.emplace_back(node, 2.0 * N);
                 }
 
-                for (std::size_t local_col = 0;
-                     local_col < dof_slots_.size();
-                     ++local_col) {
+                for (std::size_t local_col = 0; local_col < dof_slots_.size(); ++local_col) {
                     const auto& slot = dof_slots_[local_col];
                     if (!slot.enriched || slot.plane != plane) {
                         continue;
@@ -1864,22 +1626,12 @@ public:
                 }
 
                 const auto area_map =
-                    map_area<
-                        KinematicPolicy>(
-                        cracks_[plane].normal,
-                        kinematics_(sp.xi, u_e));
-                const auto traction_measure =
-                    select_frame(
-                        options_.traction,
-                        area_map);
-                const auto split =
-                    split_jump(traction_measure.normal, jump);
-                const auto response = evaluate_cohesive_law(
-                    cohesive_,
-                    cohesive_state[qp],
-                    traction_measure.normal,
-                    split.opening,
-                    split.slip);
+                    map_area<KinematicPolicy>(cracks_[plane].normal, kinematics_(sp.xi, u_e));
+                const auto traction_measure = select_frame(options_.traction, area_map);
+                const auto split = split_jump(traction_measure.normal, jump);
+                const auto response =
+                    evaluate_cohesive_law(cohesive_, cohesive_state[qp], traction_measure.normal,
+                                          split.opening, split.slip);
 
                 mat::CrackRecord record{};
                 record.position = mapped_point_(sp.xi);
@@ -1898,11 +1650,9 @@ public:
                 record.damage = response.damage;
                 record.has_damage = true;
                 record.has_history = true;
-                record.peak_normal =
-                    response.traction.dot(traction_measure.normal);
+                record.peak_normal = response.traction.dot(traction_measure.normal);
                 record.peak_shear =
-                    (response.traction -
-                     record.peak_normal * traction_measure.normal).norm();
+                    (response.traction - record.peak_normal * traction_measure.normal).norm();
                 records.push_back(record);
             }
         }
@@ -1926,9 +1676,7 @@ public:
         for (std::size_t i = 0; i < num_nodes(); ++i) {
             auto& node = geometry_->node(i);
             const std::size_t required =
-                is_enriched_(i)
-                    ? num_node_dofs<dim>(cracks_.size())
-                    : DofLayout<dim>::ndof;
+                is_enriched_(i) ? num_node_dofs<dim>(cracks_.size()) : DofLayout<dim>::ndof;
             if (node.num_dofs() < required) {
                 node.set_num_dof(required);
             }
@@ -1942,11 +1690,8 @@ public:
     {
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
-        VecGetValues(
-            u_local,
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            u_e.data());
+        VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                     u_e.data());
         return u_e;
     }
 
@@ -1956,12 +1701,10 @@ public:
     /// at its strain. The cohesive part uses the stored states. No state advances.
     ///
     /// \param u_e  element DOFs in slot order [L]
-    [[nodiscard]] Eigen::VectorXd internal_force(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
-        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()));
+        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
         const auto bulk_scales = bulk_scales_();
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
@@ -1973,13 +1716,10 @@ public:
             const auto strain = strain_state_(kin.strain);
             const auto sigma = material_points_[gp].stress(strain);
             const auto sigma_assembly =
-                kin::assembly_stress_voigt<KinematicPolicy, dim>(
-                    sigma.components(),
-                    kin);
-            const double volume_factor =
-                KinematicPolicy::is_spatial ? kin.detF : 1.0;
-            f_e += bulk_scales[gp] * w * Jdet * volume_factor *
-                   (kin.B.transpose() * sigma_assembly);
+                kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
+            const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
+            f_e +=
+                bulk_scales[gp] * w * Jdet * volume_factor * (kin.B.transpose() * sigma_assembly);
         }
 
         add_cohesive_terms_(u_e, &f_e, nullptr, false);
@@ -1990,14 +1730,11 @@ public:
     /// the cohesive tangent of options_.surface_tangent. It has no initial-stress stiffness K_σ.
     ///
     /// \param u_e  element DOFs in slot order [L]
-    [[nodiscard]] Eigen::MatrixXd K_T(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
-        return assemble_tangent_(
-            u_e,
-            [this](std::size_t gp, const strain_type& strain) {
-                return material_points_[gp].tangent(strain);
-            });
+        return assemble_tangent_(u_e, [this](std::size_t gp, const strain_type& strain) {
+            return material_points_[gp].tangent(strain);
+        });
     }
 
     /// Stiffness before any history, at u = 0 [F/L]: virgin bulk material and cohesive planes
@@ -2011,38 +1748,29 @@ public:
             std::vector<std::vector<CohesiveCrackState>>& target;
             std::vector<std::vector<CohesiveCrackState>> committed;
             ~RestoreStates() { target = std::move(committed); }
-        } restore{cohesive_states_,
-                  std::exchange(cohesive_states_, {})};
-        const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()));
-        return assemble_tangent_(
-            u_zero,
-            [this](std::size_t gp, const strain_type&) {
-                return material_points_[gp].tangent();
-            });
+        } restore{cohesive_states_, std::exchange(cohesive_states_, {})};
+        const Eigen::VectorXd u_zero =
+            Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
+        return assemble_tangent_(u_zero, [this](std::size_t gp, const strain_type&) {
+            return material_points_[gp].tangent();
+        });
     }
 
     /// Cohesive part of the internal force at u_e [F], in slot order; no state advances.
-    [[nodiscard]] Eigen::VectorXd cohesive_force(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::VectorXd cohesive_force(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
         return cohesive_force_(u_e);
     }
 
     /// Cohesive part of K_T at u_e for options_.surface_tangent [F/L].
-    [[nodiscard]] Eigen::MatrixXd cohesive_K_T(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::MatrixXd cohesive_K_T(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
-        if (options_.surface_tangent ==
-            ContinuumOptions::SurfaceTangent::
-                nanson) {
+        if (options_.surface_tangent == ContinuumOptions::SurfaceTangent::nanson) {
             return nanson_tangent_(u_e);
         }
-        if (options_.surface_tangent ==
-            ContinuumOptions::SurfaceTangent::
-                fd) {
+        if (options_.surface_tangent == ContinuumOptions::SurfaceTangent::fd) {
             return fd_tangent_(u_e);
         }
         return frozen_tangent_(u_e);
@@ -2056,12 +1784,8 @@ public:
     {
         auto u_e = gather(u_local);
         auto f_e = internal_force(u_e);
-        VecSetValues(
-            f_local,
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            f_e.data(),
-            ADD_VALUES);
+        VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                     f_e.data(), ADD_VALUES);
     }
 
     /// Adds K_T(u_e) to J_mat with local indices (MatSetValuesLocal, ADD_VALUES).
@@ -2072,38 +1796,22 @@ public:
     {
         auto u_e = gather(u_local);
         auto K_e = K_T(u_e);
-        const Eigen::Matrix<double,
-                            Eigen::Dynamic,
-                            Eigen::Dynamic,
-                            Eigen::RowMajor>
-            K_row_major = K_e;
-        MatSetValuesLocal(
-            J_mat,
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            K_row_major.data(),
-            ADD_VALUES);
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row_major =
+            K_e;
+        MatSetValuesLocal(J_mat, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                          static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                          K_row_major.data(), ADD_VALUES);
     }
 
     /// Adds the initial stiffness to K with local indices (MatSetValuesLocal, ADD_VALUES).
     void add_K(Mat K)
     {
         auto K_e = initial_stiffness_matrix();
-        const Eigen::Matrix<double,
-                            Eigen::Dynamic,
-                            Eigen::Dynamic,
-                            Eigen::RowMajor>
-            K_row_major = K_e;
-        MatSetValuesLocal(
-            K,
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            K_row_major.data(),
-            ADD_VALUES);
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row_major =
+            K_e;
+        MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                          static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                          K_row_major.data(), ADD_VALUES);
     }
 
     // ── Consistent mass, for dynamics ───────────────────────────────────
@@ -2141,18 +1849,15 @@ public:
                 const auto& slot = dof_slots_[col];
                 double scale = 1.0;
                 if (slot.enriched && slot.plane < cracks_.size()) {
-                    const double h_x = heaviside(
-                        cracks_[slot.plane].signed_distance(x),
-                        options_.cut_atol);
+                    const double h_x =
+                        heaviside(cracks_[slot.plane].signed_distance(x), options_.cut_atol);
                     scale = h_x - slot.node_heaviside;
                 }
                 psi[static_cast<Eigen::Index>(col)] =
-                    scale * geometry_->shape(
-                                slot.node,
-                                std::span<const double>{xi.data(), xi.size()});
+                    scale *
+                    geometry_->shape(slot.node, std::span<const double>{xi.data(), xi.size()});
             }
-            const double factor =
-                density_ * bulk_scales[gp] * w * Jdet;
+            const double factor = density_ * bulk_scales[gp] * w * Jdet;
             for (Eigen::Index i = 0; i < n; ++i) {
                 const auto ci = dof_slots_[static_cast<std::size_t>(i)].component;
                 for (Eigen::Index j = 0; j < n; ++j) {
@@ -2173,19 +1878,11 @@ public:
         if (M_e.size() == 0 || M_e.isZero()) {
             return;
         }
-        const Eigen::Matrix<double,
-                            Eigen::Dynamic,
-                            Eigen::Dynamic,
-                            Eigen::RowMajor>
-            M_row_major = M_e;
-        MatSetValuesLocal(
-            M,
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            static_cast<PetscInt>(dof_indices_.size()),
-            dof_indices_.data(),
-            M_row_major.data(),
-            ADD_VALUES);
+        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> M_row_major =
+            M_e;
+        MatSetValuesLocal(M, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                          static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                          M_row_major.data(), ADD_VALUES);
     }
 
     /// Commits the bulk material points at the strains of u_local and advances the cohesive
@@ -2225,8 +1922,7 @@ public:
     /// The strain is the one of the formulation, with the shears halved into a tensor. The
     /// plane passes through the Gauss point with the largest eigenvalue, normal to its
     /// eigenvector.
-    [[nodiscard]] CrackCandidate
-    propose_crack(Vec u_local)
+    [[nodiscard]] CrackCandidate propose_crack(Vec u_local)
     {
         CrackCandidate best{};
         const auto u_e = gather(u_local);
@@ -2234,8 +1930,7 @@ public:
             const auto ref_pt = geometry_->xi(gp);
             std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const auto kin = kinematics_(xi, u_e);
-            const Eigen::Matrix3d eps =
-                strain_tensor_(kin.strain);
+            const Eigen::Matrix3d eps = strain_tensor_(kin.strain);
             Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver{eps};
             if (solver.info() != Eigen::Success) {
                 continue;

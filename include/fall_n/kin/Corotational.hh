@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -41,9 +44,9 @@ namespace detail {
 /// alias kin::Corotational.
 struct Corotational {
     /// False: R and ε̂ depend on u_e through F.
-    static constexpr bool is_linear    = false;
+    static constexpr bool is_linear = false;
     /// False: the element adds no initial-stress stiffness K_σ.
-    static constexpr bool has_geometric_stiffness  = false;
+    static constexpr bool has_geometric_stiffness = false;
     /// False: the integrand is per unit reference volume; the element does not multiply by det F.
     static constexpr bool is_spatial = false;
 
@@ -59,15 +62,12 @@ struct Corotational {
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> extract_rotation(const fall_n::math::Tensor2<dim>& F)
     {
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(dim),
-                                      static_cast<int>(dim)>;
+        using MatrixT = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
 
         if constexpr (dim == 1) {
             return fall_n::math::Tensor2<dim>::identity();
-        }
-        else {
-            Eigen::JacobiSVD<MatrixT> svd(
-                F.matrix(), Eigen::ComputeFullU | Eigen::ComputeFullV);
+        } else {
+            Eigen::JacobiSVD<MatrixT> svd(F.matrix(), Eigen::ComputeFullU | Eigen::ComputeFullV);
             MatrixT U = svd.matrixU();
             const MatrixT V = svd.matrixV();
             MatrixT R = U * V.transpose();
@@ -94,15 +94,12 @@ struct Corotational {
     /// \param R     rotation of the corotated frame [-]
     /// \return      ε̂ [-], tensor shear (no factor 2)
     template <std::size_t dim>
-    static fall_n::math::SymmetricTensor2<dim> corotated_strain(
-        const fall_n::math::Tensor2<dim>& F,
-        const fall_n::math::Tensor2<dim>& R)
+    static fall_n::math::SymmetricTensor2<dim> corotated_strain(const fall_n::math::Tensor2<dim>& F,
+                                                                const fall_n::math::Tensor2<dim>& R)
     {
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(dim),
-                                      static_cast<int>(dim)>;
+        using MatrixT = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
         const MatrixT stretch = (R.matrix().transpose() * F.matrix()).eval();
-        const MatrixT e_hat =
-            (0.5 * (stretch + stretch.transpose()) - MatrixT::Identity()).eval();
+        const MatrixT e_hat = (0.5 * (stretch + stretch.transpose()) - MatrixT::Identity()).eval();
         return fall_n::math::SymmetricTensor2<dim>{fall_n::math::Tensor2<dim>{e_hat}};
     }
 
@@ -115,11 +112,10 @@ struct Corotational {
     /// \param Xi         natural coordinates ξ of the point [-]
     /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
-    static auto b_matrix(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi)
+    static auto b_matrix(fall_n::mesh::Cell<dim>* geo,
+                         std::size_t num_nodes,
+                         std::size_t ndof,
+                         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
@@ -132,9 +128,8 @@ struct Corotational {
     /// \param ndof  displacement DOFs per node, equal to dim (not checked)
     /// \return      N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
-    static auto b_matrix(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof)
+    static auto b_matrix(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                         std::size_t ndof)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::b_matrix<dim>(grad, ndof);
@@ -152,18 +147,16 @@ struct Corotational {
     /// \param u_e   element displacements [L], node by node (size not checked)
     /// \return      the point evaluation, strain ε̂ in engineering Voigt form and rotation R
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim>
+    evaluate(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+             std::size_t ndof,
+             const Eigen::VectorXd& u_e)
     {
         Evaluation<dim> gp;
         gp.F = TotalLagrangian::deformation_gradient<dim>(grad, u_e);
         gp.detF = gp.F.determinant();
         gp.rotation = extract_rotation<dim>(gp.F);
-        gp.strain =
-            corotated_strain<dim>(gp.F, gp.rotation)
-                .voigt_engineering();
+        gp.strain = corotated_strain<dim>(gp.F, gp.rotation).voigt_engineering();
         const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)> rotated_grad =
             grad * gp.rotation.matrix().transpose();
         gp.B = b_matrix<dim>(rotated_grad, ndof);
@@ -180,12 +173,11 @@ struct Corotational {
     /// \param u_e        element displacements [L], node by node (size not checked)
     /// \return           the point evaluation, strain ε̂ in engineering Voigt form and rotation R
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim> evaluate(fall_n::mesh::Cell<dim>* geo,
+                                    std::size_t num_nodes,
+                                    std::size_t ndof,
+                                    const std::array<double, dim>& Xi,
+                                    const Eigen::VectorXd& u_e)
     {
         auto grad = material_gradients<dim>(geo, num_nodes, Xi);
         return evaluate<dim>(grad, ndof, u_e);
@@ -200,9 +192,8 @@ struct Corotational {
     /// \return                   σ in tensor-shear Voigt form [F/L²]
     template <std::size_t dim, typename Derived>
     static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
-    rotate_stress(
-        const Eigen::MatrixBase<Derived>& stress_hat_voigt,
-        const fall_n::math::Tensor2<dim>& R)
+    rotate_stress(const Eigen::MatrixBase<Derived>& stress_hat_voigt,
+                  const fall_n::math::Tensor2<dim>& R)
     {
         fall_n::math::SymmetricTensor2<dim> stress_hat;
         for (std::size_t k = 0; k < fall_n::math::voigt_size<dim>(); ++k) {
@@ -224,9 +215,8 @@ struct Corotational {
     /// \return                      ε̂ in engineering Voigt form [-]
     template <std::size_t dim, typename Derived>
     static Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
-    corotate_strain(
-        const Eigen::MatrixBase<Derived>& strain_global_voigt,
-        const fall_n::math::Tensor2<dim>& R)
+    corotate_strain(const Eigen::MatrixBase<Derived>& strain_global_voigt,
+                    const fall_n::math::Tensor2<dim>& R)
     {
         fall_n::math::SymmetricTensor2<dim> strain_global;
         Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())> v =
@@ -252,16 +242,14 @@ struct Corotational {
     stress_rotation(const fall_n::math::Tensor2<dim>& R)
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(NV),
-                                      static_cast<int>(NV)>;
+        using MatrixT = Eigen::Matrix<double, static_cast<int>(NV), static_cast<int>(NV)>;
         using VectorT = Eigen::Vector<double, static_cast<int>(NV)>;
 
         MatrixT T = MatrixT::Zero();
         for (std::size_t j = 0; j < NV; ++j) {
             VectorT basis = VectorT::Zero();
             basis(static_cast<Eigen::Index>(j)) = 1.0;
-            T.col(static_cast<Eigen::Index>(j)) =
-                rotate_stress<dim>(basis, R);
+            T.col(static_cast<Eigen::Index>(j)) = rotate_stress<dim>(basis, R);
         }
         return T;
     }
@@ -280,16 +268,14 @@ struct Corotational {
     strain_rotation(const fall_n::math::Tensor2<dim>& R)
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(NV),
-                                      static_cast<int>(NV)>;
+        using MatrixT = Eigen::Matrix<double, static_cast<int>(NV), static_cast<int>(NV)>;
         using VectorT = Eigen::Vector<double, static_cast<int>(NV)>;
 
         MatrixT T = MatrixT::Zero();
         for (std::size_t j = 0; j < NV; ++j) {
             VectorT basis = VectorT::Zero();
             basis(static_cast<Eigen::Index>(j)) = 1.0;
-            T.col(static_cast<Eigen::Index>(j)) =
-                corotate_strain<dim>(basis, R);
+            T.col(static_cast<Eigen::Index>(j)) = corotate_strain<dim>(basis, R);
         }
         return T;
     }
@@ -309,15 +295,12 @@ struct Corotational {
     static Eigen::Matrix<double,
                          static_cast<int>(fall_n::math::voigt_size<dim>()),
                          static_cast<int>(fall_n::math::voigt_size<dim>())>
-    rotate_tangent(
-        const Eigen::MatrixBase<Derived>& C_hat,
-        const fall_n::math::Tensor2<dim>& R)
+    rotate_tangent(const Eigen::MatrixBase<Derived>& C_hat, const fall_n::math::Tensor2<dim>& R)
     {
         const auto T_sigma = stress_rotation<dim>(R);
         const auto T_eps = strain_rotation<dim>(R);
         return (T_sigma * C_hat * T_eps).eval();
     }
-
 };
 
 } // namespace detail
@@ -333,9 +316,7 @@ struct Corotational {
 using Corotational [[deprecated(
     "experimental: the continuum corotational formulation is not verified in fall_n 0.1 "
     "(known limitation T3, docs/known-limitations); use kin::SmallStrain, "
-    "kin::TotalLagrangian or kin::UpdatedLagrangian for verified results")]] =
-    detail::Corotational;
-
+    "kin::TotalLagrangian or kin::UpdatedLagrangian for verified results")]] = detail::Corotational;
 
 /// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame.
 template <>
@@ -344,23 +325,14 @@ struct FormulationTraits<detail::Corotational> {
     static constexpr DescriptionKind description_kind = DescriptionKind::corotated;
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::corotated;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::corotated;
-    static constexpr MeasurePair conjugate_pair{
-        StrainMeasure::infinitesimal,
-        StressMeasure::cauchy,
-        ConfigurationKind::corotated,
-        ConfigurationKind::corotated
-    };
-    static constexpr CompatibilityKind compatibility =
-        CompatibilityKind::unverified;
+    static constexpr MeasurePair conjugate_pair{StrainMeasure::infinitesimal, StressMeasure::cauchy,
+                                                ConfigurationKind::corotated,
+                                                ConfigurationKind::corotated};
+    static constexpr CompatibilityKind compatibility = CompatibilityKind::unverified;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        kind,
-        conjugate_pair,
-        work_configuration,
-        volume_measure,
-        compatibility
-    };
+        kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };
 
 static_assert(Formulation<detail::Corotational>);
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

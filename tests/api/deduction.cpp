@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Class template argument deduction of the construction chain: Material from a law, Model from
 // a domain and a material, a law or pre-built elements, the analyses from their model, and the
 // FE² bridge, coupled model and analysis from their parts. Every guide is checked on the type
@@ -54,13 +57,12 @@ template <typename L>
 using MaterialOf = decltype(fall_n::Material{std::declval<L>()});
 
 static_assert(std::same_as<MaterialOf<mat::LinearElastic3D>, fall_n::Material<mat::Solid3D>>);
-static_assert(std::same_as<MaterialOf<mat::J2Plasticity<mat::Solid3D>>,
-                           fall_n::Material<mat::Solid3D>>);
+static_assert(
+    std::same_as<MaterialOf<mat::J2Plasticity<mat::Solid3D>>, fall_n::Material<mat::Solid3D>>);
 static_assert(std::same_as<MaterialOf<mat::KoBathe3D>, fall_n::Material<mat::Solid3D>>);
 static_assert(std::same_as<MaterialOf<mat::MenegottoPinto>, fall_n::Material<mat::Uniaxial>>);
 static_assert(std::same_as<MaterialOf<mat::KentPark>, fall_n::Material<mat::Uniaxial>>);
-static_assert(std::same_as<MaterialOf<mat::ElasticSection3D>,
-                           fall_n::Material<mat::Timoshenko3D>>);
+static_assert(std::same_as<MaterialOf<mat::ElasticSection3D>, fall_n::Material<mat::Timoshenko3D>>);
 static_assert(std::same_as<MaterialOf<mat::FiberSection3D>, fall_n::Material<mat::Timoshenko3D>>);
 
 // The update follows the tier of the law: elastic without internal variables, inelastic with.
@@ -93,9 +95,9 @@ using ModelOf =
     decltype(fall_n::Model{std::declval<fall_n::Domain<d>&>(), std::declval<Args>()...});
 
 using SolidModel = fall_n::Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>;
-using TotalContinuum  = elem::Continuum<mat::Solid3D, kin::TotalLagrangian>;
-using Beam       = elem::Beam<mat::Timoshenko3D, 3>;
-using BeamModel  = fall_n::Model<Beam>;
+using TotalContinuum = elem::Continuum<mat::Solid3D, kin::TotalLagrangian>;
+using Beam = elem::Beam<mat::Timoshenko3D, 3>;
+using BeamModel = fall_n::Model<Beam>;
 
 // Model(Domain<d>&, const Material<S>&) for a continuum space S of dimension d.
 static_assert(std::same_as<ModelOf<3, const fall_n::Material<mat::Solid3D>&>, SolidModel>);
@@ -112,7 +114,8 @@ static_assert(std::same_as<ModelOf<3, std::vector<elem::TimoshenkoBeam<2>>>,
                            fall_n::Model<elem::TimoshenkoBeam<2>>>);
 
 // The defaults of Model fill the space and the DOF count from the element.
-static_assert(std::same_as<SolidModel, fall_n::Model<elem::Continuum<mat::Solid3D>, mat::Solid3D, 3>>);
+static_assert(
+    std::same_as<SolidModel, fall_n::Model<elem::Continuum<mat::Solid3D>, mat::Solid3D, 3>>);
 
 /// True when Model{args...} deduces a class template argument and constructs.
 template <typename... Args>
@@ -141,20 +144,18 @@ static_assert(std::same_as<decltype(fall_n::DynamicAnalysis{std::declval<SolidMo
                            fall_n::DynamicAnalysis<SolidModel>>);
 static_assert(std::same_as<decltype(fall_n::solve::ArcLength{std::declval<SolidModel&>()}),
                            fall_n::solve::ArcLength<SolidModel>>);
-static_assert(std::same_as<
-    decltype(fall_n::NonlinearAnalysis{std::declval<fall_n::FrameModel&>()}),
-    fall_n::NonlinearAnalysis<fall_n::FrameModel>>);
+static_assert(std::same_as<decltype(fall_n::NonlinearAnalysis{std::declval<fall_n::FrameModel&>()}),
+                           fall_n::NonlinearAnalysis<fall_n::FrameModel>>);
 static_assert(std::same_as<fall_n::NonlinearAnalysis<BeamModel>::element_type, Beam>);
 
 /// True when A is built only from a model reference: no default constructor, no pointer
 /// constructor, neither copyable nor movable.
 template <typename A, typename M>
 inline constexpr bool model_built_v =
-    std::is_constructible_v<A, M&>
-    && !std::is_constructible_v<A, M*>
-    && !std::is_default_constructible_v<A>
-    && !std::is_copy_constructible_v<A> && !std::is_move_constructible_v<A>
-    && !std::is_copy_assignable_v<A> && !std::is_move_assignable_v<A>;
+    std::is_constructible_v<A, M&> && !std::is_constructible_v<A, M*> &&
+    !std::is_default_constructible_v<A> && !std::is_copy_constructible_v<A> &&
+    !std::is_move_constructible_v<A> && !std::is_copy_assignable_v<A> &&
+    !std::is_move_assignable_v<A>;
 
 static_assert(model_built_v<fall_n::LinearAnalysis<SolidModel>, SolidModel>);
 static_assert(model_built_v<fall_n::NonlinearAnalysis<SolidModel>, SolidModel>);
@@ -163,50 +164,53 @@ static_assert(model_built_v<fall_n::solve::ArcLength<SolidModel>, SolidModel>);
 
 // ── FE² ────────────────────────────────────────────────────────────────────────
 
-using Bridge  = fe2::BeamBridge<BeamModel, Beam>;
+using Bridge = fe2::BeamBridge<BeamModel, Beam>;
 using Coupled = fe2::CoupledModel<Bridge, fe2::AffineLocal>;
 
 // fe2::BeamBridge{model} takes its beam type from the element type of the model.
 static_assert(std::same_as<decltype(fe2::BeamBridge{std::declval<BeamModel&>()}), Bridge>);
 static_assert(std::same_as<fe2::BeamBridge<BeamModel>, Bridge>);
 // fe2::CoupledModel{bridge, locals} deduces the bridge and the local model.
-static_assert(std::same_as<
-    decltype(fe2::CoupledModel{
-        std::declval<Bridge&>(),
-        std::declval<std::vector<std::pair<fe2::Site, fe2::AffineLocal>>>()}),
-    Coupled>);
+static_assert(
+    std::same_as<decltype(fe2::CoupledModel{
+                     std::declval<Bridge&>(),
+                     std::declval<std::vector<std::pair<fe2::Site, fe2::AffineLocal>>>()}),
+                 Coupled>);
 // fe2::Analysis{macro, sites} and fe2::Analysis{macro, sites, options} deduce the macro solver,
 // the bridge and the local model, with SerialExecutor; an executor argument sets the fourth.
-using CoupledAnalysis = fe2::Analysis<fall_n::NonlinearAnalysis<BeamModel>, Bridge,
-                                      fe2::AffineLocal, fe2::SerialExecutor>;
-static_assert(std::same_as<
-    decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
-                           std::declval<Coupled>()}),
-    CoupledAnalysis>);
-static_assert(std::same_as<
-    decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
-                           std::declval<Coupled>(),
-                           fe2::AnalysisOptions{.coupling = fe2::Coupling::one_way}}),
-    CoupledAnalysis>);
-static_assert(std::same_as<
-    decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
-                           std::declval<Coupled>(), fe2::AnalysisOptions{},
-                           fe2::OpenMPExecutor{}}),
-    fe2::Analysis<fall_n::NonlinearAnalysis<BeamModel>, Bridge, fe2::AffineLocal,
-                  fe2::OpenMPExecutor>>);
+using CoupledAnalysis = fe2::
+    Analysis<fall_n::NonlinearAnalysis<BeamModel>, Bridge, fe2::AffineLocal, fe2::SerialExecutor>;
+static_assert(
+    std::same_as<decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
+                                        std::declval<Coupled>()}),
+                 CoupledAnalysis>);
+static_assert(
+    std::same_as<decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
+                                        std::declval<Coupled>(),
+                                        fe2::AnalysisOptions{.coupling = fe2::Coupling::one_way}}),
+                 CoupledAnalysis>);
+static_assert(
+    std::same_as<decltype(fe2::Analysis{std::declval<fall_n::NonlinearAnalysis<BeamModel>&>(),
+                                        std::declval<Coupled>(), fe2::AnalysisOptions{},
+                                        fe2::OpenMPExecutor{}}),
+                 fe2::Analysis<fall_n::NonlinearAnalysis<BeamModel>,
+                               Bridge,
+                               fe2::AffineLocal,
+                               fe2::OpenMPExecutor>>);
 // The options are a constructor argument, read back through options(); the analysis is neither
 // copied nor moved.
 static_assert(std::same_as<CoupledAnalysis::options_type, fe2::AnalysisOptions>);
-static_assert(!std::is_copy_constructible_v<CoupledAnalysis>
-              && !std::is_move_constructible_v<CoupledAnalysis>);
+static_assert(!std::is_copy_constructible_v<CoupledAnalysis> &&
+              !std::is_move_constructible_v<CoupledAnalysis>);
 
 // ── Construction rows ──────────────────────────────────────────────────────────
 
-constexpr double E  = 200.0;  // Young's modulus [MPa]
-constexpr double nu = 0.3;    // Poisson's ratio of the beam section [-]
+constexpr double E = 200.0; // Young's modulus [MPa]
+constexpr double nu = 0.3;  // Poisson's ratio of the beam section [-]
 
 /// Unit cube [0, 1]³ of one Hex8 cell with 2 × 2 × 2 Gauss points.
-void unit_cube(fall_n::Domain<3>& domain) {
+void unit_cube(fall_n::Domain<3>& domain)
+{
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
     domain.add_node(2, 0.0, 1.0, 0.0);
@@ -217,13 +221,14 @@ void unit_cube(fall_n::Domain<3>& domain) {
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
     domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
-                                                       conn.data());
+                                                        conn.data());
     domain.build();
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("a cube of Hex8 cells deduces its material, model and analysis, and solves") {
+TEST_CASE("a cube of Hex8 cells deduces its material, model and analysis, and solves")
+{
     // Row 1: a cube with Hex8 cells.
     fall_n::Domain<3> domain;
     unit_cube(domain);
@@ -255,7 +260,8 @@ TEST_CASE("a cube of Hex8 cells deduces its material, model and analysis, and so
     CHECK(norm == doctest::Approx(1.0 / E).epsilon(1.0e-8));
 }
 
-TEST_CASE("a beam model names its element type and takes a section material from its law") {
+TEST_CASE("a beam model names its element type and takes a section material from its law")
+{
     fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -265,8 +271,14 @@ TEST_CASE("a beam model names its element type and takes a section material from
 
     // Row 5: beam model.
     const double G = E / (2.0 * (1.0 + nu));
-    fall_n::Material section{mat::ElasticSection3D{{.E = E, .G = G, .A = 1.0, .Iy = 0.1, .Iz = 0.1,
-                                                    .J = 0.1, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0}}};
+    fall_n::Material section{mat::ElasticSection3D{{.E = E,
+                                                    .G = G,
+                                                    .A = 1.0,
+                                                    .Iy = 0.1,
+                                                    .Iz = 0.1,
+                                                    .J = 0.1,
+                                                    .ky = 5.0 / 6.0,
+                                                    .kz = 5.0 / 6.0}}};
     static_assert(std::same_as<decltype(section), fall_n::Material<mat::Timoshenko3D>>);
     fall_n::Model<elem::TimoshenkoBeam<2>> beam{domain, section};
     CHECK(beam.num_elements() == 1);

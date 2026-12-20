@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,9 +26,7 @@
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/Strain.hh>
 
-
 namespace fall_n::fe2 {
-
 
 /// Beam element from which sample_section can read the state of a section at a station ξ.
 ///
@@ -39,9 +40,7 @@ namespace fall_n::fe2 {
 /// \tparam U  type of the local DOF vector of the element
 template <typename B, typename U>
 concept BeamInterpolable =
-    requires(const B& beam, const U& u_loc, double xi,
-             const std::array<double, 1>& xi_arr)
-    {
+    requires(const B& beam, const U& u_loc, double xi, const std::array<double, 1>& xi_arr) {
         // Geometry: map parametric coordinate to physical space
         beam.geometry().position(xi_arr);
         // Frame: local-to-global rotation matrix
@@ -53,7 +52,6 @@ concept BeamInterpolable =
         // Section constitutive data (for E/G extraction)
         beam.sections();
     };
-
 
 /// State of a beam section at one station: position, frame, rigid motion, generalized strain
 /// and elastic moduli.
@@ -81,24 +79,23 @@ struct SectionKinematics {
     /// Reference position x_c of the axis at the station, global components [L].
     Eigen::Vector3d centroid = Eigen::Vector3d::Zero();
     /// Translation u_c of the axis, local components [L].
-    Eigen::Vector3d u_local  = Eigen::Vector3d::Zero();
+    Eigen::Vector3d u_local = Eigen::Vector3d::Zero();
     /// Rotation vector θ of the section, local components [rad].
     Eigen::Vector3d theta_local = Eigen::Vector3d::Zero();
     /// Rotation with R v_global = v_local; its rows are the local axes in global components [-].
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
 
-    double eps_0{0};     ///< axial strain ε₀ = u_x′ [-]
-    double kappa_y{0};   ///< curvature κ_y = θ_y′ about local y [1/L]
-    double kappa_z{0};   ///< curvature κ_z = θ_z′ about local z [1/L]
-    double gamma_y{0};   ///< shear strain γ_y = u_y′ − θ_z [-]
-    double gamma_z{0};   ///< shear strain γ_z = u_z′ + θ_y [-]
-    double twist{0};     ///< rate of twist θ_x′ [rad/L]
+    double eps_0{0};   ///< axial strain ε₀ = u_x′ [-]
+    double kappa_y{0}; ///< curvature κ_y = θ_y′ about local y [1/L]
+    double kappa_z{0}; ///< curvature κ_z = θ_z′ about local z [1/L]
+    double gamma_y{0}; ///< shear strain γ_y = u_y′ − θ_z [-]
+    double gamma_z{0}; ///< shear strain γ_z = u_z′ + θ_y [-]
+    double twist{0};   ///< rate of twist θ_x′ [rad/L]
 
-    double E{0};    ///< Young's modulus of the section law [F/L²]; area average for a fiber section
-    double nu{0};   ///< Poisson's ratio; zero from a fiber section, which does not define one
-    double G{0};    ///< shear modulus of the section law [F/L²]
+    double E{0};  ///< Young's modulus of the section law [F/L²]; area average for a fiber section
+    double nu{0}; ///< Poisson's ratio; zero from a fiber section, which does not define one
+    double G{0};  ///< shear modulus of the section law [F/L²]
 };
-
 
 /// State of the section of a beam element at the natural coordinate ξ.
 ///
@@ -117,10 +114,7 @@ struct SectionKinematics {
 /// \pre the generalized strain of the element has six components (3D) (not checked)
 template <typename Beam, typename Dofs>
     requires BeamInterpolable<Beam, Dofs>
-SectionKinematics sample_section(
-    const Beam& element,
-    const Dofs& u_loc,
-    double xi)
+SectionKinematics sample_section(const Beam& element, const Dofs& u_loc, double xi)
 {
     SectionKinematics kin;
 
@@ -133,35 +127,35 @@ SectionKinematics sample_section(
     kin.R = element.rotation();
 
     // Centerline displacement and rotation in local frame
-    kin.u_local     = element.local_translation(xi, u_loc);
+    kin.u_local = element.local_translation(xi, u_loc);
     kin.theta_local = element.local_rotation(xi, u_loc);
 
     // Generalized strains
     const auto e = element.strain_at(xi, u_loc);
-    kin.eps_0   = e[0];
+    kin.eps_0 = e[0];
     kin.kappa_y = e[1];
     kin.kappa_z = e[2];
     kin.gamma_y = e[3];
     kin.gamma_z = e[4];
-    kin.twist   = e[5];
+    kin.twist = e[5];
 
     // Moduli of the first section of the element, whatever ξ.
     if (!element.sections().empty()) {
         const auto snapshot = element.sections().front().snapshot();
         if (snapshot.has_beam()) {
-            kin.E  = snapshot.beam->young_modulus;
-            kin.G  = snapshot.beam->shear_modulus;
+            kin.E = snapshot.beam->young_modulus;
+            kin.G = snapshot.beam->shear_modulus;
             // ν = E/(2G) − 1 needs E and G of one isotropic material. A fiber section gives the
             // area-averaged E of its materials and the G of its shear closure, so ν stays zero
             // and the caller sets the value of the material it models.
             kin.nu = (!snapshot.has_fibers() && kin.E > 0 && kin.G > 0)
-                   ? (kin.E / (2.0 * kin.G) - 1.0) : 0.0;
+                         ? (kin.E / (2.0 * kin.G) - 1.0)
+                         : 0.0;
         }
     }
 
     return kin;
 }
-
 
 /// Global displacement of the point (y, z) of a section that moves as a rigid plane.
 ///
@@ -173,15 +167,12 @@ SectionKinematics sample_section(
 /// \param y    local y coordinate of the point from the centroid [L]
 /// \param z    local z coordinate of the point from the centroid [L]
 /// \return the displacement in global components [L]
-inline Eigen::Vector3d displacement_at(
-    const SectionKinematics& kin, double y, double z)
+inline Eigen::Vector3d displacement_at(const SectionKinematics& kin, double y, double z)
 {
     const Eigen::Vector3d offset_local{0.0, y, z};
-    const Eigen::Vector3d u_local = kin.u_local
-                                  + kin.theta_local.cross(offset_local);
+    const Eigen::Vector3d u_local = kin.u_local + kin.theta_local.cross(offset_local);
     return kin.R.transpose() * u_local;
 }
-
 
 /// Global displacement of a point given by its global position, for a rigid section.
 ///
@@ -192,14 +183,13 @@ inline Eigen::Vector3d displacement_at(
 /// \param kin       state of the section
 /// \param P_global  reference position of the point, global [L]
 /// \return the displacement in global components [L]
-inline Eigen::Vector3d displacement_at(
-    const SectionKinematics& kin, const Eigen::Vector3d& P_global)
+inline Eigen::Vector3d displacement_at(const SectionKinematics& kin,
+                                       const Eigen::Vector3d& P_global)
 {
     const Eigen::Vector3d offset_global = P_global - kin.centroid;
-    const Eigen::Vector3d offset_local  = kin.R * offset_global;
+    const Eigen::Vector3d offset_local = kin.R * offset_global;
     return displacement_at(kin, offset_local[1], offset_local[2]);
 }
-
 
 /// Elastic stress of the point (y, z) of the section, beam frame.
 ///
@@ -213,20 +203,18 @@ inline Eigen::Vector3d displacement_at(
 /// \param y    local y coordinate of the point [L]
 /// \param z    local z coordinate of the point [L]
 /// \return the stress [F/L²]
-inline Eigen::Vector<double, 6> stress_at(
-    const SectionKinematics& kin, double y, double z)
+inline Eigen::Vector<double, 6> stress_at(const SectionKinematics& kin, double y, double z)
 {
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
 
     const double eps_xx = kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z;
-    sig[0] = kin.E * eps_xx;     // σ_xx
+    sig[0] = kin.E * eps_xx;      // σ_xx
     sig[3] = kin.G * kin.gamma_y; // τ_xy
     sig[4] = kin.G * kin.gamma_z; // τ_xz
     // σ_yy, σ_zz, τ_yz = 0 (beam theory)
 
     return sig;
 }
-
 
 /// Strain of the point (y, z) of the section from beam theory, beam frame.
 ///
@@ -238,18 +226,16 @@ inline Eigen::Vector<double, 6> stress_at(
 /// \param y    local y coordinate of the point [L]
 /// \param z    local z coordinate of the point [L]
 /// \return the strain [-]
-inline Eigen::Vector<double, 6> strain_at(
-    const SectionKinematics& kin, double y, double z)
+inline Eigen::Vector<double, 6> strain_at(const SectionKinematics& kin, double y, double z)
 {
     Eigen::Vector<double, 6> eps = Eigen::Vector<double, 6>::Zero();
 
-    eps[0] = kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z;  // ε_xx
-    eps[3] = kin.gamma_y;   // γ_xy
-    eps[4] = kin.gamma_z;   // γ_xz
+    eps[0] = kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z; // ε_xx
+    eps[3] = kin.gamma_y;                                   // γ_xy
+    eps[4] = kin.gamma_z;                                   // γ_xz
 
     return eps;
 }
-
 
 /// Strain of the point (y, z) as strain_at, with the lateral Poisson strains added.
 ///
@@ -262,22 +248,21 @@ inline Eigen::Vector<double, 6> strain_at(
 /// \param y    local y coordinate of the point [L]
 /// \param z    local z coordinate of the point [L]
 /// \return the strain [-]
-inline Eigen::Vector<double, 6> reconstruct_3d_strain(
-    const SectionKinematics& kin, double y, double z)
+inline Eigen::Vector<double, 6>
+reconstruct_3d_strain(const SectionKinematics& kin, double y, double z)
 {
     Eigen::Vector<double, 6> eps = Eigen::Vector<double, 6>::Zero();
 
     const double eps_xx = kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z;
-    eps[0] = eps_xx;                  // ε_xx
-    eps[1] = -kin.nu * eps_xx;        // ε_yy  (Poisson effect)
-    eps[2] = -kin.nu * eps_xx;        // ε_zz  (Poisson effect)
-    eps[3] = kin.gamma_y;             // γ_xy  (Timoshenko)
-    eps[4] = kin.gamma_z;             // γ_xz  (Timoshenko)
+    eps[0] = eps_xx;           // ε_xx
+    eps[1] = -kin.nu * eps_xx; // ε_yy  (Poisson effect)
+    eps[2] = -kin.nu * eps_xx; // ε_zz  (Poisson effect)
+    eps[3] = kin.gamma_y;      // γ_xy  (Timoshenko)
+    eps[4] = kin.gamma_z;      // γ_xz  (Timoshenko)
     // γ_yz = 0 (no coupling in beam theory)
 
     return eps;
 }
-
 
 /// Stress of the point (y, z) with the axial component from the fiber nearest to the point.
 ///
@@ -296,10 +281,10 @@ inline Eigen::Vector<double, 6> reconstruct_3d_strain(
 /// \param z        local z coordinate of the point [L]
 /// \return the stress [F/L²]
 template <typename Space>
-Eigen::Vector<double, 6> reconstruct_3d_stress(
-    const SectionKinematics& kin,
-    const mat::FiberSection<Space>& section,
-    double y, double z)
+Eigen::Vector<double, 6> reconstruct_3d_stress(const SectionKinematics& kin,
+                                               const mat::FiberSection<Space>& section,
+                                               double y,
+                                               double z)
 {
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
 
@@ -331,7 +316,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
     // The law of the nearest fiber gives σ_xx; E ε when there are no fibers.
     const auto& fibers = section.fibers();
     double best_dist = std::numeric_limits<double>::max();
-    double sigma_xx = kin.E * eps_fiber;  // elastic fallback
+    double sigma_xx = kin.E * eps_fiber; // elastic fallback
 
     for (const auto& f : fibers) {
         double dy = f.y - y;
@@ -346,14 +331,13 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
         }
     }
 
-    sig[0] = sigma_xx;                    // σ_xx (nonlinear from fiber)
-    sig[3] = kin.G * kin.gamma_y;         // τ_xy (elastic, beam theory)
-    sig[4] = kin.G * kin.gamma_z;         // τ_xz (elastic, beam theory)
+    sig[0] = sigma_xx;            // σ_xx (nonlinear from fiber)
+    sig[3] = kin.G * kin.gamma_y; // τ_xy (elastic, beam theory)
+    sig[4] = kin.G * kin.gamma_z; // τ_xz (elastic, beam theory)
     // σ_yy, σ_zz, τ_yz = 0 (beam theory assumptions)
 
     return sig;
 }
-
 
 /// Displacements that a rigid section imposes on a set of nodes of a continuum domain.
 ///
@@ -371,17 +355,16 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
 ///         is negative or not below num_nodes()
 template <typename DomainType>
 std::vector<std::pair<std::size_t, Eigen::Vector3d>>
-boundary_values(
-    const SectionKinematics& kin,
-    const DomainType& domain,
-    const std::vector<PetscInt>& boundary_node_ids)
+boundary_values(const SectionKinematics& kin,
+                const DomainType& domain,
+                const std::vector<PetscInt>& boundary_node_ids)
 {
     const std::size_t num_nodes = domain.num_nodes();
     if (boundary_node_ids.size() > num_nodes) {
         throw Error{ErrorKind::usage,
-            "fall_n::fe2::boundary_values: boundary-node cache exceeds the "
-            "domain node count. This indicates an invalid sub-model "
-            "lifetime or a corrupted face-node cache."};
+                    "fall_n::fe2::boundary_values: boundary-node cache exceeds the "
+                    "domain node count. This indicates an invalid sub-model "
+                    "lifetime or a corrupted face-node cache."};
     }
 
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> result;
@@ -390,8 +373,8 @@ boundary_values(
     for (const auto nid : boundary_node_ids) {
         if (nid < 0 || static_cast<std::size_t>(nid) >= num_nodes) {
             throw Error{ErrorKind::usage,
-                "fall_n::fe2::boundary_values: boundary-node id is outside "
-                "the owning domain."};
+                        "fall_n::fe2::boundary_values: boundary-node id is outside "
+                        "the owning domain."};
         }
         const auto& node = domain.node(static_cast<std::size_t>(nid));
         const Eigen::Vector3d pos(node.coord(0), node.coord(1), node.coord(2));
@@ -402,8 +385,6 @@ boundary_values(
     return result;
 }
 
-
-
 /// Physical description of the continuum block of a two-scale site.
 ///
 /// The block is placed by mesh::BoxSpec::along on the beam axis with the beam y axis as
@@ -413,27 +394,26 @@ boundary_values(
 /// fields describe the bars of a reinforced block; fe2::Coordinator reads the geometry and the
 /// bars, and the steel law reaches the local model through its own setter.
 struct LocalSpec {
-    double width;            ///< extent of the block along its x axis (beam z) [L]
-    double height;           ///< extent of the block along its y axis (beam y) [L]
-    int    nx, ny, nz;       ///< number of cells along block x, y and z [-], positive
+    double width;   ///< extent of the block along its x axis (beam z) [L]
+    double height;  ///< extent of the block along its y axis (beam y) [L]
+    int nx, ny, nz; ///< number of cells along block x, y and z [-], positive
     /// Kind of hexahedral cell; it also sets the number of nodes of the bar cells.
     mesh::Hex hex_order = mesh::Hex::hex8;
     /// Exponent p of the grading of the cell levels along the axis [-]; 1 gives uniform cells
     /// (see mesh::bias_axis).
     double bias_power = 1.0;
     /// End of the axis toward which the levels cluster when bias_power > 1.
-    mesh::BiasEnd bias_end =
-        mesh::BiasEnd::z_min;
+    mesh::BiasEnd bias_end = mesh::BiasEnd::z_min;
 
     /// One longitudinal reinforcing bar of the block, at a fixed position of the section.
     ///
     /// The coordinates are those of rc::Bar: y along the block x axis (width) and z along the
     /// block y axis (height), measured from the axis of the block.
     struct Bar {
-        double y{0};          ///< section coordinate along the block x axis (width) [L]
-        double z{0};          ///< section coordinate along the block y axis (height) [L]
-        double area{0};       ///< cross-sectional area of the bar [L²]
-        double diameter{0};   ///< bar diameter [L], used for the tubes of the VTK output
+        double y{0};        ///< section coordinate along the block x axis (width) [L]
+        double z{0};        ///< section coordinate along the block y axis (height) [L]
+        double area{0};     ///< cross-sectional area of the bar [L²]
+        double diameter{0}; ///< bar diameter [L], used for the tubes of the VTK output
     };
 
     /// Longitudinal bars of the section; empty gives a plain concrete block without bar cells.
@@ -456,9 +436,7 @@ struct LocalSpec {
     /// Whether the block has longitudinal bars.
     ///
     /// \return true when bars is not empty
-    [[nodiscard]] bool has_rebar() const noexcept {
-        return !bars.empty();
-    }
+    [[nodiscard]] bool has_rebar() const noexcept { return !bars.empty(); }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

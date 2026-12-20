@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Simply supported square plate under uniform pressure: MITC4, MITC9 and MITC16 shells against the
 // Navier series of plate theory.
 //
@@ -66,9 +69,15 @@ constexpr double table_alpha = 0.00406;
 constexpr const char* kirchhoff_source =
     "Navier series, Kirchhoff plate (Timoshenko & Woinowsky-Krieger 1959, Ch. 5, Table 8)";
 
-double rigidity(double t) { return young * t * t * t / (12.0 * (1.0 - poisson * poisson)); }
+double rigidity(double t)
+{
+    return young * t * t * t / (12.0 * (1.0 - poisson * poisson));
+}
 
-double shear_stiffness(double t) { return shear_factor * young / (2.0 * (1.0 + poisson)) * t; }
+double shear_stiffness(double t)
+{
+    return shear_factor * young / (2.0 * (1.0 + poisson)) * t;
+}
 
 // Centre value of the Navier series of a simply supported square plate under uniform
 // pressure. With q_mn = 16 q / (pi^2 m n) for odd m, n and lambda^2 = (m^2 + n^2) / a^2,
@@ -83,7 +92,8 @@ struct Navier {
     double shear = 0.0;
 };
 
-Navier navier_centre() {
+Navier navier_centre()
+{
     // Odd m, n up to 1999. The bending terms fall as k^-6, so the tail is below 1e-15 of
     // the sum; the shear terms alternate in sign and fall as k^-4, so their tail is below
     // 1e-8 of a term that is itself 5e-4 of the deflection.
@@ -103,11 +113,13 @@ Navier navier_centre() {
     return {16.0 / (pi2 * pi2 * pi2) * bending, 16.0 / (pi2 * pi2) * shear};
 }
 
-double kirchhoff_deflection(const Navier& series, double t) {
+double kirchhoff_deflection(const Navier& series, double t)
+{
     return series.bending * pressure * side * side * side * side / rigidity(t);
 }
 
-double mindlin_deflection(const Navier& series, double t) {
+double mindlin_deflection(const Navier& series, double t)
+{
     return kirchhoff_deflection(series, t) +
            series.shear * pressure * side * side / shear_stiffness(t);
 }
@@ -122,15 +134,16 @@ struct Deflection {
 // The plate on a cells x cells mesh of P-th order MITC shells (P = 1 for MITC4, P = 2 for
 // MITC9, P = 3 for MITC16), under hard simple support and consistent nodal loads.
 template <typename ElementType, std::size_t P>
-Deflection solve_plate(int cells, double t) {
-    using ModelT  = fall_n::Model<ElementType>;
+Deflection solve_plate(int cells, double t)
+{
+    using ModelT = fall_n::Model<ElementType>;
     using SolverT = fall_n::LinearAnalysis<ModelT>;
-    using Conn    = std::array<PetscInt, (P + 1) * (P + 1)>;
+    using Conn = std::array<PetscInt, (P + 1) * (P + 1)>;
 
-    REQUIRE(cells % 2 == 0);  // a node at the centre
+    REQUIRE(cells % 2 == 0); // a node at the centre
     constexpr int order = static_cast<int>(P);
     constexpr auto ref = fall_n::geom::LagrangeCell<P + 1, P + 1>::reference_nodes;
-    const int count = order * cells + 1;  // nodes per side
+    const int count = order * cells + 1; // nodes per side
     const double h = side / (order * cells);
     const auto id = [count](int i, int j) { return static_cast<std::size_t>(j * count + i); };
 
@@ -167,13 +180,16 @@ Deflection solve_plate(int cells, double t) {
     const auto on_edge = [count](int k) { return k == 0 || k == count - 1; };
     for (int j = 0; j < count; ++j) {
         for (int i = 0; i < count; ++i) {
-            if (!on_edge(i) && !on_edge(j)) continue;
+            if (!on_edge(i) && !on_edge(j))
+                continue;
             const std::size_t node = id(i, j);
             model.prescribe(node, 0);
             model.prescribe(node, 1);
             model.prescribe(node, 2);
-            if (on_edge(i)) model.prescribe(node, 3);
-            if (on_edge(j)) model.prescribe(node, 4);
+            if (on_edge(i))
+                model.prescribe(node, 3);
+            if (on_edge(j))
+                model.prescribe(node, 4);
         }
     }
     model.setup();
@@ -182,8 +198,8 @@ Deflection solve_plate(int cells, double t) {
     // the element geometry integrates N_I exactly.
     std::vector<double> load(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < conns.size(); ++e) {
-        const Eigen::VectorXd f =
-            fall_n::bc::detail::integrate_traction(D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
+        const Eigen::VectorXd f = fall_n::bc::detail::integrate_traction(
+            D.cell(e), std::array<double, 3>{0.0, 0.0, pressure});
         for (std::size_t a = 0; a < conns[e].size(); ++a) {
             load[static_cast<std::size_t>(conns[e][a])] += f[static_cast<Eigen::Index>(3 * a + 2)];
         }
@@ -194,7 +210,8 @@ Deflection solve_plate(int cells, double t) {
             const std::size_t node = id(i, j);
             total += load[node];
             // Edge loads go straight into the supports.
-            if (on_edge(i) || on_edge(j)) continue;
+            if (on_edge(i) || on_edge(j))
+                continue;
             model.add_load(node, 0.0, 0.0, load[node], 0.0, 0.0, 0.0);
         }
     }
@@ -232,7 +249,8 @@ constexpr double fine_tol = 0.01;
 constexpr double mirror_tol = 1.0e-9;
 
 template <typename ElementType, std::size_t P>
-void run_refinement(const char* name) {
+void run_refinement(const char* name)
+{
     const Navier series = navier_centre();
     const double kirchhoff = kirchhoff_deflection(series, thick);
     const double mindlin = mindlin_deflection(series, thick);
@@ -258,14 +276,16 @@ void run_refinement(const char* name) {
 
     // The error against the limit of the discretization falls with every refinement.
     for (std::size_t k = 1; k < meshes.size(); ++k) {
-        INFO(std::string{name} << ": error " << error[k - 1] << " on " << meshes[k - 1] << "x" << meshes[k - 1]
-                  << ", " << error[k] << " on " << meshes[k] << "x" << meshes[k]);
+        INFO(std::string{name} << ": error " << error[k - 1] << " on " << meshes[k - 1] << "x"
+                               << meshes[k - 1] << ", " << error[k] << " on " << meshes[k] << "x"
+                               << meshes[k]);
         CHECK(error[k] < error[k - 1]);
     }
 }
 
 template <typename ElementType, std::size_t P>
-void run_thin(const char* name) {
+void run_thin(const char* name)
+{
     const Navier series = navier_centre();
     const double kirchhoff = kirchhoff_deflection(series, thin);
     const double ratio = solve_plate<ElementType, P>(4, thin).centre / kirchhoff;
@@ -278,7 +298,8 @@ void run_thin(const char* name) {
 }
 
 template <typename ElementType, std::size_t P>
-void run_mirror(const char* name) {
+void run_mirror(const char* name)
+{
     const double asymmetry = solve_plate<ElementType, P>(8, thick).asymmetry;
     const std::string quantity =
         std::string{name} + " 8x8 mirror asymmetry of w over the centre deflection, a/t = 100";
@@ -288,25 +309,26 @@ void run_mirror(const char* name) {
         {"elem.plate", quantity, asymmetry, 0.0, mirror_tol, "exact: symmetric mesh and load"});
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a square plate") {
+TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a square plate")
+{
     const Navier series = navier_centre();
     // Table 8 rounds alpha to three significant digits: half a unit in the last place.
     constexpr double tol = 0.5e-5;
     INFO("alpha = " << series.bending);
     CHECK(std::abs(series.bending - table_alpha) <= tol);
     fall_n::test::record({"elem.plate", "alpha of the Navier series, square plate", series.bending,
-                          table_alpha, tol,
-                          "Timoshenko & Woinowsky-Krieger 1959, Ch. 5, Table 8"});
+                          table_alpha, tol, "Timoshenko & Woinowsky-Krieger 1959, Ch. 5, Table 8"});
 }
 
 // bc::apply_traction on shell nodes, which carry six DOFs: the traction loads the
 // three translations of each node with the consistent forces f_I = integral of N_I t dA,
 // and the rotations stay unloaded. The nodal forces of a uniform pressure q on the plate
 // add up to q times its area.
-TEST_CASE("surface traction on six-DOF shell nodes loads only the translations") {
-    using ModelT  = fall_n::Model<fall_n::elem::MITC4<>>;
+TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
+{
+    using ModelT = fall_n::Model<fall_n::elem::MITC4<>>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
     constexpr auto ref = fall_n::geom::LagrangeCell<2, 2>::reference_nodes;
@@ -339,7 +361,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     REQUIRE(D.node(0).dofs().size() == 6);
 
     fall_n::bc::apply_traction<3>(D.cells(), std::array<double, 3>{0.0, 0.0, pressure},
-                                    model.loads());
+                                  model.loads());
 
     std::vector<double> expected(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < D.num_cells(); ++e) {
@@ -367,37 +389,45 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     CHECK(worst_other == 0.0);
 }
 
-TEST_CASE("MITC4 simply supported plate converges to the Navier solution without locking") {
+TEST_CASE("MITC4 simply supported plate converges to the Navier solution without locking")
+{
     run_refinement<fall_n::elem::MITC4<>, 1>("MITC4");
 }
 
-TEST_CASE("MITC9 simply supported plate converges to the Navier solution without locking") {
+TEST_CASE("MITC9 simply supported plate converges to the Navier solution without locking")
+{
     run_refinement<fall_n::elem::MITC9<>, 2>("MITC9");
 }
 
-TEST_CASE("MITC4 and MITC9 coarse meshes do not lock on a very thin plate") {
+TEST_CASE("MITC4 and MITC9 coarse meshes do not lock on a very thin plate")
+{
     run_thin<fall_n::elem::MITC4<>, 1>("MITC4");
     run_thin<fall_n::elem::MITC9<>, 2>("MITC9");
 }
 
-TEST_CASE("MITC4 plate deflection is mirror-symmetric") {
+TEST_CASE("MITC4 plate deflection is mirror-symmetric")
+{
     run_mirror<fall_n::elem::MITC4<>, 1>("MITC4");
 }
 
 // The MITC9 assumed shear interpolates each component at six tying points; with the
 // weights indexed like the tying points the element is symmetric under reflections.
-TEST_CASE("MITC9 plate deflection is mirror-symmetric") {
+TEST_CASE("MITC9 plate deflection is mirror-symmetric")
+{
     run_mirror<fall_n::elem::MITC9<>, 2>("MITC9");
 }
 
-TEST_CASE("MITC16 simply supported plate converges to the Navier solution without locking") {
+TEST_CASE("MITC16 simply supported plate converges to the Navier solution without locking")
+{
     run_refinement<fall_n::elem::MITC16<>, 3>("MITC16");
 }
 
-TEST_CASE("MITC16 coarse mesh does not lock on a very thin plate") {
+TEST_CASE("MITC16 coarse mesh does not lock on a very thin plate")
+{
     run_thin<fall_n::elem::MITC16<>, 3>("MITC16");
 }
 
-TEST_CASE("MITC16 plate deflection is mirror-symmetric") {
+TEST_CASE("MITC16 plate deflection is mirror-symmetric")
+{
     run_mirror<fall_n::elem::MITC16<>, 3>("MITC16");
 }

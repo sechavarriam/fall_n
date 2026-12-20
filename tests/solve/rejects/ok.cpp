@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive control of the control laws of NonlinearAnalysis: solve_incremental and
 // begin_incremental accept solve::LoadControl.
 
@@ -11,7 +14,7 @@ namespace {
 
 using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 
-}  // namespace
+} // namespace
 
 bool run(fall_n::NonlinearAnalysis<SolidModel>& analysis)
 {

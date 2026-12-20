@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Central finite differences for checking tangents in tests.
 #pragma once
 
@@ -12,7 +15,8 @@ namespace fall_n::test {
 /// The step for column j is h * max(1, |x_j|), so it scales with the variable.
 /// `f` maps an Eigen::VectorXd to an Eigen::VectorXd of fixed size.
 template <class F>
-Eigen::MatrixXd fd_jacobian(F&& f, const Eigen::VectorXd& x, double h = 1e-6) {
+Eigen::MatrixXd fd_jacobian(F&& f, const Eigen::VectorXd& x, double h = 1e-6)
+{
     const Eigen::VectorXd f0 = f(x);
     Eigen::MatrixXd J(f0.size(), x.size());
     Eigen::VectorXd xp = x;
@@ -28,4 +32,4 @@ Eigen::MatrixXd fd_jacobian(F&& f, const Eigen::VectorXd& x, double h = 1e-6) {
     return J;
 }
 
-}  // namespace fall_n::test
+} // namespace fall_n::test

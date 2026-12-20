@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,9 +28,11 @@ namespace fall_n::kin::beam::detail {
 inline Eigen::Matrix3d skew(const Eigen::Vector3d& v)
 {
     Eigen::Matrix3d S;
+    // clang-format off: one matrix row per line
     S <<  0.0, -v[2],  v[1],
          v[2],   0.0, -v[0],
         -v[1],  v[0],   0.0;
+    // clang-format on
     return S;
 }
 
@@ -42,7 +47,7 @@ inline Eigen::Matrix3d exp(const Eigen::Vector3d& theta)
 {
     const double phi = theta.norm();
     const Eigen::Matrix3d S = skew(theta);
-    double a, b;   // R = I + a S + b S²
+    double a, b; // R = I + a S + b S²
     if (phi < 1.0e-4) {
         const double p2 = phi * phi;
         a = 1.0 - p2 / 6.0;
@@ -80,7 +85,7 @@ inline Eigen::Matrix3d tangent(const Eigen::Vector3d& theta)
 {
     const double phi = theta.norm();
     const Eigen::Matrix3d S = skew(theta);
-    double a, b;   // T_s = I + a S + b S²
+    double a, b; // T_s = I + a S + b S²
     if (phi < 1.0e-4) {
         const double p2 = phi * phi;
         a = 0.5 - p2 / 24.0;
@@ -108,8 +113,7 @@ inline std::array<double, 2> inverse_coefficients(double phi)
 {
     if (phi < 1.0e-3) {
         const double p2 = phi * phi;
-        return {1.0 / 12.0 + p2 / 720.0 + p2 * p2 / 30240.0,
-                1.0 / 360.0 + p2 / 7560.0};
+        return {1.0 / 12.0 + p2 / 720.0 + p2 * p2 / 30240.0, 1.0 / 360.0 + p2 / 7560.0};
     }
     const double half = 0.5 * phi;
     const double c = half / std::tan(half);
@@ -143,16 +147,15 @@ inline Eigen::Matrix3d tangent_inverse(const Eigen::Vector3d& theta)
 ///         m per radian.
 /// \pre |θ| < 2π (not checked).
 inline Eigen::Matrix3d tangent_inverse_jacobian(const Eigen::Vector3d& theta,
-                                                            const Eigen::Vector3d& m)
+                                                const Eigen::Vector3d& m)
 {
     const double phi = theta.norm();
     const auto [alpha, dalpha_phi] = inverse_coefficients(phi);
     const double tm = theta.dot(m);
-    const Eigen::Vector3d ttm = theta * tm - phi * phi * m;   // θ×(θ×m)
-    return -0.5 * skew(m)
-           + dalpha_phi * ttm * theta.transpose()
-           + alpha * (tm * Eigen::Matrix3d::Identity() + theta * m.transpose()
-                      - 2.0 * m * theta.transpose());
+    const Eigen::Vector3d ttm = theta * tm - phi * phi * m; // θ×(θ×m)
+    return -0.5 * skew(m) + dalpha_phi * ttm * theta.transpose() +
+           alpha * (tm * Eigen::Matrix3d::Identity() + theta * m.transpose() -
+                    2.0 * m * theta.transpose());
 }
 
-}  // namespace fall_n::kin::beam::detail
+} // namespace fall_n::kin::beam::detail

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tension side of the Kent-Park concrete law under cyclic strain.
 //
 // Damage in tension is irreversible: once a fiber has cracked, reloading below the largest
@@ -64,20 +67,21 @@ constexpr double fpc = 30.0;
 std::vector<KentParkParameters> tension_branches()
 {
     return {
-        {.fc = fpc, .ft = 3.0},                                          // cut-off
-        {.fc = fpc, .ft = 3.0, .softening = 0.5},                        // steep softening
-        {.fc = fpc, .ft = 3.0, .softening = 0.5, .transition = 0.5},     // rounded peak
-        {.fc = fpc, .ft = 3.0, .softening = 10.0, .transition = 0.5},    // long softening branch
+        {.fc = fpc, .ft = 3.0},                                       // cut-off
+        {.fc = fpc, .ft = 3.0, .softening = 0.5},                     // steep softening
+        {.fc = fpc, .ft = 3.0, .softening = 0.5, .transition = 0.5},  // rounded peak
+        {.fc = fpc, .ft = 3.0, .softening = 10.0, .transition = 0.5}, // long softening branch
     };
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("cracked concrete does not regain tensile strength under a cut-off") {
+TEST_CASE("cracked concrete does not regain tensile strength under a cut-off")
+{
     KentPark law{{.fc = fpc, .ft = 3.0}};
     const double eps_cr = law.cracking_strain();
 
-    commit(law, 5.0 * eps_cr);  // through the crack, with no strength left
+    commit(law, 5.0 * eps_cr); // through the crack, with no strength left
     REQUIRE(law.state().cracked);
 
     for (double f : {0.25, 0.5, 0.99, 1.0, 2.0, 4.9}) {
@@ -86,7 +90,8 @@ TEST_CASE("cracked concrete does not regain tensile strength under a cut-off") {
     }
 }
 
-TEST_CASE("reloading never exceeds the stress left at the largest tensile strain") {
+TEST_CASE("reloading never exceeds the stress left at the largest tensile strain")
+{
     for (const auto& branch : tension_branches()) {
         INFO("softening " << branch.softening << ", transition " << branch.transition);
         KentPark law{branch};
@@ -107,7 +112,8 @@ TEST_CASE("reloading never exceeds the stress left at the largest tensile strain
     }
 }
 
-TEST_CASE("compression history adds no stress to the open gap") {
+TEST_CASE("compression history adds no stress to the open gap")
+{
     for (const auto& branch : tension_branches()) {
         INFO("softening " << branch.softening << ", transition " << branch.transition);
         // A small tensile excursion below cracking, and one past it.
@@ -127,12 +133,13 @@ TEST_CASE("compression history adds no stress to the open gap") {
     }
 }
 
-TEST_CASE("the rounded peak reaches the tensile strength and does not exceed it") {
+TEST_CASE("the rounded peak reaches the tensile strength and does not exceed it")
+{
     for (double softening : {0.5, 2.0, 10.0, 40.0}) {
         for (double transition : {0.1, 0.5, 1.0}) {
             INFO("softening " << softening << ", transition " << transition);
-            const KentPark law{{
-                .fc = fpc, .ft = 3.0, .softening = softening, .transition = transition}};
+            const KentPark law{
+                {.fc = fpc, .ft = 3.0, .softening = softening, .transition = transition}};
             const double eps_0 = law.zero_stress_strain();
             double peak = 0.0;
             for (int i = 1; i <= 20000; ++i)
@@ -145,7 +152,8 @@ TEST_CASE("the rounded peak reaches the tensile strength and does not exceed it"
     }
 }
 
-TEST_CASE("a rounded peak keeps the tension tangent continuous") {
+TEST_CASE("a rounded peak keeps the tension tangent continuous")
+{
     const KentPark law{{.fc = fpc, .ft = 3.0, .softening = 2.0, .transition = 0.5}};
     const double eps_0 = law.zero_stress_strain();
     const double h = 1.0e-9;
@@ -161,7 +169,8 @@ TEST_CASE("a rounded peak keeps the tension tangent continuous") {
     }
 }
 
-TEST_CASE("a closed strain cycle never returns more work than it took") {
+TEST_CASE("a closed strain cycle never returns more work than it took")
+{
     for (const auto& branch : tension_branches()) {
         INFO("softening " << branch.softening << ", transition " << branch.transition);
         for (double compression : {0.0, -0.001, -0.003}) {
@@ -169,13 +178,14 @@ TEST_CASE("a closed strain cycle never returns more work than it took") {
                 KentPark law{branch};
                 const double e_t = tensile * law.cracking_strain();
                 INFO("compression " << compression << ", tension " << tensile << " eps_cr");
-                if (compression < 0.0) work(law, 0.0, {compression, 0.0});
+                if (compression < 0.0)
+                    work(law, 0.0, {compression, 0.0});
                 // Two cycles to the same tensile strain and into the open gap. The path stops
                 // at the origin, where the law has a corner, so the trapezoidal rule is exact
                 // on every straight branch.
                 const double first = work(law, 0.0, {e_t, 0.0, 0.5 * compression, 0.0});
                 const double second = work(law, 0.0, {e_t, 0.0, 0.5 * compression, 0.0});
-                const double scale = 3.0 * law.cracking_strain();  // f_t eps_cr
+                const double scale = 3.0 * law.cracking_strain(); // f_t eps_cr
                 CHECK(first >= -1.0e-6 * scale);
                 CHECK(second >= -1.0e-6 * scale);
             }

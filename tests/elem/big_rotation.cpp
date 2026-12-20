@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Corotational cantilever rolled up by an end moment: tip position against the elastica.
 //
 // A straight cantilever of length L and bending stiffness EI carries a moment M at its free
@@ -44,12 +47,12 @@ constexpr int elements = 20;
 // stretch, to a residual that is of the order of the applied moment.
 constexpr double side = 0.1;
 constexpr double young = 1.2e5;
-constexpr double shear = young / 2.6;  // nu = 0.3
+constexpr double shear = young / 2.6; // nu = 0.3
 constexpr double area = side * side;
 constexpr double inertia = side * side * side * side / 12.0;
-constexpr double torsion = 0.1406 * side * side * side * side;  // Saint-Venant, square
+constexpr double torsion = 0.1406 * side * side * side * side; // Saint-Venant, square
 constexpr double shear_factor = 5.0 / 6.0;
-constexpr double stiffness = young * inertia;  // EI
+constexpr double stiffness = young * inertia; // EI
 constexpr double full_moment = 2.0 * std::numbers::pi * stiffness / length;
 
 // Load steps per M_full and bisection depth of a failed step.
@@ -70,14 +73,16 @@ struct Tip {
 };
 
 // Tip of the exact arc at M = level * M_full.
-Tip arc_tip(double level) {
+Tip arc_tip(double level)
+{
     const double kappa = level * full_moment / stiffness;
     return {std::sin(kappa * length) / kappa, (1.0 - std::cos(kappa * length)) / kappa};
 }
 
 // All DOF values of one node in the converged state vector.
 template <typename ModelType>
-std::vector<double> nodal_values(const ModelType& model, std::size_t node_id) {
+std::vector<double> nodal_values(const ModelType& model, std::size_t node_id)
+{
     const auto dofs = model.domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
@@ -104,7 +109,8 @@ struct Run {
 // the axial residual and the search shortens it, although the next Newton step would remove
 // the stretch. Tolerances are those of the default profile.
 template <typename Solver, typename ModelType>
-Run roll_up(ModelType& model, std::size_t lateral, double top, const std::vector<double>& levels) {
+Run roll_up(ModelType& model, std::size_t lateral, double top, const std::vector<double>& levels)
+{
     const auto tip = static_cast<std::size_t>(elements);
     Solver solver{model};
     solver.set_log(fall_n::solve::Trace::off);
@@ -114,21 +120,24 @@ Run roll_up(ModelType& model, std::size_t lateral, double top, const std::vector
     run.tips.assign(levels.size(), Tip{});
     solver.set_step_callback([&](int, double p, const ModelType& state) {
         for (std::size_t k = 0; k < levels.size(); ++k) {
-            if (std::abs(p * top - levels[k]) > 1.0e-9) continue;
+            if (std::abs(p * top - levels[k]) > 1.0e-9)
+                continue;
             const auto u = nodal_values(state, tip);
             run.tips[k] = {length + u[0], u[lateral]};
         }
     });
-    solver.solve_incremental({.count = static_cast<int>(std::lround(top * steps)),
-                              .max_bisections = bisections});
+    solver.solve_incremental(
+        {.count = static_cast<int>(std::lround(top * steps)), .max_bisections = bisections});
     run.reached = solver.time() * top;
     return run;
 }
 
 // Clamped at x = 0, moment about the out-of-plane axis at x = L.
-Run run_plane(double top, const std::vector<double>& levels) {
-    using ElementType   = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
-    using ModelType  = fall_n::Model<ElementType>;
+Run run_plane(double top, const std::vector<double>& levels)
+{
+    using ElementType =
+        fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational>;
+    using ModelType = fall_n::Model<ElementType>;
     using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<2> D;
@@ -139,12 +148,12 @@ Run run_plane(double top, const std::vector<double>& levels) {
         std::array<PetscInt, 2> conn{e, e + 1};
         // One section point: two would lock in shear under bending.
         D.add_cell<fall_n::mesh::Lagrange<2, 2>>(fall_n::gauss::Legendre<1>{},
-                                             static_cast<std::size_t>(e), conn.data());
+                                                 static_cast<std::size_t>(e), conn.data());
     }
     D.build();
 
-    fall_n::mat::TimoshenkoMaterial2D section{{.E = young, .G = shear, .A = area, .I = inertia,
-                                                   .k = shear_factor}};
+    fall_n::mat::TimoshenkoMaterial2D section{
+        {.E = young, .G = shear, .A = area, .I = inertia, .k = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko2D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelType model{D, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -156,9 +165,11 @@ Run run_plane(double top, const std::vector<double>& levels) {
 
 // The same cantilever along x in 3D, bent in the x-z plane by a moment about -y. The
 // reference frame of the elements has e2 = y, which stays normal to the bending plane.
-Run run_space(double top, const std::vector<double>& levels) {
-    using ElementType   = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
-    using ModelType  = fall_n::Model<ElementType>;
+Run run_space(double top, const std::vector<double>& levels)
+{
+    using ElementType =
+        fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
+    using ModelType = fall_n::Model<ElementType>;
     using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<3> D;
@@ -168,32 +179,35 @@ Run run_space(double top, const std::vector<double>& levels) {
     for (int e = 0; e < elements; ++e) {
         std::array<PetscInt, 2> conn{e, e + 1};
         D.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{},
-                                             static_cast<std::size_t>(e), conn.data());
+                                                 static_cast<std::size_t>(e), conn.data());
     }
     D.build();
 
     fall_n::mat::TimoshenkoMaterial3D section{{.E = young,
-                                     .G = shear,
-                                     .A = area,
-                                     .Iy = inertia,
-                                     .Iz = inertia,
-                                     .J = torsion,
-                                     .ky = shear_factor,
-                                     .kz = shear_factor}};
+                                               .G = shear,
+                                               .A = area,
+                                               .Iy = inertia,
+                                               .Iz = inertia,
+                                               .J = torsion,
+                                               .ky = shear_factor,
+                                               .kz = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelType model{D, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
-    model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, 0.0, 0.0,
-                           -top * full_moment, 0.0);
+    model.add_load(static_cast<std::size_t>(elements), 0.0, 0.0, 0.0, 0.0, -top * full_moment, 0.0);
 
     return roll_up<Solver>(model, 2, top, levels);
 }
 
 // Checks and records the tip at every level and the last level reached. The axis names the
 // coordinate of the deflection.
-void check_run(const std::string& name, const char* axis, double top,
-               const std::vector<double>& levels, const Run& run) {
+void check_run(const std::string& name,
+               const char* axis,
+               double top,
+               const std::vector<double>& levels,
+               const Run& run)
+{
     // A completed solve ends at the requested level up to rounding of the step sum.
     constexpr double level_tol = 1.0e-9;
     INFO(name << ": last load level reached M / M_full = " << run.reached);
@@ -210,27 +224,30 @@ void check_run(const std::string& name, const char* axis, double top,
         // NaN (level not reached) fails both checks.
         CHECK(std::abs(tip.x - arc.x) <= tip_tol * length);
         CHECK(std::abs(tip.y - arc.y) <= tip_tol * length);
-        fall_n::test::record({"elem.big_rotation", prefix + "x / L", tip.x / length,
-                              arc.x / length, tip_tol, arc_source});
+        fall_n::test::record({"elem.big_rotation", prefix + "x / L", tip.x / length, arc.x / length,
+                              tip_tol, arc_source});
         fall_n::test::record({"elem.big_rotation", prefix + axis + " / L", tip.y / length,
                               arc.y / length, tip_tol, arc_source});
     }
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("2D corotational cantilever follows the elastica to half a circle") {
+TEST_CASE("2D corotational cantilever follows the elastica to half a circle")
+{
     const std::vector<double> levels{0.25, 0.5};
     check_run("2D corotational beam", "y", 0.5, levels, run_plane(0.5, levels));
 }
 
 // The rigid rotation of each chord is continuous past pi, so the cantilever closes.
-TEST_CASE("2D corotational cantilever closes into a full circle") {
+TEST_CASE("2D corotational cantilever closes into a full circle")
+{
     const std::vector<double> levels{1.0};
     check_run("2D corotational beam", "y", 1.0, levels, run_plane(1.0, levels));
 }
 
-TEST_CASE("3D corotational cantilever follows the elastica for a moderate rotation") {
+TEST_CASE("3D corotational cantilever follows the elastica for a moderate rotation")
+{
     // M = 0.05 M_full turns the tip by 18 degrees.
     const std::vector<double> levels{0.05};
     check_run("3D corotational beam", "z", 0.05, levels, run_space(0.05, levels));
@@ -238,7 +255,8 @@ TEST_CASE("3D corotational cantilever follows the elastica for a moderate rotati
 
 // The nodal rotations are updated incrementally and the deformational rotations are
 // logarithms of relative rotations, so the elastica holds up to a full circle.
-TEST_CASE("3D corotational cantilever follows the elastica to a full circle") {
+TEST_CASE("3D corotational cantilever follows the elastica to a full circle")
+{
     const std::vector<double> levels{0.25, 0.5, 1.0};
     check_run("3D corotational beam", "z", 1.0, levels, run_space(1.0, levels));
 }

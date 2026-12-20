@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the penalty coupling law (linear default, plain and adaptive bond-slip regularizations)
 // and the serendipity basis of the bar-to-host ties.
 
@@ -16,7 +19,7 @@ bool within_tol(double a, double b, double tol)
     return std::abs(a - b) <= tol;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("default penalty law is linear")
 {
@@ -85,8 +88,7 @@ TEST_CASE("adaptive bond-slip regularization grows the reference and degrades th
     // Initial reference kept at tiny slip, enlarged at large slip.
     CHECK(within_tol(small_state.slip_scale, law.slip_scale, 1.0e-8));
     CHECK(large_state.slip_scale > law.slip_scale);
-    CHECK(large_state.residual_ratio <
-          law.residual_ratio);
+    CHECK(large_state.residual_ratio < law.residual_ratio);
     CHECK(large.tangent > 0.0);
     CHECK(large.tangent < alpha);
 
@@ -98,7 +100,8 @@ TEST_CASE("adaptive bond-slip regularization grows the reference and degrades th
     CHECK(std::abs(fd_tangent - large.tangent) < 1.0e-1);
 }
 
-TEST_CASE("the 20-node shape functions of the ties interpolate the nodes and sum to one") {
+TEST_CASE("the 20-node shape functions of the ties interpolate the nodes and sum to one")
+{
     // serendipity nodes: grid offsets with at most one offset equal to 1
     std::vector<std::array<int, 3>> nodes;
     for (int i2 = 0; i2 < 3; ++i2) {

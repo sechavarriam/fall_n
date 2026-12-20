@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Verifies the elastic stiffness and the first-yield moment of the reinforced-concrete column
 // fiber section of RCSectionBuilder.hh against hand calculations on the transformed section.
 //
@@ -68,15 +71,15 @@
 
 namespace {
 
-constexpr double width = 0.30;  // b, along local y
-constexpr double depth = 0.50;  // h, along local z
-constexpr double cover = 0.04;  // face to bar centre
+constexpr double width = 0.30; // b, along local y
+constexpr double depth = 0.50; // h, along local z
+constexpr double cover = 0.04; // face to bar centre
 constexpr double bar_diameter = 0.020;
 constexpr double fpc = 30.0;
 constexpr double steel_modulus = 200000.0;
 constexpr double yield_stress = 420.0;
 
-constexpr double concrete_modulus = 2.0 * fpc / 0.002;  // Kent-Park initial slope
+constexpr double concrete_modulus = 2.0 * fpc / 0.002; // Kent-Park initial slope
 constexpr double ratio = steel_modulus / concrete_modulus;
 constexpr double bar_area = std::numbers::pi * bar_diameter * bar_diameter / 4.0;
 constexpr double yield_strain = yield_stress / steel_modulus;
@@ -94,11 +97,13 @@ constexpr double order_tol = 1.0e-6;
 using SectionStrain = fall_n::mat::BeamStrain<6, 3>;
 
 // Checks |observed - reference| <= tol and writes the verification record.
-void verify(const std::string& quantity, double observed, double reference, double tol,
+void verify(const std::string& quantity,
+            double observed,
+            double reference,
+            double tol,
             std::string_view source)
 {
-    INFO(quantity << ": observed " << observed << ", reference " << reference << ", tol "
-                  << tol);
+    INFO(quantity << ": observed " << observed << ", reference " << reference << ", tol " << tol);
     CHECK(fall_n::test::record({.test = "rc.section",
                                 .quantity = quantity,
                                 .observed = observed,
@@ -137,9 +142,8 @@ bool proportional(const fall_n::rc::FiberGrid& mesh, int m)
 {
     const auto c = fall_n::rc::FiberGrid::coarse();
     return mesh.top_cover.ny == m * c.top_cover.ny && mesh.top_cover.nz == m * c.top_cover.nz &&
-           mesh.side_cover.ny == m * c.side_cover.ny &&
-           mesh.side_cover.nz == m * c.side_cover.nz && mesh.core.ny == m * c.core.ny &&
-           mesh.core.nz == m * c.core.nz;
+           mesh.side_cover.ny == m * c.side_cover.ny && mesh.side_cover.nz == m * c.side_cover.nz &&
+           mesh.core.ny == m * c.core.ny && mesh.core.nz == m * c.core.nz;
 }
 
 // ── Hand values (formulas and numbers in the header comment) ────────────────────────
@@ -148,20 +152,18 @@ bool proportional(const fall_n::rc::FiberGrid& mesh, int m)
 // |y| = y_bar and two at y = 0.
 constexpr double axial_stiffness =
     concrete_modulus * width * depth + steel_modulus * 8.0 * bar_area;
-constexpr double stiffness_y =
-    concrete_modulus * width * depth * depth * depth / 12.0 +
-    steel_modulus * 6.0 * bar_area * z_bar * z_bar;
-constexpr double stiffness_z =
-    concrete_modulus * depth * width * width * width / 12.0 +
-    steel_modulus * 6.0 * bar_area * y_bar * y_bar;
+constexpr double stiffness_y = concrete_modulus * width * depth * depth * depth / 12.0 +
+                               steel_modulus * 6.0 * bar_area * z_bar * z_bar;
+constexpr double stiffness_z = concrete_modulus * depth * width * width * width / 12.0 +
+                               steel_modulus * 6.0 * bar_area * y_bar * y_bar;
 
 // Uncracked: M = Ec I_tr eps_y / z_s, Ec I_tr being the EI above.
 constexpr double uncracked_moment_y = stiffness_y * yield_strain / z_bar;
 constexpr double uncracked_moment_z = stiffness_z * yield_strain / y_bar;
 
 struct CrackedSection {
-    double axis_depth;  // c, from the compression face
-    double moment;      // M_y at first yield
+    double axis_depth; // c, from the compression face
+    double moment;     // M_y at first yield
 };
 
 // Cracked, bending about y, compression face at z = +h/2.
@@ -170,8 +172,8 @@ CrackedSection cracked_first_yield()
     // (depth from the compression face, number of bars) of each bar row.
     constexpr std::array<std::pair<double, double>, 3> rows{
         {{cover, 3.0}, {0.5 * depth, 2.0}, {depth - cover, 3.0}}};
-    double steel = 0.0;  // A_s
-    double first = 0.0;  // sum A_i d_i
+    double steel = 0.0; // A_s
+    double first = 0.0; // sum A_i d_i
     for (const auto& [d, count] : rows) {
         steel += count * bar_area;
         first += count * bar_area * d;
@@ -179,7 +181,8 @@ CrackedSection cracked_first_yield()
     const double nA = ratio * steel;
     const double c = (-nA + std::sqrt(nA * nA + 2.0 * width * ratio * first)) / width;
     double inertia = width * c * c * c / 3.0;
-    for (const auto& [d, count] : rows) inertia += ratio * count * bar_area * (d - c) * (d - c);
+    for (const auto& [d, count] : rows)
+        inertia += ratio * count * bar_area * (d - c) * (d - c);
     const double curvature = yield_strain / (depth - cover - c);
     return {c, concrete_modulus * inertia * curvature};
 }
@@ -219,22 +222,22 @@ private:
 fall_n::mat::FiberSection3D cracked_section(const fall_n::rc::ColumnSpec& spec)
 {
     const auto concrete = [] {
-        return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::Instance<NoTensionConcrete>{concrete_modulus},
-                                          fall_n::mat::ElasticUpdate{}};
+        return fall_n::Material<fall_n::mat::Uniaxial>{
+            fall_n::mat::Instance<NoTensionConcrete>{concrete_modulus},
+            fall_n::mat::ElasticUpdate{}};
     };
     const auto steel = [] { return fall_n::rc::make_elastic(steel_modulus); };
-    return fall_n::mat::FiberSection3D{
-        {.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
-         .ky = spec.ky,
-         .kz = spec.kz,
-         .J = fall_n::rc::torsion_constant(width, depth)},
-        fall_n::rc::make_fibers(spec, concrete, concrete, steel)};
+    return fall_n::mat::FiberSection3D{{.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
+                                        .ky = spec.ky,
+                                        .kz = spec.kz,
+                                        .J = fall_n::rc::torsion_constant(width, depth)},
+                                       fall_n::rc::make_fibers(spec, concrete, concrete, steel)};
 }
 
 struct YieldState {
-    double axial;      // e0
-    double curvature;  // ky
-    double moment;     // M_y
+    double axial;     // e0
+    double curvature; // ky
+    double moment;    // M_y
 };
 
 // Pure bending about y with the bottom bar row (z = -z_bar) at eps_y: e0 = eps_y - z_bar ky,
@@ -258,14 +261,14 @@ YieldState solve_first_yield(const fall_n::mat::FiberSection3D& section)
     return {};
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("RC column section: elastic EA and EI converge to the transformed-section values")
 {
     struct Preset {
         std::string_view name;
         fall_n::rc::FiberGrid mesh;
-        int m;  // refinement of the coarse preset
+        int m; // refinement of the coarse preset
     };
     const std::array<Preset, 4> presets{{
         {"coarse", fall_n::rc::FiberGrid::coarse(), 1},
@@ -275,7 +278,7 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
     }};
 
     const auto zero = section_strain(0.0, 0.0, 0.0);
-    std::array<double, 4> error_y{};  // EI_y hand value minus fiber value
+    std::array<double, 4> error_y{}; // EI_y hand value minus fiber value
     std::array<double, 4> error_z{};
     Eigen::Matrix<double, 6, 6> finest = Eigen::Matrix<double, 6, 6>::Zero();
     for (std::size_t i = 0; i < presets.size(); ++i) {
@@ -298,10 +301,8 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
 
     for (std::size_t i = 1; i < presets.size(); ++i) {
         const double refinement = static_cast<double>(presets[i].m) / presets[i - 1].m;
-        const double order_y =
-            fall_n::test::observed_order(error_y[i - 1], error_y[i], refinement);
-        const double order_z =
-            fall_n::test::observed_order(error_z[i - 1], error_z[i], refinement);
+        const double order_y = fall_n::test::observed_order(error_y[i - 1], error_y[i], refinement);
+        const double order_z = fall_n::test::observed_order(error_z[i - 1], error_z[i], refinement);
         INFO(presets[i - 1].name << " to " << presets[i].name << ": order " << order_y
                                  << " for EI_y, " << order_z << " for EI_z");
         CHECK(std::abs(order_y - 2.0) <= order_tol);
@@ -317,10 +318,10 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
     // Ultra-fine preset, 764 fibers.
     verify("EA, ultra-fine preset [MN]", finest(0, 0), axial_stiffness,
            exact_rtol * axial_stiffness, "transformed section, bars with n A");
-    verify("EI_y, ultra-fine preset [MN m2]", finest(1, 1), stiffness_y,
-           hand_rtol * stiffness_y, "transformed section, bars with n A");
-    verify("EI_z, ultra-fine preset [MN m2]", finest(2, 2), stiffness_z,
-           hand_rtol * stiffness_z, "transformed section, bars with n A");
+    verify("EI_y, ultra-fine preset [MN m2]", finest(1, 1), stiffness_y, hand_rtol * stiffness_y,
+           "transformed section, bars with n A");
+    verify("EI_z, ultra-fine preset [MN m2]", finest(2, 2), stiffness_z, hand_rtol * stiffness_z,
+           "transformed section, bars with n A");
 
     // The elasticized builder replaces every law by its initial modulus over the same
     // layout, so its tangent must equal the zero-strain tangent of the nonlinear section.
@@ -328,8 +329,8 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
     const Eigen::Matrix<double, 6, 6> elastic =
         fall_n::rc::make_elastic_section(spec).tangent(zero);
     verify("elasticized section tangent against the zero-strain tangent, largest relative gap",
-           (elastic - finest).cwiseAbs().maxCoeff() / finest.cwiseAbs().maxCoeff(), 0.0,
-           exact_rtol, "exact");
+           (elastic - finest).cwiseAbs().maxCoeff() / finest.cwiseAbs().maxCoeff(), 0.0, exact_rtol,
+           "exact");
 }
 
 TEST_CASE("RC column section: moment at first yield of the extreme bars")
@@ -340,12 +341,11 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
     // neutral-axis depth (NOTES.md lists the values on every preset).
     const auto spec = column_spec(fall_n::rc::FiberGrid::ultra_fine());
 
-    SUBCASE("uncracked section, every fiber linear elastic") {
+    SUBCASE("uncracked section, every fiber linear elastic")
+    {
         const auto section = fall_n::rc::make_elastic_section(spec);
-        const auto about_y =
-            section.stress(section_strain(0.0, yield_strain / z_bar, 0.0));
-        const auto about_z =
-            section.stress(section_strain(0.0, 0.0, yield_strain / y_bar));
+        const auto about_y = section.stress(section_strain(0.0, yield_strain / z_bar, 0.0));
+        const auto about_z = section.stress(section_strain(0.0, 0.0, yield_strain / y_bar));
         verify("uncracked first-yield moment M_y [MN m]", about_y.components()[1],
                uncracked_moment_y, hand_rtol * uncracked_moment_y,
                "transformed section, fy I_tr / (n z_s)");
@@ -354,14 +354,14 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
                "transformed section, fy I_tr / (n y_s)");
     }
 
-    SUBCASE("cracked section, concrete without tension") {
+    SUBCASE("cracked section, concrete without tension")
+    {
         const CrackedSection hand = cracked_first_yield();
         const YieldState state = solve_first_yield(cracked_section(spec));
         // Zero strain at z = e0 / ky; depth measured from the compression face z = +h/2.
         const double axis_depth = 0.5 * depth - state.axial / state.curvature;
         verify("cracked neutral-axis depth at first yield [m]", axis_depth, hand.axis_depth,
-               hand_rtol * hand.axis_depth,
-               "cracked transformed section, Park and Paulay (1975)");
+               hand_rtol * hand.axis_depth, "cracked transformed section, Park and Paulay (1975)");
         verify("cracked first-yield moment M_y [MN m]", state.moment, hand.moment,
                hand_rtol * hand.moment, "cracked transformed section, Park and Paulay (1975)");
     }

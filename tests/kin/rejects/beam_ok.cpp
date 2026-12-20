@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive control of the beam family: elem::Beam compiles with the two beam formulations, in 2D
 // and 3D.
 
@@ -13,7 +16,7 @@ using fall_n::elem::Beam;
 using fall_n::mat::Timoshenko2D;
 using fall_n::mat::Timoshenko3D;
 
-}  // namespace
+} // namespace
 
 static_assert(fall_n::FiniteElement<Beam<Timoshenko3D, 3, beam::SmallRotation>>);
 static_assert(fall_n::FiniteElement<Beam<Timoshenko3D, 3, beam::Corotational>>);

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -55,10 +58,8 @@ struct SiteIndicators {
 /// \param th     thresholds of the gate
 /// \return true when the kind is enrichable and the step, damage and strain reach their
 ///         thresholds
-[[nodiscard]] constexpr bool
-can_enrich(const SiteIndicators& probe,
-                           const EnrichmentOptions& th =
-                               EnrichmentOptions{}) noexcept
+[[nodiscard]] constexpr bool can_enrich(const SiteIndicators& probe,
+                                        const EnrichmentOptions& th = EnrichmentOptions{}) noexcept
 {
     if (!is_enrichable(probe.kind)) {
         return false;
@@ -79,12 +80,12 @@ can_enrich(const SiteIndicators& probe,
 ///
 /// The labels of to_string(Activation) are an output schema.
 enum class Activation {
-    activated,    ///< every test passed; label "activated"
-    unsupported,  ///< the kind is not enrichable; label "rejected_unsupported_site_kind"
-    early_step,   ///< macro_step < first_step; label "rejected_below_macro_step_gate"
-    low_damage,   ///< damage < min_damage; label "rejected_below_damage_threshold"
-    low_strain,   ///< principal_strain < min_strain; label
-                  ///< "rejected_below_principal_strain_threshold"
+    activated,   ///< every test passed; label "activated"
+    unsupported, ///< the kind is not enrichable; label "rejected_unsupported_site_kind"
+    early_step,  ///< macro_step < first_step; label "rejected_below_macro_step_gate"
+    low_damage,  ///< damage < min_damage; label "rejected_below_damage_threshold"
+    low_strain,  ///< principal_strain < min_strain; label
+                 ///< "rejected_below_principal_strain_threshold"
 };
 
 /// Outcome of the activation gate of a site, with the first failing test.
@@ -97,8 +98,7 @@ enum class Activation {
 /// \return Activation::activated, or the reason of the rejection
 [[nodiscard]] constexpr Activation
 check_activation(const SiteIndicators& probe,
-                               const EnrichmentOptions& th =
-                                   EnrichmentOptions{}) noexcept
+                 const EnrichmentOptions& th = EnrichmentOptions{}) noexcept
 {
     if (!is_enrichable(probe.kind)) {
         return Activation::unsupported;
@@ -119,22 +119,21 @@ check_activation(const SiteIndicators& probe,
 ///
 /// \param r  outcome of the gate
 /// \return the label listed at each enumerator, or "unknown" for a value outside the enum
-[[nodiscard]] constexpr std::string_view
-to_string(Activation r) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Activation r) noexcept
 {
     switch (r) {
-        case Activation::activated:
-            return "activated";
-        case Activation::unsupported:
-            return "rejected_unsupported_site_kind";
-        case Activation::early_step:
-            return "rejected_below_macro_step_gate";
-        case Activation::low_damage:
-            return "rejected_below_damage_threshold";
-        case Activation::low_strain:
-            return "rejected_below_principal_strain_threshold";
+    case Activation::activated:
+        return "activated";
+    case Activation::unsupported:
+        return "rejected_unsupported_site_kind";
+    case Activation::early_step:
+        return "rejected_below_macro_step_gate";
+    case Activation::low_damage:
+        return "rejected_below_damage_threshold";
+    case Activation::low_strain:
+        return "rejected_below_principal_strain_threshold";
     }
     return "unknown";
 }
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

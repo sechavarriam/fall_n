@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the timing utilities: timers, PETSc log stages and the timers built into the analysis
 // classes.
 //
@@ -25,15 +28,16 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
-static constexpr double E_modulus  = 1000.0;
+static constexpr double E_modulus = 1000.0;
 static constexpr double nu_poisson = 0.0;
 static constexpr double rho_density = 1.0;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -45,23 +49,24 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
 // Direct LU for the linear solves.
-static void use_direct_solver() {
+static void use_direct_solver()
+{
     PetscOptionsSetValue(nullptr, "-ksp_type", "preonly");
-    PetscOptionsSetValue(nullptr, "-pc_type",  "lu");
+    PetscOptionsSetValue(nullptr, "-pc_type", "lu");
 }
-
 
 // =============================================================================
 //  ScopedTimer accumulates wall-clock time
 // =============================================================================
 
-TEST_CASE("scoped timer accumulates wall-clock time") {
+TEST_CASE("scoped timer accumulates wall-clock time")
+{
     fall_n::util::TimingRecord rec;
 
     {
@@ -72,7 +77,7 @@ TEST_CASE("scoped timer accumulates wall-clock time") {
 
     CHECK(rec.call_count == 1);
     CHECK(rec.elapsed_s > 0.005);
-    CHECK(rec.elapsed_s < 1.0);   // sanity bound
+    CHECK(rec.elapsed_s < 1.0); // sanity bound
 
     // Accumulate a second measurement
     {
@@ -85,12 +90,12 @@ TEST_CASE("scoped timer accumulates wall-clock time") {
     CHECK(rec.average_s() > 0.005);
 }
 
-
 // =============================================================================
 //  StopWatch manual start/stop
 // =============================================================================
 
-TEST_CASE("stopwatch start, stop and reset") {
+TEST_CASE("stopwatch start, stop and reset")
+{
     fall_n::util::Stopwatch sw;
     CHECK(!sw.is_running());
     CHECK(sw.num_calls() == 0);
@@ -111,12 +116,12 @@ TEST_CASE("stopwatch start, stop and reset") {
     CHECK(sw.num_calls() == 0);
 }
 
-
 // =============================================================================
 //  AnalysisTimer phase tracking
 // =============================================================================
 
-TEST_CASE("analysis timer tracks named phases") {
+TEST_CASE("analysis timer tracks named phases")
+{
     fall_n::util::Timer timer;
 
     timer.start("setup");
@@ -154,12 +159,12 @@ TEST_CASE("analysis timer tracks named phases") {
     CHECK(timer.elapsed("setup") == 0.0);
 }
 
-
 // =============================================================================
 //  ElementTimer statistics
 // =============================================================================
 
-TEST_CASE("element timer statistics") {
+TEST_CASE("element timer statistics")
+{
     constexpr std::size_t N = 10;
     fall_n::util::ElementTimer et(N);
 
@@ -170,7 +175,8 @@ TEST_CASE("element timer statistics") {
         // Variable workload — element 9 is a bit slower
         volatile double sum = 0.0;
         std::size_t iters = 100'000 * (e + 1);
-        for (std::size_t i = 0; i < iters; ++i) sum += 0.001;
+        for (std::size_t i = 0; i < iters; ++i)
+            sum += 0.001;
         (void)sum;
         et.stop(e);
     }
@@ -192,12 +198,12 @@ TEST_CASE("element timer statistics") {
     CHECK(et.total() == 0.0);
 }
 
-
 // =============================================================================
 //  PETSc log stage helpers
 // =============================================================================
 
-TEST_CASE("PETSc log stages register once and push and pop") {
+TEST_CASE("PETSc log stages register once and push and pop")
+{
     const auto& stages = fall_n::util::register_analysis_stages();
 
     // Re-calling should return the same handles (idempotent via static flag).
@@ -220,12 +226,12 @@ TEST_CASE("PETSc log stages register once and push and pop") {
     CHECK(true);
 }
 
-
 // =============================================================================
 //  LinearAnalysis timer integration
 // =============================================================================
 
-TEST_CASE("linear analysis records its timer phases") {
+TEST_CASE("linear analysis records its timer phases")
+{
     use_direct_solver();
 
     fall_n::Domain<dim> D;
@@ -257,12 +263,12 @@ TEST_CASE("linear analysis records its timer phases") {
     CHECK(timer.num_calls("solve") == 1);
 }
 
-
 // =============================================================================
 //  NonlinearAnalysis timer integration
 // =============================================================================
 
-TEST_CASE("nonlinear analysis records its timer phases") {
+TEST_CASE("nonlinear analysis records its timer phases")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -290,12 +296,12 @@ TEST_CASE("nonlinear analysis records its timer phases") {
     CHECK(timer.num_calls("solve") == 1);
 }
 
-
 // =============================================================================
 //  DynamicAnalysis timer integration
 // =============================================================================
 
-TEST_CASE("dynamic analysis records its timer phases") {
+TEST_CASE("dynamic analysis records its timer phases")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -320,7 +326,7 @@ TEST_CASE("dynamic analysis records its timer phases") {
     double omega_est = (M_PI / 2.0) * std::sqrt(E_modulus / rho_density);
     double T_est = 2.0 * M_PI / omega_est;
     double dt = T_est / 20.0;
-    double t_final = 0.25 * T_est;  // Just a few steps
+    double t_final = 0.25 * T_est; // Just a few steps
 
     bool ok = dyn.solve({.end = t_final, .dt = dt});
     CHECK(ok);

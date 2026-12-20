@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that extracted material states injected into fresh materials reproduce the original response.
 
 #include "tests/support/library.hh"
@@ -16,26 +19,26 @@
 
 #include "doctest.h"
 
-
 // ── Helper: double comparison with tolerance ─────────────────────────
 
-static bool approx_eq(double a, double b, double tol = 1e-12) {
+static bool approx_eq(double a, double b, double tol = 1e-12)
+{
     return std::abs(a - b) < tol * (1.0 + std::abs(a) + std::abs(b));
 }
 
-
 // Cycle a steel through several reversals, extract its state, inject it into a
 // fresh steel with the same parameters and compare both responses.
-TEST_CASE("Menegotto-Pinto steel state round trip") {
-    fall_n::mat::MenegottoPinto steel{{.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0,
-                                       .cR1 = 18.5, .cR2 = 0.15}};
+TEST_CASE("Menegotto-Pinto steel state round trip")
+{
+    fall_n::mat::MenegottoPinto steel{
+        {.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0, .cR1 = 18.5, .cR2 = 0.15}};
 
     // Cycle through several reversals
-    const double ey = 420.0 / 200000.0;  // yield strain
+    const double ey = 420.0 / 200000.0; // yield strain
     std::vector<double> strain_history = {
-        0.0, 0.5*ey, 1.0*ey, 2.0*ey, 5.0*ey,    // tension loading
-        3.0*ey, 0.0, -2.0*ey, -5.0*ey,            // reversal into compression
-        -3.0*ey, 0.0, 3.0*ey, 8.0*ey              // reversal back to tension
+        0.0,       0.5 * ey, 1.0 * ey,  2.0 * ey,  5.0 * ey, // tension loading
+        3.0 * ey,  0.0,      -2.0 * ey, -5.0 * ey,           // reversal into compression
+        -3.0 * ey, 0.0,      3.0 * ey,  8.0 * ey             // reversal back to tension
     };
 
     for (double eps : strain_history) {
@@ -50,12 +53,12 @@ TEST_CASE("Menegotto-Pinto steel state round trip") {
     CHECK(state.yielded);
     CHECK(state.eps_p_max > 0.0);
 
-    fall_n::mat::MenegottoPinto steel2{{.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0,
-                                        .cR1 = 18.5, .cR2 = 0.15}};
+    fall_n::mat::MenegottoPinto steel2{
+        {.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0, .cR1 = 18.5, .cR2 = 0.15}};
     steel2.set_state(state);
 
     // Stress and tangent agree at several test strains.
-    std::vector<double> test_strains = {0.0, 2.0*ey, -3.0*ey, 10.0*ey, -8.0*ey};
+    std::vector<double> test_strains = {0.0, 2.0 * ey, -3.0 * ey, 10.0 * ey, -8.0 * ey};
     for (double eps : test_strains) {
         INFO("strain = " << eps);
         fall_n::mat::Strain<1> s;
@@ -66,13 +69,13 @@ TEST_CASE("Menegotto-Pinto steel state round trip") {
         auto C2 = steel2.tangent(s);
 
         CHECK(approx_eq(sig1.components(), sig2.components()));
-        CHECK(approx_eq(C1(0,0), C2(0,0)));
+        CHECK(approx_eq(C1(0, 0), C2(0, 0)));
     }
 }
 
-
-TEST_CASE("Ko-Bathe 3D concrete state round trip") {
-    fall_n::mat::KoBathe3D concrete(30.0);  // f'c = 30 MPa
+TEST_CASE("Ko-Bathe 3D concrete state round trip")
+{
+    fall_n::mat::KoBathe3D concrete(30.0); // f'c = 30 MPa
 
     // Progressive uniaxial compression builds up internal state.
     Eigen::Matrix<double, 6, 1> v = Eigen::Matrix<double, 6, 1>::Zero();
@@ -106,13 +109,13 @@ TEST_CASE("Ko-Bathe 3D concrete state round trip") {
     }
 }
 
-
-TEST_CASE("type-erased state injection through Material") {
+TEST_CASE("type-erased state injection through Material")
+{
     // Cycle a raw steel to build state.
     fall_n::mat::MenegottoPinto raw_steel{{.E = 200000.0, .fy = 420.0, .b = 0.01}};
 
     const double ey = 420.0 / 200000.0;
-    std::vector<double> strains = {0.0, 3.0*ey, -2.0*ey, 5.0*ey};
+    std::vector<double> strains = {0.0, 3.0 * ey, -2.0 * ey, 5.0 * ey};
     for (double eps : strains) {
         fall_n::mat::Strain<1> s;
         s.set_components(eps);
@@ -122,10 +125,9 @@ TEST_CASE("type-erased state injection through Material") {
 
     // A type-erased Material<UniaxialMaterial> built from a fresh steel.
     fall_n::Material<fall_n::mat::Uniaxial> mat{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{
-                .E = 200000.0, .fy = 420.0, .b = 0.01}},
-        fall_n::mat::InelasticUpdate{}
-    };
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
+            {.E = 200000.0, .fy = 420.0, .b = 0.01}},
+        fall_n::mat::InelasticUpdate{}};
 
     CHECK(mat.can_set_state());
 
@@ -136,13 +138,13 @@ TEST_CASE("type-erased state injection through Material") {
     fall_n::mat::Strain<1> test_s;
     test_s.set_components(5.0 * ey);
     auto sig_orig = raw_steel.stress(test_s);
-    auto sig_mat  = mat.stress(test_s);
+    auto sig_mat = mat.stress(test_s);
 
     CHECK(approx_eq(sig_orig.components(), sig_mat.components()));
 }
 
-
-TEST_CASE("materials satisfy ExternallyStateInjectable") {
+TEST_CASE("materials satisfy ExternallyStateInjectable")
+{
     static_assert(fall_n::mat::InjectableLaw<fall_n::mat::MenegottoPinto>,
                   "MenegottoPintoSteel must be ExternallyStateInjectable");
     static_assert(fall_n::mat::InjectableLaw<fall_n::mat::KoBathe3D>,

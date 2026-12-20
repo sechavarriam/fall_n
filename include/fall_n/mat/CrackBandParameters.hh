@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -62,4 +65,4 @@ struct CrackBandParameters {
     [[nodiscard]] bool operator==(const CrackBandParameters&) const = default;
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // End-to-end test of a 3D patch with J2 plasticity: Newton solve, step records, commit/revert and RAII.
 //
 // The mesh is read from tests/validation_cube.msh in the source tree.
@@ -17,12 +20,12 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
-static constexpr double E_mod   = 200.0;
-static constexpr double nu      = 0.3;
+static constexpr double E_mod = 200.0;
+static constexpr double nu = 0.3;
 static constexpr double sigma_y = 0.250;
-static constexpr double H_hard  = 10.0;
+static constexpr double H_hard = 10.0;
 
 static const std::string mesh_file =
 #ifdef FALL_N_SOURCE_DIR
@@ -37,13 +40,14 @@ static constexpr double A_face = L_cube * L_cube;
 // ── Load-displacement record ─────────────────────────────────────────────────
 
 struct LoadPoint {
-    int    step;
+    int step;
     double lambda;
     double max_uz;
 };
 
 template <typename ModelType>
-static double max_z_displacement(const ModelType& M) {
+static double max_z_displacement(const ModelType& M)
+{
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(M.displacement(), &n);
@@ -56,7 +60,8 @@ static double max_z_displacement(const ModelType& M) {
 }
 
 template <typename ModelType>
-static void apply_z_traction(ModelType& M, double total_force) {
+static void apply_z_traction(ModelType& M, double total_force)
+{
     double tz = total_force / A_face;
     auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
@@ -74,7 +79,8 @@ struct CurveRun {
 };
 
 // Elastic reference: 20 load steps up to a total load of 1.
-static CurveRun run_elastic_reference() {
+static CurveRun run_elastic_reference()
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -104,7 +110,8 @@ static CurveRun run_elastic_reference() {
 }
 
 // J2 plasticity: 20 load steps with up to 4 bisection levels, same load.
-static CurveRun run_j2_incremental() {
+static CurveRun run_j2_incremental()
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -133,12 +140,14 @@ static CurveRun run_j2_incremental() {
     return run;
 }
 
-static const CurveRun& elastic_run() {
+static const CurveRun& elastic_run()
+{
     static const CurveRun run = run_elastic_reference();
     return run;
 }
 
-static const CurveRun& plastic_run() {
+static const CurveRun& plastic_run()
+{
     static const CurveRun run = run_j2_incremental();
     return run;
 }
@@ -147,7 +156,8 @@ static const CurveRun& plastic_run() {
 //  Elastic reference, linear load-displacement
 // =============================================================================
 
-TEST_CASE("elastic reference response is linear") {
+TEST_CASE("elastic reference response is linear")
+{
     const auto& elastic = elastic_run();
     const auto& elastic_curve = elastic.curve;
 
@@ -159,7 +169,7 @@ TEST_CASE("elastic reference response is linear") {
     // Linearity: u/λ stays constant
     if (elastic_curve.size() >= 2) {
         double ratio_first = elastic_curve[0].max_uz / elastic_curve[0].lambda;
-        double ratio_last  = elastic_curve.back().max_uz / elastic_curve.back().lambda;
+        double ratio_last = elastic_curve.back().max_uz / elastic_curve.back().lambda;
         double rel_diff = std::abs(ratio_last - ratio_first) / ratio_first;
         CHECK(rel_diff < 0.01);
     }
@@ -169,7 +179,8 @@ TEST_CASE("elastic reference response is linear") {
 //  J₂ plasticity, incremental solve with per-step recording
 // =============================================================================
 
-TEST_CASE("J2 plasticity incremental solve softens the response") {
+TEST_CASE("J2 plasticity incremental solve softens the response")
+{
     const auto& plastic = plastic_run();
     const double elastic_final_uz = elastic_run().final_uz;
 
@@ -190,7 +201,8 @@ TEST_CASE("J2 plasticity incremental solve softens the response") {
 //  Yield onset from the load-displacement curves
 // =============================================================================
 
-TEST_CASE("yield onset in the load-displacement curves") {
+TEST_CASE("yield onset in the load-displacement curves")
+{
     // The plastic curve agrees with the elastic one at first and then deviates
     // (softer slope after yield).
     const auto& elastic_curve = elastic_run().curve;
@@ -198,7 +210,8 @@ TEST_CASE("yield onset in the load-displacement curves") {
 
     CHECK((!elastic_curve.empty() && !plastic_curve.empty()));
 
-    if (elastic_curve.empty() || plastic_curve.empty()) return;
+    if (elastic_curve.empty() || plastic_curve.empty())
+        return;
 
     // Step 1 (low load, pre-yield): plastic displacement within 10 % of elastic
     double e1 = elastic_curve[0].max_uz;
@@ -218,7 +231,8 @@ TEST_CASE("yield onset in the load-displacement curves") {
 //  Load-displacement table
 // =============================================================================
 
-TEST_CASE("load-displacement table") {
+TEST_CASE("load-displacement table")
+{
     const auto& elastic_curve = elastic_run().curve;
     const auto& plastic_curve = plastic_run().curve;
 
@@ -232,19 +246,16 @@ TEST_CASE("load-displacement table") {
         int step = static_cast<int>(i + 1);
 
         if (i < elastic_curve.size()) {
-            lam  = elastic_curve[i].lambda;
+            lam = elastic_curve[i].lambda;
             e_uz = elastic_curve[i].max_uz;
         }
         if (i < plastic_curve.size()) {
-            lam  = plastic_curve[i].lambda;
+            lam = plastic_curve[i].lambda;
             p_uz = plastic_curve[i].max_uz;
         }
 
-        table << "  " << std::setw(4) << step
-              << "  " << std::setw(9) << lam
-              << "  " << std::setw(13) << e_uz
-              << "  " << std::setw(13) << p_uz
-              << "\n";
+        table << "  " << std::setw(4) << step << "  " << std::setw(9) << lam << "  "
+              << std::setw(13) << e_uz << "  " << std::setw(13) << p_uz << "\n";
     }
 
     // The table is built; it is shown only if this check fails.
@@ -256,7 +267,8 @@ TEST_CASE("load-displacement table") {
 //  InternalFieldSnapshot, accumulated plastic strain
 // =============================================================================
 
-TEST_CASE("internal field snapshot exposes the plastic strain") {
+TEST_CASE("internal field snapshot exposes the plastic strain")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -281,8 +293,8 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 
     if (!elements.empty()) {
         auto& elem = elements[0];
-        auto& mp   = elem.material_point(0);
-        auto  snap = mp.snapshot();
+        auto& mp = elem.material_point(0);
+        auto snap = mp.snapshot();
 
         CHECK(snap.has_eps_bar_p());
 
@@ -296,7 +308,8 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
         if (snap.has_plastic_strain()) {
             auto eps_p = *snap.plastic_strain;
             double norm = 0.0;
-            for (auto v : eps_p) norm += v * v;
+            for (auto v : eps_p)
+                norm += v * v;
             norm = std::sqrt(norm);
             CHECK(norm > 0.0);
         }
@@ -307,7 +320,8 @@ TEST_CASE("internal field snapshot exposes the plastic strain") {
 //  Explicit revert at solver level
 // =============================================================================
 
-TEST_CASE("explicit revert after commit preserves the committed state") {
+TEST_CASE("explicit revert after commit preserves the committed state")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -333,9 +347,8 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 
     // ── Internal state before revert ──
     auto& elem0 = M.elements()[0];
-    auto  snap_before = elem0.material_point(0).snapshot();
-    double eps_p_before = snap_before.has_eps_bar_p()
-                        ? *snap_before.eps_bar_p : 0.0;
+    auto snap_before = elem0.material_point(0).snapshot();
+    double eps_p_before = snap_before.has_eps_bar_p() ? *snap_before.eps_bar_p : 0.0;
 
     // ── Explicit revert of every element ──
     M.revert();
@@ -343,8 +356,7 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
     // Revert restores the committed state, which the solver has already
     // committed, so nothing changes (idempotent).
     auto snap_after = elem0.material_point(0).snapshot();
-    double eps_p_after = snap_after.has_eps_bar_p()
-                       ? *snap_after.eps_bar_p : 0.0;
+    double eps_p_after = snap_after.has_eps_bar_p() ? *snap_after.eps_bar_p : 0.0;
 
     INFO("eps_p_before = " << eps_p_before << ", eps_p_after = " << eps_p_after);
     CHECK(std::abs(eps_p_after - eps_p_before) < 1e-12);
@@ -354,7 +366,8 @@ TEST_CASE("explicit revert after commit preserves the committed state") {
 //  Loading accumulates plastic strain
 // =============================================================================
 
-TEST_CASE("loading leaves accumulated plastic strain") {
+TEST_CASE("loading leaves accumulated plastic strain")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -377,9 +390,8 @@ TEST_CASE("loading leaves accumulated plastic strain") {
     // The model is not unloaded. Material state lives in the elements and is
     // committed after solve_incremental, so the internal snapshot shows the
     // plastic strain that would remain as residual deformation.
-    auto  snap = M.elements()[0].material_point(0).snapshot();
-    double eps_bar_p = snap.has_eps_bar_p()
-                     ? *snap.eps_bar_p : 0.0;
+    auto snap = M.elements()[0].material_point(0).snapshot();
+    double eps_bar_p = snap.has_eps_bar_p() ? *snap.eps_bar_p : 0.0;
     INFO("eps_bar_p = " << eps_bar_p);
     CHECK(eps_bar_p > 0.0);
 }
@@ -388,7 +400,8 @@ TEST_CASE("loading leaves accumulated plastic strain") {
 //  RAII (OwnedSNES, OwnedVec, OwnedMat)
 // =============================================================================
 
-TEST_CASE("PETSc RAII wrappers are destroyed without abort") {
+TEST_CASE("PETSc RAII wrappers are destroyed without abort")
+{
     using Policy = fall_n::mat::Solid3D;
 
     // All PETSc objects are created and destroyed within this scope.

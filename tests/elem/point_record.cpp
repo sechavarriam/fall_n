@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that a GaussFieldRecord owns the plastic strain that its snapshot views, whatever way
 // the record was copied or moved.
 
@@ -29,9 +32,9 @@ fall_n::elem::PointRecord make_record(double first)
 
 bool views_own_storage(const fall_n::elem::PointRecord& record)
 {
-    return record.fields.plastic_strain.has_value()
-        && record.fields.plastic_strain->data() == record.plastic_strain.data()
-        && record.fields.plastic_strain->size() == record.plastic_strain.size();
+    return record.fields.plastic_strain.has_value() &&
+           record.fields.plastic_strain->data() == record.plastic_strain.data() &&
+           record.fields.plastic_strain->size() == record.plastic_strain.size();
 }
 
 } // namespace
@@ -77,7 +80,8 @@ TEST_CASE("a moved record keeps the view and a vector of records moves them")
     CHECK(std::is_nothrow_move_constructible_v<fall_n::elem::PointRecord>);
 
     std::vector<fall_n::elem::PointRecord> records;
-    for (int i = 0; i < 20; ++i) records.push_back(make_record(i));
+    for (int i = 0; i < 20; ++i)
+        records.push_back(make_record(i));
     const auto copies = records;
     for (int i = 0; i < 20; ++i) {
         CHECK(views_own_storage(records[i]));

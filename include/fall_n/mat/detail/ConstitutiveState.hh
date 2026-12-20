@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,7 +25,7 @@ namespace fall_n::mat::detail {
 /// \tparam StateStoragePolicy  storage template modeling fall_n::mat::StrainStorage
 /// \tparam StateVariableTypes  one or more stored types, as in MaterialState
 template <template <typename> class StateStoragePolicy, typename... StateVariableTypes>
-requires (sizeof...(StateVariableTypes) >= 1)
+    requires(sizeof...(StateVariableTypes) >= 1)
 class ConstitutiveState {
     /// The adapter, MaterialState<StateStoragePolicy, StateVariableTypes...>.
     using adapter_type = MaterialState<StateStoragePolicy, StateVariableTypes...>;
@@ -37,24 +40,22 @@ private:
 
 public:
     /// Value the policy reports as current.
-    [[nodiscard]] constexpr const value_type& current() const noexcept {
+    [[nodiscard]] constexpr const value_type& current() const noexcept
+    {
         return storage_.current();
     }
 
     /// Address of current(). The policy decides whether it can be null.
-    [[nodiscard]] constexpr const value_type* current_value_p() const noexcept {
+    [[nodiscard]] constexpr const value_type* current_value_p() const noexcept
+    {
         return storage_.current_value_p();
     }
 
     /// Stores a copy of s through the policy.
-    constexpr void push(const value_type& s) {
-        storage_.push(s);
-    }
+    constexpr void push(const value_type& s) { storage_.push(s); }
 
     /// Stores s by move through the policy.
-    constexpr void push(value_type&& s) {
-        storage_.push(std::move(s));
-    }
+    constexpr void push(value_type&& s) { storage_.push(std::move(s)); }
 
     /// True when the policy holds no value. Present for history policies.
     [[nodiscard]] constexpr bool empty() const noexcept
@@ -127,14 +128,13 @@ public:
     }
 
     /// The wrapped adapter.
-    [[nodiscard]] constexpr const adapter_type& storage_adapter() const noexcept {
+    [[nodiscard]] constexpr const adapter_type& storage_adapter() const noexcept
+    {
         return storage_;
     }
 
     /// The wrapped adapter, mutable.
-    [[nodiscard]] constexpr adapter_type& storage_adapter() noexcept {
-        return storage_;
-    }
+    [[nodiscard]] constexpr adapter_type& storage_adapter() noexcept { return storage_; }
 
     /// Default-constructed adapter.
     constexpr ConstitutiveState() = default;
@@ -151,14 +151,10 @@ public:
     constexpr ConstitutiveState& operator=(ConstitutiveState&&) noexcept = default;
 
     /// Adapter built from s.
-    explicit constexpr ConstitutiveState(const value_type& s)
-        : storage_{s}
-    {}
+    explicit constexpr ConstitutiveState(const value_type& s) : storage_{s} {}
 
     /// Adapter built from s, moved in.
-    explicit constexpr ConstitutiveState(value_type&& s)
-        : storage_{std::move(s)}
-    {}
+    explicit constexpr ConstitutiveState(value_type&& s) : storage_{std::move(s)} {}
 };
 
 /// ConstitutiveState that keeps the last value (fall_n::mat::LastStrain).
@@ -173,4 +169,4 @@ using HistoryStorage = ConstitutiveState<fall_n::mat::HistoryState, S>;
 template <typename S>
 using TrialStorage = ConstitutiveState<fall_n::mat::TrialStrain, S>;
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail

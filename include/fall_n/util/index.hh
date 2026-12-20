@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -17,8 +20,6 @@
 
 namespace fall_n::util {
 
-
-
 /// Flat offset of a multi-index on a grid with extents `N...`, first index fastest.
 ///
 /// The numbering is column-major, the inverse of `unflatten`:
@@ -33,21 +34,20 @@ namespace fall_n::util {
 /// \pre 0 ≤ iₖ < Nₖ for every k. Assumed, not checked.
 template <std::size_t... N>
 static inline constexpr std::size_t flatten(auto... ijk)
-requires(sizeof...(N) == sizeof...(ijk))
+    requires(sizeof...(N) == sizeof...(ijk))
 {
-  constexpr std::size_t dim = sizeof...(N);
+    constexpr std::size_t dim = sizeof...(N);
 
-  const std::array<std::size_t, dim> array_limits{N...};
-  const std::array<std::size_t, dim> md_index{static_cast<std::size_t>(ijk)...};
+    const std::array<std::size_t, dim> array_limits{N...};
+    const std::array<std::size_t, dim> md_index{static_cast<std::size_t>(ijk)...};
 
-  std::size_t n = md_index[dim - 1];
-  for (std::size_t k = dim - 1; k-- > 0;) {
-    n = n * array_limits[k] + md_index[k];
-  }
+    std::size_t n = md_index[dim - 1];
+    for (std::size_t k = dim - 1; k-- > 0;) {
+        n = n * array_limits[k] + md_index[k];
+    }
 
-  return n;
+    return n;
 }
-
 
 /// Multi-index of a flat offset on a grid with extents `N...`, first index fastest.
 ///
@@ -65,38 +65,35 @@ requires(sizeof...(N) == sizeof...(ijk))
 /// \pre ∏N fits in an `int`, because the product is accumulated with
 ///      `std::multiplies<int>`. Assumed, not checked.
 template <std::size_t... N> //<Nx, Ny, Nz ,...>
-static inline constexpr std::array<std::size_t, sizeof...(N)>
-unflatten(const std::size_t index) {
-  
-  using IndexTuple = std::array<std::size_t, sizeof...(N)>;
+static inline constexpr std::array<std::size_t, sizeof...(N)> unflatten(const std::size_t index)
+{
 
-  constexpr std::size_t dim = sizeof...(N);
+    using IndexTuple = std::array<std::size_t, sizeof...(N)>;
 
-  IndexTuple array_limits{N...};
-  IndexTuple md_index; // to return.
+    constexpr std::size_t dim = sizeof...(N);
 
-  std::size_t num_positions =
-      std::ranges::fold_left(array_limits, 1, std::multiplies<int>());
+    IndexTuple array_limits{N...};
+    IndexTuple md_index; // to return.
 
-  if (index >= num_positions) {
-    util::error("util::unflatten", "index out of range; returning zero array.");
-    return IndexTuple{0};
-  }
+    std::size_t num_positions = std::ranges::fold_left(array_limits, 1, std::multiplies<int>());
 
-  // Exact integer division, because the product of the extents is a multiple of each.
-  std::integral auto divisor = num_positions/int(array_limits.back());
-  std::integral auto I = index;
+    if (index >= num_positions) {
+        util::error("util::unflatten", "index out of range; returning zero array.");
+        return IndexTuple{0};
+    }
 
-  for (auto n = dim - 1; n > 0; --n) {
-    md_index[n] =
-        I / divisor; // Integer division.
-    I %= divisor;
-    divisor /= array_limits[n - 1];
-  }
-  md_index[0] = I;
+    // Exact integer division, because the product of the extents is a multiple of each.
+    std::integral auto divisor = num_positions / int(array_limits.back());
+    std::integral auto I = index;
 
-  return md_index;
+    for (auto n = dim - 1; n > 0; --n) {
+        md_index[n] = I / divisor; // Integer division.
+        I %= divisor;
+        divisor /= array_limits[n - 1];
+    }
+    md_index[0] = I;
+
+    return md_index;
 };
-
 
 }

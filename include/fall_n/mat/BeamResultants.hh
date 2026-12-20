@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -27,7 +30,7 @@ namespace fall_n::mat {
 ///
 /// \tparam N  number of resultant components.
 template <std::size_t N>
-    requires (N > 0)
+    requires(N > 0)
 class BeamResultants {
 
 public:
@@ -44,27 +47,28 @@ private:
 public:
     /// Resultant i in section order.
     /// \pre i < N (not checked).
-    constexpr double  operator[](std::size_t i) const { return components_[i]; }
+    constexpr double operator[](std::size_t i) const { return components_[i]; }
     /// Resultant i in section order, writable.
     /// \pre i < N (not checked).
-    constexpr double& operator[](std::size_t i)       { return components_[i]; }
+    constexpr double& operator[](std::size_t i) { return components_[i]; }
 
     /// Read-only view of the N resultants, for lvalues only.
-    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const& { return components_; }
     /// Deleted: a view of a temporary would dangle.
-    Eigen::Ref<const vector_type> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const&& = delete;
 
     /// Pointer to the N contiguous resultants, for lvalues only.
-    const double* data() const &  { return components_.data(); }
+    const double* data() const& { return components_.data(); }
     /// Deleted: a pointer into a temporary would dangle.
-    const double* data() const && = delete;
+    const double* data() const&& = delete;
 
     /// Overwrites the N resultants with an Eigen column vector in section order; section laws
     /// write their output through it.
     /// \param v  resultants in section order.
     /// \pre v has N rows and one column (checked by Eigen).
     template <typename Derived>
-    constexpr void set_components(const Eigen::MatrixBase<Derived>& v) {
+    constexpr void set_components(const Eigen::MatrixBase<Derived>& v)
+    {
         components_ = v;
     }
 
@@ -72,23 +76,55 @@ public:
     ///
     /// The named accessors exist only for the values of N their requires-clauses admit. The
     /// Euler–Bernoulli section (N = 2) has this accessor only; its moment is component 1.
-    constexpr double axial_force()   const requires (N >= 2) { return components_[0]; }
+    constexpr double axial_force() const
+        requires(N >= 2)
+    {
+        return components_[0];
+    }
 
     /// Bending moment M_y about the local y axis, component 1 of the 3D section [F·L].
-    constexpr double moment_y()      const requires (N == 6) { return components_[1]; }
+    constexpr double moment_y() const
+        requires(N == 6)
+    {
+        return components_[1];
+    }
     /// Bending moment M_z about the local z axis, component 2 of the 3D section [F·L].
-    constexpr double moment_z()      const requires (N == 6) { return components_[2]; }
+    constexpr double moment_z() const
+        requires(N == 6)
+    {
+        return components_[2];
+    }
     /// Shear force V_y in the local y direction, component 3 of the 3D section [F].
-    constexpr double shear_force_y() const requires (N == 6) { return components_[3]; }
+    constexpr double shear_force_y() const
+        requires(N == 6)
+    {
+        return components_[3];
+    }
     /// Shear force V_z in the local z direction, component 4 of the 3D section [F].
-    constexpr double shear_force_z() const requires (N == 6) { return components_[4]; }
+    constexpr double shear_force_z() const
+        requires(N == 6)
+    {
+        return components_[4];
+    }
     /// Torque T about the reference axis, component 5 of the 3D section [F·L].
-    constexpr double torque()        const requires (N == 6) { return components_[5]; }
+    constexpr double torque() const
+        requires(N == 6)
+    {
+        return components_[5];
+    }
 
     /// Bending moment M of the 2D Timoshenko section, component 1 [F·L].
-    constexpr double moment()        const requires (N == 3) { return components_[1]; }
+    constexpr double moment() const
+        requires(N == 3)
+    {
+        return components_[1];
+    }
     /// Shear force V of the 2D Timoshenko section, component 2 [F].
-    constexpr double shear_force()   const requires (N == 3) { return components_[2]; }
+    constexpr double shear_force() const
+        requires(N == 3)
+    {
+        return components_[2];
+    }
 
     /// Zero resultants.
     constexpr BeamResultants() = default;
@@ -107,9 +143,10 @@ public:
     /// Builds the resultants from their N components in section order.
     /// \param s  one value per component, each convertible to double.
     template <typename... S>
-        requires (sizeof...(S) == N && (std::convertible_to<S, double> && ...))
-    constexpr BeamResultants(S... s) : components_{ static_cast<double>(s)... } {}
+        requires(sizeof...(S) == N && (std::convertible_to<S, double> && ...))
+    constexpr BeamResultants(S... s) : components_{static_cast<double>(s)...}
+    {
+    }
 };
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

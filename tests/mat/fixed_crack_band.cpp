@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for FixedCrackBandConcrete3D: compression envelope, crack onset, fixed crack
 // normals, shear degradation, crack closure and rotation back to global axes.
 
@@ -12,12 +15,8 @@
 
 namespace {
 
-fall_n::mat::Strain<6> make_strain(double exx,
-                      double eyy,
-                      double ezz,
-                      double gyz = 0.0,
-                      double gxz = 0.0,
-                      double gxy = 0.0)
+fall_n::mat::Strain<6> make_strain(
+    double exx, double eyy, double ezz, double gyz = 0.0, double gxz = 0.0, double gxy = 0.0)
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
@@ -36,10 +35,10 @@ fall_n::mat::FixedCrackBand3D make_concrete()
 
 static_assert(fall_n::mat::Law<fall_n::mat::FixedCrackBand3D>);
 static_assert(fall_n::mat::InelasticLaw<fall_n::mat::FixedCrackBand3D>);
-static_assert(
-    fall_n::mat::DrivenLaw<fall_n::mat::FixedCrackBand3D>);
+static_assert(fall_n::mat::DrivenLaw<fall_n::mat::FixedCrackBand3D>);
 
-TEST_CASE("pure compression reaches the peak without cracking") {
+TEST_CASE("pure compression reaches the peak without cracking")
+{
     const auto concrete = make_concrete();
     auto alpha = fall_n::mat::FixedCrackBandState{};
 
@@ -54,7 +53,8 @@ TEST_CASE("pure compression reaches the peak without cracking") {
     CHECK(alpha.num_cracks == 0);
 }
 
-TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
+TEST_CASE("tension cracks, degrades shear, closes and stores a second normal")
+{
     // The steps share the committed state, so they run in sequence.
     const auto concrete = make_concrete();
     auto alpha = fall_n::mat::FixedCrackBandState{};
@@ -105,25 +105,25 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal") {
     }
 }
 
-TEST_CASE("rotated tension follows the principal direction") {
+TEST_CASE("rotated tension follows the principal direction")
+{
     const auto concrete = make_concrete();
     auto rotated_state = fall_n::mat::FixedCrackBandState{};
     const double e = 1.0e-3;
     const auto rotated = make_strain(0.5 * e, 0.5 * e, 0.0, 0.0, 0.0, e);
     const auto stress = concrete.stress(rotated, rotated_state);
     concrete.commit(rotated_state, rotated);
-    const Eigen::Vector3d n =
-        Eigen::Vector3d{1.0, 1.0, 0.0}.normalized();
+    const Eigen::Vector3d n = Eigen::Vector3d{1.0, 1.0, 0.0}.normalized();
 
     CHECK(rotated_state.num_cracks == 1);
     // the fixed crack normal follows the principal tensile strain direction
-    CHECK(std::abs(rotated_state.crack_normals[0].normalized().dot(n)) >
-          0.95);
+    CHECK(std::abs(rotated_state.crack_normals[0].normalized().dot(n)) > 0.95);
     // the response is transformed back to global shear
     CHECK(std::abs(stress[5]) > 1.0e-2);
 }
 
-TEST_CASE("exported crack k carries the opening along its own normal") {
+TEST_CASE("exported crack k carries the opening along its own normal")
+{
     const auto concrete = make_concrete();
     const double eps_cr = concrete.cracking_strain();
     auto alpha = fall_n::mat::FixedCrackBandState{};
@@ -142,7 +142,8 @@ TEST_CASE("exported crack k carries the opening along its own normal") {
     CHECK(*out.cracks[1].max_strain / eps_cr == doctest::Approx(2.0));
 }
 
-TEST_CASE("a second crack in an unstrained direction starts from the tensile strength") {
+TEST_CASE("a second crack in an unstrained direction starts from the tensile strength")
+{
     // Crack 1 opens across x. A biaxial strain with shear then stretches y without starting a
     // crack, because its principal direction is at 45 degrees from the first normal. The
     // second crack opens across z, which has had no strain before: it must soften from f_t
@@ -175,7 +176,8 @@ TEST_CASE("a second crack in an unstrained direction starts from the tensile str
     CHECK(y_after == doctest::Approx(y_before).epsilon(1.0e-10));
 }
 
-TEST_CASE("the history of the uncracked axes turns like a normal strain") {
+TEST_CASE("the history of the uncracked axes turns like a normal strain")
+{
     // Crack across x, then y stretched to 20 ε_cr under shear. A second crack at 45 degrees
     // between y and z starts from half of that strain, as ε(θ) = ε_y cos²θ + ε_z sin²θ gives,
     // and so does the direction at right angles to it.

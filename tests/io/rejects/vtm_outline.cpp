@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The beam profile of io::vtk::FrameExporter must model io::vtk::Outline; a profile without
 // point(i) is rejected.
 
@@ -18,6 +21,6 @@ struct CountOnly {
     [[nodiscard]] std::size_t num_points() const { return 4; }
 };
 
-}  // namespace
+} // namespace
 
 static_assert(sizeof(fall_n::io::vtk::FrameExporter<BeamModel, CountOnly>) > 0);

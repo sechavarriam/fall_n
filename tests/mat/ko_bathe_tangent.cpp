@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tangent of the plane-stress Ko–Bathe law against central differences of its stress, over a grid
 // of compression, tension before cracking and unloading, in the consistent and in the
 // central-difference tangent modes.
@@ -30,16 +33,18 @@ constexpr double consistent_tol = 1.0e-7;
 constexpr double central_fd_tol = 1.0e-6;
 
 [[nodiscard]] Eigen::Matrix3d
-numerical_tangent(fall_n::mat::KoBathePlaneStress model,
-                          const Eigen::Vector3d& eps0,
-                          double h)
+numerical_tangent(fall_n::mat::KoBathePlaneStress model, const Eigen::Vector3d& eps0, double h)
 {
     Eigen::Matrix3d J = Eigen::Matrix3d::Zero();
     for (int j = 0; j < 3; ++j) {
-        Eigen::Vector3d ep = eps0; ep(j) += h;
-        Eigen::Vector3d em = eps0; em(j) -= h;
-        fall_n::mat::Strain<3> sp; sp.set_components(ep);
-        fall_n::mat::Strain<3> sm; sm.set_components(em);
+        Eigen::Vector3d ep = eps0;
+        ep(j) += h;
+        Eigen::Vector3d em = eps0;
+        em(j) -= h;
+        fall_n::mat::Strain<3> sp;
+        sp.set_components(ep);
+        fall_n::mat::Strain<3> sm;
+        sm.set_components(em);
         // Use copies of the model so committed state is not advanced.
         auto plus = fall_n::mat::KoBathePlaneStress{model}.stress(sp);
         auto minus = fall_n::mat::KoBathePlaneStress{model}.stress(sm);
@@ -52,9 +57,7 @@ numerical_tangent(fall_n::mat::KoBathePlaneStress model,
     return J;
 }
 
-[[nodiscard]] double
-relative_frobenius_error(const Eigen::Matrix3d& A,
-                         const Eigen::Matrix3d& B)
+[[nodiscard]] double relative_frobenius_error(const Eigen::Matrix3d& A, const Eigen::Matrix3d& B)
 {
     const double num = (A - B).norm();
     const double den = std::max(B.norm(), 1.0e-12);
@@ -86,9 +89,10 @@ std::vector<GridPoint> grid()
     return points;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("the consistent tangent is the derivative of the stress over the grid") {
+TEST_CASE("the consistent tangent is the derivative of the stress over the grid")
+{
     double worst = 0.0;
     int flowing = 0;
     for (const GridPoint& p : grid()) {
@@ -99,19 +103,21 @@ TEST_CASE("the consistent tangent is the derivative of the stress over the grid"
         const double error = relative_frobenius_error(C, C_fd);
         worst = std::max(worst, error);
         INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative error "
-             << error);
+                     << error);
         CHECK(error <= consistent_tol);
 
         fall_n::mat::KoBathePlaneStress committed{p.fc};
         committed.commit(plane_strain(p.eps));
-        if (committed.state().solid.eps_bar_p() > 0.0) ++flowing;
+        if (committed.state().solid.eps_bar_p() > 0.0)
+            ++flowing;
     }
-    MESSAGE("consistent tangent: largest relative error " << worst << " over "
-            << grid().size() << " points, " << flowing << " of them flowing");
+    MESSAGE("consistent tangent: largest relative error "
+            << worst << " over " << grid().size() << " points, " << flowing << " of them flowing");
     CHECK(flowing > 0);
 }
 
-TEST_CASE("the central-difference tangent is the condensed symmetric 3D derivative") {
+TEST_CASE("the central-difference tangent is the condensed symmetric 3D derivative")
+{
     // The mode differences the 3D stress, takes the symmetric part of the 3D tangent and
     // condenses the normal component: D_pp - D_pz D_zp / D_zz. While the point flows the 3D
     // derivative is not symmetric, so this is not the symmetric part of the plane-stress
@@ -137,33 +143,34 @@ TEST_CASE("the central-difference tangent is the condensed symmetric 3D derivati
         Eigen::Matrix3d reference;
         for (int i = 0; i < 3; ++i) {
             for (int j = 0; j < 3; ++j) {
-                reference(i, j) = S(in_plane[i], in_plane[j])
-                                - S(in_plane[i], 2) * S(2, in_plane[j]) / S(2, 2);
+                reference(i, j) =
+                    S(in_plane[i], in_plane[j]) - S(in_plane[i], 2) * S(2, in_plane[j]) / S(2, 2);
             }
         }
 
         const double error = relative_frobenius_error(C, reference);
         worst = std::max(worst, error);
         INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative error "
-             << error);
+                     << error);
         CHECK(error <= central_fd_tol);
     }
     MESSAGE("central-difference tangent: largest relative error " << worst);
 }
 
-TEST_CASE("the secant tangent is symmetric and positive definite") {
+TEST_CASE("the secant tangent is symmetric and positive definite")
+{
     // It leaves out the plastic return and the descent of a crack, which the derivative has.
     const fall_n::mat::KoBathePlaneStress model{30.0};
     for (const double strain : {3.0e-4, 5.0e-5, -3.0e-4, -2.0e-3, -4.0e-3}) {
-        const Eigen::Matrix3d C =
-            model.tangent(plane_strain({strain, 0.3 * strain, 0.2 * strain}));
+        const Eigen::Matrix3d C = model.tangent(plane_strain({strain, 0.3 * strain, 0.2 * strain}));
         INFO("strain " << strain);
         CHECK((C - C.transpose()).norm() <= 1.0e-10 * C.norm());
         CHECK(Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d>(C).eigenvalues().minCoeff() > 0.0);
     }
 }
 
-TEST_CASE("tangent is the secant slope on unloading and reloading below the peak") {
+TEST_CASE("tangent is the secant slope on unloading and reloading below the peak")
+{
     // Biaxial compression to 1.5e-3 in 15 committed steps takes sigma_xx
     // past f'c and records the octahedral maxima that fix Ks, Gs and
     // sigma_id. A committed unloading step to half that strain leaves every
@@ -186,8 +193,8 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
     fall_n::mat::KoBathePlaneStress model{fc};
     double sigma_xx_peak = 0.0;
     for (int i = 1; i <= n_load; ++i) {
-        const fall_n::mat::Strain<3> s = strain_at(
-            peak * static_cast<double>(i) / static_cast<double>(n_load));
+        const fall_n::mat::Strain<3> s =
+            strain_at(peak * static_cast<double>(i) / static_cast<double>(n_load));
         sigma_xx_peak = model.stress(s)[0];
         model.commit(s);
     }
@@ -199,8 +206,7 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
     for (const double fraction : {0.5, 0.8}) {
         const Eigen::Vector3d eps = fraction * peak * direction;
         const Eigen::Matrix3d C = model.tangent(strain_at(fraction * peak));
-        const Eigen::Matrix3d C_fd =
-            numerical_tangent(model, eps, 1.0e-8);
+        const Eigen::Matrix3d C_fd = numerical_tangent(model, eps, 1.0e-8);
         const double err = relative_frobenius_error(C, C_fd);
         INFO("strain " << fraction << " of the peak, relative error " << err);
         CHECK(err < 1.0e-6);

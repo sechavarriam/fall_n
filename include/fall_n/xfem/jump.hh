@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -27,25 +30,25 @@ struct Jump {
     Eigen::Vector3d slip = Eigen::Vector3d::Zero();
 };
 
-}  // namespace fall_n::xfem
+} // namespace fall_n::xfem
 
 namespace fall_n::xfem::detail {
 
 /// n/|n| for a crack normal n of any non-zero length.
 ///
 /// \throws fall_n::Error of kind input when |n| ≤ 10⁻¹⁴
-[[nodiscard]] inline Eigen::Vector3d unit_normal(
-    const Eigen::Vector3d& crack_normal)
+[[nodiscard]] inline Eigen::Vector3d unit_normal(const Eigen::Vector3d& crack_normal)
 {
     const double n_norm = crack_normal.norm();
     if (n_norm <= 1.0e-14) {
-        throw Error{ErrorKind::input,
+        throw Error{
+            ErrorKind::input,
             "fall_n::xfem::detail::unit_normal: Crack kinematics requires a non-zero normal."};
     }
     return crack_normal / n_norm;
 }
 
-}  // namespace fall_n::xfem::detail
+} // namespace fall_n::xfem::detail
 
 namespace fall_n::xfem {
 
@@ -54,9 +57,8 @@ namespace fall_n::xfem {
 /// \param crack_normal  normal direction, of any non-zero length
 /// \param jump          ⟦u⟧ [L]
 /// \throws fall_n::Error of kind input when |crack_normal| ≤ 10⁻¹⁴
-[[nodiscard]] inline Jump split_jump(
-    const Eigen::Vector3d& crack_normal,
-    const Eigen::Vector3d& jump)
+[[nodiscard]] inline Jump split_jump(const Eigen::Vector3d& crack_normal,
+                                     const Eigen::Vector3d& jump)
 {
     Jump out{};
     out.normal = detail::unit_normal(crack_normal);
@@ -75,15 +77,13 @@ namespace fall_n::xfem {
 /// \param normal_opening      δ_n [L]
 /// \param tangential_jump     δ_t, the slip vector [L]
 /// \param mode_mixity_weight  β [-], ≥ 0 (not checked here, the cohesive law checks it)
-[[nodiscard]] inline double effective_separation(
-    double normal_opening,
-    const Eigen::Vector3d& tangential_jump,
-    double mode_mixity_weight)
+[[nodiscard]] inline double effective_separation(double normal_opening,
+                                                 const Eigen::Vector3d& tangential_jump,
+                                                 double mode_mixity_weight)
 {
     const double opening = std::max(normal_opening, 0.0);
     const double slip = tangential_jump.norm();
-    return std::sqrt(opening * opening +
-                     mode_mixity_weight * mode_mixity_weight * slip * slip);
+    return std::sqrt(opening * opening + mode_mixity_weight * mode_mixity_weight * slip * slip);
 }
 
 /// Crack opening w = ⟨ε_cr⟩ h of a crack band of width h, in millimetres
@@ -96,12 +96,10 @@ namespace fall_n::xfem {
 /// \param equivalent_crack_strain    ε_cr, crack strain of the band [-]
 /// \param characteristic_length_mm   h, band width [mm]
 /// \return w [mm]
-[[nodiscard]] inline double band_opening(
-    double equivalent_crack_strain,
-    double characteristic_length_mm) noexcept
+[[nodiscard]] inline double band_opening(double equivalent_crack_strain,
+                                         double characteristic_length_mm) noexcept
 {
-    return std::max(equivalent_crack_strain, 0.0) *
-           std::max(characteristic_length_mm, 0.0);
+    return std::max(equivalent_crack_strain, 0.0) * std::max(characteristic_length_mm, 0.0);
 }
 
 } // namespace fall_n::xfem

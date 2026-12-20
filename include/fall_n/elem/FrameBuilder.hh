@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -46,11 +49,10 @@ namespace fall_n::elem {
 ///                      default; it must be the one that FrameElement takes
 /// \tparam ShellMatPol  constitutive space of the shell materials, mat::Shell3D by default; it
 ///                      must be the one that ShellElement takes
-template <
-    typename FrameElement   = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
-    typename ShellElement   = MITC4<mat::Shell3D>,
-    typename FrameMatPol  = mat::Timoshenko3D,
-    typename ShellMatPol  = mat::Shell3D>
+template <typename FrameElement = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
+          typename ShellElement = MITC4<mat::Shell3D>,
+          typename FrameMatPol = mat::Timoshenko3D,
+          typename ShellMatPol = mat::Shell3D>
 class FrameBuilder {
 public:
     /// Material registered for a frame group.
@@ -59,7 +61,7 @@ public:
     using shell_material_type = Material<ShellMatPol>;
     /// Container that build_elements returns, a std::vector of StructuralElement, the
     /// container_type of FrameModel.
-    using container_type      = std::vector<StructuralElement>;
+    using container_type = std::vector<StructuralElement>;
 
     /// Registers the frame material of a physical group; a second call for the same group
     /// replaces it.
@@ -67,9 +69,7 @@ public:
     /// \param group  name of the physical group, as the cells carry it
     /// \param mat    the material, copied
     /// \return this builder, for chaining
-    FrameBuilder& set_frame_material(
-        std::string_view group,
-        const frame_material_type& mat)
+    FrameBuilder& set_frame_material(std::string_view group, const frame_material_type& mat)
     {
         frame_materials_.insert_or_assign(std::string(group), mat);
         return *this;
@@ -81,9 +81,7 @@ public:
     /// \param group  name of the physical group, as the cells carry it
     /// \param mat    the material, copied
     /// \return this builder, for chaining
-    FrameBuilder& set_shell_material(
-        std::string_view group,
-        const shell_material_type& mat)
+    FrameBuilder& set_shell_material(std::string_view group, const shell_material_type& mat)
     {
         shell_materials_.insert_or_assign(std::string(group), mat);
         return *this;
@@ -103,9 +101,9 @@ public:
     /// \return the elements, in cell order
     /// \throws fall_n::Error of kind input when the group of a cell has no material in either map;
     ///         a cell without a group has the empty name, which is normally not registered
-    container_type build_elements(
-        Domain<3>& domain,
-        std::vector<const mesh::Cell<3>*>* shell_geometries = nullptr) const
+    container_type
+    build_elements(Domain<3>& domain,
+                   std::vector<const mesh::Cell<3>*>* shell_geometries = nullptr) const
     {
         container_type elements;
         elements.reserve(domain.num_cells());
@@ -113,22 +111,17 @@ public:
         for (auto& geom : domain.cells()) {
             const auto& group = geom.group();
 
-            if (auto it = frame_materials_.find(group);
-                it != frame_materials_.end())
-            {
+            if (auto it = frame_materials_.find(group); it != frame_materials_.end()) {
                 elements.emplace_back(FrameElement{&geom, it->second});
-            }
-            else if (auto jt = shell_materials_.find(group);
-                     jt != shell_materials_.end())
-            {
+            } else if (auto jt = shell_materials_.find(group); jt != shell_materials_.end()) {
                 elements.emplace_back(ShellElement{&geom, jt->second});
                 if (shell_geometries)
                     shell_geometries->push_back(&geom);
-            }
-            else {
+            } else {
                 throw Error{ErrorKind::input,
-                    "fall_n::elem::FrameBuilder: no material registered for "
-                    "physical group '" + group + "'."};
+                            "fall_n::elem::FrameBuilder: no material registered for "
+                            "physical group '" +
+                                group + "'."};
             }
         }
 
@@ -143,4 +136,4 @@ private:
     std::map<std::string, shell_material_type, std::less<>> shell_materials_;
 };
 
-}  // namespace fall_n::elem
+} // namespace fall_n::elem

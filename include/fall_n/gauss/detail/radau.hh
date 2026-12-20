@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -15,11 +18,11 @@ namespace fall_n::gauss {
 ///
 /// A one-point rule of this library is the midpoint rule and has neither end point.
 enum class Endpoint {
-    left,  ///< The rule has the node ξ = −1, its first point.
-    right  ///< The rule has the node ξ = +1, its last point.
+    left, ///< The rule has the node ξ = −1, its first point.
+    right ///< The rule has the node ξ = +1, its last point.
 };
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss
 
 namespace fall_n::gauss::detail {
 
@@ -33,8 +36,10 @@ namespace fall_n::gauss::detail {
 /// \tparam n  number of points. n > 0 is a constraint and n ≤ 10 a static_assert, so both
 ///            are checked at compile time.
 /// \return the n nodes, ascending, with −1 first when n ≥ 2
-template<std::size_t n> requires (n > 0)
-static consteval std::array<double, n> radau_left_points() {
+template <std::size_t n>
+    requires(n > 0)
+static consteval std::array<double, n> radau_left_points()
+{
     // The classical one-point Radau rule sits at the end point and is exact to degree 0.
     // For n = 1 the table returns the midpoint rule instead (exact to degree 1).
     if constexpr (n == 1) {
@@ -54,32 +59,30 @@ static consteval std::array<double, n> radau_left_points() {
     } else if constexpr (n == 6) {
         return std::array<double, n>{-1.00000000000000000000000, -0.80292982840234714775300,
                                      -0.39092854670727218902923, 0.12405037950522771198997,
-                                     0.60397316425278365492842, 0.92038028589706251531839};
+                                     0.60397316425278365492842,  0.92038028589706251531839};
     } else if constexpr (n == 7) {
         return std::array<double, n>{-1.00000000000000000000000, -0.85389134263948222970375,
                                      -0.53846772406010900183377, -0.11734303754310026416279,
-                                     0.32603061943769140180589, 0.70384280066303141630005,
+                                     0.32603061943769140180589,  0.70384280066303141630005,
                                      0.94136714568043021605590};
     } else if constexpr (n == 8) {
         return std::array<double, n>{-1.00000000000000000000000, -0.88747487892615570706870,
                                      -0.63951861652621527002484, -0.29475056577366072525590,
-                                     0.09430725266111076600290, 0.46842035443082106304642,
-                                     0.77064189367819153618072, 0.95504122712257500378235};
+                                     0.09430725266111076600290,  0.46842035443082106304642,
+                                     0.77064189367819153618072,  0.95504122712257500378235};
     } else if constexpr (n == 9) {
-        return std::array<double, n>{-1.00000000000000000000000, -0.91073208942006029853376,
-                                     -0.71126748591570885702956, -0.42635048571113896210263,
-                                     -0.09037336960685329806492, 0.25613567083345539513829,
-                                     0.57138304120873848328492, 0.81735278420041208799252,
-                                     0.96444016970527309637359};
+        return std::array<double, n>{
+            -1.00000000000000000000000, -0.91073208942006029853376, -0.71126748591570885702956,
+            -0.42635048571113896210263, -0.09037336960685329806492, 0.25613567083345539513829,
+            0.57138304120873848328492,  0.81735278420041208799252,  0.96444016970527309637359};
     } else if constexpr (n == 10) {
         return std::array<double, n>{-1.00000000000000000000000, -0.92748437423358107811767,
                                      -0.76384204242000259961543, -0.52564603037007922936539,
                                      -0.23623446939058804927846, 0.07605919783797813023371,
-                                     0.38066484014472436588076, 0.64776668767400943627365,
-                                     0.85122522058160791072816, 0.97117518070224690273434};
+                                     0.38066484014472436588076,  0.64776668767400943627365,
+                                     0.85122522058160791072816,  0.97117518070224690273434};
     } else {
-        static_assert(false,
-                      "Gauss-Radau nodes are implemented only for orders 1 through 10.");
+        static_assert(false, "Gauss-Radau nodes are implemented only for orders 1 through 10.");
     }
 }
 
@@ -91,8 +94,10 @@ static consteval std::array<double, n> radau_left_points() {
 /// \tparam n         number of points, 1..10, checked at compile time
 /// \tparam endpoint  end point that is a node, Endpoint::left by default
 /// \return the n nodes in ascending order
-template<std::size_t n, Endpoint endpoint = Endpoint::left> requires (n > 0)
-static consteval std::array<double, n> radau_points() {
+template <std::size_t n, Endpoint endpoint = Endpoint::left>
+    requires(n > 0)
+static consteval std::array<double, n> radau_points()
+{
     if constexpr (endpoint == Endpoint::left) {
         return radau_left_points<n>();
     } else {
@@ -105,7 +110,7 @@ static consteval std::array<double, n> radau_points() {
     }
 }
 
-}  // namespace fall_n::gauss::detail
+} // namespace fall_n::gauss::detail
 
 namespace fall_n::gauss::detail {
 
@@ -117,8 +122,10 @@ namespace fall_n::gauss::detail {
 /// \tparam n  number of points. n > 0 is a constraint and n ≤ 10 a static_assert, so both
 ///            are checked at compile time.
 /// \return the n weights, in the order of radau_left_points<n>()
-template<std::size_t n> requires (n > 0)
-static consteval std::array<double, n> radau_left_weights() {
+template <std::size_t n>
+    requires(n > 0)
+static consteval std::array<double, n> radau_left_weights()
+{
     if constexpr (n == 1) {
         return std::array<double, n>{2.000000000000000000000000};
     } else if constexpr (n == 2) {
@@ -148,11 +155,10 @@ static consteval std::array<double, n> radau_left_weights() {
                                      0.391572167452493593082500, 0.347014795634501280228676,
                                      0.249647901329864963257869, 0.114508814744257199342354};
     } else if constexpr (n == 9) {
-        return std::array<double, n>{0.024691358024691358024691, 0.147654019046315385819588,
-                                     0.247189378204593052361362, 0.316843775670437978338000,
-                                     0.348273002772966594071991, 0.337693966975929585803724,
-                                     0.286386696357231171146706, 0.200553298024551957421165,
-                                     0.090714504923282917012893};
+        return std::array<double, n>{
+            0.024691358024691358024691, 0.147654019046315385819588, 0.247189378204593052361362,
+            0.316843775670437978338000, 0.348273002772966594071991, 0.337693966975929585803724,
+            0.286386696357231171146706, 0.200553298024551957421165, 0.090714504923282917012893};
     } else if constexpr (n == 10) {
         return std::array<double, n>{0.020000000000000000000000, 0.120296670557481631517311,
                                      0.204270131879000675555789, 0.268194837841178696058554,
@@ -160,8 +166,7 @@ static consteval std::array<double, n> radau_left_weights() {
                                      0.290610164832918311146863, 0.239193431714379713376572,
                                      0.164376012736921475701682, 0.073617005486758498931051};
     } else {
-        static_assert(false,
-                      "Gauss-Radau weights are implemented only for orders 1 through 10.");
+        static_assert(false, "Gauss-Radau weights are implemented only for orders 1 through 10.");
     }
 }
 
@@ -173,8 +178,10 @@ static consteval std::array<double, n> radau_left_weights() {
 /// \tparam n         number of points, 1..10, checked at compile time
 /// \tparam endpoint  end point that is a node, Endpoint::left by default
 /// \return the n weights, in the order of radau_points<n, endpoint>()
-template<std::size_t n, Endpoint endpoint = Endpoint::left> requires (n > 0)
-static consteval std::array<double, n> radau_weights() {
+template <std::size_t n, Endpoint endpoint = Endpoint::left>
+    requires(n > 0)
+static consteval std::array<double, n> radau_weights()
+{
     if constexpr (endpoint == Endpoint::left) {
         return radau_left_weights<n>();
     } else {
@@ -187,4 +194,4 @@ static consteval std::array<double, n> radau_weights() {
     }
 }
 
-}  // namespace fall_n::gauss::detail
+} // namespace fall_n::gauss::detail

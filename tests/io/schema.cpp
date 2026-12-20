@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The output schema: every label table, VTK legend, CSV column list, option
 // prefix and schema id that the library writes, compared line by line with
 // tests/data/schema.txt.
@@ -68,7 +71,8 @@ template <class Visit>
 void for_each_table(Visit&& visit)
 {
     // analysis
-    visit.template operator()<fall_n::solve::bordered::NewtonStatus>("fall_n::BorderedMixedControlNewtonStatus");
+    visit.template operator()<fall_n::solve::bordered::NewtonStatus>(
+        "fall_n::BorderedMixedControlNewtonStatus");
     visit.template operator()<fall_n::fe2::CondensationStatus>("fall_n::CondensedTangentStatus");
     visit.template operator()<fall_n::fe2::Feedback>("fall_n::CouplingFeedbackSource");
     visit.template operator()<fall_n::fe2::Coupling>("fall_n::CouplingMode");
@@ -79,7 +83,8 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::fe2::history::Measure>("fall_n::MaterialHistoryMeasureKind");
     visit.template operator()<fall_n::fe2::history::Seeding>("fall_n::MaterialHistorySeedPolicy");
     visit.template operator()<fall_n::fe2::history::Role>("fall_n::MaterialHistorySiteRole");
-    visit.template operator()<fall_n::fe2::history::Direction>("fall_n::MaterialHistoryTransferDirection");
+    visit.template operator()<fall_n::fe2::history::Direction>(
+        "fall_n::MaterialHistoryTransferDirection");
     visit.template operator()<fall_n::solve::AdaptiveStatus>("fall_n::MixedControlArcLengthStatus");
     visit.template operator()<fall_n::io::NodalComponent>("fall_n::NodalComponent");
     visit.template operator()<fall_n::solve::LineSearch>("fall_n::NonlinearLineSearchKind");
@@ -105,7 +110,8 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::mesh::BiasEnd>("fall_n::LongitudinalBiasLocation");
     visit.template operator()<fall_n::rc::Zone>("fall_n::RCSectionZoneKind");
     visit.template operator()<fall_n::rc::BarDegree>("fall_n::RebarLineInterpolation");
-    visit.template operator()<fall_n::mat::RetentionKind>("fall_n::fracture::CrackShearTransferLawKind");
+    visit.template operator()<fall_n::mat::RetentionKind>(
+        "fall_n::fracture::CrackShearTransferLawKind");
     visit.template operator()<::fall_n::gauss::Family>("BeamAxisQuadratureFamily");
     visit.template operator()<::fall_n::mat::FiberRole>("FiberSectionMaterialRole");
     visit.template operator()<::fall_n::mat::PeakMeasure>("FractureHistoryMeasure");
@@ -123,9 +129,12 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::io::vtk::StructuralFamily>("fall_n::vtk::StructuralFamily");
 
     // xfem
-    visit.template operator()<fall_n::xfem::SurfaceMeasure>("fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind");
-    visit.template operator()<fall_n::xfem::TractionMeasure>("fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind");
-    visit.template operator()<fall_n::xfem::ContinuumOptions::SurfaceTangent>("fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode");
+    visit.template operator()<fall_n::xfem::SurfaceMeasure>(
+        "fall_n::xfem::ShiftedHeavisideCohesiveSurfaceMeasureKind");
+    visit.template operator()<fall_n::xfem::TractionMeasure>(
+        "fall_n::xfem::ShiftedHeavisideCohesiveTractionMeasureKind");
+    visit.template operator()<fall_n::xfem::ContinuumOptions::SurfaceTangent>(
+        "fall_n::xfem::ShiftedHeavisideSolidOptions::CohesiveSurfaceTangentMode");
     visit.template operator()<fall_n::xfem::PlaneSource>("fall_n::xfem::XFEMCrackPlaneSource");
 }
 
@@ -151,9 +160,7 @@ std::vector<Line> schema_lines()
 {
     std::vector<Line> out;
 
-    for_each_table([&]<class E>(std::string_view owner) {
-        add_labels<E>(out, "enum", owner);
-    });
+    for_each_table([&]<class E>(std::string_view owner) { add_labels<E>(out, "enum", owner); });
 
     add_labels<fall_n::io::vtk::StationRole>(out, "legend", "vtk.frame:station_role");
     add_labels<fall_n::io::vtk::SectionRole>(out, "legend", "vtk.frame:section_role");
@@ -164,17 +171,15 @@ std::vector<Line> schema_lines()
     add_columns(out, "csv.fiber", fall_n::io::fiber_csv_columns);
     out.push_back({"csv_column", "csv.recorder.node", "time"});
     for (std::size_t dof = 0; dof <= util::label_count<fall_n::io::NodalComponent>; ++dof) {
-        out.push_back({"csv_column", "csv.recorder.node",
-                       fall_n::io::node_recorder_column(0, dof)});
+        out.push_back(
+            {"csv_column", "csv.recorder.node", fall_n::io::node_recorder_column(0, dof)});
     }
 
     out.push_back({"option_prefix", "solve.newton_l2_gmres_asm",
-                   fall_n::make_newton_asm()
-                       .linear_tuning.prefix});
-    out.push_back({"option_prefix", "solve.predictor",
-                   std::string(fall_n::solve::predictor_options_prefix)});
-    out.push_back({"option_prefix", "fe2.local",
-                   std::string(fall_n::solve::local_options_prefix)});
+                   fall_n::make_newton_asm().linear_tuning.prefix});
+    out.push_back(
+        {"option_prefix", "solve.predictor", std::string(fall_n::solve::predictor_options_prefix)});
+    out.push_back({"option_prefix", "fe2.local", std::string(fall_n::solve::local_options_prefix)});
 
     out.push_back({"schema", "csv.curve", std::string(fall_n::io::vtk::curve_csv_schema)});
     out.push_back({"schema", "csv.fiber", std::string(fall_n::io::fiber_schema)});
@@ -245,16 +250,13 @@ void check_round_trip(std::string_view owner)
 
 TEST_CASE("every label table converts both ways without aliases")
 {
-    for_each_table([]<class E>(std::string_view owner) {
-        check_round_trip<E>(owner);
-    });
+    for_each_table([]<class E>(std::string_view owner) { check_round_trip<E>(owner); });
 
     // The single fallback for a value outside a table.
     CHECK(util::to_string(static_cast<fall_n::fe2::StopReason>(99)) == "unknown");
     CHECK(util::code_of(static_cast<fall_n::fe2::StopReason>(99)) == -1);
     // Parsers accept the labels and nothing else.
-    CHECK(fall_n::io::vtk::parse_output_level("padded") ==
-          fall_n::io::vtk::OutputLevel::padded);
+    CHECK(fall_n::io::vtk::parse_output_level("padded") == fall_n::io::vtk::OutputLevel::padded);
     CHECK_THROWS_KIND(static_cast<void>(fall_n::io::vtk::parse_output_level("publication")),
                       fall_n::ErrorKind::input);
 }
@@ -267,7 +269,8 @@ TEST_CASE("the printed schema equals tests/data/schema.txt")
 
     if (actual != expected) {
         std::ofstream(fall_n::test::out_dir("io.schema") / "output_schema.actual.txt",
-                      std::ios::binary) << actual;
+                      std::ios::binary)
+            << actual;
 
         std::istringstream a{actual};
         std::istringstream e{expected};

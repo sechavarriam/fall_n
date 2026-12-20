@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -38,8 +41,7 @@ enum class FdScheme {
 /// curvatures and the twist rate. The tolerances are read by check_tangent.
 struct FdTangentOptions {
     /// Difference formula of every column.
-    FdScheme scheme{
-        FdScheme::central};
+    FdScheme scheme{FdScheme::central};
     /// Step relative to max(1, |x|) [-].
     double h_rel{1.0e-5};
     /// Smallest step, in the units of the control ([-] or [1/L]).
@@ -91,16 +93,11 @@ struct TangentOptions {
 /// \param settings  step rule (h_rel, min_h, max_h)
 /// \return h, in the units of x
 /// \pre settings.min_h > 0, for a positive step (not checked)
-[[nodiscard]] inline double select_fd_step(
-    double value,
-    const FdTangentOptions& settings) noexcept
+[[nodiscard]] inline double select_fd_step(double value, const FdTangentOptions& settings) noexcept
 {
     const double scale = std::max(1.0, std::abs(value));
-    const double h = std::max(settings.min_h,
-                              settings.h_rel * scale);
-    return std::min(std::max(h, settings.min_h),
-                    std::max(settings.min_h,
-                             settings.max_h));
+    const double h = std::max(settings.min_h, settings.h_rel * scale);
+    return std::min(std::max(h, settings.min_h), std::max(settings.min_h, settings.max_h));
 }
 
 /// Finite-difference step of every component of a control vector: h_i = select_fd_step(x_i).
@@ -109,15 +106,12 @@ struct TangentOptions {
 /// \param settings  step rule (h_rel, min_h, max_h)
 /// \return the six steps, each in the units of its component
 /// \pre settings.min_h > 0, for positive steps (not checked)
-[[nodiscard]] inline std::array<double, 6>
-select_fd_step(
-    const Eigen::Vector<double, 6>& control,
-    const FdTangentOptions& settings) noexcept
+[[nodiscard]] inline std::array<double, 6> select_fd_step(const Eigen::Vector<double, 6>& control,
+                                                          const FdTangentOptions& settings) noexcept
 {
     std::array<double, 6> out{};
     for (int i = 0; i < 6; ++i) {
-        out[static_cast<std::size_t>(i)] =
-            select_fd_step(control[i], settings);
+        out[static_cast<std::size_t>(i)] = select_fd_step(control[i], settings);
     }
     return out;
 }
@@ -132,10 +126,9 @@ select_fd_step(
 /// \param floor  lower bound of the denominator, in the units of the entries; it keeps the gap
 ///               finite when both matrices vanish
 /// \return the gap [-], zero for A = B
-[[nodiscard]] inline double relative_gap(
-    const Eigen::Matrix<double, 6, 6>& a,
-    const Eigen::Matrix<double, 6, 6>& b,
-    double floor = 1.0e-12) noexcept
+[[nodiscard]] inline double relative_gap(const Eigen::Matrix<double, 6, 6>& a,
+                                         const Eigen::Matrix<double, 6, 6>& b,
+                                         double floor = 1.0e-12) noexcept
 {
     const double scale = std::max({a.norm(), b.norm(), floor});
     return (a - b).norm() / scale;
@@ -150,16 +143,14 @@ select_fd_step(
 /// \param column_gaps  optional output (not owned): the six column gaps [-]; ignored if null
 /// \param floor        lower bound of each denominator, in the units of the entries
 /// \return the largest column gap [-]
-[[nodiscard]] inline double max_column_gap(
-    const Eigen::Matrix<double, 6, 6>& a,
-    const Eigen::Matrix<double, 6, 6>& b,
-    std::array<double, 6>* column_gaps = nullptr,
-    double floor = 1.0e-12) noexcept
+[[nodiscard]] inline double max_column_gap(const Eigen::Matrix<double, 6, 6>& a,
+                                           const Eigen::Matrix<double, 6, 6>& b,
+                                           std::array<double, 6>* column_gaps = nullptr,
+                                           double floor = 1.0e-12) noexcept
 {
     double max_gap = 0.0;
     for (int j = 0; j < 6; ++j) {
-        const double scale =
-            std::max({a.col(j).norm(), b.col(j).norm(), floor});
+        const double scale = std::max({a.col(j).norm(), b.col(j).norm(), floor});
         const double gap = (a.col(j) - b.col(j)).norm() / scale;
         if (column_gaps != nullptr) {
             (*column_gaps)[static_cast<std::size_t>(j)] = gap;
@@ -182,31 +173,22 @@ select_fd_step(
 /// \param reference  reference tangent D_ref, in the units of D
 /// \param settings   tolerances check_rtol and column_rtol
 /// \param norm       label recorded in check.norm; it does not change the gaps
-inline void check_tangent(
-    SectionResponse& response,
-    const Eigen::Matrix<double, 6, 6>& reference,
-    const FdTangentOptions& settings,
-    Norm norm =
-        Norm::state_weighted)
+inline void check_tangent(SectionResponse& response,
+                          const Eigen::Matrix<double, 6, 6>& reference,
+                          const FdTangentOptions& settings,
+                          Norm norm = Norm::state_weighted)
 {
     response.check.status = CheckStatus::accepted;
     response.check.norm = norm;
-    response.check.rtol =
-        settings.check_rtol;
-    response.check.column_rtol =
-        settings.column_rtol;
-    response.check.relative_gap =
-        relative_gap(response.tangent, reference);
+    response.check.rtol = settings.check_rtol;
+    response.check.column_rtol = settings.column_rtol;
+    response.check.relative_gap = relative_gap(response.tangent, reference);
     response.check.max_column_gap =
-        max_column_gap(response.tangent,
-                                reference,
-                                &response.check.column_gaps);
-    if (response.check.relative_gap >
-            settings.check_rtol ||
-        response.check.max_column_gap >
-            settings.column_rtol) {
+        max_column_gap(response.tangent, reference, &response.check.column_gaps);
+    if (response.check.relative_gap > settings.check_rtol ||
+        response.check.max_column_gap > settings.column_rtol) {
         response.check.status = CheckStatus::rejected;
     }
 }
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

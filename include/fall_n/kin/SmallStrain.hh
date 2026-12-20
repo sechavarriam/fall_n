@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,9 +33,9 @@ namespace fall_n::kin {
 struct SmallStrain {
 
     /// True: B₀ does not depend on u_e and the strain is linear in u_e.
-    static constexpr bool is_linear    = true;
+    static constexpr bool is_linear = true;
     /// False: the element adds no initial-stress stiffness K_σ.
-    static constexpr bool has_geometric_stiffness  = false;
+    static constexpr bool has_geometric_stiffness = false;
     /// False: the integrand is per unit reference volume; the element does not multiply by det F.
     static constexpr bool is_spatial = false;
 
@@ -50,9 +53,8 @@ struct SmallStrain {
     /// \return      N × ndof·num_nodes matrix [1/L], N = voigt_size<dim>()
     /// \pre         ndof == dim, because the column of u_a of node I is I·dim + a (not checked)
     template <std::size_t dim>
-    static auto b_matrix(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof)
+    static auto b_matrix(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                         std::size_t ndof)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         constexpr auto N = fall_n::math::voigt_size<dim>();
@@ -66,30 +68,28 @@ struct SmallStrain {
         if constexpr (dim == 1) {
             for (I = 0; I < num_nodes; ++I)
                 B(0, static_cast<Eigen::Index>(I)) = grad(static_cast<Eigen::Index>(I), 0);
-        }
-        else if constexpr (dim == 2) {
+        } else if constexpr (dim == 2) {
             for (I = 0; I < num_nodes; ++I) {
                 const auto Ii = static_cast<Eigen::Index>(I);
                 const auto ki = static_cast<Eigen::Index>(k);
-                B(0, ki    ) = grad(Ii, 0);
+                B(0, ki) = grad(Ii, 0);
                 B(1, ki + 1) = grad(Ii, 1);
-                B(2, ki    ) = grad(Ii, 1);
+                B(2, ki) = grad(Ii, 1);
                 B(2, ki + 1) = grad(Ii, 0);
                 k += dim;
             }
-        }
-        else if constexpr (dim == 3) {
+        } else if constexpr (dim == 3) {
             for (I = 0; I < num_nodes; ++I) {
                 const auto Ii = static_cast<Eigen::Index>(I);
                 const auto ki = static_cast<Eigen::Index>(k);
-                B(0, ki    ) = grad(Ii, 0);
+                B(0, ki) = grad(Ii, 0);
                 B(1, ki + 1) = grad(Ii, 1);
                 B(2, ki + 2) = grad(Ii, 2);
                 B(3, ki + 1) = grad(Ii, 2);
                 B(3, ki + 2) = grad(Ii, 1);
-                B(4, ki    ) = grad(Ii, 2);
+                B(4, ki) = grad(Ii, 2);
                 B(4, ki + 2) = grad(Ii, 0);
-                B(5, ki    ) = grad(Ii, 1);
+                B(5, ki) = grad(Ii, 1);
                 B(5, ki + 1) = grad(Ii, 0);
                 k += dim;
             }
@@ -108,11 +108,10 @@ struct SmallStrain {
     /// \param Xi         natural coordinates ξ of the point [-]
     /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
-    static auto b_matrix(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi)
+    static auto b_matrix(fall_n::mesh::Cell<dim>* geo,
+                         std::size_t num_nodes,
+                         std::size_t ndof,
+                         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         auto grad = material_gradients<dim>(geo, num_nodes, Xi);
@@ -127,16 +126,16 @@ struct SmallStrain {
     /// \param u_e   element displacements [L], node by node, ndof · num_nodes entries (not checked)
     /// \return      the point evaluation; rotation stays I
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim>
+    evaluate(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+             std::size_t ndof,
+             const Eigen::VectorXd& u_e)
     {
         Evaluation<dim> gp;
-        gp.B            = b_matrix<dim>(grad, ndof);
+        gp.B = b_matrix<dim>(grad, ndof);
         gp.strain = gp.B * u_e;
-        gp.F            = fall_n::math::Tensor2<dim>::identity();
-        gp.detF         = 1.0;
+        gp.F = fall_n::math::Tensor2<dim>::identity();
+        gp.detF = 1.0;
         return gp;
     }
 
@@ -150,18 +149,17 @@ struct SmallStrain {
     /// \param u_e        element displacements [L], node by node (size not checked)
     /// \return           the point evaluation; rotation stays I
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim> evaluate(fall_n::mesh::Cell<dim>* geo,
+                                    std::size_t num_nodes,
+                                    std::size_t ndof,
+                                    const std::array<double, dim>& Xi,
+                                    const Eigen::VectorXd& u_e)
     {
         Evaluation<dim> gp;
-        gp.B            = b_matrix<dim>(geo, num_nodes, ndof, Xi);
+        gp.B = b_matrix<dim>(geo, num_nodes, ndof, Xi);
         gp.strain = gp.B * u_e;
-        gp.F            = fall_n::math::Tensor2<dim>::identity();
-        gp.detF         = 1.0;
+        gp.F = fall_n::math::Tensor2<dim>::identity();
+        gp.detF = 1.0;
         return gp;
     }
 };
@@ -173,23 +171,14 @@ struct FormulationTraits<SmallStrain> {
     static constexpr DescriptionKind description_kind = DescriptionKind::linearized;
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::reference;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
-    static constexpr MeasurePair conjugate_pair{
-        StrainMeasure::infinitesimal,
-        StressMeasure::cauchy,
-        ConfigurationKind::reference,
-        ConfigurationKind::current
-    };
-    static constexpr CompatibilityKind compatibility =
-        CompatibilityKind::linear_limit;
+    static constexpr MeasurePair conjugate_pair{StrainMeasure::infinitesimal, StressMeasure::cauchy,
+                                                ConfigurationKind::reference,
+                                                ConfigurationKind::current};
+    static constexpr CompatibilityKind compatibility = CompatibilityKind::linear_limit;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        kind,
-        conjugate_pair,
-        work_configuration,
-        volume_measure,
-        compatibility
-    };
+        kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };
 
 static_assert(Formulation<SmallStrain>);
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 /// \file
 /// Continuation by minimization of the incremental potential Π with PETSc TAO:
@@ -15,7 +18,7 @@
 #include <string>
 #include <utility>
 
-#include <fall_n/solve/RegularizedNewton.hh>  // Backend, ContinuationReport
+#include <fall_n/solve/RegularizedNewton.hh> // Backend, ContinuationReport
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
@@ -28,9 +31,9 @@ struct EnergyOptions {
     /// TAO type name; "bntr" (TAOBNTR, the bounded Newton trust-region method, run here without
     /// bounds) by default [PETScUsersManual2026].
     std::string method{"bntr"};
-    int    max_iter{200};          ///< TAO iteration budget of a step
-    double atol{1.0e-8};           ///< TAO gatol: stop when ‖R‖₂ ≤ atol, the gradient being R [F]
-    double rtol{1.0e-8};           ///< TAO grtol: stop when ‖R‖₂ / |Π(u) − Π(u_ref)| ≤ rtol [1/L]
+    int max_iter{200};   ///< TAO iteration budget of a step
+    double atol{1.0e-8}; ///< TAO gatol: stop when ‖R‖₂ ≤ atol, the gradient being R [F]
+    double rtol{1.0e-8}; ///< TAO grtol: stop when ‖R‖₂ / |Π(u) − Π(u_ref)| ≤ rtol [1/L]
     /// The step converges, and is committed, when ‖R‖₂ ≤ accept_atol after TAO returns [F].
     double accept_atol{1.0e-6};
 };
@@ -59,31 +62,34 @@ template <EnergyBackend Backend>
 class EnergyMinimizer {
     /// Data that the TAO callbacks read.
     struct Context {
-        Backend* backend;  ///< physics; not owned
-        Vec      u_ref;    ///< reference state of the step, from which Π is measured; not owned
+        Backend* backend; ///< physics; not owned
+        Vec u_ref;        ///< reference state of the step, from which Π is measured; not owned
     };
 
     /// TAO objective callback: f = Π(x) − Π(u_ref). An exception is kept by petsc::guard and
     /// raised again after TaoSolve.
-    static PetscErrorCode objective(Tao, Vec x, PetscReal* f, void* ctx) {
+    static PetscErrorCode objective(Tao, Vec x, PetscReal* f, void* ctx)
+    {
         return petsc::guard([&] {
             auto* c = static_cast<Context*>(ctx);
             *f = static_cast<PetscReal>(c->backend->incremental_energy(x, c->u_ref));
         });
     }
     /// TAO gradient callback: g = R(x) = ∇Π(x). Exceptions as in objective().
-    static PetscErrorCode gradient(Tao, Vec x, Vec g, void* ctx) {
+    static PetscErrorCode gradient(Tao, Vec x, Vec g, void* ctx)
+    {
         return petsc::guard([&] {
             auto* c = static_cast<Context*>(ctx);
-            c->backend->residual(x, g);          // g = R = grad Pi
+            c->backend->residual(x, g); // g = R = grad Pi
         });
     }
     /// TAO Hessian callback: H = K_T(x) = ∇²Π(x); the preconditioning matrix is the same
     /// matrix. Exceptions as in objective().
-    static PetscErrorCode hessian(Tao, Vec x, Mat H, Mat /*Hpre*/, void* ctx) {
+    static PetscErrorCode hessian(Tao, Vec x, Mat H, Mat /*Hpre*/, void* ctx)
+    {
         return petsc::guard([&] {
             auto* c = static_cast<Context*>(ctx);
-            c->backend->K_T(x, H);           // H = K = Hess Pi
+            c->backend->K_T(x, H); // H = K = Hess Pi
         });
     }
 
@@ -96,10 +102,10 @@ public:
     explicit EnergyMinimizer(Backend backend, EnergyOptions cfg = {})
         : backend_(std::move(backend)), cfg_(std::move(cfg))
     {
-        u_    = backend_.make_vector();
+        u_ = backend_.make_vector();
         uref_ = backend_.make_vector();
-        R_    = backend_.make_vector();
-        H_    = backend_.make_matrix();
+        R_ = backend_.make_vector();
+        H_ = backend_.make_matrix();
         FALL_N_PETSC_CHECK(VecSet(u_.get(), 0.0));
     }
 
@@ -115,7 +121,8 @@ public:
     /// Iterate the last advance ended at: the committed solution after a converged step,
     /// the rejected iterate after a failed one [L]. Read it before any other call that changes
     /// the solver. Owned by the solver.
-    [[nodiscard]] Vec last_iterate() const noexcept {
+    [[nodiscard]] Vec last_iterate() const noexcept
+    {
         return last_converged_ ? u_.get() : uref_.get();
     }
     /// The backend the solver drives.
@@ -142,7 +149,7 @@ public:
     /// \throws petsc::Error when a PETSc call fails
     ContinuationReport advance(double p)
     {
-        FALL_N_PETSC_CHECK(VecCopy(u_.get(), uref_.get()));  // reference state
+        FALL_N_PETSC_CHECK(VecCopy(u_.get(), uref_.get())); // reference state
 
         ContinuationReport result{};
         try {
@@ -190,17 +197,14 @@ private:
         {
             // Owned, so an exception raised again by TaoSolve destroys it.
             petsc::OwnedHandle<Tao, TaoDestroy> tao;
-            FALL_N_PETSC_CHECK(TaoCreate(
-                PetscObjectComm(reinterpret_cast<PetscObject>(u_.get())),
-                tao.ptr()));
+            FALL_N_PETSC_CHECK(
+                TaoCreate(PetscObjectComm(reinterpret_cast<PetscObject>(u_.get())), tao.ptr()));
             FALL_N_PETSC_CHECK(TaoSetType(tao.get(), cfg_.method.c_str()));
             FALL_N_PETSC_CHECK(TaoSetSolution(tao.get(), u_.get()));
             FALL_N_PETSC_CHECK(TaoSetObjective(tao.get(), objective, &ctx));
             FALL_N_PETSC_CHECK(TaoSetGradient(tao.get(), R_.get(), gradient, &ctx));
-            FALL_N_PETSC_CHECK(
-                TaoSetHessian(tao.get(), H_.get(), H_.get(), hessian, &ctx));
-            FALL_N_PETSC_CHECK(
-                TaoSetTolerances(tao.get(), cfg_.atol, cfg_.rtol, 0.0));
+            FALL_N_PETSC_CHECK(TaoSetHessian(tao.get(), H_.get(), H_.get(), hessian, &ctx));
+            FALL_N_PETSC_CHECK(TaoSetTolerances(tao.get(), cfg_.atol, cfg_.rtol, 0.0));
             FALL_N_PETSC_CHECK(TaoSetMaximumIterations(tao.get(), cfg_.max_iter));
             FALL_N_PETSC_CHECK(TaoSolve(tao.get()));
             FALL_N_PETSC_CHECK(TaoGetIterationNumber(tao.get(), &it));
@@ -217,14 +221,14 @@ private:
         return {converged, static_cast<int>(it), static_cast<double>(rn), 0.0};
     }
 
-    Backend         backend_;  ///< physics, owned
-    EnergyOptions cfg_;        ///< options
+    Backend backend_;   ///< physics, owned
+    EnergyOptions cfg_; ///< options
     /// u_ solution and TAO iterate; uref_ reference state of the step, then the rejected
     /// iterate; R_ gradient work vector.
     petsc::OwnedVec u_{}, uref_{}, R_{};
-    petsc::OwnedMat H_{};                   ///< Hessian K_T
-    double          last_energy_{0.0};      ///< see energy() [F·L]
-    bool            last_converged_{true};  // outcome of the last advance
+    petsc::OwnedMat H_{};       ///< Hessian K_T
+    double last_energy_{0.0};   ///< see energy() [F·L]
+    bool last_converged_{true}; // outcome of the last advance
 };
 
 /// Adds the incremental potential to solve::AnalysisAdapter by line quadrature of the residual.
@@ -244,12 +248,11 @@ class EnergyAdapter : public AnalysisAdapter<Analysis> {
 public:
     /// Binds the adapter to an analysis and allocates its three work vectors.
     /// \param analysis  analysis to drive; must outlive the adapter
-    explicit EnergyAdapter(Analysis& analysis)
-        : AnalysisAdapter<Analysis>(analysis)
+    explicit EnergyAdapter(Analysis& analysis) : AnalysisAdapter<Analysis>(analysis)
     {
         du_ = this->make_vector();
         us_ = this->make_vector();
-        r_  = this->make_vector();
+        r_ = this->make_vector();
     }
 
     /// Π(u) − Π(u_ref) at the applied control by the three-point rule of the class [F·L].
@@ -260,14 +263,13 @@ public:
     /// \throws petsc::Error when a PETSc call fails
     [[nodiscard]] double incremental_energy(Vec u, Vec u_ref)
     {
-        FALL_N_PETSC_CHECK(VecWAXPY(du_.get(), -1.0, u_ref, u));  // u - u_ref
-        static constexpr double half = 0.3872983346207417;        // sqrt(3/5)/2
+        FALL_N_PETSC_CHECK(VecWAXPY(du_.get(), -1.0, u_ref, u)); // u - u_ref
+        static constexpr double half = 0.3872983346207417;       // sqrt(3/5)/2
         static constexpr double xs[3] = {0.5 - half, 0.5, 0.5 + half};
         static constexpr double ws[3] = {5.0 / 18.0, 8.0 / 18.0, 5.0 / 18.0};
         double e = 0.0;
         for (int q = 0; q < 3; ++q) {
-            FALL_N_PETSC_CHECK(
-                VecWAXPY(us_.get(), xs[q], du_.get(), u_ref));  // u_ref + s du
+            FALL_N_PETSC_CHECK(VecWAXPY(us_.get(), xs[q], du_.get(), u_ref)); // u_ref + s du
             this->residual(us_.get(), r_.get());
             PetscScalar dot = 0.0;
             FALL_N_PETSC_CHECK(VecDot(r_.get(), du_.get(), &dot));
@@ -281,4 +283,4 @@ private:
     petsc::OwnedVec du_{}, us_{}, r_{};
 };
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

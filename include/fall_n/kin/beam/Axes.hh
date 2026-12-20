@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -18,8 +21,8 @@ namespace fall_n::kin::beam {
 /// \tparam Dim space dimension, 2 or 3.
 template <std::size_t Dim>
 struct Axes {
-    Eigen::Matrix<double, Dim, Dim> R;   ///< rows: local axes e_i in global components [-]
-    double length{0.0};                   ///< chord length between the two nodes [L]
+    Eigen::Matrix<double, Dim, Dim> R; ///< rows: local axes e_i in global components [-]
+    double length{0.0};                ///< chord length between the two nodes [L]
 };
 
-}  // namespace fall_n::kin::beam
+} // namespace fall_n::kin::beam

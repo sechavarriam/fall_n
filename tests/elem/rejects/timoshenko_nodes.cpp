@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // elem::TimoshenkoBeam needs at least two nodes (requires N >= 2): its N - 1 tying points of the
 // transverse shear are the integration stations.
 

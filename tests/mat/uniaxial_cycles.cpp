@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for Menegotto-Pinto steel, Kent-Park concrete and uniaxial J2 plasticity under cyclic strain protocols.
 //
 // Each cyclic test also writes its stress-strain curve as CSV to data/output/hysteretic_cycles
@@ -18,14 +21,13 @@
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-static std::vector<fall_n::mat::Strain<1>> make_uniaxial_protocol(
-    const std::vector<double>& anchors,
-    int subdivisions_per_segment)
+static std::vector<fall_n::mat::Strain<1>>
+make_uniaxial_protocol(const std::vector<double>& anchors, int subdivisions_per_segment)
 {
     std::vector<fall_n::mat::Strain<1>> protocol;
     for (std::size_t i = 1; i < anchors.size(); ++i) {
         double start = anchors[i - 1];
-        double end   = anchors[i];
+        double end = anchors[i];
         for (int j = (i == 1 ? 0 : 1); j <= subdivisions_per_segment; ++j) {
             double t = static_cast<double>(j) / static_cast<double>(subdivisions_per_segment);
             fall_n::mat::Strain<1> s;
@@ -36,8 +38,14 @@ static std::vector<fall_n::mat::Strain<1>> make_uniaxial_protocol(
     return protocol;
 }
 
-static double strain_scalar(const fall_n::mat::Strain<1>& s) { return s.components(); }
-static double stress_scalar(const fall_n::mat::Stress<1>& s) { return s.components(); }
+static double strain_scalar(const fall_n::mat::Strain<1>& s)
+{
+    return s.components();
+}
+static double stress_scalar(const fall_n::mat::Stress<1>& s)
+{
+    return s.components();
+}
 
 struct CurveSample {
     double strain;
@@ -45,9 +53,8 @@ struct CurveSample {
 };
 
 template <typename Site>
-static std::vector<CurveSample> sample_curve(
-    Site& site,
-    const std::vector<fall_n::mat::Strain<1>>& protocol)
+static std::vector<CurveSample> sample_curve(Site& site,
+                                             const std::vector<fall_n::mat::Strain<1>>& protocol)
 {
     std::vector<CurveSample> curve;
     curve.reserve(protocol.size());
@@ -60,22 +67,22 @@ static std::vector<CurveSample> sample_curve(
 }
 
 // Absolute enclosed area per half-cycle (for dissipation check)
-static double compute_loop_area(const std::vector<CurveSample>& curve) {
+static double compute_loop_area(const std::vector<CurveSample>& curve)
+{
     double area = 0.0;
     for (std::size_t i = 1; i < curve.size(); ++i) {
         // Use shoelace-style signed area
-        area += (curve[i].strain - curve[i-1].strain) *
-                (curve[i].stress + curve[i-1].stress);
+        area += (curve[i].strain - curve[i - 1].strain) * (curve[i].stress + curve[i - 1].stress);
     }
     return 0.5 * std::abs(area);
 }
 
-static std::filesystem::path output_dir() {
+static std::filesystem::path output_dir()
+{
     return fall_n::test::out_dir("mat.uniaxial_cycles");
 }
 
-static void write_csv(const std::string& filename,
-                      const std::vector<CurveSample>& curve)
+static void write_csv(const std::string& filename, const std::vector<CurveSample>& curve)
 {
     auto path = output_dir() / filename;
     std::ofstream out(path);
@@ -90,23 +97,24 @@ static void write_csv(const std::string& filename,
 //  Menegotto-Pinto steel, increasing-amplitude cyclic protocol
 // =============================================================================
 
-TEST_CASE("Menegotto-Pinto steel under increasing-amplitude cycles") {
+TEST_CASE("Menegotto-Pinto steel under increasing-amplitude cycles")
+{
     // Grade 60 rebar parameters
-    constexpr double E0 = 200000.0;  // MPa
-    constexpr double fy = 420.0;     // MPa
-    constexpr double b  = 0.01;      // hardening ratio
-    double ey = fy / E0;             // ~0.0021
+    constexpr double E0 = 200000.0; // MPa
+    constexpr double fy = 420.0;    // MPa
+    constexpr double b = 0.01;      // hardening ratio
+    double ey = fy / E0;            // ~0.0021
 
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{{
-            .E = E0, .fy = fy, .b = b}};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
+        {.E = E0, .fy = fy, .b = b}};
 
     // Increasing-amplitude protocol: ±1εy, ±2εy, ±4εy, ±8εy, ±12εy
     std::vector<double> anchors = {0.0};
     for (double amp : {1.0, 2.0, 4.0, 8.0, 12.0}) {
-        anchors.push_back( amp * ey);   // tension
-        anchors.push_back(-amp * ey);   // compression
+        anchors.push_back(amp * ey);  // tension
+        anchors.push_back(-amp * ey); // compression
     }
-    anchors.push_back(0.0);  // return to zero
+    anchors.push_back(0.0); // return to zero
 
     auto protocol = make_uniaxial_protocol(anchors, 30);
     auto curve = sample_curve(steel, protocol);
@@ -150,19 +158,20 @@ TEST_CASE("Menegotto-Pinto steel under increasing-amplitude cycles") {
 //  Menegotto-Pinto steel, constant amplitude (3 full cycles)
 // =============================================================================
 
-TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
+TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles")
+{
     constexpr double E0 = 200000.0;
     constexpr double fy = 420.0;
-    constexpr double b  = 0.01;
+    constexpr double b = 0.01;
     double ey = fy / E0;
 
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{{
-            .E = E0, .fy = fy, .b = b}};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
+        {.E = E0, .fy = fy, .b = b}};
 
-    double amp = 4.0 * ey;  // well into plastic range
+    double amp = 4.0 * ey; // well into plastic range
     std::vector<double> anchors = {0.0};
     for (int cycle = 0; cycle < 3; ++cycle) {
-        anchors.push_back( amp);
+        anchors.push_back(amp);
         anchors.push_back(-amp);
     }
     anchors.push_back(0.0);
@@ -177,11 +186,11 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
     std::vector<double> cum_energy;
     double running = 0.0;
     for (int c = 0; c < 3; ++c) {
-        int start = 1 + c * points_per_cycle;   // skip initial 0
-        int end   = std::min(start + points_per_cycle, static_cast<int>(curve.size()));
+        int start = 1 + c * points_per_cycle; // skip initial 0
+        int end = std::min(start + points_per_cycle, static_cast<int>(curve.size()));
         for (int i = start; i < end; ++i) {
-            double de = curve[i].strain - curve[i-1].strain;
-            double avg_sig = 0.5 * (curve[i].stress + curve[i-1].stress);
+            double de = curve[i].strain - curve[i - 1].strain;
+            double avg_sig = 0.5 * (curve[i].stress + curve[i - 1].stress);
             running += avg_sig * de;
         }
         cum_energy.push_back(running);
@@ -194,11 +203,11 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
     std::vector<double> cycle_work;
     for (int c = 0; c < 3; ++c) {
         int start = 1 + c * points_per_cycle;
-        int end   = std::min(start + points_per_cycle, static_cast<int>(curve.size()));
+        int end = std::min(start + points_per_cycle, static_cast<int>(curve.size()));
         double aw = 0.0;
         for (int i = start; i < end; ++i) {
-            double de = curve[i].strain - curve[i-1].strain;
-            double avg_sig = 0.5 * (curve[i].stress + curve[i-1].stress);
+            double de = curve[i].strain - curve[i - 1].strain;
+            double avg_sig = 0.5 * (curve[i].stress + curve[i - 1].stress);
             aw += std::abs(avg_sig * de);
         }
         cycle_work.push_back(aw);
@@ -217,18 +226,17 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles") {
 //  Kent-Park concrete, cyclic compression with unloading
 // =============================================================================
 
-TEST_CASE("Kent-Park concrete under cyclic compression and tension") {
-    constexpr double fpc = 30.0;  // MPa (positive convention)
-    constexpr double ft  = 3.0;   // tensile strength
+TEST_CASE("Kent-Park concrete under cyclic compression and tension")
+{
+    constexpr double fpc = 30.0; // MPa (positive convention)
+    constexpr double ft = 3.0;   // tensile strength
 
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{{
-            .fc = fpc, .ft = ft}};
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
+        {.fc = fpc, .ft = ft}};
 
     // Compression is negative strain. Protocol:
     //   0 → -0.001 → 0 → -0.003 → +0.0002 → -0.005 → 0
-    auto protocol = make_uniaxial_protocol(
-        {0.0, -0.001, 0.0, -0.003, 0.0002, -0.005, 0.0},
-        30);
+    auto protocol = make_uniaxial_protocol({0.0, -0.001, 0.0, -0.003, 0.0002, -0.005, 0.0}, 30);
 
     auto curve = sample_curve(concrete, protocol);
 
@@ -247,10 +255,10 @@ TEST_CASE("Kent-Park concrete under cyclic compression and tension") {
     bool in_first_unload = false;
     for (std::size_t i = 1; i < curve.size(); ++i) {
         // Transition from compression to increasing strain (unloading start)
-        if (curve[i].strain > curve[i-1].strain && curve[i].strain < 0.0 && curve[i].stress < 0.0)
+        if (curve[i].strain > curve[i - 1].strain && curve[i].strain < 0.0 && curve[i].stress < 0.0)
             in_first_unload = true;
         if (in_first_unload && std::abs(curve[i].strain) < 1e-5) {
-            if (std::abs(curve[i].stress) < 5.0) {  // < 5 MPa at ε=0
+            if (std::abs(curve[i].stress) < 5.0) { // < 5 MPa at ε=0
                 saw_zero_unload = true;
                 break;
             }
@@ -283,21 +291,20 @@ TEST_CASE("Kent-Park concrete under cyclic compression and tension") {
 //  Kent-Park confined concrete, larger ductility
 // =============================================================================
 
-TEST_CASE("confined Kent-Park concrete has enhanced strength and ductility") {
+TEST_CASE("confined Kent-Park concrete has enhanced strength and ductility")
+{
     // Confined parameters: ρs = 0.015, fyh = 400 MPa, h' = 300 mm, sh = 100 mm
-    constexpr double fpc    = 30.0;
-    constexpr double ft     = 3.0;
-    constexpr double rho_s  = 0.015;
-    constexpr double fyh    = 400.0;
+    constexpr double fpc = 30.0;
+    constexpr double ft = 3.0;
+    constexpr double rho_s = 0.015;
+    constexpr double fyh = 400.0;
     constexpr double h_prime = 300.0;
-    constexpr double sh     = 100.0;
+    constexpr double sh = 100.0;
 
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{{
-            .fc = fpc, .ft = ft, .rho_s = rho_s, .fy_hoop = fyh, .h_core = h_prime, .s_hoop = sh}};
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
+        {.fc = fpc, .ft = ft, .rho_s = rho_s, .fy_hoop = fyh, .h_core = h_prime, .s_hoop = sh}};
 
-    auto protocol = make_uniaxial_protocol(
-        {0.0, -0.003, 0.0, -0.008, 0.0001, -0.015, 0.0},
-        30);
+    auto protocol = make_uniaxial_protocol({0.0, -0.003, 0.0, -0.008, 0.0001, -0.015, 0.0}, 30);
 
     auto curve = sample_curve(concrete, protocol);
 
@@ -328,24 +335,22 @@ TEST_CASE("confined Kent-Park concrete has enhanced strength and ductility") {
 //  J₂ plasticity (uniaxial), symmetric cyclic loading
 // =============================================================================
 
-TEST_CASE("uniaxial J2 plasticity under symmetric cycles") {
-    constexpr double E  = 200000.0;
-    constexpr double nu = 0.0;        // uniaxial → nu irrelevant
+TEST_CASE("uniaxial J2 plasticity under symmetric cycles")
+{
+    constexpr double E = 200000.0;
+    constexpr double nu = 0.0; // uniaxial → nu irrelevant
     constexpr double sy = 250.0;
-    constexpr double H  = 5000.0;     // linear isotropic hardening
+    constexpr double H = 5000.0; // linear isotropic hardening
     double ey = sy / E;
 
-    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{{
-        .E = E,
-        .nu = nu,
-        .sigma_y = sy,
-        .H = H}};
+    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain>
+        j2{{.E = E, .nu = nu, .sigma_y = sy, .H = H}};
 
     // 3 symmetric cycles at ±3εy
     double amp = 3.0 * ey;
     std::vector<double> anchors = {0.0};
     for (int cycle = 0; cycle < 3; ++cycle) {
-        anchors.push_back( amp);
+        anchors.push_back(amp);
         anchors.push_back(-amp);
     }
     anchors.push_back(0.0);
@@ -382,18 +387,18 @@ TEST_CASE("uniaxial J2 plasticity under symmetric cycles") {
 //  Commit/revert idempotency under a cyclic protocol
 // =============================================================================
 
-TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
+TEST_CASE("uncommitted trials leave the cyclic state unchanged")
+{
     constexpr double E0 = 200000.0;
     constexpr double fy = 420.0;
-    constexpr double b  = 0.01;
+    constexpr double b = 0.01;
     double ey = fy / E0;
 
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{{
-            .E = E0, .fy = fy, .b = b}};
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
+        {.E = E0, .fy = fy, .b = b}};
 
     // One full cycle into plastic range
-    auto protocol = make_uniaxial_protocol(
-        {0.0, 3.0 * ey, -3.0 * ey, 0.0}, 20);
+    auto protocol = make_uniaxial_protocol({0.0, 3.0 * ey, -3.0 * ey, 0.0}, 20);
 
     for (const auto& eps : protocol) {
         [[maybe_unused]] auto _ = steel.stress(eps);
@@ -427,20 +432,20 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged") {
 //  Steel and concrete on the same protocol
 // =============================================================================
 
-TEST_CASE("steel and concrete respond differently to the same protocol") {
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{{
-            .E = 200000.0, .fy = 420.0, .b = 0.01}};
+TEST_CASE("steel and concrete respond differently to the same protocol")
+{
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
+        {.E = 200000.0, .fy = 420.0, .b = 0.01}};
 
     // Unconfined concrete
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{{
-            .fc = 30.0, .ft = 3.0}};
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
+        {.fc = 30.0, .ft = 3.0}};
 
     // Protocol reaching ±0.015 strain for both materials
-    auto protocol = make_uniaxial_protocol(
-        {0.0, 0.005, -0.005, 0.010, -0.010, 0.015, -0.015, 0.0},
-        25);
+    auto protocol =
+        make_uniaxial_protocol({0.0, 0.005, -0.005, 0.010, -0.010, 0.015, -0.015, 0.0}, 25);
 
-    auto steel_curve    = sample_curve(steel, protocol);
+    auto steel_curve = sample_curve(steel, protocol);
     auto concrete_curve = sample_curve(concrete, protocol);
 
     // Combined CSV
@@ -450,8 +455,7 @@ TEST_CASE("steel and concrete respond differently to the same protocol") {
         out << "strain,steel_stress,concrete_stress\n";
         out << std::scientific;
         for (std::size_t i = 0; i < steel_curve.size(); ++i) {
-            out << steel_curve[i].strain << ","
-                << steel_curve[i].stress << ","
+            out << steel_curve[i].strain << "," << steel_curve[i].stress << ","
                 << concrete_curve[i].stress << "\n";
         }
     }
@@ -473,7 +477,8 @@ TEST_CASE("steel and concrete respond differently to the same protocol") {
 //  Finite-strain kinematic policies
 // =============================================================================
 
-TEST_CASE("kinematic policy traits and the deformation gradient") {
+TEST_CASE("kinematic policy traits and the deformation gradient")
+{
     CHECK(fall_n::kin::SmallStrain::is_linear);
     CHECK(!fall_n::kin::SmallStrain::has_geometric_stiffness);
 
@@ -490,28 +495,28 @@ TEST_CASE("kinematic policy traits and the deformation gradient") {
 
     // 4-node bilinear, gradients at center of unit square [num_nodes × dim]
     Matrix<double, Dynamic, dim> dN_dX(num_nodes, dim);
+    // clang-format off: one matrix row per line
     dN_dX << -0.25, -0.25,   // node 0
               0.25, -0.25,   // node 1
               0.25,  0.25,   // node 2
              -0.25,  0.25;   // node 3
+    // clang-format on
 
     // Zero displacement → F = I  (flat vector: [u0x, u0y, u1x, u1y, ...])
     VectorXd u_e = VectorXd::Zero(num_nodes * dim);
 
-    auto F = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(
-        dN_dX, u_e);
+    auto F = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(dN_dX, u_e);
 
     double F_err = (F.matrix() - Matrix<double, dim, dim>::Identity()).norm();
     CHECK(F_err < 1.0e-14);
 
     // Small displacement → F ≈ I + grad(u)
-    u_e(2) = 0.01;  // node 1, x-displacement
-    u_e(5) = 0.02;  // node 2, y-displacement
+    u_e(2) = 0.01; // node 1, x-displacement
+    u_e(5) = 0.02; // node 2, y-displacement
 
-    auto F2 = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(
-        dN_dX, u_e);
+    auto F2 = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(dN_dX, u_e);
 
-    INFO("F(0,0) = " << F2.matrix()(0,0) << ", F(1,1) = " << F2.matrix()(1,1));
-    CHECK(std::abs(F2.matrix()(0,0) - 1.0) < 0.03);
-    CHECK(std::abs(F2.matrix()(1,1) - 1.0) < 0.03);
+    INFO("F(0,0) = " << F2.matrix()(0, 0) << ", F(1,1) = " << F2.matrix()(1, 1));
+    CHECK(std::abs(F2.matrix()(0, 0) - 1.0) < 0.03);
+    CHECK(std::abs(F2.matrix()(1, 1) - 1.0) < 0.03);
 }

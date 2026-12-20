@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests math::LagrangeBasis1D, math::LagrangeInterpolator1D, geom::LagrangeBasis and
 // geom::LagrangeInterpolator on polynomials that the bases reproduce exactly: a quadratic
 // on three nodes, and on a 3 × 3 grid f(x, y) = x² y + 2 x y² + 1, whose degree in each
@@ -14,12 +17,27 @@ namespace {
 
 constexpr std::array<double, 3> nodes{-1.0, 0.0, 1.0};
 
-constexpr double q(double x) { return x * x + 2.0 * x + 3.0; }
-constexpr double dq(double x) { return 2.0 * x + 2.0; }
+constexpr double q(double x)
+{
+    return x * x + 2.0 * x + 3.0;
+}
+constexpr double dq(double x)
+{
+    return 2.0 * x + 2.0;
+}
 
-constexpr double f(double x, double y) { return x * x * y + 2.0 * x * y * y + 1.0; }
-constexpr double f_x(double x, double y) { return 2.0 * x * y + 2.0 * y * y; }
-constexpr double f_y(double x, double y) { return x * x + 4.0 * x * y; }
+constexpr double f(double x, double y)
+{
+    return x * x * y + 2.0 * x * y * y + 1.0;
+}
+constexpr double f_x(double x, double y)
+{
+    return 2.0 * x * y + 2.0 * y * y;
+}
+constexpr double f_y(double x, double y)
+{
+    return x * x + 4.0 * x * y;
+}
 
 // nodal values on the 3 × 3 grid, in flat node order (first index fastest)
 constexpr std::array<double, 9> grid_values()
@@ -34,7 +52,7 @@ constexpr std::array<double, 9> grid_values()
 
 constexpr std::array<double, 3> line_values{q(-1.0), q(0.0), q(1.0)};
 
-}  // namespace
+} // namespace
 
 TEST_CASE("LagrangeBasis1D is a partition of unity with the Kronecker property")
 {
@@ -44,7 +62,8 @@ TEST_CASE("LagrangeBasis1D is a partition of unity with the Kronecker property")
             CHECK(L[i](nodes[j]) == doctest::Approx(i == j ? 1.0 : 0.0));
     const double x = 0.37;
     CHECK(L[0](x) + L[1](x) + L[2](x) == doctest::Approx(1.0));
-    CHECK(L.derivative(0)(x) + L.derivative(1)(x) + L.derivative(2)(x) == doctest::Approx(0.0).epsilon(1e-14));
+    CHECK(L.derivative(0)(x) + L.derivative(1)(x) + L.derivative(2)(x) ==
+          doctest::Approx(0.0).epsilon(1e-14));
 }
 
 TEST_CASE("LagrangeInterpolator1D reproduces a quadratic and its derivative")

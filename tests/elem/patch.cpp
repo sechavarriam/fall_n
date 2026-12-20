@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Patch tests: every element family reproduces a linear displacement field exactly.
 //
 // Each case builds a small mesh node by node with distorted interior nodes, prescribes the
@@ -41,15 +44,15 @@ constexpr double nodal_tol = 1.0e-10;
 constexpr double point_tol = 1.0e-9;
 
 // Elastic constants shared by all families.
-constexpr double E  = 1000.0;
+constexpr double E = 1000.0;
 constexpr double nu = 0.25;
 
 // Beam section: stocky, with different bending inertias to expose an axis mix-up.
-constexpr double G_beam     = 400.0;
-constexpr double area  = 0.09;
-constexpr double Iy    = 6.75e-4;
-constexpr double Iz    = 4.0e-4;
-constexpr double J     = 1.1e-3;
+constexpr double G_beam = 400.0;
+constexpr double area = 0.09;
+constexpr double Iy = 6.75e-4;
+constexpr double Iz = 4.0e-4;
+constexpr double J = 1.1e-3;
 constexpr double shear_factor = 5.0 / 6.0;
 
 constexpr double truss_area = 0.02;
@@ -60,12 +63,14 @@ constexpr double thickness = 0.2;
 // Largest error found by a check and where it occurred.
 struct Worst {
     double err = 0.0;
-    std::size_t item = 0;   // node or element
-    std::size_t point = 0;  // integration point
-    std::size_t comp = 0;   // component
+    std::size_t item = 0;  // node or element
+    std::size_t point = 0; // integration point
+    std::size_t comp = 0;  // component
 
-    void update(double e, std::size_t i, std::size_t p, std::size_t c) {
-        if (std::isnan(err)) return;  // keep the first NaN
+    void update(double e, std::size_t i, std::size_t p, std::size_t c)
+    {
+        if (std::isnan(err))
+            return; // keep the first NaN
         if (!(e <= err)) {
             err = e;
             item = i;
@@ -75,15 +80,17 @@ struct Worst {
     }
 };
 
-void check_worst(const Worst& w, double limit, const char* what) {
-    INFO(what << ": largest error " << w.err << " at item " << w.item << ", point "
-              << w.point << ", component " << w.comp << "; limit " << limit);
+void check_worst(const Worst& w, double limit, const char* what)
+{
+    INFO(what << ": largest error " << w.err << " at item " << w.item << ", point " << w.point
+              << ", component " << w.comp << "; limit " << limit);
     CHECK(w.err <= limit);
 }
 
 // All DOF values of one node in the converged state vector.
 template <typename ModelType>
-std::vector<double> nodal_values(const ModelType& model, std::size_t node_id) {
+std::vector<double> nodal_values(const ModelType& model, std::size_t node_id)
+{
     const auto dofs = model.domain().node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
@@ -104,28 +111,36 @@ struct LinearField {
     Vec3 operator()(const Vec3& x) const { return a + G * x; }
 };
 
-LinearField solid_field() {
+LinearField solid_field()
+{
     LinearField f;
     f.a = Vec3(1.0e-3, -0.5e-3, 0.8e-3);
+    // clang-format off: one matrix row per line
     f.G << 1.2, -0.4, 0.7,
            0.3, -0.9, 0.5,
           -0.6,  0.2, 1.1;
+    // clang-format on
     f.G *= 1.0e-3;
     return f;
 }
 
 // Engineering Voigt order {e11, e22, e33, g23, g13, g12}.
-std::array<double, 6> engineering_strain(const Eigen::Matrix3d& G) {
-    return {G(0, 0), G(1, 1), G(2, 2),
-            G(1, 2) + G(2, 1), G(0, 2) + G(2, 0), G(0, 1) + G(1, 0)};
+std::array<double, 6> engineering_strain(const Eigen::Matrix3d& G)
+{
+    return {G(0, 0), G(1, 1), G(2, 2), G(1, 2) + G(2, 1), G(0, 2) + G(2, 0), G(0, 1) + G(1, 0)};
 }
 
-std::array<double, 6> isotropic_stress(const std::array<double, 6>& e) {
+std::array<double, 6> isotropic_stress(const std::array<double, 6>& e)
+{
     const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
     const double mu = E / (2.0 * (1.0 + nu));
     const double tr = e[0] + e[1] + e[2];
-    return {lambda * tr + 2.0 * mu * e[0], lambda * tr + 2.0 * mu * e[1],
-            lambda * tr + 2.0 * mu * e[2], mu * e[3], mu * e[4], mu * e[5]};
+    return {lambda * tr + 2.0 * mu * e[0],
+            lambda * tr + 2.0 * mu * e[1],
+            lambda * tr + 2.0 * mu * e[2],
+            mu * e[3],
+            mu * e[4],
+            mu * e[5]};
 }
 
 // ── Solid meshes ────────────────────────────────────────────────────────────────
@@ -145,11 +160,13 @@ struct VertexGrid {
 
     Vec3 h() const { return L / static_cast<double>(n); }
 
-    bool interior(int i, int j, int k) const {
+    bool interior(int i, int j, int k) const
+    {
         return i > 0 && i < n && j > 0 && j < n && k > 0 && k < n;
     }
 
-    Vec3 vertex(int i, int j, int k) const {
+    Vec3 vertex(int i, int j, int k) const
+    {
         const Vec3 hh = h();
         Vec3 x(i * hh[0], j * hh[1], k * hh[2]);
         if (interior(i, j, k)) {
@@ -161,14 +178,15 @@ struct VertexGrid {
     }
 
     // Trilinear image of the point r in [0, 1]^3 of cell (ci, cj, ck).
-    Vec3 map(int ci, int cj, int ck, const Vec3& r) const {
+    Vec3 map(int ci, int cj, int ck, const Vec3& r) const
+    {
         Vec3 x = Vec3::Zero();
         for (int c = 0; c < 8; ++c) {
             const int a = c & 1;
             const int b = (c >> 1) & 1;
             const int d = (c >> 2) & 1;
-            const double w = (a ? r[0] : 1.0 - r[0]) * (b ? r[1] : 1.0 - r[1]) *
-                             (d ? r[2] : 1.0 - r[2]);
+            const double w =
+                (a ? r[0] : 1.0 - r[0]) * (b ? r[1] : 1.0 - r[1]) * (d ? r[2] : 1.0 - r[2]);
             x += w * vertex(ci + a, cj + b, ck + d);
         }
         return x;
@@ -180,7 +198,8 @@ struct VertexGrid {
 // image of its cell, so edges are straight; only the fine-grid points an element uses
 // become nodes (Hex20 has no face or body centres).
 template <typename ElementType, typename Integrator, typename RefNodes>
-MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const RefNodes& ref) {
+MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const RefNodes& ref)
+{
     constexpr std::size_t nn = ElementType::num_nodes;
     static_assert(std::tuple_size_v<RefNodes> == nn);
 
@@ -200,7 +219,7 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
                         return static_cast<int>(std::lround(0.5 * (ref[a].coord(d) + 1.0) * p));
                     };
                     cell[a] = fine(p * ci + offset(0), p * cj + offset(1), p * ck + offset(2));
-                    id_of[cell[a]] = 0;  // used
+                    id_of[cell[a]] = 0; // used
                 }
                 cells.push_back(cell);
             }
@@ -212,7 +231,8 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
         for (int j = 0; j < m; ++j) {
             for (int i = 0; i < m; ++i) {
                 const std::size_t f = fine(i, j, k);
-                if (id_of[f] < 0) continue;
+                if (id_of[f] < 0)
+                    continue;
                 id_of[f] = static_cast<long>(mesh.x.size());
                 const int ci = std::min(i / p, g.n - 1);
                 const int cj = std::min(j / p, g.n - 1);
@@ -223,8 +243,8 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
                 const Vec3 x = g.map(ci, cj, ck, r);
                 D.add_node(mesh.x.size(), x[0], x[1], x[2]);
                 mesh.x.push_back(x);
-                mesh.on_boundary.push_back(i == 0 || j == 0 || k == 0 ||
-                                           i == m - 1 || j == m - 1 || k == m - 1);
+                mesh.on_boundary.push_back(i == 0 || j == 0 || k == 0 || i == m - 1 || j == m - 1 ||
+                                           k == m - 1);
             }
         }
     }
@@ -245,10 +265,11 @@ MeshNodes build_hex_mesh(fall_n::Domain<3>& D, const VertexGrid& g, int p, const
 // diagonal (a split that is conforming across cells). Order 2 adds a node at the midpoint
 // of every edge, so every tetrahedron is affine.
 template <std::size_t Order>
-MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
-    using ElementType    = fall_n::mesh::Simplex<3, 3, Order>;
+MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g)
+{
+    using ElementType = fall_n::mesh::Simplex<3, 3, Order>;
     using Integrator = fall_n::gauss::SimplexRule<3, Order>;
-    using Index3      = std::array<int, 3>;
+    using Index3 = std::array<int, 3>;
     constexpr std::size_t nn = ElementType::num_nodes;
     constexpr auto ref = fall_n::geom::SimplexCell<3, Order>::reference_nodes;
 
@@ -303,7 +324,8 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
                         std::array<std::size_t, 2> ends{};
                         std::size_t count = 0;
                         for (std::size_t b = 0; b < 4; ++b) {
-                            if (l[b] > 0.25 && count < 2) ends[count++] = b;
+                            if (l[b] > 0.25 && count < 2)
+                                ends[count++] = b;
                         }
                         if (count == 1) {
                             conn[a] = static_cast<PetscInt>(vertex_id(v[ends[0]]));
@@ -319,7 +341,8 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
                             bool boundary = false;
                             for (std::size_t d = 0; d < 3; ++d) {
                                 const int c = v[ends[0]][d];
-                                if (c == v[ends[1]][d] && (c == 0 || c == g.n)) boundary = true;
+                                if (c == v[ends[1]][d] && (c == 0 || c == g.n))
+                                    boundary = true;
                             }
                             it = edge_node.emplace(key, mesh.x.size()).first;
                             mesh.x.push_back(mid);
@@ -345,8 +368,10 @@ MeshNodes build_tet_mesh(fall_n::Domain<3>& D, const VertexGrid& g) {
 }
 
 // Solves the solid patch on D and checks nodes and integration points.
-void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
-    using ModelType  = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
+void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh)
+{
+    using ModelType =
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
     using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::mat::ElasticMaterial3D site{E, nu};
@@ -359,7 +384,8 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
     double u_scale = 0.0;
     for (std::size_t id = 0; id < mesh.x.size(); ++id) {
         // Grid points outside every element carry no DOFs.
-        if (D.node(id).num_dofs() == 0) continue;
+        if (D.node(id).num_dofs() == 0)
+            continue;
         const Vec3 u = field(mesh.x[id]);
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
         if (mesh.on_boundary[id]) {
@@ -417,13 +443,20 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh) {
 // ── Trusses and beams ───────────────────────────────────────────────────────────
 
 // Oblique unit axis with a non-zero x component.
-Vec3 line_axis() { return Vec3(2.0, 1.0, 2.0) / 3.0; }
-Vec3 line_origin() { return Vec3(0.3, -0.2, 0.1); }
+Vec3 line_axis()
+{
+    return Vec3(2.0, 1.0, 2.0) / 3.0;
+}
+Vec3 line_origin()
+{
+    return Vec3(0.3, -0.2, 0.1);
+}
 
 // Straight chain of NN-node bars along the axis; node id = e (NN - 1) + local index.
 template <std::size_t NN>
-void run_truss_patch(const std::vector<double>& s) {
-    using ModelType  = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
+void run_truss_patch(const std::vector<double>& s)
+{
+    using ModelType = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
     using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
@@ -442,12 +475,13 @@ void run_truss_patch(const std::vector<double>& s) {
         for (std::size_t a = 0; a < NN; ++a) {
             conn[a] = static_cast<PetscInt>(e * (NN - 1) + a);
         }
-        D.template add_cell<fall_n::mesh::Lagrange<3, NN>>(
-            fall_n::gauss::Legendre<NN>{}, e, conn.data());
+        D.template add_cell<fall_n::mesh::Lagrange<3, NN>>(fall_n::gauss::Legendre<NN>{}, e,
+                                                           conn.data());
     }
     D.build();
 
-    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{E}, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{E},
+                                                fall_n::mat::ElasticUpdate{}};
     std::vector<fall_n::Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
@@ -517,19 +551,22 @@ struct BeamField {
     Vec3 K;
     double eps;
 
-    Vec3 u(double s, const Vec3& t) const {
+    Vec3 u(double s, const Vec3& t) const
+    {
         return c + omega.cross(s * t) + eps * s * t - 0.5 * s * s * t.cross(K);
     }
     Vec3 theta(double s) const { return omega + s * K; }
 };
 
-BeamField general_beam_field() {
+BeamField general_beam_field()
+{
     return BeamField{Vec3(1.0e-3, -2.0e-3, 1.5e-3), Vec3(0.8e-3, -0.5e-3, 1.2e-3),
                      Vec3(0.6e-3, -0.4e-3, 0.7e-3), 0.9e-3};
 }
 
 // Rigid motion, stretching and twist only: u is linear in s.
-BeamField twist_beam_field() {
+BeamField twist_beam_field()
+{
     return BeamField{Vec3(1.0e-3, -2.0e-3, 1.5e-3), Vec3(0.8e-3, -0.5e-3, 1.2e-3),
                      0.7e-3 * line_axis(), 0.9e-3};
 }
@@ -538,7 +575,8 @@ BeamField twist_beam_field() {
 // equally spaced within each element so that s(xi) is affine: the bending field is
 // quadratic in s and lies in the element space only for an affine map.
 template <std::size_t N, typename Integrator>
-std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<double>& s_end) {
+std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<double>& s_end)
+{
     constexpr auto ref = fall_n::geom::LagrangeCell<N>::reference_nodes;
     const Vec3 x0 = line_origin();
     const Vec3 t = line_axis();
@@ -567,17 +605,23 @@ std::vector<double> build_beam_chain(fall_n::Domain<3>& D, const std::vector<dou
 }
 
 template <typename ElementType, std::size_t N, typename Integrator>
-void run_beam_patch(const BeamField& field) {
-    using ModelType  = fall_n::Model<ElementType>;
+void run_beam_patch(const BeamField& field)
+{
+    using ModelType = fall_n::Model<ElementType>;
     using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     const Vec3 t = line_axis();
     fall_n::Domain<3> D;
-    const std::vector<double> s =
-        build_beam_chain<N, Integrator>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
+    const std::vector<double> s = build_beam_chain<N, Integrator>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
 
-    fall_n::mat::TimoshenkoMaterial3D section{{.E = E, .G = G_beam, .A = area, .Iy = Iy, .Iz = Iz,
-                                                   .J = J, .ky = shear_factor, .kz = shear_factor}};
+    fall_n::mat::TimoshenkoMaterial3D section{{.E = E,
+                                               .G = G_beam,
+                                               .A = area,
+                                               .Iy = Iy,
+                                               .Iz = Iz,
+                                               .J = J,
+                                               .ky = shear_factor,
+                                               .kz = shear_factor}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
     ModelType model{D, material};
 
@@ -616,9 +660,9 @@ void run_beam_patch(const BeamField& field) {
     check_worst(r_err, nodal_tol * r_scale, "interior rotation");
 
     // Section stiffness in the generalized-strain order below.
-    const std::array<double, 6> stiffness{E * area, E * Iy, E * Iz,
-                                          shear_factor * G_beam * area,
-                                          shear_factor * G_beam * area, G_beam * J};
+    const std::array<double, 6> stiffness{
+        E * area,  E * Iy, E * Iz, shear_factor * G_beam * area, shear_factor * G_beam * area,
+        G_beam * J};
     const double strain_scale = std::max(std::abs(field.eps), field.K.cwiseAbs().maxCoeff());
 
     Worst strain_err;
@@ -635,12 +679,11 @@ void run_beam_patch(const BeamField& field) {
             const auto force = elem.point_resultants(gp, u_loc);
             for (std::size_t c = 0; c < 6; ++c) {
                 const auto ci = static_cast<Eigen::Index>(c);
-                strain_err.update(
-                    std::abs(strain.components()[ci] - expected[c]) / strain_scale, e, gp, c);
-                force_err.update(
-                    std::abs(force.components()[ci] - stiffness[c] * expected[c]) /
-                        (stiffness[c] * strain_scale),
-                    e, gp, c);
+                strain_err.update(std::abs(strain.components()[ci] - expected[c]) / strain_scale, e,
+                                  gp, c);
+                force_err.update(std::abs(force.components()[ci] - stiffness[c] * expected[c]) /
+                                     (stiffness[c] * strain_scale),
+                                 e, gp, c);
             }
             ++n_points;
         }
@@ -660,12 +703,13 @@ struct Plate {
     Vec3 x0 = Vec3(0.2, -0.1, 0.3);
     Vec3 t1 = Vec3(2.0, 2.0, 1.0) / 3.0;
     Vec3 t2 = Vec3(-1.0, 2.0, -2.0) / 3.0;
-    Vec3 n  = Vec3(-2.0, 1.0, 2.0) / 3.0;
+    Vec3 n = Vec3(-2.0, 1.0, 2.0) / 3.0;
     double Lx = 2.0;
     double Ly = 1.5;
     int cells = 2;
 
-    Vec2 vertex(int i, int j) const {
+    Vec2 vertex(int i, int j) const
+    {
         const double hx = Lx / cells;
         const double hy = Ly / cells;
         Vec2 p(i * hx, j * hy);
@@ -677,7 +721,8 @@ struct Plate {
     }
 
     // Bilinear image of (r, s) in [0, 1]^2 of cell (ci, cj).
-    Vec2 map(int ci, int cj, double r, double s) const {
+    Vec2 map(int ci, int cj, double r, double s) const
+    {
         return (1.0 - r) * (1.0 - s) * vertex(ci, cj) + r * (1.0 - s) * vertex(ci + 1, cj) +
                (1.0 - r) * s * vertex(ci, cj + 1) + r * s * vertex(ci + 1, cj + 1);
     }
@@ -685,20 +730,22 @@ struct Plate {
     Vec3 to_global(const Vec2& p) const { return x0 + p[0] * t1 + p[1] * t2; }
 };
 
-Plate make_plate(int cells) {
+Plate make_plate(int cells)
+{
     Plate plate;
     plate.cells = cells;
     return plate;
 }
 
 struct PlateNodes {
-    std::vector<Vec2> p;  // plate coordinates
+    std::vector<Vec2> p; // plate coordinates
     std::vector<bool> on_boundary;
 };
 
 // Quadrilaterals with (P + 1)^2 nodes at the bilinear image of each cell: straight edges.
 template <std::size_t P>
-PlateNodes build_plate_mesh(fall_n::Domain<3>& D, const Plate& plate) {
+PlateNodes build_plate_mesh(fall_n::Domain<3>& D, const Plate& plate)
+{
     constexpr int q = static_cast<int>(P);
     constexpr auto ref = fall_n::geom::LagrangeCell<P + 1, P + 1>::reference_nodes;
     const int m = q * plate.cells + 1;
@@ -744,45 +791,53 @@ struct ShellField {
     Vec3 a = Vec3::Zero();
     Vec3 omega = Vec3::Zero();
     Eigen::Matrix2d g = Eigen::Matrix2d::Zero();
-    Eigen::Matrix2d k = Eigen::Matrix2d::Zero();  // symmetric
+    Eigen::Matrix2d k = Eigen::Matrix2d::Zero(); // symmetric
 };
 
-Vec3 shell_u(const ShellField& f, const Plate& pl, const Vec2& p) {
+Vec3 shell_u(const ShellField& f, const Plate& pl, const Vec2& p)
+{
     const Vec3 d = p[0] * pl.t1 + p[1] * pl.t2;
     const Vec2 gp = f.g * p;
     const double w = 0.5 * p.dot(f.k * p);
     return f.a + gp[0] * pl.t1 + gp[1] * pl.t2 + f.omega.cross(d) + w * pl.n;
 }
 
-Vec3 shell_theta(const ShellField& f, const Plate& pl, const Vec2& p) {
+Vec3 shell_theta(const ShellField& f, const Plate& pl, const Vec2& p)
+{
     const Vec2 kp = f.k * p;
     const Vec3 grad_w = kp[0] * pl.t1 + kp[1] * pl.t2;
     return f.omega + grad_w.cross(pl.n);
 }
 
-ShellField membrane_field(const Plate& pl) {
+ShellField membrane_field(const Plate& pl)
+{
     ShellField f;
     f.a = Vec3(0.6e-3, -0.4e-3, 0.9e-3);
     f.omega = 0.8e-3 * pl.t1 - 0.5e-3 * pl.t2;
+    // clang-format off: one matrix row per line
     f.g << 1.1e-3, 0.5e-3,
           -0.3e-3, -0.7e-3;
+    // clang-format on
     return f;
 }
 
-ShellField bending_field(const Plate& pl) {
+ShellField bending_field(const Plate& pl)
+{
     ShellField f;
     f.a = Vec3(0.6e-3, -0.4e-3, 0.9e-3);
     f.omega = 0.8e-3 * pl.t1 - 0.5e-3 * pl.t2;
+    // clang-format off: one matrix row per line
     f.k << 0.9e-3, 0.35e-3,
            0.35e-3, -0.6e-3;
+    // clang-format on
     return f;
 }
 
 // Generalized strains {e11, e22, g12, k11, k22, k12, g13, g23} in the element frame R
 // (rows e1, e2, e3). The rotations act as beta = theta x e3, so the curvature is minus the
 // Hessian of w when e3 = n and plus it when e3 = -n.
-std::array<double, 8> shell_strain(const ShellField& f, const Plate& pl,
-                                   const Eigen::Matrix3d& R) {
+std::array<double, 8> shell_strain(const ShellField& f, const Plate& pl, const Eigen::Matrix3d& R)
+{
     const Vec3 e1 = R.row(0).transpose();
     const Vec3 e2 = R.row(1).transpose();
     const Vec3 e3 = R.row(2).transpose();
@@ -797,23 +852,35 @@ std::array<double, 8> shell_strain(const ShellField& f, const Plate& pl,
             H += f.k(ai, bi) * t[a] * t[b].transpose();
         }
     }
-    const double s = e3.dot(pl.n);  // +1 or -1
-    return {e1.dot(G * e1), e2.dot(G * e2), e1.dot(G * e2) + e2.dot(G * e1),
-            -s * e1.dot(H * e1), -s * e2.dot(H * e2), -2.0 * s * e1.dot(H * e2),
-            0.0, 0.0};
+    const double s = e3.dot(pl.n); // +1 or -1
+    return {e1.dot(G * e1),
+            e2.dot(G * e2),
+            e1.dot(G * e2) + e2.dot(G * e1),
+            -s * e1.dot(H * e1),
+            -s * e2.dot(H * e2),
+            -2.0 * s * e1.dot(H * e2),
+            0.0,
+            0.0};
 }
 
-std::array<double, 8> shell_resultants(const std::array<double, 8>& e) {
+std::array<double, 8> shell_resultants(const std::array<double, 8>& e)
+{
     const double dm = E * thickness / (1.0 - nu * nu);
     const double db = E * thickness * thickness * thickness / (12.0 * (1.0 - nu * nu));
-    return {dm * (e[0] + nu * e[1]), dm * (nu * e[0] + e[1]), dm * 0.5 * (1.0 - nu) * e[2],
-            db * (e[3] + nu * e[4]), db * (nu * e[3] + e[4]), db * 0.5 * (1.0 - nu) * e[5],
-            0.0, 0.0};
+    return {dm * (e[0] + nu * e[1]),
+            dm * (nu * e[0] + e[1]),
+            dm * 0.5 * (1.0 - nu) * e[2],
+            db * (e[3] + nu * e[4]),
+            db * (nu * e[3] + e[4]),
+            db * 0.5 * (1.0 - nu) * e[5],
+            0.0,
+            0.0};
 }
 
 template <typename ElementType, std::size_t P>
-void run_shell_patch(const Plate& plate, const ShellField& field) {
-    using ModelType  = fall_n::Model<ElementType>;
+void run_shell_patch(const Plate& plate, const ShellField& field)
+{
+    using ModelType = fall_n::Model<ElementType>;
     using SolverT = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<3> D;
@@ -888,21 +955,24 @@ void run_shell_patch(const Plate& plate, const ShellField& field) {
     check_worst(force_err, point_tol * force_scale, "stress resultant");
 }
 
-}  // namespace
+} // namespace
 
 // =============================================================================
 //  Solids
 // =============================================================================
 
-TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh") {
+TEST_CASE("Hex8 elements reproduce a linear field on a distorted mesh")
+{
     fall_n::Domain<3> D;
     const MeshNodes mesh =
         build_hex_mesh<fall_n::mesh::Lagrange<3, 2, 2, 2>, fall_n::gauss::Legendre<2, 2, 2>>(
-            D, VertexGrid{.n = 3, .amplitude = 0.12}, 1, fall_n::geom::LagrangeCell<2, 2, 2>::reference_nodes);
+            D, VertexGrid{.n = 3, .amplitude = 0.12}, 1,
+            fall_n::geom::LagrangeCell<2, 2, 2>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
 
-TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
+TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh")
+{
     fall_n::Domain<3> D;
     const MeshNodes mesh =
         build_hex_mesh<fall_n::mesh::Serendipity<3, 3, 2>, fall_n::gauss::Legendre<3, 3, 3>>(
@@ -911,18 +981,25 @@ TEST_CASE("Hex20 elements reproduce a linear field on a distorted mesh") {
     run_continuum_patch(D, mesh);
 }
 
-TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh") {
+TEST_CASE("Hex27 elements reproduce a linear field on a distorted mesh")
+{
     fall_n::Domain<3> D;
     const MeshNodes mesh =
         build_hex_mesh<fall_n::mesh::Lagrange<3, 3, 3, 3>, fall_n::gauss::Legendre<3, 3, 3>>(
-            D, VertexGrid{.n = 2, .amplitude = 0.15}, 2, fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes);
+            D, VertexGrid{.n = 2, .amplitude = 0.15}, 2,
+            fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes);
     run_continuum_patch(D, mesh);
 }
 
-TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh") {
+TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh")
+{
     auto built = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 0.8, .height = 0.6, .length = 1.5,
-        .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 3,
+        .width = 0.8,
+        .height = 0.6,
+        .length = 1.5,
+        .num_cells_x = 2,
+        .num_cells_y = 2,
+        .num_cells_z = 3,
         .hex = fall_n::mesh::Hex::hex20,
         .bias_power = 1.6,
     });
@@ -936,21 +1013,23 @@ TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh") 
     for (const auto& node : D.nodes()) {
         const Vec3 x(node.coord(0), node.coord(1), node.coord(2));
         mesh.x[node.id()] = x;
-        mesh.on_boundary[node.id()] =
-            std::abs(std::abs(x[0]) - 0.4) < tol || std::abs(std::abs(x[1]) - 0.3) < tol ||
-            std::abs(x[2]) < tol || std::abs(x[2] - 1.5) < tol;
+        mesh.on_boundary[node.id()] = std::abs(std::abs(x[0]) - 0.4) < tol ||
+                                      std::abs(std::abs(x[1]) - 0.3) < tol ||
+                                      std::abs(x[2]) < tol || std::abs(x[2] - 1.5) < tol;
     }
     run_continuum_patch(D, mesh);
 }
 
-TEST_CASE("Tet4 elements reproduce a linear field on a distorted mesh") {
+TEST_CASE("Tet4 elements reproduce a linear field on a distorted mesh")
+{
     fall_n::Domain<3> D;
     // Eight interior vertices; their small motion keeps every tetrahedron positive.
     const MeshNodes mesh = build_tet_mesh<1>(D, VertexGrid{.n = 3, .amplitude = 0.05});
     run_continuum_patch(D, mesh);
 }
 
-TEST_CASE("Tet10 elements reproduce a linear field on a distorted mesh") {
+TEST_CASE("Tet10 elements reproduce a linear field on a distorted mesh")
+{
     fall_n::Domain<3> D;
     const MeshNodes mesh = build_tet_mesh<2>(D, VertexGrid{.n = 2, .amplitude = 0.15});
     run_continuum_patch(D, mesh);
@@ -960,11 +1039,13 @@ TEST_CASE("Tet10 elements reproduce a linear field on a distorted mesh") {
 //  Trusses
 // =============================================================================
 
-TEST_CASE("two-node trusses reproduce a linear field along an oblique chain") {
+TEST_CASE("two-node trusses reproduce a linear field along an oblique chain")
+{
     run_truss_patch<2>({0.0, 0.7, 1.6, 2.2, 3.0});
 }
 
-TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear field") {
+TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear field")
+{
     // Middle nodes at 42 %, 57 %, 45 % and 61 % of each element.
     run_truss_patch<3>({0.0, 0.294, 0.7, 1.213, 1.6, 1.87, 2.2, 2.688, 3.0});
 }
@@ -974,64 +1055,77 @@ TEST_CASE("three-node trusses with off-centre middle nodes reproduce a linear fi
 // =============================================================================
 
 TEST_CASE("two-node beam with one section point reproduces rigid motion, stretching, bending "
-          "and twist") {
-    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, 2,
-                   fall_n::gauss::Legendre<1>>(general_beam_field());
+          "and twist")
+{
+    run_beam_patch<
+        fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, 2,
+        fall_n::gauss::Legendre<1>>(general_beam_field());
 }
 
 TEST_CASE("two-node beam with two section points reproduces rigid motion, stretching and "
-          "twist") {
+          "twist")
+{
     // Two points integrate the shear of a bending field away from the midpoint, where it
     // is not zero; bending is left to the one-point rule above.
-    run_beam_patch<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, 2,
-                   fall_n::gauss::Legendre<2>>(twist_beam_field());
+    run_beam_patch<
+        fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>, 2,
+        fall_n::gauss::Legendre<2>>(twist_beam_field());
 }
 
-TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeam<2>, 2,
-                   fall_n::gauss::Legendre<1>>(general_beam_field());
+TEST_CASE("two-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist")
+{
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<2>, 2, fall_n::gauss::Legendre<1>>(
+        general_beam_field());
 }
 
-TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeam<3>, 3,
-                   fall_n::gauss::Legendre<2>>(general_beam_field());
+TEST_CASE("three-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist")
+{
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<3>, 3, fall_n::gauss::Legendre<2>>(
+        general_beam_field());
 }
 
-TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist") {
-    run_beam_patch<fall_n::elem::TimoshenkoBeam<4>, 4,
-                   fall_n::gauss::Legendre<3>>(general_beam_field());
+TEST_CASE("four-node TimoshenkoBeamN reproduces rigid motion, stretching, bending and twist")
+{
+    run_beam_patch<fall_n::elem::TimoshenkoBeam<4>, 4, fall_n::gauss::Legendre<3>>(
+        general_beam_field());
 }
 
 // =============================================================================
 //  MITC shells
 // =============================================================================
 
-TEST_CASE("MITC4 shell reproduces a membrane field with rigid motion on a distorted mesh") {
+TEST_CASE("MITC4 shell reproduces a membrane field with rigid motion on a distorted mesh")
+{
     const Plate plate = make_plate(3);
     run_shell_patch<fall_n::elem::MITC4<>, 1>(plate, membrane_field(plate));
 }
 
-TEST_CASE("MITC9 shell reproduces a membrane field with rigid motion on a distorted mesh") {
+TEST_CASE("MITC9 shell reproduces a membrane field with rigid motion on a distorted mesh")
+{
     const Plate plate = make_plate(2);
     run_shell_patch<fall_n::elem::MITC9<>, 2>(plate, membrane_field(plate));
 }
 
-TEST_CASE("MITC16 shell reproduces a membrane field with rigid motion on a distorted mesh") {
+TEST_CASE("MITC16 shell reproduces a membrane field with rigid motion on a distorted mesh")
+{
     const Plate plate = make_plate(2);
     run_shell_patch<fall_n::elem::MITC16<>, 3>(plate, membrane_field(plate));
 }
 
-TEST_CASE("MITC4 shell reproduces a constant-curvature field on a distorted mesh") {
+TEST_CASE("MITC4 shell reproduces a constant-curvature field on a distorted mesh")
+{
     const Plate plate = make_plate(3);
     run_shell_patch<fall_n::elem::MITC4<>, 1>(plate, bending_field(plate));
 }
 
-TEST_CASE("MITC9 shell reproduces a constant-curvature field on a distorted mesh") {
+TEST_CASE("MITC9 shell reproduces a constant-curvature field on a distorted mesh")
+{
     const Plate plate = make_plate(2);
     run_shell_patch<fall_n::elem::MITC9<>, 2>(plate, bending_field(plate));
 }
 
-TEST_CASE("MITC16 shell reproduces a constant-curvature field on a distorted mesh") {
+TEST_CASE("MITC16 shell reproduces a constant-curvature field on a distorted mesh")
+{
     const Plate plate = make_plate(2);
     run_shell_patch<fall_n::elem::MITC16<>, 3>(plate, bending_field(plate));
 }

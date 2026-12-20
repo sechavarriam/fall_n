@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -31,15 +34,11 @@ namespace fall_n::kin {
 template <typename Policy, std::size_t dim, typename Derived>
     requires fall_n::math::Embeddable<dim>
 [[nodiscard]] inline Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>
-assembly_stress_voigt(
-    const Eigen::MatrixBase<Derived>& stress_voigt,
-    const Evaluation<dim>& gp)
+assembly_stress_voigt(const Eigen::MatrixBase<Derived>& stress_voigt, const Evaluation<dim>& gp)
 {
     if constexpr (std::same_as<Policy, detail::Corotational>) {
-        return detail::Corotational::rotate_stress<dim>(
-            stress_voigt, gp.rotation);
-    }
-    else {
+        return detail::Corotational::rotate_stress<dim>(stress_voigt, gp.rotation);
+    } else {
         return stress_voigt;
     }
 }
@@ -60,17 +59,13 @@ template <typename Policy, std::size_t dim, typename Derived>
 [[nodiscard]] inline Eigen::Matrix<double,
                                    static_cast<int>(fall_n::math::voigt_size<dim>()),
                                    static_cast<int>(fall_n::math::voigt_size<dim>())>
-assembly_tangent_matrix(
-    const Eigen::MatrixBase<Derived>& tangent_matrix,
-    const Evaluation<dim>& gp)
+assembly_tangent_matrix(const Eigen::MatrixBase<Derived>& tangent_matrix, const Evaluation<dim>& gp)
 {
     if constexpr (std::same_as<Policy, detail::Corotational>) {
-        return detail::Corotational::rotate_tangent<dim>(
-            tangent_matrix, gp.rotation);
-    }
-    else {
+        return detail::Corotational::rotate_tangent<dim>(tangent_matrix, gp.rotation);
+    } else {
         return tangent_matrix;
     }
 }
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

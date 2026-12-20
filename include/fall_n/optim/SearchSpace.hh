@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 /// \file
 /// Concepts of the optimization layer, `optim::Objective` and `optim::SearchSpace`.
@@ -45,13 +48,12 @@ concept Objective = requires(F f, std::span<const double> genome) {
 ///
 /// \tparam S Type to test.
 template <class S>
-concept SearchSpace =
-    requires(const S s, std::size_t i, std::span<double> g, std::mt19937_64 rng) {
-        { s.num_traits() } -> std::convertible_to<std::size_t>;
-        { s.lower(i) }    -> std::convertible_to<double>;
-        { s.upper(i) }    -> std::convertible_to<double>;
-        { s.clamp(g) }    -> std::same_as<void>;
-        { s.sample(rng) } -> std::convertible_to<std::vector<double>>;
-    };
+concept SearchSpace = requires(const S s, std::size_t i, std::span<double> g, std::mt19937_64 rng) {
+    { s.num_traits() } -> std::convertible_to<std::size_t>;
+    { s.lower(i) } -> std::convertible_to<double>;
+    { s.upper(i) } -> std::convertible_to<double>;
+    { s.clamp(g) } -> std::same_as<void>;
+    { s.sample(rng) } -> std::convertible_to<std::vector<double>>;
+};
 
-}  // namespace fall_n::optim
+} // namespace fall_n::optim

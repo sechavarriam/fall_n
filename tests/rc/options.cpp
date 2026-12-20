@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Checks the default of every field of the fiber placement structures of the reinforced-concrete
 // sections, and that a patch and a bar set place the fibers as the field values say.
 
@@ -9,10 +12,14 @@
 
 #include <fall_n/rc/sections.hh>
 
-TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role") {
-    CHECK(fall_n::rc::FiberPatch{}
-          == fall_n::rc::FiberPatch{.y = {0.0, 0.0}, .z = {0.0, 0.0}, .num_y = 1, .num_z = 1,
-                                    .role = fall_n::mat::FiberRole::unknown});
+TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role")
+{
+    CHECK(fall_n::rc::FiberPatch{} ==
+          fall_n::rc::FiberPatch{.y = {0.0, 0.0},
+                                 .z = {0.0, 0.0},
+                                 .num_y = 1,
+                                 .num_z = 1,
+                                 .role = fall_n::mat::FiberRole::unknown});
 
     const fall_n::rc::BarSet bars{};
     CHECK(bars.positions.empty());
@@ -20,11 +27,15 @@ TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role") {
     CHECK(bars.role == fall_n::mat::FiberRole::unknown);
 }
 
-TEST_CASE("a patch and a bar set place their fibers at the cell centroids and bar centers") {
+TEST_CASE("a patch and a bar set place their fibers at the cell centroids and bar centers")
+{
     std::vector<fall_n::mat::Fiber> fibers;
     const auto elastic = [] { return fall_n::rc::make_elastic(1.0); };
     fall_n::rc::add_patch(fibers,
-                          {.y = {-1.0, 1.0}, .z = {0.0, 3.0}, .num_y = 2, .num_z = 3,
+                          {.y = {-1.0, 1.0},
+                           .z = {0.0, 3.0},
+                           .num_y = 2,
+                           .num_z = 3,
                            .role = fall_n::mat::FiberRole::confined},
                           elastic);
     REQUIRE(fibers.size() == 6);

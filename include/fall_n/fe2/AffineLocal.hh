@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -39,16 +42,16 @@ public:
 
     /// Complete state of the model for checkpoint() and restore().
     struct Checkpoint {
-        SectionDrive applied_driving{};        ///< drive of the current trial
-        SectionDrive committed_driving{};      ///< drive of the last committed state
-        SectionResponse trial_response{};      ///< response of the last solve
-        SectionResponse committed_response{};  ///< response of the last committed state
-        bool has_trial{false};                 ///< whether a trial is pending
+        SectionDrive applied_driving{};       ///< drive of the current trial
+        SectionDrive committed_driving{};     ///< drive of the last committed state
+        SectionResponse trial_response{};     ///< response of the last solve
+        SectionResponse committed_response{}; ///< response of the last committed state
+        bool has_trial{false};                ///< whether a trial is pending
         /// Who commits the trial of solve_step.
         solve::CommitRule commit_rule{solve::CommitRule::automatic};
-        int num_solves{0};                     ///< solve_step calls [-]
-        int num_commits{0};                    ///< commit calls [-]
-        int num_finishes{0};                   ///< finish_step calls [-]
+        int num_solves{0};   ///< solve_step calls [-]
+        int num_commits{0};  ///< commit calls [-]
+        int num_finishes{0}; ///< finish_step calls [-]
     };
 
     /// Checkpoint type that the LocalModel concept requires.
@@ -58,8 +61,7 @@ private:
     /// Macro element that hosts the site.
     std::size_t parent_element_id_{0};
     /// Section tangent D = ∂S/∂e [F, F·L, F·L²]; the identity by default.
-    Eigen::Matrix<double, 6, 6> tangent_{
-        Eigen::Matrix<double, 6, 6>::Identity()};
+    Eigen::Matrix<double, 6, 6> tangent_{Eigen::Matrix<double, 6, 6>::Identity()};
     /// Resultants b at e = 0 [F, F·L].
     Eigen::Vector<double, 6> bias_{Eigen::Vector<double, 6>::Zero()};
 
@@ -84,16 +86,10 @@ private:
     int finish_calls_{0};
 
     /// Generalized strain [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′] of a section state [-, 1/L].
-    [[nodiscard]] static Eigen::Vector<double, 6>
-    generalized_strain_(const SectionKinematics& kin)
+    [[nodiscard]] static Eigen::Vector<double, 6> generalized_strain_(const SectionKinematics& kin)
     {
         Eigen::Vector<double, 6> e;
-        e << kin.eps_0,
-             kin.kappa_y,
-             kin.kappa_z,
-             kin.gamma_y,
-             kin.gamma_z,
-             kin.twist;
+        e << kin.eps_0, kin.kappa_y, kin.kappa_z, kin.gamma_y, kin.gamma_z, kin.twist;
         return e;
     }
 
@@ -101,17 +97,14 @@ private:
     [[nodiscard]] static Eigen::Vector<double, 6>
     reduced_driving_strain_(const SectionDrive& driving)
     {
-        return 0.5 * (
-            generalized_strain_(driving.face_a)
-          + generalized_strain_(driving.face_b));
+        return 0.5 * (generalized_strain_(driving.face_a) + generalized_strain_(driving.face_b));
     }
 
     /// Response of the law at a drive: strain_ref = e, tangent = D, forces = b + D e.
     ///
     /// The status is ok, the operator is labeled consistent with the homogenization label
     /// volume_average and no tangent check, and the spectral diagnostics are refreshed.
-    [[nodiscard]] SectionResponse
-    build_response_(const SectionDrive& driving) const
+    [[nodiscard]] SectionResponse build_response_(const SectionDrive& driving) const
     {
         SectionResponse response;
         response.strain_ref = reduced_driving_strain_(driving);
@@ -122,14 +115,10 @@ private:
         response.correction = Correction::none;
         response.consistent = true;
         response.scheme = TangentScheme::unknown;
-        response.requested =
-            TangentMode::condensed;
-        response.condensation.status =
-            CondensationStatus::not_attempted;
-        response.check.status =
-            CheckStatus::not_requested;
-        response.check.norm =
-            Norm::state_weighted;
+        response.requested = TangentMode::condensed;
+        response.condensation.status = CondensationStatus::not_attempted;
+        response.check.status = CheckStatus::not_requested;
+        response.check.norm = Norm::state_weighted;
         response.tangent_column_valid = {true, true, true, true, true, true};
         response.column_central = {true, true, true, true, true, true};
         refresh_spectrum(response);
@@ -151,23 +140,21 @@ public:
     /// \param parent_element_id  macro element that hosts the site
     /// \param tangent            section tangent D [F, F·L, F·L²]
     /// \param bias               resultants b at zero strain [F, F·L]
-    explicit AffineLocal(
-        std::size_t parent_element_id,
-        const Eigen::Matrix<double, 6, 6>& tangent,
-        const Eigen::Vector<double, 6>& bias =
-            Eigen::Vector<double, 6>::Zero())
-        : parent_element_id_{parent_element_id}
-        , tangent_{tangent}
-        , bias_{bias}
-        , committed_response_{build_response_(committed_driving_)}
-    {}
+    explicit AffineLocal(std::size_t parent_element_id,
+                         const Eigen::Matrix<double, 6, 6>& tangent,
+                         const Eigen::Vector<double, 6>& bias = Eigen::Vector<double, 6>::Zero())
+        : parent_element_id_{parent_element_id},
+          tangent_{tangent},
+          bias_{bias},
+          committed_response_{build_response_(committed_driving_)}
+    {
+    }
 
     /// Sets the drive of the next solve from the section states of the two end faces.
     ///
     /// \param kin_A  section state at ξ = −1 (face_a)
     /// \param kin_B  section state at ξ = +1 (face_b)
-    void drive(const SectionKinematics& kin_A,
-                           const SectionKinematics& kin_B)
+    void drive(const SectionKinematics& kin_A, const SectionKinematics& kin_B)
     {
         applied_driving_.face_a = kin_A;
         applied_driving_.face_b = kin_B;
@@ -176,10 +163,7 @@ public:
     /// Sets the drive of the next solve, as drive(driving.face_a, driving.face_b).
     ///
     /// \param driving  section states of the two end faces
-    void apply_driving_state(const SectionDrive& driving)
-    {
-        drive(driving.face_a, driving.face_b);
-    }
+    void apply_driving_state(const SectionDrive& driving) { drive(driving.face_a, driving.face_b); }
 
     /// Evaluates the law at the applied drive as the trial response.
     ///
@@ -198,29 +182,25 @@ public:
     }
 
     /// Tangent D of the active response; the size and perturbation arguments are not used.
-    [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    tangent(double, double, double) const
+    [[nodiscard]] Eigen::Matrix<double, 6, 6> tangent(double, double, double) const
     {
         return active_response_().tangent;
     }
 
     /// Resultants of the active response [F, F·L]; the size arguments are not used.
-    [[nodiscard]] Eigen::Vector<double, 6>
-    resultants(double, double) const
+    [[nodiscard]] Eigen::Vector<double, 6> resultants(double, double) const
     {
         return active_response_().forces;
     }
 
     /// Active response (trial if pending, else committed); the arguments are not used.
-    [[nodiscard]] SectionResponse
-    response(double, double, double) const
+    [[nodiscard]] SectionResponse response(double, double, double) const
     {
         return active_response_();
     }
 
     /// Active response, as response(); the request is not used.
-    [[nodiscard]] SectionResponse
-    effective_operator(const SectionRequest&) const
+    [[nodiscard]] SectionResponse effective_operator(const SectionRequest&) const
     {
         return active_response_();
     }
@@ -246,33 +226,19 @@ public:
     }
 
     /// Counts the end of a macro step; the state does not change.
-    void finish_step(double)
-    {
-        ++finish_calls_;
-    }
+    void finish_step(double) { ++finish_calls_; }
 
     /// Sets who commits the trial of solve_step.
     ///
     /// \param rule  solve::CommitRule::automatic to commit in solve_step
-    void set_commit_rule(solve::CommitRule rule)
-    {
-        commit_rule_ = rule;
-    }
+    void set_commit_rule(solve::CommitRule rule) { commit_rule_ = rule; }
 
     /// Copy of the complete state.
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        return {
-            applied_driving_,
-            committed_driving_,
-            trial_response_,
-            committed_response_,
-            has_trial_,
-            commit_rule_,
-            solve_calls_,
-            commit_calls_,
-            finish_calls_
-        };
+        return {applied_driving_,    committed_driving_, trial_response_,
+                committed_response_, has_trial_,         commit_rule_,
+                solve_calls_,        commit_calls_,      finish_calls_};
     }
 
     /// Restores a state taken by checkpoint(), counters included. The law (D, b) is kept.
@@ -292,23 +258,14 @@ public:
     }
 
     /// Macro element that hosts the site.
-    [[nodiscard]] std::size_t element_id() const
-    {
-        return parent_element_id_;
-    }
+    [[nodiscard]] std::size_t element_id() const { return parent_element_id_; }
 
     /// Number of solve_step calls [-].
     [[nodiscard]] int num_solves() const noexcept { return solve_calls_; }
     /// Number of commit calls [-].
-    [[nodiscard]] int num_commits() const noexcept
-    {
-        return commit_calls_;
-    }
+    [[nodiscard]] int num_commits() const noexcept { return commit_calls_; }
     /// Number of finish_step calls [-].
-    [[nodiscard]] int num_finishes() const noexcept
-    {
-        return finish_calls_;
-    }
+    [[nodiscard]] int num_finishes() const noexcept { return finish_calls_; }
 };
 
 /// AffineLocal runs concurrently under OpenMPExecutor.
@@ -320,18 +277,12 @@ inline constexpr bool thread_safe_local<AffineLocal> = true;
 
 // AffineLocal models the generic requested-subscale protocol and the section local-model
 // protocol that fe2::Analysis drives.
-static_assert(
-    GenericLocal<
-        AffineLocal,
-        SectionDrive,
-        SectionRequest,
-        SectionResponse>,
-    "AffineSectionSubscaleModel must satisfy the generic requested subscale "
-    "contract");
+static_assert(GenericLocal<AffineLocal, SectionDrive, SectionRequest, SectionResponse>,
+              "AffineSectionSubscaleModel must satisfy the generic requested subscale "
+              "contract");
 
-static_assert(
-    LocalModel<AffineLocal>,
-    "AffineSectionSubscaleModel must satisfy the current FE2 section-local "
-    "contract");
+static_assert(LocalModel<AffineLocal>,
+              "AffineSectionSubscaleModel must satisfy the current FE2 section-local "
+              "contract");
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

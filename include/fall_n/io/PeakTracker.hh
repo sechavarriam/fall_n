@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -51,25 +54,24 @@ class PeakTracker : public solve::Observer<ModelType> {
 public:
     /// Envelope of the nodal translations over the recorded steps; every member starts at 0.
     struct Peaks {
-        double norm{0.0};            ///< largest translation norm ‖u‖ over nodes and steps [L]
-        double ux{0.0};              ///< largest |u_x| over nodes and steps [L]
-        double uy{0.0};              ///< largest |u_y| over nodes and steps [L]; its time is not kept
-        double uz{0.0};              ///< largest |u_z| over nodes and steps [L]
-        double ux_time{0.0};  ///< time of the first step that reached ux, [T] or [-]
-        double uz_time{0.0};  ///< time of the first step that reached uz, [T] or [-]
+        double norm{0.0};    ///< largest translation norm ‖u‖ over nodes and steps [L]
+        double ux{0.0};      ///< largest |u_x| over nodes and steps [L]
+        double uy{0.0};      ///< largest |u_y| over nodes and steps [L]; its time is not kept
+        double uz{0.0};      ///< largest |u_z| over nodes and steps [L]
+        double ux_time{0.0}; ///< time of the first step that reached ux, [T] or [-]
+        double uz_time{0.0}; ///< time of the first step that reached uz, [T] or [-]
     };
 
 private:
-    Peaks peak_;    ///< envelope recorded so far
-    int interval_;  ///< sampling period in steps [-]
+    Peaks peak_;   ///< envelope recorded so far
+    int interval_; ///< sampling period in steps [-]
 
 public:
     /// Tracker sampled every interval steps.
     ///
     /// \param interval  sampling period in steps [-]
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit PeakTracker(int interval = 1) noexcept
-        : interval_{interval} {}
+    explicit PeakTracker(int interval = 1) noexcept : interval_{interval} {}
 
     /// Updates the envelope when the step number is a multiple of interval. The analyses call
     /// it after every converged step, once the model holds the converged state.
@@ -77,10 +79,10 @@ public:
     /// \param ev     step number and time of the step; the time is the physical time [T] under
     ///               DynamicAnalysis and the load parameter [-] under NonlinearAnalysis
     /// \param model  the model at the converged state, read only
-    void on_step(const solve::StepEvent& ev,
-                 const ModelType& model) override
+    void on_step(const solve::StepEvent& ev, const ModelType& model) override
     {
-        if (ev.step % interval_ != 0) return;
+        if (ev.step % interval_ != 0)
+            return;
 
         const double u_norm = max_translation(model);
         const double ux = max_component(model, 0);
@@ -107,17 +109,18 @@ public:
     /// Logs the peaks of norm, ux and uz, with the times of the last two, at util::Level::info;
     /// uy is not logged.
     /// The batch entry points of the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelType& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override
+    {
         util::info("io::PeakTracker", "MaxResponseTracker");
         util::info("io::PeakTracker", "Peak |u|  = {:.6e} m", peak_.norm);
-        util::info("io::PeakTracker", "Peak |ux| = {:.6e} m  (at t = {:.4f} s)",
-                   peak_.ux, peak_.ux_time);
-        util::info("io::PeakTracker", "Peak |uz| = {:.6e} m  (at t = {:.4f} s)",
-                   peak_.uz, peak_.uz_time);
+        util::info("io::PeakTracker", "Peak |ux| = {:.6e} m  (at t = {:.4f} s)", peak_.ux,
+                   peak_.ux_time);
+        util::info("io::PeakTracker", "Peak |uz| = {:.6e} m  (at t = {:.4f} s)", peak_.uz,
+                   peak_.uz_time);
     }
 
     /// The envelope recorded so far.
     [[nodiscard]] const Peaks& peaks() const noexcept { return peak_; }
 };
 
-}  // namespace fall_n::io
+} // namespace fall_n::io

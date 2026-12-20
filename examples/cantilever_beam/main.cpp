@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Cantilever of two-node Timoshenko beam elements under a tip load, checked against the
 // closed-form tip deflection of Timoshenko beam theory.
 //
@@ -42,27 +45,27 @@ using namespace fall_n;
 namespace {
 
 // Linear elastic material [MPa].
-constexpr double E  = 30000.0;
+constexpr double E = 30000.0;
 constexpr double nu = 0.2;
-constexpr double G  = E / (2.0 * (1.0 + nu));
+constexpr double G = E / (2.0 * (1.0 + nu));
 
 // Solid rectangular section, width along y and depth along z, so a load in z bends it about
 // its strong axis y.
-constexpr double width = 0.30;                                  // [m]
-constexpr double depth = 0.50;                                  // [m]
-constexpr double A     = width * depth;                         // [m^2]
-constexpr double Iy    = width * depth * depth * depth / 12.0;  // integral of z^2 [m^4]
-constexpr double Iz    = depth * width * width * width / 12.0;  // integral of y^2 [m^4]
-constexpr double kappa = 5.0 / 6.0;                             // shear correction factor [-]
+constexpr double width = 0.30;                              // [m]
+constexpr double depth = 0.50;                              // [m]
+constexpr double A = width * depth;                         // [m^2]
+constexpr double Iy = width * depth * depth * depth / 12.0; // integral of z^2 [m^4]
+constexpr double Iz = depth * width * width * width / 12.0; // integral of y^2 [m^4]
+constexpr double kappa = 5.0 / 6.0;                         // shear correction factor [-]
 // Saint-Venant torsion constant of a rectangle, approximate; torsion does not enter the
 // result [m^4].
 constexpr double J = width * width * width * depth / 3.0 * (1.0 - 0.63 * width / depth);
 
-constexpr double L = 3.0;  // span [m]
-constexpr double P = 0.1;  // tip load [MN]
+constexpr double L = 3.0; // span [m]
+constexpr double P = 0.1; // tip load [MN]
 
 constexpr std::size_t num_elements = 20;
-constexpr double tolerance = 1.0e-3;  // on the relative error of the tip deflection [-]
+constexpr double tolerance = 1.0e-3; // on the relative error of the tip deflection [-]
 
 // Two-node beam with small rotations; six DOFs per node (u_x, u_y, u_z, theta_x, theta_y,
 // theta_z). The model stores the elements by value and takes its space and its six DOFs per
@@ -70,17 +73,19 @@ constexpr double tolerance = 1.0e-3;  // on the relative error of the tip deflec
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
 
 // Closed-form Timoshenko deflection w(x) of the cantilever [m].
-double reference_deflection(double x) {
+double reference_deflection(double x)
+{
     const double bending = P * x * x * (3.0 * L - x) / (6.0 * E * Iy);
-    const double shear   = P * x / (kappa * G * A);
+    const double shear = P * x / (kappa * G * A);
     return bending + shear;
 }
 
 // Builds and solves the model, writes the CSV and returns true when the check passes. Every
 // PETSc object of the model lives in this function, so it is gone before the PETSc session ends.
-bool run() {
+bool run()
+{
     // Nodes 0 to n on the x axis: node 0 at the clamp, node n at the tip.
-    const double h = L / static_cast<double>(num_elements);  // element length [m]
+    const double h = L / static_cast<double>(num_elements); // element length [m]
     Domain<3> domain;
     for (std::size_t i = 0; i <= num_elements; ++i) {
         domain.add_node(i, static_cast<double>(i) * h, 0.0, 0.0);
@@ -94,8 +99,8 @@ bool run() {
 
     // The same linear elastic section at every integration point. The section law has no
     // internal variables, and its space, mat::Timoshenko3D, gives the type of the material.
-    const Material material{mat::ElasticSection3D{{.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz,
-                                                   .J = J, .ky = kappa, .kz = kappa}}};
+    const Material material{mat::ElasticSection3D{
+        {.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz, .J = J, .ky = kappa, .kz = kappa}}};
 
     // One element per cell. A beam model names its element type: only continuum models take
     // it from the material. The clamp fixes all six DOFs of the node at x = 0; the tip load is
@@ -125,10 +130,10 @@ bool run() {
         return false;
     }
 
-    const double tip       = io::translation(model, num_elements)[2];
+    const double tip = io::translation(model, num_elements)[2];
     const double reference = reference_deflection(L);
-    const double error     = std::abs(tip - reference) / reference;
-    const bool   passed    = error <= tolerance;
+    const double error = std::abs(tip - reference) / reference;
+    const bool passed = error <= tolerance;
 
     std::println("cantilever_beam: {} two-node Timoshenko elements, L = {} m, P = {} MN",
                  num_elements, L, P);
@@ -141,9 +146,10 @@ bool run() {
     return passed;
 }
 
-}  // namespace
+} // namespace
 
-int main() {
+int main()
+{
     // The session starts PETSc without command-line options, as the test executables do, and
     // finalizes it when main returns, after run() has released every PETSc object.
     const fall_n::petsc::Session session;

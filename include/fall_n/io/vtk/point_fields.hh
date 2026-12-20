@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -58,21 +61,21 @@ bool write_point_fields(const std::string& path, const ModelType& model)
 {
     /// State of one integration point, as written.
     struct Row {
-        Eigen::Vector3d position;             ///< position x of the point [L]
-        Eigen::Matrix<double, 6, 1> stress;   ///< σ in Voigt order [F/L²]
-        Eigen::Matrix<double, 6, 1> strain;   ///< ε in Voigt order, engineering shear [-]
-        Eigen::Vector3d crack_normal;         ///< unit normal of the first crack
-        double damage;                        ///< scalar damage d [-]
-        double crack_strain;                  ///< opening strain of the first crack [-]
-        double crack_strain_max;              ///< largest opening strain of the first crack [-]
-        double stress_max;                    ///< largest principal stress [F/L²]
-        double stress_min;                    ///< smallest principal stress [F/L²]
-        double strain_max;                    ///< largest principal strain [-]
-        double strain_min;                    ///< smallest principal strain [-]
-        int num_cracks;                       ///< number of smeared cracks, 0 to 3
-        int crack_closed;                     ///< 1 when the first crack is closed, else 0
-        int damage_available;                 ///< 1 when the law reports a damage, else 0
-        int element_id;                       ///< position of the element in model.elements()
+        Eigen::Vector3d position;           ///< position x of the point [L]
+        Eigen::Matrix<double, 6, 1> stress; ///< σ in Voigt order [F/L²]
+        Eigen::Matrix<double, 6, 1> strain; ///< ε in Voigt order, engineering shear [-]
+        Eigen::Vector3d crack_normal;       ///< unit normal of the first crack
+        double damage;                      ///< scalar damage d [-]
+        double crack_strain;                ///< opening strain of the first crack [-]
+        double crack_strain_max;            ///< largest opening strain of the first crack [-]
+        double stress_max;                  ///< largest principal stress [F/L²]
+        double stress_min;                  ///< smallest principal stress [F/L²]
+        double strain_max;                  ///< largest principal strain [-]
+        double strain_min;                  ///< smallest principal strain [-]
+        int num_cracks;                     ///< number of smeared cracks, 0 to 3
+        int crack_closed;                   ///< 1 when the first crack is closed, else 0
+        int damage_available;               ///< 1 when the law reports a damage, else 0
+        int element_id;                     ///< position of the element in model.elements()
     };
 
     // Smallest and largest eigenvalue of the symmetric tensor of a Voigt vector v in the order
@@ -80,41 +83,38 @@ bool write_point_fields(const std::string& path, const ModelType& model)
     //     [[v₀, f v₅, f v₄], [f v₅, v₁, f v₃], [f v₄, f v₃, v₂]]
     // with f = 1 for the stress and f = 1/2 for the strain, whose Voigt vector carries the
     // engineering shear γ = 2 ε_ij. Returns (min, max).
-    const auto principal_range = [](const Eigen::Matrix<double, 6, 1>& v,
-                                    double shear_factor) {
+    const auto principal_range = [](const Eigen::Matrix<double, 6, 1>& v, double shear_factor) {
         Eigen::Matrix3d tensor;
+        // clang-format off: one matrix row per line
         tensor << v[0], shear_factor * v[5], shear_factor * v[4],
                   shear_factor * v[5], v[1], shear_factor * v[3],
                   shear_factor * v[4], shear_factor * v[3], v[2];
-        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver{
-            tensor, Eigen::EigenvaluesOnly};
-        return std::pair<double, double>{solver.eigenvalues()(0),
-                                         solver.eigenvalues()(2)};
+        // clang-format on
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver{tensor, Eigen::EigenvaluesOnly};
+        return std::pair<double, double>{solver.eigenvalues()(0), solver.eigenvalues()(2)};
     };
 
     std::vector<Row> rows;
     int element_id = 0;
     for (const auto& element : model.elements()) {
-        for (const auto& gp :
-             element.point_snapshots(model.displacement())) {
+        for (const auto& gp : element.point_snapshots(model.displacement())) {
             const auto stress_range = principal_range(gp.stress, 1.0);
             const auto strain_range = principal_range(gp.strain, 0.5);
-            rows.push_back(Row{
-                .position = gp.position,
-                .stress = gp.stress,
-                .strain = gp.strain,
-                .crack_normal = gp.crack_normals[0],
-                .damage = gp.damage,
-                .crack_strain = gp.crack_openings[0],
-                .crack_strain_max = gp.crack_opening_max[0],
-                .stress_max = stress_range.second,
-                .stress_min = stress_range.first,
-                .strain_max = strain_range.second,
-                .strain_min = strain_range.first,
-                .num_cracks = gp.num_cracks,
-                .crack_closed = gp.crack_closed[0] ? 1 : 0,
-                .damage_available = gp.has_damage ? 1 : 0,
-                .element_id = element_id});
+            rows.push_back(Row{.position = gp.position,
+                               .stress = gp.stress,
+                               .strain = gp.strain,
+                               .crack_normal = gp.crack_normals[0],
+                               .damage = gp.damage,
+                               .crack_strain = gp.crack_openings[0],
+                               .crack_strain_max = gp.crack_opening_max[0],
+                               .stress_max = stress_range.second,
+                               .stress_min = stress_range.first,
+                               .strain_max = strain_range.second,
+                               .strain_min = strain_range.first,
+                               .num_cracks = gp.num_cracks,
+                               .crack_closed = gp.crack_closed[0] ? 1 : 0,
+                               .damage_available = gp.has_damage ? 1 : 0,
+                               .element_id = element_id});
         }
         ++element_id;
     }
@@ -137,9 +137,8 @@ bool write_point_fields(const std::string& path, const ModelType& model)
     };
     // Writes one Float64 DataArray with the given number of components per row.
     const auto vector = [&](const char* name, int components, auto getter) {
-        out << "        <DataArray type=\"Float64\" Name=\"" << name
-            << "\" NumberOfComponents=\"" << components
-            << "\" format=\"ascii\">\n";
+        out << "        <DataArray type=\"Float64\" Name=\"" << name << "\" NumberOfComponents=\""
+            << components << "\" format=\"ascii\">\n";
         for (const auto& row : rows) {
             const auto& value = getter(row);
             for (int c = 0; c < components; ++c) {
@@ -151,15 +150,14 @@ bool write_point_fields(const std::string& path, const ModelType& model)
 
     // The damage array is written only when some point has a damage scalar;
     // a file without it has no damage scalar at any point.
-    const bool any_damage = std::ranges::any_of(
-        rows, [](const Row& r) { return r.damage_available != 0; });
+    const bool any_damage =
+        std::ranges::any_of(rows, [](const Row& r) { return r.damage_available != 0; });
 
     // VTK XML ASCII string array: the bytes of each string as integers, each
     // string closed by 0.
     std::string schema_bytes;
     for (const char c : point_schema_id) {
-        schema_bytes += std::to_string(static_cast<int>(
-                            static_cast<unsigned char>(c))) + ' ';
+        schema_bytes += std::to_string(static_cast<int>(static_cast<unsigned char>(c))) + ' ';
     }
     schema_bytes += '0';
 
@@ -173,46 +171,29 @@ bool write_point_fields(const std::string& path, const ModelType& model)
         << "        " << schema_bytes << '\n'
         << "      </Array>\n"
         << "    </FieldData>\n"
-        << "    <Piece NumberOfPoints=\"" << n << "\" NumberOfCells=\"" << n
-        << "\">\n"
-        << (any_damage ? "      <PointData Scalars=\"qp_damage\">\n"
-                       : "      <PointData>\n");
+        << "    <Piece NumberOfPoints=\"" << n << "\" NumberOfCells=\"" << n << "\">\n"
+        << (any_damage ? "      <PointData Scalars=\"qp_damage\">\n" : "      <PointData>\n");
     if (any_damage) {
         scalar("qp_damage", "Float64", [](const Row& r) { return r.damage; });
     }
-    scalar("qp_num_cracks", "Int32",
-           [](const Row& r) { return r.num_cracks; });
-    scalar("qp_crack_closed_1", "Int32",
-           [](const Row& r) { return r.crack_closed; });
-    scalar("qp_crack_strain_1", "Float64",
-           [](const Row& r) { return r.crack_strain; });
-    scalar("qp_crack_strain_max_1", "Float64",
-           [](const Row& r) { return r.crack_strain_max; });
-    scalar("qp_stress_principal_max", "Float64",
-           [](const Row& r) { return r.stress_max; });
-    scalar("qp_stress_principal_min", "Float64",
-           [](const Row& r) { return r.stress_min; });
-    scalar("qp_strain_principal_max", "Float64",
-           [](const Row& r) { return r.strain_max; });
-    scalar("qp_strain_principal_min", "Float64",
-           [](const Row& r) { return r.strain_min; });
+    scalar("qp_num_cracks", "Int32", [](const Row& r) { return r.num_cracks; });
+    scalar("qp_crack_closed_1", "Int32", [](const Row& r) { return r.crack_closed; });
+    scalar("qp_crack_strain_1", "Float64", [](const Row& r) { return r.crack_strain; });
+    scalar("qp_crack_strain_max_1", "Float64", [](const Row& r) { return r.crack_strain_max; });
+    scalar("qp_stress_principal_max", "Float64", [](const Row& r) { return r.stress_max; });
+    scalar("qp_stress_principal_min", "Float64", [](const Row& r) { return r.stress_min; });
+    scalar("qp_strain_principal_max", "Float64", [](const Row& r) { return r.strain_max; });
+    scalar("qp_strain_principal_min", "Float64", [](const Row& r) { return r.strain_min; });
     scalar("element_id", "Int32", [](const Row& r) { return r.element_id; });
     vector("qp_crack_normal_1", 3,
-           [](const Row& r) -> const Eigen::Vector3d& {
-               return r.crack_normal;
-           });
+           [](const Row& r) -> const Eigen::Vector3d& { return r.crack_normal; });
     vector("qp_stress_voigt", 6,
-           [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& {
-               return r.stress;
-           });
+           [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& { return r.stress; });
     vector("qp_strain_voigt", 6,
-           [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& {
-               return r.strain;
-           });
+           [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& { return r.strain; });
     out << "      </PointData>\n"
         << "      <Points>\n";
-    vector("Points", 3,
-           [](const Row& r) -> const Eigen::Vector3d& { return r.position; });
+    vector("Points", 3, [](const Row& r) -> const Eigen::Vector3d& { return r.position; });
     // One VTK_VERTEX cell (type 1) per point.
     out << "      </Points>\n"
         << "      <Cells>\n"
@@ -241,4 +222,4 @@ bool write_point_fields(const std::string& path, const ModelType& model)
     return static_cast<bool>(out);
 }
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

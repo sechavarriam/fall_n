@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -36,7 +39,8 @@ enum class RetentionKind {
 /// Text label of each shear transfer law kind (see fall_n::util::Label).
 ///
 /// \return One row per enumerator, in value order.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<RetentionKind>, 4> labels(RetentionKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<RetentionKind>, 4>
+labels(RetentionKind) noexcept
 {
     using enum RetentionKind;
     return {{{constant, "constant_residual"},
@@ -63,8 +67,7 @@ static_assert(fall_n::util::is_complete(labels(RetentionKind{})));
 /// field to its admissible range before use, so a caller may pass raw values.
 struct ShearRetention {
     /// Shape of the floor; the default decays with the opening.
-    RetentionKind kind{
-        RetentionKind::exponential};
+    RetentionKind kind{RetentionKind::exponential};
     /// β₀, retention at zero opening, and the constant floor of the `constant` kind [-].
     double residual_ratio{0.20};
     /// β_∞, retention that the opening floor approaches at large opening [-].
@@ -119,7 +122,7 @@ struct CrackState {
     double strut_strain{0.0};
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
@@ -135,7 +138,7 @@ namespace fall_n::mat::detail {
     return t * t * (3.0 - 2.0 * t);
 }
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -147,28 +150,17 @@ namespace fall_n::mat {
 ///
 /// \param parameters Raw parameters, taken by value.
 /// \return The clamped parameters.
-[[nodiscard]] inline ShearRetention
-admissible(
-    ShearRetention parameters) noexcept
+[[nodiscard]] inline ShearRetention admissible(ShearRetention parameters) noexcept
 {
-    parameters.residual_ratio =
-        std::clamp(parameters.residual_ratio, 1.0e-8, 1.0);
-    parameters.large_opening_ratio =
-        std::clamp(parameters.large_opening_ratio, 1.0e-8, 1.0);
-    parameters.opening_decay_strain =
-        std::max(parameters.opening_decay_strain, 1.0e-12);
-    parameters.closure_shear_gain =
-        std::clamp(parameters.closure_shear_gain, 0.0, 1.0);
-    parameters.max_closed_ratio =
-        std::clamp(parameters.max_closed_ratio, 1.0e-8, 1.0);
-    parameters.closure_scale =
-        std::max(parameters.closure_scale, 1.0e-12);
-    parameters.stirrup_floor_ratio =
-        std::clamp(parameters.stirrup_floor_ratio, 0.0, 1.0);
-    parameters.shield_strain =
-        std::max(parameters.shield_strain, 0.0);
-    parameters.shield_ratio =
-        std::clamp(parameters.shield_ratio, 1.0e-8, 1.0);
+    parameters.residual_ratio = std::clamp(parameters.residual_ratio, 1.0e-8, 1.0);
+    parameters.large_opening_ratio = std::clamp(parameters.large_opening_ratio, 1.0e-8, 1.0);
+    parameters.opening_decay_strain = std::max(parameters.opening_decay_strain, 1.0e-12);
+    parameters.closure_shear_gain = std::clamp(parameters.closure_shear_gain, 0.0, 1.0);
+    parameters.max_closed_ratio = std::clamp(parameters.max_closed_ratio, 1.0e-8, 1.0);
+    parameters.closure_scale = std::max(parameters.closure_scale, 1.0e-12);
+    parameters.stirrup_floor_ratio = std::clamp(parameters.stirrup_floor_ratio, 0.0, 1.0);
+    parameters.shield_strain = std::max(parameters.shield_strain, 0.0);
+    parameters.shield_ratio = std::clamp(parameters.shield_ratio, 1.0e-8, 1.0);
     return parameters;
 }
 
@@ -183,24 +175,19 @@ admissible(
 /// \param raw_parameters Law parameters, clamped by admissible before use.
 /// \param input          Crack state; only opening_strain is read.
 /// \return β_o in [10⁻⁸, 1] [-].
-[[nodiscard]] inline double opening_floor(
-    const ShearRetention& raw_parameters,
-    const CrackState& input) noexcept
+[[nodiscard]] inline double opening_floor(const ShearRetention& raw_parameters,
+                                          const CrackState& input) noexcept
 {
-    const auto parameters =
-        admissible(raw_parameters);
+    const auto parameters = admissible(raw_parameters);
     const double opening = std::max(input.opening_strain, 0.0);
     if (opening <= 0.0 ||
-        std::abs(parameters.large_opening_ratio -
-                 parameters.residual_ratio) <= 1.0e-14) {
+        std::abs(parameters.large_opening_ratio - parameters.residual_ratio) <= 1.0e-14) {
         return parameters.residual_ratio;
     }
 
-    const double transition =
-        std::exp(-opening / parameters.opening_decay_strain);
+    const double transition = std::exp(-opening / parameters.opening_decay_strain);
     return parameters.large_opening_ratio +
-           (parameters.residual_ratio - parameters.large_opening_ratio) *
-               transition;
+           (parameters.residual_ratio - parameters.large_opening_ratio) * transition;
 }
 
 /// Retention floor β_floor of the selected kind, before damage and the strut shield.
@@ -217,27 +204,21 @@ admissible(
 /// \param raw_parameters Law parameters, clamped by admissible before use.
 /// \param input          Crack state; strut_strain and damage are not read.
 /// \return β_floor in [10⁻⁸, 1] [-].
-[[nodiscard]] inline double retention_floor(
-    const ShearRetention& raw_parameters,
-    const CrackState& input) noexcept
+[[nodiscard]] inline double retention_floor(const ShearRetention& raw_parameters,
+                                            const CrackState& input) noexcept
 {
-    const auto parameters =
-        admissible(raw_parameters);
-    if (parameters.kind ==
-        RetentionKind::constant) {
+    const auto parameters = admissible(raw_parameters);
+    if (parameters.kind == RetentionKind::constant) {
         return parameters.residual_ratio;
     }
 
-    const double open_floor =
-        opening_floor(parameters, input);
+    const double open_floor = opening_floor(parameters, input);
     if (parameters.kind == RetentionKind::stirrup_floor) {
         // The stirrups bridge the crack whether it is open or closed, so this kind has no
         // compression gate.
-        return std::min(1.0,
-                        open_floor + parameters.stirrup_floor_ratio);
+        return std::min(1.0, open_floor + parameters.stirrup_floor_ratio);
     }
-    if (parameters.kind !=
-        RetentionKind::closure_gated) {
+    if (parameters.kind != RetentionKind::closure_gated) {
         return open_floor;
     }
 
@@ -246,18 +227,15 @@ admissible(
     }
 
     const double reference_strain = std::max(
-        input.opening_strain,
-        parameters.closure_scale *
-            std::max(input.cracking_strain, 1.0e-14));
+        input.opening_strain, parameters.closure_scale * std::max(input.cracking_strain, 1.0e-14));
     if (reference_strain <= 1.0e-14) {
         return open_floor;
     }
 
-    const double closure =
-        detail::smoothstep((-input.normal_strain) / reference_strain);
-    const double closed_target = std::min(
-        parameters.max_closed_ratio,
-        open_floor + parameters.closure_shear_gain * (1.0 - open_floor));
+    const double closure = detail::smoothstep((-input.normal_strain) / reference_strain);
+    const double closed_target =
+        std::min(parameters.max_closed_ratio,
+                 open_floor + parameters.closure_shear_gain * (1.0 - open_floor));
     return open_floor + (closed_target - open_floor) * closure;
 }
 
@@ -271,27 +249,18 @@ admissible(
 /// \param raw_parameters Law parameters, clamped by admissible before use.
 /// \param input          Crack state.
 /// \return β in [10⁻⁸, 1] [-].
-[[nodiscard]] inline double retention(
-    const ShearRetention& raw_parameters,
-    const CrackState& input) noexcept
+[[nodiscard]] inline double retention(const ShearRetention& raw_parameters,
+                                      const CrackState& input) noexcept
 {
-    const auto parameters =
-        admissible(raw_parameters);
-    const double intact_ratio =
-        std::clamp(1.0 - input.damage, 1.0e-8, 1.0);
-    const double base = std::max(
-        retention_floor(parameters, input),
-        intact_ratio);
-    if (parameters.shield_strain <= 0.0 ||
-        input.strut_strain >= 0.0) {
+    const auto parameters = admissible(raw_parameters);
+    const double intact_ratio = std::clamp(1.0 - input.damage, 1.0e-8, 1.0);
+    const double base = std::max(retention_floor(parameters, input), intact_ratio);
+    if (parameters.shield_strain <= 0.0 || input.strut_strain >= 0.0) {
         return base;
     }
-    const double engagement = detail::smoothstep(
-        -input.strut_strain /
-        parameters.shield_strain);
-    const double target =
-        std::max(parameters.shield_ratio, base);
+    const double engagement = detail::smoothstep(-input.strut_strain / parameters.shield_strain);
+    const double target = std::max(parameters.shield_ratio, base);
     return base + (target - base) * engagement;
 }
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

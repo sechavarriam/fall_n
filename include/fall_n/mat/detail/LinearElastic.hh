@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
 
 #pragma once
 
@@ -18,7 +20,6 @@
 #include <fall_n/mat/Law.hh>
 
 #include <fall_n/util/index.hh>
-
 
 namespace fall_n::mat::detail {
 
@@ -46,15 +47,15 @@ public:
     /// Stress measure σ the law returns, MaterialPolicy::stress_type.
     using stress_type = typename Space::stress_type;
     /// Tangent D = ∂σ/∂ε, an n × n Eigen matrix with n the number of components.
-    using tangent_type   = TangentMatrix<strain_type, stress_type>;
+    using tangent_type = TangentMatrix<strain_type, stress_type>;
 
     /// Storage of the last committed strain at one site, LastStorage<strain_type>.
     using storage_type = LastStorage<strain_type>;
 
     /// Spatial dimension of strain_type: 1, 2 or 3.
-    static constexpr std::size_t dim           = strain_type::dim;
+    static constexpr std::size_t dim = strain_type::dim;
     /// Number n of strain components.
-    static constexpr std::size_t num_strains_  = strain_type::num_components;
+    static constexpr std::size_t num_strains_ = strain_type::num_components;
     /// Number of stress components, equal to num_strains_ for a conjugate pair.
     static constexpr std::size_t num_stresses_ = stress_type::num_components;
 
@@ -67,7 +68,8 @@ public:
     ///
     /// \param strain  strain ε in the component order of strain_type
     /// \return        σ = D ε, in the component order of stress_type
-    stress_type stress(const strain_type& strain) const {
+    stress_type stress(const strain_type& strain) const
+    {
         stress_type stress;
         stress.set_components(D_ * strain.components());
         return stress;
@@ -77,9 +79,7 @@ public:
     ///
     /// \param k  strain at which the tangent is requested (unused)
     /// \return   a copy of D
-    tangent_type tangent([[maybe_unused]] const strain_type& k) const {
-        return D_;
-    }
+    tangent_type tangent([[maybe_unused]] const strain_type& k) const { return D_; }
 
     /// Constant tangent D without a strain argument, the overload mat::LinearLaw requires.
     tangent_type tangent() const { return D_; }
@@ -94,13 +94,8 @@ public:
 };
 
 // Compile-time check that the 3D instantiation models mat::Law and mat::LinearLaw.
-static_assert(
-    Law<LinearElastic<Solid3D>>,
-    "LinearElastic<Solid3D> must satisfy Law");
-static_assert(
-    LinearLaw<LinearElastic<Solid3D>>,
-    "LinearElastic<Solid3D> must satisfy LinearLaw");
-
+static_assert(Law<LinearElastic<Solid3D>>, "LinearElastic<Solid3D> must satisfy Law");
+static_assert(LinearLaw<LinearElastic<Solid3D>>, "LinearElastic<Solid3D> must satisfy LinearLaw");
 
 /// Uniaxial linear elastic law σ = E ε, storing the Young's modulus E as a scalar.
 ///
@@ -111,11 +106,11 @@ class LinearElastic<Uniaxial> {
 
 public:
     /// Uniaxial strain ε [-].
-    using strain_type     = Strain<1>;
+    using strain_type = Strain<1>;
     /// Uniaxial stress σ [F/L²].
-    using stress_type     = Stress<1>;
+    using stress_type = Stress<1>;
     /// Tangent [E] as a 1 × 1 Eigen matrix [F/L²].
-    using tangent_type       = Eigen::Matrix<double, 1, 1>;
+    using tangent_type = Eigen::Matrix<double, 1, 1>;
 
     /// Constitutive space of the law, mat::Uniaxial.
     using space_type = Uniaxial;
@@ -124,9 +119,9 @@ public:
     using storage_type = LastStorage<strain_type>;
 
     /// Spatial dimension of the strain, 1.
-    static constexpr std::size_t dim           = strain_type::dim;
+    static constexpr std::size_t dim = strain_type::dim;
     /// Number of strain components, 1.
-    static constexpr std::size_t num_strains_  = strain_type::num_components;
+    static constexpr std::size_t num_strains_ = strain_type::num_components;
     /// Number of stress components, 1.
     static constexpr std::size_t num_stresses_ = stress_type::num_components;
 
@@ -139,7 +134,8 @@ public:
     ///
     /// \param strain  uniaxial strain ε [-]
     /// \return        σ = E ε [F/L²]
-    stress_type stress(const strain_type& strain) const {
+    stress_type stress(const strain_type& strain) const
+    {
         stress_type stress;
         stress.set_components(E_ * strain.components());
         return stress;
@@ -149,21 +145,23 @@ public:
     ///
     /// \param k  strain at which the tangent is requested (unused)
     /// \return   the 1 × 1 matrix [E] [F/L²]
-    tangent_type tangent([[maybe_unused]] const strain_type& k) const {
+    tangent_type tangent([[maybe_unused]] const strain_type& k) const
+    {
         tangent_type C;
         C(0, 0) = E_;
         return C;
     }
 
     /// Constant tangent [E] without a strain argument, the overload mat::LinearLaw requires.
-    tangent_type tangent() const {
+    tangent_type tangent() const
+    {
         tangent_type C;
         C(0, 0) = E_;
         return C;
     }
 
     /// Sets the Young's modulus E [F/L²]. Same effect as update_elasticity().
-    constexpr void set_parameter(double value)         { E_ = value; }
+    constexpr void set_parameter(double value) { E_ = value; }
     /// Sets the Young's modulus E [F/L²]. Same effect as set_parameter().
     constexpr void update_elasticity(double young_mod) { E_ = young_mod; }
 
@@ -179,14 +177,13 @@ public:
     /// Writes E to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const
+    {
         os << "Young's modulus (E): " << E_ << std::endl;
     }
 };
 
 // Compile-time check that the uniaxial specialization models mat::LinearLaw.
-static_assert(
-    LinearLaw<LinearElastic<Uniaxial>>,
-    "LinearElastic<Uniaxial> must satisfy LinearLaw");
+static_assert(LinearLaw<LinearElastic<Uniaxial>>, "LinearElastic<Uniaxial> must satisfy LinearLaw");
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail

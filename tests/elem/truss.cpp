@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for the TrussElement axial bar family, including the quadratic TrussElement<3,3>:
 // geometry, linear and tangent stiffness, internal forces, commit and revert of material
 // state, Element wrapping and the consistent mass matrix.
@@ -23,35 +26,35 @@
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static bool approx_eq(double a, double b, double tol = 1e-6) {
+static bool approx_eq(double a, double b, double tol = 1e-6)
+{
     return std::abs(a - b) < tol * (1.0 + std::abs(b));
 }
 
-static PetscScalar mat_val(Mat K, PetscInt i, PetscInt j) {
+static PetscScalar mat_val(Mat K, PetscInt i, PetscInt j)
+{
     PetscScalar v;
     MatGetValues(K, 1, &i, 1, &j, &v);
     return v;
 }
-
 
 // ── Material factory ─────────────────────────────────────────────────────────
 //
 //  MenegottoPintoSteel with very high yield stress → elastic response.
 //  This gives exact σ = E·ε for any strain below fy/E ≈ 5e6.
 
-static constexpr double Es  = 200000.0;  // MPa
-static constexpr double fy_high  = 1.0e12;    // MPa (effectively infinite yield)
-static constexpr double hardening   = 0.01;      // hardening ratio (irrelevant)
+static constexpr double Es = 200000.0;    // MPa
+static constexpr double fy_high = 1.0e12; // MPa (effectively infinite yield)
+static constexpr double hardening = 0.01; // hardening ratio (irrelevant)
 
-fall_n::Material<fall_n::mat::Uniaxial> make_elastic_steel() {
-    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{{
-            .E = Es, .fy = fy_high, .b = hardening}};
+fall_n::Material<fall_n::mat::Uniaxial> make_elastic_steel()
+{
+    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{
+        {.E = Es, .fy = fy_high, .b = hardening}};
     return fall_n::Material<fall_n::mat::Uniaxial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
 }
-
 
 // ── Helper: create a 2-node line domain + element ────────────────────────────
 
@@ -59,21 +62,22 @@ struct TrussTestFixture {
     fall_n::Domain<3> domain;
     double area;
 
-    TrussTestFixture(std::array<double,3> p0, std::array<double,3> p1,
-                     double A = 1.0e-4)   // 100 mm² default
+    TrussTestFixture(std::array<double, 3> p0,
+                     std::array<double, 3> p1,
+                     double A = 1.0e-4) // 100 mm² default
         : area{A}
     {
         domain.add_node(0, p0[0], p0[1], p0[2]);
         domain.add_node(1, p1[0], p1[1], p1[2]);
 
         PetscInt conn[2] = {0, 1};
-        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(
-            fall_n::gauss::Legendre<2>{}, 0, conn);
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn);
 
         domain.build();
     }
 
-    fall_n::elem::Truss<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat) {
+    fall_n::elem::Truss<3> make_truss(fall_n::Material<fall_n::mat::Uniaxial> mat)
+    {
         return fall_n::elem::Truss<3>{&domain.cell(0), std::move(mat), area};
     }
 };
@@ -82,11 +86,10 @@ struct QuadraticFixture {
     fall_n::Domain<3> domain;
     double area;
 
-    explicit QuadraticFixture(
-        std::array<double, 3> p0,
-        std::array<double, 3> p1,
-        std::array<double, 3> p2,
-        double A = 1.0e-4)
+    explicit QuadraticFixture(std::array<double, 3> p0,
+                              std::array<double, 3> p1,
+                              std::array<double, 3> p2,
+                              double A = 1.0e-4)
         : area{A}
     {
         domain.add_node(0, p0[0], p0[1], p0[2]);
@@ -94,8 +97,7 @@ struct QuadraticFixture {
         domain.add_node(2, p2[0], p2[1], p2[2]);
 
         PetscInt conn[3] = {0, 1, 2};
-        domain.add_cell<fall_n::mesh::Lagrange<3, 3>>(
-            fall_n::gauss::Legendre<3>{}, 0, conn);
+        domain.add_cell<fall_n::mesh::Lagrange<3, 3>>(fall_n::gauss::Legendre<3>{}, 0, conn);
 
         domain.build();
     }
@@ -106,23 +108,22 @@ struct QuadraticFixture {
     }
 };
 
-
 // =============================================================================
 //  Concept satisfaction (compile time)
 // =============================================================================
 
 static_assert(fall_n::FiniteElement<fall_n::elem::Truss<3>>,
-    "TrussElement<3> must satisfy FiniteElement");
+              "TrussElement<3> must satisfy FiniteElement");
 static_assert(fall_n::FiniteElement<fall_n::elem::Truss<2>>,
-    "TrussElement<2> must satisfy FiniteElement");
-
+              "TrussElement<2> must satisfy FiniteElement");
 
 // =============================================================================
 //  Geometry — x-aligned bar
 // =============================================================================
 
-TEST_CASE("geometry of an x-aligned bar") {
-    TrussTestFixture fix({0,0,0}, {2,0,0});
+TEST_CASE("geometry of an x-aligned bar")
+{
+    TrussTestFixture fix({0, 0, 0}, {2, 0, 0});
     auto truss = fix.make_truss(make_elastic_steel());
 
     CHECK(truss.num_nodes() == 2);
@@ -130,20 +131,21 @@ TEST_CASE("geometry of an x-aligned bar") {
     CHECK(approx_eq(truss.length(), 2.0));
 }
 
-
 // =============================================================================
 //  Geometry — diagonal bar
 // =============================================================================
 
-TEST_CASE("geometry of a diagonal bar") {
-    TrussTestFixture fix({0,0,0}, {1,1,1});
+TEST_CASE("geometry of a diagonal bar")
+{
+    TrussTestFixture fix({0, 0, 0}, {1, 1, 1});
     auto truss = fix.make_truss(make_elastic_steel());
 
     double L_ref = std::sqrt(3.0);
     CHECK(approx_eq(truss.length(), L_ref));
 }
 
-TEST_CASE("quadratic three-node truss stiffness and force") {
+TEST_CASE("quadratic three-node truss stiffness and force")
+{
     const double L = 2.0;
     const double A = 1.0e-4;
     QuadraticFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
@@ -217,16 +219,16 @@ TEST_CASE("quadratic three-node truss stiffness and force") {
     PetscSectionDestroy(&section);
 }
 
-
 // =============================================================================
 //  Linear stiffness — x-aligned bar
 // =============================================================================
 
-TEST_CASE("stiffness of an x-aligned bar") {
+TEST_CASE("stiffness of an x-aligned bar")
+{
     // Bar along x, length = 1.5 m, area = 200 mm²
     const double L = 1.5;
-    const double A = 200.0e-6;  // m² (200 mm²... but units are consistent)
-    TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
+    const double A = 200.0e-6; // m² (200 mm²... but units are consistent)
+    TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
 
     // Set up DOFs (needed for inject_K)
@@ -294,15 +296,15 @@ TEST_CASE("stiffness of an x-aligned bar") {
     PetscSectionDestroy(&section);
 }
 
-
 // =============================================================================
 //  Stiffness — diagonal bar (45° in x-y plane)
 // =============================================================================
 
-TEST_CASE("stiffness of a diagonal bar") {
+TEST_CASE("stiffness of a diagonal bar")
+{
     // Bar from (0,0,0) to (1,1,0), length = sqrt(2)
     const double A = 1.0e-4;
-    TrussTestFixture fix({0,0,0}, {1,1,0}, A);
+    TrussTestFixture fix({0, 0, 0}, {1, 1, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.declare_dofs();
 
@@ -358,15 +360,15 @@ TEST_CASE("stiffness of a diagonal bar") {
     PetscSectionDestroy(&section);
 }
 
-
 // =============================================================================
 //  Internal forces under axial extension
 // =============================================================================
 
-TEST_CASE("internal forces under axial extension") {
+TEST_CASE("internal forces under axial extension")
+{
     const double L = 2.0;
     const double A = 1.0e-4;
-    TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
+    TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.declare_dofs();
 
@@ -396,8 +398,8 @@ TEST_CASE("internal forces under axial extension") {
     Vec u;
     DMCreateLocalVector(fix.domain.plex.dm, &u);
     VecSet(u, 0.0);
-    const double delta = 0.001;  // 1 mm extension
-    VecSetValue(u, 3, delta, INSERT_VALUES);  // u2_x = δ
+    const double delta = 0.001;              // 1 mm extension
+    VecSetValue(u, 3, delta, INSERT_VALUES); // u2_x = δ
     VecAssemblyBegin(u);
     VecAssemblyEnd(u);
 
@@ -418,7 +420,7 @@ TEST_CASE("internal forces under axial extension") {
     VecGetValues(f, 6, idx, f_vals);
 
     CHECK(approx_eq(f_vals[0], -F_ref, 1e-4));
-    CHECK(approx_eq(f_vals[3],  F_ref, 1e-4));
+    CHECK(approx_eq(f_vals[3], F_ref, 1e-4));
     CHECK(approx_eq(f_vals[1], 0.0, 1e-10));
     CHECK(approx_eq(f_vals[4], 0.0, 1e-10));
 
@@ -427,15 +429,15 @@ TEST_CASE("internal forces under axial extension") {
     PetscSectionDestroy(&section);
 }
 
-
 // =============================================================================
 //  Tangent stiffness equals linear K for elastic material
 // =============================================================================
 
-TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material") {
+TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material")
+{
     const double L = 1.0;
     const double A = 1.0e-4;
-    TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
+    TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.declare_dofs();
 
@@ -489,7 +491,8 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
             PetscScalar v_lin, v_tan;
             MatGetValues(K_lin, 1, &i, 1, &j, &v_lin);
             MatGetValues(K_tan, 1, &i, 1, &j, &v_tan);
-            if (!approx_eq(v_lin, v_tan, 1e-6)) match = false;
+            if (!approx_eq(v_lin, v_tan, 1e-6))
+                match = false;
         }
     }
     CHECK(match);
@@ -500,12 +503,12 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
     PetscSectionDestroy(&section);
 }
 
-
 // =============================================================================
 //  Quadratic truss local tangent consistency under nonuniform strain
 // =============================================================================
 
-TEST_CASE("quadratic truss local tangent under nonuniform strain") {
+TEST_CASE("quadratic truss local tangent under nonuniform strain")
+{
     const double L = 2.0;
     const double A = 1.0e-4;
     QuadraticFixture fix({0, 0, 0}, {L / 2.0, 0, 0}, {L, 0, 0}, A);
@@ -551,14 +554,14 @@ TEST_CASE("quadratic truss local tangent under nonuniform strain") {
     CHECK(max_column_error < 1.0e-6);
 }
 
-
 // =============================================================================
 //  Commit / revert cycle
 // =============================================================================
 
-TEST_CASE("commit and revert of the material state") {
+TEST_CASE("commit and revert of the material state")
+{
     const double A = 1.0e-4;
-    TrussTestFixture fix({0,0,0}, {1,0,0}, A);
+    TrussTestFixture fix({0, 0, 0}, {1, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.declare_dofs();
 
@@ -617,13 +620,13 @@ TEST_CASE("commit and revert of the material state") {
     PetscSectionDestroy(&section);
 }
 
-
 // =============================================================================
 //  Element wrapping
 // =============================================================================
 
-TEST_CASE("FEM_Element wrapping") {
-    TrussTestFixture fix({0,0,0}, {3,0,0});
+TEST_CASE("FEM_Element wrapping")
+{
+    TrussTestFixture fix({0, 0, 0}, {3, 0, 0});
     auto truss = fix.make_truss(make_elastic_steel());
 
     // Wrap in type-erased Element
@@ -634,16 +637,16 @@ TEST_CASE("FEM_Element wrapping") {
     CHECK(fem.plex_id() >= 0);
 }
 
-
 // =============================================================================
 //  Mass matrix
 // =============================================================================
 
-TEST_CASE("consistent mass matrix") {
-    const double L   = 2.0;
-    const double A   = 1.0e-4;
-    const double rho = 7850.0;   // kg/m³ (steel)
-    TrussTestFixture fix({0,0,0}, {L, 0, 0}, A);
+TEST_CASE("consistent mass matrix")
+{
+    const double L = 2.0;
+    const double A = 1.0e-4;
+    const double rho = 7850.0; // kg/m³ (steel)
+    TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
     auto truss = fix.make_truss(make_elastic_steel());
     truss.set_density(rho);
     truss.declare_dofs();

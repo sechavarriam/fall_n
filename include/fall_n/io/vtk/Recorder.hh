@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -47,11 +50,11 @@ namespace fall_n::io::vtk {
 ///                          io::vtk::FrameExporter
 template <typename ModelType, typename ExporterFactory>
 class Recorder : public solve::Observer<ModelType> {
-    std::string output_dir_;     ///< directory of the snapshots and of the collection
-    std::string base_name_;      ///< prefix of the snapshot files and name of the collection
-    int         interval_;       ///< writing period in steps [-]
-    PvdWriter   pvd_;            ///< collection of the written snapshots
-    ExporterFactory factory_;    ///< builds the exporter of each snapshot
+    std::string output_dir_;  ///< directory of the snapshots and of the collection
+    std::string base_name_;   ///< prefix of the snapshot files and name of the collection
+    int interval_;            ///< writing period in steps [-]
+    PvdWriter pvd_;           ///< collection of the written snapshots
+    ExporterFactory factory_; ///< builds the exporter of each snapshot
 
 public:
     /// Recorder that writes into output_dir every interval steps.
@@ -61,25 +64,24 @@ public:
     /// \param interval    writing period in steps [-]
     /// \param factory     callable factory(model) returning an exporter with write(filename)
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    Recorder(std::string output_dir,
-                        std::string base_name,
-                        int interval,
-                        ExporterFactory factory)
-        : output_dir_(std::move(output_dir))
-        , base_name_(std::move(base_name))
-        , interval_{interval}
-        , pvd_(output_dir_ + "/" + base_name_)
-        , factory_(std::move(factory))
-    {}
+    Recorder(std::string output_dir, std::string base_name, int interval, ExporterFactory factory)
+        : output_dir_(std::move(output_dir)),
+          base_name_(std::move(base_name)),
+          interval_{interval},
+          pvd_(output_dir_ + "/" + base_name_),
+          factory_(std::move(factory))
+    {
+    }
 
     /// Creates the output directory and logs a header line at util::Level::info. The batch
     /// entry points of the analyses call it once before the first step.
     ///
     /// \throws std::filesystem::filesystem_error when the directory cannot be created
-    void on_start([[maybe_unused]] const ModelType& model) override {
+    void on_start([[maybe_unused]] const ModelType& model) override
+    {
         std::filesystem::create_directories(output_dir_);
-        util::info("io::vtk::Recorder", "Observer: VTKSnapshot → {} (every {} steps)",
-                   output_dir_, interval_);
+        util::info("io::vtk::Recorder", "Observer: VTKSnapshot → {} (every {} steps)", output_dir_,
+                   interval_);
     }
 
     /// When the step number is a multiple of interval, writes the snapshot
@@ -89,14 +91,13 @@ public:
     /// \param ev     step number and time of the step; the time is the physical time [T] under
     ///               DynamicAnalysis and the load parameter [-] under NonlinearAnalysis
     /// \param model  the model at the converged state, read only
-    void on_step(const solve::StepEvent& ev,
-                 const ModelType& model) override
+    void on_step(const solve::StepEvent& ev, const ModelType& model) override
     {
-        if (ev.step % interval_ != 0) return;
+        if (ev.step % interval_ != 0)
+            return;
 
-        auto filename = std::format("{}/{}_{:06d}.vtm",
-                                    output_dir_, base_name_,
-                                    static_cast<int>(ev.step));
+        auto filename =
+            std::format("{}/{}_{:06d}.vtm", output_dir_, base_name_, static_cast<int>(ev.step));
 
         auto exporter = factory_(model);
         exporter.write(filename);
@@ -108,16 +109,15 @@ public:
     /// run ends.
     ///
     /// \param model  the model at the final state, read only
-    void on_end(const ModelType& model) override {
+    void on_end(const ModelType& model) override
+    {
         // Final snapshot, then the collection of the step snapshots
-        auto filename = std::format("{}/{}_final.vtm",
-                                    output_dir_, base_name_);
+        auto filename = std::format("{}/{}_final.vtm", output_dir_, base_name_);
         auto exporter = factory_(model);
         exporter.write(filename);
 
         pvd_.write();
-        util::info("io::vtk::Recorder",
-                   "VTKSnapshot: {} snapshots written, PVD at {}/{}.pvd",
+        util::info("io::vtk::Recorder", "VTKSnapshot: {} snapshots written, PVD at {}/{}.pvd",
                    pvd_.num_steps(), output_dir_, base_name_);
     }
 
@@ -125,5 +125,4 @@ public:
     [[nodiscard]] const PvdWriter& pvd() const noexcept { return pvd_; }
 };
 
-
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

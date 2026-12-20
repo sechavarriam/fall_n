@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -34,9 +37,9 @@ namespace fall_n::kin {
 struct TotalLagrangian {
 
     /// False: B(F) and E depend on u_e.
-    static constexpr bool is_linear    = false;
+    static constexpr bool is_linear = false;
     /// True: the element adds K_σ from geometric_stiffness() with the stress S.
-    static constexpr bool has_geometric_stiffness  = true;
+    static constexpr bool has_geometric_stiffness = true;
     /// False: the integrand is per unit reference volume; the element does not multiply by det F.
     static constexpr bool is_spatial = false;
 
@@ -50,22 +53,20 @@ struct TotalLagrangian {
     /// \return      F [-]
     /// \pre         u_e has at least dim · num_nodes entries (not checked)
     template <std::size_t dim>
-    static fall_n::math::Tensor2<dim> deformation_gradient(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        const Eigen::VectorXd& u_e)
+    static fall_n::math::Tensor2<dim>
+    deformation_gradient(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                         const Eigen::VectorXd& u_e)
     {
         const auto num_nodes = static_cast<std::size_t>(grad.rows());
-        auto F_mat = Eigen::Matrix<double, static_cast<int>(dim),
-                                           static_cast<int>(dim)>::Identity().eval();
+        auto F_mat =
+            Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>::Identity().eval();
 
         for (std::size_t I = 0; I < num_nodes; ++I) {
             for (std::size_t i = 0; i < dim; ++i) {
                 const double u_iI = u_e[static_cast<Eigen::Index>(I * dim + i)];
                 for (std::size_t j = 0; j < dim; ++j) {
-                    F_mat(static_cast<Eigen::Index>(i),
-                          static_cast<Eigen::Index>(j))
-                        += u_iI * grad(static_cast<Eigen::Index>(I),
-                                       static_cast<Eigen::Index>(j));
+                    F_mat(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j)) +=
+                        u_iI * grad(static_cast<Eigen::Index>(I), static_cast<Eigen::Index>(j));
                 }
             }
         }
@@ -81,11 +82,10 @@ struct TotalLagrangian {
     /// \param u_e        element displacements [L], node by node (size not checked)
     /// \return           F [-]
     template <std::size_t dim>
-    static fall_n::math::Tensor2<dim> deformation_gradient(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        const std::array<double, dim>& Xi,
-        const Eigen::VectorXd& u_e)
+    static fall_n::math::Tensor2<dim> deformation_gradient(fall_n::mesh::Cell<dim>* geo,
+                                                           std::size_t num_nodes,
+                                                           const std::array<double, dim>& Xi,
+                                                           const Eigen::VectorXd& u_e)
     {
         auto grad = material_gradients<dim>(geo, num_nodes, Xi);
         return deformation_gradient<dim>(grad, u_e);
@@ -103,11 +103,10 @@ struct TotalLagrangian {
     /// \param Xi         natural coordinates ξ of the point [-]
     /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
-    static auto b_matrix(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi)
+    static auto b_matrix(fall_n::mesh::Cell<dim>* geo,
+                         std::size_t num_nodes,
+                         std::size_t ndof,
+                         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
@@ -128,10 +127,10 @@ struct TotalLagrangian {
     /// \return      N × ndof·num_nodes matrix B(F) [1/L]
     /// \pre         ndof == dim, because the column of u_a of node I is I·dim + a (not checked)
     template <std::size_t dim>
-    static auto b_nl_matrix(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof,
-        const fall_n::math::Tensor2<dim>& F)
+    static auto
+    b_nl_matrix(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                std::size_t ndof,
+                const fall_n::math::Tensor2<dim>& F)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
@@ -148,8 +147,7 @@ struct TotalLagrangian {
                 const double G = grad(static_cast<Eigen::Index>(I), 0);
                 B_NL(0, static_cast<Eigen::Index>(I)) = F_mat(0, 0) * G;
             }
-        }
-        else if constexpr (dim == 2) {
+        } else if constexpr (dim == 2) {
             for (std::size_t I = 0; I < num_nodes; ++I) {
                 const auto col = static_cast<Eigen::Index>(I * dim);
                 const double G0 = grad(static_cast<Eigen::Index>(I), 0);
@@ -163,8 +161,7 @@ struct TotalLagrangian {
                     B_NL(2, c) = F_mat(ki, 0) * G1 + F_mat(ki, 1) * G0;
                 }
             }
-        }
-        else if constexpr (dim == 3) {
+        } else if constexpr (dim == 3) {
             for (std::size_t I = 0; I < num_nodes; ++I) {
                 const auto col = static_cast<Eigen::Index>(I * dim);
                 const double G0 = grad(static_cast<Eigen::Index>(I), 0);
@@ -196,12 +193,11 @@ struct TotalLagrangian {
     /// \param F          deformation gradient at the point [-]
     /// \return           N × ndof·num_nodes matrix B(F) [1/L]
     template <std::size_t dim>
-    static auto b_nl_matrix(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi,
-        const fall_n::math::Tensor2<dim>& F)
+    static auto b_nl_matrix(fall_n::mesh::Cell<dim>* geo,
+                            std::size_t num_nodes,
+                            std::size_t ndof,
+                            const std::array<double, dim>& Xi,
+                            const fall_n::math::Tensor2<dim>& F)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         auto grad = material_gradients<dim>(geo, num_nodes, Xi);
@@ -216,17 +212,17 @@ struct TotalLagrangian {
     /// \param u_e   element displacements [L], node by node (size not checked)
     /// \return      the point evaluation, strain E = ½(FᵀF − I) in engineering Voigt form
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim>
+    evaluate(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+             std::size_t ndof,
+             const Eigen::VectorXd& u_e)
     {
         Evaluation<dim> gp;
-        gp.F            = deformation_gradient<dim>(grad, u_e);
-        gp.detF         = gp.F.determinant();
-        auto E          = fall_n::math::green_lagrange(gp.F);
+        gp.F = deformation_gradient<dim>(grad, u_e);
+        gp.detF = gp.F.determinant();
+        auto E = fall_n::math::green_lagrange(gp.F);
         gp.strain = E.voigt_engineering();
-        gp.B            = b_nl_matrix<dim>(grad, ndof, gp.F);
+        gp.B = b_nl_matrix<dim>(grad, ndof, gp.F);
         return gp;
     }
 
@@ -240,17 +236,16 @@ struct TotalLagrangian {
     /// \param u_e        element displacements [L], node by node (size not checked)
     /// \return           the point evaluation, strain E in engineering Voigt form
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim> evaluate(fall_n::mesh::Cell<dim>* geo,
+                                    std::size_t num_nodes,
+                                    std::size_t ndof,
+                                    const std::array<double, dim>& Xi,
+                                    const Eigen::VectorXd& u_e)
     {
         Evaluation<dim> gp;
-        gp.F    = deformation_gradient<dim>(geo, num_nodes, Xi, u_e);
+        gp.F = deformation_gradient<dim>(geo, num_nodes, Xi, u_e);
         gp.detF = gp.F.determinant();
-        auto E  = fall_n::math::green_lagrange(gp.F);
+        auto E = fall_n::math::green_lagrange(gp.F);
         gp.strain = E.voigt_engineering();
         gp.B = b_nl_matrix<dim>(geo, num_nodes, ndof, Xi, gp.F);
         return gp;
@@ -282,9 +277,8 @@ struct TotalLagrangian {
 
         for (std::size_t I = 0; I < num_nodes; ++I) {
             for (std::size_t J = 0; J < num_nodes; ++J) {
-                const double gSg = (grad.row(static_cast<Eigen::Index>(I))
-                    * S_matrix
-                    * grad.row(static_cast<Eigen::Index>(J)).transpose())(0, 0);
+                const double gSg = (grad.row(static_cast<Eigen::Index>(I)) * S_matrix *
+                                    grad.row(static_cast<Eigen::Index>(J)).transpose())(0, 0);
 
                 for (std::size_t a = 0; a < dim; ++a) {
                     const auto row = static_cast<Eigen::Index>(I * dim + a);
@@ -317,7 +311,6 @@ struct TotalLagrangian {
         return geometric_stiffness<dim>(grad, ndof, S_matrix);
     }
 
-
     /// Symmetric dim × dim matrix of a stress given as a tensor-shear Voigt vector.
     ///
     /// The input order is {S₁₁, S₂₂, S₃₃, S₂₃, S₁₃, S₁₂} in 3D, {S₁₁, S₂₂, S₁₂} in 2D and
@@ -336,22 +329,23 @@ struct TotalLagrangian {
 
         if constexpr (dim == 1) {
             S(0, 0) = S_voigt(0);
-        }
-        else if constexpr (dim == 2) {
+        } else if constexpr (dim == 2) {
             // Voigt: {S₁₁, S₂₂, S₁₂}
             S(0, 0) = S_voigt(0);
             S(1, 1) = S_voigt(1);
             S(0, 1) = S_voigt(2);
             S(1, 0) = S_voigt(2);
-        }
-        else if constexpr (dim == 3) {
+        } else if constexpr (dim == 3) {
             // Voigt: {S₁₁, S₂₂, S₃₃, S₂₃, S₁₃, S₁₂}
             S(0, 0) = S_voigt(0);
             S(1, 1) = S_voigt(1);
             S(2, 2) = S_voigt(2);
-            S(1, 2) = S_voigt(3);  S(2, 1) = S_voigt(3);
-            S(0, 2) = S_voigt(4);  S(2, 0) = S_voigt(4);
-            S(0, 1) = S_voigt(5);  S(1, 0) = S_voigt(5);
+            S(1, 2) = S_voigt(3);
+            S(2, 1) = S_voigt(3);
+            S(0, 2) = S_voigt(4);
+            S(2, 0) = S_voigt(4);
+            S(0, 1) = S_voigt(5);
+            S(1, 0) = S_voigt(5);
         }
         return S;
     }
@@ -365,22 +359,13 @@ struct FormulationTraits<TotalLagrangian> {
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::reference;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::reference;
     static constexpr MeasurePair conjugate_pair{
-        StrainMeasure::green_lagrange,
-        StressMeasure::second_piola,
-        ConfigurationKind::reference,
-        ConfigurationKind::reference
-    };
-    static constexpr CompatibilityKind compatibility =
-        CompatibilityKind::exact;
+        StrainMeasure::green_lagrange, StressMeasure::second_piola, ConfigurationKind::reference,
+        ConfigurationKind::reference};
+    static constexpr CompatibilityKind compatibility = CompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        kind,
-        conjugate_pair,
-        work_configuration,
-        volume_measure,
-        compatibility
-    };
+        kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };
 
 static_assert(Formulation<TotalLagrangian>);
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

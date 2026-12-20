@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the single-step control API of DynamicAnalysis and the step directors on one hex8 element.
 //
 // Mesh: single hex8 element, unit cube [0,1]³, 8 nodes.
@@ -20,16 +23,16 @@
 static constexpr std::size_t dim = 3;
 
 static constexpr double E_mod = 1000.0;
-static constexpr double nu    = 0.0;
-static constexpr double rho   = 1.0;
+static constexpr double nu = 0.0;
+static constexpr double rho = 1.0;
 
-static const double omega_est =
-    M_PI / 2.0 * std::sqrt(E_mod / rho);
+static const double omega_est = M_PI / 2.0 * std::sqrt(E_mod / rho);
 static const double T_est = 2.0 * M_PI / omega_est;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -41,8 +44,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
@@ -50,12 +53,13 @@ using Policy = fall_n::mat::Solid3D;
 
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
-    fall_n::Domain<dim>                       domain;
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>>    model;
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>> model;
 
-    TestFixture() {
+    TestFixture()
+    {
         create_unit_cube(domain);
         model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -66,7 +70,8 @@ struct TestFixture {
 
 static constexpr double u0 = 0.001;
 
-static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>& dyn) {
+static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>& dyn)
+{
     fall_n::bc::Pattern<dim> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
@@ -74,8 +79,8 @@ static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continu
     dyn.set_initial_conditions(bcs);
 }
 
-
-TEST_CASE("step advances a single time step") {
+TEST_CASE("step advances a single time step")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -94,8 +99,8 @@ TEST_CASE("step advances a single time step") {
     CHECK(std::abs(u[0]) > 1e-12);
 }
 
-
-TEST_CASE("step_n advances exactly n steps") {
+TEST_CASE("step_n advances exactly n steps")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -111,8 +116,8 @@ TEST_CASE("step_n advances exactly n steps") {
     CHECK(std::abs(dyn.time() - expected_t) < 1e-10);
 }
 
-
-TEST_CASE("step_to advances to the target time") {
+TEST_CASE("step_to advances to the target time")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -131,8 +136,8 @@ TEST_CASE("step_to advances to the target time") {
     CHECK(std::abs(u[0]) > 1e-12);
 }
 
-
-TEST_CASE("step_to pauses at a breakpoint time and resumes") {
+TEST_CASE("step_to pauses at a breakpoint time and resumes")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -143,8 +148,7 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
     double t_pause = 0.25 * T_est;
     double t_final = T_est;
 
-    auto dir = fall_n::solve::pause_at<
-        fall_n::Model<fall_n::elem::Continuum<Policy>>>({t_pause});
+    auto dir = fall_n::solve::pause_at<fall_n::Model<fall_n::elem::Continuum<Policy>>>({t_pause});
 
     // Pauses at t_pause, before the final target
     auto first = dyn.step_until(t_final, dir);
@@ -158,8 +162,8 @@ TEST_CASE("step_to pauses at a breakpoint time and resumes") {
     CHECK(dyn.time() >= t_final - 1e-10);
 }
 
-
-TEST_CASE("step_n pauses every n steps") {
+TEST_CASE("step_n pauses every n steps")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -167,8 +171,7 @@ TEST_CASE("step_n pauses every n steps") {
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    auto dir = fall_n::solve::pause_every<
-        fall_n::Model<fall_n::elem::Continuum<Policy>>>(5);
+    auto dir = fall_n::solve::pause_every<fall_n::Model<fall_n::elem::Continuum<Policy>>>(5);
 
     // Pauses after 5 steps
     auto first = dyn.step_n(20, dir);
@@ -181,8 +184,8 @@ TEST_CASE("step_n pauses every n steps") {
     CHECK(dyn.num_steps() == 10);
 }
 
-
-TEST_CASE("pause_on pauses on a custom condition") {
+TEST_CASE("pause_on pauses on a custom condition")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -207,8 +210,8 @@ TEST_CASE("pause_on pauses on a custom condition") {
     CHECK(std::abs(u[0]) > threshold);
 }
 
-
-TEST_CASE("composed directors take the most restrictive verdict") {
+TEST_CASE("composed directors take the most restrictive verdict")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -231,8 +234,8 @@ TEST_CASE("composed directors take the most restrictive verdict") {
     CHECK(dyn.time() >= 0.25 * T_est - dt);
 }
 
-
-TEST_CASE("time step can be changed between steps") {
+TEST_CASE("time step can be changed between steps")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -259,8 +262,8 @@ TEST_CASE("time step can be changed between steps") {
     CHECK(std::abs(advance - 5.0 * dt2) < dt2 * 0.5);
 }
 
-
-TEST_CASE("step-by-step and batch solve agree") {
+TEST_CASE("step-by-step and batch solve agree")
+{
     double dt = T_est / 50.0;
     double t_final = 0.5 * T_est;
 
@@ -291,13 +294,12 @@ TEST_CASE("step-by-step and batch solve agree") {
     CHECK(std::abs(u_batch[0]) > 1e-10);
 
     // The two approaches are reasonably close.
-    double rel_diff = std::abs(u_batch[0] - u_step[0]) /
-                      std::max(std::abs(u_batch[0]), 1e-15);
+    double rel_diff = std::abs(u_batch[0] - u_step[0]) / std::max(std::abs(u_batch[0]), 1e-15);
     CHECK(rel_diff < 0.1);
 }
 
-
-TEST_CASE("stop_on director returns Stop") {
+TEST_CASE("stop_on director returns Stop")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
@@ -318,26 +320,23 @@ TEST_CASE("stop_on director returns Stop") {
     CHECK(dyn.num_steps() <= 3);
 }
 
-
-TEST_CASE("declared nonlinear solve profile reaches the TS SNES") {
+TEST_CASE("declared nonlinear solve profile reaches the TS SNES")
+{
     TestFixture fix;
     fall_n::DynamicAnalysis dyn(*fix.model);
     apply_ic(dyn);
 
-    dyn.set_profiles({
-        fall_n::solve::Profile{
-            .label = "dynamic_trust_region",
-            .method =
-                fall_n::solve::Method::trust_region,
-            .line_search = fall_n::solve::LineSearch::none,
-            .rtol = 1.0e-8,
-            .atol = 1.0e-10,
-            .step_rtol = 1.0e-12,
-            .max_iter = 80,
-            .max_evals = PETSC_DEFAULT,
-            .ksp_type = KSPPREONLY,
-            .pc_type = PCLU,
-            .factor_solver_type = ""}});
+    dyn.set_profiles({fall_n::solve::Profile{.label = "dynamic_trust_region",
+                                             .method = fall_n::solve::Method::trust_region,
+                                             .line_search = fall_n::solve::LineSearch::none,
+                                             .rtol = 1.0e-8,
+                                             .atol = 1.0e-10,
+                                             .step_rtol = 1.0e-12,
+                                             .max_iter = 80,
+                                             .max_evals = PETSC_DEFAULT,
+                                             .ksp_type = KSPPREONLY,
+                                             .pc_type = PCLU,
+                                             .factor_solver_type = ""}});
 
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);

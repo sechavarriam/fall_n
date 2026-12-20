@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -36,14 +39,14 @@ class Tensor4 {
 public:
     // ── Types and constants ──────────────────────────────────────────────────
 
-    static constexpr std::size_t dimension = dim;  ///< spatial dimension dim
+    static constexpr std::size_t dimension = dim; ///< spatial dimension dim
     /// Voigt size N = voigt_size<dim>(), the number of rows and of columns of the matrix.
-    static constexpr std::size_t num_components         = voigt_size<dim>();
+    static constexpr std::size_t num_components = voigt_size<dim>();
 
     /// Eigen N × N matrix type of the Voigt storage.
-    using matrix_type       = Eigen::Matrix<double, num_components, num_components>;
+    using matrix_type = Eigen::Matrix<double, num_components, num_components>;
     /// Eigen column vector with N entries, the Voigt vector type of SymmetricTensor2<dim>.
-    using voigt_type  = Eigen::Matrix<double, num_components, 1>;
+    using voigt_type = Eigen::Matrix<double, num_components, 1>;
 
     // ── Construction ─────────────────────────────────────────────────────────
 
@@ -55,8 +58,9 @@ public:
     /// \tparam Derived  Eigen expression type assignable to matrix_type
     /// \param m         N × N Voigt matrix in the convention of this class
     template <typename Derived>
-    constexpr explicit Tensor4(const Eigen::MatrixBase<Derived>& m) noexcept
-        : data_{m} {}
+    constexpr explicit Tensor4(const Eigen::MatrixBase<Derived>& m) noexcept : data_{m}
+    {
+    }
 
     /// Zero tensor.
     static constexpr Tensor4 zero() noexcept { return Tensor4{}; }
@@ -83,7 +87,8 @@ public:
     /// \param lambda  first Lamé parameter λ [F/L²]
     /// \param mu      shear modulus μ [F/L²]
     /// \return        ℂ in the Voigt convention of this class
-    static constexpr Tensor4 isotropic_lame(double lambda, double mu) noexcept {
+    static constexpr Tensor4 isotropic_lame(double lambda, double mu) noexcept
+    {
         Tensor4 C;
         // Diagonal (normal components)
         for (std::size_t i = 0; i < dim; ++i)
@@ -112,9 +117,10 @@ public:
     /// \param nu  Poisson's ratio ν [-]
     /// \return    ℂ in the Voigt convention of this class
     /// \pre       −1 < ν < ½ (assumed, not checked). ν = ½ divides by zero.
-    static constexpr Tensor4 isotropic(double E, double nu) noexcept {
+    static constexpr Tensor4 isotropic(double E, double nu) noexcept
+    {
         double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-        double mu     = E / (2.0 * (1.0 + nu));
+        double mu = E / (2.0 * (1.0 + nu));
         return isotropic_lame(lambda, mu);
     }
 
@@ -125,7 +131,8 @@ public:
     /// Its Voigt matrix is diag(1, …, 1, ½, …, ½), with 1 on the dim normal rows and
     /// ½ = 𝕀ˢʸᵐ₁₂₁₂ on the shear rows. matrix() · T.voigt_engineering() returns T.voigt() for a
     /// symmetric T.
-    static constexpr Tensor4 symmetric_identity() noexcept {
+    static constexpr Tensor4 symmetric_identity() noexcept
+    {
         Tensor4 I;
         for (std::size_t i = 0; i < dim; ++i)
             I.data_(i, i) = 1.0;
@@ -137,7 +144,8 @@ public:
     /// Volumetric projector 𝕀ᵛᵒˡ_ijkl = (1/dim) δ_ij δ_kl, so 𝕀ᵛᵒˡ : T = (tr T / dim) I.
     ///
     /// Every entry of the dim × dim normal block holds 1/dim and the other entries are zero.
-    static constexpr Tensor4 volumetric_projector() noexcept {
+    static constexpr Tensor4 volumetric_projector() noexcept
+    {
         Tensor4 P;
         const double val = 1.0 / static_cast<double>(dim);
         for (std::size_t i = 0; i < dim; ++i)
@@ -147,7 +155,8 @@ public:
     }
 
     /// Deviatoric projector 𝕀ᵈᵉᵛ = 𝕀ˢʸᵐ − 𝕀ᵛᵒˡ, so 𝕀ᵈᵉᵛ : T = dev T = T − (tr T / dim) I.
-    static constexpr Tensor4 deviatoric_projector() noexcept {
+    static constexpr Tensor4 deviatoric_projector() noexcept
+    {
         auto I_sym = symmetric_identity();
         auto I_vol = volumetric_projector();
         Tensor4 P;
@@ -158,14 +167,14 @@ public:
     // ── Element access ───────────────────────────────────────────────────────
 
     /// Voigt matrix entry (I, J), the component ℂ_ijkl. Checked only by Eigen debug assertions.
-    constexpr double  operator()(std::size_t I, std::size_t J) const noexcept { return data_(I, J); }
+    constexpr double operator()(std::size_t I, std::size_t J) const noexcept { return data_(I, J); }
     /// Writable reference to the Voigt matrix entry (I, J).
-    constexpr double& operator()(std::size_t I, std::size_t J)       noexcept { return data_(I, J); }
+    constexpr double& operator()(std::size_t I, std::size_t J) noexcept { return data_(I, J); }
 
     /// Voigt matrix of the tensor, N × N, with entry (I, J) = ℂ_ijkl (read-only).
     constexpr const matrix_type& matrix() const noexcept { return data_; }
     /// Voigt matrix of the tensor, writable. Writes change the tensor.
-    constexpr matrix_type&       matrix()       noexcept { return data_; }
+    constexpr matrix_type& matrix() noexcept { return data_; }
 
     // ── Contraction with SymmetricTensor2 ────────────────────────────────────
 
@@ -181,54 +190,60 @@ public:
     ///
     /// \param e  symmetric tensor ε, with tensor (not engineering) shear components
     /// \return   σ = ℂ : ε
-    constexpr SymmetricTensor2<dim> contract(const SymmetricTensor2<dim>& e) const noexcept {
+    constexpr SymmetricTensor2<dim> contract(const SymmetricTensor2<dim>& e) const noexcept
+    {
         return SymmetricTensor2<dim>{(data_ * e.voigt_engineering()).eval()};
     }
 
     // ── Algebraic operations ─────────────────────────────────────────────────
 
     /// Entry-wise sum.
-    constexpr Tensor4 operator+(const Tensor4& other) const noexcept {
+    constexpr Tensor4 operator+(const Tensor4& other) const noexcept
+    {
         return Tensor4{(data_ + other.data_).eval()};
     }
 
     /// Entry-wise difference.
-    constexpr Tensor4 operator-(const Tensor4& other) const noexcept {
+    constexpr Tensor4 operator-(const Tensor4& other) const noexcept
+    {
         return Tensor4{(data_ - other.data_).eval()};
     }
 
     /// Product with a scalar.
-    constexpr Tensor4 operator*(double scalar) const noexcept {
+    constexpr Tensor4 operator*(double scalar) const noexcept
+    {
         return Tensor4{(data_ * scalar).eval()};
     }
 
     /// Division by a scalar. A zero scalar is not checked and gives non-finite entries.
-    constexpr Tensor4 operator/(double scalar) const noexcept {
+    constexpr Tensor4 operator/(double scalar) const noexcept
+    {
         return Tensor4{(data_ / scalar).eval()};
     }
 
     /// Adds another tensor in place.
-    constexpr Tensor4& operator+=(const Tensor4& other) noexcept {
+    constexpr Tensor4& operator+=(const Tensor4& other) noexcept
+    {
         data_ += other.data_;
         return *this;
     }
 
     /// Subtracts another tensor in place.
-    constexpr Tensor4& operator-=(const Tensor4& other) noexcept {
+    constexpr Tensor4& operator-=(const Tensor4& other) noexcept
+    {
         data_ -= other.data_;
         return *this;
     }
 
     /// Scales the tensor in place.
-    constexpr Tensor4& operator*=(double scalar) noexcept {
+    constexpr Tensor4& operator*=(double scalar) noexcept
+    {
         data_ *= scalar;
         return *this;
     }
 
     /// Product s ℂ of a scalar with a tensor.
-    friend constexpr Tensor4 operator*(double s, const Tensor4& t) noexcept {
-        return t * s;
-    }
+    friend constexpr Tensor4 operator*(double s, const Tensor4& t) noexcept { return t * s; }
 
     // ── Properties ───────────────────────────────────────────────────────────
 
@@ -236,10 +251,12 @@ public:
     ///
     /// \param tol  absolute tolerance on |ℂ(I, J) − ℂ(J, I)|, in the units of the entries
     /// \return     true when |ℂ(I, J) − ℂ(J, I)| ≤ tol for every I < J
-    bool has_major_symmetry(double tol = 1e-12) const noexcept {
+    bool has_major_symmetry(double tol = 1e-12) const noexcept
+    {
         for (std::size_t I = 0; I < num_components; ++I)
             for (std::size_t J = I + 1; J < num_components; ++J)
-                if (std::abs(data_(I, J) - data_(J, I)) > tol) return false;
+                if (std::abs(data_(I, J) - data_(J, I)) > tol)
+                    return false;
         return true;
     }
 
@@ -256,12 +273,13 @@ public:
     /// \param other  tensor to compare with
     /// \param atol   absolute tolerance, in the units of the entries
     /// \return       whether the norm of the difference is below atol (strict inequality)
-    bool is_close(const Tensor4& other, double atol = 1e-12) const noexcept {
+    bool is_close(const Tensor4& other, double atol = 1e-12) const noexcept
+    {
         return (data_ - other.data_).norm() < atol;
     }
 
 private:
-    matrix_type data_;  ///< Voigt matrix, entry (I, J) = ℂ_ijkl
+    matrix_type data_; ///< Voigt matrix, entry (I, J) = ℂ_ijkl
 };
 
 // ── Free functions ───────────────────────────────────────────────────────────
@@ -276,7 +294,8 @@ private:
 /// \return      the symmetric tensor with Voigt vector C.matrix() · e.voigt()
 template <std::size_t dim>
 constexpr SymmetricTensor2<dim> contract(const Tensor4<dim>& C,
-                                          const SymmetricTensor2<dim>& e) noexcept {
+                                         const SymmetricTensor2<dim>& e) noexcept
+{
     return C.contract(e);
 }
 
@@ -291,8 +310,9 @@ constexpr SymmetricTensor2<dim> contract(const Tensor4<dim>& C,
 /// \return      A ⊗ B
 template <std::size_t dim>
 constexpr Tensor4<dim> outer_product(const SymmetricTensor2<dim>& A,
-                                      const SymmetricTensor2<dim>& B) noexcept {
+                                     const SymmetricTensor2<dim>& B) noexcept
+{
     return Tensor4<dim>{(A.voigt() * B.voigt().transpose()).eval()};
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

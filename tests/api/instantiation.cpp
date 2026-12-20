@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Explicit instantiation of the element and model templates for every dimension they support.
 //
 // An explicit instantiation definition compiles every member whose constraints hold, also the
@@ -42,7 +45,7 @@ template class Continuum<fall_n::mat::Plane2D>;
 template class Continuum<fall_n::mat::Solid3D>;
 template class Truss<2, 2>;
 template class Truss<3, 2>;
-}  // namespace fall_n::elem
+} // namespace fall_n::elem
 
 namespace fall_n {
 
@@ -51,7 +54,7 @@ template class Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 template class Model<Element, fall_n::mat::Solid3D, 3>;
 template class Model<fall_n::elem::StructuralElement, fall_n::mat::Timoshenko3D, 6>;
 
-}  // namespace fall_n
+} // namespace fall_n
 
 // Material side: the type-erased wrapper and its references, the instance of one law of each
 // family with its default storage, and the holders that the wrapper builds.
@@ -97,7 +100,8 @@ template struct fall_n::io::vtk::Reduction<fall_n::elem::TimoshenkoBeam<2>>;
 // FE² local models, the beam bridge and the two-scale analysis on a frame model. Members of
 // the conjugate local model forward to the protocol of the wrapped model, and nothing else
 // instantiates them.
-using FrameBeamT = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
+using FrameBeamT =
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 using FrameSolverT = fall_n::NonlinearAnalysis<FrameModelT>;
 using ContinuumLocalT = fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
@@ -105,8 +109,10 @@ template class fall_n::fe2::ConjugateLocal<fall_n::fe2::AffineLocal>;
 template class fall_n::fe2::ConjugateLocal<ContinuumLocalT>;
 template class fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>;
 template class fall_n::fe2::BeamBridge<fall_n::Model<FrameBeamT>, FrameBeamT>;
-template class fall_n::fe2::Analysis<FrameSolverT, fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>,
-                                     ContinuumLocalT, fall_n::fe2::SerialExecutor>;
+template class fall_n::fe2::Analysis<FrameSolverT,
+                                     fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>,
+                                     ContinuumLocalT,
+                                     fall_n::fe2::SerialExecutor>;
 
 namespace {
 
@@ -114,8 +120,8 @@ namespace {
 fall_n::Material<fall_n::mat::Uniaxial> steel_bar()
 {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{
-                .E = 200000.0, .fy = 420.0, .b = 0.01}},
+        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
+            {.E = 200000.0, .fy = 420.0, .b = 0.01}},
         fall_n::mat::InelasticUpdate{}};
 }
 
@@ -126,10 +132,11 @@ fall_n::Material<fall_n::mat::Plane2D> concrete_plane()
         fall_n::mat::InelasticUpdate{}};
 }
 
-}  // namespace
+} // namespace
 
 // Σ_ij M_ij = ρ · V · dim, because the shape functions sum to one at every point.
-TEST_CASE("1D continuum element: consistent mass of a bar of length 2") {
+TEST_CASE("1D continuum element: consistent mass of a bar of length 2")
+{
     fall_n::Domain<1> domain;
     domain.add_node(0, 0.0);
     domain.add_node(1, 2.0);
@@ -142,15 +149,16 @@ TEST_CASE("1D continuum element: consistent mass of a bar of length 2") {
     CHECK(bar.consistent_mass().sum() == doctest::Approx(3.0 * 2.0 * 1));
 }
 
-TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral") {
+TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral")
+{
     fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 2.0, 0.0);
     domain.add_node(2, 0.0, 1.0);
     domain.add_node(3, 2.0, 1.0);
     std::array<PetscInt, 4> conn{0, 1, 2, 3};
-    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2>{}, 0, conn.data());
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0,
+                                                     conn.data());
     domain.setup_integration_points();
 
     fall_n::elem::Continuum<fall_n::mat::Plane2D> quad{&domain.cell(0), concrete_plane()};
@@ -158,7 +166,8 @@ TEST_CASE("2D continuum element: consistent mass of a 2 x 1 quadrilateral") {
     CHECK(quad.consistent_mass().sum() == doctest::Approx(3.0 * 2.0 * 2));
 }
 
-TEST_CASE("model: one material per physical group, with a default, and density per group") {
+TEST_CASE("model: one material per physical group, with a default, and density per group")
+{
     fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -169,13 +178,12 @@ TEST_CASE("model: one material per physical group, with a default, and density p
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        conn.data());
     domain.build();
 
     using Solid = fall_n::Material<fall_n::mat::Solid3D>;
-    const Solid steel{fall_n::mat::ElasticMaterial3D{200.0, 0.3},
-                      fall_n::mat::ElasticUpdate{}};
+    const Solid steel{fall_n::mat::ElasticMaterial3D{200.0, 0.3}, fall_n::mat::ElasticUpdate{}};
     const std::map<std::string, Solid> by_group{{"steel", steel}};
 
     // The cell belongs to no physical group, so it takes the default material.

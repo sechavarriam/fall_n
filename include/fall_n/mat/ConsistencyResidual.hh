@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,16 +25,15 @@ namespace fall_n::mat {
 /// \tparam Relation  a relation with trial_type, state_type and vector_type, such as
 ///                   mat::Plasticity
 template <typename R, typename Relation>
-concept ConsistencyResidual = requires(
-    const R& residual,
-    const Relation& relation,
-    const typename Relation::trial_type& trial,
-    const typename Relation::state_type& alpha,
-    double delta_gamma,
-    const typename Relation::vector_type& flow_direction)
-{
-    { residual.value(relation, trial, alpha, delta_gamma, flow_direction) }
-        -> std::convertible_to<double>;
+concept ConsistencyResidual = requires(const R& residual,
+                                       const Relation& relation,
+                                       const typename Relation::trial_type& trial,
+                                       const typename Relation::state_type& alpha,
+                                       double delta_gamma,
+                                       const typename Relation::vector_type& flow_direction) {
+    {
+        residual.value(relation, trial, alpha, delta_gamma, flow_direction)
+    } -> std::convertible_to<double>;
 };
 
 /// Derivative dr/dΔγ of a consistency residual [F/L²].
@@ -43,19 +45,17 @@ concept ConsistencyResidual = requires(
 /// \tparam Residual  the residual policy it differentiates
 /// \tparam Relation  as in ConsistencyResidual
 template <typename J, typename Residual, typename Relation>
-concept ConsistencyJacobian = requires(
-    const J& jacobian,
-    const Residual& residual,
-    const Relation& relation,
-    const typename Relation::trial_type& trial,
-    const typename Relation::state_type& alpha,
-    double delta_gamma,
-    const typename Relation::vector_type& flow_direction)
-{
-    { jacobian.value(relation, residual, trial, alpha, delta_gamma, flow_direction) }
-        -> std::convertible_to<double>;
+concept ConsistencyJacobian = requires(const J& jacobian,
+                                       const Residual& residual,
+                                       const Relation& relation,
+                                       const typename Relation::trial_type& trial,
+                                       const typename Relation::state_type& alpha,
+                                       double delta_gamma,
+                                       const typename Relation::vector_type& flow_direction) {
+    {
+        jacobian.value(relation, residual, trial, alpha, delta_gamma, flow_direction)
+    } -> std::convertible_to<double>;
 };
-
 
 /// Consistency residual r(Δγ) = f(σ(Δγ), α(Δγ)), the yield function at the corrected state.
 ///
@@ -75,25 +75,19 @@ struct YieldResidual {
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
     template <typename Relation>
-    [[nodiscard]] double value(
-        const Relation& relation,
-        const typename Relation::trial_type& trial,
-        const typename Relation::state_type& alpha,
-        double delta_gamma,
-        const typename Relation::vector_type& flow_direction) const
+    [[nodiscard]] double value(const Relation& relation,
+                               const typename Relation::trial_type& trial,
+                               const typename Relation::state_type& alpha,
+                               double delta_gamma,
+                               const typename Relation::vector_type& flow_direction) const
     {
-        const auto corrected_stress =
-            relation.corrected_stress(trial, delta_gamma, flow_direction);
-        const auto alpha_next =
-            relation.evolve_state(alpha, delta_gamma, flow_direction);
-        const auto corrected_trial =
-            relation.make_trial(corrected_stress);
-        const auto effective_trial =
-            relation.effective_trial(corrected_trial, alpha_next);
+        const auto corrected_stress = relation.corrected_stress(trial, delta_gamma, flow_direction);
+        const auto alpha_next = relation.evolve_state(alpha, delta_gamma, flow_direction);
+        const auto corrected_trial = relation.make_trial(corrected_stress);
+        const auto effective_trial = relation.effective_trial(corrected_trial, alpha_next);
         return relation.yield_value(effective_trial, alpha_next);
     }
 };
-
 
 /// Closed-form derivative dr/dΔγ = −consistency_modulus(H(α(Δγ))) [F/L²].
 ///
@@ -108,20 +102,17 @@ struct AnalyticJacobian {
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
     template <typename Relation, typename ResidualPolicy>
-    [[nodiscard]] double value(
-        const Relation& relation,
-        const ResidualPolicy&,
-        const typename Relation::trial_type&,
-        const typename Relation::state_type& alpha,
-        double delta_gamma,
-        const typename Relation::vector_type& flow_direction) const
+    [[nodiscard]] double value(const Relation& relation,
+                               const ResidualPolicy&,
+                               const typename Relation::trial_type&,
+                               const typename Relation::state_type& alpha,
+                               double delta_gamma,
+                               const typename Relation::vector_type& flow_direction) const
     {
-        const auto alpha_next =
-            relation.evolve_state(alpha, delta_gamma, flow_direction);
+        const auto alpha_next = relation.evolve_state(alpha, delta_gamma, flow_direction);
         return -relation.consistency_modulus(relation.hardening_modulus(alpha_next));
     }
 };
-
 
 /// Finite-difference derivative dr/dΔγ with an error O(h²) [F/L²].
 ///
@@ -149,13 +140,12 @@ struct FdJacobian {
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
     template <typename Relation, typename ResidualPolicy>
-    [[nodiscard]] double value(
-        const Relation& relation,
-        const ResidualPolicy& residual,
-        const typename Relation::trial_type& trial,
-        const typename Relation::state_type& alpha,
-        double delta_gamma,
-        const typename Relation::vector_type& flow_direction) const
+    [[nodiscard]] double value(const Relation& relation,
+                               const ResidualPolicy& residual,
+                               const typename Relation::trial_type& trial,
+                               const typename Relation::state_type& alpha,
+                               double delta_gamma,
+                               const typename Relation::vector_type& flow_direction) const
     {
         const double q_trial = relation.yield_criterion().equivalent_stress(trial);
         const double h =
@@ -165,11 +155,11 @@ struct FdJacobian {
         };
 
         if (delta_gamma < h) {
-            return (-3.0 * r(delta_gamma) + 4.0 * r(delta_gamma + h)
-                    - r(delta_gamma + 2.0 * h)) / (2.0 * h);
+            return (-3.0 * r(delta_gamma) + 4.0 * r(delta_gamma + h) - r(delta_gamma + 2.0 * h)) /
+                   (2.0 * h);
         }
         return (r(delta_gamma + h) - r(delta_gamma - h)) / (2.0 * h);
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

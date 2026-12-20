@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -5,13 +8,11 @@
 /// the work conjugate of Strain<N>. It is the stress_type of every ContinuumSpace and models
 /// ConjugateStress.
 
-# include <array>
-# include <concepts>
-# include <span>
+#include <array>
+#include <concepts>
+#include <span>
 
 #include <fall_n/mat/VoigtVector.hh>
-
-
 
 namespace fall_n::mat {
 
@@ -23,10 +24,11 @@ namespace fall_n::mat {
 /// kinematic formulation that produce it, not by this type.
 ///
 /// \tparam N  number of Voigt components, 1, 3 or 6 (enforced by VoigtVector).
-template <std::size_t N> requires(N > 0)
+template <std::size_t N>
+    requires(N > 0)
 class Stress : public VoigtVector<N> {
 
-    public:
+public:
     /// Constructors of VoigtVector: zero, copy, move and one value per component.
     using VoigtVector<N>::VoigtVector;
     /// Number of Voigt components N.
@@ -39,13 +41,15 @@ class Stress : public VoigtVector<N> {
     /// \pre s has N rows and one column (checked by Eigen: at compile time for a fixed size,
     ///      by assertion in debug builds otherwise).
     template <typename Derived>
-    constexpr void set_stress(const Eigen::MatrixBase<Derived> &s) { VoigtVector<N>::set_components(s); }
+    constexpr void set_stress(const Eigen::MatrixBase<Derived>& s)
+    {
+        VoigtVector<N>::set_components(s);
+    }
 
     /// Zero stress.
-    constexpr  Stress() = default;
+    constexpr Stress() = default;
     /// Trivial destructor.
     constexpr ~Stress() = default;
-
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -63,37 +66,41 @@ public:
     using parameters_type = ShellParameters;
 
 private:
-    double E_{0.0};               ///< Young's modulus E [F/L²].
-    double nu_{0.0};              ///< Poisson's ratio ν [-].
-    double t_{0.0};               ///< Shell thickness t [L].
-    double k_{5.0 / 6.0};    ///< Transverse shear correction factor k [-].
+    double E_{0.0};       ///< Young's modulus E [F/L²].
+    double nu_{0.0};      ///< Poisson's ratio ν [-].
+    double t_{0.0};       ///< Shell thickness t [L].
+    double k_{5.0 / 6.0}; ///< Transverse shear correction factor k [-].
 
 public:
     /// Young's modulus E [F/L²].
-    constexpr double young_modulus()          const { return E_;     }
+    constexpr double young_modulus() const { return E_; }
     /// Poisson's ratio ν [-].
-    constexpr double poisson_ratio()         const { return nu_;    }
+    constexpr double poisson_ratio() const { return nu_; }
     /// Shell thickness t [L].
-    constexpr double thickness()             const { return t_;     }
+    constexpr double thickness() const { return t_; }
     /// Transverse shear correction factor k [-].
-    constexpr double shear_factor()      const { return k_; }
+    constexpr double shear_factor() const { return k_; }
 
     /// Shear modulus G = E/(2(1 + ν)) [F/L²].
-    constexpr double shear_modulus()         const { return E_ / (2.0 * (1.0 + nu_)); }
+    constexpr double shear_modulus() const { return E_ / (2.0 * (1.0 + nu_)); }
 
     /// Membrane rigidity E t/(1 − ν²) [F/L], the scale of the membrane block.
-    constexpr double membrane_stiffness()      const { return E_ * t_ / (1.0 - nu_ * nu_); }
+    constexpr double membrane_stiffness() const { return E_ * t_ / (1.0 - nu_ * nu_); }
     /// Flexural rigidity E t³/(12(1 − ν²)) [F·L], the scale of the bending block.
-    constexpr double bending_stiffness()       const { return E_ * t_ * t_ * t_ / (12.0 * (1.0 - nu_ * nu_)); }
+    constexpr double bending_stiffness() const
+    {
+        return E_ * t_ * t_ * t_ / (12.0 * (1.0 - nu_ * nu_));
+    }
     /// Transverse shear rigidity k G t [F/L], the diagonal of the shear block.
-    constexpr double shear_stiffness()       const { return k_ * shear_modulus() * t_; }
+    constexpr double shear_stiffness() const { return k_ * shear_modulus() * t_; }
 
     /// Zeroes D and fills its three blocks from E, ν, t and k.
     ///
     /// A matrix given to set_matrix() is discarded.
     ///
     /// \pre  −1 < ν < 1 (not checked); ν = ±1 divides by zero
-    constexpr void build_tangent() {
+    constexpr void build_tangent()
+    {
         D_.setZero();
 
         const double Dm = membrane_stiffness();
@@ -124,7 +131,10 @@ public:
     /// \param parameters  constants of the section
     constexpr void build_tangent(const ShellParameters& parameters)
     {
-        E_ = parameters.E;  nu_ = parameters.nu;  t_ = parameters.t;  k_ = parameters.k;
+        E_ = parameters.E;
+        nu_ = parameters.nu;
+        t_ = parameters.t;
+        k_ = parameters.k;
         build_tangent();
     }
 
@@ -156,7 +166,8 @@ public:
     /// Writes E, ν, t, k and D to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_section_properties(std::ostream& os = std::cout) const {
+    void print_section_properties(std::ostream& os = std::cout) const
+    {
         os << "=== Mindlin-Reissner Shell Section ===" << std::endl;
         os << "E = " << E_ << "  nu = " << nu_ << "  t = " << t_ << std::endl;
         os << "kappa = " << k_ << std::endl;
@@ -167,7 +178,7 @@ public:
 };
 
 // The section reports its elastic properties to section_snapshot.
-static_assert(ShellSectionLaw<ElasticShellSection> && detail::ShearModulus<ElasticShellSection>
-              && detail::ShearFactor<ElasticShellSection>);
+static_assert(ShellSectionLaw<ElasticShellSection> && detail::ShearModulus<ElasticShellSection> &&
+              detail::ShearFactor<ElasticShellSection>);
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

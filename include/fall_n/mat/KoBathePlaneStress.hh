@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -33,7 +36,6 @@ struct KoBatheState {
     double eps_zz{0.0};
 };
 
-
 /// Writes the fields of a plane-stress Ko–Bathe state into a field snapshot, as those of its 3D
 /// history.
 ///
@@ -56,14 +58,14 @@ static_assert(FieldSource<KoBatheState>);
 class KoBathePlaneStress {
 
 public:
-    using space_type   = Plane2D;       ///< Plane-stress constitutive space.
-    using strain_type  = Strain<3>;                    ///< Strain (ε_xx, ε_yy, γ_xy) [-].
-    using stress_type  = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
-    using tangent_type = Eigen::Matrix<double, 3, 3>;  ///< D = ∂σ/∂ε [F/L²].
-    using state_type   = KoBatheState;                 ///< History variables.
+    using space_type = Plane2D;                       ///< Plane-stress constitutive space.
+    using strain_type = Strain<3>;                    ///< Strain (ε_xx, ε_yy, γ_xy) [-].
+    using stress_type = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
+    using tangent_type = Eigen::Matrix<double, 3, 3>; ///< D = ∂σ/∂ε [F/L²].
+    using state_type = KoBatheState;                  ///< History variables.
 
-    static constexpr std::size_t num_components = 3;  ///< Voigt components [-].
-    static constexpr std::size_t dim = 2;             ///< Spatial dimension [-].
+    static constexpr std::size_t num_components = 3; ///< Voigt components [-].
+    static constexpr std::size_t dim = 2;            ///< Spatial dimension [-].
 
 private:
     /// 3D law. Its owned state is not used; the history of the point is in KoBatheState.
@@ -105,10 +107,10 @@ private:
         constexpr int max_iter = 100;
         constexpr double unset = 1.0e30;
         const double atol = 1.0e-10 * solid_.compressive_strength();
-        const double widest = 0.5 * solid_.parameters().tp * solid_.compressive_strength()
-                            / solid_.young_modulus();
-        double lo = -unset;  // σ_zz(lo) < 0
-        double hi = unset;   // σ_zz(hi) > 0
+        const double widest =
+            0.5 * solid_.parameters().tp * solid_.compressive_strength() / solid_.young_modulus();
+        double lo = -unset; // σ_zz(lo) < 0
+        double hi = unset;  // σ_zz(hi) > 0
         double x = state.eps_zz;
         for (int it = 0; it < max_iter; ++it) {
             const auto strain = solid_strain(eps, x);
@@ -124,7 +126,7 @@ private:
                     next = 0.5 * (lo + hi);
                 }
                 if (next == lo || next == hi) {
-                    return x;  // the bracket is down to neighboring numbers
+                    return x; // the bracket is down to neighboring numbers
                 }
             } else if (!(slope > 0.0) || std::abs(next - x) > widest) {
                 // Not bracketed yet: advance by at most half the cracking strain, so that the
@@ -138,7 +140,6 @@ private:
     }
 
 public:
-
     /// Stress at a trial strain from an explicit state; the state is not modified.
     ///
     /// \param strain Total strain ε [-].
@@ -149,8 +150,7 @@ public:
     [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
     {
         const Eigen::Vector3d eps = strain.components();
-        const auto solid =
-            solid_.stress(solid_strain(eps, normal_strain(eps, alpha)), alpha.solid);
+        const auto solid = solid_.stress(solid_strain(eps, normal_strain(eps, alpha)), alpha.solid);
         stress_type stress;
         stress.set_components(Eigen::Vector3d{solid[0], solid[1], solid[5]});
         return stress;
@@ -170,8 +170,8 @@ public:
         tangent_type condensed;
         for (int i = 0; i < 3; ++i) {
             for (int j = 0; j < 3; ++j) {
-                condensed(i, j) = D(in_plane[i], in_plane[j])
-                                - D(in_plane[i], 2) * D(2, in_plane[j]) / D(2, 2);
+                condensed(i, j) =
+                    D(in_plane[i], in_plane[j]) - D(in_plane[i], 2) * D(2, in_plane[j]) / D(2, 2);
             }
         }
         return condensed;
@@ -221,10 +221,7 @@ public:
     /// Selects the tangent of the 3D law that tangent() condenses.
     ///
     /// \param mode Tangent mode.
-    void set_tangent_mode(Tangent mode) noexcept
-    {
-        solid_.set_tangent_mode(mode);
-    }
+    void set_tangent_mode(Tangent mode) noexcept { solid_.set_tangent_mode(mode); }
 
     /// 3D law that the plane-stress law condenses.
     [[nodiscard]] const KoBathe3D& solid() const noexcept { return solid_; }
@@ -255,14 +252,16 @@ public:
         KoBatheParameters params,
         CrackStabilization crack_stabilization = CrackStabilization::paper())
         : solid_(std::move(params), crack_stabilization)
-    {}
+    {
+    }
 
     /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
     /// \param fc_MPa f'c, compressive strength, positive [F/L²] in MPa.
     explicit KoBathePlaneStress(double fc_MPa)
         : KoBathePlaneStress(KoBatheParameters({.fc_MPa = fc_MPa}))
-    {}
+    {
+    }
 
     /// Prints f'c, the elastic constants, t_p with f_t and the crack count of the owned state.
     ///
@@ -285,4 +284,4 @@ static_assert(Law<KoBathePlaneStress>, "KoBathePlaneStress must satisfy Law");
 static_assert(InelasticLaw<KoBathePlaneStress>, "KoBathePlaneStress must satisfy InelasticLaw");
 static_assert(DrivenLaw<KoBathePlaneStress>, "KoBathePlaneStress must satisfy DrivenLaw");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

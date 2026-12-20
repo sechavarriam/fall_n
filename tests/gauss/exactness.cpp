@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Verifies that every quadrature rule in src/numerics/numerical_integration integrates
 // monomials exactly up to its declared degree p and misses at degree p + 1.
 //
@@ -67,11 +70,13 @@ constexpr double remainder_rtol = 1.0e-4;
 constexpr double miss_floor = 1.0e-6;
 
 // Checks |observed - reference| <= tol and writes the verification record.
-void verify(const std::string& quantity, double observed, double reference, double tol,
+void verify(const std::string& quantity,
+            double observed,
+            double reference,
+            double tol,
             std::string_view source)
 {
-    INFO(quantity << ": observed " << observed << ", reference " << reference << ", tol "
-                  << tol);
+    INFO(quantity << ": observed " << observed << ", reference " << reference << ", tol " << tol);
     CHECK(fall_n::test::record({.test = "gauss.exactness",
                                 .quantity = quantity,
                                 .observed = observed,
@@ -84,20 +89,28 @@ void verify(const std::string& quantity, double observed, double reference, doub
 double power(double x, int k)
 {
     double r = 1.0;
-    for (int i = 0; i < k; ++i) r *= x;
+    for (int i = 0; i < k; ++i)
+        r *= x;
     return r;
 }
 
 double factorial(int n)
 {
     double r = 1.0;
-    for (int i = 2; i <= n; ++i) r *= i;
+    for (int i = 2; i <= n; ++i)
+        r *= i;
     return r;
 }
 
 // Integrals of x^k and of |x^k| over [-1, 1].
-double line_integral(int k) { return k % 2 == 0 ? 2.0 / (k + 1) : 0.0; }
-double line_scale(int k) { return 2.0 / (k + 1); }
+double line_integral(int k)
+{
+    return k % 2 == 0 ? 2.0 / (k + 1) : 0.0;
+}
+double line_scale(int k)
+{
+    return 2.0 / (k + 1);
+}
 
 // ── Remainders I(f) - Q(f) for f = x^(p+1) ──────────────────────────────────────────
 
@@ -129,9 +142,9 @@ double radau_remainder(int n)
 // ── Line rules ──────────────────────────────────────────────────────────────────────
 
 struct LineScan {
-    int achieved = -1;   // highest degree up to which every monomial is exact
-    double worst = 0.0;  // largest error at degrees <= declared
-    double miss = 0.0;   // I - Q for x^(declared + 1)
+    int achieved = -1;  // highest degree up to which every monomial is exact
+    double worst = 0.0; // largest error at degrees <= declared
+    double miss = 0.0;  // I - Q for x^(declared + 1)
 };
 
 template <typename Rule>
@@ -143,17 +156,20 @@ LineScan scan_line(int declared)
     for (int k = 0; k <= declared + 3; ++k) {
         const double q = rule([k](Coords x) { return power(x[0], k); });
         const double err = std::abs(q - line_integral(k)) / line_scale(k);
-        if (k <= declared) s.worst = std::max(s.worst, err);
-        if (k == declared + 1) s.miss = line_integral(k) - q;
+        if (k <= declared)
+            s.worst = std::max(s.worst, err);
+        if (k == declared + 1)
+            s.miss = line_integral(k) - q;
         exact = exact && err <= exact_rtol;
-        if (exact) s.achieved = k;
+        if (exact)
+            s.achieved = k;
     }
     return s;
 }
 
 struct FamilyInfo {
     std::string_view name;
-    std::string_view source;  // where the remainder comes from
+    std::string_view source; // where the remainder comes from
 };
 
 template <fall_n::gauss::Family family>
@@ -177,8 +193,10 @@ template <fall_n::gauss::Family family>
 int theory_degree(int n)
 {
     using enum fall_n::gauss::Family;
-    if (family == legendre || n == 1) return 2 * n - 1;
-    if (family == lobatto) return 2 * n - 3;
+    if (family == legendre || n == 1)
+        return 2 * n - 1;
+    if (family == lobatto)
+        return 2 * n - 3;
     return 2 * n - 2;
 }
 
@@ -186,9 +204,12 @@ template <fall_n::gauss::Family family>
 double line_remainder(int n)
 {
     using enum fall_n::gauss::Family;
-    if (family == legendre || n == 1) return legendre_remainder(n);
-    if (family == lobatto) return lobatto_remainder(n);
-    if (family == radau_left) return radau_remainder(n);
+    if (family == legendre || n == 1)
+        return legendre_remainder(n);
+    if (family == lobatto)
+        return lobatto_remainder(n);
+    if (family == radau_left)
+        return radau_remainder(n);
     return -radau_remainder(n);
 }
 
@@ -208,8 +229,8 @@ void check_line_rule()
     INFO(rule << ": declared degree " << declared << ", achieved " << s.achieved);
     CHECK(declared == theory_degree<family>(points));
     CHECK(s.achieved == declared);
-    verify(std::format("{}: worst error up to degree {}", rule, declared), s.worst, 0.0,
-           exact_rtol, "exact");
+    verify(std::format("{}: worst error up to degree {}", rule, declared), s.worst, 0.0, exact_rtol,
+           "exact");
     verify(std::format("{}: miss at degree {} over the remainder", rule, declared + 1),
            s.miss / remainder, 1.0, remainder_rtol, info.source);
 }
@@ -228,7 +249,8 @@ double integrate_cell(const Rule& rule, const std::array<int, D>& a)
 {
     return rule([&a](Coords x) {
         double f = 1.0;
-        for (std::size_t i = 0; i < D; ++i) f *= power(x[i], a[i]);
+        for (std::size_t i = 0; i < D; ++i)
+            f *= power(x[i], a[i]);
         return f;
     });
 }
@@ -243,11 +265,13 @@ void check_cell_rule()
     const fall_n::gauss::Legendre<n...> rule{};
 
     std::string label = "Gauss-Legendre cell";
-    for (std::size_t i = 0; i < D; ++i) label += std::format("{}{}", i == 0 ? " " : "x", points[i]);
+    for (std::size_t i = 0; i < D; ++i)
+        label += std::format("{}{}", i == 0 ? " " : "x", points[i]);
 
     // Every exponent tuple of the exact box, as a mixed-radix count.
     std::size_t combos = 1;
-    for (const int p : points) combos *= static_cast<std::size_t>(2 * p);
+    for (const int p : points)
+        combos *= static_cast<std::size_t>(2 * p);
     double worst = 0.0;
     for (std::size_t flat = 0; flat < combos; ++flat) {
         std::array<int, D> a{};
@@ -272,7 +296,8 @@ void check_cell_rule()
         const double others = std::pow(2.0, static_cast<double>(D - 1));
         const double miss = line_integral(a[i]) * others - integrate_cell(rule, a);
         const double r = miss / (legendre_remainder(points[i]) * others);
-        if (std::abs(r - 1.0) > std::abs(ratio - 1.0)) ratio = r;
+        if (std::abs(r - 1.0) > std::abs(ratio - 1.0))
+            ratio = r;
     }
 
     verify(label + ": worst error up to degree 2n - 1 on each axis", worst, 0.0, exact_rtol,
@@ -319,8 +344,8 @@ double simplex_integral(const std::array<int, D>& a)
 
 struct SimplexScan {
     int achieved = -1;
-    double worst = 0.0;  // largest error at degrees <= declared
-    double miss = 0.0;   // largest error at degree declared + 1
+    double worst = 0.0; // largest error at degrees <= declared
+    double miss = 0.0;  // largest error at degree declared + 1
 };
 
 // `integrate(f)` returns the rule's sum of w_i f(x_i).
@@ -334,30 +359,36 @@ SimplexScan scan_simplex(const Integrate& integrate, int declared)
         for (const auto& a : exponents<D>(q)) {
             const double value = integrate([&a](Coords x) {
                 double f = 1.0;
-                for (std::size_t i = 0; i < D; ++i) f *= power(x[i], a[i]);
+                for (std::size_t i = 0; i < D; ++i)
+                    f *= power(x[i], a[i]);
                 return f;
             });
             const double exact_value = simplex_integral(a);
             err = std::max(err, std::abs(value - exact_value) / exact_value);
         }
-        if (q <= declared) s.worst = std::max(s.worst, err);
-        if (q == declared + 1) s.miss = err;
+        if (q <= declared)
+            s.worst = std::max(s.worst, err);
+        if (q == declared + 1)
+            s.miss = err;
         exact = exact && err <= exact_rtol;
-        if (exact) s.achieved = q;
+        if (exact)
+            s.achieved = q;
     }
     return s;
 }
 
 template <std::size_t D, typename Integrate>
-void check_simplex_rule(const std::string& rule, const Integrate& integrate, int declared,
+void check_simplex_rule(const std::string& rule,
+                        const Integrate& integrate,
+                        int declared,
                         std::string_view source)
 {
     const SimplexScan s = scan_simplex<D>(integrate, declared);
     INFO(rule << ": declared degree " << declared << ", achieved " << s.achieved
               << ", miss at the next degree " << s.miss);
     CHECK(s.miss >= miss_floor);
-    verify(std::format("{}: worst error up to degree {}", rule, declared), s.worst, 0.0,
-           exact_rtol, "exact");
+    verify(std::format("{}: worst error up to degree {}", rule, declared), s.worst, 0.0, exact_rtol,
+           "exact");
     verify(rule + ": degree of exactness", s.achieved, declared, 0.0, source);
 }
 
@@ -392,14 +423,13 @@ void check_simplex_integrator(int declared, std::string_view source)
 template <std::size_t D, std::size_t... n>
 void check_conical_family(std::index_sequence<n...>)
 {
-    (check_simplex_rule<D>(
-         std::format("ConicalProductIntegrator<{}, {}>", D, n + 1),
-         call_operator<fall_n::gauss::ConicalProduct<D, n + 1>>(),
-         static_cast<int>(2 * (n + 1) - 1), "Stroud (1971)"),
+    (check_simplex_rule<D>(std::format("ConicalProductIntegrator<{}, {}>", D, n + 1),
+                           call_operator<fall_n::gauss::ConicalProduct<D, n + 1>>(),
+                           static_cast<int>(2 * (n + 1) - 1), "Stroud (1971)"),
      ...);
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("Gauss-Legendre line rules are exact to degree 2n - 1 and miss at 2n")
 {
@@ -413,13 +443,13 @@ TEST_CASE("Gauss-Lobatto line rules are exact to degree 2n - 3 and miss at 2n - 
 
 TEST_CASE("Gauss-Radau line rules are exact to degree 2n - 2 and miss at 2n - 1")
 {
-    SUBCASE("node at the left end") {
-        check_line_family<fall_n::gauss::Family::radau_left>(
-            std::make_index_sequence<10>{});
+    SUBCASE("node at the left end")
+    {
+        check_line_family<fall_n::gauss::Family::radau_left>(std::make_index_sequence<10>{});
     }
-    SUBCASE("node at the right end") {
-        check_line_family<fall_n::gauss::Family::radau_right>(
-            std::make_index_sequence<10>{});
+    SUBCASE("node at the right end")
+    {
+        check_line_family<fall_n::gauss::Family::radau_right>(std::make_index_sequence<10>{});
     }
 }
 
@@ -438,7 +468,8 @@ TEST_CASE("tensor-product Gauss-Legendre cells are exact per axis and miss at 2n
 TEST_CASE("simplex rules reach their declared degree and miss at the next one")
 {
 
-    SUBCASE("rules selected by SimplexIntegrator") {
+    SUBCASE("rules selected by SimplexIntegrator")
+    {
         check_simplex_integrator<1, 1>(1, "midpoint rule");
         check_simplex_integrator<1, 2>(3, "Gauss-Legendre, 2 points");
         check_simplex_integrator<2, 1>(2, "Dunavant (1985), 3 points");
@@ -447,7 +478,8 @@ TEST_CASE("simplex rules reach their declared degree and miss at the next one")
         check_simplex_integrator<3, 2>(2, "Hammer, Marlowe and Stroud (1956), 4 points");
     }
 
-    SUBCASE("rules reachable only through their factory") {
+    SUBCASE("rules reachable only through their factory")
+    {
         static constexpr auto segment3 = fall_n::gauss::detail::make_segment_3();
         static constexpr auto triangle1 = fall_n::gauss::detail::make_triangle_1();
         static constexpr auto triangle4 = fall_n::gauss::detail::make_triangle_4();
@@ -455,12 +487,10 @@ TEST_CASE("simplex rules reach their declared degree and miss at the next one")
         static constexpr auto tetra5 = fall_n::gauss::detail::make_tetrahedron_5();
         check_simplex_rule<1>("make_simplex_rule_1d_3", sum_over(segment3), 5,
                               "Gauss-Legendre, 3 points");
-        check_simplex_rule<2>("make_simplex_rule_2d_1", sum_over(triangle1), 1,
-                              "centroid rule");
+        check_simplex_rule<2>("make_simplex_rule_2d_1", sum_over(triangle1), 1, "centroid rule");
         check_simplex_rule<2>("make_simplex_rule_2d_4", sum_over(triangle4), 3,
                               "Dunavant (1985), 4 points");
-        check_simplex_rule<3>("make_simplex_rule_3d_1", sum_over(tetra1), 1,
-                              "centroid rule");
+        check_simplex_rule<3>("make_simplex_rule_3d_1", sum_over(tetra1), 1, "centroid rule");
         check_simplex_rule<3>("make_simplex_rule_3d_5", sum_over(tetra5), 3,
                               "Keast (1986), 5 points");
     }
@@ -468,9 +498,18 @@ TEST_CASE("simplex rules reach their declared degree and miss at the next one")
 
 TEST_CASE("Stroud conical product rules are exact to degree 2n - 1 and miss at 2n")
 {
-    SUBCASE("segment") { check_conical_family<1>(std::make_index_sequence<5>{}); }
-    SUBCASE("triangle") { check_conical_family<2>(std::make_index_sequence<5>{}); }
-    SUBCASE("tetrahedron") { check_conical_family<3>(std::make_index_sequence<5>{}); }
+    SUBCASE("segment")
+    {
+        check_conical_family<1>(std::make_index_sequence<5>{});
+    }
+    SUBCASE("triangle")
+    {
+        check_conical_family<2>(std::make_index_sequence<5>{});
+    }
+    SUBCASE("tetrahedron")
+    {
+        check_conical_family<3>(std::make_index_sequence<5>{});
+    }
 }
 
 TEST_CASE("SimplexRule integrates vector and complex integrands component by component")
@@ -486,8 +525,7 @@ TEST_CASE("SimplexRule integrates vector and complex integrands component by com
     CHECK(v[0] == doctest::Approx(area).epsilon(1e-14));
     CHECK(v[1] == doctest::Approx(first).epsilon(1e-14));
 
-    const std::complex<double> c =
-        rule([](Xi xi) { return std::complex<double>(1.0, xi[0]); });
+    const std::complex<double> c = rule([](Xi xi) { return std::complex<double>(1.0, xi[0]); });
     CHECK(c.real() == doctest::Approx(area).epsilon(1e-14));
     CHECK(c.imag() == doctest::Approx(first).epsilon(1e-14));
 }

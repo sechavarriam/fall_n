@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Unit tests for the transfer of uniaxial material history from a macro fiber to a local rebar.
 
 #include <cmath>
@@ -46,16 +49,15 @@ struct MacroFiberHistory {
 
     MacroFiberHistory()
     {
-        const std::vector<double> eps_path{
-            0.0, 0.0010, 0.0026, 0.0014, -0.0010, -0.0024, 0.0008};
+        const std::vector<double> eps_path{0.0, 0.0010, 0.0026, 0.0014, -0.0010, -0.0024, 0.0008};
 
         for (std::size_t i = 0; i < eps_path.size(); ++i) {
             const auto e = strain(eps_path[i]);
             const double sigma = steel.stress(e, state).components();
             steel.commit(state, e);
-            history.push_back(fe2::history::make_uniaxial(
-                key, eps_path[i], sigma, state, tag,
-                static_cast<double>(i), static_cast<double>(i)));
+            history.push_back(fe2::history::make_uniaxial(key, eps_path[i], sigma, state, tag,
+                                                          static_cast<double>(i),
+                                                          static_cast<double>(i)));
         }
     }
 
@@ -73,7 +75,8 @@ struct MacroFiberHistory {
 
 } // namespace
 
-TEST_CASE("last committed sample restores the macro steel state") {
+TEST_CASE("last committed sample restores the macro steel state")
+{
     MacroFiberHistory macro;
     const auto packet = macro.packet();
 
@@ -82,8 +85,7 @@ TEST_CASE("last committed sample restores the macro steel state") {
     REQUIRE(!last->state.empty());
 
     mat::MenegottoPintoState restored{};
-    const bool restored_ok =
-        fe2::history::restore(last->state, restored, tag);
+    const bool restored_ok = fe2::history::restore(last->state, restored, tag);
     REQUIRE(restored_ok);
     CHECK(restored.yielded == macro.state.yielded);
     CHECK(std::abs(restored.eps_committed - macro.state.eps_committed) < 1e-14);
@@ -95,27 +97,25 @@ TEST_CASE("last committed sample restores the macro steel state") {
     auto macro_continued = macro.state;
     auto local_seeded = restored;
     mat::MenegottoPintoState virgin{};
-    const double sigma_macro =
-        macro.steel.stress(next, macro_continued).components();
-    const double sigma_local =
-        macro.steel.stress(next, local_seeded).components();
-    const double sigma_virgin =
-        macro.steel.stress(next, virgin).components();
+    const double sigma_macro = macro.steel.stress(next, macro_continued).components();
+    const double sigma_local = macro.steel.stress(next, local_seeded).components();
+    const double sigma_virgin = macro.steel.stress(next, virgin).components();
     CHECK(std::abs(sigma_macro - sigma_local) < 1e-10);
     CHECK(std::abs(sigma_macro - sigma_virgin) > 1.0);
 }
 
-TEST_CASE("seeded and virgin rebar at the first reversal after the transfer") {
+TEST_CASE("seeded and virgin rebar at the first reversal after the transfer")
+{
     // The strain -0.0018 follows the seven-point path. The seeded rebar returns the macro
     // stress exactly; a virgin rebar at the same strain is on its first loading branch, far
     // from the reversal branch of the macro fiber. The software paper quotes this comparison
     // (-298.949539 MPa against -360.000000 MPa, 61.05 MPa or 20.4 %); the steel law gives the
     // values below, which the paper takes from this test. The stresses are checked to their
     // printed 1e-6 MPa, the gap to 1e-6 MPa and the ratio to 1e-4 %.
-    constexpr double expected_macro = -299.867195;   // MPa
-    constexpr double expected_virgin = -359.202519;  // MPa
-    constexpr double expected_gap = 59.335323;       // MPa
-    constexpr double expected_percent = 19.7872;     // per cent of |macro|
+    constexpr double expected_macro = -299.867195;  // MPa
+    constexpr double expected_virgin = -359.202519; // MPa
+    constexpr double expected_gap = 59.335323;      // MPa
+    constexpr double expected_percent = 19.7872;    // per cent of |macro|
 
     MacroFiberHistory macro;
     const auto packet = macro.packet();
@@ -135,8 +135,8 @@ TEST_CASE("seeded and virgin rebar at the first reversal after the transfer") {
 
     MESSAGE(std::format("macro {:.6f} MPa, seeded {:.6f} MPa (difference {:.3e}), virgin "
                         "{:.6f} MPa, gap {:.7f} MPa, {:.5f} %",
-                        sigma_macro, sigma_seeded, sigma_seeded - sigma_macro, sigma_virgin,
-                        gap, percent));
+                        sigma_macro, sigma_seeded, sigma_seeded - sigma_macro, sigma_virgin, gap,
+                        percent));
     CHECK(sigma_seeded == sigma_macro);
     CHECK(std::abs(sigma_macro - expected_macro) <= 5.0e-7);
     CHECK(std::abs(sigma_virgin - expected_virgin) <= 5.0e-7);

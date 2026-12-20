@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -42,12 +45,13 @@ enum class Downscaling {
 ///
 /// \param op  operator
 /// \return "kinematic" or "dual"; "unknown" for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view
-to_string(Downscaling op) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Downscaling op) noexcept
 {
     switch (op) {
-        case Downscaling::kinematic: return "kinematic";
-        case Downscaling::dual:      return "dual";
+    case Downscaling::kinematic:
+        return "kinematic";
+    case Downscaling::dual:
+        return "dual";
     }
     return "unknown";
 }
@@ -71,12 +75,13 @@ enum class Station {
 ///
 /// \param station  station
 /// \return "face-b" or "midspan"; "unknown" for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view
-to_string(Station station) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Station station) noexcept
 {
     switch (station) {
-        case Station::face_b:   return "face-b";
-        case Station::midspan: return "midspan";
+    case Station::face_b:
+        return "face-b";
+    case Station::midspan:
+        return "midspan";
     }
     return "unknown";
 }
@@ -110,8 +115,10 @@ enum class DualForm {
 [[nodiscard]] constexpr std::string_view to_string(DualForm form) noexcept
 {
     switch (form) {
-        case DualForm::total_secant: return "total-secant";
-        case DualForm::incremental: return "incremental";
+    case DualForm::total_secant:
+        return "total-secant";
+    case DualForm::incremental:
+        return "incremental";
     }
     return "unknown";
 }
@@ -146,8 +153,10 @@ enum class DualAnchor {
 [[nodiscard]] constexpr std::string_view to_string(DualAnchor anchor) noexcept
 {
     switch (anchor) {
-        case DualAnchor::macro_strain:   return "macro";
-        case DualAnchor::applied_strain: return "applied";
+    case DualAnchor::macro_strain:
+        return "macro";
+    case DualAnchor::applied_strain:
+        return "applied";
     }
     return "unknown";
 }
@@ -207,16 +216,11 @@ struct ConjugateOptions {
 ///
 /// \param kin  face kinematics (u_local [L], theta_local [rad])
 /// \return q, translations [L] and rotations [rad]
-[[nodiscard]] inline Eigen::Vector<double, 6>
-face_dofs(const SectionKinematics& kin)
+[[nodiscard]] inline Eigen::Vector<double, 6> face_dofs(const SectionKinematics& kin)
 {
     Eigen::Vector<double, 6> q;
-    q << kin.u_local[0],
-         kin.theta_local[1],
-         kin.theta_local[2],
-         kin.u_local[1],
-         kin.u_local[2],
-         kin.theta_local[0];
+    q << kin.u_local[0], kin.theta_local[1], kin.theta_local[2], kin.u_local[1], kin.u_local[2],
+        kin.theta_local[0];
     return q;
 }
 
@@ -229,10 +233,10 @@ struct FaceRemap {
     /// Chord length L = |c_B − c_A| between the face centroids [L], as computed; when it is
     /// not positive or not finite nothing else is set.
     double length{0.0};
-    double kinematic_curvature{0.0};   ///< chord curvature (θ_y,B − θ_y,A) / L received [1/L]
-    double applied_curvature{0.0};     ///< chord curvature of the faces handed out [1/L]
-    double rotation_shift{0.0};        ///< d added to θ_y of face B [rad]; 0 without a remap
-    bool   remapped{false};            ///< face B was moved (a nonzero finite shift)
+    double kinematic_curvature{0.0}; ///< chord curvature (θ_y,B − θ_y,A) / L received [1/L]
+    double applied_curvature{0.0};   ///< chord curvature of the faces handed out [1/L]
+    double rotation_shift{0.0};      ///< d added to θ_y of face B [rad]; 0 without a remap
+    bool remapped{false};            ///< face B was moved (a nonzero finite shift)
 };
 
 /// Moves face B so that the chord curvature about local y equals `target_curvature`.
@@ -253,10 +257,8 @@ struct FaceRemap {
 /// \param kin_B             macro face B
 /// \param target_curvature  κ_target, chord curvature about local y after the remap [1/L]
 /// \return the faces and the curvatures before and after the remap
-[[nodiscard]] inline FaceRemap remap_faces(
-    const SectionKinematics& kin_A,
-    const SectionKinematics& kin_B,
-    double target_curvature)
+[[nodiscard]] inline FaceRemap
+remap_faces(const SectionKinematics& kin_A, const SectionKinematics& kin_B, double target_curvature)
 {
     FaceRemap out;
     out.face_a = kin_A;
@@ -268,8 +270,7 @@ struct FaceRemap {
         return out;
     }
 
-    const double k_kin =
-        (kin_B.theta_local[1] - kin_A.theta_local[1]) / length;
+    const double k_kin = (kin_B.theta_local[1] - kin_A.theta_local[1]) / length;
     out.kinematic_curvature = k_kin;
     out.applied_curvature = k_kin;
     if (!std::isfinite(target_curvature)) {
@@ -290,8 +291,7 @@ struct FaceRemap {
     out.face_a.gamma_z -= 0.5 * d;
     out.face_b.gamma_z += 0.5 * d;
 
-    out.applied_curvature =
-        (out.face_b.theta_local[1] - out.face_a.theta_local[1]) / length;
+    out.applied_curvature = (out.face_b.theta_local[1] - out.face_a.theta_local[1]) / length;
     out.rotation_shift = d;
     out.remapped = true;
     return out;
@@ -307,10 +307,8 @@ struct FaceRemap {
 /// \param moment     M [F·L]
 /// \param settings   EI_e (bending_stiffness), secant_floor and secant_ceiling
 /// \return D̂ [F·L²]
-[[nodiscard]] inline double bounded_secant(
-    double curvature,
-    double moment,
-    const ConjugateOptions& settings) noexcept
+[[nodiscard]] inline double
+bounded_secant(double curvature, double moment, const ConjugateOptions& settings) noexcept
 {
     constexpr double eps = 1.0e-14;
     const double elastic = settings.bending_stiffness;
@@ -321,10 +319,8 @@ struct FaceRemap {
     if (!std::isfinite(candidate)) {
         candidate = elastic;
     }
-    const double floor =
-        std::max(1.0e-10, settings.secant_floor * elastic);
-    const double ceiling =
-        std::max(floor, settings.secant_ceiling * elastic);
+    const double floor = std::max(1.0e-10, settings.secant_floor * elastic);
+    const double ceiling = std::max(floor, settings.secant_ceiling * elastic);
     return std::clamp(candidate, floor, ceiling);
 }
 
@@ -341,24 +337,19 @@ struct FaceRemap {
 /// \param previous             incremental stiffness in force [F·L²]; 0 if there is none
 /// \param settings             EI_e (bending_stiffness), secant_floor and secant_ceiling
 /// \return D_Δ [F·L²]
-[[nodiscard]] inline double bounded_increment(
-    double curvature_increment,
-    double moment_increment,
-    double previous,
-    const ConjugateOptions& settings) noexcept
+[[nodiscard]] inline double bounded_increment(double curvature_increment,
+                                              double moment_increment,
+                                              double previous,
+                                              const ConjugateOptions& settings) noexcept
 {
     constexpr double eps = 1.0e-14;
     const double elastic = settings.bending_stiffness;
-    const double floor =
-        std::max(1.0e-10, settings.secant_floor * elastic);
-    const double ceiling =
-        std::max(floor, settings.secant_ceiling * elastic);
+    const double floor = std::max(1.0e-10, settings.secant_floor * elastic);
+    const double ceiling = std::max(floor, settings.secant_ceiling * elastic);
     const double fallback = std::clamp(
-        (previous > 0.0 && std::isfinite(previous)) ? previous : elastic,
-        floor, ceiling);
-    if (!(std::abs(curvature_increment) > eps)
-        || !std::isfinite(curvature_increment)
-        || !std::isfinite(moment_increment)) {
+        (previous > 0.0 && std::isfinite(previous)) ? previous : elastic, floor, ceiling);
+    if (!(std::abs(curvature_increment) > eps) || !std::isfinite(curvature_increment) ||
+        !std::isfinite(moment_increment)) {
         return fallback;
     }
     const double candidate = moment_increment / curvature_increment;
@@ -390,12 +381,11 @@ struct FaceRemap {
 ///
 /// \param length  span length L [L]
 /// \return J, entries [-] and [L]
-[[nodiscard]] inline Eigen::Matrix<double, 6, 6>
-midspan_transport(double length)
+[[nodiscard]] inline Eigen::Matrix<double, 6, 6> midspan_transport(double length)
 {
     Eigen::Matrix<double, 6, 6> J = Eigen::Matrix<double, 6, 6>::Identity();
-    J(3, 2) = +0.5 * length;   // u_y,B / L = γ_y + κ_z L / 2
-    J(4, 1) = -0.5 * length;   // u_z,B / L = γ_z − κ_y L / 2
+    J(3, 2) = +0.5 * length; // u_y,B / L = γ_y + κ_z L / 2
+    J(4, 1) = -0.5 * length; // u_z,B / L = γ_z − κ_y L / 2
     return J;
 }
 
@@ -408,12 +398,12 @@ midspan_transport(double length)
 ///                           face B ([F], [F·L])
 /// \param length             span length L [L]
 /// \return s at mid-span ([F], [F·L])
-[[nodiscard]] inline Eigen::Vector<double, 6> reduce_resultants(
-    const Eigen::Vector<double, 6>& face_b_resultants, double length)
+[[nodiscard]] inline Eigen::Vector<double, 6>
+reduce_resultants(const Eigen::Vector<double, 6>& face_b_resultants, double length)
 {
     Eigen::Vector<double, 6> s = face_b_resultants;
-    s[1] -= 0.5 * length * face_b_resultants[4];   // M_y = M_y,B - V_z L / 2
-    s[2] += 0.5 * length * face_b_resultants[3];   // M_z = M_z,B + V_y L / 2
+    s[1] -= 0.5 * length * face_b_resultants[4]; // M_y = M_y,B - V_z L / 2
+    s[2] += 0.5 * length * face_b_resultants[3]; // M_z = M_z,B + V_y L / 2
     return s;
 }
 
@@ -422,8 +412,8 @@ midspan_transport(double length)
 /// \param face_b_tangent  D_B = ∂s_B/∂e_B ([F], [F·L], [F·L²])
 /// \param length          span length L [L]
 /// \return D = ∂s/∂e at mid-span, in the same units
-[[nodiscard]] inline Eigen::Matrix<double, 6, 6> reduce_tangent(
-    const Eigen::Matrix<double, 6, 6>& face_b_tangent, double length)
+[[nodiscard]] inline Eigen::Matrix<double, 6, 6>
+reduce_tangent(const Eigen::Matrix<double, 6, 6>& face_b_tangent, double length)
 {
     const Eigen::Matrix<double, 6, 6> J = midspan_transport(length);
     return J.transpose() * face_b_tangent * J;
@@ -444,8 +434,8 @@ struct WorkSample {
     bool has_macro_state{false};     ///< a macro section state was handed down before the solve
     bool has_local_forces{false};    ///< a response() after this solve recorded the resultants
     double length{0.0};              ///< chord length L of the faces [L]
-    double kinematic_curvature{0.0};   ///< chord curvature of the macro faces [1/L]
-    double applied_curvature{0.0};     ///< chord curvature imposed on the wrapped model [1/L]
+    double kinematic_curvature{0.0}; ///< chord curvature of the macro faces [1/L]
+    double applied_curvature{0.0};   ///< chord curvature imposed on the wrapped model [1/L]
     /// Stiffness the dual map used for this solve (D̂, or D_Δ in DualForm::incremental)
     /// [F·L²]; 0 in Downscaling::kinematic.
     double secant_stiffness{0.0};
@@ -487,14 +477,14 @@ struct WorkState {
 struct WorkIncrement {
     /// ΔW_sec = ½(s_n + s_n+1) · (e_n+1 − e_n), work per unit length [F].
     double sectional{0.0};
-    double sectional_span{0.0};   ///< L ΔW_sec, with L of the later state [F·L]
+    double sectional_span{0.0}; ///< L ΔW_sec, with L of the later state [F·L]
     /// ½(s_B,n + s_B,n+1) · (q_B,n+1 − q_B,n), boundary work of face B [F·L]; 0 unless both
     /// states recorded faces and local forces.
     double local_face_b{0.0};
     /// ‖q_A,n+1 − q_A,n‖ (translations [L] and rotations [rad] summed as numbers); nonzero means
     /// that the face-A term s_A · Δq_A is missing from local_face_b.
     double face_a_motion{0.0};
-    bool   local_fresh{false};    ///< the wrapped model was solved between the two states
+    bool local_fresh{false}; ///< the wrapped model was solved between the two states
 };
 
 /// Trapezoidal work increments between two accepted states.
@@ -508,26 +498,19 @@ struct WorkIncrement {
 /// \param previous  earlier accepted state n
 /// \param current   later accepted state n+1
 /// \return the increments
-[[nodiscard]] inline WorkIncrement work_increment(
-    const WorkState& previous,
-    const WorkState& current)
+[[nodiscard]] inline WorkIncrement work_increment(const WorkState& previous,
+                                                  const WorkState& current)
 {
     WorkIncrement out;
-    out.sectional =
-        0.5 * (previous.macro_forces + current.macro_forces)
-                  .dot(current.macro_strain - previous.macro_strain);
+    out.sectional = 0.5 * (previous.macro_forces + current.macro_forces)
+                              .dot(current.macro_strain - previous.macro_strain);
     out.sectional_span = current.local.length * out.sectional;
-    out.local_fresh =
-        current.local.solve_serial != previous.local.solve_serial;
-    if (current.local.has_faces && previous.local.has_faces
-        && current.local.has_local_forces && previous.local.has_local_forces)
-    {
-        out.local_face_b =
-            0.5 * (previous.local.local_forces + current.local.local_forces)
-                      .dot(current.local.face_b_dofs
-                           - previous.local.face_b_dofs);
-        out.face_a_motion =
-            (current.local.face_a_dofs - previous.local.face_a_dofs).norm();
+    out.local_fresh = current.local.solve_serial != previous.local.solve_serial;
+    if (current.local.has_faces && previous.local.has_faces && current.local.has_local_forces &&
+        previous.local.has_local_forces) {
+        out.local_face_b = 0.5 * (previous.local.local_forces + current.local.local_forces)
+                                     .dot(current.local.face_b_dofs - previous.local.face_b_dofs);
+        out.face_a_motion = (current.local.face_a_dofs - previous.local.face_a_dofs).norm();
     }
     return out;
 }
@@ -541,16 +524,16 @@ struct DualState {
     double secant_stiffness{0.0};    ///< D̂ in force, promoted on commit [F·L²]
     double trial_curvature{0.0};     ///< curvature imposed by the last solve [1/L]
     double trial_moment{0.0};        ///< local M_y at the station after that solve [F·L]
-    bool   has_trial_curvature{false};   ///< trial_curvature belongs to a solve not committed yet
-    bool   has_trial_moment{false};      ///< a response() recorded trial_moment after that solve
+    bool has_trial_curvature{false}; ///< trial_curvature belongs to a solve not committed yet
+    bool has_trial_moment{false};    ///< a response() recorded trial_moment after that solve
 
     //  Incremental form.
-    double committed_curvature{0.0};            ///< κ_c, last accepted curvature [1/L]
-    double committed_moment{0.0};               ///< M_c, last accepted local moment [F·L]
-    double prior_curvature{0.0};   ///< κ_cc, accepted curvature before κ_c [1/L]
-    int    num_commits{0};                 ///< accepted solves, counted up to 2
-    double delta_stiffness{0.0}; ///< D_Δ in force, promoted on commit [F·L²]
-    double moment_scale{0.0};          ///< largest |M_macro| handed down so far [F·L]
+    double committed_curvature{0.0}; ///< κ_c, last accepted curvature [1/L]
+    double committed_moment{0.0};    ///< M_c, last accepted local moment [F·L]
+    double prior_curvature{0.0};     ///< κ_cc, accepted curvature before κ_c [1/L]
+    int num_commits{0};              ///< accepted solves, counted up to 2
+    double delta_stiffness{0.0};     ///< D_Δ in force, promoted on commit [F·L²]
+    double moment_scale{0.0};        ///< largest |M_macro| handed down so far [F·L]
 };
 
 // =============================================================================
@@ -586,9 +569,9 @@ public:
     /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual bookkeeping and
     /// the last work sample. The driving inputs (kinematics, macro state, hold) are not in it.
     struct Checkpoint {
-        typename Inner::checkpoint_type inner{};   ///< checkpoint of the wrapped model
-        DualState dual{};                          ///< secants and accepted states of the dual map
-        WorkSample work{};                         ///< what went through the last solve
+        typename Inner::checkpoint_type inner{}; ///< checkpoint of the wrapped model
+        DualState dual{};                        ///< secants and accepted states of the dual map
+        WorkSample work{};                       ///< what went through the last solve
     };
 
     /// Checkpoint type that the LocalModel concept requires.
@@ -602,11 +585,11 @@ private:
 
     //  Inputs of the next solve. They are not part of the checkpoint: every solve is preceded
     //  by drive() and set_macro_state(), and a restore invalidates them.
-    SectionKinematics macro_face_a_{};   ///< macro face A of the last drive()
-    SectionKinematics macro_face_b_{};   ///< macro face B of the last drive()
-    SectionState macro_state_{};        ///< macro section state of the last set_macro_state()
-    bool has_macro_faces_{false};  ///< macro faces were set since the last restore
-    bool has_macro_state_{false};       ///< a macro state was set since the last restore
+    SectionKinematics macro_face_a_{}; ///< macro face A of the last drive()
+    SectionKinematics macro_face_b_{}; ///< macro face B of the last drive()
+    SectionState macro_state_{};       ///< macro section state of the last set_macro_state()
+    bool has_macro_faces_{false};      ///< macro faces were set since the last restore
+    bool has_macro_state_{false};      ///< a macro state was set since the last restore
 
     /// Reference length of the span, the distance between the face centroids [L]. Geometry, so
     /// it survives a restore.
@@ -630,8 +613,7 @@ private:
     }
 
     /// Stores |c_B − c_A| as the span length when it is positive and finite.
-    void remember_span_(const SectionKinematics& kin_A,
-                        const SectionKinematics& kin_B)
+    void remember_span_(const SectionKinematics& kin_A, const SectionKinematics& kin_B)
     {
         const double length = (kin_B.centroid - kin_A.centroid).norm();
         if (length > 0.0 && std::isfinite(length)) {
@@ -646,8 +628,8 @@ private:
     {
         if (!(span_length_ > 0.0)) {
             throw Error{ErrorKind::usage,
-                "fall_n::fe2::ConjugateLocal: the mid-span station needs "
-                "update_kinematics() before the first homogenized response."};
+                        "fall_n::fe2::ConjugateLocal: the mid-span station needs "
+                        "update_kinematics() before the first homogenized response."};
         }
         return span_length_;
     }
@@ -656,9 +638,8 @@ private:
     [[nodiscard]] Eigen::Vector<double, 6>
     station_forces_(const Eigen::Vector<double, 6>& face_b_forces) const
     {
-        return midspan_station_()
-            ? reduce_resultants(face_b_forces, station_span_())
-            : face_b_forces;
+        return midspan_station_() ? reduce_resultants(face_b_forces, station_span_())
+                                  : face_b_forces;
     }
 
     /// Records the faces handed to the wrapped model, their length and both chord curvatures.
@@ -706,14 +687,12 @@ private:
 
         if (!dual_mode_()) {
             if (has_macro_faces_) {
-                const double length =
-                    (macro_face_b_.centroid - macro_face_a_.centroid).norm();
-                const double k_kin = length > 0.0
-                    ? (macro_face_b_.theta_local[1]
-                       - macro_face_a_.theta_local[1]) / length
-                    : 0.0;
-                record_faces_(
-                    macro_face_a_, macro_face_b_, length, k_kin, k_kin);
+                const double length = (macro_face_b_.centroid - macro_face_a_.centroid).norm();
+                const double k_kin =
+                    length > 0.0
+                        ? (macro_face_b_.theta_local[1] - macro_face_a_.theta_local[1]) / length
+                        : 0.0;
+                record_faces_(macro_face_a_, macro_face_b_, length, k_kin, k_kin);
             }
             return;
         }
@@ -726,18 +705,15 @@ private:
             //  releases the hold starts from the kinematic state.
             work_.secant_stiffness = secant_stiffness();
             if (has_macro_state_ && std::isfinite(macro_state_.forces[1])) {
-                dual_.moment_scale = std::max(
-                    dual_.moment_scale, std::abs(macro_state_.forces[1]));
+                dual_.moment_scale = std::max(dual_.moment_scale, std::abs(macro_state_.forces[1]));
             }
             if (has_macro_faces_) {
-                const double length =
-                    (macro_face_b_.centroid - macro_face_a_.centroid).norm();
-                const double k_kin = length > 0.0
-                    ? (macro_face_b_.theta_local[1]
-                       - macro_face_a_.theta_local[1]) / length
-                    : 0.0;
-                record_faces_(
-                    macro_face_a_, macro_face_b_, length, k_kin, k_kin);
+                const double length = (macro_face_b_.centroid - macro_face_a_.centroid).norm();
+                const double k_kin =
+                    length > 0.0
+                        ? (macro_face_b_.theta_local[1] - macro_face_a_.theta_local[1]) / length
+                        : 0.0;
+                record_faces_(macro_face_a_, macro_face_b_, length, k_kin, k_kin);
                 dual_.trial_curvature = k_kin;
                 dual_.has_trial_curvature = true;
             }
@@ -746,32 +722,29 @@ private:
 
         if (!has_macro_faces_ || !has_macro_state_) {
             throw Error{ErrorKind::usage,
-                "fall_n::fe2::ConjugateLocal: the dual operator needs "
-                "update_kinematics() and update_macro_section_state() before "
-                "every solve_step()."};
+                        "fall_n::fe2::ConjugateLocal: the dual operator needs "
+                        "update_kinematics() and update_macro_section_state() before "
+                        "every solve_step()."};
         }
 
         const double macro_moment = macro_state_.forces[1];
-        const double chord_length =
-            (macro_face_b_.centroid - macro_face_a_.centroid).norm();
-        const double chord_curvature = chord_length > 0.0
-            ? (macro_face_b_.theta_local[1] - macro_face_a_.theta_local[1])
-                  / chord_length
-            : 0.0;
+        const double chord_length = (macro_face_b_.centroid - macro_face_a_.centroid).norm();
+        const double chord_curvature =
+            chord_length > 0.0
+                ? (macro_face_b_.theta_local[1] - macro_face_a_.theta_local[1]) / chord_length
+                : 0.0;
         if (std::isfinite(macro_moment)) {
-            dual_.moment_scale =
-                std::max(dual_.moment_scale, std::abs(macro_moment));
+            dual_.moment_scale = std::max(dual_.moment_scale, std::abs(macro_moment));
         }
 
         if (incremental_form_()) {
             //  Incremental map from the last accepted state.  A moment that
             //  is not finite leaves the faces unchanged (kinematic fallback).
-            const double stiffness = predictor_stiffness_(
-                macro_moment - dual_.committed_moment);
+            const double stiffness = predictor_stiffness_(macro_moment - dual_.committed_moment);
             const double target = std::isfinite(macro_moment)
-                ? dual_.committed_curvature
-                      + (macro_moment - dual_.committed_moment) / stiffness
-                : chord_curvature;
+                                      ? dual_.committed_curvature +
+                                            (macro_moment - dual_.committed_moment) / stiffness
+                                      : chord_curvature;
             impose_curvature_(target, stiffness);
             return;
         }
@@ -780,10 +753,8 @@ private:
         //  moment the faces go through unchanged (kinematic fallback).
         const double secant = dual_.secant_stiffness;
         const bool admissible =
-            secant > 0.0 && std::isfinite(secant)
-            && std::isfinite(macro_moment);
-        const double target =
-            admissible ? macro_moment / secant : chord_curvature;
+            secant > 0.0 && std::isfinite(secant) && std::isfinite(macro_moment);
+        const double target = admissible ? macro_moment / secant : chord_curvature;
         impose_curvature_(target, secant);
     }
 
@@ -796,16 +767,13 @@ private:
     /// Stiffness of the incremental predictor [F·L²]: D_Δ in force, raised to at least EI_e
     /// when two solves have been accepted and the demanded moment increment opposes the last
     /// accepted curvature increment, (M − M_c)(κ_c − κ_cc) < 0 (a reversal).
-    [[nodiscard]] double
-    predictor_stiffness_(double moment_increment) const noexcept
+    [[nodiscard]] double predictor_stiffness_(double moment_increment) const noexcept
     {
         double stiffness = dual_.delta_stiffness;
         if (dual_.num_commits >= 2) {
-            const double last_increment = dual_.committed_curvature
-                - dual_.prior_curvature;
+            const double last_increment = dual_.committed_curvature - dual_.prior_curvature;
             if (moment_increment * last_increment < 0.0) {
-                stiffness = std::max(
-                    stiffness, options_.bending_stiffness);
+                stiffness = std::max(stiffness, options_.bending_stiffness);
             }
         }
         return stiffness;
@@ -815,13 +783,9 @@ private:
     /// and records them, `stiffness_used` and the applied curvature as the trial of this solve.
     void impose_curvature_(double target_curvature, double stiffness_used)
     {
-        const auto remap = remap_faces(
-            macro_face_a_, macro_face_b_, target_curvature);
+        const auto remap = remap_faces(macro_face_a_, macro_face_b_, target_curvature);
         inner_.drive(remap.face_a, remap.face_b);
-        record_faces_(remap.face_a,
-                      remap.face_b,
-                      remap.length,
-                      remap.kinematic_curvature,
+        record_faces_(remap.face_a, remap.face_b, remap.length, remap.kinematic_curvature,
                       remap.applied_curvature);
         work_.secant_stiffness = stiffness_used;
         work_.has_local_forces = false;
@@ -850,32 +814,27 @@ private:
         work_.num_solves = 1;
 
         const double macro_moment = macro_state_.forces[1];
-        const double tolerance = options_.moment_rtol
-            * std::max(dual_.moment_scale, 1.0e-300);
+        const double tolerance = options_.moment_rtol * std::max(dual_.moment_scale, 1.0e-300);
         double last_curvature = dual_.committed_curvature;
         double previous_moment = dual_.committed_moment;
         double stiffness = work_.secant_stiffness;
 
-        for (int solve = 1; solve < options_.max_solves; ++solve)
-        {
+        for (int solve = 1; solve < options_.max_solves; ++solve) {
             if constexpr (mat::ConvergenceReport<decltype(result)>) {
                 if (!result.converged) {
                     break;
                 }
             }
-            const double moment = station_forces_(inner_.resultants(
-                options_.width, options_.height))[1];
+            const double moment =
+                station_forces_(inner_.resultants(options_.width, options_.height))[1];
             const double defect = moment - macro_moment;
             work_.moment_defect = defect;
             if (!std::isfinite(defect) || std::abs(defect) <= tolerance) {
                 break;
             }
             const double curvature = dual_.trial_curvature;
-            stiffness = bounded_increment(
-                curvature - last_curvature,
-                moment - previous_moment,
-                stiffness,
-                options_);
+            stiffness = bounded_increment(curvature - last_curvature, moment - previous_moment,
+                                          stiffness, options_);
             last_curvature = curvature;
             previous_moment = moment;
 
@@ -907,8 +866,7 @@ private:
     /// Whether the operator is Downscaling::dual with DualAnchor::applied_strain.
     [[nodiscard]] bool applied_anchor_() const noexcept
     {
-        return dual_mode_()
-            && options_.anchor == DualAnchor::applied_strain;
+        return dual_mode_() && options_.anchor == DualAnchor::applied_strain;
     }
 
     /// Promotes the secants of the solve that is being committed (Downscaling::dual only).
@@ -927,19 +885,15 @@ private:
         double moment = dual_.trial_moment;
         if (!dual_.has_trial_moment) {
             const Eigen::Vector<double, 6> forces =
-                station_forces_(inner_.resultants(
-                    options_.width, options_.height));
+                station_forces_(inner_.resultants(options_.width, options_.height));
             moment = forces[1];
         }
-        dual_.secant_stiffness = bounded_secant(
-            dual_.trial_curvature, moment, options_);
+        dual_.secant_stiffness = bounded_secant(dual_.trial_curvature, moment, options_);
         //  Incremental bookkeeping, kept in both forms so the recorder can
         //  report it; only the incremental form reads it.
-        dual_.delta_stiffness = bounded_increment(
-            dual_.trial_curvature - dual_.committed_curvature,
-            moment - dual_.committed_moment,
-            dual_.delta_stiffness,
-            options_);
+        dual_.delta_stiffness =
+            bounded_increment(dual_.trial_curvature - dual_.committed_curvature,
+                              moment - dual_.committed_moment, dual_.delta_stiffness, options_);
         dual_.prior_curvature = dual_.committed_curvature;
         dual_.committed_curvature = dual_.trial_curvature;
         dual_.committed_moment = moment;
@@ -965,30 +919,22 @@ public:
     /// \param settings  options of the wrapper
     /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
     ///         positive and finite, and in every mode if max_solves < 1
-    explicit ConjugateLocal(Inner inner,
-                                            options_type settings = {})
-        : inner_{std::move(inner)}
-        , options_{settings}
+    explicit ConjugateLocal(Inner inner, options_type settings = {})
+        : inner_{std::move(inner)}, options_{settings}
     {
-        if (dual_mode_()
-            && !(options_.bending_stiffness > 0.0
-                 && std::isfinite(options_.bending_stiffness)))
-        {
-            throw Error{ErrorKind::input,
-                "fall_n::fe2::ConjugateLocal: the dual operator needs a "
-                "positive elastic flexural stiffness."};
+        if (dual_mode_() &&
+            !(options_.bending_stiffness > 0.0 && std::isfinite(options_.bending_stiffness))) {
+            throw Error{ErrorKind::input, "fall_n::fe2::ConjugateLocal: the dual operator needs a "
+                                          "positive elastic flexural stiffness."};
         }
         if (dual_mode_()) {
-            dual_.secant_stiffness = bounded_secant(
-                0.0, 0.0, options_);
-            dual_.delta_stiffness =
-                bounded_increment(
-                    0.0, 0.0, 0.0, options_);
+            dual_.secant_stiffness = bounded_secant(0.0, 0.0, options_);
+            dual_.delta_stiffness = bounded_increment(0.0, 0.0, 0.0, options_);
         }
         if (options_.max_solves < 1) {
             throw Error{ErrorKind::input,
-                "fall_n::fe2::ConjugateLocal: incremental_max_solves must "
-                "be at least 1."};
+                        "fall_n::fe2::ConjugateLocal: incremental_max_solves must "
+                        "be at least 1."};
         }
     }
 
@@ -1000,50 +946,30 @@ public:
     [[nodiscard]] const Inner& inner() const noexcept { return inner_; }
 
     /// Options fixed at construction.
-    [[nodiscard]] const options_type& options() const noexcept
-    {
-        return options_;
-    }
+    [[nodiscard]] const options_type& options() const noexcept { return options_; }
 
     /// Transfer operator of the options.
-    [[nodiscard]] Downscaling downscaling() const noexcept
-    {
-        return options_.downscaling;
-    }
+    [[nodiscard]] Downscaling downscaling() const noexcept { return options_.downscaling; }
 
     /// Station at which the resultants and the tangent are handed up.
-    [[nodiscard]] Station station() const noexcept
-    {
-        return options_.station;
-    }
+    [[nodiscard]] Station station() const noexcept { return options_.station; }
 
     /// Stiffness the next dual solve starts from [F·L²]: the total secant D̂, or the
     /// incremental secant D_Δ in DualForm::incremental (before the reversal rule of the
     /// predictor). In Downscaling::kinematic the stored D̂, which stays 0.
     [[nodiscard]] double secant_stiffness() const noexcept
     {
-        return incremental_form_() ? dual_.delta_stiffness
-                                   : dual_.secant_stiffness;
+        return incremental_form_() ? dual_.delta_stiffness : dual_.secant_stiffness;
     }
 
     /// Dual form of the options.
-    [[nodiscard]] DualForm form() const noexcept
-    {
-        return options_.form;
-    }
+    [[nodiscard]] DualForm form() const noexcept { return options_.form; }
 
     /// Anchor of the options.
-    [[nodiscard]] DualAnchor anchor() const noexcept
-    {
-        return options_.anchor;
-    }
+    [[nodiscard]] DualAnchor anchor() const noexcept { return options_.anchor; }
 
     /// Record of the last solve: faces, macro state, resultants and curvatures.
-    [[nodiscard]] const WorkSample&
-    work() const noexcept
-    {
-        return work_;
-    }
+    [[nodiscard]] const WorkSample& work() const noexcept { return work_; }
 
     /// Holds the dual operator.
     ///
@@ -1059,10 +985,7 @@ public:
     void release() noexcept { dual_hold_ = false; }
 
     /// Whether the dual operator is held (always false in Downscaling::kinematic).
-    [[nodiscard]] bool is_held() const noexcept
-    {
-        return dual_mode_() && dual_hold_;
-    }
+    [[nodiscard]] bool is_held() const noexcept { return dual_mode_() && dual_hold_; }
 
     // ── Driving state ────────────────────────────────────────────────────
 
@@ -1073,8 +996,7 @@ public:
     ///
     /// \param kin_A  macro face A
     /// \param kin_B  macro face B
-    void drive(const SectionKinematics& kin_A,
-                           const SectionKinematics& kin_B)
+    void drive(const SectionKinematics& kin_A, const SectionKinematics& kin_B)
     {
         macro_face_a_ = kin_A;
         macro_face_b_ = kin_B;
@@ -1153,15 +1075,15 @@ public:
     {
         if (dual_mode_()) {
             throw Error{ErrorKind::unsupported,
-                "fall_n::fe2::ConjugateLocal::drive_profile: the dual operator is defined "
-                "for the two-face transfer only, not for interior "
-                "element-layer kinematics."};
+                        "fall_n::fe2::ConjugateLocal::drive_profile: the dual operator is defined "
+                        "for the two-face transfer only, not for interior "
+                        "element-layer kinematics."};
         }
         if (midspan_station_()) {
             throw Error{ErrorKind::unsupported,
-                "fall_n::fe2::ConjugateLocal::drive_profile: the mid-span station is "
-                "defined for the two-face transfer only, not for interior "
-                "element-layer kinematics."};
+                        "fall_n::fe2::ConjugateLocal::drive_profile: the mid-span station is "
+                        "defined for the two-face transfer only, not for interior "
+                        "element-layer kinematics."};
         }
         if (kins.size() >= 2) {
             macro_face_a_ = kins.front();
@@ -1187,8 +1109,7 @@ public:
     decltype(auto) solve_step(double time)
     {
         begin_solve_();
-        if (incremental_form_() && !dual_hold_
-            && options_.max_solves > 1) {
+        if (incremental_form_() && !dual_hold_ && options_.max_solves > 1) {
             return solve_corrected_(time);
         }
         return inner_.solve_step(time);
@@ -1209,8 +1130,7 @@ public:
         if (!midspan_station_()) {
             return inner_.tangent(width, height, h_pert);
         }
-        return reduce_tangent(
-            inner_.tangent(width, height, h_pert), station_span_());
+        return reduce_tangent(inner_.tangent(width, height, h_pert), station_span_());
     }
 
     /// Section resultants of the wrapped model at the station: s_B, or Jᵀ s_B at mid-span.
@@ -1222,8 +1142,7 @@ public:
     /// \param height  section height [L]
     /// \return [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L])
     /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
-    [[nodiscard]] Eigen::Vector<double, 6>
-    resultants(double width, double height)
+    [[nodiscard]] Eigen::Vector<double, 6> resultants(double width, double height)
     {
         if (!midspan_station_()) {
             return inner_.resultants(width, height);
@@ -1253,39 +1172,28 @@ public:
     /// \param h_pert  finite-difference step forwarded to the wrapped model
     /// \return the response at the station, anchored as the options say
     /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
-    [[nodiscard]] SectionResponse
-    response(double width, double height, double h_pert = 1.0e-6)
+    [[nodiscard]] SectionResponse response(double width, double height, double h_pert = 1.0e-6)
     {
-        SectionResponse response =
-            inner_.response(width, height, h_pert);
+        SectionResponse response = inner_.response(width, height, h_pert);
         if (!midspan_station_() && !applied_anchor_()) {
-            record_local_forces_(
-                response.forces, response.forces, response.forces);
+            record_local_forces_(response.forces, response.forces, response.forces);
             return response;
         }
 
         const Eigen::Vector<double, 6> face_b_forces = response.forces;
         if (midspan_station_()) {
             const double length = station_span_();
-            response.forces =
-                reduce_resultants(face_b_forces, length);
-            response.tangent =
-                reduce_tangent(response.tangent, length);
+            response.forces = reduce_resultants(face_b_forces, length);
+            response.tangent = reduce_tangent(response.tangent, length);
             //  The congruence mixes the bending column of each plane with the shear column of
             //  the same plane (κ_y with γ_z, κ_z with γ_y), so a bending column is as good as
             //  the worse of the two.
             response.tangent_column_valid[1] =
-                response.tangent_column_valid[1]
-                && response.tangent_column_valid[4];
+                response.tangent_column_valid[1] && response.tangent_column_valid[4];
             response.tangent_column_valid[2] =
-                response.tangent_column_valid[2]
-                && response.tangent_column_valid[3];
-            response.column_central[1] =
-                response.column_central[1]
-                && response.column_central[4];
-            response.column_central[2] =
-                response.column_central[2]
-                && response.column_central[3];
+                response.tangent_column_valid[2] && response.tangent_column_valid[3];
+            response.column_central[1] = response.column_central[1] && response.column_central[4];
+            response.column_central[2] = response.column_central[2] && response.column_central[3];
             refresh_spectrum(response);
         }
         const Eigen::Vector<double, 6> station_forces = response.forces;
@@ -1294,10 +1202,8 @@ public:
         //  tangent times the curvature gap between the scales. Complete at mid-span; at face B
         //  the shear term −(L/2) g D_B,{:,4} of the moved u_z,B is not added.
         if (applied_anchor_() && work_.has_faces) {
-            const double gap =
-                work_.kinematic_curvature - work_.applied_curvature;
-            if (gap != 0.0 && std::isfinite(gap)
-                && response.tangent.col(1).allFinite()) {
+            const double gap = work_.kinematic_curvature - work_.applied_curvature;
+            if (gap != 0.0 && std::isfinite(gap) && response.tangent.col(1).allFinite()) {
                 response.forces += gap * response.tangent.col(1);
             }
         }
@@ -1362,10 +1268,7 @@ public:
     // ── Observation ──────────────────────────────────────────────────────
 
     /// Macro element that the wrapped model belongs to, as the wrapped model reports it.
-    [[nodiscard]] std::size_t element_id() const
-    {
-        return inner_.element_id();
-    }
+    [[nodiscard]] std::size_t element_id() const { return inner_.element_id(); }
 
     /// Forwards the end of the run to the wrapped model. Present only if the wrapped model has
     /// finalize.
@@ -1376,4 +1279,4 @@ public:
     }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

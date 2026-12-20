@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -48,8 +51,7 @@ namespace fall_n::mesh {
 /// \tparam TopDim  topological dimension of the cell; models math::Embeddable (1..3)
 /// \tparam Order   polynomial degree along each edge, 1 or 2 (checked at compile time)
 template <std::size_t Dim, std::size_t TopDim, std::size_t Order>
-    requires (fall_n::math::Embeddable<TopDim> && TopDim <= Dim &&
-              (Order == 1 || Order == 2))
+    requires(fall_n::math::Embeddable<TopDim> && TopDim <= Dim && (Order == 1 || Order == 2))
 class Serendipity {
     /// Physical position x of one point, Dim coordinates [L].
     using SpatialArray = std::array<double, Dim>;
@@ -62,21 +64,21 @@ public:
     using cell_type = geom::SerendipityCell<TopDim, Order>;
 
     /// Dimension of the physical space in which the cell lies, Dim.
-    static inline constexpr std::size_t dim             = Dim;
+    static inline constexpr std::size_t dim = Dim;
     /// Topological dimension of the cell: 1 line, 2 surface, 3 volume.
     static inline constexpr std::size_t tdim = TopDim;
     /// Polynomial degree of the basis along each edge, Order (1 or 2).
-    static inline constexpr std::size_t degree           = Order;
+    static inline constexpr std::size_t degree = Order;
     /// Number of nodes: 2^tdim for degree 1, 2^tdim + tdim 2^(tdim−1) for degree 2.
-    static inline constexpr std::size_t num_nodes       = cell_type::num_nodes;
+    static inline constexpr std::size_t num_nodes = cell_type::num_nodes;
 
     /// Non-owning pointers to the bound node positions, one per local node.
-    using points_type    = std::array<const geom::Point<dim>*, num_nodes>;
+    using points_type = std::array<const geom::Point<dim>*, num_nodes>;
     /// Non-owning pointers to the coordinate arrays of the bound node positions, one per node.
     using coords_type = std::array<const double*, num_nodes>;
     /// Non-owning pointers to the bound analysis nodes, one per local node. The binding
     /// constructor takes an array of this type.
-    using nodes_type     = std::array<Node<dim>*, num_nodes>;
+    using nodes_type = std::array<Node<dim>*, num_nodes>;
 
     /// Identifier of the cell, the tag given at construction, 0 by
     /// default. It is not the DMPlex point of the cell (mesh::Cell::plex_id).
@@ -106,11 +108,9 @@ private:
     /// shape(), shape_derivative() and jacobian() apply it.
     /// Known limitation: position() and coords() ignore it, so a non-identity ordering makes
     /// position() disagree with shape() and jacobian().
-    std::array<PetscInt, num_nodes> ordering_{
-        []<std::size_t... I>(std::index_sequence<I...>) {
-            return std::array{static_cast<PetscInt>(I)...};
-        }(std::make_index_sequence<num_nodes>{})
-    };
+    std::array<PetscInt, num_nodes> ordering_{[]<std::size_t... I>(std::index_sequence<I...>) {
+        return std::array{static_cast<PetscInt>(I)...};
+    }(std::make_index_sequence<num_nodes>{})};
 
 public:
     /// Identifier of the cell given at construction, id_.
@@ -127,7 +127,10 @@ public:
     /// Node ids of all local nodes, in local order.
     ///
     /// \return a view into this cell, valid while the cell lives at the same address
-    std::span<const PetscInt> node_ids() const noexcept { return std::span<const PetscInt>(node_ids_); }
+    std::span<const PetscInt> node_ids() const noexcept
+    {
+        return std::span<const PetscInt>(node_ids_);
+    }
     /// Position x_i of local node i, the point bound by bind_point or bind_node.
     ///
     /// \param i  local node index, i < num_nodes (assumed, not checked)
@@ -149,7 +152,8 @@ public:
     /// \param point  non-owning pointer to the position of node i [L]. It must be non-null
     ///               (not checked), outlive the cell and stay at the same address.
     /// \post  node_point(i) is *point and coords_[i] is point->data()
-    void bind_point(std::size_t i, const geom::Point<dim>* point) noexcept {
+    void bind_point(std::size_t i, const geom::Point<dim>* point) noexcept
+    {
         points_[i] = point;
         coords_[i] = point->data();
     }
@@ -162,7 +166,8 @@ public:
     /// \param node  non-owning pointer to the node. It must be non-null (not checked), outlive
     ///              the cell and stay at the same address.
     /// \post  node_point(i) and node(i) both refer to *node, and has_nodes_ is true
-    void bind_node(std::size_t i, Node<dim>* node) noexcept {
+    void bind_node(std::size_t i, Node<dim>* node) noexcept
+    {
         bind_point(i, node);
         node_ptrs_[i] = node;
         has_nodes_ = true;
@@ -176,7 +181,8 @@ public:
     /// \param i   local node index, i < num_nodes (assumed, not checked)
     /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
     /// \return N_i(ξ) [-]
-    constexpr double shape(std::size_t i, const NaturalArray& xi) const noexcept {
+    constexpr double shape(std::size_t i, const NaturalArray& xi) const noexcept
+    {
         return cell_type::basis.shape_function(ordering_[i], xi);
     }
 
@@ -189,8 +195,9 @@ public:
     /// \param j   natural axis, j < tdim (assumed, not checked)
     /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
     /// \return ∂N_i/∂ξ_j [-]
-    constexpr double shape_derivative(std::size_t i, std::size_t j,
-                           const NaturalArray& xi) const noexcept {
+    constexpr double
+    shape_derivative(std::size_t i, std::size_t j, const NaturalArray& xi) const noexcept
+    {
         return cell_type::basis.shape_derivative(ordering_[i], j, xi);
     }
 
@@ -200,7 +207,8 @@ public:
     ///
     /// \pre   every node is bound (not checked)
     /// \return dim arrays of num_nodes coordinates [L], by value
-    constexpr auto coords() const noexcept {
+    constexpr auto coords() const noexcept
+    {
         using CoordArray = std::array<std::array<double, num_nodes>, dim>;
         CoordArray node_coords{};
         for (std::size_t i = 0; i < dim; ++i) {
@@ -219,7 +227,8 @@ public:
     /// \param xi  natural coordinates ξ ∈ Ω̂ [-], tdim entries
     /// \pre   every node is bound (not checked)
     /// \return the position x(ξ) [L], dim coordinates
-    constexpr SpatialArray position(const NaturalArray& xi) const noexcept {
+    constexpr SpatialArray position(const NaturalArray& xi) const noexcept
+    {
         SpatialArray X{};
         auto node_coords = coords();
         for (std::size_t i = 0; i < dim; ++i) {
@@ -235,9 +244,9 @@ public:
     /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
     /// \pre   every node is bound (not checked)
     /// \return Eigen::Matrix<double, dim, tdim> [L]
-    constexpr auto jacobian(const NaturalArray& xi) const noexcept {
-        Eigen::Matrix<double, dim, tdim> J =
-            Eigen::Matrix<double, dim, tdim>::Zero();
+    constexpr auto jacobian(const NaturalArray& xi) const noexcept
+    {
+        Eigen::Matrix<double, dim, tdim> J = Eigen::Matrix<double, dim, tdim>::Zero();
 
         for (std::size_t k = 0; k < num_nodes; ++k) {
             const auto* x = coords_[k];
@@ -257,7 +266,8 @@ public:
     ///
     /// \param xi  natural coordinates ξ ∈ Ω̂ [-]
     /// \return det J(ξ) [L^dim]. Only declared when tdim == dim (checked at compile time).
-    constexpr auto detJ(const NaturalArray& xi) const noexcept requires (tdim == dim)
+    constexpr auto detJ(const NaturalArray& xi) const noexcept
+        requires(tdim == dim)
     {
         return jacobian(xi).determinant();
     }
@@ -272,7 +282,8 @@ public:
     ///
     /// \param nodes  non-owning pointers to num_nodes nodes. Each must be non-null (not
     ///               checked), outlive the cell and stay at the same address.
-    constexpr explicit Serendipity(const nodes_type& nodes) {
+    constexpr explicit Serendipity(const nodes_type& nodes)
+    {
         for (std::size_t i = 0; i < num_nodes; ++i) {
             bind_node(i, nodes[i]);
         }
@@ -285,7 +296,7 @@ public:
     ///                  (not checked): a longer range writes past node_ids_ and a shorter one
     ///                  leaves the last ids at 0.
     constexpr Serendipity(std::size_t tag, std::ranges::input_range auto&& node_ids)
-        requires (std::same_as<std::ranges::range_value_t<decltype(node_ids)>, PetscInt>)
+        requires(std::same_as<std::ranges::range_value_t<decltype(node_ids)>, PetscInt>)
         : id_{tag}
     {
         std::ranges::copy(node_ids, node_ids_.begin());
@@ -299,9 +310,10 @@ public:
     ///                        in ordering_. It must be a permutation of 0, …, num_nodes − 1
     ///                        (not checked). Known limitation: position() ignores it (see
     ///                        ordering_).
-    constexpr Serendipity(std::size_t tag, std::ranges::input_range auto&& node_ids,
-                                 std::ranges::input_range auto&& local_ordering)
-        requires (std::same_as<std::ranges::range_value_t<decltype(node_ids)>, PetscInt>)
+    constexpr Serendipity(std::size_t tag,
+                          std::ranges::input_range auto&& node_ids,
+                          std::ranges::input_range auto&& local_ordering)
+        requires(std::same_as<std::ranges::range_value_t<decltype(node_ids)>, PetscInt>)
         : id_{tag}
     {
         std::ranges::copy(node_ids, node_ids_.begin());
@@ -321,7 +333,7 @@ public:
     constexpr ~Serendipity() = default;
 };
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh
 
 namespace fall_n::mesh::detail {
 
@@ -344,4 +356,4 @@ inline constexpr bool is_serendipity_cell<Serendipity<Dim, TopDim, Order>> = tru
 template <typename T>
 concept SerendipityFamily = is_serendipity_cell<std::remove_cvref_t<T>>;
 
-}  // namespace fall_n::mesh::detail
+} // namespace fall_n::mesh::detail

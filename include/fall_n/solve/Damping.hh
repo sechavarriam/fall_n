@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,8 +28,6 @@ namespace fall_n::solve {
 /// Arguments: M the assembled mass matrix, K the assembled stiffness matrix and C the output
 /// matrix, all with the layout of the DM of the model and owned by the caller.
 using Damping = std::function<void(Mat M, Mat K, Mat C)>;
-
-
 
 /// Circular frequencies and damping ratios that the coefficients of Rayleigh::modal match.
 ///
@@ -93,8 +94,8 @@ struct Rayleigh {
         const double xi2 = *target.ratio2;
         return {.alpha_M = 2.0 * omega1 * omega2 * (xi1 * omega2 - xi2 * omega1) /
                            (omega2 * omega2 - omega1 * omega1),
-                .beta_K = 2.0 * (xi2 * omega2 - xi1 * omega1) /
-                          (omega2 * omega2 - omega1 * omega1)};
+                .beta_K =
+                    2.0 * (xi2 * omega2 - xi1 * omega1) / (omega2 * omega2 - omega1 * omega1)};
     }
 
     /// Fills C = a₀ M + a₁ K.
@@ -115,37 +116,35 @@ struct Rayleigh {
     [[nodiscard]] bool operator==(const Rayleigh&) const = default;
 };
 
-
 /// Mass-proportional damping C = a₀ M; the ratio ξ(ω) = a₀ / (2ω) falls with frequency.
 ///
 /// \param alpha_M  mass-proportional coefficient a₀ [1/T]
 /// \return the damping callable; it ignores K
-inline Damping mass_proportional(double alpha_M) {
+inline Damping mass_proportional(double alpha_M)
+{
     return [=](Mat M, Mat /*K*/, Mat C) {
         MatCopy(M, C, DIFFERENT_NONZERO_PATTERN);
         MatScale(C, alpha_M);
     };
 }
 
-
 /// Stiffness-proportional damping C = a₁ K; the ratio ξ(ω) = a₁ ω / 2 grows with frequency.
 ///
 /// \param beta_K  stiffness-proportional coefficient a₁ [T]
 /// \return the damping callable; it ignores M
-inline Damping stiffness_proportional(double beta_K) {
+inline Damping stiffness_proportional(double beta_K)
+{
     return [=](Mat /*M*/, Mat K, Mat C) {
         MatCopy(K, C, DIFFERENT_NONZERO_PATTERN);
         MatScale(C, beta_K);
     };
 }
 
-
 /// No damping: an empty callable, which DynamicAnalysis reads as C = 0 and for which it
 /// creates no damping matrix.
-inline Damping none() {
+inline Damping none()
+{
     return {};
 }
 
-
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

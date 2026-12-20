@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for ContinuumLocal<>: reinforcement, adaptive sub-stepping and first-solve
 // ramps, homogenized responses per load mode, linearization and energy consistency,
 // crack summaries, checkpoints, the Ko-Bathe concrete parameters, and the condensed tangent
@@ -44,10 +47,8 @@ struct QuietSolvers {
     return (a - b).norm() / denom;
 }
 
-[[nodiscard]] fe2::BeamEnds make_ek(
-    std::size_t id,
-    const Eigen::Vector3d& u_B,
-    const Eigen::Vector3d& theta_B)
+[[nodiscard]] fe2::BeamEnds
+make_ek(std::size_t id, const Eigen::Vector3d& u_B, const Eigen::Vector3d& theta_B)
 {
     fe2::BeamEnds ek;
     ek.element_id = id;
@@ -86,8 +87,7 @@ struct QuietSolvers {
 struct SolvedCase {
     fe2::SolveReport result{};
     fe2::SectionResponse response{};
-    Eigen::Vector<double, 6> volume_average{
-        Eigen::Vector<double, 6>::Zero()};
+    Eigen::Vector<double, 6> volume_average{Eigen::Vector<double, 6>::Zero()};
 };
 
 [[nodiscard]] SolvedCase solve_case(const Eigen::Vector3d& u_B,
@@ -109,7 +109,7 @@ struct SolvedCase {
     return solved;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concrete")
 {
@@ -138,9 +138,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced evolver is stiffer than plain concre
     fe2::LocalSpec spec{W, H, 2, 2, 4};
     spec.bars = {
         {-W / 2 + 0.04, -H / 2 + 0.04, 3.14e-4},
-        { W / 2 - 0.04, -H / 2 + 0.04, 3.14e-4},
-        {-W / 2 + 0.04,  H / 2 - 0.04, 3.14e-4},
-        { W / 2 - 0.04,  H / 2 - 0.04, 3.14e-4},
+        {W / 2 - 0.04, -H / 2 + 0.04, 3.14e-4},
+        {-W / 2 + 0.04, H / 2 - 0.04, 3.14e-4},
+        {W / 2 - 0.04, H / 2 - 0.04, 3.14e-4},
     };
     coord_rebar.build(spec);
 
@@ -160,8 +160,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger incr
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -203,8 +202,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping accepts completion exactl
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -244,8 +242,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve honours the initial bisection contr
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -273,8 +270,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve can start in arc-length mode")
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -299,8 +295,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "tail rescue policy stays dormant on an easy fir
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -309,8 +304,11 @@ TEST_CASE_FIXTURE(QuietSolvers, "tail rescue policy stays dormant on an easy fir
     auto options = plain_options();
     options.first = {.count = 2, .max_bisections = 2};
     options.substep.when = fe2::Substep::always;
-    options.rescue = {.max_tries = 2, .min_progress = 0.75, .extra_steps = 8,
-                      .extra_cuts = 2, .first_fraction = 0.5};
+    options.rescue = {.max_tries = 2,
+                      .min_progress = 0.75,
+                      .extra_steps = 8,
+                      .extra_cuts = 2,
+                      .first_fraction = 0.5};
     fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
 
     const auto solve = ev.solve_step(0.0);
@@ -336,28 +334,26 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
     const double W = 0.20;
     const double H = 0.20;
     const std::array<LoadCase, 6> cases{{
-        {"axial",   Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero(), 0, 0, 2.0},
-        {"bend_y",  Eigen::Vector3d::Zero(),            Eigen::Vector3d{0.0, 1.0e-4, 0.0}, 1, 1, 1.05},
-        {"bend_z",  Eigen::Vector3d::Zero(),            Eigen::Vector3d{0.0, 0.0, 1.0e-4}, 2, 2, 1.05},
+        {"axial", Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero(), 0, 0, 2.0},
+        {"bend_y", Eigen::Vector3d::Zero(), Eigen::Vector3d{0.0, 1.0e-4, 0.0}, 1, 1, 1.05},
+        {"bend_z", Eigen::Vector3d::Zero(), Eigen::Vector3d{0.0, 0.0, 1.0e-4}, 2, 2, 1.05},
         // Shear at 5e-5: the octahedral tau_o (Eq. 2b) brings the cracking
         // onset forward in pure shear, and at 1e-4 the case is no longer elastic.
-        {"shear_y", Eigen::Vector3d{0.0, 5.0e-5, 0.0},  Eigen::Vector3d::Zero(), 3, 3, 2.0},
-        {"shear_z", Eigen::Vector3d{0.0, 0.0, 5.0e-5},  Eigen::Vector3d::Zero(), 4, 4, 2.0},
-        {"torsion", Eigen::Vector3d::Zero(),            Eigen::Vector3d{1.0e-4, 0.0, 0.0}, 5, 5, 2.0},
+        {"shear_y", Eigen::Vector3d{0.0, 5.0e-5, 0.0}, Eigen::Vector3d::Zero(), 3, 3, 2.0},
+        {"shear_z", Eigen::Vector3d{0.0, 0.0, 5.0e-5}, Eigen::Vector3d::Zero(), 4, 4, 2.0},
+        {"torsion", Eigen::Vector3d::Zero(), Eigen::Vector3d{1.0e-4, 0.0, 0.0}, 5, 5, 2.0},
     }};
 
     for (const auto& load_case : cases) {
         INFO("case: " << load_case.name);
-        const auto solved = solve_case(
-            load_case.u_B, load_case.theta_b, W, H, 1.0e-6);
+        const auto solved = solve_case(load_case.u_B, load_case.theta_b, W, H, 1.0e-6);
 
         // sub-model converges for the pure load case
         CHECK(solved.result.converged);
         // homogenized response is available
         CHECK(solved.response.status != fe2::ResponseStatus::solve_failed);
         // elastic reference cases use the condensed linearized tangent
-        CHECK(solved.response.scheme
-                  == fe2::TangentScheme::condensed);
+        CHECK(solved.response.scheme == fe2::TangentScheme::condensed);
         // condensed linearisation leaves perturbation sizes at zero
         CHECK(std::all_of(solved.response.perturbation_sizes.begin(),
                           solved.response.perturbation_sizes.end(),
@@ -377,8 +373,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
         // the tangent diagonal of the excited mode stays positive
         CHECK(solved.response.tangent(load_case.tangent_diag, load_case.tangent_diag) > 0.0);
 
-        const double dominant = std::abs(
-            solved.response.forces[load_case.dominant_force]);
+        const double dominant = std::abs(solved.response.forces[load_case.dominant_force]);
         double runner_up = 0.0;
         int runner_idx = -1;
         for (int i = 0; i < 6; ++i) {
@@ -390,32 +385,27 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
                 runner_idx = i;
             }
         }
-        INFO("forces = " << solved.response.forces.transpose()
-             << ", dominant[" << load_case.dominant_force << "] = "
-             << dominant << ", runner_up[" << runner_idx << "] = "
-             << runner_up << ", ratio = "
-             << (runner_up > 0.0 ? dominant / runner_up : 0.0));
+        INFO("forces = " << solved.response.forces.transpose() << ", dominant["
+                         << load_case.dominant_force << "] = " << dominant << ", runner_up["
+                         << runner_idx << "] = " << runner_up
+                         << ", ratio = " << (runner_up > 0.0 ? dominant / runner_up : 0.0));
 
         // the expected resultant is non-zero
         CHECK(dominant > 0.0);
         if (load_case.dominant_force == 1 || load_case.dominant_force == 2) {
-            const int cross_bending =
-                (load_case.dominant_force == 1) ? 2 : 1;
+            const int cross_bending = (load_case.dominant_force == 1) ? 2 : 1;
             // the expected bending moment exceeds the cross-bending coupling
             CHECK(dominant > std::abs(solved.response.forces[cross_bending]));
-        } else if (load_case.dominant_force == 3
-                   || load_case.dominant_force == 4) {
+        } else if (load_case.dominant_force == 3 || load_case.dominant_force == 4) {
             // By equilibrium the imposed shear carries its coupled bending
             // moment M = Q (L/2), with Q/M ~ 2 set by the statics of the
             // sub-model (not by the material). Dominance is required over the
             // other components, as in bending.
-            const int coupled_moment =
-                (load_case.dominant_force == 3) ? 2 : 1;
+            const int coupled_moment = (load_case.dominant_force == 3) ? 2 : 1;
             double other = 0.0;
             for (int i = 0; i < 6; ++i) {
                 if (i != load_case.dominant_force && i != coupled_moment) {
-                    other = std::max(other,
-                                     std::abs(solved.response.forces[i]));
+                    other = std::max(other, std::abs(solved.response.forces[i]));
                 }
             }
             // the expected resultant dominates the force vector
@@ -436,10 +426,10 @@ TEST_CASE_FIXTURE(QuietSolvers, "linearized consistency, energy and operator com
     const double eps0 = 1.0e-4;
     const double eps1 = 1.2e-4;
 
-    const auto base = solve_case(
-        Eigen::Vector3d{eps0, 0.0, 0.0}, Eigen::Vector3d::Zero(), W, H, 1.0e-6);
-    const auto perturbed = solve_case(
-        Eigen::Vector3d{eps1, 0.0, 0.0}, Eigen::Vector3d::Zero(), W, H, 1.0e-6);
+    const auto base =
+        solve_case(Eigen::Vector3d{eps0, 0.0, 0.0}, Eigen::Vector3d::Zero(), W, H, 1.0e-6);
+    const auto perturbed =
+        solve_case(Eigen::Vector3d{eps1, 0.0, 0.0}, Eigen::Vector3d::Zero(), W, H, 1.0e-6);
 
     // base and perturbed axial reference cases converge
     REQUIRE((base.result.converged && perturbed.result.converged));
@@ -449,28 +439,23 @@ TEST_CASE_FIXTURE(QuietSolvers, "linearized consistency, energy and operator com
 
     const Eigen::Vector<double, 6> delta_s_actual =
         perturbed.response.forces - base.response.forces;
-    const Eigen::Vector<double, 6> delta_s_pred =
-        base.response.tangent * delta_e;
+    const Eigen::Vector<double, 6> delta_s_pred = base.response.tangent * delta_e;
 
-    const double tangent_error =
-        relative_norm(delta_s_actual, delta_s_pred);
+    const double tangent_error = relative_norm(delta_s_actual, delta_s_pred);
     // boundary-reaction tangent predicts the axial force increment
     CHECK(tangent_error < 0.20);
 
-    const double operator_gap =
-        relative_norm(base.response.forces, base.volume_average);
+    const double operator_gap = relative_norm(base.response.forces, base.volume_average);
     // boundary reactions and volume averaging stay close in the elastic axial case
     CHECK(operator_gap < 0.10);
 
     const double macro_power = base.response.forces[0] * eps0;
-    const double micro_power =
-        base.result.avg_stress[0] * base.result.avg_strain[0] * W * H;
-    const double power_gap = std::abs(macro_power - micro_power)
-        / std::max({1.0, std::abs(macro_power), std::abs(micro_power)});
+    const double micro_power = base.result.avg_stress[0] * base.result.avg_strain[0] * W * H;
+    const double power_gap = std::abs(macro_power - micro_power) /
+                             std::max({1.0, std::abs(macro_power), std::abs(micro_power)});
 
-    INFO("linearization_error = " << tangent_error
-         << ", operator_gap = " << operator_gap
-         << ", power_gap = " << power_gap);
+    INFO("linearization_error = " << tangent_error << ", operator_gap = " << operator_gap
+                                  << ", power_gap = " << power_gap);
 
     // macro axial power and micro average power remain consistent
     CHECK(power_gap < 0.15);
@@ -480,8 +465,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
 {
     const double W = 0.20;
     const double H = 0.20;
-    auto ek = make_ek(
-        0, Eigen::Vector3d{8.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{8.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -521,8 +505,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local solver unloads from a cracked state")
 {
     const double W = 0.20;
     const double H = 0.20;
-    auto ek = make_ek(
-        0, Eigen::Vector3d{8.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{8.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -554,8 +537,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -584,10 +566,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
     ev.restore(saved_elastic);
     const auto reset_response = ev.response(W, H, 1.0e-6);
 
-    const double restored_gap =
-        relative_norm(reset_response.forces, elastic_response.forces);
-    const double damaged_gap =
-        relative_norm(cracked_response.forces, elastic_response.forces);
+    const double restored_gap = relative_norm(reset_response.forces, elastic_response.forces);
+    const double damaged_gap = relative_norm(cracked_response.forces, elastic_response.forces);
 
     INFO("restored_gap = " << restored_gap << ", damaged_gap = " << damaged_gap);
 
@@ -602,8 +582,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -640,10 +619,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     ev.restore(checkpoint);
     const auto reset_response = ev.response(W, H, 1.0e-6);
 
-    const double restored_gap =
-        relative_norm(reset_response.forces, base_response.forces);
-    const double trial_gap =
-        relative_norm(trial_response.forces, base_response.forces);
+    const double restored_gap = relative_norm(reset_response.forces, base_response.forces);
+    const double trial_gap = relative_norm(trial_response.forces, base_response.forces);
 
     INFO("restored_gap = " << restored_gap << ", trial_gap = " << trial_gap);
 
@@ -658,8 +635,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     const double W = 0.20;
     const double H = 0.20;
 
-    auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
+    auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero());
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -681,24 +657,24 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     // after restoring the virgin checkpoint the sub-model can be rebuilt and solved again
     CHECK(rerun.converged);
     // restoring a pre-build checkpoint re-enters the first-solve path
-    CHECK((rerun.route == fe2::SolveRoute::first_ramp
-              || rerun.route == fe2::SolveRoute::first_single));
+    CHECK((rerun.route == fe2::SolveRoute::first_ramp ||
+           rerun.route == fe2::SolveRoute::first_single));
 }
 
 TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and length scale")
 {
     const auto default_params = rc::detail::parameters({.fc_MPa = 30.0, .lb_mm = 240.0});
 
-    INFO("default Gf = " << default_params.Gf << " N/mm, lb = "
-         << default_params.lb << " mm, tp = " << default_params.tp);
+    INFO("default Gf = " << default_params.Gf << " N/mm, lb = " << default_params.lb
+                         << " mm, tp = " << default_params.tp);
 
     // the default concrete keeps the Ko-Bathe fracture energy at 0.06 N/mm
     CHECK(std::abs(default_params.Gf - 0.06) < 1.0e-12);
     // the default concrete maps the given crack-band length to lb
     CHECK(std::abs(default_params.lb - 240.0) < 1.0e-12);
 
-    const auto explicit_kb = rc::detail::parameters(
-        {.fc_MPa = 30.0, .ft_ratio = 0.08, .Gf_Nmm = 0.11, .lb_mm = 180.0});
+    const auto explicit_kb =
+        rc::detail::parameters({.fc_MPa = 30.0, .ft_ratio = 0.08, .Gf_Nmm = 0.11, .lb_mm = 180.0});
 
     // an explicit fracture energy reaches the Ko-Bathe parameters
     CHECK(std::abs(explicit_kb.Gf - 0.11) < 1.0e-12);
@@ -707,12 +683,11 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
     // an explicit tensile-strength ratio reaches the Ko-Bathe parameters
     CHECK(std::abs(explicit_kb.tp - 0.08) < 1.0e-12);
 
-    const rc::detail::KoBatheConcrete paper_like{
-        .fc_MPa = 30.0,
-        .ft_ratio = 0.08,
-        .Gf_Nmm = 0.11,
-        .lb_mm = 180.0,
-        .stabilization = mat::CrackStabilization::paper()};
+    const rc::detail::KoBatheConcrete paper_like{.fc_MPa = 30.0,
+                                                 .ft_ratio = 0.08,
+                                                 .Gf_Nmm = 0.11,
+                                                 .lb_mm = 180.0,
+                                                 .stabilization = mat::CrackStabilization::paper()};
     const auto& paper_stab = paper_like.stabilization;
     // the concrete can request the paper-reference normal crack retention
     CHECK(std::abs(paper_stab.eta_N - mat::KoBatheParameters::eta_N) < 1.0e-12);
@@ -723,12 +698,11 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
     // the default material tangent stays the fracture-secant one
     CHECK(paper_like.tangent == mat::Tangent::secant);
 
-    const rc::detail::KoBatheConcrete consistent{
-        .fc_MPa = 30.0,
-        .ft_ratio = 0.08,
-        .Gf_Nmm = 0.11,
-        .lb_mm = 180.0,
-        .tangent = mat::Tangent::central_fallback};
+    const rc::detail::KoBatheConcrete consistent{.fc_MPa = 30.0,
+                                                 .ft_ratio = 0.08,
+                                                 .Gf_Nmm = 0.11,
+                                                 .lb_mm = 180.0,
+                                                 .tangent = mat::Tangent::central_fallback};
     // the concrete can request the adaptive numerical tangent of 3D Ko-Bathe
     CHECK(consistent.tangent == mat::Tangent::central_fallback);
     // and builds a material with it
@@ -738,13 +712,11 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
     const double W = 0.20;
     const double H = 0.20;
     fe2::Coordinator coord;
-    coord.add(fe2::BeamEnds{
-        make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero())});
+    coord.add(
+        fe2::BeamEnds{make_ek(0, Eigen::Vector3d{1.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero())});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    const double lb_local =
-        fe2::ContinuumLocal<>::band_length_mm(
-            coord.domains()[0]);
+    const double lb_local = fe2::ContinuumLocal<>::band_length_mm(coord.domains()[0]);
     // default local crack-band length follows Ko-Bathe's max-side interpretation
     CHECK(std::abs(lb_local - 250.0) < 1.0e-12);
 }
@@ -758,9 +730,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
     // brings the onset forward in shear). At the onset the FD probes cross
     // the branch switch and the gap to the condensation no longer measures
     // the linearization (0.39 against 9e-15 when elastic).
-    const auto ek = make_ek(
-        0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
-        Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});
+    const auto ek = make_ek(0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
+                            Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -774,36 +745,27 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
 
     const auto condensed = ev.response(W, H, 1.0e-6);
     // production path uses linearized condensation in the comparison case
-    CHECK(condensed.scheme
-              == fe2::TangentScheme::condensed);
+    CHECK(condensed.scheme == fe2::TangentScheme::condensed);
     // production path reports the preferred tangent computation mode
-    CHECK(condensed.requested
-              == fe2::TangentMode::condensed);
+    CHECK(condensed.requested == fe2::TangentMode::condensed);
     // production path reports a successful condensed operator
-    CHECK(condensed.condensation.status
-              == fe2::CondensationStatus::success);
+    CHECK(condensed.condensation.status == fe2::CondensationStatus::success);
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::fd_only);
+    ev.set_tangent_mode(fe2::TangentMode::fd_only);
     const auto forced_fd = ev.response(W, H, 1.0e-6);
 
     // validation path can force the adaptive finite-difference tangent
-    CHECK(forced_fd.scheme
-              == fe2::TangentScheme::adaptive_fd);
+    CHECK(forced_fd.scheme == fe2::TangentScheme::adaptive_fd);
     // forced validation path reports the requested tangent mode
-    CHECK(forced_fd.requested
-              == fe2::TangentMode::fd_only);
+    CHECK(forced_fd.requested == fe2::TangentMode::fd_only);
     // forced validation path records that condensation was intentionally skipped
-    CHECK(forced_fd.condensation.status
-              == fe2::CondensationStatus::forced_fd);
+    CHECK(forced_fd.condensation.status == fe2::CondensationStatus::forced_fd);
     // forced FD comparison case resolves all perturbations
     CHECK(forced_fd.failed_perturbations == 0);
 
-    const double tangent_gap =
-        (condensed.tangent - forced_fd.tangent).norm()
-        / std::max({1.0, condensed.tangent.norm(), forced_fd.tangent.norm()});
-    const double force_gap =
-        relative_norm(condensed.forces, forced_fd.forces);
+    const double tangent_gap = (condensed.tangent - forced_fd.tangent).norm() /
+                               std::max({1.0, condensed.tangent.norm(), forced_fd.tangent.norm()});
+    const double force_gap = relative_norm(condensed.forces, forced_fd.forces);
 
     INFO("tangent_gap = " << tangent_gap << ", force_gap = " << force_gap);
 
@@ -818,9 +780,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
     const double W = 0.20;
     const double H = 0.20;
     // Same elastic-domain guard as in the forced comparison.
-    const auto ek = make_ek(
-        0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
-        Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});
+    const auto ek = make_ek(0, Eigen::Vector3d{5.0e-5, 1.25e-5, -0.75e-5},
+                            Eigen::Vector3d{1.0e-5, 0.5e-5, -0.75e-5});
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -839,36 +800,26 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
     ev.set_options(checked);
     const auto validated = ev.response(W, H, 1.0e-6);
 
-    INFO("validation_norm = " << to_string(validated.check.norm)
-         << ", validation_relative_gap = "
-         << validated.check.relative_gap
-         << ", validation_max_column_gap = "
-         << validated.check.max_column_gap);
+    INFO("validation_norm = " << to_string(validated.check.norm) << ", validation_relative_gap = "
+                              << validated.check.relative_gap << ", validation_max_column_gap = "
+                              << validated.check.max_column_gap);
 
     // validated path reports the requested runtime audit mode
-    CHECK(validated.requested
-              == fe2::TangentMode::
-                  checked);
+    CHECK(validated.requested == fe2::TangentMode::checked);
     // validated path reports the state-weighted norm
-    CHECK(validated.check.norm
-              == fe2::Norm::state_weighted);
+    CHECK(validated.check.norm == fe2::Norm::state_weighted);
     // accepted runtime audit keeps the condensed tangent in production
-    CHECK(validated.scheme
-              == fe2::TangentScheme::condensed);
+    CHECK(validated.scheme == fe2::TangentScheme::condensed);
     // accepted runtime audit preserves the condensed success status
-    CHECK(validated.condensation.status
-              == fe2::CondensationStatus::success);
+    CHECK(validated.condensation.status == fe2::CondensationStatus::success);
     // accepted runtime audit reports a successful FD validation
-    CHECK(validated.check.status
-              == fe2::CheckStatus::accepted);
+    CHECK(validated.check.status == fe2::CheckStatus::accepted);
     // accepted runtime audit remains a production-quality response
     CHECK(validated.status == fe2::ResponseStatus::ok);
     // validated condensed operator satisfies the matrix-gap tolerance
-    CHECK(validated.check.relative_gap
-              <= validated.check.rtol);
+    CHECK(validated.check.relative_gap <= validated.check.rtol);
     // validated runtime audit exposes the worst per-column gap as a diagnostic
-    CHECK(validated.check.max_column_gap
-              >= validated.check.relative_gap);
+    CHECK(validated.check.max_column_gap >= validated.check.relative_gap);
     // state-weighted norm keeps identity output scaling
     CHECK(validated.check.row_scales[1] == 1.0);
     // state-weighted norm downweights less active generalized directions
@@ -879,9 +830,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
 {
     const double W = 0.20;
     const double H = 0.20;
-    const auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
-        Eigen::Vector3d{2.0e-5, 1.0e-5, -1.5e-5});
+    const auto ek = make_ek(0, Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
+                            Eigen::Vector3d{2.0e-5, 1.0e-5, -1.5e-5});
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -900,35 +850,27 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
     ev.set_options(checked);
     const auto validated = ev.response(W, H, 1.0e-6);
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::fd_only);
+    ev.set_tangent_mode(fe2::TangentMode::fd_only);
     const auto forced_fd = ev.response(W, H, 1.0e-6);
 
-    const double tangent_gap =
-        relative_norm(validated.tangent, forced_fd.tangent);
+    const double tangent_gap = relative_norm(validated.tangent, forced_fd.tangent);
 
-    INFO("rejected validation_relative_gap = "
-         << validated.check.relative_gap
-         << ", validation_max_column_gap = "
-         << validated.check.max_column_gap);
+    INFO("rejected validation_relative_gap = " << validated.check.relative_gap
+                                               << ", validation_max_column_gap = "
+                                               << validated.check.max_column_gap);
 
     // rejected runtime audit falls back to adaptive finite differences
-    CHECK(validated.scheme
-              == fe2::TangentScheme::adaptive_fd);
+    CHECK(validated.scheme == fe2::TangentScheme::adaptive_fd);
     // the strict rejection case keeps the relative Frobenius norm available
-    CHECK(validated.check.norm
-              == fe2::Norm::relative);
+    CHECK(validated.check.norm == fe2::Norm::relative);
     // rejected runtime audit exposes validation rejection explicitly
-    CHECK(validated.condensation.status
-              == fe2::CondensationStatus::rejected);
+    CHECK(validated.condensation.status == fe2::CondensationStatus::rejected);
     // rejected runtime audit reports the failed validation
-    CHECK(validated.check.status
-              == fe2::CheckStatus::rejected);
+    CHECK(validated.check.status == fe2::CheckStatus::rejected);
     // rejected runtime audit degrades the response instead of hiding the fallback
     CHECK(validated.status == fe2::ResponseStatus::degraded);
     // strict runtime audit rejects because the measured gap exceeds tolerance
-    CHECK(validated.check.relative_gap
-              > validated.check.rtol);
+    CHECK(validated.check.relative_gap > validated.check.rtol);
     // rejected runtime audit returns the same tangent as the forced FD reference
     CHECK(tangent_gap < 1.0e-12);
 }
@@ -939,9 +881,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
     const double H = 0.20;
     // A tenth of the motion that cracks the model, so that the condensed tangent and the
     // finite-difference reference are both elastic.
-    const auto ek = make_ek(
-        0, Eigen::Vector3d{1.0e-5, 2.5e-6, -1.5e-6},
-        Eigen::Vector3d{2.0e-6, 1.0e-6, -1.5e-6});
+    const auto ek = make_ek(0, Eigen::Vector3d{1.0e-5, 2.5e-6, -1.5e-6},
+                            Eigen::Vector3d{2.0e-6, 1.0e-6, -1.5e-6});
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -974,38 +915,26 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
     ev.set_options(checked);
     const auto dual_energy = ev.response(W, H, 1.0e-6);
 
-    INFO("relative gaps: frobenius = "
-         << frobenius.check.relative_gap
-         << ", state_weighted = "
-         << state_weighted.check.relative_gap
-         << ", section_power = "
-         << section_power.check.relative_gap
-         << ", dual_energy = "
-         << dual_energy.check.relative_gap);
+    INFO("relative gaps: frobenius = " << frobenius.check.relative_gap
+                                       << ", state_weighted = " << state_weighted.check.relative_gap
+                                       << ", section_power = " << section_power.check.relative_gap
+                                       << ", dual_energy = " << dual_energy.check.relative_gap);
     INFO("max column gaps: frobenius = "
          << frobenius.check.max_column_gap
-         << ", state_weighted = "
-         << state_weighted.check.max_column_gap
-         << ", section_power = "
-         << section_power.check.max_column_gap
-         << ", dual_energy = "
-         << dual_energy.check.max_column_gap);
+         << ", state_weighted = " << state_weighted.check.max_column_gap
+         << ", section_power = " << section_power.check.max_column_gap
+         << ", dual_energy = " << dual_energy.check.max_column_gap);
 
     // the relative Frobenius path reports its norm kind
-    CHECK(frobenius.check.norm
-              == fe2::Norm::relative);
+    CHECK(frobenius.check.norm == fe2::Norm::relative);
     // state-weighted path reports its norm kind
-    CHECK(state_weighted.check.norm
-              == fe2::Norm::state_weighted);
+    CHECK(state_weighted.check.norm == fe2::Norm::state_weighted);
     // section-power path reports its norm kind
-    CHECK(section_power.check.norm
-              == fe2::Norm::power_scaled);
+    CHECK(section_power.check.norm == fe2::Norm::power_scaled);
     // dual-energy path reports its norm kind
-    CHECK(dual_energy.check.norm
-              == fe2::Norm::dual_energy);
+    CHECK(dual_energy.check.norm == fe2::Norm::dual_energy);
     // the relative Frobenius norm keeps identity row scaling
-    CHECK(std::all_of(frobenius.check.row_scales.begin(),
-                      frobenius.check.row_scales.end(),
+    CHECK(std::all_of(frobenius.check.row_scales.begin(), frobenius.check.row_scales.end(),
                       [](double x) { return std::abs(x - 1.0) < 1.0e-14; }));
     // in an elastic state both tangents agree in every norm
     for (const auto& response : {frobenius, state_weighted, section_power, dual_energy}) {
@@ -1016,12 +945,10 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
     // section-power audit exposes force-equivalent scaling on bending resultants
     CHECK(section_power.check.row_scales[1] > 1.0);
     // dual-energy norm keeps positive finite row scales
-    CHECK((std::all_of(dual_energy.check.row_scales.begin(),
-                      dual_energy.check.row_scales.end(),
-                      [](double x) { return std::isfinite(x) && x > 0.0; })));
+    CHECK((std::all_of(dual_energy.check.row_scales.begin(), dual_energy.check.row_scales.end(),
+                       [](double x) { return std::isfinite(x) && x > 0.0; })));
     // dual-energy norm redistributes row weights according to conjugate force-state activity
-    CHECK(std::any_of(dual_energy.check.row_scales.begin(),
-                      dual_energy.check.row_scales.end(),
+    CHECK(std::any_of(dual_energy.check.row_scales.begin(), dual_energy.check.row_scales.end(),
                       [](double x) { return std::abs(x - 1.0) > 1.0e-6; }));
 }
 
@@ -1029,9 +956,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
 {
     const double W = 0.20;
     const double H = 0.20;
-    const auto ek = make_ek(
-        0, Eigen::Vector3d{8.0e-5, -1.5e-5, 1.0e-5},
-        Eigen::Vector3d{1.0e-5, -2.0e-5, 1.5e-5});
+    const auto ek = make_ek(0, Eigen::Vector3d{8.0e-5, -1.5e-5, 1.0e-5},
+                            Eigen::Vector3d{1.0e-5, -2.0e-5, 1.5e-5});
 
     fe2::Coordinator coord;
     coord.add(fe2::BeamEnds{ek});
@@ -1059,9 +985,9 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     // second condensed call does not trigger a second symbolic factorization
     CHECK(second.condensation.num_symbolic == 1);
     // pattern reuse leaves the condensed tangent unchanged
-    CHECK((first.tangent - second.tangent).norm()
-              / std::max({1.0, first.tangent.norm(), second.tangent.norm()})
-          < 1.0e-14);
+    CHECK((first.tangent - second.tangent).norm() /
+              std::max({1.0, first.tangent.norm(), second.tangent.norm()}) <
+          1.0e-14);
 }
 
 namespace {
@@ -1076,24 +1002,20 @@ constexpr double move_height = 0.40;
 
 void build_reinforced_site(fe2::Coordinator& coord)
 {
-    coord.add(make_ek(
-        0, Eigen::Vector3d{5.0e-5, 0.0, 0.0}, Eigen::Vector3d::Zero()));
+    coord.add(make_ek(0, Eigen::Vector3d{5.0e-5, 0.0, 0.0}, Eigen::Vector3d::Zero()));
     fe2::LocalSpec spec{move_width, move_height, 2, 2, 4};
     spec.bars = {
         {-move_width / 2 + 0.04, -move_height / 2 + 0.04, 3.14e-4},
-        { move_width / 2 - 0.04, -move_height / 2 + 0.04, 3.14e-4},
-        {-move_width / 2 + 0.04,  move_height / 2 - 0.04, 3.14e-4},
-        { move_width / 2 - 0.04,  move_height / 2 - 0.04, 3.14e-4},
+        {move_width / 2 - 0.04, -move_height / 2 + 0.04, 3.14e-4},
+        {-move_width / 2 + 0.04, move_height / 2 - 0.04, 3.14e-4},
+        {move_width / 2 - 0.04, move_height / 2 - 0.04, 3.14e-4},
     };
     coord.build(spec);
 }
 
 // Subsequent macro step in the elastic range (cracking starts near 1e-4).
-[[nodiscard]] fe2::SolveReport solve_axial_step(
-    fe2::ContinuumLocal<>& ev,
-    fe2::Coordinator& coord,
-    double axial_u,
-    double time)
+[[nodiscard]] fe2::SolveReport
+solve_axial_step(fe2::ContinuumLocal<>& ev, fe2::Coordinator& coord, double axial_u, double time)
 {
     fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
     kin_B.u_local[0] = axial_u;
@@ -1116,13 +1038,13 @@ void check_same_response(fe2::ContinuumLocal<>& moved,
     CHECK(relative_norm(r_moved.avg_stress, r_twin.avg_stress) < 1.0e-12);
     // same section forces
     CHECK(relative_norm(moved.average_resultants(move_width, move_height),
-                        twin.average_resultants(move_width, move_height))
-          < 1.0e-12);
+                        twin.average_resultants(move_width, move_height)) < 1.0e-12);
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its first solve keeps solving")
+TEST_CASE_FIXTURE(QuietSolvers,
+                  "evolver relocated by vector growth after its first solve keeps solving")
 {
     fe2::Coordinator coord_twin;
     fe2::Coordinator coord_moved;
@@ -1150,12 +1072,12 @@ TEST_CASE_FIXTURE(QuietSolvers, "evolver relocated by vector growth after its fi
     REQUIRE(pool.capacity() > capacity_before);
 
     const auto r_twin = solve_axial_step(twin, coord_twin, 8.0e-5, 0.01);
-    const auto r_moved =
-        solve_axial_step(pool.front(), coord_moved, 8.0e-5, 0.01);
+    const auto r_moved = solve_axial_step(pool.front(), coord_moved, 8.0e-5, 0.01);
     check_same_response(pool.front(), r_moved, twin, r_twin);
 }
 
-TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers solve like an unmoved twin")
+TEST_CASE_FIXTURE(QuietSolvers,
+                  "move-constructed and move-assigned evolvers solve like an unmoved twin")
 {
     fe2::Coordinator coord_twin;
     fe2::Coordinator coord_moved;
@@ -1165,8 +1087,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers sol
     build_reinforced_site(coord_spare);
 
     fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, ".", plain_options());
-    fe2::ContinuumLocal<> source(
-        coord_moved.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> source(coord_moved.domains()[0], 30.0, ".", plain_options());
 
     // both first solves converge
     REQUIRE(twin.solve_step(0.0).converged);
@@ -1176,19 +1097,16 @@ TEST_CASE_FIXTURE(QuietSolvers, "move-constructed and move-assigned evolvers sol
     // be readable; its coupling list, however, has been moved out.
     fe2::ContinuumLocal<> moved{std::move(source)};
     const auto r_twin_1 = solve_axial_step(twin, coord_twin, 8.0e-5, 0.01);
-    const auto r_moved_1 =
-        solve_axial_step(moved, coord_moved, 8.0e-5, 0.01);
+    const auto r_moved_1 = solve_axial_step(moved, coord_moved, 8.0e-5, 0.01);
     check_same_response(moved, r_moved_1, twin, r_twin_1);
 
     // Move assignment over an evolver that owns a live SNES of its own.
-    fe2::ContinuumLocal<> target(
-        coord_spare.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> target(coord_spare.domains()[0], 30.0, ".", plain_options());
     // the overwritten evolver had solved before
     REQUIRE(target.solve_step(0.0).converged);
     target = std::move(moved);
 
     const auto r_twin_2 = solve_axial_step(twin, coord_twin, 6.5e-5, 0.02);
-    const auto r_target_2 =
-        solve_axial_step(target, coord_moved, 6.5e-5, 0.02);
+    const auto r_target_2 = solve_axial_step(target, coord_moved, 6.5e-5, 0.02);
     check_same_response(target, r_target_2, twin, r_twin_2);
 }

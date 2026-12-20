@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,31 +25,28 @@ namespace fall_n::mat {
 /// \tparam Relation  the constitutive relation passed to the problem
 /// \tparam Context  the context of the solve
 template <typename Policy, typename Problem, typename Relation, typename Context>
-concept StepControl = requires(
-    const Policy& policy,
-    const Problem& problem,
-    const Relation& relation,
-    const Context& context,
-    const typename Problem::unknown_type& unknown,
-    const typename Problem::unknown_type& delta_unknown,
-    double residual_norm)
-{
-    { policy.compute(problem, relation, context, unknown, delta_unknown, residual_norm) }
-        -> std::same_as<typename Problem::unknown_type>;
+concept StepControl = requires(const Policy& policy,
+                               const Problem& problem,
+                               const Relation& relation,
+                               const Context& context,
+                               const typename Problem::unknown_type& unknown,
+                               const typename Problem::unknown_type& delta_unknown,
+                               double residual_norm) {
+    {
+        policy.compute(problem, relation, context, unknown, delta_unknown, residual_norm)
+    } -> std::same_as<typename Problem::unknown_type>;
 };
 
 /// Full Newton step: the correction Δx unchanged, the default StepControl of Newton.
 struct FullStep {
     /// Returns delta_unknown; the other arguments are not read.
     template <typename Problem, typename Relation, typename Context>
-    [[nodiscard]] auto compute(
-        const Problem&,
-        const Relation&,
-        const Context&,
-        const typename Problem::unknown_type&,
-        const typename Problem::unknown_type& delta_unknown,
-        double) const
-        -> typename Problem::unknown_type
+    [[nodiscard]] auto compute(const Problem&,
+                               const Relation&,
+                               const Context&,
+                               const typename Problem::unknown_type&,
+                               const typename Problem::unknown_type& delta_unknown,
+                               double) const -> typename Problem::unknown_type
     {
         return delta_unknown;
     }
@@ -89,25 +89,20 @@ struct Backtracking {
     /// \param current_residual_norm  ‖r(x)‖ in the problem's residual_norm
     template <typename Problem, typename Relation, typename Context>
         requires PointProblem<Problem, Relation, Context>
-    [[nodiscard]] auto compute(
-        const Problem& problem,
-        const Relation& relation,
-        const Context& context,
-        const typename Problem::unknown_type& unknown,
-        const typename Problem::unknown_type& delta_unknown,
-        double current_residual_norm) const
-        -> typename Problem::unknown_type
+    [[nodiscard]] auto compute(const Problem& problem,
+                               const Relation& relation,
+                               const Context& context,
+                               const typename Problem::unknown_type& unknown,
+                               const typename Problem::unknown_type& delta_unknown,
+                               double current_residual_norm) const -> typename Problem::unknown_type
     {
         double scale = 1.0;
         for (int i = 0; i < MaxBacktracks; ++i) {
             typename Problem::unknown_type x_trial = unknown + scale * delta_unknown;
             x_trial = detail::project(problem, x_trial);
-            const auto r_trial =
-                problem.residual(relation, context, x_trial);
-            const double candidate_norm =
-                problem.residual_norm(r_trial);
-            if (candidate_norm <=
-                (1.0 - sufficient_decrease * scale) * current_residual_norm) {
+            const auto r_trial = problem.residual(relation, context, x_trial);
+            const double candidate_norm = problem.residual_norm(r_trial);
+            if (candidate_norm <= (1.0 - sufficient_decrease * scale) * current_residual_norm) {
                 return scale * delta_unknown;
             }
             scale *= contraction;
@@ -121,4 +116,4 @@ struct Backtracking {
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

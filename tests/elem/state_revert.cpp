@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the element contract (commit and revert of material state) and heterogeneous element containers.
 
 #include <cmath>
@@ -11,10 +14,11 @@
 
 // ── Helper: create unit cube domain ──────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 static constexpr std::size_t ndof = dim;
 
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -26,8 +30,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
@@ -36,47 +40,47 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
 // =============================================================================
 
 struct MockElement {
-    void declare_dofs()                {}
-    void add_K(Mat)                         {}
-    void add_internal_force(Vec, Vec)     {}
-    void add_K_T(Vec, Mat)    {}
-    void commit(Vec)            {}
-    void revert()               {}
+    void declare_dofs() {}
+    void add_K(Mat) {}
+    void add_internal_force(Vec, Vec) {}
+    void add_K_T(Vec, Mat) {}
+    void commit(Vec) {}
+    void revert() {}
 
-    std::size_t num_nodes()              const { return 4; }
+    std::size_t num_nodes() const { return 4; }
     std::size_t num_points() const { return 4; }
-    PetscInt    plex_id()               const { return 0; }
+    PetscInt plex_id() const { return 0; }
 };
 
 struct IncompleteElement {
-    void declare_dofs()                {}
-    void add_K(Mat)                         {}
-    void add_internal_force(Vec, Vec)     {}
-    void add_K_T(Vec, Mat)    {}
-    void commit(Vec)            {}
+    void declare_dofs() {}
+    void add_K(Mat) {}
+    void add_internal_force(Vec, Vec) {}
+    void add_K_T(Vec, Mat) {}
+    void commit(Vec) {}
     // Missing: revert_material_state()
 
-    std::size_t num_nodes()              const { return 4; }
+    std::size_t num_nodes() const { return 4; }
     std::size_t num_points() const { return 4; }
-    PetscInt    plex_id()               const { return 0; }
+    PetscInt plex_id() const { return 0; }
 };
 
-TEST_CASE("FiniteElement concept requires revert_material_state") {
+TEST_CASE("FiniteElement concept requires revert_material_state")
+{
     static_assert(fall_n::FiniteElement<MockElement>,
-        "MockElement with revert must satisfy FiniteElement");
+                  "MockElement with revert must satisfy FiniteElement");
     CHECK(fall_n::FiniteElement<MockElement>);
 
     static_assert(!fall_n::FiniteElement<IncompleteElement>,
-        "Element without revert must NOT satisfy FiniteElement");
+                  "Element without revert must NOT satisfy FiniteElement");
     CHECK(!fall_n::FiniteElement<IncompleteElement>);
 
     // Concrete elements
-    static_assert(fall_n::FiniteElement<fall_n::Element>,
-        "FEM_Element must satisfy FiniteElement");
+    static_assert(fall_n::FiniteElement<fall_n::Element>, "FEM_Element must satisfy FiniteElement");
     CHECK(fall_n::FiniteElement<fall_n::Element>);
 
     static_assert(fall_n::FiniteElement<fall_n::elem::StructuralElement>,
-        "StructuralElement must satisfy FiniteElement");
+                  "StructuralElement must satisfy FiniteElement");
     CHECK(fall_n::FiniteElement<fall_n::elem::StructuralElement>);
 }
 
@@ -86,51 +90,47 @@ TEST_CASE("FiniteElement concept requires revert_material_state") {
 
 struct TrackingElement {
     bool committed = false;
-    bool reverted  = false;
+    bool reverted = false;
 
-    void declare_dofs()                {}
-    void add_K(Mat)                         {}
-    void add_internal_force(Vec, Vec)     {}
-    void add_K_T(Vec, Mat)    {}
-    void commit(Vec)            { committed = true; }
-    void revert()               { reverted  = true; }
+    void declare_dofs() {}
+    void add_K(Mat) {}
+    void add_internal_force(Vec, Vec) {}
+    void add_K_T(Vec, Mat) {}
+    void commit(Vec) { committed = true; }
+    void revert() { reverted = true; }
 
-    std::size_t num_nodes()              const { return 2; }
+    std::size_t num_nodes() const { return 2; }
     std::size_t num_points() const { return 1; }
-    PetscInt    plex_id()               const { return 0; }
+    PetscInt plex_id() const { return 0; }
 };
 
 struct LinearizationElement {
     std::vector<PetscInt> dofs_{0, 1};
 
-    void declare_dofs()                {}
-    void add_K(Mat)                         {}
-    void add_internal_force(Vec, Vec)     {}
-    void add_K_T(Vec, Mat)    {}
-    void commit(Vec)            {}
-    void revert()               {}
+    void declare_dofs() {}
+    void add_K(Mat) {}
+    void add_internal_force(Vec, Vec) {}
+    void add_K_T(Vec, Mat) {}
+    void commit(Vec) {}
+    void revert() {}
 
-    std::size_t num_nodes()              const { return 2; }
+    std::size_t num_nodes() const { return 2; }
     std::size_t num_points() const { return 1; }
-    PetscInt    plex_id()               const { return 1; }
+    PetscInt plex_id() const { return 1; }
 
-    Eigen::VectorXd gather(Vec) {
+    Eigen::VectorXd gather(Vec)
+    {
         Eigen::VectorXd u(2);
         u << 1.0, 2.0;
         return u;
     }
-    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) {
-        return 2.0 * u_e;
-    }
-    Eigen::MatrixXd K_T(const Eigen::VectorXd&) {
-        return Eigen::Matrix2d::Identity();
-    }
-    const std::vector<PetscInt>& dofs() {
-        return dofs_;
-    }
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) { return 2.0 * u_e; }
+    Eigen::MatrixXd K_T(const Eigen::VectorXd&) { return Eigen::Matrix2d::Identity(); }
+    const std::vector<PetscInt>& dofs() { return dofs_; }
 };
 
-TEST_CASE("wrappers forward revert_material_state") {
+TEST_CASE("wrappers forward revert_material_state")
+{
     TrackingElement tracker;
     fall_n::Element fe(tracker);
 
@@ -144,7 +144,8 @@ TEST_CASE("wrappers forward revert_material_state") {
     CHECK_NOTHROW(se.revert());
 }
 
-TEST_CASE("FEM_Element forwards the local linearization API") {
+TEST_CASE("FEM_Element forwards the local linearization API")
+{
     fall_n::Element fe(LinearizationElement{});
 
     const auto u_e = fe.gather(nullptr);
@@ -171,11 +172,11 @@ TEST_CASE("FEM_Element forwards the local linearization API") {
 //  Heterogeneous container of a model of Element
 // =============================================================================
 
-TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements") {
+TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements")
+{
     using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
-    static_assert(std::same_as<MixedModel::container_type,
-                               std::vector<fall_n::Element>>,
-        "a model of FEM_Element stores the type-erased handles");
+    static_assert(std::same_as<MixedModel::container_type, std::vector<fall_n::Element>>,
+                  "a model of FEM_Element stores the type-erased handles");
 
     // Different element types in the same vector
     MixedModel::container_type heterogeneous;
@@ -202,7 +203,8 @@ TEST_CASE("a model of FEM_Element holds and iterates heterogeneous elements") {
 //  Material<> revert through type erasure
 // =============================================================================
 
-TEST_CASE("Material revert through type erasure") {
+TEST_CASE("Material revert through type erasure")
+{
     using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::strain_type;
 
@@ -239,7 +241,8 @@ TEST_CASE("Material revert through type erasure") {
 //  Elastic material revert is a safe no-op
 // =============================================================================
 
-TEST_CASE("elastic material revert is a no-op") {
+TEST_CASE("elastic material revert is a no-op")
+{
     using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::strain_type;
 
@@ -263,7 +266,8 @@ TEST_CASE("elastic material revert is a no-op") {
 //  Commit and revert chain on ContinuumElement
 // =============================================================================
 
-TEST_CASE("ContinuumElement commit and revert chain") {
+TEST_CASE("ContinuumElement commit and revert chain")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -299,7 +303,8 @@ TEST_CASE("ContinuumElement commit and revert chain") {
 //  SNES solve keeps the commit and revert contract
 // =============================================================================
 
-TEST_CASE("revert after a converged SNES solve") {
+TEST_CASE("revert after a converged SNES solve")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -334,9 +339,10 @@ TEST_CASE("revert after a converged SNES solve") {
 //  Element type, space and DOF count of a Model
 // =============================================================================
 
-TEST_CASE("Model takes its element type, space and DOF count from the element") {
+TEST_CASE("Model takes its element type, space and DOF count from the element")
+{
     using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
-    using SolidModel   = fall_n::Model<SolidElement>;
+    using SolidModel = fall_n::Model<SolidElement>;
 
     static_assert(std::same_as<SolidModel::element_type, SolidElement>);
     static_assert(std::same_as<SolidModel::container_type, std::vector<SolidElement>>);
@@ -345,8 +351,7 @@ TEST_CASE("Model takes its element type, space and DOF count from the element") 
     CHECK(SolidModel::dim == dim);
 
     // The type-erased handles declare no space and no DOF count, so their models name them.
-    static_assert(std::same_as<fall_n::FrameModel::element_type,
-                               fall_n::elem::StructuralElement>);
+    static_assert(std::same_as<fall_n::FrameModel::element_type, fall_n::elem::StructuralElement>);
     static_assert(fall_n::FrameModel::ndof == 6);
     using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
     static_assert(std::same_as<MixedModel::element_type, fall_n::Element>);

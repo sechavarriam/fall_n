@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,11 +28,12 @@ namespace fall_n::io::vtk::detail {
 
 /// Value written for a field that a point does not have: a quiet NaN, which VTK readers show
 /// as a gap.
-inline constexpr double missing() noexcept {
+inline constexpr double missing() noexcept
+{
     return std::numeric_limits<double>::quiet_NaN();
 }
 
-}  // namespace fall_n::io::vtk::detail
+} // namespace fall_n::io::vtk::detail
 
 namespace fall_n::io::vtk {
 
@@ -51,21 +55,21 @@ struct SectionSample {
     /// Translation Rᵀ u_c(ξ_g) of the axis or mid-surface at the integration point, interpolated
     /// from the local DOFs, global components [L]. For a corotational element the local DOFs
     /// exclude the rigid motion, so it holds only the deformational part.
-    Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
+    Eigen::Vector3d displacement = Eigen::Vector3d::Zero();
     /// Element frame Rᵀ: column i is the local axis e_i in global components [-].
-    Eigen::Matrix3d frame              = Eigen::Matrix3d::Identity();
+    Eigen::Matrix3d frame = Eigen::Matrix3d::Identity();
     /// Generalized strain B(ξ_g) u_loc of the section in the local axes, in section order
     /// [-, 1/L].
-    Strain          strain{};
+    Strain strain{};
     /// Resultants of the section law at that strain with its committed internal variables, in
     /// the local axes and in section order: [F, F·L] for a beam, per unit length for a shell.
-    Resultant      resultants{};
+    Resultant resultants{};
     /// Elastic properties of the section and the state of its fibers.
     mat::SectionSnapshot section{};
     /// Index g of the integration point in the integration rule of the element.
-    std::size_t     point_id{0};
+    std::size_t point_id{0};
     /// Weight w_g of the integration point in natural coordinates [-].
-    double          weight{0.0};
+    double weight{0.0};
 };
 
 /// Fields at a point (y, z) of a beam cross-section, recovered with the rigid-section
@@ -82,22 +86,22 @@ struct BeamPoint {
     /// Reference position x₀ + Rᵀ r of the point, global components [L].
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     /// Displacement of the point, global components [L].
-    Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
-    double          y{0.0};  ///< coordinate y of the point on the local y axis of the section [L]
-    double          z{0.0};  ///< coordinate z of the point on the local z axis of the section [L]
-    double          strain_xx{detail::missing()};  ///< axial strain ε_xx [-]
+    Eigen::Vector3d displacement = Eigen::Vector3d::Zero();
+    double y{0.0}; ///< coordinate y of the point on the local y axis of the section [L]
+    double z{0.0}; ///< coordinate z of the point on the local z axis of the section [L]
+    double strain_xx{detail::missing()}; ///< axial strain ε_xx [-]
     /// Engineering shear strain γ_xy, the section value γ_y, uniform over the section [-].
-    double          gamma_xy{detail::missing()};
+    double gamma_xy{detail::missing()};
     /// Engineering shear strain γ_xz, the section value γ_z, uniform over the section [-].
-    double          gamma_xz{detail::missing()};
+    double gamma_xz{detail::missing()};
     /// Elastic estimate E ε_xx of the axial stress, with the modulus E of the section snapshot
     /// [F/L²]. For a fiber section E is the area-weighted initial modulus, so this is not the
     /// stress of a fiber.
-    double          stress_xx{detail::missing()};
+    double stress_xx{detail::missing()};
     /// Elastic estimate of the shear stress τ_xy [F/L²].
-    double          stress_xy{detail::missing()};
+    double stress_xy{detail::missing()};
     /// Elastic estimate of the shear stress τ_xz [F/L²].
-    double          stress_xz{detail::missing()};
+    double stress_xz{detail::missing()};
 };
 
 /// Fields at the centroid of one fiber of a fiber section, with the kinematics of BeamPoint.
@@ -105,14 +109,14 @@ struct FiberPoint {
     /// Reference position x₀ + Rᵀ (0, y, z) of the fiber centroid, global components [L].
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     /// Displacement Rᵀ (u_c + θ × (0, y, z)) of the fiber centroid, global components [L].
-    Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
-    double          y{0.0};     ///< centroid coordinate on the local y axis of the section [L]
-    double          z{0.0};     ///< centroid coordinate on the local z axis of the section [L]
-    double          area{0.0};  ///< fiber area [L²]
+    Eigen::Vector3d displacement = Eigen::Vector3d::Zero();
+    double y{0.0};    ///< centroid coordinate on the local y axis of the section [L]
+    double z{0.0};    ///< centroid coordinate on the local z axis of the section [L]
+    double area{0.0}; ///< fiber area [L²]
     /// Axial strain ε − z κ_y + y κ_z of the fiber from the section strain [-].
-    double          strain_xx{detail::missing()};
+    double strain_xx{detail::missing()};
     /// Axial stress of the fiber [F/L²]; Reduction::fiber_point leaves it NaN.
-    double          stress_xx{detail::missing()};
+    double stress_xx{detail::missing()};
 };
 
 /// Fields at a point of a shell at the signed distance z from the mid-surface, recovered with
@@ -131,21 +135,21 @@ struct ShellPoint {
     Eigen::Vector3d reference_position = Eigen::Vector3d::Zero();
     /// Displacement Rᵀ (u_m + θ × (0, 0, z)) of the point, with u_m and θ the translation and
     /// rotation of the mid-surface, global components [L].
-    Eigen::Vector3d displacement       = Eigen::Vector3d::Zero();
+    Eigen::Vector3d displacement = Eigen::Vector3d::Zero();
     /// Signed distance z = ζ t from the mid-surface along the local normal e₃ [L].
-    double          offset{0.0};
-    double          strain_xx{detail::missing()};  ///< in-plane strain ε_xx [-]
-    double          strain_yy{detail::missing()};  ///< in-plane strain ε_yy [-]
-    double          gamma_xy{detail::missing()};   ///< engineering in-plane shear strain γ_xy [-]
-    double          gamma_xz{detail::missing()};   ///< engineering transverse shear strain γ_xz [-]
-    double          gamma_yz{detail::missing()};   ///< engineering transverse shear strain γ_yz [-]
+    double offset{0.0};
+    double strain_xx{detail::missing()}; ///< in-plane strain ε_xx [-]
+    double strain_yy{detail::missing()}; ///< in-plane strain ε_yy [-]
+    double gamma_xy{detail::missing()};  ///< engineering in-plane shear strain γ_xy [-]
+    double gamma_xz{detail::missing()};  ///< engineering transverse shear strain γ_xz [-]
+    double gamma_yz{detail::missing()};  ///< engineering transverse shear strain γ_yz [-]
     /// Normal stress σ_xx = E / (1 − ν²) (ε_xx + ν ε_yy) [F/L²].
-    double          stress_xx{detail::missing()};
+    double stress_xx{detail::missing()};
     /// Normal stress σ_yy = E / (1 − ν²) (ν ε_xx + ε_yy) [F/L²].
-    double          stress_yy{detail::missing()};
-    double          stress_xy{detail::missing()};  ///< shear stress τ_xy = G γ_xy [F/L²]
-    double          stress_xz{detail::missing()};  ///< shear stress τ_xz = G γ_xz [F/L²]
-    double          stress_yz{detail::missing()};  ///< shear stress τ_yz = G γ_yz [F/L²]
+    double stress_yy{detail::missing()};
+    double stress_xy{detail::missing()}; ///< shear stress τ_xy = G γ_xy [F/L²]
+    double stress_xz{detail::missing()}; ///< shear stress τ_xz = G γ_xz [F/L²]
+    double stress_yz{detail::missing()}; ///< shear stress τ_yz = G γ_yz [F/L²]
 };
 
 /// Recovery of the point fields of element type ElementType for export.
@@ -169,22 +173,22 @@ struct Reduction;
 template <typename Space, typename KinematicPolicy>
 struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
     /// Element type.
-    using element_type      = elem::Beam<Space, 3, KinematicPolicy>;
+    using element_type = elem::Beam<Space, 3, KinematicPolicy>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
-    using strain_type        = typename Space::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
-    using resultants_type    = typename Space::stress_type;
+    using resultants_type = typename Space::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
-    using dofs_type   = Eigen::Vector<double, 12>;
+    using dofs_type = Eigen::Vector<double, 12>;
     /// State of one integration point.
-    using sample_type   = SectionSample<strain_type, resultants_type>;
+    using sample_type = SectionSample<strain_type, resultants_type>;
 
     /// Rotates v_local from the element frame to global components, Rᵀ v_local.
     ///
     /// \param R        element frame; row i is the local axis e_i in global components [-]
     /// \param v_local  vector in local components
-    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
-                                     const Eigen::Vector3d& v_local) {
+    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R, const Eigen::Vector3d& v_local)
+    {
         return R.transpose() * v_local;
     }
 
@@ -192,7 +196,8 @@ struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
     /// policy they are the deformational DOFs in the corotated frame.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state)
+    {
         return element.local_dofs(state);
     }
 
@@ -205,19 +210,15 @@ struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
     /// \param u_loc    local DOFs of the element [L, rad]
     /// \param gp       index of the integration point
     /// \pre gp < element.num_points() (not checked)
-    static sample_type sample(const element_type& element,
-                                     const dofs_type& u_loc,
-                                     std::size_t gp)
+    static sample_type sample(const element_type& element, const dofs_type& u_loc, std::size_t gp)
     {
         sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
 
-        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.position(xi).data());
-        sample.displacement = to_global(
-            R, element.local_translation(xi[0], u_loc));
+        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(geom.position(xi).data());
+        sample.displacement = to_global(R, element.local_translation(xi[0], u_loc));
         sample.frame = R.transpose();
         sample.strain = element.point_strain(gp, u_loc);
         sample.resultants = element.point_resultants(gp, u_loc);
@@ -240,25 +241,22 @@ struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
     /// \param site     state of the integration point
     /// \param y        coordinate of the point on the local y axis of the section [L]
     /// \param z        coordinate of the point on the local z axis of the section [L]
-    static BeamPoint section_point(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const sample_type& site,
-        double y,
-        double z)
+    static BeamPoint section_point(const element_type& element,
+                                   const dofs_type& u_loc,
+                                   const sample_type& site,
+                                   double y,
+                                   double z)
     {
         BeamPoint out;
         const auto& R = element.rotation();
         const Eigen::Vector3d offset_local{0.0, y, z};
-        const auto theta = element.local_rotation(
-            element.geometry().xi(site.point_id)[0], u_loc);
+        const auto theta = element.local_rotation(element.geometry().xi(site.point_id)[0], u_loc);
         // u_local has its type written: with auto it would be an Eigen expression that refers
         // to the vector returned by local_translation and to the cross product, both destroyed
         // at the end of this statement, and to_global would read freed memory.
         const Eigen::Vector3d u_local =
-            element.local_translation(
-                element.geometry().xi(site.point_id)[0], u_loc)
-            + theta.cross(offset_local);
+            element.local_translation(element.geometry().xi(site.point_id)[0], u_loc) +
+            theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
         out.displacement = to_global(R, u_local);
@@ -299,48 +297,45 @@ struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
 template <std::size_t N, typename Space>
 struct Reduction<elem::TimoshenkoBeam<N, Space>> {
     /// Element type.
-    using element_type      = elem::TimoshenkoBeam<N, Space>;
+    using element_type = elem::TimoshenkoBeam<N, Space>;
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ').
-    using strain_type        = typename Space::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Section resultants, (N, M_y, M_z, V_y, V_z, T).
-    using resultants_type    = typename Space::stress_type;
+    using resultants_type = typename Space::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
-    using dofs_type   = Eigen::Vector<double, 6 * N>;
+    using dofs_type = Eigen::Vector<double, 6 * N>;
     /// State of one station.
-    using sample_type   = SectionSample<strain_type, resultants_type>;
+    using sample_type = SectionSample<strain_type, resultants_type>;
 
     /// Rotates v_local from the element frame to global components, Rᵀ v_local.
     ///
     /// \param R        element frame; row i is the local axis e_i in global components [-]
     /// \param v_local  vector in local components
-    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
-                                     const Eigen::Vector3d& v_local) {
+    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R, const Eigen::Vector3d& v_local)
+    {
         return R.transpose() * v_local;
     }
 
     /// Local DOFs u_loc = T u_e of the element for the configuration in state.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state)
+    {
         return element.local_dofs(state);
     }
 
     /// State of station gp for the local DOFs u_loc, as Reduction<elem::Beam>::sample.
     ///
     /// \pre gp < element.num_points() (not checked)
-    static sample_type sample(const element_type& element,
-                                     const dofs_type& u_loc,
-                                     std::size_t gp)
+    static sample_type sample(const element_type& element, const dofs_type& u_loc, std::size_t gp)
     {
         sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
 
-        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.position(xi).data());
-        sample.displacement = to_global(
-            R, element.local_translation(xi[0], u_loc));
+        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(geom.position(xi).data());
+        sample.displacement = to_global(R, element.local_translation(xi[0], u_loc));
         sample.frame = R.transpose();
         sample.strain = element.point_strain(gp, u_loc);
         sample.resultants = element.point_resultants(gp, u_loc);
@@ -358,12 +353,11 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
     ///
     /// \param y  coordinate of the point on the local y axis of the section [L]
     /// \param z  coordinate of the point on the local z axis of the section [L]
-    static BeamPoint section_point(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const sample_type& site,
-        double y,
-        double z)
+    static BeamPoint section_point(const element_type& element,
+                                   const dofs_type& u_loc,
+                                   const sample_type& site,
+                                   double y,
+                                   double z)
     {
         BeamPoint out;
         const auto& R = element.rotation();
@@ -371,8 +365,7 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
         const Eigen::Vector3d offset_local{0.0, y, z};
         const auto theta = element.local_rotation(xi[0], u_loc);
         const Eigen::Vector3d u_local =
-            element.local_translation(xi[0], u_loc)
-            + theta.cross(offset_local);
+            element.local_translation(xi[0], u_loc) + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
         out.displacement = to_global(R, u_local);
@@ -412,11 +405,10 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
     /// Known limitation: as section_point, an instantiation does not compile.
     ///
     /// \param fiber  sample of the fiber in the section snapshot
-    static FiberPoint fiber_point(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const sample_type& site,
-        const mat::FiberSample& fiber)
+    static FiberPoint fiber_point(const element_type& element,
+                                  const dofs_type& u_loc,
+                                  const sample_type& site,
+                                  const mat::FiberSample& fiber)
     {
         FiberPoint out;
         const auto& R = element.rotation();
@@ -424,8 +416,7 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
         const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
         const auto theta = element.local_rotation(xi[0], u_loc);
         const Eigen::Vector3d u_local =
-            element.local_translation(xi[0], u_loc)
-            + theta.cross(offset_local);
+            element.local_translation(xi[0], u_loc) + theta.cross(offset_local);
 
         out.reference_position = site.reference_position + to_global(R, offset_local);
         out.displacement = to_global(R, u_local);
@@ -446,28 +437,25 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
 /// \tparam Space      section law space of the shell (a mat::ShellSpace)
 /// \tparam MITCPolicy       assumed-strain interpolation of the transverse shear
 /// \tparam KinematicPolicy  kinematic policy of the shell
-template <std::size_t NNodes, typename Space, typename MITCPolicy,
-          typename KinematicPolicy>
-struct Reduction<
-    elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>>
-{
+template <std::size_t NNodes, typename Space, typename MITCPolicy, typename KinematicPolicy>
+struct Reduction<elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>> {
     /// Element type.
-    using element_type      = elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>;
+    using element_type = elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>;
     /// Generalized strain of the shell, (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃).
-    using strain_type        = typename Space::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Shell resultants per unit length, (N₁₁, N₂₂, N₁₂, M₁₁, M₂₂, M₁₂, Q₁, Q₂).
-    using resultants_type    = typename Space::stress_type;
+    using resultants_type = typename Space::stress_type;
     /// Local DOFs u_loc of the element, (u_x, u_y, u_z, θ_x, θ_y, θ_z) per node [L, rad].
-    using dofs_type   = Eigen::Vector<double, 6 * NNodes>;
+    using dofs_type = Eigen::Vector<double, 6 * NNodes>;
     /// State of one integration point.
-    using sample_type   = SectionSample<strain_type, resultants_type>;
+    using sample_type = SectionSample<strain_type, resultants_type>;
 
     /// Rotates v_local from the element frame to global components, Rᵀ v_local.
     ///
     /// \param R        element frame; row i is the local axis e_i in global components [-]
     /// \param v_local  vector in local components
-    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R,
-                                     const Eigen::Vector3d& v_local) {
+    static Eigen::Vector3d to_global(const Eigen::Matrix3d& R, const Eigen::Vector3d& v_local)
+    {
         return R.transpose() * v_local;
     }
 
@@ -475,7 +463,8 @@ struct Reduction<
     /// frame of the last evaluation; the corotational policy removes the rigid motion.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state) {
+    static dofs_type local_state(const element_type& element, Vec state)
+    {
         return element.local_dofs(state);
     }
 
@@ -483,19 +472,15 @@ struct Reduction<
     /// with the translation of the mid-surface at (ξ_g, η_g).
     ///
     /// \pre gp < element.num_points() (not checked)
-    static sample_type sample(const element_type& element,
-                                     const dofs_type& u_loc,
-                                     std::size_t gp)
+    static sample_type sample(const element_type& element, const dofs_type& u_loc, std::size_t gp)
     {
         sample_type sample;
         const auto& geom = element.geometry();
         const auto xi = geom.xi(gp);
         const auto& R = element.rotation();
 
-        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.position(xi).data());
-        sample.displacement = to_global(
-            R, element.local_translation({xi[0], xi[1]}, u_loc));
+        sample.reference_position = Eigen::Map<const Eigen::Vector3d>(geom.position(xi).data());
+        sample.displacement = to_global(R, element.local_translation({xi[0], xi[1]}, u_loc));
         sample.frame = R.transpose();
         sample.strain = element.point_strain(gp, u_loc);
         sample.resultants = element.point_resultants(gp, u_loc);
@@ -519,18 +504,16 @@ struct Reduction<
     ///
     /// \param xi                natural coordinates (ξ, η) of the mid-surface point [-]
     /// \param thickness_factor  fraction ζ of the thickness, −½ bottom face, ½ top face [-]
-    static ShellPoint thickness_point(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const std::array<double, 2>& xi,
-        double thickness_factor)
+    static ShellPoint thickness_point(const element_type& element,
+                                      const dofs_type& u_loc,
+                                      const std::array<double, 2>& xi,
+                                      double thickness_factor)
     {
         ShellPoint out;
         const auto& geom = element.geometry();
         const auto& R = element.rotation();
 
-        out.reference_position = Eigen::Map<const Eigen::Vector3d>(
-            geom.position(xi).data());
+        out.reference_position = Eigen::Map<const Eigen::Vector3d>(geom.position(xi).data());
         auto mid_u = element.local_translation(xi, u_loc);
         const auto theta = element.local_rotation(xi, u_loc);
         const auto membrane = element.strain_at(xi, u_loc);
@@ -576,15 +559,14 @@ struct Reduction<
     /// thickness_point at the natural coordinates of the integration point of site.
     ///
     /// \param thickness_factor  fraction ζ of the thickness, −½ bottom face, ½ top face [-]
-    static ShellPoint sample_thickness(
-        const element_type& element,
-        const dofs_type& u_loc,
-        const sample_type& site,
-        double thickness_factor)
+    static ShellPoint sample_thickness(const element_type& element,
+                                       const dofs_type& u_loc,
+                                       const sample_type& site,
+                                       double thickness_factor)
     {
         const auto xi = element.geometry().xi(site.point_id);
         return thickness_point(element, u_loc, {xi[0], xi[1]}, thickness_factor);
     }
 };
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

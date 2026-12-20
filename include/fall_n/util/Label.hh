@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,8 +33,8 @@ namespace fall_n::util {
 /// \tparam E Enumeration type that the row labels.
 template <class E>
 struct Label {
-    E                value; ///< Enumerator that the row labels.
-    std::string_view text;  ///< Text written for `value`, a snake_case word.
+    E value;               ///< Enumerator that the row labels.
+    std::string_view text; ///< Text written for `value`, a snake_case word.
 };
 
 /// Text that `to_string` returns for a value that has no row in the label table.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -63,41 +66,30 @@ private:
     std::vector<Link> entries_{};
 
     /// Value of one DOF of a DMPlex point in the local array u, 0 when the point lacks it.
-    [[nodiscard]] static double displacement_at_(
-        PetscSection section,
-        const PetscScalar* u,
-        PetscInt sieve_point,
-        int component) noexcept
+    [[nodiscard]] static double displacement_at_(PetscSection section,
+                                                 const PetscScalar* u,
+                                                 PetscInt sieve_point,
+                                                 int component) noexcept
     {
         const PetscInt local = petsc::local_dof(section, sieve_point, component);
         return local >= 0 ? static_cast<double>(u[local]) : 0.0;
     }
 
     /// Gap g of one tie from the local array u [L].
-    [[nodiscard]] static std::array<double, 3> gap_(
-        const Link& entry,
-        PetscSection section,
-        const PetscScalar* u) noexcept
+    [[nodiscard]] static std::array<double, 3>
+    gap_(const Link& entry, PetscSection section, const PetscScalar* u) noexcept
     {
         std::array<double, 3> gap{0.0, 0.0, 0.0};
         for (int d = 0; d < 3; ++d) {
-            gap[static_cast<std::size_t>(d)] =
-                displacement_at_(section, u, entry.bar_id, d);
+            gap[static_cast<std::size_t>(d)] = displacement_at_(section, u, entry.bar_id, d);
             for (const auto& host : entry.hosts) {
                 gap[static_cast<std::size_t>(d)] -=
-                    host.standard *
-                    displacement_at_(section, u, host.plex_id, d);
+                    host.standard * displacement_at_(section, u, host.plex_id, d);
 
                 const int enriched_dof =
-                    static_cast<int>(enriched_component<3>(
-                        static_cast<std::size_t>(d)));
+                    static_cast<int>(enriched_component<3>(static_cast<std::size_t>(d)));
                 gap[static_cast<std::size_t>(d)] -=
-                    host.enriched *
-                    displacement_at_(
-                        section,
-                        u,
-                        host.plex_id,
-                        enriched_dof);
+                    host.enriched * displacement_at_(section, u, host.plex_id, enriched_dof);
             }
         }
         return gap;
@@ -121,80 +113,61 @@ public:
     /// \param ends            whether the end nodes of each bar, at z = 0 and z = length, are
     ///                        tied; rc::BarEnds::free, the default, leaves them untied
     /// \throws std::out_of_range when `embeddings` has fewer entries than the bars need
-    void setup_longitudinal_bars(
-        const Domain<3>& domain,
-        const mesh::BoxGrid& grid,
-        const std::vector<rc::Embedding>& embeddings,
-        std::size_t num_bars,
-        double alpha,
-        const PlaneLevelSet& crack,
-        rc::BarEnds ends = rc::BarEnds::free)
+    void setup_longitudinal_bars(const Domain<3>& domain,
+                                 const mesh::BoxGrid& grid,
+                                 const std::vector<rc::Embedding>& embeddings,
+                                 std::size_t num_bars,
+                                 double alpha,
+                                 const PlaneLevelSet& crack,
+                                 rc::BarEnds ends = rc::BarEnds::free)
     {
         alpha_ = alpha;
         entries_.clear();
 
-        const auto nodes_per_bar =
-            static_cast<std::size_t>(grid.step * grid.num_cells_z + 1);
+        const auto nodes_per_bar = static_cast<std::size_t>(grid.step * grid.num_cells_z + 1);
         entries_.reserve(num_bars * nodes_per_bar);
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
             for (std::size_t iz = 0; iz < nodes_per_bar; ++iz) {
-                if (ends == rc::BarEnds::free &&
-                    (iz == 0 || iz + 1 == nodes_per_bar)) {
+                if (ends == rc::BarEnds::free && (iz == 0 || iz + 1 == nodes_per_bar)) {
                     continue;
                 }
 
-                const auto& embedding =
-                    embeddings.at(bar * nodes_per_bar + iz);
-                const auto& rebar_node = domain.node(
-                    static_cast<std::size_t>(embedding.node));
+                const auto& embedding = embeddings.at(bar * nodes_per_bar + iz);
+                const auto& rebar_node = domain.node(static_cast<std::size_t>(embedding.node));
                 if (rebar_node.num_dofs() == 0) {
                     continue;
                 }
 
                 const auto host_index = static_cast<std::size_t>(
                     embedding.host_elem_iz * grid.num_cells_x * grid.num_cells_y +
-                    embedding.host_elem_iy * grid.num_cells_x +
-                    embedding.host_elem_ix);
+                    embedding.host_elem_iy * grid.num_cells_x + embedding.host_elem_ix);
                 const auto& geometry = domain.cell(host_index);
-                const std::array<double, 3> xi{
-                    embedding.xi,
-                    embedding.eta,
-                    embedding.zeta};
-                const Eigen::Vector3d rebar_point{
-                    rebar_node.coord(0),
-                    rebar_node.coord(1),
-                    rebar_node.coord(2)};
-                const double h_rebar = heaviside(
-                    crack.signed_distance(rebar_point));
+                const std::array<double, 3> xi{embedding.xi, embedding.eta, embedding.zeta};
+                const Eigen::Vector3d rebar_point{rebar_node.coord(0), rebar_node.coord(1),
+                                                  rebar_node.coord(2)};
+                const double h_rebar = heaviside(crack.signed_distance(rebar_point));
 
-                Link entry{
-                    .bar_id = rebar_node.plex_id.value()};
+                Link entry{.bar_id = rebar_node.plex_id.value()};
                 entry.hosts.reserve(geometry.num_nodes());
 
                 for (std::size_t a = 0; a < geometry.num_nodes(); ++a) {
-                    const double N = geometry.shape(
-                        a,
-                        std::span<const double>{xi.data(), xi.size()});
+                    const double N =
+                        geometry.shape(a, std::span<const double>{xi.data(), xi.size()});
                     if (std::abs(N) <= 1.0e-14) {
                         continue;
                     }
 
                     const auto& host_node = geometry.node(a);
-                    const Eigen::Vector3d host_point{
-                        host_node.coord(0),
-                        host_node.coord(1),
-                        host_node.coord(2)};
-                    const bool enriched =
-                        is_enriched(host_node);
-                    const double enriched_weight = enriched
-                        ? N * (h_rebar - heaviside(
-                                      crack.signed_distance(host_point)))
-                        : 0.0;
-                    entry.hosts.push_back(HostWeight{
-                        .plex_id = host_node.plex_id.value(),
-                        .standard = N,
-                        .enriched = enriched_weight});
+                    const Eigen::Vector3d host_point{host_node.coord(0), host_node.coord(1),
+                                                     host_node.coord(2)};
+                    const bool enriched = is_enriched(host_node);
+                    const double enriched_weight =
+                        enriched ? N * (h_rebar - heaviside(crack.signed_distance(host_point)))
+                                 : 0.0;
+                    entry.hosts.push_back(HostWeight{.plex_id = host_node.plex_id.value(),
+                                                     .standard = N,
+                                                     .enriched = enriched_weight});
                 }
 
                 if (!entry.hosts.empty()) {
@@ -229,43 +202,25 @@ public:
         for (const auto& entry : entries_) {
             const auto gap = gap_(entry, section, u);
             for (int d = 0; d < 3; ++d) {
-                const PetscScalar r_value =
-                    alpha_ * gap[static_cast<std::size_t>(d)];
-                const PetscInt r_global = petsc::global_dof(
-                    section, ltog, entry.bar_id, d);
+                const PetscScalar r_value = alpha_ * gap[static_cast<std::size_t>(d)];
+                const PetscInt r_global = petsc::global_dof(section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
-                    VecSetValues(
-                        residual_global, 1, &r_global, &r_value, ADD_VALUES);
+                    VecSetValues(residual_global, 1, &r_global, &r_value, ADD_VALUES);
                 }
 
                 for (const auto& host : entry.hosts) {
                     const PetscScalar h_value = -host.standard * r_value;
-                    const PetscInt h_global = petsc::global_dof(
-                        section, ltog, host.plex_id, d);
+                    const PetscInt h_global = petsc::global_dof(section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
-                        VecSetValues(
-                            residual_global,
-                            1,
-                            &h_global,
-                            &h_value,
-                            ADD_VALUES);
+                        VecSetValues(residual_global, 1, &h_global, &h_value, ADD_VALUES);
                     }
 
                     const PetscScalar a_value = -host.enriched * r_value;
                     const PetscInt a_global = petsc::global_dof(
-                        section,
-                        ltog,
-                        host.plex_id,
-                        static_cast<int>(
-                            enriched_component<3>(
-                                static_cast<std::size_t>(d))));
+                        section, ltog, host.plex_id,
+                        static_cast<int>(enriched_component<3>(static_cast<std::size_t>(d))));
                     if (a_global >= 0) {
-                        VecSetValues(
-                            residual_global,
-                            1,
-                            &a_global,
-                            &a_value,
-                            ADD_VALUES);
+                        VecSetValues(residual_global, 1, &a_global, &a_value, ADD_VALUES);
                     }
                 }
             }
@@ -298,26 +253,20 @@ public:
                 std::vector<std::pair<PetscInt, double>> participants;
                 participants.reserve(1 + 2 * entry.hosts.size());
 
-                const PetscInt r_global = petsc::global_dof(
-                    section, ltog, entry.bar_id, d);
+                const PetscInt r_global = petsc::global_dof(section, ltog, entry.bar_id, d);
                 if (r_global >= 0) {
                     participants.emplace_back(r_global, 1.0);
                 }
 
                 for (const auto& host : entry.hosts) {
-                    const PetscInt h_global = petsc::global_dof(
-                        section, ltog, host.plex_id, d);
+                    const PetscInt h_global = petsc::global_dof(section, ltog, host.plex_id, d);
                     if (h_global >= 0) {
                         participants.emplace_back(h_global, -host.standard);
                     }
 
                     const PetscInt a_global = petsc::global_dof(
-                        section,
-                        ltog,
-                        host.plex_id,
-                        static_cast<int>(
-                            enriched_component<3>(
-                                static_cast<std::size_t>(d))));
+                        section, ltog, host.plex_id,
+                        static_cast<int>(enriched_component<3>(static_cast<std::size_t>(d))));
                     if (a_global >= 0 && std::abs(host.enriched) > 1.0e-15) {
                         participants.emplace_back(a_global, -host.enriched);
                     }
@@ -325,16 +274,8 @@ public:
 
                 for (const auto& [row, row_coeff] : participants) {
                     for (const auto& [col, col_coeff] : participants) {
-                        const PetscScalar value =
-                            alpha_ * row_coeff * col_coeff;
-                        MatSetValues(
-                            jacobian,
-                            1,
-                            &row,
-                            1,
-                            &col,
-                            &value,
-                            ADD_VALUES);
+                        const PetscScalar value = alpha_ * row_coeff * col_coeff;
+                        MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
                     }
                 }
             }
@@ -342,16 +283,10 @@ public:
     }
 
     /// Number of tied rebar nodes.
-    [[nodiscard]] std::size_t num_ties() const noexcept
-    {
-        return entries_.size();
-    }
+    [[nodiscard]] std::size_t num_ties() const noexcept { return entries_.size(); }
 
     /// α, penalty stiffness [F/L].
-    [[nodiscard]] double alpha() const noexcept
-    {
-        return alpha_;
-    }
+    [[nodiscard]] double alpha() const noexcept { return alpha_; }
 };
 
 } // namespace fall_n::xfem

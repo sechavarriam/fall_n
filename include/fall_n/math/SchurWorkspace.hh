@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -66,16 +69,10 @@ public:
     }
 
     /// Number of symbolic analyses run since construction or the last reset().
-    [[nodiscard]] std::size_t num_symbolic() const noexcept
-    {
-        return num_symbolic_;
-    }
+    [[nodiscard]] std::size_t num_symbolic() const noexcept { return num_symbolic_; }
 
     /// Whether the last prepare_pattern() call reused the cached pattern and skipped the analysis.
-    [[nodiscard]] bool has_reused() const noexcept
-    {
-        return reused_;
-    }
+    [[nodiscard]] bool has_reused() const noexcept { return reused_; }
 
     /// Makes the solver ready for a numeric factorization of matrix.
     ///
@@ -93,12 +90,10 @@ public:
             solver_.analyzePattern(matrix);
             rows_ = matrix.rows();
             cols_ = matrix.cols();
-            outer_index_cache_.assign(
-                matrix.outerIndexPtr(),
-                matrix.outerIndexPtr() + matrix.outerSize() + 1);
-            inner_index_cache_.assign(
-                matrix.innerIndexPtr(),
-                matrix.innerIndexPtr() + matrix.nonZeros());
+            outer_index_cache_.assign(matrix.outerIndexPtr(),
+                                      matrix.outerIndexPtr() + matrix.outerSize() + 1);
+            inner_index_cache_.assign(matrix.innerIndexPtr(),
+                                      matrix.innerIndexPtr() + matrix.nonZeros());
             pattern_ready_ = true;
             ++num_symbolic_;
         }
@@ -114,29 +109,20 @@ private:
     /// Whether matrix has the cached dimensions and the cached outer and inner index arrays.
     [[nodiscard]] bool pattern_matches_(const Sparse& matrix) const
     {
-        if (!pattern_ready_
-            || rows_ != matrix.rows()
-            || cols_ != matrix.cols()
-            || outer_index_cache_.size()
-                   != static_cast<std::size_t>(matrix.outerSize() + 1)
-            || inner_index_cache_.size()
-                   != static_cast<std::size_t>(matrix.nonZeros()))
-        {
+        if (!pattern_ready_ || rows_ != matrix.rows() || cols_ != matrix.cols() ||
+            outer_index_cache_.size() != static_cast<std::size_t>(matrix.outerSize() + 1) ||
+            inner_index_cache_.size() != static_cast<std::size_t>(matrix.nonZeros())) {
             return false;
         }
 
         for (Eigen::Index i = 0; i < matrix.outerSize() + 1; ++i) {
-            if (outer_index_cache_[static_cast<std::size_t>(i)]
-                != matrix.outerIndexPtr()[i])
-            {
+            if (outer_index_cache_[static_cast<std::size_t>(i)] != matrix.outerIndexPtr()[i]) {
                 return false;
             }
         }
 
         for (Eigen::Index i = 0; i < matrix.nonZeros(); ++i) {
-            if (inner_index_cache_[static_cast<std::size_t>(i)]
-                != matrix.innerIndexPtr()[i])
-            {
+            if (inner_index_cache_[static_cast<std::size_t>(i)] != matrix.innerIndexPtr()[i]) {
                 return false;
             }
         }
@@ -144,14 +130,14 @@ private:
         return true;
     }
 
-    solver_type solver_{};                      ///< sparse LU solver of K_ff
-    bool pattern_ready_{false};                 ///< whether a pattern is cached
-    bool reused_{false};      ///< value returned by has_reused()
-    std::size_t num_symbolic_{0};    ///< value returned by num_symbolic()
-    Eigen::Index rows_{-1};                     ///< rows of the cached pattern, −1 when none
-    Eigen::Index cols_{-1};                     ///< columns of the cached pattern, −1 when none
-    std::vector<index_type> outer_index_cache_{};  ///< cached outer index array
-    std::vector<index_type> inner_index_cache_{};  ///< cached inner index array
+    solver_type solver_{};                        ///< sparse LU solver of K_ff
+    bool pattern_ready_{false};                   ///< whether a pattern is cached
+    bool reused_{false};                          ///< value returned by has_reused()
+    std::size_t num_symbolic_{0};                 ///< value returned by num_symbolic()
+    Eigen::Index rows_{-1};                       ///< rows of the cached pattern, −1 when none
+    Eigen::Index cols_{-1};                       ///< columns of the cached pattern, −1 when none
+    std::vector<index_type> outer_index_cache_{}; ///< cached outer index array
+    std::vector<index_type> inner_index_cache_{}; ///< cached inner index array
 };
 
 /// Result of apply_condensed_operator().
@@ -166,7 +152,7 @@ struct SparseSchurResult {
     /// Relative residual ‖K_ff X − K_fc T‖ / max(1, ‖K_fc T‖) of the solve, Frobenius norms.
     double solve_residual{0.0};
     bool pattern_reused{false};  ///< whether the symbolic analysis of K_ff was skipped
-    std::size_t num_symbolic{0};  ///< symbolic analyses counted by the workspace after the call
+    std::size_t num_symbolic{0}; ///< symbolic analyses counted by the workspace after the call
 };
 
 /// Applies the condensed operator S = K_cc − K_cf K_ff⁻¹ K_fc to a transfer matrix T.
@@ -192,23 +178,20 @@ struct SparseSchurResult {
 ///          than success, S_T must not be used.
 /// \post    Dimension and numerical failures are reported in status, not by exceptions.
 template <typename Sparse = Eigen::SparseMatrix<double>>
-inline auto apply_condensed_operator(
-    const Sparse& K_ff_input,
-    const Sparse& K_cf_input,
-    const Eigen::Ref<const Eigen::MatrixXd>& K_fc_times_transfer,
-    const Eigen::Ref<const Eigen::MatrixXd>& K_cc_times_transfer,
-    double residual_tolerance = 1.0e-8,
-    SchurWorkspace<Sparse>* workspace = nullptr)
+inline auto apply_condensed_operator(const Sparse& K_ff_input,
+                                     const Sparse& K_cf_input,
+                                     const Eigen::Ref<const Eigen::MatrixXd>& K_fc_times_transfer,
+                                     const Eigen::Ref<const Eigen::MatrixXd>& K_cc_times_transfer,
+                                     double residual_tolerance = 1.0e-8,
+                                     SchurWorkspace<Sparse>* workspace = nullptr)
     -> SparseSchurResult<Sparse>
 {
     SparseSchurResult<Sparse> result;
 
-    if (K_ff_input.rows() != K_ff_input.cols()
-        || K_cf_input.cols() != K_ff_input.rows()
-        || K_fc_times_transfer.rows() != K_ff_input.rows()
-        || K_cf_input.rows() != K_cc_times_transfer.rows()
-        || K_fc_times_transfer.cols() != K_cc_times_transfer.cols())
-    {
+    if (K_ff_input.rows() != K_ff_input.cols() || K_cf_input.cols() != K_ff_input.rows() ||
+        K_fc_times_transfer.rows() != K_ff_input.rows() ||
+        K_cf_input.rows() != K_cc_times_transfer.rows() ||
+        K_fc_times_transfer.cols() != K_cc_times_transfer.cols()) {
         return result;
     }
 
@@ -238,8 +221,7 @@ inline auto apply_condensed_operator(
     auto& active_workspace = workspace ? *workspace : local_workspace;
 
     result.pattern_reused = active_workspace.prepare_pattern(*K_ff_ptr);
-    result.num_symbolic =
-        active_workspace.num_symbolic();
+    result.num_symbolic = active_workspace.num_symbolic();
 
     active_workspace.solver().factorize(*K_ff_ptr);
     if (active_workspace.solver().info() != Eigen::Success) {
@@ -247,21 +229,15 @@ inline auto apply_condensed_operator(
         return result;
     }
 
-    const Eigen::MatrixXd free_response =
-        active_workspace.solver().solve(K_fc_times_transfer);
-    if (active_workspace.solver().info() != Eigen::Success
-        || !free_response.allFinite())
-    {
+    const Eigen::MatrixXd free_response = active_workspace.solver().solve(K_fc_times_transfer);
+    if (active_workspace.solver().info() != Eigen::Success || !free_response.allFinite()) {
         result.status = SchurStatus::solve_failed;
         return result;
     }
 
-    result.solve_residual =
-        ((*K_ff_ptr) * free_response - K_fc_times_transfer).norm()
-        / std::max(1.0, K_fc_times_transfer.norm());
-    if (!std::isfinite(result.solve_residual)
-        || result.solve_residual > residual_tolerance)
-    {
+    result.solve_residual = ((*K_ff_ptr) * free_response - K_fc_times_transfer).norm() /
+                            std::max(1.0, K_fc_times_transfer.norm());
+    if (!std::isfinite(result.solve_residual) || result.solve_residual > residual_tolerance) {
         result.status = SchurStatus::large_residual;
         return result;
     }
@@ -276,4 +252,4 @@ inline auto apply_condensed_operator(
     return result;
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

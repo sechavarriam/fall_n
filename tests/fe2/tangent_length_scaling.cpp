@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that the homogenized section tangent from linearized condensation matches the
 // adaptive finite-difference tangent for several lengths of the local span.
 //
@@ -48,12 +51,9 @@ namespace {
 
 struct TangentPair {
     bool ok{false};
-    Eigen::Matrix<double, 6, 6> condensed =
-        Eigen::Matrix<double, 6, 6>::Zero();
-    Eigen::Matrix<double, 6, 6> finite_difference =
-        Eigen::Matrix<double, 6, 6>::Zero();
-    fe2::TangentScheme condensed_scheme{
-        fe2::TangentScheme::unknown};
+    Eigen::Matrix<double, 6, 6> condensed = Eigen::Matrix<double, 6, 6>::Zero();
+    Eigen::Matrix<double, 6, 6> finite_difference = Eigen::Matrix<double, 6, 6>::Zero();
+    fe2::TangentScheme condensed_scheme{fe2::TangentScheme::unknown};
 };
 
 [[nodiscard]] TangentPair tangents_at(double length)
@@ -66,10 +66,9 @@ struct TangentPair {
     coord.add(make_ek(length, curvature));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(
-        coord.domains()[0], 30.0, ".",
-        {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
-         .vtk = {.interval = 9999}});
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".",
+                             {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                              .vtk = {.interval = 9999}});
 
     TangentPair out;
     const auto solve = ev.solve_step(0.0);
@@ -77,14 +76,12 @@ struct TangentPair {
         return out;
     }
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::condensed);
+    ev.set_tangent_mode(fe2::TangentMode::condensed);
     const auto condensed = ev.response(width, height, 1.0e-6);
     out.condensed = condensed.tangent;
     out.condensed_scheme = condensed.scheme;
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::fd_only);
+    ev.set_tangent_mode(fe2::TangentMode::fd_only);
     const auto fd = ev.response(width, height, 1.0e-6);
     out.finite_difference = fd.tangent;
     out.ok = true;
@@ -93,7 +90,8 @@ struct TangentPair {
 
 } // namespace
 
-TEST_CASE("condensed tangent matches finite differences for every span length") {
+TEST_CASE("condensed tangent matches finite differences for every span length")
+{
     PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
     PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
 
@@ -109,14 +107,14 @@ TEST_CASE("condensed tangent matches finite differences for every span length") 
             continue;
         }
         // the condensed route is the one that answers
-        CHECK(pair.condensed_scheme
-              == fe2::TangentScheme::condensed);
+        CHECK(pair.condensed_scheme == fe2::TangentScheme::condensed);
         for (int i = 0; i < 3; ++i) {
             const double fd = pair.finite_difference(i, i);
             const double condensed = pair.condensed(i, i);
             const double ratio = fd / condensed;
             INFO(names[static_cast<std::size_t>(i)] << ": finite differences " << fd
-                 << ", condensed " << condensed << ", ratio " << ratio);
+                                                    << ", condensed " << condensed << ", ratio "
+                                                    << ratio);
             CHECK(std::abs(ratio - 1.0) < 0.02);
         }
     }

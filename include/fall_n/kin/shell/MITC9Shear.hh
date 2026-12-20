@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -39,11 +42,11 @@ struct MITC9Shear {
     static constexpr std::size_t n_nodes = 9;
 
     /// Quadratic Lagrange basis function of the node s = −1 on {−1, 0, +1} [-].
-    static constexpr double L0(double s) { return  0.5 * s * (s - 1.0); }
+    static constexpr double L0(double s) { return 0.5 * s * (s - 1.0); }
     /// Quadratic Lagrange basis function of the node s = 0 on {−1, 0, +1} [-].
-    static constexpr double L1(double s) { return  1.0 - s * s; }
+    static constexpr double L1(double s) { return 1.0 - s * s; }
     /// Quadratic Lagrange basis function of the node s = +1 on {−1, 0, +1} [-].
-    static constexpr double L2(double s) { return  0.5 * s * (s + 1.0); }
+    static constexpr double L2(double s) { return 0.5 * s * (s + 1.0); }
 
     /// Linear Lagrange basis function of the point s = −a on {−a, +a} [-].
     static constexpr double la_neg(double s, double a) { return 0.5 * (1.0 - s / a); }
@@ -76,12 +79,12 @@ struct MITC9Shear {
     ///                       θ₁ and θ₂ in [-]
     /// \pre  j(ξ, η) is invertible (not checked)
     template <int TotalDofs>
-    static void compute_assumed_shear(
-        double xi, double eta,
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::Matrix3d& R,
-        std::size_t dofs_per_node,
-        Eigen::Matrix<double, 2, TotalDofs>& B_shear)
+    static void compute_assumed_shear(double xi,
+                                      double eta,
+                                      fall_n::mesh::Cell<3>* geometry,
+                                      const Eigen::Matrix3d& R,
+                                      std::size_t dofs_per_node,
+                                      Eigen::Matrix<double, 2, TotalDofs>& B_shear)
     {
         B_shear.setZero();
 
@@ -97,19 +100,17 @@ struct MITC9Shear {
         // where L_j is the quadratic Lagrange basis in η on the points −1, 0, +1
         // and ℓ_k the linear Lagrange basis in ξ on the points ±a
 
-        struct TyPt { double xi, eta; };
+        struct TyPt {
+            double xi, eta;
+        };
 
         // 6 tying points for e_ξ3
-        constexpr std::array<TyPt, 6> tp_xi3 = {{
-            {-a, -1.0}, {-a, 0.0}, {-a, 1.0},
-            { a, -1.0}, { a, 0.0}, { a, 1.0}
-        }};
+        constexpr std::array<TyPt, 6> tp_xi3 = {
+            {{-a, -1.0}, {-a, 0.0}, {-a, 1.0}, {a, -1.0}, {a, 0.0}, {a, 1.0}}};
 
         // 6 tying points for e_η3
-        constexpr std::array<TyPt, 6> tp_eta3 = {{
-            {-1.0, -a}, {0.0, -a}, {1.0, -a},
-            {-1.0,  a}, {0.0,  a}, {1.0,  a}
-        }};
+        constexpr std::array<TyPt, 6> tp_eta3 = {
+            {{-1.0, -a}, {0.0, -a}, {1.0, -a}, {-1.0, a}, {0.0, a}, {1.0, a}}};
 
         // Interpolation weights for e_ξ3 at (xi, eta), indexed like tp_xi3:
         // [xi_idx * 3 + eta_idx] with xi_idx ∈ {0,1} (ξ = ∓a) and eta_idx ∈ {0,1,2}.
@@ -134,15 +135,15 @@ struct MITC9Shear {
         }
 
         // Covariant shear rows by tying-point interpolation
-        Eigen::Matrix<double, 2, TotalDofs> B_cov =
-            Eigen::Matrix<double, 2, TotalDofs>::Zero();
+        Eigen::Matrix<double, 2, TotalDofs> B_cov = Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
         // ── e_ξ3 assembly ──
         for (std::size_t t = 0; t < 6; ++t) {
             const double xi_t = tp_xi3[t].xi;
             const double eta_t = tp_xi3[t].eta;
             const double w = w_xi3[t];
-            if (std::abs(w) < 1e-15) continue;
+            if (std::abs(w) < 1e-15)
+                continue;
 
             const std::array<double, 2> pt = {xi_t, eta_t};
             Eigen::Matrix2d j_t = in_plane_jacobian(geometry, R, xi_t, eta_t);
@@ -155,8 +156,8 @@ struct MITC9Shear {
                 // e_ξ3 at the tying point, contribution of node I:
                 //   ∂N_I/∂ξ · u₃I + N_I · (j(0,0)·θ₂I − j(1,0)·θ₁I)
                 B_cov(0, c + 2) += w * dN_dxi_I;
-                B_cov(0, c + 3) += w * (-j_t(1,0)) * N_I;
-                B_cov(0, c + 4) += w * ( j_t(0,0)) * N_I;
+                B_cov(0, c + 3) += w * (-j_t(1, 0)) * N_I;
+                B_cov(0, c + 4) += w * (j_t(0, 0)) * N_I;
             }
         }
 
@@ -165,7 +166,8 @@ struct MITC9Shear {
             const double xi_t = tp_eta3[t].xi;
             const double eta_t = tp_eta3[t].eta;
             const double w = w_eta3[t];
-            if (std::abs(w) < 1e-15) continue;
+            if (std::abs(w) < 1e-15)
+                continue;
 
             const std::array<double, 2> pt = {xi_t, eta_t};
             Eigen::Matrix2d j_t = in_plane_jacobian(geometry, R, xi_t, eta_t);
@@ -176,8 +178,8 @@ struct MITC9Shear {
                 const double dN_deta_I = geometry->shape_derivative(I, 1, pt);
 
                 B_cov(1, c + 2) += w * dN_deta_I;
-                B_cov(1, c + 3) += w * (-j_t(1,1)) * N_I;
-                B_cov(1, c + 4) += w * ( j_t(0,1)) * N_I;
+                B_cov(1, c + 3) += w * (-j_t(1, 1)) * N_I;
+                B_cov(1, c + 4) += w * (j_t(0, 1)) * N_I;
             }
         }
 
@@ -189,4 +191,4 @@ struct MITC9Shear {
     }
 };
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

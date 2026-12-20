@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -31,13 +34,13 @@ namespace fall_n::rc {
 struct FiberGrid {
     /// Number of fibers of a patch along y and along z.
     struct Subdivision {
-        int ny;  ///< fibers along y [-]
-        int nz;  ///< fibers along z [-]
+        int ny; ///< fibers along y [-]
+        int nz; ///< fibers along z [-]
     };
 
-    Subdivision top_cover{8, 2};   ///< top and bottom cover patches
-    Subdivision side_cover{2, 4};  ///< left and right cover patches
-    Subdivision core{6, 6};        ///< confined core
+    Subdivision top_cover{8, 2};  ///< top and bottom cover patches
+    Subdivision side_cover{2, 4}; ///< left and right cover patches
+    Subdivision core{6, 6};       ///< confined core
 
     /// Coarse grid, half the default subdivision in each direction: 21 concrete fibers.
     [[nodiscard]] static constexpr FiberGrid coarse() noexcept
@@ -61,8 +64,7 @@ struct FiberGrid {
     /// True when every subdivision count of the grid is positive.
     [[nodiscard]] constexpr bool is_valid() const noexcept
     {
-        return top_cover.ny > 0 && top_cover.nz > 0 &&
-               side_cover.ny > 0 && side_cover.nz > 0 &&
+        return top_cover.ny > 0 && top_cover.nz > 0 && side_cover.ny > 0 && side_cover.nz > 0 &&
                core.ny > 0 && core.nz > 0;
     }
 
@@ -82,10 +84,10 @@ struct ConcreteTension {
     /// Tensile strength over compressive strength f_t/f'c [-]. A product f_t ≤ 0 selects
     /// f_t = 0.10 f'c in make_section.
     double ft_ratio = 0.10;
-    double softening = 0.0;  ///< tension softening span in cracking strains [-]
+    double softening = 0.0; ///< tension softening span in cracking strains [-]
     /// Zero-stress tension tangent over E_c [-].
     double residual_tangent = 1.0e-6;
-    double transition = 0.0;  ///< rounding of the tension peak in [0, 1] [-]
+    double transition = 0.0; ///< rounding of the tension peak in [0, 1] [-]
 };
 
 /// Geometry, materials and fiber subdivision of a rectangular reinforced-concrete column section.
@@ -96,28 +98,28 @@ struct ConcreteTension {
 /// (kent_park_modulus). The length unit then sets the force unit, MN for meters. make_section
 /// builds the nonlinear fiber section and make_elastic_section its elastic counterpart.
 struct ColumnSpec {
-    double b;             ///< width along the local y axis [L]
-    double h;             ///< height along the local z axis [L]
-    double cover;         ///< distance from each face to the bar centers and the core boundary [L]
-    double bar_diameter;  ///< diameter of every longitudinal bar [L]
+    double b;            ///< width along the local y axis [L]
+    double h;            ///< height along the local z axis [L]
+    double cover;        ///< distance from each face to the bar centers and the core boundary [L]
+    double bar_diameter; ///< diameter of every longitudinal bar [L]
     /// Number of longitudinal bars [-]: 8 for the four corners and four mid-sides, or 12 for four
     /// bars per face. place_bars rejects any other value.
     int num_bars = 8;
-    double tie_spacing;   ///< spacing s_h of the transverse ties along the column [L]
+    double tie_spacing; ///< spacing s_h of the transverse ties along the column [L]
 
-    double fpc;  ///< compressive strength f'c of the unconfined concrete [F/L²], in MPa
-    double nu;   ///< Poisson's ratio ν of the concrete [-], for G = E_c / (2 (1 + ν))
-    ConcreteTension tension{};  ///< tension branch of both concretes
+    double fpc; ///< compressive strength f'c of the unconfined concrete [F/L²], in MPa
+    double nu;  ///< Poisson's ratio ν of the concrete [-], for G = E_c / (2 (1 + ν))
+    ConcreteTension tension{}; ///< tension branch of both concretes
     /// Menegotto–Pinto law of the longitudinal steel [F/L²]; the caller sets E, fy and b.
     mat::MenegottoPintoParameters steel{};
 
     double tie_fy;        ///< yield stress f_yh of the transverse ties [F/L²]
     double rho_s = 0.015; ///< volume of transverse steel over volume of the confined core ρ_s [-]
 
-    double ky = 5.0 / 6.0;  ///< shear correction factor k_y [-], 5/6 for a rectangle
-    double kz = 5.0 / 6.0;  ///< shear correction factor k_z [-], 5/6 for a rectangle
+    double ky = 5.0 / 6.0; ///< shear correction factor k_y [-], 5/6 for a rectangle
+    double kz = 5.0 / 6.0; ///< shear correction factor k_z [-], 5/6 for a rectangle
 
-    FiberGrid grid{};  ///< fiber subdivision of the concrete patches
+    FiberGrid grid{}; ///< fiber subdivision of the concrete patches
 };
 
 /// Zone of a fiber of the rectangular column section.
@@ -125,12 +127,12 @@ struct ColumnSpec {
 /// The cover patches are named after the faces they touch, with top at z = h/2 and left at
 /// y = −b/2. The left and right patches lie between the top and bottom ones.
 enum class Zone {
-    cover_top,     ///< top cover patch, z ∈ [h/2 − cover, h/2], full width
-    cover_bottom,  ///< bottom cover patch, z ∈ [−h/2, −h/2 + cover], full width
-    cover_left,    ///< left cover patch, y ∈ [−b/2, −b/2 + cover]
-    cover_right,   ///< right cover patch, y ∈ [b/2 − cover, b/2]
-    core,          ///< confined core, |y| ≤ b/2 − cover and |z| ≤ h/2 − cover
-    bars,          ///< longitudinal steel bars
+    cover_top,    ///< top cover patch, z ∈ [h/2 − cover, h/2], full width
+    cover_bottom, ///< bottom cover patch, z ∈ [−h/2, −h/2 + cover], full width
+    cover_left,   ///< left cover patch, y ∈ [−b/2, −b/2 + cover]
+    cover_right,  ///< right cover patch, y ∈ [b/2 − cover, b/2]
+    core,         ///< confined core, |y| ≤ b/2 − cover and |z| ≤ h/2 − cover
+    bars,         ///< longitudinal steel bars
 };
 
 /// Label table of Zone, found by argument-dependent lookup (see util::Label).
@@ -157,14 +159,14 @@ static_assert(fall_n::util::is_complete(labels(Zone{})));
 
 /// Rectangular concrete patch of the column layout, divided into ny × nz equal fibers.
 struct Patch {
-    double y_min;  ///< lower bound of the patch along y [L]
-    double y_max;  ///< upper bound of the patch along y [L]
-    int ny;        ///< number of fibers along y [-]
-    double z_min;  ///< lower bound of the patch along z [L]
-    double z_max;  ///< upper bound of the patch along z [L]
-    int nz;        ///< number of fibers along z [-]
-    Zone zone;     ///< zone of the patch
-    mat::FiberRole role;  ///< material role of every fiber of the patch
+    double y_min;        ///< lower bound of the patch along y [L]
+    double y_max;        ///< upper bound of the patch along y [L]
+    int ny;              ///< number of fibers along y [-]
+    double z_min;        ///< lower bound of the patch along z [L]
+    double z_max;        ///< upper bound of the patch along z [L]
+    int nz;              ///< number of fibers along z [-]
+    Zone zone;           ///< zone of the patch
+    mat::FiberRole role; ///< material role of every fiber of the patch
 };
 
 /// One fiber of the column layout: index, centroid, area, zone and material role.
@@ -172,12 +174,12 @@ struct Patch {
 /// place_fibers lists the records in the order in which make_fibers creates the fibers, so id
 /// is also the index of the fiber in the section built by make_section(const ColumnSpec&).
 struct FiberRecord {
-    std::size_t id;  ///< position of the fiber in the layout, 0-based [-]
-    double y;        ///< centroid coordinate y [L]
-    double z;        ///< centroid coordinate z [L]
-    double area;     ///< tributary area [L²]
-    Zone zone;       ///< zone of the fiber
-    mat::FiberRole role;  ///< material role of the fiber
+    std::size_t id;      ///< position of the fiber in the layout, 0-based [-]
+    double y;            ///< centroid coordinate y [L]
+    double z;            ///< centroid coordinate z [L]
+    double area;         ///< tributary area [L²]
+    Zone zone;           ///< zone of the fiber
+    mat::FiberRole role; ///< material role of the fiber
 };
 
 /// Concrete patches of the column section: the four cover patches and the confined core.
@@ -189,13 +191,12 @@ struct FiberRecord {
 /// \param s  column section
 /// \return the patches in the order bottom, top, left and right cover, then the core
 /// \throws fall_n::Error of kind input if a subdivision count of s.grid is not positive
-[[nodiscard]] inline auto
-make_patches(const ColumnSpec& s)
+[[nodiscard]] inline auto make_patches(const ColumnSpec& s)
 {
     if (!s.grid.is_valid()) {
         throw Error{ErrorKind::input,
-            "fall_n::rc::make_patches: RC column section mesh requires strictly positive "
-            "subdivisions."};
+                    "fall_n::rc::make_patches: RC column section mesh requires strictly positive "
+                    "subdivisions."};
     }
 
     const double y_edge = 0.5 * s.b;
@@ -258,8 +259,7 @@ make_patches(const ColumnSpec& s)
 }
 
 /// Area of one longitudinal bar of the column, π d²/4 with d = s.bar_diameter [L²].
-[[nodiscard]] constexpr double
-bar_area(const ColumnSpec& s) noexcept
+[[nodiscard]] constexpr double bar_area(const ColumnSpec& s) noexcept
 {
     return bar_area(s.bar_diameter);
 }
@@ -276,42 +276,34 @@ bar_area(const ColumnSpec& s) noexcept
 /// \param s  column section
 /// \return the positions [L]
 /// \throws fall_n::Error of kind unsupported if s.num_bars is neither 8 nor 12
-[[nodiscard]] inline std::vector<std::pair<double, double>>
-place_bars(const ColumnSpec& s)
+[[nodiscard]] inline std::vector<std::pair<double, double>> place_bars(const ColumnSpec& s)
 {
     const double y_bar = 0.5 * s.b - s.cover;
     const double z_bar = 0.5 * s.h - s.cover;
 
     if (s.num_bars == 8) {
         return {
-            {-y_bar, -z_bar}, { y_bar, -z_bar},
-            {-y_bar,  z_bar}, { y_bar,  z_bar},
-            { 0.0,   -z_bar}, { 0.0,    z_bar},
-            {-y_bar,  0.0  }, { y_bar,   0.0  },
+            {-y_bar, -z_bar}, {y_bar, -z_bar}, {-y_bar, z_bar}, {y_bar, z_bar},
+            {0.0, -z_bar},    {0.0, z_bar},    {-y_bar, 0.0},   {y_bar, 0.0},
         };
     }
     if (s.num_bars == 12) {
         const double y_mid = y_bar / 3.0;
         const double z_mid = z_bar / 3.0;
         return {
-            {-y_bar, -z_bar}, { y_bar, -z_bar},
-            {-y_bar,  z_bar}, { y_bar,  z_bar},
-            {-y_mid, -z_bar}, { y_mid, -z_bar},
-            {-y_mid,  z_bar}, { y_mid,  z_bar},
-            {-y_bar, -z_mid}, {-y_bar,  z_mid},
-            { y_bar, -z_mid}, { y_bar,  z_mid},
+            {-y_bar, -z_bar}, {y_bar, -z_bar}, {-y_bar, z_bar}, {y_bar, z_bar},
+            {-y_mid, -z_bar}, {y_mid, -z_bar}, {-y_mid, z_bar}, {y_mid, z_bar},
+            {-y_bar, -z_mid}, {-y_bar, z_mid}, {y_bar, -z_mid}, {y_bar, z_mid},
         };
     }
     throw Error{ErrorKind::unsupported,
-        "fall_n::rc::place_bars: RC column longitudinal bar layout supports 8 or 12 bars."};
+                "fall_n::rc::place_bars: RC column longitudinal bar layout supports 8 or 12 bars."};
 }
 
 /// Number of fibers of the column section, the concrete fibers of s.grid plus s.num_bars [-].
-[[nodiscard]] constexpr std::size_t
-num_fibers(const ColumnSpec& s) noexcept
+[[nodiscard]] constexpr std::size_t num_fibers(const ColumnSpec& s) noexcept
 {
-    return s.grid.num_cells() +
-           static_cast<std::size_t>(s.num_bars);
+    return s.grid.num_cells() + static_cast<std::size_t>(s.num_bars);
 }
 
 /// Fiber layout of the column section: one record per concrete cell and per bar.
@@ -325,8 +317,7 @@ num_fibers(const ColumnSpec& s) noexcept
 /// \return the records, with id equal to the position in the vector
 /// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
 ///         place_bars
-[[nodiscard]] inline std::vector<FiberRecord>
-place_fibers(const ColumnSpec& s)
+[[nodiscard]] inline std::vector<FiberRecord> place_fibers(const ColumnSpec& s)
 {
     const auto patches = make_patches(s);
     const auto bars = place_bars(s);
@@ -336,10 +327,8 @@ place_fibers(const ColumnSpec& s)
     layout.reserve(num_fibers(s));
 
     const auto append_patch = [&](const Patch& patch) {
-        const double dy =
-            (patch.y_max - patch.y_min) / static_cast<double>(patch.ny);
-        const double dz =
-            (patch.z_max - patch.z_min) / static_cast<double>(patch.nz);
+        const double dy = (patch.y_max - patch.y_min) / static_cast<double>(patch.ny);
+        const double dz = (patch.z_max - patch.z_min) / static_cast<double>(patch.nz);
         const double area = dy * dz;
 
         for (int iy = 0; iy < patch.ny; ++iy) {
@@ -374,7 +363,7 @@ place_fibers(const ColumnSpec& s)
     return layout;
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc
 
 namespace fall_n::rc {
 
@@ -385,52 +374,48 @@ namespace fall_n::rc {
 /// stresses in MPa. column_spec turns it into a ColumnSpec, whose fields carry
 /// the same meaning.
 struct ReferenceColumn {
-    double height{3.2};                         ///< column height [L], in meters
-    double section_b_m{0.25};                   ///< section width b along y [L], in meters
-    double section_h_m{0.25};                   ///< section height h along z [L], in meters
-    double cover_m{0.03};                       ///< face to bar center distance [L], in meters
-    double bar_diameter_m{0.016};  ///< longitudinal bar diameter [L], in meters
-    int num_bars{8};                            ///< number of longitudinal bars, 8 or 12 [-]
-    double tie_spacing_m{0.08};                 ///< spacing s_h of the ties [L], in meters
+    double height{3.2};           ///< column height [L], in meters
+    double section_b_m{0.25};     ///< section width b along y [L], in meters
+    double section_h_m{0.25};     ///< section height h along z [L], in meters
+    double cover_m{0.03};         ///< face to bar center distance [L], in meters
+    double bar_diameter_m{0.016}; ///< longitudinal bar diameter [L], in meters
+    int num_bars{8};              ///< number of longitudinal bars, 8 or 12 [-]
+    double tie_spacing_m{0.08};   ///< spacing s_h of the ties [L], in meters
 
-    double concrete_fpc_mpa{30.0};  ///< compressive strength f'c [F/L²], in MPa
-    double concrete_nu{0.20};       ///< Poisson's ratio ν of the concrete [-]
+    double concrete_fpc_mpa{30.0}; ///< compressive strength f'c [F/L²], in MPa
+    double concrete_nu{0.20};      ///< Poisson's ratio ν of the concrete [-]
     /// Tension branch of the concrete.
-    ConcreteTension tension{.ft_ratio = 0.02,
-                            .softening = 0.50,
-                            .residual_tangent = 1.0e-6,
-                            .transition = 0.50};
+    ConcreteTension tension{
+        .ft_ratio = 0.02, .softening = 0.50, .residual_tangent = 1.0e-6, .transition = 0.50};
     /// Menegotto–Pinto law of the bars [F/L²], in MPa.
     mat::MenegottoPintoParameters steel{.E = 200000.0, .fy = 420.0, .b = 0.01};
 
-    double tie_fy_mpa{420.0};  ///< yield stress f_yh of the ties [F/L²], in MPa
-    double rho_s{0.015};       ///< volume of transverse steel over volume of the core ρ_s [-]
+    double tie_fy_mpa{420.0}; ///< yield stress f_yh of the ties [F/L²], in MPa
+    double rho_s{0.015};      ///< volume of transverse steel over volume of the core ρ_s [-]
 
-    double ky{5.0 / 6.0};  ///< shear correction factor k_y [-]
-    double kz{5.0 / 6.0};  ///< shear correction factor k_z [-]
+    double ky{5.0 / 6.0}; ///< shear correction factor k_y [-]
+    double kz{5.0 / 6.0}; ///< shear correction factor k_z [-]
 
-    FiberGrid grid{};  ///< fiber subdivision of the concrete patches
+    FiberGrid grid{}; ///< fiber subdivision of the concrete patches
 };
 
 /// The reference column, with the default values of ReferenceColumn.
-inline constexpr ReferenceColumn
-reference_column{};
+inline constexpr ReferenceColumn reference_column{};
 
 /// Longitudinal steel of a column section: bar count, bar areas and steel ratio.
 struct SteelArea {
-    std::size_t num_bars{0};  ///< number of longitudinal bars [-]
-    double bar{0.0};          ///< area of one bar [L²]
-    double total{0.0};        ///< area of all bars A_s [L²]
-    double gross{0.0};        ///< gross section area A_g = b h [L²]
-    double ratio{0.0};        ///< longitudinal steel ratio ρ_l = A_s/A_g [-]; 0 when A_g ≤ 0
+    std::size_t num_bars{0}; ///< number of longitudinal bars [-]
+    double bar{0.0};         ///< area of one bar [L²]
+    double total{0.0};       ///< area of all bars A_s [L²]
+    double gross{0.0};       ///< gross section area A_g = b h [L²]
+    double ratio{0.0};       ///< longitudinal steel ratio ρ_l = A_s/A_g [-]; 0 when A_g ≤ 0
 };
 
 /// Column section of a reference column: every field except the height, with the same meaning.
 ///
 /// \param spec  reference column
 /// \return the ColumnSpec of its section
-[[nodiscard]] constexpr ColumnSpec
-column_spec(const ReferenceColumn& spec) noexcept
+[[nodiscard]] constexpr ColumnSpec column_spec(const ReferenceColumn& spec) noexcept
 {
     return ColumnSpec{
         .b = spec.section_b_m,
@@ -456,17 +441,12 @@ column_spec(const ReferenceColumn& spec) noexcept
 /// \param spec  reference column, reference_column by default
 /// \return bar count, bar areas, gross area b h and steel ratio
 /// \throws fall_n::Error of kind unsupported if spec.num_bars is neither 8 nor 12
-[[nodiscard]] inline SteelArea
-steel_area(
-    const ReferenceColumn& spec =
-        reference_column)
+[[nodiscard]] inline SteelArea steel_area(const ReferenceColumn& spec = reference_column)
 {
     const auto section_spec = column_spec(spec);
     const auto positions = place_bars(section_spec);
-    const double single_bar_area =
-        bar_area(section_spec);
-    const double total_steel_area =
-        static_cast<double>(positions.size()) * single_bar_area;
+    const double single_bar_area = bar_area(section_spec);
+    const double total_steel_area = static_cast<double>(positions.size()) * single_bar_area;
     const double gross_area = spec.section_b_m * spec.section_h_m;
 
     return {
@@ -474,9 +454,8 @@ steel_area(
         .bar = single_bar_area,
         .total = total_steel_area,
         .gross = gross_area,
-        .ratio =
-            gross_area > 0.0 ? total_steel_area / gross_area : 0.0,
+        .ratio = gross_area > 0.0 ? total_steel_area / gross_area : 0.0,
     };
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc

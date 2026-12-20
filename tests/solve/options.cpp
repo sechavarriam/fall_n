@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Checks the default of every field of the step, time and damping structures of the analyses,
 // value by value, and that the modal Rayleigh coefficients follow the closed forms.
 
@@ -12,31 +15,34 @@
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
 
-TEST_CASE("Steps defaults are one step with four bisection levels") {
+TEST_CASE("Steps defaults are one step with four bisection levels")
+{
     CHECK(fall_n::solve::Steps{} == fall_n::solve::Steps{.count = 1, .max_bisections = 4});
     CHECK(fall_n::solve::Steps{.count = 20}.max_bisections == 4);
 }
 
-TEST_CASE("AdaptiveSteps defaults are the automatic bounds and the cut and growth rules") {
+TEST_CASE("AdaptiveSteps defaults are the automatic bounds and the cut and growth rules")
+{
     // empty bounds select Δp₀ · 2^−(max_bisections+3) and Δp₀; tests/mat/state.cpp checks
     // that they give the run of the bounds written out
-    CHECK(fall_n::solve::AdaptiveSteps{}
-          == fall_n::solve::AdaptiveSteps{.min_dt = std::nullopt,
-                                          .max_dt = std::nullopt,
-                                          .cut_factor = 0.5,
-                                          .grow_factor = 1.25,
-                                          .max_cuts = 8,
-                                          .easy_iter = 6,
-                                          .hard_iter = 12,
-                                          .easy_steps = 2});
+    CHECK(fall_n::solve::AdaptiveSteps{} == fall_n::solve::AdaptiveSteps{.min_dt = std::nullopt,
+                                                                         .max_dt = std::nullopt,
+                                                                         .cut_factor = 0.5,
+                                                                         .grow_factor = 1.25,
+                                                                         .max_cuts = 8,
+                                                                         .easy_iter = 6,
+                                                                         .hard_iter = 12,
+                                                                         .easy_steps = 2});
 }
 
-TEST_CASE("TimeSpan defaults start from the current time") {
-    CHECK(fall_n::solve::TimeSpan{}
-          == fall_n::solve::TimeSpan{.end = 0.0, .dt = 0.0, .start = std::nullopt});
+TEST_CASE("TimeSpan defaults start from the current time")
+{
+    CHECK(fall_n::solve::TimeSpan{} ==
+          fall_n::solve::TimeSpan{.end = 0.0, .dt = 0.0, .start = std::nullopt});
 }
 
-TEST_CASE("a displacement target defaults to node 0, dof 0 and no load") {
+TEST_CASE("a displacement target defaults to node 0, dof 0 and no load")
+{
     const fall_n::solve::DisplacementControl::Target target{};
     CHECK(target.node == 0);
     CHECK(target.dof == 0);
@@ -55,10 +61,11 @@ TEST_CASE("a displacement target defaults to node 0, dof 0 and no load") {
     CHECK(two.load_scale == 0.5);
 }
 
-TEST_CASE("Rayleigh coefficients default to no damping and follow the modal closed forms") {
+TEST_CASE("Rayleigh coefficients default to no damping and follow the modal closed forms")
+{
     CHECK(fall_n::solve::Rayleigh{} == fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 0.0});
-    CHECK(fall_n::solve::RayleighTarget{}
-          == fall_n::solve::RayleighTarget{
+    CHECK(fall_n::solve::RayleighTarget{} ==
+          fall_n::solve::RayleighTarget{
               .omega1 = 0.0, .omega2 = 0.0, .ratio = 0.0, .ratio2 = std::nullopt});
 
     const double omega1 = 10.0;
@@ -75,23 +82,25 @@ TEST_CASE("Rayleigh coefficients default to no damping and follow the modal clos
     const double xi2 = 0.02;
     const auto pair = fall_n::solve::Rayleigh::modal(
         {.omega1 = omega1, .omega2 = omega2, .ratio = xi, .ratio2 = xi2});
-    CHECK(pair.alpha_M == 2.0 * omega1 * omega2 * (xi * omega2 - xi2 * omega1)
-                              / (omega2 * omega2 - omega1 * omega1));
+    CHECK(pair.alpha_M == 2.0 * omega1 * omega2 * (xi * omega2 - xi2 * omega1) /
+                              (omega2 * omega2 - omega1 * omega1));
     CHECK(pair.beta_K == 2.0 * (xi2 * omega2 - xi * omega1) / (omega2 * omega2 - omega1 * omega1));
     // the ratio at each target frequency is the one asked for
     CHECK(pair.alpha_M / (2.0 * omega1) + pair.beta_K * omega1 / 2.0 == doctest::Approx(xi));
     CHECK(pair.alpha_M / (2.0 * omega2) + pair.beta_K * omega2 / 2.0 == doctest::Approx(xi2));
 }
 
-TEST_CASE("the switches of the analysis engines default to their first enumerator") {
+TEST_CASE("the switches of the analysis engines default to their first enumerator")
+{
     CHECK(fall_n::solve::CommitRule{} == fall_n::solve::CommitRule::automatic);
     CHECK(fall_n::solve::Notification{} == fall_n::solve::Notification::on);
     CHECK(fall_n::solve::Trace{} == fall_n::solve::Trace::on);
 }
 
-TEST_CASE("OnsetStrains defaults are the reference strains of the first nonlinearity") {
-    CHECK(fall_n::solve::OnsetStrains{}
-          == fall_n::solve::OnsetStrains{.cracking = 1.0e-4, .yield = 2.1e-3, .compression = 2.0e-3});
+TEST_CASE("OnsetStrains defaults are the reference strains of the first nonlinearity")
+{
+    CHECK(fall_n::solve::OnsetStrains{} ==
+          fall_n::solve::OnsetStrains{.cracking = 1.0e-4, .yield = 2.1e-3, .compression = 2.0e-3});
 
     const fall_n::solve::FirstNonlinearity criterion{{.cracking = 1.5e-4, .yield = 2.0e-3}};
     CHECK(criterion.cracking_strain() == 1.5e-4);

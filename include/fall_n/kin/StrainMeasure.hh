@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -58,18 +61,18 @@ enum class StressMeasure {
 
 /// Configuration of the body to which a point, a measure or an integral refers.
 enum class ConfigurationKind {
-    material_body,  ///< the body as a set of material points, before any placement
-    reference,      ///< reference configuration Ω₀, coordinates X
-    current,        ///< current configuration Ω, coordinates x
-    corotated       ///< frame rotated by the rotation R of F = RU
+    material_body, ///< the body as a set of material points, before any placement
+    reference,     ///< reference configuration Ω₀, coordinates X
+    current,       ///< current configuration Ω, coordinates x
+    corotated      ///< frame rotated by the rotation R of F = RU
 };
 
 /// Description in which a formulation states its kinematics.
 enum class DescriptionKind {
-    linearized,  ///< geometrically linear, small strain ε
-    material,    ///< material (Lagrangian) description in X
-    spatial,     ///< spatial (Eulerian) description in x
-    corotated    ///< small strain in a frame that rotates with the material point
+    linearized, ///< geometrically linear, small strain ε
+    material,   ///< material (Lagrangian) description in X
+    spatial,    ///< spatial (Eulerian) description in x
+    corotated   ///< small strain in a frame that rotates with the material point
 };
 
 /// Kinematic formulation of a continuum element, one per policy [Belytschko2014_NonlinearFEM].
@@ -88,16 +91,16 @@ enum class FormulationKind {
 
 /// Volume element of the internal virtual work of a formulation.
 enum class VolumeMeasureKind {
-    reference,  ///< dV of the reference configuration Ω₀
-    current,    ///< dv = det F dV of the current configuration Ω
-    corotated   ///< volume of the corotated frame, which the element integrates as dV
+    reference, ///< dV of the reference configuration Ω₀
+    current,   ///< dv = det F dV of the current configuration Ω
+    corotated  ///< volume of the corotated frame, which the element integrates as dV
 };
 
 /// Relation of a formulation's internal virtual work to the exact virtual work of its pair.
 enum class CompatibilityKind {
-    exact,                  ///< the exact virtual work of a work-conjugate pair
-    linear_limit,  ///< its geometrically linear limit
-    unverified   ///< not verified against the exact virtual work
+    exact,        ///< the exact virtual work of a work-conjugate pair
+    linear_limit, ///< its geometrically linear limit
+    unverified    ///< not verified against the exact virtual work
 };
 
 /// Empty type that names the configuration Kind at compile time.
@@ -132,23 +135,26 @@ struct ConfigurationPoint {
 
     /// Point with the given coordinates [L].
     constexpr explicit ConfigurationPoint(const std::array<double, dim>& values) noexcept
-        : coordinates{values} {}
+        : coordinates{values}
+    {
+    }
 
     /// Point from dim coordinates [L], each converted to double.
     ///
     /// \tparam Args  dim types convertible to double
     template <std::convertible_to<double>... Args>
-        requires (sizeof...(Args) == dim)
+        requires(sizeof...(Args) == dim)
     constexpr explicit ConfigurationPoint(Args... args) noexcept
-        : coordinates{static_cast<double>(args)...} {}
-
-    /// Coordinate i [L]. \pre i < dim (not checked)
-    [[nodiscard]] constexpr double coord(std::size_t i) const noexcept {
-        return coordinates[i];
+        : coordinates{static_cast<double>(args)...}
+    {
     }
 
+    /// Coordinate i [L]. \pre i < dim (not checked)
+    [[nodiscard]] constexpr double coord(std::size_t i) const noexcept { return coordinates[i]; }
+
     /// All coordinates [L].
-    [[nodiscard]] constexpr const std::array<double, dim>& coord() const noexcept {
+    [[nodiscard]] constexpr const std::array<double, dim>& coord() const noexcept
+    {
         return coordinates;
     }
 };
@@ -203,37 +209,43 @@ struct PlacementMap {
     constexpr PlacementMap() = default;
 
     /// Map with the given point, image and gradient. jacobian is computed as det gradient.
-    constexpr PlacementMap(
-        const domain_point_type& from_point,
-        const image_point_type& to_point,
-        const fall_n::math::Tensor2<dim>& map_gradient) noexcept
+    constexpr PlacementMap(const domain_point_type& from_point,
+                           const image_point_type& to_point,
+                           const fall_n::math::Tensor2<dim>& map_gradient) noexcept
         : domain_point{from_point},
           image_point{to_point},
           gradient{map_gradient},
-          jacobian{map_gradient.determinant()} {}
+          jacobian{map_gradient.determinant()}
+    {
+    }
 
     /// Whether |jacobian| > tolerance, so that the map is locally invertible.
-    [[nodiscard]] bool is_locally_invertible(double tolerance = 0.0) const noexcept {
+    [[nodiscard]] bool is_locally_invertible(double tolerance = 0.0) const noexcept
+    {
         return std::abs(jacobian) > tolerance;
     }
 
     /// Whether jacobian > tolerance, so that the map preserves orientation.
-    [[nodiscard]] bool has_positive_jacobian(double tolerance = 0.0) const noexcept {
+    [[nodiscard]] bool has_positive_jacobian(double tolerance = 0.0) const noexcept
+    {
         return jacobian > tolerance;
     }
 };
 
 /// Placement of the body in the reference configuration.
 template <std::size_t dim>
-using ReferencePlacement = PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::reference>;
+using ReferencePlacement =
+    PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::reference>;
 
 /// Placement of the body in the current configuration.
 template <std::size_t dim>
-using CurrentPlacement = PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::current>;
+using CurrentPlacement =
+    PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::current>;
 
 /// Placement of the body in the corotated frame.
 template <std::size_t dim>
-using CorotatedPlacement = PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::corotated>;
+using CorotatedPlacement =
+    PlacementMap<dim, ConfigurationKind::material_body, ConfigurationKind::corotated>;
 
 /// State of one material point at a time t: its body, reference and current points, F and det F.
 ///
@@ -258,12 +270,14 @@ struct MotionSnapshot {
     double jacobian{1.0};
 
     /// Whether |jacobian| > tolerance, so that the motion is locally invertible.
-    [[nodiscard]] bool is_locally_invertible(double tolerance = 0.0) const noexcept {
+    [[nodiscard]] bool is_locally_invertible(double tolerance = 0.0) const noexcept
+    {
         return std::abs(jacobian) > tolerance;
     }
 
     /// Whether jacobian > tolerance, so that the motion preserves orientation.
-    [[nodiscard]] bool has_positive_jacobian(double tolerance = 0.0) const noexcept {
+    [[nodiscard]] bool has_positive_jacobian(double tolerance = 0.0) const noexcept
+    {
         return jacobian > tolerance;
     }
 };
@@ -272,7 +286,8 @@ struct MotionSnapshot {
 ///
 /// \return  the rows infinitesimal "infinitesimal", green_lagrange "green_lagrange" and
 ///          almansi "almansi", in enumerator order
-[[nodiscard]] constexpr std::array<fall_n::util::Label<StrainMeasure>, 3> labels(StrainMeasure) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<StrainMeasure>, 3>
+labels(StrainMeasure) noexcept
 {
     using enum StrainMeasure;
     return {{{infinitesimal, "infinitesimal"},
@@ -285,32 +300,42 @@ static_assert(fall_n::util::is_complete(labels(StrainMeasure{})));
 ///
 /// \return  the rows cauchy "cauchy" and second_piola "second_piola_kirchhoff", in enumerator
 ///          order
-[[nodiscard]] constexpr std::array<fall_n::util::Label<StressMeasure>, 2> labels(StressMeasure) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<StressMeasure>, 2>
+labels(StressMeasure) noexcept
 {
     using enum StressMeasure;
-    return {{{cauchy, "cauchy"},
-             {second_piola, "second_piola_kirchhoff"}}};
+    return {{{cauchy, "cauchy"}, {second_piola, "second_piola_kirchhoff"}}};
 }
 static_assert(fall_n::util::is_complete(labels(StressMeasure{})));
 
 /// Text of a ConfigurationKind, "unknown_configuration" for a value outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(ConfigurationKind kind) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(ConfigurationKind kind) noexcept
+{
     switch (kind) {
-        case ConfigurationKind::material_body:  return "material_body";
-        case ConfigurationKind::reference:      return "reference";
-        case ConfigurationKind::current:        return "current";
-        case ConfigurationKind::corotated:      return "corotated";
+    case ConfigurationKind::material_body:
+        return "material_body";
+    case ConfigurationKind::reference:
+        return "reference";
+    case ConfigurationKind::current:
+        return "current";
+    case ConfigurationKind::corotated:
+        return "corotated";
     }
     return "unknown_configuration";
 }
 
 /// Text of a DescriptionKind, "unknown_description" for a value outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(DescriptionKind kind) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(DescriptionKind kind) noexcept
+{
     switch (kind) {
-        case DescriptionKind::linearized:  return "linearized";
-        case DescriptionKind::material:    return "material";
-        case DescriptionKind::spatial:     return "spatial";
-        case DescriptionKind::corotated:   return "corotated";
+    case DescriptionKind::linearized:
+        return "linearized";
+    case DescriptionKind::material:
+        return "material";
+    case DescriptionKind::spatial:
+        return "spatial";
+    case DescriptionKind::corotated:
+        return "corotated";
     }
     return "unknown_description";
 }
@@ -319,7 +344,8 @@ static_assert(fall_n::util::is_complete(labels(StressMeasure{})));
 ///
 /// \return  the rows small_strain "small_strain", total "total_lagrangian", updated
 ///          "updated_lagrangian" and corotational "corotational", in enumerator order
-[[nodiscard]] constexpr std::array<fall_n::util::Label<FormulationKind>, 4> labels(FormulationKind) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<FormulationKind>, 4>
+labels(FormulationKind) noexcept
 {
     using enum FormulationKind;
     return {{{small_strain, "small_strain"},
@@ -336,22 +362,30 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
 }
 
 /// Text of a VolumeMeasureKind, "unknown_volume_measure" for a value outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(VolumeMeasureKind kind) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(VolumeMeasureKind kind) noexcept
+{
     switch (kind) {
-        case VolumeMeasureKind::reference:  return "reference";
-        case VolumeMeasureKind::current:    return "current";
-        case VolumeMeasureKind::corotated:  return "corotated";
+    case VolumeMeasureKind::reference:
+        return "reference";
+    case VolumeMeasureKind::current:
+        return "current";
+    case VolumeMeasureKind::corotated:
+        return "corotated";
     }
     return "unknown_volume_measure";
 }
 
 /// Text of a CompatibilityKind, "unknown_virtual_work_compatibility" for a value
 /// outside the enumeration.
-[[nodiscard]] constexpr std::string_view to_string(CompatibilityKind kind) noexcept {
+[[nodiscard]] constexpr std::string_view to_string(CompatibilityKind kind) noexcept
+{
     switch (kind) {
-        case CompatibilityKind::exact:                  return "exact";
-        case CompatibilityKind::linear_limit:  return "linearized_equivalent";
-        case CompatibilityKind::unverified:  return "unaudited_placeholder";
+    case CompatibilityKind::exact:
+        return "exact";
+    case CompatibilityKind::linear_limit:
+        return "linearized_equivalent";
+    case CompatibilityKind::unverified:
+        return "unaudited_placeholder";
     }
     return "unknown_virtual_work_compatibility";
 }
@@ -367,16 +401,14 @@ static_assert(fall_n::util::is_complete(labels(FormulationKind{})));
 /// \param strain_measure  strain measure of the pair
 /// \param stress_measure  stress measure of the pair
 /// \return                true when the two measures are work-conjugate
-[[nodiscard]] constexpr bool are_work_conjugate(
-    StrainMeasure strain_measure,
-    StressMeasure stress_measure) noexcept
+[[nodiscard]] constexpr bool are_work_conjugate(StrainMeasure strain_measure,
+                                                StressMeasure stress_measure) noexcept
 {
     return (strain_measure == StrainMeasure::infinitesimal &&
             stress_measure == StressMeasure::cauchy) ||
            (strain_measure == StrainMeasure::green_lagrange &&
             stress_measure == StressMeasure::second_piola) ||
-           (strain_measure == StrainMeasure::almansi &&
-            stress_measure == StressMeasure::cauchy);
+           (strain_measure == StrainMeasure::almansi && stress_measure == StressMeasure::cauchy);
 }
 
 /// A strain measure, a stress measure and the configurations on which each one is defined.
@@ -397,7 +429,8 @@ struct MeasurePair {
     /// Whether the two measures are work-conjugate, are_work_conjugate(strain_measure,
     /// stress_measure). The configurations are not compared, so the corotational pair (ε, σ)
     /// in the corotated frame also gives true.
-    [[nodiscard]] constexpr bool is_work_conjugate() const noexcept {
+    [[nodiscard]] constexpr bool is_work_conjugate() const noexcept
+    {
         return are_work_conjugate(strain_measure, stress_measure);
     }
 };
@@ -420,15 +453,16 @@ struct VirtualWorkSemantics {
     CompatibilityKind compatibility{CompatibilityKind::linear_limit};
 
     /// Whether the pair is work-conjugate (see MeasurePair::is_work_conjugate).
-    [[nodiscard]] constexpr bool has_conjugate_pair() const noexcept {
+    [[nodiscard]] constexpr bool has_conjugate_pair() const noexcept
+    {
         return conjugate_pair.is_work_conjugate();
     }
 
     /// Whether the statement is the exact virtual work of a work-conjugate pair. True for the
     /// total and updated Lagrangian statements.
-    [[nodiscard]] constexpr bool is_exact() const noexcept {
-        return compatibility == CompatibilityKind::exact &&
-               has_conjugate_pair();
+    [[nodiscard]] constexpr bool is_exact() const noexcept
+    {
+        return compatibility == CompatibilityKind::exact && has_conjugate_pair();
     }
 };
 
@@ -442,25 +476,18 @@ struct VirtualWorkSemantics {
 /// \param strain_measure  strain measure of the pair
 /// \return                the pair, or the default small-strain pair for a value outside the
 ///                        enumeration
-[[nodiscard]] constexpr MeasurePair
-make_conjugate_pair(StrainMeasure strain_measure) noexcept
+[[nodiscard]] constexpr MeasurePair make_conjugate_pair(StrainMeasure strain_measure) noexcept
 {
     switch (strain_measure) {
-        case StrainMeasure::infinitesimal:
-            return {StrainMeasure::infinitesimal,
-                    StressMeasure::cauchy,
-                    ConfigurationKind::reference,
-                    ConfigurationKind::current};
-        case StrainMeasure::green_lagrange:
-            return {StrainMeasure::green_lagrange,
-                    StressMeasure::second_piola,
-                    ConfigurationKind::reference,
-                    ConfigurationKind::reference};
-        case StrainMeasure::almansi:
-            return {StrainMeasure::almansi,
-                    StressMeasure::cauchy,
-                    ConfigurationKind::current,
-                    ConfigurationKind::current};
+    case StrainMeasure::infinitesimal:
+        return {StrainMeasure::infinitesimal, StressMeasure::cauchy, ConfigurationKind::reference,
+                ConfigurationKind::current};
+    case StrainMeasure::green_lagrange:
+        return {StrainMeasure::green_lagrange, StressMeasure::second_piola,
+                ConfigurationKind::reference, ConfigurationKind::reference};
+    case StrainMeasure::almansi:
+        return {StrainMeasure::almansi, StressMeasure::cauchy, ConfigurationKind::current,
+                ConfigurationKind::current};
     }
     return {};
 }
@@ -484,45 +511,26 @@ make_conjugate_pair(StrainMeasure strain_measure) noexcept
 make_work_semantics(FormulationKind formulation_kind) noexcept
 {
     switch (formulation_kind) {
-        case FormulationKind::small_strain:
-            return {
-                FormulationKind::small_strain,
-                make_conjugate_pair(StrainMeasure::infinitesimal),
-                ConfigurationKind::reference,
-                VolumeMeasureKind::reference,
-                CompatibilityKind::linear_limit
-            };
-        case FormulationKind::total:
-            return {
-                FormulationKind::total,
-                make_conjugate_pair(StrainMeasure::green_lagrange),
-                ConfigurationKind::reference,
-                VolumeMeasureKind::reference,
-                CompatibilityKind::exact
-            };
-        case FormulationKind::updated:
-            return {
-                FormulationKind::updated,
-                make_conjugate_pair(StrainMeasure::almansi),
-                ConfigurationKind::current,
-                VolumeMeasureKind::current,
-                CompatibilityKind::exact
-            };
-        case FormulationKind::corotational:
-            return {
-                FormulationKind::corotational,
-                {
-                    StrainMeasure::infinitesimal,
-                    StressMeasure::cauchy,
-                    ConfigurationKind::corotated,
-                    ConfigurationKind::corotated
-                },
+    case FormulationKind::small_strain:
+        return {FormulationKind::small_strain, make_conjugate_pair(StrainMeasure::infinitesimal),
+                ConfigurationKind::reference, VolumeMeasureKind::reference,
+                CompatibilityKind::linear_limit};
+    case FormulationKind::total:
+        return {FormulationKind::total, make_conjugate_pair(StrainMeasure::green_lagrange),
+                ConfigurationKind::reference, VolumeMeasureKind::reference,
+                CompatibilityKind::exact};
+    case FormulationKind::updated:
+        return {FormulationKind::updated, make_conjugate_pair(StrainMeasure::almansi),
+                ConfigurationKind::current, VolumeMeasureKind::current, CompatibilityKind::exact};
+    case FormulationKind::corotational:
+        return {FormulationKind::corotational,
+                {StrainMeasure::infinitesimal, StressMeasure::cauchy, ConfigurationKind::corotated,
+                 ConfigurationKind::corotated},
                 ConfigurationKind::corotated,
                 VolumeMeasureKind::corotated,
-                CompatibilityKind::unverified
-            };
+                CompatibilityKind::unverified};
     }
     return {};
 }
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

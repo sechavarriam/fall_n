@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -71,8 +74,7 @@ struct Measures {
     /// Volume element of the internal virtual work: dV of Ω₀, dv of Ω or of the corotated frame.
     VolumeMeasureKind volume_measure{VolumeMeasureKind::reference};
     /// How the formulation's virtual work relates to the exact one: exact, linearized, unverified.
-    CompatibilityKind compatibility{
-        CompatibilityKind::linear_limit};
+    CompatibilityKind compatibility{CompatibilityKind::linear_limit};
 
     /// Active strain measure in engineering Voigt form, shear γ_ij = 2ε_ij [-].
     ///
@@ -85,7 +87,8 @@ struct Measures {
     /// TotalLagrangian and UpdatedLagrangian (see make_measures).
     fall_n::math::SymmetricTensor2<dim> infinitesimal = fall_n::math::SymmetricTensor2<dim>::zero();
     /// Green–Lagrange strain E = ½(FᵀF − I) [-], tensor shear. Holds ε under SmallStrain.
-    fall_n::math::SymmetricTensor2<dim> green_lagrange = fall_n::math::SymmetricTensor2<dim>::zero();
+    fall_n::math::SymmetricTensor2<dim> green_lagrange =
+        fall_n::math::SymmetricTensor2<dim>::zero();
     /// Almansi strain e = ½(I − b⁻¹), b = FFᵀ [-], tensor shear. Holds ε under SmallStrain.
     fall_n::math::SymmetricTensor2<dim> almansi = fall_n::math::SymmetricTensor2<dim>::zero();
     /// Deformation gradient F = I + ∂u/∂X [-]. I under SmallStrain, which does not form F.
@@ -104,20 +107,20 @@ struct Measures {
     ///
     /// \return  true under TotalLagrangian and UpdatedLagrangian; false under SmallStrain and
     ///          under the corotational formulation, whose corotated strain carries the label ε
-    [[nodiscard]] bool is_finite_strain() const noexcept {
+    [[nodiscard]] bool is_finite_strain() const noexcept
+    {
         return strain_measure != StrainMeasure::infinitesimal;
     }
 
     /// Active strain measure in engineering Voigt form, a reference to strain [-].
-    [[nodiscard]] const voigt_type& active_strain_voigt() const noexcept {
-        return strain;
-    }
+    [[nodiscard]] const voigt_type& active_strain_voigt() const noexcept { return strain; }
 
     /// Active strain measure as a tensor with tensor shear [-].
     ///
     /// \return  green_lagrange when strain_measure is E, almansi when it is e, and infinitesimal
     ///          otherwise (ε under SmallStrain, ê under the corotational formulation)
-    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> strain_tensor() const noexcept {
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> strain_tensor() const noexcept
+    {
         if (strain_measure == StrainMeasure::green_lagrange) {
             return green_lagrange;
         }
@@ -128,40 +131,33 @@ struct Measures {
     }
 
     /// The pair (strain_measure, stress_measure) with the configurations of both measures.
-    [[nodiscard]] MeasurePair measure_semantics() const noexcept {
-        return {
-            strain_measure,
-            stress_measure,
-            strain_configuration,
-            stress_configuration
-        };
+    [[nodiscard]] MeasurePair measure_semantics() const noexcept
+    {
+        return {strain_measure, stress_measure, strain_configuration, stress_configuration};
     }
 
     /// Whether (strain_measure, stress_measure) is one of the pairs (ε, σ), (E, S) or (e, σ).
     ///
     /// The configurations are not compared (see are_work_conjugate).
-    [[nodiscard]] bool has_conjugate_pair() const noexcept {
+    [[nodiscard]] bool has_conjugate_pair() const noexcept
+    {
         return measure_semantics().is_work_conjugate();
     }
 
     /// Virtual-work statement of the formulation, assembled from the fields of this carrier.
-    [[nodiscard]] VirtualWorkSemantics virtual_work_semantics() const noexcept {
-        return {
-            kind,
-            measure_semantics(),
-            work_configuration,
-            volume_measure,
-            compatibility
-        };
+    [[nodiscard]] VirtualWorkSemantics virtual_work_semantics() const noexcept
+    {
+        return {kind, measure_semantics(), work_configuration, volume_measure, compatibility};
     }
 
     /// Whether the formulation integrates the exact virtual work of a conjugate pair (TL and UL).
-    [[nodiscard]] bool has_exact_work() const noexcept {
+    [[nodiscard]] bool has_exact_work() const noexcept
+    {
         return virtual_work_semantics().is_exact();
     }
 };
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin
 
 namespace fall_n::kin::detail {
 
@@ -174,15 +170,16 @@ namespace fall_n::kin::detail {
 /// \return                    the strain tensor with tensor shear [-]
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-[[nodiscard]] inline fall_n::math::SymmetricTensor2<dim> strain_tensor(
-    const Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>& engineering_voigt) noexcept
+[[nodiscard]] inline fall_n::math::SymmetricTensor2<dim>
+strain_tensor(const Eigen::Vector<double, static_cast<int>(fall_n::math::voigt_size<dim>())>&
+                  engineering_voigt) noexcept
 {
     fall_n::math::SymmetricTensor2<dim> tensor;
     tensor.set_voigt_engineering(engineering_voigt);
     return tensor;
 }
 
-}  // namespace fall_n::kin::detail
+} // namespace fall_n::kin::detail
 
 namespace fall_n::kin {
 
@@ -224,8 +221,7 @@ namespace fall_n::kin {
 ///       b = FFᵀ (not checked)
 template <typename Policy, std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-[[nodiscard]] inline Measures<dim> make_measures(
-    const Evaluation<dim>& gp)
+[[nodiscard]] inline Measures<dim> make_measures(const Evaluation<dim>& gp)
 {
     Measures<dim> kin;
     using Traits = FormulationTraits<Policy>;
@@ -250,33 +246,28 @@ template <typename Policy, std::size_t dim>
     // that treats warnings as errors.
     [[maybe_unused]] auto diagnostic_infinitesimal_strain = [&gp] {
         return fall_n::math::SymmetricTensor2<dim>{
-            gp.F.symmetric_part() - fall_n::math::Tensor2<dim>::identity().symmetric_part()
-        };
+            gp.F.symmetric_part() - fall_n::math::Tensor2<dim>::identity().symmetric_part()};
     };
 
     if constexpr (std::same_as<Policy, SmallStrain>) {
         kin.infinitesimal = detail::strain_tensor<dim>(gp.strain);
         kin.green_lagrange = kin.infinitesimal;
         kin.almansi = kin.infinitesimal;
-    }
-    else if constexpr (std::same_as<Policy, UpdatedLagrangian>) {
+    } else if constexpr (std::same_as<Policy, UpdatedLagrangian>) {
         kin.green_lagrange = fall_n::math::green_lagrange(gp.F);
         kin.almansi = fall_n::math::almansi(gp.F);
         kin.strain = kin.almansi.voigt_engineering();
         kin.infinitesimal = diagnostic_infinitesimal_strain();
-    }
-    else if constexpr (std::same_as<Policy, TotalLagrangian>) {
+    } else if constexpr (std::same_as<Policy, TotalLagrangian>) {
         kin.green_lagrange = fall_n::math::green_lagrange(gp.F);
         kin.almansi = fall_n::math::almansi(gp.F);
         kin.infinitesimal = diagnostic_infinitesimal_strain();
-    }
-    else if constexpr (std::same_as<Policy, detail::Corotational>) {
+    } else if constexpr (std::same_as<Policy, detail::Corotational>) {
         kin.is_corotated = true;
         kin.infinitesimal = detail::strain_tensor<dim>(gp.strain);
         kin.green_lagrange = fall_n::math::green_lagrange(gp.F);
         kin.almansi = fall_n::math::almansi(gp.F);
-    }
-    else {
+    } else {
         // A policy without a branch of its own: the strain of the policy goes to
         // infinitesimal, and E and e are formed from F so that every tensor is filled.
         kin.infinitesimal = detail::strain_tensor<dim>(gp.strain);
@@ -287,4 +278,4 @@ template <typename Policy, std::size_t dim>
     return kin;
 }
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

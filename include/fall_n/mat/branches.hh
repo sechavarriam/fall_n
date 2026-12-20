@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -18,10 +21,10 @@ namespace fall_n::mat {
 /// Branch of the Kent–Park uniaxial concrete law after the last commit
 /// [KentPark1971_FlexuralMembersConfinedConcrete].
 enum class KentParkBranch : std::uint8_t {
-    virgin,                     ///< no strain committed yet
-    compression,       ///< a new most compressive strain: on the compression envelope
-    unload_reload,  ///< non-positive strain above the most compressive one
-    tension                     ///< positive strain: on the tension envelope or cracked
+    virgin,        ///< no strain committed yet
+    compression,   ///< a new most compressive strain: on the compression envelope
+    unload_reload, ///< non-positive strain above the most compressive one
+    tension        ///< positive strain: on the tension envelope or cracked
 };
 
 /// Text of each KentParkBranch written to output files: the enumerator names, except
@@ -57,8 +60,7 @@ enum class KoBatheMode {
 /// compression_unloading and compressive_flow.
 ///
 /// A static assertion checks that the table covers every enumerator.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<KoBatheMode>, 4>
-labels(KoBatheMode) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<KoBatheMode>, 4> labels(KoBatheMode) noexcept
 {
     using enum KoBatheMode;
     return {{{predictor, "predictor_only"},
@@ -83,13 +85,11 @@ enum class PeakMeasure : std::uint8_t {
 /// Text of each PeakMeasure written to output files: the enumerator names.
 ///
 /// A static assertion checks that the table covers every enumerator.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<PeakMeasure>, 2>
-labels(PeakMeasure) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<PeakMeasure>, 2> labels(PeakMeasure) noexcept
 {
     using enum PeakMeasure;
-    return {{{octahedral_peak, "octahedral_peak"},
-             {principal_peak, "principal_peak"}}};
+    return {{{octahedral_peak, "octahedral_peak"}, {principal_peak, "principal_peak"}}};
 }
 static_assert(fall_n::util::is_complete(labels(PeakMeasure{})));
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

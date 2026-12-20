@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -50,12 +53,12 @@ struct FieldSnapshot {
         /// Unit normal as (x, y, z) in the frame of the strain components; z = 0 for a plane
         /// state.
         std::optional<std::array<double, 3>> normal{};
-        std::optional<double> strain{};  ///< opening strain, normal to the faces [-]
+        std::optional<double> strain{}; ///< opening strain, normal to the faces [-]
         /// Largest opening strain reached [-]. Exported for inspection only; the current
         /// opening strain is the value used for coloring and for the work-conjugate reading of
         /// the crack.
         std::optional<double> max_strain{};
-        std::optional<double> closed{};  ///< closure flag: 1.0 closed, 0.0 open
+        std::optional<double> closed{}; ///< closure flag: 1.0 closed, 0.0 open
     };
     /// Cracks 1 to 3; the third is present only for a three-dimensional law.
     std::array<CrackFields, 3> cracks{};
@@ -87,16 +90,16 @@ struct FieldSnapshot {
     std::optional<KentParkBranch> kent_park_branch{};
     /// History of a uniaxial concrete law; a field is empty when the law does not write it.
     struct UniaxialHistory {
-        std::optional<double> min_strain{};  ///< most compressive strain reached, ε_min ≤ 0 [-]
-        std::optional<double> min_stress{};  ///< envelope stress at ε_min [F/L²]
+        std::optional<double> min_strain{}; ///< most compressive strain reached, ε_min ≤ 0 [-]
+        std::optional<double> min_stress{}; ///< envelope stress at ε_min [F/L²]
         /// Closure strain ε_min − σ(ε_min)/E_c: where the unloading line from ε_min with the
         /// initial modulus E_c reaches zero stress [-].
         std::optional<double> closure_strain{};
-        std::optional<double> max_tensile_strain{};  ///< largest tensile strain reached [-]
+        std::optional<double> max_tensile_strain{}; ///< largest tensile strain reached [-]
         /// Tension envelope stress at the largest tensile strain reached [F/L²].
         std::optional<double> max_tensile_stress{};
-        std::optional<double> committed_strain{};  ///< strain at the last commit [-]
-        std::optional<double> committed_stress{};  ///< stress at the last commit [F/L²]
+        std::optional<double> committed_strain{}; ///< strain at the last commit [-]
+        std::optional<double> committed_stress{}; ///< stress at the last commit [F/L²]
         /// True once the tensile strain has reached the cracking strain of the law.
         std::optional<bool> cracked{};
     };
@@ -104,23 +107,22 @@ struct FieldSnapshot {
     UniaxialHistory uniaxial{};
 
     /// True if plastic_strain is present.
-    [[nodiscard]] bool has_plastic_strain()            const noexcept { return plastic_strain.has_value(); }
+    [[nodiscard]] bool has_plastic_strain() const noexcept { return plastic_strain.has_value(); }
     /// True if eps_bar_p is present.
-    [[nodiscard]] bool has_eps_bar_p()  const noexcept { return eps_bar_p.has_value(); }
+    [[nodiscard]] bool has_eps_bar_p() const noexcept { return eps_bar_p.has_value(); }
     /// True if damage is present.
-    [[nodiscard]] bool has_damage()                     const noexcept { return damage.has_value(); }
+    [[nodiscard]] bool has_damage() const noexcept { return damage.has_value(); }
     /// True if the smeared-crack fields are present (num_cracks is set, possibly to zero).
-    [[nodiscard]] bool has_cracks()                     const noexcept { return num_cracks.has_value(); }
+    [[nodiscard]] bool has_cracks() const noexcept { return num_cracks.has_value(); }
     /// True if the fracturing history invariants are present.
-    [[nodiscard]] bool has_fracture_history()            const noexcept { return peak_normal.has_value(); }
+    [[nodiscard]] bool has_fracture_history() const noexcept { return peak_normal.has_value(); }
     /// True if any field of the uniaxial concrete history is present.
-    [[nodiscard]] bool has_uniaxial()    const noexcept {
-        return kent_park_branch.has_value()
-            || uniaxial.closure_strain.has_value()
-            || uniaxial.max_tensile_strain.has_value();
+    [[nodiscard]] bool has_uniaxial() const noexcept
+    {
+        return kent_park_branch.has_value() || uniaxial.closure_strain.has_value() ||
+               uniaxial.max_tensile_strain.has_value();
     }
 };
-
 
 /// A constitutive state that exports internal fields.
 ///
@@ -132,7 +134,6 @@ struct FieldSnapshot {
 /// \tparam State  constitutive state type.
 template <class State>
 concept FieldSource = requires(const State& s, FieldSnapshot& out) { fields(s, out); };
-
 
 /// Stores in out a view of the plastic strain eps_p in Voigt notation.
 ///
@@ -200,13 +201,12 @@ void set_cracks(FieldSnapshot& out, const State& s)
 /// \param normal   first invariant, stored as peak_normal [F/L²].
 /// \param shear    second invariant, stored as peak_shear [F/L²].
 /// \param measure  pair of invariants that normal and shear are.
-inline void set_fracture_history(FieldSnapshot& out, double normal, double shear,
-                                 PeakMeasure measure)
+inline void
+set_fracture_history(FieldSnapshot& out, double normal, double shear, PeakMeasure measure)
 {
     out.peak_normal = normal;
     out.peak_shear = shear;
     out.peak_measure = measure;
 }
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

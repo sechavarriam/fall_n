@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive and negative cases of the named capability concepts: every concept that the library
 // tests in an `if constexpr` holds for a representative model and fails for a type without the
 // member. A rename of a member then fails here at compile time instead of switching a branch
@@ -99,7 +102,7 @@ using FrameBridge = fe2::BeamBridge<fall_n::FrameModel, FrameBeam>;
 using ContinuumLocal = fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 using ConjugateLocal = fe2::ConjugateLocal<ContinuumLocal>;
 
-}  // namespace
+} // namespace
 
 // ── mesh: bound cells ────────────────────────────────────────────────────────────────────────────
 
@@ -239,8 +242,8 @@ static_assert(elem::MaterialPointed<const SolidElement>);
 static_assert(!elem::MaterialPointed<const fall_n::Element>);
 static_assert(elem::CellBound<const SolidElement>);
 static_assert(!elem::CellBound<const fall_n::Element>);
-static_assert(elem::StressReporting<const elem::Continuum<mat::Solid3D,
-                                                         fall_n::kin::UpdatedLagrangian>>);
+static_assert(
+    elem::StressReporting<const elem::Continuum<mat::Solid3D, fall_n::kin::UpdatedLagrangian>>);
 static_assert(elem::StressReporting<const SolidElement>);
 static_assert(!elem::StressReporting<const fall_n::Element>);
 static_assert(elem::Sectioned<const Beam3>);
@@ -253,8 +256,8 @@ static_assert(!elem::DisplacementSource<const Shell, double>);
 static_assert(elem::Grouped<SolidElement>);
 static_assert(!elem::Grouped<Bare>);
 static_assert(elem::StrainUpdating<SolidElement, SolidModel>);
-static_assert(!elem::StrainUpdating<fall_n::Element, fall_n::Model<fall_n::Element,
-                                                                    mat::Solid3D, 3>>);
+static_assert(
+    !elem::StrainUpdating<fall_n::Element, fall_n::Model<fall_n::Element, mat::Solid3D, 3>>);
 
 // ── solve: step-size interface and backends ──────────────────────────────────────────────────────
 
@@ -315,7 +318,8 @@ static_assert(fall_n::fe2::OutputSettable<ContinuumLocal>);
 static_assert(fall_n::fe2::OutputSettable<fe2::XfemLocal>);
 static_assert(!fall_n::fe2::OutputSettable<Bare>);
 
-TEST_CASE("the capability concepts hold at compile time") {
+TEST_CASE("the capability concepts hold at compile time")
+{
     // The checks of this unit are the static assertions above; reaching here means they hold.
     CHECK(fall_n::elem::KernelEvaluating<SolidElement>);
 }

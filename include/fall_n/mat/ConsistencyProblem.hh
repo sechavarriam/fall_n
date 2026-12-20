@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -53,10 +56,7 @@ struct ConsistencyContext {
 /// \tparam ResidualPolicy  models ConsistencyResidual; YieldResidual by default
 /// \tparam JacobianPolicy  models ConsistencyJacobian for ResidualPolicy; AnalyticJacobian
 ///                          by default
-template <
-    typename ResidualPolicy = YieldResidual,
-    typename JacobianPolicy = AnalyticJacobian
->
+template <typename ResidualPolicy = YieldResidual, typename JacobianPolicy = AnalyticJacobian>
 struct ConsistencyProblem {
     /// Unknown x = Δγ [-].
     using unknown_type = double;
@@ -80,13 +80,11 @@ struct ConsistencyProblem {
     template <typename Relation>
         requires ConsistencyResidual<ResidualPolicy, Relation> &&
                  ConsistencyJacobian<JacobianPolicy, ResidualPolicy, Relation>
-    [[nodiscard]] double initial_guess(
-        const Relation& relation,
-        const context_type<Relation>& context) const
+    [[nodiscard]] double initial_guess(const Relation& relation,
+                                       const context_type<Relation>& context) const
     {
-        return relation.consistency_increment(
-            context.trial_overstress,
-            relation.hardening_modulus(context.alpha));
+        return relation.consistency_increment(context.trial_overstress,
+                                              relation.hardening_modulus(context.alpha));
     }
 
     /// Scale of the residual, max(σ_y(α), f_trial) [F/L²].
@@ -98,13 +96,11 @@ struct ConsistencyProblem {
     /// \param relation  relation that provides yield_stress
     /// \param context   context of the return map
     template <typename Relation>
-    [[nodiscard]] double residual_scale(
-        const Relation& relation,
-        const context_type<Relation>& context) const
+    [[nodiscard]] double residual_scale(const Relation& relation,
+                                        const context_type<Relation>& context) const
     {
-        return std::max(
-            static_cast<double>(relation.yield_stress(context.alpha)),
-            context.trial_overstress);
+        return std::max(static_cast<double>(relation.yield_stress(context.alpha)),
+                        context.trial_overstress);
     }
 
     /// Norm |r| of the residual, compared with the solver tolerance [F/L²].
@@ -116,34 +112,23 @@ struct ConsistencyProblem {
     /// r(Δγ) from the residual policy at the context's trial state, α and n̂ [F/L²].
     template <typename Relation>
         requires ConsistencyResidual<ResidualPolicy, Relation>
-    [[nodiscard]] double residual(
-        const Relation& relation,
-        const context_type<Relation>& context,
-        double delta_gamma) const
+    [[nodiscard]] double residual(const Relation& relation,
+                                  const context_type<Relation>& context,
+                                  double delta_gamma) const
     {
-        return residual_.value(
-            relation,
-            context.trial,
-            context.alpha,
-            delta_gamma,
-            context.flow_direction);
+        return residual_.value(relation, context.trial, context.alpha, delta_gamma,
+                               context.flow_direction);
     }
 
     /// dr/dΔγ from the Jacobian policy at the context's trial state, α and n̂ [F/L²].
     template <typename Relation>
         requires ConsistencyJacobian<JacobianPolicy, ResidualPolicy, Relation>
-    [[nodiscard]] double jacobian(
-        const Relation& relation,
-        const context_type<Relation>& context,
-        double delta_gamma) const
+    [[nodiscard]] double jacobian(const Relation& relation,
+                                  const context_type<Relation>& context,
+                                  double delta_gamma) const
     {
-        return jacobian_.value(
-            relation,
-            residual_,
-            context.trial,
-            context.alpha,
-            delta_gamma,
-            context.flow_direction);
+        return jacobian_.value(relation, residual_, context.trial, context.alpha, delta_gamma,
+                               context.flow_direction);
     }
 
     /// Projection of a Newton iterate onto Δγ ≥ 0: a negative Δγ becomes zero.
@@ -159,4 +144,4 @@ struct ConsistencyProblem {
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

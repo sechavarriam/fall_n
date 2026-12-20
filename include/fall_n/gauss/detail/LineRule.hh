@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -32,19 +35,19 @@ namespace fall_n::gauss::detail {
 /// \tparam n             number of points, at least 1 (checked at compile time). The provider's
 ///                       tables check the upper end of its range at compile time.
 template <typename RuleProvider, std::size_t n>
-class LineRule
-{
+class LineRule {
     static_assert(n > 0, "A Gauss-Lobatto or Gauss-Radau rule needs at least one point");
 
-    using LocalCoordView = std::span<const double>;   ///< View of the coordinate of one point.
-    using NaturalArray   = std::array<double, 1>;     ///< Stored coordinate of one point.
-    using PointArray     = std::array<NaturalArray, n>; ///< Stored coordinates of all points.
+    using LocalCoordView = std::span<const double>; ///< View of the coordinate of one point.
+    using NaturalArray = std::array<double, 1>;     ///< Stored coordinate of one point.
+    using PointArray = std::array<NaturalArray, n>; ///< Stored coordinates of all points.
 
-    static constexpr auto nodes_   = RuleProvider::template points<n>();  ///< Nodes ξ_i.
+    static constexpr auto nodes_ = RuleProvider::template points<n>();    ///< Nodes ξ_i.
     static constexpr auto weights_ = RuleProvider::template weights<n>(); ///< Weights w_i.
 
     /// Copies each node of nodes_ into a one-coordinate point.
-    static consteval PointArray make_points() noexcept {
+    static consteval PointArray make_points() noexcept
+    {
         PointArray points{};
         for (std::size_t i = 0; i < n; ++i) {
             points[i][0] = nodes_[i];
@@ -63,7 +66,8 @@ public:
     /// \param i  point index, in the order of the provider's table
     /// \pre   i < n (assumed, not checked)
     /// \return a view into static storage, valid for the whole program
-    static constexpr auto xi(std::size_t i) noexcept {
+    static constexpr auto xi(std::size_t i) noexcept
+    {
         const auto& point = points_[i];
         return LocalCoordView{point.data(), point.size()};
     }
@@ -72,9 +76,7 @@ public:
     ///
     /// \param i  point index
     /// \pre   i < n (assumed, not checked)
-    static constexpr auto weight(std::size_t i) noexcept {
-        return weights_[i];
-    }
+    static constexpr auto weight(std::size_t i) noexcept { return weights_[i]; }
 
     /// Applies the rule to f and returns Σ_i w_i f(ξ_i), without any element Jacobian.
     ///
@@ -88,7 +90,8 @@ public:
     ///           fails a static_assert
     /// \pre   f does not throw (assumed). The operator is noexcept.
     /// \return the weighted sum over the n points
-    constexpr decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept {
+    constexpr decltype(auto) operator()(std::invocable<LocalCoordView> auto&& f) const noexcept
+    {
         using ReturnType = std::invoke_result_t<decltype(f), LocalCoordView>;
 
         static_assert(!std::is_void_v<ReturnType>,
@@ -115,4 +118,4 @@ public:
     constexpr ~LineRule() noexcept = default;
 };
 
-}  // namespace fall_n::gauss::detail
+} // namespace fall_n::gauss::detail

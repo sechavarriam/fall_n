@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -28,7 +31,8 @@ namespace fall_n::math {
 /// \param F     deformation gradient [-]
 /// \return      C [-], symmetric, and positive definite when det F ≠ 0
 template <std::size_t dim>
-SymmetricTensor2<dim> right_cauchy_green(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> right_cauchy_green(const Tensor2<dim>& F)
+{
     auto FtF = (F.matrix().transpose() * F.matrix()).eval();
     return SymmetricTensor2<dim>{Tensor2<dim>{FtF}};
 }
@@ -39,7 +43,8 @@ SymmetricTensor2<dim> right_cauchy_green(const Tensor2<dim>& F) {
 /// \param F     deformation gradient [-]
 /// \return      b [-], symmetric, and positive definite when det F ≠ 0
 template <std::size_t dim>
-SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F)
+{
     auto FFt = (F.matrix() * F.matrix().transpose()).eval();
     return SymmetricTensor2<dim>{Tensor2<dim>{FFt}};
 }
@@ -64,8 +69,9 @@ SymmetricTensor2<dim> left_cauchy_green(const Tensor2<dim>& F) {
 ///              det R = −1, and a singular F gives non-finite U⁻¹ and R.
 /// \post        R ∈ SO(dim) up to round-off when det F > 0, and U, V are positive definite
 template <std::size_t dim>
-    requires (dim == 2 || dim == 3)
-auto polar_decompose(const Tensor2<dim>& F) {
+    requires(dim == 2 || dim == 3)
+auto polar_decompose(const Tensor2<dim>& F)
+{
     using SquareMatrix = Eigen::Matrix<double, dim, dim>;
     using ColumnVector = Eigen::Matrix<double, dim, 1>;
 
@@ -74,8 +80,8 @@ auto polar_decompose(const Tensor2<dim>& F) {
 
     // Spectral decomposition of C.
     Eigen::SelfAdjointEigenSolver<SquareMatrix> solver(C_mat);
-    auto evals = solver.eigenvalues();   // λᵢ² in ascending order
-    auto evecs = solver.eigenvectors();  // columns = Nᵢ
+    auto evals = solver.eigenvalues();  // λᵢ² in ascending order
+    auto evecs = solver.eigenvectors(); // columns = Nᵢ
 
     // U = C^{1/2} = Σ sqrt(λᵢ²) Nᵢ⊗Nᵢ ;  U⁻¹ = Σ (1/λᵢ) Nᵢ⊗Nᵢ
     SquareMatrix U_mat = SquareMatrix::Zero();
@@ -87,20 +93,17 @@ auto polar_decompose(const Tensor2<dim>& F) {
         U_inv += (1.0 / lam) * ni * ni.transpose();
     }
 
-    SquareMatrix R_mat = F.matrix() * U_inv;              // R = F · U⁻¹
-    SquareMatrix V_mat = F.matrix() * R_mat.transpose();  // V = F · Rᵀ = R · U · Rᵀ
+    SquareMatrix R_mat = F.matrix() * U_inv;             // R = F · U⁻¹
+    SquareMatrix V_mat = F.matrix() * R_mat.transpose(); // V = F · Rᵀ = R · U · Rᵀ
 
     struct Result {
-        Tensor2<dim>          R;  ///< rotation R = F U⁻¹ [-]
-        SymmetricTensor2<dim> U;  ///< right stretch tensor U = C^{1/2} [-]
-        SymmetricTensor2<dim> V;  ///< left stretch tensor V = R U Rᵀ [-]
+        Tensor2<dim> R;          ///< rotation R = F U⁻¹ [-]
+        SymmetricTensor2<dim> U; ///< right stretch tensor U = C^{1/2} [-]
+        SymmetricTensor2<dim> V; ///< left stretch tensor V = R U Rᵀ [-]
     };
 
-    return Result{
-        Tensor2<dim>{R_mat},
-        SymmetricTensor2<dim>{Tensor2<dim>{U_mat}},
-        SymmetricTensor2<dim>{Tensor2<dim>{V_mat}}
-    };
+    return Result{Tensor2<dim>{R_mat}, SymmetricTensor2<dim>{Tensor2<dim>{U_mat}},
+                  SymmetricTensor2<dim>{Tensor2<dim>{V_mat}}};
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -118,7 +121,8 @@ auto polar_decompose(const Tensor2<dim>& F) {
 /// \param F     deformation gradient [-]
 /// \return      E [-], tensor shear (no factor 2)
 template <std::size_t dim>
-SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F)
+{
     auto C = right_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     return (C - I) * 0.5;
@@ -134,7 +138,8 @@ SymmetricTensor2<dim> green_lagrange(const Tensor2<dim>& F) {
 /// \return      E_H [-], tensor shear (no factor 2)
 /// \pre         det F ≠ 0, so that C is positive definite (assumed, not checked)
 template <std::size_t dim>
-SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> hencky(const Tensor2<dim>& F)
+{
     auto C = right_cauchy_green(F);
     return C.log() * 0.5;
 }
@@ -148,8 +153,9 @@ SymmetricTensor2<dim> hencky(const Tensor2<dim>& F) {
 /// \return      E_B [-], tensor shear (no factor 2)
 /// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
-    requires (dim >= 2)
-SymmetricTensor2<dim> biot(const Tensor2<dim>& F) {
+    requires(dim >= 2)
+SymmetricTensor2<dim> biot(const Tensor2<dim>& F)
+{
     auto C = right_cauchy_green(F);
     auto U = C.sqrt();
     auto I = SymmetricTensor2<dim>::identity();
@@ -174,9 +180,10 @@ SymmetricTensor2<dim> biot(const Tensor2<dim>& F) {
 /// \return      E⁽ᵐ⁾ [-], tensor shear (no factor 2)
 /// \pre         det F ≠ 0, so that C is positive definite (assumed, not checked)
 template <std::size_t dim>
-SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
+SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m)
+{
     constexpr double eps = 1e-10;
-    
+
     if (std::abs(m) < eps) {
         // Limit: m → 0  ⇒  E^(0) = ½ ln(C)
         return hencky(F);
@@ -184,10 +191,10 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
 
     auto C = right_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
-    
+
     // U^{2m} = C^m  (since U² = C, so U^{2m} = (U²)^m = C^m)
     auto C_m = C.pow(m);
-    
+
     return (C_m - I) * (1.0 / (2.0 * m));
 }
 
@@ -205,7 +212,8 @@ SymmetricTensor2<dim> seth_hill(const Tensor2<dim>& F, double m) {
 /// \return      e [-], tensor shear (no factor 2)
 /// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
-SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> almansi(const Tensor2<dim>& F)
+{
     auto b = left_cauchy_green(F);
     auto I = SymmetricTensor2<dim>::identity();
     return (I - b.inverse()) * 0.5;
@@ -221,7 +229,8 @@ SymmetricTensor2<dim> almansi(const Tensor2<dim>& F) {
 /// \return      e_H [-], tensor shear (no factor 2)
 /// \pre         det F ≠ 0, so that b is positive definite (assumed, not checked)
 template <std::size_t dim>
-SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F)
+{
     auto b = left_cauchy_green(F);
     return b.log() * 0.5;
 }
@@ -240,9 +249,10 @@ SymmetricTensor2<dim> eulerian_hencky(const Tensor2<dim>& F) {
 /// \param F     deformation gradient F = I + ∇u [-]
 /// \return      ε [-], tensor shear (no factor 2)
 template <std::size_t dim>
-SymmetricTensor2<dim> infinitesimal(const Tensor2<dim>& F) {
+SymmetricTensor2<dim> infinitesimal(const Tensor2<dim>& F)
+{
     auto I = Tensor2<dim>::identity();
-    auto grad_u = F - I;  // ∇u = F - I
+    auto grad_u = F - I; // ∇u = F - I
     return SymmetricTensor2<dim>{grad_u.symmetric_part()};
 }
 
@@ -254,7 +264,8 @@ SymmetricTensor2<dim> infinitesimal(const Tensor2<dim>& F) {
 /// \param F     deformation gradient F = I + ∇u [-]
 /// \return      ω [-], skew-symmetric
 template <std::size_t dim>
-Tensor2<dim> infinitesimal_rotation(const Tensor2<dim>& F) {
+Tensor2<dim> infinitesimal_rotation(const Tensor2<dim>& F)
+{
     auto I = Tensor2<dim>::identity();
     auto grad_u = F - I;
     return grad_u.skew_part();
@@ -272,8 +283,8 @@ Tensor2<dim> infinitesimal_rotation(const Tensor2<dim>& F) {
 /// \return      L [1/T]
 /// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
-Tensor2<dim> velocity_gradient(const Tensor2<dim>& F_dot,
-                                const Tensor2<dim>& F) {
+Tensor2<dim> velocity_gradient(const Tensor2<dim>& F_dot, const Tensor2<dim>& F)
+{
     return Tensor2<dim>{(F_dot.matrix() * F.matrix().inverse()).eval()};
 }
 
@@ -283,7 +294,8 @@ Tensor2<dim> velocity_gradient(const Tensor2<dim>& F_dot,
 /// \param L     spatial velocity gradient [1/T]
 /// \return      d [1/T], tensor shear (no factor 2)
 template <std::size_t dim>
-SymmetricTensor2<dim> rate_of_deformation(const Tensor2<dim>& L) {
+SymmetricTensor2<dim> rate_of_deformation(const Tensor2<dim>& L)
+{
     return SymmetricTensor2<dim>{L.symmetric_part()};
 }
 
@@ -293,8 +305,9 @@ SymmetricTensor2<dim> rate_of_deformation(const Tensor2<dim>& L) {
 /// \param L     spatial velocity gradient [1/T]
 /// \return      w [1/T], skew-symmetric
 template <std::size_t dim>
-Tensor2<dim> spin_tensor(const Tensor2<dim>& L) {
+Tensor2<dim> spin_tensor(const Tensor2<dim>& L)
+{
     return L.skew_part();
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

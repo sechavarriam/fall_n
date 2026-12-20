@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -69,8 +72,7 @@ class VtkWriter {
     /// Which crack-plane files are written.
     io::vtk::CrackFilter crack_filter_mode_{io::vtk::CrackFilter::both};
     /// Quadrature-point arrays that ModelExporter writes.
-    io::vtk::FieldSet gauss_field_profile_{
-        io::vtk::FieldSet::full};
+    io::vtk::FieldSet gauss_field_profile_{io::vtk::FieldSet::full};
     /// Configuration in which mesh and quadrature points are placed.
     io::vtk::Placement placement_frame_{io::vtk::Placement::reference};
     /// Whether the continuum volume fields are written.
@@ -83,8 +85,7 @@ class VtkWriter {
     /// Whether volume fields are written: enabled and the output level is not minimal.
     [[nodiscard]] bool emits_volume_fields_() const noexcept
     {
-        return emit_volume_fields_ &&
-               profile_ != io::vtk::OutputLevel::minimal;
+        return emit_volume_fields_ && profile_ != io::vtk::OutputLevel::minimal;
     }
 
     /// Bond-slip state per Cartesian component: of the tie of one bar node, or of a bar segment
@@ -105,10 +106,7 @@ class VtkWriter {
     /// \param step_count  step number n, zero-padded to six digits [-]
     [[nodiscard]] std::string snapshot_prefix_(int step_count) const
     {
-        return std::format("{}/nlsub_{}_step_{:06d}",
-                           output_dir_,
-                           site_id_,
-                           step_count);
+        return std::format("{}/nlsub_{}_step_{:06d}", output_dir_, site_id_, step_count);
     }
 
     /// Writes one quadrilateral per crack of the records, centered at the record position.
@@ -133,13 +131,12 @@ class VtkWriter {
     /// \param min_crack_opening  visibility threshold, unit of the openings
     /// \param visible_only       true to skip the cracks that are not visible
     void write_cracks_(const std::string& filename,
-                                 const LocalDomain& sub,
-                                 const std::vector<mat::CrackRecord>& cracks,
-                                 double min_crack_opening,
-                                 bool visible_only) const
+                       const LocalDomain& sub,
+                       const std::vector<mat::CrackRecord>& cracks,
+                       double min_crack_opening,
+                       bool visible_only) const
     {
-        const double half = 0.4 * std::min({sub.grid.dx, sub.grid.dy, sub.grid.dz})
-                          / 2.0;
+        const double half = 0.4 * std::min({sub.grid.dx, sub.grid.dy, sub.grid.dz}) / 2.0;
 
         vtkNew<vtkPoints> pts;
         vtkNew<vtkUnstructuredGrid> grid;
@@ -198,20 +195,13 @@ class VtkWriter {
         disp_arr->SetNumberOfComponents(3);
 
         for (const auto& cr : cracks) {
-            auto add_quad = [&](const Eigen::Vector3d& n_vec,
-                                double opening,
-                                double opening_max,
-                                bool closed,
-                                int plane_id,
-                                int sequence_id,
-                                int activation_step,
-                                double activation_time,
-                                int source_id) {
+            auto add_quad = [&](const Eigen::Vector3d& n_vec, double opening, double opening_max,
+                                bool closed, int plane_id, int sequence_id, int activation_step,
+                                double activation_time, int source_id) {
                 if (n_vec.squaredNorm() < 1.0e-20) {
                     return;
                 }
-                const double visible_opening =
-                    std::max(std::abs(opening), std::abs(opening_max));
+                const double visible_opening = std::max(std::abs(opening), std::abs(opening_max));
                 const bool visible = visible_opening > min_crack_opening;
                 if (visible_only && !visible) {
                     return;
@@ -235,10 +225,8 @@ class VtkWriter {
 
                 vtkIdType ids[4];
                 for (int k = 0; k < 4; ++k) {
-                    ids[k] = pts->InsertNextPoint(
-                        corners[k][0], corners[k][1], corners[k][2]);
-                    disp_arr->InsertNextTuple3(cr.displacement[0],
-                                               cr.displacement[1],
+                    ids[k] = pts->InsertNextPoint(corners[k][0], corners[k][1], corners[k][2]);
+                    disp_arr->InsertNextTuple3(cr.displacement[0], cr.displacement[1],
                                                cr.displacement[2]);
                 }
 
@@ -248,54 +236,31 @@ class VtkWriter {
                 visible_arr->InsertNextValue(visible ? 1.0 : 0.0);
                 normal_arr->InsertNextTuple3(n_vec[0], n_vec[1], n_vec[2]);
                 const Eigen::Vector3d opening_vec = opening * n_vec;
-                opening_vec_arr->InsertNextTuple3(
-                    opening_vec[0], opening_vec[1], opening_vec[2]);
-                io::vtk::push_code(state_arr.GetPointer(),
-                                       closed ? io::vtk::CrackState::closed
-                                              : io::vtk::CrackState::open);
+                opening_vec_arr->InsertNextTuple3(opening_vec[0], opening_vec[1], opening_vec[2]);
+                io::vtk::push_code(state_arr.GetPointer(), closed ? io::vtk::CrackState::closed
+                                                                  : io::vtk::CrackState::open);
                 plane_id_arr->InsertNextValue(static_cast<double>(plane_id));
-                sequence_id_arr->InsertNextValue(
-                    static_cast<double>(sequence_id));
-                step_arr->InsertNextValue(
-                    static_cast<double>(activation_step));
+                sequence_id_arr->InsertNextValue(static_cast<double>(sequence_id));
+                step_arr->InsertNextValue(static_cast<double>(activation_step));
                 time_arr->InsertNextValue(activation_time);
                 source_arr->InsertNextValue(source_id);
                 site_arr->InsertNextValue(static_cast<double>(site_id_));
-                parent_arr->InsertNextValue(
-                    static_cast<double>(parent_element_id_));
+                parent_arr->InsertNextValue(static_cast<double>(parent_element_id_));
             };
 
             if (cr.num_cracks >= 1) {
-                add_quad(cr.normal_1,
-                         cr.opening_1,
-                         cr.opening_max_1,
-                         cr.closed_1,
-                         cr.plane > 0 ? cr.plane : 1,
-                         cr.sequence > 0 ? cr.sequence : 1,
-                         cr.activation_step,
-                         cr.activation_time,
-                         cr.source);
+                add_quad(cr.normal_1, cr.opening_1, cr.opening_max_1, cr.closed_1,
+                         cr.plane > 0 ? cr.plane : 1, cr.sequence > 0 ? cr.sequence : 1,
+                         cr.activation_step, cr.activation_time, cr.source);
             }
             if (cr.num_cracks >= 2) {
-                add_quad(cr.normal_2,
-                         cr.opening_2,
-                         cr.opening_max_2,
-                         cr.closed_2,
-                         2,
-                         cr.sequence > 0 ? cr.sequence : 2,
-                         cr.activation_step,
-                         cr.activation_time,
+                add_quad(cr.normal_2, cr.opening_2, cr.opening_max_2, cr.closed_2, 2,
+                         cr.sequence > 0 ? cr.sequence : 2, cr.activation_step, cr.activation_time,
                          cr.source);
             }
             if (cr.num_cracks >= 3) {
-                add_quad(cr.normal_3,
-                         cr.opening_3,
-                         cr.opening_max_3,
-                         cr.closed_3,
-                         3,
-                         cr.sequence > 0 ? cr.sequence : 3,
-                         cr.activation_step,
-                         cr.activation_time,
+                add_quad(cr.normal_3, cr.opening_3, cr.opening_max_3, cr.closed_3, 3,
+                         cr.sequence > 0 ? cr.sequence : 3, cr.activation_step, cr.activation_time,
                          cr.source);
             }
         }
@@ -316,14 +281,11 @@ class VtkWriter {
         grid->GetCellData()->AddArray(parent_arr);
         grid->GetPointData()->AddArray(disp_arr);
         grid->GetPointData()->SetActiveVectors("displacement");
-        io::vtk::add_legend<io::vtk::CrackState>(
-            grid->GetFieldData(), "crack_state");
+        io::vtk::add_legend<io::vtk::CrackState>(grid->GetFieldData(), "crack_state");
         // crack_source stores the ordinal of xfem::PlaneSource; records of
         // smeared local models keep the first one, unspecified.
-        io::vtk::add_legend<xfem::PlaneSource>(
-            grid->GetFieldData(), "crack_source");
-        io::vtk::add_schema(grid->GetFieldData(),
-                                io::vtk::local_schema_id);
+        io::vtk::add_legend<xfem::PlaneSource>(grid->GetFieldData(), "crack_source");
+        io::vtk::add_schema(grid->GetFieldData(), io::vtk::local_schema_id);
         io::vtk::write_grid(grid, filename);
     }
 
@@ -401,24 +363,17 @@ class VtkWriter {
 
         const int nz = sub.grid.num_cells_z;
         std::size_t bar_idx = 0;
-        for (std::size_t i = sub.rebar_range.first;
-             i < sub.rebar_range.end;
-             ++i, ++bar_idx)
-        {
+        for (std::size_t i = sub.rebar_range.first; i < sub.rebar_range.end; ++i, ++bar_idx) {
             auto& geom = domain.cells()[i];
             const std::size_t nn = geom.num_nodes();
-            const double area =
-                sub.rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
+            const double area = sub.rebar_areas[bar_idx / static_cast<std::size_t>(nz)];
 
             std::vector<vtkIdType> local_perm(nn);
-            const std::size_t vtk_nn =
-                io::vtk::node_ordering_into(1, nn, local_perm.data());
+            const std::size_t vtk_nn = io::vtk::node_ordering_into(1, nn, local_perm.data());
             std::vector<vtkIdType> ids(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
-                auto& nd = domain.node(
-                    geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
-                ids[vtk_k] = pts->InsertNextPoint(
-                    nd.coord(0), nd.coord(1), nd.coord(2));
+                auto& nd = domain.node(geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
+                ids[vtk_k] = pts->InsertNextPoint(nd.coord(0), nd.coord(1), nd.coord(2));
 
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < 3; ++d) {
@@ -427,10 +382,8 @@ class VtkWriter {
                 disp_arr->InsertNextTuple3(disp[0], disp[1], disp[2]);
             }
 
-            grid->InsertNextCell(
-                io::vtk::cell_type(1, vtk_nn),
-                static_cast<vtkIdType>(vtk_nn),
-                ids.data());
+            grid->InsertNextCell(io::vtk::cell_type(1, vtk_nn), static_cast<vtkIdType>(vtk_nn),
+                                 ids.data());
             area_arr->InsertNextValue(area);
 
             auto& elem = model.elements()[i];
@@ -442,8 +395,7 @@ class VtkWriter {
             stress_arr->InsertNextValue(axial_sigma);
 
             double diam = 0.0;
-            const std::size_t bar_b =
-                bar_idx / static_cast<std::size_t>(nz);
+            const std::size_t bar_b = bar_idx / static_cast<std::size_t>(nz);
             if (bar_b < sub.rebar_diameters.size()) {
                 diam = sub.rebar_diameters[bar_b];
             }
@@ -459,8 +411,7 @@ class VtkWriter {
             // so it divides by a fixed 420, the nominal yield stress in MPa of Grade 420 bars.
             // The ratio is a yield ratio only for f_y = 420 MPa with stresses in MPa.
             constexpr double fy = 420.0;
-            stress_ratio_arr->InsertNextValue(
-                std::abs(axial_sigma) / std::max(1.0, fy));
+            stress_ratio_arr->InsertNextValue(std::abs(axial_sigma) / std::max(1.0, fy));
             bar_id_arr->InsertNextValue(
                 static_cast<double>(bar_idx / static_cast<std::size_t>(nz)));
         }
@@ -481,8 +432,7 @@ class VtkWriter {
             grid->GetCellData()->AddArray(stress_ratio_arr);
             grid->GetCellData()->AddArray(bar_id_arr);
         }
-        io::vtk::add_schema(grid->GetFieldData(),
-                                io::vtk::local_schema_id);
+        io::vtk::add_schema(grid->GetFieldData(), io::vtk::local_schema_id);
         io::vtk::write_grid(grid, filename);
     }
 
@@ -516,14 +466,12 @@ class VtkWriter {
     /// \pre as write_rebar_vtu_
     template <typename ModelType>
     void write_tubes_(const std::string& filename,
-                                ModelType& model,
-                                Vec displacement,
-                                const LocalDomain& sub,
-                                const std::vector<rc::Tie>*
-                                    penalty_couplings = nullptr,
-                                double penalty_alpha = 0.0,
-                                const rc::BondSlip& penalty_law =
-                                    rc::BondSlip{}) const
+                      ModelType& model,
+                      Vec displacement,
+                      const LocalDomain& sub,
+                      const std::vector<rc::Tie>* penalty_couplings = nullptr,
+                      double penalty_alpha = 0.0,
+                      const rc::BondSlip& penalty_law = rc::BondSlip{}) const
     {
         if (!sub.has_rebar()) {
             return;
@@ -546,14 +494,12 @@ class VtkWriter {
         std::map<PetscInt, BondSample> bond_samples;
         if (penalty_couplings && local_section) {
             for (const auto& pc : *penalty_couplings) {
-                const auto gap =
-                    rc::penalty_coupling_gap(pc, local_section, u_arr);
+                const auto gap = rc::penalty_coupling_gap(pc, local_section, u_arr);
                 BondSample sample;
                 sample.valid = true;
                 for (int d = 0; d < 3; ++d) {
-                    const auto response = penalty_law.evaluate(
-                        gap[static_cast<std::size_t>(d)],
-                        penalty_alpha);
+                    const auto response =
+                        penalty_law.evaluate(gap[static_cast<std::size_t>(d)], penalty_alpha);
                     sample.slip[d] = gap[static_cast<std::size_t>(d)];
                     sample.force[d] = response.force;
                     sample.tangent[d] = response.tangent;
@@ -563,8 +509,7 @@ class VtkWriter {
         }
 
         // Bond sample of the node at a DMPlex point; invalid when no tie has that bar node.
-        const auto node_bond_slip_sample =
-            [&](PetscInt sieve_point) -> BondSample {
+        const auto node_bond_slip_sample = [&](PetscInt sieve_point) -> BondSample {
             const auto it = bond_samples.find(sieve_point);
             if (it == bond_samples.end()) {
                 return {};
@@ -573,9 +518,7 @@ class VtkWriter {
         };
 
         // Mean of the valid samples of the two end nodes of a segment.
-        const auto segment_bond_slip =
-            [](const BondSample& a,
-               const BondSample& b) -> BondSample {
+        const auto segment_bond_slip = [](const BondSample& a, const BondSample& b) -> BondSample {
             BondSample segment;
             double weight = 0.0;
             if (a.valid) {
@@ -668,13 +611,11 @@ class VtkWriter {
         tangent_rel_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> slip_scale_arr;
-        slip_scale_arr->SetName(
-            "bond_effective_slip_reference");
+        slip_scale_arr->SetName("bond_effective_slip_reference");
         slip_scale_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> residual_arr;
-        residual_arr->SetName(
-            "bond_residual_stiffness_ratio");
+        residual_arr->SetName("bond_residual_stiffness_ratio");
         residual_arr->SetNumberOfComponents(1);
 
         vtkNew<vtkDoubleArray> weight_arr;
@@ -690,18 +631,10 @@ class VtkWriter {
         slip_valid_arr->SetNumberOfComponents(1);
 
         // Appends the ten faces of the tube of one segment and their cell data.
-        auto insert_tube_segment =
-            [&](const Eigen::Vector3d& p0,
-                const Eigen::Vector3d& p1,
-                const Eigen::Vector3d& u0,
-                const Eigen::Vector3d& u1,
-                double radius,
-                double axial_sigma,
-                double axial_eps,
-                double area,
-                double bar_id,
-                const BondSample& bond_slip)
-        {
+        auto insert_tube_segment = [&](const Eigen::Vector3d& p0, const Eigen::Vector3d& p1,
+                                       const Eigen::Vector3d& u0, const Eigen::Vector3d& u1,
+                                       double radius, double axial_sigma, double axial_eps,
+                                       double area, double bar_id, const BondSample& bond_slip) {
             const Eigen::Vector3d axis = p1 - p0;
             const double length = axis.norm();
             if (length <= 1.0e-14 || radius <= 0.0) {
@@ -710,50 +643,38 @@ class VtkWriter {
             const Eigen::Vector3d e = axis / length;
             const double axial_slip = bond_slip.slip.dot(e);
             const double slip_norm = bond_slip.slip.norm();
-            const double transverse_slip = std::sqrt(std::max(
-                0.0, slip_norm * slip_norm - axial_slip * axial_slip));
+            const double transverse_slip =
+                std::sqrt(std::max(0.0, slip_norm * slip_norm - axial_slip * axial_slip));
             const double axial_force = bond_slip.force.dot(e);
             const double force_norm = bond_slip.force.norm();
-            const double transverse_force = std::sqrt(std::max(
-                0.0, force_norm * force_norm - axial_force * axial_force));
-            const double axial_tangent =
-                e.x() * e.x() * bond_slip.tangent.x() +
-                e.y() * e.y() * bond_slip.tangent.y() +
-                e.z() * e.z() * bond_slip.tangent.z();
+            const double transverse_force =
+                std::sqrt(std::max(0.0, force_norm * force_norm - axial_force * axial_force));
+            const double axial_tangent = e.x() * e.x() * bond_slip.tangent.x() +
+                                         e.y() * e.y() * bond_slip.tangent.y() +
+                                         e.z() * e.z() * bond_slip.tangent.z();
             const double slip_ratio =
-                penalty_law.slip_scale > 0.0
-                    ? slip_norm / penalty_law.slip_scale
-                    : 0.0;
-            const auto effective_bond =
-                penalty_law.scales(axial_slip);
-            const double tangent_ratio =
-                penalty_alpha > 0.0 ? axial_tangent / penalty_alpha : 0.0;
+                penalty_law.slip_scale > 0.0 ? slip_norm / penalty_law.slip_scale : 0.0;
+            const auto effective_bond = penalty_law.scales(axial_slip);
+            const double tangent_ratio = penalty_alpha > 0.0 ? axial_tangent / penalty_alpha : 0.0;
             Eigen::Vector3d a = std::abs(e.dot(Eigen::Vector3d::UnitX())) < 0.9
-                ? Eigen::Vector3d::UnitX()
-                : Eigen::Vector3d::UnitY();
+                                    ? Eigen::Vector3d::UnitX()
+                                    : Eigen::Vector3d::UnitY();
             Eigen::Vector3d n1 = e.cross(a).normalized();
             Eigen::Vector3d n2 = e.cross(n1).normalized();
 
             constexpr int sides = 10;
             constexpr double two_pi = 6.283185307179586476925286766559;
             for (int s = 0; s < sides; ++s) {
-                const double th0 = two_pi * static_cast<double>(s) /
-                                   static_cast<double>(sides);
-                const double th1 = two_pi * static_cast<double>(s + 1) /
-                                   static_cast<double>(sides);
-                const Eigen::Vector3d r0 =
-                    radius * (std::cos(th0) * n1 + std::sin(th0) * n2);
-                const Eigen::Vector3d r1 =
-                    radius * (std::cos(th1) * n1 + std::sin(th1) * n2);
-                const Eigen::Vector3d corners[4] = {
-                    p0 + r0, p1 + r0, p1 + r1, p0 + r1};
+                const double th0 = two_pi * static_cast<double>(s) / static_cast<double>(sides);
+                const double th1 = two_pi * static_cast<double>(s + 1) / static_cast<double>(sides);
+                const Eigen::Vector3d r0 = radius * (std::cos(th0) * n1 + std::sin(th0) * n2);
+                const Eigen::Vector3d r1 = radius * (std::cos(th1) * n1 + std::sin(th1) * n2);
+                const Eigen::Vector3d corners[4] = {p0 + r0, p1 + r0, p1 + r1, p0 + r1};
                 const Eigen::Vector3d disps[4] = {u0, u1, u1, u0};
                 vtkIdType ids[4];
                 for (int k = 0; k < 4; ++k) {
-                    ids[k] = pts->InsertNextPoint(
-                        corners[k][0], corners[k][1], corners[k][2]);
-                    disp_arr->InsertNextTuple3(
-                        disps[k][0], disps[k][1], disps[k][2]);
+                    ids[k] = pts->InsertNextPoint(corners[k][0], corners[k][1], corners[k][2]);
+                    disp_arr->InsertNextTuple3(disps[k][0], disps[k][1], disps[k][2]);
                 }
                 grid->InsertNextCell(VTK_QUAD, 4, ids);
                 stress_arr->InsertNextValue(axial_sigma);
@@ -762,69 +683,51 @@ class VtkWriter {
                 strain_arr->InsertNextValue(axial_eps);
                 // Fixed 420 instead of f_y of the bar law, as in write_rebar_vtu_.
                 constexpr double fy = 420.0;
-                stress_ratio_arr->InsertNextValue(
-                    std::abs(axial_sigma) / std::max(1.0, fy));
+                stress_ratio_arr->InsertNextValue(std::abs(axial_sigma) / std::max(1.0, fy));
                 bar_id_arr->InsertNextValue(bar_id);
                 bond_slip_arr->InsertNextValue(slip_norm);
                 axial_slip_arr->InsertNextValue(axial_slip);
                 dowel_slip_arr->InsertNextValue(transverse_slip);
-                slip_vector_arr->InsertNextTuple3(
-                    bond_slip.slip.x(),
-                    bond_slip.slip.y(),
-                    bond_slip.slip.z());
+                slip_vector_arr->InsertNextTuple3(bond_slip.slip.x(), bond_slip.slip.y(),
+                                                  bond_slip.slip.z());
                 bond_force_arr->InsertNextValue(force_norm);
                 axial_force_arr->InsertNextValue(axial_force);
                 dowel_force_arr->InsertNextValue(transverse_force);
                 bond_tangent_arr->InsertNextValue(axial_tangent);
                 tangent_rel_arr->InsertNextValue(tangent_ratio);
-                slip_scale_arr->InsertNextValue(
-                    effective_bond.slip_scale);
-                residual_arr->InsertNextValue(
-                    effective_bond.residual_ratio);
-                weight_arr->InsertNextValue(
-                    effective_bond.weight);
+                slip_scale_arr->InsertNextValue(effective_bond.slip_scale);
+                residual_arr->InsertNextValue(effective_bond.residual_ratio);
+                weight_arr->InsertNextValue(effective_bond.weight);
                 slip_ratio_arr->InsertNextValue(slip_ratio);
-                slip_valid_arr->InsertNextValue(
-                    bond_slip.valid ? 1.0 : 0.0);
+                slip_valid_arr->InsertNextValue(bond_slip.valid ? 1.0 : 0.0);
             }
         };
 
         const int nz = sub.grid.num_cells_z;
         std::size_t bar_idx = 0;
-        for (std::size_t i = sub.rebar_range.first;
-             i < sub.rebar_range.end;
-             ++i, ++bar_idx)
-        {
+        for (std::size_t i = sub.rebar_range.first; i < sub.rebar_range.end; ++i, ++bar_idx) {
             auto& geom = domain.cells()[i];
             const std::size_t nn = geom.num_nodes();
-            const std::size_t bar_b =
-                bar_idx / static_cast<std::size_t>(nz);
-            const double area =
-                sub.rebar_areas[bar_b];
+            const std::size_t bar_b = bar_idx / static_cast<std::size_t>(nz);
+            const double area = sub.rebar_areas[bar_b];
             const double radius =
-                (bar_b < sub.rebar_diameters.size())
-                    ? 0.5 * sub.rebar_diameters[bar_b]
-                    : 0.0;
+                (bar_b < sub.rebar_diameters.size()) ? 0.5 * sub.rebar_diameters[bar_b] : 0.0;
 
             std::vector<vtkIdType> local_perm(nn);
-            const std::size_t vtk_nn =
-                io::vtk::node_ordering_into(1, nn, local_perm.data());
+            const std::size_t vtk_nn = io::vtk::node_ordering_into(1, nn, local_perm.data());
             std::vector<Eigen::Vector3d> coords(vtk_nn);
             std::vector<Eigen::Vector3d> disps(vtk_nn);
             std::vector<BondSample> bond_slips(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
-                auto& nd = domain.node(
-                    geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
-                coords[vtk_k] = Eigen::Vector3d{
-                    nd.coord(0), nd.coord(1), nd.coord(2)};
+                auto& nd = domain.node(geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
+                coords[vtk_k] = Eigen::Vector3d{nd.coord(0), nd.coord(1), nd.coord(2)};
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < 3; ++d) {
                     disp[d] = u_arr[nd.dofs()[d]];
                 }
                 disps[vtk_k] = disp;
                 if (nd.plex_id.has_value()) {
-                    bond_slips[vtk_k] =
-                        node_bond_slip_sample(nd.plex_id.value());
+                    bond_slips[vtk_k] = node_bond_slip_sample(nd.plex_id.value());
                 }
             }
 
@@ -842,17 +745,9 @@ class VtkWriter {
             }
 
             for (std::size_t k = 0; k + 1 < coords.size(); ++k) {
-                insert_tube_segment(coords[k],
-                                    coords[k + 1],
-                                    disps[k],
-                                    disps[k + 1],
-                                    radius,
-                                    axial_sigma,
-                                    axial_eps,
-                                    area,
-                                    static_cast<double>(bar_b),
-                                    segment_bond_slip(
-                                        bond_slips[k], bond_slips[k + 1]));
+                insert_tube_segment(coords[k], coords[k + 1], disps[k], disps[k + 1], radius,
+                                    axial_sigma, axial_eps, area, static_cast<double>(bar_b),
+                                    segment_bond_slip(bond_slips[k], bond_slips[k + 1]));
             }
         }
 
@@ -880,16 +775,13 @@ class VtkWriter {
             grid->GetCellData()->AddArray(dowel_force_arr);
             grid->GetCellData()->AddArray(bond_tangent_arr);
             grid->GetCellData()->AddArray(tangent_rel_arr);
-            grid->GetCellData()->AddArray(
-                slip_scale_arr);
-            grid->GetCellData()->AddArray(
-                residual_arr);
+            grid->GetCellData()->AddArray(slip_scale_arr);
+            grid->GetCellData()->AddArray(residual_arr);
             grid->GetCellData()->AddArray(weight_arr);
             grid->GetCellData()->AddArray(slip_ratio_arr);
             grid->GetCellData()->AddArray(slip_valid_arr);
         }
-        io::vtk::add_schema(grid->GetFieldData(),
-                                io::vtk::local_schema_id);
+        io::vtk::add_schema(grid->GetFieldData(), io::vtk::local_schema_id);
         io::vtk::write_grid(grid, filename);
     }
 
@@ -905,23 +797,16 @@ public:
     /// \param site_id            id of the site in names and arrays; the default (the largest
     ///                           std::size_t) selects parent_element_id
     VtkWriter(std::string output_dir,
-                         std::size_t parent_element_id,
-                         std::size_t site_id =
-                             std::numeric_limits<std::size_t>::max())
-        : output_dir_{std::move(output_dir)}
-        , parent_element_id_{parent_element_id}
-        , site_id_{site_id == std::numeric_limits<std::size_t>::max()
-                       ? parent_element_id
-                       : site_id}
+              std::size_t parent_element_id,
+              std::size_t site_id = std::numeric_limits<std::size_t>::max())
+        : output_dir_{std::move(output_dir)},
+          parent_element_id_{parent_element_id},
+          site_id_{site_id == std::numeric_limits<std::size_t>::max() ? parent_element_id : site_id}
     {
-        pvd_mesh_.emplace(output_dir_ + "/nlsub_"
-                          + std::to_string(site_id_) + "_mesh");
-        pvd_gauss_.emplace(output_dir_ + "/nlsub_"
-                           + std::to_string(site_id_) + "_gauss");
-        pvd_cracks_.emplace(output_dir_ + "/nlsub_"
-                            + std::to_string(site_id_) + "_cracks");
-        pvd_rebar_.emplace(output_dir_ + "/nlsub_"
-                           + std::to_string(site_id_) + "_rebar");
+        pvd_mesh_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_mesh");
+        pvd_gauss_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_gauss");
+        pvd_cracks_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_cracks");
+        pvd_rebar_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_rebar");
     }
 
     /// Takes the output level, the crack filter, the quadrature-point arrays, the placement and
@@ -938,35 +823,19 @@ public:
     }
 
     /// Whether volume fields are enabled; the minimal output level suppresses them anyway.
-    [[nodiscard]] bool volume_fields() const noexcept
-    {
-        return emit_volume_fields_;
-    }
+    [[nodiscard]] bool volume_fields() const noexcept { return emit_volume_fields_; }
 
     /// Output level.
-    [[nodiscard]] io::vtk::OutputLevel profile() const noexcept
-    {
-        return profile_;
-    }
+    [[nodiscard]] io::vtk::OutputLevel profile() const noexcept { return profile_; }
 
     /// Crack-plane files written.
-    [[nodiscard]] io::vtk::CrackFilter crack_filter() const noexcept
-    {
-        return crack_filter_mode_;
-    }
+    [[nodiscard]] io::vtk::CrackFilter crack_filter() const noexcept { return crack_filter_mode_; }
 
     /// Quadrature-point arrays of the cloud files.
-    [[nodiscard]] io::vtk::FieldSet
-    point_fields() const noexcept
-    {
-        return gauss_field_profile_;
-    }
+    [[nodiscard]] io::vtk::FieldSet point_fields() const noexcept { return gauss_field_profile_; }
 
     /// Configuration of the mesh and quadrature points.
-    [[nodiscard]] io::vtk::Placement placement() const noexcept
-    {
-        return placement_frame_;
-    }
+    [[nodiscard]] io::vtk::Placement placement() const noexcept { return placement_frame_; }
 
     /// Path of the mesh file of a step, `<prefix>_mesh.vtu`.
     ///
@@ -1044,18 +913,15 @@ public:
                         const std::array<double, 3>& local_ez,
                         const std::vector<mat::CrackRecord>& cracks,
                         double min_crack_opening,
-                        const std::vector<rc::Tie>*
-                            penalty_couplings = nullptr,
+                        const std::vector<rc::Tie>* penalty_couplings = nullptr,
                         double penalty_alpha = 0.0,
-                        const rc::BondSlip& penalty_law =
-                            rc::BondSlip{})
+                        const rc::BondSlip& penalty_law = rc::BondSlip{})
     {
         const auto prefix = snapshot_prefix_(step_count);
 
         io::vtk::ModelExporter exporter{model};
         exporter.set_point_fields(gauss_field_profile_);
-        exporter.set_current_points(
-            placement_frame_ == io::vtk::Placement::current);
+        exporter.set_current_points(placement_frame_ == io::vtk::Placement::current);
         exporter.set_displacement();
         if (emits_volume_fields_()) {
             exporter.compute_material_fields();
@@ -1063,10 +929,7 @@ public:
                 exporter.add_crack_defaults();
             }
         }
-        exporter.set_gauss_metadata(
-            site_id_,
-            parent_element_id_,
-            1.0);
+        exporter.set_gauss_metadata(site_id_, parent_element_id_, 1.0);
         exporter.set_local_axes(local_ex, local_ey, local_ez);
         exporter.write_mesh(prefix + "_mesh.vtu");
         if (emits_volume_fields_()) {
@@ -1084,15 +947,11 @@ public:
                     current_exporter.add_crack_defaults();
                 }
             }
-            current_exporter.set_gauss_metadata(
-                site_id_,
-                parent_element_id_,
-                1.0);
+            current_exporter.set_gauss_metadata(site_id_, parent_element_id_, 1.0);
             current_exporter.set_local_axes(local_ex, local_ey, local_ez);
             current_exporter.write_mesh(prefix + "_current_mesh.vtu");
             if (emits_volume_fields_()) {
-                current_exporter.write_gauss_points(
-                    prefix + "_current_gauss.vtu");
+                current_exporter.write_gauss_points(prefix + "_current_gauss.vtu");
             }
         }
 
@@ -1104,47 +963,30 @@ public:
         }
 
         if (profile_ != io::vtk::OutputLevel::minimal) {
-            const bool write_raw =
-                crack_filter_mode_ == io::vtk::CrackFilter::all ||
-                crack_filter_mode_ == io::vtk::CrackFilter::both;
-            const bool write_visible =
-                crack_filter_mode_ == io::vtk::CrackFilter::visible ||
-                crack_filter_mode_ == io::vtk::CrackFilter::both;
+            const bool write_raw = crack_filter_mode_ == io::vtk::CrackFilter::all ||
+                                   crack_filter_mode_ == io::vtk::CrackFilter::both;
+            const bool write_visible = crack_filter_mode_ == io::vtk::CrackFilter::visible ||
+                                       crack_filter_mode_ == io::vtk::CrackFilter::both;
             if (write_raw) {
-                write_cracks_(prefix + "_cracks.vtu",
-                                        sub,
-                                        cracks,
-                                        min_crack_opening,
-                                        false);
+                write_cracks_(prefix + "_cracks.vtu", sub, cracks, min_crack_opening, false);
             }
             if (write_visible) {
-                write_cracks_(prefix + "_cracks_visible.vtu",
-                                        sub,
-                                        cracks,
-                                        min_crack_opening,
-                                        true);
+                write_cracks_(prefix + "_cracks_visible.vtu", sub, cracks, min_crack_opening, true);
             }
             if (pvd_cracks_) {
                 if (write_raw) {
                     pvd_cracks_->add(time, prefix + "_cracks.vtu");
                 }
                 if (write_visible) {
-                    pvd_cracks_->add(
-                        time, prefix + "_cracks_visible.vtu");
+                    pvd_cracks_->add(time, prefix + "_cracks_visible.vtu");
                 }
             }
         }
 
         if (profile_ != io::vtk::OutputLevel::minimal && sub.has_rebar()) {
             write_rebar_vtu_(prefix + "_rebar.vtu", model, displacement, sub);
-            write_tubes_(
-                prefix + "_rebar_tubes.vtu",
-                model,
-                displacement,
-                sub,
-                penalty_couplings,
-                penalty_alpha,
-                penalty_law);
+            write_tubes_(prefix + "_rebar_tubes.vtu", model, displacement, sub, penalty_couplings,
+                         penalty_alpha, penalty_law);
             if (pvd_rebar_) {
                 pvd_rebar_->add(time, prefix + "_rebar.vtu");
                 pvd_rebar_->add(time, prefix + "_rebar_tubes.vtu");
@@ -1173,4 +1015,4 @@ public:
     }
 };
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail

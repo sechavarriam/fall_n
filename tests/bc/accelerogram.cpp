@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests GroundMotionRecord, the damage criteria, section_snapshots() and the ground-motion boundary condition.
 //
 // The record cases write a synthetic two-column pulse (tests/support/records.hh) in the output
@@ -25,8 +28,7 @@ struct BeamFixture3D {
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
     fall_n::Node<3> n1{1, 0.0, 0.0, 3.0};
 
-    fall_n::mesh::Lagrange<3, 2> element{
-        std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::mesh::Lagrange<3, 2> element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> integrator{};
     fall_n::mesh::Cell<3> geom{element, integrator};
 
@@ -39,8 +41,7 @@ struct ShellFixture3D {
     fall_n::Node<3> n2{2, 1.0, 1.0, 0.0};
     fall_n::Node<3> n3{3, 0.0, 1.0, 0.0};
 
-    fall_n::mesh::Lagrange<3, 2, 2> element{
-        std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}};
+    fall_n::mesh::Lagrange<3, 2, 2> element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}};
     fall_n::gauss::Legendre<2, 2> integrator{};
     fall_n::mesh::Cell<3> geom{element, integrator};
 
@@ -49,13 +50,13 @@ struct ShellFixture3D {
 
 } // namespace
 
-
-TEST_CASE("GroundMotionRecord parses a two-column file") {
+TEST_CASE("GroundMotionRecord parses a two-column file")
+{
     const auto synthetic = fall_n::test::two_column_record(pulse_file());
     auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 1.0);
 
-    INFO("PGA = " << record.pga() << " g at t = " << record.pga_time()
-         << " s (" << record.num_samples() << " points)");
+    INFO("PGA = " << record.pga() << " g at t = " << record.pga_time() << " s ("
+                  << record.num_samples() << " points)");
     CHECK(record.num_samples() == synthetic.a.size());
     CHECK(std::abs(record.dt() - synthetic.dt) < 1e-12);
     CHECK(std::abs(record.duration() - 10.0) < 1e-12);
@@ -63,44 +64,47 @@ TEST_CASE("GroundMotionRecord parses a two-column file") {
     CHECK(std::abs(record.pga_time() - synthetic.pga_time) < 1e-12);
 }
 
-
-TEST_CASE("GroundMotionRecord time function is piecewise linear") {
-    auto record = fall_n::bc::Accelerogram::from_vectors(
-        {0.0, 1.0, 2.0},
-        {0.0, 5.0, -3.0},
-        "test_record");
+TEST_CASE("GroundMotionRecord time function is piecewise linear")
+{
+    auto record =
+        fall_n::bc::Accelerogram::from_vectors({0.0, 1.0, 2.0}, {0.0, 5.0, -3.0}, "test_record");
 
     auto tf = record.as_time_function();
 
-    CHECK(std::abs(tf(0.0))       < 1e-10);
+    CHECK(std::abs(tf(0.0)) < 1e-10);
     CHECK(std::abs(tf(1.0) - 5.0) < 1e-10);
     CHECK(std::abs(tf(2.0) + 3.0) < 1e-10);
     CHECK(std::abs(tf(0.5) - 2.5) < 1e-10);
     // Zero past the end of the record.
-    CHECK(std::abs(tf(3.0))       < 1e-10);
+    CHECK(std::abs(tf(3.0)) < 1e-10);
 }
 
-
-TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2") {
+TEST_CASE("GroundMotionRecord scale factor converts g to m/s^2")
+{
     const auto synthetic = fall_n::test::two_column_record(pulse_file());
     auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
     INFO("PGA (scaled) = " << record.pga() << " m/s^2");
     CHECK(std::abs(record.pga() - 9.81 * synthetic.pga) < 1e-12);
 }
 
-
-TEST_CASE("section_snapshots of a fiber beam carry fibers") {
+TEST_CASE("section_snapshots of a fiber beam carry fibers")
+{
     BeamFixture3D fix;
 
     auto col_section = fall_n::rc::make_section(fall_n::rc::ColumnSpec{
-        .b = 0.30, .h = 0.30, .cover = 0.03, .bar_diameter = 0.016,
+        .b = 0.30,
+        .h = 0.30,
+        .cover = 0.03,
+        .bar_diameter = 0.016,
         .tie_spacing = 0.10,
-        .fpc = 25.0, .nu = 0.2,
+        .fpc = 25.0,
+        .nu = 0.2,
         .steel = {.E = 200000.0, .fy = 420.0, .b = 0.01},
         .tie_fy = 420.0,
     });
 
-    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{
+        &fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
     auto snapshots = se.section_snapshots();
@@ -117,16 +121,22 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers") {
     }
 }
 
-
-TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") {
+TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
+{
     BeamFixture3D fix;
 
-    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
-                                                    .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
-                                                    .ky = 5.0/6.0, .kz = 5.0/6.0}};
+    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0,
+                                                .G = 80000.0,
+                                                .A = 0.01,
+                                                .Iy = 8.33e-6,
+                                                .Iz = 8.33e-6,
+                                                .J = 1.41e-5,
+                                                .ky = 5.0 / 6.0,
+                                                .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{
+        &fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
     auto snapshots = se.section_snapshots();
@@ -137,19 +147,24 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers") 
     }
 }
 
-
-TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
+TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement")
+{
     BeamFixture3D fix;
 
     auto col_section = fall_n::rc::make_section(fall_n::rc::ColumnSpec{
-        .b = 0.30, .h = 0.30, .cover = 0.03, .bar_diameter = 0.016,
+        .b = 0.30,
+        .h = 0.30,
+        .cover = 0.03,
+        .bar_diameter = 0.016,
         .tie_spacing = 0.10,
-        .fpc = 25.0, .nu = 0.2,
+        .fpc = 25.0,
+        .nu = 0.2,
         .steel = {.E = 200000.0, .fy = 420.0, .b = 0.01},
         .tie_fy = 420.0,
     });
 
-    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{&fix.geom, col_section};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{
+        &fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
     const double eps_y = 420.0 / 200000.0;
@@ -164,25 +179,28 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement") {
     CHECK(!fibers.empty());
 }
 
-
-TEST_CASE("CallableDamageCriterion injects a user criterion") {
+TEST_CASE("CallableDamageCriterion injects a user criterion")
+{
     auto custom = fall_n::solve::make_damage_criterion(
         "AlwaysHalf",
         [](const fall_n::elem::StructuralElement& /*elem*/, std::size_t idx, Vec /*u*/) {
-            return fall_n::solve::ElementDemand{
-                .element = idx,
-                .ratio  = 0.5
-            };
+            return fall_n::solve::ElementDemand{.element = idx, .ratio = 0.5};
         });
 
     CHECK(custom.name() == "AlwaysHalf");
 
     BeamFixture3D fix;
-    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0, .G = 80000.0, .A = 0.01,
-                                                    .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
-                                                    .ky = 5.0/6.0, .kz = 5.0/6.0}};
+    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0,
+                                                .G = 80000.0,
+                                                .A = 0.01,
+                                                .Iy = 8.33e-6,
+                                                .Iz = 8.33e-6,
+                                                .J = 1.41e-5,
+                                                .ky = 5.0 / 6.0,
+                                                .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{&fix.geom, material};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{
+        &fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
     auto info = custom.evaluate(se, 42, nullptr);
@@ -195,8 +213,8 @@ TEST_CASE("CallableDamageCriterion injects a user criterion") {
     CHECK(std::abs(info2.ratio - 0.5) < 1e-10);
 }
 
-
-TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
+TEST_CASE("ground motion from file enters a BoundaryConditionSet")
+{
     const auto synthetic = fall_n::test::two_column_record(pulse_file());
     const auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 9.81);
     fall_n::bc::UniformExcitation gm{0, record.as_time_function()};
@@ -215,13 +233,14 @@ TEST_CASE("ground motion from file enters a BoundaryConditionSet") {
     CHECK(bcs.excitations().size() == 1);
 }
 
-
-TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers") {
+TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers")
+{
     ShellFixture3D fix;
 
     fall_n::mat::MindlinShellMaterial slab{{.E = 25000.0, .nu = 0.2, .t = 0.15}};
     auto slab_material = fall_n::Material<fall_n::mat::Shell3D>{slab, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{&fix.geom, slab_material};
+    fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{
+        &fix.geom, slab_material};
 
     fall_n::elem::StructuralElement se{shell};
 

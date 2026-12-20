@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -33,9 +36,9 @@ namespace fall_n::mesh {
 /// [Hughes2000_FEMlinearStaticDynamic]. The comments give the cell type and the
 /// Gauss–Legendre rule that make_box uses for each kind.
 enum class Hex {
-    hex8,   ///< 8-node trilinear Lagrange cell: mesh::Lagrange<3, 2, 2, 2>, 2 × 2 × 2 points
-    hex20,  ///< 20-node quadratic serendipity cell: mesh::Serendipity<3, 3, 2>, 3 × 3 × 3 points
-    hex27   ///< 27-node triquadratic Lagrange cell: mesh::Lagrange<3, 3, 3, 3>, 3 × 3 × 3 points
+    hex8,  ///< 8-node trilinear Lagrange cell: mesh::Lagrange<3, 2, 2, 2>, 2 × 2 × 2 points
+    hex20, ///< 20-node quadratic serendipity cell: mesh::Serendipity<3, 3, 2>, 3 × 3 × 3 points
+    hex27  ///< 27-node triquadratic Lagrange cell: mesh::Lagrange<3, 3, 3, 3>, 3 × 3 × 3 points
 };
 
 /// End of the local z axis of a box toward which bias_axis clusters the corner levels.
@@ -44,9 +47,9 @@ enum class Hex {
 /// and "loaded_end" for z = length. They are what util::to_string writes and
 /// util::from_string reads, and they differ from the enumerator names.
 enum class BiasEnd {
-    z_min,  ///< cluster toward z = 0, the face z_min (label "fixed_end")
-    z_max,  ///< cluster toward z = length, the face z_max (label "loaded_end")
-    both    ///< cluster toward both ends, symmetric about z = length/2 (label "both_ends")
+    z_min, ///< cluster toward z = 0, the face z_min (label "fixed_end")
+    z_max, ///< cluster toward z = length, the face z_max (label "loaded_end")
+    both   ///< cluster toward both ends, symmetric about z = length/2 (label "both_ends")
 };
 
 /// Label table of BiasEnd, found by argument-dependent lookup (see util::Label).
@@ -55,9 +58,7 @@ enum class BiasEnd {
 [[nodiscard]] constexpr std::array<fall_n::util::Label<BiasEnd>, 3> labels(BiasEnd) noexcept
 {
     using enum BiasEnd;
-    return {{{z_min, "fixed_end"},
-             {z_max, "loaded_end"},
-             {both, "both_ends"}}};
+    return {{{z_min, "fixed_end"}, {z_max, "loaded_end"}, {both, "both_ends"}}};
 }
 static_assert(fall_n::util::is_complete(labels(BiasEnd{})));
 
@@ -91,12 +92,11 @@ struct BoxGrid {
     /// actual sizes differ when levels are given or the z axis is graded; x(), y() and z() use
     /// them only as a fallback.
     double dx, dy, dz;
-    double width, height, length;  ///< extents of the box along local x, y and z [L]
-    Hex hex;                 ///< kind of hexahedral cell of the mesh
-    double bias_power{1.0};  ///< exponent p of the grading of the z levels [-]
+    double width, height, length; ///< extents of the box along local x, y and z [L]
+    Hex hex;                      ///< kind of hexahedral cell of the mesh
+    double bias_power{1.0};       ///< exponent p of the grading of the z levels [-]
     /// End of the z axis toward which the z levels cluster.
-    BiasEnd bias_end{
-        BiasEnd::z_min};
+    BiasEnd bias_end{BiasEnd::z_min};
     /// Local x of every grid line [L], num_nodes_x() ascending values; make_box fills it. Empty
     /// makes x() use the uniform formula.
     std::vector<double> x_coordinates{};
@@ -113,7 +113,7 @@ struct BoxGrid {
     int num_nodes_z() const noexcept { return step * num_cells_z + 1; }
     /// Number of grid positions, num_nodes_x() · num_nodes_y() · num_nodes_z() [-]. It equals the
     /// number of nodes make_box creates, the unused hex20 positions included.
-    int num_nodes()    const noexcept { return num_nodes_x() * num_nodes_y() * num_nodes_z(); }
+    int num_nodes() const noexcept { return num_nodes_x() * num_nodes_y() * num_nodes_z(); }
     /// Number of cells, num_cells_x · num_cells_y · num_cells_z [-].
     int num_cells() const noexcept { return num_cells_x * num_cells_y * num_cells_z; }
 
@@ -123,38 +123,33 @@ struct BoxGrid {
     /// −width/2 + ix · dx/step, which also extends the grid past its ends without an error.
     ///
     /// \param ix  grid index along x, 0 … num_nodes_x() − 1 inside the grid
-    double x(int ix) const noexcept {
-        if (!x_coordinates.empty() &&
-            ix >= 0 &&
-            ix < static_cast<int>(x_coordinates.size())) {
+    double x(int ix) const noexcept
+    {
+        if (!x_coordinates.empty() && ix >= 0 && ix < static_cast<int>(x_coordinates.size())) {
             return x_coordinates[static_cast<std::size_t>(ix)];
         }
-        return -0.5 * width +
-               static_cast<double>(ix) * (dx / static_cast<double>(step));
+        return -0.5 * width + static_cast<double>(ix) * (dx / static_cast<double>(step));
     }
 
     /// Local y coordinate of grid line iy [L]: y_coordinates[iy] when that entry exists,
     /// otherwise −height/2 + iy · dy/step.
     ///
     /// \param iy  grid index along y, 0 … num_nodes_y() − 1 inside the grid
-    double y(int iy) const noexcept {
-        if (!y_coordinates.empty() &&
-            iy >= 0 &&
-            iy < static_cast<int>(y_coordinates.size())) {
+    double y(int iy) const noexcept
+    {
+        if (!y_coordinates.empty() && iy >= 0 && iy < static_cast<int>(y_coordinates.size())) {
             return y_coordinates[static_cast<std::size_t>(iy)];
         }
-        return -0.5 * height +
-               static_cast<double>(iy) * (dy / static_cast<double>(step));
+        return -0.5 * height + static_cast<double>(iy) * (dy / static_cast<double>(step));
     }
 
     /// Local z coordinate of grid line iz [L]: z_coordinates[iz] when that entry exists,
     /// otherwise iz · dz/step, measured from the face z_min.
     ///
     /// \param iz  grid index along z, 0 … num_nodes_z() − 1 inside the grid
-    double z(int iz) const noexcept {
-        if (!z_coordinates.empty() &&
-            iz >= 0 &&
-            iz < static_cast<int>(z_coordinates.size())) {
+    double z(int iz) const noexcept
+    {
+        if (!z_coordinates.empty() && iz >= 0 && iz < static_cast<int>(z_coordinates.size())) {
             return z_coordinates[static_cast<std::size_t>(iz)];
         }
         return static_cast<double>(iz) * (dz / static_cast<double>(step));
@@ -167,9 +162,9 @@ struct BoxGrid {
     ///
     /// \param ix, iy, iz  grid indices; 0 ≤ ix ≤ step · num_cells_x, and likewise for iy and iz
     ///                    (not checked)
-    PetscInt node_id(int ix, int iy, int iz) const noexcept {
-        return static_cast<PetscInt>(
-            iz * num_nodes_x() * num_nodes_y() + iy * num_nodes_x() + ix);
+    PetscInt node_id(int ix, int iy, int iz) const noexcept
+    {
+        return static_cast<PetscInt>(iz * num_nodes_x() * num_nodes_y() + iy * num_nodes_x() + ix);
     }
 
     /// Tells whether some cell of the mesh uses the node at grid position (ix, iy, iz).
@@ -178,9 +173,7 @@ struct BoxGrid {
     /// most one of its indices is odd: all even is a cell corner and one odd an edge midpoint,
     /// while two odd is a face centre and three odd a body centre, which hex20 cells lack.
     /// Only the parity is tested; indices outside the grid are not rejected.
-    [[nodiscard]] bool is_active(int ix,
-                                             int iy,
-                                             int iz) const noexcept
+    [[nodiscard]] bool is_active(int ix, int iy, int iz) const noexcept
     {
         if (hex != Hex::hex20) {
             return true;
@@ -189,9 +182,7 @@ struct BoxGrid {
         // Hex20 cells use corners and edge midpoints only. The grid keeps the face-centre and
         // body-centre positions of the quadratic grid as nodes, but no cell uses them, so
         // they get no degrees of freedom.
-        const int odd_count = (std::abs(ix) % 2) +
-                              (std::abs(iy) % 2) +
-                              (std::abs(iz) % 2);
+        const int odd_count = (std::abs(ix) % 2) + (std::abs(iy) % 2) + (std::abs(iz) % 2);
         return odd_count <= 1;
     }
 
@@ -204,14 +195,15 @@ struct BoxGrid {
     ///
     /// \param face  the face of the box
     /// \return the node ids, ready for boundary conditions on that face
-    std::vector<PetscInt> face_nodes(BoxFace face) const {
+    std::vector<PetscInt> face_nodes(BoxFace face) const
+    {
         std::vector<PetscInt> ids;
         const auto push_if_active = [&](int ix, int iy, int iz) {
             if (is_active(ix, iy, iz)) {
                 ids.push_back(node_id(ix, iy, iz));
             }
         };
-        const int gnx = num_nodes_x() - 1;  // max index in x
+        const int gnx = num_nodes_x() - 1; // max index in x
         const int gny = num_nodes_y() - 1;
         const int gnz = num_nodes_z() - 1;
         switch (face) {
@@ -276,14 +268,14 @@ struct BoxGrid {
 ///                                  .hex = fall_n::mesh::Hex::hex20};
 /// \endcode
 struct BoxSpec {
-    double width;    ///< extent along local x [L]; checked positive only when x_levels is empty
-    double height;   ///< extent along local y [L]; checked positive only when y_levels is empty
+    double width;  ///< extent along local x [L]; checked positive only when x_levels is empty
+    double height; ///< extent along local y [L]; checked positive only when y_levels is empty
     /// Extent along local z, the beam axis [L]. Set it, or let BoxSpec::along set it; make_box
     /// rejects a length that is not positive.
     double length = 0.0;
-    int    num_cells_x;       ///< number of cells along local x [-], positive (checked by make_box)
-    int    num_cells_y;       ///< number of cells along local y [-], positive (checked by make_box)
-    int    num_cells_z;       ///< number of cells along local z [-], positive (checked by make_box)
+    int num_cells_x; ///< number of cells along local x [-], positive (checked by make_box)
+    int num_cells_y; ///< number of cells along local y [-], positive (checked by make_box)
+    int num_cells_z; ///< number of cells along local z [-], positive (checked by make_box)
 
     /// Kind of hexahedral cell, hex8 by default.
     Hex hex = Hex::hex8;
@@ -294,8 +286,7 @@ struct BoxSpec {
     /// 0 < p < 1 away from it (see bias_axis). The connectivity does not change.
     double bias_power = 1.0;
     /// End of the z axis toward which the levels cluster when bias_power > 1.
-    BiasEnd bias_end =
-        BiasEnd::z_min;
+    BiasEnd bias_end = BiasEnd::z_min;
 
     /// Corner levels along local x [L], the cell boundaries across the width.
     ///
@@ -311,9 +302,9 @@ struct BoxSpec {
     /// Global position of the local origin (0, 0, 0) of the box [L].
     std::array<double, 3> origin = {0.0, 0.0, 0.0};
 
-    std::array<double, 3> e_x = {1.0, 0.0, 0.0};  ///< local x axis (width) in global components [-]
-    std::array<double, 3> e_y = {0.0, 1.0, 0.0};  ///< local y axis (height) in global components [-]
-    std::array<double, 3> e_z = {0.0, 0.0, 1.0};  ///< local z axis (length) in global components [-]
+    std::array<double, 3> e_x = {1.0, 0.0, 0.0}; ///< local x axis (width) in global components [-]
+    std::array<double, 3> e_y = {0.0, 1.0, 0.0}; ///< local y axis (height) in global components [-]
+    std::array<double, 3> e_z = {0.0, 0.0, 1.0}; ///< local z axis (length) in global components [-]
 
     /// Physical group name given to every cell (mesh::Cell::set_group).
     std::string group = "solid";
@@ -360,17 +351,15 @@ struct BoxSpec {
             throw Error{ErrorKind::input, "fall_n::mesh::BoxSpec::along: the end points coincide"};
         const std::array<double, 3> ez{ab[0] / L, ab[1] / L, ab[2] / L};
 
-        std::array<double, 3> ex{up[1] * ez[2] - up[2] * ez[1],
-                                 up[2] * ez[0] - up[0] * ez[2],
+        std::array<double, 3> ex{up[1] * ez[2] - up[2] * ez[1], up[2] * ez[0] - up[0] * ez[2],
                                  up[0] * ez[1] - up[1] * ez[0]};
         const double norm_x = std::sqrt(ex[0] * ex[0] + ex[1] * ex[1] + ex[2] * ex[2]);
         if (!(norm_x > 0.0))
             throw Error{ErrorKind::input,
-                "fall_n::mesh::BoxSpec::along: `up` is parallel to the axis"};
+                        "fall_n::mesh::BoxSpec::along: `up` is parallel to the axis"};
         ex = {ex[0] / norm_x, ex[1] / norm_x, ex[2] / norm_x};
 
-        const std::array<double, 3> ey{ez[1] * ex[2] - ez[2] * ex[1],
-                                       ez[2] * ex[0] - ez[0] * ex[2],
+        const std::array<double, 3> ey{ez[1] * ex[2] - ez[2] * ex[1], ez[2] * ex[0] - ez[0] * ex[2],
                                        ez[0] * ex[1] - ez[1] * ex[0]};
 
         cross.length = L;
@@ -401,46 +390,39 @@ struct BoxSpec {
 /// \return the n + 1 corner levels [L], ascending
 /// \throws fall_n::Error of kind input if subdivisions ≤ 0, or if length or bias_power is not
 ///         positive (NaN included)
-inline std::vector<double>
-bias_axis(
-    double length,
-    int subdivisions,
-    double bias_power,
-    BiasEnd bias_location = BiasEnd::z_min)
+inline std::vector<double> bias_axis(double length,
+                                     int subdivisions,
+                                     double bias_power,
+                                     BiasEnd bias_location = BiasEnd::z_min)
 {
     if (subdivisions <= 0) {
         throw Error{ErrorKind::input,
-            "fall_n::mesh::bias_axis: requires positive longitudinal subdivisions."};
+                    "fall_n::mesh::bias_axis: requires positive longitudinal subdivisions."};
     }
     if (!(length > 0.0)) {
-        throw Error{ErrorKind::input,
-            "fall_n::mesh::bias_axis: requires a positive length."};
+        throw Error{ErrorKind::input, "fall_n::mesh::bias_axis: requires a positive length."};
     }
     if (!(bias_power > 0.0)) {
-        throw Error{ErrorKind::input,
-            "fall_n::mesh::bias_axis: requires bias_power > 0."};
+        throw Error{ErrorKind::input, "fall_n::mesh::bias_axis: requires bias_power > 0."};
     }
 
     std::vector<double> levels(static_cast<std::size_t>(subdivisions + 1), 0.0);
     for (int i = 0; i <= subdivisions; ++i) {
-        const double s =
-            static_cast<double>(i) / static_cast<double>(subdivisions);
+        const double s = static_cast<double>(i) / static_cast<double>(subdivisions);
         double biased_s = s;
         switch (bias_location) {
-            case BiasEnd::z_min:
-                biased_s = std::pow(s, bias_power);
-                break;
-            case BiasEnd::z_max:
-                biased_s = 1.0 - std::pow(1.0 - s, bias_power);
-                break;
-            case BiasEnd::both:
-                biased_s = s <= 0.5
-                    ? 0.5 * std::pow(2.0 * s, bias_power)
-                    : 1.0 - 0.5 * std::pow(2.0 * (1.0 - s), bias_power);
-                break;
+        case BiasEnd::z_min:
+            biased_s = std::pow(s, bias_power);
+            break;
+        case BiasEnd::z_max:
+            biased_s = 1.0 - std::pow(1.0 - s, bias_power);
+            break;
+        case BiasEnd::both:
+            biased_s = s <= 0.5 ? 0.5 * std::pow(2.0 * s, bias_power)
+                                : 1.0 - 0.5 * std::pow(2.0 * (1.0 - s), bias_power);
+            break;
         }
-        levels[static_cast<std::size_t>(i)] =
-            length * biased_s;
+        levels[static_cast<std::size_t>(i)] = length * biased_s;
     }
     levels.front() = 0.0;
     levels.back() = length;
@@ -458,27 +440,19 @@ bias_axis(
 /// \return the n + 1 corner levels [L], ascending
 /// \throws fall_n::Error of kind input if subdivisions ≤ 0 or max_value is not greater than
 ///         min_value (NaN included)
-inline std::vector<double>
-split_axis(
-    double min_value,
-    double max_value,
-    int subdivisions)
+inline std::vector<double> split_axis(double min_value, double max_value, int subdivisions)
 {
     if (subdivisions <= 0) {
-        throw Error{ErrorKind::input,
-            "fall_n::mesh::split_axis: requires positive subdivisions."};
+        throw Error{ErrorKind::input, "fall_n::mesh::split_axis: requires positive subdivisions."};
     }
     if (!(max_value > min_value)) {
-        throw Error{ErrorKind::input,
-            "fall_n::mesh::split_axis: requires increasing axis bounds."};
+        throw Error{ErrorKind::input, "fall_n::mesh::split_axis: requires increasing axis bounds."};
     }
 
     std::vector<double> levels(static_cast<std::size_t>(subdivisions + 1), 0.0);
-    const double delta =
-        (max_value - min_value) / static_cast<double>(subdivisions);
+    const double delta = (max_value - min_value) / static_cast<double>(subdivisions);
     for (int i = 0; i <= subdivisions; ++i) {
-        levels[static_cast<std::size_t>(i)] =
-            min_value + delta * static_cast<double>(i);
+        levels[static_cast<std::size_t>(i)] = min_value + delta * static_cast<double>(i);
     }
     levels.front() = min_value;
     levels.back() = max_value;
@@ -492,22 +466,19 @@ split_axis(
 /// \param axis_name     name of the axis, used in the error message
 /// \throws fall_n::Error of kind input if levels.size() ≠ n + 1 or some level does not exceed the
 ///         one before it
-inline void check_axis(
-    const std::vector<double>& levels,
-    int subdivisions,
-    std::string_view axis_name)
+inline void
+check_axis(const std::vector<double>& levels, int subdivisions, std::string_view axis_name)
 {
     if (levels.size() != static_cast<std::size_t>(subdivisions + 1)) {
-        throw Error{ErrorKind::input,
-            std::string{"fall_n::mesh::check_axis: requires "} +
-            std::string{axis_name} +
-            " corner levels to match the number of elements + 1."};
+        throw Error{ErrorKind::input, std::string{"fall_n::mesh::check_axis: requires "} +
+                                          std::string{axis_name} +
+                                          " corner levels to match the number of elements + 1."};
     }
     for (std::size_t i = 1; i < levels.size(); ++i) {
         if (!(levels[i] > levels[i - 1])) {
             throw Error{ErrorKind::input,
-                std::string{"fall_n::mesh::check_axis: requires strictly "}
-                + "increasing " + std::string{axis_name} + " corner levels."};
+                        std::string{"fall_n::mesh::check_axis: requires strictly "} +
+                            "increasing " + std::string{axis_name} + " corner levels."};
         }
     }
 }
@@ -524,16 +495,15 @@ inline void check_axis(
 /// \throws fall_n::Error of kind input if corner_levels has fewer than two values, and of kind
 ///         unsupported if step is not 1 or 2. The message speaks of z levels whatever the
 ///         axis.
-inline std::vector<double> refine_axis(
-    const std::vector<double>& corner_levels,
-    int step)
+inline std::vector<double> refine_axis(const std::vector<double>& corner_levels, int step)
 {
     if (corner_levels.size() < 2) {
         throw Error{ErrorKind::input,
-            "fall_n::mesh::refine_axis: requires at least two corner levels."};
+                    "fall_n::mesh::refine_axis: requires at least two corner levels."};
     }
     if (step != 1 && step != 2) {
-        throw Error{ErrorKind::unsupported,
+        throw Error{
+            ErrorKind::unsupported,
             "fall_n::mesh::refine_axis: supports only linear or quadratic z-level expansion."};
     }
 
@@ -559,8 +529,9 @@ inline std::vector<double> refine_axis(
 ///
 /// It is a parametric location, not a point: it has no coordinates in space.
 struct AxisLocation {
-    int cell{0};     ///< index e of the corner interval [c_e, c_{e+1}] holding the coordinate, 0-based
-    double xi{0.0};  ///< natural coordinate ξ ∈ [−1, 1] in that interval: −1 at c_e, +1 at c_{e+1} [-]
+    int cell{0}; ///< index e of the corner interval [c_e, c_{e+1}] holding the coordinate, 0-based
+    double xi{
+        0.0}; ///< natural coordinate ξ ∈ [−1, 1] in that interval: −1 at c_e, +1 at c_{e+1} [-]
 };
 
 /// Locates a coordinate among the corner levels of an axis: its cell layer and natural coordinate.
@@ -576,13 +547,11 @@ struct AxisLocation {
 /// \param coordinate     coordinate along the same axis [L]
 /// \return the location, with cell ∈ [0, n − 1] and xi ∈ [−1, 1]
 /// \throws fall_n::Error of kind input if corner_levels has fewer than two values
-inline AxisLocation find_interval(
-    const std::vector<double>& corner_levels,
-    double coordinate)
+inline AxisLocation find_interval(const std::vector<double>& corner_levels, double coordinate)
 {
     if (corner_levels.size() < 2) {
         throw Error{ErrorKind::input,
-            "fall_n::mesh::find_interval: requires at least two axis levels."};
+                    "fall_n::mesh::find_interval: requires at least two axis levels."};
     }
 
     if (coordinate <= corner_levels.front()) {
@@ -592,10 +561,8 @@ inline AxisLocation find_interval(
         return {static_cast<int>(corner_levels.size()) - 2, 1.0};
     }
 
-    const auto upper =
-        std::upper_bound(corner_levels.begin(), corner_levels.end(), coordinate);
-    const auto element_index =
-        static_cast<int>(std::distance(corner_levels.begin(), upper) - 1);
+    const auto upper = std::upper_bound(corner_levels.begin(), corner_levels.end(), coordinate);
+    const auto element_index = static_cast<int>(std::distance(corner_levels.begin(), upper) - 1);
     const double x0 = corner_levels[static_cast<std::size_t>(element_index)];
     const double x1 = corner_levels[static_cast<std::size_t>(element_index + 1)];
     const double local = (coordinate - x0) / (x1 - x0);
@@ -630,51 +597,42 @@ inline AxisLocation find_interval(
 ///         if length or bias_power is not positive, if width or height is not
 ///         positive while its levels are empty, or if x_levels or y_levels does not hold n + 1
 ///         strictly increasing values
-inline std::pair<Domain<3>, BoxGrid>
-make_box(const BoxSpec& spec)
+inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
 {
     const int step = (spec.hex == Hex::hex8) ? 1 : 2;
-    const double dx = spec.width  / static_cast<double>(spec.num_cells_x);
+    const double dx = spec.width / static_cast<double>(spec.num_cells_x);
     const double dy = spec.height / static_cast<double>(spec.num_cells_y);
     const double dz = spec.length / static_cast<double>(spec.num_cells_z);
-    const auto x_corner_levels = spec.x_levels.empty()
-                                     ? split_axis(
-                                           -0.5 * spec.width,
-                                           0.5 * spec.width,
-                                           spec.num_cells_x)
-                                     : spec.x_levels;
+    const auto x_corner_levels =
+        spec.x_levels.empty() ? split_axis(-0.5 * spec.width, 0.5 * spec.width, spec.num_cells_x)
+                              : spec.x_levels;
     check_axis(x_corner_levels, spec.num_cells_x, "x");
-    const auto y_corner_levels = spec.y_levels.empty()
-                                     ? split_axis(
-                                           -0.5 * spec.height,
-                                           0.5 * spec.height,
-                                           spec.num_cells_y)
-                                     : spec.y_levels;
+    const auto y_corner_levels =
+        spec.y_levels.empty() ? split_axis(-0.5 * spec.height, 0.5 * spec.height, spec.num_cells_y)
+                              : spec.y_levels;
     check_axis(y_corner_levels, spec.num_cells_y, "y");
-    const auto z_corner_levels = bias_axis(
-        spec.length,
-        spec.num_cells_z,
-        spec.bias_power,
-        spec.bias_end);
-    const auto x_coordinates =
-        refine_axis(x_corner_levels, step);
-    const auto y_coordinates =
-        refine_axis(y_corner_levels, step);
-    const auto z_coordinates =
-        refine_axis(z_corner_levels, step);
+    const auto z_corner_levels =
+        bias_axis(spec.length, spec.num_cells_z, spec.bias_power, spec.bias_end);
+    const auto x_coordinates = refine_axis(x_corner_levels, step);
+    const auto y_coordinates = refine_axis(y_corner_levels, step);
+    const auto z_coordinates = refine_axis(z_corner_levels, step);
 
-    BoxGrid grid{
-        spec.num_cells_x, spec.num_cells_y, spec.num_cells_z,
-        step,
-        dx, dy, dz,
-        spec.width, spec.height, spec.length,
-        spec.hex,
-        spec.bias_power,
-        spec.bias_end,
-        x_coordinates,
-        y_coordinates,
-        z_coordinates
-    };
+    BoxGrid grid{spec.num_cells_x,
+                 spec.num_cells_y,
+                 spec.num_cells_z,
+                 step,
+                 dx,
+                 dy,
+                 dz,
+                 spec.width,
+                 spec.height,
+                 spec.length,
+                 spec.hex,
+                 spec.bias_power,
+                 spec.bias_end,
+                 x_coordinates,
+                 y_coordinates,
+                 z_coordinates};
 
     Domain<3> domain;
 
@@ -693,12 +651,12 @@ make_box(const BoxSpec& spec)
                 const double ly = grid.y(iy);
                 const double lz = grid.z(iz);
 
-                const double gx = spec.origin[0]
-                    + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
-                const double gy = spec.origin[1]
-                    + lx * spec.e_x[1] + ly * spec.e_y[1] + lz * spec.e_z[1];
-                const double gz = spec.origin[2]
-                    + lx * spec.e_x[2] + ly * spec.e_y[2] + lz * spec.e_z[2];
+                const double gx =
+                    spec.origin[0] + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
+                const double gy =
+                    spec.origin[1] + lx * spec.e_x[1] + ly * spec.e_y[1] + lz * spec.e_z[1];
+                const double gz =
+                    spec.origin[2] + lx * spec.e_x[2] + ly * spec.e_y[2] + lz * spec.e_z[2];
 
                 domain.add_node(grid.node_id(ix, iy, iz), gx, gy, gz);
             }
@@ -715,17 +673,13 @@ make_box(const BoxSpec& spec)
             for (int iy = 0; iy < spec.num_cells_y; ++iy) {
                 for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     PetscInt conn[8] = {
-                        grid.node_id(ix,     iy,     iz),
-                        grid.node_id(ix + 1, iy,     iz),
-                        grid.node_id(ix,     iy + 1, iz),
-                        grid.node_id(ix + 1, iy + 1, iz),
-                        grid.node_id(ix,     iy,     iz + 1),
-                        grid.node_id(ix + 1, iy,     iz + 1),
-                        grid.node_id(ix,     iy + 1, iz + 1),
-                        grid.node_id(ix + 1, iy + 1, iz + 1),
+                        grid.node_id(ix, iy, iz),         grid.node_id(ix + 1, iy, iz),
+                        grid.node_id(ix, iy + 1, iz),     grid.node_id(ix + 1, iy + 1, iz),
+                        grid.node_id(ix, iy, iz + 1),     grid.node_id(ix + 1, iy, iz + 1),
+                        grid.node_id(ix, iy + 1, iz + 1), grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
-                    auto& geom = domain.add_cell<Lagrange<3, 2, 2, 2>>(
-                        gauss::Legendre<2, 2, 2>{}, tag++, conn);
+                    auto& geom = domain.add_cell<Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{},
+                                                                       tag++, conn);
                     geom.set_group(spec.group);
                 }
             }
@@ -742,29 +696,29 @@ make_box(const BoxSpec& spec)
                 for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     const int bx = 2 * ix, by = 2 * iy, bz = 2 * iz;
                     PetscInt conn[20] = {
-                        grid.node_id(bx,   by,   bz  ),   //  0 (-1,-1,-1)
-                        grid.node_id(bx+2, by,   bz  ),   //  1 (+1,-1,-1)
-                        grid.node_id(bx+2, by+2, bz  ),   //  2 (+1,+1,-1)
-                        grid.node_id(bx,   by+2, bz  ),   //  3 (-1,+1,-1)
-                        grid.node_id(bx,   by,   bz+2),   //  4 (-1,-1,+1)
-                        grid.node_id(bx+2, by,   bz+2),   //  5 (+1,-1,+1)
-                        grid.node_id(bx+2, by+2, bz+2),   //  6 (+1,+1,+1)
-                        grid.node_id(bx,   by+2, bz+2),   //  7 (-1,+1,+1)
-                        grid.node_id(bx+1, by,   bz  ),   //  8 ( 0,-1,-1)
-                        grid.node_id(bx+2, by+1, bz  ),   //  9 (+1, 0,-1)
-                        grid.node_id(bx+1, by+2, bz  ),   // 10 ( 0,+1,-1)
-                        grid.node_id(bx,   by+1, bz  ),   // 11 (-1, 0,-1)
-                        grid.node_id(bx+1, by,   bz+2),   // 12 ( 0,-1,+1)
-                        grid.node_id(bx+2, by+1, bz+2),   // 13 (+1, 0,+1)
-                        grid.node_id(bx+1, by+2, bz+2),   // 14 ( 0,+1,+1)
-                        grid.node_id(bx,   by+1, bz+2),   // 15 (-1, 0,+1)
-                        grid.node_id(bx,   by,   bz+1),   // 16 (-1,-1, 0)
-                        grid.node_id(bx+2, by,   bz+1),   // 17 (+1,-1, 0)
-                        grid.node_id(bx+2, by+2, bz+1),   // 18 (+1,+1, 0)
-                        grid.node_id(bx,   by+2, bz+1),   // 19 (-1,+1, 0)
+                        grid.node_id(bx, by, bz),             //  0 (-1,-1,-1)
+                        grid.node_id(bx + 2, by, bz),         //  1 (+1,-1,-1)
+                        grid.node_id(bx + 2, by + 2, bz),     //  2 (+1,+1,-1)
+                        grid.node_id(bx, by + 2, bz),         //  3 (-1,+1,-1)
+                        grid.node_id(bx, by, bz + 2),         //  4 (-1,-1,+1)
+                        grid.node_id(bx + 2, by, bz + 2),     //  5 (+1,-1,+1)
+                        grid.node_id(bx + 2, by + 2, bz + 2), //  6 (+1,+1,+1)
+                        grid.node_id(bx, by + 2, bz + 2),     //  7 (-1,+1,+1)
+                        grid.node_id(bx + 1, by, bz),         //  8 ( 0,-1,-1)
+                        grid.node_id(bx + 2, by + 1, bz),     //  9 (+1, 0,-1)
+                        grid.node_id(bx + 1, by + 2, bz),     // 10 ( 0,+1,-1)
+                        grid.node_id(bx, by + 1, bz),         // 11 (-1, 0,-1)
+                        grid.node_id(bx + 1, by, bz + 2),     // 12 ( 0,-1,+1)
+                        grid.node_id(bx + 2, by + 1, bz + 2), // 13 (+1, 0,+1)
+                        grid.node_id(bx + 1, by + 2, bz + 2), // 14 ( 0,+1,+1)
+                        grid.node_id(bx, by + 1, bz + 2),     // 15 (-1, 0,+1)
+                        grid.node_id(bx, by, bz + 1),         // 16 (-1,-1, 0)
+                        grid.node_id(bx + 2, by, bz + 1),     // 17 (+1,-1, 0)
+                        grid.node_id(bx + 2, by + 2, bz + 1), // 18 (+1,+1, 0)
+                        grid.node_id(bx, by + 2, bz + 1),     // 19 (-1,+1, 0)
                     };
-                    auto& geom = domain.add_cell<Serendipity<3, 3, 2>>(
-                        gauss::Legendre<3, 3, 3>{}, tag++, conn);
+                    auto& geom = domain.add_cell<Serendipity<3, 3, 2>>(gauss::Legendre<3, 3, 3>{},
+                                                                       tag++, conn);
                     geom.set_group(spec.group);
                 }
             }
@@ -782,8 +736,8 @@ make_box(const BoxSpec& spec)
                             for (int i0 = 0; i0 < 3; ++i0)
                                 conn[i0 + 3 * i1 + 9 * i2] =
                                     grid.node_id(bx + i0, by + i1, bz + i2);
-                    auto& geom = domain.add_cell<Lagrange<3, 3, 3, 3>>(
-                        gauss::Legendre<3, 3, 3>{}, tag++, conn);
+                    auto& geom = domain.add_cell<Lagrange<3, 3, 3, 3>>(gauss::Legendre<3, 3, 3>{},
+                                                                       tag++, conn);
                     geom.set_group(spec.group);
                 }
             }
@@ -795,4 +749,4 @@ make_box(const BoxSpec& spec)
     return {std::move(domain), std::move(grid)};
 }
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh

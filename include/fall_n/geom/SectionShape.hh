@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -35,10 +38,10 @@ namespace fall_n::geom {
 /// \tparam G  candidate shape type
 template <typename G>
 concept SectionShape = requires(const G& g) {
-    { g.area()           } -> std::convertible_to<double>;
-    { g.inertia_y()       } -> std::convertible_to<double>;
-    { g.inertia_z()       } -> std::convertible_to<double>;
-    { g.torsion_constant()      } -> std::convertible_to<double>;
+    { g.area() } -> std::convertible_to<double>;
+    { g.inertia_y() } -> std::convertible_to<double>;
+    { g.inertia_z() } -> std::convertible_to<double>;
+    { g.torsion_constant() } -> std::convertible_to<double>;
     { g.shear_factor_y() } -> std::convertible_to<double>;
     { g.shear_factor_z() } -> std::convertible_to<double>;
 };
@@ -57,8 +60,8 @@ concept SectionShape = requires(const G& g) {
 ///
 /// A default-constructed Rectangle has every dimension and property zero.
 class Rectangle {
-    double b_ = 0.0;   ///< width b along the local y axis [L]
-    double h_ = 0.0;   ///< height h along the local z axis [L]
+    double b_ = 0.0; ///< width b along the local y axis [L]
+    double h_ = 0.0; ///< height h along the local z axis [L]
 
     double area_ = 0.0; ///< area A = b h [L²]
     double Iy_ = 0.0;   ///< second moment of area I_y = b h³/12 about y [L⁴]
@@ -66,10 +69,11 @@ class Rectangle {
     double J_ = 0.0;    ///< St-Venant torsion constant J [L⁴]
 
     /// Computes area_, Iy_, Iz_ and J_ from b_ and h_. The constructor calls it.
-    constexpr void compute() noexcept {
+    constexpr void compute() noexcept
+    {
         area_ = b_ * h_;
-        Iy_   = b_ * h_ * h_ * h_ / 12.0;
-        Iz_   = h_ * b_ * b_ * b_ / 12.0;
+        Iy_ = b_ * h_ * h_ * h_ / 12.0;
+        Iz_ = h_ * b_ * b_ * b_ / 12.0;
 
         // St-Venant torsion: a is the longer side, bb the shorter one, r = bb/a ≤ 1.
         const double a = std::max(b_, h_);
@@ -80,20 +84,20 @@ class Rectangle {
 
 public:
     /// Area A = b h [L²].
-    constexpr double area()           const noexcept { return area_; }
+    constexpr double area() const noexcept { return area_; }
     /// Second moment of area I_y = b h³/12 about the local y axis [L⁴].
-    constexpr double inertia_y()       const noexcept { return Iy_; }
+    constexpr double inertia_y() const noexcept { return Iy_; }
     /// Second moment of area I_z = h b³/12 about the local z axis [L⁴].
-    constexpr double inertia_z()       const noexcept { return Iz_; }
+    constexpr double inertia_z() const noexcept { return Iz_; }
     /// St-Venant torsion constant J ≈ a c³ [1/3 − 0.21 (c/a)(1 − (c/a)⁴/12)] [L⁴].
-    constexpr double torsion_constant()      const noexcept { return J_; }
+    constexpr double torsion_constant() const noexcept { return J_; }
     /// Shear correction factor k_y = 5/6 [-].
     constexpr double shear_factor_y() const noexcept { return 5.0 / 6.0; }
     /// Shear correction factor k_z = 5/6 [-].
     constexpr double shear_factor_z() const noexcept { return 5.0 / 6.0; }
 
     /// Width b along the local y axis [L].
-    constexpr double width()  const noexcept { return b_; }
+    constexpr double width() const noexcept { return b_; }
     /// Height h along the local z axis [L].
     constexpr double height() const noexcept { return h_; }
 
@@ -102,8 +106,7 @@ public:
     /// \param b  width along the local y axis [L]
     /// \param h  height along the local z axis [L]
     /// \pre   b > 0 and h > 0 (assumed, not checked). b = h = 0 makes r = 0/0 and J NaN.
-    constexpr Rectangle(double b, double h) : b_{b}, h_{h},
-        area_{0}, Iy_{0}, Iz_{0}, J_{0}
+    constexpr Rectangle(double b, double h) : b_{b}, h_{h}, area_{0}, Iy_{0}, Iz_{0}, J_{0}
     {
         compute();
     }
@@ -123,30 +126,31 @@ public:
 ///
 /// A default-constructed Circle has radius and every property zero.
 class Circle {
-    double r_ = 0.0;    ///< radius r [L]
+    double r_ = 0.0; ///< radius r [L]
 
     double area_ = 0.0; ///< area A = π r² [L²]
     double I_ = 0.0;    ///< second moment of area I_y = I_z = π r⁴/4 [L⁴]
     double J_ = 0.0;    ///< St-Venant torsion constant J = π r⁴/2 [L⁴]
 
     /// Computes area_, I_ and J_ from r_. The constructor calls it.
-    constexpr void compute() noexcept {
+    constexpr void compute() noexcept
+    {
         const double r2 = r_ * r_;
         const double r4 = r2 * r2;
         area_ = std::numbers::pi * r2;
-        I_    = std::numbers::pi * r4 / 4.0;
-        J_    = std::numbers::pi * r4 / 2.0;
+        I_ = std::numbers::pi * r4 / 4.0;
+        J_ = std::numbers::pi * r4 / 2.0;
     }
 
 public:
     /// Area A = π r² [L²].
-    constexpr double area()           const noexcept { return area_; }
+    constexpr double area() const noexcept { return area_; }
     /// Second moment of area I_y = π r⁴/4 [L⁴].
-    constexpr double inertia_y()       const noexcept { return I_; }
+    constexpr double inertia_y() const noexcept { return I_; }
     /// Second moment of area I_z = π r⁴/4 [L⁴], equal to I_y.
-    constexpr double inertia_z()       const noexcept { return I_; }
+    constexpr double inertia_z() const noexcept { return I_; }
     /// St-Venant torsion constant J = π r⁴/2 [L⁴], the polar moment of the circle.
-    constexpr double torsion_constant()      const noexcept { return J_; }
+    constexpr double torsion_constant() const noexcept { return J_; }
     /// Shear correction factor k_y = 9/10 [-].
     constexpr double shear_factor_y() const noexcept { return 9.0 / 10.0; }
     /// Shear correction factor k_z = 9/10 [-].
@@ -159,9 +163,7 @@ public:
     ///
     /// \param r  radius [L]
     /// \pre   r ≥ 0 (assumed, not checked)
-    constexpr Circle(double r) : r_{r}, area_{0}, I_{0}, J_{0} {
-        compute();
-    }
+    constexpr Circle(double r) : r_{r}, area_{0}, I_{0}, J_{0} { compute(); }
 
     /// Circle without a radius. See the known limitation of the class.
     constexpr Circle() = default;
@@ -181,13 +183,13 @@ class GenericSection {
 
 public:
     /// Area A [L²].
-    constexpr double area()           const noexcept { return A_; }
+    constexpr double area() const noexcept { return A_; }
     /// Second moment of area I_y about the local y axis [L⁴].
-    constexpr double inertia_y()       const noexcept { return Iy_; }
+    constexpr double inertia_y() const noexcept { return Iy_; }
     /// Second moment of area I_z about the local z axis [L⁴].
-    constexpr double inertia_z()       const noexcept { return Iz_; }
+    constexpr double inertia_z() const noexcept { return Iz_; }
     /// St-Venant torsion constant J [L⁴].
-    constexpr double torsion_constant()      const noexcept { return J_; }
+    constexpr double torsion_constant() const noexcept { return J_; }
     /// Shear correction factor k_y [-].
     constexpr double shear_factor_y() const noexcept { return ky_; }
     /// Shear correction factor k_z [-].
@@ -202,9 +204,11 @@ public:
     /// \param ky  shear correction factor for shear along y [-], 5/6 by default
     /// \param kz  shear correction factor for shear along z [-], 5/6 by default
     /// \pre   y and z are the centroidal principal axes of the section (assumed, not checked)
-    constexpr GenericSection(double A, double Iy, double Iz, double J,
-                             double ky = 5.0 / 6.0, double kz = 5.0 / 6.0)
-        : A_{A}, Iy_{Iy}, Iz_{Iz}, J_{J}, ky_{ky}, kz_{kz} {}
+    constexpr GenericSection(
+        double A, double Iy, double Iz, double J, double ky = 5.0 / 6.0, double kz = 5.0 / 6.0)
+        : A_{A}, Iy_{Iy}, Iz_{Iz}, J_{J}, ky_{ky}, kz_{kz}
+    {
+    }
 
     /// Section with A = I_y = I_z = J = 0 and k_y = k_z = 5/6.
     constexpr GenericSection() = default;
@@ -213,11 +217,8 @@ public:
 // ── Static assertions ───────────────────────────────────────────────────────
 
 // Every shape of this header models SectionShape.
-static_assert(SectionShape<Rectangle>,
-              "geom::Rectangle must model geom::SectionShape.");
-static_assert(SectionShape<Circle>,
-              "geom::Circle must model geom::SectionShape.");
-static_assert(SectionShape<GenericSection>,
-              "geom::GenericSection must model geom::SectionShape.");
+static_assert(SectionShape<Rectangle>, "geom::Rectangle must model geom::SectionShape.");
+static_assert(SectionShape<Circle>, "geom::Circle must model geom::SectionShape.");
+static_assert(SectionShape<GenericSection>, "geom::GenericSection must model geom::SectionShape.");
 
-}  // namespace fall_n::geom
+} // namespace fall_n::geom

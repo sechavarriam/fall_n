@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -39,7 +42,8 @@ struct CurveSample {
 /// \param site  instance whose internal variables and stored strain advance
 /// \param k  strain to commit
 template <typename MaterialType, typename StrainType>
-inline void commit_protocol_step(MaterialType& site, const StrainType& k) {
+inline void commit_protocol_step(MaterialType& site, const StrainType& k)
+{
     if constexpr (Committing<MaterialType, StrainType>) {
         site.commit(k);
     } else {
@@ -68,15 +72,14 @@ template <typename MaterialType,
           typename HistoryRange,
           typename AbscissaProjector,
           typename OrdinateProjector>
-requires requires(const HistoryRange& history) {
-    std::begin(history);
-    std::end(history);
-}
-inline std::vector<CurveSample> sample_curve(
-    MaterialType& site,
-    const HistoryRange& history,
-    AbscissaProjector&& abscissa_of,
-    OrdinateProjector&& ordinate_of)
+    requires requires(const HistoryRange& history) {
+        std::begin(history);
+        std::end(history);
+    }
+inline std::vector<CurveSample> sample_curve(MaterialType& site,
+                                             const HistoryRange& history,
+                                             AbscissaProjector&& abscissa_of,
+                                             OrdinateProjector&& ordinate_of)
 {
     std::vector<CurveSample> out;
 
@@ -96,4 +99,4 @@ inline std::vector<CurveSample> sample_curve(
     return out;
 }
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

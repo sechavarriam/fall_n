@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -91,7 +94,7 @@ struct Transition {
     std::string reason{"fixed"};
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
@@ -104,9 +107,7 @@ namespace fall_n::fe2::detail {
 /// \param boundary                  boundary sample to change
 /// \param translation  translation of the loaded face relative to the clamped face,
 ///                                  patch frame [L]
-inline void set_top_translation(
-    SiteSample& boundary,
-    const Eigen::Vector3d& translation) noexcept
+inline void set_top_translation(SiteSample& boundary, const Eigen::Vector3d& translation) noexcept
 {
     if (!translation.allFinite()) {
         return;
@@ -117,7 +118,7 @@ inline void set_top_translation(
     boundary.top_translation.z() = translation.z();
 }
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail
 
 namespace fall_n::fe2 {
 
@@ -131,21 +132,16 @@ namespace fall_n::fe2 {
 ///                [-, 1/L, 1/L, -, -, 1/L]
 /// \param policy  reference increments s_ε, s_κ, s_γ, s_φ
 /// \return s [-]
-[[nodiscard]] inline double increment_severity(
-    const Eigen::Vector<double, 6>& delta,
-    const TransitionOptions& policy) noexcept
+[[nodiscard]] inline double increment_severity(const Eigen::Vector<double, 6>& delta,
+                                               const TransitionOptions& policy) noexcept
 {
     const double strain_scale = std::max(policy.strain_scale, 1.0e-12);
-    const double curvature_scale =
-        std::max(policy.curvature_scale, 1.0e-12);
+    const double curvature_scale = std::max(policy.curvature_scale, 1.0e-12);
     const double shear_scale = std::max(policy.shear_scale, 1.0e-12);
     const double twist_scale = std::max(policy.twist_scale, 1.0e-12);
-    return std::max({std::abs(delta[0]) / strain_scale,
-                     std::abs(delta[1]) / curvature_scale,
-                     std::abs(delta[2]) / curvature_scale,
-                     std::abs(delta[3]) / shear_scale,
-                     std::abs(delta[4]) / shear_scale,
-                     std::abs(delta[5]) / twist_scale});
+    return std::max({std::abs(delta[0]) / strain_scale, std::abs(delta[1]) / curvature_scale,
+                     std::abs(delta[2]) / curvature_scale, std::abs(delta[3]) / shear_scale,
+                     std::abs(delta[4]) / shear_scale, std::abs(delta[5]) / twist_scale});
 }
 
 /// Sub-step plan of the next patch solve.
@@ -170,45 +166,32 @@ namespace fall_n::fe2 {
 /// \param previous_local_iterations  iterations of the previous patch solve [-]
 /// \param previous_local_failed      the previous patch solve failed
 /// \return the plan, its severity and the rule that set it
-[[nodiscard]] inline Transition
-transition_control(
-    const TransitionOptions& policy,
-    int base_transition_steps,
-    int base_max_bisections,
-    const Eigen::Vector<double, 6>& delta_control,
-    int previous_local_iterations,
-    bool previous_local_failed)
+[[nodiscard]] inline Transition transition_control(const TransitionOptions& policy,
+                                                   int base_transition_steps,
+                                                   int base_max_bisections,
+                                                   const Eigen::Vector<double, 6>& delta_control,
+                                                   int previous_local_iterations,
+                                                   bool previous_local_failed)
 {
     const int base_steps = std::max(1, base_transition_steps);
     const int base_bis = std::max(0, base_max_bisections);
-    Transition control{
-        .num_steps = base_steps,
-        .max_cuts = base_bis,
-        .severity =
-            increment_severity(delta_control, policy),
-        .adaptive = policy.enabled,
-        .reason = policy.enabled ? "adaptive_base" : "fixed"};
+    Transition control{.num_steps = base_steps,
+                       .max_cuts = base_bis,
+                       .severity = increment_severity(delta_control, policy),
+                       .adaptive = policy.enabled,
+                       .reason = policy.enabled ? "adaptive_base" : "fixed"};
     if (!policy.enabled) {
         return control;
     }
 
-    const int min_steps = std::clamp(policy.min_steps, 1,
-                                     std::max(1, policy.max_steps));
+    const int min_steps = std::clamp(policy.min_steps, 1, std::max(1, policy.max_steps));
     const int max_steps = std::max(min_steps, policy.max_steps);
-    const int min_bis = std::clamp(policy.min_cuts, 0,
-                                   std::max(0, policy.max_cuts));
+    const int min_bis = std::clamp(policy.min_cuts, 0, std::max(0, policy.max_cuts));
     const int max_bis = std::max(min_bis, policy.max_cuts);
     const int nominal_steps =
-        std::clamp(policy.base_steps > 0
-                       ? policy.base_steps
-                       : base_steps,
-                   min_steps,
-                   max_steps);
+        std::clamp(policy.base_steps > 0 ? policy.base_steps : base_steps, min_steps, max_steps);
     const int nominal_bis =
-        std::clamp(policy.base_cuts >= 0 ? policy.base_cuts
-                                               : base_bis,
-                   min_bis,
-                   max_bis);
+        std::clamp(policy.base_cuts >= 0 ? policy.base_cuts : base_bis, min_bis, max_bis);
     control.num_steps = nominal_steps;
     control.max_cuts = nominal_bis;
 
@@ -220,38 +203,26 @@ transition_control(
     }
 
     const bool solver_pressure =
-        policy.hard_iter > 0 &&
-        previous_local_iterations >= policy.hard_iter;
-    const double warning =
-        std::max(0.0, policy.warn_severity);
-    const double critical =
-        std::max(warning + 1.0e-12, policy.max_severity);
+        policy.hard_iter > 0 && previous_local_iterations >= policy.hard_iter;
+    const double warning = std::max(0.0, policy.warn_severity);
+    const double critical = std::max(warning + 1.0e-12, policy.max_severity);
 
     if (solver_pressure || control.severity >= critical) {
         control.num_steps = max_steps;
         control.max_cuts = max_bis;
-        control.reason = solver_pressure
-            ? "previous_solver_pressure"
-            : "critical_control_increment";
+        control.reason =
+            solver_pressure ? "previous_solver_pressure" : "critical_control_increment";
         return control;
     }
 
     if (control.severity >= warning) {
-        const double r =
-            std::clamp((control.severity - warning) /
-                           (critical - warning),
-                       0.0,
-                       1.0);
+        const double r = std::clamp((control.severity - warning) / (critical - warning), 0.0, 1.0);
         control.num_steps = std::clamp(
-            static_cast<int>(std::lround(nominal_steps +
-                                         r * (max_steps - nominal_steps))),
-            min_steps,
-            max_steps);
-        control.max_cuts = std::clamp(
-            static_cast<int>(std::lround(nominal_bis +
-                                         r * (max_bis - nominal_bis))),
-            min_bis,
-            max_bis);
+            static_cast<int>(std::lround(nominal_steps + r * (max_steps - nominal_steps))),
+            min_steps, max_steps);
+        control.max_cuts =
+            std::clamp(static_cast<int>(std::lround(nominal_bis + r * (max_bis - nominal_bis))),
+                       min_bis, max_bis);
         control.reason = "warning_control_increment";
         return control;
     }
@@ -320,12 +291,9 @@ public:
         /// Material-history ledger at the last commit.
         history::Ledger committed_history{};
         /// Checkpoint of the patch; empty when the patch was not built.
-        std::optional<
-            XfemPatch::checkpoint_type>
-            adapter{};
+        std::optional<XfemPatch::checkpoint_type> adapter{};
         /// Control vector (ε₀, κ_y, κ_z, 0, 0, 0) of the committed sample.
-        Eigen::Vector<double, 6> committed_control{
-            Eigen::Vector<double, 6>::Zero()};
+        Eigen::Vector<double, 6> committed_control{Eigen::Vector<double, 6>::Zero()};
         /// Sub-step plan of the last solve.
         Transition last_transition{};
         /// macro_state holds a state.
@@ -361,42 +329,36 @@ public:
     /// \param transitions        policy of the sub-step plan of every patch solve
     /// \pre patch.length_m is the length of the host element, because the loaded face receives
     ///      the relative translation of the two element ends (not checked)
-    XfemLocal(
-        std::size_t parent_element_id,
-        PatchSpec patch,
-        XfemPatchOptions options = {},
-        TransitionOptions transitions = {})
-        : parent_element_id_{parent_element_id}
-        , patch_{std::move(patch)}
-        , options_{options}
-        , transitions_{transitions}
+    XfemLocal(std::size_t parent_element_id,
+              PatchSpec patch,
+              XfemPatchOptions options = {},
+              TransitionOptions transitions = {})
+        : parent_element_id_{parent_element_id},
+          patch_{std::move(patch)},
+          options_{options},
+          transitions_{transitions}
     {
-        if (patch_.site == 0 && parent_element_id_ != 0 &&
-            !patch_.inferred_crack &&
+        if (patch_.site == 0 && parent_element_id_ != 0 && !patch_.inferred_crack &&
             !patch_.output.global) {
             patch_.site = parent_element_id_;
         }
     }
 
     /// Moves the patch and the whole state.
-    XfemLocal(XfemLocal&&) noexcept =
-        default;
+    XfemLocal(XfemLocal&&) noexcept = default;
     /// Moves the patch and the whole state.
-    XfemLocal& operator=(
-        XfemLocal&&) noexcept = default;
+    XfemLocal& operator=(XfemLocal&&) noexcept = default;
     /// Not copyable: the patch owns PETSc objects.
     XfemLocal(const XfemLocal&) = delete;
     /// Not copyable: the patch owns PETSc objects.
-    XfemLocal& operator=(
-        const XfemLocal&) = delete;
+    XfemLocal& operator=(const XfemLocal&) = delete;
 
     /// Stores the end-face kinematics for the next solve_step and drops the cached
     /// finite-difference tangent.
     ///
     /// \param kin_A  section kinematics at the element end ξ = −1 (face A)
     /// \param kin_B  section kinematics at the element end ξ = +1 (face B)
-    void drive(const SectionKinematics& kin_A,
-                           const SectionKinematics& kin_B)
+    void drive(const SectionKinematics& kin_A, const SectionKinematics& kin_B)
     {
         kin_A_ = kin_A;
         kin_B_ = kin_B;
@@ -420,40 +382,21 @@ public:
     ///
     /// \param mode  condensed (the default) keeps the diagonal secant of the patch; fd_only
     ///              replaces it by finite differences; checked replaces it when the two disagree
-    void set_tangent_mode(TangentMode mode) noexcept
-    {
-        tangent_mode_ = mode;
-    }
+    void set_tangent_mode(TangentMode mode) noexcept { tangent_mode_ = mode; }
 
     /// Route by which response() forms D.
-    [[nodiscard]] TangentMode tangent_mode()
-        const noexcept
-    {
-        return tangent_mode_;
-    }
+    [[nodiscard]] TangentMode tangent_mode() const noexcept { return tangent_mode_; }
 
     /// Sets the step rule and the tolerances of the finite-difference tangent.
     ///
     /// \param settings  finite-difference options
-    void set_fd_tangent(
-        FdTangentOptions fd_options) noexcept
-    {
-        fd_options_ = fd_options;
-    }
+    void set_fd_tangent(FdTangentOptions fd_options) noexcept { fd_options_ = fd_options; }
 
     /// Policy of the adaptive sub-step plan, given to the constructor.
-    [[nodiscard]] TransitionOptions
-    transitions() const noexcept
-    {
-        return transitions_;
-    }
+    [[nodiscard]] TransitionOptions transitions() const noexcept { return transitions_; }
 
     /// Sub-step plan of the last solve.
-    [[nodiscard]] const Transition&
-    last_transition() const noexcept
-    {
-        return last_transition_;
-    }
+    [[nodiscard]] const Transition& last_transition() const noexcept { return last_transition_; }
 
     /// Replaces the VTK options of the patch, XfemPatchOptions::vtk (OutputSettable); they are kept
     /// for a patch built later.
@@ -468,10 +411,7 @@ public:
     }
 
     /// Options of the patch, given to the constructor, with the VTK options of the last set_output.
-    [[nodiscard]] const XfemPatchOptions& options() const noexcept
-    {
-        return options_;
-    }
+    [[nodiscard]] const XfemPatchOptions& options() const noexcept { return options_; }
 
     /// Solves the patch for the current macro state at the pseudo-time `time`.
     ///
@@ -501,9 +441,7 @@ public:
     [[nodiscard]] SolveReport solve_step(double time)
     {
         SolveReport result{};
-        result.route = has_commit_sample_
-            ? SolveRoute::full_step
-            : SolveRoute::first_single;
+        result.route = has_commit_sample_ ? SolveRoute::full_step : SolveRoute::first_single;
         has_cached_fd_ = false;
 
         if (!ensure_initialized_()) {
@@ -518,23 +456,14 @@ public:
         has_trial_sample_ = true;
         const auto trial_control = sample_control_vector_(trial_sample_);
         const auto delta_control = has_commit_sample_
-            ? trial_control - sample_control_vector_(committed_sample_)
-            : trial_control;
-        last_transition_ =
-            transition_control(
-                transitions_,
-                options_.transition_steps,
-                options_.max_cuts,
-                delta_control,
-                last_step_.num_iter,
-                !last_result_.converged &&
-                    last_result_.failure !=
-                        FailureCause::none);
-        adapter_->set_transition(
-            last_transition_.num_steps,
-            last_transition_.max_cuts);
-        const bool boundary_ok =
-            adapter_->apply_sample(trial_sample_);
+                                       ? trial_control - sample_control_vector_(committed_sample_)
+                                       : trial_control;
+        last_transition_ = transition_control(transitions_, options_.transition_steps,
+                                              options_.max_cuts, delta_control, last_step_.num_iter,
+                                              !last_result_.converged &&
+                                                  last_result_.failure != FailureCause::none);
+        adapter_->set_transition(last_transition_.num_steps, last_transition_.max_cuts);
+        const bool boundary_ok = adapter_->apply_sample(trial_sample_);
         if (!boundary_ok) {
             result.converged = false;
             result.failure = FailureCause::function_domain;
@@ -542,27 +471,17 @@ public:
             return result;
         }
 
-        auto step =
-            adapter_->solve_sample(trial_sample_);
-        if ((!step.converged || step.hard_failure) &&
-            options_.incremental &&
+        auto step = adapter_->solve_sample(trial_sample_);
+        if ((!step.converged || step.hard_failure) && options_.incremental &&
             transitions_.max_rescues > 0) {
             const auto prior_transition = last_transition_;
-            const int max_steps = std::max(
-                1,
-                std::max(transitions_.max_steps,
-                         prior_transition.num_steps));
-            const int max_bisections = std::max(
-                0,
-                std::max(transitions_.max_cuts,
-                         prior_transition.max_cuts));
-            const double rescue_factor = std::max(
-                1.0,
-                transitions_.rescue_growth);
-            const int attempts =
-                std::max(0, transitions_.max_rescues);
-            for (int rescue = 1;
-                 rescue <= attempts && (!step.converged || step.hard_failure);
+            const int max_steps =
+                std::max(1, std::max(transitions_.max_steps, prior_transition.num_steps));
+            const int max_bisections =
+                std::max(0, std::max(transitions_.max_cuts, prior_transition.max_cuts));
+            const double rescue_factor = std::max(1.0, transitions_.rescue_growth);
+            const int attempts = std::max(0, transitions_.max_rescues);
+            for (int rescue = 1; rescue <= attempts && (!step.converged || step.hard_failure);
                  ++rescue) {
                 restore(start_checkpoint);
                 if (!ensure_initialized_()) {
@@ -570,55 +489,39 @@ public:
                 }
                 trial_sample_ = make_sample_(time);
                 has_trial_sample_ = true;
-                const int target_steps = static_cast<int>(std::ceil(
-                    static_cast<double>(
-                        std::max(1,
-                                 prior_transition.num_steps)) *
-                    std::pow(rescue_factor, rescue)));
-                last_transition_.num_steps =
-                    std::clamp(target_steps, 1, max_steps);
+                const int target_steps = static_cast<int>(
+                    std::ceil(static_cast<double>(std::max(1, prior_transition.num_steps)) *
+                              std::pow(rescue_factor, rescue)));
+                last_transition_.num_steps = std::clamp(target_steps, 1, max_steps);
                 last_transition_.max_cuts = max_bisections;
                 last_transition_.adaptive = true;
-                last_transition_.reason =
-                    std::format("failure_rescue_{}", rescue);
-                adapter_->set_transition(
-                    last_transition_.num_steps,
-                    last_transition_.max_cuts);
+                last_transition_.reason = std::format("failure_rescue_{}", rescue);
+                adapter_->set_transition(last_transition_.num_steps, last_transition_.max_cuts);
                 if (!adapter_->apply_sample(trial_sample_)) {
                     step.converged = false;
                     step.hard_failure = true;
-                    step.label =
-                        "managed_xfem_failure_rescue_boundary_failed";
+                    step.label = "managed_xfem_failure_rescue_boundary_failed";
                     break;
                 }
                 step = adapter_->solve_sample(trial_sample_);
             }
         }
         result.converged = step.converged && !step.hard_failure;
-        result.failure = result.converged
-            ? FailureCause::none
-            : FailureCause::newton_diverged;
-        result.num_iter =
-            static_cast<PetscInt>(std::max(0, step.num_iter));
+        result.failure = result.converged ? FailureCause::none : FailureCause::newton_diverged;
+        result.num_iter = static_cast<PetscInt>(std::max(0, step.num_iter));
         result.residual_norm = step.residual_norm;
-        result.max_displacement =
-            trial_sample_.top_translation.cwiseAbs().maxCoeff();
+        result.max_displacement = trial_sample_.top_translation.cwiseAbs().maxCoeff();
 
         last_step_ = step;
-        last_response_ = make_response_(
-            adapter_->response());
-        trial_history_ =
-            make_trial_history_(trial_sample_, last_response_);
+        last_response_ = make_response_(adapter_->response());
+        trial_history_ = make_trial_history_(trial_sample_, last_response_);
         has_trial_history_ = true;
         const auto crack_state = adapter_->cracks();
-        if (crack_state.report.num_cracks > 0 ||
-            crack_state.report.has_history) {
+        if (crack_state.report.num_cracks > 0 || crack_state.report.has_history) {
             last_crack_report_ = crack_state.report;
         } else {
-            last_crack_report_.num_cracked_points =
-                step.macro_damage > 0.0 ? 1 : 0;
-            last_crack_report_.num_cracks =
-                step.macro_damage > 0.0 ? 1 : 0;
+            last_crack_report_.num_cracked_points = step.macro_damage > 0.0 ? 1 : 0;
+            last_crack_report_.num_cracks = step.macro_damage > 0.0 ? 1 : 0;
             last_crack_report_.has_damage = true;
             last_crack_report_.max_damage_scalar = step.macro_damage;
             last_crack_report_.max_opening = 0.0;
@@ -647,60 +550,38 @@ public:
     ///                ([-] or [1/L]); ignored unless positive and finite
     /// \return the section resultants s₀ = (N, M_y, M_z, 0, 0, 0), the tangent D and their
     ///         diagnostics
-    [[nodiscard]] SectionResponse
-    response(double width, double height, double h_pert = 1.0e-6)
+    [[nodiscard]] SectionResponse response(double width, double height, double h_pert = 1.0e-6)
     {
         auto response = last_response_;
         if (response.status == ResponseStatus::not_ready) {
-            response = make_response_(
-                adapter_ ? adapter_->response()
-                         : HomogenizedResponse{});
+            response = make_response_(adapter_ ? adapter_->response() : HomogenizedResponse{});
         }
         response.requested = tangent_mode_;
 
-        if (tangent_mode_ == TangentMode::fd_only ||
-            tangent_mode_ ==
-                TangentMode::
-                    checked) {
+        if (tangent_mode_ == TangentMode::fd_only || tangent_mode_ == TangentMode::checked) {
             const auto control = current_control_vector_();
-            auto fd = can_reuse_fd_(control)
-                ? cached_fd_response_
-                : fd_response_(response,
-                                                       control,
-                                                       h_pert);
+            auto fd = can_reuse_fd_(control) ? cached_fd_response_
+                                             : fd_response_(response, control, h_pert);
             if (!can_reuse_fd_(control)) {
                 cached_fd_response_ = fd;
                 cached_fd_control_ = control;
                 cached_fd_step_ = step_count_;
                 has_cached_fd_ = true;
             }
-            if (tangent_mode_ ==
-                TangentMode::fd_only) {
+            if (tangent_mode_ == TangentMode::fd_only) {
                 response.tangent = fd.tangent;
-                response.scheme =
-                    TangentScheme::adaptive_fd;
-                response.condensation.status =
-                    CondensationStatus::forced_fd;
-                response.check.status =
-                    fd.check.status;
-                response.check.relative_gap =
-                    fd.check.relative_gap;
-                response.check.max_column_gap =
-                    fd.check.max_column_gap;
-                response.check.column_gaps =
-                    fd.check.column_gaps;
+                response.scheme = TangentScheme::adaptive_fd;
+                response.condensation.status = CondensationStatus::forced_fd;
+                response.check.status = fd.check.status;
+                response.check.relative_gap = fd.check.relative_gap;
+                response.check.max_column_gap = fd.check.max_column_gap;
+                response.check.column_gaps = fd.check.column_gaps;
             } else {
-                check_tangent(
-                    response,
-                    fd.tangent,
-                    raised_fd_options_(h_pert));
-                if (response.check.status ==
-                    CheckStatus::rejected) {
-                    response.condensation.status =
-                        CondensationStatus::rejected;
+                check_tangent(response, fd.tangent, raised_fd_options_(h_pert));
+                if (response.check.status == CheckStatus::rejected) {
+                    response.condensation.status = CondensationStatus::rejected;
                     response.tangent = fd.tangent;
-                    response.scheme =
-                        TangentScheme::adaptive_fd;
+                    response.scheme = TangentScheme::adaptive_fd;
                 }
             }
             response.perturbation_sizes = fd.perturbation_sizes;
@@ -729,8 +610,7 @@ public:
     /// \param width   section width b [L]
     /// \param height  section height h [L]
     /// \return s = (N, M_y, M_z, 0, 0, 0) [F, F·L, F·L, F, F, F·L]
-    [[nodiscard]] Eigen::Vector<double, 6>
-    resultants(double width, double height)
+    [[nodiscard]] Eigen::Vector<double, 6> resultants(double width, double height)
     {
         return response(width, height).forces;
     }
@@ -759,8 +639,7 @@ public:
     void finish_step(double /*time*/)
     {
         if (adapter_ && has_trial_sample_) {
-            adapter_->activate_planes(
-                trial_sample_);
+            adapter_->activate_planes(trial_sample_);
         }
         ++step_count_;
     }
@@ -787,20 +666,15 @@ public:
             .last_crack_report = last_crack_report_,
             .trial_history = trial_history_,
             .committed_history = committed_history_,
-            .adapter =
-                adapter_ ? std::optional<
-                               XfemPatch::
-                                   checkpoint_type>{
-                               adapter_->checkpoint()}
-                         : std::nullopt,
+            .adapter = adapter_ ? std::optional<XfemPatch::checkpoint_type>{adapter_->checkpoint()}
+                                : std::nullopt,
             .committed_control = committed_control_,
             .last_transition = last_transition_,
             .has_macro_state = has_macro_state_,
             .has_trial_sample = has_trial_sample_,
             .has_committed_sample = has_commit_sample_,
             .has_trial_history = has_trial_history_,
-            .has_commit_history =
-                has_commit_history_,
+            .has_commit_history = has_commit_history_,
             .has_commit_control = has_commit_control_,
             .commit_rule = commit_rule_,
             .num_steps = step_count_};
@@ -835,8 +709,7 @@ public:
         has_trial_sample_ = checkpoint.has_trial_sample;
         has_commit_sample_ = checkpoint.has_committed_sample;
         has_trial_history_ = checkpoint.has_trial_history;
-        has_commit_history_ =
-            checkpoint.has_commit_history;
+        has_commit_history_ = checkpoint.has_commit_history;
         has_commit_control_ = checkpoint.has_commit_control;
         commit_rule_ = checkpoint.commit_rule;
         step_count_ = checkpoint.num_steps;
@@ -854,49 +727,37 @@ public:
             initialized_ = false;
         }
         has_cached_fd_ = false;
-        if (!checkpoint.adapter.has_value() &&
-            (has_trial_sample_ || has_commit_sample_) &&
+        if (!checkpoint.adapter.has_value() && (has_trial_sample_ || has_commit_sample_) &&
             ensure_initialized_()) {
-            const auto& sample =
-                has_trial_sample_ ? trial_sample_ : committed_sample_;
+            const auto& sample = has_trial_sample_ ? trial_sample_ : committed_sample_;
             (void)adapter_->apply_sample(sample);
             (void)adapter_->solve_sample(sample);
         }
     }
 
     /// Index of the host macro element.
-    [[nodiscard]] std::size_t element_id() const noexcept
-    {
-        return parent_element_id_;
-    }
+    [[nodiscard]] std::size_t element_id() const noexcept { return parent_element_id_; }
 
     /// Finished macro steps (finish_step calls) [-].
     [[nodiscard]] int num_steps() const noexcept { return step_count_; }
 
     /// Crack summary of the last solve (see solve_step for the summary built when the patch
     /// reports no crack).
-    [[nodiscard]] mat::CrackReport crack_report() const noexcept
-    {
-        return last_crack_report_;
-    }
+    [[nodiscard]] mat::CrackReport crack_report() const noexcept { return last_crack_report_; }
 
     /// Crack-plane sequence of the patch; empty before the patch is built.
     ///
     /// \return a reference valid while the patch lives, or to a static empty list
-    [[nodiscard]] const std::vector<
-        PlaneRecord>&
-    plane_records() const noexcept
+    [[nodiscard]] const std::vector<PlaneRecord>& plane_records() const noexcept
     {
-        static const std::vector<
-            PlaneRecord> empty{};
+        static const std::vector<PlaneRecord> empty{};
         return adapter_ ? adapter_->plane_records() : empty;
     }
 
     /// Writes the crack-plane sequence of the patch as CSV; nothing before the patch is built.
     ///
     /// \param path  path of the CSV file; its parent directory is created
-    void write_plane_records(
-        const std::filesystem::path& path) const
+    void write_plane_records(const std::filesystem::path& path) const
     {
         if (adapter_) {
             adapter_->write_plane_records(path);
@@ -907,8 +768,7 @@ public:
     /// patch with their quadrature error; nothing before the patch is built.
     ///
     /// \param path  path of the CSV file; its parent directory is created
-    void write_cell_volumes(
-        const std::filesystem::path& path) const
+    void write_cell_volumes(const std::filesystem::path& path) const
     {
         if (adapter_) {
             adapter_->write_cell_volumes(path);
@@ -929,56 +789,30 @@ public:
     }
 
     /// Report of the last solve_step.
-    [[nodiscard]] const SolveReport& last_report() const noexcept
-    {
-        return last_result_;
-    }
+    [[nodiscard]] const SolveReport& last_report() const noexcept { return last_result_; }
 
     /// Boundary sample of the last solve, committed or not.
-    [[nodiscard]] const SiteSample&
-    last_sample() const noexcept
-    {
-        return trial_sample_;
-    }
+    [[nodiscard]] const SiteSample& last_sample() const noexcept { return trial_sample_; }
 
     /// Boundary sample of the last commit.
-    [[nodiscard]] const SiteSample&
-    committed_sample() const noexcept
-    {
-        return committed_sample_;
-    }
+    [[nodiscard]] const SiteSample& committed_sample() const noexcept { return committed_sample_; }
 
     /// Section response of the last solve, before the completion done by response().
-    [[nodiscard]] const SectionResponse&
-    last_response() const noexcept
-    {
-        return last_response_;
-    }
+    [[nodiscard]] const SectionResponse& last_response() const noexcept { return last_response_; }
 
     /// Whether a sample has been committed.
-    [[nodiscard]] bool has_committed_sample() const noexcept
-    {
-        return has_commit_sample_;
-    }
+    [[nodiscard]] bool has_committed_sample() const noexcept { return has_commit_sample_; }
 
     /// Patch specification given at construction; the crack planes that the patch activates
     /// later appear in plane_records(), not here.
-    [[nodiscard]] const PatchSpec& patch() const noexcept
-    {
-        return patch_;
-    }
+    [[nodiscard]] const PatchSpec& patch() const noexcept { return patch_; }
 
     /// Material-history ledger including the last solve: one section sample per solve,
     /// (ε₀, κ_y, κ_z, 0, 0, 0) with the resultants of the patch.
-    [[nodiscard]] const history::Ledger&
-    trial_history() const noexcept
-    {
-        return trial_history_;
-    }
+    [[nodiscard]] const history::Ledger& trial_history() const noexcept { return trial_history_; }
 
     /// Material-history ledger at the last commit.
-    [[nodiscard]] const history::Ledger&
-    committed_history() const noexcept
+    [[nodiscard]] const history::Ledger& committed_history() const noexcept
     {
         return committed_history_;
     }
@@ -996,19 +830,12 @@ public:
     void set_output_root(const std::filesystem::path& output_root)
     {
         vtk_output_dir_ =
-            output_root /
-            std::format("site_{:05}_element_{:05}",
-                        patch_.site,
-                        parent_element_id_);
+            output_root / std::format("site_{:05}_element_{:05}", patch_.site, parent_element_id_);
         std::filesystem::create_directories(vtk_output_dir_);
-        pvd_mesh_.emplace(
-            (vtk_output_dir_ / "managed_xfem_mesh").string());
-        pvd_gauss_.emplace(
-            (vtk_output_dir_ / "managed_xfem_gauss").string());
-        pvd_cracks_.emplace(
-            (vtk_output_dir_ / "managed_xfem_cracks").string());
-        pvd_rebar_.emplace(
-            (vtk_output_dir_ / "managed_xfem_rebar_tubes").string());
+        pvd_mesh_.emplace((vtk_output_dir_ / "managed_xfem_mesh").string());
+        pvd_gauss_.emplace((vtk_output_dir_ / "managed_xfem_gauss").string());
+        pvd_cracks_.emplace((vtk_output_dir_ / "managed_xfem_cracks").string());
+        pvd_rebar_.emplace((vtk_output_dir_ / "managed_xfem_rebar_tubes").string());
         output_configured_ = true;
     }
 
@@ -1024,10 +851,8 @@ public:
     /// \param min_abs_crack_opening  a crack record is visible when its opening exceeds this
     ///                               value [L]
     /// \return the report of the snapshot
-    [[nodiscard]] VtkReport write_output(
-        double time,
-        int step_count,
-        double min_abs_crack_opening = 0.0)
+    [[nodiscard]] VtkReport
+    write_output(double time, int step_count, double min_abs_crack_opening = 0.0)
     {
         VtkReport snapshot{};
         if (!output_configured_) {
@@ -1039,11 +864,7 @@ public:
             return snapshot;
         }
 
-        snapshot = adapter_->write_output(
-            vtk_output_dir_,
-            time,
-            step_count,
-            min_abs_crack_opening);
+        snapshot = adapter_->write_output(vtk_output_dir_, time, step_count, min_abs_crack_opening);
         if (snapshot.written) {
             if (pvd_mesh_) {
                 pvd_mesh_->add(time, snapshot.mesh_path);
@@ -1055,8 +876,7 @@ public:
                 pvd_cracks_->add(time, snapshot.cracks_path);
             }
             if (pvd_cracks_ && !snapshot.cracks_visible_path.empty()) {
-                pvd_cracks_->add(time,
-                                          snapshot.cracks_visible_path);
+                pvd_cracks_->add(time, snapshot.cracks_visible_path);
             }
             if (pvd_rebar_ && !snapshot.rebar_tubes_path.empty()) {
                 pvd_rebar_->add(time, snapshot.rebar_tubes_path);
@@ -1065,14 +885,10 @@ public:
                 pvd_rebar_->add(time, snapshot.rebar_path);
             }
             if (pvd_rebar_ && !snapshot.current_tubes_path.empty()) {
-                pvd_rebar_->add(
-                    time,
-                    snapshot.current_tubes_path);
+                pvd_rebar_->add(time, snapshot.current_tubes_path);
             }
             if (pvd_rebar_ && !snapshot.current_rebar_path.empty()) {
-                pvd_rebar_->add(
-                    time,
-                    snapshot.current_rebar_path);
+                pvd_rebar_->add(time, snapshot.current_rebar_path);
             }
             write_collections_();
         }
@@ -1081,10 +897,7 @@ public:
 
     /// Rewrites the .pvd files of the collections; a write error is logged as a warning and not
     /// raised.
-    void finalize() noexcept
-    {
-        write_collections_();
-    }
+    void finalize() noexcept { write_collections_(); }
 
 private:
     /// Builds the patch when it is missing or not initialized, with the stored output settings
@@ -1131,8 +944,7 @@ private:
     static void warn_unwritten_pvd_(const char* reason) noexcept
     {
         try {
-            util::warning("fe2::XfemLocal", "the .pvd collections were not rewritten: {}",
-                          reason);
+            util::warning("fe2::XfemLocal", "the .pvd collections were not rewritten: {}", reason);
         } catch (...) {
         }
     }
@@ -1144,8 +956,7 @@ private:
     }
 
     /// Boundary sample of the current control vector at the pseudo-time `time`.
-    [[nodiscard]] SiteSample
-    make_sample_(double time) const
+    [[nodiscard]] SiteSample make_sample_(double time) const
     {
         return make_control_sample_(time, current_control_vector_());
     }
@@ -1188,9 +999,8 @@ private:
     /// \param time     pseudo-time of the sample [T or -]
     /// \param control  control vector q
     /// \return the boundary sample
-    [[nodiscard]] SiteSample
-    make_control_sample_(double time,
-                              const Eigen::Vector<double, 6>& control) const
+    [[nodiscard]] SiteSample make_control_sample_(double time,
+                                                  const Eigen::Vector<double, 6>& control) const
     {
         const double z = std::clamp(patch_.crack_z_over_l, 0.0, 1.0);
         MacroSample sample{};
@@ -1204,22 +1014,17 @@ private:
         if (has_macro_state_) {
             sample.moment_y = macro_state_.forces[1];
             sample.moment_z = macro_state_.forces[2];
-            sample.base_shear_mn =
-                std::hypot(macro_state_.forces[3], macro_state_.forces[4]);
+            sample.base_shear_mn = std::hypot(macro_state_.forces[3], macro_state_.forces[4]);
         }
-        sample.damage_indicator =
-            std::min(1.0, std::max(std::abs(sample.curvature_y),
-                                   std::abs(sample.curvature_z)) / 0.010);
-        const auto translation =
-            relative_translation_();
+        sample.damage_indicator = std::min(
+            1.0, std::max(std::abs(sample.curvature_y), std::abs(sample.curvature_z)) / 0.010);
+        const auto translation = relative_translation_();
         if (translation.allFinite()) {
             sample.drift_mm = 1000.0 * translation.x();
         }
-        auto boundary = make_site_sample(
-            sample, patch_, static_cast<std::size_t>(step_count_),
-            axial_strain);
-        detail::set_top_translation(boundary,
-                                              translation);
+        auto boundary =
+            make_site_sample(sample, patch_, static_cast<std::size_t>(step_count_), axial_strain);
+        detail::set_top_translation(boundary, translation);
         return boundary;
     }
 
@@ -1231,31 +1036,25 @@ private:
     /// set. Without it the global components are taken as patch components, which holds only
     /// when the patch frame is the global frame. The value is a macro quantity; "local" in the
     /// name refers to the patch frame it is expressed in.
-    [[nodiscard]] Eigen::Vector3d relative_translation_()
-        const noexcept
+    [[nodiscard]] Eigen::Vector3d relative_translation_() const noexcept
     {
         Eigen::Matrix3d patch_axes = Eigen::Matrix3d::Identity();
         if (patch_.output.global) {
             for (int r = 0; r < 3; ++r) {
-                patch_axes(r, 0) =
-                    patch_.output.e_x[static_cast<std::size_t>(r)];
-                patch_axes(r, 1) =
-                    patch_.output.e_y[static_cast<std::size_t>(r)];
-                patch_axes(r, 2) =
-                    patch_.output.e_z[static_cast<std::size_t>(r)];
+                patch_axes(r, 0) = patch_.output.e_x[static_cast<std::size_t>(r)];
+                patch_axes(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
+                patch_axes(r, 2) = patch_.output.e_z[static_cast<std::size_t>(r)];
             }
         }
 
-        const Eigen::Vector3d u_A_global =
-            kin_A_.R.transpose() * kin_A_.u_local;
-        const Eigen::Vector3d u_B_global =
-            kin_B_.R.transpose() * kin_B_.u_local;
+        const Eigen::Vector3d u_A_global = kin_A_.R.transpose() * kin_A_.u_local;
+        const Eigen::Vector3d u_B_global = kin_B_.R.transpose() * kin_B_.u_local;
         return patch_axes.transpose() * (u_B_global - u_A_global);
     }
 
     /// Control vector (ε₀, κ_y, κ_z, 0, 0, 0) of a boundary sample.
-    [[nodiscard]] static Eigen::Vector<double, 6> sample_control_vector_(
-        const SiteSample& sample) noexcept
+    [[nodiscard]] static Eigen::Vector<double, 6>
+    sample_control_vector_(const SiteSample& sample) noexcept
     {
         Eigen::Vector<double, 6> control = Eigen::Vector<double, 6>::Zero();
         control[0] = sample.axial_strain;
@@ -1268,13 +1067,11 @@ private:
     /// and finite.
     ///
     /// \param h_pert  requested smallest step, in the units of each control component
-    [[nodiscard]] FdTangentOptions
-    raised_fd_options_(double h_pert) const noexcept
+    [[nodiscard]] FdTangentOptions raised_fd_options_(double h_pert) const noexcept
     {
         auto fd_options = fd_options_;
         if (h_pert > 0.0 && std::isfinite(h_pert)) {
-            fd_options.min_h =
-                std::max(fd_options.min_h, h_pert);
+            fd_options.min_h = std::max(fd_options.min_h, h_pert);
         }
         return fd_options;
     }
@@ -1288,9 +1085,8 @@ private:
     /// \param control  perturbed control vector q
     /// \return the response; ResponseStatus::solve_failed when the patch cannot be built, the
     ///         sample cannot be imposed or the solve fails
-    [[nodiscard]] SectionResponse perturbed_response_(
-        double time,
-        const Eigen::Vector<double, 6>& control)
+    [[nodiscard]] SectionResponse perturbed_response_(double time,
+                                                      const Eigen::Vector<double, 6>& control)
     {
         SectionResponse response{};
         if (has_macro_state_) {
@@ -1298,15 +1094,12 @@ private:
         }
         trial_sample_ = make_control_sample_(time, control);
         has_trial_sample_ = true;
-        if (!ensure_initialized_() ||
-            !adapter_->apply_sample(trial_sample_)) {
+        if (!ensure_initialized_() || !adapter_->apply_sample(trial_sample_)) {
             response.status = ResponseStatus::solve_failed;
             return response;
         }
-        const auto step =
-            adapter_->solve_sample(trial_sample_);
-        response = make_response_(
-            adapter_->response());
+        const auto step = adapter_->solve_sample(trial_sample_);
+        response = make_response_(adapter_->response());
         if (!step.converged || step.hard_failure) {
             response.status = ResponseStatus::solve_failed;
         }
@@ -1317,8 +1110,7 @@ private:
     /// computed at the same step count, and ‖q − q_c‖ / max(1, ‖q_c‖, ‖q‖) ≤ reuse_rtol.
     ///
     /// \param control  control vector q of the request
-    [[nodiscard]] bool can_reuse_fd_(
-        const Eigen::Vector<double, 6>& control) const noexcept
+    [[nodiscard]] bool can_reuse_fd_(const Eigen::Vector<double, 6>& control) const noexcept
     {
         if (!has_cached_fd_) {
             return false;
@@ -1327,9 +1119,7 @@ private:
             return false;
         }
         const auto fd_options = raised_fd_options_(0.0);
-        const double denom = std::max({1.0,
-                                       cached_fd_control_.norm(),
-                                       control.norm()});
+        const double denom = std::max({1.0, cached_fd_control_.norm(), control.norm()});
         const double gap = (control - cached_fd_control_).norm() / denom;
         return gap <= fd_options.reuse_rtol;
     }
@@ -1351,28 +1141,23 @@ private:
     /// \param q0      control vector q₀
     /// \param h_pert  smallest step, as in raised_fd_options_
     /// \return base with the finite-difference tangent, its steps and the column flags
-    [[nodiscard]] SectionResponse fd_response_(
-        const SectionResponse& base,
-        const Eigen::Vector<double, 6>& q0,
-        double h_pert)
+    [[nodiscard]] SectionResponse
+    fd_response_(const SectionResponse& base, const Eigen::Vector<double, 6>& q0, double h_pert)
     {
         auto fd = base;
         fd.tangent.setZero();
         fd.scheme = TangentScheme::adaptive_fd;
         fd.requested = tangent_mode_;
-        fd.condensation.status =
-            CondensationStatus::forced_fd;
+        fd.condensation.status = CondensationStatus::forced_fd;
         fd.check.status = CheckStatus::accepted;
 
         const auto fd_options = raised_fd_options_(h_pert);
-        const auto perturbations =
-            select_fd_step(q0, fd_options);
+        const auto perturbations = select_fd_step(q0, fd_options);
         fd.perturbation_sizes = perturbations;
 
         const auto base_checkpoint = checkpoint();
-        const double time = has_trial_sample_
-            ? trial_sample_.physical_time
-            : static_cast<double>(step_count_);
+        const double time =
+            has_trial_sample_ ? trial_sample_.physical_time : static_cast<double>(step_count_);
         const auto f0 = base.forces;
 
         // The boundary map of the patch carries the axial strain and the two curvatures only,
@@ -1392,8 +1177,7 @@ private:
             }
 
             bool used_central = false;
-            Eigen::Vector<double, 6> column =
-                (plus.forces - f0) / h;
+            Eigen::Vector<double, 6> column = (plus.forces - f0) / h;
             if (fd_options.scheme == FdScheme::central) {
                 Eigen::Vector<double, 6> qm = q0;
                 qm[j] -= h;
@@ -1407,8 +1191,7 @@ private:
 
             fd.tangent.col(j) = column;
             fd.tangent_column_valid[static_cast<std::size_t>(j)] = true;
-            fd.column_central[static_cast<std::size_t>(j)] =
-                used_central;
+            fd.column_central[static_cast<std::size_t>(j)] = used_central;
         }
 
         restore(base_checkpoint);
@@ -1425,24 +1208,19 @@ private:
     /// scheme unknown, and the response is marked consistent.
     ///
     /// \param up  response of the patch
-    [[nodiscard]] SectionResponse
-    make_response_(const HomogenizedResponse& up) const
+    [[nodiscard]] SectionResponse make_response_(const HomogenizedResponse& up) const
     {
         SectionResponse response{};
         response.site.element_id = parent_element_id_;
         response.site.section_point = 0;
-        response.status = up.converged ? ResponseStatus::ok
-                                       : ResponseStatus::not_ready;
+        response.status = up.converged ? ResponseStatus::ok : ResponseStatus::not_ready;
         response.homogenization = Homogenization::reaction;
         response.scheme = TangentScheme::unknown;
-        response.condensation.status =
-            CondensationStatus::not_attempted;
+        response.condensation.status = CondensationStatus::not_attempted;
         response.consistent = true;
 
-        const auto copy_vec = [](const Eigen::VectorXd& src,
-                                 Eigen::Vector<double, 6>& dst) {
-            const auto n = std::min<std::size_t>(
-                6, static_cast<std::size_t>(src.size()));
+        const auto copy_vec = [](const Eigen::VectorXd& src, Eigen::Vector<double, 6>& dst) {
+            const auto n = std::min<std::size_t>(6, static_cast<std::size_t>(src.size()));
             for (std::size_t i = 0; i < n; ++i) {
                 dst[static_cast<Eigen::Index>(i)] = src[static_cast<Eigen::Index>(i)];
             }
@@ -1450,16 +1228,12 @@ private:
         copy_vec(up.resultants, response.forces);
         copy_vec(up.strain_ref, response.strain_ref);
 
-        const auto rows = std::min<std::size_t>(
-            6, static_cast<std::size_t>(up.tangent.rows()));
-        const auto cols = std::min<std::size_t>(
-            6, static_cast<std::size_t>(up.tangent.cols()));
+        const auto rows = std::min<std::size_t>(6, static_cast<std::size_t>(up.tangent.rows()));
+        const auto cols = std::min<std::size_t>(6, static_cast<std::size_t>(up.tangent.cols()));
         for (std::size_t i = 0; i < rows; ++i) {
             for (std::size_t j = 0; j < cols; ++j) {
-                response.tangent(static_cast<Eigen::Index>(i),
-                                 static_cast<Eigen::Index>(j)) =
-                    up.tangent(static_cast<Eigen::Index>(i),
-                             static_cast<Eigen::Index>(j));
+                response.tangent(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j)) =
+                    up.tangent(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j));
             }
         }
         refresh_spectrum(response);
@@ -1478,16 +1252,13 @@ private:
     /// \param sample    boundary sample of the solve
     /// \param response  section response of the solve
     /// \return the extended copy
-    [[nodiscard]] history::Ledger
-    make_trial_history_(
-        const SiteSample& sample,
-        const SectionResponse& response) const
+    [[nodiscard]] history::Ledger make_trial_history_(const SiteSample& sample,
+                                                      const SectionResponse& response) const
     {
         history::Ledger packet = committed_history_;
         if (packet.samples.empty()) {
             packet.direction = history::Direction::down;
-            packet.seeding =
-                history::Seeding::seed_replay;
+            packet.seeding = history::Seeding::seed_replay;
             packet.source = "macro_structural_section_state";
             packet.target = "managed_xfem_local_section_state";
         }
@@ -1502,23 +1273,13 @@ private:
         key.z = sample.z_over_l;
 
         Eigen::VectorXd eta(6);
-        eta << sample.axial_strain,
-               sample.curvature_y,
-               sample.curvature_z,
-               0.0,
-               0.0,
-               0.0;
+        eta << sample.axial_strain, sample.curvature_y, sample.curvature_z, 0.0, 0.0, 0.0;
         Eigen::VectorXd q(6);
         for (int i = 0; i < 6; ++i) {
             q[i] = response.forces[i];
         }
-        packet.samples.push_back(
-            history::make_section(
-                key,
-                std::move(eta),
-                std::move(q),
-                sample.time,
-                sample.physical_time));
+        packet.samples.push_back(history::make_section(key, std::move(eta), std::move(q),
+                                                       sample.time, sample.physical_time));
         return packet;
     }
 
@@ -1534,9 +1295,7 @@ private:
     /// \param response  response whose tangent is completed
     /// \param width     section width b [L]
     /// \param height    section height h [L]
-    void complete_tangent_(SectionResponse& response,
-                                         double width,
-                                         double height) const
+    void complete_tangent_(SectionResponse& response, double width, double height) const
     {
         const double E = options_.elastic_modulus;
         const double nu = options_.nu;
@@ -1545,80 +1304,71 @@ private:
         constexpr double kappa_s = 5.0 / 6.0;
         const double Iy = height * width * width * width / 12.0;
         const double Iz = width * height * height * height / 12.0;
-        response.tangent(0, 0) =
-            response.tangent(0, 0) != 0.0 ? response.tangent(0, 0)
-                                          : E * area;
-        response.tangent(1, 1) =
-            response.tangent(1, 1) != 0.0 ? response.tangent(1, 1)
-                                          : E * Iy;
-        response.tangent(2, 2) =
-            response.tangent(2, 2) != 0.0 ? response.tangent(2, 2)
-                                          : E * Iz;
+        response.tangent(0, 0) = response.tangent(0, 0) != 0.0 ? response.tangent(0, 0) : E * area;
+        response.tangent(1, 1) = response.tangent(1, 1) != 0.0 ? response.tangent(1, 1) : E * Iy;
+        response.tangent(2, 2) = response.tangent(2, 2) != 0.0 ? response.tangent(2, 2) : E * Iz;
         response.tangent(3, 3) = kappa_s * G * area;
         response.tangent(4, 4) = kappa_s * G * area;
         response.tangent(5, 5) = G * (Iy + Iz);
         refresh_spectrum(response);
     }
 
-    std::size_t parent_element_id_{0};  ///< index of the host macro element
-    PatchSpec patch_{};                 ///< patch specification given at construction
-    XfemPatchOptions options_{};        ///< materials, boundary map and solve options of the patch
-    std::optional<XfemPatch> adapter_{};  ///< the patch, built at the first solve
-    SectionKinematics kin_A_{};         ///< end-face kinematics at ξ = −1 of the last drive
-    SectionKinematics kin_B_{};         ///< end-face kinematics at ξ = +1 of the last drive
-    SectionState macro_state_{};        ///< macro section state of the last set_macro_state
-    SiteSample trial_sample_{};         ///< boundary sample of the last solve
-    SiteSample committed_sample_{};     ///< boundary sample of the last commit
-    SectionResponse last_response_{};   ///< section response of the last solve
-    SectionResponse committed_response_{};  ///< section response at the last commit
-    PatchReport last_step_{};           ///< patch report of the last solve
-    SolveReport last_result_{};         ///< report of the last solve_step
-    mat::CrackReport last_crack_report_{};  ///< crack summary of the last solve
-    bool initialized_{false};           ///< the patch is built and initialized
-    bool has_macro_state_{false};       ///< macro_state_ holds a state
-    bool has_trial_sample_{false};      ///< trial_sample_ holds a sample
-    bool has_commit_sample_{false};  ///< committed_sample_ holds a sample
-    bool has_trial_history_{false};      ///< the trial ledger holds the last solve
-    bool has_commit_history_{false};  ///< the committed ledger holds the last commit
+    std::size_t parent_element_id_{0};   ///< index of the host macro element
+    PatchSpec patch_{};                  ///< patch specification given at construction
+    XfemPatchOptions options_{};         ///< materials, boundary map and solve options of the patch
+    std::optional<XfemPatch> adapter_{}; ///< the patch, built at the first solve
+    SectionKinematics kin_A_{};          ///< end-face kinematics at ξ = −1 of the last drive
+    SectionKinematics kin_B_{};          ///< end-face kinematics at ξ = +1 of the last drive
+    SectionState macro_state_{};         ///< macro section state of the last set_macro_state
+    SiteSample trial_sample_{};          ///< boundary sample of the last solve
+    SiteSample committed_sample_{};      ///< boundary sample of the last commit
+    SectionResponse last_response_{};    ///< section response of the last solve
+    SectionResponse committed_response_{}; ///< section response at the last commit
+    PatchReport last_step_{};              ///< patch report of the last solve
+    SolveReport last_result_{};            ///< report of the last solve_step
+    mat::CrackReport last_crack_report_{}; ///< crack summary of the last solve
+    bool initialized_{false};              ///< the patch is built and initialized
+    bool has_macro_state_{false};          ///< macro_state_ holds a state
+    bool has_trial_sample_{false};         ///< trial_sample_ holds a sample
+    bool has_commit_sample_{false};        ///< committed_sample_ holds a sample
+    bool has_trial_history_{false};        ///< the trial ledger holds the last solve
+    bool has_commit_history_{false};       ///< the committed ledger holds the last commit
     /// Who commits the trial state of a converged solve_step.
     solve::CommitRule commit_rule_{solve::CommitRule::automatic};
     /// Route by which response() forms D; condensed keeps the diagonal secant of the patch.
-    TangentMode tangent_mode_{
-        TangentMode::condensed};
-    FdTangentOptions fd_options_{};    ///< step rule and tolerances of the finite differences
+    TangentMode tangent_mode_{TangentMode::condensed};
+    FdTangentOptions fd_options_{}; ///< step rule and tolerances of the finite differences
     /// Control vector at which the cached finite-difference tangent was computed.
-    Eigen::Vector<double, 6> cached_fd_control_{
-        Eigen::Vector<double, 6>::Zero()};
+    Eigen::Vector<double, 6> cached_fd_control_{Eigen::Vector<double, 6>::Zero()};
     /// Control vector (ε₀, κ_y, κ_z, 0, 0, 0) of the committed sample.
-    Eigen::Vector<double, 6> committed_control_{
-        Eigen::Vector<double, 6>::Zero()};
-    SectionResponse cached_fd_response_{};  ///< cached finite-difference response
-    int cached_fd_step_{-1};      ///< step count at which the cache was filled; −1 for none
-    bool has_cached_fd_{false};  ///< the cache is valid
-    history::Ledger trial_history_{};      ///< ledger including the last solve
-    history::Ledger committed_history_{};  ///< ledger at the last commit
-    TransitionOptions transitions_{};  ///< policy of the sub-step plan
-    Transition last_transition_{};  ///< sub-step plan of the last solve
-    int step_count_{0};                 ///< finished macro steps (finish_step calls) [-]
-    bool has_commit_control_{false};  ///< committed_control_ holds a control vector
-    bool output_configured_{false};  ///< set_output_root has opened the collections
-    std::filesystem::path vtk_output_dir_{};  ///< output folder of the site
-    std::optional<io::vtk::PvdWriter> pvd_mesh_{};    ///< collection of the mesh files
-    std::optional<io::vtk::PvdWriter> pvd_gauss_{};   ///< collection of the point files
-    std::optional<io::vtk::PvdWriter> pvd_cracks_{};  ///< collection of the crack files
-    std::optional<io::vtk::PvdWriter> pvd_rebar_{};   ///< collection of the bar files
+    Eigen::Vector<double, 6> committed_control_{Eigen::Vector<double, 6>::Zero()};
+    SectionResponse cached_fd_response_{}; ///< cached finite-difference response
+    int cached_fd_step_{-1};              ///< step count at which the cache was filled; −1 for none
+    bool has_cached_fd_{false};           ///< the cache is valid
+    history::Ledger trial_history_{};     ///< ledger including the last solve
+    history::Ledger committed_history_{}; ///< ledger at the last commit
+    TransitionOptions transitions_{};     ///< policy of the sub-step plan
+    Transition last_transition_{};        ///< sub-step plan of the last solve
+    int step_count_{0};                   ///< finished macro steps (finish_step calls) [-]
+    bool has_commit_control_{false};      ///< committed_control_ holds a control vector
+    bool output_configured_{false};       ///< set_output_root has opened the collections
+    std::filesystem::path vtk_output_dir_{};         ///< output folder of the site
+    std::optional<io::vtk::PvdWriter> pvd_mesh_{};   ///< collection of the mesh files
+    std::optional<io::vtk::PvdWriter> pvd_gauss_{};  ///< collection of the point files
+    std::optional<io::vtk::PvdWriter> pvd_cracks_{}; ///< collection of the crack files
+    std::optional<io::vtk::PvdWriter> pvd_rebar_{};  ///< collection of the bar files
 };
 
 // XfemLocal models the local-model protocol of the coupling analysis.
 static_assert(LocalModel<XfemLocal>);
 
 // The optional capabilities that fe2::Analysis and fe2::LocalVariant call on XfemLocal.
-static_assert(MacroAware<XfemLocal> && TangentSelectable<XfemLocal>
-              && FdTangentSettable<XfemLocal>);
-static_assert(Sampling<const XfemLocal> && SampleCommitting<const XfemLocal>
-              && Patched<const XfemLocal> && TransitionReporting<const XfemLocal>);
-static_assert(PlaneRecording<const XfemLocal> && VolumeWriting<const XfemLocal>
-              && PlaneCounting<const XfemLocal> && PlaneTracking<const XfemLocal>);
+static_assert(MacroAware<XfemLocal> && TangentSelectable<XfemLocal> &&
+              FdTangentSettable<XfemLocal>);
+static_assert(Sampling<const XfemLocal> && SampleCommitting<const XfemLocal> &&
+              Patched<const XfemLocal> && TransitionReporting<const XfemLocal>);
+static_assert(PlaneRecording<const XfemLocal> && VolumeWriting<const XfemLocal> &&
+              PlaneCounting<const XfemLocal> && PlaneTracking<const XfemLocal>);
 static_assert(OutputRootSettable<XfemLocal> && OutputSettable<XfemLocal>);
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

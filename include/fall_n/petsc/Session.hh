@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -87,7 +90,7 @@ public:
     }
 
 private:
-    bool owner_{false};  ///< This session started PETSc.
+    bool owner_{false}; ///< This session started PETSc.
 };
 
 } // namespace fall_n::petsc

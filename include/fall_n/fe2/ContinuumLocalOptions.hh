@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -192,13 +195,8 @@ struct BondOptions {
     [[nodiscard]] bool operator==(const BondOptions& other) const noexcept
     {
         const auto fields = [](const BondOptions& o) {
-            return std::tie(o.penalty,
-                            o.law.saturating,
-                            o.law.slip_scale,
-                            o.law.residual_ratio,
-                            o.law.adaptive,
-                            o.law.max_slip_factor,
-                            o.law.min_residual_ratio);
+            return std::tie(o.penalty, o.law.saturating, o.law.slip_scale, o.law.residual_ratio,
+                            o.law.adaptive, o.law.max_slip_factor, o.law.min_residual_ratio);
         };
         return fields(*this) == fields(other);
     }
@@ -253,7 +251,7 @@ struct ContinuumLocalOptions {
     [[nodiscard]] bool operator==(const ContinuumLocalOptions&) const = default;
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
@@ -298,10 +296,9 @@ namespace fall_n::fe2::detail {
     auto& law = options.bond.law;
     law.slip_scale = std::max(std::abs(law.slip_scale), 1.0e-12);
     law.residual_ratio = std::clamp(law.residual_ratio, 0.0, 1.0);
-    law.max_slip_factor =
-        std::max(1.0, law.max_slip_factor);
+    law.max_slip_factor = std::max(1.0, law.max_slip_factor);
 
     return options;
 }
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail

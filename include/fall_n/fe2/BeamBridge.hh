@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -48,8 +51,7 @@ namespace fall_n::fe2 {
 ///                       xi(gp), local_dofs(Vec), point_resultants, override_tangent,
 ///                       override_forces and clear_overrides; ModelType::element_type by
 ///                       default, which fits a model that stores its beams by value
-template <typename ModelType,
-          typename Beam = typename ModelType::element_type>
+template <typename ModelType, typename Beam = typename ModelType::element_type>
 class BeamBridge {
     /// Macro model; not owned, never null.
     ModelType* model_{nullptr};
@@ -61,7 +63,8 @@ class BeamBridge {
     /// \return the beam element
     /// \pre element_id < number of elements (not checked)
     /// \throws fall_n::Error of kind usage when a type-erased element does not hold a Beam
-    [[nodiscard]] Beam& beam_at(std::size_t element_id) const {
+    [[nodiscard]] Beam& beam_at(std::size_t element_id) const
+    {
         auto& element = model_->elements()[element_id];
         if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, Beam>) {
             return element;
@@ -69,7 +72,7 @@ class BeamBridge {
             auto* beam = element.template as<Beam>();
             if (!beam) {
                 throw Error{ErrorKind::usage,
-                    "fall_n::fe2::BeamBridge: requested element is not a compatible beam"};
+                            "fall_n::fe2::BeamBridge: requested element is not a compatible beam"};
             }
             return *beam;
         }
@@ -94,9 +97,7 @@ public:
     /// \param preferred_xi  station ξ [-], in [−1, 1]; the element midpoint by default
     /// \return the site
     /// \throws fall_n::Error of kind usage as beam_at
-    [[nodiscard]] Site find_site(
-        std::size_t element_id,
-        double preferred_xi = 0.0) const
+    [[nodiscard]] Site find_site(std::size_t element_id, double preferred_xi = 0.0) const
     {
         auto& beam = beam_at(element_id);
         std::size_t best_gp = 0;
@@ -129,8 +130,7 @@ public:
     /// \param element_id  index of the beam element
     /// \return the end states of the element
     /// \throws fall_n::Error of kind usage as beam_at
-    [[nodiscard]] BeamEnds
-    extract_ends(std::size_t element_id) const
+    [[nodiscard]] BeamEnds extract_ends(std::size_t element_id) const
     {
         auto& beam = beam_at(element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
@@ -157,8 +157,7 @@ public:
     /// \return one sample_section per station, in the order of stations
     /// \throws fall_n::Error of kind usage as beam_at
     [[nodiscard]] std::vector<SectionKinematics>
-    extract_profile(std::size_t element_id,
-                                       std::span<const double> stations) const
+    extract_profile(std::size_t element_id, std::span<const double> stations) const
     {
         auto& beam = beam_at(element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
@@ -182,8 +181,7 @@ public:
     /// \return strain [-, 1/L] and work-conjugate resultants [F, F·L]
     /// \pre site.xi is the ξ of site.section_point, as find_site sets it (not checked)
     /// \throws fall_n::Error of kind usage as beam_at
-    [[nodiscard]] SectionState
-    extract(const Site& site) const
+    [[nodiscard]] SectionState extract(const Site& site) const
     {
         auto& beam = beam_at(site.element_id);
         const auto u_loc = beam.local_dofs(model_->displacement());
@@ -209,11 +207,8 @@ public:
     void inject(const SectionResponse& response)
     {
         auto& beam = beam_at(response.site.element_id);
-        beam.override_tangent(response.site.section_point,
-                                           response.tangent);
-        beam.override_forces(response.site.section_point,
-                                          response.forces,
-                                          response.strain_ref);
+        beam.override_tangent(response.site.section_point, response.tangent);
+        beam.override_forces(response.site.section_point, response.forces, response.strain_ref);
     }
 
     /// Restores the own law of the section of a site, removing an injected law.
@@ -227,4 +222,4 @@ public:
     }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

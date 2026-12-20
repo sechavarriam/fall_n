@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -55,14 +58,14 @@ inline double lagrange_1d(int n, int i, double t) noexcept
     }
 
     switch (i) {
-        case 0:
-            return 0.5 * t * (t - 1.0);
-        case 1:
-            return (1.0 - t) * (1.0 + t);
-        case 2:
-            return 0.5 * t * (t + 1.0);
-        default:
-            return 0.0;
+    case 0:
+        return 0.5 * t * (t - 1.0);
+    case 1:
+        return (1.0 - t) * (1.0 + t);
+    case 2:
+        return 0.5 * t * (t + 1.0);
+    default:
+        return 0.0;
     }
 }
 
@@ -82,9 +85,8 @@ inline double lagrange_1d(int n, int i, double t) noexcept
 /// \return N_a(ξ, η, ζ) [-]
 /// \pre at most one offset equals 1 (not checked); face and body offsets are not serendipity
 ///      nodes and give a meaningless value
-[[nodiscard]] inline double hex20_shape(
-    std::array<int, 3> offset,
-    const std::array<double, 3>& point) noexcept
+[[nodiscard]] inline double hex20_shape(std::array<int, 3> offset,
+                                        const std::array<double, 3>& point) noexcept
 {
     const auto [i0, i1, i2] = offset;
     const auto [xi, eta, zeta] = point;
@@ -94,20 +96,16 @@ inline double lagrange_1d(int n, int i, double t) noexcept
     const int n_mid = (i0 == 1) + (i1 == 1) + (i2 == 1);
 
     if (n_mid == 0) {
-        return 0.125 * (1.0 + xn * xi) * (1.0 + yn * eta) *
-               (1.0 + zn * zeta) *
+        return 0.125 * (1.0 + xn * xi) * (1.0 + yn * eta) * (1.0 + zn * zeta) *
                (xn * xi + yn * eta + zn * zeta - 2.0);
     }
     if (i0 == 1) {
-        return 0.25 * (1.0 - xi * xi) *
-               (1.0 + yn * eta) * (1.0 + zn * zeta);
+        return 0.25 * (1.0 - xi * xi) * (1.0 + yn * eta) * (1.0 + zn * zeta);
     }
     if (i1 == 1) {
-        return 0.25 * (1.0 + xn * xi) *
-               (1.0 - eta * eta) * (1.0 + zn * zeta);
+        return 0.25 * (1.0 + xn * xi) * (1.0 - eta * eta) * (1.0 + zn * zeta);
     }
-    return 0.25 * (1.0 + xn * xi) *
-           (1.0 + yn * eta) * (1.0 - zeta * zeta);
+    return 0.25 * (1.0 + xn * xi) * (1.0 + yn * eta) * (1.0 - zeta * zeta);
 }
 
 /// Host nodes of an embedded point and the values N_a of their shape functions at it.
@@ -124,11 +122,10 @@ inline double lagrange_1d(int n, int i, double t) noexcept
 /// \param order   kind of hexahedral cell, which selects the basis when grid.step = 2
 /// \return pairs (DMPlex point of host node a, N_a [-])
 /// \pre order equals grid.hex (not checked); another value selects the wrong basis
-inline std::vector<std::pair<PetscInt, double>> host_weights(
-    const Domain<3>& domain,
-    const mesh::BoxGrid& grid,
-    const Embedding& emb,
-    mesh::Hex order)
+inline std::vector<std::pair<PetscInt, double>> host_weights(const Domain<3>& domain,
+                                                             const mesh::BoxGrid& grid,
+                                                             const Embedding& emb,
+                                                             mesh::Hex order)
 {
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
@@ -140,8 +137,7 @@ inline std::vector<std::pair<PetscInt, double>> host_weights(
     for (int i2 = 0; i2 < n_per; ++i2) {
         for (int i1 = 0; i1 < n_per; ++i1) {
             for (int i0 = 0; i0 < n_per; ++i0) {
-                if (is_serendipity &&
-                    (i0 == 1) + (i1 == 1) + (i2 == 1) > 1) {
+                if (is_serendipity && (i0 == 1) + (i1 == 1) + (i2 == 1) > 1) {
                     continue;
                 }
 
@@ -150,17 +146,13 @@ inline std::vector<std::pair<PetscInt, double>> host_weights(
                 const int giz = step * emb.host_elem_iz + i2;
                 const PetscInt node_id = grid.node_id(gix, giy, giz);
                 const PetscInt sieve_point =
-                    domain.node(static_cast<std::size_t>(node_id))
-                        .plex_id.value();
+                    domain.node(static_cast<std::size_t>(node_id)).plex_id.value();
 
                 const double Ni = is_serendipity
-                    ? hex20_shape(
-                          {i0, i1, i2}, {emb.xi, emb.eta, emb.zeta})
-                    : lagrange_1d(n_per, i0, emb.xi) *
-                          lagrange_1d(
-                              n_per, i1, emb.eta) *
-                          lagrange_1d(
-                              n_per, i2, emb.zeta);
+                                      ? hex20_shape({i0, i1, i2}, {emb.xi, emb.eta, emb.zeta})
+                                      : lagrange_1d(n_per, i0, emb.xi) *
+                                            lagrange_1d(n_per, i1, emb.eta) *
+                                            lagrange_1d(n_per, i2, emb.zeta);
                 if (std::abs(Ni) > 1.0e-15) {
                     weights.emplace_back(sieve_point, Ni);
                 }
@@ -171,7 +163,7 @@ inline std::vector<std::pair<PetscInt, double>> host_weights(
     return weights;
 }
 
-}  // namespace fall_n::rc::detail
+} // namespace fall_n::rc::detail
 
 namespace fall_n::rc {
 
@@ -179,21 +171,21 @@ namespace fall_n::rc {
 ///
 /// Its gap is g = u_b − Σ_a N_a u_a in each Cartesian component (penalty_coupling_gap).
 struct Tie {
-    PetscInt bar_id{-1};  ///< DMPlex point of the bar node b; −1 until set
+    PetscInt bar_id{-1}; ///< DMPlex point of the bar node b; −1 until set
     /// Pairs (DMPlex point of host node a, N_a [-]) of the host nodes that interpolate at b.
     std::vector<std::pair<PetscInt, double>> weights;
 };
 
 /// Force and tangent of one tie component at one gap value, as BondSlip::evaluate returns them.
 struct BondResponse {
-    double force{0.0};    ///< tie force f(g) [F], with the sign of the gap g
-    double tangent{0.0};  ///< tangent df/dg [F/L]
+    double force{0.0};   ///< tie force f(g) [F], with the sign of the gap g
+    double tangent{0.0}; ///< tangent df/dg [F/L]
 };
 
 /// Effective slip scale and residual stiffness ratio of a BondSlip law at one gap value.
 struct BondScales {
-    double slip_scale{5.0e-4};   ///< effective reference slip s [L], in the model length unit
-    double residual_ratio{0.2};  ///< effective residual stiffness ratio r ∈ [0, 1] [-]
+    double slip_scale{5.0e-4};  ///< effective reference slip s [L], in the model length unit
+    double residual_ratio{0.2}; ///< effective residual stiffness ratio r ∈ [0, 1] [-]
     /// Blend weight w = x²/(1 + x²), x = |g|/s₀ [-]; 0 when the law does not adapt.
     double weight{0.0};
 };
@@ -231,34 +223,23 @@ struct BondSlip {
     ///
     /// \param gap  gap g of one tie component [L]
     /// \return the effective scales
-    [[nodiscard]] BondScales
-    scales(double gap) const noexcept
+    [[nodiscard]] BondScales scales(double gap) const noexcept
     {
         const double s0 = std::max(std::abs(slip_scale), 1.0e-12);
         const double r0 = std::clamp(residual_ratio, 0.0, 1.0);
         if (!adaptive) {
-            return {
-                .slip_scale = s0,
-                .residual_ratio = r0,
-                .weight = 0.0};
+            return {.slip_scale = s0, .residual_ratio = r0, .weight = 0.0};
         }
 
         const double x = std::abs(gap) / s0;
         const double x2 = x * x;
         const double m = x2 / (1.0 + x2);
-        const double max_factor =
-            std::max(1.0, max_slip_factor);
-        const double rf = std::clamp(
-            min_residual_ratio < 0.0
-                ? r0
-                : min_residual_ratio,
-            0.0,
-            r0);
+        const double max_factor = std::max(1.0, max_slip_factor);
+        const double rf = std::clamp(min_residual_ratio < 0.0 ? r0 : min_residual_ratio, 0.0, r0);
 
-        return {
-            .slip_scale = s0 * (1.0 + (max_factor - 1.0) * m),
-            .residual_ratio = r0 - (r0 - rf) * m,
-            .weight = m};
+        return {.slip_scale = s0 * (1.0 + (max_factor - 1.0) * m),
+                .residual_ratio = r0 - (r0 - rf) * m,
+                .weight = m};
     }
 
     /// Force and tangent of one tie component at the gap g for the penalty stiffness α.
@@ -273,8 +254,7 @@ struct BondSlip {
     /// \param gap    gap g of one tie component [L]
     /// \param alpha  penalty stiffness α [F/L]
     /// \return force f(g) [F] and tangent [F/L]
-    [[nodiscard]] BondResponse
-    evaluate(double gap, double alpha) const noexcept
+    [[nodiscard]] BondResponse evaluate(double gap, double alpha) const noexcept
     {
         if (!saturating) {
             return {.force = alpha * gap, .tangent = alpha};
@@ -282,49 +262,36 @@ struct BondSlip {
 
         const double alpha0 = std::max(0.0, alpha);
         const auto state = scales(gap);
-        const double ratio =
-            std::clamp(state.residual_ratio, 0.0, 1.0);
+        const double ratio = std::clamp(state.residual_ratio, 0.0, 1.0);
         const double alpha_residual = alpha0 * ratio;
         const double alpha_bond = alpha0 - alpha_residual;
-        const double s_ref =
-            std::max(std::abs(state.slip_scale), 1.0e-12);
+        const double s_ref = std::max(std::abs(state.slip_scale), 1.0e-12);
         const double arg = std::clamp(gap / s_ref, -50.0, 50.0);
         const double th = std::tanh(arg);
         const double sech2 = std::max(0.0, 1.0 - th * th);
 
         if (!adaptive || gap == 0.0) {
-            return {
-                .force = alpha_residual * gap + alpha_bond * s_ref * th,
-                .tangent = alpha_residual + alpha_bond * sech2};
+            return {.force = alpha_residual * gap + alpha_bond * s_ref * th,
+                    .tangent = alpha_residual + alpha_bond * sech2};
         }
 
         const double s0 = std::max(std::abs(slip_scale), 1.0e-12);
         const double x = std::abs(gap) / s0;
         const double sign = gap >= 0.0 ? 1.0 : -1.0;
         const double denom = 1.0 + x * x;
-        const double dm_dgap =
-            (2.0 * x / (denom * denom)) * sign / s0;
-        const double max_factor =
-            std::max(1.0, max_slip_factor);
+        const double dm_dgap = (2.0 * x / (denom * denom)) * sign / s0;
+        const double max_factor = std::max(1.0, max_slip_factor);
         const double ds_dgap = s0 * (max_factor - 1.0) * dm_dgap;
         const double r0 = std::clamp(residual_ratio, 0.0, 1.0);
-        const double rf = std::clamp(
-            min_residual_ratio < 0.0
-                ? r0
-                : min_residual_ratio,
-            0.0,
-            r0);
+        const double rf = std::clamp(min_residual_ratio < 0.0 ? r0 : min_residual_ratio, 0.0, r0);
         const double dr_dgap = -(r0 - rf) * dm_dgap;
         const double bond_force = s_ref * th;
-        const double dbond_dgap =
-            ds_dgap * th + sech2 * (1.0 - gap * ds_dgap / s_ref);
-        const double tangent = alpha0 *
-            (ratio + dr_dgap * (gap - bond_force) +
-             (1.0 - ratio) * dbond_dgap);
+        const double dbond_dgap = ds_dgap * th + sech2 * (1.0 - gap * ds_dgap / s_ref);
+        const double tangent =
+            alpha0 * (ratio + dr_dgap * (gap - bond_force) + (1.0 - ratio) * dbond_dgap);
 
-        return {
-            .force = alpha_residual * gap + alpha_bond * s_ref * th,
-            .tangent = std::max(0.0, tangent)};
+        return {.force = alpha_residual * gap + alpha_bond * s_ref * th,
+                .tangent = std::max(0.0, tangent)};
     }
 };
 
@@ -332,12 +299,12 @@ struct BondSlip {
 ///
 /// Its gap is g = u_slave − u_anchor in that component (tie_gap).
 struct DofPair {
-    PetscInt anchor_sieve_pt{-1};  ///< DMPlex point of the anchor node; −1 until set
-    PetscInt slave_sieve_pt{-1};   ///< DMPlex point of the slave node; −1 until set
-    int component{0};              ///< tied displacement component, 0, 1 or 2 for x, y or z [-]
+    PetscInt anchor_sieve_pt{-1}; ///< DMPlex point of the anchor node; −1 until set
+    PetscInt slave_sieve_pt{-1};  ///< DMPlex point of the slave node; −1 until set
+    int component{0};             ///< tied displacement component, 0, 1 or 2 for x, y or z [-]
 };
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc
 
 namespace fall_n::rc {
 
@@ -351,33 +318,27 @@ namespace fall_n::rc {
 /// \param local_section  local section of the DM
 /// \param u_arr          entries of the local displacement vector [L], not owned
 /// \return the gap components (x, y, z) [L]
-inline std::array<double, 3> penalty_coupling_gap(
-    const Tie& pc,
-    PetscSection local_section,
-    const PetscScalar* u_arr) noexcept
+inline std::array<double, 3>
+penalty_coupling_gap(const Tie& pc, PetscSection local_section, const PetscScalar* u_arr) noexcept
 {
     std::array<double, 3> gap{0.0, 0.0, 0.0};
     for (int d = 0; d < 3; ++d) {
-        const PetscInt r_index = petsc::local_dof(
-            local_section, pc.bar_id, d);
-        gap[static_cast<std::size_t>(d)] =
-            r_index >= 0 ? static_cast<double>(u_arr[r_index]) : 0.0;
+        const PetscInt r_index = petsc::local_dof(local_section, pc.bar_id, d);
+        gap[static_cast<std::size_t>(d)] = r_index >= 0 ? static_cast<double>(u_arr[r_index]) : 0.0;
     }
 
     for (const auto& [sp, Ni] : pc.weights) {
         for (int d = 0; d < 3; ++d) {
-            const PetscInt h_index = petsc::local_dof(
-                local_section, sp, d);
+            const PetscInt h_index = petsc::local_dof(local_section, sp, d);
             if (h_index >= 0) {
-                gap[static_cast<std::size_t>(d)] -=
-                    Ni * static_cast<double>(u_arr[h_index]);
+                gap[static_cast<std::size_t>(d)] -= Ni * static_cast<double>(u_arr[h_index]);
             }
         }
     }
     return gap;
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc
 
 namespace fall_n::rc::detail {
 
@@ -394,13 +355,12 @@ namespace fall_n::rc::detail {
 /// \param u_local          local displacement vector of dm [L]
 /// \param residual_global  global residual vector of dm [F], modified
 /// \param dm               DM that lays out both vectors
-inline void add_force(
-    const std::vector<Tie>& couplings,
-    double alpha,
-    const BondSlip& law,
-    Vec u_local,
-    Vec residual_global,
-    DM dm)
+inline void add_force(const std::vector<Tie>& couplings,
+                      double alpha,
+                      const BondSlip& law,
+                      Vec u_local,
+                      Vec residual_global,
+                      DM dm)
 {
     if (couplings.empty()) {
         return;
@@ -418,26 +378,20 @@ inline void add_force(
         const auto gap = penalty_coupling_gap(pc, local_section, u_arr);
 
         for (int d = 0; d < 3; ++d) {
-            const auto response = law.evaluate(
-                gap[static_cast<std::size_t>(d)],
-                alpha);
-            const PetscInt r_global = petsc::global_dof(
-                local_section, ltog, pc.bar_id, d);
+            const auto response = law.evaluate(gap[static_cast<std::size_t>(d)], alpha);
+            const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.force;
-                VecSetValues(
-                    residual_global, 1, &r_global, &value, ADD_VALUES);
+                VecSetValues(residual_global, 1, &r_global, &value, ADD_VALUES);
             }
 
             for (const auto& [sp, Ni] : pc.weights) {
-                const PetscInt h_global = petsc::global_dof(
-                    local_section, ltog, sp, d);
+                const PetscInt h_global = petsc::global_dof(local_section, ltog, sp, d);
                 if (h_global < 0) {
                     continue;
                 }
                 const PetscScalar value = -Ni * response.force;
-                VecSetValues(
-                    residual_global, 1, &h_global, &value, ADD_VALUES);
+                VecSetValues(residual_global, 1, &h_global, &value, ADD_VALUES);
             }
         }
     }
@@ -448,20 +402,10 @@ inline void add_force(
 /// Adds the forces of bar-to-host ties with the linear penalty f = α g to a global residual.
 ///
 /// Same as the overload with a law, with the default BondSlip.
-inline void add_force(
-    const std::vector<Tie>& couplings,
-    double alpha,
-    Vec u_local,
-    Vec residual_global,
-    DM dm)
+inline void
+add_force(const std::vector<Tie>& couplings, double alpha, Vec u_local, Vec residual_global, DM dm)
 {
-    add_force(
-        couplings,
-        alpha,
-        BondSlip{},
-        u_local,
-        residual_global,
-        dm);
+    add_force(couplings, alpha, BondSlip{}, u_local, residual_global, dm);
 }
 
 /// Adds the tangent of bar-to-host ties at the displacement u_local to a global Jacobian.
@@ -478,13 +422,12 @@ inline void add_force(
 /// \param u_local    local displacement vector of dm [L]
 /// \param jacobian   global Jacobian matrix of dm [F/L], modified
 /// \param dm         DM that lays out the vector and the matrix
-inline void add_stiffness(
-    const std::vector<Tie>& couplings,
-    double alpha,
-    const BondSlip& law,
-    Vec u_local,
-    Mat jacobian,
-    DM dm)
+inline void add_stiffness(const std::vector<Tie>& couplings,
+                          double alpha,
+                          const BondSlip& law,
+                          Vec u_local,
+                          Mat jacobian,
+                          DM dm)
 {
     if (couplings.empty()) {
         return;
@@ -501,54 +444,39 @@ inline void add_stiffness(
     for (const auto& pc : couplings) {
         const auto gap = penalty_coupling_gap(pc, local_section, u_arr);
         for (int d = 0; d < 3; ++d) {
-            const auto response = law.evaluate(
-                gap[static_cast<std::size_t>(d)],
-                alpha);
-            const PetscInt r_global = petsc::global_dof(
-                local_section, ltog, pc.bar_id, d);
+            const auto response = law.evaluate(gap[static_cast<std::size_t>(d)], alpha);
+            const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = response.tangent;
-                MatSetValues(
-                    jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES);
+                MatSetValues(jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES);
             }
         }
 
         for (const auto& [sp, Ni] : pc.weights) {
             for (int d = 0; d < 3; ++d) {
-                const PetscInt r_global = petsc::global_dof(
-                    local_section, ltog, pc.bar_id, d);
-                const PetscInt h_global = petsc::global_dof(
-                    local_section, ltog, sp, d);
+                const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
+                const PetscInt h_global = petsc::global_dof(local_section, ltog, sp, d);
                 if (r_global < 0 || h_global < 0) {
                     continue;
                 }
-                const auto response = law.evaluate(
-                    gap[static_cast<std::size_t>(d)],
-                    alpha);
+                const auto response = law.evaluate(gap[static_cast<std::size_t>(d)], alpha);
                 const PetscScalar value = -response.tangent * Ni;
-                MatSetValues(
-                    jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES);
-                MatSetValues(
-                    jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES);
+                MatSetValues(jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES);
+                MatSetValues(jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES);
             }
         }
 
         for (const auto& [si, Ni] : pc.weights) {
             for (const auto& [sj, Nj] : pc.weights) {
                 for (int d = 0; d < 3; ++d) {
-                    const auto response = law.evaluate(
-                        gap[static_cast<std::size_t>(d)],
-                        alpha);
-                    const PetscInt row = petsc::global_dof(
-                        local_section, ltog, si, d);
-                    const PetscInt col = petsc::global_dof(
-                        local_section, ltog, sj, d);
+                    const auto response = law.evaluate(gap[static_cast<std::size_t>(d)], alpha);
+                    const PetscInt row = petsc::global_dof(local_section, ltog, si, d);
+                    const PetscInt col = petsc::global_dof(local_section, ltog, sj, d);
                     if (row < 0 || col < 0) {
                         continue;
                     }
                     const PetscScalar value = response.tangent * Ni * Nj;
-                    MatSetValues(
-                        jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
+                    MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
                 }
             }
         }
@@ -561,11 +489,7 @@ inline void add_stiffness(
 ///
 /// The tangent k = α does not depend on the displacement. The entries are those of the overload
 /// with a law, and the caller assembles the matrix afterward.
-inline void add_stiffness(
-    const std::vector<Tie>& couplings,
-    double alpha,
-    Mat jacobian,
-    DM dm)
+inline void add_stiffness(const std::vector<Tie>& couplings, double alpha, Mat jacobian, DM dm)
 {
     if (couplings.empty()) {
         return;
@@ -578,52 +502,43 @@ inline void add_stiffness(
 
     for (const auto& pc : couplings) {
         for (int d = 0; d < 3; ++d) {
-            const PetscInt r_global = petsc::global_dof(
-                local_section, ltog, pc.bar_id, d);
+            const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
             if (r_global >= 0) {
                 const PetscScalar value = alpha;
-                MatSetValues(
-                    jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES);
+                MatSetValues(jacobian, 1, &r_global, 1, &r_global, &value, ADD_VALUES);
             }
         }
 
         for (const auto& [sp, Ni] : pc.weights) {
             for (int d = 0; d < 3; ++d) {
-                const PetscInt r_global = petsc::global_dof(
-                    local_section, ltog, pc.bar_id, d);
-                const PetscInt h_global = petsc::global_dof(
-                    local_section, ltog, sp, d);
+                const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
+                const PetscInt h_global = petsc::global_dof(local_section, ltog, sp, d);
                 if (r_global < 0 || h_global < 0) {
                     continue;
                 }
                 const PetscScalar value = -alpha * Ni;
-                MatSetValues(
-                    jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES);
-                MatSetValues(
-                    jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES);
+                MatSetValues(jacobian, 1, &r_global, 1, &h_global, &value, ADD_VALUES);
+                MatSetValues(jacobian, 1, &h_global, 1, &r_global, &value, ADD_VALUES);
             }
         }
 
         for (const auto& [si, Ni] : pc.weights) {
             for (const auto& [sj, Nj] : pc.weights) {
                 for (int d = 0; d < 3; ++d) {
-                    const PetscInt row = petsc::global_dof(
-                        local_section, ltog, si, d);
-                    const PetscInt col = petsc::global_dof(
-                        local_section, ltog, sj, d);
+                    const PetscInt row = petsc::global_dof(local_section, ltog, si, d);
+                    const PetscInt col = petsc::global_dof(local_section, ltog, sj, d);
                     if (row < 0 || col < 0) {
                         continue;
                     }
                     const PetscScalar value = alpha * Ni * Nj;
-                    MatSetValues(
-                        jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
+                    MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES);
                 }
             }
         }
     }
 }
 
-}  // namespace fall_n::rc::detail
+} // namespace fall_n::rc::detail
 
 namespace fall_n::rc {
 
@@ -683,21 +598,17 @@ public:
         couplings_.clear();
 
         const int step = grid.step;
-        const std::size_t nodes_per_bar =
-            static_cast<std::size_t>(step * grid.num_cells_z + 1);
+        const std::size_t nodes_per_bar = static_cast<std::size_t>(step * grid.num_cells_z + 1);
 
         for (std::size_t bar = 0; bar < num_bars; ++bar) {
             for (std::size_t iz = 0; iz < nodes_per_bar; ++iz) {
-                if (ends == BarEnds::free &&
-                    (iz == 0 || iz + 1 == nodes_per_bar)) {
+                if (ends == BarEnds::free && (iz == 0 || iz + 1 == nodes_per_bar)) {
                     continue;
                 }
 
-                const std::size_t embedding_index =
-                    bar * nodes_per_bar + iz;
+                const std::size_t embedding_index = bar * nodes_per_bar + iz;
                 const auto& emb = embeddings.at(embedding_index);
-                const auto& rebar_node = domain.node(
-                    static_cast<std::size_t>(emb.node));
+                const auto& rebar_node = domain.node(static_cast<std::size_t>(emb.node));
 
                 // Two-node bar cells on a quadratic grid leave the mid-level
                 // bar nodes outside every cell, without DOFs. Three-node bar
@@ -708,16 +619,13 @@ public:
 
                 couplings_.push_back(Tie{
                     .bar_id = rebar_node.plex_id.value(),
-                    .weights =
-                        detail::host_weights(domain, grid, emb, order),
+                    .weights = detail::host_weights(domain, grid, emb, order),
                 });
             }
         }
 
-        util::info("rc::RebarTie",
-            "Penalty coupling: {} active rebar nodes, alpha = {:.1e}",
-            couplings_.size(),
-            alpha_);
+        util::info("rc::RebarTie", "Penalty coupling: {} active rebar nodes, alpha = {:.1e}",
+                   couplings_.size(), alpha_);
     }
 
     /// Ties arbitrary embedded nodes, such as the nodes in ReinforcedBox::path_embeddings.
@@ -732,33 +640,30 @@ public:
     /// \param order       kind of hexahedral cell of the host mesh, grid.hex
     /// \pre order equals grid.hex (not checked)
     void setup(const Domain<3>& domain,
-                              const mesh::BoxGrid& grid,
-                              const std::vector<Embedding>& embeddings,
-                              double alpha,
-                              mesh::Hex order = mesh::Hex::hex27)
+               const mesh::BoxGrid& grid,
+               const std::vector<Embedding>& embeddings,
+               double alpha,
+               mesh::Hex order = mesh::Hex::hex27)
     {
         alpha_ = alpha;
         couplings_.clear();
         couplings_.reserve(embeddings.size());
 
         for (const auto& emb : embeddings) {
-            const auto& rebar_node = domain.node(
-                static_cast<std::size_t>(emb.node));
+            const auto& rebar_node = domain.node(static_cast<std::size_t>(emb.node));
             if (rebar_node.num_dofs() == 0) {
                 continue;
             }
 
             couplings_.push_back(Tie{
                 .bar_id = rebar_node.plex_id.value(),
-                .weights =
-                    detail::host_weights(domain, grid, emb, order),
+                .weights = detail::host_weights(domain, grid, emb, order),
             });
         }
 
         util::info("rc::RebarTie",
-            "Penalty coupling: {} active arbitrary embedded nodes, alpha = {:.1e}",
-            couplings_.size(),
-            alpha_);
+                   "Penalty coupling: {} active arbitrary embedded nodes, alpha = {:.1e}",
+                   couplings_.size(), alpha_);
     }
 
     /// Adds the tie forces at the displacement u_local to a global residual vector.
@@ -771,8 +676,7 @@ public:
     /// \param dm               DM of the model
     void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
     {
-        detail::add_force(
-            couplings_, alpha_, law_, u_local, residual_global, dm);
+        detail::add_force(couplings_, alpha_, law_, u_local, residual_global, dm);
     }
 
     /// Adds the tie forces at the displacement u_local to a local (ghosted) residual vector.
@@ -821,40 +725,27 @@ public:
     /// \param dm        DM of the model
     void add_tangent(Vec u_local, Mat jacobian, DM dm) const
     {
-        detail::add_stiffness(
-            couplings_, alpha_, law_, u_local, jacobian, dm);
+        detail::add_stiffness(couplings_, alpha_, law_, u_local, jacobian, dm);
     }
 
     /// Number of ties, one per tied node [-].
-    [[nodiscard]] std::size_t num_ties() const noexcept
-    {
-        return couplings_.size();
-    }
+    [[nodiscard]] std::size_t num_ties() const noexcept { return couplings_.size(); }
 
     /// Penalty stiffness α per node [F/L].
-    [[nodiscard]] double alpha() const noexcept
-    {
-        return alpha_;
-    }
+    [[nodiscard]] double alpha() const noexcept { return alpha_; }
 
     /// Sets the bond law of every tie.
     ///
     /// \param law  bond law, copied
-    void set_bond(BondSlip law) noexcept
-    {
-        law_ = law;
-    }
+    void set_bond(BondSlip law) noexcept { law_ = law; }
 
     /// Bond law of every tie; the linear penalty unless set_bond() changed it.
-    [[nodiscard]] const BondSlip& bond() const noexcept
-    {
-        return law_;
-    }
+    [[nodiscard]] const BondSlip& bond() const noexcept { return law_; }
 
 private:
-    double alpha_{1.0e6};           ///< penalty stiffness α per node [F/L]
-    BondSlip law_{};                ///< bond law of every tie component
-    std::vector<Tie> couplings_{};  ///< one tie per tied node
+    double alpha_{1.0e6};          ///< penalty stiffness α per node [F/L]
+    BondSlip law_{};               ///< bond law of every tie component
+    std::vector<Tie> couplings_{}; ///< one tie per tied node
 };
 
 /// Gap g = u_slave − u_anchor of a DOF tie in its component [L].
@@ -865,26 +756,19 @@ private:
 /// \param local_section  local section of the DM
 /// \param u_arr          entries of the local displacement vector [L], not owned
 /// \return the gap g [L]
-inline double tie_gap(
-    const DofPair& tie,
-    PetscSection local_section,
-    const PetscScalar* u_arr) noexcept
+inline double
+tie_gap(const DofPair& tie, PetscSection local_section, const PetscScalar* u_arr) noexcept
 {
-    const PetscInt anchor_index = petsc::local_dof(
-        local_section, tie.anchor_sieve_pt, tie.component);
-    const PetscInt slave_index = petsc::local_dof(
-        local_section, tie.slave_sieve_pt, tie.component);
+    const PetscInt anchor_index =
+        petsc::local_dof(local_section, tie.anchor_sieve_pt, tie.component);
+    const PetscInt slave_index = petsc::local_dof(local_section, tie.slave_sieve_pt, tie.component);
 
-    const double anchor_value = anchor_index >= 0
-        ? static_cast<double>(u_arr[anchor_index])
-        : 0.0;
-    const double slave_value = slave_index >= 0
-        ? static_cast<double>(u_arr[slave_index])
-        : 0.0;
+    const double anchor_value = anchor_index >= 0 ? static_cast<double>(u_arr[anchor_index]) : 0.0;
+    const double slave_value = slave_index >= 0 ? static_cast<double>(u_arr[slave_index]) : 0.0;
     return slave_value - anchor_value;
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc
 
 namespace fall_n::rc::detail {
 
@@ -899,12 +783,8 @@ namespace fall_n::rc::detail {
 /// \param u_local          local displacement vector of dm [L]
 /// \param residual_global  global residual vector of dm [F], modified
 /// \param dm               DM that lays out both vectors
-inline void add_force(
-    const std::vector<DofPair>& ties,
-    double alpha,
-    Vec u_local,
-    Vec residual_global,
-    DM dm)
+inline void
+add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec residual_global, DM dm)
 {
     if (ties.empty()) {
         return;
@@ -920,20 +800,18 @@ inline void add_force(
 
     for (const auto& tie : ties) {
         const double gap = tie_gap(tie, local_section, u_arr);
-        const PetscInt anchor_global = petsc::global_dof(
-            local_section, ltog, tie.anchor_sieve_pt, tie.component);
-        const PetscInt slave_global = petsc::global_dof(
-            local_section, ltog, tie.slave_sieve_pt, tie.component);
+        const PetscInt anchor_global =
+            petsc::global_dof(local_section, ltog, tie.anchor_sieve_pt, tie.component);
+        const PetscInt slave_global =
+            petsc::global_dof(local_section, ltog, tie.slave_sieve_pt, tie.component);
 
         if (slave_global >= 0) {
             const PetscScalar value = alpha * gap;
-            VecSetValues(
-                residual_global, 1, &slave_global, &value, ADD_VALUES);
+            VecSetValues(residual_global, 1, &slave_global, &value, ADD_VALUES);
         }
         if (anchor_global >= 0) {
             const PetscScalar value = -alpha * gap;
-            VecSetValues(
-                residual_global, 1, &anchor_global, &value, ADD_VALUES);
+            VecSetValues(residual_global, 1, &anchor_global, &value, ADD_VALUES);
         }
     }
 
@@ -951,11 +829,7 @@ inline void add_force(
 /// \param alpha     penalty stiffness α per tie [F/L]
 /// \param jacobian  global Jacobian matrix of dm [F/L], modified
 /// \param dm        DM that lays out the matrix
-inline void add_stiffness(
-    const std::vector<DofPair>& ties,
-    double alpha,
-    Mat jacobian,
-    DM dm)
+inline void add_stiffness(const std::vector<DofPair>& ties, double alpha, Mat jacobian, DM dm)
 {
     if (ties.empty()) {
         return;
@@ -967,28 +841,24 @@ inline void add_stiffness(
     DMGetLocalToGlobalMapping(dm, &ltog);
 
     for (const auto& tie : ties) {
-        const PetscInt anchor_global = petsc::global_dof(
-            local_section, ltog, tie.anchor_sieve_pt, tie.component);
-        const PetscInt slave_global = petsc::global_dof(
-            local_section, ltog, tie.slave_sieve_pt, tie.component);
+        const PetscInt anchor_global =
+            petsc::global_dof(local_section, ltog, tie.anchor_sieve_pt, tie.component);
+        const PetscInt slave_global =
+            petsc::global_dof(local_section, ltog, tie.slave_sieve_pt, tie.component);
         if (anchor_global < 0 || slave_global < 0) {
             continue;
         }
 
         const PetscScalar diag = alpha;
         const PetscScalar offdiag = -alpha;
-        MatSetValues(
-            jacobian, 1, &slave_global, 1, &slave_global, &diag, ADD_VALUES);
-        MatSetValues(
-            jacobian, 1, &anchor_global, 1, &anchor_global, &diag, ADD_VALUES);
-        MatSetValues(
-            jacobian, 1, &slave_global, 1, &anchor_global, &offdiag, ADD_VALUES);
-        MatSetValues(
-            jacobian, 1, &anchor_global, 1, &slave_global, &offdiag, ADD_VALUES);
+        MatSetValues(jacobian, 1, &slave_global, 1, &slave_global, &diag, ADD_VALUES);
+        MatSetValues(jacobian, 1, &anchor_global, 1, &anchor_global, &diag, ADD_VALUES);
+        MatSetValues(jacobian, 1, &slave_global, 1, &anchor_global, &offdiag, ADD_VALUES);
+        MatSetValues(jacobian, 1, &anchor_global, 1, &slave_global, &offdiag, ADD_VALUES);
     }
 }
 
-}  // namespace fall_n::rc::detail
+} // namespace fall_n::rc::detail
 
 namespace fall_n::rc {
 
@@ -1025,8 +895,7 @@ public:
         component_ = component;
         anchor_node_id_ = anchor_node_id;
 
-        const auto anchor_sieve =
-            domain.node(anchor_node_id).plex_id.value();
+        const auto anchor_sieve = domain.node(anchor_node_id).plex_id.value();
         ties_.reserve(slave_nodes.size());
         for (const auto node_id : slave_nodes) {
             if (node_id == anchor_node_id) {
@@ -1043,12 +912,10 @@ public:
             });
         }
 
-        util::info("rc::DofTie",
+        util::info(
+            "rc::DofTie",
             "Penalty DOF tie: {} slave nodes tied to anchor {} on component {}, alpha = {:.1e}",
-            ties_.size(),
-            anchor_node_id_,
-            component_,
-            alpha_);
+            ties_.size(), anchor_node_id_, component_, alpha_);
     }
 
     /// Adds the tie forces at the displacement u_local to a global residual vector.
@@ -1061,8 +928,7 @@ public:
     /// \param dm               DM of the model
     void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
     {
-        detail::add_force(
-            ties_, alpha_, u_local, residual_global, dm);
+        detail::add_force(ties_, alpha_, u_local, residual_global, dm);
     }
 
     /// Adds the tie tangent to a global Jacobian matrix. The tie is linear, so the displacement
@@ -1076,34 +942,22 @@ public:
     }
 
     /// Number of ties, one per tied node [-].
-    [[nodiscard]] std::size_t num_ties() const noexcept
-    {
-        return ties_.size();
-    }
+    [[nodiscard]] std::size_t num_ties() const noexcept { return ties_.size(); }
 
     /// Penalty stiffness α per tie [F/L].
-    [[nodiscard]] double alpha() const noexcept
-    {
-        return alpha_;
-    }
+    [[nodiscard]] double alpha() const noexcept { return alpha_; }
 
     /// Tied displacement component, 0, 1 or 2 for x, y or z [-].
-    [[nodiscard]] int component() const noexcept
-    {
-        return component_;
-    }
+    [[nodiscard]] int component() const noexcept { return component_; }
 
     /// Id of the anchor node in the domain.
-    [[nodiscard]] std::size_t anchor_node_id() const noexcept
-    {
-        return anchor_node_id_;
-    }
+    [[nodiscard]] std::size_t anchor_node_id() const noexcept { return anchor_node_id_; }
 
 private:
-    double alpha_{1.0e6};            ///< penalty stiffness α per tie [F/L]
-    int component_{0};               ///< tied displacement component [-]
-    std::size_t anchor_node_id_{0};  ///< id of the anchor node in the domain
-    std::vector<DofPair> ties_{};    ///< one tie per tied node
+    double alpha_{1.0e6};           ///< penalty stiffness α per tie [F/L]
+    int component_{0};              ///< tied displacement component [-]
+    std::size_t anchor_node_id_{0}; ///< id of the anchor node in the domain
+    std::vector<DofPair> ties_{};   ///< one tie per tied node
 };
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc

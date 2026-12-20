@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,7 +26,8 @@ namespace fall_n::io::vtk::detail {
 /// \tparam dim  dimension of the tensor, 1 to 3
 /// \return dim(dim + 1)/2 [-]
 template <std::size_t dim>
-consteval std::size_t num_components() noexcept {
+consteval std::size_t num_components() noexcept
+{
     return dim * (dim + 1) / 2;
 }
 
@@ -37,8 +41,7 @@ consteval std::size_t num_components() noexcept {
 ///              (not checked)
 /// \return one suffix per Voigt component
 template <std::size_t dim>
-consteval auto suffixes()
-    -> std::array<std::string_view, num_components<dim>()>
+consteval auto suffixes() -> std::array<std::string_view, num_components<dim>()>
 {
     if constexpr (dim == 1) {
         return {"xx"};
@@ -107,7 +110,8 @@ struct StrainScalars {
 /// \param  voigt  tensor in Voigt order, at least dim entries (not owned; not checked)
 /// \return the trace, in the unit of the entries
 template <std::size_t dim>
-inline double trace(const double* voigt) noexcept {
+inline double trace(const double* voigt) noexcept
+{
     double trace = 0.0;
     for (std::size_t i = 0; i < dim; ++i) {
         trace += voigt[i];
@@ -127,9 +131,7 @@ inline double trace(const double* voigt) noexcept {
 /// \param  engineering_shear  true when the entry holds an engineering shear strain
 /// \return voigt[k]/2 when engineering_shear is true, voigt[k] otherwise
 template <std::size_t dim>
-inline double shear_component(const double* voigt,
-                                            std::size_t k,
-                                            bool engineering_shear) noexcept
+inline double shear_component(const double* voigt, std::size_t k, bool engineering_shear) noexcept
 {
     return engineering_shear ? 0.5 * voigt[k] : voigt[k];
 }
@@ -149,8 +151,7 @@ inline double shear_component(const double* voigt,
 /// \param  engineering_shear  true for a strain with engineering shear entries
 /// \return A_dev:A_dev, in the square of the unit of the entries
 template <std::size_t dim>
-inline double squared_deviator_norm(const double* voigt,
-                                            bool engineering_shear) noexcept
+inline double squared_deviator_norm(const double* voigt, bool engineering_shear) noexcept
 {
     if constexpr (dim == 1) {
         return 0.0;
@@ -166,8 +167,7 @@ inline double squared_deviator_norm(const double* voigt,
 
     constexpr std::size_t nvoigt = num_components<dim>();
     for (std::size_t k = dim; k < nvoigt; ++k) {
-        const double shear =
-            shear_component<dim>(voigt, k, engineering_shear);
+        const double shear = shear_component<dim>(voigt, k, engineering_shear);
         norm_sq += 2.0 * shear * shear;
     }
 
@@ -202,8 +202,7 @@ inline double squared_deviator_norm(const double* voigt,
 ///                [F/L²]
 /// \return the views of σ
 template <std::size_t dim>
-inline auto stress_scalars(const double* voigt) noexcept
-    -> StressScalars<dim>
+inline auto stress_scalars(const double* voigt) noexcept -> StressScalars<dim>
 {
     StressScalars<dim> result;
     constexpr std::size_t nvoigt = num_components<dim>();
@@ -219,21 +218,16 @@ inline auto stress_scalars(const double* voigt) noexcept
         result.deviatoric_norm = std::abs(voigt[0]);
         result.j2 = 0.0;
         result.von_mises = std::abs(voigt[0]);
-        result.triaxiality = result.von_mises > 1.0e-30
-            ? result.mean / result.von_mises
-            : 0.0;
+        result.triaxiality = result.von_mises > 1.0e-30 ? result.mean / result.von_mises : 0.0;
         result.octahedral_shear = 0.0;
         return result;
     }
 
-    const double dev_norm_sq =
-        squared_deviator_norm<dim>(voigt, false);
+    const double dev_norm_sq = squared_deviator_norm<dim>(voigt, false);
     result.deviatoric_norm = std::sqrt(dev_norm_sq);
     result.j2 = 0.5 * dev_norm_sq;
     result.von_mises = std::sqrt(1.5 * dev_norm_sq);
-    result.triaxiality = result.von_mises > 1.0e-30
-        ? result.mean / result.von_mises
-        : 0.0;
+    result.triaxiality = result.von_mises > 1.0e-30 ? result.mean / result.von_mises : 0.0;
     result.octahedral_shear = std::sqrt(dev_norm_sq / 3.0);
     return result;
 }
@@ -264,8 +258,7 @@ inline auto stress_scalars(const double* voigt) noexcept
 ///                owned; not checked) [-]
 /// \return the views of ε
 template <std::size_t dim>
-inline auto strain_scalars(const double* voigt) noexcept
-    -> StrainScalars<dim>
+inline auto strain_scalars(const double* voigt) noexcept -> StrainScalars<dim>
 {
     StrainScalars<dim> result;
     constexpr std::size_t nvoigt = num_components<dim>();
@@ -282,11 +275,10 @@ inline auto strain_scalars(const double* voigt) noexcept
         return result;
     }
 
-    const double dev_norm_sq =
-        squared_deviator_norm<dim>(voigt, true);
+    const double dev_norm_sq = squared_deviator_norm<dim>(voigt, true);
     result.deviatoric_norm = std::sqrt(dev_norm_sq);
     result.equivalent = std::sqrt((2.0 / 3.0) * dev_norm_sq);
     return result;
 }
 
-}  // namespace fall_n::io::vtk::detail
+} // namespace fall_n::io::vtk::detail

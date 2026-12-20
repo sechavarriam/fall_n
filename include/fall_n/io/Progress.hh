@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -49,8 +52,8 @@ namespace fall_n::io {
 ///                 displacement(), as fall_n::Model (the requirements of max_component)
 template <typename ModelType>
 class Progress : public solve::Observer<ModelType> {
-    int           interval_;  ///< print period in steps [-]
-    std::ostream* os_;        ///< stream that receives the lines; not owned
+    int interval_;     ///< print period in steps [-]
+    std::ostream* os_; ///< stream that receives the lines; not owned
 
 public:
     /// Observer that prints at every step whose number is a multiple of interval.
@@ -60,13 +63,15 @@ public:
     ///                  outlives the observer (not checked)
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     explicit Progress(int interval = 10, std::ostream& os = std::cout) noexcept
-        : interval_{interval}, os_{&os} {}
+        : interval_{interval}, os_{&os}
+    {
+    }
 
     /// Prints a header line with the interval. The batch entry points of the analyses call it
     /// once before the first step.
-    void on_start([[maybe_unused]] const ModelType& model) override {
-        std::println(*os_, "  ── Observer: ConsoleProgress (every {} steps) ──",
-                     interval_);
+    void on_start([[maybe_unused]] const ModelType& model) override
+    {
+        std::println(*os_, "  ── Observer: ConsoleProgress (every {} steps) ──", interval_);
     }
 
     /// Prints the progress line when the step number is a multiple of interval. The analyses
@@ -74,10 +79,10 @@ public:
     ///
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
-    void on_step(const solve::StepEvent& ev,
-                 const ModelType& model) override
+    void on_step(const solve::StepEvent& ev, const ModelType& model) override
     {
-        if (ev.step % interval_ != 0) return;
+        if (ev.step % interval_ != 0)
+            return;
 
         const double max_ux = max_component(model, 0);
         const double max_uz = max_component(model, 2);
@@ -89,9 +94,10 @@ public:
 
     /// Prints a closing line. The batch entry points of the analyses call it once when the run
     /// ends.
-    void on_end([[maybe_unused]] const ModelType& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override
+    {
         std::println(*os_, "  ── ConsoleProgress: analysis finished ──");
     }
 };
 
-}  // namespace fall_n::io
+} // namespace fall_n::io

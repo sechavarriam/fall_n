@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -37,12 +40,11 @@ namespace fall_n::gauss {
 /// \tparam N  number of points along each axis, one value per dimension. Each value must lie
 ///            in 1..20, which the node and weight tables check at compile time.
 template <std::size_t... N>
-class Legendre
-{
+class Legendre {
     /// Compile-time table that stores the tensor-product points and weights.
     using rule_type = detail::CellRule<N...>;
     /// Reference coordinates of one point as the table stores them, one entry per axis.
-    using NaturalArray   = std::array<double, sizeof...(N)>;
+    using NaturalArray = std::array<double, sizeof...(N)>;
     /// View of the reference coordinates ξ of one point, one entry per axis.
     using xi_type = std::span<const double>;
 
@@ -59,7 +61,8 @@ public:
     /// \pre   i < num_points (assumed, not checked)
     /// \return a view of sizeof...(N) coordinates into static storage, valid for the whole
     ///         program
-    static constexpr auto xi(std::size_t i) noexcept {
+    static constexpr auto xi(std::size_t i) noexcept
+    {
         const auto& p = integrator_.xi(i);
         return xi_type{p.data(), p.size()};
     }
@@ -68,9 +71,7 @@ public:
     ///
     /// \param i  point index
     /// \pre   i < num_points (assumed, not checked)
-    static constexpr auto weight(std::size_t i) noexcept {
-        return integrator_.weight(i);
-    }
+    static constexpr auto weight(std::size_t i) noexcept { return integrator_.weight(i); }
 
     /// Applies the rule to f and returns Σ_i w_i f(ξ_i), without any element Jacobian.
     ///
@@ -86,7 +87,8 @@ public:
     /// \pre   f does not throw (assumed). The operator is noexcept, so an exception from f
     ///        calls std::terminate.
     /// \return the weighted sum over all num_points points
-    constexpr decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept {
+    constexpr decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept
+    {
         using ReturnType = std::invoke_result_t<decltype(f), xi_type>;
 
         if constexpr (std::is_base_of_v<Eigen::MatrixBase<ReturnType>, ReturnType>) {
@@ -108,4 +110,4 @@ public:
     constexpr ~Legendre() noexcept = default;
 };
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss

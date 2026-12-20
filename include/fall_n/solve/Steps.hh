@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -61,4 +64,4 @@ struct AdaptiveSteps {
     [[nodiscard]] constexpr bool operator==(const AdaptiveSteps&) const = default;
 };
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

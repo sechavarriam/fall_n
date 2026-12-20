@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for elem::Beam<BeamPolicy, Dim>: element length, rotation matrices,
 // stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
 // modes and section access, in 2D and 3D.
@@ -22,12 +25,12 @@
 #include <fall_n/gauss/Radau.hh>
 
 // Passes when |a - b| <= tol.
-#define CHECK_WITHIN(a, b, tol)                                                   \
-    do {                                                                          \
-        const double within_a_ = (a);                                             \
-        const double within_b_ = (b);                                             \
-        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
-        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+#define CHECK_WITHIN(a, b, tol)                                                                    \
+    do {                                                                                           \
+        const double within_a_ = (a);                                                              \
+        const double within_b_ = (b);                                                              \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol));          \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                                           \
     } while (false)
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -36,58 +39,58 @@
 // Caller owns the returned ElementGeometry.
 struct Beam2DFixture {
     fall_n::Node<2> n0, n1;
-    fall_n::mesh::Lagrange<2, 2> element;           // 2-node line in 2D
+    fall_n::mesh::Lagrange<2, 2> element; // 2-node line in 2D
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<2> geom;
 
     // Section properties:  C = diag(EA, EI, kGA)
     //   E=10, G=5, A=10, I=1, k=1.0
     //   → EA=100, EI=10, kGA=50
-    fall_n::mat::TimoshenkoMaterial2D mat_instance{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0,
-                                                        .k = 1.0}};
+    fall_n::mat::TimoshenkoMaterial2D mat_instance{
+        {.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
     fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     Beam2DFixture(double x0, double y0, double x1, double y1)
-        : n0{0, x0, y0}
-        , n1{1, x1, y1}
-        , element{std::array<fall_n::Node<2>*, 2>{&n0, &n1}}
-        , geom{element, integrator}
+        : n0{0, x0, y0},
+          n1{1, x1, y1},
+          element{std::array<fall_n::Node<2>*, 2>{&n0, &n1}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
-    auto make_beam() {
-        return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
-    }
+    auto make_beam() { return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat}; }
 };
 
 // Build a 2-node line ElementGeometry<3> for 3D beams.
 struct Beam3DFixture {
     fall_n::Node<3> n0, n1;
-    fall_n::mesh::Lagrange<3, 2> element;           // 2-node line in 3D
+    fall_n::mesh::Lagrange<3, 2> element; // 2-node line in 3D
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
 
     // Section properties for 3D Timoshenko
     //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
-                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
-                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0,
+                                                    .G = 80.0,
+                                                    .A = 0.01,
+                                                    .Iy = 8.33e-6,
+                                                    .Iz = 8.33e-6,
+                                                    .J = 1.41e-5,
+                                                    .ky = 5.0 / 6.0,
+                                                    .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
-    Beam3DFixture(double x0, double y0, double z0,
-                  double x1, double y1, double z1)
-        : n0{0, x0, y0, z0}
-        , n1{1, x1, y1, z1}
-        , element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}}
-        , geom{element, integrator}
+    Beam3DFixture(double x0, double y0, double z0, double x1, double y1, double z1)
+        : n0{0, x0, y0, z0},
+          n1{1, x1, y1, z1},
+          element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
-    auto make_beam() {
-        return fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&geom, mat};
-    }
+    auto make_beam() { return fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&geom, mat}; }
 };
 
 // Build a 2-node line ElementGeometry<2> from geometric vertices only.
@@ -99,44 +102,44 @@ struct VertexFixture {
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<2> geom;
 
-    fall_n::mat::TimoshenkoMaterial2D mat_instance{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0,
-                                                        .k = 1.0}};
+    fall_n::mat::TimoshenkoMaterial2D mat_instance{
+        {.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
     fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     VertexFixture(double x0, double y0, double x1, double y1)
-        : v0{0, x0, y0}
-        , v1{1, x1, y1}
-        , element{0, std::array<PetscInt, 2>{0, 1}}
-        , geom{element, integrator}
+        : v0{0, x0, y0},
+          v1{1, x1, y1},
+          element{0, std::array<PetscInt, 2>{0, 1}},
+          geom{element, integrator}
     {
         geom.bind_point(0, &v0);
         geom.bind_point(1, &v1);
         geom.set_plex_id(0);
     }
 
-    auto make_beam() {
-        return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat};
-    }
+    auto make_beam() { return fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>{&geom, mat}; }
 };
-
 
 // ============================================================================
 //  2D Beam Tests
 // ============================================================================
 
-TEST_CASE("element length of an aligned beam") {
+TEST_CASE("element length of an aligned beam")
+{
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
     CHECK_WITHIN(beam.length(), 2.0, 1e-12);
 }
 
-TEST_CASE("element length of an angled beam") {
+TEST_CASE("element length of an angled beam")
+{
     Beam2DFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
     CHECK_WITHIN(beam.length(), 5.0, 1e-12);
 }
 
-TEST_CASE("rotation matrix of a horizontal beam") {
+TEST_CASE("rotation matrix of a horizontal beam")
+{
     // Beam along +x → R = I
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
@@ -148,7 +151,8 @@ TEST_CASE("rotation matrix of a horizontal beam") {
     CHECK_WITHIN(R(1, 1), 1.0, 1e-12);
 }
 
-TEST_CASE("rotation matrix of a vertical beam") {
+TEST_CASE("rotation matrix of a vertical beam")
+{
     // Beam along +y → R = [0  1; -1  0]
     // e1 (tangent) = (0, 1)
     // R row(0) = e1 = (0, 1)
@@ -163,7 +167,8 @@ TEST_CASE("rotation matrix of a vertical beam") {
     CHECK_WITHIN(R(1, 1), 0.0, 1e-12);
 }
 
-TEST_CASE("rotation matrix of a beam at 45 degrees") {
+TEST_CASE("rotation matrix of a beam at 45 degrees")
+{
     double s = std::numbers::sqrt2 / 2.0;
     Beam2DFixture f(0.0, 0.0, 1.0, 1.0);
     auto beam = f.make_beam();
@@ -183,25 +188,29 @@ TEST_CASE("rotation matrix of a beam at 45 degrees") {
     CHECK_WITHIN(product(0, 1), 0.0, 1e-12);
 }
 
-TEST_CASE("number of nodes") {
+TEST_CASE("number of nodes")
+{
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
     CHECK(beam.num_nodes() == 2);
 }
 
-TEST_CASE("number of integration points") {
+TEST_CASE("number of integration points")
+{
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
     CHECK(beam.num_points() == 2);
 }
 
-TEST_CASE("sieve id") {
+TEST_CASE("sieve id")
+{
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();
     CHECK(beam.plex_id() == 0);
 }
 
-TEST_CASE("beam frame uses geometry points only") {
+TEST_CASE("beam frame uses geometry points only")
+{
     VertexFixture f(0.0, 0.0, 3.0, 4.0);
     auto beam = f.make_beam();
     auto R = beam.rotation();
@@ -211,7 +220,8 @@ TEST_CASE("beam frame uses geometry points only") {
     CHECK_WITHIN(R(0, 1), 4.0 / 5.0, 1e-12);
 }
 
-TEST_CASE("2D stiffness is symmetric") {
+TEST_CASE("2D stiffness is symmetric")
+{
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -226,7 +236,8 @@ TEST_CASE("2D stiffness is symmetric") {
             CHECK_WITHIN(K(i, j), K(j, i), 1e-10);
 }
 
-TEST_CASE("2D stiffness matches the analytical aligned beam") {
+TEST_CASE("2D stiffness matches the analytical aligned beam")
+{
     // Horizontal beam: T = I, so K_global = K_local.
     // C = diag(EA=100, EI=10, kGA=50), L=2.
     //
@@ -247,7 +258,7 @@ TEST_CASE("2D stiffness matches the analytical aligned beam") {
     auto beam = f.make_beam();
     auto K = beam.K();
 
-    const double EA  = 100.0, EI  = 10.0, kGA = 50.0, L = 2.0;
+    const double EA = 100.0, EI = 10.0, kGA = 50.0, L = 2.0;
     const double EAL = EA / L;        // 50
     const double EIL = EI / L;        // 5
     const double kGAL = kGA / L;      // 25
@@ -258,22 +269,22 @@ TEST_CASE("2D stiffness matches the analytical aligned beam") {
     const double tol = 1e-10;
 
     // Axial entries
-    CHECK_WITHIN(K(0, 0),  EAL, tol);
+    CHECK_WITHIN(K(0, 0), EAL, tol);
     CHECK_WITHIN(K(0, 3), -EAL, tol);
-    CHECK_WITHIN(K(3, 3),  EAL, tol);
+    CHECK_WITHIN(K(3, 3), EAL, tol);
 
     // Shear diagonal: (1,1) and (4,4)
-    CHECK_WITHIN(K(1, 1),  kGAL, tol);
-    CHECK_WITHIN(K(4, 4),  kGAL, tol);
+    CHECK_WITHIN(K(1, 1), kGAL, tol);
+    CHECK_WITHIN(K(4, 4), kGAL, tol);
 
     // Bending + shear coupling on diagonal: (2,2) and (5,5)
     CHECK_WITHIN(K(2, 2), EIL + kGAL3, tol);
     CHECK_WITHIN(K(5, 5), EIL + kGAL3, tol);
 
     // Off-diagonal shear: (1,2), (1,4), (1,5)
-    CHECK_WITHIN(K(1, 2),  kGA2, tol);
+    CHECK_WITHIN(K(1, 2), kGA2, tol);
     CHECK_WITHIN(K(1, 4), -kGAL, tol);
-    CHECK_WITHIN(K(1, 5),  kGA2, tol);
+    CHECK_WITHIN(K(1, 5), kGA2, tol);
 
     // Off-diagonal bending + shear: (2,4), (2,5)
     CHECK_WITHIN(K(2, 4), -kGA2, tol);
@@ -305,21 +316,22 @@ Eigen::MatrixXd force_difference(Beam& beam, const Eigen::VectorXd& u, double h)
         Eigen::VectorXd up = u, um = u;
         up[j] += h;
         um[j] -= h;
-        K_fd.col(j) = (beam.internal_force(up) -
-                       beam.internal_force(um)) / (2.0 * h);
+        K_fd.col(j) = (beam.internal_force(up) - beam.internal_force(um)) / (2.0 * h);
     }
     return K_fd;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite difference") {
+TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite difference")
+{
     // A beam along x stretched by 0.01 carries N = EA d / L0 and no moment, so
     // the axial-force term is the whole geometric stiffness of the transverse
     // translations. Those entries must match the derivative of the internal
     // force. With the term L times too large they missed it by about 1.5 %.
     Beam3DFixture f(0.0, 0.0, 0.0, 2.0, 0.0, 0.0);
-    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> cr{&f.geom,
+                                                                                         f.mat};
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
     u[6] = 0.01;
@@ -335,12 +347,14 @@ TEST_CASE("corotational P-delta term of a stretched 3D beam matches a finite dif
     }
 }
 
-TEST_CASE("2D corotational tangent at rest matches a finite difference") {
+TEST_CASE("2D corotational tangent at rest matches a finite difference")
+{
     // At rest the corotational element must linearize to the small-rotation
     // one: its internal force has to resist a transverse displacement, not
     // amplify it.
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
-    fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom, f.mat};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2, fall_n::kin::beam::Corotational> cr{&f.geom,
+                                                                                         f.mat};
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
     const Eigen::MatrixXd K = cr.K_T(u);
@@ -349,18 +363,18 @@ TEST_CASE("2D corotational tangent at rest matches a finite difference") {
     CHECK((K - K_fd).norm() <= 1.0e-6 * K_fd.norm());
 }
 
-TEST_CASE("2D stiffness trace and norm are rotation invariant") {
+TEST_CASE("2D stiffness trace and norm are rotation invariant")
+{
     // For a rotated beam, K_global = T^T K_local T.
     // The trace (sum of eigenvalues) should be the same
     // regardless of orientation.
-    Beam2DFixture f_h(0.0, 0.0, 2.0, 0.0);       // horizontal
-    Beam2DFixture f_45(0.0, 0.0,
-                       std::numbers::sqrt2, std::numbers::sqrt2); // 45°, same length
+    Beam2DFixture f_h(0.0, 0.0, 2.0, 0.0);                                  // horizontal
+    Beam2DFixture f_45(0.0, 0.0, std::numbers::sqrt2, std::numbers::sqrt2); // 45°, same length
 
-    auto beam_h  = f_h.make_beam();
+    auto beam_h = f_h.make_beam();
     auto beam_45 = f_45.make_beam();
 
-    auto K_h  = beam_h.K();
+    auto K_h = beam_h.K();
     auto K_45 = beam_45.K();
 
     // Trace invariance
@@ -370,7 +384,8 @@ TEST_CASE("2D stiffness trace and norm are rotation invariant") {
     CHECK_WITHIN(K_h.norm(), K_45.norm(), 1e-8);
 }
 
-TEST_CASE("2D stiffness has three rigid body modes") {
+TEST_CASE("2D stiffness has three rigid body modes")
+{
     // A free beam has 3 rigid body modes (2D): 2 translations + 1 rotation.
     // K should have exactly 3 zero eigenvalues.
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
@@ -382,7 +397,8 @@ TEST_CASE("2D stiffness has three rigid body modes") {
 
     int n_zero = 0;
     for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) < 1e-8) ++n_zero;
+        if (std::abs(evals[i]) < 1e-8)
+            ++n_zero;
 
     CHECK(n_zero == 3);
 
@@ -391,18 +407,19 @@ TEST_CASE("2D stiffness has three rigid body modes") {
         CHECK(evals[i] >= -1e-10);
 }
 
-
 // ============================================================================
 //  3D Beam Tests
 // ============================================================================
 
-TEST_CASE("3D element length") {
+TEST_CASE("3D element length")
+{
     Beam3DFixture f(0.0, 0.0, 0.0, 3.0, 4.0, 0.0);
     auto beam = f.make_beam();
     CHECK_WITHIN(beam.length(), 5.0, 1e-12);
 }
 
-TEST_CASE("3D rotation matrix of a beam along x") {
+TEST_CASE("3D rotation matrix of a beam along x")
+{
     // Beam along +x → e1=(1,0,0), ref_vec = Z = (0,0,1)
     // e2 = ref_vec × e1 = (0,0,1) × (1,0,0) = (0,1,0) ← local y
     // e3 = e1 × e2 = (1,0,0) × (0,1,0) = (0,0,1) ← local z
@@ -417,7 +434,8 @@ TEST_CASE("3D rotation matrix of a beam along x") {
             CHECK_WITHIN(R(i, j), expected(i, j), 1e-12);
 }
 
-TEST_CASE("3D rotation matrix of a beam along z") {
+TEST_CASE("3D rotation matrix of a beam along z")
+{
     // Beam along +z → e1=(0,0,1)
     // |e1 · Z| = 1 > 0.99, so ref_vec = X = (1,0,0)
     // e2 = X × e1 = (1,0,0) × (0,0,1) = (0·1-0·0, 0·0-1·1, 1·0-0·0) = (0,-1,0)
@@ -438,7 +456,8 @@ TEST_CASE("3D rotation matrix of a beam along z") {
             CHECK_WITHIN(product(i, j), (i == j) ? 1.0 : 0.0, 1e-12);
 }
 
-TEST_CASE("3D stiffness is symmetric") {
+TEST_CASE("3D stiffness is symmetric")
+{
     Beam3DFixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
     auto beam = f.make_beam();
     auto K = beam.K();
@@ -452,7 +471,8 @@ TEST_CASE("3D stiffness is symmetric") {
             CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
-TEST_CASE("3D axial stiffness") {
+TEST_CASE("3D axial stiffness")
+{
     // Along x-axis → R = I, so K_local = K_global.
     // EA = E·A = 200·0.01 = 2.0
     // L = 5
@@ -462,16 +482,17 @@ TEST_CASE("3D axial stiffness") {
     auto beam = f.make_beam();
     auto K = beam.K();
 
-    const double EA = 200.0 * 0.01;  // 2.0
-    const double L  = 5.0;
-    const double EAL = EA / L;        // 0.4
+    const double EA = 200.0 * 0.01; // 2.0
+    const double L = 5.0;
+    const double EAL = EA / L; // 0.4
 
-    CHECK_WITHIN(K(0, 0),  EAL, 1e-10);
-    CHECK_WITHIN(K(6, 6),  EAL, 1e-10);
+    CHECK_WITHIN(K(0, 0), EAL, 1e-10);
+    CHECK_WITHIN(K(6, 6), EAL, 1e-10);
     CHECK_WITHIN(K(0, 6), -EAL, 1e-10);
 }
 
-TEST_CASE("3D stiffness has six rigid body modes") {
+TEST_CASE("3D stiffness has six rigid body modes")
+{
     // A free 3D beam has 6 rigid body modes.
     // K should have exactly 6 zero eigenvalues.
     Beam3DFixture f(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);
@@ -483,7 +504,8 @@ TEST_CASE("3D stiffness has six rigid body modes") {
 
     int n_zero = 0;
     for (int i = 0; i < evals.size(); ++i)
-        if (std::abs(evals[i]) < 1e-8) ++n_zero;
+        if (std::abs(evals[i]) < 1e-8)
+            ++n_zero;
 
     CHECK(n_zero == 6);
 
@@ -492,10 +514,11 @@ TEST_CASE("3D stiffness has six rigid body modes") {
         CHECK(evals[i] >= -1e-10);
 }
 
-TEST_CASE("3D stiffness trace and norm are rotation invariant") {
+TEST_CASE("3D stiffness trace and norm are rotation invariant")
+{
     // Same beam, different orientation: trace should match.
-    Beam3DFixture f_x(0.0, 0.0, 0.0, 5.0, 0.0, 0.0);   // along x
-    Beam3DFixture f_y(0.0, 0.0, 0.0, 0.0, 5.0, 0.0);   // along y
+    Beam3DFixture f_x(0.0, 0.0, 0.0, 5.0, 0.0, 0.0); // along x
+    Beam3DFixture f_y(0.0, 0.0, 0.0, 0.0, 5.0, 0.0); // along y
 
     auto beam_x = f_x.make_beam();
     auto beam_y = f_y.make_beam();
@@ -504,10 +527,11 @@ TEST_CASE("3D stiffness trace and norm are rotation invariant") {
     auto K_y = beam_y.K();
 
     CHECK_WITHIN(K_x.trace(), K_y.trace(), 1e-8);
-    CHECK_WITHIN(K_x.norm(),  K_y.norm(),  1e-8);
+    CHECK_WITHIN(K_x.norm(), K_y.norm(), 1e-8);
 }
 
-TEST_CASE("section access") {
+TEST_CASE("section access")
+{
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
 

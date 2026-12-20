@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Checks the Menegotto-Pinto steel law against reference stresses and against the
 // scaling that a dimensionless excursion parameter implies.
 //
@@ -61,30 +64,19 @@ struct Reference {
 
 // Each reversal point, the first and third steps after it, and the last step.
 constexpr Reference reference[] = {
-    { 19, 436.79999999999984},
-    { 20, 332.3231764660968},
-    { 22, 137.57822990481304},
-    { 59, -425.3622827134427},
-    { 60, -321.60594536574877},
-    { 62, -135.72679041987845},
-    {119, 447.3120368328106},
-    {120, 344.0432791563665},
-    {122, 162.5864901585188},
-    {143, -334.80543187131104},
-    {144, -230.46474354378495},
-    {146, -38.88092645771894},
-    {175, 451.26669787483763},
-    {176, 348.1449621626203},
-    {178, 167.99786798265814},
-    {235, -412.9422574146122},
-    {236, -309.6920280137718},
-    {238, -128.4998860901864},
+    {19, 436.79999999999984},   {20, 332.3231764660968},    {22, 137.57822990481304},
+    {59, -425.3622827134427},   {60, -321.60594536574877},  {62, -135.72679041987845},
+    {119, 447.3120368328106},   {120, 344.0432791563665},   {122, 162.5864901585188},
+    {143, -334.80543187131104}, {144, -230.46474354378495}, {146, -38.88092645771894},
+    {175, 451.26669787483763},  {176, 348.1449621626203},   {178, 167.99786798265814},
+    {235, -412.9422574146122},  {236, -309.6920280137718},  {238, -128.4998860901864},
     {255, 340.95623907921345},
 };
 
-}  // namespace
+} // namespace
 
-TEST_CASE("Menegotto-Pinto steel matches the reference law along a cyclic path") {
+TEST_CASE("Menegotto-Pinto steel matches the reference law along a cyclic path")
+{
     const auto sigma = stresses(Es, fy);
     REQUIRE(sigma.size() == 256);
 
@@ -94,7 +86,8 @@ TEST_CASE("Menegotto-Pinto steel matches the reference law along a cyclic path")
     }
 }
 
-TEST_CASE("Menegotto-Pinto stress scales with the yield stress at a fixed path in yield strains") {
+TEST_CASE("Menegotto-Pinto stress scales with the yield stress at a fixed path in yield strains")
+{
     // ξ is a strain ratio, so halving fy at the same E0 halves every stress
     // when the path is given in multiples of εy.  An excursion measured in
     // strain units would change R and break this.

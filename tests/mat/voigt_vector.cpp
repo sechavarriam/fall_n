@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the component access of VoigtVector and of Strain and Stress for N = 1, 3 and 6.
 
 #include <fall_n/mat/spaces.hh>
@@ -23,9 +26,12 @@ Eigen::Matrix<double, N, 1> ramp()
 
 } // namespace
 
-TEST_CASE_TEMPLATE("vector() views the same components as components()", V,
-                   fall_n::mat::Strain<3>, fall_n::mat::Strain<6>,
-                   fall_n::mat::Stress<3>, fall_n::mat::Stress<6>)
+TEST_CASE_TEMPLATE("vector() views the same components as components()",
+                   V,
+                   fall_n::mat::Strain<3>,
+                   fall_n::mat::Strain<6>,
+                   fall_n::mat::Stress<3>,
+                   fall_n::mat::Stress<6>)
 {
     V v;
     v.set_components(ramp<V::num_components>());
@@ -35,8 +41,11 @@ TEST_CASE_TEMPLATE("vector() views the same components as components()", V,
     CHECK_FALSE(ViewsTemporary<V>);
 }
 
-TEST_CASE_TEMPLATE("the three setters take an Eigen column for every N", S,
-                   fall_n::mat::Strain<1>, fall_n::mat::Strain<3>, fall_n::mat::Strain<6>)
+TEST_CASE_TEMPLATE("the three setters take an Eigen column for every N",
+                   S,
+                   fall_n::mat::Strain<1>,
+                   fall_n::mat::Strain<3>,
+                   fall_n::mat::Strain<6>)
 {
     constexpr std::size_t N = S::num_components;
     const auto v = ramp<N>();

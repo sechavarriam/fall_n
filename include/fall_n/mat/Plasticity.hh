@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -48,7 +51,7 @@ concept HasBackstress = requires(const HardeningState& s) {
     { s.backstress } -> std::convertible_to<Eigen::VectorXd>;
 };
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -67,10 +70,8 @@ namespace fall_n::mat {
 /// \tparam Flow     the flow rule
 /// \tparam YieldFn  the yield function
 template <typename YieldF, typename Flow, typename YieldFn>
-concept VonMisesComposition =
-    std::derived_from<YieldF, VonMises> &&
-    std::derived_from<Flow, AssociatedFlow> &&
-    UnitSlopeYield<YieldFn>;
+concept VonMisesComposition = std::derived_from<YieldF, VonMises> &&
+                              std::derived_from<Flow, AssociatedFlow> && UnitSlopeYield<YieldFn>;
 
 /// Constants of a Plasticity law with a two-constant hardening law, such as
 /// LinearIsotropicHardening.
@@ -137,26 +138,21 @@ struct PlasticityParameters {
 /// \tparam ReturnAlg       models ReturnMapping for this law (checked where stress, tangent or
 ///                         commit is instantiated); RadialReturn by default, which needs a
 ///                         LinearHardening
-template <
-    class    Space,
-    typename YieldF,
-    typename Hardening,
-    typename Flow = AssociatedFlow,
-    typename YieldFn = EquivalentYield,
-    typename ReturnAlg = RadialReturn
->
-    requires YieldCriterion<YieldF, Space::strain_type::num_components>
-          && HardeningLaw<Hardening>
-          && FlowRule<Flow, Space::strain_type::num_components, YieldF>
-          && YieldFunction<YieldFn,
-                                 Space::strain_type::num_components,
-                                 YieldF,
-                                 Hardening>
-          && VonMisesComposition<YieldF, Flow, YieldFn>
+template <class Space,
+          typename YieldF,
+          typename Hardening,
+          typename Flow = AssociatedFlow,
+          typename YieldFn = EquivalentYield,
+          typename ReturnAlg = RadialReturn>
+    requires YieldCriterion<YieldF, Space::strain_type::num_components> &&
+             HardeningLaw<Hardening> &&
+             FlowRule<Flow, Space::strain_type::num_components, YieldF> &&
+             YieldFunction<YieldFn, Space::strain_type::num_components, YieldF, Hardening> &&
+             VonMisesComposition<YieldF, Flow, YieldFn>
 class Plasticity {
 
     static_assert(Space::strain_type::num_components == 6 ||
-                  Space::strain_type::num_components == 1,
+                      Space::strain_type::num_components == 1,
                   "Plasticity supports the three-dimensional space "
                   "(6 Voigt components) and uniaxial stress (1 component). "
                   "Plane strain needs the out-of-plane stress and plane "
@@ -172,21 +168,19 @@ public:
     /// Stress the law returns, Stress<N> in tensor Voigt components [F/L²].
     using stress_type = typename Space::stress_type;
     /// N × N matrix of the tangent D, mapping engineering strain to stress [F/L²].
-    using tangent_type   = TangentMatrix<strain_type, stress_type>;
+    using tangent_type = TangentMatrix<strain_type, stress_type>;
 
     /// Hardening law, the template argument; RadialReturn requires it to model LinearHardening.
     using hardening_type = Hardening;
     /// State type of the hardening law, Hardening::state_type.
-    using hardening_state_type    = typename Hardening::state_type;
+    using hardening_state_type = typename Hardening::state_type;
     /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
-    using state_type = PlasticState<
-                                   strain_type::num_components,
-                                   hardening_state_type>;
+    using state_type = PlasticState<strain_type::num_components, hardening_state_type>;
     /// Constants of the law with a two-constant hardening law.
     using parameters_type = PlasticityParameters;
 
     /// Number of Voigt components N: 6 in three dimensions, 1 in uniaxial stress.
-    static constexpr std::size_t num_components   = strain_type::num_components;
+    static constexpr std::size_t num_components = strain_type::num_components;
     /// Spatial dimension of the strain: 3 for N = 6, 1 for N = 1.
     static constexpr std::size_t dim = strain_type::dim;
 
@@ -198,13 +192,13 @@ public:
     /// Result of one return map at a strain and a committed state.
     struct Response {
         /// Stress σ in tensor Voigt components [F/L²].
-        vector_type           stress = vector_type::Zero();
+        vector_type stress = vector_type::Zero();
         /// Consistent tangent D = dσ/dε of the update [F/L²]; Dᵉ for an elastic step.
-        tangent_type                tangent = tangent_type::Zero();
+        tangent_type tangent = tangent_type::Zero();
         /// State α after the update; equal to the committed state for an elastic step.
-        state_type      state{};
+        state_type state{};
         /// True when the trial state violated the yield condition and was corrected.
-        bool                    plastic{false};
+        bool plastic{false};
     };
 
     /// Return-map result type the ReturnMapping concept requires (Response).
@@ -226,13 +220,13 @@ private:
     tangent_type De_ = tangent_type::Zero();
 
     /// Yield criterion (equivalent stress and normal).
-    [[no_unique_address]] YieldF    criterion_{};
+    [[no_unique_address]] YieldF criterion_{};
     /// Hardening law (yield stress, modulus, evolution of its state).
-                          Hardening hardening_{};
+    Hardening hardening_{};
     /// Flow rule (unit flow direction).
-    [[no_unique_address]] Flow      flow_{};
+    [[no_unique_address]] Flow flow_{};
     /// Yield function (overstress f from criterion and hardening).
-    [[no_unique_address]] YieldFn   yield_{};
+    [[no_unique_address]] YieldFn yield_{};
     /// Return algorithm that solves the consistency condition.
     [[no_unique_address]] ReturnAlg return_{};
 
@@ -241,11 +235,14 @@ private:
 
     /// Symmetric fourth-order identity in the mixed Voigt map, engineering strain to tensor
     /// components: 1 on the normal diagonal, ½ on the shear diagonal. [1] for N = 1.
-    [[nodiscard]] static tangent_type I_sym() {
+    [[nodiscard]] static tangent_type I_sym()
+    {
         tangent_type I = tangent_type::Zero();
         if constexpr (num_components == 6) {
-            for (int i = 0; i < 3; ++i) I(i, i) = 1.0;
-            for (int i = 3; i < 6; ++i) I(i, i) = 0.5;
+            for (int i = 0; i < 3; ++i)
+                I(i, i) = 1.0;
+            for (int i = 3; i < 6; ++i)
+                I(i, i) = 0.5;
         } else {
             I(0, 0) = 1.0;
         }
@@ -253,7 +250,8 @@ private:
     }
 
     /// Tensor product 1 ⊗ 1 of the second-order identity in Voigt form. [1] for N = 1.
-    [[nodiscard]] static tangent_type I_otimes_I() {
+    [[nodiscard]] static tangent_type I_otimes_I()
+    {
         tangent_type IxI = tangent_type::Zero();
         if constexpr (num_components == 6) {
             for (int i = 0; i < 3; ++i)
@@ -266,13 +264,12 @@ private:
     }
 
     /// Deviatoric projector P_dev = I_sym − ⅓ 1 ⊗ 1 in the mixed Voigt map of I_sym.
-    [[nodiscard]] static tangent_type P_dev() {
-        return I_sym() - (1.0 / 3.0) * I_otimes_I();
-    }
+    [[nodiscard]] static tangent_type P_dev() { return I_sym() - (1.0 / 3.0) * I_otimes_I(); }
 
     /// Sets Dᵉ = 2G I_sym + λ 1 ⊗ 1 in three dimensions (shear diagonal G), and E in uniaxial
     /// stress.
-    void build_elastic_tangent() {
+    void build_elastic_tangent()
+    {
         if constexpr (num_components == 1) {
             // Uniaxial stress leaves the lateral strains free, so the axial
             // stiffness is E and not λ + 2G.
@@ -283,8 +280,8 @@ private:
     }
 
     /// Strain components as an N-vector; wraps the scalar of Strain<1> [-].
-    [[nodiscard]] static Eigen::Vector<double, num_components> kinematic_components(
-        const strain_type& strain)
+    [[nodiscard]] static Eigen::Vector<double, num_components>
+    kinematic_components(const strain_type& strain)
     {
         if constexpr (num_components == 1) {
             Eigen::Vector<double, 1> out;
@@ -308,13 +305,15 @@ private:
 
     /// Deviator s = σ − p 1 with p = tr σ / 3 for N = 6 [F/L²]. For N = 1 it returns σ
     /// unchanged, the convention VonMises reads as q = |σ|.
-    [[nodiscard]] static Eigen::Vector<double, num_components> deviatoric(
-        const Eigen::Vector<double, num_components>& sigma)
+    [[nodiscard]] static Eigen::Vector<double, num_components>
+    deviatoric(const Eigen::Vector<double, num_components>& sigma)
     {
         Eigen::Vector<double, num_components> s = sigma;
         if constexpr (num_components == 6) {
             double p = (sigma[0] + sigma[1] + sigma[2]) / 3.0;
-            s[0] -= p; s[1] -= p; s[2] -= p;
+            s[0] -= p;
+            s[1] -= p;
+            s[2] -= p;
         }
         // N == 1 (uniaxial stress) keeps the axial stress, whose absolute
         // value VonMises takes as the equivalent stress.
@@ -322,8 +321,7 @@ private:
     }
 
     /// Mean stress p = tr σ / 3, which is σ / 3 for N = 1 [F/L²].
-    [[nodiscard]] static double hydrostatic(
-        const Eigen::Vector<double, num_components>& sigma)
+    [[nodiscard]] static double hydrostatic(const Eigen::Vector<double, num_components>& sigma)
     {
         if constexpr (num_components == 6) {
             return (sigma[0] + sigma[1] + sigma[2]) / 3.0;
@@ -334,12 +332,12 @@ private:
 
     /// Tensor norm ‖s‖ = √(s : s) of a deviator in tensor Voigt components [F/L²]:
     /// ‖s‖² = s₁² + s₂² + s₃² + 2(s₄² + s₅² + s₆²). |s₁| for N = 1.
-    [[nodiscard]] static double voigt_deviatoric_norm(
-        const Eigen::Vector<double, num_components>& s)
+    [[nodiscard]] static double
+    voigt_deviatoric_norm(const Eigen::Vector<double, num_components>& s)
     {
         if constexpr (num_components == 6) {
-            return std::sqrt(s[0]*s[0] + s[1]*s[1] + s[2]*s[2]
-                           + 2.0*(s[3]*s[3] + s[4]*s[4] + s[5]*s[5]));
+            return std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2] +
+                             2.0 * (s[3] * s[3] + s[4] * s[4] + s[5] * s[5]));
         } else {
             return std::abs(s[0]);
         }
@@ -352,8 +350,7 @@ private:
     /// uniaxial stress the axial component of the three-dimensional unit normal is
     /// √(2/3)·sign(σ), so the axial plastic strain grows by √(2/3)·Δγ, the increment of ε̄ᵖ that
     /// the hardening law applies.
-    [[nodiscard]] static vector_type plastic_flow(
-        const vector_type& flow_direction)
+    [[nodiscard]] static vector_type plastic_flow(const vector_type& flow_direction)
     {
         if constexpr (num_components == 1) {
             return std::sqrt(2.0 / 3.0) * flow_direction;
@@ -365,23 +362,20 @@ private:
     }
 
 public:
-
     /// Elastic predictor: σ_trial = Dᵉ (ε − εᵖ) with its deviator, norm and mean stress.
     ///
     /// \param total_strain  total strain ε, engineering Voigt [-]
     /// \param alpha         committed state, whose plastic strain εᵖ is frozen in the trial
     /// \return the trial state without the back-stress shift (see effective_trial)
-    [[nodiscard]] trial_type elastic_predictor(
-        const vector_type& total_strain,
-        const state_type& alpha) const
+    [[nodiscard]] trial_type elastic_predictor(const vector_type& total_strain,
+                                               const state_type& alpha) const
     {
         trial_type trial;
-        vector_type elastic_strain =
-            total_strain - alpha.plastic_strain;
-        trial.stress          = De_ * elastic_strain;
-        trial.deviatoric      = deviatoric(trial.stress);
+        vector_type elastic_strain = total_strain - alpha.plastic_strain;
+        trial.stress = De_ * elastic_strain;
+        trial.deviatoric = deviatoric(trial.stress);
         trial.deviatoric_norm = voigt_deviatoric_norm(trial.deviatoric);
-        trial.hydrostatic     = hydrostatic(trial.stress);
+        trial.hydrostatic = hydrostatic(trial.stress);
         return trial;
     }
 
@@ -392,8 +386,7 @@ public:
     /// result through effective_trial with the matching state.
     ///
     /// \param stress  stress σ in tensor Voigt components [F/L²]
-    [[nodiscard]] trial_type make_trial(
-        const vector_type& stress) const
+    [[nodiscard]] trial_type make_trial(const vector_type& stress) const
     {
         trial_type trial;
         trial.stress = stress;
@@ -411,9 +404,7 @@ public:
     ///
     /// \param trial  trial state from elastic_predictor or make_trial
     /// \param alpha  state that holds β
-    [[nodiscard]] trial_type effective_trial(
-        const trial_type& trial,
-        const state_type& alpha) const
+    [[nodiscard]] trial_type effective_trial(const trial_type& trial, const state_type& alpha) const
     {
         if constexpr (detail::HasBackstress<hardening_state_type>) {
             trial_type eff = trial;
@@ -426,27 +417,24 @@ public:
     }
 
 public:
-
     /// Overstress f of YieldFn at a trial state and a state α [F/L²]; f ≤ 0 is admissible.
     ///
     /// \param trial  effective trial state (see effective_trial)
     /// \param alpha  state whose hardening part gives σ_y
-    [[nodiscard]] double yield_value(
-        const trial_type& trial,
-        const state_type& alpha) const
+    [[nodiscard]] double yield_value(const trial_type& trial, const state_type& alpha) const
     {
         return yield_.value(criterion_, trial, hardening_, alpha.hardening);
     }
 
     /// Hardening modulus H = dσ_y/dε̄ᵖ at the hardening state of α [F/L²].
-    [[nodiscard]] double hardening_modulus(
-        const state_type& alpha) const noexcept
+    [[nodiscard]] double hardening_modulus(const state_type& alpha) const noexcept
     {
         return hardening_.modulus(alpha.hardening);
     }
 
     /// Unit flow direction n̂ of Flow at an effective trial state, tensor Voigt components [-].
-    [[nodiscard]] vector_type flow_direction(const trial_type& trial) const {
+    [[nodiscard]] vector_type flow_direction(const trial_type& trial) const
+    {
         return flow_.direction(criterion_, trial);
     }
 
@@ -458,8 +446,7 @@ public:
     /// of Δγ [SimoHughes1998_ComputationalInelasticity].
     ///
     /// \param hardening_modulus  H [F/L²]
-    [[nodiscard]] double consistency_modulus(
-        double hardening_modulus) const noexcept
+    [[nodiscard]] double consistency_modulus(double hardening_modulus) const noexcept
     {
         const double elastic_modulus = (num_components == 1) ? E_ : 3.0 * G_;
         return std::sqrt(2.0 / 3.0) * (elastic_modulus + hardening_modulus);
@@ -474,9 +461,8 @@ public:
     /// \param hardening_modulus  H [F/L²]
     /// \pre consistency_modulus(H) > 0; the constructor checks it at the virgin state, which
     ///      covers every state of a LinearHardening
-    [[nodiscard]] double consistency_increment(
-        double yield_overstress,
-        double hardening_modulus) const noexcept
+    [[nodiscard]] double consistency_increment(double yield_overstress,
+                                               double hardening_modulus) const noexcept
     {
         return yield_overstress / consistency_modulus(hardening_modulus);
     }
@@ -489,14 +475,12 @@ public:
     /// \param trial           trial state whose stress is σ_trial (not the shifted one)
     /// \param delta_gamma     consistency parameter Δγ ≥ 0 [-]
     /// \param flow_direction  unit flow direction n̂ [-]
-    [[nodiscard]] vector_type corrected_stress(
-        const trial_type& trial,
-        double delta_gamma,
-        const vector_type& flow_direction) const
+    [[nodiscard]] vector_type corrected_stress(const trial_type& trial,
+                                               double delta_gamma,
+                                               const vector_type& flow_direction) const
     {
         if constexpr (num_components == 1) {
-            return trial.stress
-                 - (E_ * delta_gamma) * plastic_flow(flow_direction);
+            return trial.stress - (E_ * delta_gamma) * plastic_flow(flow_direction);
         } else {
             return trial.stress - (2.0 * G_ * delta_gamma) * flow_direction;
         }
@@ -509,16 +493,14 @@ public:
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
     /// \return the updated copy of alpha
-    [[nodiscard]] state_type evolve_state(
-        const state_type& alpha,
-        double delta_gamma,
-        const vector_type& flow_direction) const
+    [[nodiscard]] state_type evolve_state(const state_type& alpha,
+                                          double delta_gamma,
+                                          const vector_type& flow_direction) const
     {
         state_type alpha_next = alpha;
         alpha_next.plastic_strain =
             alpha.plastic_strain + delta_gamma * plastic_flow(flow_direction);
-        alpha_next.hardening =
-            hardening_.evolve(alpha.hardening, delta_gamma);
+        alpha_next.hardening = hardening_.evolve(alpha.hardening, delta_gamma);
         return alpha_next;
     }
 
@@ -540,16 +522,15 @@ public:
     /// \param flow_direction         unit flow direction n̂ [-]
     /// \pre 3G + H > 0 in three dimensions and E + H > 0 in uniaxial stress, the precondition of
     ///      consistency_increment
-    [[nodiscard]] tangent_type consistent_tangent(
-        [[maybe_unused]] const trial_type& effective_trial_state,
-        [[maybe_unused]] double delta_gamma,
-        double hardening_modulus,
-        [[maybe_unused]] const vector_type& flow_direction) const
+    [[nodiscard]] tangent_type
+    consistent_tangent([[maybe_unused]] const trial_type& effective_trial_state,
+                       [[maybe_unused]] double delta_gamma,
+                       double hardening_modulus,
+                       [[maybe_unused]] const vector_type& flow_direction) const
     {
         if constexpr (num_components == 1) {
             // In uniaxial stress dσ/dε = E·H / (E + H).
-            return tangent_type::Constant(
-                E_ * hardening_modulus / (E_ + hardening_modulus));
+            return tangent_type::Constant(E_ * hardening_modulus / (E_ + hardening_modulus));
         } else {
             const double two_G = 2.0 * G_;
             const double s_norm = effective_trial_state.deviatoric_norm;
@@ -567,9 +548,8 @@ public:
     ///
     /// \param trial  trial state from elastic_predictor
     /// \param alpha  committed state, copied into the response
-    [[nodiscard]] response_type elastic_response(
-        const trial_type& trial,
-        const state_type& alpha) const
+    [[nodiscard]] response_type elastic_response(const trial_type& trial,
+                                                 const state_type& alpha) const
     {
         response_type out{};
         out.stress = trial.stress;
@@ -580,14 +560,12 @@ public:
     }
 
 private:
-
     /// Return map of a trial state through ReturnAlg::integrate.
     ///
     /// \throws fall_n::DomainError  when ReturnAlg reports an unacceptable local solve
     ///         (ProblemReturn and NewtonReturn do)
-    [[nodiscard]] response_type integrate(
-        const vector_type& total_strain,
-        const state_type& alpha) const
+    [[nodiscard]] response_type integrate(const vector_type& total_strain,
+                                          const state_type& alpha) const
     {
         static_assert(ReturnMapping<ReturnAlg, Plasticity>,
                       "ReturnAlg cannot integrate this law. RadialReturn, the default, is the "
@@ -601,9 +579,8 @@ private:
     /// An algorithm whose integrate() throws on a local solve that stops early offers
     /// integrate_committed(), which keeps the iterate instead, so a commit cannot fail; that
     /// member is used when present and integrate() otherwise.
-    [[nodiscard]] response_type committed_return(
-        const vector_type& total_strain,
-        const state_type& alpha) const
+    [[nodiscard]] response_type committed_return(const vector_type& total_strain,
+                                                 const state_type& alpha) const
     {
         if constexpr (TolerantReturn<ReturnAlg, Plasticity>) {
             return return_.integrate_committed(*this, total_strain, alpha);
@@ -613,15 +590,12 @@ private:
     }
 
 public:
-
     /// Stress σ of the return map at strain ε from the committed state α [F/L²].
     ///
     /// \param strain  total strain ε, engineering Voigt [-]
     /// \param alpha   committed state (not modified)
     /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
-    [[nodiscard]] stress_type stress(
-        const strain_type& strain,
-        const state_type& alpha) const
+    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
     {
         stress_type stress;
         assign_conjugate(stress, integrate(kinematic_components(strain), alpha).stress);
@@ -633,9 +607,7 @@ public:
     /// \param strain  total strain ε, engineering Voigt [-]
     /// \param alpha   committed state (not modified)
     /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
-    [[nodiscard]] tangent_type tangent(
-        const strain_type& strain,
-        const state_type& alpha) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         return integrate(kinematic_components(strain), alpha).tangent;
     }
@@ -647,14 +619,16 @@ public:
     ///
     /// \param alpha   committed state, overwritten with the updated one
     /// \param strain  converged total strain ε, engineering Voigt [-]
-    void commit(state_type& alpha, const strain_type& strain) const {
+    void commit(state_type& alpha, const strain_type& strain) const
+    {
         alpha = committed_return(kinematic_components(strain), alpha).state;
     }
 
     /// Stress σ of the return map at strain ε from the state the law owns [F/L²].
     ///
     /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
-    [[nodiscard]] stress_type stress(const strain_type& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
+    {
         const auto strain_vec = kinematic_components(strain);
         auto result = integrate(strain_vec, alpha_);
         stress_type stress{};
@@ -665,62 +639,58 @@ public:
     /// Consistent tangent D at strain ε from the state the law owns [F/L²].
     ///
     /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
+    {
         const auto strain_vec = kinematic_components(strain);
         return integrate(strain_vec, alpha_).tangent;
     }
 
     /// Advances the state the law owns to the return map at the converged strain ε.
-    void commit(const strain_type& strain) {
-        commit(alpha_, strain);
-    }
+    void commit(const strain_type& strain) { commit(alpha_, strain); }
 
     /// State the law owns, the one the overloads without α read.
-    [[nodiscard]] const state_type& state() const {
-        return alpha_;
-    }
+    [[nodiscard]] const state_type& state() const { return alpha_; }
 
     /// Yield criterion part.
-    [[nodiscard]] const YieldF&    yield_criterion()  const noexcept { return criterion_; }
+    [[nodiscard]] const YieldF& yield_criterion() const noexcept { return criterion_; }
     /// Hardening law part.
-    [[nodiscard]] const Hardening& hardening()    const noexcept { return hardening_; }
+    [[nodiscard]] const Hardening& hardening() const noexcept { return hardening_; }
     /// Flow rule part.
-    [[nodiscard]] const Flow&      flow()        const noexcept { return flow_; }
+    [[nodiscard]] const Flow& flow() const noexcept { return flow_; }
     /// Yield function part.
-    [[nodiscard]] const YieldFn&   yield()   const noexcept { return yield_; }
+    [[nodiscard]] const YieldFn& yield() const noexcept { return yield_; }
     /// Return algorithm part.
     [[nodiscard]] const ReturnAlg& return_mapping() const noexcept { return return_; }
 
     /// Young's modulus E [F/L²].
-    [[nodiscard]] double young_modulus()        const noexcept { return E_; }
+    [[nodiscard]] double young_modulus() const noexcept { return E_; }
     /// Poisson's ratio ν [-].
-    [[nodiscard]] double poisson_ratio()        const noexcept { return nu_; }
+    [[nodiscard]] double poisson_ratio() const noexcept { return nu_; }
     /// Shear modulus G [F/L²].
-    [[nodiscard]] double shear_modulus()        const noexcept { return G_; }
+    [[nodiscard]] double shear_modulus() const noexcept { return G_; }
     /// Bulk modulus κ [F/L²].
-    [[nodiscard]] double bulk_modulus()         const noexcept { return K_bulk_; }
+    [[nodiscard]] double bulk_modulus() const noexcept { return K_bulk_; }
     /// Elastic tangent Dᵉ [F/L²].
     [[nodiscard]] const tangent_type& elastic_tangent() const noexcept { return De_; }
 
     /// Yield stress σ_y at the hardening state of α [F/L²].
-    [[nodiscard]] double yield_stress(
-        const state_type& alpha) const noexcept
+    [[nodiscard]] double yield_stress(const state_type& alpha) const noexcept
     {
         return hardening_.yield_stress(alpha.hardening);
     }
 
     /// Yield stress σ_y at the state the law owns [F/L²].
-    [[nodiscard]] double yield_stress() const noexcept {
-        return yield_stress(alpha_);
-    }
+    [[nodiscard]] double yield_stress() const noexcept { return yield_stress(alpha_); }
 
     /// Yield stress σ_y of the virgin material, at the default hardening state [F/L²].
-    [[nodiscard]] double initial_yield_stress() const noexcept {
+    [[nodiscard]] double initial_yield_stress() const noexcept
+    {
         return hardening_.yield_stress(hardening_state_type{});
     }
 
     /// Hardening modulus H at the state the law owns [F/L²].
-    [[nodiscard]] double hardening_modulus() const noexcept {
+    [[nodiscard]] double hardening_modulus() const noexcept
+    {
         return hardening_.modulus(alpha_.hardening);
     }
 
@@ -740,14 +710,15 @@ public:
     /// \param return_algorithm  return algorithm
     /// \throws fall_n::Error of kind input unless E > 0, −1 < ν < ½ in three dimensions, and
     ///         3G + H > 0 (E + H > 0 in uniaxial stress) at the virgin state
-    constexpr Plasticity(
-        double E, double nu,
-        Hardening hardening,
-        YieldF yield = YieldF{},
-        Flow   flow  = Flow{},
-        YieldFn yield_function = YieldFn{},
-        ReturnAlg return_algorithm = ReturnAlg{})
-        : E_{E}, nu_{nu},
+    constexpr Plasticity(double E,
+                         double nu,
+                         Hardening hardening,
+                         YieldF yield = YieldF{},
+                         Flow flow = Flow{},
+                         YieldFn yield_function = YieldFn{},
+                         ReturnAlg return_algorithm = ReturnAlg{})
+        : E_{E},
+          nu_{nu},
           G_{E / (2.0 * (1.0 + nu))},
           K_bulk_{E / (3.0 * (1.0 - 2.0 * nu))},
           lam_{nu * E / ((1.0 + nu) * (1.0 - 2.0 * nu))},
@@ -758,19 +729,23 @@ public:
           return_{std::move(return_algorithm)}
     {
         if (!(E > 0.0)) {
-            throw Error{ErrorKind::input, std::format(
-                "fall_n::mat::Plasticity: Young's modulus is {} and must be positive", E)};
+            throw Error{
+                ErrorKind::input,
+                std::format("fall_n::mat::Plasticity: Young's modulus is {} and must be positive",
+                            E)};
         }
         if constexpr (num_components == 6) {
             detail::require_poisson_ratio("fall_n::mat::Plasticity", nu);
         }
         const double H = hardening_.modulus(hardening_state_type{});
         if (!(consistency_modulus(H) > 0.0)) {
-            throw Error{ErrorKind::input, std::format(
-                "fall_n::mat::Plasticity: the hardening modulus {} softens as fast as the elastic "
-                "unloading or faster, and the stress cannot return to the yield surface; use a "
-                "modulus above {}",
-                H, num_components == 1 ? -E_ : -3.0 * G_)};
+            throw Error{
+                ErrorKind::input,
+                std::format(
+                    "fall_n::mat::Plasticity: the hardening modulus {} softens as fast as the elastic "
+                    "unloading or faster, and the stress cannot return to the yield surface; use a "
+                    "modulus above {}",
+                    H, num_components == 1 ? -E_ : -3.0 * G_)};
         }
         build_elastic_tangent();
     }
@@ -784,12 +759,11 @@ public:
     /// \param parameters  E, ν, σ_y0 and H
     /// \throws fall_n::Error of kind input as the constructor from the parts does
     constexpr explicit Plasticity(const PlasticityParameters& parameters)
-        requires std::constructible_from<Hardening, double, double>
-              && std::default_initializable<YieldF>
-              && std::default_initializable<Flow>
-        : Plasticity(parameters.E, parameters.nu,
-                     Hardening{parameters.sigma_y, parameters.H})
-    {}
+        requires std::constructible_from<Hardening, double, double> &&
+                 std::default_initializable<YieldF> && std::default_initializable<Flow>
+        : Plasticity(parameters.E, parameters.nu, Hardening{parameters.sigma_y, parameters.H})
+    {
+    }
 
     /// Law with zero moduli and default parts; assign a constructed law before evaluating it
     /// (not checked).
@@ -799,11 +773,11 @@ public:
 
     /// Copy and move carry the owned state with the parameters, so each copy is an
     /// independent material point.
-    Plasticity(const Plasticity&)               = default;
+    Plasticity(const Plasticity&) = default;
     /// Move constructor; see the copy constructor.
-    Plasticity(Plasticity&&) noexcept           = default;
+    Plasticity(Plasticity&&) noexcept = default;
     /// Copy assignment; see the copy constructor.
-    Plasticity& operator=(const Plasticity&)    = default;
+    Plasticity& operator=(const Plasticity&) = default;
     /// Move assignment; see the copy constructor.
     Plasticity& operator=(Plasticity&&) noexcept = default;
 
@@ -811,10 +785,11 @@ public:
     /// stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const
+    {
         os << "=== PlasticityRelation ===" << std::endl;
-        os << "E  = " << E_  << ",  ν = " << nu_ << std::endl;
-        os << "G  = " << G_  << ",  K = " << K_bulk_ << std::endl;
+        os << "E  = " << E_ << ",  ν = " << nu_ << std::endl;
+        os << "G  = " << G_ << ",  K = " << K_bulk_ << std::endl;
         os << "σ_y(current) = " << yield_stress() << std::endl;
         if constexpr (EquivalentPlasticStrain<state_type>) {
             os << "ε̄^p = " << alpha_.eps_bar_p() << std::endl;
@@ -826,14 +801,12 @@ public:
 // 6 and 3 components, RadialReturn models ReturnMapping, and the law models Law, InelasticLaw
 // and DrivenLaw.
 
-static_assert(
-    FlowRule<AssociatedFlow, 6, VonMises>,
-    "AssociatedFlow must satisfy FlowRule<6, VonMises>");
-static_assert(
-    FlowRule<AssociatedFlow, 3, VonMises>,
-    "AssociatedFlow must satisfy FlowRule<3, VonMises>");
+static_assert(FlowRule<AssociatedFlow, 6, VonMises>,
+              "AssociatedFlow must satisfy FlowRule<6, VonMises>");
+static_assert(FlowRule<AssociatedFlow, 3, VonMises>,
+              "AssociatedFlow must satisfy FlowRule<3, VonMises>");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 // J₂ composition: short names of mat::Plasticity with von Mises yield, linear isotropic
 // hardening, associated flow and radial return, and of its state.
@@ -848,8 +821,10 @@ namespace fall_n::mat {
 ///
 /// \tparam Space  Solid3D (ContinuumSpace<6>) or Uniaxial (ContinuumSpace<1>)
 template <class Space>
-using J2Plasticity = fall_n::mat::Plasticity<
-    Space, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
+using J2Plasticity = fall_n::mat::Plasticity<Space,
+                                             fall_n::mat::VonMises,
+                                             fall_n::mat::LinearIsotropicHardening,
+                                             fall_n::mat::AssociatedFlow>;
 
 /// State of J2Plasticity: plastic strain εᵖ and the equivalent plastic strain ε̄ᵖ.
 ///
@@ -863,20 +838,15 @@ using J2State = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
 // Compile-time checks: J2Plasticity<Solid3D> models Law, InelasticLaw and DrivenLaw, and
 // RadialReturn integrates it.
 
-static_assert(
-    ReturnMapping<RadialReturn, J2Plasticity<Solid3D>>,
-    "RadialReturn must satisfy ReturnMapping for J2");
+static_assert(ReturnMapping<RadialReturn, J2Plasticity<Solid3D>>,
+              "RadialReturn must satisfy ReturnMapping for J2");
 
-static_assert(
-    fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,
-    "J2Plasticity<3D> must satisfy Law");
+static_assert(fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,
+              "J2Plasticity<3D> must satisfy Law");
 
-static_assert(
-    fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
-    "J2Plasticity<3D> must satisfy InelasticLaw");
+static_assert(fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
+              "J2Plasticity<3D> must satisfy InelasticLaw");
 
-static_assert(
-    DrivenLaw<J2Plasticity<Solid3D>>,
-    "J2Plasticity<3D> must satisfy DrivenLaw");
+static_assert(DrivenLaw<J2Plasticity<Solid3D>>, "J2Plasticity<3D> must satisfy DrivenLaw");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

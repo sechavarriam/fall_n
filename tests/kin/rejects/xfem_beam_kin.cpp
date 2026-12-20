@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // xfem::Continuum accepts only the continuum formulations for which the shifted-Heaviside
 // kinematics exist (xfem::Formulation, which refines kin::Formulation).
 // kin::beam::SmallRotation is a beam formulation and models neither.

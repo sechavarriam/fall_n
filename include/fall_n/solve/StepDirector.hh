@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -16,27 +19,27 @@
 
 namespace fall_n::solve {
 
-
 /// Outcome of a step director, ordered by severity: proceed < pause < stop.
 ///
 /// detail::strictest compares the enumerators, so their declaration order is the severity
 /// order.
 enum class StepVerdict {
-    proceed,   ///< keep stepping
-    pause,      ///< return control to the caller; a later step_until or step_n resumes
-    stop        ///< end the run; also the verdict of an engine whose step failed
+    proceed, ///< keep stepping
+    pause,   ///< return control to the caller; a later step_until or step_n resumes
+    stop     ///< end the run; also the verdict of an engine whose step failed
 };
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve
 
 namespace fall_n::solve::detail {
 
 /// The more severe of two verdicts: stop over pause over proceed.
-constexpr StepVerdict strictest(StepVerdict a, StepVerdict b) noexcept {
+constexpr StepVerdict strictest(StepVerdict a, StepVerdict b) noexcept
+{
     return (a > b) ? a : b;
 }
 
-}  // namespace fall_n::solve::detail
+} // namespace fall_n::solve::detail
 
 namespace fall_n::solve {
 
@@ -50,7 +53,6 @@ namespace fall_n::solve {
 template <typename ModelType>
 using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelType&)>;
 
-
 /// Director that pauses when the time reaches each breakpoint, once per breakpoint.
 ///
 /// The breakpoints are sorted. A step pauses when its time is at least the next unconsumed
@@ -62,12 +64,11 @@ using StepDirector = std::function<StepVerdict(const StepEvent&, const ModelType
 /// \param tol      tolerance below a breakpoint that still counts as reaching it
 /// \return the director; it owns the sorted breakpoints and the index of the next one
 template <typename ModelType>
-StepDirector<ModelType> pause_at(std::vector<double> times, double tol = 1e-12) {
+StepDirector<ModelType> pause_at(std::vector<double> times, double tol = 1e-12)
+{
     std::sort(times.begin(), times.end());
-    return [times = std::move(times), tol, idx = std::size_t{0}]
-           (const StepEvent& ev, [[maybe_unused]] const ModelType&) mutable
-           -> StepVerdict
-    {
+    return [times = std::move(times), tol, idx = std::size_t{0}](
+               const StepEvent& ev, [[maybe_unused]] const ModelType&) mutable -> StepVerdict {
         if (idx < times.size() && ev.time >= times[idx] - tol) {
             ++idx;
             return StepVerdict::pause;
@@ -83,13 +84,10 @@ StepDirector<ModelType> pause_at(std::vector<double> times, double tol = 1e-12) 
 /// \return the director
 /// \pre interval > 0 (not checked; zero divides by zero)
 template <typename ModelType>
-StepDirector<ModelType> pause_every(PetscInt interval) {
-    return [interval](const StepEvent& ev, [[maybe_unused]] const ModelType&)
-           -> StepVerdict
-    {
-        return (ev.step > 0 && ev.step % interval == 0)
-            ? StepVerdict::pause
-            : StepVerdict::proceed;
+StepDirector<ModelType> pause_every(PetscInt interval)
+{
+    return [interval](const StepEvent& ev, [[maybe_unused]] const ModelType&) -> StepVerdict {
+        return (ev.step > 0 && ev.step % interval == 0) ? StepVerdict::pause : StepVerdict::proceed;
     };
 }
 
@@ -105,10 +103,9 @@ StepDirector<ModelType> pause_every(PetscInt interval) {
 /// \param pred the predicate, moved or copied into the director
 /// \return a generic callable, convertible to StepDirector<ModelType>
 template <typename F>
-auto pause_on(F&& pred) {
-    return [pred = std::forward<F>(pred)]
-           (const auto& ev, const auto& model) -> StepVerdict
-    {
+auto pause_on(F&& pred)
+{
+    return [pred = std::forward<F>(pred)](const auto& ev, const auto& model) -> StepVerdict {
         return pred(ev, model) ? StepVerdict::pause : StepVerdict::proceed;
     };
 }
@@ -119,10 +116,9 @@ auto pause_on(F&& pred) {
 /// \param pred the predicate, moved or copied into the director
 /// \return a generic callable, convertible to StepDirector<ModelType>
 template <typename F>
-auto stop_on(F&& pred) {
-    return [pred = std::forward<F>(pred)]
-           (const auto& ev, const auto& model) -> StepVerdict
-    {
+auto stop_on(F&& pred)
+{
+    return [pred = std::forward<F>(pred)](const auto& ev, const auto& model) -> StepVerdict {
         return pred(ev, model) ? StepVerdict::stop : StepVerdict::proceed;
     };
 }
@@ -137,16 +133,16 @@ auto stop_on(F&& pred) {
 /// \return the composed director, which owns the list
 /// \pre no director of the list is empty (not checked; calling one throws std::bad_function_call)
 template <typename ModelType>
-StepDirector<ModelType> compose(std::vector<StepDirector<ModelType>> directors) {
-    return [dirs = std::move(directors)]
-           (const StepEvent& ev, const ModelType& model) -> StepVerdict
-    {
-        StepVerdict result = StepVerdict::proceed;
-        for (auto& d : dirs) {
-            result = detail::strictest(result, d(ev, model));
-        }
-        return result;
-    };
+StepDirector<ModelType> compose(std::vector<StepDirector<ModelType>> directors)
+{
+    return
+        [dirs = std::move(directors)](const StepEvent& ev, const ModelType& model) -> StepVerdict {
+            StepVerdict result = StepVerdict::proceed;
+            for (auto& d : dirs) {
+                result = detail::strictest(result, d(ev, model));
+            }
+            return result;
+        };
 }
 
 /// compose for directors given as separate arguments.
@@ -156,12 +152,11 @@ StepDirector<ModelType> compose(std::vector<StepDirector<ModelType>> directors) 
 /// \param dirs     the directors, in evaluation order
 /// \return the composed director
 template <typename ModelType, typename... Dirs>
-StepDirector<ModelType> compose(Dirs&&... dirs) {
+StepDirector<ModelType> compose(Dirs&&... dirs)
+{
     std::vector<StepDirector<ModelType>> v;
     (v.emplace_back(std::forward<Dirs>(dirs)), ...);
     return compose<ModelType>(std::move(v));
 }
 
-
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

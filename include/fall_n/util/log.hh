@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -54,9 +57,9 @@ static_assert(is_complete(labels(Level{})));
 /// The views refer to storage of the caller of the sink and are valid during the call only,
 /// so a sink that keeps a message copies its text.
 struct Message {
-    Level            level;   ///< Severity of the message, never `Level::off`.
-    std::string_view source;  ///< Component that emits it, such as "fe2::ContinuumLocal".
-    std::string_view text;    ///< Text of the message, without a trailing newline.
+    Level level;             ///< Severity of the message, never `Level::off`.
+    std::string_view source; ///< Component that emits it, such as "fe2::ContinuumLocal".
+    std::string_view text;   ///< Text of the message, without a trailing newline.
 };
 
 /// Destination of the messages that pass the level, called once per message.
@@ -71,9 +74,9 @@ namespace detail {
 
 /// Shared state of the log: the level, the sink and the lock that serializes deliveries.
 struct LogState {
-    std::atomic<Level> level{Level::warning};  ///< Lowest level that passes.
-    std::mutex         mutex;                  ///< Serializes the sink calls and `set_sink`.
-    Sink               sink;                   ///< Sink of the program; empty for the default.
+    std::atomic<Level> level{Level::warning}; ///< Lowest level that passes.
+    std::mutex mutex;                         ///< Serializes the sink calls and `set_sink`.
+    Sink sink;                                ///< Sink of the program; empty for the default.
 };
 
 /// The one log state of the program.
@@ -95,11 +98,11 @@ inline LogState& log_state() noexcept
 /// \note Not synchronized itself; `log` calls it under the lock of the log.
 inline void write_cerr(const Message& message)
 {
-    std::cerr << std::format("fall_n {} [{}]: {}\n",
-                             to_string(message.level), message.source, message.text);
+    std::cerr << std::format("fall_n {} [{}]: {}\n", to_string(message.level), message.source,
+                             message.text);
 }
 
-}  // namespace detail
+} // namespace detail
 
 /// Sets the lowest level that passes. `Level::off` silences every message.
 ///
@@ -232,4 +235,4 @@ void error(std::string_view source, std::format_string<Args...> fmt, Args&&... a
     }
 }
 
-}  // namespace fall_n::util
+} // namespace fall_n::util

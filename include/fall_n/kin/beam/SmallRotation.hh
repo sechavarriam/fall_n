@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,9 +25,9 @@ namespace fall_n::kin::beam {
 struct SmallRotation {
 
     /// The local DOFs are linear in the global DOFs; the global tangent needs no internal force.
-    static constexpr bool is_linear    = true;
+    static constexpr bool is_linear = true;
     /// No geometric stiffness: global_tangent ignores the local internal force.
-    static constexpr bool has_geometric_stiffness  = false;
+    static constexpr bool has_geometric_stiffness = false;
 
     /// No history between steps.
     /// \tparam Dim space dimension, 2 or 3.
@@ -44,9 +47,8 @@ struct SmallRotation {
     /// \return the frame with rows e₁, e₂ (and e₃ in 3D) and length L₀ = |x₁ − x₀| [L].
     /// \pre x1 ≠ x0 (not checked; a zero length gives non-finite axes).
     template <std::size_t Dim>
-    static Axes<Dim> make_axes(
-        const Eigen::Vector<double, Dim>& x0,
-        const Eigen::Vector<double, Dim>& x1)
+    static Axes<Dim> make_axes(const Eigen::Vector<double, Dim>& x0,
+                               const Eigen::Vector<double, Dim>& x1)
     {
         Axes<Dim> fd;
         const Eigen::Vector<double, Dim> dx = x1 - x0;
@@ -56,7 +58,7 @@ struct SmallRotation {
         if constexpr (Dim == 2) {
             fd.R.row(0) = e1.transpose();
             fd.R(1, 0) = -e1[1];
-            fd.R(1, 1) =  e1[0];
+            fd.R(1, 1) = e1[0];
         } else {
             Eigen::Vector3d ref = Eigen::Vector3d::UnitZ();
             if (std::abs(e1.dot(ref)) > 0.99)
@@ -98,10 +100,10 @@ struct SmallRotation {
     /// \tparam Dim space dimension, 2 or 3.
     template <std::size_t Dim>
     struct Kinematics {
-        static constexpr int n = (Dim == 2) ? 6 : 12;   ///< number of element DOFs
-        Axes<Dim> frame;                    ///< reference frame; it does not follow the motion
-        Eigen::Vector<double, n> local;     ///< local DOFs T u [L, rad]
-        Eigen::Matrix<double, n, n> T;      ///< DOF rotation from global to local components [-]
+        static constexpr int n = (Dim == 2) ? 6 : 12; ///< number of element DOFs
+        Axes<Dim> frame;                ///< reference frame; it does not follow the motion
+        Eigen::Vector<double, n> local; ///< local DOFs T u [L, rad]
+        Eigen::Matrix<double, n, n> T;  ///< DOF rotation from global to local components [-]
     };
 
     /// Local DOFs u_local = T u in the reference frame.
@@ -113,10 +115,11 @@ struct SmallRotation {
     /// \param u global element DOFs, node by node [L, rad].
     /// \return the kinematics with frame = frame0, T = transformation(frame0.R) and local = T u.
     template <std::size_t Dim, typename VectorType>
-    static Kinematics<Dim> evaluate(
-        const Axes<Dim>& frame0, const State<Dim>& /*state*/,
-        const Eigen::Vector<double, Dim>& /*x0*/, const Eigen::Vector<double, Dim>& /*x1*/,
-        const VectorType& u)
+    static Kinematics<Dim> evaluate(const Axes<Dim>& frame0,
+                                    const State<Dim>& /*state*/,
+                                    const Eigen::Vector<double, Dim>& /*x0*/,
+                                    const Eigen::Vector<double, Dim>& /*x1*/,
+                                    const VectorType& u)
     {
         Kinematics<Dim> k;
         k.frame = frame0;
@@ -146,7 +149,8 @@ struct SmallRotation {
     /// \param f_local unused.
     /// \return the global tangent stiffness, n×n.
     template <std::size_t Dim, typename MatrixType, typename VectorType>
-    static auto global_tangent(const Kinematics<Dim>& k, const MatrixType& K_local,
+    static auto global_tangent(const Kinematics<Dim>& k,
+                               const MatrixType& K_local,
                                const VectorType& /*f_local*/)
     {
         return (k.T.transpose() * K_local * k.T).eval();
@@ -156,10 +160,12 @@ struct SmallRotation {
     /// \tparam Dim space dimension, 2 or 3.
     /// \tparam VectorType Eigen vector of n entries.
     template <std::size_t Dim, typename VectorType>
-    static void commit(State<Dim>& /*state*/, const VectorType& /*u*/) {}
+    static void commit(State<Dim>& /*state*/, const VectorType& /*u*/)
+    {
+    }
 };
 
 static_assert(Formulation<SmallRotation, 2>);
 static_assert(Formulation<SmallRotation, 3>);
 
-}  // namespace fall_n::kin::beam
+} // namespace fall_n::kin::beam

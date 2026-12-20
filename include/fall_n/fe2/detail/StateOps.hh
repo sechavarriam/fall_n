@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -62,18 +65,16 @@ public:
     /// \param model         local model, not owned; must outlive the object
     /// \param displacement  global solver vector of the free displacements, not owned
     StateOps(ModelType* model, Vec displacement) noexcept
-        : model_{model}
-        , displacement_{displacement}
-    {}
+        : model_{model}, displacement_{displacement}
+    {
+    }
 
     /// Copies the total displacement u_free + u_imposed into model->displacement().
     ///
     /// The material histories do not change. Does nothing without a model or solver vector.
     void sync() const
     {
-        with_total_u_([&](Vec u_local) {
-            VecCopy(u_local, model_->displacement());
-        });
+        with_total_u_([&](Vec u_local) { VecCopy(u_local, model_->displacement()); });
     }
 
     /// Commits every element at the total displacement (Model::commit) and then synchronizes as
@@ -102,4 +103,4 @@ public:
     }
 };
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail

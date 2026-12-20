@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -27,24 +30,28 @@ namespace fall_n::util {
 /// \note An exception that `body` throws reaches the caller. With OpenMP it is the
 ///       first one caught.
 template <class Body>
-void parallel_for(std::size_t n, Body&& body) {
+void parallel_for(std::size_t n, Body&& body)
+{
 #ifdef _OPENMP
     std::exception_ptr error{};
-    #pragma omp parallel for schedule(static)
+#pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < n; ++i) {
         try {
             body(i);
         } catch (...) {
-            #pragma omp critical(fall_n_parallel_for_error)
+#pragma omp critical(fall_n_parallel_for_error)
             {
-                if (!error) error = std::current_exception();
+                if (!error)
+                    error = std::current_exception();
             }
         }
     }
-    if (error) std::rethrow_exception(error);
+    if (error)
+        std::rethrow_exception(error);
 #else
-    for (std::size_t i = 0; i < n; ++i) body(i);
+    for (std::size_t i = 0; i < n; ++i)
+        body(i);
 #endif
 }
 
-}  // namespace fall_n::util
+} // namespace fall_n::util

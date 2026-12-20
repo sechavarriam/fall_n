@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -32,7 +35,9 @@ namespace fall_n::elem {
 ///
 /// \tparam E  element type
 template <typename E>
-concept Dimensional = requires { { E::dim } -> std::convertible_to<std::size_t>; };
+concept Dimensional = requires {
+    { E::dim } -> std::convertible_to<std::size_t>;
+};
 
 /// Element type whose kinematic formulation fall_n 0.1 ships as experimental: a continuum
 /// element, elem::Continuum or xfem::Continuum, whose kinematics_type is the corotational
@@ -43,8 +48,7 @@ concept Dimensional = requires { { E::dim } -> std::convertible_to<std::size_t>;
 ///
 /// \tparam E  element type
 template <typename E>
-concept Experimental =
-    std::same_as<typename E::kinematics_type, fall_n::kin::detail::Corotational>;
+concept Experimental = std::same_as<typename E::kinematics_type, fall_n::kin::detail::Corotational>;
 
 /// Whether element uses a kinematic formulation that fall_n 0.1 ships as experimental:
 /// Experimental<E>, the same for every element of the type. fall_n::Element has an overload
@@ -190,9 +194,8 @@ concept CellBound = requires(E& e) { e.cell(); };
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept StressReporting = requires(E& e, const Eigen::VectorXd& u_e) {
-    e.reported_stress(std::size_t{0}, u_e);
-};
+concept StressReporting =
+    requires(E& e, const Eigen::VectorXd& u_e) { e.reported_stress(std::size_t{0}, u_e); };
 
 /// Element that exposes its material sections through sections().
 ///
@@ -221,9 +224,8 @@ concept SectionReporting = requires(E& e) { e.section_snapshots(); };
 /// \tparam E   element type, const-qualified for a const element
 /// \tparam Xi  natural coordinate type
 template <typename E, typename Xi>
-concept DisplacementSource = requires(E& e, const Xi& xi, Vec u_local) {
-    e.global_displacement(xi, u_local);
-};
+concept DisplacementSource =
+    requires(E& e, const Xi& xi, Vec u_local) { e.global_displacement(xi, u_local); };
 
 /// Element that names the physical group of its cell through group().
 ///
@@ -243,8 +245,6 @@ concept Grouped = requires(E& e) { e.group(); };
 /// \tparam E          element type
 /// \tparam ModelType  model type that holds the displacements
 template <typename E, typename ModelType>
-concept StrainUpdating = requires(E& e, ModelType& model) {
-    e.update_strains(model);
-};
+concept StrainUpdating = requires(E& e, ModelType& model) { e.update_strains(model); };
 
-}  // namespace fall_n::elem
+} // namespace fall_n::elem

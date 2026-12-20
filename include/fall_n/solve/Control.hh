@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,9 +33,7 @@ namespace fall_n::solve {
 /// \tparam S      control law type
 /// \tparam ModelType model type passed by pointer to apply
 template <typename S, typename ModelType>
-concept Control = requires(
-    S& scheme, double p, Vec f_full, Vec f_ext, ModelType* model)
-{
+concept Control = requires(S& scheme, double p, Vec f_full, Vec f_ext, ModelType* model) {
     scheme.apply(p, f_full, f_ext, model);
 };
 
@@ -44,8 +45,7 @@ struct LoadControl {
     /// \param f_full  reference external force [F], read only
     /// \param f_ext   external force [F], overwritten
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext,
-               [[maybe_unused]] ModelType*) const
+    void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelType*) const
     {
         VecCopy(f_full, f_ext);
         VecScale(f_ext, p);
@@ -82,22 +82,26 @@ struct DisplacementControl {
         double value{0.0};
     };
 
-    std::vector<Target> targets;  ///< controlled degrees of freedom
-    double load_scale{0.0};       ///< factor of the proportional load; 0 applies no load [-]
+    std::vector<Target> targets; ///< controlled degrees of freedom
+    double load_scale{0.0};      ///< factor of the proportional load; 0 applies no load [-]
 
     /// Controls one degree of freedom.
     ///
     /// \param target      degree of freedom and its value at p = 1
     /// \param load_scale  factor of the proportional load [-]; 0, the default, applies no load
     DisplacementControl(Target target, double load_scale = 0.0)
-        : targets{target}, load_scale{load_scale} {}
+        : targets{target}, load_scale{load_scale}
+    {
+    }
 
     /// Controls several degrees of freedom.
     ///
     /// \param dofs        controlled degrees of freedom with their values at p = 1
     /// \param load_scale  factor of the proportional load [-]; 0, the default, applies no load
     DisplacementControl(std::vector<Target> dofs, double load_scale = 0.0)
-        : targets{std::move(dofs)}, load_scale{load_scale} {}
+        : targets{std::move(dofs)}, load_scale{load_scale}
+    {
+    }
 
     /// Sets f_ext = p · load_scale · f_full and the prescribed value p · value of every target.
     ///
@@ -110,7 +114,8 @@ struct DisplacementControl {
     /// \throws fall_n::Error of kind usage from Model::queue_prescribed when a target was not
     ///         constrained before Model::setup()
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext, ModelType* model) {
+    void apply(double p, Vec f_full, Vec f_ext, ModelType* model)
+    {
         // Scale the external force; it is zero when load_scale is 0.
         VecCopy(f_full, f_ext);
         VecScale(f_ext, p * load_scale);
@@ -137,11 +142,12 @@ struct DisplacementControl {
 ///           p, as the Control concept asks
 template <typename F>
 struct CustomControl {
-    F function;  ///< the wrapped control law
+    F function; ///< the wrapped control law
 
     /// Calls function(p, f_full, f_ext, model).
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext, ModelType* model) {
+    void apply(double p, Vec f_full, Vec f_ext, ModelType* model)
+    {
         function(p, f_full, f_ext, model);
     }
 };
@@ -155,7 +161,8 @@ CustomControl(F) -> CustomControl<F>;
 /// \param f  control law callable as void(double p, Vec f_full, Vec f_ext, ModelType* model)
 /// \return CustomControl<std::decay_t<F>> holding f
 template <typename F>
-auto make_control(F&& f) {
+auto make_control(F&& f)
+{
     return CustomControl<std::decay_t<F>>{std::forward<F>(f)};
 }
 
@@ -216,7 +223,6 @@ struct ArcLengthControl {
     /// True until the first apply has run.
     bool first_call{true};
 
-
     /// Sets λ = p and f_ext = λ f_full; the first call also stores ‖f‖² and allocates delta_u.
     ///
     /// \param p       pseudo-time, taken as the load factor [-]
@@ -264,8 +270,10 @@ struct ArcLengthControl {
     /// \param delta_lambda_accum  Δλ accumulated in the step [-]
     /// \return δλ [-]
     /// \pre for spherical, a > 0 (not checked)
-    double compute_delta_lambda(Vec delta_u_R, Vec delta_u_f,
-                                Vec delta_u_accum, double delta_lambda_accum) const
+    double compute_delta_lambda(Vec delta_u_R,
+                                Vec delta_u_f,
+                                Vec delta_u_accum,
+                                double delta_lambda_accum) const
     {
         double du_f_sq;
         VecDot(delta_u_f, delta_u_f, &du_f_sq);
@@ -304,11 +312,12 @@ struct ArcLengthControl {
 
             double a = du_f_sq + psi * psi * f_ref_sq;
             double b = 2.0 * v_dot_duf + 2.0 * psi * psi * delta_lambda_accum * f_ref_sq;
-            double c = v_dot_v + psi * psi * delta_lambda_accum * delta_lambda_accum * f_ref_sq
-                       - delta_ell * delta_ell;
+            double c = v_dot_v + psi * psi * delta_lambda_accum * delta_lambda_accum * f_ref_sq -
+                       delta_ell * delta_ell;
 
             double disc = b * b - 4.0 * a * c;
-            if (disc < 0.0) disc = 0.0;
+            if (disc < 0.0)
+                disc = 0.0;
 
             double sq = std::sqrt(disc);
             double sol1 = (-b + sq) / (2.0 * a);
@@ -320,7 +329,6 @@ struct ArcLengthControl {
 
         return dlambda_corr;
     }
-
 
     /// Load increment Δλ of the predictor along δu_f at the start of a step.
     ///
@@ -340,9 +348,7 @@ struct ArcLengthControl {
         // |Dl| from the constraint with Du = Dl du_f:
         //   Dl^2 (||du_f||^2 + psi^2 ||f||^2) = Dell^2
         double denom = duf_dot_duf + psi * psi * f_ref_sq;
-        double abs_dlam = (denom > 1e-30)
-                              ? delta_ell / std::sqrt(denom)
-                              : delta_ell;
+        double abs_dlam = (denom > 1e-30) ? delta_ell / std::sqrt(denom) : delta_ell;
 
         // Sign from the direction of the accumulated increment (positive on the first step).
         double sign = 1.0;
@@ -359,10 +365,13 @@ struct ArcLengthControl {
         return sign * abs_dlam;
     }
 
-
     /// Destroys delta_u and sets it to null; safe to call twice.
-    void destroy() {
-        if (delta_u) { VecDestroy(&delta_u); delta_u = nullptr; }
+    void destroy()
+    {
+        if (delta_u) {
+            VecDestroy(&delta_u);
+            delta_u = nullptr;
+        }
     }
 
     /// Destroys delta_u.
@@ -374,24 +383,30 @@ struct ArcLengthControl {
 
     /// Takes delta_u from o, which keeps a null vector.
     ArcLengthControl(ArcLengthControl&& o) noexcept
-        : delta_ell{o.delta_ell}, psi{o.psi}, variant{o.variant}
-        , lambda{o.lambda}, delta_u{std::exchange(o.delta_u, nullptr)}
-        , delta_lambda_prev{o.delta_lambda_prev}
-        , f_ref_sq{o.f_ref_sq}, first_call{o.first_call}
-    {}
+        : delta_ell{o.delta_ell},
+          psi{o.psi},
+          variant{o.variant},
+          lambda{o.lambda},
+          delta_u{std::exchange(o.delta_u, nullptr)},
+          delta_lambda_prev{o.delta_lambda_prev},
+          f_ref_sq{o.f_ref_sq},
+          first_call{o.first_call}
+    {
+    }
 
     /// Destroys the own delta_u and takes the one of o, which keeps a null vector.
-    ArcLengthControl& operator=(ArcLengthControl&& o) noexcept {
+    ArcLengthControl& operator=(ArcLengthControl&& o) noexcept
+    {
         if (this != &o) {
             destroy();
-            delta_ell         = o.delta_ell;
-            psi               = o.psi;
-            variant           = o.variant;
-            lambda            = o.lambda;
-            delta_u           = std::exchange(o.delta_u, nullptr);
+            delta_ell = o.delta_ell;
+            psi = o.psi;
+            variant = o.variant;
+            lambda = o.lambda;
+            delta_u = std::exchange(o.delta_u, nullptr);
             delta_lambda_prev = o.delta_lambda_prev;
-            f_ref_sq     = o.f_ref_sq;
-            first_call        = o.first_call;
+            f_ref_sq = o.f_ref_sq;
+            first_call = o.first_call;
         }
         return *this;
     }
@@ -403,10 +418,12 @@ struct ArcLengthControl {
     /// \param dell     arc length Δℓ [L]
     /// \param psi_val  load weight ψ [L/F]
     /// \param var      constraint variant
-    explicit ArcLengthControl(double dell, double psi_val = 1.0,
+    explicit ArcLengthControl(double dell,
+                              double psi_val = 1.0,
                               ArcConstraint var = ArcConstraint::normal_plane)
-        : delta_ell{dell}, psi{psi_val}, variant{var} {}
+        : delta_ell{dell}, psi{psi_val}, variant{var}
+    {
+    }
 };
 
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

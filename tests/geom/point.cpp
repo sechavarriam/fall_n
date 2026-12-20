@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests geometry::Point<Dim>: construction, coordinate access, storage and the PointT concept.
 
 #include <cmath>
@@ -10,37 +13,42 @@
 
 namespace {
 
-bool approx(double a, double b, double tol = 1e-12) {
+bool approx(double a, double b, double tol = 1e-12)
+{
     return std::abs(a - b) < tol;
 }
 
-}  // namespace
+} // namespace
 
 // Compile-time checks stay as static_assert; the test cases that hold only those make no
 // runtime assertions.
 
-TEST_CASE("default construction is zero-initialized") {
+TEST_CASE("default construction is zero-initialized")
+{
     constexpr fall_n::geom::Point<3> p{};
     static_assert(p.coord(0) == 0.0);
     static_assert(p.coord(1) == 0.0);
     static_assert(p.coord(2) == 0.0);
 }
 
-TEST_CASE("variadic constructor") {
+TEST_CASE("variadic constructor")
+{
     constexpr fall_n::geom::Point<3> p{1.0, 2.0, 3.0};
     static_assert(p.coord(0) == 1.0);
     static_assert(p.coord(1) == 2.0);
     static_assert(p.coord(2) == 3.0);
 }
 
-TEST_CASE("array constructor") {
+TEST_CASE("array constructor")
+{
     constexpr std::array<double, 2> arr{4.0, 5.0};
     constexpr fall_n::geom::Point<2> p{arr};
     static_assert(p.coord(0) == 4.0);
     static_assert(p.coord(1) == 5.0);
 }
 
-TEST_CASE("set_coord by index and by array") {
+TEST_CASE("set_coord by index and by array")
+{
     fall_n::geom::Point<3> p{};
     p.set_coord(0, 10.0);
     p.set_coord(1, 20.0);
@@ -55,27 +63,31 @@ TEST_CASE("set_coord by index and by array") {
     CHECK(approx(p.coord(2), 9.0));
 }
 
-TEST_CASE("coord returns a reference to the internal array") {
+TEST_CASE("coord returns a reference to the internal array")
+{
     fall_n::geom::Point<2> p{3.0, 4.0};
     const auto& ref = p.coord();
-    CHECK(&ref == &p.coord());  // same object
+    CHECK(&ref == &p.coord()); // same object
     CHECK(approx(ref[0], 3.0));
     CHECK(approx(ref[1], 4.0));
 }
 
-TEST_CASE("static dim member") {
+TEST_CASE("static dim member")
+{
     static_assert(fall_n::geom::Point<1>::dim == 1);
     static_assert(fall_n::geom::Point<2>::dim == 2);
     static_assert(fall_n::geom::Point<3>::dim == 3);
 }
 
-TEST_CASE("Point satisfies the PointT concept") {
+TEST_CASE("Point satisfies the PointT concept")
+{
     static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<1>>);
     static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<2>>);
     static_assert(fall_n::geom::MutablePoint<fall_n::geom::Point<3>>);
 }
 
-TEST_CASE("Point is usable at compile time") {
+TEST_CASE("Point is usable at compile time")
+{
     constexpr fall_n::geom::Point<3> p{1.0, 2.0, 3.0};
     constexpr auto arr = p.coord();
     static_assert(arr[0] == 1.0);
@@ -86,35 +98,40 @@ TEST_CASE("Point is usable at compile time") {
     CHECK(approx(ref[0], 1.0));
 }
 
-TEST_CASE("one-dimensional point") {
+TEST_CASE("one-dimensional point")
+{
     constexpr fall_n::geom::Point<1> p{42.0};
     static_assert(p.coord(0) == 42.0);
     static_assert(p.dim == 1);
 }
 
-TEST_CASE("copies are independent") {
+TEST_CASE("copies are independent")
+{
     fall_n::geom::Point<3> a{1.0, 2.0, 3.0};
-    fall_n::geom::Point<3> b = a;            // copy
+    fall_n::geom::Point<3> b = a; // copy
     b.set_coord(0, 99.0);
-    CHECK(approx(a.coord(0), 1.0));      // a unchanged
+    CHECK(approx(a.coord(0), 1.0)); // a unchanged
     CHECK(approx(b.coord(0), 99.0));
 }
 
-TEST_CASE("variadic constructor rejects the wrong arity") {
+TEST_CASE("variadic constructor rejects the wrong arity")
+{
     // geometry::Point<3> p{1.0, 2.0};  // must not compile
     static_assert(!std::is_constructible_v<fall_n::geom::Point<3>, double, double>);
     // geometry::Point<2> q{1.0, 2.0, 3.0};  // must not compile
     static_assert(!std::is_constructible_v<fall_n::geom::Point<2>, double, double, double>);
 }
 
-TEST_CASE("coord aliases the internal storage for lvalues") {
+TEST_CASE("coord aliases the internal storage for lvalues")
+{
     fall_n::geom::Point<3> p{2.0, 4.0, 6.0};
     const auto& coords = p.coord();
     CHECK(&coords == &p.coord());
     CHECK(coords.data() == p.data());
 }
 
-TEST_CASE("data exposes contiguous coordinate storage") {
+TEST_CASE("data exposes contiguous coordinate storage")
+{
     fall_n::geom::Point<2> p{5.0, 7.0};
     const double* data = p.data();
     CHECK(approx(data[0], 5.0));

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the bordered Newton solver for equilibrium augmented with a mixed control constraint.
 
 #include <cmath>
@@ -10,7 +13,8 @@
 
 using namespace fall_n;
 
-TEST_CASE("linear displacement control reaches the consistent load") {
+TEST_CASE("linear displacement control reaches the consistent load")
+{
     auto evaluator = [](const solve::bordered::detail::DenseState& state) {
         const double u = state.u[0];
         const double lambda = state.lambda;
@@ -30,10 +34,8 @@ TEST_CASE("linear displacement control reaches the consistent load") {
     state.lambda = 0.0;
 
     const auto result = solve::bordered::detail::dense_newton(
-        std::move(state),
-        evaluator,
-        solve::bordered::detail::DenseOptions{
-            .line_search_enabled = false});
+        std::move(state), evaluator,
+        solve::bordered::detail::DenseOptions{.line_search_enabled = false});
 
     REQUIRE(result.is_converged());
     // The augmented solve enforces u = 2 and recovers lambda = 10 u.
@@ -41,7 +43,8 @@ TEST_CASE("linear displacement control reaches the consistent load") {
     CHECK(std::abs(result.state.lambda - 20.0) < 1.0e-12);
 }
 
-TEST_CASE("nonlinear mixed arc constraint is closed") {
+TEST_CASE("nonlinear mixed arc constraint is closed")
+{
     constexpr double radius = 0.25;
     auto evaluator = [](const solve::bordered::detail::DenseState& state) {
         const double u = state.u[0];
@@ -51,12 +54,8 @@ TEST_CASE("nonlinear mixed arc constraint is closed") {
         e.residual = Eigen::VectorXd::Constant(1, u * u - lambda);
         e.K_T = Eigen::MatrixXd::Constant(1, 1, 2.0 * u);
         e.dr_dlambda = Eigen::VectorXd::Constant(1, -1.0);
-        e.constraint =
-            (u - 1.0) * (u - 1.0) +
-            (lambda - 1.0) * (lambda - 1.0) -
-            radius * radius;
-        e.dc_du =
-            Eigen::VectorXd::Constant(1, 2.0 * (u - 1.0));
+        e.constraint = (u - 1.0) * (u - 1.0) + (lambda - 1.0) * (lambda - 1.0) - radius * radius;
+        e.dc_du = Eigen::VectorXd::Constant(1, 2.0 * (u - 1.0));
         e.dc_dlambda = 2.0 * (lambda - 1.0);
         return e;
     };
@@ -66,28 +65,21 @@ TEST_CASE("nonlinear mixed arc constraint is closed") {
     state.lambda = 1.15;
 
     const auto result = solve::bordered::detail::dense_newton(
-        std::move(state),
-        evaluator,
+        std::move(state), evaluator,
         solve::bordered::detail::DenseOptions{
-            .atol = 1.0e-12,
-            .constraint_atol = 1.0e-12,
-            .line_search_enabled = true});
+            .atol = 1.0e-12, .constraint_atol = 1.0e-12, .line_search_enabled = true});
 
     REQUIRE(result.is_converged());
     // Equilibrium residual u^2 - lambda is closed.
-    CHECK(std::abs(
-              result.state.u[0] * result.state.u[0] -
-              result.state.lambda) < 1.0e-10);
+    CHECK(std::abs(result.state.u[0] * result.state.u[0] - result.state.lambda) < 1.0e-10);
     // Arc constraint is closed.
-    CHECK(std::abs(
-              (result.state.u[0] - 1.0) *
-                  (result.state.u[0] - 1.0) +
-              (result.state.lambda - 1.0) *
-                  (result.state.lambda - 1.0) -
-              radius * radius) < 1.0e-10);
+    CHECK(std::abs((result.state.u[0] - 1.0) * (result.state.u[0] - 1.0) +
+                   (result.state.lambda - 1.0) * (result.state.lambda - 1.0) - radius * radius) <
+          1.0e-10);
 }
 
-TEST_CASE("inconsistent callback dimensions are rejected") {
+TEST_CASE("inconsistent callback dimensions are rejected")
+{
     auto evaluator = [](const solve::bordered::detail::DenseState&) {
         solve::bordered::detail::DenseSystem e;
         e.residual = Eigen::VectorXd::Zero(2);
@@ -100,15 +92,13 @@ TEST_CASE("inconsistent callback dimensions are rejected") {
     solve::bordered::detail::DenseState state;
     state.u = Eigen::VectorXd::Zero(1);
 
-    const auto result = solve::bordered::detail::dense_newton(
-        std::move(state),
-        evaluator);
+    const auto result = solve::bordered::detail::dense_newton(std::move(state), evaluator);
 
-    CHECK(result.status ==
-          solve::bordered::NewtonStatus::invalid_input);
+    CHECK(result.status == solve::bordered::NewtonStatus::invalid_input);
 }
 
-TEST_CASE("line search requires a sufficient decrease of the merit") {
+TEST_CASE("line search requires a sufficient decrease of the merit")
+{
     // R = atan(u) - lambda under the fixed control c = lambda. From u = 1.35
     // the full Newton step lands at u = -1.284, where the merit is still 95 %
     // of its starting value. With merit_decrease = 0.25 the bound at a = 1 is
@@ -141,13 +131,11 @@ TEST_CASE("line search requires a sufficient decrease of the merit") {
     state.lambda = 0.0;
 
     const auto result = solve::bordered::detail::dense_newton(
-        std::move(state),
-        evaluator,
-        solve::bordered::detail::DenseOptions{
-            .atol = 1.0e-12,
-            .constraint_atol = 1.0e-12,
-            .line_search_enabled = true,
-            .armijo = merit_decrease});
+        std::move(state), evaluator,
+        solve::bordered::detail::DenseOptions{.atol = 1.0e-12,
+                                              .constraint_atol = 1.0e-12,
+                                              .line_search_enabled = true,
+                                              .armijo = merit_decrease});
 
     REQUIRE(result.is_converged());
     REQUIRE_FALSE(result.history.empty());

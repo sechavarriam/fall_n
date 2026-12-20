@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -27,9 +30,7 @@ namespace fall_n::mat {
 /// \tparam T  internal-variable type
 template <typename T>
 concept Serializable =
-    std::is_trivially_copyable_v<T> &&
-    std::is_standard_layout_v<T> &&
-    !std::is_pointer_v<T>;
+    std::is_trivially_copyable_v<T> && std::is_standard_layout_v<T> && !std::is_pointer_v<T>;
 
 /// A state that names itself through a static T::serialization_tag convertible to
 /// std::string_view.
@@ -42,14 +43,14 @@ concept HasSerializationTag = requires {
     { T::serialization_tag } -> std::convertible_to<std::string_view>;
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
 /// Header written before every serialized state, in native byte order.
 struct BlobHeader {
     /// Magic word 0x464E5330, the ASCII text "FNS0" read as a big-endian word.
-    static constexpr std::uint32_t magic_value   = 0x464E5330u;
+    static constexpr std::uint32_t magic_value = 0x464E5330u;
     /// Layout version of header and payload.
     static constexpr std::uint32_t format_version = 1u;
 
@@ -69,8 +70,7 @@ struct BlobHeader {
 ///
 /// \param s  text to hash
 /// \return  the hash
-[[nodiscard]] constexpr std::uint32_t
-fnv1a(std::string_view s) noexcept
+[[nodiscard]] constexpr std::uint32_t fnv1a(std::string_view s) noexcept
 {
     std::uint32_t h = 0x811C9DC5u;
     for (char c : s) {
@@ -80,7 +80,7 @@ fnv1a(std::string_view s) noexcept
     return h;
 }
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -102,16 +102,15 @@ template <Serializable T>
 /// \return  the bytes written, serialized_size<T>(), or 0 when dst is too small. Nothing is
 ///          written in that case
 template <Serializable T>
-std::size_t serialize(const T& state,
-                                  std::span<std::byte> dst,
-                                  std::string_view tag = {}) noexcept
+std::size_t serialize(const T& state, std::span<std::byte> dst, std::string_view tag = {}) noexcept
 {
     constexpr std::size_t total = sizeof(detail::BlobHeader) + sizeof(T);
-    if (dst.size() < total) return 0;
+    if (dst.size() < total)
+        return 0;
 
     detail::BlobHeader hdr{};
     hdr.payload_bytes = static_cast<std::uint32_t>(sizeof(T));
-    hdr.type_hash     = detail::fnv1a(tag);
+    hdr.type_hash = detail::fnv1a(tag);
 
     std::memcpy(dst.data(), &hdr, sizeof(hdr));
     std::memcpy(dst.data() + sizeof(hdr), &state, sizeof(T));
@@ -127,22 +126,25 @@ std::size_t serialize(const T& state,
 /// \return  true when src is long enough and magic word, version, payload size sizeof(T) and tag
 ///          hash all match. false otherwise
 template <Serializable T>
-bool deserialize(std::span<const std::byte> src,
-                             T& out,
-                             std::string_view tag = {}) noexcept
+bool deserialize(std::span<const std::byte> src, T& out, std::string_view tag = {}) noexcept
 {
     constexpr std::size_t total = sizeof(detail::BlobHeader) + sizeof(T);
-    if (src.size() < total) return false;
+    if (src.size() < total)
+        return false;
 
     detail::BlobHeader hdr{};
     std::memcpy(&hdr, src.data(), sizeof(hdr));
-    if (hdr.magic != detail::BlobHeader::magic_value)   return false;
-    if (hdr.version != detail::BlobHeader::format_version) return false;
-    if (hdr.payload_bytes != sizeof(T))                  return false;
-    if (hdr.type_hash != detail::fnv1a(tag))             return false;
+    if (hdr.magic != detail::BlobHeader::magic_value)
+        return false;
+    if (hdr.version != detail::BlobHeader::format_version)
+        return false;
+    if (hdr.payload_bytes != sizeof(T))
+        return false;
+    if (hdr.type_hash != detail::fnv1a(tag))
+        return false;
 
     std::memcpy(&out, src.data() + sizeof(hdr), sizeof(T));
     return true;
 }
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

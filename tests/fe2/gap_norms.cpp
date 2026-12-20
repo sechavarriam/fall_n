@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Compares section-operator validation norms for FE2 coupling acceptance: the state-weighted
 // and dual-energy norms must accept at least as many states as the relative Frobenius norm
 // and must not raise the projected outer-iteration cost.
@@ -19,10 +22,8 @@ using namespace fall_n;
 
 namespace {
 
-[[nodiscard]] fe2::BeamEnds make_ek(
-    std::size_t id,
-    const Eigen::Vector3d& u_B,
-    const Eigen::Vector3d& theta_B)
+[[nodiscard]] fe2::BeamEnds
+make_ek(std::size_t id, const Eigen::Vector3d& u_B, const Eigen::Vector3d& theta_B)
 {
     fe2::BeamEnds ek;
     ek.element_id = id;
@@ -82,16 +83,11 @@ template <typename Fn>
     return best;
 }
 
-[[nodiscard]] Eigen::Vector<double, 6>
-reference_state(const BenchmarkCase& load_case)
+[[nodiscard]] Eigen::Vector<double, 6> reference_state(const BenchmarkCase& load_case)
 {
     Eigen::Vector<double, 6> e_ref = Eigen::Vector<double, 6>::Zero();
-    e_ref << load_case.u_B[0],
-        load_case.theta_b[1],
-        load_case.theta_b[2],
-        load_case.u_B[1],
-        load_case.u_B[2],
-        load_case.theta_b[0];
+    e_ref << load_case.u_B[0], load_case.theta_b[1], load_case.theta_b[2], load_case.u_B[1],
+        load_case.u_B[2], load_case.theta_b[0];
     return e_ref;
 }
 
@@ -102,62 +98,39 @@ reference_state(const BenchmarkCase& load_case)
                                        double tangent_tol)
 {
     fe2::Coordinator coord;
-    coord.add(make_ek(
-        0, load_case.u_B, load_case.theta_b));
+    coord.add(make_ek(0, load_case.u_B, load_case.theta_b));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(
-        coord.domains()[0], 30.0, ".",
-        {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
-         .vtk = {.interval = 9999}});
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".",
+                             {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                              .vtk = {.interval = 9999}});
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
         return BenchmarkResult{load_case.name};
     }
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::condensed);
+    ev.set_tangent_mode(fe2::TangentMode::condensed);
     const auto current = ev.response(width, height, 1.0e-6);
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::fd_only);
+    ev.set_tangent_mode(fe2::TangentMode::fd_only);
     const auto previous = ev.response(width, height, 1.0e-6);
 
     const auto e_ref = reference_state(load_case);
-    const auto scales_f = fe2::make_scales(
-        fe2::Norm::relative,
-        width,
-        height,
-        e_ref);
-    const auto scales_sw = fe2::make_scales(
-        fe2::Norm::state_weighted,
-        width,
-        height,
-        e_ref,
-        current.forces);
-    const auto scales_de = fe2::make_scales(
-        fe2::Norm::dual_energy,
-        width,
-        height,
-        e_ref,
-        current.forces);
+    const auto scales_f = fe2::make_scales(fe2::Norm::relative, width, height, e_ref);
+    const auto scales_sw =
+        fe2::make_scales(fe2::Norm::state_weighted, width, height, e_ref, current.forces);
+    const auto scales_de =
+        fe2::make_scales(fe2::Norm::dual_energy, width, height, e_ref, current.forces);
 
-    const auto force_gaps_f = fe2::measure_gap(
-        current.forces, previous.forces, scales_f);
-    const auto force_gaps_sw = fe2::measure_gap(
-        current.forces, previous.forces, scales_sw);
-    const auto force_gaps_de = fe2::measure_gap(
-        current.forces, previous.forces, scales_de);
-    const auto tangent_gaps_f = fe2::measure_gap(
-        current.tangent, previous.tangent, scales_f);
-    const auto tangent_gaps_sw = fe2::measure_gap(
-        current.tangent, previous.tangent, scales_sw);
-    const auto tangent_gaps_de = fe2::measure_gap(
-        current.tangent, previous.tangent, scales_de);
+    const auto force_gaps_f = fe2::measure_gap(current.forces, previous.forces, scales_f);
+    const auto force_gaps_sw = fe2::measure_gap(current.forces, previous.forces, scales_sw);
+    const auto force_gaps_de = fe2::measure_gap(current.forces, previous.forces, scales_de);
+    const auto tangent_gaps_f = fe2::measure_gap(current.tangent, previous.tangent, scales_f);
+    const auto tangent_gaps_sw = fe2::measure_gap(current.tangent, previous.tangent, scales_sw);
+    const auto tangent_gaps_de = fe2::measure_gap(current.tangent, previous.tangent, scales_de);
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::condensed);
+    ev.set_tangent_mode(fe2::TangentMode::condensed);
     const double iteration_cost = best_of_seconds(3, [&]() {
         const auto response = ev.response(width, height, 1.0e-6);
         (void)response;
@@ -171,25 +144,17 @@ reference_state(const BenchmarkCase& load_case)
     result.tangent_gap_f = tangent_gaps_f.gap;
     result.tangent_gap_sw = tangent_gaps_sw.gap;
     result.tangent_gap_de = tangent_gaps_de.gap;
-    result.accepted_f =
-        result.force_gap_f <= force_tol && result.tangent_gap_f <= tangent_tol;
-    result.accepted_sw =
-        result.force_gap_sw <= force_tol
-        && result.tangent_gap_sw <= tangent_tol;
-    result.accepted_de =
-        result.force_gap_de <= force_tol
-        && result.tangent_gap_de <= tangent_tol;
+    result.accepted_f = result.force_gap_f <= force_tol && result.tangent_gap_f <= tangent_tol;
+    result.accepted_sw = result.force_gap_sw <= force_tol && result.tangent_gap_sw <= tangent_tol;
+    result.accepted_de = result.force_gap_de <= force_tol && result.tangent_gap_de <= tangent_tol;
     result.iteration_cost_s = iteration_cost;
-    result.projected_f_s =
-        result.accepted_f ? iteration_cost : 2.0 * iteration_cost;
-    result.projected_sw_s =
-        result.accepted_sw ? iteration_cost : 2.0 * iteration_cost;
-    result.projected_de_s =
-        result.accepted_de ? iteration_cost : 2.0 * iteration_cost;
+    result.projected_f_s = result.accepted_f ? iteration_cost : 2.0 * iteration_cost;
+    result.projected_sw_s = result.accepted_sw ? iteration_cost : 2.0 * iteration_cost;
+    result.projected_de_s = result.accepted_de ? iteration_cost : 2.0 * iteration_cost;
     return result;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("coupling residual norms do not reduce acceptance or raise projected cost")
 {
@@ -201,17 +166,13 @@ TEST_CASE("coupling residual norms do not reduce acceptance or raise projected c
     const double force_tol = 1.0e-10;
     const double tangent_tol = 4.5e-2;
     const std::array<BenchmarkCase, 4> cases{{
-        {"mixed_a",
-         Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
+        {"mixed_a", Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
          Eigen::Vector3d{2.0e-5, 1.0e-5, -1.5e-5}},
-        {"mixed_b",
-         Eigen::Vector3d{8.0e-5, -4.0e-5, 2.0e-5},
+        {"mixed_b", Eigen::Vector3d{8.0e-5, -4.0e-5, 2.0e-5},
          Eigen::Vector3d{2.5e-5, 2.0e-5, -1.0e-5}},
-        {"mixed_c",
-         Eigen::Vector3d{6.0e-5, 3.5e-5, -3.0e-5},
+        {"mixed_c", Eigen::Vector3d{6.0e-5, 3.5e-5, -3.0e-5},
          Eigen::Vector3d{-2.5e-5, 1.5e-5, 2.0e-5}},
-        {"mixed_d",
-         Eigen::Vector3d{9.0e-5, -2.5e-5, 4.0e-5},
+        {"mixed_d", Eigen::Vector3d{9.0e-5, -2.5e-5, 4.0e-5},
          Eigen::Vector3d{1.0e-5, -2.0e-5, 2.5e-5}},
     }};
 
@@ -223,8 +184,7 @@ TEST_CASE("coupling residual norms do not reduce acceptance or raise projected c
     double projected_de = 0.0;
 
     for (const auto& load_case : cases) {
-        const auto result = run_case(
-            load_case, W, H, force_tol, tangent_tol);
+        const auto result = run_case(load_case, W, H, force_tol, tangent_tol);
         accepts_f += result.accepted_f ? 1 : 0;
         accepts_sw += result.accepted_sw ? 1 : 0;
         accepts_de += result.accepted_de ? 1 : 0;
@@ -233,12 +193,11 @@ TEST_CASE("coupling residual norms do not reduce acceptance or raise projected c
         projected_de += result.projected_de_s;
     }
 
-    const double speedup =
-        projected_sw > 0.0 ? projected_f / projected_sw : 1.0;
+    const double speedup = projected_sw > 0.0 ? projected_f / projected_sw : 1.0;
 
     INFO("accepts F/SW/DE = " << accepts_f << "/" << accepts_sw << "/" << accepts_de
-         << ", projected time F/SW/DE = " << projected_f << "/"
-         << projected_sw << "/" << projected_de << " s");
+                              << ", projected time F/SW/DE = " << projected_f << "/" << projected_sw
+                              << "/" << projected_de << " s");
 
     // State-weighted norm against relative Frobenius.
     CHECK(accepts_sw >= accepts_f);

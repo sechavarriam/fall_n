@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The K-NET and COSMOS V2 readers of bc::Accelerogram on recorded ground motions.
 //
 // Recorded ground motions are not distributed with the repository, because their licences
@@ -29,7 +32,8 @@ namespace {
 std::optional<std::filesystem::path> record_file(const std::string& rel)
 {
     auto path = fall_n::test::external_data("earthquakes/" + rel);
-    if (!path) fall_n::test::skip("FALL_N_DATA_DIR does not hold earthquakes/" + rel);
+    if (!path)
+        fall_n::test::skip("FALL_N_DATA_DIR does not hold earthquakes/" + rel);
     return path;
 }
 
@@ -48,13 +52,15 @@ double knet_header_max(const std::filesystem::path& path)
 const char* const knet_records[] = {
     "Tsukidate-MYG004/MYG0041103111446.NS", "Tsukidate-MYG004/MYG0041103111446.EW",
     "Tsukidate-MYG004/MYG0041103111446.UD", "Shiogama-MYG012/MYG0121103111446.NS",
-    "Shiogama-MYG012/MYG0121103111446.EW", "Shiogama-MYG012/MYG0121103111446.UD"};
+    "Shiogama-MYG012/MYG0121103111446.EW",  "Shiogama-MYG012/MYG0121103111446.UD"};
 
-}  // namespace
+} // namespace
 
-TEST_CASE("K-NET parse of the Shiogama MYG012 EW component") {
+TEST_CASE("K-NET parse of the Shiogama MYG012 EW component")
+{
     const auto path = record_file("Japan2011/Shiogama-MYG012/MYG0121103111446.EW");
-    if (!path) return;
+    if (!path)
+        return;
 
     // scale = 0.01 turns gal into m/s^2
     const auto record = fall_n::bc::Accelerogram::from_knet(*path, 0.01);
@@ -68,12 +74,14 @@ TEST_CASE("K-NET parse of the Shiogama MYG012 EW component") {
     CHECK(std::abs(record.pga() - 19.69179) < 0.3);
 }
 
-TEST_CASE("K-NET whole-record baseline reproduces the NIED header maximum") {
+TEST_CASE("K-NET whole-record baseline reproduces the NIED header maximum")
+{
     // NIED prints "Max. Acc." after subtracting the mean of the whole record; with that
     // baseline the parsed peak reproduces the header to its printed precision (0.001 gal).
     for (const auto* rel : knet_records) {
         const auto path = record_file(std::string{"Japan2011/"} + rel);
-        if (!path) continue;
+        if (!path)
+            continue;
         const auto record = fall_n::bc::Accelerogram::from_knet(
             *path, {.scale = 1.0, .baseline = fall_n::bc::KnetBaseline::record});
         INFO(rel);
@@ -82,18 +90,21 @@ TEST_CASE("K-NET whole-record baseline reproduces the NIED header maximum") {
     }
 }
 
-TEST_CASE("K-NET pre-event baseline removes the mean of the first seconds") {
+TEST_CASE("K-NET pre-event baseline removes the mean of the first seconds")
+{
     // That window then has zero mean, and the peak stays within a few gal of the header (the
     // pre-event and whole-record means differ by up to 2 gal in these records).
     for (const auto* rel : knet_records) {
         const auto path = record_file(std::string{"Japan2011/"} + rel);
-        if (!path) continue;
+        if (!path)
+            continue;
         const auto record = fall_n::bc::Accelerogram::from_knet(
             *path, {.scale = 1.0, .baseline = fall_n::bc::KnetBaseline::pre_event});
-        const std::size_t n = 500;  // 5 s at 100 Hz
+        const std::size_t n = 500; // 5 s at 100 Hz
         REQUIRE(std::abs(record.dt() - 0.01) < 1.0e-12);
         double mean = 0.0;
-        for (std::size_t i = 0; i < n; ++i) mean += record.values()[i];
+        for (std::size_t i = 0; i < n; ++i)
+            mean += record.values()[i];
         mean /= static_cast<double>(n);
         INFO(rel);
         CHECK(std::abs(mean) <= 1.0e-9);
@@ -101,23 +112,28 @@ TEST_CASE("K-NET pre-event baseline removes the mean of the first seconds") {
     }
 }
 
-TEST_CASE("K-NET keeps the offset of the counts by default") {
+TEST_CASE("K-NET keeps the offset of the counts by default")
+{
     // The first 5 s of MYG012 EW average -21.823 gal, with the default options and with the
     // scale-only overload.
     const auto path = record_file("Japan2011/Shiogama-MYG012/MYG0121103111446.EW");
-    if (!path) return;
+    if (!path)
+        return;
     const auto record = fall_n::bc::Accelerogram::from_knet(*path, {.scale = 1.0});
     const auto scaled = fall_n::bc::Accelerogram::from_knet(*path, 1.0);
     double mean = 0.0;
-    for (std::size_t i = 0; i < 500; ++i) mean += record.values()[i];
+    for (std::size_t i = 0; i < 500; ++i)
+        mean += record.values()[i];
     mean /= 500.0;
     CHECK(std::abs(mean - (-21.823)) <= 1.0e-3);
     CHECK(std::ranges::equal(scaled.values(), record.values()));
 }
 
-TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record") {
+TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record")
+{
     const auto path = record_file("Chile2010/angol1002271.v2");
-    if (!path) return;
+    if (!path)
+        return;
 
     // scale = 0.01 turns cm/s^2 into m/s^2
     const auto record = fall_n::bc::Accelerogram::from_cosmos(*path, 0.01);
@@ -130,19 +146,23 @@ TEST_CASE("COSMOS V2 parse of the Chile 2010 Angol record") {
     CHECK(std::abs(record.pga_time() - 50.15) < 1e-9);
 }
 
-TEST_CASE("from_auto detects the recorded formats") {
+TEST_CASE("from_auto detects the recorded formats")
+{
     const auto knet = record_file("Japan2011/Shiogama-MYG012/MYG0121103111446.EW");
     const auto cosmos = record_file("Chile2010/angol1002271.v2");
-    if (!knet || !cosmos) return;
+    if (!knet || !cosmos)
+        return;
     CHECK(std::ranges::equal(fall_n::bc::Accelerogram::from_auto(*knet, 0.01).values(),
                              fall_n::bc::Accelerogram::from_knet(*knet, 0.01).values()));
     CHECK(std::ranges::equal(fall_n::bc::Accelerogram::from_auto(*cosmos, 0.01).values(),
                              fall_n::bc::Accelerogram::from_cosmos(*cosmos, 0.01).values()));
 }
 
-TEST_CASE("a trimmed K-NET record as a time function") {
+TEST_CASE("a trimmed K-NET record as a time function")
+{
     const auto path = record_file("Japan2011/Shiogama-MYG012/MYG0121103111446.EW");
-    if (!path) return;
+    if (!path)
+        return;
     const auto record = fall_n::bc::Accelerogram::from_knet(*path, 0.01);
 
     // The most intense 30 s window

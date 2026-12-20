@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,7 +26,6 @@
 
 namespace fall_n::mat {
 
-
 /// Strain tensor from an engineering Voigt strain vector.
 ///
 /// Normal components are copied and shear components are halved, E_ij = γ_ij / 2, so the result
@@ -35,15 +37,16 @@ namespace fall_n::mat {
 /// \return         the same strain as a SymmetricTensor2<dim> in tensor Voigt form [-]
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-fall_n::math::SymmetricTensor2<dim> to_tensor(
-        const Strain<fall_n::math::voigt_size<dim>()>& strain) noexcept {
+fall_n::math::SymmetricTensor2<dim>
+to_tensor(const Strain<fall_n::math::voigt_size<dim>()>& strain) noexcept
+{
     constexpr std::size_t N = fall_n::math::voigt_size<dim>();
     Eigen::Matrix<double, static_cast<int>(N), 1> v;
 
     for (std::size_t k = 0; k < N; ++k) {
         v(static_cast<Eigen::Index>(k)) = strain[k];
         if (k >= dim)
-            v(static_cast<Eigen::Index>(k)) *= 0.5;   // shear entry: γ_ij → E_ij
+            v(static_cast<Eigen::Index>(k)) *= 0.5; // shear entry: γ_ij → E_ij
     }
     return fall_n::math::SymmetricTensor2<dim>{v};
 }
@@ -58,14 +61,14 @@ fall_n::math::SymmetricTensor2<dim> to_tensor(
 /// \return      the same components as a Stress<N> [F/L²]
 template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
-Stress<fall_n::math::voigt_size<dim>()> to_stress(
-        const fall_n::math::SymmetricTensor2<dim>& S) noexcept {
+Stress<fall_n::math::voigt_size<dim>()>
+to_stress(const fall_n::math::SymmetricTensor2<dim>& S) noexcept
+{
     Stress<fall_n::math::voigt_size<dim>()> stress;
     for (std::size_t k = 0; k < fall_n::math::voigt_size<dim>(); ++k)
         stress[k] = S[k];
     return stress;
 }
-
 
 /// Constitutive law of a hyperelastic material, a StoredEnergy model behind the law interface.
 ///
@@ -91,17 +94,16 @@ public:
     /// Spatial dimension, Model::dimension.
     static constexpr std::size_t dim = Model::dimension;
     /// Number of Voigt components N = voigt_size<dim>(): 1, 3 or 6.
-    static constexpr std::size_t num_components   = fall_n::math::voigt_size<dim>();
+    static constexpr std::size_t num_components = fall_n::math::voigt_size<dim>();
 
     /// Constitutive space of the law, ContinuumSpace<N>: strain and stress of a continuum point.
     using space_type = ContinuumSpace<num_components>;
     /// Strain the law reads, Strain<N> in engineering Voigt form [-].
-    using strain_type      = Strain<num_components>;
+    using strain_type = Strain<num_components>;
     /// Stress the law returns, Stress<N> in tensor Voigt form [F/L²].
-    using stress_type      = Stress<num_components>;
+    using stress_type = Stress<num_components>;
     /// Tangent the law returns, an N × N matrix in mixed Voigt form [F/L²].
-    using tangent_type        = TangentMatrix<strain_type, stress_type>;
-
+    using tangent_type = TangentMatrix<strain_type, stress_type>;
 
     /// Second Piola–Kirchhoff stress S = ∂W/∂E for an engineering Voigt strain.
     ///
@@ -110,8 +112,8 @@ public:
     ///
     /// \param strain  E in engineering Voigt form [-]
     /// \return        S in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type
-    stress(const strain_type& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
+    {
         auto E = to_tensor<dim>(strain);
         auto S = potential_.second_piola_kirchhoff(E);
         return to_stress<dim>(S);
@@ -121,8 +123,8 @@ public:
     ///
     /// \param strain  E in engineering Voigt form [-]
     /// \return        ℂ as an N × N mixed Voigt matrix, dS = ℂ dγ [F/L²]
-    [[nodiscard]] tangent_type
-    tangent(const strain_type& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
+    {
         auto E = to_tensor<dim>(strain);
         return potential_.material_tangent(E).matrix();
     }
@@ -137,8 +139,8 @@ public:
     /// \param kin  kinematic state of the point; reads green_lagrange, F and stress_measure
     /// \return     S or σ in tensor Voigt form [F/L²]
     /// \pre        det F > 0 when σ is requested (not checked)
-    [[nodiscard]] stress_type
-    stress(const fall_n::kin::Measures<dim>& kin) const {
+    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<dim>& kin) const
+    {
         auto S = potential_.second_piola_kirchhoff(kin.green_lagrange);
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return to_stress<dim>(S);
@@ -157,8 +159,8 @@ public:
     /// \param kin  kinematic state of the point; reads green_lagrange, F and stress_measure
     /// \return     ℂ or 𝕔 as an N × N mixed Voigt matrix [F/L²]
     /// \pre        det F > 0 when 𝕔 is requested (not checked)
-    [[nodiscard]] tangent_type
-    tangent(const fall_n::kin::Measures<dim>& kin) const {
+    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<dim>& kin) const
+    {
         auto C = potential_.material_tangent(kin.green_lagrange);
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return C.matrix();
@@ -172,7 +174,7 @@ public:
     ///
     /// \return  ℂ as an N × N mixed Voigt matrix [F/L²]
     [[nodiscard]] tangent_type tangent() const
-        requires (Model::has_constant_tangent)
+        requires(Model::has_constant_tangent)
     {
         return potential_.material_tangent().matrix();
     }
@@ -181,7 +183,8 @@ public:
     ///
     /// \param strain  E in engineering Voigt form [-]
     /// \return        W [F/L²]
-    [[nodiscard]] double energy(const strain_type& strain) const {
+    [[nodiscard]] double energy(const strain_type& strain) const
+    {
         auto E = to_tensor<dim>(strain);
         return potential_.energy(E);
     }
@@ -190,14 +193,15 @@ public:
     ///
     /// \param kin  kinematic state of the point; reads green_lagrange
     /// \return     W [F/L²]
-    [[nodiscard]] double energy(const fall_n::kin::Measures<dim>& kin) const {
+    [[nodiscard]] double energy(const fall_n::kin::Measures<dim>& kin) const
+    {
         return potential_.energy(kin.green_lagrange);
     }
 
     /// Stored-energy model of the law.
     [[nodiscard]] const Model& potential() const noexcept { return potential_; }
     /// Stored-energy model of the law, writable: a change of its parameters changes the law.
-    [[nodiscard]]       Model& potential()       noexcept { return potential_; }
+    [[nodiscard]] Model& potential() noexcept { return potential_; }
 
     /// Law whose model is constructed from args, for instance the Lamé parameters (λ, μ).
     ///
@@ -206,7 +210,9 @@ public:
     template <typename... Args>
         requires std::constructible_from<Model, Args...>
     explicit constexpr HyperelasticRelation(Args&&... args)
-        : potential_{std::forward<Args>(args)...} {}
+        : potential_{std::forward<Args>(args)...}
+    {
+    }
 
     /// Law with a copy of the model m, for instance SaintVenantKirchhoff<3>::from_E_nu(E, ν).
     explicit constexpr HyperelasticRelation(const Model& m) : potential_{m} {}
@@ -217,9 +223,8 @@ public:
     constexpr HyperelasticRelation() noexcept = default;
 
 private:
-    Model potential_{};  ///< stored-energy model, the only data of the law
+    Model potential_{}; ///< stored-energy model, the only data of the law
 };
-
 
 /// Hyperelastic law of the Saint Venant–Kirchhoff model, a mat::LinearLaw.
 template <std::size_t dim>
@@ -228,7 +233,6 @@ using SVKRelation = HyperelasticRelation<SaintVenantKirchhoff<dim>>;
 /// Hyperelastic law of the compressible neo-Hookean model.
 template <std::size_t dim>
 using NeoHookeanRelation = HyperelasticRelation<NeoHookean<dim>>;
-
 
 // The tangent of SaintVenantKirchhoff is constant, so its law is also a LinearLaw.
 static_assert(Law<SVKRelation<1>>);
@@ -243,5 +247,4 @@ static_assert(Law<NeoHookeanRelation<1>>);
 static_assert(Law<NeoHookeanRelation<2>>);
 static_assert(Law<NeoHookeanRelation<3>>);
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

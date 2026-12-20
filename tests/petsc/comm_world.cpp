@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests on one MPI rank that the PETSc objects live on PETSC_COMM_WORLD and that assembly uses the local-to-global mapping.
 //
 // Every check is backed by a live PETSc or MPI query on a single hex8 unit cube. Not
@@ -22,11 +25,12 @@ namespace {
 constexpr std::size_t dim = 3;
 
 constexpr double E_mod = 1000.0;
-constexpr double nu    = 0.0;
-constexpr double rho   = 1.0;
+constexpr double nu = 0.0;
+constexpr double rho = 1.0;
 
 /// Create unit cube [0,1]³ with 1 hex8, 8 nodes.
-void create_unit_cube(fall_n::Domain<dim>& D) {
+void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -38,15 +42,15 @@ void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
-}  // namespace
+} // namespace
 
-
-TEST_CASE("MPI communicator properties") {
+TEST_CASE("MPI communicator properties")
+{
     int rank, size;
     MPI_Comm_rank(PETSC_COMM_WORLD, &rank);
     MPI_Comm_size(PETSC_COMM_WORLD, &size);
@@ -60,8 +64,8 @@ TEST_CASE("MPI communicator properties") {
     CHECK(initialized == PETSC_TRUE);
 }
 
-
-TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
+TEST_CASE("DMPlex lives on PETSC_COMM_WORLD")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -87,8 +91,8 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD") {
     CHECK(plex_dim == 3);
 }
 
-
-TEST_CASE("local and global vector scatter") {
+TEST_CASE("local and global vector scatter")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -136,8 +140,8 @@ TEST_CASE("local and global vector scatter") {
     VecDestroy(&l_vec);
 }
 
-
-TEST_CASE("stiffness is assembled through the local-to-global mapping") {
+TEST_CASE("stiffness is assembled through the local-to-global mapping")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -186,8 +190,8 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
         const auto& idx = elem.dofs();
         local_idx.insert(local_idx.end(), idx.begin(), idx.end());
     }
-    const PetscInt max_local_index = local_idx.empty()
-        ? -1 : *std::max_element(local_idx.begin(), local_idx.end());
+    const PetscInt max_local_index =
+        local_idx.empty() ? -1 : *std::max_element(local_idx.begin(), local_idx.end());
     CHECK(local_idx.size() == 24);
     CHECK(max_local_index >= g_rows);
 
@@ -195,16 +199,18 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     // and keep every other index in range.
     std::vector<PetscInt> global_idx(local_idx.size(), 0);
     if (l2g) {
-        ISLocalToGlobalMappingApply(l2g, static_cast<PetscInt>(local_idx.size()),
-                                    local_idx.data(), global_idx.data());
+        ISLocalToGlobalMappingApply(l2g, static_cast<PetscInt>(local_idx.size()), local_idx.data(),
+                                    global_idx.data());
     }
     PetscInt n_constrained = 0, n_in_range = 0;
     for (PetscInt g : global_idx) {
-        if (g < 0) ++n_constrained;
-        else if (g < g_rows) ++n_in_range;
+        if (g < 0)
+            ++n_constrained;
+        else if (g < g_rows)
+            ++n_in_range;
     }
-    INFO("local DOFs = " << l_size << ", global rows = " << g_rows << ", mapped: "
-         << n_constrained << " constrained, " << n_in_range << " in range");
+    INFO("local DOFs = " << l_size << ", global rows = " << g_rows << ", mapped: " << n_constrained
+                         << " constrained, " << n_in_range << " in range");
     CHECK(n_constrained == l_size - g_rows);
     CHECK(n_constrained + n_in_range == static_cast<PetscInt>(local_idx.size()));
 
@@ -220,8 +226,8 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping") {
     MatDestroy(&K);
 }
 
-
-TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
+TEST_CASE("SNES solve on PETSC_COMM_WORLD")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -246,7 +252,7 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     CHECK(ok);
 
     INFO("SNES reason = " << static_cast<int>(nla.converged_reason())
-         << ", iterations = " << static_cast<int>(nla.num_iter()));
+                          << ", iterations = " << static_cast<int>(nla.num_iter()));
     CHECK(nla.converged_reason() > 0);
     CHECK(nla.num_iter() > 0);
 
@@ -260,8 +266,8 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD") {
     CHECK((snes_cmp == MPI_IDENT || snes_cmp == MPI_CONGRUENT));
 }
 
-
-TEST_CASE("TS solve on PETSC_COMM_WORLD") {
+TEST_CASE("TS solve on PETSC_COMM_WORLD")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -302,8 +308,8 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD") {
     CHECK((result == MPI_IDENT || result == MPI_CONGRUENT));
 }
 
-
-TEST_CASE("consistent mass is assembled through the local-to-global mapping") {
+TEST_CASE("consistent mass is assembled through the local-to-global mapping")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;

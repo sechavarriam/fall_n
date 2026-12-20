@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -24,8 +27,7 @@
 #include <vector>
 
 #include <fall_n/Error.hh>
-#include <fall_n/bc/Pattern.hh>   // TimeFunction, piecewise_linear
-
+#include <fall_n/bc/Pattern.hh> // TimeFunction, piecewise_linear
 
 namespace fall_n::bc {
 
@@ -54,10 +56,10 @@ namespace fall_n::bc {
 /// \endcode
 /// How from_knet removes the constant offset that K-NET and KiK-net counts carry.
 enum class KnetBaseline {
-    none,       ///< keep the counts as they are (default)
-    pre_event,  ///< subtract the mean of the first KnetOptions::pre_event seconds
-    record,     ///< subtract the mean of the whole record, the convention of the NIED header
-                ///< value "Max. Acc."
+    none,      ///< keep the counts as they are (default)
+    pre_event, ///< subtract the mean of the first KnetOptions::pre_event seconds
+    record,    ///< subtract the mean of the whole record, the convention of the NIED header
+               ///< value "Max. Acc."
 };
 
 /// Options of Accelerogram::from_knet.
@@ -75,7 +77,7 @@ class Accelerogram {
 public:
     /// Sample times t_i [T], in the order of the source. The view is valid while the record
     /// lives and is not assigned to.
-    [[nodiscard]] std::span<const double> times()         const noexcept { return times_; }
+    [[nodiscard]] std::span<const double> times() const noexcept { return times_; }
     /// Ground accelerations a_i = a_g(t_i) [L/T²]: the source values times the scale factor of
     /// the factory. Entry i belongs to times()[i].
     [[nodiscard]] std::span<const double> values() const noexcept { return values_; }
@@ -83,23 +85,25 @@ public:
     /// 1/f_s for K-NET and the step of the COSMOS data header. from_file, from_vectors and
     /// trim take t_1 − t_0 and do not check that the other intervals match. The class itself
     /// interpolates on times() and does not use dt.
-    [[nodiscard]] double                  dt()            const noexcept { return dt_; }
+    [[nodiscard]] double dt() const noexcept { return dt_; }
     /// Time of the last sample [T], times().back(). It is measured from t = 0, not from the
     /// first sample, so it is the length of the record when the record starts at t = 0.
     /// \pre the record holds a sample (true for every factory result; not checked)
-    [[nodiscard]] double                  duration()      const noexcept { return times_.back(); }
+    [[nodiscard]] double duration() const noexcept { return times_.back(); }
     /// Number of samples n, the size of times() and of values() [-].
-    [[nodiscard]] std::size_t             num_samples()    const noexcept { return times_.size(); }
+    [[nodiscard]] std::size_t num_samples() const noexcept { return times_.size(); }
     /// Label of the record: the file stem for the readers, the given name for from_vectors,
     /// and the name of the source with the suffix _trim for trim.
-    [[nodiscard]] const std::string&      name()          const noexcept { return name_; }
+    [[nodiscard]] const std::string& name() const noexcept { return name_; }
 
     /// Peak ground acceleration, PGA = max_i |a_i| [L/T²], in the unit of values().
     ///
     /// \return the peak, or 0 for an empty record
-    [[nodiscard]] double pga() const noexcept {
+    [[nodiscard]] double pga() const noexcept
+    {
         double peak = 0.0;
-        for (double a : values_) peak = std::max(peak, std::abs(a));
+        for (double a : values_)
+            peak = std::max(peak, std::abs(a));
         return peak;
     }
 
@@ -108,7 +112,8 @@ public:
     /// When every a_i is zero it returns times()[0].
     ///
     /// \pre the record holds a sample (true for every factory result; not checked)
-    [[nodiscard]] double pga_time() const noexcept {
+    [[nodiscard]] double pga_time() const noexcept
+    {
         double peak = 0.0;
         std::size_t idx = 0;
         for (std::size_t i = 0; i < values_.size(); ++i) {
@@ -133,7 +138,8 @@ public:
     /// \return the interpolant, which owns a copy of the samples (see piecewise_linear)
     /// \pre the record holds a sample and t_0 > −1 (not checked). The readers that generate
     ///      the times start at t_0 = 0.
-    [[nodiscard]] TimeFunction as_time_function() const {
+    [[nodiscard]] TimeFunction as_time_function() const
+    {
         std::vector<std::pair<double, double>> data;
         data.reserve(times_.size() + 2);
 
@@ -171,10 +177,11 @@ public:
     /// \return the windowed record
     /// \throws fall_n::Error of kind input if t_start ≥ t_end
     /// \throws fall_n::Error of kind input if fewer than two samples fall in the window
-    [[nodiscard]] Accelerogram trim(double t_start, double t_end) const {
+    [[nodiscard]] Accelerogram trim(double t_start, double t_end) const
+    {
         if (t_start >= t_end)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::trim: t_start must be < t_end"};
+                        "fall_n::bc::Accelerogram::trim: t_start must be < t_end"};
 
         Accelerogram rec;
         rec.name_ = name_ + "_trim";
@@ -188,8 +195,8 @@ public:
 
         if (rec.times_.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::trim: fewer than 2 points in window [" +
-                std::to_string(t_start) + ", " + std::to_string(t_end) + "]"};
+                        "fall_n::bc::Accelerogram::trim: fewer than 2 points in window [" +
+                            std::to_string(t_start) + ", " + std::to_string(t_end) + "]"};
 
         rec.dt_ = rec.times_[1] - rec.times_[0];
         return rec;
@@ -209,14 +216,13 @@ public:
     /// \return the record, named after the file stem, with dt = t_1 − t_0
     /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if it
     ///         holds fewer than two samples
-    [[nodiscard]] static Accelerogram from_file(
-        const std::filesystem::path& path,
-        double scale = 1.0)
+    [[nodiscard]] static Accelerogram from_file(const std::filesystem::path& path,
+                                                double scale = 1.0)
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw Error{ErrorKind::io,
-                "fall_n::bc::Accelerogram::from_file: cannot open '" + path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_file: cannot open '" + path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
@@ -230,7 +236,7 @@ public:
 
             double t = 0.0, a = 0.0;
             if (!parse_two_columns(sv, t, a))
-                continue;   // skip malformed lines
+                continue; // skip malformed lines
 
             rec.times_.push_back(t);
             rec.values_.push_back(a * scale);
@@ -238,9 +244,8 @@ public:
 
         if (rec.times_.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_file: need ≥ 2 data points in '" +
-                path.string() + "', got " +
-                std::to_string(rec.times_.size())};
+                        "fall_n::bc::Accelerogram::from_file: need ≥ 2 data points in '" +
+                            path.string() + "', got " + std::to_string(rec.times_.size())};
 
         rec.dt_ = rec.times_[1] - rec.times_[0];
         return rec;
@@ -258,20 +263,18 @@ public:
     /// \return the record, named after the file stem
     /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if it
     ///         holds fewer than two samples
-    [[nodiscard]] static Accelerogram from_single_column(
-        const std::filesystem::path& path,
-        double dt,
-        double scale = 1.0)
+    [[nodiscard]] static Accelerogram
+    from_single_column(const std::filesystem::path& path, double dt, double scale = 1.0)
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw Error{ErrorKind::io,
-                "fall_n::bc::Accelerogram::from_single_column: cannot open '" +
-                path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_single_column: cannot open '" +
+                            path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
-        rec.dt_   = dt;
+        rec.dt_ = dt;
 
         std::string line;
         double t = 0.0;
@@ -292,8 +295,8 @@ public:
 
         if (rec.times_.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_single_column: need ≥ 2 data points, got " +
-                std::to_string(rec.times_.size())};
+                        "fall_n::bc::Accelerogram::from_single_column: need ≥ 2 data points, got " +
+                            std::to_string(rec.times_.size())};
 
         return rec;
     }
@@ -323,25 +326,25 @@ public:
     ///         KnetBaseline::pre_event
     /// \throws std::invalid_argument or std::out_of_range from std::stod if a header value
     ///         read does not parse as a number
-    [[nodiscard]] static Accelerogram from_knet(
-        const std::filesystem::path& path,
-        KnetOptions options = {})
+    [[nodiscard]] static Accelerogram from_knet(const std::filesystem::path& path,
+                                                KnetOptions options = {})
     {
         const double scale = options.scale;
         if (options.baseline == KnetBaseline::pre_event && !(options.pre_event > 0.0))
-            throw Error{ErrorKind::input,
+            throw Error{
+                ErrorKind::input,
                 "fall_n::bc::Accelerogram::from_knet: the pre-event window must be positive"};
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw Error{ErrorKind::io,
-                "fall_n::bc::Accelerogram::from_knet: cannot open '" + path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_knet: cannot open '" + path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
 
         double sampling_hz = 0.0;
-        double scale_num   = 0.0;
-        double scale_den   = 1.0;
+        double scale_num = 0.0;
+        double scale_den = 1.0;
 
         // Parse the 17-line header
         std::string line;
@@ -357,8 +360,7 @@ public:
                         val = val.substr(0, hz_pos);
                     sampling_hz = std::stod(val);
                 }
-            }
-            else if (line.find("Scale Factor") != std::string::npos) {
+            } else if (line.find("Scale Factor") != std::string::npos) {
                 // Format: "Scale Factor      3920(gal)/6182761"
                 auto pos = line.find_last_of(' ');
                 if (pos != std::string::npos) {
@@ -375,13 +377,14 @@ public:
         }
 
         if (sampling_hz <= 0.0)
-            throw Error{ErrorKind::input,
+            throw Error{
+                ErrorKind::input,
                 "fall_n::bc::Accelerogram::from_knet: could not parse Sampling Freq from '" +
-                path.string() + "'"};
+                    path.string() + "'"};
         if (scale_num == 0.0 || scale_den == 0.0)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_knet: no valid Scale Factor line in '" +
-                path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_knet: no valid Scale Factor line in '" +
+                            path.string() + "'"};
 
         rec.dt_ = 1.0 / sampling_hz;
         const double gal_per_count = scale_num / scale_den; // gal per count
@@ -390,20 +393,22 @@ public:
         std::size_t sample_idx = 0;
         while (std::getline(ifs, line)) {
             auto sv = strip(line);
-            if (sv.empty()) continue;
+            if (sv.empty())
+                continue;
 
             // Split at blanks and tabs
             std::size_t pos = 0;
             while (pos < sv.size()) {
                 auto start = sv.find_first_not_of(" \t", pos);
-                if (start == std::string_view::npos) break;
+                if (start == std::string_view::npos)
+                    break;
                 auto end = sv.find_first_of(" \t", start);
-                if (end == std::string_view::npos) end = sv.size();
+                if (end == std::string_view::npos)
+                    end = sv.size();
 
                 auto token = sv.substr(start, end - start);
                 long long count = 0;
-                auto [ptr, ec] = std::from_chars(
-                    token.data(), token.data() + token.size(), count);
+                auto [ptr, ec] = std::from_chars(token.data(), token.data() + token.size(), count);
                 if (ec == std::errc{}) {
                     double a_gal = static_cast<double>(count) * gal_per_count;
                     rec.times_.push_back(rec.dt_ * static_cast<double>(sample_idx));
@@ -416,20 +421,22 @@ public:
 
         if (rec.times_.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_knet: need ≥ 2 data points in '" +
-                path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_knet: need ≥ 2 data points in '" +
+                            path.string() + "'"};
 
         if (options.baseline != KnetBaseline::none) {
             std::size_t n = rec.values_.size();
             if (options.baseline == KnetBaseline::pre_event) {
-                const auto window = static_cast<std::size_t>(
-                    std::llround(options.pre_event / rec.dt_));
+                const auto window =
+                    static_cast<std::size_t>(std::llround(options.pre_event / rec.dt_));
                 n = std::clamp<std::size_t>(window, 1, rec.values_.size());
             }
             double offset = 0.0;
-            for (std::size_t i = 0; i < n; ++i) offset += rec.values_[i];
+            for (std::size_t i = 0; i < n; ++i)
+                offset += rec.values_[i];
             offset /= static_cast<double>(n);
-            for (double& a : rec.values_) a -= offset;
+            for (double& a : rec.values_)
+                a -= offset;
         }
 
         return rec;
@@ -441,7 +448,6 @@ public:
     {
         return from_knet(path, KnetOptions{.scale = scale});
     }
-
 
     /// Reads the acceleration block of a COSMOS Volume 2 (V2) corrected record.
     ///
@@ -462,21 +468,19 @@ public:
     /// \return the record, named after the file stem, with dt = Δt
     /// \throws fall_n::Error of kind io if the file cannot be opened, and of kind input if no
     ///         line opens an acceleration block or if fewer than two samples are read
-    [[nodiscard]] static Accelerogram from_cosmos(
-        const std::filesystem::path& path,
-        double scale = 0.01)          // default: cm/s² → m/s²
+    [[nodiscard]] static Accelerogram from_cosmos(const std::filesystem::path& path,
+                                                  double scale = 0.01) // default: cm/s² → m/s²
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
-            throw Error{ErrorKind::io,
-                "fall_n::bc::Accelerogram::from_cosmos: cannot open '" +
-                path.string() + "'"};
+            throw Error{ErrorKind::io, "fall_n::bc::Accelerogram::from_cosmos: cannot open '" +
+                                           path.string() + "'"};
 
         Accelerogram rec;
         rec.name_ = path.stem().string();
 
-        int    npts = 0;
-        double dt   = 0.0;
+        int npts = 0;
+        double dt = 0.0;
 
         // Scan for the line that opens the acceleration block:
         //   "18001 POINTS OF ACCEL DATA EQUALLY SPACED AT 0.010 SEC."
@@ -493,44 +497,41 @@ public:
             // Leading integer: the number of points
             auto sv = strip(line);
             int n = 0;
-            auto [p1, ec1] = std::from_chars(
-                sv.data(), sv.data() + sv.size(), n);
+            auto [p1, ec1] = std::from_chars(sv.data(), sv.data() + sv.size(), n);
             if (ec1 != std::errc{} || n <= 0)
-                continue;  // not the opening line
+                continue; // not the opening line
 
             // Step dt from "... AT  dt  SEC"
             auto at_pos = line.find(" AT ");
             if (at_pos == std::string::npos)
-                continue;  // not the opening line
+                continue; // not the opening line
 
             auto after = line.substr(at_pos + 4);
             auto sv2 = strip(after);
             double val = 0.0;
-            auto [p2, ec2] = std::from_chars(
-                sv2.data(), sv2.data() + sv2.size(), val);
+            auto [p2, ec2] = std::from_chars(sv2.data(), sv2.data() + sv2.size(), val);
             if (ec2 != std::errc{} || val <= 0.0)
-                continue;  // dt does not parse
+                continue; // dt does not parse
 
             npts = n;
-            dt   = val;
-            break;  // found the opening line; the data follow
+            dt = val;
+            break; // found the opening line; the data follow
         }
 
         if (npts == 0)
-            throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_cosmos: could not find "
-                "accel data delimiter in '" + path.string() + "'"};
+            throw Error{ErrorKind::input, "fall_n::bc::Accelerogram::from_cosmos: could not find "
+                                          "accel data delimiter in '" +
+                                              path.string() + "'"};
         if (dt <= 0.0)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_cosmos: could not parse dt "
-                "from delimiter in '" + path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_cosmos: could not parse dt "
+                        "from delimiter in '" +
+                            path.string() + "'"};
 
         rec.dt_ = dt;
 
         // Read the data lines that follow the opening line
-        while (rec.values_.size() < static_cast<std::size_t>(npts)
-               && std::getline(ifs, line))
-        {
+        while (rec.values_.size() < static_cast<std::size_t>(npts) && std::getline(ifs, line)) {
             // Stop at the line that opens the next block (velocity)
             if (line.find("POINTS OF") != std::string::npos)
                 break;
@@ -548,12 +549,11 @@ public:
 
         if (rec.times_.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_cosmos: need ≥ 2 data points in '" +
-                path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_cosmos: need ≥ 2 data points in '" +
+                            path.string() + "'"};
 
         return rec;
     }
-
 
     /// Reads a record whose format is guessed from the first non-blank line of the file.
     ///
@@ -569,21 +569,20 @@ public:
     /// \return the record that the selected reader returns
     /// \throws fall_n::Error of kind io if the file cannot be opened, and whatever the
     ///         selected reader throws
-    [[nodiscard]] static Accelerogram from_auto(
-        const std::filesystem::path& path,
-        double scale = 1.0)
+    [[nodiscard]] static Accelerogram from_auto(const std::filesystem::path& path,
+                                                double scale = 1.0)
     {
         std::ifstream ifs(path);
         if (!ifs.is_open())
             throw Error{ErrorKind::io,
-                "fall_n::bc::Accelerogram::from_auto: cannot open '" +
-                path.string() + "'"};
+                        "fall_n::bc::Accelerogram::from_auto: cannot open '" + path.string() + "'"};
 
         // Read first non-empty line
         std::string first_line;
         while (std::getline(ifs, first_line)) {
             auto sv = strip(first_line);
-            if (!sv.empty()) break;
+            if (!sv.empty())
+                break;
         }
         ifs.close();
 
@@ -599,7 +598,6 @@ public:
         return from_file(path, scale);
     }
 
-
     /// Builds a record from given times and accelerations, without scaling.
     ///
     /// \param times   sample times t_i [T], ascending (not checked); moved into the record
@@ -608,31 +606,30 @@ public:
     /// \return the record, with dt = t_1 − t_0
     /// \throws fall_n::Error of kind usage if the sizes differ, and of kind input if fewer than
     ///         two samples are given
-    [[nodiscard]] static Accelerogram from_vectors(
-        std::vector<double> times,
-        std::vector<double> accels,
-        std::string name = "custom")
+    [[nodiscard]] static Accelerogram
+    from_vectors(std::vector<double> times, std::vector<double> accels, std::string name = "custom")
     {
         if (times.size() != accels.size())
-            throw Error{ErrorKind::usage,
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::bc::Accelerogram::from_vectors: times and accels must have same size"};
         if (times.size() < 2)
             throw Error{ErrorKind::input,
-                "fall_n::bc::Accelerogram::from_vectors: need ≥ 2 data points"};
+                        "fall_n::bc::Accelerogram::from_vectors: need ≥ 2 data points"};
 
         Accelerogram rec;
-        rec.name_   = std::move(name);
-        rec.times_  = std::move(times);
+        rec.name_ = std::move(name);
+        rec.times_ = std::move(times);
         rec.values_ = std::move(accels);
-        rec.dt_     = rec.times_[1] - rec.times_[0];
+        rec.dt_ = rec.times_[1] - rec.times_[0];
         return rec;
     }
 
 private:
-    std::vector<double> times_;   ///< sample times t_i [T]
-    std::vector<double> values_;  ///< ground accelerations a_i [L/T²], scale applied; one per time
-    double              dt_{0.0}; ///< sampling interval [T], see dt()
-    std::string         name_;    ///< label of the record, see name()
+    std::vector<double> times_;  ///< sample times t_i [T]
+    std::vector<double> values_; ///< ground accelerations a_i [L/T²], scale applied; one per time
+    double dt_{0.0};             ///< sampling interval [T], see dt()
+    std::string name_;           ///< label of the record, see name()
 
     /// Removes leading and trailing blanks (space, tab, CR, LF) from a line of text.
     ///
@@ -641,9 +638,11 @@ private:
     ///
     /// \param sv  the text
     /// \return a view of the same characters without the blanks, empty when sv holds only blanks
-    static std::string_view strip(std::string_view sv) {
+    static std::string_view strip(std::string_view sv)
+    {
         const auto start = sv.find_first_not_of(" \t\r\n");
-        if (start == std::string_view::npos) return {};
+        if (start == std::string_view::npos)
+            return {};
         const auto end = sv.find_last_not_of(" \t\r\n");
         return sv.substr(start, end - start + 1);
     }
@@ -658,15 +657,18 @@ private:
     /// \param t   receives the time [T]
     /// \param a   receives the acceleration, unscaled
     /// \return true when both numbers parse; t and a may change even when it returns false
-    static bool parse_two_columns(std::string_view sv, double& t, double& a) {
+    static bool parse_two_columns(std::string_view sv, double& t, double& a)
+    {
         // Find whitespace separator
         const auto sep = sv.find_first_of(" \t");
-        if (sep == std::string_view::npos) return false;
+        if (sep == std::string_view::npos)
+            return false;
 
         auto col1 = sv.substr(0, sep);
         auto rest = sv.substr(sep);
         auto col2_start = rest.find_first_not_of(" \t");
-        if (col2_start == std::string_view::npos) return false;
+        if (col2_start == std::string_view::npos)
+            return false;
         auto col2 = rest.substr(col2_start);
 
         // Trim trailing whitespace from col2
@@ -689,36 +691,29 @@ private:
     /// \param line   one data line
     /// \param out    the values read so far; the new ones are appended
     /// \param scale  factor applied to each value [-]
-    static void parse_data_line(
-        const std::string& line,
-        std::vector<double>& out,
-        double scale)
+    static void parse_data_line(const std::string& line, std::vector<double>& out, double scale)
     {
         // Fields of 10 characters, 8 per line, right-justified.
         const std::size_t field_width = 10;
-        for (std::size_t col = 0; col + field_width <= line.size();
-             col += field_width)
-        {
+        for (std::size_t col = 0; col + field_width <= line.size(); col += field_width) {
             auto field = std::string_view(line).substr(col, field_width);
             auto sv = strip(field);
-            if (sv.empty()) continue;
+            if (sv.empty())
+                continue;
 
             double val = 0.0;
-            auto [ptr, ec] = std::from_chars(
-                sv.data(), sv.data() + sv.size(), val);
+            auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), val);
             if (ec == std::errc{})
                 out.push_back(val * scale);
         }
         // A last field shorter than field_width
-        std::size_t remainder_start =
-            (line.size() / field_width) * field_width;
+        std::size_t remainder_start = (line.size() / field_width) * field_width;
         if (remainder_start < line.size()) {
             auto field = std::string_view(line).substr(remainder_start);
             auto sv = strip(field);
             if (!sv.empty()) {
                 double val = 0.0;
-                auto [ptr, ec] = std::from_chars(
-                    sv.data(), sv.data() + sv.size(), val);
+                auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), val);
                 if (ec == std::errc{})
                     out.push_back(val * scale);
             }
@@ -726,5 +721,4 @@ private:
     }
 };
 
-
-}  // namespace fall_n::bc
+} // namespace fall_n::bc

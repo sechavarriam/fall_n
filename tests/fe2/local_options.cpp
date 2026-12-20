@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Checks the options of the fe2 local models value by value against the values the local models
 // used: every default of fe2::ContinuumLocalOptions and of its groups, the normalization that
 // the constructor of fe2::ContinuumLocal applies, the runtime state that set_options seeds, and
@@ -41,7 +44,7 @@ fe2::BeamEnds rest_ends()
     return ends;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the option groups of ContinuumLocal default to the values the local model used")
 {
@@ -123,9 +126,17 @@ TEST_CASE("ContinuumLocalOptions defaults to the values the local model used")
 TEST_CASE("normalize brings out-of-range values into range")
 {
     fe2::ContinuumLocalOptions options{};
-    options.substep = {.first_fraction = 2.0, .grow_factor = 40.0, .easy_iter = -3,
-                       .hard_iter = -1, .cut_factor = 1.0e-6, .max_steps = 0, .max_cuts = -2};
-    options.rescue = {.max_tries = -1, .min_progress = 1.5, .extra_steps = -4, .extra_cuts = -5,
+    options.substep = {.first_fraction = 2.0,
+                       .grow_factor = 40.0,
+                       .easy_iter = -3,
+                       .hard_iter = -1,
+                       .cut_factor = 1.0e-6,
+                       .max_steps = 0,
+                       .max_cuts = -2};
+    options.rescue = {.max_tries = -1,
+                      .min_progress = 1.5,
+                      .extra_steps = -4,
+                      .extra_cuts = -5,
                       .first_fraction = 0.0};
     options.tangent.rtol = -0.1;
     options.tangent.col_rtol = -0.5;
@@ -171,9 +182,15 @@ TEST_CASE("normalize brings out-of-range values into range")
 
     // values in range are kept
     options = {};
-    options.substep = {.when = fe2::Substep::on_failure, .auto_after = 7,
-                       .first_fraction = 0.25, .grow_factor = 3.0, .easy_iter = 4,
-                       .hard_iter = 9, .cut_factor = 0.25, .max_steps = 12, .max_cuts = 5};
+    options.substep = {.when = fe2::Substep::on_failure,
+                       .auto_after = 7,
+                       .first_fraction = 0.25,
+                       .grow_factor = 3.0,
+                       .easy_iter = 4,
+                       .hard_iter = 9,
+                       .cut_factor = 0.25,
+                       .max_steps = 12,
+                       .max_cuts = 5};
     CHECK(fe2::detail::normalize(options) == options);
 }
 

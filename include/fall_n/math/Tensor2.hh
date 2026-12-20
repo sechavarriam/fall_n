@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -37,8 +40,8 @@ public:
     /// Eigen column-vector type of ℝ^dim, the type of the vectors a tensor acts on.
     using vector_type = Eigen::Matrix<double, dim, 1>;
 
-    static constexpr std::size_t dimension = dim;  ///< spatial dimension dim
-    static constexpr std::size_t num_components = dim * dim;  ///< stored components, dim²
+    static constexpr std::size_t dimension = dim;            ///< spatial dimension dim
+    static constexpr std::size_t num_components = dim * dim; ///< stored components, dim²
 
     // ── Construction ─────────────────────────────────────────────────────────
 
@@ -52,11 +55,13 @@ public:
     /// \pre             m is dim × dim (a compile-time error for fixed-size expressions,
     ///                  an Eigen debug assertion for dynamic-size ones)
     template <typename Derived>
-    constexpr explicit Tensor2(const Eigen::MatrixBase<Derived>& m) noexcept
-        : data_{m} {}
+    constexpr explicit Tensor2(const Eigen::MatrixBase<Derived>& m) noexcept : data_{m}
+    {
+    }
 
     /// Identity tensor I, with components δ_ij.
-    static constexpr Tensor2 identity() noexcept {
+    static constexpr Tensor2 identity() noexcept
+    {
         Tensor2 t;
         t.data_ = matrix_type::Identity();
         return t;
@@ -70,16 +75,17 @@ public:
     /// \param a  left vector
     /// \param b  right vector
     /// \return   a ⊗ b = a bᵀ
-    static constexpr Tensor2 dyadic(const vector_type& a, const vector_type& b) noexcept {
+    static constexpr Tensor2 dyadic(const vector_type& a, const vector_type& b) noexcept
+    {
         return Tensor2{a * b.transpose()};
     }
 
     // ── Element access ───────────────────────────────────────────────────────
 
     /// Component T_ij, zero-based. Indices are checked only by Eigen debug assertions.
-    constexpr double  operator()(std::size_t i, std::size_t j) const noexcept { return data_(i, j); }
+    constexpr double operator()(std::size_t i, std::size_t j) const noexcept { return data_(i, j); }
     /// Writable reference to the component T_ij, zero-based, checked as the const overload.
-    constexpr double& operator()(std::size_t i, std::size_t j)       noexcept { return data_(i, j); }
+    constexpr double& operator()(std::size_t i, std::size_t j) noexcept { return data_(i, j); }
 
     /// Component matrix, read-only.
     constexpr const matrix_type& matrix() const noexcept { return data_; }
@@ -96,23 +102,17 @@ public:
     constexpr double determinant() const noexcept { return data_.determinant(); }
 
     /// Transpose Tᵀ, with (Tᵀ)_ij = T_ji.
-    constexpr Tensor2 transpose() const noexcept {
-        return Tensor2{data_.transpose()};
-    }
+    constexpr Tensor2 transpose() const noexcept { return Tensor2{data_.transpose()}; }
 
     /// Inverse T⁻¹.
     ///
     /// \pre  T is nonsingular (assumed, not checked). A singular T gives non-finite components.
-    Tensor2 inverse() const noexcept {
-        return Tensor2{data_.inverse()};
-    }
+    Tensor2 inverse() const noexcept { return Tensor2{data_.inverse()}; }
 
     /// Inverse transpose T⁻ᵀ = (T⁻¹)ᵀ = (Tᵀ)⁻¹, for example F⁻ᵀ in P = J σ F⁻ᵀ.
     ///
     /// \pre  T is nonsingular (assumed, not checked).
-    Tensor2 inverse_transpose() const noexcept {
-        return Tensor2{data_.inverse().transpose()};
-    }
+    Tensor2 inverse_transpose() const noexcept { return Tensor2{data_.inverse().transpose()}; }
 
     /// Frobenius norm ‖T‖ = √(T : T) = √(Σ T_ij²).
     double norm() const noexcept { return data_.norm(); }
@@ -121,7 +121,8 @@ public:
     ///
     /// \param other  second factor B
     /// \return       the scalar A : B
-    constexpr double double_contract(const Tensor2& other) const noexcept {
+    constexpr double double_contract(const Tensor2& other) const noexcept
+    {
         // A:B = tr(A^T B) for general tensors
         double result = 0.0;
         for (std::size_t i = 0; i < dim; ++i)
@@ -131,12 +132,14 @@ public:
     }
 
     /// Symmetric part sym T = ½(T + Tᵀ), returned as a Tensor2.
-    constexpr Tensor2 symmetric_part() const noexcept {
+    constexpr Tensor2 symmetric_part() const noexcept
+    {
         return Tensor2{0.5 * (data_ + data_.transpose())};
     }
 
     /// Skew-symmetric part skw T = ½(T − Tᵀ).
-    constexpr Tensor2 skew_part() const noexcept {
+    constexpr Tensor2 skew_part() const noexcept
+    {
         return Tensor2{0.5 * (data_ - data_.transpose())};
     }
 
@@ -144,7 +147,8 @@ public:
     ///
     /// The spherical part uses the trace over dim, so for dim < 3 this is the deviator of the
     /// dim × dim tensor and not of a three-dimensional state.
-    constexpr Tensor2 deviatoric() const noexcept {
+    constexpr Tensor2 deviatoric() const noexcept
+    {
         return Tensor2{data_ - (trace() / static_cast<double>(dim)) * matrix_type::Identity()};
     }
 
@@ -154,7 +158,8 @@ public:
     ///
     /// \param other  right factor B
     /// \return       the product of this tensor A with B
-    constexpr Tensor2 dot(const Tensor2& other) const noexcept {
+    constexpr Tensor2 dot(const Tensor2& other) const noexcept
+    {
         return Tensor2{data_ * other.data_};
     }
 
@@ -162,59 +167,60 @@ public:
     ///
     /// \param v  vector of ℝ^dim
     /// \return   the image of v
-    constexpr vector_type dot(const vector_type& v) const noexcept {
-        return data_ * v;
-    }
+    constexpr vector_type dot(const vector_type& v) const noexcept { return data_ * v; }
 
     // ── Arithmetic operators ─────────────────────────────────────────────────
 
     /// Component-wise sum.
-    constexpr Tensor2 operator+(const Tensor2& other) const noexcept {
+    constexpr Tensor2 operator+(const Tensor2& other) const noexcept
+    {
         return Tensor2{(data_ + other.data_).eval()};
     }
 
     /// Component-wise difference.
-    constexpr Tensor2 operator-(const Tensor2& other) const noexcept {
+    constexpr Tensor2 operator-(const Tensor2& other) const noexcept
+    {
         return Tensor2{(data_ - other.data_).eval()};
     }
 
     /// Product with a scalar.
-    constexpr Tensor2 operator*(double scalar) const noexcept {
+    constexpr Tensor2 operator*(double scalar) const noexcept
+    {
         return Tensor2{(data_ * scalar).eval()};
     }
 
     /// Division by a scalar. A zero scalar is not checked and gives non-finite components.
-    constexpr Tensor2 operator/(double scalar) const noexcept {
+    constexpr Tensor2 operator/(double scalar) const noexcept
+    {
         return Tensor2{(data_ / scalar).eval()};
     }
 
     /// Adds another tensor in place.
-    constexpr Tensor2& operator+=(const Tensor2& other) noexcept {
+    constexpr Tensor2& operator+=(const Tensor2& other) noexcept
+    {
         data_ += other.data_;
         return *this;
     }
 
     /// Subtracts another tensor in place.
-    constexpr Tensor2& operator-=(const Tensor2& other) noexcept {
+    constexpr Tensor2& operator-=(const Tensor2& other) noexcept
+    {
         data_ -= other.data_;
         return *this;
     }
 
     /// Scales the tensor in place.
-    constexpr Tensor2& operator*=(double scalar) noexcept {
+    constexpr Tensor2& operator*=(double scalar) noexcept
+    {
         data_ *= scalar;
         return *this;
     }
 
     /// Negation −T.
-    constexpr Tensor2 operator-() const noexcept {
-        return Tensor2{(-data_).eval()};
-    }
+    constexpr Tensor2 operator-() const noexcept { return Tensor2{(-data_).eval()}; }
 
     /// Product s T of a scalar with a tensor.
-    friend constexpr Tensor2 operator*(double s, const Tensor2& t) noexcept {
-        return t * s;
-    }
+    friend constexpr Tensor2 operator*(double s, const Tensor2& t) noexcept { return t * s; }
 
     // ── Comparison ───────────────────────────────────────────────────────────
 
@@ -223,7 +229,8 @@ public:
     /// \param other  tensor B to compare with this tensor A
     /// \param atol   absolute tolerance on ‖A − B‖, in the units of the components
     /// \return       whether ‖A − B‖ < atol (strict inequality)
-    bool is_close(const Tensor2& other, double atol = 1e-12) const noexcept {
+    bool is_close(const Tensor2& other, double atol = 1e-12) const noexcept
+    {
         return (data_ - other.data_).norm() < atol;
     }
 
@@ -239,8 +246,9 @@ public:
     /// Second principal invariant I₂ = ½[(tr T)² − tr(T²)].
     ///
     /// For dim = 2 it equals det T and for dim = 1 it is zero.
-    constexpr double I2() const noexcept {
-        const double tr  = trace();
+    constexpr double I2() const noexcept
+    {
+        const double tr = trace();
         const double trT2 = (data_ * data_).trace();
         return 0.5 * (tr * tr - trT2);
     }
@@ -249,7 +257,7 @@ public:
     constexpr double I3() const noexcept { return determinant(); }
 
 private:
-    matrix_type data_;  ///< components T_ij
+    matrix_type data_; ///< components T_ij
 };
 
 // ── Free functions ───────────────────────────────────────────────────────────
@@ -259,14 +267,20 @@ private:
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
 /// \param T     tensor
 template <std::size_t dim>
-constexpr double trace(const Tensor2<dim>& T) noexcept { return T.trace(); }
+constexpr double trace(const Tensor2<dim>& T) noexcept
+{
+    return T.trace();
+}
 
 /// Determinant det T, the free form of Tensor2::determinant().
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
 /// \param T     tensor
 template <std::size_t dim>
-constexpr double det(const Tensor2<dim>& T) noexcept { return T.determinant(); }
+constexpr double det(const Tensor2<dim>& T) noexcept
+{
+    return T.determinant();
+}
 
 /// Inverse T⁻¹, the free form of Tensor2::inverse().
 ///
@@ -274,35 +288,50 @@ constexpr double det(const Tensor2<dim>& T) noexcept { return T.determinant(); }
 /// \param T     tensor
 /// \pre         T is nonsingular (assumed, not checked)
 template <std::size_t dim>
-Tensor2<dim> inv(const Tensor2<dim>& T) noexcept { return T.inverse(); }
+Tensor2<dim> inv(const Tensor2<dim>& T) noexcept
+{
+    return T.inverse();
+}
 
 /// Transpose Tᵀ, the free form of Tensor2::transpose().
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
 /// \param T     tensor
 template <std::size_t dim>
-constexpr Tensor2<dim> transpose(const Tensor2<dim>& T) noexcept { return T.transpose(); }
+constexpr Tensor2<dim> transpose(const Tensor2<dim>& T) noexcept
+{
+    return T.transpose();
+}
 
 /// Symmetric part sym T = ½(T + Tᵀ), returned as a Tensor2.
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
 /// \param T     tensor
 template <std::size_t dim>
-constexpr Tensor2<dim> sym(const Tensor2<dim>& T) noexcept { return T.symmetric_part(); }
+constexpr Tensor2<dim> sym(const Tensor2<dim>& T) noexcept
+{
+    return T.symmetric_part();
+}
 
 /// Skew-symmetric part skw T = ½(T − Tᵀ).
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
 /// \param T     tensor
 template <std::size_t dim>
-constexpr Tensor2<dim> skw(const Tensor2<dim>& T) noexcept { return T.skew_part(); }
+constexpr Tensor2<dim> skw(const Tensor2<dim>& T) noexcept
+{
+    return T.skew_part();
+}
 
 /// Deviatoric part dev T = T − (tr T / dim) I, the free form of Tensor2::deviatoric().
 ///
 /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
 /// \param T     tensor
 template <std::size_t dim>
-constexpr Tensor2<dim> dev(const Tensor2<dim>& T) noexcept { return T.deviatoric(); }
+constexpr Tensor2<dim> dev(const Tensor2<dim>& T) noexcept
+{
+    return T.deviatoric();
+}
 
 /// Double contraction A : B = A_ij B_ij of two general tensors.
 ///
@@ -311,7 +340,8 @@ constexpr Tensor2<dim> dev(const Tensor2<dim>& T) noexcept { return T.deviatoric
 /// \param B     second factor
 /// \return      the scalar A : B
 template <std::size_t dim>
-constexpr double double_contract(const Tensor2<dim>& A, const Tensor2<dim>& B) noexcept {
+constexpr double double_contract(const Tensor2<dim>& A, const Tensor2<dim>& B) noexcept
+{
     return A.double_contract(B);
 }
 
@@ -326,8 +356,9 @@ constexpr double double_contract(const Tensor2<dim>& A, const Tensor2<dim>& B) n
 /// \return      the tensor with components a_i b_j
 template <std::size_t dim>
 constexpr Tensor2<dim> dyadic(const typename Tensor2<dim>::vector_type& a,
-                               const typename Tensor2<dim>::vector_type& b) noexcept {
+                              const typename Tensor2<dim>::vector_type& b) noexcept
+{
     return Tensor2<dim>::dyadic(a, b);
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

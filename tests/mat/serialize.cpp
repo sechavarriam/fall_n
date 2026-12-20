@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for the LocalModelKind helpers and the byte serialization round trip of a
 // trivially copyable material state, including rejection of a mismatched type tag.
 
@@ -14,39 +17,35 @@
 namespace {
 
 struct DummyMenegottoState {
-    static constexpr std::string_view serialization_tag =
-        "fall_n::DummyMenegottoState/v1";
+    static constexpr std::string_view serialization_tag = "fall_n::DummyMenegottoState/v1";
 
-    double  eps_p{0.0};
-    double  alpha{0.0};
-    double  R{20.0};
+    double eps_p{0.0};
+    double alpha{0.0};
+    double R{20.0};
     int32_t branch{0};
-    bool    has_yielded{false};
+    bool has_yielded{false};
 };
 static_assert(fall_n::mat::Serializable<DummyMenegottoState>);
 static_assert(fall_n::mat::HasSerializationTag<DummyMenegottoState>);
 
-}  // namespace
+} // namespace
 
-TEST_CASE("local model kind labels and enrichment predicate") {
+TEST_CASE("local model kind labels and enrichment predicate")
+{
     using fall_n::fe2::LocalKind;
     using fall_n::fe2::to_string;
     using fall_n::fe2::is_enrichable;
 
-    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::xfem) ==
-          "xfem_shifted_heaviside");
-    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::continuum) ==
-          "continuum_smeared");
+    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::xfem) == "xfem_shifted_heaviside");
+    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::continuum) == "continuum_smeared");
 
-    CHECK(fall_n::fe2::is_enrichable(
-              fall_n::fe2::LocalKind::xfem));
-    CHECK(!fall_n::fe2::is_enrichable(
-              fall_n::fe2::LocalKind::continuum));
-    CHECK(!fall_n::fe2::is_enrichable(
-              fall_n::fe2::LocalKind::external));
+    CHECK(fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::xfem));
+    CHECK(!fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::continuum));
+    CHECK(!fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::external));
 }
 
-TEST_CASE("trivially serializable state round trip") {
+TEST_CASE("trivially serializable state round trip")
+{
     DummyMenegottoState in{
         .eps_p = 1.25e-3,
         .alpha = 0.42,
@@ -55,18 +54,16 @@ TEST_CASE("trivially serializable state round trip") {
         .has_yielded = true,
     };
 
-    constexpr std::size_t total =
-        fall_n::mat::serialized_size<DummyMenegottoState>();
+    constexpr std::size_t total = fall_n::mat::serialized_size<DummyMenegottoState>();
     std::array<std::byte, total> buf{};
 
-    const auto written = fall_n::mat::serialize(
-        in, std::span<std::byte>{buf}, DummyMenegottoState::serialization_tag);
+    const auto written = fall_n::mat::serialize(in, std::span<std::byte>{buf},
+                                                DummyMenegottoState::serialization_tag);
     CHECK(written == total);
 
     DummyMenegottoState out{};
-    const bool ok = fall_n::mat::deserialize(
-        std::span<const std::byte>{buf}, out,
-        DummyMenegottoState::serialization_tag);
+    const bool ok = fall_n::mat::deserialize(std::span<const std::byte>{buf}, out,
+                                             DummyMenegottoState::serialization_tag);
     CHECK(ok);
 
     CHECK(out.eps_p == in.eps_p);
@@ -77,7 +74,7 @@ TEST_CASE("trivially serializable state round trip") {
 
     // Tag mismatch must be rejected.
     DummyMenegottoState out2{};
-    const bool wrong_tag = fall_n::mat::deserialize(
-        std::span<const std::byte>{buf}, out2, "not_my_tag/v1");
+    const bool wrong_tag =
+        fall_n::mat::deserialize(std::span<const std::byte>{buf}, out2, "not_my_tag/v1");
     CHECK(!wrong_tag);
 }

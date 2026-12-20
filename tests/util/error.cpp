@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // fall_n::Error carries its kind and message, is caught as std::exception, std::runtime_error
 // and fall_n::Error, and is the base of petsc::Error and fall_n::DomainError, which keep their
 // own kinds.
@@ -25,7 +28,8 @@ constexpr std::array kinds{ErrorKind::input, ErrorKind::usage, ErrorKind::unsupp
 
 // Throws ex and returns what a handler for Base saw: the message, or "not caught".
 template <class Base, class Thrown>
-std::string caught_as(const Thrown& ex) {
+std::string caught_as(const Thrown& ex)
+{
     try {
         throw ex;
     } catch (const Base& caught) {
@@ -35,9 +39,10 @@ std::string caught_as(const Thrown& ex) {
     }
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("an Error keeps its kind and its message") {
+TEST_CASE("an Error keeps its kind and its message")
+{
     for (const auto kind : kinds) {
         const std::string message = "fall_n::example::call: the reason";
         const Error from_string{kind, message};
@@ -49,7 +54,8 @@ TEST_CASE("an Error keeps its kind and its message") {
     }
 }
 
-TEST_CASE("the kinds have one label each") {
+TEST_CASE("the kinds have one label each")
+{
     CHECK(fall_n::util::to_string(ErrorKind::input) == "input");
     CHECK(fall_n::util::to_string(ErrorKind::usage) == "usage");
     CHECK(fall_n::util::to_string(ErrorKind::unsupported) == "unsupported");
@@ -61,7 +67,8 @@ TEST_CASE("the kinds have one label each") {
     }
 }
 
-TEST_CASE("an Error is caught as std::exception, std::runtime_error and fall_n::Error") {
+TEST_CASE("an Error is caught as std::exception, std::runtime_error and fall_n::Error")
+{
     const Error error{ErrorKind::usage, "fall_n::example::call: called before setup()"};
     CHECK(caught_as<std::exception>(error) == error.what());
     CHECK(caught_as<std::runtime_error>(error) == error.what());
@@ -72,7 +79,8 @@ TEST_CASE("an Error is caught as std::exception, std::runtime_error and fall_n::
     CHECK(caught_as<std::out_of_range>(error) == "not caught");
 }
 
-TEST_CASE("a DomainError is a fall_n::Error of kind domain") {
+TEST_CASE("a DomainError is a fall_n::Error of kind domain")
+{
     const DomainError error{"fall_n::example::update: the return mapping did not converge"};
     CHECK(error.kind() == ErrorKind::domain);
     CHECK(caught_as<Error>(error) == error.what());
@@ -85,7 +93,8 @@ TEST_CASE("a DomainError is a fall_n::Error of kind domain") {
     CHECK_THROWS_KIND(throw error, ErrorKind::domain);
 }
 
-TEST_CASE("a petsc::Error is a fall_n::Error of kind petsc that keeps its code") {
+TEST_CASE("a petsc::Error is a fall_n::Error of kind petsc that keeps its code")
+{
     const fall_n::petsc::Error error{PETSC_ERR_ARG_OUTOFRANGE, "file.cpp", 7, "VecCreate(x)"};
     CHECK(error.kind() == ErrorKind::petsc);
     CHECK(error.code() == PETSC_ERR_ARG_OUTOFRANGE);
@@ -100,7 +109,8 @@ TEST_CASE("a petsc::Error is a fall_n::Error of kind petsc that keeps its code")
     }
 }
 
-TEST_CASE("CHECK_THROWS_KIND tells the kinds apart") {
+TEST_CASE("CHECK_THROWS_KIND tells the kinds apart")
+{
     const auto thrown = fall_n::test::thrown_by(
         [] { throw Error{ErrorKind::io, "fall_n::example::write: cannot open 'out.csv'"}; });
     REQUIRE(thrown.kind.has_value());

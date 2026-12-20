@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -36,8 +39,7 @@ struct KoBatheConcrete {
     double lb_mm{100.0};
     /// Crack stabilization of the law; CrackStabilization::stabilized_default() by
     /// default.
-    mat::CrackStabilization stabilization{
-        mat::CrackStabilization::stabilized_default()};
+    mat::CrackStabilization stabilization{mat::CrackStabilization::stabilized_default()};
     /// Material tangent of the law; mat::Tangent::secant by default.
     /// mat::Tangent::central_fallback selects the adaptive numerical tangent.
     mat::Tangent tangent{mat::Tangent::secant};
@@ -78,11 +80,11 @@ inline constexpr mat::MenegottoPintoParameters local_steel{.E = 200000.0, .fy = 
 ///
 /// \param steel  parameters of the law; local_steel by default
 /// \return the material that every bar cell copies
-[[nodiscard]] inline Material<mat::Uniaxial> make_steel(
-    const mat::MenegottoPintoParameters& steel = local_steel)
+[[nodiscard]] inline Material<mat::Uniaxial>
+make_steel(const mat::MenegottoPintoParameters& steel = local_steel)
 {
     mat::InelasticMaterial<mat::MenegottoPinto> instance{mat::MenegottoPinto{steel}};
     return Material<mat::Uniaxial>{std::move(instance), mat::InelasticUpdate{}};
 }
 
-}  // namespace fall_n::rc::detail
+} // namespace fall_n::rc::detail

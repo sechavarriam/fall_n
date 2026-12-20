@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Prints the full names of six composite types of fall_n, as the compiler spells them.
 //
 // For each type the program prints the demangled name of typeid(T), with every default
@@ -45,16 +48,17 @@ using SolidModel = decltype(fall_n::Model{std::declval<fall_n::Domain<3>&>(),
 /// Macro model, solver and FE² analysis of examples/fe2_cantilever.
 using CantileverBeam = elem::Beam<mat::Timoshenko3D, 3>;
 using CantileverModel = fall_n::Model<CantileverBeam>;
-using CantileverAnalysis =
-    fe2::Analysis<fall_n::NonlinearAnalysis<CantileverModel>, fe2::BeamBridge<CantileverModel>,
-                  fe2::ConjugateLocal<fe2::ContinuumLocal<>>>;
+using CantileverAnalysis = fe2::Analysis<fall_n::NonlinearAnalysis<CantileverModel>,
+                                         fe2::BeamBridge<CantileverModel>,
+                                         fe2::ConjugateLocal<fe2::ContinuumLocal<>>>;
 
 /// Instance that Material{std::move(section)} holds for a fiber section.
 using FiberSectionMaterial = mat::Instance<mat::FiberSection3D>;
 
 /// Demangled name of typeid(T); the mangled name when demangling fails.
 template <typename T>
-std::string full_name() {
+std::string full_name()
+{
     const char* mangled = typeid(T).name();
     int status = 0;
     const std::unique_ptr<char, decltype(&std::free)> demangled{
@@ -63,7 +67,8 @@ std::string full_name() {
 }
 
 /// name with every occurrence of "fall_n::" removed.
-std::string without_namespace(std::string name) {
+std::string without_namespace(std::string name)
+{
     constexpr std::string_view prefix = "fall_n::";
     for (std::size_t at = name.find(prefix); at != std::string::npos; at = name.find(prefix, at)) {
         name.erase(at, prefix.size());
@@ -73,7 +78,8 @@ std::string without_namespace(std::string name) {
 
 /// Prints the label and the two spellings of T with their lengths.
 template <typename T>
-void print_type(std::string_view label) {
+void print_type(std::string_view label)
+{
     const std::string full = full_name<T>();
     const std::string bare = without_namespace(full);
     std::println("{}", label);
@@ -81,9 +87,10 @@ void print_type(std::string_view label) {
     std::println("  stripped ({:4}): {}", bare.size(), bare);
 }
 
-}  // namespace
+} // namespace
 
-int main() {
+int main()
+{
     print_type<SolidModel>("solid continuum model, Model{domain, material}");
     print_type<fall_n::FrameModel>("frame model, FrameModel");
     print_type<fall_n::NonlinearAnalysis<fall_n::FrameModel>>(

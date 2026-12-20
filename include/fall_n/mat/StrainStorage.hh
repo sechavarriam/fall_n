@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,7 +33,7 @@ namespace fall_n::mat {
 /// \tparam S  stored value type, a strain type
 template <template <typename> class Policy, typename S>
 concept StrainStorage = requires(Policy<S> p, const Policy<S> cp, const S& lv, S&& rv) {
-    { cp.current()   } -> std::same_as<const S&>;
+    { cp.current() } -> std::same_as<const S&>;
     { cp.current_value_p() } -> std::same_as<const S*>;
     p.push(lv);
     p.push(std::move(rv));
@@ -58,7 +61,7 @@ concept CommittableStorage = requires(S& s) { s.commit(); };
 template <typename S>
 concept RevertibleStorage = requires(S& s) { s.revert(); };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
@@ -70,18 +73,18 @@ namespace fall_n::mat::detail {
 /// \tparam Storage  backend type
 /// \tparam S  stored value type
 template <typename Storage, typename S>
-concept HistoryBuffer = requires(Storage storage, const Storage cstorage,
-                                     const S& lv, S&& rv, std::size_t i) {
-    { cstorage.empty() } -> std::convertible_to<bool>;
-    { cstorage.size() } -> std::convertible_to<std::size_t>;
-    { cstorage.back() } -> std::same_as<const S&>;
-    { cstorage.back_p() } -> std::same_as<const S*>;
-    storage.push_back(lv);
-    storage.push_back(std::move(rv));
-    { cstorage[i] } -> std::same_as<const S&>;
-};
+concept HistoryBuffer =
+    requires(Storage storage, const Storage cstorage, const S& lv, S&& rv, std::size_t i) {
+        { cstorage.empty() } -> std::convertible_to<bool>;
+        { cstorage.size() } -> std::convertible_to<std::size_t>;
+        { cstorage.back() } -> std::same_as<const S&>;
+        { cstorage.back_p() } -> std::same_as<const S*>;
+        storage.push_back(lv);
+        storage.push_back(std::move(rv));
+        { cstorage[i] } -> std::same_as<const S&>;
+    };
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -98,14 +101,14 @@ class LastStrain {
 
 public:
     /// The last pushed value.
-    constexpr const S& current()   const noexcept { return  value_; }
+    constexpr const S& current() const noexcept { return value_; }
     /// Address of the value. Never null.
     constexpr const S* current_value_p() const noexcept { return &value_; }
 
     /// Overwrites the value with s.
     constexpr void push(const S& s) { value_ = s; }
     /// Overwrites the value with s by move.
-    constexpr void push(S&& s)      { value_ = std::move(s); }
+    constexpr void push(S&& s) { value_ = std::move(s); }
 
     /// Holds S{}.
     constexpr LastStrain() = default;
@@ -124,14 +127,14 @@ public:
     /// Holds s. Explicit, so that a strain never converts to a storage implicitly.
     explicit constexpr LastStrain(const S& s) : value_{s} {}
     /// Holds s by move. Explicit for the same reason.
-    explicit constexpr LastStrain(S&& s)      : value_{std::move(s)} {}
+    explicit constexpr LastStrain(S&& s) : value_{std::move(s)} {}
 };
 
 /// Alias of LastStrain, the spelling that code outside fall_n::mat still uses. It adds no type.
 template <typename S>
 using CommittedState = LastStrain<S>;
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
@@ -154,13 +157,15 @@ public:
     /// Most recent value.
     ///
     /// \pre  the buffer is not empty (checked by an assertion in debug builds only)
-    [[nodiscard]] constexpr const S& back() const noexcept {
+    [[nodiscard]] constexpr const S& back() const noexcept
+    {
         assert(!values_.empty() && "VectorBuffer::back() called on an empty history");
         return values_.back();
     }
 
     /// Address of the most recent value. Null when the buffer is empty.
-    [[nodiscard]] constexpr const S* back_p() const noexcept {
+    [[nodiscard]] constexpr const S* back_p() const noexcept
+    {
         return values_.empty() ? nullptr : std::addressof(values_.back());
     }
 
@@ -172,7 +177,8 @@ public:
     /// Value i, with 0 the oldest.
     ///
     /// \pre  i < size() (checked by an assertion in debug builds only)
-    [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept {
+    [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept
+    {
         assert(i < values_.size() && "VectorBuffer index out of bounds");
         return values_[i];
     }
@@ -216,14 +222,16 @@ class RingBuffer {
     std::size_t next_{0};
 
     /// Slot of the oldest kept value. 0 until the buffer fills, next_ afterwards.
-    [[nodiscard]] constexpr std::size_t start() const noexcept {
+    [[nodiscard]] constexpr std::size_t start() const noexcept
+    {
         return size_ < Capacity ? 0 : next_;
     }
 
 public:
     /// Writes a copy of s at slot next_, advances next_ modulo Capacity and grows size_ up to
     /// Capacity.
-    constexpr void push_back(const S& s) {
+    constexpr void push_back(const S& s)
+    {
         values_[next_] = s;
         next_ = (next_ + 1) % Capacity;
         if (size_ < Capacity) {
@@ -232,7 +240,8 @@ public:
     }
 
     /// Writes s by move, as the copying overload does.
-    constexpr void push_back(S&& s) {
+    constexpr void push_back(S&& s)
+    {
         values_[next_] = std::move(s);
         next_ = (next_ + 1) % Capacity;
         if (size_ < Capacity) {
@@ -243,14 +252,16 @@ public:
     /// Most recent value, in slot (next_ + Capacity − 1) mod Capacity.
     ///
     /// \pre  the buffer is not empty (checked by an assertion in debug builds only)
-    [[nodiscard]] constexpr const S& back() const noexcept {
+    [[nodiscard]] constexpr const S& back() const noexcept
+    {
         assert(size_ > 0 && "RingBuffer::back() called on an empty history");
         const auto index = (next_ + Capacity - 1) % Capacity;
         return values_[index];
     }
 
     /// Address of the most recent value. Null when the buffer is empty.
-    [[nodiscard]] constexpr const S* back_p() const noexcept {
+    [[nodiscard]] constexpr const S* back_p() const noexcept
+    {
         return size_ == 0 ? nullptr : std::addressof(back());
     }
 
@@ -266,7 +277,8 @@ public:
     /// Value i in age order, with 0 the oldest kept value.
     ///
     /// \pre  i < size() (checked by an assertion in debug builds only)
-    [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept {
+    [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept
+    {
         assert(i < size_ && "RingBuffer index out of bounds");
         return values_[(start() + i) % Capacity];
     }
@@ -290,7 +302,7 @@ public:
     constexpr RingBuffer& operator=(RingBuffer&&) noexcept = default;
 };
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -302,7 +314,7 @@ namespace fall_n::mat {
 /// \tparam S  stored value type
 /// \tparam Buffer  backend modeling detail::HistoryBuffer, detail::VectorBuffer<S> by default
 template <typename S, typename Buffer = detail::VectorBuffer<S>>
-requires detail::HistoryBuffer<Buffer, S>
+    requires detail::HistoryBuffer<Buffer, S>
 class StrainHistory {
     /// The history backend.
     Buffer value_{};
@@ -311,14 +323,10 @@ public:
     /// Most recent value.
     ///
     /// \pre  at least one value was pushed (checked by an assertion in debug builds only)
-    constexpr const S& current() const noexcept {
-        return value_.back();
-    }
+    constexpr const S& current() const noexcept { return value_.back(); }
 
     /// Address of the most recent value. Null when nothing was pushed.
-    constexpr const S* current_value_p() const noexcept {
-        return value_.back_p();
-    }
+    constexpr const S* current_value_p() const noexcept { return value_.back_p(); }
 
     /// True when nothing was pushed.
     [[nodiscard]] constexpr bool empty() const noexcept { return value_.empty(); }
@@ -328,14 +336,12 @@ public:
     /// Value i, with 0 the oldest kept value.
     ///
     /// \pre  i < size() (checked by an assertion in debug builds only)
-    [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept {
-        return value_[i];
-    }
+    [[nodiscard]] constexpr const S& operator[](std::size_t i) const noexcept { return value_[i]; }
 
     /// Appends a copy of s.
     constexpr void push(const S& s) { value_.push_back(s); }
     /// Appends s by move.
-    constexpr void push(S&& s)      { value_.push_back(std::move(s)); }
+    constexpr void push(S&& s) { value_.push_back(std::move(s)); }
 
     /// Empty history.
     constexpr StrainHistory() = default;
@@ -395,54 +401,58 @@ class TrialStrain {
 
 public:
     /// The pending trial if there is one, the committed value otherwise.
-    [[nodiscard]] constexpr const S& current() const noexcept {
+    [[nodiscard]] constexpr const S& current() const noexcept
+    {
         return has_trial_ ? trial_ : committed_;
     }
 
     /// Address of current(). Never null.
-    [[nodiscard]] constexpr const S* current_value_p() const noexcept {
+    [[nodiscard]] constexpr const S* current_value_p() const noexcept
+    {
         return std::addressof(current());
     }
 
     /// Last committed value.
-    [[nodiscard]] constexpr const S& committed() const noexcept {
-        return committed_;
-    }
+    [[nodiscard]] constexpr const S& committed() const noexcept { return committed_; }
 
     /// Address of committed(). Never null.
-    [[nodiscard]] constexpr const S* committed_value_p() const noexcept {
+    [[nodiscard]] constexpr const S* committed_value_p() const noexcept
+    {
         return std::addressof(committed_);
     }
 
     /// Same as current(), the pending trial or the committed value when none is pending.
-    [[nodiscard]] constexpr const S& trial() const noexcept {
+    [[nodiscard]] constexpr const S& trial() const noexcept
+    {
         return has_trial_ ? trial_ : committed_;
     }
 
     /// Address of the pending trial. Null when none is pending.
-    [[nodiscard]] constexpr const S* trial_value_p() const noexcept {
+    [[nodiscard]] constexpr const S* trial_value_p() const noexcept
+    {
         return has_trial_ ? std::addressof(trial_) : nullptr;
     }
 
     /// True while a trial is pending.
-    [[nodiscard]] constexpr bool has_trial() const noexcept {
-        return has_trial_;
-    }
+    [[nodiscard]] constexpr bool has_trial() const noexcept { return has_trial_; }
 
     /// Stages a copy of s as the trial. A pending trial is overwritten.
-    constexpr void push(const S& s) {
+    constexpr void push(const S& s)
+    {
         trial_ = s;
         has_trial_ = true;
     }
 
     /// Stages s by move as the trial. A pending trial is overwritten.
-    constexpr void push(S&& s) {
+    constexpr void push(S&& s)
+    {
         trial_ = std::move(s);
         has_trial_ = true;
     }
 
     /// Makes the pending trial the committed value. No effect without a pending trial.
-    constexpr void commit() {
+    constexpr void commit()
+    {
         if (has_trial_) {
             committed_ = trial_;
             has_trial_ = false;
@@ -450,9 +460,7 @@ public:
     }
 
     /// Drops the pending trial. The committed value stays.
-    constexpr void revert() noexcept {
-        has_trial_ = false;
-    }
+    constexpr void revert() noexcept { has_trial_ = false; }
 
     /// Committed value S{} and no trial.
     constexpr TrialStrain() = default;
@@ -474,4 +482,4 @@ public:
     explicit constexpr TrialStrain(S&& s) : committed_{std::move(s)} {}
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

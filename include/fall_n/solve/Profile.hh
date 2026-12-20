@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -132,33 +135,32 @@ static_assert(util::is_complete(labels(LineSearch{})));
     return util::to_string(kind);
 }
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve
 
 namespace fall_n::solve::detail {
 
 /// PETSc SNESType name of a nonlinear method.
 ///
 /// \return a string literal; SNESNEWTONLS for a value outside the enumeration
-[[nodiscard]] constexpr const char*
-method_type(Method kind) noexcept
+[[nodiscard]] constexpr const char* method_type(Method kind) noexcept
 {
     switch (kind) {
-        case Method::newton:
-            return SNESNEWTONLS;
-        case Method::trust_region:
-            return SNESNEWTONTR;
-        case Method::dogleg:
-            return SNESNEWTONTRDC;
-        case Method::quasi_newton:
-            return SNESQN;
-        case Method::ngmres:
-            return SNESNGMRES;
-        case Method::ncg:
-            return SNESNCG;
-        case Method::anderson:
-            return SNESANDERSON;
-        case Method::richardson:
-            return SNESNRICHARDSON;
+    case Method::newton:
+        return SNESNEWTONLS;
+    case Method::trust_region:
+        return SNESNEWTONTR;
+    case Method::dogleg:
+        return SNESNEWTONTRDC;
+    case Method::quasi_newton:
+        return SNESQN;
+    case Method::ngmres:
+        return SNESNGMRES;
+    case Method::ncg:
+        return SNESNCG;
+    case Method::anderson:
+        return SNESANDERSON;
+    case Method::richardson:
+        return SNESNRICHARDSON;
     }
     return SNESNEWTONLS;
 }
@@ -167,36 +169,35 @@ method_type(Method kind) noexcept
 ///
 /// \return a string literal; the empty string for LineSearch::none and for a value outside
 ///         the enumeration, which write_profile reads as "set no type"
-[[nodiscard]] constexpr const char*
-line_search_type(LineSearch kind) noexcept
+[[nodiscard]] constexpr const char* line_search_type(LineSearch kind) noexcept
 {
     switch (kind) {
-        case LineSearch::none:
-            return "";
-        case LineSearch::basic:
-            return SNESLINESEARCHBASIC;
-        case LineSearch::backtracking:
-            return SNESLINESEARCHBT;
-        case LineSearch::l2:
-            return SNESLINESEARCHL2;
-        case LineSearch::secant:
+    case LineSearch::none:
+        return "";
+    case LineSearch::basic:
+        return SNESLINESEARCHBASIC;
+    case LineSearch::backtracking:
+        return SNESLINESEARCHBT;
+    case LineSearch::l2:
+        return SNESLINESEARCHL2;
+    case LineSearch::secant:
 #if PETSC_VERSION_GE(3, 24, 0)
-            return SNESLINESEARCHSECANT;
+        return SNESLINESEARCHSECANT;
 #else
-            // The same line search, named "l2" before PETSc 3.24.
-            return SNESLINESEARCHL2;
+        // The same line search, named "l2" before PETSc 3.24.
+        return SNESLINESEARCHL2;
 #endif
-        case LineSearch::ncg_linear:
-            return SNESLINESEARCHNCGLINEAR;
-        case LineSearch::critical_point:
-            return SNESLINESEARCHCP;
-        case LineSearch::error_oriented:
-            return SNESLINESEARCHNLEQERR;
+    case LineSearch::ncg_linear:
+        return SNESLINESEARCHNCGLINEAR;
+    case LineSearch::critical_point:
+        return SNESLINESEARCHCP;
+    case LineSearch::error_oriented:
+        return SNESLINESEARCHNLEQERR;
     }
     return "";
 }
 
-}  // namespace fall_n::solve::detail
+} // namespace fall_n::solve::detail
 
 namespace fall_n::solve {
 
@@ -241,7 +242,7 @@ struct PredictorOptions {
     /// Mean Newton iterations per accepted sub-increment of the previous step above which
     /// adaptive_secant does not predict.
     int hard_iter{12};
-    bool skip_bisection{true};       ///< no prediction of any kind inside a bisection level
+    bool skip_bisection{true}; ///< no prediction of any kind inside a bisection level
     /// adaptive_secant does not predict after a step that had a failed attempt or a bisection.
     bool skip_cutback{true};
 };
@@ -270,20 +271,16 @@ struct ResidualAcceptance {
     double atol_factor{0.0};
     /// Divergence reasons that the rule admits; each flag admits one SNESConvergedReason.
     struct Reasons {
-        bool line_search{false};  ///< admit SNES_DIVERGED_LINE_SEARCH
+        bool line_search{false}; ///< admit SNES_DIVERGED_LINE_SEARCH
         /// Admit SNES_DIVERGED_TR_DELTA, a trust-region radius below its minimum.
         bool tr_delta{false};
         /// Admit SNES_DIVERGED_DTOL, ‖R‖ grown above Profile::dtol times its initial value.
         bool dtol{false};
-        bool max_iter{false};     ///< admit SNES_DIVERGED_MAX_IT, the iteration cap
+        bool max_iter{false}; ///< admit SNES_DIVERGED_MAX_IT, the iteration cap
     } admitted{};
 
     /// True when the rule can accept anything: atol > 0 or atol_factor > 0.
-    [[nodiscard]] bool is_enabled() const noexcept
-    {
-        return atol > 0.0 ||
-               atol_factor > 0.0;
-    }
+    [[nodiscard]] bool is_enabled() const noexcept { return atol > 0.0 || atol_factor > 0.0; }
 
     /// True when reason is one of the four divergence reasons that admitted admits.
     ///
@@ -292,16 +289,16 @@ struct ResidualAcceptance {
     [[nodiscard]] bool can_accept(SNESConvergedReason reason) const noexcept
     {
         switch (reason) {
-            case SNES_DIVERGED_LINE_SEARCH:
-                return admitted.line_search;
-            case SNES_DIVERGED_TR_DELTA:
-                return admitted.tr_delta;
-            case SNES_DIVERGED_DTOL:
-                return admitted.dtol;
-            case SNES_DIVERGED_MAX_IT:
-                return admitted.max_iter;
-            default:
-                return false;
+        case SNES_DIVERGED_LINE_SEARCH:
+            return admitted.line_search;
+        case SNES_DIVERGED_TR_DELTA:
+            return admitted.tr_delta;
+        case SNES_DIVERGED_DTOL:
+            return admitted.dtol;
+        case SNES_DIVERGED_MAX_IT:
+            return admitted.max_iter;
+        default:
+            return false;
         }
     }
 };
@@ -367,11 +364,9 @@ struct Profile {
     /// Name of the profile in the trace and in the last attempt of StepReport (Attempt::profile).
     std::string label{"newton_backtracking"};
     /// Nonlinear method; snes_type replaces it when not empty.
-    Method method{
-        Method::newton};
+    Method method{Method::newton};
     /// Line search; line_search_type replaces it when not empty.
-    LineSearch line_search{
-        LineSearch::backtracking};
+    LineSearch line_search{LineSearch::backtracking};
     /// PETSc SNESType name that replaces the one of method; empty to use method.
     std::string snes_type{};
     /// PETSc SNESLineSearchType name that replaces the one of line_search; empty to use
@@ -385,7 +380,7 @@ struct Profile {
     /// test off. Keeping it in the profile makes continuations with tiny loads reproducible
     /// without options-database settings.
     double dtol{PETSC_DETERMINE};
-    int max_iter{100};         ///< maximum nonlinear iterations per SNESSolve
+    int max_iter{100}; ///< maximum nonlinear iterations per SNESSolve
     /// Maximum residual evaluations per SNESSolve. PETSC_DEFAULT, which from PETSc 3.22 on
     /// equals PETSC_CURRENT, keeps the value the SNES already has.
     int max_evals{PETSC_DEFAULT};
@@ -405,7 +400,7 @@ struct Profile {
     /// what an earlier profile wrote into the same KSP or SNES. The four KSP tolerances are
     /// always written.
     struct LinearTuning {
-        double rtol{PETSC_DETERMINE};  ///< KSP relative tolerance [-]; PETSC_DETERMINE: default
+        double rtol{PETSC_DETERMINE}; ///< KSP relative tolerance [-]; PETSC_DETERMINE: default
         /// KSP absolute tolerance, in the units of the right-hand side; PETSC_DETERMINE: default.
         double atol{PETSC_DETERMINE};
         /// KSP divergence tolerance [-]; PETSC_DETERMINE: default, PETSC_UNLIMITED: no test.
@@ -414,7 +409,7 @@ struct Profile {
         /// Ordering of the factorization (MatOrderingType, such as "nd" or "rcm"); empty leaves
         /// it. Used with LU, Cholesky, ILU and ICC.
         std::string ordering{};
-        int levels{-1};                ///< fill levels of ILU(k) or ICC(k); -1 leaves them
+        int levels{-1}; ///< fill levels of ILU(k) or ICC(k); -1 leaves them
         /// Reuse the ordering of the first factorization in the following ones
         /// (PCFactorSetReuseOrdering).
         bool reuse_ordering{false};
@@ -422,7 +417,7 @@ struct Profile {
         bool reuse_fill{false};
         // ASM needs neither symmetry nor a uniform nodal block layout, so it applies to the
         // general AIJ matrices of the enriched local models.
-        int overlap{-1};               ///< ASM overlap in layers of the matrix graph; -1 leaves it
+        int overlap{-1};          ///< ASM overlap in layers of the matrix graph; -1 leaves it
         bool use_asm_type{false}; ///< write asm_type into the PC
         /// ASM variant written when use_asm_type (PC_ASM_RESTRICT, restricted ASM).
         PCASMType asm_type{PC_ASM_RESTRICT};
@@ -475,36 +470,33 @@ struct Profile {
     }
 };
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve
 
 namespace fall_n {
 
 /// True when the PC of the profile is a factorization: LU, Cholesky, ILU or ICC.
 ///
 /// write_profile then writes the ordering, levels and reuse fields.
-[[nodiscard]] inline bool has_factorization(
-    const solve::Profile& profile) noexcept
+[[nodiscard]] inline bool has_factorization(const solve::Profile& profile) noexcept
 {
-    return profile.pc_type == PCLU ||
-           profile.pc_type == PCCHOLESKY ||
-           profile.pc_type == PCILU ||
+    return profile.pc_type == PCLU || profile.pc_type == PCCHOLESKY || profile.pc_type == PCILU ||
            profile.pc_type == PCICC;
 }
 
-}  // namespace fall_n
+} // namespace fall_n
 
 namespace fall_n::solve {
 
 /// Verdict on one SNES attempt, as assess_attempt gives it.
 struct Acceptance {
-    bool accepted{false};      ///< the attempt may be committed
+    bool accepted{false}; ///< the attempt may be committed
     /// Accepted by the ResidualAcceptance rule, with a negative SNES reason.
     bool by_residual{false};
     /// Limit on ‖R‖₂ that accepted it, in the units of the residual; 0 unless by_residual.
     double residual_limit{0.0};
 };
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve
 
 namespace fall_n {
 
@@ -516,8 +508,7 @@ namespace fall_n {
 /// acceptance.atol otherwise.
 ///
 /// \return the limit, in the units of the residual; 0 when the rule is off
-[[nodiscard]] inline double acceptance_limit(
-    const solve::Profile& profile) noexcept
+[[nodiscard]] inline double acceptance_limit(const solve::Profile& profile) noexcept
 {
     const auto& policy = profile.acceptance;
     if (!policy.is_enabled()) {
@@ -525,13 +516,8 @@ namespace fall_n {
     }
 
     double threshold = policy.atol;
-    if (policy.atol_factor > 0.0 &&
-        std::isfinite(profile.atol) &&
-        profile.atol > 0.0)
-    {
-        threshold = std::max(
-            threshold,
-            profile.atol * policy.atol_factor);
+    if (policy.atol_factor > 0.0 && std::isfinite(profile.atol) && profile.atol > 0.0) {
+        threshold = std::max(threshold, profile.atol * policy.atol_factor);
     }
 
     return threshold;
@@ -549,40 +535,30 @@ namespace fall_n {
 /// \param reason         SNES reason at the end of the attempt
 /// \param function_norm  ‖R‖₂ at the end of the attempt, in the units of the residual
 /// \return the verdict; its residual_limit is 0 unless by_residual
-[[nodiscard]] inline solve::Acceptance
-assess_attempt(
-    const solve::Profile& profile,
-    SNESConvergedReason reason,
-    double function_norm) noexcept
+[[nodiscard]] inline solve::Acceptance assess_attempt(const solve::Profile& profile,
+                                                      SNESConvergedReason reason,
+                                                      double function_norm) noexcept
 {
     if (reason > 0) {
-        return {
-            .accepted = true,
-            .by_residual = false,
-            .residual_limit = 0.0};
+        return {.accepted = true, .by_residual = false, .residual_limit = 0.0};
     }
 
     const auto threshold = acceptance_limit(profile);
-    if (!profile.acceptance.is_enabled() ||
-        threshold <= 0.0 ||
-        !profile.acceptance.can_accept(reason))
-    {
+    if (!profile.acceptance.is_enabled() || threshold <= 0.0 ||
+        !profile.acceptance.can_accept(reason)) {
         return {};
     }
 
     if (std::isfinite(function_norm) && function_norm <= threshold) {
-        return {
-            .accepted = true,
-            .by_residual = true,
-            .residual_limit = threshold};
+        return {.accepted = true, .by_residual = true, .residual_limit = threshold};
     }
 
     return {};
 }
 
 /// Newton with backtracking line search and a direct LU solve; the default profile.
-[[nodiscard]] inline solve::Profile make_newton_backtracking(
-    std::string label = "newton_backtracking")
+[[nodiscard]] inline solve::Profile
+make_newton_backtracking(std::string label = "newton_backtracking")
 {
     return solve::Profile{
         .label = std::move(label),
@@ -592,8 +568,7 @@ assess_attempt(
 }
 
 /// Newton with full steps (basic line search) and a direct LU solve.
-[[nodiscard]] inline solve::Profile make_newton_basic(
-    std::string label = "newton_basic")
+[[nodiscard]] inline solve::Profile make_newton_basic(std::string label = "newton_basic")
 {
     return solve::Profile{
         .label = std::move(label),
@@ -603,8 +578,7 @@ assess_attempt(
 }
 
 /// Newton with the secant line search on ‖R‖₂² (LineSearch::l2) and a direct LU solve.
-[[nodiscard]] inline solve::Profile make_newton_l2(
-    std::string label = "newton_l2")
+[[nodiscard]] inline solve::Profile make_newton_l2(std::string label = "newton_l2")
 {
     return solve::Profile{
         .label = std::move(label),
@@ -620,8 +594,7 @@ assess_attempt(
 /// Settings: KSP relative tolerance 1e-8, absolute 1e-12, no divergence test
 /// (PETSC_UNLIMITED), at most 1000 iterations; ASM with one layer of overlap and the basic
 /// (symmetric) variant; options prefix "fall_n_asm_"; subdomains KSPPREONLY with PCLU.
-[[nodiscard]] inline solve::Profile make_newton_asm(
-    std::string label = "newton_l2_gmres_asm")
+[[nodiscard]] inline solve::Profile make_newton_asm(std::string label = "newton_l2_gmres_asm")
 {
     auto profile = make_newton_l2(std::move(label));
     profile.ksp_type = KSPFGMRES;
@@ -642,45 +615,37 @@ assess_attempt(
 /// Default profile list: the single profile of make_newton_backtracking.
 ///
 /// \return a list built on the first call and alive until the end of the program
-inline const std::vector<solve::Profile>&
-default_profiles()
+inline const std::vector<solve::Profile>& default_profiles()
 {
-    static const std::vector<solve::Profile> defaults{
-        make_newton_backtracking()};
+    static const std::vector<solve::Profile> defaults{make_newton_backtracking()};
     return defaults;
 }
 
-}  // namespace fall_n
+} // namespace fall_n
 
 namespace fall_n::solve::detail {
 
 /// Profiles that an analysis tries: the given list, or the default list when it is empty.
 ///
 /// \return profiles itself, or the static default list; never empty
-inline const std::vector<Profile>&
-active_profiles(
-    const std::vector<Profile>& profiles)
+inline const std::vector<Profile>& active_profiles(const std::vector<Profile>& profiles)
 {
-    return profiles.empty() ? default_profiles()
-                            : profiles;
+    return profiles.empty() ? default_profiles() : profiles;
 }
 
 /// Profile at position requested_index of active_profiles(profiles).
 ///
 /// An index past the end selects the last profile, without notice.
-inline const Profile&
-select_profile(
-    const std::vector<Profile>& profiles,
-    std::size_t requested_index)
+inline const Profile& select_profile(const std::vector<Profile>& profiles,
+                                     std::size_t requested_index)
 {
     const auto& active = active_profiles(profiles);
     const auto index =
-        std::min(requested_index, active.empty() ? std::size_t{0}
-                                                 : active.size() - 1);
+        std::min(requested_index, active.empty() ? std::size_t{0} : active.size() - 1);
     return active[index];
 }
 
-}  // namespace fall_n::solve::detail
+} // namespace fall_n::solve::detail
 
 namespace fall_n::solve::detail {
 
@@ -694,12 +659,12 @@ struct AsmSubdomainOptions {
     /// An option that stage_asm_options wrote into the global options database, with the
     /// value it held before, if it held one.
     struct StagedOption {
-        std::string name{};                ///< option name, with the leading dash
-        std::optional<std::string> prior{};  ///< value before staging; empty if unset
+        std::string name{};                 ///< option name, with the leading dash
+        std::optional<std::string> prior{}; ///< value before staging; empty if unset
     };
 
-    std::string ksp_type{};            ///< Profile::LinearTuning::Subdomain::ksp_type
-    std::string pc_type{};             ///< Profile::LinearTuning::Subdomain::pc_type
+    std::string ksp_type{}; ///< Profile::LinearTuning::Subdomain::ksp_type
+    std::string pc_type{};  ///< Profile::LinearTuning::Subdomain::pc_type
     /// Profile::LinearTuning::Subdomain::solver_type.
     std::string factor_solver_type{};
     /// The PETSc options of the subdomain solvers apply on top of the settings (the profile is
@@ -784,8 +749,8 @@ inline PetscErrorCode destroy_asm_options(void* context) noexcept
     // A void* to query into: PETSc 3.22 takes a void**, which a pointer to a typed pointer
     // does not convert to.
     void* options{nullptr};
-    FALL_N_PETSC_CHECK(PetscObjectContainerQuery(
-        reinterpret_cast<PetscObject>(pc), asm_options_name, &options));
+    FALL_N_PETSC_CHECK(
+        PetscObjectContainerQuery(reinterpret_cast<PetscObject>(pc), asm_options_name, &options));
     return static_cast<AsmSubdomainOptions*>(options);
 }
 
@@ -807,8 +772,8 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
 {
     PetscFunctionBeginUser;
     void* held{nullptr};
-    PetscCall(PetscObjectContainerQuery(
-        reinterpret_cast<PetscObject>(pc), asm_options_name, &held));
+    PetscCall(
+        PetscObjectContainerQuery(reinterpret_cast<PetscObject>(pc), asm_options_name, &held));
     auto* options = static_cast<AsmSubdomainOptions*>(held);
     PetscBool is_asm{PETSC_FALSE};
     PetscCall(PetscObjectTypeCompare(reinterpret_cast<PetscObject>(pc), PCASM, &is_asm));
@@ -842,8 +807,8 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
             PetscCall(KSPSetFromOptions(sub));
         }
         // A non-null pointer without a destructor: it only marks the solver as written.
-        PetscCall(PetscObjectContainerCompose(
-            object, asm_configured_name, const_cast<char*>(asm_configured_name), nullptr));
+        PetscCall(PetscObjectContainerCompose(object, asm_configured_name,
+                                              const_cast<char*>(asm_configured_name), nullptr));
     }
     PetscFunctionReturn(PETSC_SUCCESS);
 }
@@ -858,8 +823,8 @@ inline PetscErrorCode write_asm_subdomains(PC pc, bool options_read_after) noexc
 ///
 /// \param pc  the preconditioner being set up
 /// \return PETSC_SUCCESS, or the code of the first PETSc call that failed
-inline PetscErrorCode configure_asm_subdomains(PC pc, PetscInt, const IS[], const IS[], Mat[],
-                                               void*) noexcept
+inline PetscErrorCode
+configure_asm_subdomains(PC pc, PetscInt, const IS[], const IS[], Mat[], void*) noexcept
 {
     return write_asm_subdomains(pc, true);
 }
@@ -880,8 +845,8 @@ inline PetscErrorCode configure_asm_subdomains(PC pc, PetscInt, const IS[], cons
 ///
 /// \param pc  the preconditioner being set up
 /// \return PETSC_SUCCESS or PETSC_ERR_LIB (petsc::guard)
-inline PetscErrorCode stage_asm_options(PC pc, PetscInt, const IS[], const IS[], Mat[],
-                                        void*) noexcept
+inline PetscErrorCode
+stage_asm_options(PC pc, PetscInt, const IS[], const IS[], Mat[], void*) noexcept
 {
     return petsc::guard([&] {
         AsmSubdomainOptions* options = asm_options(pc);
@@ -906,8 +871,8 @@ inline PetscErrorCode stage_asm_options(PC pc, PetscInt, const IS[], const IS[],
             std::string name = head + suffix;
             std::array<char, PETSC_MAX_PATH_LEN> prior{};
             PetscBool set{PETSC_FALSE};
-            FALL_N_PETSC_CHECK(PetscOptionsGetString(
-                nullptr, nullptr, name.c_str(), prior.data(), prior.size(), &set));
+            FALL_N_PETSC_CHECK(PetscOptionsGetString(nullptr, nullptr, name.c_str(), prior.data(),
+                                                     prior.size(), &set));
             if (set && options->user_options) {
                 continue;
             }
@@ -974,40 +939,30 @@ inline PetscErrorCode restore_asm_options(PC pc) noexcept
 /// \param profile      profile whose linear part is written
 /// \param prefix_head  options prefix in front of the prefix of the profile; empty for none
 /// \throws petsc::Error when a PETSc call fails
-inline void write_linear_profile(KSP ksp,
-                                        const Profile& profile,
-                                        std::string_view prefix_head)
+inline void write_linear_profile(KSP ksp, const Profile& profile, std::string_view prefix_head)
 {
     const auto& tuning = profile.linear_tuning;
     const std::string prefix = std::string{prefix_head} + tuning.prefix;
     FALL_N_PETSC_CHECK(KSPSetOptionsPrefix(ksp, prefix.empty() ? nullptr : prefix.c_str()));
     FALL_N_PETSC_CHECK(KSPSetType(ksp, profile.ksp_type.c_str()));
-    FALL_N_PETSC_CHECK(KSPSetTolerances(
-        ksp,
-        tuning.rtol,
-        tuning.atol,
-        tuning.dtol,
-        tuning.max_iter));
+    FALL_N_PETSC_CHECK(
+        KSPSetTolerances(ksp, tuning.rtol, tuning.atol, tuning.dtol, tuning.max_iter));
 
     PC pc{nullptr};
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
     FALL_N_PETSC_CHECK(PCSetType(pc, profile.pc_type.c_str()));
 
     if (!profile.factor_solver_type.empty() &&
-        (profile.pc_type == PCLU || profile.pc_type == PCCHOLESKY))
-    {
-        FALL_N_PETSC_CHECK(
-            PCFactorSetMatSolverType(pc, profile.factor_solver_type.c_str()));
+        (profile.pc_type == PCLU || profile.pc_type == PCCHOLESKY)) {
+        FALL_N_PETSC_CHECK(PCFactorSetMatSolverType(pc, profile.factor_solver_type.c_str()));
     }
 
     if (has_factorization(profile)) {
         if (!tuning.ordering.empty()) {
-            FALL_N_PETSC_CHECK(PCFactorSetMatOrderingType(
-                pc, tuning.ordering.c_str()));
+            FALL_N_PETSC_CHECK(PCFactorSetMatOrderingType(pc, tuning.ordering.c_str()));
         }
         if (tuning.levels >= 0) {
-            FALL_N_PETSC_CHECK(PCFactorSetLevels(
-                pc, tuning.levels));
+            FALL_N_PETSC_CHECK(PCFactorSetLevels(pc, tuning.levels));
         }
         if (tuning.reuse_ordering) {
             FALL_N_PETSC_CHECK(PCFactorSetReuseOrdering(pc, PETSC_TRUE));
@@ -1019,19 +974,16 @@ inline void write_linear_profile(KSP ksp,
 
     if (profile.pc_type == PCASM) {
         if (tuning.overlap >= 0) {
-            FALL_N_PETSC_CHECK(
-                PCASMSetOverlap(pc, tuning.overlap));
+            FALL_N_PETSC_CHECK(PCASMSetOverlap(pc, tuning.overlap));
         }
         if (tuning.use_asm_type) {
             FALL_N_PETSC_CHECK(PCASMSetType(pc, tuning.asm_type));
         }
     }
 
-    const bool has_subdomain =
-        profile.pc_type == PCASM &&
-        (!tuning.subdomain.ksp_type.empty() ||
-         !tuning.subdomain.pc_type.empty() ||
-         !tuning.subdomain.solver_type.empty());
+    const bool has_subdomain = profile.pc_type == PCASM && (!tuning.subdomain.ksp_type.empty() ||
+                                                            !tuning.subdomain.pc_type.empty() ||
+                                                            !tuning.subdomain.solver_type.empty());
     if (has_subdomain) {
         AsmSubdomainOptions* options = asm_options(pc);
         if (options != nullptr) {
@@ -1039,16 +991,15 @@ inline void write_linear_profile(KSP ksp,
         }
         if (options == nullptr) {
             auto owned = std::make_unique<AsmSubdomainOptions>();
-            FALL_N_PETSC_CHECK(PetscObjectContainerCompose(
-                reinterpret_cast<PetscObject>(pc), asm_options_name, owned.get(),
-                destroy_asm_options));
+            FALL_N_PETSC_CHECK(PetscObjectContainerCompose(reinterpret_cast<PetscObject>(pc),
+                                                           asm_options_name, owned.get(),
+                                                           destroy_asm_options));
             options = owned.release();
         }
-        *options = AsmSubdomainOptions{
-            .ksp_type = tuning.subdomain.ksp_type,
-            .pc_type = tuning.subdomain.pc_type,
-            .factor_solver_type = tuning.subdomain.solver_type,
-            .user_options = false};
+        *options = AsmSubdomainOptions{.ksp_type = tuning.subdomain.ksp_type,
+                                       .pc_type = tuning.subdomain.pc_type,
+                                       .factor_solver_type = tuning.subdomain.solver_type,
+                                       .user_options = false};
 #if PETSC_VERSION_GE(3, 24, 0)
         FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, stage_asm_options, nullptr));
         FALL_N_PETSC_CHECK(PCSetPostSetUp(pc, restore_asm_options));
@@ -1056,8 +1007,8 @@ inline void write_linear_profile(KSP ksp,
         FALL_N_PETSC_CHECK(PCSetModifySubMatrices(pc, configure_asm_subdomains, nullptr));
 #endif
     } else if (asm_options(pc) != nullptr) {
-        FALL_N_PETSC_CHECK(PetscObjectCompose(
-            reinterpret_cast<PetscObject>(pc), asm_options_name, nullptr));
+        FALL_N_PETSC_CHECK(
+            PetscObjectCompose(reinterpret_cast<PetscObject>(pc), asm_options_name, nullptr));
 #if PETSC_VERSION_GE(3, 24, 0)
         FALL_N_PETSC_CHECK(PCSetPostSetUp(pc, nullptr));
 #endif
@@ -1113,7 +1064,7 @@ inline void apply_user_options(SNES snes)
     FALL_N_PETSC_CHECK(SNESSetFromOptions(snes));
 }
 
-}  // namespace fall_n::solve::detail
+} // namespace fall_n::solve::detail
 
 namespace fall_n {
 
@@ -1128,8 +1079,7 @@ namespace fall_n {
 /// \param ksp      linear solver to configure; not owned
 /// \param profile  profile whose linear part is written
 /// \throws petsc::Error when a PETSc call fails
-inline void write_profile(KSP ksp,
-                                        const solve::Profile& profile)
+inline void write_profile(KSP ksp, const solve::Profile& profile)
 {
     solve::detail::write_linear_profile(ksp, profile, {});
 }
@@ -1151,29 +1101,21 @@ inline void write_profile(KSP ksp,
 /// \param snes     nonlinear solver to configure; not owned
 /// \param profile  profile to write
 /// \throws petsc::Error when a PETSc call fails
-inline void write_profile(SNES snes,
-                                          const solve::Profile& profile)
+inline void write_profile(SNES snes, const solve::Profile& profile)
 {
     const auto snes_type = profile.resolved_method();
     const auto linesearch_type = profile.resolved_line_search();
 
     FALL_N_PETSC_CHECK(SNESSetType(snes, snes_type.c_str()));
-    FALL_N_PETSC_CHECK(SNESSetTolerances(snes,
-                                        profile.atol,
-                                        profile.rtol,
-                                        profile.step_rtol,
-                                        profile.max_iter,
-                                        profile.max_evals));
-    FALL_N_PETSC_CHECK(
-        SNESSetDivergenceTolerance(snes, profile.dtol));
+    FALL_N_PETSC_CHECK(SNESSetTolerances(snes, profile.atol, profile.rtol, profile.step_rtol,
+                                         profile.max_iter, profile.max_evals));
+    FALL_N_PETSC_CHECK(SNESSetDivergenceTolerance(snes, profile.dtol));
 
     if (profile.linear_tuning.lag_pc != 0) {
-        FALL_N_PETSC_CHECK(SNESSetLagPreconditioner(
-            snes, profile.linear_tuning.lag_pc));
+        FALL_N_PETSC_CHECK(SNESSetLagPreconditioner(snes, profile.linear_tuning.lag_pc));
     }
     if (profile.linear_tuning.lag_jacobian != 0) {
-        FALL_N_PETSC_CHECK(SNESSetLagJacobian(
-            snes, profile.linear_tuning.lag_jacobian));
+        FALL_N_PETSC_CHECK(SNESSetLagJacobian(snes, profile.linear_tuning.lag_jacobian));
     }
 
     const char* snes_prefix{nullptr};
@@ -1181,14 +1123,12 @@ inline void write_profile(SNES snes,
     KSP ksp{nullptr};
     FALL_N_PETSC_CHECK(SNESGetKSP(snes, &ksp));
     solve::detail::write_linear_profile(
-        ksp, profile, snes_prefix != nullptr ? std::string_view{snes_prefix}
-                                             : std::string_view{});
+        ksp, profile, snes_prefix != nullptr ? std::string_view{snes_prefix} : std::string_view{});
 
     if (!linesearch_type.empty()) {
         SNESLineSearch line_search{nullptr};
         FALL_N_PETSC_CHECK(SNESGetLineSearch(snes, &line_search));
-        FALL_N_PETSC_CHECK(
-            SNESLineSearchSetType(line_search, linesearch_type.c_str()));
+        FALL_N_PETSC_CHECK(SNESLineSearchSetType(line_search, linesearch_type.c_str()));
     }
 }
 

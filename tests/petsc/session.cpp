@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // petsc::Session starts PETSc, a nested session owns nothing, and the owning session
 // finalizes PETSc when it ends. This executable has its own main, because the common test
 // main would start PETSc first.

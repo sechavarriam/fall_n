@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -63,8 +66,7 @@ struct RuntimeOptions {
     /// When the seed cache is over budget, evicts the seeds of inactive sites first.
     bool keep_active_seeds{true};
     /// Response returned for a site that is not solved.
-    InactiveResponse skipped_response{
-        InactiveResponse::last_accepted};
+    InactiveResponse skipped_response{InactiveResponse::last_accepted};
 
     /// Thresholds of the activation metric. A threshold ≤ 0 disables its trigger. With adaptive
     /// activation on and every trigger disabled, the runtime solves every site.
@@ -133,8 +135,7 @@ namespace detail {
 /// d = 1 when the status is invalid_operator, solve_failed or not_ready, when a correction
 /// changed the operator, or when the finite-difference check rejected the condensed tangent;
 /// d = 0.5 when the status is degraded; d = 0 otherwise.
-[[nodiscard]] inline double degradation(
-    const SectionResponse& response)
+[[nodiscard]] inline double degradation(const SectionResponse& response)
 {
     double metric = 0.0;
     if (response.status == ResponseStatus::degraded) {
@@ -142,14 +143,10 @@ namespace detail {
     }
     if (response.status == ResponseStatus::invalid_operator ||
         response.status == ResponseStatus::solve_failed ||
-        response.status == ResponseStatus::not_ready)
-    {
+        response.status == ResponseStatus::not_ready) {
         metric = std::max(metric, 1.0);
     }
-    if (response.regularized ||
-        response.condensation.status ==
-            CondensationStatus::rejected)
-    {
+    if (response.regularized || response.condensation.status == CondensationStatus::rejected) {
         metric = std::max(metric, 1.0);
     }
     return metric;
@@ -157,7 +154,7 @@ namespace detail {
 
 } // namespace detail
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
@@ -176,8 +173,7 @@ template <typename Local>
 class Runtime {
 public:
     /// Checkpoint of the local model, the type of a cached seed.
-    using checkpoint_type =
-        typename std::remove_cvref_t<Local>::checkpoint_type;
+    using checkpoint_type = typename std::remove_cvref_t<Local>::checkpoint_type;
 
 private:
     /// Cached state of one site.
@@ -187,8 +183,7 @@ private:
         /// Last accepted response, anchored at the macro state of that step.
         SectionResponse accepted_response{};
         /// Macro generalized strain ε̄_acc of the last accepted state.
-        Eigen::Vector<double, 6> accepted_strain{
-            Eigen::Vector<double, 6>::Zero()};
+        Eigen::Vector<double, 6> accepted_strain{Eigen::Vector<double, 6>::Zero()};
         /// Value of the seed-use counter at the last save or restore of the seed [-].
         std::size_t seed_epoch{0};
         /// accepted_response holds a response.
@@ -199,62 +194,42 @@ private:
         bool active{false};
     };
 
-    RuntimeOptions options_{};               ///< settings in force
-    std::vector<SiteCache> cache_{};          ///< cached state, one entry per site
-    std::vector<SiteCounters> records_{};     ///< counters, one entry per site
-    std::size_t cached_seed_count_{0};        ///< number of cached seeds [-]
-    std::size_t seed_touch_epoch_{0};         ///< seed-use counter, raised by each save or restore
+    RuntimeOptions options_{};            ///< settings in force
+    std::vector<SiteCache> cache_{};      ///< cached state, one entry per site
+    std::vector<SiteCounters> records_{}; ///< counters, one entry per site
+    std::size_t cached_seed_count_{0};    ///< number of cached seeds [-]
+    std::size_t seed_touch_epoch_{0};     ///< seed-use counter, raised by each save or restore
 
     /// Some activation threshold is positive.
     [[nodiscard]] bool has_trigger_() const noexcept
     {
-        return options_.triggers.strain > 0.0 ||
-               options_.triggers.increment > 0.0 ||
-               options_.triggers.force > 0.0 ||
-               options_.triggers.degradation > 0.0;
+        return options_.triggers.strain > 0.0 || options_.triggers.increment > 0.0 ||
+               options_.triggers.force > 0.0 || options_.triggers.degradation > 0.0;
     }
 
     /// Activation metric m of site i under macro_state (RuntimeOptions); 0 with no trigger.
-    [[nodiscard]] double activation_metric_(
-        std::size_t i,
-        const SectionState& macro_state) const
+    [[nodiscard]] double activation_metric_(std::size_t i, const SectionState& macro_state) const
     {
         const auto& site = cache_.at(i);
         double metric = 0.0;
 
         if (options_.triggers.strain > 0.0) {
-            metric = std::max(
-                metric,
-                safe_norm(macro_state.strain) /
-                    options_.triggers.strain);
+            metric = std::max(metric, safe_norm(macro_state.strain) / options_.triggers.strain);
         }
 
         if (options_.triggers.force > 0.0) {
-            metric = std::max(
-                metric,
-                safe_norm(macro_state.forces) /
-                    options_.triggers.force);
+            metric = std::max(metric, safe_norm(macro_state.forces) / options_.triggers.force);
         }
 
-        if (options_.triggers.increment > 0.0 &&
-            site.has_accepted_strain)
-        {
-            const double denom = std::max(
-                1.0,
-                safe_norm(site.accepted_strain));
-            metric = std::max(
-                metric,
-                safe_norm(macro_state.strain - site.accepted_strain) /
-                    (options_.triggers.increment * denom));
+        if (options_.triggers.increment > 0.0 && site.has_accepted_strain) {
+            const double denom = std::max(1.0, safe_norm(site.accepted_strain));
+            metric = std::max(metric, safe_norm(macro_state.strain - site.accepted_strain) /
+                                          (options_.triggers.increment * denom));
         }
 
-        if (options_.triggers.degradation > 0.0 &&
-            site.has_response)
-        {
-            metric = std::max(
-                metric,
-                degradation(site.accepted_response) /
-                    options_.triggers.degradation);
+        if (options_.triggers.degradation > 0.0 && site.has_response) {
+            metric = std::max(metric,
+                              degradation(site.accepted_response) / options_.triggers.degradation);
         }
 
         return metric;
@@ -264,9 +239,7 @@ private:
     void sync_seed_flags_()
     {
         for (std::size_t i = 0; i < records_.size(); ++i) {
-            records_[i].has_seed =
-                i < cache_.size() &&
-                cache_[i].accepted_checkpoint.has_value();
+            records_[i].has_seed = i < cache_.size() && cache_[i].accepted_checkpoint.has_value();
         }
     }
 
@@ -275,8 +248,7 @@ private:
     {
         cached_seed_count_ = 0;
         for (const auto& site : cache_) {
-            cached_seed_count_ += site.accepted_checkpoint.has_value() ? 1U
-                                                                       : 0U;
+            cached_seed_count_ += site.accepted_checkpoint.has_value() ? 1U : 0U;
         }
     }
 
@@ -312,21 +284,16 @@ private:
 
             const bool i_inactive = !cache_[i].active;
             const bool c_inactive = !cache_[candidate].active;
-            if (options_.keep_active_seeds &&
-                i_inactive != c_inactive)
-            {
+            if (options_.keep_active_seeds && i_inactive != c_inactive) {
                 if (i_inactive) {
                     candidate = i;
                 }
                 continue;
             }
 
-            const double i_metric =
-                i < records_.size() ? records_[i].activation : 0.0;
-            const double c_metric = candidate < records_.size()
-                                        ? records_[candidate]
-                                              .activation
-                                        : 0.0;
+            const double i_metric = i < records_.size() ? records_[i].activation : 0.0;
+            const double c_metric =
+                candidate < records_.size() ? records_[candidate].activation : 0.0;
             if (i_metric != c_metric) {
                 if (i_metric < c_metric) {
                     candidate = i;
@@ -334,9 +301,7 @@ private:
                 continue;
             }
 
-            if (cache_[i].seed_epoch <
-                cache_[candidate].seed_epoch)
-            {
+            if (cache_[i].seed_epoch < cache_[candidate].seed_epoch) {
                 candidate = i;
             }
         }
@@ -384,8 +349,7 @@ public:
         for (std::size_t i = 0; i < records_.size(); ++i) {
             const bool active = records_[i].active;
             const bool has_cached_seed =
-                i < cache_.size() &&
-                cache_[i].accepted_checkpoint.has_value();
+                i < cache_.size() && cache_[i].accepted_checkpoint.has_value();
             records_[i] = SiteCounters{};
             records_[i].site_index = i;
             records_[i].active = active;
@@ -410,18 +374,10 @@ public:
     }
 
     /// Settings in force.
-    [[nodiscard]] const RuntimeOptions& options()
-        const noexcept
-    {
-        return options_;
-    }
+    [[nodiscard]] const RuntimeOptions& options() const noexcept { return options_; }
 
     /// Counters of every site, indexed by site.
-    [[nodiscard]] const std::vector<SiteCounters>&
-    counters() const noexcept
-    {
-        return records_;
-    }
+    [[nodiscard]] const std::vector<SiteCounters>& counters() const noexcept { return records_; }
 
     /// Decides whether site i is solved under macro_state and records the decision.
     ///
@@ -433,9 +389,7 @@ public:
     /// \param i            index of the site [-]; the tables grow to include it
     /// \param macro_state  macro strain and resultants of the site
     /// \return true when the site must be solved
-    [[nodiscard]] bool should_solve(
-        std::size_t i,
-        const SectionState& macro_state)
+    [[nodiscard]] bool should_solve(std::size_t i, const SectionState& macro_state)
     {
         if (i >= cache_.size()) {
             resize(i + 1);
@@ -443,9 +397,7 @@ public:
         auto& site = cache_[i];
         auto& record = records_[i];
 
-        if (!options_.adaptive_activation ||
-            !has_trigger_())
-        {
+        if (!options_.adaptive_activation || !has_trigger_()) {
             site.active = true;
             record.active = true;
             record.activation = 1.0;
@@ -460,11 +412,7 @@ public:
             return true;
         }
 
-        if (site.active &&
-            metric >= std::clamp(options_.deactivation_level,
-                                 0.0,
-                                 1.0))
-        {
+        if (site.active && metric >= std::clamp(options_.deactivation_level, 0.0, 1.0)) {
             record.active = true;
             return true;
         }
@@ -493,17 +441,12 @@ public:
     /// \param site         site written into the response
     /// \param macro_state  current macro state of the site
     /// \return the response to inject for the site
-    [[nodiscard]] SectionResponse inactive_response(
-        std::size_t i,
-        Site site,
-        const SectionState& macro_state) const
+    [[nodiscard]] SectionResponse
+    inactive_response(std::size_t i, Site site, const SectionState& macro_state) const
     {
         SectionResponse response{};
-        const bool can_reuse =
-            i < cache_.size() &&
-            cache_[i].has_response &&
-            options_.skipped_response ==
-                InactiveResponse::last_accepted;
+        const bool can_reuse = i < cache_.size() && cache_[i].has_response &&
+                               options_.skipped_response == InactiveResponse::last_accepted;
 
         if (can_reuse) {
             response = cache_[i].accepted_response;
@@ -511,10 +454,8 @@ public:
             response.status = ResponseStatus::degraded;
             response.homogenization = Homogenization::volume_average;
             response.scheme = TangentScheme::unknown;
-            response.requested =
-                TangentMode::condensed;
-            response.condensation.status =
-                CondensationStatus::not_attempted;
+            response.requested = TangentMode::condensed;
+            response.condensation.status = CondensationStatus::not_attempted;
             response.forces.setZero();
             response.tangent.setZero();
         }
@@ -533,11 +474,8 @@ public:
     /// \return true when a seed was restored
     bool restore_seed(std::size_t i, Local& model)
     {
-        if (!options_.reuse_seeds ||
-            !options_.restore_seeds ||
-            i >= cache_.size() ||
-            !cache_[i].accepted_checkpoint.has_value())
-        {
+        if (!options_.reuse_seeds || !options_.restore_seeds || i >= cache_.size() ||
+            !cache_[i].accepted_checkpoint.has_value()) {
             return false;
         }
 
@@ -553,10 +491,7 @@ public:
     /// \param i                index of the site [-]; the tables grow to include it
     /// \param elapsed_seconds  wall-clock time of the solve [s]; stored only with timing on
     /// \param converged        the solve converged
-    void record_solve_attempt(
-        std::size_t i,
-        double elapsed_seconds,
-        bool converged)
+    void record_solve_attempt(std::size_t i, double elapsed_seconds, bool converged)
     {
         if (i >= cache_.size()) {
             resize(i + 1);
@@ -582,11 +517,10 @@ public:
     /// \param model        local model in its accepted state
     /// \param response     accepted response of the site
     /// \param macro_state  macro state of the accepted step
-    void save_accepted(
-        std::size_t i,
-        const Local& model,
-        const SectionResponse& response,
-        const SectionState& macro_state)
+    void save_accepted(std::size_t i,
+                       const Local& model,
+                       const SectionResponse& response,
+                       const SectionState& macro_state)
     {
         if (i >= cache_.size()) {
             resize(i + 1);
@@ -634,29 +568,19 @@ public:
             out.num_evictions += record.num_evictions;
             out.num_saves += record.num_saves;
             out.total_seconds += record.total_seconds;
-            out.max_seconds =
-                std::max(out.max_seconds,
-                         record.total_seconds);
+            out.max_seconds = std::max(out.max_seconds, record.total_seconds);
         }
-        const int profiled_sites =
-            std::count_if(records_.begin(), records_.end(), [](const auto& r) {
-                return r.num_solves > 0;
-            });
+        const int profiled_sites = std::count_if(records_.begin(), records_.end(),
+                                                 [](const auto& r) { return r.num_solves > 0; });
         out.mean_seconds =
-            profiled_sites > 0
-                ? out.total_seconds /
-                      static_cast<double>(profiled_sites)
-                : 0.0;
+            profiled_sites > 0 ? out.total_seconds / static_cast<double>(profiled_sites) : 0.0;
         return out;
     }
 
     /// Copies report() into report.runtime.
     ///
     /// \param report  coupling report to fill
-    void populate_report(CouplingReport& report) const
-    {
-        report.runtime = this->report();
-    }
+    void populate_report(CouplingReport& report) const { report.runtime = this->report(); }
 };
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail

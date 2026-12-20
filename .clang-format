@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+# Written for clang-format 21.1.8; other versions lay out some constructs differently.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+SortIncludes: Never          # some headers depend on include order
+SortUsingDeclarations: Never # sorting would reorder tokens
+ReflowComments: false        # comments carry formulas and aligned tables
+BreakStringLiterals: false   # error messages stay greppable
+AccessModifierOffset: -4
+FixNamespaceComments: false
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortLambdasOnASingleLine: All
+PackConstructorInitializers: NextLine
+BreakTemplateDeclarations: Yes
+BinPackParameters: OnePerLine

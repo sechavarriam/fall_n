@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // A law that reads kin::Measures itself has to answer both stress(kin) and tangent(kin), or the
 // point would evaluate the stress and its tangent from different strains. This law has
 // stress(kin) only.
@@ -21,4 +24,4 @@ StressOnly::stress_type evaluate(const fall_n::mat::ElasticMaterial<StressOnly>&
     return fall_n::mat::ElasticUpdate{}.stress(site, measures);
 }
 
-}  // namespace fall_n_test
+} // namespace fall_n_test

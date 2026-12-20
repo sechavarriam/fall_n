@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 // Macro solvers, bridge and local model for the compile checks of fe2::Analysis. The members
@@ -49,4 +52,4 @@ struct UndeclaredLocal : fall_n::fe2::AffineLocal {
     using AffineLocal::AffineLocal;
 };
 
-}  // namespace fall_n_test
+} // namespace fall_n_test

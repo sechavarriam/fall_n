@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The Stroud conical product rule is built for simplices of dimension 1 to 3; dimension 4 is
 // rejected.
 

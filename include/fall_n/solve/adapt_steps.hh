@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,21 +26,20 @@ namespace fall_n::solve {
 
 /// Outcome of adapt_steps.
 enum class AdaptiveStatus {
-    completed,  ///< the solver reached AdaptiveOptions::time_end
-    stopped,    ///< the run ended early: cuts exhausted, increment at min_dt, or max_steps reached
-    invalid     ///< the options failed their check; nothing was solved
+    completed, ///< the solver reached AdaptiveOptions::time_end
+    stopped,   ///< the run ended early: cuts exhausted, increment at min_dt, or max_steps reached
+    invalid    ///< the options failed their check; nothing was solved
 };
 
 /// Label table of AdaptiveStatus, the text that to_string writes for each value.
 ///
 /// The labels are part of the output format of the drivers, so they stay fixed even where they
 /// differ from the enumerator names.
-[[nodiscard]] constexpr std::array<fall_n::util::Label<AdaptiveStatus>, 3> labels(AdaptiveStatus) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<AdaptiveStatus>, 3>
+labels(AdaptiveStatus) noexcept
 {
     using enum AdaptiveStatus;
-    return {{{completed, "completed"},
-             {stopped, "stopped"},
-             {invalid, "invalid_configuration"}}};
+    return {{{completed, "completed"}, {stopped, "stopped"}, {invalid, "invalid_configuration"}}};
 }
 static_assert(fall_n::util::is_complete(labels(AdaptiveStatus{})));
 
@@ -51,27 +53,27 @@ static_assert(fall_n::util::is_complete(labels(AdaptiveStatus{})));
 ///
 /// Their units are the caller's; ObservableScales gives the scale of each.
 struct Observables {
-    double control{0.0};   ///< controlled quantity, such as an imposed drift [L]
-    double reaction{0.0};  ///< reaction conjugate to the control, such as a base shear [F]
-    double internal{0.0};  ///< any internal quantity the caller tracks
+    double control{0.0};  ///< controlled quantity, such as an imposed drift [L]
+    double reaction{0.0}; ///< reaction conjugate to the control, such as a base shear [F]
+    double internal{0.0}; ///< any internal quantity the caller tracks
 };
 
 /// Scales c₀, r₀, i₀ that make the observable increments dimensionless, in the observables' units.
 ///
 /// A scale that is not finite or not positive counts as 1.
 struct ObservableScales {
-    double control{1.0};   ///< scale c₀ of the control increment
-    double reaction{1.0};  ///< scale r₀ of the reaction increment
-    double internal{1.0};  ///< scale i₀ of the internal increment
+    double control{1.0};  ///< scale c₀ of the control increment
+    double reaction{1.0}; ///< scale r₀ of the reaction increment
+    double internal{1.0}; ///< scale i₀ of the internal increment
 };
 
 /// Weights w_c, w_r, w_i of the three scaled increments in the observable norm [-].
 ///
 /// A weight that is not finite or not positive leaves its observable out of the norm.
 struct ObservableWeights {
-    double control{1.0};   ///< weight w_c of the control increment [-]
-    double reaction{1.0};  ///< weight w_r of the reaction increment [-]
-    double internal{0.0};  ///< weight w_i of the internal increment; 0 leaves it out [-]
+    double control{1.0};  ///< weight w_c of the control increment [-]
+    double reaction{1.0}; ///< weight w_r of the reaction increment [-]
+    double internal{0.0}; ///< weight w_i of the internal increment; 0 leaves it out [-]
 };
 
 /// Pseudo-time range, increment bounds and acceptance thresholds of adapt_steps.
@@ -82,62 +84,58 @@ struct ObservableWeights {
 ///
 /// against target_norm. adapt_steps clamps the values into the ranges stated on the members.
 struct AdaptiveOptions {
-    double time_end{1.0};       ///< final pseudo-time, positive (checked) [-]
-    double dt{0.02};            ///< first pseudo-time step, clamped to [min_dt, max_dt] [-]
-    double min_dt{1.0e-5};      ///< smallest pseudo-time step, positive (checked) [-]
-    double max_dt{0.02};        ///< largest pseudo-time step, at least min_dt (checked) [-]
-    double target_norm{0.10};   ///< target of ‖Δq‖ per step, positive (checked) [-]
-    double reject_ratio{1.50};  ///< a step is redone when ‖Δq‖ > target_norm·reject_ratio;
-                                ///< at least 1 [-]
-    double grow_ratio{0.45};    ///< the next step grows when ‖Δq‖ < target_norm·grow_ratio;
-                                ///< clamped to [0, 1] [-]
-    double cut_factor{0.50};    ///< step multiplier per cut, clamped to [0.05, 0.95] [-]
-    double grow_factor{1.25};   ///< step multiplier on growth, at least 1 [-]
-    int max_cuts{10};           ///< cuts allowed within one step, at least 0
-    int max_steps{10000};       ///< accepted steps allowed, at least 1
+    double time_end{1.0};      ///< final pseudo-time, positive (checked) [-]
+    double dt{0.02};           ///< first pseudo-time step, clamped to [min_dt, max_dt] [-]
+    double min_dt{1.0e-5};     ///< smallest pseudo-time step, positive (checked) [-]
+    double max_dt{0.02};       ///< largest pseudo-time step, at least min_dt (checked) [-]
+    double target_norm{0.10};  ///< target of ‖Δq‖ per step, positive (checked) [-]
+    double reject_ratio{1.50}; ///< a step is redone when ‖Δq‖ > target_norm·reject_ratio;
+                               ///< at least 1 [-]
+    double grow_ratio{0.45};   ///< the next step grows when ‖Δq‖ < target_norm·grow_ratio;
+                               ///< clamped to [0, 1] [-]
+    double cut_factor{0.50};   ///< step multiplier per cut, clamped to [0.05, 0.95] [-]
+    double grow_factor{1.25};  ///< step multiplier on growth, at least 1 [-]
+    int max_cuts{10};          ///< cuts allowed within one step, at least 0
+    int max_steps{10000};      ///< accepted steps allowed, at least 1
     /// Pseudo-times that steps must land on exactly; adapt_steps sorts them and drops duplicates.
     std::vector<double> breakpoints{};
-    ObservableScales scales{};    ///< scales c₀, r₀, i₀ of the observables
-    ObservableWeights weights{};  ///< weights w_c, w_r, w_i of the observables
+    ObservableScales scales{};   ///< scales c₀, r₀, i₀ of the observables
+    ObservableWeights weights{}; ///< weights w_c, w_r, w_i of the observables
 };
 
 /// One attempted step that the solver completed, accepted or redone; drivers write it as a row.
 ///
 /// The normalized increments are signed: √w Δq / q₀ for each observable.
 struct AdaptiveRecord {
-    int step{0};                                 ///< one-based index of the step being attempted
-    double time_start{0.0};                      ///< pseudo-time at the start of the step [-]
-    double time_target{0.0};                     ///< pseudo-time requested from the solver [-]
-    double time_reached{0.0};                    ///< pseudo-time the solver reached [-]
-    double dt{0.0};                              ///< time_target − time_start [-]
-    double norm{0.0};                            ///< observable increment norm ‖Δq‖ [-]
+    int step{0};              ///< one-based index of the step being attempted
+    double time_start{0.0};   ///< pseudo-time at the start of the step [-]
+    double time_target{0.0};  ///< pseudo-time requested from the solver [-]
+    double time_reached{0.0}; ///< pseudo-time the solver reached [-]
+    double dt{0.0};           ///< time_target − time_start [-]
+    double norm{0.0};         ///< observable increment norm ‖Δq‖ [-]
     /// Scaled increments √w_c Δcontrol / c₀, √w_r Δreaction / r₀ and √w_i Δinternal / i₀ [-].
     Observables scaled{};
-    int num_cuts{0};                             ///< cuts within this step before this attempt
-    bool accepted{false};                        ///< true when the step was kept
+    int num_cuts{0};      ///< cuts within this step before this attempt
+    bool accepted{false}; ///< true when the step was kept
     /// True when ‖Δq‖ exceeded target_norm·reject_ratio and the step was redone shorter.
     bool norm_rejected{false};
 };
 
 /// Result of adapt_steps: status, counters, pseudo-time reached and the attempt records.
 struct AdaptiveResult {
-    AdaptiveStatus status{
-        AdaptiveStatus::invalid};  ///< outcome of the run
-    int num_accepted{0};           ///< accepted steps
-    int num_failed{0};             ///< solver attempts that did not reach their target
-    int num_rejected{0};           ///< completed attempts redone because ‖Δq‖ was too large
-    int num_cuts{0};               ///< cuts of the step, num_failed + num_rejected
-    double time{0.0};              ///< pseudo-time of the solver at the end [-]
-    double max_norm{0.0};          ///< largest ‖Δq‖ of an accepted step [-]
-    double mean_norm{0.0};         ///< mean ‖Δq‖ over the accepted steps [-]
+    AdaptiveStatus status{AdaptiveStatus::invalid}; ///< outcome of the run
+    int num_accepted{0};                            ///< accepted steps
+    int num_failed{0};     ///< solver attempts that did not reach their target
+    int num_rejected{0};   ///< completed attempts redone because ‖Δq‖ was too large
+    int num_cuts{0};       ///< cuts of the step, num_failed + num_rejected
+    double time{0.0};      ///< pseudo-time of the solver at the end [-]
+    double max_norm{0.0};  ///< largest ‖Δq‖ of an accepted step [-]
+    double mean_norm{0.0}; ///< mean ‖Δq‖ over the accepted steps [-]
     /// One record per completed attempt, accepted or redone; failed solver attempts leave none.
     std::vector<AdaptiveRecord> records{};
 
     /// True when status is AdaptiveStatus::completed.
-    [[nodiscard]] bool is_complete() const noexcept
-    {
-        return status == AdaptiveStatus::completed;
-    }
+    [[nodiscard]] bool is_complete() const noexcept { return status == AdaptiveStatus::completed; }
 };
 
 namespace detail {
@@ -166,9 +164,7 @@ struct Normalization {
 /// \param delta          increment of the observable, in its units
 /// \param normalization  scale q₀ and weight w of the observable
 /// \return √w · delta / q₀ [-]
-[[nodiscard]] inline double scaled_delta(
-    double delta,
-    Normalization normalization) noexcept
+[[nodiscard]] inline double scaled_delta(double delta, Normalization normalization) noexcept
 {
     if (!(std::isfinite(normalization.weight) && normalization.weight > 0.0)) {
         return 0.0;
@@ -178,29 +174,22 @@ struct Normalization {
 
 /// Record with the normalized increments and ‖Δq‖ between two samples; the other fields are 0.
 [[nodiscard]] inline AdaptiveRecord
-make_record(
-    const Observables& before,
-    const Observables& after,
-    const AdaptiveOptions& settings)
+make_record(const Observables& before, const Observables& after, const AdaptiveOptions& settings)
 {
     AdaptiveRecord record{};
     record.scaled.control =
-        scaled_delta(
-            after.control - before.control,
-            {.scale = settings.scales.control, .weight = settings.weights.control});
+        scaled_delta(after.control - before.control,
+                     {.scale = settings.scales.control, .weight = settings.weights.control});
     record.scaled.reaction =
-        scaled_delta(
-            after.reaction - before.reaction,
-            {.scale = settings.scales.reaction, .weight = settings.weights.reaction});
+        scaled_delta(after.reaction - before.reaction,
+                     {.scale = settings.scales.reaction, .weight = settings.weights.reaction});
     record.scaled.internal =
-        scaled_delta(
-            after.internal - before.internal,
-            {.scale = settings.scales.internal, .weight = settings.weights.internal});
+        scaled_delta(after.internal - before.internal,
+                     {.scale = settings.scales.internal, .weight = settings.weights.internal});
 
-    record.norm = std::sqrt(
-        record.scaled.control * record.scaled.control +
-        record.scaled.reaction * record.scaled.reaction +
-        record.scaled.internal * record.scaled.internal);
+    record.norm = std::sqrt(record.scaled.control * record.scaled.control +
+                            record.scaled.reaction * record.scaled.reaction +
+                            record.scaled.internal * record.scaled.internal);
     return record;
 }
 
@@ -254,13 +243,11 @@ void try_set_step(Solver& solver, double increment)
 ///         check
 /// \pre time_end, target_norm and min_dt are finite and positive, and max_dt ≥ min_dt (checked)
 template <typename Solver, typename Sampler, typename Callback>
-requires Checkpointable<Solver>
-[[nodiscard]] AdaptiveResult
-adapt_steps(
-    Solver& solver,
-    Sampler&& sampler,
-    AdaptiveOptions settings,
-    Callback&& on_accepted_step)
+    requires Checkpointable<Solver>
+[[nodiscard]] AdaptiveResult adapt_steps(Solver& solver,
+                                         Sampler&& sampler,
+                                         AdaptiveOptions settings,
+                                         Callback&& on_accepted_step)
 {
     AdaptiveResult result{};
 
@@ -271,49 +258,32 @@ adapt_steps(
     };
 
     if (!(std::isfinite(settings.time_end) && settings.time_end > 0.0) ||
-        !(std::isfinite(settings.target_norm) &&
-          settings.target_norm > 0.0) ||
-        !(std::isfinite(settings.min_dt) &&
-          settings.min_dt > 0.0) ||
-        !(std::isfinite(settings.max_dt) &&
-          settings.max_dt >= settings.min_dt))
-    {
+        !(std::isfinite(settings.target_norm) && settings.target_norm > 0.0) ||
+        !(std::isfinite(settings.min_dt) && settings.min_dt > 0.0) ||
+        !(std::isfinite(settings.max_dt) && settings.max_dt >= settings.min_dt)) {
         return invalid();
     }
 
-    settings.dt = std::clamp(
-        settings.dt,
-        settings.min_dt,
-        settings.max_dt);
+    settings.dt = std::clamp(settings.dt, settings.min_dt, settings.max_dt);
     settings.cut_factor = std::clamp(settings.cut_factor, 0.05, 0.95);
     settings.grow_factor = std::max(settings.grow_factor, 1.0);
-    settings.reject_ratio =
-        std::max(settings.reject_ratio, 1.0);
-    settings.grow_ratio =
-        std::clamp(settings.grow_ratio, 0.0, 1.0);
-    settings.max_cuts =
-        std::max(settings.max_cuts, 0);
+    settings.reject_ratio = std::max(settings.reject_ratio, 1.0);
+    settings.grow_ratio = std::clamp(settings.grow_ratio, 0.0, 1.0);
+    settings.max_cuts = std::max(settings.max_cuts, 0);
     settings.max_steps = std::max(settings.max_steps, 1);
     // Absolute tolerance on pseudo-time comparisons, near the round-off of values of order 1.
     constexpr double p_tol = 1.0e-14;
     std::ranges::sort(settings.breakpoints);
-    settings.breakpoints.erase(
-        std::ranges::unique(settings.breakpoints).begin(),
-        settings.breakpoints.end());
+    settings.breakpoints.erase(std::ranges::unique(settings.breakpoints).begin(),
+                               settings.breakpoints.end());
 
     // First breakpoint strictly after p_start and before p_trial, or p_trial itself.
     auto clamp_to_next_guard_point = [&](double p_start, double p_trial) {
-        const auto next_guard = std::ranges::upper_bound(
-            settings.breakpoints,
-            p_start + p_tol);
-        if (next_guard != settings.breakpoints.end() &&
-            *next_guard < p_trial - p_tol)
-        {
+        const auto next_guard = std::ranges::upper_bound(settings.breakpoints, p_start + p_tol);
+        if (next_guard != settings.breakpoints.end() && *next_guard < p_trial - p_tol) {
             return *next_guard;
         }
-        if (next_guard != settings.breakpoints.end() &&
-            std::abs(*next_guard - p_trial) <= p_tol)
-        {
+        if (next_guard != settings.breakpoints.end() && std::abs(*next_guard - p_trial) <= p_tol) {
             return *next_guard;
         }
         return p_trial;
@@ -325,38 +295,24 @@ adapt_steps(
     int step = 0;
     double arc_sum = 0.0;
 
-    while (solver.time() < settings.time_end - p_tol &&
-           step < settings.max_steps)
-    {
+    while (solver.time() < settings.time_end - p_tol && step < settings.max_steps) {
         const double p_start = solver.time();
         const auto checkpoint = solver.checkpoint();
         int cutbacks = 0;
         bool accepted = false;
 
         while (!accepted) {
-            const double trial_increment = std::min(
-                increment,
-                settings.time_end - p_start);
+            const double trial_increment = std::min(increment, settings.time_end - p_start);
             const double p_target = clamp_to_next_guard_point(
-                p_start,
-                std::min(
-                    p_start + trial_increment,
-                    settings.time_end));
+                p_start, std::min(p_start + trial_increment, settings.time_end));
             const double actual_increment = p_target - p_start;
 
-            detail::try_set_step(
-                solver,
-                std::max(actual_increment, settings.min_dt));
+            detail::try_set_step(solver, std::max(actual_increment, settings.min_dt));
 
             const auto verdict = solver.step_until(p_target);
-            if (verdict == StepVerdict::proceed &&
-                solver.time() >= p_target - p_tol)
-            {
+            if (verdict == StepVerdict::proceed && solver.time() >= p_target - p_tol) {
                 auto current = observe();
-                auto record = detail::make_record(
-                    previous,
-                    current,
-                    settings);
+                auto record = detail::make_record(previous, current, settings);
                 record.step = step + 1;
                 record.time_start = p_start;
                 record.time_target = p_target;
@@ -366,9 +322,7 @@ adapt_steps(
 
                 // Redo a step whose observables moved too far, unless it is already at min_dt.
                 const bool arc_too_large =
-                    record.norm >
-                        settings.target_norm *
-                            settings.reject_ratio &&
+                    record.norm > settings.target_norm * settings.reject_ratio &&
                     actual_increment > settings.min_dt * (1.0 + p_tol);
 
                 if (arc_too_large) {
@@ -381,16 +335,12 @@ adapt_steps(
                     if (cutbacks > settings.max_cuts) {
                         result.status = AdaptiveStatus::stopped;
                         result.time = solver.time();
-                        result.mean_norm =
-                            result.num_accepted > 0
-                                ? arc_sum /
-                                      static_cast<double>(result.num_accepted)
-                                : 0.0;
+                        result.mean_norm = result.num_accepted > 0
+                                               ? arc_sum / static_cast<double>(result.num_accepted)
+                                               : 0.0;
                         return result;
                     }
-                    increment = std::max(
-                        actual_increment * settings.cut_factor,
-                        settings.min_dt);
+                    increment = std::max(actual_increment * settings.cut_factor, settings.min_dt);
                     continue;
                 }
 
@@ -399,23 +349,17 @@ adapt_steps(
                 on_accepted_step(record);
                 ++result.num_accepted;
                 ++step;
-                result.max_norm =
-                    std::max(result.max_norm, record.norm);
+                result.max_norm = std::max(result.max_norm, record.norm);
                 arc_sum += record.norm;
                 previous = current;
 
-                if (record.norm <
-                    settings.target_norm *
-                        settings.grow_ratio)
-                {
-                    increment = std::min(
-                        std::max(actual_increment, settings.min_dt) *
-                            settings.grow_factor,
-                        settings.max_dt);
+                if (record.norm < settings.target_norm * settings.grow_ratio) {
+                    increment =
+                        std::min(std::max(actual_increment, settings.min_dt) * settings.grow_factor,
+                                 settings.max_dt);
                 } else {
-                    increment = std::min(
-                        std::max(actual_increment, settings.min_dt),
-                        settings.max_dt);
+                    increment =
+                        std::min(std::max(actual_increment, settings.min_dt), settings.max_dt);
                 }
                 accepted = true;
                 continue;
@@ -426,33 +370,24 @@ adapt_steps(
             ++result.num_failed;
             ++result.num_cuts;
             ++cutbacks;
-            if (cutbacks > settings.max_cuts ||
-                increment <= settings.min_dt * (1.0 + p_tol))
-            {
+            if (cutbacks > settings.max_cuts || increment <= settings.min_dt * (1.0 + p_tol)) {
                 result.status = AdaptiveStatus::stopped;
                 result.time = solver.time();
-                result.mean_norm =
-                    result.num_accepted > 0
-                        ? arc_sum / static_cast<double>(result.num_accepted)
-                        : 0.0;
+                result.mean_norm = result.num_accepted > 0
+                                       ? arc_sum / static_cast<double>(result.num_accepted)
+                                       : 0.0;
                 return result;
             }
 
-            increment = std::max(
-                increment * settings.cut_factor,
-                settings.min_dt);
+            increment = std::max(increment * settings.cut_factor, settings.min_dt);
         }
     }
 
     result.time = solver.time();
     result.mean_norm =
-        result.num_accepted > 0
-            ? arc_sum / static_cast<double>(result.num_accepted)
-            : 0.0;
-    result.status =
-        result.time >= settings.time_end - p_tol
-            ? AdaptiveStatus::completed
-            : AdaptiveStatus::stopped;
+        result.num_accepted > 0 ? arc_sum / static_cast<double>(result.num_accepted) : 0.0;
+    result.status = result.time >= settings.time_end - p_tol ? AdaptiveStatus::completed
+                                                             : AdaptiveStatus::stopped;
     return result;
 }
 
@@ -465,19 +400,12 @@ adapt_steps(
 /// \param settings  pseudo-time range, increment bounds and thresholds
 /// \return the result of the four-argument overload
 template <typename Solver, typename Sampler>
-requires Checkpointable<Solver>
+    requires Checkpointable<Solver>
 [[nodiscard]] AdaptiveResult
-adapt_steps(
-    Solver& solver,
-    Sampler&& sampler,
-    AdaptiveOptions settings)
+adapt_steps(Solver& solver, Sampler&& sampler, AdaptiveOptions settings)
 {
     auto noop = [](const AdaptiveRecord&) {};
-    return adapt_steps(
-        solver,
-        std::forward<Sampler>(sampler),
-        settings,
-        noop);
+    return adapt_steps(solver, std::forward<Sampler>(sampler), settings, noop);
 }
 
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness, forces and mass.
 
 #include <algorithm>
@@ -13,25 +16,26 @@
 
 #include "tests/support/library.hh"
 
-
 namespace {
 
 // ── Material constants ──────────────────────────────────────────────────
 
-static constexpr double E    = 200000.0;  // MPa
-static constexpr double nu   = 0.3;
-static constexpr double t    = 0.1;       // shell thickness [m]
+static constexpr double E = 200000.0; // MPa
+static constexpr double nu = 0.3;
+static constexpr double t = 0.1; // shell thickness [m]
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
 template <typename ShellType>
-bool is_symmetric(const ShellType& elem, double tol = 1e-8) {
+bool is_symmetric(const ShellType& elem, double tol = 1e-8)
+{
     auto K = const_cast<ShellType&>(elem).K();
     return K.isApprox(K.transpose(), tol);
 }
 
 template <typename ShellType>
-int count_zero_eigenvalues(ShellType& elem, double tol = 1e-6) {
+int count_zero_eigenvalues(ShellType& elem, double tol = 1e-6)
+{
     auto K = elem.K();
     Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> solver(K);
     int count = 0;
@@ -59,14 +63,17 @@ struct MITC4Fixture {
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC4Fixture()
-        : element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
-        , geom{element, integrator}
+        : element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}, geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
     auto make_mitc4() { return fall_n::elem::MITC4<>{&geom, material}; }
-    auto make_corot_mitc4() { return fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_corot_mitc4()
+    {
+        return fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{
+            &geom, material};
+    }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -77,31 +84,35 @@ struct MITC9Fixture {
     // 9 nodes for a 1×1 unit square on the z=0 plane
     // LagrangianCell<3,3> ordering: tensor product {-1,0,+1}×{-1,0,+1}
     // Mapped to physical: [0,1]×[0,1]
-    fall_n::Node<3> n0{0,  0.0, 0.0, 0.0};  // (-1,-1) → (0,0)
-    fall_n::Node<3> n1{1,  0.5, 0.0, 0.0};  // ( 0,-1) → (0.5,0)
-    fall_n::Node<3> n2{2,  1.0, 0.0, 0.0};  // (+1,-1) → (1,0)
-    fall_n::Node<3> n3{3,  0.0, 0.5, 0.0};  // (-1, 0) → (0,0.5)
-    fall_n::Node<3> n4{4,  0.5, 0.5, 0.0};  // ( 0, 0) → (0.5,0.5) center
-    fall_n::Node<3> n5{5,  1.0, 0.5, 0.0};  // (+1, 0) → (1,0.5)
-    fall_n::Node<3> n6{6,  0.0, 1.0, 0.0};  // (-1,+1) → (0,1)
-    fall_n::Node<3> n7{7,  0.5, 1.0, 0.0};  // ( 0,+1) → (0.5,1)
-    fall_n::Node<3> n8{8,  1.0, 1.0, 0.0};  // (+1,+1) → (1,1)
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0}; // (-1,-1) → (0,0)
+    fall_n::Node<3> n1{1, 0.5, 0.0, 0.0}; // ( 0,-1) → (0.5,0)
+    fall_n::Node<3> n2{2, 1.0, 0.0, 0.0}; // (+1,-1) → (1,0)
+    fall_n::Node<3> n3{3, 0.0, 0.5, 0.0}; // (-1, 0) → (0,0.5)
+    fall_n::Node<3> n4{4, 0.5, 0.5, 0.0}; // ( 0, 0) → (0.5,0.5) center
+    fall_n::Node<3> n5{5, 1.0, 0.5, 0.0}; // (+1, 0) → (1,0.5)
+    fall_n::Node<3> n6{6, 0.0, 1.0, 0.0}; // (-1,+1) → (0,1)
+    fall_n::Node<3> n7{7, 0.5, 1.0, 0.0}; // ( 0,+1) → (0.5,1)
+    fall_n::Node<3> n8{8, 1.0, 1.0, 0.0}; // (+1,+1) → (1,1)
 
     fall_n::mesh::Lagrange<3, 3, 3> element;
-    fall_n::gauss::Legendre<3, 3> integrator;  // 3×3 = 9 Gauss points
+    fall_n::gauss::Legendre<3, 3> integrator; // 3×3 = 9 Gauss points
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC9Fixture()
-        : element{std::array<fall_n::Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}}
-        , geom{element, integrator}
+        : element{std::array<fall_n::Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
     auto make_element() { return fall_n::elem::MITC9<>{&geom, material}; }
-    auto make_corot() { return fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_corot()
+    {
+        return fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{
+            &geom, material};
+    }
 };
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -112,49 +123,51 @@ struct MITC16Fixture {
     // 16 nodes for a 1×1 unit square on the z=0 plane
     // LagrangianCell<4,4> ordering: tensor product on {-1,-1/3,+1/3,+1}²
     // Mapped: xi ∈ {-1,-1/3,1/3,1} → x ∈ {0, 1/3, 2/3, 1}
-    std::array<fall_n::Node<3>, 16> nodes{
-        fall_n::Node<3>{0,  0.0,     0.0,     0.0},
-        fall_n::Node<3>{1,  1.0/3.0, 0.0,     0.0},
-        fall_n::Node<3>{2,  2.0/3.0, 0.0,     0.0},
-        fall_n::Node<3>{3,  1.0,     0.0,     0.0},
-        fall_n::Node<3>{4,  0.0,     1.0/3.0, 0.0},
-        fall_n::Node<3>{5,  1.0/3.0, 1.0/3.0, 0.0},
-        fall_n::Node<3>{6,  2.0/3.0, 1.0/3.0, 0.0},
-        fall_n::Node<3>{7,  1.0,     1.0/3.0, 0.0},
-        fall_n::Node<3>{8,  0.0,     2.0/3.0, 0.0},
-        fall_n::Node<3>{9,  1.0/3.0, 2.0/3.0, 0.0},
-        fall_n::Node<3>{10, 2.0/3.0, 2.0/3.0, 0.0},
-        fall_n::Node<3>{11, 1.0,     2.0/3.0, 0.0},
-        fall_n::Node<3>{12, 0.0,     1.0,     0.0},
-        fall_n::Node<3>{13, 1.0/3.0, 1.0,     0.0},
-        fall_n::Node<3>{14, 2.0/3.0, 1.0,     0.0},
-        fall_n::Node<3>{15, 1.0,     1.0,     0.0}
-    };
+    std::array<fall_n::Node<3>, 16> nodes{fall_n::Node<3>{0, 0.0, 0.0, 0.0},
+                                          fall_n::Node<3>{1, 1.0 / 3.0, 0.0, 0.0},
+                                          fall_n::Node<3>{2, 2.0 / 3.0, 0.0, 0.0},
+                                          fall_n::Node<3>{3, 1.0, 0.0, 0.0},
+                                          fall_n::Node<3>{4, 0.0, 1.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{5, 1.0 / 3.0, 1.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{6, 2.0 / 3.0, 1.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{7, 1.0, 1.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{8, 0.0, 2.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{9, 1.0 / 3.0, 2.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{10, 2.0 / 3.0, 2.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{11, 1.0, 2.0 / 3.0, 0.0},
+                                          fall_n::Node<3>{12, 0.0, 1.0, 0.0},
+                                          fall_n::Node<3>{13, 1.0 / 3.0, 1.0, 0.0},
+                                          fall_n::Node<3>{14, 2.0 / 3.0, 1.0, 0.0},
+                                          fall_n::Node<3>{15, 1.0, 1.0, 0.0}};
 
     fall_n::mesh::Lagrange<3, 4, 4> element;
-    fall_n::gauss::Legendre<4, 4> integrator;  // 4×4 = 16 Gauss points
+    fall_n::gauss::Legendre<4, 4> integrator; // 4×4 = 16 Gauss points
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     MITC16Fixture()
-        : element{std::array<fall_n::Node<3>*, 16>{
-                  &nodes[0],  &nodes[1],  &nodes[2],  &nodes[3],
-                  &nodes[4],  &nodes[5],  &nodes[6],  &nodes[7],
-                  &nodes[8],  &nodes[9],  &nodes[10], &nodes[11],
-                  &nodes[12], &nodes[13], &nodes[14], &nodes[15]}}
-        , geom{element, integrator}
+        : element{std::array<fall_n::Node<3>*, 16>{&nodes[0], &nodes[1], &nodes[2], &nodes[3],
+                                                   &nodes[4], &nodes[5], &nodes[6], &nodes[7],
+                                                   &nodes[8], &nodes[9], &nodes[10], &nodes[11],
+                                                   &nodes[12], &nodes[13], &nodes[14], &nodes[15]}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
     auto make_element() { return fall_n::elem::MITC16<>{&geom, material}; }
-    auto make_corot() { return fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{&geom, material}; }
+    auto make_corot()
+    {
+        return fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>{
+            &geom, material};
+    }
 };
 
 // A free shell has 6 zero eigenvalues (rigid body modes) and no negative ones.
 template <typename ShellType>
-void check_free_stiffness(ShellType& elem, int n_dofs) {
+void check_free_stiffness(ShellType& elem, int n_dofs)
+{
     CHECK(is_symmetric(elem));
 
     auto K = elem.K();
@@ -173,22 +186,22 @@ void check_free_stiffness(ShellType& elem, int n_dofs) {
 
 } // anonymous namespace
 
-
-TEST_CASE("MITC9 shell stiffness properties") {
+TEST_CASE("MITC9 shell stiffness properties")
+{
     MITC9Fixture fix;
     auto elem = fix.make_element();
-    check_free_stiffness(elem, 54);  // 9 nodes × 6 DOFs
+    check_free_stiffness(elem, 54); // 9 nodes × 6 DOFs
 }
 
-
-TEST_CASE("MITC16 shell stiffness properties") {
+TEST_CASE("MITC16 shell stiffness properties")
+{
     MITC16Fixture fix;
     auto elem = fix.make_element();
-    check_free_stiffness(elem, 96);  // 16 nodes × 6 DOFs
+    check_free_stiffness(elem, 96); // 16 nodes × 6 DOFs
 }
 
-
-TEST_CASE("corotational MITC4 gives zero force at zero displacement") {
+TEST_CASE("corotational MITC4 gives zero force at zero displacement")
+{
     MITC4Fixture fix;
     auto elem = fix.make_corot_mitc4();
 
@@ -204,8 +217,8 @@ TEST_CASE("corotational MITC4 gives zero force at zero displacement") {
     CHECK(K.isApprox(K.transpose(), 1e-8));
 }
 
-
-TEST_CASE("corotational MITC9 tangent stiffness at zero displacement") {
+TEST_CASE("corotational MITC9 tangent stiffness at zero displacement")
+{
     MITC9Fixture fix;
     auto elem = fix.make_corot();
 
@@ -224,8 +237,8 @@ TEST_CASE("corotational MITC9 tangent stiffness at zero displacement") {
     CHECK(diff < 1e-8);
 }
 
-
-TEST_CASE("MITC9 stiffness trace exceeds MITC4") {
+TEST_CASE("MITC9 stiffness trace exceeds MITC4")
+{
     // On the same unit square the MITC9 element has more DOFs, so a larger
     // stiffness trace.
     MITC4Fixture fix4;
@@ -247,14 +260,14 @@ TEST_CASE("MITC9 stiffness trace exceeds MITC4") {
     CHECK(trace9 > trace4);
 }
 
-
-TEST_CASE("MITC9 internal force equals K u for a linear material") {
+TEST_CASE("MITC9 internal force equals K u for a linear material")
+{
     MITC9Fixture fix;
     auto elem = fix.make_element();
 
     // Small bending: node 4 (center) displaced in z
     Eigen::VectorXd u = Eigen::VectorXd::Zero(54);
-    u[4 * 6 + 2] = 1e-4;  // w at center node = 0.1mm
+    u[4 * 6 + 2] = 1e-4; // w at center node = 0.1mm
 
     auto K = elem.K();
     Eigen::VectorXd f_K = K * u;
@@ -267,14 +280,14 @@ TEST_CASE("MITC9 internal force equals K u for a linear material") {
     CHECK(rel < 1e-8);
 }
 
-
-TEST_CASE("MITC16 internal force equals K u for a linear material") {
+TEST_CASE("MITC16 internal force equals K u for a linear material")
+{
     MITC16Fixture fix;
     auto elem = fix.make_element();
 
     // Small displacement on an interior node
     Eigen::VectorXd u = Eigen::VectorXd::Zero(96);
-    u[5 * 6 + 2] = 1e-4;  // w at node 5 = 0.1mm
+    u[5 * 6 + 2] = 1e-4; // w at node 5 = 0.1mm
 
     auto K = elem.K();
     Eigen::VectorXd f_K = K * u;
@@ -287,13 +300,13 @@ TEST_CASE("MITC16 internal force equals K u for a linear material") {
     CHECK(rel < 1e-8);
 }
 
-
-TEST_CASE("MITC9 strains and mid-surface translation are finite") {
+TEST_CASE("MITC9 strains and mid-surface translation are finite")
+{
     MITC9Fixture fix;
     auto elem = fix.make_element();
 
     Eigen::Vector<double, 54> u_loc = Eigen::Vector<double, 54>::Zero();
-    u_loc[4 * 6 + 2] = 0.001;  // small bending of center node
+    u_loc[4 * 6 + 2] = 0.001; // small bending of center node
 
     // No NaN/Inf at any Gauss point
     for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
@@ -309,13 +322,13 @@ TEST_CASE("MITC9 strains and mid-surface translation are finite") {
     CHECK(std::isfinite(u_mid[2]));
 }
 
-
-TEST_CASE("MITC16 strains are finite") {
+TEST_CASE("MITC16 strains are finite")
+{
     MITC16Fixture fix;
     auto elem = fix.make_element();
 
     Eigen::Vector<double, 96> u_loc = Eigen::Vector<double, 96>::Zero();
-    u_loc[5 * 6 + 2] = 0.001;  // small bending
+    u_loc[5 * 6 + 2] = 0.001; // small bending
 
     for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
         auto strain = elem.point_strain(gp, u_loc);
@@ -326,8 +339,8 @@ TEST_CASE("MITC16 strains are finite") {
     }
 }
 
-
-TEST_CASE("MITC9 consistent mass matrix") {
+TEST_CASE("MITC9 consistent mass matrix")
+{
     MITC9Fixture fix;
     auto elem = fix.make_element();
     elem.set_density(2.4e-3);
@@ -340,7 +353,7 @@ TEST_CASE("MITC9 consistent mass matrix") {
     // Total mass = ρ · t · A = 2.4e-3 · 0.1 · 1.0 = 2.4e-4
     // For consistent mass: Σ_{a,b} M(a*6+k, b*6+k) = ρ·t·A for each k=0,1,2
     //   because ∫ ρ·t·(ΣN_a)(ΣN_b) dA = ρ·t·A (partition of unity)
-    const double expected_mass = 2.4e-3 * t * 1.0;  // ρ·t·A
+    const double expected_mass = 2.4e-3 * t * 1.0; // ρ·t·A
 
     for (int k = 0; k < 3; ++k) {
         double sum = 0.0;
@@ -353,8 +366,8 @@ TEST_CASE("MITC9 consistent mass matrix") {
     }
 }
 
-
-TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
+TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation")
+{
     MITC4Fixture fix;
     auto elem = fix.make_corot_mitc4();
 
@@ -366,10 +379,8 @@ TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
     // Node positions: (0,0), (1,0), (0,1), (1,1)
     Eigen::VectorXd u_rigid = Eigen::VectorXd::Zero(24);
 
-    std::array<Eigen::Vector3d, 4> X = {{
-        {0.0, 0.0, 0.0}, {1.0, 0.0, 0.0},
-        {0.0, 1.0, 0.0}, {1.0, 1.0, 0.0}
-    }};
+    std::array<Eigen::Vector3d, 4> X = {
+        {{0.0, 0.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 1.0, 0.0}}};
 
     for (int i = 0; i < 4; ++i) {
         // u = R·X - X for rigid rotation
@@ -378,7 +389,7 @@ TEST_CASE("corotational MITC4 gives near-zero force under a rigid rotation") {
 
         u_rigid[i * 6 + 0] = ux;
         u_rigid[i * 6 + 1] = uy;
-        u_rigid[i * 6 + 5] = theta;  // θz rotation
+        u_rigid[i * 6 + 5] = theta; // θz rotation
     }
 
     auto f = elem.internal_force(u_rigid);
@@ -392,21 +403,22 @@ namespace {
 
 // Corners of a non-parallelogram quadrilateral in its own plane, in tensor
 // order (−1,−1), (+1,−1), (−1,+1), (+1,+1).
-constexpr std::array<std::array<double, 2>, 4> distorted_corners{{
-    {0.0, 0.0}, {1.1, -0.1}, {0.15, 0.9}, {1.2, 1.3}}};
+constexpr std::array<std::array<double, 2>, 4> distorted_corners{
+    {{0.0, 0.0}, {1.1, -0.1}, {0.15, 0.9}, {1.2, 1.3}}};
 
 // Rotation that tilts the element plane out of every coordinate plane.
-Eigen::Matrix3d tilt_rotation() {
-    return Eigen::AngleAxisd(0.7, Eigen::Vector3d(1.0, 2.0, 3.0).normalized())
-        .toRotationMatrix();
+Eigen::Matrix3d tilt_rotation()
+{
+    return Eigen::AngleAxisd(0.7, Eigen::Vector3d(1.0, 2.0, 3.0).normalized()).toRotationMatrix();
 }
 
 // Node k of a P×P tensor-product element (ξ fastest), placed by the bilinear
 // map of the distorted corners and then tilted.  The 9- and 16-node elements
 // are straight-sided with the same non-parallelogram shape.
 template <std::size_t P>
-std::array<double, 3> distorted_tilted_coords(std::size_t k) {
-    const double xi  = -1.0 + 2.0 * static_cast<double>(k % P) / static_cast<double>(P - 1);
+std::array<double, 3> distorted_tilted_coords(std::size_t k)
+{
+    const double xi = -1.0 + 2.0 * static_cast<double>(k % P) / static_cast<double>(P - 1);
     const double eta = -1.0 + 2.0 * static_cast<double>(k / P) / static_cast<double>(P - 1);
     const std::array<double, 4> N = {
         0.25 * (1.0 - xi) * (1.0 - eta), 0.25 * (1.0 + xi) * (1.0 - eta),
@@ -422,17 +434,17 @@ std::array<double, 3> distorted_tilted_coords(std::size_t k) {
 }
 
 template <std::size_t P, std::size_t... K>
-std::array<fall_n::Node<3>, P * P> make_distorted_nodes(std::index_sequence<K...>) {
+std::array<fall_n::Node<3>, P * P> make_distorted_nodes(std::index_sequence<K...>)
+{
     return {{fall_n::Node<3>{K, distorted_tilted_coords<P>(K)}...}};
 }
 
 template <std::size_t P, typename ShellType>
 struct DistortedFixture {
     static constexpr std::size_t order = P;
-    static constexpr std::size_t n     = P * P;
+    static constexpr std::size_t n = P * P;
 
-    std::array<fall_n::Node<3>, n> nodes =
-        make_distorted_nodes<P>(std::make_index_sequence<n>{});
+    std::array<fall_n::Node<3>, n> nodes = make_distorted_nodes<P>(std::make_index_sequence<n>{});
 
     fall_n::mesh::Lagrange<3, P, P> element;
     fall_n::gauss::Legendre<P, P> integrator;
@@ -440,16 +452,16 @@ struct DistortedFixture {
     fall_n::mat::MindlinShellMaterial relation{{.E = E, .nu = nu, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
-    DistortedFixture()
-        : element{node_pointers()}
-        , geom{element, integrator}
+    DistortedFixture() : element{node_pointers()}, geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
-    std::array<fall_n::Node<3>*, n> node_pointers() {
+    std::array<fall_n::Node<3>*, n> node_pointers()
+    {
         std::array<fall_n::Node<3>*, n> ptrs{};
-        for (std::size_t i = 0; i < n; ++i) ptrs[i] = &nodes[i];
+        for (std::size_t i = 0; i < n; ++i)
+            ptrs[i] = &nodes[i];
         return ptrs;
     }
 
@@ -458,7 +470,8 @@ struct DistortedFixture {
 
 // |K u| / (|K| |u|) for the rigid rotation u_I = ω × X_I, θ_I = ω.
 template <typename Fixture>
-double rigid_rotation_residual(Fixture& fix, const Eigen::Vector3d& omega) {
+double rigid_rotation_residual(Fixture& fix, const Eigen::Vector3d& omega)
+{
     auto elem = fix.make_element();
     const Eigen::MatrixXd K = elem.K();
 
@@ -467,7 +480,7 @@ double rigid_rotation_residual(Fixture& fix, const Eigen::Vector3d& omega) {
         const auto c = distorted_tilted_coords<Fixture::order>(I);
         const Eigen::Vector3d X(c[0], c[1], c[2]);
         const auto off = static_cast<Eigen::Index>(6 * I);
-        u.segment<3>(off)     = omega.cross(X);
+        u.segment<3>(off) = omega.cross(X);
         u.segment<3>(off + 3) = omega;
     }
     return (K * u).norm() / (K.norm() * u.norm());
@@ -476,7 +489,8 @@ double rigid_rotation_residual(Fixture& fix, const Eigen::Vector3d& omega) {
 // A rigid rotation about either in-plane axis of the tilted element must
 // produce no force: the transverse shear and the curvatures vanish exactly.
 template <typename Fixture>
-void check_plane_rotations() {
+void check_plane_rotations()
+{
     Fixture fix;
     const Eigen::Matrix3d Q = tilt_rotation();
     for (int axis = 0; axis < 2; ++axis) {
@@ -489,25 +503,27 @@ void check_plane_rotations() {
 
 } // anonymous namespace
 
-
-TEST_CASE("MITC4 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+TEST_CASE("MITC4 rigid rotations about in-plane axes are force-free on a distorted tilted element")
+{
     check_plane_rotations<DistortedFixture<2, fall_n::elem::MITC4<>>>();
 }
 
-TEST_CASE("MITC9 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+TEST_CASE("MITC9 rigid rotations about in-plane axes are force-free on a distorted tilted element")
+{
     check_plane_rotations<DistortedFixture<3, fall_n::elem::MITC9<>>>();
 }
 
-TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distorted tilted element") {
+TEST_CASE("MITC16 rigid rotations about in-plane axes are force-free on a distorted tilted element")
+{
     check_plane_rotations<DistortedFixture<4, fall_n::elem::MITC16<>>>();
 }
-
 
 namespace {
 
 // Deterministic element state with every component non-zero: translations of
 // order u_amp and rotations of order r_amp.
-Eigen::VectorXd mixed_state(Eigen::Index n, double u_amp, double r_amp) {
+Eigen::VectorXd mixed_state(Eigen::Index n, double u_amp, double r_amp)
+{
     Eigen::VectorXd u(n);
     for (Eigen::Index i = 0; i < n; ++i) {
         const double amp = (i % 6 < 3) ? u_amp : r_amp;
@@ -519,7 +535,8 @@ Eigen::VectorXd mixed_state(Eigen::Index n, double u_amp, double r_amp) {
 // Rotation vectors along the element normal and no translation: a pure
 // drilling state, which the membrane, bending and shear strains do not see.
 template <typename ShellType>
-Eigen::VectorXd drilling_state(const ShellType& elem, Eigen::Index n, double amp) {
+Eigen::VectorXd drilling_state(const ShellType& elem, Eigen::Index n, double amp)
+{
     const Eigen::Vector3d e3 = elem.rotation().row(2).transpose();
     Eigen::VectorXd u = Eigen::VectorXd::Zero(n);
     for (Eigen::Index I = 0; 6 * I < n; ++I)
@@ -530,14 +547,15 @@ Eigen::VectorXd drilling_state(const ShellType& elem, Eigen::Index n, double amp
 // For a linear material the internal force of a small-rotation shell is K u,
 // the drilling penalty included.
 template <typename Fixture>
-void check_linear_force() {
+void check_linear_force()
+{
     Fixture fix;
     auto elem = fix.make_element();
     const Eigen::MatrixXd K = elem.K();
     const Eigen::Index n = K.rows();
 
     auto check = [&](const char* label, const Eigen::VectorXd& u) {
-        const Eigen::VectorXd f_K   = K * u;
+        const Eigen::VectorXd f_K = K * u;
         const Eigen::VectorXd f_int = elem.internal_force(u);
         const double rel = (f_K - f_int).norm() / f_K.norm();
         INFO(label << ": ||K u - f_int|| / ||K u|| = " << rel);
@@ -554,7 +572,8 @@ void check_linear_force() {
 // difference quotient.  The translational columns also carry the rotation of
 // the frame, which the corotational tangent approximates; they are not checked.
 template <typename Fixture>
-void check_rotation_columns() {
+void check_rotation_columns()
+{
     Fixture fix;
     auto elem = fix.make_element();
     const auto n = static_cast<Eigen::Index>(6 * Fixture::n);
@@ -565,12 +584,13 @@ void check_rotation_columns() {
     constexpr double h = 1.0e-6;
     double worst = 0.0;
     for (Eigen::Index j = 0; j < n; ++j) {
-        if (j % 6 < 3) continue;
-        Eigen::VectorXd u_plus  = u0;
+        if (j % 6 < 3)
+            continue;
+        Eigen::VectorXd u_plus = u0;
         Eigen::VectorXd u_minus = u0;
-        u_plus[j]  += h;
+        u_plus[j] += h;
         u_minus[j] -= h;
-        const Eigen::VectorXd f_plus  = elem.internal_force(u_plus);
+        const Eigen::VectorXd f_plus = elem.internal_force(u_plus);
         const Eigen::VectorXd f_minus = elem.internal_force(u_minus);
         const Eigen::VectorXd fd = (f_plus - f_minus) / (2.0 * h);
         worst = std::max(worst, (K_t.col(j) - fd).norm() / K_t.col(j).norm());
@@ -582,7 +602,8 @@ void check_rotation_columns() {
 // A rigid rotation about the element normal deforms nothing: the drilling
 // rotation of every node equals the in-plane rotation of the corotated frame.
 template <typename Fixture>
-void check_normal_rotation() {
+void check_normal_rotation()
+{
     Fixture fix;
     auto elem = fix.make_element();
     const Eigen::Vector3d normal = tilt_rotation().col(2);
@@ -595,7 +616,7 @@ void check_normal_rotation() {
         const auto c = distorted_tilted_coords<Fixture::order>(I);
         const Eigen::Vector3d X(c[0], c[1], c[2]);
         const auto off = static_cast<Eigen::Index>(6 * I);
-        u.segment<3>(off)     = Q * X - X;
+        u.segment<3>(off) = Q * X - X;
         u.segment<3>(off + 3) = alpha * normal;
     }
 
@@ -608,42 +629,56 @@ void check_normal_rotation() {
 
 } // anonymous namespace
 
-
-TEST_CASE("MITC4 internal force equals K u with drilling rotations on a distorted tilted element") {
+TEST_CASE("MITC4 internal force equals K u with drilling rotations on a distorted tilted element")
+{
     check_linear_force<DistortedFixture<2, fall_n::elem::MITC4<>>>();
 }
 
-TEST_CASE("MITC9 internal force equals K u with drilling rotations on a distorted tilted element") {
+TEST_CASE("MITC9 internal force equals K u with drilling rotations on a distorted tilted element")
+{
     check_linear_force<DistortedFixture<3, fall_n::elem::MITC9<>>>();
 }
 
-TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distorted tilted element") {
+TEST_CASE("MITC16 internal force equals K u with drilling rotations on a distorted tilted element")
+{
     check_linear_force<DistortedFixture<4, fall_n::elem::MITC16<>>>();
 }
 
-TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations") {
-    check_rotation_columns<DistortedFixture<2, fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+TEST_CASE("corotational MITC4 tangent matches the internal force along the rotations")
+{
+    check_rotation_columns<DistortedFixture<
+        2, fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
-TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations") {
-    check_rotation_columns<DistortedFixture<3, fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+TEST_CASE("corotational MITC9 tangent matches the internal force along the rotations")
+{
+    check_rotation_columns<DistortedFixture<
+        3, fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
-TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations") {
-    check_rotation_columns<DistortedFixture<4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+TEST_CASE("corotational MITC16 tangent matches the internal force along the rotations")
+{
+    check_rotation_columns<DistortedFixture<
+        4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
-TEST_CASE("corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element") {
-    check_normal_rotation<
-        DistortedFixture<2, fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+TEST_CASE(
+    "corotational MITC4 rigid rotation about the normal is force-free on a distorted tilted element")
+{
+    check_normal_rotation<DistortedFixture<
+        2, fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
-TEST_CASE("corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element") {
-    check_normal_rotation<
-        DistortedFixture<3, fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+TEST_CASE(
+    "corotational MITC9 rigid rotation about the normal is force-free on a distorted tilted element")
+{
+    check_normal_rotation<DistortedFixture<
+        3, fall_n::elem::MITC9<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }
 
-TEST_CASE("corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element") {
-    check_normal_rotation<
-        DistortedFixture<4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+TEST_CASE(
+    "corotational MITC16 rigid rotation about the normal is force-free on a distorted tilted element")
+{
+    check_normal_rotation<DistortedFixture<
+        4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
 }

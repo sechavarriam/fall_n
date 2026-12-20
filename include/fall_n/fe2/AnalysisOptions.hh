@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -317,7 +320,7 @@ struct AnalysisOptions {
     [[nodiscard]] bool operator==(const AnalysisOptions&) const = default;
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
@@ -365,8 +368,7 @@ namespace fall_n::fe2::detail {
         if (options.predictor->max_cuts <= 0) {
             options.predictor.reset();
         } else {
-            options.predictor->cut_factor =
-                std::clamp(options.predictor->cut_factor, 0.0, 1.0);
+            options.predictor->cut_factor = std::clamp(options.predictor->cut_factor, 0.0, 1.0);
         }
     }
 
@@ -418,10 +420,10 @@ namespace fall_n::fe2::detail {
 /// \param report  report of the iteration, with its residual maxima
 [[nodiscard]] inline bool is_converged(const Tolerances& rtol, const CouplingReport& report)
 {
-    return report.worst.force <= rtol.force
-        && report.worst.component <= rtol.component.value_or(rtol.force)
-        && report.worst.tangent <= rtol.tangent
-        && report.worst.column <= rtol.column.value_or(rtol.tangent);
+    return report.worst.force <= rtol.force &&
+           report.worst.component <= rtol.component.value_or(rtol.force) &&
+           report.worst.tangent <= rtol.tangent &&
+           report.worst.column <= rtol.column.value_or(rtol.tangent);
 }
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail

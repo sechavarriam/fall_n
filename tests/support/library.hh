@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,7 +28,6 @@
 #include <string_view>
 #include <fstream>
 #include <filesystem>
-    
 
 #include <fall_n/math/Embeddable.hh>
 #include <fall_n/geom/LagrangeCell.hh>

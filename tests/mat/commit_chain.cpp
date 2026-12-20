@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the constitutive state protocol: trial/committed storage, elastic and plastic
 // commits, type-erased Material<> commits, and commits driven by SNES solves.
 
@@ -14,13 +17,14 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
 // =============================================================================
 //  TrialCommittedState storage semantics
 // =============================================================================
 
-TEST_CASE("trial committed state semantics") {
+TEST_CASE("trial committed state semantics")
+{
     fall_n::mat::TrialStrain<double> state;
 
     // Initial: no trial, committed = 0, current = committed
@@ -56,11 +60,11 @@ TEST_CASE("trial committed state semantics") {
 //  Elastic material: commit is a no-op, tangent is constant
 // =============================================================================
 
-TEST_CASE("elastic material commit with the pass-through integrator") {
-    using Policy  = fall_n::mat::Solid3D;
-    using StateT  = typename Policy::strain_type;
-    using MatrixT = Eigen::Matrix<double, StateT::num_components,
-                                          StateT::num_components>;
+TEST_CASE("elastic material commit with the pass-through integrator")
+{
+    using Policy = fall_n::mat::Solid3D;
+    using StateT = typename Policy::strain_type;
+    using MatrixT = Eigen::Matrix<double, StateT::num_components, StateT::num_components>;
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
@@ -71,7 +75,7 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
 
     // Compute tangent at nonzero strain
     StateT strain1{};
-    strain1[0] = 0.001;  // uniaxial e_xx
+    strain1[0] = 0.001; // uniaxial e_xx
     MatrixT C1 = mat.tangent(strain1);
 
     // Tangent should be identical (path-independent)
@@ -92,7 +96,8 @@ TEST_CASE("elastic material commit with the pass-through integrator") {
 //  Plasticity: commit changes internal state
 // =============================================================================
 
-TEST_CASE("J2 plasticity commit chain") {
+TEST_CASE("J2 plasticity commit chain")
+{
     using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::strain_type;
 
@@ -102,7 +107,7 @@ TEST_CASE("J2 plasticity commit chain") {
 
     // ── Step 1: apply elastic strain (below yield) ──
     StateT strain_elastic{};
-    strain_elastic[0] = 0.0005;  // small uniaxial strain
+    strain_elastic[0] = 0.0005; // small uniaxial strain
 
     auto sigma_e = plasticity.stress(strain_elastic);
     CHECK(sigma_e[0] > 0.0);
@@ -115,7 +120,7 @@ TEST_CASE("J2 plasticity commit chain") {
 
     // ── Step 3: apply large strain (beyond yield) ──
     StateT strain_plastic{};
-    strain_plastic[0] = 0.01;  // large uniaxial strain -> yielding
+    strain_plastic[0] = 0.01; // large uniaxial strain -> yielding
 
     (void)plasticity.stress(strain_plastic);
     plasticity.commit(strain_plastic);
@@ -131,7 +136,8 @@ TEST_CASE("J2 plasticity commit chain") {
 //  Type-erased Material<> with plasticity
 // =============================================================================
 
-TEST_CASE("type-erased material with plasticity commit") {
+TEST_CASE("type-erased material with plasticity commit")
+{
     using Policy = fall_n::mat::Solid3D;
     using StateT = typename Policy::strain_type;
 
@@ -167,7 +173,8 @@ TEST_CASE("type-erased material with plasticity commit") {
 //  Helper: create unit cube domain
 // =============================================================================
 
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -179,8 +186,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
@@ -188,7 +195,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
 //  SNES single-step solve: commit only on convergence
 // =============================================================================
 
-TEST_CASE("SNES single-step solve with commit") {
+TEST_CASE("SNES single-step solve with commit")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -230,7 +238,8 @@ TEST_CASE("SNES single-step solve with commit") {
 //  Incremental solve: commit chain across multiple steps
 // =============================================================================
 
-TEST_CASE("incremental solve commit chain over three steps") {
+TEST_CASE("incremental solve commit chain over three steps")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;

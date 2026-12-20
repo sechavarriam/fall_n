@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive control of the continuum family: elem::Continuum compiles with the four continuum
 // formulations. The corotational one is named through its implementation
 // kin::detail::Corotational, and this target compiles with -Werror=deprecated-declarations, so
@@ -13,7 +16,7 @@ namespace {
 template <typename Formulation>
 using Solid = fall_n::elem::Continuum<fall_n::mat::Solid3D, Formulation>;
 
-}  // namespace
+} // namespace
 
 static_assert(fall_n::FiniteElement<Solid<fall_n::kin::SmallStrain>>);
 static_assert(fall_n::FiniteElement<Solid<fall_n::kin::TotalLagrangian>>);

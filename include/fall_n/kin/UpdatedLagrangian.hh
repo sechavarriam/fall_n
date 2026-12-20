@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -36,9 +39,9 @@ namespace fall_n::kin {
 /// e = ½(I − b⁻¹), and the material returns σ and 𝕔.
 struct UpdatedLagrangian {
     /// False: B_x and e depend on u_e.
-    static constexpr bool is_linear    = false;
+    static constexpr bool is_linear = false;
     /// True: the element adds the spatial K_σ built from σ and ∂N/∂x.
-    static constexpr bool has_geometric_stiffness  = true;
+    static constexpr bool has_geometric_stiffness = true;
     /// True: the integrand is per unit current volume, so the element multiplies it by det F.
     static constexpr bool is_spatial = true;
 
@@ -51,9 +54,8 @@ struct UpdatedLagrangian {
     /// \pre           det F ≠ 0 (not checked)
     template <std::size_t dim>
     static Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
-    spatial_gradients(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
-        const fall_n::math::Tensor2<dim>& F)
+    spatial_gradients(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
+                      const fall_n::math::Tensor2<dim>& F)
     {
         // grad_x = grad_X · F⁻¹.  Evaluate F⁻¹ into a concrete matrix first:
         // F.matrix() is a temporary, so an `auto` inverse expression would
@@ -71,9 +73,9 @@ struct UpdatedLagrangian {
     /// \param ndof    displacement DOFs per node, equal to dim (not checked)
     /// \return        N × ndof·num_nodes matrix B_x [1/L]
     template <std::size_t dim>
-    static auto spatial_b_matrix(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
-        std::size_t ndof)
+    static auto
+    spatial_b_matrix(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_x,
+                     std::size_t ndof)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::b_matrix<dim>(grad_x, ndof);
@@ -97,8 +99,7 @@ struct UpdatedLagrangian {
         std::size_t ndof,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& sigma_mat)
     {
-        return TotalLagrangian::geometric_stiffness<dim>(
-            grad_x, ndof, sigma_mat);
+        return TotalLagrangian::geometric_stiffness<dim>(grad_x, ndof, sigma_mat);
     }
 
     /// Integrand of K_σ in reference form, TotalLagrangian::geometric_stiffness() with ∂N/∂X and S.
@@ -122,8 +123,7 @@ struct UpdatedLagrangian {
         const std::array<double, dim>& Xi,
         const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S_matrix)
     {
-        return TotalLagrangian::geometric_stiffness<dim>(
-            geo, num_nodes, ndof, Xi, S_matrix);
+        return TotalLagrangian::geometric_stiffness<dim>(geo, num_nodes, ndof, Xi, S_matrix);
     }
 
     /// Displacement-independent matrix B₀ on Ω₀, the small-strain matrix of SmallStrain.
@@ -138,11 +138,10 @@ struct UpdatedLagrangian {
     /// \param Xi         natural coordinates ξ of the point [-]
     /// \return           N × ndof·num_nodes matrix B₀ [1/L]
     template <std::size_t dim>
-    static auto b_matrix(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi)
+    static auto b_matrix(fall_n::mesh::Cell<dim>* geo,
+                         std::size_t num_nodes,
+                         std::size_t ndof,
+                         const std::array<double, dim>& Xi)
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
@@ -168,24 +167,23 @@ struct UpdatedLagrangian {
     /// \pre           det F > 0 (not checked)
     template <std::size_t dim, typename Model>
     static std::pair<Eigen::VectorXd, Eigen::MatrixXd>
-    assemble_spatial(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
-        std::size_t ndof,
-        const Eigen::VectorXd& u_e,
-        const Model& model)
+    assemble_spatial(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad_X,
+                     std::size_t ndof,
+                     const Eigen::VectorXd& u_e,
+                     const Model& model)
     {
         // 1. Deformation gradient F and det F.
         auto F = TotalLagrangian::deformation_gradient<dim>(grad_X, u_e);
         const double J = F.determinant();
 
         // 2. Green–Lagrange E, second Piola–Kirchhoff S, material tangent ℂ.
-        auto E    = fall_n::math::green_lagrange(F);
-        auto S    = model.second_piola_kirchhoff(E);
-        auto CC   = model.material_tangent(E);
+        auto E = fall_n::math::green_lagrange(F);
+        auto S = model.second_piola_kirchhoff(E);
+        auto CC = model.material_tangent(E);
 
         // 3. Push-forward: σ = (det F)⁻¹ F S Fᵀ, 𝕔 = (det F)⁻¹ φ_*(ℂ).
         auto sigma = fall_n::math::cauchy_stress(S, F);
-        auto cc    = fall_n::math::spatial_tangent(CC, F);
+        auto cc = fall_n::math::spatial_tangent(CC, F);
 
         // 4. Spatial gradients ∂N/∂x = (∂N/∂X) F⁻¹.
         auto grad_x = spatial_gradients<dim>(grad_X, F);
@@ -207,8 +205,7 @@ struct UpdatedLagrangian {
 
         // 9. Geometric stiffness integrand det F K_σ(σ) with ∂N/∂x.
         auto sigma_mat = TotalLagrangian::stress_voigt_to_matrix<dim>(sigma_voigt);
-        Eigen::MatrixXd k_sigma = J *
-            geometric_stiffness<dim>(grad_x, ndof, sigma_mat);
+        Eigen::MatrixXd k_sigma = J * geometric_stiffness<dim>(grad_x, ndof, sigma_mat);
 
         return {f, K_mat + k_sigma};
     }
@@ -222,10 +219,10 @@ struct UpdatedLagrangian {
     /// \return      the point evaluation, strain e = ½(I − b⁻¹) in engineering Voigt form
     /// \pre         det F ≠ 0 (not checked)
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-        std::size_t ndof,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim>
+    evaluate(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+             std::size_t ndof,
+             const Eigen::VectorXd& u_e)
     {
         Evaluation<dim> gp;
         gp.F = TotalLagrangian::deformation_gradient<dim>(grad, u_e);
@@ -248,12 +245,11 @@ struct UpdatedLagrangian {
     /// \return           the point evaluation, strain e in engineering Voigt form
     /// \pre              det F ≠ 0 (not checked)
     template <std::size_t dim>
-    static Evaluation<dim> evaluate(
-        fall_n::mesh::Cell<dim>* geo,
-        std::size_t num_nodes,
-        std::size_t ndof,
-        const std::array<double, dim>& Xi,
-        const Eigen::VectorXd& u_e)
+    static Evaluation<dim> evaluate(fall_n::mesh::Cell<dim>* geo,
+                                    std::size_t num_nodes,
+                                    std::size_t ndof,
+                                    const std::array<double, dim>& Xi,
+                                    const Eigen::VectorXd& u_e)
     {
         auto grad_X = material_gradients<dim>(geo, num_nodes, Xi);
         return evaluate<dim>(grad_X, ndof, u_e);
@@ -267,23 +263,14 @@ struct FormulationTraits<UpdatedLagrangian> {
     static constexpr DescriptionKind description_kind = DescriptionKind::spatial;
     static constexpr ConfigurationKind work_configuration = ConfigurationKind::current;
     static constexpr VolumeMeasureKind volume_measure = VolumeMeasureKind::current;
-    static constexpr MeasurePair conjugate_pair{
-        StrainMeasure::almansi,
-        StressMeasure::cauchy,
-        ConfigurationKind::current,
-        ConfigurationKind::current
-    };
-    static constexpr CompatibilityKind compatibility =
-        CompatibilityKind::exact;
+    static constexpr MeasurePair conjugate_pair{StrainMeasure::almansi, StressMeasure::cauchy,
+                                                ConfigurationKind::current,
+                                                ConfigurationKind::current};
+    static constexpr CompatibilityKind compatibility = CompatibilityKind::exact;
     static constexpr VirtualWorkSemantics virtual_work_semantics{
-        kind,
-        conjugate_pair,
-        work_configuration,
-        volume_measure,
-        compatibility
-    };
+        kind, conjugate_pair, work_configuration, volume_measure, compatibility};
 };
 
 static_assert(Formulation<UpdatedLagrangian>);
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

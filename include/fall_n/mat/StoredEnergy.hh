@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -19,7 +22,6 @@
 
 namespace fall_n::mat {
 
-
 /// Interface of a hyperelastic stored-energy model, the template argument of HyperelasticRelation.
 ///
 /// A model m of type M has a static member M::dimension = dim and evaluates, for a Green–Lagrange
@@ -38,14 +40,16 @@ namespace fall_n::mat {
 ///
 /// \tparam M  model type; M::dimension models math::Embeddable (1 ≤ dim ≤ 3)
 template <typename M>
-concept StoredEnergy =
-    fall_n::math::Embeddable<M::dimension> &&
-    requires(const M& m, const fall_n::math::SymmetricTensor2<M::dimension>& E) {
-        { m.energy(E)                   } -> std::convertible_to<double>;
-        { m.second_piola_kirchhoff(E)   } -> std::same_as<fall_n::math::SymmetricTensor2<M::dimension>>;
-        { m.material_tangent(E)         } -> std::same_as<fall_n::math::Tensor4<M::dimension>>;
-    };
-
+concept StoredEnergy = fall_n::math::Embeddable<M::dimension> &&
+                       requires(const M& m, const fall_n::math::SymmetricTensor2<M::dimension>& E) {
+                           { m.energy(E) } -> std::convertible_to<double>;
+                           {
+                               m.second_piola_kirchhoff(E)
+                           } -> std::same_as<fall_n::math::SymmetricTensor2<M::dimension>>;
+                           {
+                               m.material_tangent(E)
+                           } -> std::same_as<fall_n::math::Tensor4<M::dimension>>;
+                       };
 
 /// Saint Venant–Kirchhoff model, Hooke's law written in E and S [BonetWood2008] [Holzapfel2000].
 ///
@@ -68,22 +72,21 @@ template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 class SaintVenantKirchhoff {
 
-    double lam_{0.0};  ///< first Lamé parameter λ [F/L²]
-    double mu_{0.0};   ///< shear modulus μ, the second Lamé parameter [F/L²]
+    double lam_{0.0}; ///< first Lamé parameter λ [F/L²]
+    double mu_{0.0};  ///< shear modulus μ, the second Lamé parameter [F/L²]
 
 public:
     /// Spatial dimension dim, read by StoredEnergy and HyperelasticRelation.
-    static constexpr std::size_t dimension       = dim;
+    static constexpr std::size_t dimension = dim;
     /// True: ℂ does not depend on E, so HyperelasticRelation offers tangent() without argument.
-    static constexpr bool        has_constant_tangent = true;
+    static constexpr bool has_constant_tangent = true;
 
     /// Model with the Lamé parameters λ and μ.
     ///
     /// \param lambda  first Lamé parameter λ [F/L²]
     /// \param mu      shear modulus μ [F/L²]
     /// \pre           μ > 0 and 3λ + 2μ > 0, for a positive definite ℂ (not checked)
-    constexpr SaintVenantKirchhoff(double lambda, double mu) noexcept
-        : lam_{lambda}, mu_{mu} {}
+    constexpr SaintVenantKirchhoff(double lambda, double mu) noexcept : lam_{lambda}, mu_{mu} {}
 
     /// Model from Young's modulus and Poisson's ratio.
     ///
@@ -94,10 +97,11 @@ public:
     /// \param nu  Poisson's ratio ν [-]
     /// \return    the model with these λ and μ
     /// \throws fall_n::Error of kind input unless −1 < ν < ½
-    static constexpr SaintVenantKirchhoff from_E_nu(double E, double nu) {
+    static constexpr SaintVenantKirchhoff from_E_nu(double E, double nu)
+    {
         detail::require_poisson_ratio("fall_n::mat::SaintVenantKirchhoff", nu);
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-        double mu  = E / (2.0 * (1.0 + nu));
+        double mu = E / (2.0 * (1.0 + nu));
         return SaintVenantKirchhoff{lam, mu};
     }
 
@@ -108,7 +112,8 @@ public:
     ///
     /// \param E  Green–Lagrange strain, tensor Voigt form [-]
     /// \return   W [F/L²]
-    [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+    [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept
+    {
         const double trE = E.trace();
         const double E_E = E.double_contract(E);
         return 0.5 * lam_ * trE * trE + mu_ * E_E;
@@ -119,9 +124,10 @@ public:
     /// \param E  Green–Lagrange strain, tensor Voigt form [-]
     /// \return   S, tensor Voigt form [F/L²]
     [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
-    second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
-        return fall_n::math::SymmetricTensor2<dim>::identity() * (lam_ * E.trace())
-             + E * (2.0 * mu_);
+    second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept
+    {
+        return fall_n::math::SymmetricTensor2<dim>::identity() * (lam_ * E.trace()) +
+               E * (2.0 * mu_);
     }
 
     /// Material tangent ℂ = ∂S/∂E = λ I ⊗ I + 2μ 𝕀ˢʸᵐ, independent of E.
@@ -129,35 +135,38 @@ public:
     /// \param E  Green–Lagrange strain, not read [-]
     /// \return   ℂ in mixed Voigt form, equal to Tensor4::isotropic_lame(λ, μ) [F/L²]
     [[nodiscard]] fall_n::math::Tensor4<dim>
-    material_tangent([[maybe_unused]] const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
+    material_tangent([[maybe_unused]] const fall_n::math::SymmetricTensor2<dim>& E) const noexcept
+    {
         return fall_n::math::Tensor4<dim>::isotropic_lame(lam_, mu_);
     }
 
     /// Material tangent ℂ without a strain argument, the value of material_tangent(E).
     ///
     /// \return  ℂ in mixed Voigt form [F/L²]
-    [[nodiscard]] fall_n::math::Tensor4<dim> material_tangent() const noexcept {
+    [[nodiscard]] fall_n::math::Tensor4<dim> material_tangent() const noexcept
+    {
         return fall_n::math::Tensor4<dim>::isotropic_lame(lam_, mu_);
     }
 
     /// First Lamé parameter λ [F/L²].
-    [[nodiscard]] constexpr double lam()        const noexcept { return lam_; }
+    [[nodiscard]] constexpr double lam() const noexcept { return lam_; }
     /// Shear modulus μ, the second Lamé parameter [F/L²].
-    [[nodiscard]] constexpr double mu()            const noexcept { return mu_; }
+    [[nodiscard]] constexpr double mu() const noexcept { return mu_; }
     /// Shear modulus μ [F/L²], the value of mu().
-    [[nodiscard]] constexpr double shear_modulus()  const noexcept { return mu_; }
+    [[nodiscard]] constexpr double shear_modulus() const noexcept { return mu_; }
 
     /// Young's modulus μ(3λ + 2μ)/(λ + μ) [F/L²], the inverse of the map in from_E_nu.
-    [[nodiscard]] constexpr double young_modulus() const noexcept {
+    [[nodiscard]] constexpr double young_modulus() const noexcept
+    {
         return mu_ * (3.0 * lam_ + 2.0 * mu_) / (lam_ + mu_);
     }
 
     /// Poisson's ratio ν = λ / (2(λ + μ)) [-], the inverse of the map in from_E_nu.
-    [[nodiscard]] constexpr double poisson_ratio() const noexcept {
+    [[nodiscard]] constexpr double poisson_ratio() const noexcept
+    {
         return lam_ / (2.0 * (lam_ + mu_));
     }
 };
-
 
 /// Compressible neo-Hookean model with a logarithmic volumetric term [BonetWood2008].
 ///
@@ -181,22 +190,21 @@ template <std::size_t dim>
     requires fall_n::math::Embeddable<dim>
 class NeoHookean {
 
-    double lam_{0.0};  ///< first Lamé parameter λ [F/L²]
-    double mu_{0.0};   ///< shear modulus μ, the second Lamé parameter [F/L²]
+    double lam_{0.0}; ///< first Lamé parameter λ [F/L²]
+    double mu_{0.0};  ///< shear modulus μ, the second Lamé parameter [F/L²]
 
 public:
     /// Spatial dimension dim, read by StoredEnergy and HyperelasticRelation.
-    static constexpr std::size_t dimension       = dim;
+    static constexpr std::size_t dimension = dim;
     /// False: ℂ depends on E, so HyperelasticRelation offers no tangent() without argument.
-    static constexpr bool        has_constant_tangent = false;
+    static constexpr bool has_constant_tangent = false;
 
     /// Model with the Lamé parameters λ and μ.
     ///
     /// \param lambda  first Lamé parameter λ [F/L²]
     /// \param mu      shear modulus μ [F/L²]
     /// \pre           μ > 0 and λ > 0 (not checked)
-    constexpr NeoHookean(double lambda, double mu) noexcept
-        : lam_{lambda}, mu_{mu} {}
+    constexpr NeoHookean(double lambda, double mu) noexcept : lam_{lambda}, mu_{mu} {}
 
     /// Model from Young's modulus and Poisson's ratio, with the small-strain values of λ and μ.
     ///
@@ -207,10 +215,11 @@ public:
     /// \param nu  Poisson's ratio ν [-]
     /// \return    the model with these λ and μ
     /// \throws fall_n::Error of kind input unless −1 < ν < ½
-    static constexpr NeoHookean from_E_nu(double E, double nu) {
+    static constexpr NeoHookean from_E_nu(double E, double nu)
+    {
         detail::require_poisson_ratio("fall_n::mat::NeoHookean", nu);
         double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-        double mu  = E / (2.0 * (1.0 + nu));
+        double mu = E / (2.0 * (1.0 + nu));
         return NeoHookean{lam, mu};
     }
 
@@ -222,15 +231,14 @@ public:
     /// \param E  Green–Lagrange strain, tensor Voigt form [-]
     /// \return   W [F/L²]
     /// \pre      det C = det(I + 2E) > 0 (not checked); otherwise W is not finite
-    [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
-        auto C     = E * 2.0 + fall_n::math::SymmetricTensor2<dim>::identity();
-        double I1  = C.trace();
-        double J   = std::sqrt(C.determinant());
+    [[nodiscard]] double energy(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept
+    {
+        auto C = E * 2.0 + fall_n::math::SymmetricTensor2<dim>::identity();
+        double I1 = C.trace();
+        double J = std::sqrt(C.determinant());
         double lnJ = std::log(J);
 
-        return 0.5 * mu_ * (I1 - static_cast<double>(dim))
-             - mu_ * lnJ
-             + 0.5 * lam_ * lnJ * lnJ;
+        return 0.5 * mu_ * (I1 - static_cast<double>(dim)) - mu_ * lnJ + 0.5 * lam_ * lnJ * lnJ;
     }
 
     /// Second Piola–Kirchhoff stress S = ∂W/∂E = μ (I − C⁻¹) + λ (ln J) C⁻¹.
@@ -239,11 +247,12 @@ public:
     /// \return   S, tensor Voigt form [F/L²]
     /// \pre      det C = det(I + 2E) > 0 (not checked)
     [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
-    second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
-        auto I     = fall_n::math::SymmetricTensor2<dim>::identity();
-        auto C     = E * 2.0 + I;
+    second_piola_kirchhoff(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept
+    {
+        auto I = fall_n::math::SymmetricTensor2<dim>::identity();
+        auto C = E * 2.0 + I;
         auto C_inv = C.inverse();
-        double J   = std::sqrt(C.determinant());
+        double J = std::sqrt(C.determinant());
         double lnJ = std::log(J);
 
         return (I - C_inv) * mu_ + C_inv * (lam_ * lnJ);
@@ -260,17 +269,17 @@ public:
     /// \return   ℂ in mixed Voigt form [F/L²]
     /// \pre      det C = det(I + 2E) > 0 (not checked)
     [[nodiscard]] fall_n::math::Tensor4<dim>
-    material_tangent(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept {
-        auto I     = fall_n::math::SymmetricTensor2<dim>::identity();
-        auto C     = E * 2.0 + I;
+    material_tangent(const fall_n::math::SymmetricTensor2<dim>& E) const noexcept
+    {
+        auto I = fall_n::math::SymmetricTensor2<dim>::identity();
+        auto C = E * 2.0 + I;
         auto C_inv = C.inverse();
-        double J   = std::sqrt(C.determinant());
+        double J = std::sqrt(C.determinant());
         double lnJ = std::log(J);
         double alpha = mu_ - lam_ * lnJ;
 
         constexpr std::size_t N = fall_n::math::voigt_size<dim>();
-        using VoigtMatT = Eigen::Matrix<double, static_cast<int>(N),
-                                                 static_cast<int>(N)>;
+        using VoigtMatT = Eigen::Matrix<double, static_cast<int>(N), static_cast<int>(N)>;
         VoigtMatT CC;
 
         for (std::size_t A = 0; A < N; ++A) {
@@ -278,11 +287,9 @@ public:
             for (std::size_t B = 0; B < N; ++B) {
                 auto [k, l] = fall_n::math::SymmetricTensor2<dim>::tensor_indices(B);
 
-                CC(static_cast<Eigen::Index>(A),
-                   static_cast<Eigen::Index>(B))
-                    = lam_ * C_inv(i, j) * C_inv(k, l)
-                    + alpha   * (C_inv(i, k) * C_inv(j, l)
-                               + C_inv(i, l) * C_inv(j, k));
+                CC(static_cast<Eigen::Index>(A), static_cast<Eigen::Index>(B)) =
+                    lam_ * C_inv(i, j) * C_inv(k, l) +
+                    alpha * (C_inv(i, k) * C_inv(j, l) + C_inv(i, l) * C_inv(j, k));
             }
         }
 
@@ -290,23 +297,24 @@ public:
     }
 
     /// First Lamé parameter λ [F/L²].
-    [[nodiscard]] constexpr double lam()        const noexcept { return lam_; }
+    [[nodiscard]] constexpr double lam() const noexcept { return lam_; }
     /// Shear modulus μ, the second Lamé parameter [F/L²].
-    [[nodiscard]] constexpr double mu()            const noexcept { return mu_; }
+    [[nodiscard]] constexpr double mu() const noexcept { return mu_; }
     /// Shear modulus μ [F/L²], the value of mu().
-    [[nodiscard]] constexpr double shear_modulus()  const noexcept { return mu_; }
+    [[nodiscard]] constexpr double shear_modulus() const noexcept { return mu_; }
 
     /// Young's modulus μ(3λ + 2μ)/(λ + μ) of the tangent at E = 0 [F/L²].
-    [[nodiscard]] constexpr double young_modulus() const noexcept {
+    [[nodiscard]] constexpr double young_modulus() const noexcept
+    {
         return mu_ * (3.0 * lam_ + 2.0 * mu_) / (lam_ + mu_);
     }
 
     /// Poisson's ratio ν = λ / (2(λ + μ)) of the tangent at E = 0 [-].
-    [[nodiscard]] constexpr double poisson_ratio() const noexcept {
+    [[nodiscard]] constexpr double poisson_ratio() const noexcept
+    {
         return lam_ / (2.0 * (lam_ + mu_));
     }
 };
-
 
 // Both models satisfy StoredEnergy in every admissible dimension.
 static_assert(StoredEnergy<SaintVenantKirchhoff<1>>);
@@ -317,5 +325,4 @@ static_assert(StoredEnergy<NeoHookean<1>>);
 static_assert(StoredEnergy<NeoHookean<2>>);
 static_assert(StoredEnergy<NeoHookean<3>>);
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

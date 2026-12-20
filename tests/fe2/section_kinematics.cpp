@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the kinematic bridge from Timoshenko beam section kinematics to a continuum
 // (hex) sub-model: section displacement, stress and strain fields, projection of global
 // points, and boundary displacements on prismatic meshes, in aligned and rotated frames.
@@ -20,7 +23,6 @@
 
 static constexpr double tol = 1e-10;
 
-
 // =============================================================================
 //  Pure translation gives a uniform displacement on the section
 // =============================================================================
@@ -28,11 +30,12 @@ static constexpr double tol = 1e-10;
 //  If the beam centroid displaces by (ux, 0, 0) with zero rotation,
 //  every point in the section should have the same displacement.
 
-TEST_CASE("pure translation gives a uniform section displacement") {
+TEST_CASE("pure translation gives a uniform section displacement")
+{
     fall_n::fe2::SectionKinematics kin;
     kin.centroid = Eigen::Vector3d{5.0, 0.0, 0.0};
-    kin.R = Eigen::Matrix3d::Identity();  // beam axis = global x
-    kin.u_local = Eigen::Vector3d{0.01, 0.0, 0.0};  // axial displacement
+    kin.R = Eigen::Matrix3d::Identity();           // beam axis = global x
+    kin.u_local = Eigen::Vector3d{0.01, 0.0, 0.0}; // axial displacement
     kin.theta_local = Eigen::Vector3d::Zero();
 
     // At any (y,z), displacement should be the same
@@ -44,11 +47,10 @@ TEST_CASE("pure translation gives a uniform section displacement") {
     CHECK((u_00 - u_10).norm() < tol);
     CHECK((u_00 - u_01).norm() < tol);
     CHECK((u_00 - u_11).norm() < tol);
-    CHECK(std::abs(u_00[0] - 0.01) < tol);  // u_x = 0.01 (global x)
+    CHECK(std::abs(u_00[0] - 0.01) < tol); // u_x = 0.01 (global x)
     CHECK(std::abs(u_00[1]) < tol);
     CHECK(std::abs(u_00[2]) < tol);
 }
-
 
 // =============================================================================
 //  Pure bending gives a linear displacement distribution
@@ -58,12 +60,13 @@ TEST_CASE("pure translation gives a uniform section displacement") {
 //      u_local(y,z) = u_c + θ × (0,y,z) = u_c + (-θz·y, 0, 0),
 //  so rotation about z causes axial displacement proportional to -y.
 
-TEST_CASE("pure bending gives a linear section displacement") {
+TEST_CASE("pure bending gives a linear section displacement")
+{
     fall_n::fe2::SectionKinematics kin;
     kin.centroid = Eigen::Vector3d::Zero();
     kin.R = Eigen::Matrix3d::Identity();
     kin.u_local = Eigen::Vector3d::Zero();
-    kin.theta_local = Eigen::Vector3d{0.0, 0.0, 0.01};  // rotation about z
+    kin.theta_local = Eigen::Vector3d{0.0, 0.0, 0.01}; // rotation about z
 
     // At centroid (0,0): no displacement
     auto u_center = fall_n::fe2::displacement_at(kin, 0.0, 0.0);
@@ -81,7 +84,6 @@ TEST_CASE("pure bending gives a linear section displacement") {
     CHECK((u_top + u_bot).norm() < tol);
 }
 
-
 // =============================================================================
 //  Stress reconstruction
 // =============================================================================
@@ -90,15 +92,16 @@ TEST_CASE("pure bending gives a linear section displacement") {
 //      ε_xx(y,z) = ε₀ − z·κ_y
 //      σ_xx = E·ε_xx
 
-TEST_CASE("stress and strain reconstruction on the section") {
+TEST_CASE("stress and strain reconstruction on the section")
+{
     fall_n::fe2::SectionKinematics kin;
-    kin.E  = 200.0;
-    kin.G  = 80.0;
+    kin.E = 200.0;
+    kin.G = 80.0;
     kin.nu = 0.25;
-    kin.eps_0   = 0.001;    // 0.1% axial strain
-    kin.kappa_y = 0.002;    // curvature about y
+    kin.eps_0 = 0.001;   // 0.1% axial strain
+    kin.kappa_y = 0.002; // curvature about y
     kin.kappa_z = 0.0;
-    kin.gamma_y = 0.0005;   // shear
+    kin.gamma_y = 0.0005; // shear
     kin.gamma_z = 0.0;
 
     // At (y=0, z=0): σ_xx = E·ε₀ and τ_xy = G·γ_y
@@ -122,18 +125,18 @@ TEST_CASE("stress and strain reconstruction on the section") {
     CHECK(std::abs(sig_00[5]) < tol);
 }
 
-
 // =============================================================================
 //  displacement_at_global_point projects correctly
 // =============================================================================
 
-TEST_CASE("displacement at a global point projects onto the section") {
+TEST_CASE("displacement at a global point projects onto the section")
+{
     // Beam at (1,0,0) with local frame = identity (beam axis = global X)
     // and rotation θ_z = 0.01
     fall_n::fe2::SectionKinematics kin;
     kin.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
     kin.R = Eigen::Matrix3d::Identity();
-    kin.u_local = Eigen::Vector3d{0.0, 0.002, 0.0};  // transverse displacement
+    kin.u_local = Eigen::Vector3d{0.0, 0.002, 0.0}; // transverse displacement
     kin.theta_local = Eigen::Vector3d{0.0, 0.0, 0.01};
 
     // Point at (1.0, 0.3, 0.0) — offset in global y = local y = +0.3
@@ -145,34 +148,34 @@ TEST_CASE("displacement at a global point projects onto the section") {
     CHECK((u_gp - u_ref).norm() < tol);
 }
 
-
 // =============================================================================
 //  compute_boundary_displacements maps to continuum nodes
 // =============================================================================
 
-TEST_CASE("boundary displacements map to continuum nodes") {
+TEST_CASE("boundary displacements map to continuum nodes")
+{
     // Create a small prismatic mesh: 2×2×1 (4 nodes on each z-face)
-    fall_n::mesh::BoxSpec pspec{
-        .width  = 0.4,
-        .height = 0.6,
-        .length = 1.0,
-        .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 1,
-        .origin = {0.0, 0.0, 0.5},  // centred at z=0.5 → z in [0, 1]
-        .e_x = {1.0, 0.0, 0.0},
-        .e_y = {0.0, 1.0, 0.0},
-        .e_z = {0.0, 0.0, 1.0}
-    };
+    fall_n::mesh::BoxSpec pspec{.width = 0.4,
+                                .height = 0.6,
+                                .length = 1.0,
+                                .num_cells_x = 2,
+                                .num_cells_y = 2,
+                                .num_cells_z = 1,
+                                .origin = {0.0, 0.0, 0.5}, // centred at z=0.5 → z in [0, 1]
+                                .e_x = {1.0, 0.0, 0.0},
+                                .e_y = {0.0, 1.0, 0.0},
+                                .e_z = {0.0, 0.0, 1.0}};
     auto [domain, grid] = fall_n::mesh::make_box(pspec);
 
     // Beam section kinematics at z=0 face
     fall_n::fe2::SectionKinematics kin;
-    kin.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};  // at z=0
+    kin.centroid = Eigen::Vector3d{0.0, 0.0, 0.0}; // at z=0
     kin.R = Eigen::Matrix3d{
-        {0, 0, 1},  // local x = global z (beam axis)
-        {1, 0, 0},  // local y = global x
-        {0, 1, 0}   // local z = global y
+        {0, 0, 1}, // local x = global z (beam axis)
+        {1, 0, 0}, // local y = global x
+        {0, 1, 0}  // local z = global y
     };
-    kin.u_local = Eigen::Vector3d{0.001, 0.0, 0.0};  // axial (along z)
+    kin.u_local = Eigen::Vector3d{0.001, 0.0, 0.0}; // axial (along z)
     kin.theta_local = Eigen::Vector3d::Zero();
 
     auto face_min = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
@@ -197,7 +200,6 @@ TEST_CASE("boundary displacements map to continuum nodes") {
     CHECK((bcs[0].second - u_expected).norm() < tol);
 }
 
-
 // =============================================================================
 //  Sub-model pipeline: prismatic mesh + boundary BCs
 // =============================================================================
@@ -210,17 +212,23 @@ TEST_CASE("boundary displacements map to continuum nodes") {
 //  Clamped end (A, x=0) has zero displacement.
 //  Free end   (B, x=2) has transverse displacement and rotation.
 
-TEST_CASE("BoxSpec::along lays the box on the beam axis") {
+TEST_CASE("BoxSpec::along lays the box on the beam axis")
+{
     using fall_n::mesh::BoxSpec;
     using fall_n::mesh::Hex;
     const std::array<double, 3> a{1.0, 2.0, 3.0};
-    const std::array<double, 3> b{5.0, 2.0, 3.0};  // axis along +X, length 4
+    const std::array<double, 3> b{5.0, 2.0, 3.0}; // axis along +X, length 4
     const std::array<double, 3> up{0.0, 1.0, 0.0};
 
-    const BoxSpec box = BoxSpec::along(
-        a, b, up,
-        {.width = 0.3, .height = 0.5, .num_cells_x = 2, .num_cells_y = 3, .num_cells_z = 4, .hex = Hex::hex27,
-         .bias_power = 1.5, .group = "core"});
+    const BoxSpec box = BoxSpec::along(a, b, up,
+                                       {.width = 0.3,
+                                        .height = 0.5,
+                                        .num_cells_x = 2,
+                                        .num_cells_y = 3,
+                                        .num_cells_z = 4,
+                                        .hex = Hex::hex27,
+                                        .bias_power = 1.5,
+                                        .group = "core"});
 
     // e_z = (b - a)/|b - a|, e_x = up x e_z, e_y = e_z x e_x
     CHECK(box.length == doctest::Approx(4.0));
@@ -239,24 +247,33 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis") {
     CHECK(box.group == "core");
 
     // degenerate input throws instead of returning a frame of NaN
-    CHECK_THROWS_KIND((void)BoxSpec::along(a, a, up, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
-                      fall_n::ErrorKind::input);
-    CHECK_THROWS_KIND((void)BoxSpec::along(a, b, {2.0, 0.0, 0.0}, {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
-                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND(
+        (void)BoxSpec::along(
+            a, a, up,
+            {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
+        fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND(
+        (void)BoxSpec::along(
+            a, b, {2.0, 0.0, 0.0},
+            {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
+        fall_n::ErrorKind::input);
     // a box whose length was never set is rejected by make_box
-    CHECK_THROWS_KIND((void)fall_n::mesh::make_box({.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
-                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND(
+        (void)fall_n::mesh::make_box(
+            {.width = 0.3, .height = 0.5, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1}),
+        fall_n::ErrorKind::input);
 }
 
-TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
-    const double b = 0.3;   // section width  (y-direction in beam local)
-    const double h = 0.5;   // section height (z-direction in beam local)
+TEST_CASE("sub-model pipeline builds the mesh and boundary displacements")
+{
+    const double b = 0.3; // section width  (y-direction in beam local)
+    const double h = 0.5; // section height (z-direction in beam local)
     const double L = 2.0;
 
     // Beam endpoints
     std::array<double, 3> A{0.0, 0.0, 0.0};
-    std::array<double, 3> B{L,   0.0, 0.0};
-    std::array<double, 3> up{0.0, 1.0, 0.0};  // local y = global Y
+    std::array<double, 3> B{L, 0.0, 0.0};
+    std::array<double, 3> up{0.0, 1.0, 0.0}; // local y = global Y
 
     // Create prismatic hex mesh aligned to the beam
     auto pspec = fall_n::mesh::BoxSpec::along(
@@ -274,17 +291,21 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
     fall_n::fe2::SectionKinematics kin_A;
     kin_A.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
     kin_A.R = R;
-    kin_A.u_local     = Eigen::Vector3d::Zero();
+    kin_A.u_local = Eigen::Vector3d::Zero();
     kin_A.theta_local = Eigen::Vector3d::Zero();
-    kin_A.E = 200.0;  kin_A.G = 80.0;  kin_A.nu = 0.25;
+    kin_A.E = 200.0;
+    kin_A.G = 80.0;
+    kin_A.nu = 0.25;
 
     // Free end kinematics (ξ=+1 → z=L face): transverse + rotation
     fall_n::fe2::SectionKinematics kin_B;
     kin_B.centroid = Eigen::Vector3d{L, 0.0, 0.0};
     kin_B.R = R;
-    kin_B.u_local     = Eigen::Vector3d{0.0, 0.005, 0.0};  // transverse
-    kin_B.theta_local = Eigen::Vector3d{0.0, 0.0, 0.002};  // rotation about z
-    kin_B.E = 200.0;  kin_B.G = 80.0;  kin_B.nu = 0.25;
+    kin_B.u_local = Eigen::Vector3d{0.0, 0.005, 0.0};     // transverse
+    kin_B.theta_local = Eigen::Vector3d{0.0, 0.0, 0.002}; // rotation about z
+    kin_B.E = 200.0;
+    kin_B.G = 80.0;
+    kin_B.nu = 0.25;
 
     // Compute boundary displacements at both faces
     auto face_min = grid.face_nodes(fall_n::mesh::BoxFace::z_min);
@@ -324,12 +345,12 @@ TEST_CASE("sub-model pipeline builds the mesh and boundary displacements") {
     CHECK(has_variation);
 }
 
-
 // =============================================================================
 //  Rotated beam: field transfer in a non-axis-aligned frame
 // =============================================================================
 
-TEST_CASE("field transfer in a rotated beam frame") {
+TEST_CASE("field transfer in a rotated beam frame")
+{
     // Beam with rotation: local x = (1,1,0)/√2, local y = (-1,1,0)/√2, local z = (0,0,1)
     fall_n::fe2::SectionKinematics kin;
     kin.centroid = Eigen::Vector3d{1.0, 1.0, 0.0};
@@ -343,10 +364,10 @@ TEST_CASE("field transfer in a rotated beam frame") {
     // So R = (R^T)^T
     const double s2 = 1.0 / std::sqrt(2.0);
     Eigen::Matrix3d Rt;
-    Rt.col(0) = Eigen::Vector3d{ s2,  s2, 0.0};  // local x in global
-    Rt.col(1) = Eigen::Vector3d{-s2,  s2, 0.0};  // local y in global
-    Rt.col(2) = Eigen::Vector3d{ 0.0, 0.0, 1.0}; // local z in global
-    kin.R = Rt.transpose();  // R maps global → local
+    Rt.col(0) = Eigen::Vector3d{s2, s2, 0.0};   // local x in global
+    Rt.col(1) = Eigen::Vector3d{-s2, s2, 0.0};  // local y in global
+    Rt.col(2) = Eigen::Vector3d{0.0, 0.0, 1.0}; // local z in global
+    kin.R = Rt.transpose();                     // R maps global → local
 
     // Pure axial displacement in beam local frame
     kin.u_local = Eigen::Vector3d{0.01, 0.0, 0.0};
@@ -372,7 +393,6 @@ TEST_CASE("field transfer in a rotated beam frame") {
     CHECK((u_off - exp2).norm() < tol);
 }
 
-
 // =============================================================================
 //  Section moduli of the extracted kinematics
 // =============================================================================
@@ -382,7 +402,8 @@ TEST_CASE("field transfer in a rotated beam frame") {
 //  while G is the modulus of the concrete, so the same expression is not a Poisson's ratio:
 //  here it would give 0.39 for a concrete with ν = 0.2. No value is derived then.
 
-TEST_CASE("section kinematics take E and G from the section and derive nu for one material only") {
+TEST_CASE("section kinematics take E and G from the section and derive nu for one material only")
+{
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0}, n1{1, 2.0, 0.0, 0.0};
     fall_n::mesh::Lagrange<3, 2> segment{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> rule;
@@ -392,8 +413,14 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     u[6] = 0.002;
 
     const double nu = 0.25, E = 200.0, G = E / (2.0 * (1.0 + nu));
-    fall_n::mat::TimoshenkoMaterial3D elastic{{.E = E, .G = G, .A = 0.5, .Iy = 0.2, .Iz = 0.3,
-                                                   .J = 0.1, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0}};
+    fall_n::mat::TimoshenkoMaterial3D elastic{{.E = E,
+                                               .G = G,
+                                               .A = 0.5,
+                                               .Iy = 0.2,
+                                               .Iz = 0.3,
+                                               .J = 0.1,
+                                               .ky = 5.0 / 6.0,
+                                               .kz = 5.0 / 6.0}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> one_material{
         &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic, fall_n::mat::ElasticUpdate{}}};
     const auto homogeneous = fall_n::fe2::sample_section(one_material, u, 0.0);
@@ -409,12 +436,11 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.1, .z = 0.0}, As,
                         fall_n::rc::make_elastic(Es));
     fall_n::mat::FiberSection3D section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},
-                                std::move(fibers)};
+                                        std::move(fibers)};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{
-        &cell,
-        fall_n::Material<fall_n::mat::Timoshenko3D>{
-            fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
-            fall_n::mat::InelasticUpdate{}}};
+        &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{
+                   fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
+                   fall_n::mat::InelasticUpdate{}}};
     const auto mixed = fall_n::fe2::sample_section(composite, u, 0.0);
     const double E_mean = (Ec * Ac + Es * As) / (Ac + As);
     CHECK(std::abs(mixed.E - E_mean) < 1e-9 * E_mean);
@@ -422,6 +448,6 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     CHECK(mixed.nu == 0.0);
     // The elastic axial stress integrates to N = EA ε₀.
     const double N = composite.point_resultants(0, u)[0];
-    CHECK(std::abs(fall_n::fe2::stress_at(mixed, 0.0, 0.0)[0] * (Ac + As) - N)
-          < 1e-9 * std::abs(N));
+    CHECK(std::abs(fall_n::fe2::stress_at(mixed, 0.0, 0.0)[0] * (Ac + As) - N) <
+          1e-9 * std::abs(N));
 }

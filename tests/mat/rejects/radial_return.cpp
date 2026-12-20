@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // RadialReturn, the default return algorithm of mat::Plasticity, is the closed form for a
 // hardening law with a constant modulus. A law whose modulus varies, here a saturating one,
 // needs NewtonReturn<>, and its evaluation through RadialReturn is rejected.
@@ -27,13 +30,13 @@ struct SaturatingHardening {
     }
 };
 
-using Law = fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
-                                    SaturatingHardening>;
+using Law =
+    fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises, SaturatingHardening>;
 
-Law::stress_type evaluate(const Law& law, const Law::strain_type& strain,
-                          const Law::state_type& alpha)
+Law::stress_type
+evaluate(const Law& law, const Law::strain_type& strain, const Law::state_type& alpha)
 {
     return law.stress(strain, alpha);
 }
 
-}  // namespace fall_n_test
+} // namespace fall_n_test

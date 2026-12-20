@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,8 +33,8 @@ namespace fall_n::petsc::detail {
 /// \return The formatted message.
 /// \pre `file` and `expr` are non-null, null-terminated strings. Assumed, not checked.
 [[nodiscard]] inline std::string
-describe(PetscErrorCode code, const char* file, int line,
-                   const char* expr) {
+describe(PetscErrorCode code, const char* file, int line, const char* expr)
+{
     std::string msg = "PETSc error in ";
     msg += file;
     msg += ':';
@@ -50,7 +53,7 @@ describe(PetscErrorCode code, const char* file, int line,
     return msg;
 }
 
-}  // namespace fall_n::petsc::detail
+} // namespace fall_n::petsc::detail
 
 namespace fall_n::petsc {
 
@@ -61,7 +64,7 @@ namespace fall_n::petsc {
 /// builds, with the file, line, expression, code and PETSc description of the failed call,
 /// and `code()` returns the original error code.
 class Error : public fall_n::Error {
-    PetscErrorCode code_;  ///< Error code that the failed call returned.
+    PetscErrorCode code_; ///< Error code that the failed call returned.
 public:
     /// Builds the exception for a failed call.
     ///
@@ -70,10 +73,10 @@ public:
     /// \param line Source line of the call, as `__LINE__` gives it.
     /// \param expr Text of the call expression. Not owned.
     /// \pre `file` and `expr` are non-null, null-terminated strings. Assumed, not checked.
-    Error(PetscErrorCode code, const char* file, int line,
-               const char* expr)
-        : fall_n::Error(ErrorKind::petsc, detail::describe(code, file, line, expr)),
-          code_(code) {}
+    Error(PetscErrorCode code, const char* file, int line, const char* expr)
+        : fall_n::Error(ErrorKind::petsc, detail::describe(code, file, line, expr)), code_(code)
+    {
+    }
 
     /// Error code that the failed PETSc call returned.
     [[nodiscard]] PetscErrorCode code() const noexcept { return code_; }
@@ -87,7 +90,8 @@ namespace detail {
 /// it, and the linker then rejects the duplicates.
 ///
 /// \return This thread's slot. A null pointer means that no exception is pending.
-inline std::exception_ptr& pending_error() noexcept {
+inline std::exception_ptr& pending_error() noexcept
+{
     thread_local std::exception_ptr error{};
     return error;
 }
@@ -98,7 +102,8 @@ inline std::exception_ptr& pending_error() noexcept {
 ///
 /// \pre Called from inside a catch block. Assumed, not checked. Outside one,
 ///      `std::current_exception` gives a null pointer and nothing is kept.
-inline void keep_current_exception() noexcept {
+inline void keep_current_exception() noexcept
+{
     if (!pending_error()) {
         pending_error() = std::current_exception();
     }
@@ -111,10 +116,13 @@ inline void keep_current_exception() noexcept {
 ///
 /// \param A Matrix to assemble. Not owned. A null handle is accepted and left alone.
 /// \return PETSC_SUCCESS, or the first error code of MatAssemblyBegin or MatAssemblyEnd.
-[[nodiscard]] inline PetscErrorCode assemble_operator(Mat A) noexcept {
-    if (A == nullptr) return PETSC_SUCCESS;
+[[nodiscard]] inline PetscErrorCode assemble_operator(Mat A) noexcept
+{
+    if (A == nullptr)
+        return PETSC_SUCCESS;
     const PetscErrorCode begin = MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
-    if (begin != PETSC_SUCCESS) return begin;
+    if (begin != PETSC_SUCCESS)
+        return begin;
     return MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
 }
 } // namespace detail
@@ -125,7 +133,8 @@ inline void keep_current_exception() noexcept {
 ///
 /// \note When an exception is pending, it is raised with its original type.
 /// \post No exception is pending on this thread.
-inline void rethrow_pending() {
+inline void rethrow_pending()
+{
     if (auto error = std::exchange(detail::pending_error(), nullptr)) {
         std::rethrow_exception(error);
     }
@@ -146,7 +155,8 @@ inline void rethrow_pending() {
 /// \param  body Body of the callback, forwarded and called once.
 /// \return PETSC_SUCCESS or PETSC_ERR_LIB.
 template <class Body>
-[[nodiscard]] PetscErrorCode guard(Body&& body) noexcept {
+[[nodiscard]] PetscErrorCode guard(Body&& body) noexcept
+{
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
@@ -172,7 +182,8 @@ template <class Body>
 /// \return PETSC_SUCCESS when the body returns or the domain error was reported, and
 ///         PETSC_ERR_LIB otherwise.
 template <class Body>
-[[nodiscard]] PetscErrorCode guard(SNES snes, Body&& body) noexcept {
+[[nodiscard]] PetscErrorCode guard(SNES snes, Body&& body) noexcept
+{
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
@@ -209,19 +220,18 @@ template <class Body>
 /// \return PETSC_SUCCESS when the body returns or the domain error was reported, and
 ///         PETSC_ERR_LIB otherwise.
 template <class Body>
-[[nodiscard]] PetscErrorCode guard(SNES snes, Mat jacobian, Mat preconditioner,
-                                   Body&& body) noexcept {
+[[nodiscard]] PetscErrorCode
+guard(SNES snes, Mat jacobian, Mat preconditioner, Body&& body) noexcept
+{
     try {
         std::forward<Body>(body)();
         return PETSC_SUCCESS;
     } catch (const DomainError&) {
-        const bool assembled =
-            detail::assemble_operator(jacobian) == PETSC_SUCCESS
-            && (preconditioner == jacobian
-                || detail::assemble_operator(preconditioner) == PETSC_SUCCESS);
-        if (assembled && snes != nullptr
-            && SNESSetJacobianDomainError(snes) == PETSC_SUCCESS
-            && SNESSetCheckJacobianDomainError(snes, PETSC_TRUE) == PETSC_SUCCESS) {
+        const bool assembled = detail::assemble_operator(jacobian) == PETSC_SUCCESS &&
+                               (preconditioner == jacobian ||
+                                detail::assemble_operator(preconditioner) == PETSC_SUCCESS);
+        if (assembled && snes != nullptr && SNESSetJacobianDomainError(snes) == PETSC_SUCCESS &&
+            SNESSetCheckJacobianDomainError(snes, PETSC_TRUE) == PETSC_SUCCESS) {
             return PETSC_SUCCESS;
         }
         detail::keep_current_exception();
@@ -232,8 +242,7 @@ template <class Body>
     }
 }
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 /// Calls a PETSc function and throws when it fails or when a callback failed inside it.
 ///
@@ -252,6 +261,7 @@ template <class Body>
 /// \note An exception kept by `petsc::guard` on this thread is raised with its own
 ///       type before the code is examined.
 
+// clang-format off: joining the lines of the macro would remove its line splices
 #define FALL_N_PETSC_CHECK(expr)                                         \
     do {                                                                 \
         PetscErrorCode fall_n_ierr_ = (expr);                      \
@@ -261,3 +271,4 @@ template <class Body>
                 fall_n_ierr_, __FILE__, __LINE__, #expr);          \
         }                                                                \
     } while (0)
+// clang-format on

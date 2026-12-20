@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,10 +23,11 @@ namespace fall_n::mat {
 /// strain tensor for N > 1 (its off-diagonal entries are γ_ij, not ε_ij).
 ///
 /// \tparam N  number of Voigt components, 1, 3 or 6 (enforced by VoigtVector).
-template <std::size_t N> requires(N > 0)
+template <std::size_t N>
+    requires(N > 0)
 class Strain : public VoigtVector<N> {
 
-  public:
+public:
     /// Constructors of VoigtVector: zero, copy, move and one value per component.
     using VoigtVector<N>::VoigtVector;
     /// Number of Voigt components N.
@@ -36,12 +40,15 @@ class Strain : public VoigtVector<N> {
     /// \pre s has N rows and one column (checked by Eigen: at compile time for a fixed size,
     ///      by assertion in debug builds otherwise).
     template <typename Derived>
-    constexpr void set_strain(const Eigen::MatrixBase<Derived> &s) { VoigtVector<N>::set_components(s); }
+    constexpr void set_strain(const Eigen::MatrixBase<Derived>& s)
+    {
+        VoigtVector<N>::set_components(s);
+    }
 
     /// Zero strain.
-    constexpr  Strain() = default;
+    constexpr Strain() = default;
     /// Trivial destructor.
     constexpr ~Strain() = default;
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

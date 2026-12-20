@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for node selectors, per-DOF and selector-based constraints, non-zero prescribed
 // values in LinearAnalysis, and ModelState capture.
 //
@@ -25,7 +28,8 @@
 
 namespace {
 
-constexpr bool approx(double a, double b, double tol = 1e-10) {
+constexpr bool approx(double a, double b, double tol = 1e-10)
+{
     return std::abs(a - b) <= tol;
 }
 
@@ -33,35 +37,43 @@ constexpr bool approx(double a, double b, double tol = 1e-10) {
 
 const std::string mesh_file = fall_n::test::data("beam_box.msh").string();
 
-constexpr std::size_t dim  = 3;
+constexpr std::size_t dim = 3;
 
 // Material
 constexpr double E_mod = 200.0;
-constexpr double nu    = 0.3;
+constexpr double nu = 0.3;
 
 // Geometry: beam [0,10] × [0,0.4] × [0,0.8]
 constexpr double x_fixed = 0.0;
-constexpr double x_tip   = 10.0;
+constexpr double x_tip = 10.0;
 
-using BeamModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
+using BeamModel =
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
 
 // Largest |u_i| over the local solution vector.
 template <typename ModelType>
-double max_abs_displacement(ModelType& M) {
-    const PetscScalar* arr; PetscInt n;
+double max_abs_displacement(ModelType& M)
+{
+    const PetscScalar* arr;
+    PetscInt n;
     VecGetLocalSize(M.displacement(), &n);
     VecGetArrayRead(M.displacement(), &arr);
     double mx = 0.0;
-    for (PetscInt i = 0; i < n; ++i) mx = std::max(mx, std::abs(arr[i]));
+    for (PetscInt i = 0; i < n; ++i)
+        mx = std::max(mx, std::abs(arr[i]));
     VecRestoreArrayRead(M.displacement(), &arr);
     return mx;
 }
 
 // First node on the x = x_fixed plane, or node 0 if none.
-std::size_t first_fixed_node(const fall_n::Domain<dim>& D) {
+std::size_t first_fixed_node(const fall_n::Domain<dim>& D)
+{
     std::size_t nid = 0;
     for (const auto& node : D.nodes()) {
-        if (std::abs(node.coord(0) - x_fixed) < 1e-6) { nid = node.id(); break; }
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
+            nid = node.id();
+            break;
+        }
     }
     return nid;
 }
@@ -72,21 +84,23 @@ std::size_t first_fixed_node(const fall_n::Domain<dim>& D) {
 //  NodeSelector (no mesh required)
 // =============================================================================
 
-TEST_CASE("plane selector") {
+TEST_CASE("plane selector")
+{
     fall_n::Node<3> n1{0, 0.0, 1.0, 2.0};
     fall_n::Node<3> n2{1, 5.0, 1.0, 2.0};
     fall_n::Node<3> n3{2, 0.0, 3.0, 2.0};
 
-    fall_n::bc::OnPlane sel{0, 0.0};  // x = 0 plane
+    fall_n::bc::OnPlane sel{0, 0.0}; // x = 0 plane
 
     CHECK(sel(n1) == true);
     CHECK(sel(n2) == false);
     CHECK(sel(n3) == true);
 }
 
-TEST_CASE("plane selector tolerance") {
-    fall_n::Node<3> n1{0, 1e-7, 0.0, 0.0};   // within default tol (1e-6)
-    fall_n::Node<3> n2{0, 2e-6, 0.0, 0.0};   // outside default tol
+TEST_CASE("plane selector tolerance")
+{
+    fall_n::Node<3> n1{0, 1e-7, 0.0, 0.0}; // within default tol (1e-6)
+    fall_n::Node<3> n2{0, 2e-6, 0.0, 0.0}; // outside default tol
 
     fall_n::bc::OnPlane sel{0, 0.0};
 
@@ -98,7 +112,8 @@ TEST_CASE("plane selector tolerance") {
     CHECK(tight(n1) == false);
 }
 
-TEST_CASE("plane selector on each axis") {
+TEST_CASE("plane selector on each axis")
+{
     fall_n::Node<3> n{0, 1.0, 2.0, 3.0};
 
     CHECK(fall_n::bc::OnPlane{0, 1.0}(n) == true);
@@ -107,11 +122,12 @@ TEST_CASE("plane selector on each axis") {
     CHECK(fall_n::bc::OnPlane{0, 2.0}(n) == false);
 }
 
-TEST_CASE("box selector") {
-    fall_n::Node<3> inside {0, 1.0, 1.0, 1.0};
+TEST_CASE("box selector")
+{
+    fall_n::Node<3> inside{0, 1.0, 1.0, 1.0};
     fall_n::Node<3> outside{1, 5.0, 5.0, 5.0};
-    fall_n::Node<3> corner {2, 0.0, 0.0, 0.0};
-    fall_n::Node<3> edge   {3, 2.0, 1.0, 0.0};
+    fall_n::Node<3> corner{2, 0.0, 0.0, 0.0};
+    fall_n::Node<3> edge{3, 2.0, 1.0, 0.0};
 
     fall_n::bc::BoxSelector<3> box{{0.0, 0.0, 0.0}, {2.0, 2.0, 2.0}};
 
@@ -121,11 +137,12 @@ TEST_CASE("box selector") {
     CHECK(box(edge) == true);
 }
 
-TEST_CASE("sphere selector") {
+TEST_CASE("sphere selector")
+{
     fall_n::Node<3> center{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> on    {1, 1.0, 0.0, 0.0};
+    fall_n::Node<3> on{1, 1.0, 0.0, 0.0};
     fall_n::Node<3> inside{2, 0.5, 0.5, 0.0};
-    fall_n::Node<3> out   {3, 1.0, 1.0, 0.0};   // sqrt(2) ≈ 1.414 > 1
+    fall_n::Node<3> out{3, 1.0, 1.0, 0.0}; // sqrt(2) ≈ 1.414 > 1
 
     fall_n::bc::SphereSelector<3> sphere{{0.0, 0.0, 0.0}, 1.0};
 
@@ -135,21 +152,23 @@ TEST_CASE("sphere selector") {
     CHECK(sphere(out) == false);
 }
 
-TEST_CASE("node id selector") {
+TEST_CASE("node id selector")
+{
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
     fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
     fall_n::Node<3> n5{5, 5.0, 0.0, 0.0};
 
-    fall_n::bc::Ids sel{0ul, 5ul};  // size_t literals
+    fall_n::bc::Ids sel{0ul, 5ul}; // size_t literals
 
     CHECK(sel(n0) == true);
     CHECK(sel(n1) == false);
     CHECK(sel(n5) == true);
 }
 
-TEST_CASE("selector combinators") {
-    fall_n::Node<3> n{0, 0.0, 0.0, 0.0};      // at origin
-    fall_n::Node<3> m{1, 5.0, 5.0, 5.0};      // far away
+TEST_CASE("selector combinators")
+{
+    fall_n::Node<3> n{0, 0.0, 0.0, 0.0}; // at origin
+    fall_n::Node<3> m{1, 5.0, 5.0, 5.0}; // far away
 
     auto on_x0 = fall_n::bc::OnPlane{0, 0.0};
     auto on_y0 = fall_n::bc::OnPlane{1, 0.0};
@@ -171,7 +190,8 @@ TEST_CASE("selector combinators") {
     CHECK(not_x0(n) == false);
 }
 
-TEST_CASE("lambda as a selector") {
+TEST_CASE("lambda as a selector")
+{
     fall_n::Node<3> n{0, 3.0, 4.0, 5.0};
 
     auto high_z = [](const auto& node) { return node.coord(2) > 4.0; };
@@ -181,7 +201,8 @@ TEST_CASE("lambda as a selector") {
     CHECK(low_z(n) == false);
 }
 
-TEST_CASE("two-dimensional selectors") {
+TEST_CASE("two-dimensional selectors")
+{
     fall_n::Node<2> n{0, 1.0, 2.0};
     fall_n::Node<2> m{1, 5.0, 5.0};
 
@@ -198,7 +219,8 @@ TEST_CASE("two-dimensional selectors") {
 //  ModelState data structure (no PETSc objects)
 // =============================================================================
 
-TEST_CASE("ModelState data structure") {
+TEST_CASE("ModelState data structure")
+{
     fall_n::ModelState<3> s;
     CHECK(s.empty());
     CHECK(!s.has_elements());
@@ -225,9 +247,14 @@ TEST_CASE("ModelState data structure") {
 //  Per-DOF constraint API (PETSc + mesh)
 // =============================================================================
 
-TEST_CASE("fix(node) replaces an earlier partial constraint") {
-    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 1.0, .length = 1.0, .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 1});
+TEST_CASE("fix(node) replaces an earlier partial constraint")
+{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                                  .height = 1.0,
+                                                                  .length = 1.0,
+                                                                  .num_cells_x = 1,
+                                                                  .num_cells_y = 1,
+                                                                  .num_cells_z = 1});
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -243,7 +270,8 @@ TEST_CASE("fix(node) replaces an earlier partial constraint") {
     CHECK(M.num_constraints() == 3);
 }
 
-TEST_CASE("constrain a single DOF") {
+TEST_CASE("constrain a single DOF")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -273,7 +301,8 @@ TEST_CASE("constrain a single DOF") {
     CHECK(M.is_constrained(test_node_id, 2) == false);
 }
 
-TEST_CASE("constrain several DOFs of one node") {
+TEST_CASE("constrain several DOFs of one node")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -294,7 +323,8 @@ TEST_CASE("constrain several DOFs of one node") {
     CHECK(M.num_constraints() == 2);
 }
 
-TEST_CASE("non-zero prescribed DOF value") {
+TEST_CASE("non-zero prescribed DOF value")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -305,14 +335,15 @@ TEST_CASE("non-zero prescribed DOF value") {
 
     const std::size_t nid = first_fixed_node(D);
 
-    M.prescribe(nid, 0, 0.005);  // Impose u_x = 0.005
+    M.prescribe(nid, 0, 0.005); // Impose u_x = 0.005
 
     CHECK(approx(M.prescribed_value(nid, 0), 0.005));
     // A free DOF reports zero.
     CHECK(approx(M.prescribed_value(nid, 1), 0.0));
 }
 
-TEST_CASE("constraining a DOF again updates its value") {
+TEST_CASE("constraining a DOF again updates its value")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -335,7 +366,8 @@ TEST_CASE("constraining a DOF again updates its value") {
 //  Selector-based constraints
 // =============================================================================
 
-TEST_CASE("constrain_dof_where on a plane") {
+TEST_CASE("constrain_dof_where on a plane")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -346,7 +378,8 @@ TEST_CASE("constrain_dof_where on a plane") {
 
     std::size_t n_on_plane = 0;
     for (const auto& node : D.nodes())
-        if (std::abs(node.coord(0) - x_fixed) < 1e-6) ++n_on_plane;
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6)
+            ++n_on_plane;
 
     // Constrain only u_x (DOF 0) on the x=0 plane
     M.prescribe(fall_n::bc::OnPlane{0, x_fixed}, 0, 0.0);
@@ -357,15 +390,19 @@ TEST_CASE("constrain_dof_where on a plane") {
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
-            if (!M.is_constrained(node.id(), 0)) all_correct = false;
-            if (M.is_constrained(node.id(), 1))  all_correct = false;
-            if (M.is_constrained(node.id(), 2))  all_correct = false;
+            if (!M.is_constrained(node.id(), 0))
+                all_correct = false;
+            if (M.is_constrained(node.id(), 1))
+                all_correct = false;
+            if (M.is_constrained(node.id(), 2))
+                all_correct = false;
         }
     }
     CHECK(all_correct);
 }
 
-TEST_CASE("fix on a selector fixes all DOFs") {
+TEST_CASE("fix on a selector fixes all DOFs")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -376,7 +413,8 @@ TEST_CASE("fix on a selector fixes all DOFs") {
 
     std::size_t n_on_plane = 0;
     for (const auto& node : D.nodes())
-        if (std::abs(node.coord(0) - x_fixed) < 1e-6) ++n_on_plane;
+        if (std::abs(node.coord(0) - x_fixed) < 1e-6)
+            ++n_on_plane;
 
     // Clamp all DOFs at x=0
     M.fix(fall_n::bc::OnPlane{0, x_fixed});
@@ -387,15 +425,19 @@ TEST_CASE("fix on a selector fixes all DOFs") {
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
-            if (!M.is_constrained(node.id(), 0)) all_correct = false;
-            if (!M.is_constrained(node.id(), 1)) all_correct = false;
-            if (!M.is_constrained(node.id(), 2)) all_correct = false;
+            if (!M.is_constrained(node.id(), 0))
+                all_correct = false;
+            if (!M.is_constrained(node.id(), 1))
+                all_correct = false;
+            if (!M.is_constrained(node.id(), 2))
+                all_correct = false;
         }
     }
     CHECK(all_correct);
 }
 
-TEST_CASE("prescribe on a selector with one value per DOF") {
+TEST_CASE("prescribe on a selector with one value per DOF")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -411,15 +453,19 @@ TEST_CASE("prescribe on a selector with one value per DOF") {
     bool all_correct = true;
     for (const auto& node : D.nodes()) {
         if (std::abs(node.coord(0) - x_tip) < 1e-6) {
-            if (!approx(M.prescribed_value(node.id(), 0), 0.01))  all_correct = false;
-            if (!approx(M.prescribed_value(node.id(), 1), 0.0))   all_correct = false;
-            if (!approx(M.prescribed_value(node.id(), 2), -0.01)) all_correct = false;
+            if (!approx(M.prescribed_value(node.id(), 0), 0.01))
+                all_correct = false;
+            if (!approx(M.prescribed_value(node.id(), 1), 0.0))
+                all_correct = false;
+            if (!approx(M.prescribed_value(node.id(), 2), -0.01))
+                all_correct = false;
         }
     }
     CHECK(all_correct);
 }
 
-TEST_CASE("lambda selector constraint") {
+TEST_CASE("lambda selector constraint")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -429,9 +475,7 @@ TEST_CASE("lambda selector constraint") {
     BeamModel M{D, mat};
 
     // Fix u_z (DOF 2) on the bottom face z = 0 using a lambda
-    M.prescribe(
-        [](const auto& n) { return std::abs(n.coord(2)) < 1e-6; },
-        2, 0.0);
+    M.prescribe([](const auto& n) { return std::abs(n.coord(2)) < 1e-6; }, 2, 0.0);
 
     // Some nodes were constrained.
     CHECK(M.num_constraints() > 0);
@@ -449,7 +493,8 @@ TEST_CASE("lambda selector constraint") {
     CHECK(bottom_only);
 }
 
-TEST_CASE("composite selector constraint") {
+TEST_CASE("composite selector constraint")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -459,10 +504,8 @@ TEST_CASE("composite selector constraint") {
     BeamModel M{D, mat};
 
     // Fix nodes on the intersection x=0 AND y=0
-    auto corner_selector = fall_n::bc::select_both(
-        fall_n::bc::OnPlane{0, 0.0},
-        fall_n::bc::OnPlane{1, 0.0}
-    );
+    auto corner_selector =
+        fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0}, fall_n::bc::OnPlane{1, 0.0});
 
     M.fix(corner_selector);
 
@@ -480,7 +523,8 @@ TEST_CASE("composite selector constraint") {
 //  Full solve with roller BC (per DOF) against clamped (all DOFs)
 // =============================================================================
 
-TEST_CASE("roller support deflects more than a clamped support") {
+TEST_CASE("roller support deflects more than a clamped support")
+{
     // Clamped: fix all DOFs at x=0
     double max_u_clamped;
     {
@@ -513,15 +557,15 @@ TEST_CASE("roller support deflects more than a clamped support") {
 
         M.prescribe(fall_n::bc::OnPlane{0, x_fixed}, 0, 0.0);
         // Remove rigid body modes: fix u_y and u_z at the origin ...
-        auto at_origin = fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0},
-            fall_n::bc::select_both(fall_n::bc::OnPlane{1, 0.0},
-                           fall_n::bc::OnPlane{2, 0.0}));
+        auto at_origin = fall_n::bc::select_both(
+            fall_n::bc::OnPlane{0, 0.0},
+            fall_n::bc::select_both(fall_n::bc::OnPlane{1, 0.0}, fall_n::bc::OnPlane{2, 0.0}));
         M.prescribe(at_origin, 1, 0.0);
         M.prescribe(at_origin, 2, 0.0);
         // ... and u_y at (0, 0, z_max) against rotation about x
-        auto at_z_top = fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0},
-            fall_n::bc::select_both(fall_n::bc::OnPlane{1, 0.0},
-                           fall_n::bc::OnPlane{2, 0.8}));
+        auto at_z_top = fall_n::bc::select_both(
+            fall_n::bc::OnPlane{0, 0.0},
+            fall_n::bc::select_both(fall_n::bc::OnPlane{1, 0.0}, fall_n::bc::OnPlane{2, 0.8}));
         M.prescribe(at_z_top, 1, 0.0);
         M.setup();
 
@@ -541,19 +585,24 @@ TEST_CASE("roller support deflects more than a clamped support") {
 
     // Both are positive.
     CHECK(max_u_clamped > 1e-12);
-    CHECK(max_u_roller  > 1e-12);
+    CHECK(max_u_roller > 1e-12);
 }
 
 // =============================================================================
 //  Non-zero prescribed values in a linear solve
 // =============================================================================
 
-TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boundary") {
+TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boundary")
+{
     // Hex8 block x in [-0.5, 0.5], y in [-0.4, 0.4], z in [0, 1.2], graded along z;
     // 5 x 5 x 7 nodes, of which 3 x 3 x 5 are interior.
-    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 4, .num_cells_y = 4, .num_cells_z = 6,
-        .bias_power = 1.4});
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                                  .height = 0.8,
+                                                                  .length = 1.2,
+                                                                  .num_cells_x = 4,
+                                                                  .num_cells_y = 4,
+                                                                  .num_cells_z = 6,
+                                                                  .bias_power = 1.4});
 
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
@@ -563,13 +612,13 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     // constant strain. The field lies in the Hex8 space, so the discrete solution
     // equals it at every node, and no load other than the boundary values acts.
     const std::array<double, 3> a{1.0e-3, -0.5e-3, 0.8e-3};
-    const std::array<std::array<double, 3>, 3> G{{{1.2e-3, -0.4e-3, 0.7e-3},
-                                                  {0.3e-3, -0.9e-3, 0.5e-3},
-                                                  {-0.6e-3, 0.2e-3, 1.1e-3}}};
+    const std::array<std::array<double, 3>, 3> G{
+        {{1.2e-3, -0.4e-3, 0.7e-3}, {0.3e-3, -0.9e-3, 0.5e-3}, {-0.6e-3, 0.2e-3, 1.1e-3}}};
     const auto field = [&a, &G](const auto& node) {
         std::array<double, 3> u = a;
         for (std::size_t i = 0; i < 3; ++i) {
-            for (std::size_t j = 0; j < 3; ++j) u[i] += G[i][j] * node.coord(j);
+            for (std::size_t j = 0; j < 3; ++j)
+                u[i] += G[i][j] * node.coord(j);
         }
         return u;
     };
@@ -581,11 +630,11 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
             for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
                 const auto id = static_cast<std::size_t>(grid.node_id(ix, iy, iz));
                 const auto u = field(D.node(id));
-                for (const double c : u) u_scale = std::max(u_scale, std::abs(c));
-                const bool on_boundary = ix == 0 || iy == 0 || iz == 0 ||
-                                         ix == grid.num_nodes_x() - 1 ||
-                                         iy == grid.num_nodes_y() - 1 ||
-                                         iz == grid.num_nodes_z() - 1;
+                for (const double c : u)
+                    u_scale = std::max(u_scale, std::abs(c));
+                const bool on_boundary =
+                    ix == 0 || iy == 0 || iz == 0 || ix == grid.num_nodes_x() - 1 ||
+                    iy == grid.num_nodes_y() - 1 || iz == grid.num_nodes_z() - 1;
                 if (on_boundary) {
                     M.prescribe(id, u);
                 } else {
@@ -621,8 +670,8 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     }
     VecRestoreArrayRead(M.displacement(), &uh);
 
-    INFO("largest interior error " << worst << " at node " << worst_node
-         << ", field scale " << u_scale);
+    INFO("largest interior error " << worst << " at node " << worst_node << ", field scale "
+                                   << u_scale);
     CHECK(worst <= 1.0e-10 * u_scale);
 }
 
@@ -640,20 +689,24 @@ namespace {
 // the solvers of other test cases keep their defaults.
 struct ScopedPetscOptions {
     std::vector<std::string> names;
-    ScopedPetscOptions(std::initializer_list<std::pair<const char*, const char*>> options) {
+    ScopedPetscOptions(std::initializer_list<std::pair<const char*, const char*>> options)
+    {
         for (const auto& [name, value] : options) {
             PetscOptionsSetValue(nullptr, name, value);
             names.emplace_back(name);
         }
     }
-    ~ScopedPetscOptions() {
-        for (const auto& name : names) PetscOptionsClearValue(nullptr, name.c_str());
+    ~ScopedPetscOptions()
+    {
+        for (const auto& name : names)
+            PetscOptionsClearValue(nullptr, name.c_str());
     }
     ScopedPetscOptions(const ScopedPetscOptions&) = delete;
     ScopedPetscOptions& operator=(const ScopedPetscOptions&) = delete;
 };
 
-double state_norm(BeamModel& M) {
+double state_norm(BeamModel& M)
+{
     PetscReal norm = 0.0;
     VecNorm(M.displacement(), NORM_INFINITY, &norm);
     return static_cast<double>(norm);
@@ -661,9 +714,14 @@ double state_norm(BeamModel& M) {
 
 } // namespace
 
-TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails") {
-    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
+TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails")
+{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                                  .height = 0.8,
+                                                                  .length = 1.2,
+                                                                  .num_cells_x = 2,
+                                                                  .num_cells_y = 2,
+                                                                  .num_cells_z = 4});
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
@@ -676,8 +734,8 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
 
     {
         // One unpreconditioned CG iteration cannot reach the default tolerance.
-        const ScopedPetscOptions capped{{"-ksp_type", "cg"}, {"-pc_type", "none"},
-                                        {"-ksp_max_it", "1"}};
+        const ScopedPetscOptions capped{
+            {"-ksp_type", "cg"}, {"-pc_type", "none"}, {"-ksp_max_it", "1"}};
         fall_n::LinearAnalysis solver{M};
         CHECK_FALSE(solver.solve());
         CHECK(solver.converged_reason() == KSP_DIVERGED_ITS);
@@ -691,9 +749,14 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
     CHECK(state_norm(M) > 0.0);
 }
 
-TEST_CASE("LinearAnalysis gives the same field when solved twice") {
-    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 0.8, .length = 1.2, .num_cells_x = 2, .num_cells_y = 2, .num_cells_z = 4});
+TEST_CASE("LinearAnalysis gives the same field when solved twice")
+{
+    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                                  .height = 0.8,
+                                                                  .length = 1.2,
+                                                                  .num_cells_x = 2,
+                                                                  .num_cells_y = 2,
+                                                                  .num_cells_z = 4});
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
     BeamModel M{D, mat};
@@ -712,7 +775,8 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice") {
     CHECK(first > 0.0);
 }
 
-TEST_CASE("ModelState capture after a linear solve") {
+TEST_CASE("ModelState capture after a linear solve")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
@@ -741,9 +805,13 @@ TEST_CASE("ModelState capture after a linear solve") {
     bool has_nonzero_disp = false;
     for (const auto& nd : state.nodes) {
         for (double d : nd.displacement) {
-            if (std::abs(d) > 1e-12) { has_nonzero_disp = true; break; }
+            if (std::abs(d) > 1e-12) {
+                has_nonzero_disp = true;
+                break;
+            }
         }
-        if (has_nonzero_disp) break;
+        if (has_nonzero_disp)
+            break;
     }
     CHECK(has_nonzero_disp);
 
@@ -752,11 +820,16 @@ TEST_CASE("ModelState capture after a linear solve") {
     for (const auto& ed : state.elements) {
         for (const auto& gp : ed.points) {
             for (double s : gp.stress) {
-                if (std::abs(s) > 1e-12) { has_stress = true; break; }
+                if (std::abs(s) > 1e-12) {
+                    has_stress = true;
+                    break;
+                }
             }
-            if (has_stress) break;
+            if (has_stress)
+                break;
         }
-        if (has_stress) break;
+        if (has_stress)
+            break;
     }
     CHECK(has_stress);
 
@@ -775,7 +848,8 @@ TEST_CASE("ModelState capture after a linear solve") {
 //  fix on a plane fixes all DOFs
 // =============================================================================
 
-TEST_CASE("fix on a plane clamps all DOFs") {
+TEST_CASE("fix on a plane clamps all DOFs")
+{
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 

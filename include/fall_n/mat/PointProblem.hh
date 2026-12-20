@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -28,23 +31,22 @@ namespace fall_n::mat {
 /// \tparam Relation  the constitutive relation the problem evaluates
 /// \tparam Context  the context type of the solve
 template <typename Problem, typename Relation, typename Context>
-concept PointProblem = requires(
-    const Problem& problem,
-    const Relation& relation,
-    const Context& context,
-    const typename Problem::unknown_type& unknown,
-    const typename Problem::residual_type& residual)
-{
+concept PointProblem = requires(const Problem& problem,
+                                const Relation& relation,
+                                const Context& context,
+                                const typename Problem::unknown_type& unknown,
+                                const typename Problem::residual_type& residual) {
     typename Problem::unknown_type;
     typename Problem::residual_type;
     typename Problem::jacobian_type;
 
-    { problem.initial_guess(relation, context) }
-        -> std::same_as<typename Problem::unknown_type>;
-    { problem.residual(relation, context, unknown) }
-        -> std::same_as<typename Problem::residual_type>;
-    { problem.jacobian(relation, context, unknown) }
-        -> std::same_as<typename Problem::jacobian_type>;
+    { problem.initial_guess(relation, context) } -> std::same_as<typename Problem::unknown_type>;
+    {
+        problem.residual(relation, context, unknown)
+    } -> std::same_as<typename Problem::residual_type>;
+    {
+        problem.jacobian(relation, context, unknown)
+    } -> std::same_as<typename Problem::jacobian_type>;
     { problem.residual_norm(residual) } -> std::convertible_to<double>;
 };
 
@@ -58,11 +60,10 @@ concept PointProblem = requires(
 /// \tparam Relation  the constitutive relation the problem evaluates
 /// \tparam Context  the context type of the solve
 template <typename Problem, typename Relation, typename Context>
-concept ScaledProblem = requires(
-    const Problem& problem, const Relation& relation, const Context& context)
-{
-    problem.residual_scale(relation, context);
-};
+concept ScaledProblem =
+    requires(const Problem& problem, const Relation& relation, const Context& context) {
+        problem.residual_scale(relation, context);
+    };
 
 /// Local problem that maps an iterate x of type Unknown back to its admissible set: project(x),
 /// on a const problem, returns the projected iterate as an Unknown.
@@ -104,10 +105,8 @@ inline void advance(Unknown& unknown, const Unknown& delta_unknown)
 /// Value of problem.residual_scale(relation, context) when the problem declares it, in the
 /// residual's units; 0 otherwise, which leaves the solver with its absolute tolerance.
 template <typename Problem, typename Relation, typename Context>
-[[nodiscard]] inline double residual_scale(
-    const Problem& problem,
-    const Relation& relation,
-    const Context& context)
+[[nodiscard]] inline double
+residual_scale(const Problem& problem, const Relation& relation, const Context& context)
 {
     if constexpr (ScaledProblem<Problem, Relation, Context>) {
         return problem.residual_scale(relation, context);
@@ -127,6 +126,6 @@ template <typename Problem, typename Unknown>
     }
 }
 
-}  // namespace detail
+} // namespace detail
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

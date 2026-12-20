@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,7 +23,8 @@ struct LobattoTable {
     /// \tparam n  number of points, 1..10, checked at compile time by lobatto_points
     /// \return lobatto_points<n>()
     template <std::size_t n>
-    static consteval auto points() {
+    static consteval auto points()
+    {
         return lobatto_points<n>();
     }
 
@@ -29,12 +33,13 @@ struct LobattoTable {
     /// \tparam n  number of points, 1..10, checked at compile time by lobatto_weights
     /// \return lobatto_weights<n>()
     template <std::size_t n>
-    static consteval auto weights() {
+    static consteval auto weights()
+    {
         return lobatto_weights<n>();
     }
 };
 
-}  // namespace detail
+} // namespace detail
 
 /// Gauss–Lobatto rule with n points on the reference segment [−1, 1].
 ///
@@ -46,7 +51,6 @@ struct LobattoTable {
 ///
 /// \tparam n  number of points, 1..10, checked at compile time by the node and weight tables
 template <std::size_t n>
-using Lobatto =
-    detail::LineRule<detail::LobattoTable, n>;
+using Lobatto = detail::LineRule<detail::LobattoTable, n>;
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss

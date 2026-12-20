@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -13,7 +16,6 @@
 
 #include <fall_n/mat/StrainStorage.hh>
 
-
 namespace fall_n::mat::detail {
 
 /// Stores a value of type value_type through StateStoragePolicy and forwards its members.
@@ -27,18 +29,18 @@ namespace fall_n::mat::detail {
 /// \tparam StateVariableTypes  one or more stored types. One type is stored as is, several as a
 ///                             std::tuple
 template <template <typename> class StateStoragePolicy, typename... StateVariableTypes>
-requires (sizeof...(StateVariableTypes) >= 1)
+    requires(sizeof...(StateVariableTypes) >= 1)
 class MaterialState {
 private:
     /// All stored types as a tuple.
-    using tuple_type  = std::tuple<StateVariableTypes...>;
+    using tuple_type = std::tuple<StateVariableTypes...>;
     /// First stored type.
     using first_type = std::tuple_element_t<0, tuple_type>;
 
 public:
     /// Stored value type. The single type, or the std::tuple of all of them.
     using value_type =
-           std::conditional_t<sizeof...(StateVariableTypes) == 1, first_type, tuple_type>;
+        std::conditional_t<sizeof...(StateVariableTypes) == 1, first_type, tuple_type>;
 
     static_assert(fall_n::mat::StrainStorage<StateStoragePolicy, value_type>,
                   "StateStoragePolicy does not satisfy StrainStorage<value_type>");
@@ -51,7 +53,10 @@ public:
     /// Value the policy reports as current.
     constexpr const value_type& current() const noexcept { return value_.current(); }
     /// Address of current(). The policy decides whether it can be null.
-    constexpr const value_type* current_value_p() const noexcept { return value_.current_value_p(); }
+    constexpr const value_type* current_value_p() const noexcept
+    {
+        return value_.current_value_p();
+    }
 
     /// Stores a copy of s through the policy.
     constexpr void push(const value_type& s) { value_.push(s); }
@@ -60,14 +65,18 @@ public:
 
     /// True when the policy holds no value. Present for history policies.
     [[nodiscard]] constexpr bool empty() const noexcept
-        requires requires { { value_.empty() } -> std::convertible_to<bool>; }
+        requires requires {
+            { value_.empty() } -> std::convertible_to<bool>;
+        }
     {
         return value_.empty();
     }
 
     /// Number of kept values. Present for history policies.
     [[nodiscard]] constexpr std::size_t size() const noexcept
-        requires requires { { value_.size() } -> std::convertible_to<std::size_t>; }
+        requires requires {
+            { value_.size() } -> std::convertible_to<std::size_t>;
+        }
     {
         return static_cast<std::size_t>(value_.size());
     }
@@ -95,7 +104,9 @@ public:
 
     /// True while a trial is pending. Present for trial policies.
     [[nodiscard]] constexpr bool has_trial() const noexcept
-        requires requires { { value_.has_trial() } -> std::same_as<bool>; }
+        requires requires {
+            { value_.has_trial() } -> std::same_as<bool>;
+        }
     {
         return value_.has_trial();
     }
@@ -148,4 +159,4 @@ public:
     explicit constexpr MaterialState(value_type&& s) : value_{std::move(s)} {}
 };
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail

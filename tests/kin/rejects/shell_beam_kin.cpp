@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // elem::Shell accepts only the formulations that model kin::shell::Formulation, the members the
 // element calls. kin::beam::Corotational is a beam formulation: it has is_linear but no
 // make_axes of a shell cell.

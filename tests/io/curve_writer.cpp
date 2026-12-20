@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests constitutive protocol sampling for three uniaxial materials and the VTK table
 // bundle that VTKConstitutiveCurveWriter writes for them.
 
@@ -18,15 +21,13 @@
 
 namespace {
 
-constexpr bool approx(double a, double b, double tol = 1.0e-9) {
+constexpr bool approx(double a, double b, double tol = 1.0e-9)
+{
     return std::abs(a - b) <= tol * (1.0 + std::abs(b));
 }
 
 template <typename StrainType>
-void append_linear_segment(std::vector<StrainType>& out,
-                           double start,
-                           double end,
-                           int subdivisions)
+void append_linear_segment(std::vector<StrainType>& out, double start, double end, int subdivisions)
 {
     CHECK(subdivisions > 0);
     for (int i = 0; i <= subdivisions; ++i) {
@@ -42,71 +43,60 @@ void append_linear_segment(std::vector<StrainType>& out,
 }
 
 std::vector<fall_n::mat::Strain<1>> make_uniaxial_protocol(const std::vector<double>& anchors,
-                                              int subdivisions_per_segment)
+                                                           int subdivisions_per_segment)
 {
     CHECK(anchors.size() >= 2);
     std::vector<fall_n::mat::Strain<1>> protocol;
     for (std::size_t i = 1; i < anchors.size(); ++i) {
-        append_linear_segment(protocol,
-                              anchors[i - 1],
-                              anchors[i],
-                              subdivisions_per_segment);
+        append_linear_segment(protocol, anchors[i - 1], anchors[i], subdivisions_per_segment);
     }
     return protocol;
 }
 
-double strain_scalar(const fall_n::mat::Strain<1>& strain) {
+double strain_scalar(const fall_n::mat::Strain<1>& strain)
+{
     return strain.components();
 }
 
-double stress_scalar(const fall_n::mat::Stress<1>& stress) {
+double stress_scalar(const fall_n::mat::Stress<1>& stress)
+{
     return stress.components();
 }
 
-std::vector<fall_n::mat::CurveSample> sample_menegotto_curve() {
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{{
-        .E = 200000.0,
-        .fy = 420.0,
-        .b = 0.01}};
+std::vector<fall_n::mat::CurveSample> sample_menegotto_curve()
+{
+    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
+        {.E = 200000.0, .fy = 420.0, .b = 0.01}};
 
-    const auto protocol = make_uniaxial_protocol(
-        {0.0, 0.012, -0.010, 0.018, -0.006, 0.0},
-        20);
+    const auto protocol = make_uniaxial_protocol({0.0, 0.012, -0.010, 0.018, -0.006, 0.0}, 20);
 
-    return fall_n::mat::sample_curve(
-        steel, protocol, strain_scalar, stress_scalar);
+    return fall_n::mat::sample_curve(steel, protocol, strain_scalar, stress_scalar);
 }
 
-std::vector<fall_n::mat::CurveSample> kent_park_curve() {
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{{
-            .fc = 30.0, .ft = 3.0}};
+std::vector<fall_n::mat::CurveSample> kent_park_curve()
+{
+    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
+        {.fc = 30.0, .ft = 3.0}};
 
-    const auto protocol = make_uniaxial_protocol(
-        {0.0, -0.0045, -0.0010, 0.0003, -0.0060, 0.0},
-        20);
+    const auto protocol = make_uniaxial_protocol({0.0, -0.0045, -0.0010, 0.0003, -0.0060, 0.0}, 20);
 
-    return fall_n::mat::sample_curve(
-        concrete, protocol, strain_scalar, stress_scalar);
+    return fall_n::mat::sample_curve(concrete, protocol, strain_scalar, stress_scalar);
 }
 
-std::vector<fall_n::mat::CurveSample> sample_j2_curve() {
-    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain> j2{{
-        .E = 200000.0,
-        .nu = 0.0,
-        .sigma_y = 420.0,
-        .H = 5000.0}};
+std::vector<fall_n::mat::CurveSample> sample_j2_curve()
+{
+    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain>
+        j2{{.E = 200000.0, .nu = 0.0, .sigma_y = 420.0, .H = 5000.0}};
 
-    const auto protocol = make_uniaxial_protocol(
-        {0.0, 0.0008, 0.0018, 0.0035, 0.0050},
-        20);
+    const auto protocol = make_uniaxial_protocol({0.0, 0.0008, 0.0018, 0.0035, 0.0050}, 20);
 
-    return fall_n::mat::sample_curve(
-        j2, protocol, strain_scalar, stress_scalar);
+    return fall_n::mat::sample_curve(j2, protocol, strain_scalar, stress_scalar);
 }
 
 } // namespace
 
-TEST_CASE("material protocol sampling") {
+TEST_CASE("material protocol sampling")
+{
     const auto steel_curve = sample_menegotto_curve();
     const auto concrete_curve = kent_park_curve();
     const auto j2_curve = sample_j2_curve();
@@ -139,12 +129,12 @@ TEST_CASE("material protocol sampling") {
     CHECK(j2_curve.back().ordinate > j2_curve.front().ordinate);
 }
 
-TEST_CASE("VTK curve writer round trip") {
+TEST_CASE("VTK curve writer round trip")
+{
     const auto output_dir = fall_n::test::out_dir("io.curve_writer");
     const auto prefix = output_dir / "material_hysteresis_curves";
     const auto index_path = output_dir / "material_hysteresis_curves_index.csv";
-    const auto chart_path =
-        output_dir / "material_hysteresis_curves_paraview_chart.py";
+    const auto chart_path = output_dir / "material_hysteresis_curves_paraview_chart.py";
 
     std::vector<fall_n::io::vtk::Curve> curves;
     curves.push_back({
@@ -191,8 +181,7 @@ TEST_CASE("VTK curve writer round trip") {
     auto* strain = vtkDataArray::SafeDownCast(table->GetColumnByName("strain"));
     auto* stress = vtkDataArray::SafeDownCast(table->GetColumnByName("stress"));
     auto* step = vtkDataArray::SafeDownCast(table->GetColumnByName("step"));
-    auto* path_parameter =
-        vtkDataArray::SafeDownCast(table->GetColumnByName("path_parameter"));
+    auto* path_parameter = vtkDataArray::SafeDownCast(table->GetColumnByName("path_parameter"));
     REQUIRE(strain != nullptr);
     REQUIRE(stress != nullptr);
     REQUIRE(step != nullptr);
@@ -202,28 +191,21 @@ TEST_CASE("VTK curve writer round trip") {
     CHECK(approx(stress->GetComponent(0, 0), curves[0].samples.front().ordinate));
     CHECK(approx(step->GetComponent(table->GetNumberOfRows() - 1, 0),
                  static_cast<double>(curves[0].samples.back().step)));
-    CHECK(approx(path_parameter->GetComponent(0, 0),
-                 curves[0].samples.front().path_parameter));
+    CHECK(approx(path_parameter->GetComponent(0, 0), curves[0].samples.front().path_parameter));
 
     std::ifstream chart_script(chart_path);
     CHECK(static_cast<bool>(chart_script));
-    const std::string script_text{
-        std::istreambuf_iterator<char>(chart_script),
-        std::istreambuf_iterator<char>()
-    };
+    const std::string script_text{std::istreambuf_iterator<char>(chart_script),
+                                  std::istreambuf_iterator<char>()};
     CHECK(script_text.find("CreateView('XYChartView')") != std::string::npos);
-    CHECK(script_text.find("material_hysteresis_curves_menegotto_cyclic.vtt")
-          != std::string::npos);
+    CHECK(script_text.find("material_hysteresis_curves_menegotto_cyclic.vtt") != std::string::npos);
     CHECK(script_text.find("SeriesVisibility = [curve['y']]") != std::string::npos);
 
     // the index names the .vtt files that the bundle wrote
     std::ifstream index_file(index_path);
     CHECK(static_cast<bool>(index_file));
-    const std::string index_text{
-        std::istreambuf_iterator<char>(index_file),
-        std::istreambuf_iterator<char>()
-    };
+    const std::string index_text{std::istreambuf_iterator<char>(index_file),
+                                 std::istreambuf_iterator<char>()};
     CHECK(index_text.find("name,file,abscissa,ordinate,num_samples") == 0);
-    CHECK(index_text.find("material_hysteresis_curves_menegotto_cyclic.vtt")
-          != std::string::npos);
+    CHECK(index_text.find("material_hysteresis_curves_menegotto_cyclic.vtt") != std::string::npos);
 }

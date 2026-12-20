@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the injectable incremental control schemes of NonlinearAnalysis: load control,
 // displacement control, custom control, the small-residual acceptance policy and the
 // trial residual and tangent evaluation API.
@@ -15,11 +18,12 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
 // ── Helper: create a single-hex unit cube domain ──────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -31,8 +35,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
@@ -42,7 +46,8 @@ using Policy = fall_n::mat::Solid3D;
 //  LoadControl
 // =============================================================================
 
-TEST_CASE("default load control solves the load steps") {
+TEST_CASE("default load control solves the load steps")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -68,7 +73,8 @@ TEST_CASE("default load control solves the load steps") {
     CHECK(norm > 1e-12);
 }
 
-TEST_CASE("explicit load control solves the load steps") {
+TEST_CASE("explicit load control solves the load steps")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -97,7 +103,8 @@ TEST_CASE("explicit load control solves the load steps") {
 //  DisplacementControl
 // =============================================================================
 
-TEST_CASE("displacement control on a single dof") {
+TEST_CASE("displacement control on a single dof")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -125,13 +132,14 @@ TEST_CASE("displacement control on a single dof") {
         // follow the incremental target.
         const double expected = p * target_disp;
         const double imposed = model.prescribed_value(1, 0);
-        const double total_state =
-            fall_n::io::nodal_dof_value(model, model.displacement(), 1, 0);
+        const double total_state = fall_n::io::nodal_dof_value(model, model.displacement(), 1, 0);
         state_mismatch.push_back(std::abs(imposed - total_state));
         CHECK(std::abs(imposed - expected) < 1e-10);
         CHECK(std::abs(total_state - expected) < 1e-10);
     });
-    bool ok = nl.solve_incremental({.count = 5, .max_bisections = 4}, fall_n::solve::DisplacementControl{{.node = 1, .dof = 0, .value = target_disp}});
+    bool ok = nl.solve_incremental(
+        {.count = 5, .max_bisections = 4},
+        fall_n::solve::DisplacementControl{{.node = 1, .dof = 0, .value = target_disp}});
     CHECK(ok);
 
     // The state is non-trivial under displacement control.
@@ -152,18 +160,16 @@ TEST_CASE("displacement control on a single dof") {
     CHECK(std::abs(imposed_x - target_disp) < 1e-10);
 
     // The committed total state matches the imposed displacement.
-    const double total_state_x =
-        fall_n::io::nodal_dof_value(M, M.displacement(), 1, 0);
+    const double total_state_x = fall_n::io::nodal_dof_value(M, M.displacement(), 1, 0);
     CHECK(std::abs(total_state_x - target_disp) < 1e-10);
     // The step callback ran, and every converged step kept the imposed and
     // total constrained state aligned.
     CHECK(!state_mismatch.empty());
-    CHECK(std::ranges::all_of(
-              state_mismatch,
-              [](double err) { return err < 1e-10; }));
+    CHECK(std::ranges::all_of(state_mismatch, [](double err) { return err < 1e-10; }));
 }
 
-TEST_CASE("displacement control on several dofs") {
+TEST_CASE("displacement control on several dofs")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -184,7 +190,7 @@ TEST_CASE("displacement control on several dofs") {
     const double target = 0.003;
     fall_n::solve::DisplacementControl dc{
         {{1, 0, target}, {3, 0, target}},
-        0.0  // no proportional load
+        0.0 // no proportional load
     };
 
     fall_n::NonlinearAnalysis nl{M};
@@ -196,7 +202,8 @@ TEST_CASE("displacement control on several dofs") {
     CHECK(norm > 1e-14);
 }
 
-TEST_CASE("a constrained dof removes one PETSc global unknown") {
+TEST_CASE("a constrained dof removes one PETSc global unknown")
+{
     fall_n::Domain<dim> D_ref;
     create_unit_cube(D_ref);
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
@@ -228,7 +235,8 @@ TEST_CASE("a constrained dof removes one PETSc global unknown") {
     CHECK(n_ref - n_ctrl == 1);
 }
 
-TEST_CASE("batched imposed-value edits are visible after one finalization") {
+TEST_CASE("batched imposed-value edits are visible after one finalization")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -245,10 +253,8 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
     M.queue_prescribed(3, 0, 0.0025);
     M.flush_prescribed();
 
-    const auto imposed_1 =
-        fall_n::io::nodal_dof_value(M, M.prescribed(), 1, 0);
-    const auto imposed_3 =
-        fall_n::io::nodal_dof_value(M, M.prescribed(), 3, 0);
+    const auto imposed_1 = fall_n::io::nodal_dof_value(M, M.prescribed(), 1, 0);
+    const auto imposed_3 = fall_n::io::nodal_dof_value(M, M.prescribed(), 3, 0);
 
     CHECK(std::abs(imposed_1 - 0.0015) < 1e-12);
     CHECK(std::abs(imposed_3 - 0.0025) < 1e-12);
@@ -258,7 +264,8 @@ TEST_CASE("batched imposed-value edits are visible after one finalization") {
 //  CustomControl via make_control (lambda)
 // =============================================================================
 
-TEST_CASE("custom control from a lambda") {
+TEST_CASE("custom control from a lambda")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -276,12 +283,10 @@ TEST_CASE("custom control from a lambda") {
     fall_n::NonlinearAnalysis nl{M};
 
     // Custom: sqrt ramping of the load
-    auto scheme = fall_n::solve::make_control(
-        [](double p, Vec f_full, Vec f_ext, auto* /*model*/) {
-            VecCopy(f_full, f_ext);
-            VecScale(f_ext, std::sqrt(p));
-        }
-    );
+    auto scheme = fall_n::solve::make_control([](double p, Vec f_full, Vec f_ext, auto* /*model*/) {
+        VecCopy(f_full, f_ext);
+        VecScale(f_ext, std::sqrt(p));
+    });
 
     bool ok = nl.solve_incremental({.count = 5, .max_bisections = 4}, scheme);
     CHECK(ok);
@@ -295,30 +300,27 @@ TEST_CASE("custom control from a lambda") {
 //  Typed small-residual acceptance policy
 // =============================================================================
 
-TEST_CASE("small-residual acceptance policy") {
+TEST_CASE("small-residual acceptance policy")
+{
     auto profile = fall_n::make_newton_backtracking();
     profile.atol = 1.0e-10;
-    profile.acceptance = {
-        .atol = 0.0,
-        .atol_factor = 100.0,
-        .admitted = {.line_search = true, .tr_delta = false, .dtol = false}};
+    profile.acceptance = {.atol = 0.0,
+                          .atol_factor = 100.0,
+                          .admitted = {.line_search = true, .tr_delta = false, .dtol = false}};
 
     // A line-search divergence with a tiny ||F|| is accepted as an override,
     // with the threshold resolved from the profile atol.
-    const auto accepted = fall_n::assess_attempt(
-        profile, SNES_DIVERGED_LINE_SEARCH, 4.0e-9);
+    const auto accepted = fall_n::assess_attempt(profile, SNES_DIVERGED_LINE_SEARCH, 4.0e-9);
     CHECK(accepted.accepted);
     CHECK(accepted.by_residual);
     CHECK(std::abs(accepted.residual_limit - 1.0e-8) < 1.0e-18);
 
     // Unlisted negative SNES reasons are not accepted.
-    const auto rejected = fall_n::assess_attempt(
-        profile, SNES_DIVERGED_DTOL, 4.0e-9);
+    const auto rejected = fall_n::assess_attempt(profile, SNES_DIVERGED_DTOL, 4.0e-9);
     CHECK(!rejected.accepted);
 
     // Large residuals are still rejected.
-    const auto rejected_large = fall_n::assess_attempt(
-        profile, SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
+    const auto rejected_large = fall_n::assess_attempt(profile, SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
     CHECK(!rejected_large.accepted);
 }
 
@@ -326,7 +328,8 @@ TEST_CASE("small-residual acceptance policy") {
 //  Trial residual/tangent evaluation API
 // =============================================================================
 
-TEST_CASE("trial residual and tangent evaluation") {
+TEST_CASE("trial residual and tangent evaluation")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -369,7 +372,8 @@ TEST_CASE("trial residual and tangent evaluation") {
 //  Concept satisfaction (compile-time checks)
 // =============================================================================
 
-TEST_CASE("control schemes satisfy the incremental control concept") {
+TEST_CASE("control schemes satisfy the incremental control concept")
+{
     using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
 
     // LoadControl
@@ -381,7 +385,7 @@ TEST_CASE("control schemes satisfy the incremental control concept") {
                   "DisplacementControl must satisfy IncrementalControlPolicy");
 
     // CustomControl with lambda
-    auto lam = [](double, Vec, Vec, auto*){};
+    auto lam = [](double, Vec, Vec, auto*) {};
     using CC = fall_n::solve::CustomControl<decltype(lam)>;
     static_assert(fall_n::solve::Control<CC, ModelT>,
                   "CustomControl<lambda> must satisfy IncrementalControlPolicy");

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -33,13 +36,13 @@ namespace fall_n::mesh {
 /// Node ids are dense over all grid positions, active or not, so inactive positions leave gaps.
 /// The interior nodes of line4 members are numbered after the grid (see make_building).
 struct BuildingGrid {
-    std::vector<double> x_axes;    ///< global x of the axes along x [L], one entry per axis
-    std::vector<double> y_axes;    ///< global y of the axes along y [L], one entry per axis
-    std::vector<double> z_levels;  ///< elevation of each level [L]: z_k = k · story_height
-    int num_axes_x;                ///< number of axes along x, x_axes.size() [-]
-    int num_axes_y;                ///< number of axes along y, y_axes.size() [-]
-    int num_stories;               ///< number of stories [-]; the grid has num_stories + 1 levels
-    double story_height;           ///< height of every story [L]
+    std::vector<double> x_axes;   ///< global x of the axes along x [L], one entry per axis
+    std::vector<double> y_axes;   ///< global y of the axes along y [L], one entry per axis
+    std::vector<double> z_levels; ///< elevation of each level [L]: z_k = k · story_height
+    int num_axes_x;               ///< number of axes along x, x_axes.size() [-]
+    int num_axes_y;               ///< number of axes along y, y_axes.size() [-]
+    int num_stories;              ///< number of stories [-]; the grid has num_stories + 1 levels
+    double story_height;          ///< height of every story [L]
 
     /// Half-open range [cutout_x_start, cutout_x_end) of bay indices removed by the cutout along
     /// x [-], 0-based. cutout_x_start ≥ cutout_x_end means no cutout.
@@ -56,9 +59,9 @@ struct BuildingGrid {
     ///
     /// \param ix, iy  axis indices along x and y (not checked)
     /// \param level   level, 0 … num_stories (not checked)
-    PetscInt node_id(int ix, int iy, int level) const noexcept {
-        return static_cast<PetscInt>(
-            level * num_axes_x * num_axes_y + iy * num_axes_x + ix);
+    PetscInt node_id(int ix, int iy, int level) const noexcept
+    {
+        return static_cast<PetscInt>(level * num_axes_x * num_axes_y + iy * num_axes_x + ix);
     }
 
     /// Tells whether bay (ix, iy) exists at a floor level.
@@ -68,11 +71,14 @@ struct BuildingGrid {
     ///
     /// \param ix, iy  bay indices along x and y
     /// \param level   floor level, 1 … num_stories
-    bool is_bay_active(int ix, int iy, int level) const noexcept {
-        if (cutout_x_start >= cutout_x_end) return true;
-        if (level <= cutout_above_story) return true;
-        return !(ix >= cutout_x_start && ix < cutout_x_end
-              && iy >= cutout_y_start && iy < cutout_y_end);
+    bool is_bay_active(int ix, int iy, int level) const noexcept
+    {
+        if (cutout_x_start >= cutout_x_end)
+            return true;
+        if (level <= cutout_above_story)
+            return true;
+        return !(ix >= cutout_x_start && ix < cutout_x_end && iy >= cutout_y_start &&
+                 iy < cutout_y_end);
     }
 
     /// Tells whether grid node (ix, iy) exists at a level.
@@ -83,14 +89,15 @@ struct BuildingGrid {
     ///
     /// \param ix, iy  axis indices along x and y
     /// \param level   level, 0 … num_stories
-    bool is_node_active(int ix, int iy, int level) const noexcept {
-        if (cutout_x_start >= cutout_x_end) return true;
+    bool is_node_active(int ix, int iy, int level) const noexcept
+    {
+        if (cutout_x_start >= cutout_x_end)
+            return true;
         const int eff = (level == 0) ? 1 : level;
         for (int bx : {ix - 1, ix})
             for (int by : {iy - 1, iy})
-                if (bx >= 0 && bx < num_axes_x - 1
-                    && by >= 0 && by < num_axes_y - 1
-                    && is_bay_active(bx, by, eff))
+                if (bx >= 0 && bx < num_axes_x - 1 && by >= 0 && by < num_axes_y - 1 &&
+                    is_bay_active(bx, by, eff))
                     return true;
         return false;
     }
@@ -98,18 +105,17 @@ struct BuildingGrid {
     /// Tells whether a cutout is set, that is cutout_x_start < cutout_x_end.
     ///
     /// An empty y range with a non-empty x range counts as a cutout that removes no bay.
-    bool has_cutout() const noexcept {
-        return cutout_x_start < cutout_x_end;
-    }
+    bool has_cutout() const noexcept { return cutout_x_start < cutout_x_end; }
 
     /// Number of grid positions on one level, num_axes_x · num_axes_y [-].
-    int num_plan_nodes()  const noexcept { return num_axes_x * num_axes_y; }
+    int num_plan_nodes() const noexcept { return num_axes_x * num_axes_y; }
     /// Number of levels, ground included: num_stories + 1 [-].
-    int num_levels()      const noexcept { return num_stories + 1; }
+    int num_levels() const noexcept { return num_stories + 1; }
 
     /// Number of active grid nodes over all levels [-], the nodes that make_building creates
     /// before the interior nodes of line4 members.
-    int num_nodes() const noexcept {
+    int num_nodes() const noexcept
+    {
         if (!has_cutout())
             return num_levels() * num_plan_nodes();
         int c = 0;
@@ -121,36 +127,34 @@ struct BuildingGrid {
     }
 
     /// Number of columns [-]: pairs of active nodes at one plan position on consecutive levels.
-    std::size_t num_columns() const noexcept {
+    std::size_t num_columns() const noexcept
+    {
         if (!has_cutout())
             return static_cast<std::size_t>(num_stories * num_axes_x * num_axes_y);
         std::size_t c = 0;
         for (int level = 0; level < num_stories; ++level)
             for (int iy = 0; iy < num_axes_y; ++iy)
                 for (int ix = 0; ix < num_axes_x; ++ix)
-                    if (is_node_active(ix, iy, level)
-                        && is_node_active(ix, iy, level + 1))
+                    if (is_node_active(ix, iy, level) && is_node_active(ix, iy, level + 1))
                         ++c;
         return c;
     }
 
     /// Number of beams [-]: pairs of active neighbor nodes along x or y on floors 1 … num_stories.
-    std::size_t num_beams() const noexcept {
+    std::size_t num_beams() const noexcept
+    {
         if (!has_cutout())
             return static_cast<std::size_t>(
-                num_stories * ((num_axes_x - 1) * num_axes_y
-                             + (num_axes_y - 1) * num_axes_x));
+                num_stories * ((num_axes_x - 1) * num_axes_y + (num_axes_y - 1) * num_axes_x));
         std::size_t c = 0;
         for (int level = 1; level <= num_stories; ++level) {
             for (int iy = 0; iy < num_axes_y; ++iy)
                 for (int ix = 0; ix < num_axes_x - 1; ++ix)
-                    if (is_node_active(ix, iy, level)
-                        && is_node_active(ix + 1, iy, level))
+                    if (is_node_active(ix, iy, level) && is_node_active(ix + 1, iy, level))
                         ++c;
             for (int ix = 0; ix < num_axes_x; ++ix)
                 for (int iy = 0; iy < num_axes_y - 1; ++iy)
-                    if (is_node_active(ix, iy, level)
-                        && is_node_active(ix, iy + 1, level))
+                    if (is_node_active(ix, iy, level) && is_node_active(ix, iy + 1, level))
                         ++c;
         }
         return c;
@@ -158,10 +162,10 @@ struct BuildingGrid {
 
     /// Number of active bays over floors 1 … num_stories [-]. make_building makes one slab cell
     /// per active bay only when BuildingSpec::slab_group is not empty.
-    std::size_t num_slabs() const noexcept {
+    std::size_t num_slabs() const noexcept
+    {
         if (!has_cutout())
-            return static_cast<std::size_t>(
-                num_stories * (num_axes_x - 1) * (num_axes_y - 1));
+            return static_cast<std::size_t>(num_stories * (num_axes_x - 1) * (num_axes_y - 1));
         std::size_t c = 0;
         for (int level = 1; level <= num_stories; ++level)
             for (int iy = 0; iy < num_axes_y - 1; ++iy)
@@ -172,7 +176,7 @@ struct BuildingGrid {
     }
 };
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh
 
 namespace fall_n::mesh {
 
@@ -184,7 +188,7 @@ namespace fall_n::mesh {
 /// the midpoint, for four-node Timoshenko beam elements.
 enum class FrameCell { line2, line4 };
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh
 
 namespace fall_n::mesh {
 
@@ -200,16 +204,18 @@ namespace fall_n::mesh {
 /// builds a five-story frame with an L-shaped plan: the corner bay x ∈ [12, 18], y ∈ [5, 10]
 /// is missing on every floor. make_building does not validate the fields.
 struct BuildingSpec {
-    std::vector<double> x_axes;  ///< global x of the axes along x [L], strictly increasing (not checked)
-    std::vector<double> y_axes;  ///< global y of the axes along y [L], strictly increasing (not checked)
-    int    num_stories;          ///< number of stories [-], at least 1 (not checked)
-    double story_height;         ///< height of every story [L], positive (not checked)
+    std::vector<double>
+        x_axes; ///< global x of the axes along x [L], strictly increasing (not checked)
+    std::vector<double>
+        y_axes;          ///< global y of the axes along y [L], strictly increasing (not checked)
+    int num_stories;     ///< number of stories [-], at least 1 (not checked)
+    double story_height; ///< height of every story [L], positive (not checked)
 
-    std::string column_group = "Columns";  ///< physical group name of the column cells
-    std::string beam_group   = "Beams";    ///< physical group name of the beam cells
+    std::string column_group = "Columns"; ///< physical group name of the column cells
+    std::string beam_group = "Beams";     ///< physical group name of the beam cells
     /// Physical group name of the slab cells. Empty makes no slab cells, which leaves a bare
     /// frame of beams and columns.
-    std::string slab_group   = "Slabs";
+    std::string slab_group = "Slabs";
 
     /// Plan cutout, as in BuildingGrid: the bays [cutout_x_start, cutout_x_end) ×
     /// [cutout_y_start, cutout_y_end) are removed from the floors above cutout_above_story.
@@ -246,8 +252,7 @@ struct BuildingSpec {
 /// \return the built domain and the grid of its axis nodes
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \pre the fields of spec satisfy their stated conditions (not checked)
-inline std::pair<Domain<3>, BuildingGrid>
-make_building(const BuildingSpec& spec)
+inline std::pair<Domain<3>, BuildingGrid> make_building(const BuildingSpec& spec)
 {
     const int nx = static_cast<int>(spec.x_axes.size());
     const int ny = static_cast<int>(spec.y_axes.size());
@@ -259,32 +264,37 @@ make_building(const BuildingSpec& spec)
     for (int k = 0; k < nl; ++k)
         z_levels[static_cast<std::size_t>(k)] = spec.story_height * static_cast<double>(k);
 
-    BuildingGrid grid{
-        spec.x_axes, spec.y_axes, z_levels,
-        nx, ny, ns, spec.story_height,
-        spec.cutout_x_start, spec.cutout_x_end,
-        spec.cutout_y_start, spec.cutout_y_end,
-        spec.cutout_above_story
-    };
+    BuildingGrid grid{spec.x_axes,
+                      spec.y_axes,
+                      z_levels,
+                      nx,
+                      ny,
+                      ns,
+                      spec.story_height,
+                      spec.cutout_x_start,
+                      spec.cutout_x_end,
+                      spec.cutout_y_start,
+                      spec.cutout_y_end,
+                      spec.cutout_above_story};
 
     Domain<3> domain;
 
     // Nodes: the active grid nodes; a line4 member adds two interior nodes.
-    const auto frame_aux_nodes = (spec.frame == FrameCell::line4)
-        ? static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams())
-        : std::size_t{0};
-    domain.reserve_nodes(
-        static_cast<std::size_t>(grid.num_nodes()) + frame_aux_nodes);
+    const auto frame_aux_nodes =
+        (spec.frame == FrameCell::line4)
+            ? static_cast<std::size_t>(2) * (grid.num_columns() + grid.num_beams())
+            : std::size_t{0};
+    domain.reserve_nodes(static_cast<std::size_t>(grid.num_nodes()) + frame_aux_nodes);
 
     for (int level = 0; level < nl; ++level) {
         for (int iy = 0; iy < ny; ++iy) {
             for (int ix = 0; ix < nx; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)) continue;
-                domain.add_node(
-                    grid.node_id(ix, iy, level),
-                    spec.x_axes[static_cast<std::size_t>(ix)],
-                    spec.y_axes[static_cast<std::size_t>(iy)],
-                    z_levels[static_cast<std::size_t>(level)]);
+                if (!grid.is_node_active(ix, iy, level))
+                    continue;
+                domain.add_node(grid.node_id(ix, iy, level),
+                                spec.x_axes[static_cast<std::size_t>(ix)],
+                                spec.y_axes[static_cast<std::size_t>(iy)],
+                                z_levels[static_cast<std::size_t>(level)]);
             }
         }
     }
@@ -295,37 +305,24 @@ make_building(const BuildingSpec& spec)
     // One column or beam from grid node a at (ax, ay, az) to grid node b
     // at (bx, by, bz).  The interior nodes of a line4 member are numbered
     // after the dense grid numbering, in member order.
-    auto add_member = [&](double ax,
-                          double ay,
-                          double az,
-                          PetscInt node_a,
-                          double bx,
-                          double by,
-                          double bz,
-                          PetscInt node_b,
-                          const std::string& physical_group) {
+    auto add_member = [&](double ax, double ay, double az, PetscInt node_a, double bx, double by,
+                          double bz, PetscInt node_b, const std::string& physical_group) {
         if (spec.frame == FrameCell::line2) {
             PetscInt conn[2] = {node_a, node_b};
-            auto& geom = domain.add_cell<Lagrange<3, 2>>(
-                gauss::Legendre<2>{}, tag++, conn);
+            auto& geom = domain.add_cell<Lagrange<3, 2>>(gauss::Legendre<2>{}, tag++, conn);
             geom.set_group(physical_group);
             return;
         }
 
         const PetscInt node_i = next_aux_node++;
         const PetscInt node_j = next_aux_node++;
-        domain.add_node(static_cast<std::size_t>(node_i),
-                        ax + (bx - ax) / 3.0,
-                        ay + (by - ay) / 3.0,
-                        az + (bz - az) / 3.0);
-        domain.add_node(static_cast<std::size_t>(node_j),
-                        ax + 2.0 * (bx - ax) / 3.0,
-                        ay + 2.0 * (by - ay) / 3.0,
-                        az + 2.0 * (bz - az) / 3.0);
+        domain.add_node(static_cast<std::size_t>(node_i), ax + (bx - ax) / 3.0,
+                        ay + (by - ay) / 3.0, az + (bz - az) / 3.0);
+        domain.add_node(static_cast<std::size_t>(node_j), ax + 2.0 * (bx - ax) / 3.0,
+                        ay + 2.0 * (by - ay) / 3.0, az + 2.0 * (bz - az) / 3.0);
 
         PetscInt conn[4] = {node_a, node_i, node_j, node_b};
-        auto& geom = domain.add_cell<Lagrange<3, 4>>(
-            gauss::Lobatto<3>{}, tag++, conn);
+        auto& geom = domain.add_cell<Lagrange<3, 4>>(gauss::Lobatto<3>{}, tag++, conn);
         geom.set_group(physical_group);
     };
 
@@ -340,10 +337,9 @@ make_building(const BuildingSpec& spec)
                 const double x = spec.x_axes[static_cast<std::size_t>(ix)];
                 const double y = spec.y_axes[static_cast<std::size_t>(iy)];
                 add_member(x, y, z_levels[static_cast<std::size_t>(level)],
-                           grid.node_id(ix, iy, level),
-                           x, y, z_levels[static_cast<std::size_t>(level + 1)],
-                           grid.node_id(ix, iy, level + 1),
-                           spec.column_group);
+                           grid.node_id(ix, iy, level), x, y,
+                           z_levels[static_cast<std::size_t>(level + 1)],
+                           grid.node_id(ix, iy, level + 1), spec.column_group);
             }
         }
     }
@@ -357,16 +353,12 @@ make_building(const BuildingSpec& spec)
                     !grid.is_node_active(ix + 1, iy, level)) {
                     continue;
                 }
-                add_member(
-                    spec.x_axes[static_cast<std::size_t>(ix)],
-                    spec.y_axes[static_cast<std::size_t>(iy)],
-                    z,
-                    grid.node_id(ix, iy, level),
-                    spec.x_axes[static_cast<std::size_t>(ix + 1)],
-                    spec.y_axes[static_cast<std::size_t>(iy)],
-                    z,
-                    grid.node_id(ix + 1, iy, level),
-                    spec.beam_group);
+                add_member(spec.x_axes[static_cast<std::size_t>(ix)],
+                           spec.y_axes[static_cast<std::size_t>(iy)], z,
+                           grid.node_id(ix, iy, level),
+                           spec.x_axes[static_cast<std::size_t>(ix + 1)],
+                           spec.y_axes[static_cast<std::size_t>(iy)], z,
+                           grid.node_id(ix + 1, iy, level), spec.beam_group);
             }
         }
         for (int ix = 0; ix < nx; ++ix) {
@@ -375,16 +367,11 @@ make_building(const BuildingSpec& spec)
                     !grid.is_node_active(ix, iy + 1, level)) {
                     continue;
                 }
-                add_member(
-                    spec.x_axes[static_cast<std::size_t>(ix)],
-                    spec.y_axes[static_cast<std::size_t>(iy)],
-                    z,
-                    grid.node_id(ix, iy, level),
-                    spec.x_axes[static_cast<std::size_t>(ix)],
-                    spec.y_axes[static_cast<std::size_t>(iy + 1)],
-                    z,
-                    grid.node_id(ix, iy + 1, level),
-                    spec.beam_group);
+                add_member(spec.x_axes[static_cast<std::size_t>(ix)],
+                           spec.y_axes[static_cast<std::size_t>(iy)], z,
+                           grid.node_id(ix, iy, level), spec.x_axes[static_cast<std::size_t>(ix)],
+                           spec.y_axes[static_cast<std::size_t>(iy + 1)], z,
+                           grid.node_id(ix, iy + 1, level), spec.beam_group);
             }
         }
     }
@@ -398,14 +385,10 @@ make_building(const BuildingSpec& spec)
                         continue;
                     }
                     PetscInt conn[4] = {
-                        grid.node_id(ix,     iy,     level),
-                        grid.node_id(ix + 1, iy,     level),
-                        grid.node_id(ix,     iy + 1, level),
-                        grid.node_id(ix + 1, iy + 1, level)
-                    };
+                        grid.node_id(ix, iy, level), grid.node_id(ix + 1, iy, level),
+                        grid.node_id(ix, iy + 1, level), grid.node_id(ix + 1, iy + 1, level)};
                     auto& geom =
-                        domain.add_cell<Lagrange<3, 2, 2>>(
-                            gauss::Legendre<2, 2>{}, tag++, conn);
+                        domain.add_cell<Lagrange<3, 2, 2>>(gauss::Legendre<2, 2>{}, tag++, conn);
                     geom.set_group(spec.slab_group);
                 }
             }
@@ -421,10 +404,10 @@ make_building(const BuildingSpec& spec)
 /// The units must be consistent with the model; the examples are in MN, m and s, where a
 /// density of 2.4e-3 MN·s²/m⁴ is 2400 kg/m³.
 struct SelfWeightSpec {
-    double density;        ///< mass density ρ [F·T²/L⁴], e.g. 2.4e-3 MN·s²/m⁴ for reinforced concrete
-    double gravity;        ///< gravitational acceleration g [L/T²], e.g. 9.81 m/s²
-    double column_area;    ///< cross-section area A_col of every column [L²]
-    double beam_area;      ///< cross-section area A_beam of every beam [L²]
+    double density;     ///< mass density ρ [F·T²/L⁴], e.g. 2.4e-3 MN·s²/m⁴ for reinforced concrete
+    double gravity;     ///< gravitational acceleration g [L/T²], e.g. 9.81 m/s²
+    double column_area; ///< cross-section area A_col of every column [L²]
+    double beam_area;   ///< cross-section area A_beam of every beam [L²]
     double slab_thickness; ///< slab thickness t [L]
 };
 
@@ -451,10 +434,7 @@ struct SelfWeightSpec {
 /// \throws whatever apply_node_force throws; Model throws fall_n::Error of kind usage when a loaded
 ///         node does not have six degrees of freedom
 template <typename ModelT>
-void apply_building_self_weight(
-    ModelT& model,
-    const BuildingGrid& grid,
-    const SelfWeightSpec& sw)
+void apply_building_self_weight(ModelT& model, const BuildingGrid& grid, const SelfWeightSpec& sw)
 {
     const int nx = grid.num_axes_x;
     const int ny = grid.num_axes_y;
@@ -462,19 +442,13 @@ void apply_building_self_weight(
 
     // Column self-weight
     for (int level = 0; level < ns; ++level) {
-        const double w_half = 0.5 * sw.density * sw.gravity
-                            * sw.column_area * grid.story_height;
+        const double w_half = 0.5 * sw.density * sw.gravity * sw.column_area * grid.story_height;
         for (int iy = 0; iy < ny; ++iy) {
             for (int ix = 0; ix < nx; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)
-                    || !grid.is_node_active(ix, iy, level + 1))
+                if (!grid.is_node_active(ix, iy, level) || !grid.is_node_active(ix, iy, level + 1))
                     continue;
-                model.add_load(
-                    grid.node_id(ix, iy, level),
-                    0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
-                model.add_load(
-                    grid.node_id(ix, iy, level + 1),
-                    0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix, iy, level), 0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix, iy, level + 1), 0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
             }
         }
     }
@@ -483,36 +457,26 @@ void apply_building_self_weight(
     for (int level = 1; level <= ns; ++level) {
         for (int iy = 0; iy < ny; ++iy) {
             for (int ix = 0; ix < nx - 1; ++ix) {
-                if (!grid.is_node_active(ix, iy, level)
-                    || !grid.is_node_active(ix + 1, iy, level))
+                if (!grid.is_node_active(ix, iy, level) || !grid.is_node_active(ix + 1, iy, level))
                     continue;
-                const double Lx = grid.x_axes[static_cast<std::size_t>(ix + 1)]
-                                - grid.x_axes[static_cast<std::size_t>(ix)];
+                const double Lx = grid.x_axes[static_cast<std::size_t>(ix + 1)] -
+                                  grid.x_axes[static_cast<std::size_t>(ix)];
                 const double w_half = 0.5 * sw.density * sw.gravity * sw.beam_area * Lx;
-                model.add_load(
-                    grid.node_id(ix, iy, level),
-                    0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
-                model.add_load(
-                    grid.node_id(ix + 1, iy, level),
-                    0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix, iy, level), 0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix + 1, iy, level), 0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
             }
         }
 
         // Beam self-weight (Y-direction)
         for (int ix = 0; ix < nx; ++ix) {
             for (int iy = 0; iy < ny - 1; ++iy) {
-                if (!grid.is_node_active(ix, iy, level)
-                    || !grid.is_node_active(ix, iy + 1, level))
+                if (!grid.is_node_active(ix, iy, level) || !grid.is_node_active(ix, iy + 1, level))
                     continue;
-                const double Ly = grid.y_axes[static_cast<std::size_t>(iy + 1)]
-                                - grid.y_axes[static_cast<std::size_t>(iy)];
+                const double Ly = grid.y_axes[static_cast<std::size_t>(iy + 1)] -
+                                  grid.y_axes[static_cast<std::size_t>(iy)];
                 const double w_half = 0.5 * sw.density * sw.gravity * sw.beam_area * Ly;
-                model.add_load(
-                    grid.node_id(ix, iy, level),
-                    0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
-                model.add_load(
-                    grid.node_id(ix, iy + 1, level),
-                    0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix, iy, level), 0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix, iy + 1, level), 0.0, 0.0, -w_half, 0.0, 0.0, 0.0);
             }
         }
     }
@@ -521,28 +485,24 @@ void apply_building_self_weight(
     for (int level = 1; level <= ns; ++level) {
         for (int iy = 0; iy < ny - 1; ++iy) {
             for (int ix = 0; ix < nx - 1; ++ix) {
-                if (!grid.is_bay_active(ix, iy, level)) continue;
-                const double Lx = grid.x_axes[static_cast<std::size_t>(ix + 1)]
-                                - grid.x_axes[static_cast<std::size_t>(ix)];
-                const double Ly = grid.y_axes[static_cast<std::size_t>(iy + 1)]
-                                - grid.y_axes[static_cast<std::size_t>(iy)];
-                const double w_quarter = 0.25 * sw.density * sw.gravity
-                                       * sw.slab_thickness * Lx * Ly;
-                model.add_load(
-                    grid.node_id(ix,     iy,     level),
-                    0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-                model.add_load(
-                    grid.node_id(ix + 1, iy,     level),
-                    0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-                model.add_load(
-                    grid.node_id(ix,     iy + 1, level),
-                    0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
-                model.add_load(
-                    grid.node_id(ix + 1, iy + 1, level),
-                    0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
+                if (!grid.is_bay_active(ix, iy, level))
+                    continue;
+                const double Lx = grid.x_axes[static_cast<std::size_t>(ix + 1)] -
+                                  grid.x_axes[static_cast<std::size_t>(ix)];
+                const double Ly = grid.y_axes[static_cast<std::size_t>(iy + 1)] -
+                                  grid.y_axes[static_cast<std::size_t>(iy)];
+                const double w_quarter =
+                    0.25 * sw.density * sw.gravity * sw.slab_thickness * Lx * Ly;
+                model.add_load(grid.node_id(ix, iy, level), 0.0, 0.0, -w_quarter, 0.0, 0.0, 0.0);
+                model.add_load(grid.node_id(ix + 1, iy, level), 0.0, 0.0, -w_quarter, 0.0, 0.0,
+                               0.0);
+                model.add_load(grid.node_id(ix, iy + 1, level), 0.0, 0.0, -w_quarter, 0.0, 0.0,
+                               0.0);
+                model.add_load(grid.node_id(ix + 1, iy + 1, level), 0.0, 0.0, -w_quarter, 0.0, 0.0,
+                               0.0);
             }
         }
     }
 }
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh

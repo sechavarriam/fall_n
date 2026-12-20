@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -51,8 +54,10 @@ namespace fall_n::io::vtk::detail {
 /// types. Clearing them drops that optional metadata and leaves the values unchanged.
 ///
 /// \param dsa  point or cell data of a grid (not owned); a null pointer is ignored
-inline void strip_info(vtkDataSetAttributes* dsa) {
-    if (dsa == nullptr) return;
+inline void strip_info(vtkDataSetAttributes* dsa)
+{
+    if (dsa == nullptr)
+        return;
     for (int i = 0; i < dsa->GetNumberOfArrays(); ++i) {
         if (auto* arr = dsa->GetAbstractArray(i)) {
             if (arr->HasInformation()) {
@@ -62,7 +67,7 @@ inline void strip_info(vtkDataSetAttributes* dsa) {
     }
 }
 
-}  // namespace fall_n::io::vtk::detail
+} // namespace fall_n::io::vtk::detail
 
 namespace fall_n::io::vtk {
 
@@ -74,7 +79,8 @@ namespace fall_n::io::vtk {
 /// \param grid      grid to write (not owned)
 /// \param filename  path of the .vtu file; an existing file is replaced
 /// \pre grid is not null (not checked)
-inline void write_grid(vtkUnstructuredGrid* grid, const std::string& filename) {
+inline void write_grid(vtkUnstructuredGrid* grid, const std::string& filename)
+{
     detail::strip_info(grid->GetPointData());
     detail::strip_info(grid->GetCellData());
     vtkNew<vtkXMLUnstructuredGridWriter> writer;
@@ -105,8 +111,7 @@ enum class Projection {
 /// "patch_recovery", "volume_average".
 ///
 /// \return one util::Label per enumerator, with the enumerator name as text
-[[nodiscard]] constexpr std::array<util::Label<Projection>, 3>
-labels(Projection) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Projection>, 3> labels(Projection) noexcept
 {
     using enum Projection;
     return {{{lumped_l2, "lumped_l2"},
@@ -116,8 +121,7 @@ labels(Projection) noexcept
 static_assert(util::is_complete(labels(Projection{})));
 
 /// Label of `strategy` from labels(Projection), such as "patch_recovery".
-[[nodiscard]] constexpr std::string_view
-to_string(Projection strategy) noexcept
+[[nodiscard]] constexpr std::string_view to_string(Projection strategy) noexcept
 {
     return util::to_string(strategy);
 }
@@ -138,9 +142,11 @@ to_string(Projection strategy) noexcept
 ///              not checked)
 /// \return geom.num_nodes()
 template <typename GeometryLike>
-std::size_t lumped_weights(const GeometryLike& geom, double* out) {
+std::size_t lumped_weights(const GeometryLike& geom, double* out)
+{
     const auto nn = geom.num_nodes();
-    for (std::size_t i = 0; i < nn; ++i) out[i] = 0.0;
+    for (std::size_t i = 0; i < nn; ++i)
+        out[i] = 0.0;
 
     for (std::size_t g = 0; g < geom.num_points(); ++g) {
         const auto xi = geom.xi(g);
@@ -153,7 +159,7 @@ std::size_t lumped_weights(const GeometryLike& geom, double* out) {
     return nn;
 }
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk
 
 namespace fall_n::io::vtk::detail {
 
@@ -169,9 +175,7 @@ namespace fall_n::io::vtk::detail {
 ///              1e-12 by default
 /// \return true when m_I > tol for every node of the cell
 template <typename GeometryLike>
-bool has_positive_lumping(
-    const GeometryLike& geom,
-    double tol = 1.0e-12) noexcept
+bool has_positive_lumping(const GeometryLike& geom, double tol = 1.0e-12) noexcept
 {
     // Size of the local weight buffer: the 64 nodes of a cubic Lagrange hexahedron.
     constexpr std::size_t max_local_nodes = 64;
@@ -198,9 +202,9 @@ struct PatchSample {
     std::array<double, dim> coord{};
     /// Weight ω_g of the sample in the least-squares fit; the exporter stores |w_g J_e(ξ_g)|,
     /// the quadrature measure of the point [L³, L² or L].
-    double                  weight{1.0};
+    double weight{1.0};
     /// Index g of the point in the flat value array; its values start at g · num_components.
-    std::size_t             index{};
+    std::size_t index{};
 };
 
 /// Number of terms of the complete polynomial of degree `degree` in dim variables.
@@ -213,8 +217,10 @@ struct PatchSample {
 /// \param  degree  polynomial degree [-]
 /// \return the number of monomials that fill_patch_basis writes
 template <std::size_t dim>
-constexpr int basis_size(int degree) noexcept {
-    if (degree <= 0) return 1;
+constexpr int basis_size(int degree) noexcept
+{
+    if (degree <= 0)
+        return 1;
     if constexpr (dim == 1) {
         return degree == 1 ? 2 : 3;
     } else if constexpr (dim == 2) {
@@ -224,7 +230,7 @@ constexpr int basis_size(int degree) noexcept {
     }
 }
 
-}  // namespace fall_n::io::vtk::detail
+} // namespace fall_n::io::vtk::detail
 
 namespace fall_n::io::vtk {
 
@@ -239,12 +245,11 @@ namespace fall_n::io::vtk {
 /// \param  out     buffer of at least detail::basis_size<dim>(degree) entries (not owned; not
 ///                 checked)
 template <std::size_t dim>
-void fill_patch_basis(const std::array<double, dim>& x,
-                      int degree,
-                      double* out) noexcept
+void fill_patch_basis(const std::array<double, dim>& x, int degree, double* out) noexcept
 {
     out[0] = 1.0;
-    if (degree <= 0) return;
+    if (degree <= 0)
+        return;
 
     if constexpr (dim == 1) {
         out[1] = x[0];
@@ -315,22 +320,21 @@ void fill_patch_basis(const std::array<double, dim>& x,
 /// \param  out             buffer of num_components entries for the recovered value (not owned)
 /// \return false for an empty patch, leaving `out` unchanged; true otherwise
 template <std::size_t dim>
-bool patch_recover(
-    std::span<const detail::PatchSample<dim>> observations,
-    std::span<const double> flat_values,
-    int num_components,
-    const std::array<double, dim>& eval_coord,
-    double* out)
+bool patch_recover(std::span<const detail::PatchSample<dim>> observations,
+                   std::span<const double> flat_values,
+                   int num_components,
+                   const std::array<double, dim>& eval_coord,
+                   double* out)
 {
     // ω-weighted mean of the samples, the fallback of the fit.
     auto weighted_average = [&]() -> bool {
         double total_weight = 0.0;
-        for (int c = 0; c < num_components; ++c) out[c] = 0.0;
+        for (int c = 0; c < num_components; ++c)
+            out[c] = 0.0;
 
         for (const auto& obs : observations) {
             const double w = std::max(std::abs(obs.weight), 1.0e-14);
-            const double* values =
-                flat_values.data() + obs.index * num_components;
+            const double* values = flat_values.data() + obs.index * num_components;
             total_weight += w;
             for (int c = 0; c < num_components; ++c) {
                 out[c] += w * values[c];
@@ -399,8 +403,7 @@ bool patch_recover(
             fill_patch_basis<dim>(local, degree, basis_buffer.data());
 
             const double weight = std::max(std::abs(observation.weight), 1.0e-14);
-            const double* values =
-                flat_values.data() + observation.index * num_components;
+            const double* values = flat_values.data() + observation.index * num_components;
 
             for (int i = 0; i < terms; ++i) {
                 const double bi = basis_buffer[i];
@@ -413,15 +416,13 @@ bool patch_recover(
             }
         }
 
-        const Eigen::MatrixXd normal_block =
-            normal.topLeftCorner(terms, terms);
+        const Eigen::MatrixXd normal_block = normal.topLeftCorner(terms, terms);
         const auto lu = normal_block.fullPivLu();
         if (lu.rank() < terms) {
             continue;
         }
 
-        const Eigen::MatrixXd rhs_block =
-            rhs.topLeftCorner(terms, num_components);
+        const Eigen::MatrixXd rhs_block = rhs.topLeftCorner(terms, num_components);
         const Eigen::MatrixXd coeffs = lu.solve(rhs_block);
         for (int c = 0; c < num_components; ++c) {
             out[c] = coeffs(0, c);
@@ -506,14 +507,14 @@ private:
     ModelType* model_;
 
     /// Points of the mesh grid, one per domain vertex, indexed by vertex id.
-    vtkNew<vtkPoints>           mesh_points_;
+    vtkNew<vtkPoints> mesh_points_;
     /// Mesh grid: the domain cells with the nodal and cell arrays.
     vtkNew<vtkUnstructuredGrid> mesh_grid_;
     /// True once ensure_mesh_loaded built mesh_points_ and mesh_grid_.
     bool mesh_loaded_ = false;
 
     /// Points of the cloud, one per integration point, indexed by integration point id.
-    vtkNew<vtkPoints>           gauss_points_;
+    vtkNew<vtkPoints> gauss_points_;
     /// Cloud grid: one VTK_VERTEX cell per integration point.
     vtkNew<vtkUnstructuredGrid> gauss_grid_;
     /// True once ensure_gauss_loaded built gauss_points_ and gauss_grid_.
@@ -522,11 +523,11 @@ private:
     /// Named array of values that the exporter owns until it copies them into a VTK array.
     struct FieldBuffer {
         /// VTK array name, part of the output schema.
-        std::string         name;
+        std::string name;
         /// Values tuple by tuple: tuple t occupies data[t · num_components …].
         std::vector<double> data;
         /// Number of components per tuple [-].
-        int                 num_components;
+        int num_components;
     };
 
     /// Fracture history arrays of the cloud, one pair per PeakMeasure.
@@ -559,8 +560,7 @@ private:
         {
             const double sigma = snap.peak_normal.value();
             const double tau = snap.peak_shear.value();
-            const bool principal = snap.peak_measure ==
-                mat::PeakMeasure::principal_peak;
+            const bool principal = snap.peak_measure == mat::PeakMeasure::principal_peak;
             has_principal = has_principal || principal;
             has_octahedral = has_octahedral || !principal;
             sigma_o_peak.push_back(principal ? 0.0 : sigma);
@@ -570,10 +570,7 @@ private:
         }
 
         /// True when some point carried a fracture history.
-        [[nodiscard]] bool any() const noexcept
-        {
-            return has_octahedral || has_principal;
-        }
+        [[nodiscard]] bool any() const noexcept { return has_octahedral || has_principal; }
 
         /// Extends the four arrays with zeros to num_points entries.
         ///
@@ -593,17 +590,12 @@ private:
         void move_into(std::vector<FieldBuffer>& fields)
         {
             if (has_octahedral) {
-                push_scalar_buffer(
-                    fields, "qp_sigma_o_peak", std::move(sigma_o_peak));
-                push_scalar_buffer(
-                    fields, "qp_tau_o_peak", std::move(tau_o_peak));
+                push_scalar_buffer(fields, "qp_sigma_o_peak", std::move(sigma_o_peak));
+                push_scalar_buffer(fields, "qp_tau_o_peak", std::move(tau_o_peak));
             }
             if (has_principal) {
-                push_scalar_buffer(
-                    fields, "qp_max_principal_peak",
-                    std::move(max_principal_peak));
-                push_scalar_buffer(
-                    fields, "qp_max_shear_peak", std::move(max_shear_peak));
+                push_scalar_buffer(fields, "qp_max_principal_peak", std::move(max_principal_peak));
+                push_scalar_buffer(fields, "qp_max_shear_peak", std::move(max_shear_peak));
             }
         }
     };
@@ -622,8 +614,7 @@ private:
     /// Names of the point arrays attached to the cloud grid by the last write_gauss_points.
     std::vector<std::string> gauss_array_names_;
     /// Selection of cloud arrays that write_gauss_points writes, FieldSet::full by default.
-    FieldSet gauss_field_profile_{
-        FieldSet::full};
+    FieldSet gauss_field_profile_{FieldSet::full};
     /// True after set_transform: points and displacements are mapped to the export frame.
     bool has_transform_{false};
     /// Origin x₀ of the local frame in the export frame [L].
@@ -646,10 +637,7 @@ private:
     double gauss_material_id_{0.0};
 
     /// Point (x, y, z) mapped to the export frame, x₀ + Q X, or unchanged without a transform [L].
-    [[nodiscard]] Eigen::Vector3d transform_point_(
-        double x,
-        double y,
-        double z) const noexcept
+    [[nodiscard]] Eigen::Vector3d transform_point_(double x, double y, double z) const noexcept
     {
         const Eigen::Vector3d local{x, y, z};
         if (!has_transform_) {
@@ -659,10 +647,7 @@ private:
     }
 
     /// Vector (x, y, z) rotated to the export frame, Q v, or unchanged without a transform.
-    [[nodiscard]] Eigen::Vector3d transform_vector_(
-        double x,
-        double y,
-        double z) const noexcept
+    [[nodiscard]] Eigen::Vector3d transform_vector_(double x, double y, double z) const noexcept
     {
         const Eigen::Vector3d local{x, y, z};
         if (!has_transform_) {
@@ -675,21 +660,17 @@ private:
     ///
     /// It reads the "displacement" nodal field, so it includes the rotation and the offset; it
     /// is zero when that field is absent, has another component count or is too short.
-    [[nodiscard]] Eigen::Vector3d nodal_displacement_(
-        std::size_t node_id) const noexcept
+    [[nodiscard]] Eigen::Vector3d nodal_displacement_(std::size_t node_id) const noexcept
     {
         const auto* displacement = find_nodal_field("displacement");
-        if (displacement == nullptr ||
-            displacement->num_components != static_cast<int>(dim) ||
-            displacement->data.size() < (node_id + 1) * dim)
-        {
+        if (displacement == nullptr || displacement->num_components != static_cast<int>(dim) ||
+            displacement->data.size() < (node_id + 1) * dim) {
             return Eigen::Vector3d::Zero();
         }
 
         Eigen::Vector3d u = Eigen::Vector3d::Zero();
         for (std::size_t d = 0; d < dim; ++d) {
-            u[static_cast<Eigen::Index>(d)] =
-                displacement->data[node_id * dim + d];
+            u[static_cast<Eigen::Index>(d)] = displacement->data[node_id * dim + d];
         }
         return u;
     }
@@ -702,43 +683,36 @@ private:
     ///
     /// \pre vertex ids run 0, …, num_nodes − 1 and every cell has at most 64 nodes (not
     ///      checked)
-    void ensure_mesh_loaded() {
-        if (mesh_loaded_) return;
+    void ensure_mesh_loaded()
+    {
+        if (mesh_loaded_)
+            return;
 
         auto& domain = model_->domain();
 
         // ── Nodes ────────────────────────────────────────────────────────
-        mesh_points_->SetNumberOfPoints(
-            static_cast<vtkIdType>(domain.num_nodes()));
+        mesh_points_->SetNumberOfPoints(static_cast<vtkIdType>(domain.num_nodes()));
 
         for (const auto& vertex : domain.vertices()) {
             const auto node_id = static_cast<std::size_t>(vertex.id());
             if constexpr (dim == 3) {
-                auto p = transform_point_(
-                    vertex.coord(0), vertex.coord(1), vertex.coord(2));
+                auto p = transform_point_(vertex.coord(0), vertex.coord(1), vertex.coord(2));
                 if (current_points_) {
                     p += nodal_displacement_(node_id);
                 }
-                mesh_points_->SetPoint(
-                    static_cast<vtkIdType>(vertex.id()),
-                    p[0], p[1], p[2]);
+                mesh_points_->SetPoint(static_cast<vtkIdType>(vertex.id()), p[0], p[1], p[2]);
             } else if constexpr (dim == 2) {
-                auto p = transform_point_(
-                    vertex.coord(0), vertex.coord(1), 0.0);
+                auto p = transform_point_(vertex.coord(0), vertex.coord(1), 0.0);
                 if (current_points_) {
                     p += nodal_displacement_(node_id);
                 }
-                mesh_points_->SetPoint(
-                    static_cast<vtkIdType>(vertex.id()),
-                    p[0], p[1], p[2]);
+                mesh_points_->SetPoint(static_cast<vtkIdType>(vertex.id()), p[0], p[1], p[2]);
             } else {
                 auto p = transform_point_(vertex.coord(0), 0.0, 0.0);
                 if (current_points_) {
                     p += nodal_displacement_(node_id);
                 }
-                mesh_points_->SetPoint(
-                    static_cast<vtkIdType>(vertex.id()),
-                    p[0], p[1], p[2]);
+                mesh_points_->SetPoint(static_cast<vtkIdType>(vertex.id()), p[0], p[1], p[2]);
             }
         }
         mesh_points_->Modified();
@@ -753,10 +727,8 @@ private:
 
         for (auto& elem : domain.cells()) {
             auto nn = ordered_node_ids(elem, ordered_ids);
-            auto ct = cell_type(
-                elem.tdim(), elem.num_nodes());
-            mesh_grid_->InsertNextCell(
-                ct, static_cast<vtkIdType>(nn), ordered_ids);
+            auto ct = cell_type(elem.tdim(), elem.num_nodes());
+            mesh_grid_->InsertNextCell(ct, static_cast<vtkIdType>(nn), ordered_ids);
         }
 
         mesh_loaded_ = true;
@@ -768,50 +740,43 @@ private:
     /// the displacement interpolated at it when current coordinates are on.
     ///
     /// \pre integration point ids run 0, …, N − 1 in the order of the domain cells (not checked)
-    void ensure_gauss_loaded() {
-        if (gauss_loaded_) return;
+    void ensure_gauss_loaded()
+    {
+        if (gauss_loaded_)
+            return;
 
         auto& domain = model_->domain();
         const auto n_gp = domain.num_integration_points();
 
         gauss_points_->SetNumberOfPoints(static_cast<vtkIdType>(n_gp));
         const std::vector<double> u_g =
-            current_points_
-                ? interpolate_displacement()
-                : std::vector<double>{};
+            current_points_ ? interpolate_displacement() : std::vector<double>{};
 
         // Adds the interpolated displacement of point gp_id to p, when there is one.
-        const auto add_gauss_displacement =
-            [&](std::size_t gp_id, Eigen::Vector3d& p) {
-                if (u_g.size() < (gp_id + 1) * dim) {
-                    return;
-                }
-                for (std::size_t d = 0; d < dim; ++d) {
-                    p[static_cast<Eigen::Index>(d)] +=
-                        u_g[gp_id * dim + d];
-                }
-            };
+        const auto add_gauss_displacement = [&](std::size_t gp_id, Eigen::Vector3d& p) {
+            if (u_g.size() < (gp_id + 1) * dim) {
+                return;
+            }
+            for (std::size_t d = 0; d < dim; ++d) {
+                p[static_cast<Eigen::Index>(d)] += u_g[gp_id * dim + d];
+            }
+        };
 
         for (const auto& elem : domain.cells()) {
             for (const auto& gp : elem.integration_points()) {
                 const auto gp_id = static_cast<std::size_t>(gp.id());
                 if constexpr (dim == 3) {
-                    auto p = transform_point_(
-                        gp.coord(0), gp.coord(1), gp.coord(2));
+                    auto p = transform_point_(gp.coord(0), gp.coord(1), gp.coord(2));
                     add_gauss_displacement(gp_id, p);
-                    gauss_points_->SetPoint(
-                        gp.id(), p[0], p[1], p[2]);
+                    gauss_points_->SetPoint(gp.id(), p[0], p[1], p[2]);
                 } else if constexpr (dim == 2) {
-                    auto p = transform_point_(
-                        gp.coord(0), gp.coord(1), 0.0);
+                    auto p = transform_point_(gp.coord(0), gp.coord(1), 0.0);
                     add_gauss_displacement(gp_id, p);
-                    gauss_points_->SetPoint(
-                        gp.id(), p[0], p[1], p[2]);
+                    gauss_points_->SetPoint(gp.id(), p[0], p[1], p[2]);
                 } else {
                     auto p = transform_point_(gp.coord(0), 0.0, 0.0);
                     add_gauss_displacement(gp_id, p);
-                    gauss_points_->SetPoint(
-                        gp.id(), p[0], p[1], p[2]);
+                    gauss_points_->SetPoint(gp.id(), p[0], p[1], p[2]);
                 }
             }
         }
@@ -835,8 +800,7 @@ private:
     /// \param field  buffer to copy; its size must be a multiple of num_components (not
     ///               checked; a trailing partial tuple is dropped)
     /// \return the array, owned by the smart pointer
-    static auto make_vtk_array(const FieldBuffer& field)
-        -> vtkSmartPointer<vtkDoubleArray>
+    static auto make_vtk_array(const FieldBuffer& field) -> vtkSmartPointer<vtkDoubleArray>
     {
         auto vtk_array = vtkSmartPointer<vtkDoubleArray>::New();
         vtk_array->SetNumberOfComponents(field.num_components);
@@ -845,18 +809,17 @@ private:
         vtk_array->SetName(field.name.c_str());
 
         for (vtkIdType i = 0; i < vtk_array->GetNumberOfTuples(); ++i) {
-            vtk_array->SetTuple(
-                i, field.data.data() + i * field.num_components);
+            vtk_array->SetTuple(i, field.data.data() + i * field.num_components);
         }
 
         return vtk_array;
     }
 
     /// Removes from `data` every array whose name is in `names`; a null `data` is ignored.
-    static void remove_named_arrays(vtkFieldData* data,
-                                    const std::vector<std::string>& names)
+    static void remove_named_arrays(vtkFieldData* data, const std::vector<std::string>& names)
     {
-        if (data == nullptr) return;
+        if (data == nullptr)
+            return;
         for (const auto& name : names) {
             data->RemoveArray(name.c_str());
         }
@@ -882,50 +845,49 @@ private:
 
     /// Appends a one-component field to `storage` (push_field_buffer with one component).
     static void push_scalar_buffer(std::vector<FieldBuffer>& storage,
-                                         std::string name,
-                                         std::vector<double>&& data)
+                                   std::string name,
+                                   std::vector<double>&& data)
     {
         push_field_buffer(storage, std::move(name), std::move(data), 1);
     }
 
     /// Mesh array name of a cloud array: the prefix "qp_" replaced by "nodal_", or "nodal_"
     /// prepended when the name has no such prefix.
-    static std::string nodal_name(std::string_view quadrature_name) {
+    static std::string nodal_name(std::string_view quadrature_name)
+    {
         constexpr std::string_view qp_prefix = "qp_";
         if (quadrature_name.starts_with(qp_prefix)) {
-            return std::string("nodal_") +
-                std::string(quadrature_name.substr(qp_prefix.size()));
+            return std::string("nodal_") + std::string(quadrature_name.substr(qp_prefix.size()));
         }
         return std::string("nodal_") + std::string(quadrature_name);
     }
 
     /// Prefix of the arrays derived from a tensor array: its name without a trailing "_voigt".
-    static std::string field_prefix(std::string_view raw_name) {
+    static std::string field_prefix(std::string_view raw_name)
+    {
         constexpr std::string_view voigt_suffix = "_voigt";
         if (raw_name.ends_with(voigt_suffix)) {
-            return std::string(
-                raw_name.substr(0, raw_name.size() - voigt_suffix.size()));
+            return std::string(raw_name.substr(0, raw_name.size() - voigt_suffix.size()));
         }
         return std::string(raw_name);
     }
 
     /// Drops the cloud fields and every nodal field except "displacement"; cell fields stay.
-    void clear_material_fields() {
+    void clear_material_fields()
+    {
         gauss_fields_.clear();
 
-        auto keep_from = std::remove_if(
-            nodal_fields_.begin(),
-            nodal_fields_.end(),
-            [](const auto& field) { return field.name != "displacement"; });
+        auto keep_from =
+            std::remove_if(nodal_fields_.begin(), nodal_fields_.end(),
+                           [](const auto& field) { return field.name != "displacement"; });
         nodal_fields_.erase(keep_from, nodal_fields_.end());
     }
 
     /// True when a cloud field named `name` exists.
     [[nodiscard]] bool has_gauss_field_(std::string_view name) const noexcept
     {
-        return std::ranges::any_of(
-            gauss_fields_,
-            [name](const FieldBuffer& field) { return field.name == name; });
+        return std::ranges::any_of(gauss_fields_,
+                                   [name](const FieldBuffer& field) { return field.name == name; });
     }
 
     /// True when the selection point_fields() includes the cloud field `name`.
@@ -936,8 +898,7 @@ private:
     /// components qp_stress_xx, _yy, _zz, qp_strain_equivalent, qp_strain_volumetric and the
     /// normal strain components qp_strain_xx, _yy, _zz. The metadata arrays and the
     /// displacement of the cloud are written in every case.
-    [[nodiscard]] bool is_selected_(
-        std::string_view name) const noexcept
+    [[nodiscard]] bool is_selected_(std::string_view name) const noexcept
     {
         if (gauss_field_profile_ == FieldSet::full) {
             return true;
@@ -945,86 +906,72 @@ private:
 
         // Crack and fracture history arrays.
         const auto is_crack_field = [](std::string_view field) {
-            return field == "qp_num_cracks" ||
-                   field == "qp_crack_normal_1" ||
-                   field == "qp_crack_normal_2" ||
-                   field == "qp_crack_normal_3" ||
-                   field == "qp_crack_strain_1" ||
-                   field == "qp_crack_strain_2" ||
-                   field == "qp_crack_strain_3" ||
-                   field == "qp_crack_closed_1" ||
-                   field == "qp_crack_closed_2" ||
-                   field == "qp_crack_closed_3" ||
-                   field == "qp_sigma_o_peak" ||
-                   field == "qp_tau_o_peak" ||
-                   field == "qp_max_principal_peak" ||
-                   field == "qp_max_shear_peak";
+            return field == "qp_num_cracks" || field == "qp_crack_normal_1" ||
+                   field == "qp_crack_normal_2" || field == "qp_crack_normal_3" ||
+                   field == "qp_crack_strain_1" || field == "qp_crack_strain_2" ||
+                   field == "qp_crack_strain_3" || field == "qp_crack_closed_1" ||
+                   field == "qp_crack_closed_2" || field == "qp_crack_closed_3" ||
+                   field == "qp_sigma_o_peak" || field == "qp_tau_o_peak" ||
+                   field == "qp_max_principal_peak" || field == "qp_max_shear_peak";
         };
 
         if (gauss_field_profile_ == FieldSet::damage) {
-            return name == "qp_equivalent_plastic_strain" ||
-                   name == "qp_damage" ||
+            return name == "qp_equivalent_plastic_strain" || name == "qp_damage" ||
                    is_crack_field(name);
         }
 
-        return name == "qp_stress_von_mises" ||
-               name == "qp_stress_mean" ||
-               name == "qp_stress_octahedral_shear" ||
-               name == "qp_stress_xx" ||
-               name == "qp_stress_yy" ||
-               name == "qp_stress_zz" ||
-               name == "qp_strain_equivalent" ||
-               name == "qp_strain_volumetric" ||
-               name == "qp_strain_xx" ||
-               name == "qp_strain_yy" ||
-               name == "qp_strain_zz" ||
-               name == "qp_equivalent_plastic_strain" ||
-               name == "qp_damage" ||
-               is_crack_field(name);
+        return name == "qp_stress_von_mises" || name == "qp_stress_mean" ||
+               name == "qp_stress_octahedral_shear" || name == "qp_stress_xx" ||
+               name == "qp_stress_yy" || name == "qp_stress_zz" || name == "qp_strain_equivalent" ||
+               name == "qp_strain_volumetric" || name == "qp_strain_xx" || name == "qp_strain_yy" ||
+               name == "qp_strain_zz" || name == "qp_equivalent_plastic_strain" ||
+               name == "qp_damage" || is_crack_field(name);
     }
 
     /// Removes from the mesh grid the point arrays that the last write_mesh attached.
-    void detach_nodal_arrays() {
-        if (!mesh_loaded_) return;
+    void detach_nodal_arrays()
+    {
+        if (!mesh_loaded_)
+            return;
 
-        remove_named_arrays(
-            mesh_grid_->GetPointData(), nodal_array_names_);
+        remove_named_arrays(mesh_grid_->GetPointData(), nodal_array_names_);
 
         nodal_array_names_.clear();
     }
 
     /// Removes from the cloud grid the point arrays that the last write_gauss_points attached.
-    void detach_gauss_arrays() {
-        if (!gauss_loaded_) return;
-        remove_named_arrays(
-            gauss_grid_->GetPointData(), gauss_array_names_);
+    void detach_gauss_arrays()
+    {
+        if (!gauss_loaded_)
+            return;
+        remove_named_arrays(gauss_grid_->GetPointData(), gauss_array_names_);
         gauss_array_names_.clear();
     }
 
     /// Adds a copy of `field` to the point data of `grid`, replacing an array of the same name.
-    static void attach_point_field(vtkUnstructuredGrid* grid,
-                                   const FieldBuffer& field) {
+    static void attach_point_field(vtkUnstructuredGrid* grid, const FieldBuffer& field)
+    {
         grid->GetPointData()->AddArray(make_vtk_array(field));
     }
 
     /// Adds a copy of `field` to the cell data of `grid`, replacing an array of the same name.
-    static void attach_cell_field(vtkUnstructuredGrid* grid,
-                                  const FieldBuffer& field) {
+    static void attach_cell_field(vtkUnstructuredGrid* grid, const FieldBuffer& field)
+    {
         grid->GetCellData()->AddArray(make_vtk_array(field));
     }
 
     /// Removes from the mesh grid the cell arrays that the last write_mesh attached.
-    void detach_cell_arrays() {
-        if (!mesh_loaded_) return;
-        remove_named_arrays(
-            mesh_grid_->GetCellData(), cell_array_names_);
+    void detach_cell_arrays()
+    {
+        if (!mesh_loaded_)
+            return;
+        remove_named_arrays(mesh_grid_->GetCellData(), cell_array_names_);
         cell_array_names_.clear();
     }
 
     /// Nodal field named `name`, or null when there is none; the pointer is valid until
     /// nodal_fields_ changes.
-    [[nodiscard]] const FieldBuffer* find_nodal_field(
-        std::string_view name) const noexcept
+    [[nodiscard]] const FieldBuffer* find_nodal_field(std::string_view name) const noexcept
     {
         for (const auto& field : nodal_fields_) {
             if (field.name == name) {
@@ -1040,11 +987,10 @@ private:
     /// point [L]. The rotation and the offset of the nodal values carry over, since Σ_I N_I = 1.
     ///
     /// \return dim · N values, or an empty vector when there is no nodal displacement
-    std::vector<double> interpolate_displacement() const {
+    std::vector<double> interpolate_displacement() const
+    {
         const auto* displacement = find_nodal_field("displacement");
-        if (displacement == nullptr ||
-            displacement->num_components != static_cast<int>(dim))
-        {
+        if (displacement == nullptr || displacement->num_components != static_cast<int>(dim)) {
             return {};
         }
 
@@ -1056,19 +1002,17 @@ private:
 
         std::size_t gp_offset = 0;
         for (const auto& geom : domain.cells()) {
-            const auto nn  = geom.num_nodes();
+            const auto nn = geom.num_nodes();
             const auto ngp = geom.num_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
                 const auto xi = geom.xi(g);
-                double* target =
-                    u_g.data() + (gp_offset + g) * dim;
+                double* target = u_g.data() + (gp_offset + g) * dim;
 
                 for (std::size_t i = 0; i < nn; ++i) {
                     const double Ni = geom.shape(i, xi);
                     const auto node_id = static_cast<std::size_t>(geom.node_id(i));
-                    const double* nodal_u =
-                        displacement->data.data() + node_id * dim;
+                    const double* nodal_u = displacement->data.data() + node_id * dim;
                     for (std::size_t d = 0; d < dim; ++d) {
                         target[d] += Ni * nodal_u[d];
                     }
@@ -1084,7 +1028,8 @@ private:
     /// Marks "displacement" as the active vectors of the mesh and the first present of
     /// nodal_stress_von_mises, nodal_stress_xx, nodal_strain_equivalent, nodal_strain_xx as
     /// the active scalars, so ParaView opens the file with them.
-    static void activate_nodal_arrays(vtkUnstructuredGrid* grid) {
+    static void activate_nodal_arrays(vtkUnstructuredGrid* grid)
+    {
         if (auto* pd = grid->GetPointData(); pd != nullptr) {
             if (pd->HasArray("displacement")) {
                 pd->SetActiveVectors("displacement");
@@ -1109,7 +1054,8 @@ private:
     /// Marks "displacement" as the active vectors of the cloud and the first present of
     /// qp_stress_von_mises, qp_stress_xx, qp_strain_equivalent, qp_strain_xx as the active
     /// scalars.
-    static void activate_gauss_arrays(vtkUnstructuredGrid* grid) {
+    static void activate_gauss_arrays(vtkUnstructuredGrid* grid)
+    {
         if (auto* pd = grid->GetPointData(); pd != nullptr) {
             if (pd->HasArray("displacement")) {
                 pd->SetActiveVectors("displacement");
@@ -1140,8 +1086,8 @@ private:
     /// \param data     Voigt tensors tuple by tuple, num_components values each; it is read in
     ///                 full before the first array is appended
     static void append_components(std::vector<FieldBuffer>& storage,
-                                               std::string_view prefix,
-                                               const std::vector<double>& data)
+                                  std::string_view prefix,
+                                  const std::vector<double>& data)
     {
         constexpr auto suffixes = detail::suffixes<dim>();
         constexpr std::size_t ncomp = suffixes.size();
@@ -1160,10 +1106,8 @@ private:
         }
 
         for (std::size_t c = 0; c < ncomp; ++c) {
-            push_scalar_buffer(
-                storage,
-                std::string(prefix) + "_" + std::string(suffixes[c]),
-                std::move(components[c]));
+            push_scalar_buffer(storage, std::string(prefix) + "_" + std::string(suffixes[c]),
+                               std::move(components[c]));
         }
     }
 
@@ -1180,11 +1124,10 @@ private:
     ///                 `storage`, the caller reserves room for the appended arrays first so that
     ///                 the reference stays valid
     static void append_stress_views(std::vector<FieldBuffer>& storage,
-                                          std::string_view prefix,
-                                          const std::vector<double>& data)
+                                    std::string_view prefix,
+                                    const std::vector<double>& data)
     {
-        constexpr std::size_t ncomp =
-            detail::num_components<dim>();
+        constexpr std::size_t ncomp = detail::num_components<dim>();
         const auto num_tuples = data.size() / ncomp;
 
         append_components(storage, prefix, data);
@@ -1199,9 +1142,7 @@ private:
         std::vector<double> octahedral_shear(num_tuples, 0.0);
 
         for (std::size_t tuple = 0; tuple < num_tuples; ++tuple) {
-            const auto scalars =
-                detail::stress_scalars<dim>(
-                    data.data() + tuple * ncomp);
+            const auto scalars = detail::stress_scalars<dim>(data.data() + tuple * ncomp);
 
             trace[tuple] = scalars.trace;
             mean_stress[tuple] = scalars.mean;
@@ -1213,28 +1154,16 @@ private:
             octahedral_shear[tuple] = scalars.octahedral_shear;
         }
 
-        push_scalar_buffer(
-            storage, std::string(prefix) + "_trace", std::move(trace));
-        push_scalar_buffer(
-            storage, std::string(prefix) + "_mean", std::move(mean_stress));
-        push_scalar_buffer(
-            storage, std::string(prefix) + "_pressure", std::move(pressure));
-        push_scalar_buffer(
-            storage,
-            std::string(prefix) + "_deviatoric_norm",
-            std::move(deviatoric_norm));
-        push_scalar_buffer(
-            storage, std::string(prefix) + "_j2", std::move(J2));
-        push_scalar_buffer(
-            storage, std::string(prefix) + "_von_mises", std::move(von_mises));
-        push_scalar_buffer(
-            storage,
-            std::string(prefix) + "_triaxiality",
-            std::move(triaxiality));
-        push_scalar_buffer(
-            storage,
-            std::string(prefix) + "_octahedral_shear",
-            std::move(octahedral_shear));
+        push_scalar_buffer(storage, std::string(prefix) + "_trace", std::move(trace));
+        push_scalar_buffer(storage, std::string(prefix) + "_mean", std::move(mean_stress));
+        push_scalar_buffer(storage, std::string(prefix) + "_pressure", std::move(pressure));
+        push_scalar_buffer(storage, std::string(prefix) + "_deviatoric_norm",
+                           std::move(deviatoric_norm));
+        push_scalar_buffer(storage, std::string(prefix) + "_j2", std::move(J2));
+        push_scalar_buffer(storage, std::string(prefix) + "_von_mises", std::move(von_mises));
+        push_scalar_buffer(storage, std::string(prefix) + "_triaxiality", std::move(triaxiality));
+        push_scalar_buffer(storage, std::string(prefix) + "_octahedral_shear",
+                           std::move(octahedral_shear));
     }
 
     /// Appends the component arrays and the scalar views of a strain tensor field.
@@ -1250,11 +1179,10 @@ private:
     ///                 it is a field of `storage`, the caller reserves room for the appended arrays
     ///                 first so that the reference stays valid
     static void append_strain_views(std::vector<FieldBuffer>& storage,
-                                          std::string_view prefix,
-                                          const std::vector<double>& data)
+                                    std::string_view prefix,
+                                    const std::vector<double>& data)
     {
-        constexpr std::size_t ncomp =
-            detail::num_components<dim>();
+        constexpr std::size_t ncomp = detail::num_components<dim>();
         const auto num_tuples = data.size() / ncomp;
 
         append_components(storage, prefix, data);
@@ -1265,9 +1193,7 @@ private:
         std::vector<double> equivalent(num_tuples, 0.0);
 
         for (std::size_t tuple = 0; tuple < num_tuples; ++tuple) {
-            const auto scalars =
-                detail::strain_scalars<dim>(
-                    data.data() + tuple * ncomp);
+            const auto scalars = detail::strain_scalars<dim>(data.data() + tuple * ncomp);
 
             trace[tuple] = scalars.trace;
             volumetric[tuple] = scalars.volumetric;
@@ -1275,20 +1201,11 @@ private:
             equivalent[tuple] = scalars.equivalent;
         }
 
-        push_scalar_buffer(
-            storage, std::string(prefix) + "_trace", std::move(trace));
-        push_scalar_buffer(
-            storage,
-            std::string(prefix) + "_volumetric",
-            std::move(volumetric));
-        push_scalar_buffer(
-            storage,
-            std::string(prefix) + "_deviatoric_norm",
-            std::move(deviatoric_norm));
-        push_scalar_buffer(
-            storage,
-            std::string(prefix) + "_equivalent",
-            std::move(equivalent));
+        push_scalar_buffer(storage, std::string(prefix) + "_trace", std::move(trace));
+        push_scalar_buffer(storage, std::string(prefix) + "_volumetric", std::move(volumetric));
+        push_scalar_buffer(storage, std::string(prefix) + "_deviatoric_norm",
+                           std::move(deviatoric_norm));
+        push_scalar_buffer(storage, std::string(prefix) + "_equivalent", std::move(equivalent));
     }
 
     /// Appends to the nodal fields the lumped L2 projection of an integration-point field.
@@ -1309,9 +1226,8 @@ private:
     ///                    of the model elements
     /// \param ncomp       number of components [-]
     /// \pre every element returns a non-null cell (not checked)
-    void project_lumped_l2(const std::string& name,
-                             const std::vector<double>& gauss_data,
-                             int ncomp)
+    void
+    project_lumped_l2(const std::string& name, const std::vector<double>& gauss_data, int ncomp)
     {
         auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
@@ -1323,17 +1239,17 @@ private:
 
         for (auto& element : model_->elements()) {
             auto* geom = element.cell();
-            const auto nn   = element.num_nodes();
-            const auto ngp  = element.num_points();
+            const auto nn = element.num_nodes();
+            const auto ngp = element.num_points();
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                auto   xi   = geom->xi(g);
-                double w     = geom->weight(g);
-                double Jdet  = geom->measure_density(xi);
-                double wJ    = w * Jdet;
+                auto xi = geom->xi(g);
+                double w = geom->weight(g);
+                double Jdet = geom->measure_density(xi);
+                double wJ = w * Jdet;
 
                 for (std::size_t i = 0; i < nn; ++i) {
-                    double Ni      = geom->shape(i, xi);
+                    double Ni = geom->shape(i, xi);
                     double contrib = Ni * wJ;
 
                     auto node_id = geom->node_id(i);
@@ -1358,15 +1274,13 @@ private:
         for (std::size_t n = 0; n < num_nodes; ++n) {
             if (std::abs(nodal_weight[n]) > 1.0e-30) {
                 for (int c = 0; c < ncomp; ++c) {
-                    fb.data[n * ncomp + c] =
-                        nodal_sum[n * ncomp + c] / nodal_weight[n];
+                    fb.data[n * ncomp + c] = nodal_sum[n * ncomp + c] / nodal_weight[n];
                 }
             }
         }
 
         nodal_fields_.push_back(std::move(fb));
     }
-
 
     /// Appends to the nodal fields the measure-weighted average of the element means of a field.
     ///
@@ -1388,8 +1302,8 @@ private:
     /// \pre every element returns a non-null cell and has V_e > 0 (not checked; with V_e ≤ 0
     ///      the element adds V_e times its undivided sum)
     void project_volume_average(const std::string& name,
-                              const std::vector<double>& gauss_data,
-                              int ncomp)
+                                const std::vector<double>& gauss_data,
+                                int ncomp)
     {
         auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
@@ -1401,18 +1315,18 @@ private:
 
         for (auto& element : model_->elements()) {
             auto* geom = element.cell();
-            const auto nn   = element.num_nodes();
-            const auto ngp  = element.num_points();
+            const auto nn = element.num_nodes();
+            const auto ngp = element.num_points();
 
             // ── Element volume and volume-averaged field ─────────────
             double Ve = 0.0;
             std::vector<double> f_bar(ncomp, 0.0);
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                auto   xi   = geom->xi(g);
-                double w    = geom->weight(g);
+                auto xi = geom->xi(g);
+                double w = geom->weight(g);
                 double Jdet = geom->measure_density(xi);
-                double wJ   = w * Jdet;
+                double wJ = w * Jdet;
                 Ve += wJ;
 
                 for (int c = 0; c < ncomp; ++c)
@@ -1420,7 +1334,8 @@ private:
             }
 
             if (Ve > 0.0) {
-                for (int c = 0; c < ncomp; ++c) f_bar[c] /= Ve;
+                for (int c = 0; c < ncomp; ++c)
+                    f_bar[c] /= Ve;
             }
 
             // ── Distribute to nodes ──────────────────────────────────
@@ -1443,8 +1358,7 @@ private:
         for (std::size_t n = 0; n < num_nodes; ++n) {
             if (nodal_vol[n] > 0.0) {
                 for (int c = 0; c < ncomp; ++c)
-                    fb.data[n * ncomp + c] =
-                        nodal_sum[n * ncomp + c] / nodal_vol[n];
+                    fb.data[n * ncomp + c] = nodal_sum[n * ncomp + c] / nodal_vol[n];
             }
         }
 
@@ -1461,8 +1375,8 @@ private:
     ///                    of the domain cells
     /// \param ncomp       number of components [-]
     void project_domain_average(const std::string& name,
-                                         const std::vector<double>& gauss_data,
-                                         int ncomp)
+                                const std::vector<double>& gauss_data,
+                                int ncomp)
     {
         auto& domain = model_->domain();
         const auto num_nodes = domain.num_nodes();
@@ -1473,17 +1387,17 @@ private:
         std::size_t gp_offset = 0;
 
         for (const auto& geom : domain.cells()) {
-            const auto nn   = geom.num_nodes();
-            const auto ngp  = geom.num_points();
+            const auto nn = geom.num_nodes();
+            const auto ngp = geom.num_points();
 
             double Ve = 0.0;
             std::vector<double> f_bar(ncomp, 0.0);
 
             for (std::size_t g = 0; g < ngp; ++g) {
-                auto   xi   = geom.xi(g);
-                double w    = geom.weight(g);
+                auto xi = geom.xi(g);
+                double w = geom.weight(g);
                 double Jdet = geom.measure_density(xi);
-                double wJ   = w * Jdet;
+                double wJ = w * Jdet;
                 Ve += wJ;
 
                 for (int c = 0; c < ncomp; ++c)
@@ -1491,7 +1405,8 @@ private:
             }
 
             if (Ve > 0.0) {
-                for (int c = 0; c < ncomp; ++c) f_bar[c] /= Ve;
+                for (int c = 0; c < ncomp; ++c)
+                    f_bar[c] /= Ve;
             }
 
             for (std::size_t i = 0; i < nn; ++i) {
@@ -1512,8 +1427,7 @@ private:
         for (std::size_t n = 0; n < num_nodes; ++n) {
             if (nodal_vol[n] > 0.0) {
                 for (int c = 0; c < ncomp; ++c)
-                    fb.data[n * ncomp + c] =
-                        nodal_sum[n * ncomp + c] / nodal_vol[n];
+                    fb.data[n * ncomp + c] = nodal_sum[n * ncomp + c] / nodal_vol[n];
             }
         }
 
@@ -1571,8 +1485,7 @@ private:
             for (std::size_t g = 0; g < ngp; ++g) {
                 const auto xi = geom->xi(g);
                 const auto x = geom->position(xi);
-                const double sample_weight =
-                    std::abs(geom->weight(g) * geom->measure_density(xi));
+                const double sample_weight = std::abs(geom->weight(g) * geom->measure_density(xi));
 
                 detail::PatchSample<dim> observation{
                     .coord = x,
@@ -1596,16 +1509,10 @@ private:
         for (std::size_t node = 0; node < num_nodes; ++node) {
             recovered.fill(0.0);
             const auto& eval_coord = domain.vertex(node).coord();
-            const std::span<const detail::PatchSample<dim>> patch{
-                patches[node].data(), patches[node].size()};
+            const std::span<const detail::PatchSample<dim>> patch{patches[node].data(),
+                                                                  patches[node].size()};
 
-            if (!patch_recover<dim>(
-                    patch,
-                    gauss_data,
-                    ncomp,
-                    eval_coord,
-                    recovered.data()))
-            {
+            if (!patch_recover<dim>(patch, gauss_data, ncomp, eval_coord, recovered.data())) {
                 continue;
             }
 
@@ -1626,8 +1533,7 @@ private:
     ///
     /// \param requested  projection asked by the caller, or empty for the automatic choice
     /// \return the projection to apply
-    Projection resolve_projection(
-        std::optional<Projection> requested) const
+    Projection resolve_projection(std::optional<Projection> requested) const
     {
         if (requested.has_value()) {
             return *requested;
@@ -1650,12 +1556,10 @@ private:
     }
 
 public:
-
     /// Exporter of `model`, with no field, no transform and the full selection of cloud arrays.
     ///
     /// \param model  model to export (not owned); it must outlive the exporter (not checked)
-    explicit ModelExporter(ModelType& model)
-        : model_(std::addressof(model)) {}
+    explicit ModelExporter(ModelType& model) : model_(std::addressof(model)) {}
 
     /// Places the model in an export frame: points X go to x₀ + Q X, displacements u to Q u.
     ///
@@ -1665,8 +1569,7 @@ public:
     /// \param origin           position x₀ of the local origin in the export frame [L]
     /// \param local_to_global  rotation Q whose columns are the local axes in the export
     ///                         frame [-]; orthogonality is not checked
-    void set_transform(const Eigen::Vector3d& origin,
-                             const Eigen::Matrix3d& local_to_global)
+    void set_transform(const Eigen::Vector3d& origin, const Eigen::Matrix3d& local_to_global)
     {
         transform_origin_ = origin;
         transform_basis_ = local_to_global;
@@ -1706,23 +1609,13 @@ public:
     /// mesh or the cloud is built, and needs the displacement set before that.
     ///
     /// \param enabled  true for current positions, false for reference positions (default)
-    void set_current_points(bool enabled) noexcept
-    {
-        current_points_ = enabled;
-    }
+    void set_current_points(bool enabled) noexcept { current_points_ = enabled; }
 
     /// Selects the cloud arrays that write_gauss_points writes (see FieldSet).
-    void set_point_fields(FieldSet profile) noexcept
-    {
-        gauss_field_profile_ = profile;
-    }
+    void set_point_fields(FieldSet profile) noexcept { gauss_field_profile_ = profile; }
 
     /// Selection of cloud arrays that write_gauss_points writes, FieldSet::full by default.
-    [[nodiscard]] FieldSet
-    point_fields() const noexcept
-    {
-        return gauss_field_profile_;
-    }
+    [[nodiscard]] FieldSet point_fields() const noexcept { return gauss_field_profile_; }
 
     /// Sets the constant values of the cloud metadata arrays site_id, parent_element_id and
     /// material_id.
@@ -1741,8 +1634,7 @@ public:
     {
         metadata_enabled_ = true;
         gauss_site_id_ = static_cast<double>(site_id);
-        gauss_parent_id_ =
-            static_cast<double>(parent_element_id);
+        gauss_parent_id_ = static_cast<double>(parent_element_id);
         gauss_material_id_ = material_id;
     }
 
@@ -1757,27 +1649,19 @@ public:
     {
         const auto n_gp = model_->domain().num_integration_points();
 
-        const auto add_scalar_if_missing =
-            [&](std::string name, double value) {
-                if (has_gauss_field_(name)) {
-                    return;
-                }
-                push_scalar_buffer(
-                    gauss_fields_,
-                    std::move(name),
-                    std::vector<double>(n_gp, value));
-            };
-        const auto add_vector_if_missing =
-            [&](std::string name, double value) {
-                if (has_gauss_field_(name)) {
-                    return;
-                }
-                push_field_buffer(
-                    gauss_fields_,
-                    std::move(name),
-                    std::vector<double>(n_gp * 3, value),
-                    3);
-            };
+        const auto add_scalar_if_missing = [&](std::string name, double value) {
+            if (has_gauss_field_(name)) {
+                return;
+            }
+            push_scalar_buffer(gauss_fields_, std::move(name), std::vector<double>(n_gp, value));
+        };
+        const auto add_vector_if_missing = [&](std::string name, double value) {
+            if (has_gauss_field_(name)) {
+                return;
+            }
+            push_field_buffer(gauss_fields_, std::move(name), std::vector<double>(n_gp * 3, value),
+                              3);
+        };
 
         add_scalar_if_missing("qp_damage", 0.0);
         add_scalar_if_missing("qp_num_cracks", 0.0);
@@ -1805,12 +1689,10 @@ public:
                         const std::array<double, 3>& e_z)
     {
         ensure_mesh_loaded();
-        const auto num_cells = static_cast<std::size_t>(
-            mesh_grid_->GetNumberOfCells());
+        const auto num_cells = static_cast<std::size_t>(mesh_grid_->GetNumberOfCells());
 
         // Appends a cell field named `name` with the vector v at every cell.
-        auto fill = [&](const std::string& name,
-                        const std::array<double, 3>& v) {
+        auto fill = [&](const std::string& name, const std::array<double, 3>& v) {
             std::vector<double> data(num_cells * 3);
             for (std::size_t c = 0; c < num_cells; ++c) {
                 data[3 * c + 0] = v[0];
@@ -1822,8 +1704,7 @@ public:
 
         // Drop the local axes of a previous call.
         auto is_axis = [](const FieldBuffer& f) {
-            return f.name == "local_x" || f.name == "local_y"
-                || f.name == "local_z";
+            return f.name == "local_x" || f.name == "local_y" || f.name == "local_z";
         };
         std::erase_if(cell_fields_, is_axis);
 
@@ -1834,9 +1715,7 @@ public:
 
     /// Records the displacement of the model, Model::displacement(), as the nodal field
     /// "displacement" (see set_displacement(Vec)).
-    void set_displacement() {
-        set_displacement(model_->displacement());
-    }
+    void set_displacement() { set_displacement(model_->displacement()); }
 
     /// Records the nodal field "displacement" from the local vector `u_local`.
     ///
@@ -1848,7 +1727,8 @@ public:
     /// \param u_local  local PETSc vector of the model DM, indexed by the degree-of-freedom
     ///                 indices of the nodes (not owned; read only) [L]
     /// \pre node ids run 0, …, num_nodes − 1; nodes with larger ids are skipped
-    void set_displacement(Vec u_local) {
+    void set_displacement(Vec u_local)
+    {
         PetscInt local_size = 0;
         VecGetLocalSize(u_local, &local_size);
 
@@ -1882,14 +1762,11 @@ public:
             for (std::size_t node = 0; node < n; ++node) {
                 Eigen::Vector3d v = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < dim; ++d) {
-                    v[static_cast<Eigen::Index>(d)] =
-                        fb.data[node * dim + d];
+                    v[static_cast<Eigen::Index>(d)] = fb.data[node * dim + d];
                 }
-                const Eigen::Vector3d vg = transform_vector_(
-                    v[0], v[1], v[2]);
+                const Eigen::Vector3d vg = transform_vector_(v[0], v[1], v[2]);
                 for (std::size_t d = 0; d < dim; ++d) {
-                    fb.data[node * dim + d] =
-                        vg[static_cast<Eigen::Index>(d)];
+                    fb.data[node * dim + d] = vg[static_cast<Eigen::Index>(d)];
                 }
             }
         }
@@ -1898,17 +1775,14 @@ public:
             const auto n = model_->domain().num_nodes();
             for (std::size_t node = 0; node < n; ++node) {
                 for (std::size_t d = 0; d < dim; ++d) {
-                    fb.data[node * dim + d] +=
-                        displacement_offset_[
-                            static_cast<Eigen::Index>(d)];
+                    fb.data[node * dim + d] += displacement_offset_[static_cast<Eigen::Index>(d)];
                 }
             }
         }
 
-        auto existing = std::find_if(
-            nodal_fields_.begin(),
-            nodal_fields_.end(),
-            [](const auto& field) { return field.name == "displacement"; });
+        auto existing =
+            std::find_if(nodal_fields_.begin(), nodal_fields_.end(),
+                         [](const auto& field) { return field.name == "displacement"; });
 
         if (existing != nodal_fields_.end()) {
             *existing = std::move(fb);
@@ -1944,17 +1818,14 @@ public:
     ///         element needs the displacement and the model has none
     /// \throws std::bad_optional_access  when a point reports a fracture history without its
     ///         second invariant
-    void compute_material_fields(
-        std::optional<Projection> requested_strategy =
-            std::nullopt)
+    void compute_material_fields(std::optional<Projection> requested_strategy = std::nullopt)
     {
         if constexpr (elem::MaterialPointed<element_type>) {
             clear_material_fields();
 
-            auto& domain  = model_->domain();
+            auto& domain = model_->domain();
             const auto total_gp = domain.num_integration_points();
-            const auto projection =
-                resolve_projection(requested_strategy);
+            const auto projection = resolve_projection(requested_strategy);
 
             // ── Pre-allocate flat Gauss-point buffers ────────────────────
             std::vector<double> strain_buf;
@@ -1967,13 +1838,13 @@ public:
             stress_buf.reserve(total_gp * num_components);
 
             bool has_plastic = false;
-            bool has_eps_bar_p      = false;
-            bool has_damage         = false;
-            bool has_cracks         = false;
+            bool has_eps_bar_p = false;
+            bool has_damage = false;
+            bool has_cracks = false;
 
             // ── Crack / fracture buffers ─────────────────────────────────
             std::vector<double> num_cracks_buf;
-            std::vector<double> normal_1_buf;   // 3-component vectors
+            std::vector<double> normal_1_buf; // 3-component vectors
             std::vector<double> normal_2_buf;
             std::vector<double> normal_3_buf;
             std::vector<double> opening_1_buf;
@@ -2027,8 +1898,7 @@ public:
 
                     if (snap.has_eps_bar_p()) {
                         has_eps_bar_p = true;
-                        eps_bar_p_buf.push_back(
-                            snap.eps_bar_p.value());
+                        eps_bar_p_buf.push_back(snap.eps_bar_p.value());
                     }
 
                     if (snap.has_damage()) {
@@ -2075,18 +1945,12 @@ public:
                             normal_3_buf.push_back(0.0);
                         }
 
-                        opening_1_buf.push_back(
-                            snap.cracks[0].strain.value_or(0.0));
-                        opening_2_buf.push_back(
-                            snap.cracks[1].strain.value_or(0.0));
-                        opening_3_buf.push_back(
-                            snap.cracks[2].strain.value_or(0.0));
-                        closed_1_buf.push_back(
-                            snap.cracks[0].closed.value_or(1.0));
-                        closed_2_buf.push_back(
-                            snap.cracks[1].closed.value_or(1.0));
-                        closed_3_buf.push_back(
-                            snap.cracks[2].closed.value_or(1.0));
+                        opening_1_buf.push_back(snap.cracks[0].strain.value_or(0.0));
+                        opening_2_buf.push_back(snap.cracks[1].strain.value_or(0.0));
+                        opening_3_buf.push_back(snap.cracks[2].strain.value_or(0.0));
+                        closed_1_buf.push_back(snap.cracks[0].closed.value_or(1.0));
+                        closed_2_buf.push_back(snap.cracks[1].closed.value_or(1.0));
+                        closed_3_buf.push_back(snap.cracks[2].closed.value_or(1.0));
                     }
 
                     // ── Fracturing history invariants ────────────────────
@@ -2098,28 +1962,24 @@ public:
 
             // Registers a strain tensor field and its views; the reservation covers the
             // num_components + 5 appended buffers, so gauss_fields_.back() stays valid.
-            auto register_gauss_strain_tensor =
-                [&](std::string raw_name, std::vector<double>&& data) {
-                    gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 8);
-                    push_field_buffer(
-                        gauss_fields_, std::move(raw_name), std::move(data), num_components);
-                    append_strain_views(
-                        gauss_fields_,
-                        field_prefix(gauss_fields_.back().name),
-                        gauss_fields_.back().data);
-                };
+            auto register_gauss_strain_tensor = [&](std::string raw_name,
+                                                    std::vector<double>&& data) {
+                gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 8);
+                push_field_buffer(gauss_fields_, std::move(raw_name), std::move(data),
+                                  num_components);
+                append_strain_views(gauss_fields_, field_prefix(gauss_fields_.back().name),
+                                    gauss_fields_.back().data);
+            };
 
             // Registers a stress tensor field and its views (num_components + 9 buffers).
-            auto register_gauss_stress_tensor =
-                [&](std::string raw_name, std::vector<double>&& data) {
-                    gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 16);
-                    push_field_buffer(
-                        gauss_fields_, std::move(raw_name), std::move(data), num_components);
-                    append_stress_views(
-                        gauss_fields_,
-                        field_prefix(gauss_fields_.back().name),
-                        gauss_fields_.back().data);
-                };
+            auto register_gauss_stress_tensor = [&](std::string raw_name,
+                                                    std::vector<double>&& data) {
+                gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 16);
+                push_field_buffer(gauss_fields_, std::move(raw_name), std::move(data),
+                                  num_components);
+                append_stress_views(gauss_fields_, field_prefix(gauss_fields_.back().name),
+                                    gauss_fields_.back().data);
+            };
 
             // Nodal tensor fields (name, position in nodal_fields_) that get their views below.
             std::vector<std::pair<std::string, std::size_t>> nodal_tensors;
@@ -2129,57 +1989,30 @@ public:
             register_gauss_stress_tensor("qp_stress_voigt", std::move(stress_buf));
 
             if (has_plastic) {
-                register_gauss_strain_tensor(
-                    "qp_plastic_strain_voigt", std::move(eps_p_buf));
+                register_gauss_strain_tensor("qp_plastic_strain_voigt", std::move(eps_p_buf));
             }
             if (has_eps_bar_p) {
-                push_field_buffer(
-                    gauss_fields_,
-                    "qp_equivalent_plastic_strain",
-                    std::move(eps_bar_p_buf),
-                    1);
+                push_field_buffer(gauss_fields_, "qp_equivalent_plastic_strain",
+                                  std::move(eps_bar_p_buf), 1);
             }
             if (has_damage) {
-                push_scalar_buffer(
-                    gauss_fields_,
-                    "qp_damage",
-                    std::move(damage_buf));
+                push_scalar_buffer(gauss_fields_, "qp_damage", std::move(damage_buf));
             }
 
             // ── Smeared crack fields ─────────────────────────────────────
             if (has_cracks) {
-                push_scalar_buffer(
-                    gauss_fields_, "qp_num_cracks",
-                    std::move(num_cracks_buf));
+                push_scalar_buffer(gauss_fields_, "qp_num_cracks", std::move(num_cracks_buf));
                 // Crack normals as 3-component vectors, in the model frame, for a
                 // Glyph filter that draws the crack planes at the integration points.
-                push_field_buffer(
-                    gauss_fields_, "qp_crack_normal_1",
-                    std::move(normal_1_buf), 3);
-                push_field_buffer(
-                    gauss_fields_, "qp_crack_normal_2",
-                    std::move(normal_2_buf), 3);
-                push_field_buffer(
-                    gauss_fields_, "qp_crack_normal_3",
-                    std::move(normal_3_buf), 3);
-                push_scalar_buffer(
-                    gauss_fields_, "qp_crack_strain_1",
-                    std::move(opening_1_buf));
-                push_scalar_buffer(
-                    gauss_fields_, "qp_crack_strain_2",
-                    std::move(opening_2_buf));
-                push_scalar_buffer(
-                    gauss_fields_, "qp_crack_strain_3",
-                    std::move(opening_3_buf));
-                push_scalar_buffer(
-                    gauss_fields_, "qp_crack_closed_1",
-                    std::move(closed_1_buf));
-                push_scalar_buffer(
-                    gauss_fields_, "qp_crack_closed_2",
-                    std::move(closed_2_buf));
-                push_scalar_buffer(
-                    gauss_fields_, "qp_crack_closed_3",
-                    std::move(closed_3_buf));
+                push_field_buffer(gauss_fields_, "qp_crack_normal_1", std::move(normal_1_buf), 3);
+                push_field_buffer(gauss_fields_, "qp_crack_normal_2", std::move(normal_2_buf), 3);
+                push_field_buffer(gauss_fields_, "qp_crack_normal_3", std::move(normal_3_buf), 3);
+                push_scalar_buffer(gauss_fields_, "qp_crack_strain_1", std::move(opening_1_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_strain_2", std::move(opening_2_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_strain_3", std::move(opening_3_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_closed_1", std::move(closed_1_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_closed_2", std::move(closed_2_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_closed_3", std::move(closed_3_buf));
             }
 
             // ── Fracture history arrays ──────────────────────────────────
@@ -2189,8 +2022,7 @@ public:
             for (const auto& gf : gauss_fields_) {
                 const bool is_raw_tensor = gf.name.ends_with("_voigt");
                 const bool is_projectable =
-                    gf.name == "qp_equivalent_plastic_strain" ||
-                    gf.name == "qp_damage";
+                    gf.name == "qp_equivalent_plastic_strain" || gf.name == "qp_damage";
 
                 if (!is_raw_tensor && !is_projectable) {
                     continue;
@@ -2198,23 +2030,20 @@ public:
 
                 const auto target_name = nodal_name(gf.name);
                 switch (projection) {
-                    case Projection::lumped_l2:
-                        project_lumped_l2(target_name, gf.data, gf.num_components);
-                        break;
-                    case Projection::patch_recovery:
-                        project_patch_recovery(
-                            target_name, gf.data, gf.num_components);
-                        break;
-                    case Projection::volume_average:
-                        project_volume_average(
-                            target_name, gf.data, gf.num_components);
-                        break;
+                case Projection::lumped_l2:
+                    project_lumped_l2(target_name, gf.data, gf.num_components);
+                    break;
+                case Projection::patch_recovery:
+                    project_patch_recovery(target_name, gf.data, gf.num_components);
+                    break;
+                case Projection::volume_average:
+                    project_volume_average(target_name, gf.data, gf.num_components);
+                    break;
                 }
 
                 if (!nodal_fields_.empty()) {
                     if (is_raw_tensor) {
-                        nodal_tensors.push_back(
-                            {target_name, nodal_fields_.size() - 1});
+                        nodal_tensors.push_back({target_name, nodal_fields_.size() - 1});
                     }
                 }
             }
@@ -2227,22 +2056,13 @@ public:
                 }
 
                 if (name == "nodal_stress_voigt") {
-                    nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * num_components + 16);
+                    nodal_fields_.reserve(nodal_fields_.size() + 2 * num_components + 16);
                     const auto& field = nodal_fields_[field_index];
-                    append_stress_views(
-                        nodal_fields_,
-                        field_prefix(name),
-                        field.data);
-                } else if (name == "nodal_strain_voigt" ||
-                           name == "nodal_plastic_strain_voigt") {
-                    nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * num_components + 8);
+                    append_stress_views(nodal_fields_, field_prefix(name), field.data);
+                } else if (name == "nodal_strain_voigt" || name == "nodal_plastic_strain_voigt") {
+                    nodal_fields_.reserve(nodal_fields_.size() + 2 * num_components + 8);
                     const auto& field = nodal_fields_[field_index];
-                    append_strain_views(
-                        nodal_fields_,
-                        field_prefix(name),
-                        field.data);
+                    append_strain_views(nodal_fields_, field_prefix(name), field.data);
                 }
             }
 
@@ -2254,11 +2074,10 @@ public:
         //  from fields(u). An element that does not export returns none and
         //  its integration points get zero strain and stress.
         //
-        else if constexpr (elem::FieldReporting<const element_type>)
-        {
+        else if constexpr (elem::FieldReporting<const element_type>) {
             clear_material_fields();
 
-            auto& domain   = model_->domain();
+            auto& domain = model_->domain();
             const auto total_gp = domain.num_integration_points();
 
             std::vector<double> strain_buf;
@@ -2271,9 +2090,9 @@ public:
             stress_buf.reserve(total_gp * num_components);
 
             bool has_plastic = false;
-            bool has_eps_bar_p      = false;
-            bool has_damage         = false;
-            bool has_cracks         = false;
+            bool has_eps_bar_p = false;
+            bool has_damage = false;
+            bool has_cracks = false;
 
             std::vector<double> num_cracks_buf;
             std::vector<double> normal_1_buf;
@@ -2292,13 +2111,11 @@ public:
 
             std::size_t elem_idx = 0;
             for (const auto& element : model_elements) {
-                auto records = element.fields(
-                    model_->displacement());
+                auto records = element.fields(model_->displacement());
 
                 // The point count of the domain cell, which is the count of the
                 // cloud, rules over the number of records, which may differ.
-                const auto ngp_geom =
-                    domain_elements[elem_idx].num_points();
+                const auto ngp_geom = domain_elements[elem_idx].num_points();
 
                 if (records.empty()) {
                     // Zero strain and stress for an element that does not export.
@@ -2324,15 +2141,13 @@ public:
                 for (auto& rec : records) {
                     // Strain
                     for (int c = 0; c < num_components; ++c)
-                        strain_buf.push_back(
-                            c < static_cast<int>(rec.strain.size())
-                                ? rec.strain[c] : 0.0);
+                        strain_buf.push_back(c < static_cast<int>(rec.strain.size()) ? rec.strain[c]
+                                                                                     : 0.0);
 
                     // Stress
                     for (int c = 0; c < num_components; ++c)
-                        stress_buf.push_back(
-                            c < static_cast<int>(rec.stress.size())
-                                ? rec.stress[c] : 0.0);
+                        stress_buf.push_back(c < static_cast<int>(rec.stress.size()) ? rec.stress[c]
+                                                                                     : 0.0);
 
                     const auto& snap = rec.fields;
 
@@ -2343,8 +2158,7 @@ public:
                     }
                     if (snap.has_eps_bar_p()) {
                         has_eps_bar_p = true;
-                        eps_bar_p_buf.push_back(
-                            snap.eps_bar_p.value());
+                        eps_bar_p_buf.push_back(snap.eps_bar_p.value());
                     }
                     if (snap.has_damage()) {
                         has_damage = true;
@@ -2352,8 +2166,7 @@ public:
                     }
                     if (snap.has_cracks()) {
                         has_cracks = true;
-                        num_cracks_buf.push_back(
-                            static_cast<double>(snap.num_cracks.value()));
+                        num_cracks_buf.push_back(static_cast<double>(snap.num_cracks.value()));
 
                         if (snap.cracks[0].normal) {
                             const auto& n1 = snap.cracks[0].normal.value();
@@ -2361,8 +2174,7 @@ public:
                             normal_1_buf.push_back(n1[1]);
                             normal_1_buf.push_back(n1[2]);
                         } else {
-                            normal_1_buf.insert(
-                                normal_1_buf.end(), 3, 0.0);
+                            normal_1_buf.insert(normal_1_buf.end(), 3, 0.0);
                         }
                         if (snap.cracks[1].normal) {
                             const auto& n2 = snap.cracks[1].normal.value();
@@ -2370,8 +2182,7 @@ public:
                             normal_2_buf.push_back(n2[1]);
                             normal_2_buf.push_back(n2[2]);
                         } else {
-                            normal_2_buf.insert(
-                                normal_2_buf.end(), 3, 0.0);
+                            normal_2_buf.insert(normal_2_buf.end(), 3, 0.0);
                         }
                         if (snap.cracks[2].normal) {
                             const auto& n3 = snap.cracks[2].normal.value();
@@ -2379,21 +2190,14 @@ public:
                             normal_3_buf.push_back(n3[1]);
                             normal_3_buf.push_back(n3[2]);
                         } else {
-                            normal_3_buf.insert(
-                                normal_3_buf.end(), 3, 0.0);
+                            normal_3_buf.insert(normal_3_buf.end(), 3, 0.0);
                         }
-                        opening_1_buf.push_back(
-                            snap.cracks[0].strain.value_or(0.0));
-                        opening_2_buf.push_back(
-                            snap.cracks[1].strain.value_or(0.0));
-                        opening_3_buf.push_back(
-                            snap.cracks[2].strain.value_or(0.0));
-                        closed_1_buf.push_back(
-                            snap.cracks[0].closed.value_or(1.0));
-                        closed_2_buf.push_back(
-                            snap.cracks[1].closed.value_or(1.0));
-                        closed_3_buf.push_back(
-                            snap.cracks[2].closed.value_or(1.0));
+                        opening_1_buf.push_back(snap.cracks[0].strain.value_or(0.0));
+                        opening_2_buf.push_back(snap.cracks[1].strain.value_or(0.0));
+                        opening_3_buf.push_back(snap.cracks[2].strain.value_or(0.0));
+                        closed_1_buf.push_back(snap.cracks[0].closed.value_or(1.0));
+                        closed_2_buf.push_back(snap.cracks[1].closed.value_or(1.0));
+                        closed_3_buf.push_back(snap.cracks[2].closed.value_or(1.0));
                     }
                     if (snap.has_fracture_history()) {
                         fracture_history.push(snap);
@@ -2406,19 +2210,18 @@ public:
             //    without gaps, so a point that lacks a field shifts the values
             //    of the points after it. ──
 
-            auto pad_scalar = [&](std::vector<double>& buf) {
-                buf.resize(total_gp, 0.0);
-            };
-            auto pad_vector3 = [&](std::vector<double>& buf) {
-                buf.resize(total_gp * 3, 0.0);
-            };
+            auto pad_scalar = [&](std::vector<double>& buf) { buf.resize(total_gp, 0.0); };
+            auto pad_vector3 = [&](std::vector<double>& buf) { buf.resize(total_gp * 3, 0.0); };
             auto pad_voigt = [&](std::vector<double>& buf) {
                 buf.resize(total_gp * num_components, 0.0);
             };
 
-            if (has_plastic) pad_voigt(eps_p_buf);
-            if (has_eps_bar_p)      pad_scalar(eps_bar_p_buf);
-            if (has_damage)         pad_scalar(damage_buf);
+            if (has_plastic)
+                pad_voigt(eps_p_buf);
+            if (has_eps_bar_p)
+                pad_scalar(eps_bar_p_buf);
+            if (has_damage)
+                pad_scalar(damage_buf);
             if (has_cracks) {
                 pad_scalar(num_cracks_buf);
                 pad_vector3(normal_1_buf);
@@ -2439,80 +2242,46 @@ public:
             // ── Register the cloud fields ────────────────────────────
 
             // Registers a tensor field and its views, as in the material-point path.
-            auto register_gauss_strain_tensor =
-                [&](std::string raw_name, std::vector<double>&& data) {
-                    gauss_fields_.reserve(
-                        gauss_fields_.size() + 2 * num_components + 8);
-                    push_field_buffer(
-                        gauss_fields_, std::move(raw_name),
-                        std::move(data), num_components);
-                    append_strain_views(
-                        gauss_fields_,
-                        field_prefix(
-                            gauss_fields_.back().name),
-                        gauss_fields_.back().data);
-                };
+            auto register_gauss_strain_tensor = [&](std::string raw_name,
+                                                    std::vector<double>&& data) {
+                gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 8);
+                push_field_buffer(gauss_fields_, std::move(raw_name), std::move(data),
+                                  num_components);
+                append_strain_views(gauss_fields_, field_prefix(gauss_fields_.back().name),
+                                    gauss_fields_.back().data);
+            };
 
-            auto register_gauss_stress_tensor =
-                [&](std::string raw_name, std::vector<double>&& data) {
-                    gauss_fields_.reserve(
-                        gauss_fields_.size() + 2 * num_components + 16);
-                    push_field_buffer(
-                        gauss_fields_, std::move(raw_name),
-                        std::move(data), num_components);
-                    append_stress_views(
-                        gauss_fields_,
-                        field_prefix(
-                            gauss_fields_.back().name),
-                        gauss_fields_.back().data);
-                };
+            auto register_gauss_stress_tensor = [&](std::string raw_name,
+                                                    std::vector<double>&& data) {
+                gauss_fields_.reserve(gauss_fields_.size() + 2 * num_components + 16);
+                push_field_buffer(gauss_fields_, std::move(raw_name), std::move(data),
+                                  num_components);
+                append_stress_views(gauss_fields_, field_prefix(gauss_fields_.back().name),
+                                    gauss_fields_.back().data);
+            };
 
-            register_gauss_strain_tensor(
-                "qp_strain_voigt", std::move(strain_buf));
-            register_gauss_stress_tensor(
-                "qp_stress_voigt", std::move(stress_buf));
+            register_gauss_strain_tensor("qp_strain_voigt", std::move(strain_buf));
+            register_gauss_stress_tensor("qp_stress_voigt", std::move(stress_buf));
 
             if (has_plastic)
-                register_gauss_strain_tensor(
-                    "qp_plastic_strain_voigt", std::move(eps_p_buf));
+                register_gauss_strain_tensor("qp_plastic_strain_voigt", std::move(eps_p_buf));
             if (has_eps_bar_p)
-                push_field_buffer(gauss_fields_,
-                    "qp_equivalent_plastic_strain",
-                    std::move(eps_bar_p_buf), 1);
+                push_field_buffer(gauss_fields_, "qp_equivalent_plastic_strain",
+                                  std::move(eps_bar_p_buf), 1);
             if (has_damage)
-                push_scalar_buffer(gauss_fields_,
-                    "qp_damage", std::move(damage_buf));
+                push_scalar_buffer(gauss_fields_, "qp_damage", std::move(damage_buf));
 
             if (has_cracks) {
-                push_scalar_buffer(gauss_fields_,
-                    "qp_num_cracks", std::move(num_cracks_buf));
-                push_field_buffer(gauss_fields_,
-                    "qp_crack_normal_1",
-                    std::move(normal_1_buf), 3);
-                push_field_buffer(gauss_fields_,
-                    "qp_crack_normal_2",
-                    std::move(normal_2_buf), 3);
-                push_field_buffer(gauss_fields_,
-                    "qp_crack_normal_3",
-                    std::move(normal_3_buf), 3);
-                push_scalar_buffer(gauss_fields_,
-                    "qp_crack_strain_1",
-                    std::move(opening_1_buf));
-                push_scalar_buffer(gauss_fields_,
-                    "qp_crack_strain_2",
-                    std::move(opening_2_buf));
-                push_scalar_buffer(gauss_fields_,
-                    "qp_crack_strain_3",
-                    std::move(opening_3_buf));
-                push_scalar_buffer(gauss_fields_,
-                    "qp_crack_closed_1",
-                    std::move(closed_1_buf));
-                push_scalar_buffer(gauss_fields_,
-                    "qp_crack_closed_2",
-                    std::move(closed_2_buf));
-                push_scalar_buffer(gauss_fields_,
-                    "qp_crack_closed_3",
-                    std::move(closed_3_buf));
+                push_scalar_buffer(gauss_fields_, "qp_num_cracks", std::move(num_cracks_buf));
+                push_field_buffer(gauss_fields_, "qp_crack_normal_1", std::move(normal_1_buf), 3);
+                push_field_buffer(gauss_fields_, "qp_crack_normal_2", std::move(normal_2_buf), 3);
+                push_field_buffer(gauss_fields_, "qp_crack_normal_3", std::move(normal_3_buf), 3);
+                push_scalar_buffer(gauss_fields_, "qp_crack_strain_1", std::move(opening_1_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_strain_2", std::move(opening_2_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_strain_3", std::move(opening_3_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_closed_1", std::move(closed_1_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_closed_2", std::move(closed_2_buf));
+                push_scalar_buffer(gauss_fields_, "qp_crack_closed_3", std::move(closed_3_buf));
             }
             fracture_history.move_into(gauss_fields_);
 
@@ -2525,49 +2294,37 @@ public:
             //  measure exactly.
             //
 
-            std::vector<std::pair<std::string, std::size_t>>
-                nodal_tensors;
+            std::vector<std::pair<std::string, std::size_t>> nodal_tensors;
 
             for (const auto& gf : gauss_fields_) {
                 const bool is_raw_tensor = gf.name.ends_with("_voigt");
                 const bool is_projectable =
-                    gf.name == "qp_equivalent_plastic_strain" ||
-                    gf.name == "qp_damage";
+                    gf.name == "qp_equivalent_plastic_strain" || gf.name == "qp_damage";
 
                 if (!is_raw_tensor && !is_projectable) {
                     continue;
                 }
 
                 const auto target_name = nodal_name(gf.name);
-                project_domain_average(
-                    target_name, gf.data, gf.num_components);
+                project_domain_average(target_name, gf.data, gf.num_components);
 
                 if (!nodal_fields_.empty() && is_raw_tensor) {
-                    nodal_tensors.push_back(
-                        {target_name, nodal_fields_.size() - 1});
+                    nodal_tensors.push_back({target_name, nodal_fields_.size() - 1});
                 }
             }
 
             for (const auto& [name, field_index] : nodal_tensors) {
-                if (field_index >= nodal_fields_.size()) continue;
+                if (field_index >= nodal_fields_.size())
+                    continue;
 
                 if (name == "nodal_stress_voigt") {
-                    nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * num_components + 16);
+                    nodal_fields_.reserve(nodal_fields_.size() + 2 * num_components + 16);
                     const auto& field = nodal_fields_[field_index];
-                    append_stress_views(
-                        nodal_fields_,
-                        field_prefix(name),
-                        field.data);
-                } else if (name == "nodal_strain_voigt" ||
-                           name == "nodal_plastic_strain_voigt") {
-                    nodal_fields_.reserve(
-                        nodal_fields_.size() + 2 * num_components + 8);
+                    append_stress_views(nodal_fields_, field_prefix(name), field.data);
+                } else if (name == "nodal_strain_voigt" || name == "nodal_plastic_strain_voigt") {
+                    nodal_fields_.reserve(nodal_fields_.size() + 2 * num_components + 8);
                     const auto& field = nodal_fields_[field_index];
-                    append_strain_views(
-                        nodal_fields_,
-                        field_prefix(name),
-                        field.data);
+                    append_strain_views(nodal_fields_, field_prefix(name), field.data);
                 }
             }
         }
@@ -2581,7 +2338,8 @@ public:
     /// coordinates the "displacement" array is written as zeros.
     ///
     /// \param filename  path of the .vtu file; an existing file is replaced
-    void write_mesh(const std::string& filename) {
+    void write_mesh(const std::string& filename)
+    {
         ensure_mesh_loaded();
         detach_nodal_arrays();
         detach_cell_arrays();
@@ -2620,7 +2378,8 @@ public:
     /// data "schema" = model_schema_id, and writes `filename` (write_grid).
     ///
     /// \param filename  path of the .vtu file; an existing file is replaced
-    void write_gauss_points(const std::string& filename) {
+    void write_gauss_points(const std::string& filename)
+    {
         ensure_gauss_loaded();
         detach_gauss_arrays();
 
@@ -2630,8 +2389,7 @@ public:
             std::vector<double> element_id(n_gp, 0.0);
             std::vector<double> material_id(n_gp, gauss_material_id_);
             std::vector<double> site_id(n_gp, gauss_site_id_);
-            std::vector<double> parent_element_id(
-                n_gp, gauss_parent_id_);
+            std::vector<double> parent_element_id(n_gp, gauss_parent_id_);
 
             for (const auto& elem : model_->domain().cells()) {
                 for (const auto& gp : elem.integration_points()) {
@@ -2646,16 +2404,12 @@ public:
 
             std::vector<FieldBuffer> metadata_fields;
             metadata_fields.reserve(5);
+            metadata_fields.push_back(FieldBuffer{"gauss_id", std::move(gauss_id), 1});
+            metadata_fields.push_back(FieldBuffer{"element_id", std::move(element_id), 1});
+            metadata_fields.push_back(FieldBuffer{"material_id", std::move(material_id), 1});
+            metadata_fields.push_back(FieldBuffer{"site_id", std::move(site_id), 1});
             metadata_fields.push_back(
-                FieldBuffer{"gauss_id", std::move(gauss_id), 1});
-            metadata_fields.push_back(
-                FieldBuffer{"element_id", std::move(element_id), 1});
-            metadata_fields.push_back(
-                FieldBuffer{"material_id", std::move(material_id), 1});
-            metadata_fields.push_back(
-                FieldBuffer{"site_id", std::move(site_id), 1});
-            metadata_fields.push_back(FieldBuffer{
-                "parent_element_id", std::move(parent_element_id), 1});
+                FieldBuffer{"parent_element_id", std::move(parent_element_id), 1});
 
             for (const auto& field : metadata_fields) {
                 attach_point_field(gauss_grid_, field);
@@ -2694,7 +2448,8 @@ public:
     /// offset, current coordinates, field selection, metadata) are kept, so the exporter can
     /// write another state of the same model at reference positions without rebuilding the
     /// grids.
-    void clear_fields() {
+    void clear_fields()
+    {
         detach_nodal_arrays();
         detach_cell_arrays();
         detach_gauss_arrays();
@@ -2704,4 +2459,4 @@ public:
     }
 };
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

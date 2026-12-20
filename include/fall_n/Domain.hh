@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -74,15 +77,15 @@ namespace fall_n {
 /// use through const_cast, so concurrent first calls on a const Domain are a data race.
 ///
 /// \tparam dim  dimension of the ambient space, 1 ≤ dim ≤ 3 (math::Embeddable)
-template <std::size_t dim> requires fall_n::math::Embeddable<dim>
-class Domain
-{
+template <std::size_t dim>
+    requires fall_n::math::Embeddable<dim>
+class Domain {
 
     /// Geometric nodes in insertion order, or in id order after sort_vertices. The k-th
     /// vertex gives the k-th node of nodes_cache_.
     std::vector<geom::Vertex<dim>> vertices_;
     /// Analysis nodes, one per vertex in the same order; meaningful while node_cache_valid_.
-    std::vector<Node<dim>>            nodes_cache_;
+    std::vector<Node<dim>> nodes_cache_;
     /// The cells of the mesh in insertion order, the storage behind cells() and cell(i); cell e
     /// gets plex id e from build(). Face cells are kept apart, in faces_.
     std::vector<mesh::Cell<dim>> cells_;
@@ -109,7 +112,7 @@ class Domain
     std::map<std::string, PetscInt, std::less<>> physical_group_ids_;
     /// Cached value of num_integration_points(); reset by add_cell and by every change of
     /// the vertices.
-    mutable std::optional<std::size_t>        num_gauss_points_;
+    mutable std::optional<std::size_t> num_gauss_points_;
 
     /// Stratum of a plex entity, the value written in stratum_label.
     ///
@@ -117,12 +120,11 @@ class Domain
     /// entity. A cell is in the cell stratum whatever its topological dimension; dim_label
     /// tells the dimensions apart.
     enum class Stratum : PetscInt {
-        vertex = 0,  ///< depth-0 entity: a geometric node of the mesh
-        cell   = 1   ///< depth-1 entity: a cell
+        vertex = 0, ///< depth-0 entity: a geometric node of the mesh
+        cell = 1    ///< depth-1 entity: a cell
     };
 
 public:
-
     /// The mesh::Plex of this domain, the DMPlex of its cells and vertices with their cones and
     /// labels.
     ///
@@ -140,11 +142,12 @@ public:
     static constexpr std::string_view group_label{"fall_n.physical_group_id"};
 
     /// Number of geometric nodes, the size of vertices() and of nodes() [-].
-    inline std::size_t num_nodes()    const { return vertices_.size(); };
+    inline std::size_t num_nodes() const { return vertices_.size(); };
     /// Number of cells, face cells excluded [-].
     inline std::size_t num_cells() const { return cells_.size(); };
     /// Topological dimension of the plex: the largest tdim() of the cells, 0 without cells [-].
-    inline std::size_t plex_dim() const {
+    inline std::size_t plex_dim() const
+    {
         std::size_t max_dim = 0;
         for (const auto& cell : cells_) {
             max_dim = std::max(max_dim, cell.tdim());
@@ -158,7 +161,8 @@ public:
     ///
     /// \param group  physical group name
     /// \return the value, or std::nullopt when no cell has that group or build() has not run
-    std::optional<PetscInt> group_id(std::string_view group) const {
+    std::optional<PetscInt> group_id(std::string_view group) const
+    {
         if (auto it = physical_group_ids_.find(group); it != physical_group_ids_.end()) {
             return it->second;
         }
@@ -168,10 +172,11 @@ public:
     /// Total number of integration points of the cells, Σ_e num_points(e); face cells excluded.
     ///
     /// The value is cached. add_cell, add_node and sort_vertices reset the cache.
-    std::size_t num_integration_points() const {
-        if (!num_gauss_points_.has_value()){
+    std::size_t num_integration_points() const
+    {
+        if (!num_gauss_points_.has_value()) {
             std::size_t n = 0;
-            for (const auto &e : cells_){
+            for (const auto& e : cells_) {
                 n += e.num_points();
             }
             num_gauss_points_ = n;
@@ -182,24 +187,29 @@ public:
 private:
     /// Throws when PETSC_COMM_WORLD has more than one rank. The plex is never distributed, so
     /// a run on several ranks would assemble the whole model on every rank.
-    static void require_single_rank() {
+    static void require_single_rank()
+    {
         int ranks = 1;
         MPI_Comm_size(PETSC_COMM_WORLD, &ranks);
         if (ranks != 1) {
-            throw Error{ErrorKind::unsupported, std::format(
-                "fall_n::Domain::build: PETSC_COMM_WORLD has {} ranks; fall_n assembles and "
-                "solves on one rank and does not distribute the mesh",
-                ranks)};
+            throw Error{
+                ErrorKind::unsupported,
+                std::format(
+                    "fall_n::Domain::build: PETSC_COMM_WORLD has {} ranks; fall_n assembles and "
+                    "solves on one rank and does not distribute the mesh",
+                    ranks)};
         }
     }
 
     /// Node with the id and coordinates of a vertex and no degrees of freedom.
-    static Node<dim> make_node(const geom::Vertex<dim>& vertex) {
+    static Node<dim> make_node(const geom::Vertex<dim>& vertex)
+    {
         return Node<dim>(vertex.id(), vertex.coord());
     }
 
     /// Drops the vertex id table; the next lookup rebuilds it.
-    void invalidate_vertex_index() noexcept {
+    void invalidate_vertex_index() noexcept
+    {
         vertex_by_id_.clear();
         vertex_index_built_ = false;
     }
@@ -207,7 +217,8 @@ private:
     /// Drops the nodes, their id table and the cached integration-point count.
     ///
     /// Cells bound to the dropped nodes keep dangling pointers until bind_nodes runs again.
-    void invalidate_node_cache() noexcept {
+    void invalidate_node_cache() noexcept
+    {
         nodes_cache_.clear();
         node_by_id_.clear();
         node_cache_valid_ = false;
@@ -216,11 +227,13 @@ private:
     }
 
     /// Numbers the physical groups of the cells 1, 2, … in order of first appearance.
-    void rebuild_group_ids() {
+    void rebuild_group_ids()
+    {
         physical_group_ids_.clear();
         PetscInt next_id = 1;
         for (const auto& cell : cells_) {
-            if (!cell.has_group()) continue;
+            if (!cell.has_group())
+                continue;
             const auto& group = cell.group();
             if (!physical_group_ids_.contains(group)) {
                 physical_group_ids_.emplace(group, next_id++);
@@ -232,15 +245,14 @@ private:
     /// plex, after numbering the physical groups.
     ///
     /// \pre every cell and node has its plex id (not checked)
-    void label_mesh_points() {
+    void label_mesh_points()
+    {
         rebuild_group_ids();
 
         for (const auto& cell : cells_) {
             const auto sieve_id = cell.plex_id();
-            plex.set_label(stratum_label, sieve_id,
-                                 static_cast<PetscInt>(Stratum::cell));
-            plex.set_label(dim_label, sieve_id,
-                                 static_cast<PetscInt>(cell.tdim()));
+            plex.set_label(stratum_label, sieve_id, static_cast<PetscInt>(Stratum::cell));
+            plex.set_label(dim_label, sieve_id, static_cast<PetscInt>(cell.tdim()));
 
             if (cell.has_group()) {
                 if (const auto group_id = physical_group_ids_.find(cell.group());
@@ -252,8 +264,7 @@ private:
 
         for (const auto& node : nodes_cache_) {
             const auto sieve_id = node.plex_id.value();
-            plex.set_label(stratum_label, sieve_id,
-                                 static_cast<PetscInt>(Stratum::vertex));
+            plex.set_label(stratum_label, sieve_id, static_cast<PetscInt>(Stratum::vertex));
             plex.set_label(dim_label, sieve_id, 0);
         }
     }
@@ -261,8 +272,10 @@ private:
     /// Makes one node per vertex, in storage order, unless the node cache is valid.
     ///
     /// \post node_cache_valid_; after a rebuild the node id table is marked stale
-    void ensure_node_cache() {
-        if (node_cache_valid_) return;
+    void ensure_node_cache()
+    {
+        if (node_cache_valid_)
+            return;
 
         nodes_cache_.clear();
         nodes_cache_.reserve(vertices_.size());
@@ -275,7 +288,6 @@ private:
     }
 
 public:
-
     /// Builds the table from vertex id to vertex.
     ///
     /// Does nothing when there are no vertices. If two vertices share an id, the later one in
@@ -283,12 +295,16 @@ public:
     ///
     /// \post vertex_p(id) is the vertex with that id, or null for an unused id up to the
     ///       largest one
-    void build_vertex_index() {
-        if (vertices_.empty()) return;
+    void build_vertex_index()
+    {
+        if (vertices_.empty())
+            return;
         std::size_t max_id = 0;
-        for (const auto& v : vertices_) max_id = std::max(max_id, v.id());
+        for (const auto& v : vertices_)
+            max_id = std::max(max_id, v.id());
         vertex_by_id_.assign(max_id + 1, nullptr);
-        for (auto& v : vertices_) vertex_by_id_[v.id()] = &v;
+        for (auto& v : vertices_)
+            vertex_by_id_[v.id()] = &v;
         vertex_index_built_ = true;
     }
 
@@ -297,13 +313,17 @@ public:
     /// Does nothing more when there are no vertices.
     ///
     /// \post node_p(id) is the node with that id, or null for an unused id up to the largest one
-    void build_node_index() {
+    void build_node_index()
+    {
         ensure_node_cache();
-        if (nodes_cache_.empty()) return;
+        if (nodes_cache_.empty())
+            return;
         std::size_t max_id = 0;
-        for (const auto& n : nodes_cache_) max_id = std::max(max_id, n.id());
+        for (const auto& n : nodes_cache_)
+            max_id = std::max(max_id, n.id());
         node_by_id_.assign(max_id + 1, nullptr);
-        for (auto& n : nodes_cache_) node_by_id_[n.id()] = &n;
+        for (auto& n : nodes_cache_)
+            node_by_id_[n.id()] = &n;
         node_index_built_ = true;
     }
 
@@ -313,74 +333,83 @@ public:
     /// \return the vertex, or null when no vertex has this id
     /// \pre the domain has a vertex and id ≤ the largest vertex id (not checked; a larger id
     ///      reads out of range)
-    geom::Vertex<dim>* vertex_p(std::size_t id) {
-        if (!vertex_index_built_) build_vertex_index();
+    geom::Vertex<dim>* vertex_p(std::size_t id)
+    {
+        if (!vertex_index_built_)
+            build_vertex_index();
         return vertex_by_id_[id];
     }
     /// Vertex with a given user id; read-only overload of vertex_p.
-    const geom::Vertex<dim>* vertex_p(std::size_t id) const {
+    const geom::Vertex<dim>* vertex_p(std::size_t id) const
+    {
         auto* self = const_cast<Domain*>(this);
-        if (!self->vertex_index_built_) self->build_vertex_index();
+        if (!self->vertex_index_built_)
+            self->build_vertex_index();
         return self->vertex_by_id_[id];
     }
 
     /// Vertex with a given user id.
     ///
     /// \pre a vertex with this id exists (not checked)
-    geom::Vertex<dim>& vertex(std::size_t id) {
-        return *vertex_p(id);
-    }
+    geom::Vertex<dim>& vertex(std::size_t id) { return *vertex_p(id); }
     /// Vertex with a given user id, read-only.
     ///
     /// \pre a vertex with this id exists (not checked)
-    const geom::Vertex<dim>& vertex(std::size_t id) const {
-        return *vertex_p(id);
-    }
+    const geom::Vertex<dim>& vertex(std::size_t id) const { return *vertex_p(id); }
 
     /// Node with a given user id, making the nodes and the id table on first use.
     ///
     /// \param id  user id of the node, equal to the id of its vertex
     /// \return the node, or null when no node has this id
     /// \pre the domain has a vertex and id ≤ the largest vertex id (not checked)
-    Node<dim>* node_p(std::size_t id) {
-        if (!node_index_built_) build_node_index();
+    Node<dim>* node_p(std::size_t id)
+    {
+        if (!node_index_built_)
+            build_node_index();
         return node_by_id_[id];
     }
     /// Node with a given user id; read-only overload of node_p.
-    const Node<dim>* node_p(std::size_t id) const {
+    const Node<dim>* node_p(std::size_t id) const
+    {
         auto* self = const_cast<Domain*>(this);
-        if (!self->node_index_built_) self->build_node_index();
+        if (!self->node_index_built_)
+            self->build_node_index();
         return self->node_by_id_[id];
     }
 
     /// Node with a given user id, making the nodes and the id table on first use.
     ///
     /// \pre a vertex with this id exists (not checked)
-    Node<dim>& node(std::size_t id) {
-        if (!node_index_built_) build_node_index();
+    Node<dim>& node(std::size_t id)
+    {
+        if (!node_index_built_)
+            build_node_index();
         return *node_by_id_[id];
     }
     /// Node with a given user id, read-only.
     ///
     /// \pre a vertex with this id exists (not checked)
-    const Node<dim>& node(std::size_t id) const {
-        return *node_p(id);
-    }
+    const Node<dim>& node(std::size_t id) const { return *node_p(id); }
 
     /// The geometric nodes in storage order; the view is invalidated by add_node.
-    std::span<geom::Vertex<dim>>                vertices()       { return std::span<geom::Vertex<dim>>(vertices_); }
+    std::span<geom::Vertex<dim>> vertices() { return std::span<geom::Vertex<dim>>(vertices_); }
     /// The geometric nodes in storage order, read-only.
-    std::span<const geom::Vertex<dim>>          vertices() const { return std::span<const geom::Vertex<dim>>(vertices_); }
+    std::span<const geom::Vertex<dim>> vertices() const
+    {
+        return std::span<const geom::Vertex<dim>>(vertices_);
+    }
 
     /// The analysis nodes, one per vertex in the same order, made on first use.
     ///
     /// The view is invalidated by add_node and sort_vertices, which drop the nodes.
-    std::span<Node<dim>>                    nodes() {
+    std::span<Node<dim>> nodes()
+    {
         ensure_node_cache();
         return std::span<Node<dim>>(nodes_cache_);
     }
     /// The analysis nodes, read-only, made on first use.
-    std::span<const Node<dim>>              nodes() const {
+    std::span<const Node<dim>> nodes() const
+    {
         auto* self = const_cast<Domain*>(this);
         self->ensure_node_cache();
         return std::span<const Node<dim>>(self->nodes_cache_);
@@ -388,17 +417,20 @@ public:
     /// The cells in insertion order, face cells excluded; cell e has plex id e after build().
     ///
     /// The view is invalidated by add_cell.
-    std::span<mesh::Cell<dim>>         cells()       { return std::span<mesh::Cell<dim>>(cells_); };
+    std::span<mesh::Cell<dim>> cells() { return std::span<mesh::Cell<dim>>(cells_); };
     /// The cells in insertion order, read-only.
-    std::span<const mesh::Cell<dim>>   cells() const { return std::span<const mesh::Cell<dim>>(cells_); };
+    std::span<const mesh::Cell<dim>> cells() const
+    {
+        return std::span<const mesh::Cell<dim>>(cells_);
+    };
     /// Cell i, the i-th cell added by add_cell (0-based), with plex id i after build().
     ///
     /// \pre i < num_cells() (not checked)
-    mesh::Cell<dim>&           cell(std::size_t i) { return cells_[i]; };
+    mesh::Cell<dim>& cell(std::size_t i) { return cells_[i]; };
     /// Cell i, read-only.
     ///
     /// \pre i < num_cells() (not checked)
-    const mesh::Cell<dim>&     cell(std::size_t i) const { return cells_[i]; };
+    const mesh::Cell<dim>& cell(std::size_t i) const { return cells_[i]; };
     /// Tells whether the analysis nodes exist.
     ///
     /// True after build(), and also after any call that makes the nodes on first use (nodes(),
@@ -412,11 +444,11 @@ public:
     ///
     /// \pre no cell is bound yet (not checked): a bound cell keeps pointers to storage slots
     ///      that hold other vertices after the sort
-    void sort_vertices() {
-        std::sort(vertices_.begin(), vertices_.end(),
-                  [](const geom::Vertex<dim>& a, const geom::Vertex<dim>& b) {
-                      return a.id() < b.id();
-                  });
+    void sort_vertices()
+    {
+        std::sort(
+            vertices_.begin(), vertices_.end(),
+            [](const geom::Vertex<dim>& a, const geom::Vertex<dim>& b) { return a.id() < b.id(); });
         invalidate_vertex_index();
         invalidate_node_cache();
     }
@@ -424,25 +456,27 @@ public:
     /// Tells whether a face group with this name exists.
     ///
     /// \param name  physical group name of the faces
-    bool has_faces(const std::string& name) const {
-        return faces_.count(name) > 0;
-    }
+    bool has_faces(const std::string& name) const { return faces_.count(name) > 0; }
 
     /// The face cells of a group, mesh::Cell objects of one dimension less than their cells.
     ///
     /// \param name  physical group name of the faces
     /// \return the faces in insertion order, or an empty span when the group does not exist;
     ///         the view is invalidated when faces are added to the same group
-    std::span<mesh::Cell<dim>> faces(const std::string& name) {
+    std::span<mesh::Cell<dim>> faces(const std::string& name)
+    {
         auto it = faces_.find(name);
-        if (it == faces_.end()) return {};
+        if (it == faces_.end())
+            return {};
         return std::span<mesh::Cell<dim>>(it->second);
     }
 
     /// Names of the face groups, in lexicographic order.
-    std::vector<std::string> face_groups() const {
+    std::vector<std::string> face_groups() const
+    {
         std::vector<std::string> names;
-        for (const auto& [name, _] : faces_) names.push_back(name);
+        for (const auto& [name, _] : faces_)
+            names.push_back(name);
         return names;
     }
 
@@ -463,15 +497,14 @@ public:
     /// \return the added face cell, valid until another face is added to the same group
     template <typename ElementType, typename IntegrationStrategy>
     auto& add_face(const std::string& group_name,
-                                IntegrationStrategy&& integrator,
-                                std::size_t tag, PetscInt node_ids[]) {
+                   IntegrationStrategy&& integrator,
+                   std::size_t tag,
+                   PetscInt node_ids[])
+    {
         auto& vec = faces_[group_name];
         vec.emplace_back(
-            mesh::Cell<dim>(
-                ElementType(
-                    tag,
-                    std::span<PetscInt>(node_ids, ElementType::num_nodes)),
-                std::forward<IntegrationStrategy>(integrator)));
+            mesh::Cell<dim>(ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes)),
+                            std::forward<IntegrationStrategy>(integrator)));
         return vec.back();
     }
 
@@ -487,12 +520,9 @@ public:
     ///                    the coordinates; the default 1e-6 suits meshes in meters or millimeters.
     /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
     ///         belongs to a one-dimensional cell (its faces are single nodes)
-    void add_plane_faces(const std::string& group_name,
-                                    int d, double val,
-                                    double tol = 1.0e-6)
+    void add_plane_faces(const std::string& group_name, int d, double val, double tol = 1.0e-6)
     {
-        add_plane_faces(
-            group_name, d, val, tol, 0, cells_.size());
+        add_plane_faces(group_name, d, val, tol, 0, cells_.size());
     }
 
     /// Adds to a face group every face of the cells in a range whose nodes all lie on the plane
@@ -522,10 +552,11 @@ public:
     ///         belongs to a one-dimensional cell; restrict the range to cells of dimension 2 or
     ///         more
     void add_plane_faces(const std::string& group_name,
-                                    int d, double val,
-                                    double tol,
-                                    std::size_t element_begin,
-                                    std::size_t element_end)
+                         int d,
+                         double val,
+                         double tol,
+                         std::size_t element_begin,
+                         std::size_t element_end)
     {
         // 1. User ids of the vertices on the plane.
         std::unordered_set<PetscInt> plane_node_ids;
@@ -535,9 +566,11 @@ public:
                 plane_node_ids.insert(static_cast<PetscInt>(vertex.id()));
             }
         }
-        if (plane_node_ids.empty()) return;
+        if (plane_node_ids.empty())
+            return;
         // The face geometry binds its vertices below through the id index.
-        if (!vertex_index_built_) build_vertex_index();
+        if (!vertex_index_built_)
+            build_vertex_index();
 
         // 2. Every face of every cell in the range, from the subentity tables of its
         //    reference cell.
@@ -572,16 +605,16 @@ public:
 
                     // The face cell, of the type and rule that make_face chooses.
                     auto& vec = faces_[group_name];
-                    vec.push_back(elem.make_face(
-                        f, surf_tag++,
-                        std::span<PetscInt>(face_node_ids.data(), fn)));
+                    vec.push_back(elem.make_face(f, surf_tag++,
+                                                 std::span<PetscInt>(face_node_ids.data(), fn)));
 
                     // Bind the vertices at once, and the nodes only when they exist.
                     auto& face = vec.back();
                     for (std::size_t i = 0; i < fn; ++i) {
                         face.bind_point(i, vertex_by_id_[face.node_id(i)]);
                         if (node_cache_valid_) {
-                            if (!node_index_built_) build_node_index();
+                            if (!node_index_built_)
+                                build_node_index();
                             face.bind_node(i, node_by_id_[face.node_id(i)]);
                         }
                     }
@@ -598,7 +631,8 @@ public:
     /// get no points. The loop over cells runs in parallel when OpenMP is enabled.
     ///
     /// \pre every node id of every cell is a vertex id (not checked)
-    void setup_integration_points(){
+    void setup_integration_points()
+    {
         bind_points();
         const auto ne = cells_.size();
 
@@ -610,10 +644,10 @@ public:
             total += cells_[i].num_points();
         }
 
-        // 2. Place the points; each cell writes only its own points.
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static)
-        #endif
+// 2. Place the points; each cell writes only its own points.
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
         for (std::size_t i = 0; i < ne; ++i) {
             cells_[i].setup_integration_points(offsets[i]);
         }
@@ -628,11 +662,12 @@ public:
     ///               concurrently for different cells
     /// \param bind   the binding action, taken by value
     template <class Bind>
-    void bind_all(Bind bind) {
+    void bind_all(Bind bind)
+    {
         const auto ne = cells_.size();
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static)
-        #endif
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
         for (std::size_t e = 0; e < ne; ++e) {
             for (std::size_t i = 0; i < cells_[e].num_nodes(); ++i) {
                 bind(cells_[e], i);
@@ -656,22 +691,23 @@ public:
     ///
     /// \pre every node id of every cell is a vertex id (not checked; a missing id below the
     ///      largest vertex id binds null, a larger one reads out of range)
-    void bind_points() {
-        if (!vertex_index_built_) build_vertex_index();
-        bind_all([this](auto& el, std::size_t i) {
-            el.bind_point(i, vertex_by_id_[el.node_id(i)]);
-        });
+    void bind_points()
+    {
+        if (!vertex_index_built_)
+            build_vertex_index();
+        bind_all(
+            [this](auto& el, std::size_t i) { el.bind_point(i, vertex_by_id_[el.node_id(i)]); });
     }
 
     /// Binds local node i of every cell and face cell to the Node whose id is node id i of that
     /// cell, making the nodes first if needed.
     ///
     /// \pre every node id of every cell is a vertex id (not checked)
-    void bind_nodes() {
-        if (!node_index_built_) build_node_index();
-        bind_all([this](auto& el, std::size_t i) {
-            el.bind_node(i, node_by_id_[el.node_id(i)]);
-        });
+    void bind_nodes()
+    {
+        if (!node_index_built_)
+            build_node_index();
+        bind_all([this](auto& el, std::size_t i) { el.bind_node(i, node_by_id_[el.node_id(i)]); });
     }
 
     /// Makes the nodes, binds the cells, places the integration points and assembles the plex.
@@ -697,7 +733,8 @@ public:
     /// \post is_built(); every cell and node has a plex id; group_id answers for the groups of
     ///       the cells
     /// \throws fall_n::Error of kind unsupported when PETSC_COMM_WORLD has more than one rank.
-    void build() {
+    void build()
+    {
         require_single_rank();
         ensure_node_cache();
         bind_points();
@@ -708,17 +745,18 @@ public:
         // different topological dimension are told apart by labels, not by edge and
         // face entities in the incidence graph.
         plex.set_dim(static_cast<PetscInt>(plex_dim()));
-        plex.set_chart(PetscInt(num_nodes() + num_cells())); // every cell and every vertex; no edges or faces
+        plex.set_chart(
+            PetscInt(num_nodes() + num_cells())); // every cell and every vertex; no edges or faces
 
         PetscInt sieve_point_idx = 0;
 
-        for (auto &e : cells_){
+        for (auto& e : cells_) {
             e.set_plex_id(sieve_point_idx);
             plex.set_cone_size(sieve_point_idx, e.num_nodes());
             ++sieve_point_idx;
         }
 
-        for (auto &n : nodes_cache_){  // the k-th node gets plex id num_cells() + k
+        for (auto& n : nodes_cache_) { // the k-th node gets plex id num_cells() + k
             n.set_plex_id(sieve_point_idx);
             ++sieve_point_idx;
         }
@@ -728,10 +766,10 @@ public:
         // The cone of each cell; vertices cover no lower entity.
         // One buffer serves every cell and grows to the largest node count.
         std::vector<PetscInt> cone;
-        for (auto &e : cells_){
+        for (auto& e : cells_) {
             const auto nn = e.num_nodes();
             cone.resize(nn);
-            for (std::size_t i = 0; i < nn; ++i){
+            for (std::size_t i = 0; i < nn; ++i) {
                 cone[i] = node_by_id_[e.node_id(i)]->plex_id.value();
             }
             plex.set_cone(e.plex_id(), cone.data());
@@ -757,13 +795,11 @@ public:
     ///                    of ElementType; read and copied
     /// \return the added cell, valid until the next add_cell
     template <typename ElementType, typename IntegrationStrategy>
-    auto& add_cell(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[]){
+    auto& add_cell(IntegrationStrategy&& integrator, std::size_t tag, PetscInt node_ids[])
+    {
         cells_.emplace_back(
-            mesh::Cell<dim>(
-                ElementType(
-                    tag,
-                    std::span<PetscInt>(node_ids, ElementType::num_nodes)),
-                std::forward<IntegrationStrategy>(integrator)));
+            mesh::Cell<dim>(ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes)),
+                            std::forward<IntegrationStrategy>(integrator)));
         num_gauss_points_.reset();
 
         return cells_.back();
@@ -783,18 +819,18 @@ public:
     ///                        of 0 … num_nodes − 1 (not checked); read and copied
     /// \return the added cell, valid until the next add_cell
     template <typename ElementType, typename IntegrationStrategy>
-    auto& add_cell(IntegrationStrategy &&integrator, std::size_t tag, PetscInt node_ids[], PetscInt local_ordering[]){
-        cells_.emplace_back(
-            mesh::Cell<dim>(
-                ElementType(
-                    tag,
-                    std::span<PetscInt>(node_ids      , ElementType::num_nodes),
-                    std::span<PetscInt>(local_ordering, ElementType::num_nodes)),
-                std::forward<IntegrationStrategy>(integrator)));
+    auto& add_cell(IntegrationStrategy&& integrator,
+                   std::size_t tag,
+                   PetscInt node_ids[],
+                   PetscInt local_ordering[])
+    {
+        cells_.emplace_back(mesh::Cell<dim>(
+            ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes),
+                        std::span<PetscInt>(local_ordering, ElementType::num_nodes)),
+            std::forward<IntegrationStrategy>(integrator)));
         num_gauss_points_.reset();
         return cells_.back();
     }
-    
 
     /// Adds a geometric node with a user id and dim coordinates.
     ///
@@ -806,7 +842,8 @@ public:
     /// \pre no cell is bound yet (not checked): growing the vertex storage and dropping the
     ///      nodes leave bound cells with dangling pointers
     void add_node(std::size_t tag, std::floating_point auto... coords)
-    requires (sizeof...(coords) == dim) {
+        requires(sizeof...(coords) == dim)
+    {
         vertices_.emplace_back(geom::Vertex<dim>(tag, coords...));
         invalidate_vertex_index();
         invalidate_node_cache();
@@ -819,7 +856,8 @@ public:
     ///
     /// \param n       expected number of nodes [-]
     /// \param margin  factor on n [-], 1.20 by default
-    void reserve_nodes(std::size_t n, double margin = 1.20) {
+    void reserve_nodes(std::size_t n, double margin = 1.20)
+    {
         if (vertices_.empty()) {
             vertices_.reserve(static_cast<std::size_t>(n * margin));
         }
@@ -832,14 +870,14 @@ public:
 
     /// Moves vertices, nodes, cells, face groups and the DM. A std::vector move keeps its
     /// buffer, so the pointers the cells hold to vertices and nodes stay valid.
-    Domain(Domain &&other) = default;
+    Domain(Domain&& other) = default;
     /// Move assignment, with the same guarantees as the move constructor.
-    Domain &operator=(Domain &&other) = default;
+    Domain& operator=(Domain&& other) = default;
 
     /// Not copyable: the plex owns a DM handle, and the cells point into this domain's storage.
-    Domain(const Domain &other) = delete;
+    Domain(const Domain& other) = delete;
     /// Not copyable.
-    Domain &operator=(const Domain &other) = delete;
+    Domain& operator=(const Domain& other) = delete;
 };
 
-}  // namespace fall_n
+} // namespace fall_n

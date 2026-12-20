@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -17,7 +20,6 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mesh/Cell.hh>
-
 
 namespace fall_n::bc::detail {
 
@@ -43,20 +45,19 @@ namespace fall_n::bc::detail {
 /// \return f_e of size dim · num_nodes(), node-major: entry a · dim + i is component i of
 ///         f_a [F]
 template <std::size_t dim>
-Eigen::VectorXd integrate_traction(
-    const fall_n::mesh::Cell<dim>& surface_geo,
-    const std::array<double, dim>& traction)
+Eigen::VectorXd integrate_traction(const fall_n::mesh::Cell<dim>& surface_geo,
+                                   const std::array<double, dim>& traction)
 {
     const auto n_nodes = surface_geo.num_nodes();
-    const auto n_gp    = surface_geo.num_points();
-    const auto total   = dim * n_nodes;
+    const auto n_gp = surface_geo.num_points();
+    const auto total = dim * n_nodes;
 
     Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(total));
 
     for (std::size_t gp = 0; gp < n_gp; ++gp) {
-        auto   xi   = surface_geo.xi(gp);
-        double w    = surface_geo.weight(gp);
-        double dA   = surface_geo.measure_density(xi);   // J_e(ξ), ‖J₁ × J₂‖ on a surface
+        auto xi = surface_geo.xi(gp);
+        double w = surface_geo.weight(gp);
+        double dA = surface_geo.measure_density(xi); // J_e(ξ), ‖J₁ × J₂‖ on a surface
 
         double wdA = w * dA;
 
@@ -70,8 +71,7 @@ Eigen::VectorXd integrate_traction(
     return f_e;
 }
 
-
-}  // namespace fall_n::bc::detail
+} // namespace fall_n::bc::detail
 
 namespace fall_n::bc {
 
@@ -103,10 +103,9 @@ namespace fall_n::bc {
 ///         the forces of the cells before it are then already added and the vector is not
 ///         assembled
 template <std::size_t dim>
-void apply_traction(
-    std::span<fall_n::mesh::Cell<dim>> surface_elements,
-    const std::array<double, dim>& traction,
-    Vec nodal_forces_local)
+void apply_traction(std::span<fall_n::mesh::Cell<dim>> surface_elements,
+                    const std::array<double, dim>& traction,
+                    Vec nodal_forces_local)
 {
     for (auto& surf_geo : surface_elements) {
         Eigen::VectorXd f_e = detail::integrate_traction<dim>(surf_geo, traction);
@@ -121,27 +120,23 @@ void apply_traction(
             const auto node_dofs = surf_geo.node(I).dofs();
             if (node_dofs.size() < dim) {
                 throw Error{ErrorKind::usage,
-                    "fall_n::bc::apply_traction: a surface node has fewer DOFs "
-                    "than the traction has components"};
+                            "fall_n::bc::apply_traction: a surface node has fewer DOFs "
+                            "than the traction has components"};
             }
             for (std::size_t d = 0; d < dim; ++d) {
                 dof_indices.push_back(static_cast<PetscInt>(node_dofs[d]));
             }
         }
 
-        VecSetValuesLocal(nodal_forces_local,
-                          static_cast<PetscInt>(dof_indices.size()),
-                          dof_indices.data(),
-                          f_e.data(),
-                          ADD_VALUES);
+        VecSetValuesLocal(nodal_forces_local, static_cast<PetscInt>(dof_indices.size()),
+                          dof_indices.data(), f_e.data(), ADD_VALUES);
     }
 
     VecAssemblyBegin(nodal_forces_local);
-    VecAssemblyEnd  (nodal_forces_local);
+    VecAssemblyEnd(nodal_forces_local);
 }
 
-
-}  // namespace fall_n::bc
+} // namespace fall_n::bc
 
 namespace fall_n::mesh {
 
@@ -163,4 +158,4 @@ double surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
     return total_area;
 }
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh

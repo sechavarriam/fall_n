@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -24,7 +27,7 @@ namespace fall_n::mat {
 ///
 /// \tparam N  number of resultant components (8 for Mindlin–Reissner).
 template <std::size_t N>
-    requires (N > 0)
+    requires(N > 0)
 class ShellResultants {
 
 public:
@@ -41,46 +44,79 @@ private:
 public:
     /// Resultant i in section order.
     /// \pre i < N (not checked).
-    constexpr double  operator[](std::size_t i) const { return components_[i]; }
+    constexpr double operator[](std::size_t i) const { return components_[i]; }
     /// Resultant i in section order, writable.
     /// \pre i < N (not checked).
-    constexpr double& operator[](std::size_t i)       { return components_[i]; }
+    constexpr double& operator[](std::size_t i) { return components_[i]; }
 
     /// Read-only view of the N resultants, for lvalues only.
-    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const& { return components_; }
     /// Deleted: a view of a temporary would dangle.
-    Eigen::Ref<const vector_type> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const&& = delete;
 
     /// Pointer to the N contiguous resultants, for lvalues only.
-    const double* data() const &  { return components_.data(); }
+    const double* data() const& { return components_.data(); }
     /// Deleted: a pointer into a temporary would dangle.
-    const double* data() const && = delete;
+    const double* data() const&& = delete;
 
     /// Overwrites the N resultants with an Eigen column vector in section order; section laws
     /// write their output through it.
     /// \param v  resultants in section order.
     /// \pre v has N rows and one column (checked by Eigen).
     template <typename Derived>
-    constexpr void set_components(const Eigen::MatrixBase<Derived>& v) {
+    constexpr void set_components(const Eigen::MatrixBase<Derived>& v)
+    {
         components_ = v;
     }
 
     /// Membrane force N₁₁, component 0 [F/L]. The named accessors exist for N = 8 only.
-    constexpr double membrane_force_11()   const requires (N == 8) { return components_[0]; }
+    constexpr double membrane_force_11() const
+        requires(N == 8)
+    {
+        return components_[0];
+    }
     /// Membrane force N₂₂, component 1 [F/L].
-    constexpr double membrane_force_22()   const requires (N == 8) { return components_[1]; }
+    constexpr double membrane_force_22() const
+        requires(N == 8)
+    {
+        return components_[1];
+    }
     /// In-plane shear force N₁₂, component 2 [F/L].
-    constexpr double membrane_force_12()   const requires (N == 8) { return components_[2]; }
+    constexpr double membrane_force_12() const
+        requires(N == 8)
+    {
+        return components_[2];
+    }
     /// Bending moment M₁₁, component 3 [F·L/L].
-    constexpr double bending_moment_11()   const requires (N == 8) { return components_[3]; }
+    constexpr double bending_moment_11() const
+        requires(N == 8)
+    {
+        return components_[3];
+    }
     /// Bending moment M₂₂, component 4 [F·L/L].
-    constexpr double bending_moment_22()   const requires (N == 8) { return components_[4]; }
+    constexpr double bending_moment_22() const
+        requires(N == 8)
+    {
+        return components_[4];
+    }
     /// Twisting moment M₁₂, component 5 [F·L/L].
-    constexpr double bending_moment_12()   const requires (N == 8) { return components_[5]; }
+    constexpr double bending_moment_12() const
+        requires(N == 8)
+    {
+        return components_[5];
+    }
     /// Transverse shear force Q₁, component 6 [F/L].
-    constexpr double shear_force_1()       const requires (N == 8) { return components_[6]; }
+    constexpr double shear_force_1() const
+        requires(N == 8)
+    {
+        return components_[6];
+    }
     /// Transverse shear force Q₂, component 7 [F/L].
-    constexpr double shear_force_2()       const requires (N == 8) { return components_[7]; }
+    constexpr double shear_force_2() const
+        requires(N == 8)
+    {
+        return components_[7];
+    }
 
     /// Zero resultants.
     constexpr ShellResultants() = default;
@@ -99,9 +135,10 @@ public:
     /// Builds the resultants from their N components in section order.
     /// \param s  one value per component, each convertible to double.
     template <typename... S>
-        requires (sizeof...(S) == N && (std::convertible_to<S, double> && ...))
-    constexpr ShellResultants(S... s) : components_{ static_cast<double>(s)... } {}
+        requires(sizeof...(S) == N && (std::convertible_to<S, double> && ...))
+    constexpr ShellResultants(S... s) : components_{static_cast<double>(s)...}
+    {
+    }
 };
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

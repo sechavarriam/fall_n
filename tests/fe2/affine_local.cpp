@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for AffineSectionSubscaleModel: the requested effective operator, checkpoint
 // restore, its use as the local model of a multiscale analysis, and the parallel executor:
 // on thread-safe local models OpenMPExecutor gives the serial coupled steps bit for bit.
@@ -96,14 +99,8 @@ struct HarnessSolver {
 
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        return {
-            committed_step,
-            trial_step,
-            committed_time,
-            trial_time,
-            auto_commit,
-            increment_size
-        };
+        return {committed_step, trial_step,  committed_time,
+                trial_time,     auto_commit, increment_size};
     }
 
     void restore(const checkpoint_type& checkpoint)
@@ -116,40 +113,28 @@ struct HarnessSolver {
         increment_size = checkpoint.increment_size;
     }
 
-    [[nodiscard]] double time() const noexcept
-    {
-        return auto_commit ? committed_time : trial_time;
-    }
+    [[nodiscard]] double time() const noexcept { return auto_commit ? committed_time : trial_time; }
 
     [[nodiscard]] int num_steps() const noexcept
     {
         return auto_commit ? committed_step : trial_step;
     }
 
-    [[nodiscard]] HarnessAnalysisState handoff() const noexcept
-    {
-        return {num_steps(), time()};
-    }
+    [[nodiscard]] HarnessAnalysisState handoff() const noexcept { return {num_steps(), time()}; }
 
     [[nodiscard]] int converged_reason() const noexcept { return 4; }
     [[nodiscard]] int num_iter() const noexcept { return 1; }
     [[nodiscard]] double residual_norm() const noexcept { return 0.0; }
 };
 
-[[nodiscard]] Eigen::Vector<double, 6>
-generalized_vector(double scale)
+[[nodiscard]] Eigen::Vector<double, 6> generalized_vector(double scale)
 {
-    return (Eigen::Vector<double, 6>() <<
-        scale,
-        2.0 * scale,
-        3.0 * scale,
-        4.0 * scale,
-        5.0 * scale,
-        6.0 * scale).finished();
+    return (Eigen::Vector<double, 6>() << scale, 2.0 * scale, 3.0 * scale, 4.0 * scale, 5.0 * scale,
+            6.0 * scale)
+        .finished();
 }
 
-[[nodiscard]] fe2::SectionKinematics
-make_section_kinematics(const Eigen::Vector<double, 6>& e)
+[[nodiscard]] fe2::SectionKinematics make_section_kinematics(const Eigen::Vector<double, 6>& e)
 {
     fe2::SectionKinematics kin;
     kin.eps_0 = e[0];
@@ -163,26 +148,20 @@ make_section_kinematics(const Eigen::Vector<double, 6>& e)
 
 struct AffineBridge {
     HarnessSolver* solver{nullptr};
-    Eigen::Matrix<double, 6, 6> tangent{
-        Eigen::Matrix<double, 6, 6>::Identity()};
+    Eigen::Matrix<double, 6, 6> tangent{Eigen::Matrix<double, 6, 6>::Identity()};
     Eigen::Vector<double, 6> bias{Eigen::Vector<double, 6>::Zero()};
     std::vector<std::optional<fe2::SectionResponse>> injected{};
 
     explicit AffineBridge(
         HarnessSolver* solver_in = nullptr,
-        const Eigen::Matrix<double, 6, 6>& tangent_in =
-            Eigen::Matrix<double, 6, 6>::Identity(),
-        const Eigen::Vector<double, 6>& bias_in =
-            Eigen::Vector<double, 6>::Zero(),
+        const Eigen::Matrix<double, 6, 6>& tangent_in = Eigen::Matrix<double, 6, 6>::Identity(),
+        const Eigen::Vector<double, 6>& bias_in = Eigen::Vector<double, 6>::Zero(),
         std::size_t num_sites = 1)
-        : solver{solver_in}
-        , tangent{tangent_in}
-        , bias{bias_in}
-        , injected(num_sites)
-    {}
+        : solver{solver_in}, tangent{tangent_in}, bias{bias_in}, injected(num_sites)
+    {
+    }
 
-    [[nodiscard]] fe2::BeamEnds
-    extract_ends(std::size_t element_id) const
+    [[nodiscard]] fe2::BeamEnds extract_ends(std::size_t element_id) const
     {
         fe2::BeamEnds ek;
         ek.element_id = element_id;
@@ -192,8 +171,7 @@ struct AffineBridge {
         return ek;
     }
 
-    [[nodiscard]] fe2::SectionState
-    extract(const fe2::Site& site) const
+    [[nodiscard]] fe2::SectionState extract(const fe2::Site& site) const
     {
         fe2::SectionState state;
         state.site = site;
@@ -207,16 +185,12 @@ struct AffineBridge {
         injected.at(response.site.section_point) = response;
     }
 
-    void clear(const fe2::Site& site)
-    {
-        injected.at(site.section_point).reset();
-    }
+    void clear(const fe2::Site& site) { injected.at(site.section_point).reset(); }
 };
 
-[[nodiscard]] bool approx_equal(
-    const Eigen::Vector<double, 6>& a,
-    const Eigen::Vector<double, 6>& b,
-    double tol = 1.0e-12)
+[[nodiscard]] bool approx_equal(const Eigen::Vector<double, 6>& a,
+                                const Eigen::Vector<double, 6>& b,
+                                double tol = 1.0e-12)
 {
     return (a - b).norm() <= tol;
 }
@@ -226,12 +200,8 @@ struct AffineBridge {
 TEST_CASE("affine subscale model exposes the requested operator contract")
 {
     const Eigen::Matrix<double, 6, 6> tangent =
-        (Eigen::Vector<double, 6>() << 10.0, 20.0, 30.0, 40.0, 50.0, 60.0)
-            .finished()
-            .asDiagonal();
-    const auto bias =
-        (Eigen::Vector<double, 6>() << 1.0, -2.0, 3.0, -4.0, 5.0, -6.0)
-            .finished();
+        (Eigen::Vector<double, 6>() << 10.0, 20.0, 30.0, 40.0, 50.0, 60.0).finished().asDiagonal();
+    const auto bias = (Eigen::Vector<double, 6>() << 1.0, -2.0, 3.0, -4.0, 5.0, -6.0).finished();
 
     fall_n::fe2::AffineLocal model{7, tangent, bias};
 
@@ -259,9 +229,7 @@ TEST_CASE("affine subscale model exposes the requested operator contract")
 TEST_CASE("affine subscale model checkpoint restores the response state")
 {
     const Eigen::Matrix<double, 6, 6> tangent =
-        (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0)
-            .finished()
-            .asDiagonal();
+        (Eigen::Vector<double, 6>() << 11.0, 12.0, 13.0, 14.0, 15.0, 16.0).finished().asDiagonal();
     fall_n::fe2::AffineLocal model{3, tangent};
 
     fall_n::fe2::SectionDrive first;
@@ -292,30 +260,22 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
 {
     using BridgeT = AffineBridge;
     using ModelT = fall_n::fe2::CoupledModel<BridgeT, fall_n::fe2::AffineLocal>;
-    using AnalysisT =
-        fall_n::fe2::Analysis<HarnessSolver, BridgeT, fall_n::fe2::AffineLocal>;
+    using AnalysisT = fall_n::fe2::Analysis<HarnessSolver, BridgeT, fall_n::fe2::AffineLocal>;
 
     HarnessSolver solver;
     const Eigen::Matrix<double, 6, 6> tangent =
-        (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0)
-            .finished()
-            .asDiagonal();
-    const auto bias =
-        (Eigen::Vector<double, 6>() << 0.5, 0.4, 0.3, 0.2, 0.1, 0.0)
-            .finished();
+        (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0).finished().asDiagonal();
+    const auto bias = (Eigen::Vector<double, 6>() << 0.5, 0.4, 0.3, 0.2, 0.1, 0.0).finished();
 
     ModelT model{BridgeT{&solver, tangent, bias, 1}};
-    model.add(
-        fall_n::fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
-        fall_n::fe2::AffineLocal{0, tangent, bias});
+    model.add(fall_n::fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
+              fall_n::fe2::AffineLocal{0, tangent, bias});
 
-    AnalysisT analysis(
-        solver,
-        std::move(model),
-        {.coupling = fe2::Coupling::lagged,
-         .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
-         .relaxation = fe2::NoRelaxation{},
-         .start_step = 1});
+    AnalysisT analysis(solver, std::move(model),
+                       {.coupling = fe2::Coupling::lagged,
+                        .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
+                        .relaxation = fe2::NoRelaxation{},
+                        .start_step = 1});
 
     const bool ok = analysis.step();
     const auto expected_strain = generalized_vector(1.0);
@@ -325,9 +285,7 @@ TEST_CASE("multiscale analysis runs with the affine operator subscale model")
     // the accepted affine subscale response is injected into the macro bridge
     REQUIRE(analysis.model().bridge().injected[0].has_value());
     // and matches the expected effective section forces
-    CHECK(approx_equal(
-        analysis.model().bridge().injected[0]->forces,
-        expected_forces));
+    CHECK(approx_equal(analysis.model().bridge().injected[0]->forces, expected_forces));
     // the affine subscale model goes through the standard FE2 lifecycle
     CHECK(analysis.model().locals()[0].num_finishes() == 1);
 }
@@ -343,41 +301,36 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
     constexpr std::size_t num_sites = 8;
     constexpr int num_steps = 3;
     const Eigen::Matrix<double, 6, 6> macro_tangent =
-        (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0)
-            .finished()
-            .asDiagonal();
-    const auto bias =
-        (Eigen::Vector<double, 6>() << 0.5, -0.4, 0.3, -0.2, 0.1, 0.05)
-            .finished();
+        (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0).finished().asDiagonal();
+    const auto bias = (Eigen::Vector<double, 6>() << 0.5, -0.4, 0.3, -0.2, 0.1, 0.05).finished();
     const auto local_tangent = [](std::size_t s) {
         Eigen::Matrix<double, 6, 6> T;
         for (int i = 0; i < 6; ++i)
             for (int j = 0; j < 6; ++j)
-                T(i, j) = (i == j ? 50.0 + 7.0 * static_cast<double>(s) + i : 0.0)
-                          + 0.1 * static_cast<double>(s + 1) / (1.0 + i + j);
+                T(i, j) = (i == j ? 50.0 + 7.0 * static_cast<double>(s) + i : 0.0) +
+                          0.1 * static_cast<double>(s + 1) / (1.0 + i + j);
         return T;
     };
 
     const auto run = [&]<typename Executor>(Executor executor) {
         using ModelT = fall_n::fe2::CoupledModel<AffineBridge, fall_n::fe2::AffineLocal>;
-        using AnalysisT = fall_n::fe2::Analysis<HarnessSolver, AffineBridge,
-                                             fall_n::fe2::AffineLocal, Executor>;
+        using AnalysisT =
+            fall_n::fe2::Analysis<HarnessSolver, AffineBridge, fall_n::fe2::AffineLocal, Executor>;
         HarnessSolver solver;
         ModelT model{AffineBridge{&solver, macro_tangent, bias, num_sites}};
         for (std::size_t s = 0; s < num_sites; ++s) {
             model.add(
-                fall_n::fe2::Site{.element_id = 0, .section_point = s,
-                             .xi = -1.0 + 2.0 * static_cast<double>(s) / (num_sites - 1)},
+                fall_n::fe2::Site{.element_id = 0,
+                                  .section_point = s,
+                                  .xi = -1.0 + 2.0 * static_cast<double>(s) / (num_sites - 1)},
                 fall_n::fe2::AffineLocal{0, local_tangent(s), bias});
         }
-        AnalysisT analysis(
-            solver,
-            std::move(model),
-            {.coupling = fe2::Coupling::lagged,
-             .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
-             .relaxation = fe2::NoRelaxation{},
-             .start_step = 1},
-            std::move(executor));
+        AnalysisT analysis(solver, std::move(model),
+                           {.coupling = fe2::Coupling::lagged,
+                            .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
+                            .relaxation = fe2::NoRelaxation{},
+                            .start_step = 1},
+                           std::move(executor));
 
         std::vector<Eigen::Vector<double, 6>> forces;
         std::vector<Eigen::Matrix<double, 6, 6>> tangents;

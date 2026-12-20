@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -50,9 +53,8 @@ template <std::size_t Dim = 3, std::size_t NNodes = 2>
 class Truss {
     // The element supports planar and spatial models with linear or quadratic lines.
     static_assert(Dim == 2 || Dim == 3, "TrussElement supports 2D or 3D space");
-    static_assert(
-        NNodes == 2 || NNodes == 3,
-        "TrussElement currently supports 2-node and 3-node interpolation");
+    static_assert(NNodes == 2 || NNodes == 3,
+                  "TrussElement currently supports 2-node and 3-node interpolation");
 
 public:
     /// Constitutive space of the law of the bar, mat::Uniaxial.
@@ -63,7 +65,6 @@ public:
     static constexpr std::size_t ndof = Dim;
 
 private:
-
     /// Number of nodes NNodes.
     static constexpr std::size_t num_nodes_ = NNodes;
     /// DOFs of the element, Dim translations per node.
@@ -121,15 +122,14 @@ private:
         }
         if (geometry_->tdim() != 1) {
             throw Error{ErrorKind::usage,
-                "fall_n::elem::Truss: requires a one-dimensional geometry."};
+                        "fall_n::elem::Truss: requires a one-dimensional geometry."};
         }
         if (geometry_->num_nodes() != num_nodes_) {
-            throw Error{ErrorKind::usage,
-                "fall_n::elem::Truss: geometry/node-count mismatch."};
+            throw Error{ErrorKind::usage, "fall_n::elem::Truss: geometry/node-count mismatch."};
         }
         if (geometry_->num_points() == 0) {
             throw Error{ErrorKind::usage,
-                "fall_n::elem::Truss: requires at least one integration point."};
+                        "fall_n::elem::Truss: requires at least one integration point."};
         }
     }
 
@@ -150,8 +150,7 @@ private:
         reference_length_ = 0.0;
         for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
             const auto xi = geometry_->xi(gp);
-            reference_length_ +=
-                geometry_->weight(gp) * geometry_->measure_density(xi);
+            reference_length_ += geometry_->weight(gp) * geometry_->measure_density(xi);
         }
     }
 
@@ -170,8 +169,8 @@ private:
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < Dim) {
                 throw Error{ErrorKind::usage,
-                    "fall_n::elem::Truss: found a node with fewer translational DOFs than "
-                    "required."};
+                            "fall_n::elem::Truss: found a node with fewer translational DOFs than "
+                            "required."};
             }
 
             // Mixed continuum/XFEM models may append enriched solid DOFs to
@@ -192,11 +191,7 @@ private:
     {
         ensure_dof_cache();
         vector_type u_e = vector_type::Zero();
-        VecGetValues(
-            u_local,
-            static_cast<PetscInt>(num_dofs),
-            dof_indices_.data(),
-            u_e.data());
+        VecGetValues(u_local, static_cast<PetscInt>(num_dofs), dof_indices_.data(), u_e.data());
         return u_e;
     }
 
@@ -205,9 +200,7 @@ private:
     ///
     /// \throws fall_n::Error of kind usage when the Jacobian has no column, and of kind input
     ///         when ‖J‖ ≤ 1e-14 [L], an absolute threshold below which the axis is degenerate
-    [[nodiscard]] PointState evaluate_point(
-        std::size_t gp,
-        const vector_type& u_e) const
+    [[nodiscard]] PointState evaluate_point(std::size_t gp, const vector_type& u_e) const
     {
         PointState state{};
         const auto xi = geometry_->xi(gp);
@@ -218,15 +211,14 @@ private:
         const auto jacobian = geometry_->jacobian(xi);
         if (jacobian.cols() < 1) {
             throw Error{ErrorKind::usage,
-                "fall_n::elem::Truss: Jacobian does not expose a line tangent."};
+                        "fall_n::elem::Truss: Jacobian does not expose a line tangent."};
         }
 
-        Eigen::Matrix<double, static_cast<int>(Dim), 1> tangent =
-            jacobian.col(0);
+        Eigen::Matrix<double, static_cast<int>(Dim), 1> tangent = jacobian.col(0);
         const double tangent_norm = tangent.norm();
         if (tangent_norm <= 1.0e-14) {
             throw Error{ErrorKind::input,
-                "fall_n::elem::Truss: encountered a degenerate line geometry."};
+                        "fall_n::elem::Truss: encountered a degenerate line geometry."};
         }
         tangent /= tangent_norm;
 
@@ -248,8 +240,7 @@ private:
             const double dN_ds = state.dN_ds[node];
             for (std::size_t c = 0; c < Dim; ++c) {
                 state.B[static_cast<Eigen::Index>(node * Dim + c)] =
-                    dN_ds *
-                    tangent[static_cast<Eigen::Index>(c)];
+                    dN_ds * tangent[static_cast<Eigen::Index>(c)];
             }
         }
 
@@ -274,15 +265,13 @@ private:
     /// The stress is the law's response at the strain of u_e with the committed internal
     /// variables. The plastic strain is not copied into the record: a span in the fields
     /// keeps viewing the state of the law.
-    [[nodiscard]] std::vector<PointRecord> fields_fixed(
-        const vector_type& u_e) const
+    [[nodiscard]] std::vector<PointRecord> fields_fixed(const vector_type& u_e) const
     {
         std::vector<PointRecord> records;
         records.reserve(materials_.size());
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            const auto sigma = materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
 
             PointRecord rec;
             rec.strain = {state.eps, 0.0, 0.0, 0.0, 0.0, 0.0};
@@ -301,12 +290,10 @@ public:
     /// \param area      cross-section area A [L²]
     /// \throws fall_n::Error of kind usage when the cell is null, not a line, has another node
     ///         count or no integration point
-    Truss(
-        fall_n::mesh::Cell<Dim>* geometry,
-        fall_n::Material<fall_n::mat::Uniaxial> material,
-        double area)
-        : geometry_{geometry}
-        , area_{area}
+    Truss(fall_n::mesh::Cell<Dim>* geometry,
+          fall_n::Material<fall_n::mat::Uniaxial> material,
+          double area)
+        : geometry_{geometry}, area_{area}
     {
         check_cell();
         init_materials(std::move(material));
@@ -319,16 +306,10 @@ public:
     ~Truss() = default;
 
     /// Number of nodes, NNodes.
-    [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
-    {
-        return num_nodes_;
-    }
+    [[nodiscard]] constexpr std::size_t num_nodes() const noexcept { return num_nodes_; }
 
     /// Number of integration points of the cell's rule.
-    [[nodiscard]] std::size_t num_points() const noexcept
-    {
-        return geometry_->num_points();
-    }
+    [[nodiscard]] std::size_t num_points() const noexcept { return geometry_->num_points(); }
 
     /// DMPlex point id of the cell.
     [[nodiscard]] PetscInt plex_id() const noexcept { return geometry_->plex_id(); }
@@ -353,8 +334,8 @@ public:
     }
 
     /// Laws of all integration points, in rule order.
-    [[nodiscard]] const std::vector<fall_n::Material<fall_n::mat::Uniaxial>>& materials() const
-        noexcept
+    [[nodiscard]] const std::vector<fall_n::Material<fall_n::mat::Uniaxial>>&
+    materials() const noexcept
     {
         return materials_;
     }
@@ -366,16 +347,10 @@ public:
     }
 
     /// Name of the physical group of the cell; empty when it belongs to none.
-    [[nodiscard]] const std::string& group() const noexcept
-    {
-        return geometry_->group();
-    }
+    [[nodiscard]] const std::string& group() const noexcept { return geometry_->group(); }
 
     /// True when the cell belongs to a physical group.
-    [[nodiscard]] bool has_group() const noexcept
-    {
-        return geometry_->has_group();
-    }
+    [[nodiscard]] bool has_group() const noexcept { return geometry_->has_group(); }
 
     /// Element displacements u_e [L] read from a local PETSc vector, in node order.
     ///
@@ -406,11 +381,9 @@ public:
         matrix_type K_e = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state =
-                evaluate_point(gp, vector_type::Zero());
+            const auto state = evaluate_point(gp, vector_type::Zero());
             const double E = materials_[gp].tangent()(0, 0);
-            K_e += (area_ * state.dV * E) *
-                   (state.B.transpose() * state.B);
+            K_e += (area_ * state.dV * E) * (state.B.transpose() * state.B);
         }
 
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
@@ -428,26 +401,19 @@ public:
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
-            f_e += (area_ * state.dV * sigma.components()) *
-                   state.B.transpose();
+            const auto sigma = materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
         }
 
         ensure_dof_cache();
-        VecSetValues(
-            f_local,
-            static_cast<PetscInt>(num_dofs),
-            dof_indices_.data(),
-            f_e.data(),
-            ADD_VALUES);
+        VecSetValues(f_local, static_cast<PetscInt>(num_dofs), dof_indices_.data(), f_e.data(),
+                     ADD_VALUES);
     }
 
     /// Internal force f = Σ_g A σ_g dV_g Bᵀ for the element displacements u_e_dyn [F].
     ///
     /// \return  f, or an empty vector when u_e_dyn does not have num_dofs entries
-    [[nodiscard]] Eigen::VectorXd
-    internal_force(const Eigen::VectorXd& u_e_dyn)
+    [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != num_dofs_int) {
             return {};
@@ -457,10 +423,8 @@ public:
         vector_type f_e = vector_type::Zero();
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            const auto sigma =
-                materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
-            f_e += (area_ * state.dV * sigma.components()) *
-                   state.B.transpose();
+            const auto sigma = materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
         }
 
         Eigen::VectorXd out(num_dofs);
@@ -480,10 +444,8 @@ public:
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            const double Et =
-                materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
-            K_e += (area_ * state.dV * Et) *
-                   (state.B.transpose() * state.B);
+            const double Et = materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
+            K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
         }
 
         ensure_dof_cache();
@@ -493,8 +455,7 @@ public:
     /// Tangent K_T = Σ_g A E_t,g dV_g BᵀB for the element displacements u_e_dyn.
     ///
     /// \return  K_T, or an empty matrix when u_e_dyn does not have num_dofs entries
-    [[nodiscard]] Eigen::MatrixXd
-    K_T(const Eigen::VectorXd& u_e_dyn)
+    [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != num_dofs_int) {
             return {};
@@ -504,10 +465,8 @@ public:
         matrix_type K_e = matrix_type::Zero();
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            const double Et =
-                materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
-            K_e += (area_ * state.dV * Et) *
-                   (state.B.transpose() * state.B);
+            const double Et = materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
+            K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
         }
 
         Eigen::MatrixXd out(num_dofs, num_dofs);
@@ -538,7 +497,8 @@ public:
     void commit(const Eigen::VectorXd& u_e_dyn)
     {
         if (u_e_dyn.size() != num_dofs_int) {
-            throw Error{ErrorKind::usage,
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::elem::Truss::commit: requires an element vector with the exact truss DOF "
                 "count."};
         }
@@ -569,12 +529,9 @@ public:
     /// True when the element has laws and every law accepts set_state.
     [[nodiscard]] bool can_set_state() const noexcept
     {
-        return !materials_.empty() &&
-               std::ranges::all_of(
-                   materials_,
-                   [](const auto& material) {
-                       return material.can_set_state();
-                   });
+        return !materials_.empty() && std::ranges::all_of(materials_, [](const auto& material) {
+            return material.can_set_state();
+        });
     }
 
     /// One PointRecord per integration point for the displacements in u_local, see
@@ -594,11 +551,11 @@ public:
     /// fields_fixed.
     ///
     /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
-    [[nodiscard]] std::vector<PointRecord> fields(
-        const Eigen::VectorXd& u_e_dyn) const
+    [[nodiscard]] std::vector<PointRecord> fields(const Eigen::VectorXd& u_e_dyn) const
     {
         if (u_e_dyn.size() != num_dofs_int) {
-            throw Error{ErrorKind::usage,
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::elem::Truss::fields: requires an element vector with the exact truss DOF "
                 "count."};
         }
@@ -629,18 +586,15 @@ public:
         matrix_type M_e = matrix_type::Zero();
         for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
             const auto xi = geometry_->xi(gp);
-            const double weight_measure =
-                geometry_->weight(gp) * geometry_->measure_density(xi);
+            const double weight_measure = geometry_->weight(gp) * geometry_->measure_density(xi);
             for (std::size_t a = 0; a < num_nodes_; ++a) {
                 const double Na = geometry_->shape(a, xi);
                 for (std::size_t b = 0; b < num_nodes_; ++b) {
                     const double Nb = geometry_->shape(b, xi);
                     const double coeff = density_ * area_ * weight_measure * Na * Nb;
                     for (std::size_t c = 0; c < Dim; ++c) {
-                        const auto row =
-                            static_cast<Eigen::Index>(a * Dim + c);
-                        const auto col =
-                            static_cast<Eigen::Index>(b * Dim + c);
+                        const auto row = static_cast<Eigen::Index>(a * Dim + c);
+                        const auto col = static_cast<Eigen::Index>(b * Dim + c);
                         M_e(row, col) += coeff;
                     }
                 }
@@ -652,14 +606,9 @@ public:
 };
 
 // Two- and three-node bars in 3D and the two-node bar in 2D model FiniteElement.
-static_assert(
-    FiniteElement<Truss<3>>,
-    "TrussElement<3> must satisfy the FiniteElement concept");
-static_assert(
-    FiniteElement<Truss<2>>,
-    "TrussElement<2> must satisfy the FiniteElement concept");
-static_assert(
-    FiniteElement<Truss<3, 3>>,
-    "TrussElement<3,3> must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Truss<3>>, "TrussElement<3> must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Truss<2>>, "TrussElement<2> must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Truss<3, 3>>,
+              "TrussElement<3,3> must satisfy the FiniteElement concept");
 
-}  // namespace fall_n::elem
+} // namespace fall_n::elem

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -41,8 +44,8 @@ namespace fall_n::math {
 /// \return      σ [F/L²], the symmetric part of J⁻¹ F S Fᵀ
 /// \pre         J = det F > 0 (assumed, not checked). J = 0 gives non-finite components.
 template <std::size_t dim>
-SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
-                                    const Tensor2<dim>& F) {
+SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S, const Tensor2<dim>& F)
+{
     const double J = F.determinant();
     // Evaluate into a concrete matrix within this statement: F.matrix() and
     // S.matrix() return temporaries by value, and an `auto` Eigen product
@@ -63,14 +66,13 @@ SymmetricTensor2<dim> cauchy_stress(const SymmetricTensor2<dim>& S,
 /// \return        S [F/L²], the symmetric part of J F⁻¹ σ F⁻ᵀ
 /// \pre           det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
-SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
-                                 const Tensor2<dim>& F) {
+SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma, const Tensor2<dim>& F)
+{
     const double J = F.determinant();
     // Evaluate F⁻¹ into a concrete matrix: F.matrix() is a temporary, so an
     // `auto` inverse expression would dangle past this statement.
     const Eigen::Matrix<double, dim, dim> F_inv = F.matrix().inverse();
-    const Eigen::Matrix<double, dim, dim> result =
-        J * F_inv * sigma.matrix() * F_inv.transpose();
+    const Eigen::Matrix<double, dim, dim> result = J * F_inv * sigma.matrix() * F_inv.transpose();
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
@@ -84,8 +86,8 @@ SymmetricTensor2<dim> second_piola(const SymmetricTensor2<dim>& sigma,
 /// \param F     deformation gradient [-]
 /// \return      P [F/L²], a general Tensor2
 template <std::size_t dim>
-Tensor2<dim> first_piola(const SymmetricTensor2<dim>& S,
-                                      const Tensor2<dim>& F) {
+Tensor2<dim> first_piola(const SymmetricTensor2<dim>& S, const Tensor2<dim>& F)
+{
     return Tensor2<dim>{(F.matrix() * S.matrix()).eval()};
 }
 
@@ -101,10 +103,9 @@ Tensor2<dim> first_piola(const SymmetricTensor2<dim>& S,
 /// \return      S [F/L²], the symmetric part of F⁻¹ P
 /// \pre         det F ≠ 0 (assumed, not checked)
 template <std::size_t dim>
-SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
-                                               const Tensor2<dim>& F) {
-    const Eigen::Matrix<double, dim, dim> result =
-        F.matrix().inverse() * P.matrix();
+SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P, const Tensor2<dim>& F)
+{
+    const Eigen::Matrix<double, dim, dim> result = F.matrix().inverse() * P.matrix();
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
@@ -129,8 +130,8 @@ SymmetricTensor2<dim> second_piola(const Tensor2<dim>& P,
 /// \return      𝕔 [F/L²]
 /// \pre         J = det F > 0 (assumed, not checked). J = 0 gives non-finite entries.
 template <std::size_t dim>
-Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
-                                   const Tensor2<dim>& F) {
+Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC, const Tensor2<dim>& F)
+{
     const double J = F.determinant();
     const auto& Fm = F.matrix();
 
@@ -146,14 +147,14 @@ Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
 
             double sum = 0.0;
             for (std::size_t I = 0; I < dim; ++I)
-            for (std::size_t J = 0; J < dim; ++J) {
-                std::size_t IJ = ST2::voigt_index(I, J);
-                for (std::size_t K = 0; K < dim; ++K)
-                for (std::size_t L = 0; L < dim; ++L) {
-                    std::size_t KL = ST2::voigt_index(K, L);
-                    sum += Fm(i,I) * Fm(j,J) * CC(IJ, KL) * Fm(k,K) * Fm(l,L);
+                for (std::size_t J = 0; J < dim; ++J) {
+                    std::size_t IJ = ST2::voigt_index(I, J);
+                    for (std::size_t K = 0; K < dim; ++K)
+                        for (std::size_t L = 0; L < dim; ++L) {
+                            std::size_t KL = ST2::voigt_index(K, L);
+                            sum += Fm(i, I) * Fm(j, J) * CC(IJ, KL) * Fm(k, K) * Fm(l, L);
+                        }
                 }
-            }
             c_voigt(A, B) = sum / J;
         }
     }
@@ -161,7 +162,7 @@ Tensor4<dim> spatial_tangent(const Tensor4<dim>& CC,
     return Tensor4<dim>{c_voigt};
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math
 
 namespace fall_n::math {
 
@@ -179,10 +180,9 @@ namespace fall_n::math {
 /// \param F     deformation gradient [-]
 /// \return      τ [F/L²], the symmetric part of F S Fᵀ
 template <std::size_t dim>
-SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S,
-                                          const Tensor2<dim>& F) {
-    const Eigen::Matrix<double, dim, dim> result =
-        F.matrix() * S.matrix() * F.matrix().transpose();
+SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S, const Tensor2<dim>& F)
+{
+    const Eigen::Matrix<double, dim, dim> result = F.matrix() * S.matrix() * F.matrix().transpose();
     return SymmetricTensor2<dim>{Tensor2<dim>{result}};
 }
 
@@ -203,8 +203,8 @@ SymmetricTensor2<dim> kirchhoff_stress(const SymmetricTensor2<dim>& S,
 /// \param C     right Cauchy–Green tensor C = FᵀF [-]
 /// \return      sym(CS) [F/L²]
 template <std::size_t dim>
-SymmetricTensor2<dim> mandel_stress(const SymmetricTensor2<dim>& S,
-                              const SymmetricTensor2<dim>& C) {
+SymmetricTensor2<dim> mandel_stress(const SymmetricTensor2<dim>& S, const SymmetricTensor2<dim>& C)
+{
     // Tₘ = C·S  (matrix product of two symmetric tensors — generally non-sym)
     // For isotropic: they commute → Tₘ is symmetric
     const Eigen::Matrix<double, dim, dim> result = C.matrix() * S.matrix();
@@ -222,7 +222,8 @@ SymmetricTensor2<dim> mandel_stress(const SymmetricTensor2<dim>& S,
 /// \param sigma   symmetric stress [F/L²]
 /// \return        σ_eq [F/L²], non-negative
 template <std::size_t dim>
-double von_mises(const SymmetricTensor2<dim>& sigma) {
+double von_mises(const SymmetricTensor2<dim>& sigma)
+{
     auto sdev = sigma.deviatoric();
     return std::sqrt(1.5) * sdev.norm();
 }
@@ -236,7 +237,8 @@ double von_mises(const SymmetricTensor2<dim>& sigma) {
 /// \param sigma   symmetric stress [F/L²]
 /// \return        p [F/L²], positive in tension
 template <std::size_t dim>
-double mean_stress(const SymmetricTensor2<dim>& sigma) {
+double mean_stress(const SymmetricTensor2<dim>& sigma)
+{
     return sigma.trace() / static_cast<double>(dim);
 }
 
@@ -248,10 +250,12 @@ double mean_stress(const SymmetricTensor2<dim>& sigma) {
 /// \param sigma   symmetric stress [F/L²]
 /// \return        η [-]
 template <std::size_t dim>
-double triaxiality(const SymmetricTensor2<dim>& sigma) {
+double triaxiality(const SymmetricTensor2<dim>& sigma)
+{
     double seq = von_mises(sigma);
-    if (seq < 1e-30) return 0.0;
+    if (seq < 1e-30)
+        return 0.0;
     return mean_stress(sigma) / seq;
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

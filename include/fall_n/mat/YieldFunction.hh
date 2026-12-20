@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,18 +25,16 @@ namespace fall_n::mat {
 /// \tparam Y  models YieldCriterion for N components
 /// \tparam H  models HardeningLaw
 template <typename F, std::size_t N, typename Y, typename H>
-concept YieldFunction =
-    YieldCriterion<Y, N> &&
-    HardeningLaw<H> &&
-    requires(const F& f,
-             const Y& yield,
-             const ElasticTrial<N>& trial,
-             const H& hardening,
-             const typename H::state_type& state)
-{
-    { f.value(yield, trial, hardening, state) } -> std::convertible_to<double>;
-};
-
+concept YieldFunction = YieldCriterion<Y, N> && HardeningLaw<H> &&
+                        requires(const F& f,
+                                 const Y& yield,
+                                 const ElasticTrial<N>& trial,
+                                 const H& hardening,
+                                 const typename H::state_type& state) {
+                            {
+                                f.value(yield, trial, hardening, state)
+                            } -> std::convertible_to<double>;
+                        };
 
 /// Yield function of the form f = q − σ_y + c with c constant, so ∂f/∂q = 1 and ∂f/∂σ_y = −1.
 ///
@@ -43,10 +44,7 @@ concept YieldFunction =
 ///
 /// \tparam F  the yield function
 template <typename F>
-concept UnitSlopeYield = requires {
-    requires F::has_unit_slopes;
-};
-
+concept UnitSlopeYield = requires { requires F::has_unit_slopes; };
 
 /// Yield function in equivalent-stress form, f = q(trial) − σ_y(state).
 struct EquivalentYield {
@@ -60,14 +58,13 @@ struct EquivalentYield {
     /// \param hardening  hardening law that gives σ_y
     /// \param state      hardening state at which σ_y is evaluated
     template <std::size_t N, typename Criterion, typename Hardening>
-    [[nodiscard]] constexpr double value(
-        const Criterion& yield,
-        const ElasticTrial<N>& trial,
-        const Hardening& hardening,
-        const typename Hardening::state_type& state) const
+    [[nodiscard]] constexpr double value(const Criterion& yield,
+                                         const ElasticTrial<N>& trial,
+                                         const Hardening& hardening,
+                                         const typename Hardening::state_type& state) const
     {
         return yield.equivalent_stress(trial) - hardening.yield_stress(state);
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

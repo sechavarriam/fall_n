@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -53,4 +56,4 @@ struct VtkReport {
     std::string status{"not_written"};
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

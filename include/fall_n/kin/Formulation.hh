@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -51,30 +54,26 @@ concept Formulation =
              const Eigen::VectorXd& u_e) {
         { P::is_spatial } -> std::convertible_to<bool>;
         { P::has_geometric_stiffness } -> std::convertible_to<bool>;
-        { P::template b_matrix<dim>(cell, count, count, xi) }
-            -> std::convertible_to<
-                Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()),
-                              Eigen::Dynamic>>;
-        { P::template evaluate<dim>(cell, count, count, xi, u_e) }
-            -> std::same_as<Evaluation<dim>>;
+        {
+            P::template b_matrix<dim>(cell, count, count, xi)
+        } -> std::convertible_to<Eigen::Matrix<
+            double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>>;
+        { P::template evaluate<dim>(cell, count, count, xi, u_e) } -> std::same_as<Evaluation<dim>>;
         { FormulationTraits<P>::kind } -> std::convertible_to<FormulationKind>;
-        { FormulationTraits<P>::description_kind }
-            -> std::convertible_to<DescriptionKind>;
-        { FormulationTraits<P>::work_configuration }
-            -> std::convertible_to<ConfigurationKind>;
+        { FormulationTraits<P>::description_kind } -> std::convertible_to<DescriptionKind>;
+        { FormulationTraits<P>::work_configuration } -> std::convertible_to<ConfigurationKind>;
         { FormulationTraits<P>::volume_measure } -> std::convertible_to<VolumeMeasureKind>;
-        { FormulationTraits<P>::compatibility }
-            -> std::convertible_to<CompatibilityKind>;
-        { FormulationTraits<P>::conjugate_pair }
-            -> std::convertible_to<MeasurePair>;
+        { FormulationTraits<P>::compatibility } -> std::convertible_to<CompatibilityKind>;
+        { FormulationTraits<P>::conjugate_pair } -> std::convertible_to<MeasurePair>;
     } &&
     (!P::has_geometric_stiffness ||
      requires(fall_n::mesh::Cell<dim>* cell,
               std::size_t count,
               const std::array<double, dim>& xi,
               const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S) {
-         { P::template geometric_stiffness<dim>(cell, count, count, xi, S) }
-             -> std::convertible_to<Eigen::MatrixXd>;
+         {
+             P::template geometric_stiffness<dim>(cell, count, count, xi, S)
+         } -> std::convertible_to<Eigen::MatrixXd>;
      });
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

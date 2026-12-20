@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests element-level Newton-Raphson convergence of the finite-strain pipeline with consistent tangents.
 //
 // The solver works on element DOFs through gradient-based APIs (Eigen only, no PETSc,
@@ -33,83 +36,93 @@
 
 using namespace fall_n::mat;
 
-
 namespace {
 
-constexpr bool approx(double a, double b, double tol = 1e-10) {
+constexpr bool approx(double a, double b, double tol = 1e-10)
+{
     return std::abs(a - b) <= tol;
 }
 
 /// Residual history as text, for failure messages.
-std::string residual_history(const std::vector<double>& res) {
+std::string residual_history(const std::vector<double>& res)
+{
     std::ostringstream os;
-    for (double r : res) os << " " << r;
+    for (double r : res)
+        os << " " << r;
     return os.str();
 }
 
 // ── Reference material parameters  (E = 200 GPa, ν = 0.3) ──────────────────
 
-constexpr double E_ref  = 200.0;
+constexpr double E_ref = 200.0;
 constexpr double nu_ref = 0.3;
 constexpr double lam_ref = E_ref * nu_ref / ((1.0 + nu_ref) * (1.0 - 2.0 * nu_ref));
-constexpr double mu_ref  = E_ref / (2.0 * (1.0 + nu_ref));
-
+constexpr double mu_ref = E_ref / (2.0 * (1.0 + nu_ref));
 
 // =============================================================================
 //  Gradient helpers — canonical element shape-function gradients ∂N/∂X
 // =============================================================================
 
-Eigen::MatrixXd grad_bar_1d(double L = 2.0) {
+Eigen::MatrixXd grad_bar_1d(double L = 2.0)
+{
     Eigen::MatrixXd g(2, 1);
     g(0, 0) = -1.0 / L;
-    g(1, 0) =  1.0 / L;
+    g(1, 0) = 1.0 / L;
     return g;
 }
 
-Eigen::MatrixXd grad_cst_2d() {
+Eigen::MatrixXd grad_cst_2d()
+{
     Eigen::MatrixXd g(3, 2);
+    // clang-format off: one matrix row per line
     g << -1.0, -1.0,
           1.0,  0.0,
           0.0,  1.0;
+    // clang-format on
     return g;
 }
 
-Eigen::MatrixXd grad_tet_3d() {
+Eigen::MatrixXd grad_tet_3d()
+{
     Eigen::MatrixXd g(4, 3);
+    // clang-format off: one matrix row per line
     g << -1.0, -1.0, -1.0,
           1.0,  0.0,  0.0,
           0.0,  1.0,  0.0,
           0.0,  0.0,  1.0;
+    // clang-format on
     return g;
 }
 
 /// Q4 unit square [0,1]²: physical gradients at (ξ, η) ∈ [-1,1]².
-Eigen::MatrixXd grad_q4_unit(double xi, double eta) {
+Eigen::MatrixXd grad_q4_unit(double xi, double eta)
+{
     Eigen::MatrixXd g(4, 2);
-    g(0, 0) = -(1.0 - eta) / 2.0;  g(0, 1) = -(1.0 - xi) / 2.0;
-    g(1, 0) =  (1.0 - eta) / 2.0;  g(1, 1) = -(1.0 + xi) / 2.0;
-    g(2, 0) = -(1.0 + eta) / 2.0;  g(2, 1) =  (1.0 - xi) / 2.0;
-    g(3, 0) =  (1.0 + eta) / 2.0;  g(3, 1) =  (1.0 + xi) / 2.0;
+    g(0, 0) = -(1.0 - eta) / 2.0;
+    g(0, 1) = -(1.0 - xi) / 2.0;
+    g(1, 0) = (1.0 - eta) / 2.0;
+    g(1, 1) = -(1.0 + xi) / 2.0;
+    g(2, 0) = -(1.0 + eta) / 2.0;
+    g(2, 1) = (1.0 - xi) / 2.0;
+    g(3, 0) = (1.0 + eta) / 2.0;
+    g(3, 1) = (1.0 + xi) / 2.0;
     return g;
 }
-
 
 // =============================================================================
 //  Single-GP assembly: returns { f_int, K_total }
 // =============================================================================
 
 template <std::size_t dim, typename Model>
-std::pair<Eigen::VectorXd, Eigen::MatrixXd>
-assemble_gp(
-    const Eigen::MatrixXd& grad,
-    std::size_t ndof,
-    const Eigen::VectorXd& u_e,
-    const Model& model)
+std::pair<Eigen::VectorXd, Eigen::MatrixXd> assemble_gp(const Eigen::MatrixXd& grad,
+                                                        std::size_t ndof,
+                                                        const Eigen::VectorXd& u_e,
+                                                        const Model& model)
 {
-    auto kin      = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
+    auto kin = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
-    auto S        = model.second_piola_kirchhoff(E_tensor);
-    auto C_T4     = model.material_tangent(E_tensor);
+    auto S = model.second_piola_kirchhoff(E_tensor);
+    auto C_T4 = model.material_tangent(E_tensor);
 
     constexpr auto NV = fall_n::math::voigt_size<dim>();
     Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
@@ -121,20 +134,18 @@ assemble_gp(
 
     auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
-        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(
-            grad, ndof, S_matrix);
+        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(grad, ndof, S_matrix);
 
     return {f, K_mat + K_sigma};
 }
-
 
 // =============================================================================
 //  Multi-GP Q4 assembly (2×2 Gauss)
 // =============================================================================
 
 template <typename Model>
-std::pair<Eigen::VectorXd, Eigen::MatrixXd>
-assemble_q4(const Eigen::VectorXd& u_e, const Model& model)
+std::pair<Eigen::VectorXd, Eigen::MatrixXd> assemble_q4(const Eigen::VectorXd& u_e,
+                                                        const Model& model)
 {
     constexpr std::size_t dim = 2, ndof = 2, total = 8;
     Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(total, total);
@@ -142,7 +153,7 @@ assemble_q4(const Eigen::VectorXd& u_e, const Model& model)
 
     const double g = 1.0 / std::sqrt(3.0);
     const double gp_coords[4][2] = {{-g, -g}, {g, -g}, {-g, g}, {g, g}};
-    const double wJ = 0.25;   // w = 1, |J| = 1/4  for unit square
+    const double wJ = 0.25; // w = 1, |J| = 1/4  for unit square
 
     for (int gp = 0; gp < 4; ++gp) {
         auto grad = grad_q4_unit(gp_coords[gp][0], gp_coords[gp][1]);
@@ -153,16 +164,15 @@ assemble_q4(const Eigen::VectorXd& u_e, const Model& model)
     return {f_e, K_e};
 }
 
-
 // =============================================================================
 //  Newton-Raphson solver
 // =============================================================================
 
 struct NewtonResult {
-    Eigen::VectorXd        u;
-    std::vector<double>    residuals;   ///< ||R_free|| at each iteration
-    int                    iterations;
-    bool                   converged;
+    Eigen::VectorXd u;
+    std::vector<double> residuals; ///< ||R_free|| at each iteration
+    int iterations;
+    bool converged;
 };
 
 /// Solve R(u) = f_int(u) − f_ext = 0 on the free DOFs.
@@ -172,18 +182,17 @@ struct NewtonResult {
 ///   u0          — initial guess (constrained DOFs already set)
 ///
 template <typename AssembleFn>
-NewtonResult solve_newton(
-    AssembleFn&& assemble,
-    const Eigen::VectorXd& f_ext,
-    const std::vector<Eigen::Index>& free_dofs,
-    Eigen::VectorXd u0,
-    int    max_iter = 30,
-    double tol      = 1e-12)
+NewtonResult solve_newton(AssembleFn&& assemble,
+                          const Eigen::VectorXd& f_ext,
+                          const std::vector<Eigen::Index>& free_dofs,
+                          Eigen::VectorXd u0,
+                          int max_iter = 30,
+                          double tol = 1e-12)
 {
     const auto nf = static_cast<Eigen::Index>(free_dofs.size());
 
     NewtonResult result;
-    result.u         = std::move(u0);
+    result.u = std::move(u0);
     result.converged = false;
 
     for (int iter = 0; iter < max_iter; ++iter) {
@@ -204,7 +213,7 @@ NewtonResult solve_newton(
         result.residuals.push_back(res_norm);
 
         if (res_norm < tol) {
-            result.converged  = true;
+            result.converged = true;
             result.iterations = iter;
             return result;
         }
@@ -220,7 +229,6 @@ NewtonResult solve_newton(
     return result;
 }
 
-
 // =============================================================================
 //  Convergence-order estimator
 // =============================================================================
@@ -232,33 +240,37 @@ NewtonResult solve_newton(
 //
 //  Returns the average over valid triplets (r_k > tol to avoid log(0)).
 
-double convergence_order(const std::vector<double>& res,
-                                  double cutoff = 1e-14)
+double convergence_order(const std::vector<double>& res, double cutoff = 1e-14)
 {
-    if (res.size() < 3) return 0.0;
+    if (res.size() < 3)
+        return 0.0;
 
     double sum = 0.0;
-    int    cnt = 0;
+    int cnt = 0;
     for (std::size_t k = 1; k + 1 < res.size(); ++k) {
-        if (res[k] < cutoff || res[k - 1] < cutoff) continue;
+        if (res[k] < cutoff || res[k - 1] < cutoff)
+            continue;
         double num = std::log(res[k + 1] / res[k]);
         double den = std::log(res[k] / res[k - 1]);
-        if (std::abs(den) < 1e-30) continue;
+        if (std::abs(den) < 1e-30)
+            continue;
         double q = num / den;
-        if (q > 0.5 && q < 5.0) { sum += q; ++cnt; }
+        if (q > 0.5 && q < 5.0) {
+            sum += q;
+            ++cnt;
+        }
     }
     return cnt > 0 ? sum / cnt : 0.0;
 }
 
-
 } // anonymous namespace
-
 
 // =============================================================================
 //  1.  1D bar SVK — force-controlled Newton
 // =============================================================================
 
-TEST_CASE("1D bar SVK force-controlled Newton") {
+TEST_CASE("1D bar SVK force-controlled Newton")
+{
     fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();
 
@@ -267,11 +279,9 @@ TEST_CASE("1D bar SVK force-controlled Newton") {
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(2);
     f_ext(1) = P;
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_gp<1>(grad, 1, u, svk);
-        },
-        f_ext, {1}, Eigen::VectorXd::Zero(2));
+    auto result =
+        solve_newton([&](const Eigen::VectorXd& u) { return assemble_gp<1>(grad, 1, u, svk); },
+                     f_ext, {1}, Eigen::VectorXd::Zero(2));
 
     REQUIRE(result.converged);
     CHECK(result.iterations < 15);
@@ -281,37 +291,35 @@ TEST_CASE("1D bar SVK force-controlled Newton") {
     CHECK(std::abs(f(1) - P) < 1e-10);
 }
 
-
 // =============================================================================
 //  2.  1D bar SVK — quadratic convergence rate
 // =============================================================================
 
-TEST_CASE("1D bar SVK Newton converges quadratically") {
+TEST_CASE("1D bar SVK Newton converges quadratically")
+{
     fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
     auto grad = grad_bar_1d();
 
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(2);
     f_ext(1) = 30.0;
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_gp<1>(grad, 1, u, svk);
-        },
-        f_ext, {1}, Eigen::VectorXd::Zero(2));
+    auto result =
+        solve_newton([&](const Eigen::VectorXd& u) { return assemble_gp<1>(grad, 1, u, svk); },
+                     f_ext, {1}, Eigen::VectorXd::Zero(2));
 
     double q = convergence_order(result.residuals);
     INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
     CHECK(q > 1.7);
 }
 
-
 // =============================================================================
 //  3.  1D bar SVK — displacement-controlled reaction force
 // =============================================================================
 
-TEST_CASE("1D bar SVK displacement-controlled reaction") {
+TEST_CASE("1D bar SVK displacement-controlled reaction")
+{
     fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
-    auto grad = grad_bar_1d();  // L = 2
+    auto grad = grad_bar_1d(); // L = 2
 
     // Prescribe u₁ = 0.2 → F = 1.1, E = 0.105
     Eigen::VectorXd u(2);
@@ -322,22 +330,22 @@ TEST_CASE("1D bar SVK displacement-controlled reaction") {
     // Analytical: S = (λ+2μ)·E,  f_int₁ = B_NL₁·S = F·grad₁·S
     // With grad₁ = 1/L = 0.5:
     const double L = 2.0;
-    const double F_val = 1.0 + u(1) / L;                          // = 1.1
-    const double E_val = 0.5 * (F_val * F_val - 1.0);             // = 0.105
+    const double F_val = 1.0 + u(1) / L;              // = 1.1
+    const double E_val = 0.5 * (F_val * F_val - 1.0); // = 0.105
     const double S_exp = (lam_ref + 2.0 * mu_ref) * E_val;
-    const double f1_exp = F_val * (1.0 / L) * S_exp;              // B_NL₁ · S
+    const double f1_exp = F_val * (1.0 / L) * S_exp; // B_NL₁ · S
 
     CHECK(approx(f(1), f1_exp, 1e-10));
     // Equilibrium: f₀ + f₁ = 0
     CHECK(approx(f(0) + f(1), 0.0, 1e-12));
 }
 
-
 // =============================================================================
 //  4.  2D CST SVK — force-controlled Newton
 // =============================================================================
 
-TEST_CASE("2D CST SVK force-controlled Newton") {
+TEST_CASE("2D CST SVK force-controlled Newton")
+{
     fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
     auto grad = grad_cst_2d();
 
@@ -345,14 +353,12 @@ TEST_CASE("2D CST SVK force-controlled Newton") {
     // Free: {2, 4, 5} = {u₁ₓ, u₂ₓ, u₂ᵧ}.
     // Tension:  P = 5 in x at nodes 1 and 2.
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(6);
-    f_ext(2) = 5.0;  // node 1 x
-    f_ext(4) = 5.0;  // node 2 x
+    f_ext(2) = 5.0; // node 1 x
+    f_ext(4) = 5.0; // node 2 x
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_gp<2>(grad, 2, u, svk);
-        },
-        f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
+    auto result =
+        solve_newton([&](const Eigen::VectorXd& u) { return assemble_gp<2>(grad, 2, u, svk); },
+                     f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
 
     REQUIRE(result.converged);
     CHECK(result.iterations < 15);
@@ -365,12 +371,12 @@ TEST_CASE("2D CST SVK force-controlled Newton") {
     CHECK(std::abs(R(5)) < 1e-10);
 }
 
-
 // =============================================================================
 //  5.  2D CST NH — force-controlled Newton
 // =============================================================================
 
-TEST_CASE("2D CST Neo-Hookean force-controlled Newton") {
+TEST_CASE("2D CST Neo-Hookean force-controlled Newton")
+{
     NeoHookean<2> nh{lam_ref, mu_ref};
     auto grad = grad_cst_2d();
 
@@ -378,22 +384,20 @@ TEST_CASE("2D CST Neo-Hookean force-controlled Newton") {
     f_ext(2) = 5.0;
     f_ext(4) = 5.0;
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_gp<2>(grad, 2, u, nh);
-        },
-        f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
+    auto result =
+        solve_newton([&](const Eigen::VectorXd& u) { return assemble_gp<2>(grad, 2, u, nh); },
+                     f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
 
     CHECK(result.converged);
     CHECK(result.iterations < 15);
 }
 
-
 // =============================================================================
 //  6.  3D tet NH — force-controlled Newton
 // =============================================================================
 
-TEST_CASE("3D tet Neo-Hookean force-controlled Newton") {
+TEST_CASE("3D tet Neo-Hookean force-controlled Newton")
+{
     NeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -401,15 +405,13 @@ TEST_CASE("3D tet Neo-Hookean force-controlled Newton") {
     // Fixed = {0,1,2,4,5,8},   Free = {3,6,7,9,10,11}.
     // Apply P = 5 in x at nodes 1,2,3.
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(12);
-    f_ext(3) = 5.0;   // node 1 x
-    f_ext(6) = 5.0;   // node 2 x
-    f_ext(9) = 5.0;   // node 3 x
+    f_ext(3) = 5.0; // node 1 x
+    f_ext(6) = 5.0; // node 2 x
+    f_ext(9) = 5.0; // node 3 x
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_gp<3>(grad, 3, u, nh);
-        },
-        f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
+    auto result =
+        solve_newton([&](const Eigen::VectorXd& u) { return assemble_gp<3>(grad, 3, u, nh); },
+                     f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
     REQUIRE(result.converged);
     CHECK(result.iterations < 15);
@@ -423,12 +425,12 @@ TEST_CASE("3D tet Neo-Hookean force-controlled Newton") {
     CHECK(max_R_free < 1e-10);
 }
 
-
 // =============================================================================
 //  7.  3D tet NH — quadratic convergence rate
 // =============================================================================
 
-TEST_CASE("3D tet Neo-Hookean Newton converges quadratically") {
+TEST_CASE("3D tet Neo-Hookean Newton converges quadratically")
+{
     NeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
@@ -437,37 +439,32 @@ TEST_CASE("3D tet Neo-Hookean Newton converges quadratically") {
     f_ext(6) = 5.0;
     f_ext(9) = 5.0;
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_gp<3>(grad, 3, u, nh);
-        },
-        f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
+    auto result =
+        solve_newton([&](const Eigen::VectorXd& u) { return assemble_gp<3>(grad, 3, u, nh); },
+                     f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
     double q = convergence_order(result.residuals);
     INFO("residuals:" << residual_history(result.residuals) << " (q = " << q << ")");
     CHECK(q > 1.7);
 }
 
-
 // =============================================================================
 //  8.  Q4 multi-GP SVK — force-controlled Newton
 // =============================================================================
 
-TEST_CASE("Q4 multi-point SVK force-controlled Newton") {
+TEST_CASE("Q4 multi-point SVK force-controlled Newton")
+{
     fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
 
     // Fix node 0: DOFs {0,1}.  Fix v₁ = 0: DOF {3}.
     // Free: {2, 4, 5, 6, 7}.
     // Tension P at right-side nodes 1 and 3:
     Eigen::VectorXd f_ext = Eigen::VectorXd::Zero(8);
-    f_ext(2) = 3.0;   // node 1 x
-    f_ext(6) = 3.0;   // node 3 x
+    f_ext(2) = 3.0; // node 1 x
+    f_ext(6) = 3.0; // node 3 x
 
-    auto result = solve_newton(
-        [&](const Eigen::VectorXd& u) {
-            return assemble_q4(u, svk);
-        },
-        f_ext, {2, 4, 5, 6, 7}, Eigen::VectorXd::Zero(8));
+    auto result = solve_newton([&](const Eigen::VectorXd& u) { return assemble_q4(u, svk); }, f_ext,
+                               {2, 4, 5, 6, 7}, Eigen::VectorXd::Zero(8));
 
     REQUIRE(result.converged);
     CHECK(result.iterations < 15);
@@ -490,16 +487,16 @@ TEST_CASE("Q4 multi-point SVK force-controlled Newton") {
     CHECK(q > 1.7);
 }
 
-
 // =============================================================================
 //  9.  Load stepping — incremental 3D NH
 // =============================================================================
 
-TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
+TEST_CASE("incremental loading of a 3D tet Neo-Hookean")
+{
     NeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
-    const double P_total = 40.0;       // total force per node in x
+    const double P_total = 40.0; // total force per node in x
     constexpr int n_steps = 5;
     const double dP = P_total / n_steps;
 
@@ -507,7 +504,7 @@ TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
     bool all_converged = true;
-    int  total_iters   = 0;
+    int total_iters = 0;
 
     for (int step = 1; step <= n_steps; ++step) {
         const double P = dP * step;
@@ -516,13 +513,14 @@ TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
         f_ext(6) = P;
         f_ext(9) = P;
 
-        auto result = solve_newton(
-            [&](const Eigen::VectorXd& u_) {
-                return assemble_gp<3>(grad, 3, u_, nh);
-            },
-            f_ext, free, u);
+        auto result =
+            solve_newton([&](const Eigen::VectorXd& u_) { return assemble_gp<3>(grad, 3, u_, nh); },
+                         f_ext, free, u);
 
-        if (!result.converged) { all_converged = false; break; }
+        if (!result.converged) {
+            all_converged = false;
+            break;
+        }
         total_iters += result.iterations;
         u = result.u;
     }
@@ -553,12 +551,12 @@ TEST_CASE("incremental loading of a 3D tet Neo-Hookean") {
     CHECK(kin.detF > 0.0);
 }
 
-
 // =============================================================================
 //  10.  Patch test — uniform deformation → exact F, zero net force
 // =============================================================================
 
-TEST_CASE("patch test with uniform deformation") {
+TEST_CASE("patch test with uniform deformation")
+{
     // 2D CST: Apply uniform F₀ = [[1.1, 0.05], [−0.02, 0.95]]
     // u_I = (F₀ − I) · X_I
     {
@@ -566,8 +564,10 @@ TEST_CASE("patch test with uniform deformation") {
         auto grad = grad_cst_2d();
 
         Eigen::Matrix2d F0;
+        // clang-format off: one matrix row per line
         F0 << 1.1, 0.05,
              -0.02, 0.95;
+        // clang-format on
 
         Eigen::Matrix2d I2 = Eigen::Matrix2d::Identity();
         Eigen::Matrix2d dF = F0 - I2;
@@ -575,11 +575,14 @@ TEST_CASE("patch test with uniform deformation") {
         // Nodes: (0,0), (1,0), (0,1)
         Eigen::VectorXd u(6);
         // Node 0 at (0,0): u = dF · [0;0] = 0
-        u(0) = 0.0;  u(1) = 0.0;
+        u(0) = 0.0;
+        u(1) = 0.0;
         // Node 1 at (1,0): u = dF · [1;0]
-        u(2) = dF(0, 0);  u(3) = dF(1, 0);
+        u(2) = dF(0, 0);
+        u(3) = dF(1, 0);
         // Node 2 at (0,1): u = dF · [0;1]
-        u(4) = dF(0, 1);  u(5) = dF(1, 1);
+        u(4) = dF(0, 1);
+        u(5) = dF(1, 1);
 
         auto kin = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u);
 
@@ -605,7 +608,9 @@ TEST_CASE("patch test with uniform deformation") {
         auto grad = grad_tet_3d();
 
         Eigen::Matrix3d F0 = Eigen::Matrix3d::Identity();
-        F0(0, 0) = 1.08;  F0(1, 1) = 0.97;  F0(2, 2) = 1.03;
+        F0(0, 0) = 1.08;
+        F0(1, 1) = 0.97;
+        F0(2, 2) = 1.03;
         Eigen::Matrix3d dF = F0 - Eigen::Matrix3d::Identity();
 
         // Nodes: (0,0,0), (1,0,0), (0,1,0), (0,0,1)
@@ -613,7 +618,7 @@ TEST_CASE("patch test with uniform deformation") {
         Eigen::Vector3d X[4] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
         for (int I = 0; I < 4; ++I) {
             Eigen::Vector3d uI = dF * X[I];
-            u(3 * I)     = uI(0);
+            u(3 * I) = uI(0);
             u(3 * I + 1) = uI(1);
             u(3 * I + 2) = uI(2);
         }

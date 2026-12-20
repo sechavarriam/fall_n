@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The corotational continuum formulation is experimental (known limitation T3). Model::setup
 // logs one warning through util::Log for a model whose elements use it: once per model, also
 // when the elements sit behind fall_n::Element, never for the verified formulations, and not
@@ -36,20 +39,26 @@ static_assert(fall_n::elem::Experimental<CorotationalSolid>);
 static_assert(!fall_n::elem::Experimental<SmallStrainSolid>);
 static_assert(!fall_n::elem::Experimental<fall_n::Element>);
 
-fall_n::Material<fall_n::mat::Solid3D> steel() {
+fall_n::Material<fall_n::mat::Solid3D> steel()
+{
     return fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::LinearElastic3D{200.0, 0.3}};
 }
 
 // A built block of two Hex8 cells, 1 × 1 × 2.
-std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> block() {
-    return fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 1.0, .length = 2.0,
-        .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 2});
+std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> block()
+{
+    return fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                        .height = 1.0,
+                                                        .length = 2.0,
+                                                        .num_cells_x = 1,
+                                                        .num_cells_y = 1,
+                                                        .num_cells_z = 2});
 }
 
 // One element of type E per cell of the domain, each behind an fall_n::Element.
 template <typename E>
-std::vector<fall_n::Element> handles(fall_n::Domain<3>& domain) {
+std::vector<fall_n::Element> handles(fall_n::Domain<3>& domain)
+{
     std::vector<fall_n::Element> elements;
     for (auto& cell : domain.cells()) {
         elements.emplace_back(E{&cell, steel()});
@@ -85,9 +94,10 @@ public:
     std::vector<Captured> messages;
 };
 
-}  // namespace
+} // namespace
 
-TEST_CASE("a model of corotational continuum elements warns once, at setup") {
+TEST_CASE("a model of corotational continuum elements warns once, at setup")
+{
     Capture capture;
     auto [domain, grid] = block();
     fall_n::Model<CorotationalSolid> model{domain, steel()};
@@ -104,7 +114,8 @@ TEST_CASE("a model of corotational continuum elements warns once, at setup") {
     CHECK(message.text.find("known limitation T3") != std::string::npos);
 }
 
-TEST_CASE("corotational continuum elements behind FEM_Element warn as well") {
+TEST_CASE("corotational continuum elements behind FEM_Element warn as well")
+{
     Capture capture;
     auto [domain, grid] = block();
     MixedModel model{domain, handles<CorotationalSolid>(domain)};
@@ -116,7 +127,8 @@ TEST_CASE("corotational continuum elements behind FEM_Element warn as well") {
     CHECK(capture.messages.front().text.find("known limitation T3") != std::string::npos);
 }
 
-TEST_CASE("each model warns for itself") {
+TEST_CASE("each model warns for itself")
+{
     Capture capture;
     auto [first_domain, first_grid] = block();
     auto [second_domain, second_grid] = block();
@@ -128,7 +140,8 @@ TEST_CASE("each model warns for itself") {
     CHECK(capture.messages.size() == 2);
 }
 
-TEST_CASE("models of verified formulations do not warn") {
+TEST_CASE("models of verified formulations do not warn")
+{
     Capture capture;
     auto [domain, grid] = block();
     fall_n::Model<SmallStrainSolid> model{domain, steel()};
@@ -142,7 +155,8 @@ TEST_CASE("models of verified formulations do not warn") {
     CHECK(capture.messages.empty());
 }
 
-TEST_CASE("a level above warning silences the warning") {
+TEST_CASE("a level above warning silences the warning")
+{
     Capture capture;
     util::set_level(util::Level::error);
     auto [domain, grid] = block();

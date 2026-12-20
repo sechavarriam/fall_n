@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The two-way coupling of fe2::Analysis leaves the macro steps as trial states and commits them
 // itself. The mode is chosen at run time, so the class requires a macro solver that models
 // solve::TrialControllable in every mode, and naming the analysis of one that does not fails.

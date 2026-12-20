@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // A driven law that reads kin::Measures itself has to answer stress(kin, alpha),
 // tangent(kin, alpha) and commit(alpha, kin) together, or the point would read the measures in
 // one operation and the strain in another. This law has stress(kin, alpha) only.
@@ -24,4 +27,4 @@ StressOnly::stress_type evaluate(const fall_n::mat::InelasticMaterial<StressOnly
     return fall_n::mat::InelasticUpdate{}.stress(site, measures);
 }
 
-}  // namespace fall_n_test
+} // namespace fall_n_test

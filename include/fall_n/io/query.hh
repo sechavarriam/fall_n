@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -14,9 +17,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
-
 namespace fall_n::io {
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Values at one node
@@ -35,9 +36,10 @@ namespace fall_n::io {
 /// \pre the node exists and displacement() is not null, that is, the model is set up
 ///      (not checked)
 template <typename ModelType>
-Eigen::Vector3d translation(const ModelType& model, std::size_t node_id) {
+Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
+{
     const auto& node = model.domain().node(node_id);
-    const auto  dofs = node.dofs();
+    const auto dofs = node.dofs();
 
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
@@ -66,17 +68,18 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id) {
 ///      held by this process (not checked); a global vector of an analysis, such as
 ///      StepEvent::velocity, has another layout
 template <typename ModelType>
-double nodal_dof_value(const ModelType& model, Vec vec, std::size_t node_id, std::size_t dof) {
+double nodal_dof_value(const ModelType& model, Vec vec, std::size_t node_id, std::size_t dof)
+{
     const auto& node = model.domain().node(node_id);
-    const auto  dofs = node.dofs();
-    if (dof >= dofs.size()) return 0.0;
+    const auto dofs = node.dofs();
+    if (dof >= dofs.size())
+        return 0.0;
 
     PetscScalar val;
     PetscInt idx = dofs[dof];
     VecGetValues(vec, 1, &idx, &val);
     return static_cast<double>(val);
 }
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Envelope queries (max over all nodes)
@@ -92,7 +95,8 @@ double nodal_dof_value(const ModelType& model, Vec vec, std::size_t node_id, std
 /// \return the largest norm, ≥ 0; 0 for a model without nodes
 /// \pre the model is set up (not checked)
 template <typename ModelType>
-double max_translation(const ModelType& model) {
+double max_translation(const ModelType& model)
+{
     double max_u = 0.0;
     for (const auto& node : model.domain().nodes())
         max_u = std::max(max_u, translation(model, node.id()).norm());
@@ -111,15 +115,14 @@ double max_translation(const ModelType& model) {
 /// \return the largest magnitude, ≥ 0; 0 for a model without nodes
 /// \pre comp < 3 and the model is set up (not checked)
 template <typename ModelType>
-double max_component(const ModelType& model, std::size_t comp) {
+double max_component(const ModelType& model, std::size_t comp)
+{
     double max_u = 0.0;
     for (const auto& node : model.domain().nodes()) {
-        max_u = std::max(
-            max_u,
-            std::abs(translation(model, node.id())[static_cast<Eigen::Index>(comp)]));
+        max_u = std::max(max_u,
+                         std::abs(translation(model, node.id())[static_cast<Eigen::Index>(comp)]));
     }
     return max_u;
 }
 
-
-}  // namespace fall_n::io
+} // namespace fall_n::io

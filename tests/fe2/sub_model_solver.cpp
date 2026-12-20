@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for SubModelSolver and the homogenized section resultants of a prismatic sub-model.
 
 #include <cmath>
@@ -14,49 +17,48 @@
 #include "tests/support/library.hh"
 
 static constexpr double tol_tight = 1e-6;
-static constexpr double tol       = 1e-4;
+static constexpr double tol = 1e-4;
 
 namespace {
 
 fall_n::Material<fall_n::mat::Solid3D> elastic_concrete(double E, double nu)
 {
     fall_n::mat::ElasticMaterial3D mat_site{E, nu};
-    return fall_n::Material<fall_n::mat::Solid3D>{
-        mat_site, fall_n::mat::ElasticUpdate{}};
+    return fall_n::Material<fall_n::mat::Solid3D>{mat_site, fall_n::mat::ElasticUpdate{}};
 }
 
 } // namespace
 
-
 // ── Helper: build a simple ElementKinematics for an axis-aligned beam ─────────
 
-static fall_n::fe2::BeamEnds make_axial_ek(
-    std::size_t id,
-    double u_axial_A, double u_axial_B)
+static fall_n::fe2::BeamEnds make_axial_ek(std::size_t id, double u_axial_A, double u_axial_B)
 {
     fall_n::fe2::BeamEnds ek;
     ek.element_id = id;
     ek.point_a = {0.0, 0.0, 0.0};
-    ek.point_b = {1.0, 0.0, 0.0};   // length = 1
+    ek.point_b = {1.0, 0.0, 0.0}; // length = 1
     ek.up = {0.0, 1.0, 0.0};
 
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
 
-    ek.face_a.centroid     = Eigen::Vector3d{0.0, 0.0, 0.0};
-    ek.face_a.R            = R;
-    ek.face_a.u_local      = Eigen::Vector3d{u_axial_A, 0.0, 0.0};
-    ek.face_a.theta_local  = Eigen::Vector3d::Zero();
-    ek.face_a.E = 200.0;  ek.face_a.G = 80.0;  ek.face_a.nu = 0.25;
+    ek.face_a.centroid = Eigen::Vector3d{0.0, 0.0, 0.0};
+    ek.face_a.R = R;
+    ek.face_a.u_local = Eigen::Vector3d{u_axial_A, 0.0, 0.0};
+    ek.face_a.theta_local = Eigen::Vector3d::Zero();
+    ek.face_a.E = 200.0;
+    ek.face_a.G = 80.0;
+    ek.face_a.nu = 0.25;
 
-    ek.face_b.centroid     = Eigen::Vector3d{1.0, 0.0, 0.0};
-    ek.face_b.R            = R;
-    ek.face_b.u_local      = Eigen::Vector3d{u_axial_B, 0.0, 0.0};
-    ek.face_b.theta_local  = Eigen::Vector3d::Zero();
-    ek.face_b.E = 200.0;  ek.face_b.G = 80.0;  ek.face_b.nu = 0.25;
+    ek.face_b.centroid = Eigen::Vector3d{1.0, 0.0, 0.0};
+    ek.face_b.R = R;
+    ek.face_b.u_local = Eigen::Vector3d{u_axial_B, 0.0, 0.0};
+    ek.face_b.theta_local = Eigen::Vector3d::Zero();
+    ek.face_b.E = 200.0;
+    ek.face_b.G = 80.0;
+    ek.face_b.nu = 0.25;
 
     return ek;
 }
-
 
 // ── Helper: build a MultiscaleCoordinator with one sub-model ─────────────────
 //
@@ -65,9 +67,8 @@ static fall_n::fe2::BeamEnds make_axial_ek(
 //  any solve, because SubModelSolver::solve() holds a non-owning pointer to
 //  the domain.
 
-static fall_n::fe2::Coordinator build_coordinator(
-    const fall_n::fe2::BeamEnds& ek,
-    double width = 0.2, double height = 0.2)
+static fall_n::fe2::Coordinator
+build_coordinator(const fall_n::fe2::BeamEnds& ek, double width = 0.2, double height = 0.2)
 {
     fall_n::fe2::Coordinator coord;
     fall_n::fe2::BeamEnds ek_copy = ek;
@@ -79,23 +80,21 @@ static fall_n::fe2::Coordinator build_coordinator(
     return coord;
 }
 
-
 // =============================================================================
 //  Pure C++ / Eigen tests (no PETSc mesh needed)
 // =============================================================================
 
 // For a beam aligned with the global x-axis R = I₃ and the transformation is a
 // no-op: σ_local ≡ σ_global.
-TEST_CASE("to_beam_local_stress with the identity leaves the stress unchanged") {
+TEST_CASE("to_beam_local_stress with the identity leaves the stress unchanged")
+{
     Eigen::Vector<double, 6> sig_in;
-    sig_in << 10.0, 2.0, 3.0, 0.5, -0.5, 1.0;   // arbitrary Voigt stress
+    sig_in << 10.0, 2.0, 3.0, 0.5, -0.5, 1.0; // arbitrary Voigt stress
 
-    const auto sig_out =
-        fall_n::fe2::detail::rotate_stress(sig_in, Eigen::Matrix3d::Identity());
+    const auto sig_out = fall_n::fe2::detail::rotate_stress(sig_in, Eigen::Matrix3d::Identity());
 
     CHECK((sig_in - sig_out).norm() < tol_tight);
 }
-
 
 //  A 90° CCW rotation about the global z-axis maps: x→-y, y→x, z→z.
 //
@@ -105,44 +104,47 @@ TEST_CASE("to_beam_local_stress with the identity leaves the stress unchanged") 
 //
 //  and  σ_xx_local = σ_yy_global,  σ_yy_local = σ_xx_global,
 //       τ_xy_local = -τ_xy_global  (sign from Voigt convention).
-TEST_CASE("to_beam_local_stress with a 90 degree rotation swaps the normal stresses") {
+TEST_CASE("to_beam_local_stress with a 90 degree rotation swaps the normal stresses")
+{
     // Input: σ_xx=10, σ_yy=3, all off-diagonal = 0
     Eigen::Vector<double, 6> sig_in = Eigen::Vector<double, 6>::Zero();
-    sig_in[0] = 10.0;   // σ_xx
-    sig_in[1] =  3.0;   // σ_yy
+    sig_in[0] = 10.0; // σ_xx
+    sig_in[1] = 3.0;  // σ_yy
 
     // 90° CCW rotation about z
     Eigen::Matrix3d R;
+    // clang-format off: one matrix row per line
     R << 0.0, -1.0, 0.0,
          1.0,  0.0, 0.0,
          0.0,  0.0, 1.0;
+    // clang-format on
 
     const auto sig_out = fall_n::fe2::detail::rotate_stress(sig_in, R);
 
     // Local x = global y → σ_xx_local = σ_yy_global = 3
     // local y = -global x → σ_yy_local = σ_xx_global = 10
-    CHECK(std::abs(sig_out[0] -  3.0) < tol_tight);
+    CHECK(std::abs(sig_out[0] - 3.0) < tol_tight);
     CHECK(std::abs(sig_out[1] - 10.0) < tol_tight);
     // σ_zz stays zero, and so do the shear components.
-    CHECK(std::abs(sig_out[2])         < tol_tight);
-    CHECK((sig_out.tail<3>()).norm()    < tol_tight);
+    CHECK(std::abs(sig_out[2]) < tol_tight);
+    CHECK((sig_out.tail<3>()).norm() < tol_tight);
 }
 
-
 //  A SubModelSolverResult with only shear stresses: Vy = A·τ_xy, Vz = A·τ_xz, N = 0.
-TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
-    const double W  = 0.25;
-    const double H  = 0.30;
-    const double A  = W * H;
-    const double tau_xy = 5.0;   // artificial shear stress τ_xy (Voigt [5])
-    const double tau_xz = 2.0;   // artificial shear stress τ_xz (Voigt [4])
+TEST_CASE("homogenize computes Vy and Vz from the shear stresses")
+{
+    const double W = 0.25;
+    const double H = 0.30;
+    const double A = W * H;
+    const double tau_xy = 5.0; // artificial shear stress τ_xy (Voigt [5])
+    const double tau_xz = 2.0; // artificial shear stress τ_xz (Voigt [4])
 
     // A fake result with only shear components non-zero
     fall_n::fe2::SolveReport fake;
     fake.converged = true;
     fake.avg_stress = Eigen::Vector<double, 6>::Zero();
-    fake.avg_stress[4] = tau_xz;   // τ_xz (Voigt index 4)
-    fake.avg_stress[5] = tau_xy;   // τ_xy (Voigt index 5)
+    fake.avg_stress[4] = tau_xz; // τ_xz (Voigt index 4)
+    fake.avg_stress[5] = tau_xy; // τ_xy (Voigt index 5)
     fake.avg_strain = Eigen::Vector<double, 6>::Zero();
     fake.E_eff = 0.0;
     fake.G_eff = 0.0;
@@ -156,9 +158,8 @@ TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
 
     CHECK(std::abs(hs.Vy - A * tau_xy) < tol_tight);
     CHECK(std::abs(hs.Vz - A * tau_xz) < tol_tight);
-    CHECK(std::abs(hs.N)  < tol_tight);
+    CHECK(std::abs(hs.N) < tol_tight);
 }
-
 
 // =============================================================================
 //  Tests that require a full prismatic PETSc domain
@@ -166,10 +167,11 @@ TEST_CASE("homogenize computes Vy and Vz from the shear stresses") {
 
 //  When both end faces of the prismatic sub-model are prescribed zero
 //  displacement (clamped, unloaded), the only valid solution is zero everywhere.
-TEST_CASE("zero-displacement boundary conditions give the trivial solution") {
-    auto ek   = make_axial_ek(0, 0.0, 0.0);
+TEST_CASE("zero-displacement boundary conditions give the trivial solution")
+{
+    auto ek = make_axial_ek(0, 0.0, 0.0);
     auto coord = build_coordinator(ek);
-    auto& sub  = coord.domains()[0];
+    auto& sub = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(30.0);
     const auto res = solver.solve(sub);
@@ -184,21 +186,21 @@ TEST_CASE("zero-displacement boundary conditions give the trivial solution") {
     CHECK(res.num_points > 0);
 }
 
-
 //  The A face is fixed and the B face moves axially by ε₀·L. The beam axis is the
 //  global x-axis, so the continuum sees uniaxial tension with ε_xx = ε₀ and
 //  avg σ_xx ≈ E_eff · ε₀.
-TEST_CASE("uniform axial extension gives sigma_xx = E_eff * eps0") {
+TEST_CASE("uniform axial extension gives sigma_xx = E_eff * eps0")
+{
     // Ko-Bathe concrete with fc=30 MPa.
     // Elastic moduli: Ke≈11096, Ge≈13304 → Ee≈28513 MPa
-    const double fc  = 30.0;
-    const double L   = 1.0;
-    const double eps = 1e-4;           // ε₀ (small for elastic range)
+    const double fc = 30.0;
+    const double L = 1.0;
+    const double eps = 1e-4; // ε₀ (small for elastic range)
 
     // Beam from X=0 to X=L;  u_x: 0 → ε·L
-    auto ek   = make_axial_ek(0, 0.0, eps * L);
+    auto ek = make_axial_ek(0, 0.0, eps * L);
     auto coord = build_coordinator(ek);
-    auto& sub  = coord.domains()[0];
+    auto& sub = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(fc);
     const auto res = solver.solve(sub);
@@ -214,18 +216,18 @@ TEST_CASE("uniform axial extension gives sigma_xx = E_eff * eps0") {
     CHECK(std::abs(sigma_xx - res.E_eff * eps) / (res.E_eff * eps) < 0.02);
 }
 
-
 //  The uniform-stress resultant N = A · σ_xx holds for an axial case.
-TEST_CASE("homogenized axial force equals area times sigma_xx") {
-    const double fc  = 30.0;
+TEST_CASE("homogenized axial force equals area times sigma_xx")
+{
+    const double fc = 30.0;
     const double eps = 1e-4;
-    const double W   = 0.3;
-    const double H   = 0.4;
-    const double A   = W * H;
+    const double W = 0.3;
+    const double H = 0.4;
+    const double A = W * H;
 
-    auto ek    = make_axial_ek(0, 0.0, eps);
+    auto ek = make_axial_ek(0, 0.0, eps);
     auto coord = build_coordinator(ek, W, H);
-    auto& sub  = coord.domains()[0];
+    auto& sub = coord.domains()[0];
 
     fall_n::fe2::SubModelSolver solver(fc);
     const auto res = solver.solve(sub);
@@ -234,8 +236,7 @@ TEST_CASE("homogenized axial force equals area times sigma_xx") {
 
     // The beam rotation R is Identity for an x-aligned element
     Eigen::Vector<double, 6> sig_local =
-        fall_n::fe2::detail::rotate_stress(res.avg_stress,
-                                     Eigen::Matrix3d::Identity());
+        fall_n::fe2::detail::rotate_stress(res.avg_stress, Eigen::Matrix3d::Identity());
 
     const double N_ref = A * sig_local[0];
 
@@ -246,10 +247,10 @@ TEST_CASE("homogenized axial force equals area times sigma_xx") {
     CHECK(std::abs(hs.area() - A) < tol_tight);
 }
 
-
 //  Two sub-models for identical elements have the same boundary node counts and
 //  grid size. Without OpenMP the sequential fallback runs the same code paths.
-TEST_CASE("two-phase build of sub-models for identical elements") {
+TEST_CASE("two-phase build of sub-models for identical elements")
+{
     fall_n::fe2::Coordinator coord;
 
     // Add two identical elements
@@ -275,10 +276,10 @@ TEST_CASE("two-phase build of sub-models for identical elements") {
     CHECK(s0.grid.num_nodes() == s1.grid.num_nodes());
 }
 
-
 //  The solver takes its concrete as a prototype rather than a fixed Ko-Bathe
 //  material: an injected elastic prototype sets the effective modulus.
-TEST_CASE("SubModelSolver honors an injected concrete prototype") {
+TEST_CASE("SubModelSolver honors an injected concrete prototype")
+{
     const double E = 1500.0;
     const double nu = 0.0;
     const double eps = 2.0e-4;

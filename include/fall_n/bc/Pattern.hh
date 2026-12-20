@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,7 +25,6 @@
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
 
-
 namespace fall_n::bc {
 
 /// Scalar history v(t) that drives a load, a prescribed value or a ground acceleration.
@@ -37,12 +39,12 @@ namespace fall_n::bc {
 /// UniformExcitation::acceleration is called without that test, so it must not be empty.
 using TimeFunction = std::function<double(double)>;
 
-
 /// Constant history, v(t) = val for every t.
 ///
 /// \param val  the value, in the dimension of the quantity it drives
 /// \return a TimeFunction that ignores its argument
-inline TimeFunction constant(double val) {
+inline TimeFunction constant(double val)
+{
     return [val](double /*t*/) -> double { return val; };
 }
 
@@ -57,10 +59,13 @@ inline TimeFunction constant(double val) {
 ///                zero.
 /// \param v0, v1  values before and after the ramp
 /// \return the ramp, which holds copies of the four arguments
-inline TimeFunction linear_ramp(double t0, double t1, double v0, double v1) {
+inline TimeFunction linear_ramp(double t0, double t1, double v0, double v1)
+{
     return [=](double t) -> double {
-        if (t <= t0) return v0;
-        if (t >= t1) return v1;
+        if (t <= t0)
+            return v0;
+        if (t >= t1)
+            return v1;
         return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
     };
 }
@@ -71,10 +76,9 @@ inline TimeFunction linear_ramp(double t0, double t1, double v0, double v1) {
 /// \param omega      circular frequency ω [rad/T]; a frequency f in cycles per unit time gives
 ///                   ω = 2π f
 /// \param phase      phase angle φ [rad], 0 by default
-inline TimeFunction harmonic(double amplitude, double omega, double phase = 0.0) {
-    return [=](double t) -> double {
-        return amplitude * std::sin(omega * t + phase);
-    };
+inline TimeFunction harmonic(double amplitude, double omega, double phase = 0.0)
+{
+    return [=](double t) -> double { return amplitude * std::sin(omega * t + phase); };
 }
 
 /// Cosine history, v(t) = A cos(ω t + φ).
@@ -82,10 +86,9 @@ inline TimeFunction harmonic(double amplitude, double omega, double phase = 0.0)
 /// \param amplitude  A, in the dimension of the quantity it drives
 /// \param omega      circular frequency ω [rad/T]
 /// \param phase      phase angle φ [rad], 0 by default
-inline TimeFunction cosine(double amplitude, double omega, double phase = 0.0) {
-    return [=](double t) -> double {
-        return amplitude * std::cos(omega * t + phase);
-    };
+inline TimeFunction cosine(double amplitude, double omega, double phase = 0.0)
+{
+    return [=](double t) -> double { return amplitude * std::cos(omega * t + phase); };
 }
 
 /// Step history: v_before for t < t_step and v_after for t ≥ t_step.
@@ -93,10 +96,9 @@ inline TimeFunction cosine(double amplitude, double omega, double phase = 0.0) {
 /// \param t_step    time of the jump [T]; the value at t_step itself is v_after
 /// \param v_before  value before the jump, 0 by default
 /// \param v_after   value from the jump on, 1 by default
-inline TimeFunction step(double t_step, double v_before = 0.0, double v_after = 1.0) {
-    return [=](double t) -> double {
-        return (t < t_step) ? v_before : v_after;
-    };
+inline TimeFunction step(double t_step, double v_before = 0.0, double v_after = 1.0)
+{
+    return [=](double t) -> double { return (t < t_step) ? v_before : v_after; };
 }
 
 /// Rectangular pulse: val on the closed interval [t_start, t_end] and 0 elsewhere.
@@ -104,10 +106,9 @@ inline TimeFunction step(double t_step, double v_before = 0.0, double v_after = 
 /// \param t_start, t_end  ends of the pulse [T], both included. With t_start > t_end the
 ///                        function is zero everywhere (not checked).
 /// \param val             value inside the pulse, 1 by default
-inline TimeFunction pulse(double t_start, double t_end, double val = 1.0) {
-    return [=](double t) -> double {
-        return (t >= t_start && t <= t_end) ? val : 0.0;
-    };
+inline TimeFunction pulse(double t_start, double t_end, double val = 1.0)
+{
+    return [=](double t) -> double { return (t >= t_start && t <= t_end) ? val : 0.0; };
 }
 
 /// Piecewise-linear interpolant of the points (t_i, v_i), held constant beyond the first and
@@ -122,16 +123,20 @@ inline TimeFunction pulse(double t_start, double t_end, double val = 1.0) {
 ///              result
 /// \return the interpolant, which owns the sorted points
 /// \throws fall_n::Error of kind input if data holds fewer than two points
-inline TimeFunction piecewise_linear(std::vector<std::pair<double, double>> data) {
+inline TimeFunction piecewise_linear(std::vector<std::pair<double, double>> data)
+{
     if (data.size() < 2)
         throw Error{ErrorKind::input, "fall_n::bc::piecewise_linear: requires at least two points"};
     std::ranges::stable_sort(data, {}, &std::pair<double, double>::first);
     return [data = std::move(data)](double t) -> double {
-        if (t <= data.front().first) return data.front().second;
-        if (t >= data.back().first)  return data.back().second;
+        if (t <= data.front().first)
+            return data.front().second;
+        if (t >= data.back().first)
+            return data.back().second;
         auto it = std::lower_bound(data.begin(), data.end(), t,
-            [](const auto& p, double val) { return p.first < val; });
-        if (it == data.begin()) return data.front().second;
+                                   [](const auto& p, double val) { return p.first < val; });
+        if (it == data.begin())
+            return data.front().second;
         auto prev = std::prev(it);
         double alpha = (t - prev->first) / (it->first - prev->first);
         return (1.0 - alpha) * prev->second + alpha * it->second;
@@ -142,14 +147,10 @@ inline TimeFunction piecewise_linear(std::vector<std::pair<double, double>> data
 ///
 /// \param amplitude   A, the value at t = 0
 /// \param decay_rate  α [1/T]; a negative α gives exponential growth
-inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
-    return [=](double t) -> double {
-        return amplitude * std::exp(-decay_rate * t);
-    };
+inline TimeFunction exponential_decay(double amplitude, double decay_rate)
+{
+    return [=](double t) -> double { return amplitude * std::exp(-decay_rate * t); };
 }
-
-
-
 
 /// Time-dependent force on the first dim degrees of freedom of one node, a Neumann datum.
 ///
@@ -167,7 +168,7 @@ inline TimeFunction exponential_decay(double amplitude, double decay_rate) {
 /// \tparam dim  number of force components, the spatial dimension of the model
 template <std::size_t dim>
 struct NodalLoad {
-    std::size_t node_id;  ///< user id of the loaded node, the key of Domain::node(id)
+    std::size_t node_id; ///< user id of the loaded node, the key of Domain::node(id)
     /// History of each component [F]: entry i acts along degree of freedom i of the node, and an
     /// empty entry contributes zero.
     std::array<TimeFunction, dim> components;
@@ -176,14 +177,14 @@ struct NodalLoad {
     ///
     /// \param t  time [T]
     /// \return f_i = components[i](t), or 0 where components[i] is empty [F]
-    std::array<double, dim> evaluate(double t) const {
+    std::array<double, dim> evaluate(double t) const
+    {
         std::array<double, dim> f{};
         for (std::size_t i = 0; i < dim; ++i)
             f[i] = components[i] ? components[i](t) : 0.0;
         return f;
     }
 };
-
 
 /// Time-dependent value u_D(t) imposed on one degree of freedom of one node, a Dirichlet datum.
 ///
@@ -197,15 +198,14 @@ struct NodalLoad {
 /// not treat it as an unknown as well (not checked). A rigid-base excitation is a
 /// UniformExcitation instead.
 struct Prescribed {
-    std::size_t  node_id;  ///< user id of the node, the key of Domain::node(id)
+    std::size_t node_id; ///< user id of the node, the key of Domain::node(id)
     /// Local degree of freedom of the node, 0-based, below its num_dofs() (not checked).
-    std::size_t  dof;
+    std::size_t dof;
 
     /// Imposed history u_D(t): a displacement [L] or a rotation [rad], as dof is a translation
     /// or a rotation. An empty function imposes zero.
     TimeFunction value;
 };
-
 
 /// Uniform base excitation: a rigid ground acceleration a_g(t) along one global axis.
 ///
@@ -220,13 +220,12 @@ struct Prescribed {
 /// translation of the whole model. Excitations along several axes, or several along one axis,
 /// add.
 struct UniformExcitation {
-    std::size_t  axis;  ///< index of the global axis of the motion: 0 = x, 1 = y, 2 = z
+    std::size_t axis; ///< index of the global axis of the motion: 0 = x, 1 = y, 2 = z
     /// Ground acceleration a_g(t) along `axis` [L/T²], in the units of the model; a record in g
     /// or in cm/s² is scaled by the factor of Pattern::add_excitation or of the
     /// Accelerogram factories. It must not be empty: DynamicAnalysis calls it without a test.
     TimeFunction acceleration;
 };
-
 
 /// Initial displacement and velocity of the first dim degrees of freedom of one node.
 ///
@@ -237,13 +236,12 @@ struct UniformExcitation {
 /// \tparam dim  number of components, the spatial dimension of the model
 template <std::size_t dim>
 struct InitialCondition {
-    std::size_t node_id;  ///< user id of the node, the key of Domain::node(id)
+    std::size_t node_id; ///< user id of the node, the key of Domain::node(id)
     /// Initial displacement u_0 [L], entry i on degree of freedom i; zero by default.
     std::array<double, dim> displacement{};
     /// Initial velocity u̇_0 [L/T], entry i on degree of freedom i; zero by default.
     std::array<double, dim> velocity{};
 };
-
 
 /// Time-dependent actions of one analysis: nodal loads, prescribed values, uniform base
 /// excitations and initial conditions, with the evaluators that write them into PETSc vectors.
@@ -271,22 +269,21 @@ struct InitialCondition {
 template <std::size_t dim>
 class Pattern {
 
-    std::vector<NodalLoad<dim>>          loads_;               ///< nodal loads
-    std::vector<Prescribed>               prescribed_;          ///< prescribed values
-    std::vector<UniformExcitation>             excitations_;   ///< base excitations, factor applied
-    std::vector<InitialCondition<dim>> initial_conditions_;  ///< initial states of nodes
+    std::vector<NodalLoad<dim>> loads_;                     ///< nodal loads
+    std::vector<Prescribed> prescribed_;                    ///< prescribed values
+    std::vector<UniformExcitation> excitations_;            ///< base excitations, factor applied
+    std::vector<InitialCondition<dim>> initial_conditions_; ///< initial states of nodes
 
-    public:
-
+public:
     /// Appends a nodal load.
     ///
     /// \param bc  the load; moved into the pattern
-    void add_load(NodalLoad<dim> bc)          { loads_.push_back(std::move(bc)); }
+    void add_load(NodalLoad<dim> bc) { loads_.push_back(std::move(bc)); }
     /// Appends a value u_D(t) imposed on one degree of freedom.
     ///
     /// \param bc  the prescribed value; moved into the pattern
     /// \pre the degree of freedom is constrained in the Model (not checked; see Prescribed)
-    void prescribe(Prescribed bc)           { prescribed_.push_back(std::move(bc)); }
+    void prescribe(Prescribed bc) { prescribed_.push_back(std::move(bc)); }
 
     /// Appends a uniform base excitation, its acceleration multiplied by factor.
     ///
@@ -299,7 +296,8 @@ class Pattern {
     /// \param factor  multiplier of the acceleration [-], 1 by default
     /// \pre gm.acceleration is not empty (not checked; an empty one throws
     ///      std::bad_function_call when the analysis evaluates it)
-    void add_excitation(UniformExcitation gm, double factor = 1.0) {
+    void add_excitation(UniformExcitation gm, double factor = 1.0)
+    {
         if (factor != 1.0) {
             gm.acceleration = [factor, a = std::move(gm.acceleration)](double t) {
                 return factor * a(t);
@@ -311,44 +309,47 @@ class Pattern {
     /// Appends the initial displacement and velocity of one node.
     ///
     /// \param ic  the initial state; moved into the pattern
-    void add_initial_condition(InitialCondition<dim> ic) { initial_conditions_.push_back(std::move(ic)); }
-
+    void add_initial_condition(InitialCondition<dim> ic)
+    {
+        initial_conditions_.push_back(std::move(ic));
+    }
 
     /// Nodal loads, in insertion order. The reference is valid while the pattern lives.
-    const auto& loads()             const noexcept { return loads_; }
+    const auto& loads() const noexcept { return loads_; }
     /// Prescribed values, in insertion order.
-    const auto& prescribed()         const noexcept { return prescribed_; }
+    const auto& prescribed() const noexcept { return prescribed_; }
     /// Uniform base excitations, in insertion order, with the factor of add_excitation
     /// already applied to each acceleration.
-    const auto& excitations()     const noexcept { return excitations_; }
+    const auto& excitations() const noexcept { return excitations_; }
     /// Initial conditions, in insertion order.
     const auto& initial_conditions() const noexcept { return initial_conditions_; }
 
     /// Tells whether the pattern holds at least one uniform base excitation.
     bool has_excitation() const noexcept { return !excitations_.empty(); }
     /// Tells whether the pattern holds at least one prescribed value.
-    bool has_prescribed()    const noexcept { return !prescribed_.empty(); }
+    bool has_prescribed() const noexcept { return !prescribed_.empty(); }
 
     /// Tells whether all four lists are empty.
-    bool empty() const noexcept {
-        return loads_.empty() && prescribed_.empty() &&
-               excitations_.empty() && initial_conditions_.empty();
+    bool empty() const noexcept
+    {
+        return loads_.empty() && prescribed_.empty() && excitations_.empty() &&
+               initial_conditions_.empty();
     }
-
-
 
     /// Writes values[0..n) at the first n degrees of freedom of node, n = min(dim, num_dofs()).
     ///
     /// The bc records hold one value per spatial direction, so on a node that also carries
     /// rotations (a frame or shell node) they set the translations and leave the rotations.
     template <typename NodeType>
-    static void write_translations(Vec v, const NodeType& node,
-                                   const std::array<double, dim>& values, InsertMode mode)
+    static void write_translations(Vec v,
+                                   const NodeType& node,
+                                   const std::array<double, dim>& values,
+                                   InsertMode mode)
     {
-        const auto n = std::min(static_cast<PetscInt>(dim),
-                                static_cast<PetscInt>(node.num_dofs()));
+        const auto n = std::min(static_cast<PetscInt>(dim), static_cast<PetscInt>(node.num_dofs()));
         std::array<PetscScalar, dim> vals{};
-        for (std::size_t i = 0; i < dim; ++i) vals[i] = values[i];
+        for (std::size_t i = 0; i < dim; ++i)
+            vals[i] = values[i];
         FALL_N_PETSC_CHECK(VecSetValuesLocal(v, n, node.dofs().data(), vals.data(), mode));
     }
 
@@ -380,7 +381,6 @@ class Pattern {
         FALL_N_PETSC_CHECK(VecAssemblyBegin(f_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(f_local));
     }
-
 
     /// Writes the prescribed values at time t into the vector of Model::prescribed().
     ///
@@ -414,7 +414,6 @@ class Pattern {
         VecAssemblyEnd(u_imposed);
     }
 
-
     /// Writes the initial displacements u_0 and velocities u̇_0 of the listed nodes into two
     /// local vectors.
     ///
@@ -445,9 +444,6 @@ class Pattern {
         FALL_N_PETSC_CHECK(VecAssemblyBegin(v_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(v_local));
     }
-
-
-
 };
 
-}  // namespace fall_n::bc
+} // namespace fall_n::bc

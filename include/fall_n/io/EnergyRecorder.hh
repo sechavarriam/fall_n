@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -52,31 +55,30 @@ class EnergyRecorder : public solve::Observer<ModelType> {
 public:
     /// Energies of one recorded step.
     struct EnergySample {
-        double time;             ///< time of the step [T]; the load parameter [-] when static
-        double kinetic;          ///< kinetic energy ½ u̇ᵀ M u̇ [F·L]; 0 without mass matrix or velocity
-        double external_work;    ///< always 0 (known limitation), meant as Σ f_extᵀ Δu [F·L]
+        double time;          ///< time of the step [T]; the load parameter [-] when static
+        double kinetic;       ///< kinetic energy ½ u̇ᵀ M u̇ [F·L]; 0 without mass matrix or velocity
+        double external_work; ///< always 0 (known limitation), meant as Σ f_extᵀ Δu [F·L]
     };
 
 private:
-    std::vector<EnergySample> samples_;  ///< the samples, in step order
-    int    interval_;  ///< recording period in steps [-]
-    Mat    M_{nullptr};         ///< mass matrix M, borrowed; null until set_mass_matrix
-    double cumulative_work_{0.0};  ///< accumulated external work [F·L]; nothing adds to it
-    petsc::OwnedVec u_prev_{};  ///< displacement of the previous sample, meant for Δu; never filled
+    std::vector<EnergySample> samples_; ///< the samples, in step order
+    int interval_;                      ///< recording period in steps [-]
+    Mat M_{nullptr};                    ///< mass matrix M, borrowed; null until set_mass_matrix
+    double cumulative_work_{0.0};       ///< accumulated external work [F·L]; nothing adds to it
+    petsc::OwnedVec u_prev_{}; ///< displacement of the previous sample, meant for Δu; never filled
 
 public:
     /// Recorder sampled every interval steps.
     ///
     /// \param interval  recording period in steps [-]
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit EnergyRecorder(int interval = 1) noexcept
-        : interval_{interval} {}
+    explicit EnergyRecorder(int interval = 1) noexcept : interval_{interval} {}
 
     /// Logs a header line with the interval at util::Level::info. The batch entry points of
     /// the analyses call it once before the first step.
-    void on_start([[maybe_unused]] const ModelType& model) override {
-        util::info("io::EnergyRecorder", "Observer: EnergyRecorder (every {} steps)",
-                   interval_);
+    void on_start([[maybe_unused]] const ModelType& model) override
+    {
+        util::info("io::EnergyRecorder", "Observer: EnergyRecorder (every {} steps)", interval_);
     }
 
     /// Sets the mass matrix of the kinetic energy.
@@ -91,10 +93,10 @@ public:
     ///
     /// \param ev     step number, time and borrowed velocity of the step
     /// \param model  the model at the converged state; not read
-    void on_step(const solve::StepEvent& ev,
-                 [[maybe_unused]] const ModelType& model) override
+    void on_step(const solve::StepEvent& ev, [[maybe_unused]] const ModelType& model) override
     {
-        if (ev.step % interval_ != 0) return;
+        if (ev.step % interval_ != 0)
+            return;
 
         EnergySample sample{};
         sample.time = ev.time;
@@ -110,13 +112,14 @@ public:
             sample.kinetic = 0.5 * static_cast<double>(dot);
         }
 
-        sample.external_work = cumulative_work_;  // always 0, see the class comment
+        sample.external_work = cumulative_work_; // always 0, see the class comment
         samples_.push_back(sample);
     }
 
     /// Logs the number of samples and the kinetic energy of the last one at util::Level::info.
     /// The batch entry points of the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelType& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override
+    {
         util::info("io::EnergyRecorder", "EnergyRecorder: {} samples", samples_.size());
         if (!samples_.empty()) {
             util::info("io::EnergyRecorder", "Final Ek = {:.6e}", samples_.back().kinetic);
@@ -131,15 +134,16 @@ public:
     /// the function returns without writing and without an error.
     ///
     /// \param filename  path of the file; its directory must exist
-    void write_csv(const std::string& filename) const {
+    void write_csv(const std::string& filename) const
+    {
         std::ofstream ofs(filename);
-        if (!ofs) return;
+        if (!ofs)
+            return;
 
         ofs << "time,kinetic_energy,external_work\n";
         for (const auto& s : samples_)
-            ofs << std::format("{:.8e},{:.8e},{:.8e}\n",
-                               s.time, s.kinetic, s.external_work);
+            ofs << std::format("{:.8e},{:.8e},{:.8e}\n", s.time, s.kinetic, s.external_work);
     }
 };
 
-}  // namespace fall_n::io
+} // namespace fall_n::io

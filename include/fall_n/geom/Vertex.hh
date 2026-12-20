@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -55,8 +58,9 @@ public:
     /// \param tag     tag of the node
     /// \param coords  Cartesian coordinates [L], in axis order
     constexpr Vertex(std::size_t tag, const std::array<double, Dim>& coords) noexcept
-        : Point<Dim>(coords),
-          id_{tag} {}
+        : Point<Dim>(coords), id_{tag}
+    {
+    }
 
     /// Vertex with a tag of any integral type and one floating-point coordinate per axis.
     ///
@@ -65,10 +69,11 @@ public:
     /// \param  args  Cartesian coordinates [L], in axis order
     /// \pre    tag ≥ 0 (assumed, not checked). A negative tag wraps to a large unsigned value.
     template <std::floating_point... Args>
-        requires (sizeof...(Args) == Dim)
+        requires(sizeof...(Args) == Dim)
     constexpr Vertex(std::integral auto tag, Args... args) noexcept
-        : Point<Dim>(args...),
-          id_{static_cast<std::size_t>(tag)} {}
+        : Point<Dim>(args...), id_{static_cast<std::size_t>(tag)}
+    {
+    }
 
     /// Vertex with a std::size_t tag and one floating-point coordinate per axis.
     ///
@@ -78,10 +83,10 @@ public:
     /// \param  tag   tag of the node
     /// \param  args  Cartesian coordinates [L], in axis order
     template <std::floating_point... Args>
-        requires (sizeof...(Args) == Dim)
-    constexpr Vertex(std::size_t tag, Args... args) noexcept
-        : Point<Dim>(args...),
-          id_{tag} {}
+        requires(sizeof...(Args) == Dim)
+    constexpr Vertex(std::size_t tag, Args... args) noexcept : Point<Dim>(args...), id_{tag}
+    {
+    }
 };
 
-}  // namespace fall_n::geom
+} // namespace fall_n::geom

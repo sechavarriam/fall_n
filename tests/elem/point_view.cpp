@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that integration points, material points and sections expose a consistent point view.
 
 #include <cmath>
@@ -13,13 +16,15 @@
 
 namespace {
 
-bool approx(double a, double b, double tol = 1.0e-12) {
+bool approx(double a, double b, double tol = 1.0e-12)
+{
     return std::abs(a - b) < tol;
 }
 
 } // namespace
 
-TEST_CASE("integration point satisfies the point view") {
+TEST_CASE("integration point satisfies the point view")
+{
     static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<1>>);
     static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<2>>);
     static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<3>>);
@@ -33,10 +38,12 @@ TEST_CASE("integration point satisfies the point view") {
     CHECK(approx(gp.reference_weight(), 0.5));
 }
 
-TEST_CASE("material point forwards the coordinate view") {
+TEST_CASE("material point forwards the coordinate view")
+{
     using Policy = fall_n::mat::Solid3D;
 
-    fall_n::ConstitutiveHandle<Policy> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3}, fall_n::mat::ElasticUpdate{}};
+    fall_n::ConstitutiveHandle<Policy> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
+                                                fall_n::mat::ElasticUpdate{}};
     fall_n::elem::MaterialPoint<Policy> mp(material);
 
     fall_n::geom::IntegrationPoint<3> gp;
@@ -52,10 +59,12 @@ TEST_CASE("material point forwards the coordinate view") {
     CHECK(approx(mp.constitutive_cref().tangent()(0, 0), material.tangent()(0, 0)));
 }
 
-TEST_CASE("material section forwards the integration point view") {
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200e9, .G = 80e9, .A = 0.01,
-                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-    fall_n::ConstitutiveHandle<fall_n::mat::Timoshenko3D> material{mat_instance, fall_n::mat::ElasticUpdate{}};
+TEST_CASE("material section forwards the integration point view")
+{
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{
+        {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
+    fall_n::ConstitutiveHandle<fall_n::mat::Timoshenko3D> material{mat_instance,
+                                                                   fall_n::mat::ElasticUpdate{}};
     fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(material));
 
     fall_n::geom::IntegrationPoint<3> gp;
@@ -63,7 +72,8 @@ TEST_CASE("material section forwards the integration point view") {
     gp.set_reference_weight(1.5);
     ms.bind(gp);
 
-    static_assert(fall_n::geom::AffinePoint<fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D>>);
+    static_assert(
+        fall_n::geom::AffinePoint<fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D>>);
     CHECK(ms.integration_point() == &gp);
     CHECK(ms.data() == gp.data());
     CHECK(approx(ms.coord(0), 0.75));

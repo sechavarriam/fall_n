@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,17 +33,17 @@ struct CrackRecord {
     /// the crack at an XFEM surface point [L].
     Eigen::Vector3d displacement{Eigen::Vector3d::Zero()};
     /// Identifier of the XFEM crack plane [-]; 0 at a smeared-crack point.
-    int             plane{0};
+    int plane{0};
     /// Sequence number of the XFEM crack plane in its activation order [-]; 0 when unset.
-    int             sequence{0};
+    int sequence{0};
     /// Analysis step at which the XFEM crack plane became active [-].
-    int             activation_step{0};
+    int activation_step{0};
     /// Pseudo-time of the analysis at which the XFEM crack plane became active.
-    double          activation_time{0.0};
+    double activation_time{0.0};
     /// Integer value of the xfem::PlaneSource of the plane [-]; 0 when unset.
-    int             source{0};
+    int source{0};
     /// Number of cracks at the point [-]: 0 to 3 for a smeared crack, 1 for an XFEM point.
-    int             num_cracks{0};
+    int num_cracks{0};
     /// Unit normal of crack 1 in the global frame [-].
     Eigen::Vector3d normal_1{Eigen::Vector3d::Zero()};
     /// Unit normal of crack 2 in the global frame [-].
@@ -48,42 +51,42 @@ struct CrackRecord {
     /// Unit normal of crack 3 in the global frame [-].
     Eigen::Vector3d normal_3{Eigen::Vector3d::Zero()};
     /// Current opening of crack 1, crack strain [-] or normal jump [L], negative when closing.
-    double          opening_1{0};
+    double opening_1{0};
     /// Current opening of crack 2 (unit as opening_1).
-    double          opening_2{0};
+    double opening_2{0};
     /// Current opening of crack 3 (unit as opening_1).
-    double          opening_3{0};
+    double opening_3{0};
     /// Largest opening of crack 1: the maximum crack strain reached at a smeared-crack point,
     /// the magnitude |δ_n| of the current normal jump at an XFEM point.
-    double          opening_max_1{0};
+    double opening_max_1{0};
     /// Largest opening of crack 2 (as opening_max_1).
-    double          opening_max_2{0};
+    double opening_max_2{0};
     /// Largest opening of crack 3 (as opening_max_1).
-    double          opening_max_3{0};
+    double opening_max_3{0};
     /// Whether crack 1 is closed, that is, its normal opening is negative (XFEM: ≤ 0).
-    bool            closed_1{true};
+    bool closed_1{true};
     /// Whether crack 2 is closed (as closed_1).
-    bool            closed_2{true};
+    bool closed_2{true};
     /// Whether crack 3 is closed (as closed_1).
-    bool            closed_3{true};
+    bool closed_3{true};
     /// Scalar damage of the point [-], meaningful when has_damage.
-    double          damage{0};
+    double damage{0};
     /// Whether the law at the point defines a scalar damage.
-    bool            has_damage{false};
+    bool has_damage{false};
     /// Whether peak_normal and peak_shear carry a fracture history.
-    bool            has_history{false};
+    bool has_history{false};
     /// Normal member of the fracture history pair [F/L²].
     ///
     /// At a smeared-crack point it is the law's peak normal measure, whose meaning
     /// mat::PeakMeasure states (Ko–Bathe: the most compressive octahedral normal stress
     /// reached). At an XFEM point it is the current normal cohesive traction.
-    double          peak_normal{0.0};
+    double peak_normal{0.0};
     /// Shear member of the fracture history pair [F/L²].
     ///
     /// At a smeared-crack point it is the law's peak shear measure (Ko–Bathe: the largest
     /// octahedral shear stress reached). At an XFEM point it is the magnitude of the current
     /// tangential cohesive traction.
-    double          peak_shear{0.0};
+    double peak_shear{0.0};
 };
 
 /// Summary of the cracks of a local model at one step, aggregated over its points.
@@ -92,15 +95,15 @@ struct CrackRecord {
 /// threshold of the run; the XFEM collector counts every point with num_cracks > 0.
 struct CrackReport {
     /// Number of points counted as cracked [-].
-    int    num_cracked_points{0};
+    int num_cracked_points{0};
     /// Sum of num_cracks over the counted points [-].
-    int    num_cracks{0};
+    int num_cracks{0};
     /// Whether at least one counted point defines a scalar damage.
-    bool   has_damage{false};
+    bool has_damage{false};
     /// Largest scalar damage over the counted points [-]; NaN when none defines one.
     double max_damage_scalar{std::numeric_limits<double>::quiet_NaN()};
     /// Whether at least one counted point carries a fracture history.
-    bool   has_history{false};
+    bool has_history{false};
     /// Minimum of CrackRecord::peak_normal over the counted points [F/L²], the most compressive
     /// normal peak for a Ko–Bathe law.
     double min_peak_normal{0.0};
@@ -130,8 +133,8 @@ inline void accumulate(CrackReport& report, const CrackRecord& record)
     report.num_cracks += record.num_cracks;
 
     const std::array<double, 3> openings{record.opening_1, record.opening_2, record.opening_3};
-    const std::array<double, 3> reached{
-        record.opening_max_1, record.opening_max_2, record.opening_max_3};
+    const std::array<double, 3> reached{record.opening_max_1, record.opening_max_2,
+                                        record.opening_max_3};
     for (int i = 0; i < std::min(record.num_cracks, 3); ++i) {
         const double current = std::abs(openings[i]);
         report.max_current_opening = std::max(report.max_current_opening, current);
@@ -139,22 +142,20 @@ inline void accumulate(CrackReport& report, const CrackRecord& record)
     }
 
     if (record.has_damage) {
-        report.max_damage_scalar = report.has_damage
-                                       ? std::max(report.max_damage_scalar, record.damage)
-                                       : record.damage;
+        report.max_damage_scalar =
+            report.has_damage ? std::max(report.max_damage_scalar, record.damage) : record.damage;
         report.has_damage = true;
     }
     if (record.has_history) {
-        report.min_peak_normal =
-            report.has_history
-                ? std::min(report.min_peak_normal, record.peak_normal)
-                : record.peak_normal;
+        report.min_peak_normal = report.has_history
+                                     ? std::min(report.min_peak_normal, record.peak_normal)
+                                     : record.peak_normal;
         report.max_peak_shear = std::max(report.max_peak_shear, record.peak_shear);
         report.has_history = true;
     }
 }
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 namespace fall_n::fe2 {
 
@@ -166,4 +167,4 @@ struct CrackSnapshot {
     mat::CrackReport report{};
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

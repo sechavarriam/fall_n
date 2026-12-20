@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for building domain construction with rectangular cutouts (L shapes and setbacks).
 
 #include <cmath>
@@ -11,11 +14,12 @@
 // ─────────────────────────────────────────────────────────────────────
 //  Rectangular building (no cutout), the baseline
 // ─────────────────────────────────────────────────────────────────────
-TEST_CASE("rectangular baseline building") {
+TEST_CASE("rectangular baseline building")
+{
     auto [domain, grid] = fall_n::mesh::make_building({
-        .x_axes       = {0.0, 6.0, 12.0, 18.0},
-        .y_axes       = {0.0, 5.0, 10.0},
-        .num_stories  = 3,
+        .x_axes = {0.0, 6.0, 12.0, 18.0},
+        .y_axes = {0.0, 5.0, 10.0},
+        .num_stories = 3,
         .story_height = 3.2,
     });
 
@@ -43,7 +47,8 @@ TEST_CASE("rectangular baseline building") {
 // ─────────────────────────────────────────────────────────────────────
 //  L-shaped building, upper-right corner cut out
 // ─────────────────────────────────────────────────────────────────────
-TEST_CASE("L-shaped building with a corner cutout") {
+TEST_CASE("L-shaped building with a corner cutout")
+{
     // Grid: 4 x-axes × 3 y-axes = 3 bays_x × 2 bays_y per floor
     // Cutout: bay (2, 1) removed at all stories (above_story = 0)
     //
@@ -54,12 +59,14 @@ TEST_CASE("L-shaped building with a corner cutout") {
     //        x=0  1  2
     //
     auto [domain, grid] = fall_n::mesh::make_building({
-        .x_axes       = {0.0, 6.0, 12.0, 18.0},
-        .y_axes       = {0.0, 5.0, 10.0},
-        .num_stories  = 3,
+        .x_axes = {0.0, 6.0, 12.0, 18.0},
+        .y_axes = {0.0, 5.0, 10.0},
+        .num_stories = 3,
         .story_height = 3.2,
-        .cutout_x_start = 2, .cutout_x_end = 3,
-        .cutout_y_start = 1, .cutout_y_end = 2,
+        .cutout_x_start = 2,
+        .cutout_x_end = 3,
+        .cutout_y_start = 1,
+        .cutout_y_end = 2,
     });
 
     CHECK(grid.has_cutout());
@@ -101,8 +108,8 @@ TEST_CASE("L-shaped building with a corner cutout") {
 
     // Total elements in domain = columns + beams + slabs
     std::size_t expected = grid.num_columns() + grid.num_beams() + grid.num_slabs();
-    INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + "
-         << grid.num_slabs() << " slabs = " << expected);
+    INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + " << grid.num_slabs()
+                            << " slabs = " << expected);
     CHECK(domain.num_cells() == expected);
 
     // The removed node ID appears in no element
@@ -111,7 +118,8 @@ TEST_CASE("L-shaped building with a corner cutout") {
     for (std::size_t i = 0; i < domain.num_cells(); ++i) {
         const auto& elem = domain.cell(i);
         for (std::size_t j = 0; j < elem.num_nodes(); ++j)
-            if (elem.node_id(j) == removed_id) found_removed = true;
+            if (elem.node_id(j) == removed_id)
+                found_removed = true;
     }
     CHECK(!found_removed);
 }
@@ -119,7 +127,8 @@ TEST_CASE("L-shaped building with a corner cutout") {
 // ─────────────────────────────────────────────────────────────────────
 //  Setback building, cutout only above story 2
 // ─────────────────────────────────────────────────────────────────────
-TEST_CASE("setback building with a cutout above story 2") {
+TEST_CASE("setback building with a cutout above story 2")
+{
     // 3 x-axes × 2 y-axes → 2 bays_x × 1 bay_y, 4 stories
     // Below story 2: full rectangle (2 bays), above: 1 bay removed
     //
@@ -127,12 +136,14 @@ TEST_CASE("setback building with a cutout above story 2") {
     //   Stories 1-2:   ├──┼──┤  (2 bays)
     //
     auto [domain, grid] = fall_n::mesh::make_building({
-        .x_axes       = {0.0, 5.0, 10.0},
-        .y_axes       = {0.0, 6.0},
-        .num_stories  = 4,
+        .x_axes = {0.0, 5.0, 10.0},
+        .y_axes = {0.0, 6.0},
+        .num_stories = 4,
         .story_height = 3.0,
-        .cutout_x_start = 1, .cutout_x_end = 2,
-        .cutout_y_start = 0, .cutout_y_end = 1,
+        .cutout_x_start = 1,
+        .cutout_x_end = 2,
+        .cutout_y_start = 0,
+        .cutout_y_end = 1,
         .cutout_above_story = 2,
     });
 
@@ -151,15 +162,16 @@ TEST_CASE("setback building with a cutout above story 2") {
     CHECK(grid.num_slabs() == 6);
 
     std::size_t expected = grid.num_columns() + grid.num_beams() + grid.num_slabs();
-    INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + "
-         << grid.num_slabs() << " slabs");
+    INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + " << grid.num_slabs()
+                            << " slabs");
     CHECK(domain.num_cells() == expected);
 }
 
 // ─────────────────────────────────────────────────────────────────────
 //  Larger L shape, 2×1 bay cutout in a 5×4 grid
 // ─────────────────────────────────────────────────────────────────────
-TEST_CASE("large L-shaped building") {
+TEST_CASE("large L-shaped building")
+{
     // 5×4 grid → 4 bays_x × 3 bays_y = 12 bays per floor
     // Cutout: bays [2,4) × [2,3) = 2 bays removed per floor
     // Active bays per floor: 12 - 2 = 10
@@ -171,12 +183,14 @@ TEST_CASE("large L-shaped building") {
     //       x=0  1  2  3
     //
     auto [domain, grid] = fall_n::mesh::make_building({
-        .x_axes       = {0.0, 5.0, 10.0, 15.0, 20.0},
-        .y_axes       = {0.0, 5.0, 10.0, 15.0},
-        .num_stories  = 2,
+        .x_axes = {0.0, 5.0, 10.0, 15.0, 20.0},
+        .y_axes = {0.0, 5.0, 10.0, 15.0},
+        .num_stories = 2,
         .story_height = 3.5,
-        .cutout_x_start = 2, .cutout_x_end = 4,
-        .cutout_y_start = 2, .cutout_y_end = 3,
+        .cutout_x_start = 2,
+        .cutout_x_end = 4,
+        .cutout_y_start = 2,
+        .cutout_y_end = 3,
     });
 
     // Slabs: 2 stories × 10 active bays = 20
@@ -191,15 +205,16 @@ TEST_CASE("large L-shaped building") {
     CHECK(grid.is_node_active(2, 3, 1));
 
     std::size_t expected = grid.num_columns() + grid.num_beams() + grid.num_slabs();
-    INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + "
-         << grid.num_slabs() << " slabs = " << expected);
+    INFO(grid.num_columns() << " cols + " << grid.num_beams() << " beams + " << grid.num_slabs()
+                            << " slabs = " << expected);
     CHECK(domain.num_cells() == expected);
 }
 
 // ─────────────────────────────────────────────────────────────────────
 //  Beam count for an L shape
 // ─────────────────────────────────────────────────────────────────────
-TEST_CASE("beam count of an L-shaped building") {
+TEST_CASE("beam count of an L-shaped building")
+{
     // 3×3 grid → 2 bays_x × 2 bays_y = 4 bays, remove 1 → 3 active
     //
     //   y=1  ┌──┐XX│    (bay(1,1) cut)
@@ -208,12 +223,14 @@ TEST_CASE("beam count of an L-shaped building") {
     //       x=0  1
     //
     auto [domain, grid] = fall_n::mesh::make_building({
-        .x_axes       = {0.0, 5.0, 10.0},
-        .y_axes       = {0.0, 5.0, 10.0},
-        .num_stories  = 1,
+        .x_axes = {0.0, 5.0, 10.0},
+        .y_axes = {0.0, 5.0, 10.0},
+        .num_stories = 1,
         .story_height = 3.0,
-        .cutout_x_start = 1, .cutout_x_end = 2,
-        .cutout_y_start = 1, .cutout_y_end = 2,
+        .cutout_x_start = 1,
+        .cutout_x_end = 2,
+        .cutout_y_start = 1,
+        .cutout_y_end = 2,
     });
 
     // Node (2,2) is inactive (bx ∈ {1,2}, by ∈ {1,2}: (1,1) is cut, rest out of range)
@@ -247,23 +264,21 @@ TEST_CASE("beam count of an L-shaped building") {
     CHECK(domain.num_cells() == expected);
 }
 
-TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
+TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations")
+{
     auto [domain, grid] = fall_n::mesh::make_building({
-        .x_axes       = {0.0, 6.0},
-        .y_axes       = {0.0, 5.0},
-        .num_stories  = 1,
+        .x_axes = {0.0, 6.0},
+        .y_axes = {0.0, 5.0},
+        .num_stories = 1,
         .story_height = 3.2,
-        .slab_group   = "",
-        .frame        = fall_n::mesh::FrameCell::line4,
+        .slab_group = "",
+        .frame = fall_n::mesh::FrameCell::line4,
     });
 
-    const std::size_t frame_elements =
-        grid.num_columns() + grid.num_beams();
+    const std::size_t frame_elements = grid.num_columns() + grid.num_beams();
     CHECK(domain.num_cells() == frame_elements);
     // The domain owns two interior nodes per frame element.
-    CHECK(domain.num_nodes() ==
-              static_cast<std::size_t>(grid.num_nodes()) +
-              2U * frame_elements);
+    CHECK(domain.num_nodes() == static_cast<std::size_t>(grid.num_nodes()) + 2U * frame_elements);
 
     bool all_frame_elements_have_four_nodes = true;
     bool all_frame_elements_have_three_ips = true;
@@ -271,8 +286,7 @@ TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations") {
         all_frame_elements_have_four_nodes =
             all_frame_elements_have_four_nodes && elem.num_nodes() == 4;
         all_frame_elements_have_three_ips =
-            all_frame_elements_have_three_ips &&
-            elem.num_points() == 3;
+            all_frame_elements_have_three_ips && elem.num_points() == 3;
     }
     CHECK(all_frame_elements_have_four_nodes);
     // Each frame geometry uses three Lobatto stations.

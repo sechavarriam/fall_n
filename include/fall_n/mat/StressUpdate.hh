@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -28,15 +31,13 @@ namespace fall_n::mat {
 /// \tparam Integrator  stress update type
 /// \tparam MaterialType  instance type with strain_type, stress_type and tangent_type
 template <typename Integrator, typename MaterialType>
-concept StressUpdate = requires(
-    Integrator& integrator, const Integrator& cintegrator,
-    MaterialType& site, const MaterialType& csite,
-    const typename MaterialType::strain_type& k)
-{
-    { cintegrator.stress(csite, k) }
-        -> std::same_as<typename MaterialType::stress_type>;
-    { cintegrator.tangent(csite, k) }
-        -> std::same_as<typename MaterialType::tangent_type>;
+concept StressUpdate = requires(Integrator& integrator,
+                                const Integrator& cintegrator,
+                                MaterialType& site,
+                                const MaterialType& csite,
+                                const typename MaterialType::strain_type& k) {
+    { cintegrator.stress(csite, k) } -> std::same_as<typename MaterialType::stress_type>;
+    { cintegrator.tangent(csite, k) } -> std::same_as<typename MaterialType::tangent_type>;
     { integrator.commit(site, k) };
     { integrator.revert(site) };
 };
@@ -53,9 +54,7 @@ concept StressUpdate = requires(
 /// \tparam dim  spatial dimension of the carrier
 template <typename U, typename S, std::size_t dim>
 concept KinematicStress =
-    requires(const U& u, const S& s, const fall_n::kin::Measures<dim>& kin) {
-        u.stress(s, kin);
-    };
+    requires(const U& u, const S& s, const fall_n::kin::Measures<dim>& kin) { u.stress(s, kin); };
 
 /// Stress update that evaluates the tangent of an instance of type S at a kin::Measures<dim>
 /// itself, through tangent(instance, kin) on a const update and a const instance.
@@ -67,9 +66,7 @@ concept KinematicStress =
 /// \tparam dim  spatial dimension of the carrier
 template <typename U, typename S, std::size_t dim>
 concept KinematicTangent =
-    requires(const U& u, const S& s, const fall_n::kin::Measures<dim>& kin) {
-        u.tangent(s, kin);
-    };
+    requires(const U& u, const S& s, const fall_n::kin::Measures<dim>& kin) { u.tangent(s, kin); };
 
 /// Stress update that commits a converged kin::Measures<dim> of an instance of type S itself,
 /// through commit(instance, kin) on a const update and a mutable instance.
@@ -81,9 +78,7 @@ concept KinematicTangent =
 /// \tparam dim  spatial dimension of the carrier
 template <typename U, typename S, std::size_t dim>
 concept KinematicCommit =
-    requires(const U& u, S& s, const fall_n::kin::Measures<dim>& kin) {
-        u.commit(s, kin);
-    };
+    requires(const U& u, S& s, const fall_n::kin::Measures<dim>& kin) { u.commit(s, kin); };
 
 /// Instance of a driven law whose law returns the α that the instance stores to its committed
 /// value, site.law().revert(site.algorithmic_state()), on a mutable instance.
@@ -101,9 +96,7 @@ namespace detail {
 ///
 /// \tparam MaterialType  instance type with storage()
 template <typename MaterialType>
-inline void commit_storage(
-    MaterialType& site,
-    const typename MaterialType::strain_type& k)
+inline void commit_storage(MaterialType& site, const typename MaterialType::strain_type& k)
 {
     site.storage().push(k);
 
@@ -123,7 +116,7 @@ inline void revert_storage(MaterialType& site)
     }
 }
 
-}  // namespace detail
+} // namespace detail
 
 namespace detail {
 
@@ -148,8 +141,8 @@ using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
 /// \param x  strain or kinematic carrier
 /// \return  the stress σ
 template <typename MaterialType, typename Argument>
-[[nodiscard]] inline auto law_stress(const MaterialType& site, const Argument& x)
-    -> typename MaterialType::stress_type
+[[nodiscard]] inline auto law_stress(const MaterialType& site, const Argument& x) ->
+    typename MaterialType::stress_type
 {
     if constexpr (DrivenLaw<RelationType<MaterialType>>) {
         return site.law().stress(x, site.state());
@@ -166,8 +159,8 @@ template <typename MaterialType, typename Argument>
 /// \param x  strain or kinematic carrier
 /// \return  the tangent D
 template <typename MaterialType, typename Argument>
-[[nodiscard]] inline auto law_tangent(const MaterialType& site, const Argument& x)
-    -> typename MaterialType::tangent_type
+[[nodiscard]] inline auto law_tangent(const MaterialType& site, const Argument& x) ->
+    typename MaterialType::tangent_type
 {
     if constexpr (DrivenLaw<RelationType<MaterialType>>) {
         return site.law().tangent(x, site.state());
@@ -189,41 +182,36 @@ template <typename Relation, std::size_t dim>
 [[nodiscard]] consteval bool reads_measures()
 {
     using measures_type = fall_n::kin::Measures<dim>;
-    constexpr bool plain =
-        requires(const Relation& law, const measures_type& kin) { law.stress(kin); } ||
-        requires(const Relation& law, const measures_type& kin) { law.tangent(kin); };
+    constexpr bool plain = requires(const Relation& law, const measures_type& kin) {
+        law.stress(kin);
+    } || requires(const Relation& law, const measures_type& kin) { law.tangent(kin); };
 
     if constexpr (DrivenLaw<Relation>) {
         using state_type = typename Relation::state_type;
-        constexpr bool some =
-            plain ||
-            requires(Relation& law, const measures_type& kin) { law.commit(kin); } ||
-            requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
-                law.stress(kin, alpha);
-            } ||
-            requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
-                law.tangent(kin, alpha);
-            } ||
-            requires(const Relation& law, const measures_type& kin, state_type& alpha) {
-                law.commit(alpha, kin);
-            };
-        constexpr bool all =
-            requires(const Relation& law, const measures_type& kin, state_type& alpha,
-                     const state_type& committed) {
-                law.stress(kin, committed);
-                law.tangent(kin, committed);
-                law.commit(alpha, kin);
-            };
+        constexpr bool some = plain || requires(Relation& law, const measures_type& kin) {
+            law.commit(kin);
+        } || requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
+            law.stress(kin, alpha);
+        } || requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
+            law.tangent(kin, alpha);
+        } || requires(const Relation& law, const measures_type& kin, state_type& alpha) {
+            law.commit(alpha, kin);
+        };
+        constexpr bool all = requires(const Relation& law, const measures_type& kin,
+                                      state_type& alpha, const state_type& committed) {
+            law.stress(kin, committed);
+            law.tangent(kin, committed);
+            law.commit(alpha, kin);
+        };
         static_assert(all || !some,
                       "A driven law that reads kin::Measures needs stress(kin, alpha), "
                       "tangent(kin, alpha) and commit(alpha, kin).");
         return all;
     } else {
-        constexpr bool all =
-            requires(const Relation& law, const measures_type& kin) {
-                law.stress(kin);
-                law.tangent(kin);
-            };
+        constexpr bool all = requires(const Relation& law, const measures_type& kin) {
+            law.stress(kin);
+            law.tangent(kin);
+        };
         static_assert(all || !plain,
                       "A law that reads kin::Measures needs both stress(kin) and tangent(kin).");
         return all;
@@ -239,10 +227,9 @@ template <typename Relation, std::size_t dim>
 /// \param kin  kinematic carrier of the point
 /// \return  the stress σ
 template <typename MaterialType, std::size_t dim>
-[[nodiscard]] inline auto continuum_stress(
-    const MaterialType& site,
-    const ContinuumKinematicsT<MaterialType, dim>& kin)
-    -> typename MaterialType::stress_type
+[[nodiscard]] inline auto continuum_stress(const MaterialType& site,
+                                           const ContinuumKinematicsT<MaterialType, dim>& kin) ->
+    typename MaterialType::stress_type
 {
     if constexpr (reads_measures<RelationType<MaterialType>, dim>()) {
         return law_stress(site, kin);
@@ -259,10 +246,9 @@ template <typename MaterialType, std::size_t dim>
 /// \param kin  kinematic carrier of the point
 /// \return  the tangent D
 template <typename MaterialType, std::size_t dim>
-[[nodiscard]] inline auto continuum_tangent(
-    const MaterialType& site,
-    const ContinuumKinematicsT<MaterialType, dim>& kin)
-    -> typename MaterialType::tangent_type
+[[nodiscard]] inline auto continuum_tangent(const MaterialType& site,
+                                            const ContinuumKinematicsT<MaterialType, dim>& kin) ->
+    typename MaterialType::tangent_type
 {
     if constexpr (reads_measures<RelationType<MaterialType>, dim>()) {
         return law_tangent(site, kin);
@@ -280,9 +266,7 @@ template <typename MaterialType, std::size_t dim>
 /// \param site  instance whose α and stored strain advance
 /// \param k  converged strain
 template <typename MaterialType>
-inline void commit_law(
-    MaterialType& site,
-    const typename MaterialType::strain_type& k)
+inline void commit_law(MaterialType& site, const typename MaterialType::strain_type& k)
 {
     if constexpr (DrivenLaw<RelationType<MaterialType>>) {
         site.law().commit(site.algorithmic_state(), k);
@@ -305,9 +289,7 @@ inline void commit_law(
 /// \param site  instance whose α and stored strain advance
 /// \param kin  converged kinematic carrier
 template <typename MaterialType, std::size_t dim>
-inline void commit_continuum(
-    MaterialType& site,
-    const ContinuumKinematicsT<MaterialType, dim>& kin)
+inline void commit_continuum(MaterialType& site, const ContinuumKinematicsT<MaterialType, dim>& kin)
 {
     using law_type = RelationType<MaterialType>;
     const auto k = make_strain<typename MaterialType::strain_type>(kin);
@@ -327,7 +309,7 @@ inline void commit_continuum(
     }
 }
 
-}  // namespace detail
+} // namespace detail
 
 /// Stress update that evaluates the law directly and commits nothing.
 ///
@@ -343,10 +325,9 @@ struct ElasticUpdate {
     /// \param k  strain
     /// \return  the stress
     template <typename MaterialType>
-    [[nodiscard]] auto stress(
-        const MaterialType& site,
-        const typename MaterialType::strain_type& k) const
-        -> typename MaterialType::stress_type
+    [[nodiscard]] auto stress(const MaterialType& site,
+                              const typename MaterialType::strain_type& k) const ->
+        typename MaterialType::stress_type
     {
         return detail::law_stress(site, k);
     }
@@ -358,21 +339,17 @@ struct ElasticUpdate {
     /// \param k  strain
     /// \return  the tangent
     template <typename MaterialType>
-    [[nodiscard]] auto tangent(
-        const MaterialType& site,
-        const typename MaterialType::strain_type& k) const
-        -> typename MaterialType::tangent_type
+    [[nodiscard]] auto tangent(const MaterialType& site,
+                               const typename MaterialType::strain_type& k) const ->
+        typename MaterialType::tangent_type
     {
         return detail::law_tangent(site, k);
     }
 
     /// Stress at a continuum point, see detail::continuum_stress. For continuum spaces only.
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    [[nodiscard]] auto stress(
-        const MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    [[nodiscard]] auto stress(const MaterialType& site, const fall_n::kin::Measures<dim>& kin) const
         -> typename MaterialType::stress_type
     {
         return detail::continuum_stress(site, kin);
@@ -380,31 +357,24 @@ struct ElasticUpdate {
 
     /// Tangent at a continuum point, see detail::continuum_tangent. For continuum spaces only.
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    [[nodiscard]] auto tangent(
-        const MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
-        -> typename MaterialType::tangent_type
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    [[nodiscard]] auto tangent(const MaterialType& site,
+                               const fall_n::kin::Measures<dim>& kin) const ->
+        typename MaterialType::tangent_type
     {
         return detail::continuum_tangent(site, kin);
     }
 
     /// Commits nothing. The instance is left unchanged on purpose.
     template <typename MaterialType>
-    void commit(
-        MaterialType&,
-        const typename MaterialType::strain_type&) const
+    void commit(MaterialType&, const typename MaterialType::strain_type&) const
     {
     }
 
     /// Commits nothing for a continuum carrier either. For continuum spaces only.
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    void commit(
-        MaterialType&,
-        const fall_n::kin::Measures<dim>&) const
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    void commit(MaterialType&, const fall_n::kin::Measures<dim>&) const
     {
     }
 
@@ -429,10 +399,9 @@ struct InelasticUpdate {
     /// \param k  strain
     /// \return  the stress
     template <typename MaterialType>
-    [[nodiscard]] auto stress(
-        const MaterialType& site,
-        const typename MaterialType::strain_type& k) const
-        -> typename MaterialType::stress_type
+    [[nodiscard]] auto stress(const MaterialType& site,
+                              const typename MaterialType::strain_type& k) const ->
+        typename MaterialType::stress_type
     {
         return detail::law_stress(site, k);
     }
@@ -444,21 +413,17 @@ struct InelasticUpdate {
     /// \param k  strain
     /// \return  the tangent the law returns, its algorithmic tangent for an inelastic step
     template <typename MaterialType>
-    [[nodiscard]] auto tangent(
-        const MaterialType& site,
-        const typename MaterialType::strain_type& k) const
-        -> typename MaterialType::tangent_type
+    [[nodiscard]] auto tangent(const MaterialType& site,
+                               const typename MaterialType::strain_type& k) const ->
+        typename MaterialType::tangent_type
     {
         return detail::law_tangent(site, k);
     }
 
     /// Stress at a continuum point, see detail::continuum_stress. For continuum spaces only.
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    [[nodiscard]] auto stress(
-        const MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    [[nodiscard]] auto stress(const MaterialType& site, const fall_n::kin::Measures<dim>& kin) const
         -> typename MaterialType::stress_type
     {
         return detail::continuum_stress(site, kin);
@@ -466,21 +431,17 @@ struct InelasticUpdate {
 
     /// Tangent at a continuum point, see detail::continuum_tangent. For continuum spaces only.
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    [[nodiscard]] auto tangent(
-        const MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
-        -> typename MaterialType::tangent_type
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    [[nodiscard]] auto tangent(const MaterialType& site,
+                               const fall_n::kin::Measures<dim>& kin) const ->
+        typename MaterialType::tangent_type
     {
         return detail::continuum_tangent(site, kin);
     }
 
     /// Accepts the converged strain k, see detail::commit_law.
     template <typename MaterialType>
-    void commit(
-        MaterialType& site,
-        const typename MaterialType::strain_type& k) const
+    void commit(MaterialType& site, const typename MaterialType::strain_type& k) const
     {
         detail::commit_law(site, k);
     }
@@ -488,11 +449,8 @@ struct InelasticUpdate {
     /// Accepts the converged carrier kin, see detail::commit_continuum. For continuum spaces
     /// only.
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    void commit(
-        MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    void commit(MaterialType& site, const fall_n::kin::Measures<dim>& kin) const
     {
         detail::commit_continuum(site, kin);
     }
@@ -520,10 +478,7 @@ struct InelasticUpdate {
 /// \tparam ProblemPolicy  local problem (unknowns, residual, Jacobian and the map back to σ, D
 ///                        and α)
 /// \tparam SolverPolicy  nonlinear solver of the local problem, Newton<> by default
-template <
-    typename ProblemPolicy,
-    typename SolverPolicy = Newton<>
->
+template <typename ProblemPolicy, typename SolverPolicy = Newton<>>
 struct ProblemUpdate {
     /// The local problem.
     [[no_unique_address]] ProblemPolicy problem{};
@@ -537,10 +492,9 @@ struct ProblemUpdate {
     /// \param k  strain
     /// \return  the stress
     template <typename MaterialType>
-    [[nodiscard]] auto stress(
-        const MaterialType& site,
-        const typename MaterialType::strain_type& k) const
-        -> typename MaterialType::stress_type
+    [[nodiscard]] auto stress(const MaterialType& site,
+                              const typename MaterialType::strain_type& k) const ->
+        typename MaterialType::stress_type
     {
         return detail::law_stress(site, k);
     }
@@ -552,10 +506,9 @@ struct ProblemUpdate {
     /// \param k  strain
     /// \return  the tangent
     template <typename MaterialType>
-    [[nodiscard]] auto tangent(
-        const MaterialType& site,
-        const typename MaterialType::strain_type& k) const
-        -> typename MaterialType::tangent_type
+    [[nodiscard]] auto tangent(const MaterialType& site,
+                               const typename MaterialType::strain_type& k) const ->
+        typename MaterialType::tangent_type
     {
         return detail::law_tangent(site, k);
     }
@@ -569,23 +522,16 @@ struct ProblemUpdate {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///                                    solution, so the global solver can shorten the step
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    [[nodiscard]] auto stress(
-        const MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    [[nodiscard]] auto stress(const MaterialType& site, const fall_n::kin::Measures<dim>& kin) const
         -> typename MaterialType::stress_type
     {
         using law_type = typename MaterialType::law_type;
         if constexpr (ContinuumProblem<ProblemPolicy, law_type> &&
-                      ProblemSolver<
-                          SolverPolicy,
-                          ProblemPolicy,
-                          law_type,
-                          typename ProblemPolicy::template context_type<law_type>>) {
-            auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{
-                problem, solver
-            }.integrate(site.law(), kin, site.algorithmic_state());
+                      ProblemSolver<SolverPolicy, ProblemPolicy, law_type,
+                                    typename ProblemPolicy::template context_type<law_type>>) {
+            auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{problem, solver}.integrate(
+                site.law(), kin, site.algorithmic_state());
             return result.stress;
         } else {
             return detail::continuum_stress(site, kin);
@@ -601,23 +547,17 @@ struct ProblemUpdate {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///                                    solution
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    [[nodiscard]] auto tangent(
-        const MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
-        -> typename MaterialType::tangent_type
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    [[nodiscard]] auto tangent(const MaterialType& site,
+                               const fall_n::kin::Measures<dim>& kin) const ->
+        typename MaterialType::tangent_type
     {
         using law_type = typename MaterialType::law_type;
         if constexpr (ContinuumProblem<ProblemPolicy, law_type> &&
-                      ProblemSolver<
-                          SolverPolicy,
-                          ProblemPolicy,
-                          law_type,
-                          typename ProblemPolicy::template context_type<law_type>>) {
-            auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{
-                problem, solver
-            }.integrate(site.law(), kin, site.algorithmic_state());
+                      ProblemSolver<SolverPolicy, ProblemPolicy, law_type,
+                                    typename ProblemPolicy::template context_type<law_type>>) {
+            auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{problem, solver}.integrate(
+                site.law(), kin, site.algorithmic_state());
             return result.tangent;
         } else {
             return detail::continuum_tangent(site, kin);
@@ -626,9 +566,7 @@ struct ProblemUpdate {
 
     /// Accepts the converged strain k, see detail::commit_law. No local solve.
     template <typename MaterialType>
-    void commit(
-        MaterialType& site,
-        const typename MaterialType::strain_type& k) const
+    void commit(MaterialType& site, const typename MaterialType::strain_type& k) const
     {
         detail::commit_law(site, k);
     }
@@ -644,26 +582,18 @@ struct ProblemUpdate {
     /// \param site  instance whose α and stored strain advance
     /// \param kin  converged kinematic carrier
     template <typename MaterialType, std::size_t dim>
-        requires (MaterialType::space_type::is_continuum &&
-                  MaterialType::dim == dim)
-    void commit(
-        MaterialType& site,
-        const fall_n::kin::Measures<dim>& kin) const
+        requires(MaterialType::space_type::is_continuum && MaterialType::dim == dim)
+    void commit(MaterialType& site, const fall_n::kin::Measures<dim>& kin) const
     {
         using law_type = typename MaterialType::law_type;
         if constexpr (ContinuumProblem<ProblemPolicy, law_type> &&
-                      ProblemSolver<
-                          SolverPolicy,
-                          ProblemPolicy,
-                          law_type,
-                          typename ProblemPolicy::template context_type<law_type>>) {
-            auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{
-                problem, solver
-            }.integrate_committed(site.law(), kin, site.algorithmic_state());
+                      ProblemSolver<SolverPolicy, ProblemPolicy, law_type,
+                                    typename ProblemPolicy::template context_type<law_type>>) {
+            auto result =
+                ProblemIntegrator<ProblemPolicy, SolverPolicy>{problem, solver}.integrate_committed(
+                    site.law(), kin, site.algorithmic_state());
             site.algorithmic_state() = result.state;
-            detail::commit_storage(
-                site,
-                make_strain<typename MaterialType::strain_type>(kin));
+            detail::commit_storage(site, make_strain<typename MaterialType::strain_type>(kin));
         } else {
             detail::commit_continuum(site, kin);
         }
@@ -681,4 +611,4 @@ struct ProblemUpdate {
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

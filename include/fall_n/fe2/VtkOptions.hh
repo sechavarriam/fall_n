@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -36,12 +39,10 @@ struct VtkOptions {
     /// Beam local axes e_x, e_y, e_z of the continuum block in global components [-], one row
     /// each, written with the mesh of ContinuumLocal; the identity by default. The solve does
     /// not read them.
-    std::array<std::array<double, 3>, 3> axes{{{1.0, 0.0, 0.0},
-                                               {0.0, 1.0, 0.0},
-                                               {0.0, 0.0, 1.0}}};
+    std::array<std::array<double, 3>, 3> axes{{{1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0}}};
 
     /// Memberwise equality.
     [[nodiscard]] constexpr bool operator==(const VtkOptions&) const = default;
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Unit tests for the parameterised triangular cyclic displacement protocol.
 
 #include <fall_n/bc/Cyclic.hh>
@@ -9,18 +12,21 @@
 
 namespace {
 
-bool approx(double a, double b, double tol = 1e-10) {
+bool approx(double a, double b, double tol = 1e-10)
+{
     return std::abs(a - b) < tol;
 }
 
 template <typename Fn>
-void check_endpoints(Fn&& fn) {
+void check_endpoints(Fn&& fn)
+{
     CHECK(approx(fn(0.0), 0.0));
     CHECK(approx(fn(1.0), 0.0));
 }
 
 template <typename Fn>
-void check_peak_amplitudes(std::span<const double> amps, Fn&& fn) {
+void check_peak_amplitudes(std::span<const double> amps, Fn&& fn)
+{
     const int n_seg = fall_n::bc::cyclic_segment_count(amps.size());
     for (std::size_t k = 0; k < amps.size(); ++k) {
         const double A = amps[k];
@@ -34,7 +40,8 @@ void check_peak_amplitudes(std::span<const double> amps, Fn&& fn) {
 }
 
 template <typename Fn>
-void check_cycle_symmetry(std::span<const double> amps, Fn&& fn) {
+void check_cycle_symmetry(std::span<const double> amps, Fn&& fn)
+{
     const int n_seg = fall_n::bc::cyclic_segment_count(amps.size());
     for (std::size_t k = 0; k < amps.size(); ++k) {
         const double p_asc = (3.0 * static_cast<double>(k) + 0.5) / static_cast<double>(n_seg);
@@ -44,7 +51,8 @@ void check_cycle_symmetry(std::span<const double> amps, Fn&& fn) {
 }
 
 template <typename Fn>
-void check_monotonicity(std::span<const double> amps, Fn&& fn) {
+void check_monotonicity(std::span<const double> amps, Fn&& fn)
+{
     constexpr int N = 4000;
     const int n_seg = fall_n::bc::cyclic_segment_count(amps.size());
     // ascending, descending and returning branch of each cycle
@@ -52,10 +60,12 @@ void check_monotonicity(std::span<const double> amps, Fn&& fn) {
         for (int branch = 0; branch < 3; ++branch) {
             bool ok = true;
             for (int i = 0; i < N; ++i) {
-                const double p0 = (3.0 * static_cast<double>(k) + branch
-                                   + static_cast<double>(i) / N) / static_cast<double>(n_seg);
-                const double p1 = (3.0 * static_cast<double>(k) + branch
-                                   + static_cast<double>(i + 1) / N) / static_cast<double>(n_seg);
+                const double p0 =
+                    (3.0 * static_cast<double>(k) + branch + static_cast<double>(i) / N) /
+                    static_cast<double>(n_seg);
+                const double p1 =
+                    (3.0 * static_cast<double>(k) + branch + static_cast<double>(i + 1) / N) /
+                    static_cast<double>(n_seg);
                 ok = ok && (branch == 1 ? fn(p1) < fn(p0) + 1e-15 : fn(p1) > fn(p0) - 1e-15);
             }
             INFO("cycle " << k << ", branch " << branch);
@@ -67,19 +77,22 @@ void check_monotonicity(std::span<const double> amps, Fn&& fn) {
 constexpr auto legacy = std::span<const double>{fall_n::bc::cyclic_amplitudes_20mm};
 constexpr auto extended = std::span<const double>{fall_n::bc::cyclic_amplitudes_50mm};
 
-}  // namespace
+} // namespace
 
-TEST_CASE("protocol shape") {
+TEST_CASE("protocol shape")
+{
     auto legacy_fn = [](double p) { return fall_n::bc::cyclic_displacement(p, legacy); };
     auto extended_fn = [](double p) { return fall_n::bc::cyclic_displacement(p, extended); };
 
-    SUBCASE("20 amplitudes") {
+    SUBCASE("20 amplitudes")
+    {
         check_endpoints(legacy_fn);
         check_peak_amplitudes(legacy, legacy_fn);
         check_cycle_symmetry(legacy, legacy_fn);
         check_monotonicity(legacy, legacy_fn);
     }
-    SUBCASE("50 amplitudes") {
+    SUBCASE("50 amplitudes")
+    {
         check_endpoints(extended_fn);
         check_peak_amplitudes(extended, extended_fn);
         check_cycle_symmetry(extended, extended_fn);
@@ -87,7 +100,8 @@ TEST_CASE("protocol shape") {
     }
 }
 
-TEST_CASE("known values") {
+TEST_CASE("known values")
+{
     CHECK(approx(fall_n::bc::cyclic_displacement(1.0 / 24.0, legacy), 0.00125));
     CHECK(approx(fall_n::bc::cyclic_displacement(1.0 / 12.0, legacy), 0.0025));
     CHECK(approx(fall_n::bc::cyclic_displacement(11.0 / 12.0, legacy), -0.020));

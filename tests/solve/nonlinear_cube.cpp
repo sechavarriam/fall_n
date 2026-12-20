@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Validation of the nonlinear analysis pipeline on a small hex27 cube: kinematics, hyperelasticity, J2 plasticity and bisection.
 //
 // Catches errors in:
@@ -41,30 +44,29 @@
 // ── Project headers ──────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh>  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/HyperelasticRelation.hh> // SVKRelation, NeoHookeanRelation
 
 // =============================================================================
 //  Constants
 // =============================================================================
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
 // Material properties (steel-like)
-static constexpr double E_mod      = 200.0;   // Young's modulus
-static constexpr double nu         = 0.3;     // Poisson's ratio
-static constexpr double sigma_y    = 0.250;   // Initial yield stress (J2)
-static constexpr double H_hard     = 10.0;    // Isotropic hardening modulus
+static constexpr double E_mod = 200.0;   // Young's modulus
+static constexpr double nu = 0.3;        // Poisson's ratio
+static constexpr double sigma_y = 0.250; // Initial yield stress (J2)
+static constexpr double H_hard = 10.0;   // Isotropic hardening modulus
 
 #ifdef FALL_N_SOURCE_DIR
-static const std::string mesh_file =
-    std::string(FALL_N_SOURCE_DIR) + "/tests/validation_cube.msh";
+static const std::string mesh_file = std::string(FALL_N_SOURCE_DIR) + "/tests/validation_cube.msh";
 #else
 static const std::string mesh_file = "./tests/validation_cube.msh";
 #endif
 
 // Cube dimensions
-static constexpr double L_cube = 1.0;   // cube side length
-static constexpr double A_face = L_cube * L_cube;  // loaded face area
+static constexpr double L_cube = 1.0;             // cube side length
+static constexpr double A_face = L_cube * L_cube; // loaded face area
 
 // Load levels
 //   small_load: linearization comparisons. The strain ε < 0.5% keeps the
@@ -78,12 +80,14 @@ static constexpr double large_load = 50.0;
 // =============================================================================
 
 /// Prints the converged reason of every SNES solve (-snes_converged_reason).
-static void print_converged_reasons() {
+static void print_converged_reasons()
+{
     PetscOptionsSetValue(nullptr, "-snes_converged_reason", nullptr);
 }
 
 /// Extract the full solution vector from a model into a std::vector.
-static std::vector<double> extract_solution(auto& M) {
+static std::vector<double> extract_solution(auto& M)
+{
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(M.displacement(), &n);
@@ -94,7 +98,8 @@ static std::vector<double> extract_solution(auto& M) {
 }
 
 /// Maximum z-displacement (every 3rd DOF starting at index 2).
-static double max_z_displacement(auto& M) {
+static double max_z_displacement(auto& M)
+{
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(M.displacement(), &n);
@@ -109,14 +114,14 @@ static double max_z_displacement(auto& M) {
 /// L∞ relative error between two solution vectors:
 ///   err = max_i |a[i] - b[i]| / max_i |b[i]|
 /// If the reference b is zero everywhere, returns the absolute error.
-static double linf_relative_error(const std::vector<double>& a,
-                                  const std::vector<double>& b) {
+static double linf_relative_error(const std::vector<double>& a, const std::vector<double>& b)
+{
     REQUIRE(a.size() == b.size());
     double max_diff = 0.0;
-    double max_ref  = 0.0;
+    double max_ref = 0.0;
     for (std::size_t i = 0; i < a.size(); ++i) {
         max_diff = std::max(max_diff, std::abs(a[i] - b[i]));
-        max_ref  = std::max(max_ref,  std::abs(b[i]));
+        max_ref = std::max(max_ref, std::abs(b[i]));
     }
     return (max_ref > 1e-30) ? (max_diff / max_ref) : max_diff;
 }
@@ -126,15 +131,15 @@ static double linf_relative_error(const std::vector<double>& a,
 /// distributed by consistent surface integration (quad9). The guard avoids
 /// creating the boundary twice on the same Domain.
 template <typename ModelType>
-static void apply_z_traction(ModelType& M, double total_force) {
-    double tz = total_force / A_face;  // uniform traction
+static void apply_z_traction(ModelType& M, double total_force)
+{
+    double tz = total_force / A_face; // uniform traction
     auto& D = M.domain();
     if (!D.has_faces("Load_z1")) {
-        D.add_plane_faces("Load_z1", 2, L_cube);  // axis=2 (z), coord=L
+        D.add_plane_faces("Load_z1", 2, L_cube); // axis=2 (z), coord=L
     }
     M.apply_surface_traction("Load_z1", 0.0, 0.0, tz);
 }
-
 
 // =============================================================================
 //  SmallStrain + linear elastic reference
@@ -148,9 +153,10 @@ static void apply_z_traction(ModelType& M, double total_force) {
 // are checked. The solution vector is the reference for the next cases.
 // -----------------------------------------------------------------------------
 
-static std::vector<double> ref_solution;  // SmallStrain reference
+static std::vector<double> ref_solution; // SmallStrain reference
 
-TEST_CASE("small-strain linear elastic reference") {
+TEST_CASE("small-strain linear elastic reference")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
@@ -159,10 +165,11 @@ TEST_CASE("small-strain linear elastic reference") {
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
-    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});   // clamp z=0 face
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
+                                                                                             mat};
+    M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0}); // clamp z=0 face
     M.setup();
-    apply_z_traction(M, small_load);   // small load: well within linear regime
+    apply_z_traction(M, small_load); // small load: well within linear regime
 
     // SNES rather than LinearAnalysis validates the nonlinear pipeline on a
     // linear problem.
@@ -175,11 +182,11 @@ TEST_CASE("small-strain linear elastic reference") {
 
     // 8 hex27 elements and 125 nodes loaded from Gmsh
     CHECK(D.num_cells() == 8);
-    CHECK(D.num_nodes()   == 125);
+    CHECK(D.num_nodes() == 125);
 
     double max_uz = max_z_displacement(M);
-    INFO("max |uz| = " << max_uz << ", 1D bar estimate = "
-         << small_load * L_cube / (E_mod * A_face));
+    INFO("max |uz| = " << max_uz
+                       << ", 1D bar estimate = " << small_load * L_cube / (E_mod * A_face));
 
     // Positive (tension) and finite
     CHECK(max_uz > 0.0);
@@ -187,7 +194,6 @@ TEST_CASE("small-strain linear elastic reference") {
 
     ref_solution = extract_solution(M);
 }
-
 
 // =============================================================================
 //  Strain and stress at the Gauss points of the reference case
@@ -202,14 +208,16 @@ TEST_CASE("small-strain linear elastic reference") {
 // points are checked (the interior points dominate).
 // -----------------------------------------------------------------------------
 
-TEST_CASE("Gauss point strains and stresses of the reference case") {
+TEST_CASE("Gauss point strains and stresses of the reference case")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
     fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
     fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
+                                                                                             mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, small_load);
@@ -263,7 +271,6 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
     CHECK(s33_rel < 0.10);
 }
 
-
 // =============================================================================
 //  TL + SVK (small load) ≈ SmallStrain
 // =============================================================================
@@ -274,7 +281,8 @@ TEST_CASE("Gauss point strains and stresses of the reference case") {
 // small enough load.
 // -----------------------------------------------------------------------------
 
-TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
+TEST_CASE("total-Lagrangian SVK matches small strain for a small load")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
@@ -284,10 +292,11 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
-    apply_z_traction(M, small_load);  // same load as the reference
+    apply_z_traction(M, small_load); // same load as the reference
 
     fall_n::NonlinearAnalysis nl{M};
     bool converged = nl.solve();
@@ -300,7 +309,6 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
     CHECK(rel_err < 1e-2);
 }
 
-
 // =============================================================================
 //  TL + Neo-Hookean (small load) ≈ SmallStrain
 // =============================================================================
@@ -311,7 +319,8 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load") {
 // basic linearization of the Neo-Hookean stress S and tangent C.
 // -----------------------------------------------------------------------------
 
-TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") {
+TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
@@ -321,7 +330,8 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, small_load);
@@ -337,7 +347,6 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
     CHECK(rel_err < 1e-2);
 }
 
-
 // =============================================================================
 //  UL + SVK = TL + SVK
 // =============================================================================
@@ -349,7 +358,8 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load") 
 // precision.
 // -----------------------------------------------------------------------------
 
-TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
+TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK")
+{
     print_converged_reasons();
 
     // TL reference
@@ -362,7 +372,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
@@ -382,7 +393,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
@@ -397,7 +409,6 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
     double rel_err = linf_relative_error(ul_sol, tl_sol);
     CHECK(rel_err < 1e-8);
 }
-
 
 // =============================================================================
 //  UL + NH = TL + NH
@@ -407,7 +418,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK") {
 // pathway (e.g. a wrong C→C⁻¹ conversion) is caught here and not there.
 // -----------------------------------------------------------------------------
 
-TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") {
+TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean")
+{
     print_converged_reasons();
 
     // TL reference
@@ -420,7 +432,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
         fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
@@ -440,7 +453,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
         fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, small_load);
@@ -455,7 +469,6 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
     double rel_err = linf_relative_error(ul_sol, tl_sol);
     CHECK(rel_err < 1e-8);
 }
-
 
 // =============================================================================
 //  TL + SVK incremental, large load
@@ -466,9 +479,10 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean") 
 // with bisection) and the displacement must be positive and finite.
 // -----------------------------------------------------------------------------
 
-static double svk_large_uz = 0.0;   // used by the cross-check case
+static double svk_large_uz = 0.0; // used by the cross-check case
 
-TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
+TEST_CASE("total-Lagrangian SVK converges incrementally under a large load")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
@@ -478,13 +492,14 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
-    apply_z_traction(M, large_load);  // large load for finite deformation
+    apply_z_traction(M, large_load); // large load for finite deformation
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental({.count = 5});  // 5 steps, auto-bisection
+    bool ok = nl.solve_incremental({.count = 5}); // 5 steps, auto-bisection
 
     REQUIRE(ok);
 
@@ -492,7 +507,6 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
     CHECK(svk_large_uz > 0.0);
     CHECK(std::isfinite(svk_large_uz));
 }
-
 
 // =============================================================================
 //  TL + Neo-Hookean incremental, large load
@@ -505,9 +519,10 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load") {
 // the ln(J) term and is softer than SVK in tension at large strain.
 // -----------------------------------------------------------------------------
 
-static double nh_large_uz = 0.0;   // used by the cross-check case
+static double nh_large_uz = 0.0; // used by the cross-check case
 
-TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large load") {
+TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large load")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
@@ -517,13 +532,15 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, large_load);
 
     fall_n::NonlinearAnalysis nl{M};
-    bool ok = nl.solve_incremental({.count = 10, .max_bisections = 4});  // 10 steps, 4 bisection levels
+    bool ok =
+        nl.solve_incremental({.count = 10, .max_bisections = 4}); // 10 steps, 4 bisection levels
 
     REQUIRE(ok);
 
@@ -531,7 +548,6 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     CHECK(nh_large_uz > 0.0);
     CHECK(std::isfinite(nh_large_uz));
 }
-
 
 // =============================================================================
 //  J2 plasticity, incremental, beyond yield
@@ -548,7 +564,8 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
 
 static double j2_uz = 0.0;
 
-TEST_CASE("J2 plasticity deforms more than the elastic solution") {
+TEST_CASE("J2 plasticity deforms more than the elastic solution")
+{
     print_converged_reasons();
 
     double load = 5.0;
@@ -558,11 +575,11 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-        fall_n::mat::J2Material3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y,
-                                                  .H = H_hard}};
+        fall_n::mat::J2Material3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
+            D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, load);
@@ -585,7 +602,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
         fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
         fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
+            D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, load);
@@ -602,7 +620,6 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
     CHECK(j2_uz > elastic_uz);
 }
 
-
 // =============================================================================
 //  Bisection recovers a diverging step
 // =============================================================================
@@ -612,7 +629,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution") {
 // up to 5 bisection levels.
 // -----------------------------------------------------------------------------
 
-TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
+TEST_CASE("bisection recovers a large total-Lagrangian SVK step")
+{
     print_converged_reasons();
 
     fall_n::Domain<dim> D;
@@ -622,14 +640,15 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
-    apply_z_traction(M, 100.0);  // very large load
+    apply_z_traction(M, 100.0); // very large load
 
     fall_n::NonlinearAnalysis nl{M};
     // Only 2 steps → Δλ = 0.5 each → likely needs bisection
-    bool ok = nl.solve_incremental({.count = 2, .max_bisections = 5});  // 5 bisection levels
+    bool ok = nl.solve_incremental({.count = 2, .max_bisections = 5}); // 5 bisection levels
 
     REQUIRE(ok);
 
@@ -637,7 +656,6 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
     CHECK(max_uz > 0.0);
     CHECK(std::isfinite(max_uz));
 }
-
 
 // =============================================================================
 //  Physical consistency across material models
@@ -650,11 +668,11 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step") {
 // SVK and NH cases.
 // -----------------------------------------------------------------------------
 
-TEST_CASE("SVK and Neo-Hookean differ at large strain") {
-    double rel_diff = std::abs(svk_large_uz - nh_large_uz)
-                    / std::max(svk_large_uz, nh_large_uz);
+TEST_CASE("SVK and Neo-Hookean differ at large strain")
+{
+    double rel_diff = std::abs(svk_large_uz - nh_large_uz) / std::max(svk_large_uz, nh_large_uz);
     INFO("SVK |uz| = " << svk_large_uz << ", NH |uz| = " << nh_large_uz
-         << ", |SVK - NH| / max = " << rel_diff);
+                       << ", |SVK - NH| / max = " << rel_diff);
     CHECK(rel_diff > 1e-4);
 
     // Both positive and finite

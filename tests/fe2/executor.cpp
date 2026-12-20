@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Unit tests for the micro-problem executors and the coupling communicator defaults.
 
 #include <atomic>
@@ -19,9 +22,8 @@ std::vector<int> visit_counts(const ExecutorType& executor, std::size_t n)
         count.store(0);
     }
 
-    executor.for_each(n, [&](std::size_t i) {
-        counts.at(i).fetch_add(1, std::memory_order_relaxed);
-    });
+    executor.for_each(n,
+                      [&](std::size_t i) { counts.at(i).fetch_add(1, std::memory_order_relaxed); });
 
     std::vector<int> out(n, 0);
     for (std::size_t i = 0; i < n; ++i) {
@@ -32,7 +34,8 @@ std::vector<int> visit_counts(const ExecutorType& executor, std::size_t n)
 
 } // namespace
 
-TEST_CASE("serial executor visits each index once") {
+TEST_CASE("serial executor visits each index once")
+{
     const auto counts = visit_counts(fe2::SerialExecutor{}, 32);
     bool all_once = true;
     for (const int count : counts) {
@@ -42,7 +45,8 @@ TEST_CASE("serial executor visits each index once") {
     CHECK(all_once);
 }
 
-TEST_CASE("OpenMP executor matches the serial schedule") {
+TEST_CASE("OpenMP executor matches the serial schedule")
+{
     const auto serial_counts = visit_counts(fe2::SerialExecutor{}, 128);
     const auto omp_counts = visit_counts(fe2::OpenMPExecutor{4}, 128);
 
@@ -51,7 +55,8 @@ TEST_CASE("OpenMP executor matches the serial schedule") {
     CHECK(fe2::OpenMPExecutor{4}.num_threads() == 4);
 }
 
-TEST_CASE("coupling communicators have explicit defaults") {
+TEST_CASE("coupling communicators have explicit defaults")
+{
     fall_n::fe2::Communicators comms;
     CHECK(comms.macro_comm == MPI_COMM_WORLD);
     CHECK(comms.micro_comm == MPI_COMM_WORLD);

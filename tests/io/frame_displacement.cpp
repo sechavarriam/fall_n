@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Displacement that StructuralVTMExporter writes on the surface and the section rings of a
 // TimoshenkoBeamN. A rigid motion u(x) = t + w × (x − x₀) of an inclined four-node beam with three
 // Gauss–Lobatto sections must reach every point, and a zero state must give zero.
@@ -30,28 +33,28 @@ using BeamN4 = fall_n::elem::TimoshenkoBeam<4>;
 struct InclinedFixture {
     fall_n::Node<3> n0, n1, n2, n3;
     fall_n::mesh::Lagrange<3, 4> element;
-    fall_n::gauss::Lobatto<3> integrator;  // xi = -1, 0, +1, as in the building
+    fall_n::gauss::Lobatto<3> integrator; // xi = -1, 0, +1, as in the building
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::TimoshenkoMaterial3D relation{{.E = 200.0,
-                                      .G = 80.0,
-                                      .A = 0.4 * 0.8,
-                                      .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
-                                      .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
-                                      .J = 0.05,
-                                      .ky = 5.0 / 6.0,
-                                      .kz = 5.0 / 6.0}};
+                                                .G = 80.0,
+                                                .A = 0.4 * 0.8,
+                                                .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
+                                                .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
+                                                .J = 0.05,
+                                                .ky = 5.0 / 6.0,
+                                                .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     static constexpr double x0 = 1.0, y0 = 2.0, z0 = 0.5;
-    static constexpr double dx = 1.2, dy = 0.9, dz = 2.4;  // inclined axis
+    static constexpr double dx = 1.2, dy = 0.9, dz = 2.4; // inclined axis
 
     InclinedFixture()
-        : n0{0, x0, y0, z0}
-        , n1{1, x0 + dx / 3.0, y0 + dy / 3.0, z0 + dz / 3.0}
-        , n2{2, x0 + 2.0 * dx / 3.0, y0 + 2.0 * dy / 3.0, z0 + 2.0 * dz / 3.0}
-        , n3{3, x0 + dx, y0 + dy, z0 + dz}
-        , element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
-        , geom{element, integrator}
+        : n0{0, x0, y0, z0},
+          n1{1, x0 + dx / 3.0, y0 + dy / 3.0, z0 + dz / 3.0},
+          n2{2, x0 + 2.0 * dx / 3.0, y0 + 2.0 * dy / 3.0, z0 + 2.0 * dz / 3.0},
+          n3{3, x0 + dx, y0 + dy, z0 + dz},
+          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
@@ -71,8 +74,9 @@ Eigen::Vector<double, 24> rigid_local_state(const BeamN4& beam,
                                             const std::array<Eigen::Vector3d, 4>& nodes,
                                             const Eigen::Vector3d& t,
                                             const Eigen::Vector3d& w,
-                                            const Eigen::Vector3d& x_ref) {
-    const Eigen::Matrix3d& R = beam.rotation();  // global -> local
+                                            const Eigen::Vector3d& x_ref)
+{
+    const Eigen::Matrix3d& R = beam.rotation(); // global -> local
     Eigen::Vector<double, 24> u = Eigen::Vector<double, 24>::Zero();
     for (std::size_t i = 0; i < 4; ++i) {
         const Eigen::Vector3d u_g = t + w.cross(nodes[i] - x_ref);
@@ -83,7 +87,8 @@ Eigen::Vector<double, 24> rigid_local_state(const BeamN4& beam,
 }
 
 vtkMultiBlockDataSet* read_multiblock(vtkXMLMultiBlockDataReader* reader,
-                                      const std::filesystem::path& path) {
+                                      const std::filesystem::path& path)
+{
     reader->SetFileName(path.string().c_str());
     reader->Update();
     return vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
@@ -93,9 +98,11 @@ vtkMultiBlockDataSet* read_multiblock(vtkXMLMultiBlockDataReader* reader,
 double max_error(vtkPolyData* poly,
                  const Eigen::Vector3d& t,
                  const Eigen::Vector3d& w,
-                 const Eigen::Vector3d& x_ref) {
+                 const Eigen::Vector3d& x_ref)
+{
     auto* disp = poly->GetPointData()->GetArray("displacement");
-    if (disp == nullptr || disp->GetNumberOfComponents() != 3) return 1.0e30;
+    if (disp == nullptr || disp->GetNumberOfComponents() != 3)
+        return 1.0e30;
     double worst = 0.0;
     for (vtkIdType i = 0; i < poly->GetNumberOfPoints(); ++i) {
         double x[3];
@@ -112,11 +119,10 @@ double max_error(vtkPolyData* poly,
 
 void export_state(const SingleBeamModel& model,
                   const Eigen::Vector<double, 24>& u_loc,
-                  const std::filesystem::path& path) {
-    fall_n::io::vtk::FrameExporter exporter(
-        model,
-        fall_n::io::vtk::RectangleOutline<2>{0.4, 0.8},
-        fall_n::io::vtk::ThicknessSamples<5>{});
+                  const std::filesystem::path& path)
+{
+    fall_n::io::vtk::FrameExporter exporter(model, fall_n::io::vtk::RectangleOutline<2>{0.4, 0.8},
+                                            fall_n::io::vtk::ThicknessSamples<5>{});
     // The dispatcher instantiates the accessor for every supported element
     // type; only BeamN4 is present in the model.
     exporter.write(path.string(), [&](const auto& element) {
@@ -136,7 +142,7 @@ void export_state(const SingleBeamModel& model,
     });
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("beam surface and sections carry the displacement of the beam")
 {

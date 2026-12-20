@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Portable pseudo-random numbers for tests. The distributions of <random> differ between
 // standard libraries, so a test that draws random inputs would see different values with
 // libstdc++ and libc++. SplitMix64 gives the same sequence everywhere.
@@ -12,7 +15,8 @@ class Rng {
 public:
     explicit Rng(std::uint64_t seed) : state_(seed) {}
 
-    std::uint64_t next() {
+    std::uint64_t next()
+    {
         std::uint64_t z = (state_ += 0x9E3779B97F4A7C15ull);
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
         z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
@@ -29,4 +33,4 @@ private:
     std::uint64_t state_;
 };
 
-}  // namespace fall_n::test
+} // namespace fall_n::test

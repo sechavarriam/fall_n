@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // A program outside the fall_n tree. It finds the installed package, includes the public
 // headers by their installed paths, checks that the installed version header matches the
 // version find_package found, and evaluates one isotropic linear elastic material point
@@ -14,12 +17,12 @@
 
 int main()
 {
-    const double E = 200000.0;  // [F/L²]
-    const double nu = 0.3;      // [-]
-    const double eps = 1.0e-3;  // [-]
+    const double E = 200000.0; // [F/L²]
+    const double nu = 0.3;     // [-]
+    const double eps = 1.0e-3; // [-]
 
-    fall_n::Material<fall_n::mat::Solid3D> material{
-        fall_n::mat::ElasticMaterial3D{E, nu}, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> material{fall_n::mat::ElasticMaterial3D{E, nu},
+                                                    fall_n::mat::ElasticUpdate{}};
     const auto sigma = material.stress(fall_n::mat::Strain<6>{eps, 0.0, 0.0, 0.0, 0.0, 0.0});
 
     const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -16,10 +19,7 @@ namespace fall_n::petsc {
 /// \param component     Component of the point, from 0 to its number of DOFs − 1.
 /// \return Offset of the point plus the component, or −1 when the component is out of range or
 ///         the point has no local storage.
-inline PetscInt local_dof(
-    PetscSection local_section,
-    PetscInt sieve_point,
-    int component) noexcept
+inline PetscInt local_dof(PetscSection local_section, PetscInt sieve_point, int component) noexcept
 {
     PetscInt num_dofs = 0;
     PetscSectionGetDof(local_section, sieve_point, &num_dofs);
@@ -48,22 +48,19 @@ inline PetscInt local_dof(
 /// \param component       Component of the point.
 /// \return The global index; −1 when local_dof gives −1, and a negative value when the component
 ///         is constrained.
-inline PetscInt global_dof(
-    PetscSection local_section,
-    ISLocalToGlobalMapping local_to_global,
-    PetscInt sieve_point,
-    int component) noexcept
+inline PetscInt global_dof(PetscSection local_section,
+                           ISLocalToGlobalMapping local_to_global,
+                           PetscInt sieve_point,
+                           int component) noexcept
 {
-    const PetscInt local_index = local_dof(
-        local_section, sieve_point, component);
+    const PetscInt local_index = local_dof(local_section, sieve_point, component);
     if (local_index < 0) {
         return -1;
     }
 
     PetscInt global_index = -1;
-    ISLocalToGlobalMappingApply(
-        local_to_global, 1, &local_index, &global_index);
+    ISLocalToGlobalMappingApply(local_to_global, 1, &local_index, &global_index);
     return global_index;
 }
 
-}  // namespace fall_n::petsc
+} // namespace fall_n::petsc

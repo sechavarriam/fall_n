@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that the Updated Lagrangian pathway reproduces the Total Lagrangian one for hyperelastic materials.
 //
 //    TL:  f_int = B_NLᵀ · S̃ ,   K = B_NLᵀ · ℂ̃ · B_NL  + K_σ(S, ∂N/∂X)
@@ -36,65 +39,71 @@ using namespace fall_n::mat;
 
 namespace {
 
-constexpr bool approx(double a, double b, double tol = 1e-10) {
+constexpr bool approx(double a, double b, double tol = 1e-10)
+{
     return std::abs(a - b) <= tol;
 }
 
 /// Residual history as text, for failure messages.
-std::string residual_history(const std::vector<double>& res) {
+std::string residual_history(const std::vector<double>& res)
+{
     std::ostringstream os;
-    for (double r : res) os << " " << r;
+    for (double r : res)
+        os << " " << r;
     return os.str();
 }
 
 // ── Material parameters ─────────────────────────────────────────────────────
 
-constexpr double E_ref  = 200.0;
+constexpr double E_ref = 200.0;
 constexpr double nu_ref = 0.3;
 constexpr double lam_ref = E_ref * nu_ref / ((1.0 + nu_ref) * (1.0 - 2.0 * nu_ref));
-constexpr double mu_ref  = E_ref / (2.0 * (1.0 + nu_ref));
-
+constexpr double mu_ref = E_ref / (2.0 * (1.0 + nu_ref));
 
 // =============================================================================
 //  Gradient helpers (canonical elements)
 // =============================================================================
 
-Eigen::MatrixXd grad_bar_1d(double L = 2.0) {
+Eigen::MatrixXd grad_bar_1d(double L = 2.0)
+{
     Eigen::MatrixXd g(2, 1);
     g(0, 0) = -1.0 / L;
-    g(1, 0) =  1.0 / L;
+    g(1, 0) = 1.0 / L;
     return g;
 }
 
-Eigen::MatrixXd grad_cst_2d() {
+Eigen::MatrixXd grad_cst_2d()
+{
     Eigen::MatrixXd g(3, 2);
+    // clang-format off: one matrix row per line
     g << -1.0, -1.0,
           1.0,  0.0,
           0.0,  1.0;
+    // clang-format on
     return g;
 }
 
-Eigen::MatrixXd grad_tet_3d() {
+Eigen::MatrixXd grad_tet_3d()
+{
     Eigen::MatrixXd g(4, 3);
+    // clang-format off: one matrix row per line
     g << -1.0, -1.0, -1.0,
           1.0,  0.0,  0.0,
           0.0,  1.0,  0.0,
           0.0,  0.0,  1.0;
+    // clang-format on
     return g;
 }
-
 
 // =============================================================================
 //  TL single-GP assembly, the reference for comparison
 // =============================================================================
 
 template <std::size_t dim, typename Model>
-std::pair<Eigen::VectorXd, Eigen::MatrixXd>
-assemble_reference(
-    const Eigen::MatrixXd& grad,
-    std::size_t ndof,
-    const Eigen::VectorXd& u_e,
-    const Model& model)
+std::pair<Eigen::VectorXd, Eigen::MatrixXd> assemble_reference(const Eigen::MatrixXd& grad,
+                                                               std::size_t ndof,
+                                                               const Eigen::VectorXd& u_e,
+                                                               const Model& model)
 {
     auto kin = fall_n::kin::TotalLagrangian::evaluate<dim>(grad, ndof, u_e);
     auto E_tensor = fall_n::math::green_lagrange(kin.F);
@@ -111,31 +120,29 @@ assemble_reference(
 
     auto S_matrix = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
     Eigen::MatrixXd K_sigma =
-        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(
-            grad, ndof, S_matrix);
+        fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(grad, ndof, S_matrix);
 
     return {f, K_mat + K_sigma};
 }
-
 
 // =============================================================================
 //  Newton solver
 // =============================================================================
 
 struct NewtonResult {
-    Eigen::VectorXd     u;
+    Eigen::VectorXd u;
     std::vector<double> residuals;
-    int                 iterations;
-    bool                converged;
+    int iterations;
+    bool converged;
 };
 
 template <typename AssembleFn>
-NewtonResult solve_newton(
-    AssembleFn&& assemble,
-    const Eigen::VectorXd& f_ext,
-    const std::vector<Eigen::Index>& free_dofs,
-    Eigen::VectorXd u0,
-    int max_iter = 30, double tol = 1e-12)
+NewtonResult solve_newton(AssembleFn&& assemble,
+                          const Eigen::VectorXd& f_ext,
+                          const std::vector<Eigen::Index>& free_dofs,
+                          Eigen::VectorXd u0,
+                          int max_iter = 30,
+                          double tol = 1e-12)
 {
     const auto nf = static_cast<Eigen::Index>(free_dofs.size());
     NewtonResult result;
@@ -159,7 +166,7 @@ NewtonResult solve_newton(
         result.residuals.push_back(res_norm);
 
         if (res_norm < tol) {
-            result.converged  = true;
+            result.converged = true;
             result.iterations = iter;
             return result;
         }
@@ -172,31 +179,36 @@ NewtonResult solve_newton(
     return result;
 }
 
-double convergence_order(const std::vector<double>& res,
-                                  double cutoff = 1e-14) {
-    if (res.size() < 3) return 0.0;
+double convergence_order(const std::vector<double>& res, double cutoff = 1e-14)
+{
+    if (res.size() < 3)
+        return 0.0;
     double sum = 0.0;
     int cnt = 0;
     for (std::size_t k = 1; k + 1 < res.size(); ++k) {
-        if (res[k] < cutoff || res[k - 1] < cutoff) continue;
+        if (res[k] < cutoff || res[k - 1] < cutoff)
+            continue;
         double num = std::log(res[k + 1] / res[k]);
         double den = std::log(res[k] / res[k - 1]);
-        if (std::abs(den) < 1e-30) continue;
+        if (std::abs(den) < 1e-30)
+            continue;
         double q = num / den;
-        if (q > 0.5 && q < 5.0) { sum += q; ++cnt; }
+        if (q > 0.5 && q < 5.0) {
+            sum += q;
+            ++cnt;
+        }
     }
     return cnt > 0 ? sum / cnt : 0.0;
 }
 
-
 } // anonymous namespace
-
 
 // =============================================================================
 //  1–3.  Push-forward: stress and tangent for dim = 1, 2, 3
 // =============================================================================
 
-TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
+TEST_CASE("push-forward of stress in 1D, 2D and 3D")
+{
     // 1D: F = [1.15], S₁₁ = (λ+2μ)·E₁₁
     {
         fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
@@ -208,7 +220,7 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
         auto sigma = fall_n::math::cauchy_stress(S, F);
 
         // σ = (1/J) F·S·Fᵀ  →  for 1D: σ₁₁ = F²·S₁₁/J = F·S₁₁
-        double sigma_exp = F(0, 0) * S[0];    // J = F for 1D, so (F²·S)/F = F·S
+        double sigma_exp = F(0, 0) * S[0]; // J = F for 1D, so (F²·S)/F = F·S
         CHECK(approx(sigma[0], sigma_exp, 1e-12));
     }
 
@@ -237,15 +249,17 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
     {
         NeoHookean<3> nh{lam_ref, mu_ref};
         Eigen::Matrix3d Fm;
+        // clang-format off: one matrix row per line
         Fm << 1.08, 0.02, -0.01,
               0.03, 0.97,  0.015,
              -0.02, 0.01,  1.05;
+        // clang-format on
         auto F = fall_n::math::Tensor2<3>{Fm};
         auto E = fall_n::math::green_lagrange(F);
         auto S = nh.second_piola_kirchhoff(E);
 
         auto sigma = fall_n::math::cauchy_stress(S, F);
-        auto S_rt  = fall_n::math::second_piola(sigma, F);
+        auto S_rt = fall_n::math::second_piola(sigma, F);
 
         double err = 0.0;
         for (std::size_t k = 0; k < 6; ++k)
@@ -254,12 +268,12 @@ TEST_CASE("push-forward of stress in 1D, 2D and 3D") {
     }
 }
 
-
 // =============================================================================
 //  4.  Spatial gradients: grad_x · F = grad_X
 // =============================================================================
 
-TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
+TEST_CASE("spatial gradients satisfy grad_x · F = grad_X")
+{
     // 2D CST with a known F
     {
         auto grad_X = grad_cst_2d();
@@ -267,8 +281,8 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         Fm << 1.12, 0.04, -0.03, 0.96;
         auto F = fall_n::math::Tensor2<2>{Fm};
 
-        auto grad_x_dyn = fall_n::kin::UpdatedLagrangian::spatial_gradients<2>(
-            grad_X.cast<double>(), F);
+        auto grad_x_dyn =
+            fall_n::kin::UpdatedLagrangian::spatial_gradients<2>(grad_X.cast<double>(), F);
 
         // Verify: grad_x · F ≈ grad_X
         Eigen::MatrixXd recovered = grad_x_dyn * F.matrix();
@@ -280,13 +294,15 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
     {
         auto grad_X = grad_tet_3d();
         Eigen::Matrix3d Fm;
+        // clang-format off: one matrix row per line
         Fm << 1.05, 0.02, -0.01,
               0.03, 0.98,  0.01,
              -0.02, 0.01,  1.03;
+        // clang-format on
         auto F = fall_n::math::Tensor2<3>{Fm};
 
-        auto grad_x = fall_n::kin::UpdatedLagrangian::spatial_gradients<3>(
-            grad_X.cast<double>(), F);
+        auto grad_x =
+            fall_n::kin::UpdatedLagrangian::spatial_gradients<3>(grad_X.cast<double>(), F);
 
         Eigen::MatrixXd recovered = grad_x * F.matrix();
         double err = (recovered - grad_X).cwiseAbs().maxCoeff();
@@ -299,8 +315,8 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
         auto F = fall_n::math::Tensor2<1>::identity();
         F(0, 0) = 1.2;
 
-        auto grad_x = fall_n::kin::UpdatedLagrangian::spatial_gradients<1>(
-            grad_X.cast<double>(), F);
+        auto grad_x =
+            fall_n::kin::UpdatedLagrangian::spatial_gradients<1>(grad_X.cast<double>(), F);
 
         // grad_x(I,0) = grad_X(I,0) / F₁₁
         CHECK(approx(grad_x(0, 0), grad_X(0, 0) / 1.2, 1e-14));
@@ -308,23 +324,21 @@ TEST_CASE("spatial gradients satisfy grad_x · F = grad_X") {
     }
 }
 
-
 // =============================================================================
 //  5–9.  Grand equivalence: UL ≡ TL for f_int and K
 // =============================================================================
 
 template <std::size_t dim, typename Model>
-void check_equivalence(
-    const char* name,
-    const Eigen::MatrixXd& grad,
-    std::size_t ndof,
-    const Eigen::VectorXd& u_e,
-    const Model& model,
-    double tol = 1e-10)
+void check_equivalence(const char* name,
+                       const Eigen::MatrixXd& grad,
+                       std::size_t ndof,
+                       const Eigen::VectorXd& u_e,
+                       const Model& model,
+                       double tol = 1e-10)
 {
     auto [f_TL, K_TL] = assemble_reference<dim>(grad, ndof, u_e, model);
-    auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<dim>(
-        grad, ndof, u_e, model);
+    auto [f_UL, K_UL] =
+        fall_n::kin::UpdatedLagrangian::assemble_spatial<dim>(grad, ndof, u_e, model);
 
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
     double K_err = (K_TL - K_UL).cwiseAbs().maxCoeff();
@@ -334,7 +348,8 @@ void check_equivalence(
     CHECK(K_err < tol);
 }
 
-TEST_CASE("UL and TL give the same internal force and stiffness") {
+TEST_CASE("UL and TL give the same internal force and stiffness")
+{
     // 5. 1D bar SVK — moderate stretch
     {
         fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
@@ -363,10 +378,12 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
     {
         fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         Eigen::VectorXd u(12);
+        // clang-format off: one matrix row per line
         u << 0.0, 0.0, 0.0,
              0.06, -0.01, 0.02,
              0.02, 0.07, -0.01,
             -0.01, 0.01, 0.05;
+        // clang-format on
         check_equivalence<3>("3D_SVK", grad_tet_3d(), 3, u, svk);
     }
 
@@ -374,27 +391,31 @@ TEST_CASE("UL and TL give the same internal force and stiffness") {
     {
         NeoHookean<3> nh{lam_ref, mu_ref};
         Eigen::VectorXd u(12);
+        // clang-format off: one matrix row per line
         u << 0.0, 0.0, 0.0,
              0.06, -0.01, 0.02,
              0.02, 0.07, -0.01,
             -0.01, 0.01, 0.05;
+        // clang-format on
         check_equivalence<3>("3D_NH", grad_tet_3d(), 3, u, nh);
     }
 }
-
 
 // =============================================================================
 //  10–11.  Push-forward tangent properties
 // =============================================================================
 
-TEST_CASE("push-forward tangent properties") {
+TEST_CASE("push-forward tangent properties")
+{
     // 10. Major symmetry preserved by push-forward
     {
         fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
         Eigen::Matrix3d Fm;
+        // clang-format off: one matrix row per line
         Fm << 1.1, 0.03, -0.02,
               0.01, 0.95, 0.02,
              -0.01, 0.015, 1.06;
+        // clang-format on
         auto F = fall_n::math::Tensor2<3>{Fm};
         auto E = fall_n::math::green_lagrange(F);
         auto CC = svk.material_tangent(E);
@@ -409,7 +430,7 @@ TEST_CASE("push-forward tangent properties") {
     {
         NeoHookean<2> nh{lam_ref, mu_ref};
         auto F = fall_n::math::Tensor2<2>::identity();
-        auto E = fall_n::math::green_lagrange(F);   // = 0
+        auto E = fall_n::math::green_lagrange(F); // = 0
         auto CC = nh.material_tangent(E);
 
         auto cc = fall_n::math::spatial_tangent(CC, F);
@@ -417,13 +438,14 @@ TEST_CASE("push-forward tangent properties") {
     }
 }
 
-
 // =============================================================================
 //  12–14.  Newton convergence through spatial (UL) pathway
 // =============================================================================
 
-TEST_CASE("Newton converges through the spatial pathway") {
-    SUBCASE("1D bar SVK") {
+TEST_CASE("Newton converges through the spatial pathway")
+{
+    SUBCASE("1D bar SVK")
+    {
         fall_n::mat::SaintVenantKirchhoff<1> svk{lam_ref, mu_ref};
         auto grad = grad_bar_1d();
 
@@ -432,8 +454,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return fall_n::kin::UpdatedLagrangian::assemble_spatial<1>(
-                    grad, 1, u, svk);
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial<1>(grad, 1, u, svk);
             },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
 
@@ -446,15 +467,14 @@ TEST_CASE("Newton converges through the spatial pathway") {
         // Solution must match TL Newton
         fall_n::mat::SaintVenantKirchhoff<1> svk2{lam_ref, mu_ref};
         auto result_TL = solve_newton(
-            [&](const Eigen::VectorXd& u) {
-                return assemble_reference<1>(grad, 1, u, svk2);
-            },
+            [&](const Eigen::VectorXd& u) { return assemble_reference<1>(grad, 1, u, svk2); },
             f_ext, {1}, Eigen::VectorXd::Zero(2));
 
         CHECK(approx(result.u(1), result_TL.u(1), 1e-10));
     }
 
-    SUBCASE("2D CST Neo-Hookean") {
+    SUBCASE("2D CST Neo-Hookean")
+    {
         NeoHookean<2> nh{lam_ref, mu_ref};
         auto grad = grad_cst_2d();
 
@@ -464,8 +484,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return fall_n::kin::UpdatedLagrangian::assemble_spatial<2>(
-                    grad, 2, u, nh);
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial<2>(grad, 2, u, nh);
             },
             f_ext, {2, 4, 5}, Eigen::VectorXd::Zero(6));
 
@@ -473,7 +492,8 @@ TEST_CASE("Newton converges through the spatial pathway") {
         CHECK(result.iterations < 15);
     }
 
-    SUBCASE("3D tet Neo-Hookean") {
+    SUBCASE("3D tet Neo-Hookean")
+    {
         NeoHookean<3> nh{lam_ref, mu_ref};
         auto grad = grad_tet_3d();
 
@@ -484,8 +504,7 @@ TEST_CASE("Newton converges through the spatial pathway") {
 
         auto result = solve_newton(
             [&](const Eigen::VectorXd& u) {
-                return fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(
-                    grad, 3, u, nh);
+                return fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, nh);
             },
             f_ext, {3, 6, 7, 9, 10, 11}, Eigen::VectorXd::Zero(12));
 
@@ -497,12 +516,12 @@ TEST_CASE("Newton converges through the spatial pathway") {
     }
 }
 
-
 // =============================================================================
 //  15–16.  Spatial patch test — uniform deformation
 // =============================================================================
 
-TEST_CASE("spatial patch test with uniform deformation") {
+TEST_CASE("spatial patch test with uniform deformation")
+{
     // 15. 2D CST with uniform F₀
     {
         fall_n::mat::SaintVenantKirchhoff<2> svk{lam_ref, mu_ref};
@@ -514,13 +533,14 @@ TEST_CASE("spatial patch test with uniform deformation") {
 
         // Nodes: (0,0), (1,0), (0,1)
         Eigen::VectorXd u(6);
-        u(0) = 0.0; u(1) = 0.0;
-        u(2) = dF(0, 0); u(3) = dF(1, 0);
-        u(4) = dF(0, 1); u(5) = dF(1, 1);
+        u(0) = 0.0;
+        u(1) = 0.0;
+        u(2) = dF(0, 0);
+        u(3) = dF(1, 0);
+        u(4) = dF(0, 1);
+        u(5) = dF(1, 1);
 
-        auto [f_UL, K_UL] =
-            fall_n::kin::UpdatedLagrangian::assemble_spatial<2>(
-                grad, 2, u, svk);
+        auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<2>(grad, 2, u, svk);
 
         // Net force = 0 (uniform stress → no nodal imbalance)
         double fx = f_UL(0) + f_UL(2) + f_UL(4);
@@ -539,21 +559,21 @@ TEST_CASE("spatial patch test with uniform deformation") {
         auto grad = grad_tet_3d();
 
         Eigen::Matrix3d F0 = Eigen::Matrix3d::Identity();
-        F0(0, 0) = 1.08; F0(1, 1) = 0.97; F0(2, 2) = 1.03;
+        F0(0, 0) = 1.08;
+        F0(1, 1) = 0.97;
+        F0(2, 2) = 1.03;
         Eigen::Matrix3d dF = F0 - Eigen::Matrix3d::Identity();
 
         Eigen::Vector3d X[4] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
         Eigen::VectorXd u(12);
         for (int I = 0; I < 4; ++I) {
             Eigen::Vector3d uI = dF * X[I];
-            u(3 * I)     = uI(0);
+            u(3 * I) = uI(0);
             u(3 * I + 1) = uI(1);
             u(3 * I + 2) = uI(2);
         }
 
-        auto [f_UL, K_UL] =
-            fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(
-                grad, 3, u, nh);
+        auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, nh);
 
         double fx = 0.0, fy = 0.0, fz = 0.0;
         for (int I = 0; I < 4; ++I) {
@@ -570,12 +590,12 @@ TEST_CASE("spatial patch test with uniform deformation") {
     }
 }
 
-
 // =============================================================================
 //  17.  Push-forward / pull-back round-trip for tangent
 // =============================================================================
 
-TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
+TEST_CASE("pushed-forward tangent is symmetric and close to the material one")
+{
     NeoHookean<3> nh{lam_ref, mu_ref};
     Eigen::Matrix3d Fm;
     Fm << 1.1, 0.02, -0.01, 0.03, 0.96, 0.015, -0.02, 0.01, 1.04;
@@ -598,15 +618,15 @@ TEST_CASE("pushed-forward tangent is symmetric and close to the material one") {
     auto CC_small = nh.material_tangent(E_small);
     auto cc_small = fall_n::math::spatial_tangent(CC_small, F_small);
     double diff = (cc_small.matrix() - CC_small.matrix()).norm();
-    CHECK(diff < 1.0);  // O(ε) difference
+    CHECK(diff < 1.0); // O(ε) difference
 }
-
 
 // =============================================================================
 //  18.  Almansi ↔ Green-Lagrange consistency
 // =============================================================================
 
-TEST_CASE("Almansi strain is the push-forward of Green-Lagrange") {
+TEST_CASE("Almansi strain is the push-forward of Green-Lagrange")
+{
     // For any F:  e_Almansi = (1/2)(I - F⁻ᵀ F⁻¹)
     //             E_GL      = (1/2)(FᵀF - I)
     //
@@ -617,29 +637,33 @@ TEST_CASE("Almansi strain is the push-forward of Green-Lagrange") {
     // Verify this identity.
 
     Eigen::Matrix3d Fm;
+    // clang-format off: one matrix row per line
     Fm << 1.12, 0.03, -0.02,
           0.04, 0.94,  0.015,
          -0.01, 0.02,  1.07;
+    // clang-format on
     auto F = fall_n::math::Tensor2<3>{Fm};
 
     auto E_GL = fall_n::math::green_lagrange(F);
-    auto e_A  = fall_n::math::almansi(F);
+    auto e_A = fall_n::math::almansi(F);
 
     // Push forward E by F to get e_A:  e = F⁻ᵀ E F⁻¹
     auto F_inv = F.matrix().inverse();
-    Eigen::Matrix3d e_pushed =
-        F_inv.transpose() * E_GL.matrix() * F_inv;
+    Eigen::Matrix3d e_pushed = F_inv.transpose() * E_GL.matrix() * F_inv;
 
     double err = (e_pushed - e_A.matrix()).cwiseAbs().maxCoeff();
     CHECK(err < 1e-13);
 }
 
-TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B") {
+TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B")
+{
     auto grad = grad_cst_2d();
     Eigen::VectorXd u(6);
+    // clang-format off: one matrix row per line
     u << 0.08, -0.02,
          0.04,  0.01,
         -0.01,  0.06;
+    // clang-format on
 
     auto kin = fall_n::kin::UpdatedLagrangian::evaluate<2>(grad, 2, u);
     auto F = fall_n::kin::TotalLagrangian::deformation_gradient<2>(grad, u);
@@ -647,52 +671,51 @@ TEST_CASE("UpdatedLagrangian::evaluate returns Almansi strain and the spatial B"
     auto grad_x = fall_n::kin::UpdatedLagrangian::spatial_gradients<2>(grad, F);
     auto b = fall_n::kin::UpdatedLagrangian::spatial_b_matrix<2>(grad_x, 2);
 
-    double strain_err =
-        (kin.strain - e.voigt_engineering()).cwiseAbs().maxCoeff();
+    double strain_err = (kin.strain - e.voigt_engineering()).cwiseAbs().maxCoeff();
     double b_err = (kin.B - b).cwiseAbs().maxCoeff();
 
     CHECK(strain_err < 1e-13);
     CHECK(b_err < 1e-13);
 }
 
-
 // =============================================================================
 //  Extra: UL ≡ TL at zero displacement (both give zero)
 // =============================================================================
 
-TEST_CASE("UL and TL agree at zero displacement") {
+TEST_CASE("UL and TL agree at zero displacement")
+{
     fall_n::mat::SaintVenantKirchhoff<3> svk{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
     Eigen::VectorXd u = Eigen::VectorXd::Zero(12);
 
     auto [f_TL, K_TL] = assemble_reference<3>(grad, 3, u, svk);
-    auto [f_UL, K_UL] =
-        fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, svk);
+    auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, svk);
 
     CHECK(f_TL.norm() < 1e-14);
     CHECK(f_UL.norm() < 1e-14);
     CHECK((K_TL - K_UL).norm() < 1e-12);
 }
 
-
 // =============================================================================
 //  Extra: UL with large deformation (20% stretch)
 // =============================================================================
 
-TEST_CASE("UL and TL agree under a large stretch") {
+TEST_CASE("UL and TL agree under a large stretch")
+{
     NeoHookean<3> nh{lam_ref, mu_ref};
     auto grad = grad_tet_3d();
 
     // Large 20% uniaxial stretch at node 1, with Poisson contraction
     Eigen::VectorXd u(12);
+    // clang-format off: one matrix row per line
     u << 0.0, 0.0, 0.0,
          0.20, 0.0, 0.0,
          0.0, -0.03, 0.0,
          0.0, 0.0, -0.03;
+    // clang-format on
 
     auto [f_TL, K_TL] = assemble_reference<3>(grad, 3, u, nh);
-    auto [f_UL, K_UL] =
-        fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, nh);
+    auto [f_UL, K_UL] = fall_n::kin::UpdatedLagrangian::assemble_spatial<3>(grad, 3, u, nh);
 
     double f_err = (f_TL - f_UL).cwiseAbs().maxCoeff();
     double K_err = (K_TL - K_UL).cwiseAbs().maxCoeff();

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Symmetric part and spectral floor of the 6 x 6 section tangent of the two-scale coupling.
 //
 // Both operations used to be written as in-place Eigen assignments whose lazy expressions
@@ -27,7 +30,7 @@ fall_n::fe2::SectionTangent sample_tangent()
     return T;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("symmetric_part is exactly symmetric and averages each pair of entries")
 {
@@ -53,13 +56,15 @@ TEST_CASE("floor_spectrum limits the symmetric eigenvalues and keeps the skew pa
 
     const double negative_ratio = 0.1;
     const double positive_ratio = 0.02;
-    const fall_n::fe2::SectionTangent F = fall_n::fe2::floor_spectrum(T, fall_n::fe2::StrainScale::Ones(), negative_ratio,
-                                                    positive_ratio);
+    const fall_n::fe2::SectionTangent F = fall_n::fe2::floor_spectrum(
+        T, fall_n::fe2::StrainScale::Ones(), negative_ratio, positive_ratio);
 
     // With a unit scale the floors scale with s = max(|λ|max, ‖T‖/6, 1).
-    const Eigen::SelfAdjointEigenSolver<fall_n::fe2::SectionTangent> before(fall_n::fe2::symmetric_part(T));
+    const Eigen::SelfAdjointEigenSolver<fall_n::fe2::SectionTangent> before(
+        fall_n::fe2::symmetric_part(T));
     const double s = std::max({before.eigenvalues().cwiseAbs().maxCoeff(), T.norm() / 6.0, 1.0});
-    const Eigen::SelfAdjointEigenSolver<fall_n::fe2::SectionTangent> after(fall_n::fe2::symmetric_part(F));
+    const Eigen::SelfAdjointEigenSolver<fall_n::fe2::SectionTangent> after(
+        fall_n::fe2::symmetric_part(F));
     const double tol = 1.0e-10 * s;
     for (int k = 0; k < 6; ++k) {
         const double lambda = after.eigenvalues()[k];
@@ -80,7 +85,8 @@ TEST_CASE("floor_spectrum raises a numerically zero eigenvalue of either sign")
         const fall_n::fe2::SectionTangent T = Q * eigenvalues.asDiagonal() * Q.transpose();
         const fall_n::fe2::SectionTangent F =
             fall_n::fe2::floor_spectrum(T, fall_n::fe2::StrainScale::Ones(), 0.1, 0.02);
-        const Eigen::SelfAdjointEigenSolver<fall_n::fe2::SectionTangent> after(fall_n::fe2::symmetric_part(F));
+        const Eigen::SelfAdjointEigenSolver<fall_n::fe2::SectionTangent> after(
+            fall_n::fe2::symmetric_part(F));
         CHECK(after.eigenvalues().minCoeff() >= 0.02 * 100.0 - 1.0e-10 * 100.0);
     }
 }
@@ -88,8 +94,10 @@ TEST_CASE("floor_spectrum raises a numerically zero eigenvalue of either sign")
 TEST_CASE("floor_spectrum leaves a tangent above both floors unchanged")
 {
     fall_n::fe2::SectionTangent T = sample_tangent();
-    T = fall_n::fe2::symmetric_part(T * T.transpose()) + 50.0 * fall_n::fe2::SectionTangent::Identity();
-    const fall_n::fe2::SectionTangent F = fall_n::fe2::floor_spectrum(T, fall_n::fe2::StrainScale::Ones(), 0.1, 0.02);
+    T = fall_n::fe2::symmetric_part(T * T.transpose()) +
+        50.0 * fall_n::fe2::SectionTangent::Identity();
+    const fall_n::fe2::SectionTangent F =
+        fall_n::fe2::floor_spectrum(T, fall_n::fe2::StrainScale::Ones(), 0.1, 0.02);
     CHECK((F - T).norm() <= 1.0e-12 * T.norm());
 }
 
@@ -106,7 +114,8 @@ TEST_CASE("floor_spectrum gives the same result in any work-conjugate unit syste
 
     const fall_n::fe2::SectionTangent F = fall_n::fe2::floor_spectrum(T, d, 0.1, 0.02);
     const fall_n::fe2::SectionTangent Fc = fall_n::fe2::floor_spectrum(Tc, dc, 0.1, 0.02);
-    const fall_n::fe2::SectionTangent F_back = c.cwiseInverse().asDiagonal() * Fc * c.cwiseInverse().asDiagonal() * w;
+    const fall_n::fe2::SectionTangent F_back =
+        c.cwiseInverse().asDiagonal() * Fc * c.cwiseInverse().asDiagonal() * w;
     CHECK((F_back - F).norm() <= 1.0e-10 * F.norm());
 }
 
@@ -130,6 +139,7 @@ TEST_CASE("floor_spectrum floors a softening component against its own stiffness
     fall_n::fe2::StrainScale d_stiffer = d;
     T_stiff(0, 0) *= 1.0e3;
     d_stiffer[0] *= 1.0e3;
-    const fall_n::fe2::SectionTangent F_stiff = fall_n::fe2::floor_spectrum(T_stiff, d_stiffer, 0.1, positive_ratio);
+    const fall_n::fe2::SectionTangent F_stiff =
+        fall_n::fe2::floor_spectrum(T_stiff, d_stiffer, 0.1, positive_ratio);
     CHECK(F_stiff(1, 1) == doctest::Approx(F(1, 1)).epsilon(1.0e-12));
 }

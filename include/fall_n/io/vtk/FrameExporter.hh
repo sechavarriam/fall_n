@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -75,8 +78,8 @@ struct is_shell<elem::Shell<N, SP, MP, KP>> : std::true_type {};
 ///
 /// \param name            array name written to the file (part of the output schema)
 /// \param num_components  components per tuple, 1 for a scalar and 3 for a vector
-inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
-                                                  int num_components = 1) {
+inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name, int num_components = 1)
+{
     auto arr = vtkSmartPointer<vtkDoubleArray>::New();
     arr->SetName(std::string(name).c_str());
     arr->SetNumberOfComponents(num_components);
@@ -84,12 +87,14 @@ inline vtkSmartPointer<vtkDoubleArray> make_array(std::string_view name,
 }
 
 /// Appends the scalar value to the one-component array arr.
-inline void push(vtkDoubleArray* arr, double value) {
+inline void push(vtkDoubleArray* arr, double value)
+{
     arr->InsertNextValue(value);
 }
 
 /// Appends the vector value as one tuple to the three-component array arr.
-inline void push(vtkDoubleArray* arr, const Eigen::Vector3d& value) {
+inline void push(vtkDoubleArray* arr, const Eigen::Vector3d& value)
+{
     arr->InsertNextTuple3(value[0], value[1], value[2]);
 }
 
@@ -98,12 +103,12 @@ inline void push(vtkDoubleArray* arr, const Eigen::Vector3d& value) {
 struct ShellGrid {
     /// Natural coordinates (ξ, η) of the grid points; point (i, j) has index j side + i, so ξ
     /// varies fastest [-].
-    std::vector<std::array<double, 2>>  points;
+    std::vector<std::array<double, 2>> points;
     /// Quadrilateral cells of the grid as indices into points, counterclockwise in (ξ, η).
-    std::vector<std::array<int, 4>>     quads;
+    std::vector<std::array<int, 4>> quads;
     /// Segments of the boundary of [−1, 1]² as pairs of indices into points.
-    std::vector<std::array<int, 2>>     edges;
-    int side;  ///< number of grid points along each side
+    std::vector<std::array<int, 2>> edges;
+    int side; ///< number of grid points along each side
 };
 
 /// Grid of side × side points in the natural square of a shell with n_nodes nodes.
@@ -112,10 +117,13 @@ struct ShellGrid {
 /// 15 nodes and 4 for 16 or more, with points evenly spaced in ξ and η.
 ///
 /// \param n_nodes  number of nodes of the shell element
-inline ShellGrid make_grid(std::size_t n_nodes) {
+inline ShellGrid make_grid(std::size_t n_nodes)
+{
     int side = 2;
-    if (n_nodes >= 9) side = 3;
-    if (n_nodes >= 16) side = 4;
+    if (n_nodes >= 9)
+        side = 3;
+    if (n_nodes >= 16)
+        side = 4;
 
     ShellGrid g;
     g.side = side;
@@ -123,7 +131,7 @@ inline ShellGrid make_grid(std::size_t n_nodes) {
 
     for (int j = 0; j < side; ++j) {
         for (int i = 0; i < side; ++i) {
-            double xi  = -1.0 + 2.0 * i / (side - 1);
+            double xi = -1.0 + 2.0 * i / (side - 1);
             double eta = -1.0 + 2.0 * j / (side - 1);
             g.points.push_back({xi, eta});
         }
@@ -142,10 +150,10 @@ inline ShellGrid make_grid(std::size_t n_nodes) {
 
     // Boundary edges (wireframe outline)
     for (int i = 0; i < side - 1; ++i) {
-        g.edges.push_back({i, i + 1});                             // bottom
-        g.edges.push_back({(side-1)*side + i, (side-1)*side + i + 1}); // top
-        g.edges.push_back({i * side, (i+1) * side});               // left
-        g.edges.push_back({i * side + (side-1), (i+1) * side + (side-1)}); // right
+        g.edges.push_back({i, i + 1});                                           // bottom
+        g.edges.push_back({(side - 1) * side + i, (side - 1) * side + i + 1});   // top
+        g.edges.push_back({i * side, (i + 1) * side});                           // left
+        g.edges.push_back({i * side + (side - 1), (i + 1) * side + (side - 1)}); // right
     }
 
     return g;
@@ -154,7 +162,8 @@ inline ShellGrid make_grid(std::size_t n_nodes) {
 /// Polydata without points that stands for a block the model does not have, such as the
 /// fibers of a model without fiber sections. Its field data holds the array "block_present"
 /// with the single value 0, so a reader tells it from a block that is empty by chance.
-inline vtkSmartPointer<vtkPolyData> empty_block() {
+inline vtkSmartPointer<vtkPolyData> empty_block()
+{
     auto poly = vtkSmartPointer<vtkPolyData>::New();
     auto pts = vtkSmartPointer<vtkPoints>::New();
     auto marker = vtkSmartPointer<vtkDoubleArray>::New();
@@ -181,8 +190,8 @@ inline vtkSmartPointer<vtkPolyData> empty_block() {
 /// \param snapshot  section state at the station
 /// \param fallback  outline used when no fit applies; it also fixes the sampling of the ring
 template <typename OutlineType>
-OutlineType fit_outline(const mat::SectionSnapshot& snapshot,
-                                   const OutlineType& fallback) {
+OutlineType fit_outline(const mat::SectionSnapshot& snapshot, const OutlineType& fallback)
+{
     if constexpr (is_rectangle_v<OutlineType>) {
         if (snapshot.has_beam()) {
             const auto& sec = *snapshot.beam;
@@ -209,11 +218,10 @@ OutlineType fit_outline(const mat::SectionSnapshot& snapshot,
                 z_max = std::max(z_max, fiber.z);
             }
 
-            const double width  = y_max - y_min;
+            const double width = y_max - y_min;
             const double height = z_max - z_min;
 
-            if (std::isfinite(width) && std::isfinite(height)
-                && width > 0.0 && height > 0.0) {
+            if (std::isfinite(width) && std::isfinite(height) && width > 0.0 && height > 0.0) {
                 return OutlineType{width, height};
             }
         }
@@ -227,22 +235,22 @@ OutlineType fit_outline(const mat::SectionSnapshot& snapshot,
 /// \param mb     multiblock data set, not owned
 /// \param block  data object to store; mb holds a reference to it
 /// \param name   block name stored in the metadata of the block
-inline void set_block(vtkMultiBlockDataSet* mb,
-                      unsigned int idx,
-                      vtkDataObject* block,
-                      const char* name) {
+inline void
+set_block(vtkMultiBlockDataSet* mb, unsigned int idx, vtkDataObject* block, const char* name)
+{
     mb->SetBlock(idx, block);
     mb->GetMetaData(idx)->Set(vtkCompositeDataSet::NAME(), name);
 }
 
 /// Copy of name safe for a file name: every character other than ASCII letters, digits, '_'
 /// and '-' becomes '_'.
-inline std::string sanitize(std::string_view name) {
+inline std::string sanitize(std::string_view name)
+{
     std::string out;
     out.reserve(name.size());
     for (const char ch : name) {
-        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
-            || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-') {
+        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+            ch == '_' || ch == '-') {
             out.push_back(ch);
         } else {
             out.push_back('_');
@@ -252,17 +260,30 @@ inline std::string sanitize(std::string_view name) {
 }
 
 /// Copy of value safe inside an XML attribute: &, ", ', < and > become their entities.
-inline std::string escape_xml(std::string_view value) {
+inline std::string escape_xml(std::string_view value)
+{
     std::string out;
     out.reserve(value.size());
     for (const char ch : value) {
         switch (ch) {
-        case '&': out += "&amp;"; break;
-        case '"': out += "&quot;"; break;
-        case '\'': out += "&apos;"; break;
-        case '<': out += "&lt;"; break;
-        case '>': out += "&gt;"; break;
-        default: out.push_back(ch); break;
+        case '&':
+            out += "&amp;";
+            break;
+        case '"':
+            out += "&quot;";
+            break;
+        case '\'':
+            out += "&apos;";
+            break;
+        case '<':
+            out += "&lt;";
+            break;
+        case '>':
+            out += "&gt;";
+            break;
+        default:
+            out.push_back(ch);
+            break;
         }
     }
     return out;
@@ -283,9 +304,9 @@ inline std::string escape_xml(std::string_view value) {
 /// \pre every pointer in blocks is non-null (not checked)
 /// \throws fall_n::Error of kind io when the index file cannot be opened
 /// \throws std::filesystem::filesystem_error  when the directory cannot be created
-inline void write_index(
-    const std::string& filename,
-    std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
+inline void
+write_index(const std::string& filename,
+            std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
 {
     namespace fs = std::filesystem;
 
@@ -297,13 +318,13 @@ inline void write_index(
     const std::string stem = vtm_path.stem().string();
 
     for (const auto& [name, poly] : blocks) {
-        const fs::path sidecar = vtm_path.parent_path()
-            / (stem + "_" + sanitize(name) + ".vtp");
+        const fs::path sidecar = vtm_path.parent_path() / (stem + "_" + sanitize(name) + ".vtp");
         // Information keys such as L2_NORM_RANGE are cleared: some VTK readers fail to parse
         // them when the writer stores them in the file.
         for (auto* dsa : {static_cast<vtkDataSetAttributes*>(poly->GetPointData()),
                           static_cast<vtkDataSetAttributes*>(poly->GetCellData())}) {
-            if (dsa == nullptr) continue;
+            if (dsa == nullptr)
+                continue;
             for (int i = 0; i < dsa->GetNumberOfArrays(); ++i)
                 if (auto* arr = dsa->GetAbstractArray(i))
                     if (arr->HasInformation())
@@ -319,8 +340,8 @@ inline void write_index(
 
     std::ofstream vtm(filename);
     if (!vtm) {
-        throw Error{ErrorKind::io,
-            "fall_n::io::vtk::FrameExporter: failed to open '" + filename + "' for writing."};
+        throw Error{ErrorKind::io, "fall_n::io::vtk::FrameExporter: failed to open '" + filename +
+                                       "' for writing."};
     }
 
     vtm << "<?xml version=\"1.0\"?>\n";
@@ -330,8 +351,8 @@ inline void write_index(
     for (std::size_t i = 0; i < blocks.size(); ++i) {
         const auto& [name, _poly] = blocks[i];
         const std::string sidecar = stem + "_" + sanitize(name) + ".vtp";
-        vtm << "    <DataSet index=\"" << i << "\" name=\""
-            << escape_xml(name) << "\" file=\"" << escape_xml(sidecar) << "\"/>\n";
+        vtm << "    <DataSet index=\"" << i << "\" name=\"" << escape_xml(name) << "\" file=\""
+            << escape_xml(sidecar) << "\"/>\n";
     }
     vtm << "  </vtkMultiBlockDataSet>\n";
     vtm << "</VTKFile>\n";
@@ -367,14 +388,13 @@ inline void write_index(
 /// \param u_petsc   local PETSc vector of the model DOFs for the global displacement, or null;
 ///                  not owned
 template <typename ElementType, typename Dofs>
-BeamPoint reconstruct_beam_point(
-    const ElementType& element,
-    const Dofs& u_loc,
-    double xi,
-    double y,
-    double z,
-    const mat::SectionSnapshot& snapshot,
-    Vec u_petsc = nullptr)
+BeamPoint reconstruct_beam_point(const ElementType& element,
+                                 const Dofs& u_loc,
+                                 double xi,
+                                 double y,
+                                 double z,
+                                 const mat::SectionSnapshot& snapshot,
+                                 Vec u_petsc = nullptr)
 {
     BeamPoint out;
     const auto& geom = element.geometry();
@@ -389,16 +409,16 @@ BeamPoint reconstruct_beam_point(
     // the vector returned by local_translation and to the cross product, both destroyed at the
     // end of the statement, and the displacement below would read freed memory.
     const Eigen::Vector3d theta = element.local_rotation(xi, u_loc);
-    const Eigen::Vector3d u_local = element.local_translation(xi, u_loc)
-        + theta.cross(offset_local);
+    const Eigen::Vector3d u_local =
+        element.local_translation(xi, u_loc) + theta.cross(offset_local);
     const auto e = element.strain_at(xi, u_loc);
 
     out.reference_position = x_ref_mid + R.transpose() * offset_local;
 
     if constexpr (elem::DisplacementSource<decltype(element), double>) {
         if (u_petsc) {
-            out.displacement = element.global_displacement(xi, u_petsc)
-                + R.transpose() * theta.cross(offset_local);
+            out.displacement = element.global_displacement(xi, u_petsc) +
+                               R.transpose() * theta.cross(offset_local);
         } else {
             out.displacement = R.transpose() * u_local;
         }
@@ -436,9 +456,7 @@ BeamPoint reconstruct_beam_point(
 ///                            compile time)
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
-template <typename ModelType,
-          typename OutlineType,
-          typename ThicknessType>
+template <typename ModelType, typename OutlineType, typename ThicknessType>
 class FrameExporterBase {
     /// Element type of the model.
     using element_type = typename ModelType::element_type;
@@ -450,18 +468,17 @@ class FrameExporterBase {
     /// True when ElementT is a supported shell type.
     static constexpr bool is_shell_model = is_shell<element_type>::value;
 
-    const ModelType*          model_;                  ///< exported model; not owned
-    OutlineType           beam_profile_;           ///< outline drawn when no fit applies
-    ThicknessType      thickness_profile_;      ///< samples of the shell sections block
+    const ModelType* model_;          ///< exported model; not owned
+    OutlineType beam_profile_;        ///< outline drawn when no fit applies
+    ThicknessType thickness_profile_; ///< samples of the shell sections block
     /// Local PETSc vector of the model DOFs that write() reads; not owned.
-    Vec                    displacement_{nullptr};
+    Vec displacement_{nullptr};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
-    double                 yield_strain_{0.0};
+    double yield_strain_{0.0};
 
     static_assert(is_beam_model || is_shell_model,
                   "StructuralVTMExporter supports 3D beam and shell elements only.");
-    static_assert(Outline<OutlineType>,
-                  "OutlineType must satisfy BeamSectionProfileLike.");
+    static_assert(Outline<OutlineType>, "OutlineType must satisfy BeamSectionProfileLike.");
     static_assert(Thickness<ThicknessType>,
                   "ThicknessType must satisfy ShellThicknessProfileLike.");
 
@@ -472,15 +489,15 @@ public:
     /// \param beam_profile       outline of the beam sections, used as given or as the
     ///                           sampling of a fitted rectangle (detail::fit_outline)
     /// \param thickness_profile  samples through the shell thickness for the sections block
-    explicit FrameExporterBase(
-        const ModelType& model,
-        OutlineType beam_profile,
-        ThicknessType thickness_profile)
+    explicit FrameExporterBase(const ModelType& model,
+                               OutlineType beam_profile,
+                               ThicknessType thickness_profile)
         : model_{std::addressof(model)},
           beam_profile_{std::move(beam_profile)},
           thickness_profile_{std::move(thickness_profile)},
           displacement_{model.displacement()}
-    {}
+    {
+    }
 
     /// Selects the PETSc vector that write() reads.
     ///
@@ -489,7 +506,8 @@ public:
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned; null selects the
     ///               displacement vector of the model
-    void set_displacement(Vec state = nullptr) noexcept {
+    void set_displacement(Vec state = nullptr) noexcept
+    {
         displacement_ = state != nullptr ? state : model_->displacement();
     }
 
@@ -509,7 +527,8 @@ public:
     /// \pre the selected displacement vector is not null, which holds after the model is set
     ///      up (not checked)
     /// \throws fall_n::Error of kind io when the index file cannot be opened
-    void write(const std::string& filename) const {
+    void write(const std::string& filename) const
+    {
         const auto accessor = [&](const auto& element) {
             return ReductionPolicy::local_state(element, displacement_);
         };
@@ -528,22 +547,22 @@ public:
     /// \param accessor  local DOFs u_loc of each element [L, rad]
     /// \throws fall_n::Error of kind io when the index file cannot be opened
     template <typename StateAccessor>
-    void write(const std::string& filename,
-                                 StateAccessor&& accessor) const {
-        const std::array<std::pair<std::string, vtkSmartPointer<vtkPolyData>>, 5> blocks{{
-            {"axis", build_axis_block(accessor)},
-            {"surface", build_surface_block(accessor)},
-            {"sections", build_sections_block(accessor)},
-            {"material_sites", build_points_block(accessor)},
-            {"fibers", build_fibers_block(accessor)}
-        }};
+    void write(const std::string& filename, StateAccessor&& accessor) const
+    {
+        const std::array<std::pair<std::string, vtkSmartPointer<vtkPolyData>>, 5> blocks{
+            {{"axis", build_axis_block(accessor)},
+             {"surface", build_surface_block(accessor)},
+             {"sections", build_sections_block(accessor)},
+             {"material_sites", build_points_block(accessor)},
+             {"fibers", build_fibers_block(accessor)}}};
         write_index(filename, blocks);
     }
 
 protected:
     /// Block "axis" of the model's element family.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const
+    {
         if constexpr (is_beam_model) {
             return build_beam_axis(std::forward<StateAccessor>(accessor));
         } else {
@@ -553,7 +572,8 @@ protected:
 
     /// Block "surface" of the model's element family.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const
+    {
         if constexpr (is_beam_model) {
             return build_beam_surface(std::forward<StateAccessor>(accessor));
         } else {
@@ -563,7 +583,8 @@ protected:
 
     /// Block "sections" of the model's element family.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const
+    {
         if constexpr (is_beam_model) {
             return build_beam_sections(std::forward<StateAccessor>(accessor));
         } else {
@@ -573,7 +594,8 @@ protected:
 
     /// Block "material_sites" of the model's element family.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_points_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_points_block(StateAccessor&& accessor) const
+    {
         if constexpr (is_beam_model) {
             return build_beam_points(std::forward<StateAccessor>(accessor));
         } else {
@@ -583,7 +605,8 @@ protected:
 
     /// Block "fibers": the fibers of a beam model, empty_block() for a shell model.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const
+    {
         if constexpr (is_beam_model) {
             return build_beam_fibers(std::forward<StateAccessor>(accessor));
         } else {
@@ -599,7 +622,8 @@ protected:
     /// the section strain B(ξ) u_loc, the resultants at the integration points (NaN at the
     /// end nodes) and its station_role. Strains and resultants are in the local axes.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_axis(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_axis(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -624,8 +648,7 @@ protected:
             std::vector<vtkIdType> ids;
             ids.reserve(element.num_points() + 2);
 
-            auto append_station = [&](double xi,
-                                      std::optional<std::size_t> gp_index,
+            auto append_station = [&](double xi, std::optional<std::size_t> gp_index,
                                       StationRole role) {
                 const std::array<double, 1> xi_arr = {xi};
                 const auto x_ref = element.geometry().position(xi_arr);
@@ -636,12 +659,10 @@ protected:
                     if (displacement_) {
                         u = element.global_displacement(xi, displacement_);
                     } else {
-                        u = element.rotation().transpose()
-                            * element.local_translation(xi, u_loc);
+                        u = element.rotation().transpose() * element.local_translation(xi, u_loc);
                     }
                 } else {
-                    u = element.rotation().transpose()
-                        * element.local_translation(xi, u_loc);
+                    u = element.rotation().transpose() * element.local_translation(xi, u_loc);
                 }
 
                 const auto e = element.strain_at(xi, u_loc);
@@ -678,8 +699,7 @@ protected:
 
             append_station(-1.0, std::nullopt, StationRole::end_node);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                append_station(element.geometry().xi(gp)[0], gp,
-                               StationRole::integration_point);
+                append_station(element.geometry().xi(gp)[0], gp, StationRole::integration_point);
             }
             append_station(1.0, std::nullopt, StationRole::end_node);
 
@@ -712,18 +732,18 @@ protected:
 
     /// Snapshot of the first section of element, drawn at the end ξ = −1; empty without
     /// sections.
-    static mat::SectionSnapshot first_section_snapshot(const element_type& element) {
-        return element.sections().empty()
-            ? mat::SectionSnapshot{}
-            : element.sections().front().snapshot();
+    static mat::SectionSnapshot first_section_snapshot(const element_type& element)
+    {
+        return element.sections().empty() ? mat::SectionSnapshot{}
+                                          : element.sections().front().snapshot();
     }
 
     /// Snapshot of the last section of element, drawn at the end ξ = 1; empty without
     /// sections.
-    static mat::SectionSnapshot last_section_snapshot(const element_type& element) {
-        return element.sections().empty()
-            ? mat::SectionSnapshot{}
-            : element.sections().back().snapshot();
+    static mat::SectionSnapshot last_section_snapshot(const element_type& element)
+    {
+        return element.sections().empty() ? mat::SectionSnapshot{}
+                                          : element.sections().back().snapshot();
     }
 
     /// Block "surface" of a beam model: the outline swept along each element.
@@ -733,7 +753,8 @@ protected:
     /// section); consecutive rings are joined by quadrilaterals. The point fields are those of
     /// reconstruct_beam_point.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_surface(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_surface(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -755,9 +776,8 @@ protected:
             stations.reserve(element.num_points() + 2);
             stations.emplace_back(-1.0, first_section_snapshot(element));
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                stations.emplace_back(
-                    element.geometry().xi(gp)[0],
-                    element.sections()[gp].snapshot());
+                stations.emplace_back(element.geometry().xi(gp)[0],
+                                      element.sections()[gp].snapshot());
             }
             stations.emplace_back(1.0, last_section_snapshot(element));
 
@@ -771,12 +791,11 @@ protected:
                 ring.reserve(ring_size);
                 for (std::size_t i = 0; i < ring_size; ++i) {
                     const auto yz = profile.point(i);
-                    const auto field = reconstruct_beam_point(
-                        element, u_loc, xi, yz[0], yz[1], sec_snapshot, displacement_);
-                    const vtkIdType id = points->InsertNextPoint(
-                        field.reference_position[0],
-                        field.reference_position[1],
-                        field.reference_position[2]);
+                    const auto field = reconstruct_beam_point(element, u_loc, xi, yz[0], yz[1],
+                                                              sec_snapshot, displacement_);
+                    const vtkIdType id = points->InsertNextPoint(field.reference_position[0],
+                                                                 field.reference_position[1],
+                                                                 field.reference_position[2]);
                     ring.push_back(id);
                     push(displacement, field.displacement);
                     push(section_y, field.y);
@@ -822,7 +841,8 @@ protected:
     /// Block "sections" of a beam model: one closed polygon per station, the same rings as the
     /// surface block, tagged end_section at ξ = ±1 and integration_point at ξ_g.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_sections(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_sections(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -837,19 +857,19 @@ protected:
         for (const auto& element : model_->elements()) {
             const auto u_loc = accessor(element);
 
-            auto append_ring = [&](double xi, SectionRole role, const mat::SectionSnapshot& sec_snapshot) {
+            auto append_ring = [&](double xi, SectionRole role,
+                                   const mat::SectionSnapshot& sec_snapshot) {
                 const auto profile = fit_outline(sec_snapshot, beam_profile_);
                 const auto ring_size = profile.num_points();
                 std::vector<vtkIdType> ring;
                 ring.reserve(ring_size);
                 for (std::size_t i = 0; i < ring_size; ++i) {
                     const auto yz = profile.point(i);
-                    const auto field = reconstruct_beam_point(
-                        element, u_loc, xi, yz[0], yz[1], sec_snapshot, displacement_);
-                    const vtkIdType id = points->InsertNextPoint(
-                        field.reference_position[0],
-                        field.reference_position[1],
-                        field.reference_position[2]);
+                    const auto field = reconstruct_beam_point(element, u_loc, xi, yz[0], yz[1],
+                                                              sec_snapshot, displacement_);
+                    const vtkIdType id = points->InsertNextPoint(field.reference_position[0],
+                                                                 field.reference_position[1],
+                                                                 field.reference_position[2]);
                     ring.push_back(id);
                     push(displacement, field.displacement);
                     push_code(section_role, role);
@@ -867,8 +887,7 @@ protected:
 
             append_ring(-1.0, SectionRole::end_section, first_section_snapshot(element));
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                append_ring(element.geometry().xi(gp)[0],
-                            SectionRole::integration_point,
+                append_ring(element.geometry().xi(gp)[0], SectionRole::integration_point,
                             element.sections()[gp].snapshot());
             }
             append_ring(1.0, SectionRole::end_section, last_section_snapshot(element));
@@ -895,7 +914,8 @@ protected:
     /// With a yield strain set, the section's fibers give the yield measures; a section
     /// without fibers gets zeros.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_points(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_points(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -930,10 +950,9 @@ protected:
             const auto u_loc = accessor(element);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 const auto sample = ReductionPolicy::sample(element, u_loc, gp);
-                const vtkIdType id = points->InsertNextPoint(
-                    sample.reference_position[0],
-                    sample.reference_position[1],
-                    sample.reference_position[2]);
+                const vtkIdType id = points->InsertNextPoint(sample.reference_position[0],
+                                                             sample.reference_position[1],
+                                                             sample.reference_position[2]);
                 verts->InsertNextCell(1);
                 verts->InsertCellPoint(id);
 
@@ -958,7 +977,8 @@ protected:
                     for (const auto& f : sample.section.fibers) {
                         max_eps = std::max(max_eps, f.strain_xx);
                         min_eps = std::min(min_eps, f.strain_xx);
-                        if (std::abs(f.strain_xx) >= yield_strain_) ++n_yielded;
+                        if (std::abs(f.strain_xx) >= yield_strain_)
+                            ++n_yielded;
                     }
                     const double abs_max = std::max(std::abs(max_eps), std::abs(min_eps));
                     push(yield_ratio, abs_max / yield_strain_);
@@ -1007,7 +1027,8 @@ protected:
     /// section strain it stores, from the committed fiber histories, and not at the strain of
     /// the exported DOFs. Integration points without fibers add nothing.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_beam_fibers(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_beam_fibers(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -1046,13 +1067,14 @@ protected:
                 for (const auto& fiber : site.section.fibers) {
                     const Eigen::Vector3d offset_local{0.0, fiber.y, fiber.z};
                     const Eigen::Vector3d u_local = u_center + theta.cross(offset_local);
-                    const Eigen::Vector3d x = site.reference_position + R.transpose() * offset_local;
+                    const Eigen::Vector3d x =
+                        site.reference_position + R.transpose() * offset_local;
 
                     Eigen::Vector3d u_disp;
                     if constexpr (elem::DisplacementSource<decltype(element), double>) {
                         if (displacement_) {
-                            u_disp = element.global_displacement(xi, displacement_)
-                                + R.transpose() * theta.cross(offset_local);
+                            u_disp = element.global_displacement(xi, displacement_) +
+                                     R.transpose() * theta.cross(offset_local);
                         } else {
                             u_disp = R.transpose() * u_local;
                         }
@@ -1105,7 +1127,8 @@ protected:
     /// global components (from global_displacement when the element provides it and the
     /// displacement vector is set, else Rᵀ u_m from the local DOFs).
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_axis(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_axis(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -1125,12 +1148,12 @@ protected:
                     if (displacement_) {
                         u = element.global_displacement(grid.points[i], displacement_);
                     } else {
-                        u = element.rotation().transpose()
-                            * element.local_translation(grid.points[i], u_loc);
+                        u = element.rotation().transpose() *
+                            element.local_translation(grid.points[i], u_loc);
                     }
                 } else {
-                    u = element.rotation().transpose()
-                        * element.local_translation(grid.points[i], u_loc);
+                    u = element.rotation().transpose() *
+                        element.local_translation(grid.points[i], u_loc);
                 }
 
                 ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
@@ -1158,7 +1181,8 @@ protected:
     /// displacement is u_g + Rᵀ (θ × (0, 0, z)), with u_g the interpolated global nodal
     /// translations, so the warped faces of corotational shells follow the rigid motion.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_surface(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_surface(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -1184,20 +1208,20 @@ protected:
 
                     // The total global displacement replaces the one from the local DOFs,
                     // which lacks the rigid motion of a corotational shell.
-                    if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
+                    if constexpr (elem::DisplacementSource<decltype(element),
+                                                           std::array<double, 2>>) {
                         if (displacement_) {
                             const auto theta = element.local_rotation(grid.points[i], u_loc);
                             const Eigen::Vector3d offset{0.0, 0.0, field.offset};
                             field.displacement =
-                                element.global_displacement(grid.points[i], displacement_)
-                                + element.rotation().transpose() * theta.cross(offset);
+                                element.global_displacement(grid.points[i], displacement_) +
+                                element.rotation().transpose() * theta.cross(offset);
                         }
                     }
 
-                    ids[i] = points->InsertNextPoint(
-                        field.reference_position[0],
-                        field.reference_position[1],
-                        field.reference_position[2]);
+                    ids[i] = points->InsertNextPoint(field.reference_position[0],
+                                                     field.reference_position[1],
+                                                     field.reference_position[2]);
                     push(displacement, field.displacement);
                     push(thickness_offset, field.offset);
                     push(strain_xx, field.strain_xx);
@@ -1238,7 +1262,8 @@ protected:
     /// The displacement comes from the local DOFs, without the replacement of the surface
     /// block, so for a corotational shell it lacks the rigid motion.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_sections(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_sections(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -1258,10 +1283,9 @@ protected:
                     const auto field = ReductionPolicy::sample_thickness(
                         element, u_loc, ReductionPolicy::sample(element, u_loc, gp),
                         thickness_profile_.offset(k));
-                    const vtkIdType id = points->InsertNextPoint(
-                        field.reference_position[0],
-                        field.reference_position[1],
-                        field.reference_position[2]);
+                    const vtkIdType id = points->InsertNextPoint(field.reference_position[0],
+                                                                 field.reference_position[1],
+                                                                 field.reference_position[2]);
                     ids.push_back(id);
                     push(displacement, field.displacement);
                     push(thickness_offset, field.offset);
@@ -1290,7 +1314,8 @@ protected:
     /// reference position, with the displacement of SectionSample (from the local DOFs) and
     /// the eight generalized strains of the shell in the local axes.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_shell_points(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_shell_points(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -1309,10 +1334,9 @@ protected:
             const auto u_loc = accessor(element);
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 const auto sample = ReductionPolicy::sample(element, u_loc, gp);
-                const vtkIdType id = points->InsertNextPoint(
-                    sample.reference_position[0],
-                    sample.reference_position[1],
-                    sample.reference_position[2]);
+                const vtkIdType id = points->InsertNextPoint(sample.reference_position[0],
+                                                             sample.reference_position[1],
+                                                             sample.reference_position[2]);
                 verts->InsertNextCell(1);
                 verts->InsertCellPoint(id);
                 push(displacement, sample.displacement);
@@ -1352,12 +1376,14 @@ protected:
 /// \tparam F  callable with a const reference to each accepted type
 /// \throws fall_n::Error of kind unsupported when element has any other type
 template <typename F>
-void dispatch(const elem::StructuralElement& element, F&& visitor) {
+void dispatch(const elem::StructuralElement& element, F&& visitor)
+{
     if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3>>()) {
         visitor(*beam);
         return;
     }
-    if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
+    if (const auto* beam =
+            element.template as<elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>>()) {
         visitor(*beam);
         return;
     }
@@ -1374,15 +1400,37 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
         return;
     }
     // MITC shells: small-rotation, then corotational.
-    if (const auto* s = element.template as<elem::MITC4<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC9<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC16<>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC4<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC9<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    if (const auto* s = element.template as<elem::MITC16<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) { visitor(*s); return; }
-    throw Error{ErrorKind::unsupported,
-        std::string("fall_n::io::vtk::FrameExporter: unsupported structural element type '")
-        + element.concrete_type().name() + "'."};
+    if (const auto* s = element.template as<elem::MITC4<>>()) {
+        visitor(*s);
+        return;
+    }
+    if (const auto* s = element.template as<elem::MITC9<>>()) {
+        visitor(*s);
+        return;
+    }
+    if (const auto* s = element.template as<elem::MITC16<>>()) {
+        visitor(*s);
+        return;
+    }
+    if (const auto* s = element.template as<
+                        elem::MITC4<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) {
+        visitor(*s);
+        return;
+    }
+    if (const auto* s = element.template as<
+                        elem::MITC9<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) {
+        visitor(*s);
+        return;
+    }
+    if (const auto* s = element.template as<
+                        elem::MITC16<mat::Shell3D, fall_n::kin::shell::detail::Corotational>>()) {
+        visitor(*s);
+        return;
+    }
+    throw Error{
+        ErrorKind::unsupported,
+        std::string("fall_n::io::vtk::FrameExporter: unsupported structural element type '") +
+            element.concrete_type().name() + "'."};
 }
 
 } // namespace detail
@@ -1439,8 +1487,7 @@ void dispatch(const elem::StructuralElement& element, F&& visitor) {
 template <typename ModelType,
           typename OutlineType = RectangleOutline<1>,
           typename ThicknessType = ThicknessSamples<3>>
-class FrameExporter
-    : public detail::FrameExporterBase<ModelType, OutlineType, ThicknessType> {
+class FrameExporter : public detail::FrameExporterBase<ModelType, OutlineType, ThicknessType> {
     /// Implementation that holds the state and writes the blocks.
     using Base = detail::FrameExporterBase<ModelType, OutlineType, ThicknessType>;
 
@@ -1452,12 +1499,12 @@ public:
     ///                           one point inside each edge, fitted to each section
     /// \param thickness_profile  samples through the shell thickness; by default the two
     ///                           faces and the mid-surface
-    explicit FrameExporter(
-        const ModelType& model,
-        OutlineType beam_profile = {},
-        ThicknessType thickness_profile = {})
+    explicit FrameExporter(const ModelType& model,
+                           OutlineType beam_profile = {},
+                           ThicknessType thickness_profile = {})
         : Base(model, std::move(beam_profile), std::move(thickness_profile))
-    {}
+    {
+    }
 };
 
 /// FrameExporter for a model of elem::StructuralElement, which may mix beam and shell types.
@@ -1476,21 +1523,18 @@ public:
 ///                            compile time)
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
-template <typename ModelType,
-          typename OutlineType,
-          typename ThicknessType>
+template <typename ModelType, typename OutlineType, typename ThicknessType>
     requires std::same_as<typename ModelType::element_type, elem::StructuralElement>
 class FrameExporter<ModelType, OutlineType, ThicknessType> {
-    const ModelType* model_{nullptr};            ///< exported model; not owned
-    OutlineType beam_profile_{};             ///< outline drawn when no fit applies
-    ThicknessType thickness_profile_{};   ///< samples of the shell sections
+    const ModelType* model_{nullptr};   ///< exported model; not owned
+    OutlineType beam_profile_{};        ///< outline drawn when no fit applies
+    ThicknessType thickness_profile_{}; ///< samples of the shell sections
     /// Local PETSc vector of the model DOFs that write() reads; not owned.
     Vec displacement_{nullptr};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
 
-    static_assert(Outline<OutlineType>,
-                  "OutlineType must satisfy BeamSectionProfileLike.");
+    static_assert(Outline<OutlineType>, "OutlineType must satisfy BeamSectionProfileLike.");
     static_assert(Thickness<ThicknessType>,
                   "ThicknessType must satisfy ShellThicknessProfileLike.");
 
@@ -1498,18 +1542,20 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     ///
     /// \param name  block name, quoted in the message
     /// \throws fall_n::Error of kind usage naming the block and the array when a size differs
-    static void validate_poly_block(vtkPolyData* poly, std::string_view name) {
+    static void validate_poly_block(vtkPolyData* poly, std::string_view name)
+    {
         const auto npts = poly->GetNumberOfPoints();
         auto* pdata = poly->GetPointData();
         for (int i = 0; i < pdata->GetNumberOfArrays(); ++i) {
             auto* arr = pdata->GetArray(i);
-            if (arr == nullptr) continue;
+            if (arr == nullptr)
+                continue;
             if (arr->GetNumberOfTuples() != npts) {
                 throw Error{ErrorKind::usage,
-                    "fall_n::io::vtk::FrameExporter::write: block '" + std::string(name)
-                    + "' has " + std::to_string(npts) + " points but array '"
-                    + arr->GetName() + "' has "
-                    + std::to_string(arr->GetNumberOfTuples()) + " tuples."};
+                            "fall_n::io::vtk::FrameExporter::write: block '" + std::string(name) +
+                                "' has " + std::to_string(npts) + " points but array '" +
+                                arr->GetName() + "' has " +
+                                std::to_string(arr->GetNumberOfTuples()) + " tuples."};
             }
         }
     }
@@ -1517,7 +1563,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     /// Block "axis": for beams, the polylines of the single-type exporter; for shells, the
     /// boundary of the element grid with NaN beam arrays and the station_role none.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_axis_block(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto lines = vtkSmartPointer<vtkCellArray>::New();
@@ -1547,13 +1594,11 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     std::vector<vtkIdType> ids;
                     ids.reserve(element.num_points() + 2);
 
-                    auto append_station = [&](double xi,
-                                              std::optional<std::size_t> gp_index,
+                    auto append_station = [&](double xi, std::optional<std::size_t> gp_index,
                                               StationRole role) {
                         const std::array<double, 1> xi_arr = {xi};
                         const auto x_ref = element.geometry().position(xi_arr);
-                        const Eigen::Vector3d x =
-                            Eigen::Map<const Eigen::Vector3d>(x_ref.data());
+                        const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                         // The global DOFs give the displacement where the element allows it,
                         // so the warped polylines of adjacent elements stay connected; the
@@ -1563,12 +1608,12 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                             if (displacement_) {
                                 u = element.global_displacement(xi, displacement_);
                             } else {
-                                u = element.rotation().transpose()
-                                    * element.local_translation(xi, u_loc);
+                                u = element.rotation().transpose() *
+                                    element.local_translation(xi, u_loc);
                             }
                         } else {
-                            u = element.rotation().transpose()
-                                * element.local_translation(xi, u_loc);
+                            u = element.rotation().transpose() *
+                                element.local_translation(xi, u_loc);
                         }
 
                         const auto e = element.strain_at(xi, u_loc);
@@ -1611,27 +1656,28 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     append_station(1.0, std::nullopt, StationRole::end_node);
 
                     lines->InsertNextCell(static_cast<vtkIdType>(ids.size()));
-                    for (const auto id : ids) lines->InsertCellPoint(id);
+                    for (const auto id : ids)
+                        lines->InsertCellPoint(id);
                 } else {
                     const auto grid = detail::make_grid(element.num_nodes());
 
                     std::vector<vtkIdType> ids(grid.points.size());
                     for (std::size_t i = 0; i < grid.points.size(); ++i) {
                         const auto x_ref = element.geometry().position(grid.points[i]);
-                        const Eigen::Vector3d x =
-                            Eigen::Map<const Eigen::Vector3d>(x_ref.data());
+                        const Eigen::Vector3d x = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
                         Eigen::Vector3d u;
-                        if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
+                        if constexpr (elem::DisplacementSource<decltype(element),
+                                                               std::array<double, 2>>) {
                             if (displacement_) {
                                 u = element.global_displacement(grid.points[i], displacement_);
                             } else {
-                                u = element.rotation().transpose()
-                                    * element.local_translation(grid.points[i], u_loc);
+                                u = element.rotation().transpose() *
+                                    element.local_translation(grid.points[i], u_loc);
                             }
                         } else {
-                            u = element.rotation().transpose()
-                                * element.local_translation(grid.points[i], u_loc);
+                            u = element.rotation().transpose() *
+                                element.local_translation(grid.points[i], u_loc);
                         }
 
                         ids[i] = points->InsertNextPoint(x[0], x[1], x[2]);
@@ -1688,7 +1734,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     /// displacement where the element provides it). The shell points leave gamma_xz and
     /// elastic_stress_xz NaN.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_surface_block(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -1714,19 +1761,18 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
 
                 if constexpr (detail::is_beam<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
-                        ? mat::SectionSnapshot{}
-                        : element.sections().front().snapshot();
+                                              ? mat::SectionSnapshot{}
+                                              : element.sections().front().snapshot();
                     auto last_snapshot = element.sections().empty()
-                        ? mat::SectionSnapshot{}
-                        : element.sections().back().snapshot();
+                                             ? mat::SectionSnapshot{}
+                                             : element.sections().back().snapshot();
 
                     std::vector<std::pair<double, mat::SectionSnapshot>> stations;
                     stations.reserve(element.num_points() + 2);
                     stations.emplace_back(-1.0, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                        stations.emplace_back(
-                            element.geometry().xi(gp)[0],
-                            element.sections()[gp].snapshot());
+                        stations.emplace_back(element.geometry().xi(gp)[0],
+                                              element.sections()[gp].snapshot());
                     }
                     stations.emplace_back(1.0, last_snapshot);
 
@@ -1734,8 +1780,7 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     rings.reserve(stations.size());
 
                     for (const auto& [xi, sec_snapshot] : stations) {
-                        const auto profile =
-                            detail::fit_outline(sec_snapshot, beam_profile_);
+                        const auto profile = detail::fit_outline(sec_snapshot, beam_profile_);
                         const auto ring_size = profile.num_points();
                         std::vector<vtkIdType> ring;
                         ring.reserve(ring_size);
@@ -1745,8 +1790,7 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                             const auto field = detail::reconstruct_beam_point(
                                 element, u_loc, xi, yz[0], yz[1], sec_snapshot, displacement_);
                             const vtkIdType id = points->InsertNextPoint(
-                                field.reference_position[0],
-                                field.reference_position[1],
+                                field.reference_position[0], field.reference_position[1],
                                 field.reference_position[2]);
                             ring.push_back(id);
                             detail::push(displacement, field.displacement);
@@ -1783,26 +1827,26 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     for (const double zeta : {-0.5, 0.5}) {
                         std::vector<vtkIdType> ids(grid.points.size());
                         for (std::size_t i = 0; i < grid.points.size(); ++i) {
-                            auto field =
-                                Reduction<ElementT>
-                                    ::thickness_point(element, u_loc, grid.points[i], zeta);
+                            auto field = Reduction<ElementT>::thickness_point(element, u_loc,
+                                                                              grid.points[i], zeta);
 
                             // The total global displacement replaces the one from the local
                             // DOFs, which lacks the rigid motion of a corotational shell.
-                            if constexpr (elem::DisplacementSource<decltype(element), std::array<double, 2>>) {
+                            if constexpr (elem::DisplacementSource<decltype(element),
+                                                                   std::array<double, 2>>) {
                                 if (displacement_) {
-                                    const auto theta = element.local_rotation(grid.points[i], u_loc);
+                                    const auto theta =
+                                        element.local_rotation(grid.points[i], u_loc);
                                     const Eigen::Vector3d offset{0.0, 0.0, field.offset};
                                     field.displacement =
-                                        element.global_displacement(grid.points[i], displacement_)
-                                        + element.rotation().transpose() * theta.cross(offset);
+                                        element.global_displacement(grid.points[i], displacement_) +
+                                        element.rotation().transpose() * theta.cross(offset);
                                 }
                             }
 
-                            ids[i] = points->InsertNextPoint(
-                                field.reference_position[0],
-                                field.reference_position[1],
-                                field.reference_position[2]);
+                            ids[i] = points->InsertNextPoint(field.reference_position[0],
+                                                             field.reference_position[1],
+                                                             field.reference_position[2]);
                             detail::push(displacement, field.displacement);
                             push_code(family, StructuralFamily::shell);
                             detail::push(section_y, detail::missing());
@@ -1855,7 +1899,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     /// at each integration point (integration_point), whose displacement comes from the local
     /// DOFs and so lacks the rigid motion of a corotational shell.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_sections_block(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto polys = vtkSmartPointer<vtkCellArray>::New();
@@ -1877,17 +1922,15 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
 
                 if constexpr (detail::is_beam<ElementT>::value) {
                     auto first_snapshot = element.sections().empty()
-                        ? mat::SectionSnapshot{}
-                        : element.sections().front().snapshot();
+                                              ? mat::SectionSnapshot{}
+                                              : element.sections().front().snapshot();
                     auto last_snapshot = element.sections().empty()
-                        ? mat::SectionSnapshot{}
-                        : element.sections().back().snapshot();
+                                             ? mat::SectionSnapshot{}
+                                             : element.sections().back().snapshot();
 
-                    auto append_ring = [&](double xi,
-                                           SectionRole role,
+                    auto append_ring = [&](double xi, SectionRole role,
                                            const mat::SectionSnapshot& snapshot) {
-                        const auto profile =
-                            detail::fit_outline(snapshot, beam_profile_);
+                        const auto profile = detail::fit_outline(snapshot, beam_profile_);
                         const auto ring_size = profile.num_points();
                         std::vector<vtkIdType> ring;
                         ring.reserve(ring_size);
@@ -1897,8 +1940,7 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                             const auto field = detail::reconstruct_beam_point(
                                 element, u_loc, xi, yz[0], yz[1], snapshot, displacement_);
                             const vtkIdType id = points->InsertNextPoint(
-                                field.reference_position[0],
-                                field.reference_position[1],
+                                field.reference_position[0], field.reference_position[1],
                                 field.reference_position[2]);
                             ring.push_back(id);
                             detail::push(displacement, field.displacement);
@@ -1912,13 +1954,13 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                         }
 
                         polys->InsertNextCell(static_cast<vtkIdType>(ring.size()));
-                        for (const auto id : ring) polys->InsertCellPoint(id);
+                        for (const auto id : ring)
+                            polys->InsertCellPoint(id);
                     };
 
                     append_ring(-1.0, SectionRole::end_section, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                        append_ring(element.geometry().xi(gp)[0],
-                                    SectionRole::integration_point,
+                        append_ring(element.geometry().xi(gp)[0], SectionRole::integration_point,
                                     element.sections()[gp].snapshot());
                     }
                     append_ring(1.0, SectionRole::end_section, last_snapshot);
@@ -1926,18 +1968,13 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         std::vector<vtkIdType> ids;
                         ids.reserve(ThicknessType::num_offsets());
-                        const auto site =
-                            Reduction<ElementT>::sample(
-                                element, u_loc, gp);
+                        const auto site = Reduction<ElementT>::sample(element, u_loc, gp);
 
                         for (std::size_t k = 0; k < ThicknessType::num_offsets(); ++k) {
-                            const auto field =
-                                Reduction<ElementT>
-                                    ::sample_thickness(
-                                        element, u_loc, site, thickness_profile_.offset(k));
+                            const auto field = Reduction<ElementT>::sample_thickness(
+                                element, u_loc, site, thickness_profile_.offset(k));
                             const vtkIdType id = points->InsertNextPoint(
-                                field.reference_position[0],
-                                field.reference_position[1],
+                                field.reference_position[0], field.reference_position[1],
                                 field.reference_position[2]);
                             ids.push_back(id);
                             detail::push(displacement, field.displacement);
@@ -1951,7 +1988,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                         }
 
                         lines->InsertNextCell(static_cast<vtkIdType>(ids.size()));
-                        for (const auto id : ids) lines->InsertCellPoint(id);
+                        for (const auto id : ids)
+                            lines->InsertCellPoint(id);
                     }
                 }
             });
@@ -1978,7 +2016,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     /// sample of Reduction::sample. Its displacement comes from the local DOFs, so for the
     /// corotational policies it lacks the rigid motion of the element.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_points_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_points_block(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -2023,13 +2062,10 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                 const auto u_loc = accessor(element);
 
                 for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                    const auto sample =
-                        Reduction<ElementT>::sample(
-                            element, u_loc, gp);
-                    const vtkIdType id = points->InsertNextPoint(
-                        sample.reference_position[0],
-                        sample.reference_position[1],
-                        sample.reference_position[2]);
+                    const auto sample = Reduction<ElementT>::sample(element, u_loc, gp);
+                    const vtkIdType id = points->InsertNextPoint(sample.reference_position[0],
+                                                                 sample.reference_position[1],
+                                                                 sample.reference_position[2]);
                     verts->InsertNextCell(1);
                     verts->InsertCellPoint(id);
                     detail::push(displacement, sample.displacement);
@@ -2064,7 +2100,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                             for (const auto& f : sample.section.fibers) {
                                 max_eps = std::max(max_eps, f.strain_xx);
                                 min_eps = std::min(min_eps, f.strain_xx);
-                                if (std::abs(f.strain_xx) >= yield_strain_) ++n_yielded;
+                                if (std::abs(f.strain_xx) >= yield_strain_)
+                                    ++n_yielded;
                             }
                             const double abs_max = std::max(std::abs(max_eps), std::abs(min_eps));
                             detail::push(yield_ratio, abs_max / yield_strain_);
@@ -2150,7 +2187,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     /// single-type exporter, or detail::empty_block() when no element has fibers. element_id
     /// counts every element of the model, shells included.
     template <typename StateAccessor>
-    vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const {
+    vtkSmartPointer<vtkPolyData> build_fibers_block(StateAccessor&& accessor) const
+    {
         auto poly = vtkSmartPointer<vtkPolyData>::New();
         auto points = vtkSmartPointer<vtkPoints>::New();
         auto verts = vtkSmartPointer<vtkCellArray>::New();
@@ -2182,10 +2220,9 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                 } else {
                     const auto u_loc = accessor(element);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                        const auto site =
-                            Reduction<ElementT>::sample(
-                                element, u_loc, gp);
-                        if (!site.section.has_fibers()) continue;
+                        const auto site = Reduction<ElementT>::sample(element, u_loc, gp);
+                        if (!site.section.has_fibers())
+                            continue;
 
                         const auto xi = element.geometry().xi(gp)[0];
                         const auto theta = element.local_rotation(xi, u_loc);
@@ -2201,8 +2238,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                             Eigen::Vector3d u_disp;
                             if constexpr (elem::DisplacementSource<decltype(element), double>) {
                                 if (displacement_) {
-                                    u_disp = element.global_displacement(xi, displacement_)
-                                        + R.transpose() * theta.cross(offset_local);
+                                    u_disp = element.global_displacement(xi, displacement_) +
+                                             R.transpose() * theta.cross(offset_local);
                                 } else {
                                     u_disp = R.transpose() * u_local;
                                 }
@@ -2266,21 +2303,22 @@ public:
     /// \param beam_profile       outline of the beam sections, used as given or as the
     ///                           sampling of a fitted rectangle (detail::fit_outline)
     /// \param thickness_profile  samples through the shell thickness for the sections block
-    explicit FrameExporter(
-        const ModelType& model,
-        OutlineType beam_profile = {},
-        ThicknessType thickness_profile = {})
+    explicit FrameExporter(const ModelType& model,
+                           OutlineType beam_profile = {},
+                           ThicknessType thickness_profile = {})
         : model_{std::addressof(model)},
           beam_profile_{std::move(beam_profile)},
           thickness_profile_{std::move(thickness_profile)},
           displacement_{model.displacement()}
-    {}
+    {
+    }
 
     /// Selects the PETSc vector that write() reads; the exporter keeps the handle, not a copy.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned; null selects the
     ///               displacement vector of the model
-    void set_displacement(Vec state = nullptr) noexcept {
+    void set_displacement(Vec state = nullptr) noexcept
+    {
         displacement_ = state != nullptr ? state : model_->displacement();
     }
 
@@ -2300,11 +2338,11 @@ public:
     /// \throws fall_n::Error of kind unsupported for an element type outside detail::dispatch,
     ///         of kind usage for a block with inconsistent array sizes, and of kind io for an
     ///         index file that cannot be opened
-    void write(const std::string& filename) const {
+    void write(const std::string& filename) const
+    {
         const auto accessor = [&](const auto& concrete_element) {
             using ConcreteElementT = std::remove_cvref_t<decltype(concrete_element)>;
-            using ReductionPolicy =
-                Reduction<ConcreteElementT>;
+            using ReductionPolicy = Reduction<ConcreteElementT>;
             return ReductionPolicy::local_state(concrete_element, displacement_);
         };
         write(filename, accessor);
@@ -2325,25 +2363,20 @@ public:
     ///         of kind usage for a block with inconsistent array sizes, and of kind io for an
     ///         index file that cannot be opened
     template <typename StateAccessor>
-    void write(const std::string& filename,
-                                 StateAccessor&& accessor) const {
+    void write(const std::string& filename, StateAccessor&& accessor) const
+    {
         auto&& state_accessor = accessor;
 
-        auto axis = build_axis_block([&](const auto& concrete_element) {
-            return state_accessor(concrete_element);
-        });
-        auto surface = build_surface_block([&](const auto& concrete_element) {
-            return state_accessor(concrete_element);
-        });
-        auto sections = build_sections_block([&](const auto& concrete_element) {
-            return state_accessor(concrete_element);
-        });
-        auto material_sites = build_points_block([&](const auto& concrete_element) {
-            return state_accessor(concrete_element);
-        });
-        auto fibers = build_fibers_block([&](const auto& concrete_element) {
-            return state_accessor(concrete_element);
-        });
+        auto axis = build_axis_block(
+            [&](const auto& concrete_element) { return state_accessor(concrete_element); });
+        auto surface = build_surface_block(
+            [&](const auto& concrete_element) { return state_accessor(concrete_element); });
+        auto sections = build_sections_block(
+            [&](const auto& concrete_element) { return state_accessor(concrete_element); });
+        auto material_sites = build_points_block(
+            [&](const auto& concrete_element) { return state_accessor(concrete_element); });
+        auto fibers = build_fibers_block(
+            [&](const auto& concrete_element) { return state_accessor(concrete_element); });
 
         validate_poly_block(axis, "axis");
         validate_poly_block(surface, "surface");
@@ -2351,15 +2384,14 @@ public:
         validate_poly_block(material_sites, "material_sites");
         validate_poly_block(fibers, "fibers");
 
-        const std::array<std::pair<std::string, vtkSmartPointer<vtkPolyData>>, 5> blocks{{
-            {"axis", axis},
-            {"surface", surface},
-            {"sections", sections},
-            {"material_sites", material_sites},
-            {"fibers", fibers}
-        }};
+        const std::array<std::pair<std::string, vtkSmartPointer<vtkPolyData>>, 5> blocks{
+            {{"axis", axis},
+             {"surface", surface},
+             {"sections", sections},
+             {"material_sites", material_sites},
+             {"fibers", fibers}}};
         detail::write_index(filename, blocks);
     }
 };
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

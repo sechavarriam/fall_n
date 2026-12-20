@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that a DMPlex built from a mixed beam and shell domain labels its points and lays out DOFs on vertices.
 
 #include <petsc.h>
@@ -13,7 +16,8 @@ using ShellElement = fall_n::elem::MITC4<>;
 using StructuralModel = fall_n::FrameModel;
 
 // One two-node beam and one four-node shell sharing an edge.
-fall_n::Domain<3> make_mixed_domain() {
+fall_n::Domain<3> make_mixed_domain()
+{
     fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 5.0, 0.0, 0.0);
@@ -22,8 +26,8 @@ fall_n::Domain<3> make_mixed_domain() {
 
     {
         PetscInt conn[2] = {0, 1};
-        auto& beam = domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(
-            fall_n::gauss::Legendre<2>{}, 0, conn);
+        auto& beam =
+            domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn);
         beam.set_group("beam");
     }
 
@@ -40,7 +44,8 @@ fall_n::Domain<3> make_mixed_domain() {
 
 } // namespace
 
-TEST_CASE("DMPlex labels capture the mixed topology") {
+TEST_CASE("DMPlex labels capture the mixed topology")
+{
     auto domain = make_mixed_domain();
 
     PetscInt plex_dim = -1;
@@ -95,22 +100,24 @@ TEST_CASE("DMPlex labels capture the mixed topology") {
     CHECK(value == *shell_group);
 }
 
-TEST_CASE("structural model layout puts the DOFs on depth-zero vertices") {
+TEST_CASE("structural model layout puts the DOFs on depth-zero vertices")
+{
     auto domain = make_mixed_domain();
 
-    fall_n::mat::TimoshenkoMaterial3D beam_relation{{
-        .E = 21000.0,
-        .G = 8000.0,
-        .A = 0.40 * 0.40,
-        .Iy = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
-        .Iz = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
-        .J = 0.02,
-        .ky = 5.0 / 6.0,
-        .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> beam_material{beam_relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::TimoshenkoMaterial3D beam_relation{{.E = 21000.0,
+                                                     .G = 8000.0,
+                                                     .A = 0.40 * 0.40,
+                                                     .Iy = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
+                                                     .Iz = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
+                                                     .J = 0.02,
+                                                     .ky = 5.0 / 6.0,
+                                                     .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> beam_material{beam_relation,
+                                                              fall_n::mat::ElasticUpdate{}};
 
     fall_n::mat::MindlinShellMaterial shell_relation{{.E = 26000.0, .nu = 0.20, .t = 0.18}};
-    fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation,
+                                                          fall_n::mat::ElasticUpdate{}};
 
     StructuralModel::container_type elements;
     elements.emplace_back(BeamElement{std::addressof(domain.cell(0)), beam_material});

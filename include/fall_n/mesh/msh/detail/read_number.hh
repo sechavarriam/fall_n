@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -45,8 +48,7 @@ namespace fall_n::mesh::msh::detail {
 ///         '\r'. The message quotes the field and names `section`. Then `at` is unchanged
 ///         and `number` may hold a partial value.
 template <class Number>
-Number read_number(std::string_view text, std::size_t& at, Number& number,
-                   std::string_view section)
+Number read_number(std::string_view text, std::size_t& at, Number& number, std::string_view section)
 {
     std::size_t end = text.find_first_of(" \n", at);
     if (end == std::string_view::npos) {
@@ -56,12 +58,12 @@ Number read_number(std::string_view text, std::size_t& at, Number& number,
     const char* last = text.data() + end;
     const auto [ptr, ec] = std::from_chars(first, last, number);
     if (ec != std::errc{} || (ptr != last && !(ptr + 1 == last && *ptr == '\r'))) {
-        throw Error{ErrorKind::input,
-            "fall_n::mesh::msh::DomainBuilder: malformed number '" +
-            std::string(first, last) + "' in " + std::string(section)};
+        throw Error{ErrorKind::input, "fall_n::mesh::msh::DomainBuilder: malformed number '" +
+                                          std::string(first, last) + "' in " +
+                                          std::string(section)};
     }
     at = end + 1;
     return number;
 }
 
-}  // namespace fall_n::mesh::msh::detail
+} // namespace fall_n::mesh::msh::detail

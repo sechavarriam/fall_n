@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the equivalent-strain damage drivers and the compression and strut shields of the
 // cyclic crack-band concrete: default parity, de Vree identities at nu = 0, the sticky
 // compression shield, the strut shear shield and retention of the kappa ratchet.
@@ -13,12 +16,8 @@
 
 namespace {
 
-fall_n::mat::Strain<6> make_strain(double exx,
-                      double eyy,
-                      double ezz,
-                      double gyz = 0.0,
-                      double gxz = 0.0,
-                      double gxy = 0.0)
+fall_n::mat::Strain<6> make_strain(
+    double exx, double eyy, double ezz, double gyz = 0.0, double gxz = 0.0, double gxy = 0.0)
 {
     Eigen::Matrix<double, 6, 1> v;
     v << exx, eyy, ezz, gyz, gxz, gxy;
@@ -31,27 +30,28 @@ fall_n::mat::Strain<6> make_strain(double exx,
 fall_n::mat::CyclicCrackBand3D make_a3(fall_n::mat::CrackBandOptions options = {},
                                        fall_n::mat::ShearRetention shear = {})
 {
-    return fall_n::mat::CyclicCrackBand3D{
-        {.fc = 35.1, .E = 27845.1, .nu = 0.20, .ft = 3.51, .Gf = 0.06, .band_width = 100.0,
-         .shear = shear},
-        options};
+    return fall_n::mat::CyclicCrackBand3D{{.fc = 35.1,
+                                           .E = 27845.1,
+                                           .nu = 0.20,
+                                           .ft = 3.51,
+                                           .Gf = 0.06,
+                                           .band_width = 100.0,
+                                           .shear = shear},
+                                          options};
 }
 
 bool rel_close(double a, double b, double tol)
 {
-    return std::abs(a - b) <=
-           tol * std::max({std::abs(a), std::abs(b), 1.0e-30});
+    return std::abs(a - b) <= tol * std::max({std::abs(a), std::abs(b), 1.0e-30});
 }
 
 } // namespace
 
 TEST_CASE("explicit Mazars driver is bit-identical to the default")
 {
-    const auto battery = {
-        make_strain(0.0, 0.0, 1.0e-3),
-        make_strain(2.0e-4, 2.0e-4, -1.0e-3),
-        make_strain(0.0, 0.0, 0.0, 0.0, 1.0e-3, 0.0),
-        make_strain(-2.0e-4, 3.0e-4, 5.0e-4, 2.0e-4, 0.0, 0.0)};
+    const auto battery = {make_strain(0.0, 0.0, 1.0e-3), make_strain(2.0e-4, 2.0e-4, -1.0e-3),
+                          make_strain(0.0, 0.0, 0.0, 0.0, 1.0e-3, 0.0),
+                          make_strain(-2.0e-4, 3.0e-4, 5.0e-4, 2.0e-4, 0.0, 0.0)};
 
     auto a = make_a3();
     auto b = make_a3({.driver = fall_n::mat::EquivalentStrain::mazars});
@@ -61,12 +61,11 @@ TEST_CASE("explicit Mazars driver is bit-identical to the default")
     for (const auto& strain : battery) {
         const auto sa = a.stress(strain, alpha_a);
         const auto sb = b.stress(strain, alpha_b);
-        identical = identical &&
-                    (sa.components() == sb.components());
+        identical = identical && (sa.components() == sb.components());
         a.commit(alpha_a, strain);
         b.commit(alpha_b, strain);
-        identical = identical && (alpha_a.kappa == alpha_b.kappa) &&
-                    (alpha_a.damage == alpha_b.damage);
+        identical =
+            identical && (alpha_a.kappa == alpha_b.kappa) && (alpha_a.damage == alpha_b.damage);
     }
     CHECK(identical);
 }
@@ -105,8 +104,8 @@ TEST_CASE("de Vree driver discounts a splitting state relative to Mazars")
 
 TEST_CASE("compression shield scales the Mazars norm by its engagement")
 {
-    auto m = make_a3({.driver = fall_n::mat::EquivalentStrain::mazars_shielded,
-                      .shield_strain = 1.0e-3});
+    auto m = make_a3(
+        {.driver = fall_n::mat::EquivalentStrain::mazars_shielded, .shield_strain = 1.0e-3});
     auto alpha = fall_n::mat::CyclicCrackBandState{};
     m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -1.0e-3));
     // Deep splitting: kappa exactly 0.
@@ -123,8 +122,8 @@ TEST_CASE("compression shield scales the Mazars norm by its engagement")
 
 TEST_CASE("shielded state keeps the kappa ratchet reached in tension")
 {
-    auto m = make_a3({.driver = fall_n::mat::EquivalentStrain::mazars_shielded,
-                      .shield_strain = 1.0e-3});
+    auto m = make_a3(
+        {.driver = fall_n::mat::EquivalentStrain::mazars_shielded, .shield_strain = 1.0e-3});
     auto alpha = fall_n::mat::CyclicCrackBandState{};
     m.commit(alpha, make_strain(0.0, 0.0, 1.0e-3));
     const double kappa_tension = alpha.kappa;
@@ -136,8 +135,8 @@ TEST_CASE("compression shield stays closed after prior deep compression")
 {
     // The minimum compression strain is remembered, so the same splitting
     // state no longer generates kappa.
-    auto m = make_a3({.driver = fall_n::mat::EquivalentStrain::mazars_shielded,
-                      .shield_strain = 1.0e-3});
+    auto m = make_a3(
+        {.driver = fall_n::mat::EquivalentStrain::mazars_shielded, .shield_strain = 1.0e-3});
     auto alpha = fall_n::mat::CyclicCrackBandState{};
     m.commit(alpha, make_strain(0.0, 0.0, -1.5e-3));
     m.commit(alpha, make_strain(2.0e-4, 2.0e-4, -0.3e-3));
@@ -154,8 +153,7 @@ TEST_CASE("strut shield recovers the shear stiffness of a damaged strut")
     auto alpha_b = fall_n::mat::CyclicCrackBandState{};
     unshielded.commit(alpha_a, make_strain(0.0, 0.0, 2.0e-3));
     shielded.commit(alpha_b, make_strain(0.0, 0.0, 2.0e-3));
-    const auto strut = make_strain(2.0e-4, 1.0e-4, -1.2e-3,
-                                   0.0, 5.0e-4, 0.0);
+    const auto strut = make_strain(2.0e-4, 1.0e-4, -1.2e-3, 0.0, 5.0e-4, 0.0);
     const auto Ca = unshielded.tangent(strut, alpha_a);
     const auto Cb = shielded.tangent(strut, alpha_b);
     // Without the shield the shear collapses to the floor.
@@ -172,17 +170,12 @@ TEST_CASE("strut shield recovers the shear stiffness of a damaged strut")
 TEST_CASE("de Vree and shielded drivers give finite consistent tangents")
 {
     for (const int mode : {0, 1}) {
-        auto m = make_a3(
-            {.driver = mode == 0 ? fall_n::mat::EquivalentStrain::de_vree
-                                 : fall_n::mat::EquivalentStrain::mazars_shielded,
-             .tangent = fall_n::mat::CrackBandTangent::
-                 central_fallback});
+        auto m = make_a3({.driver = mode == 0 ? fall_n::mat::EquivalentStrain::de_vree
+                                              : fall_n::mat::EquivalentStrain::mazars_shielded,
+                          .tangent = fall_n::mat::CrackBandTangent::central_fallback});
         auto alpha = fall_n::mat::CyclicCrackBandState{};
-        m.commit(alpha, make_strain(1.0e-4, 5.0e-5, -8.0e-4, 1.0e-4,
-                                    0.0, 0.0));
-        const auto C = m.tangent(
-            make_strain(2.0e-4, 1.0e-4, -1.0e-3, 2.0e-4, 0.0, 0.0),
-            alpha);
+        m.commit(alpha, make_strain(1.0e-4, 5.0e-5, -8.0e-4, 1.0e-4, 0.0, 0.0));
+        const auto C = m.tangent(make_strain(2.0e-4, 1.0e-4, -1.0e-3, 2.0e-4, 0.0, 0.0), alpha);
         INFO((mode == 0 ? "de Vree driver" : "compression-shielded driver"));
         CHECK(C.allFinite());
     }

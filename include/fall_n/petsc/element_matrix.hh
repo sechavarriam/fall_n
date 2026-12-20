@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -32,15 +35,14 @@ namespace fall_n::petsc {
 /// \return The error code of `MatSetValuesLocal`.
 /// \pre `K.rows() == dofs.size()` and K is square. Checked by `assert` in debug builds.
 template <typename Derived>
-[[nodiscard]] PetscErrorCode add_matrix(Mat A, std::span<const PetscInt> dofs,
-                                        const Eigen::MatrixBase<Derived>& K)
+[[nodiscard]] PetscErrorCode
+add_matrix(Mat A, std::span<const PetscInt> dofs, const Eigen::MatrixBase<Derived>& K)
 {
-    using RowMajor =
-        Eigen::Matrix<PetscScalar, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
+    using RowMajor = Eigen::Matrix<PetscScalar, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>;
     assert(K.rows() == static_cast<Eigen::Index>(dofs.size()) && K.rows() == K.cols());
     const RowMajor values = K;
     const auto n = static_cast<PetscInt>(dofs.size());
     return MatSetValuesLocal(A, n, dofs.data(), n, dofs.data(), values.data(), ADD_VALUES);
 }
 
-}  // namespace fall_n::petsc
+} // namespace fall_n::petsc

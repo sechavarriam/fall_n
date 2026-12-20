@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -15,14 +18,12 @@
 #include <vector>
 
 #ifdef _OPENMP
-#  include <omp.h>
+#include <omp.h>
 #endif
 
 #include <fall_n/fe2/SectionKinematics.hh>
 
-
 namespace fall_n::fe2 {
-
 
 /// Kinematics of one macro beam at both end sections, with the geometry that places its box.
 ///
@@ -37,16 +38,15 @@ struct BeamEnds {
     /// set. The coordinator copies it to LocalDomain and does not read it.
     double z_over_l{std::numeric_limits<double>::quiet_NaN()};
 
-    SectionKinematics face_a;   ///< kinematics of end section A, at ξ = −1 of the beam
-    SectionKinematics face_b;   ///< kinematics of end section B, at ξ = +1 of the beam
+    SectionKinematics face_a; ///< kinematics of end section A, at ξ = −1 of the beam
+    SectionKinematics face_b; ///< kinematics of end section B, at ξ = +1 of the beam
 
-    std::array<double, 3> point_a{};  ///< global position of the centroid of end A [L]
-    std::array<double, 3> point_b{};  ///< global position of the centroid of end B [L]
+    std::array<double, 3> point_a{}; ///< global position of the centroid of end A [L]
+    std::array<double, 3> point_b{}; ///< global position of the centroid of end B [L]
     /// Global direction of the local y axis of the beam [-]: the height of the box runs along
     /// its part normal to the axis (mesh::BoxSpec::along); (0, 1, 0) by default.
     std::array<double, 3> up{0.0, 1.0, 0.0};
 };
-
 
 /// Local continuum domain of one critical beam, built by Coordinator::build.
 ///
@@ -54,17 +54,17 @@ struct BeamEnds {
 /// end B). bc_a and bc_b hold the displacement that the end sections of the beam prescribe at the
 /// nodes of those faces, the end nodes of the bars included.
 struct LocalDomain {
-    std::size_t element_id{0};  ///< index of the macro beam element [-]
+    std::size_t element_id{0}; ///< index of the macro beam element [-]
     /// Index of the coupling site [-], copied from BeamEnds::local_site_index.
     std::size_t local_site_index{std::numeric_limits<std::size_t>::max()};
     /// Position of the site along the beam, z/L [-], copied from BeamEnds::z_over_l.
     double z_over_l{std::numeric_limits<double>::quiet_NaN()};
     /// Domain of the box: the host hexahedra, then the bar cells when bars were requested.
-    Domain<3>     domain;
-    mesh::BoxGrid grid{};  ///< grid of the host box
+    Domain<3> domain;
+    mesh::BoxGrid grid{}; ///< grid of the host box
 
-    SectionKinematics face_a;  ///< kinematics of end A, imposed through bc_a
-    SectionKinematics face_b;  ///< kinematics of end B, imposed through bc_b
+    SectionKinematics face_a; ///< kinematics of end A, imposed through bc_a
+    SectionKinematics face_b; ///< kinematics of end B, imposed through bc_b
 
     /// (node id, global displacement u [L]) of every node of nodes_a, in that order.
     std::vector<std::pair<std::size_t, Eigen::Vector3d>> bc_a;
@@ -80,7 +80,8 @@ struct LocalDomain {
 
     /// Sets nodes_a and nodes_b to the active grid nodes of faces z_min and z_max; bar nodes
     /// appended before are dropped.
-    void cache_faces() {
+    void cache_faces()
+    {
         nodes_a = grid.face_nodes(mesh::BoxFace::z_min);
         nodes_b = grid.face_nodes(mesh::BoxFace::z_max);
     }
@@ -104,18 +105,15 @@ struct LocalDomain {
     std::vector<rc::Embedding> rebar_embeddings;
 
     /// True when the domain has bar cells.
-    [[nodiscard]] bool has_rebar() const noexcept {
-        return rebar_range.first != rebar_range.end;
-    }
+    [[nodiscard]] bool has_rebar() const noexcept { return rebar_range.first != rebar_range.end; }
 
     /// Identifier of the domain in output files: local_site_index when set, else element_id.
-    [[nodiscard]] std::size_t output_id() const noexcept {
-        return local_site_index == std::numeric_limits<std::size_t>::max()
-            ? element_id
-            : local_site_index;
+    [[nodiscard]] std::size_t output_id() const noexcept
+    {
+        return local_site_index == std::numeric_limits<std::size_t>::max() ? element_id
+                                                                           : local_site_index;
     }
 };
-
 
 /// Counts and boundary-displacement statistics of the domains of a Coordinator.
 ///
@@ -123,17 +121,16 @@ struct LocalDomain {
 struct BuildReport {
     /// Number of registered critical beams [-].
     std::size_t num_critical{0};
-    std::size_t num_domains{0};   ///< number of domains built [-]
+    std::size_t num_domains{0}; ///< number of domains built [-]
     /// Grid positions of all host boxes [-] (mesh::BoxGrid::num_nodes: the unused hex20
     /// positions counted, the bar nodes not).
     std::size_t num_nodes{0};
     /// Host cells of all boxes [-], bar cells not counted. Coordinator::report also adds the
     /// number of registered beams to it.
     std::size_t num_elements{0};
-    double      max_displacement{0};   ///< largest |u| over the nodes of bc_a and bc_b [L]
-    double      mean_displacement{0};  ///< mean |u| over the same nodes [L]; 0 without nodes
+    double max_displacement{0};  ///< largest |u| over the nodes of bc_a and bc_b [L]
+    double mean_displacement{0}; ///< mean |u| over the same nodes [L]; 0 without nodes
 };
-
 
 /// Builds the local continuum domains of the critical macro beams of a two-scale model.
 ///
@@ -143,13 +140,12 @@ struct BuildReport {
 /// one-way, from the beam scale to the continuum scale.
 class Coordinator {
 
-    std::vector<BeamEnds>  critical_elements_;  ///< registered end kinematics, in add order
+    std::vector<BeamEnds> critical_elements_; ///< registered end kinematics, in add order
     /// Built domains; sub_models_[i] belongs to critical_elements_[i] after build.
     std::vector<LocalDomain> sub_models_;
-    bool built_{false};  ///< true after build and until the next add or clear
+    bool built_{false}; ///< true after build and until the next add or clear
 
 public:
-
     /// Coordinator with no registered beam and no domain.
     Coordinator() = default;
 
@@ -159,22 +155,22 @@ public:
     /// the next build or clear.
     ///
     /// \param ek  end kinematics and placement of the beam, moved in
-    void add(BeamEnds ek) {
+    void add(BeamEnds ek)
+    {
         built_ = false;
         critical_elements_.push_back(std::move(ek));
     }
 
     /// Removes every registered beam and every built domain.
-    void clear() {
+    void clear()
+    {
         critical_elements_.clear();
         sub_models_.clear();
         built_ = false;
     }
 
     /// Number of registered critical beams [-].
-    [[nodiscard]] std::size_t num_critical() const noexcept {
-        return critical_elements_.size();
-    }
+    [[nodiscard]] std::size_t num_critical() const noexcept { return critical_elements_.size(); }
 
     /// Builds one LocalDomain per registered beam, in registration order, replacing the domains
     /// of the last build.
@@ -204,7 +200,8 @@ public:
     ///         `up` is parallel to the axis. With OpenMP, an exception in the parallel pass
     ///         (such as the fall_n::Error of boundary_values for a node id outside the domain)
     ///         terminates the program.
-    void build(const LocalSpec& spec) {
+    void build(const LocalSpec& spec)
+    {
         const std::size_t n = critical_elements_.size();
         sub_models_.clear();
         sub_models_.reserve(n);
@@ -218,37 +215,36 @@ public:
             sub.face_a = ek.face_a;
             sub.face_b = ek.face_b;
 
-            auto pspec = mesh::BoxSpec::along(
-                ek.point_a, ek.point_b, ek.up,
-                {.width = spec.width,
-                 .height = spec.height,
-                 .num_cells_x = spec.nx, .num_cells_y = spec.ny, .num_cells_z = spec.nz,
-                 .hex = spec.hex_order,
-                 .bias_power = spec.bias_power,
-                 .bias_end = spec.bias_end});
+            auto pspec = mesh::BoxSpec::along(ek.point_a, ek.point_b, ek.up,
+                                              {.width = spec.width,
+                                               .height = spec.height,
+                                               .num_cells_x = spec.nx,
+                                               .num_cells_y = spec.ny,
+                                               .num_cells_z = spec.nz,
+                                               .hex = spec.hex_order,
+                                               .bias_power = spec.bias_power,
+                                               .bias_end = spec.bias_end});
 
             if (spec.has_rebar()) {
                 // The bars keep their section positions (y, z): the rebar builder creates
                 // their nodes at those exact positions, independent of the host grid.
                 rc::LongitudinalBars rebar;
                 for (const auto& bar : spec.bars) {
-                    rebar.bars.push_back(
-                        rc::Bar{bar.y, bar.z, bar.area,
-                                         bar.diameter, "rebar"});
+                    rebar.bars.push_back(rc::Bar{bar.y, bar.z, bar.area, bar.diameter, "rebar"});
                     sub.rebar_areas.push_back(bar.area);
                 }
 
                 auto result = rc::make_reinforced_box(pspec, rebar);
-                sub.domain          = std::move(result.domain);
-                sub.grid            = std::move(result.grid);
-                sub.rebar_range     = result.bar_range;
+                sub.domain = std::move(result.domain);
+                sub.grid = std::move(result.grid);
+                sub.rebar_range = result.bar_range;
                 sub.num_bar_nodes = result.num_bar_nodes;
                 sub.rebar_embeddings = std::move(result.embeddings);
-                sub.rebar_diameters  = std::move(result.diameters);
+                sub.rebar_diameters = std::move(result.diameters);
             } else {
                 auto [domain, grid] = mesh::make_box(pspec);
                 sub.domain = std::move(domain);
-                sub.grid   = std::move(grid);
+                sub.grid = std::move(grid);
             }
 
             sub_models_.push_back(std::move(sub));
@@ -257,12 +253,12 @@ public:
         // Boundary displacements, one domain per iteration. Each iteration reads its own
         // domain and critical_elements_ (read-only) and writes only its own LocalDomain.
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static)
-        #endif
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
         for (std::size_t i = 0; i < n; ++i) {
-            const auto& ek  = critical_elements_[i];
-            auto&       sub = sub_models_[i];
+            const auto& ek = critical_elements_[i];
+            auto& sub = sub_models_[i];
 
             // Face nodes of the host grid, fixed for the life of the domain.
             sub.cache_faces();
@@ -270,36 +266,28 @@ public:
             // The end nodes of every bar receive the displacement of their end face too:
             // embeddings hold step · num_cells_z + 1 nodes per bar, bar by bar.
             if (sub.has_rebar() && !sub.rebar_embeddings.empty()) {
-                const std::size_t rpb = static_cast<std::size_t>(
-                    sub.grid.step * sub.grid.num_cells_z + 1);
+                const std::size_t rpb =
+                    static_cast<std::size_t>(sub.grid.step * sub.grid.num_cells_z + 1);
                 const std::size_t nb = sub.rebar_diameters.size();
                 for (std::size_t b = 0; b < nb; ++b) {
                     const std::size_t base = b * rpb;
-                    sub.nodes_a.push_back(
-                        sub.rebar_embeddings[base].node);
-                    sub.nodes_b.push_back(
-                        sub.rebar_embeddings[base + rpb - 1].node);
+                    sub.nodes_a.push_back(sub.rebar_embeddings[base].node);
+                    sub.nodes_b.push_back(sub.rebar_embeddings[base + rpb - 1].node);
                 }
             }
 
-            sub.bc_a = boundary_values(
-                ek.face_a, sub.domain, sub.nodes_a);
-            sub.bc_b = boundary_values(
-                ek.face_b, sub.domain, sub.nodes_b);
+            sub.bc_a = boundary_values(ek.face_a, sub.domain, sub.nodes_a);
+            sub.bc_b = boundary_values(ek.face_b, sub.domain, sub.nodes_b);
         }
 
         built_ = true;
     }
 
     /// Domains of the last build, in registration order; they do not reflect beams added since.
-    [[nodiscard]] const std::vector<LocalDomain>& domains() const noexcept {
-        return sub_models_;
-    }
+    [[nodiscard]] const std::vector<LocalDomain>& domains() const noexcept { return sub_models_; }
 
     /// Domains of the last build, mutable, so that their Domain<3> can be handed to a Model.
-    [[nodiscard]] std::vector<LocalDomain>& domains() noexcept {
-        return sub_models_;
-    }
+    [[nodiscard]] std::vector<LocalDomain>& domains() noexcept { return sub_models_; }
 
     /// True after build and until the next add or clear.
     [[nodiscard]] bool is_built() const noexcept { return built_; }
@@ -311,16 +299,17 @@ public:
     /// box, and the displacement statistics run over every node of bc_a and bc_b.
     ///
     /// \return the report; all zero without domains, except num_critical
-    [[nodiscard]] BuildReport report() const {
+    [[nodiscard]] BuildReport report() const
+    {
         BuildReport r;
-        r.num_critical   = critical_elements_.size();
+        r.num_critical = critical_elements_.size();
         r.num_domains = sub_models_.size();
 
         double sum_u = 0.0;
         std::size_t count_u = 0;
 
         for (const auto& sub : sub_models_) {
-            r.num_nodes    += sub.grid.num_nodes();
+            r.num_nodes += sub.grid.num_nodes();
             r.num_elements += sub.grid.num_cells();
 
             auto process_face = [&](const auto& bcs) {
@@ -341,5 +330,4 @@ public:
     }
 };
 
-
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

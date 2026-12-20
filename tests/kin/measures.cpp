@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the continuum constitutive interface: constitutive kinematics per formulation,
 // direct continuum and spatial overloads of hyperelastic relations and erased materials,
 // formulation traits, and configuration point semantics.
@@ -26,23 +29,27 @@ using namespace fall_n::mat;
 
 namespace {
 
-constexpr bool approx(double a, double b, double tol = 1e-10) {
+constexpr bool approx(double a, double b, double tol = 1e-10)
+{
     return std::abs(a - b) <= tol;
 }
 
 template <typename VecA, typename VecB>
-double max_abs_diff(const VecA& a, const VecB& b) {
+double max_abs_diff(const VecA& a, const VecB& b)
+{
     return (a - b).cwiseAbs().maxCoeff();
 }
 
 template <typename MatA, typename MatB>
-double max_matrix_diff(const MatA& a, const MatB& b) {
+double max_matrix_diff(const MatA& a, const MatB& b)
+{
     return (a - b).cwiseAbs().maxCoeff();
 }
 
 } // namespace
 
-TEST_CASE("constitutive kinematics for small strain") {
+TEST_CASE("constitutive kinematics for small strain")
+{
     fall_n::kin::Evaluation<3> gp;
     gp.strain << 0.01, -0.02, 0.03, 0.04, -0.06, 0.02;
     gp.F = fall_n::math::Tensor2<3>::identity();
@@ -63,11 +70,18 @@ TEST_CASE("constitutive kinematics for small strain") {
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), gp.strain) < 1e-14);
 }
 
-TEST_CASE("constitutive kinematics for total Lagrangian") {
+TEST_CASE("constitutive kinematics for total Lagrangian")
+{
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.10; F(0,1)=0.02; F(0,2)=-0.01;
-    F(1,0)=0.01; F(1,1)=0.97; F(1,2)=0.03;
-    F(2,0)=-0.02; F(2,1)=0.01; F(2,2)=1.04;
+    F(0, 0) = 1.10;
+    F(0, 1) = 0.02;
+    F(0, 2) = -0.01;
+    F(1, 0) = 0.01;
+    F(1, 1) = 0.97;
+    F(1, 2) = 0.03;
+    F(2, 0) = -0.02;
+    F(2, 1) = 0.01;
+    F(2, 2) = 1.04;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -82,7 +96,7 @@ TEST_CASE("constitutive kinematics for total Lagrangian") {
     CHECK(kin.kind == fall_n::kin::FormulationKind::total);
     CHECK(kin.description_kind == fall_n::kin::DescriptionKind::material);
     CHECK((kin.strain_configuration == fall_n::kin::ConfigurationKind::reference &&
-        kin.stress_configuration == fall_n::kin::ConfigurationKind::reference));
+           kin.stress_configuration == fall_n::kin::ConfigurationKind::reference));
     CHECK(kin.has_conjugate_pair());
     CHECK(kin.has_exact_work());
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), E.voigt_engineering()) < 1e-14);
@@ -90,11 +104,18 @@ TEST_CASE("constitutive kinematics for total Lagrangian") {
     CHECK(approx(kin.detF, F.determinant(), 1e-14));
 }
 
-TEST_CASE("constitutive kinematics for updated Lagrangian") {
+TEST_CASE("constitutive kinematics for updated Lagrangian")
+{
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.07; F(0,1)=0.04; F(0,2)=-0.01;
-    F(1,0)=0.02; F(1,1)=0.96; F(1,2)=0.03;
-    F(2,0)=-0.01; F(2,1)=0.01; F(2,2)=1.02;
+    F(0, 0) = 1.07;
+    F(0, 1) = 0.04;
+    F(0, 2) = -0.01;
+    F(1, 0) = 0.02;
+    F(1, 1) = 0.96;
+    F(1, 2) = 0.03;
+    F(2, 0) = -0.01;
+    F(2, 1) = 0.01;
+    F(2, 2) = 1.02;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -110,7 +131,7 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
     CHECK(kin.kind == fall_n::kin::FormulationKind::updated);
     CHECK(kin.description_kind == fall_n::kin::DescriptionKind::spatial);
     CHECK((kin.strain_configuration == fall_n::kin::ConfigurationKind::current &&
-        kin.stress_configuration == fall_n::kin::ConfigurationKind::current));
+           kin.stress_configuration == fall_n::kin::ConfigurationKind::current));
     CHECK(kin.has_conjugate_pair());
     CHECK(kin.has_exact_work());
     CHECK(max_abs_diff(kin.almansi.voigt_engineering(), e.voigt_engineering()) < 1e-14);
@@ -118,20 +139,27 @@ TEST_CASE("constitutive kinematics for updated Lagrangian") {
     CHECK(max_abs_diff(kin.green_lagrange.voigt_engineering(), E.voigt_engineering()) < 1e-14);
 }
 
-TEST_CASE("hyperelastic relations through the direct continuum interface") {
+TEST_CASE("hyperelastic relations through the direct continuum interface")
+{
     static_assert(DeformationLaw<fall_n::mat::SVKRelation<3>>);
     static_assert(DeformationLaw<fall_n::mat::NeoHookeanRelation<3>>);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    auto nh_model  = NeoHookean<3>::from_E_nu(21000.0, 0.25);
+    auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 
     fall_n::mat::SVKRelation<3> svk{svk_model};
     fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
 
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.08; F(0,1)=0.03; F(0,2)=-0.01;
-    F(1,0)=0.02; F(1,1)=0.98; F(1,2)=0.015;
-    F(2,0)=-0.01; F(2,1)=0.00; F(2,2)=1.05;
+    F(0, 0) = 1.08;
+    F(0, 1) = 0.03;
+    F(0, 2) = -0.01;
+    F(1, 0) = 0.02;
+    F(1, 1) = 0.98;
+    F(1, 2) = 0.015;
+    F(2, 0) = -0.01;
+    F(2, 1) = 0.00;
+    F(2, 2) = 1.05;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -159,17 +187,24 @@ TEST_CASE("hyperelastic relations through the direct continuum interface") {
     CHECK(max_matrix_diff(C_nh_voigt, C_nh_kin) < 1e-10);
 }
 
-TEST_CASE("hyperelastic relations through the direct spatial interface") {
+TEST_CASE("hyperelastic relations through the direct spatial interface")
+{
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    auto nh_model  = NeoHookean<3>::from_E_nu(21000.0, 0.25);
+    auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 
     fall_n::mat::SVKRelation<3> svk{svk_model};
     fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
 
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.06; F(0,1)=0.02; F(0,2)=-0.01;
-    F(1,0)=0.01; F(1,1)=0.99; F(1,2)=0.025;
-    F(2,0)=-0.02; F(2,1)=0.00; F(2,2)=1.03;
+    F(0, 0) = 1.06;
+    F(0, 1) = 0.02;
+    F(0, 2) = -0.01;
+    F(1, 0) = 0.01;
+    F(1, 1) = 0.99;
+    F(1, 2) = 0.025;
+    F(2, 0) = -0.02;
+    F(2, 1) = 0.00;
+    F(2, 2) = 1.03;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -198,15 +233,22 @@ TEST_CASE("hyperelastic relations through the direct spatial interface") {
     CHECK(max_matrix_diff(nh_tangent, c_nh.matrix()) < 1e-10);
 }
 
-TEST_CASE("erased material continuum overload") {
+TEST_CASE("erased material continuum overload")
+{
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
     Instance<fall_n::mat::SVKRelation<3>> site{svk_model};
     fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.03; F(0,1)=0.01; F(0,2)=0.00;
-    F(1,0)=0.00; F(1,1)=0.99; F(1,2)=0.02;
-    F(2,0)=0.00; F(2,1)=0.00; F(2,2)=1.01;
+    F(0, 0) = 1.03;
+    F(0, 1) = 0.01;
+    F(0, 2) = 0.00;
+    F(1, 0) = 0.00;
+    F(1, 1) = 0.99;
+    F(1, 2) = 0.02;
+    F(2, 0) = 0.00;
+    F(2, 1) = 0.00;
+    F(2, 2) = 1.01;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -225,15 +267,22 @@ TEST_CASE("erased material continuum overload") {
     CHECK(max_matrix_diff(mat.tangent(kin), mat.tangent(voigt_strain)) < 1e-12);
 }
 
-TEST_CASE("erased material spatial overload") {
+TEST_CASE("erased material spatial overload")
+{
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
     Instance<fall_n::mat::NeoHookeanRelation<3>> site{nh_model};
     fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.05; F(0,1)=0.02; F(0,2)=0.00;
-    F(1,0)=0.01; F(1,1)=0.97; F(1,2)=0.03;
-    F(2,0)=0.00; F(2,1)=0.00; F(2,2)=1.02;
+    F(0, 0) = 1.05;
+    F(0, 1) = 0.02;
+    F(0, 2) = 0.00;
+    F(1, 0) = 0.01;
+    F(1, 1) = 0.97;
+    F(1, 2) = 0.03;
+    F(2, 0) = 0.00;
+    F(2, 1) = 0.00;
+    F(2, 2) = 1.02;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -250,33 +299,45 @@ TEST_CASE("erased material spatial overload") {
     CHECK(max_matrix_diff(mat.tangent(kin), c_ref.matrix()) < 1e-10);
 }
 
-TEST_CASE("kinematic formulation traits") {
-    CHECK((fall_n::kin::FormulationTraits<fall_n::kin::SmallStrain>::conjugate_pair.is_work_conjugate() &&
-        fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::conjugate_pair.is_work_conjugate() &&
-        fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::conjugate_pair.is_work_conjugate()));
+TEST_CASE("kinematic formulation traits")
+{
+    CHECK((fall_n::kin::FormulationTraits<fall_n::kin::SmallStrain>::conjugate_pair
+               .is_work_conjugate() &&
+           fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::conjugate_pair
+               .is_work_conjugate() &&
+           fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::conjugate_pair
+               .is_work_conjugate()));
     CHECK((fall_n::kin::FormulationTraits<fall_n::kin::SmallStrain>::compatibility ==
-            fall_n::kin::CompatibilityKind::linear_limit &&
-        fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::compatibility ==
-            fall_n::kin::CompatibilityKind::exact &&
-        fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::compatibility ==
-            fall_n::kin::CompatibilityKind::exact &&
-        fall_n::kin::FormulationTraits<fall_n::kin::detail::Corotational>::compatibility ==
-            fall_n::kin::CompatibilityKind::unverified));
-    CHECK((fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::total).is_exact() &&
-        fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::updated).is_exact() &&
-        !fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::small_strain).is_exact() &&
-        !fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::corotational).is_exact()));
+               fall_n::kin::CompatibilityKind::linear_limit &&
+           fall_n::kin::FormulationTraits<fall_n::kin::TotalLagrangian>::compatibility ==
+               fall_n::kin::CompatibilityKind::exact &&
+           fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::compatibility ==
+               fall_n::kin::CompatibilityKind::exact &&
+           fall_n::kin::FormulationTraits<fall_n::kin::detail::Corotational>::compatibility ==
+               fall_n::kin::CompatibilityKind::unverified));
+    CHECK(
+        (fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::total).is_exact() &&
+         fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::updated).is_exact() &&
+         !fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::small_strain).is_exact() &&
+         !fall_n::kin::make_work_semantics(fall_n::kin::FormulationKind::corotational).is_exact()));
 }
 
-TEST_CASE("configuration points and motion semantics") {
+TEST_CASE("configuration points and motion semantics")
+{
     fall_n::kin::BodyPoint<3> body_point{0.10, 0.20, 0.30};
     fall_n::kin::ReferencePoint<3> reference_point{1.0, 2.0, 3.0};
     fall_n::kin::CurrentPoint<3> current_point{1.08, 1.97, 3.04};
 
     fall_n::math::Tensor2<3> F;
-    F(0,0)=1.08; F(0,1)=0.01; F(0,2)=0.00;
-    F(1,0)=0.00; F(1,1)=0.97; F(1,2)=0.02;
-    F(2,0)=0.00; F(2,1)=0.00; F(2,2)=1.04;
+    F(0, 0) = 1.08;
+    F(0, 1) = 0.01;
+    F(0, 2) = 0.00;
+    F(1, 0) = 0.00;
+    F(1, 1) = 0.97;
+    F(1, 2) = 0.02;
+    F(2, 0) = 0.00;
+    F(2, 1) = 0.00;
+    F(2, 2) = 1.04;
 
     fall_n::kin::CurrentPlacement<3> placement{body_point, current_point, F};
 
@@ -288,10 +349,14 @@ TEST_CASE("configuration points and motion semantics") {
     snapshot.deformation_gradient = F;
     snapshot.jacobian = F.determinant();
 
-    CHECK(fall_n::kin::BodyPoint<3>::configuration_kind == fall_n::kin::ConfigurationKind::material_body);
-    CHECK(fall_n::kin::ReferencePoint<3>::configuration_kind == fall_n::kin::ConfigurationKind::reference);
-    CHECK(fall_n::kin::CurrentPoint<3>::configuration_kind == fall_n::kin::ConfigurationKind::current);
-    CHECK(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
+    CHECK(fall_n::kin::BodyPoint<3>::configuration_kind ==
+          fall_n::kin::ConfigurationKind::material_body);
+    CHECK(fall_n::kin::ReferencePoint<3>::configuration_kind ==
+          fall_n::kin::ConfigurationKind::reference);
+    CHECK(fall_n::kin::CurrentPoint<3>::configuration_kind ==
+          fall_n::kin::ConfigurationKind::current);
+    CHECK(fall_n::kin::CurrentPlacement<3>::to_configuration ==
+          fall_n::kin::ConfigurationKind::current);
     CHECK(approx(placement.jacobian, F.determinant(), 1e-14));
     CHECK(placement.has_positive_jacobian(1e-14));
     CHECK(snapshot.is_locally_invertible(1e-14));

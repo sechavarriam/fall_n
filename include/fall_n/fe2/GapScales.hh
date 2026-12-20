@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -26,14 +29,13 @@ namespace fall_n::fe2 {
 /// geometry is invalid.
 struct GapScales {
     /// Norm that the weights implement.
-    Norm norm{
-        Norm::state_weighted};
+    Norm norm{Norm::state_weighted};
     double width{0.0};    ///< width b of the section [L]
     double height{0.0};   ///< height h of the section [L]
     double area{0.0};     ///< area b h [L²]; 0 when the geometry is invalid
-    double radius_y{1.0};  ///< lever arm h/2 paired with κ_y and M_y [L]; 1 by default
-    double radius_z{1.0};  ///< lever arm b/2 paired with κ_z and M_z [L]; 1 by default
-    double radius_t{1.0};  ///< half diagonal ½√(b² + h²) paired with θ_x′ and T [L]; 1 by default
+    double radius_y{1.0}; ///< lever arm h/2 paired with κ_y and M_y [L]; 1 by default
+    double radius_z{1.0}; ///< lever arm b/2 paired with κ_z and M_z [L]; 1 by default
+    double radius_t{1.0}; ///< half diagonal ½√(b² + h²) paired with θ_x′ and T [L]; 1 by default
     /// True when width and height are finite and positive.
     bool has_geometry{false};
     /// Weights of the rows (resultant components) of a matrix gap.
@@ -47,8 +49,7 @@ struct GapScales {
 /// Scaled gap between two 6×6 section operators (measure_gap).
 struct MatrixGap {
     /// Norm of the weights used.
-    Norm norm{
-        Norm::state_weighted};
+    Norm norm{Norm::state_weighted};
     /// Relative Frobenius gap ‖L̃ − R̃‖_F / max(1, ‖L̃‖_F, ‖R̃‖_F) of the scaled operators [-].
     double gap{0.0};
     /// Largest of column_gaps [-].
@@ -64,8 +65,7 @@ struct MatrixGap {
 /// Scaled gap between two section force vectors (measure_gap).
 struct VectorGap {
     /// Norm of the weights used.
-    Norm norm{
-        Norm::state_weighted};
+    Norm norm{Norm::state_weighted};
     /// Relative gap ‖l̃ − r̃‖ / max(1, ‖l̃‖, ‖r̃‖) of the scaled vectors [-].
     double gap{0.0};
     /// Largest of component_gaps [-].
@@ -107,26 +107,19 @@ struct VectorGap {
 /// \param reference_generalized_force  reference resultants Q = [N, M_y, M_z, V_y, V_z, T]
 ///                                     [F, F·L]; read only by Norm::dual_energy
 /// \return the weights
-[[nodiscard]] inline GapScales
-make_scales(Norm norm,
-                                        double width,
-                                        double height,
-                                        const Eigen::Vector<double, 6>&
-                                            reference_generalized_state =
-                                                Eigen::Vector<double, 6>::Zero(),
-                                        const Eigen::Vector<double, 6>&
-                                            reference_generalized_force =
-                                                Eigen::Vector<double, 6>::Zero())
+[[nodiscard]] inline GapScales make_scales(
+    Norm norm,
+    double width,
+    double height,
+    const Eigen::Vector<double, 6>& reference_generalized_state = Eigen::Vector<double, 6>::Zero(),
+    const Eigen::Vector<double, 6>& reference_generalized_force = Eigen::Vector<double, 6>::Zero())
 {
     GapScales scales;
     scales.norm = norm;
     scales.width = width;
     scales.height = height;
 
-    if (!(std::isfinite(width) && std::isfinite(height))
-        || width <= 0.0
-        || height <= 0.0)
-    {
+    if (!(std::isfinite(width) && std::isfinite(height)) || width <= 0.0 || height <= 0.0) {
         return scales;
     }
 
@@ -137,13 +130,10 @@ make_scales(Norm norm,
         return scales;
     }
 
-    scales.radius_y = std::max(0.5 * height,
+    scales.radius_y = std::max(0.5 * height, std::numeric_limits<double>::epsilon());
+    scales.radius_z = std::max(0.5 * width, std::numeric_limits<double>::epsilon());
+    scales.radius_t = std::max(0.5 * std::sqrt(width * width + height * height),
                                std::numeric_limits<double>::epsilon());
-    scales.radius_z = std::max(0.5 * width,
-                               std::numeric_limits<double>::epsilon());
-    scales.radius_t =
-        std::max(0.5 * std::sqrt(width * width + height * height),
-                 std::numeric_limits<double>::epsilon());
 
     scales.row = {{
         1.0,
@@ -162,20 +152,13 @@ make_scales(Norm norm,
         std::abs(reference_generalized_state[4]),
         scales.radius_t * std::abs(reference_generalized_state[5]),
     }};
-    const double max_scaled_state = std::max(
-        {1.0e-6,
-         scaled_state[0],
-         scaled_state[1],
-         scaled_state[2],
-         scaled_state[3],
-         scaled_state[4],
-         scaled_state[5]});
+    const double max_scaled_state =
+        std::max({1.0e-6, scaled_state[0], scaled_state[1], scaled_state[2], scaled_state[3],
+                  scaled_state[4], scaled_state[5]});
     const double state_floor = 1.0e-3;
 
     for (std::size_t j = 0; j < scales.column.size(); ++j) {
-        scales.column[j] = std::max(
-            scaled_state[j] / max_scaled_state,
-            state_floor);
+        scales.column[j] = std::max(scaled_state[j] / max_scaled_state, state_floor);
     }
     for (std::size_t i = 0; i < scales.vector.size(); ++i) {
         scales.vector[i] = scales.row[i] * scales.column[i];
@@ -198,24 +181,18 @@ make_scales(Norm norm,
             std::abs(reference_generalized_force[4]),
             std::abs(reference_generalized_force[5]),
         }};
-        const double max_force_state = std::max(
-            {1.0e-6,
-             force_state[0],
-             force_state[1],
-             force_state[2],
-             force_state[3],
-             force_state[4],
-             force_state[5]});
+        const double max_force_state =
+            std::max({1.0e-6, force_state[0], force_state[1], force_state[2], force_state[3],
+                      force_state[4], force_state[5]});
         const double force_floor = 1.0e-3 * max_force_state;
         double power_scale = 0.0;
         for (std::size_t i = 0; i < scales.column.size(); ++i) {
-            power_scale += std::max(force_state[i], force_floor)
-                         * std::max(scaled_state[i], state_floor);
+            power_scale +=
+                std::max(force_state[i], force_floor) * std::max(scaled_state[i], state_floor);
         }
         power_scale = std::max(power_scale, max_force_state * state_floor);
         for (std::size_t i = 0; i < scales.row.size(); ++i) {
-            const double activity =
-                std::max(scaled_state[i], state_floor);
+            const double activity = std::max(scaled_state[i], state_floor);
             scales.row[i] = (max_force_state * activity) / power_scale;
             scales.vector[i] = scales.row[i];
         }
@@ -230,18 +207,14 @@ make_scales(Norm norm,
 /// \param op      section operator, such as a tangent D = ∂Q/∂q
 /// \param scales  weights
 /// \return the scaled operator
-[[nodiscard]] inline Eigen::Matrix<double, 6, 6>
-rescale(
-    const Eigen::Matrix<double, 6, 6>& op,
-    const GapScales& scales)
+[[nodiscard]] inline Eigen::Matrix<double, 6, 6> rescale(const Eigen::Matrix<double, 6, 6>& op,
+                                                         const GapScales& scales)
 {
     Eigen::Matrix<double, 6, 6> scaled = op;
     for (int i = 0; i < 6; ++i) {
-        const double row_scale =
-            scales.row[static_cast<std::size_t>(i)];
+        const double row_scale = scales.row[static_cast<std::size_t>(i)];
         for (int j = 0; j < 6; ++j) {
-            const double column_weight =
-                scales.column[static_cast<std::size_t>(j)];
+            const double column_weight = scales.column[static_cast<std::size_t>(j)];
             scaled(i, j) *= row_scale * column_weight;
         }
     }
@@ -253,10 +226,8 @@ rescale(
 /// \param vec     section vector, such as the resultants Q
 /// \param scales  weights
 /// \return the scaled vector
-[[nodiscard]] inline Eigen::Vector<double, 6>
-rescale(
-    const Eigen::Vector<double, 6>& vec,
-    const GapScales& scales)
+[[nodiscard]] inline Eigen::Vector<double, 6> rescale(const Eigen::Vector<double, 6>& vec,
+                                                      const GapScales& scales)
 {
     Eigen::Vector<double, 6> scaled = vec;
     for (int i = 0; i < 6; ++i) {
@@ -277,36 +248,29 @@ rescale(
 /// \param rhs     second operator
 /// \param scales  weights (make_scales)
 /// \return the overall gap, the gap of each column and its maximum
-[[nodiscard]] inline MatrixGap
-measure_gap(
-    const Eigen::Matrix<double, 6, 6>& lhs,
-    const Eigen::Matrix<double, 6, 6>& rhs,
-    const GapScales& scales)
+[[nodiscard]] inline MatrixGap measure_gap(const Eigen::Matrix<double, 6, 6>& lhs,
+                                           const Eigen::Matrix<double, 6, 6>& rhs,
+                                           const GapScales& scales)
 {
     MatrixGap metrics;
     metrics.norm = scales.norm;
     metrics.row_scales = scales.row;
     metrics.column_scales = scales.column;
 
-    const auto lhs_scaled =
-        rescale(lhs, scales);
-    const auto rhs_scaled =
-        rescale(rhs, scales);
+    const auto lhs_scaled = rescale(lhs, scales);
+    const auto rhs_scaled = rescale(rhs, scales);
 
-    const double denom = std::max(
-        {1.0, lhs_scaled.norm(), rhs_scaled.norm()});
+    const double denom = std::max({1.0, lhs_scaled.norm(), rhs_scaled.norm()});
     metrics.gap = (lhs_scaled - rhs_scaled).norm() / denom;
 
     for (int j = 0; j < 6; ++j) {
-        const double column_denom = std::max(
-            {1.0, lhs_scaled.col(j).norm(), rhs_scaled.col(j).norm()});
+        const double column_denom =
+            std::max({1.0, lhs_scaled.col(j).norm(), rhs_scaled.col(j).norm()});
         metrics.column_gaps[static_cast<std::size_t>(j)] =
             (lhs_scaled.col(j) - rhs_scaled.col(j)).norm() / column_denom;
     }
 
-    metrics.max_gap =
-        *std::max_element(metrics.column_gaps.begin(),
-                          metrics.column_gaps.end());
+    metrics.max_gap = *std::max_element(metrics.column_gaps.begin(), metrics.column_gaps.end());
     return metrics;
 }
 
@@ -320,11 +284,9 @@ measure_gap(
 /// \param rhs     second vector
 /// \param scales  weights (make_scales)
 /// \return the overall gap, the gap of each component and its maximum
-[[nodiscard]] inline VectorGap
-measure_gap(
-    const Eigen::Vector<double, 6>& lhs,
-    const Eigen::Vector<double, 6>& rhs,
-    const GapScales& scales)
+[[nodiscard]] inline VectorGap measure_gap(const Eigen::Vector<double, 6>& lhs,
+                                           const Eigen::Vector<double, 6>& rhs,
+                                           const GapScales& scales)
 {
     VectorGap metrics;
     metrics.norm = scales.norm;
@@ -335,29 +297,23 @@ measure_gap(
         metrics.component_scales[i] = scales.vector[i];
     }
 
-    const auto lhs_scaled =
-        rescale(lhs, scales);
-    const auto rhs_scaled =
-        rescale(rhs, scales);
+    const auto lhs_scaled = rescale(lhs, scales);
+    const auto rhs_scaled = rescale(rhs, scales);
 
-    const double denom = std::max(
-        {1.0, lhs_scaled.norm(), rhs_scaled.norm()});
+    const double denom = std::max({1.0, lhs_scaled.norm(), rhs_scaled.norm()});
     metrics.gap = (lhs_scaled - rhs_scaled).norm() / denom;
 
     for (std::size_t i = 0; i < metrics.component_gaps.size(); ++i) {
-        const double component_denom = std::max(
-            {1.0,
-             std::abs(lhs_scaled[static_cast<Eigen::Index>(i)]),
-             std::abs(rhs_scaled[static_cast<Eigen::Index>(i)])});
-        metrics.component_gaps[i] =
-            std::abs(lhs_scaled[static_cast<Eigen::Index>(i)]
-                     - rhs_scaled[static_cast<Eigen::Index>(i)])
-            / component_denom;
+        const double component_denom =
+            std::max({1.0, std::abs(lhs_scaled[static_cast<Eigen::Index>(i)]),
+                      std::abs(rhs_scaled[static_cast<Eigen::Index>(i)])});
+        metrics.component_gaps[i] = std::abs(lhs_scaled[static_cast<Eigen::Index>(i)] -
+                                             rhs_scaled[static_cast<Eigen::Index>(i)]) /
+                                    component_denom;
     }
     metrics.max_gap =
-        *std::max_element(metrics.component_gaps.begin(),
-                          metrics.component_gaps.end());
+        *std::max_element(metrics.component_gaps.begin(), metrics.component_gaps.end());
     return metrics;
 }
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

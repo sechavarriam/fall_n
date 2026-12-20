@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -47,8 +50,9 @@ concept Formulation =
         { P::is_linear } -> std::convertible_to<bool>;
         requires std::default_initializable<typename P::template State<Dim>>;
         { P::template make_axes<Dim>(x, x) } -> std::convertible_to<Axes<Dim>>;
-        { P::template evaluate<Dim>(frame0, state, x, x, u) }
-            -> std::same_as<typename P::template Kinematics<Dim>>;
+        {
+            P::template evaluate<Dim>(frame0, state, x, x, u)
+        } -> std::same_as<typename P::template Kinematics<Dim>>;
         { k.frame } -> std::convertible_to<Axes<Dim>>;
         { k.local } -> std::convertible_to<Eigen::Vector<double, (Dim == 2) ? 6 : 12>>;
         P::template global_force<Dim>(k, u);
@@ -61,4 +65,4 @@ concept Formulation =
 template <std::size_t Dim>
 struct NoState {};
 
-}  // namespace fall_n::kin::beam
+} // namespace fall_n::kin::beam

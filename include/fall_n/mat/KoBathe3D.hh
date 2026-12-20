@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,7 +23,7 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
-#include <fall_n/mat/branches.hh>   // KoBathe3DSolutionMode
+#include <fall_n/mat/branches.hh> // KoBathe3DSolutionMode
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/KoBatheParameters.hh>
@@ -129,25 +132,15 @@ struct CrackStabilization {
     double damage_rate_cap{-1.0};
 
     /// Default preset: η_N = 0.20, η_S = 0.50, smooth closure with δ_c = 10⁻⁵ and no rate cap.
-    [[nodiscard]] static constexpr CrackStabilization
-    stabilized_default() noexcept
-    {
-        return {};
-    }
+    [[nodiscard]] static constexpr CrackStabilization stabilized_default() noexcept { return {}; }
 
     /// Preset of [Ko-Bathe2026_NewConcreteMaterialModel]: η_N = 10⁻⁴, η_S = 0.1, abrupt
     /// open/closed switch and no rate cap.
-    [[nodiscard]] static constexpr CrackStabilization
-    paper() noexcept
+    [[nodiscard]] static constexpr CrackStabilization paper() noexcept
     {
-        return {
-            KoBatheParameters::eta_N,
-            KoBatheParameters::eta_S,
-            0.0,
-            false};
+        return {KoBatheParameters::eta_N, KoBatheParameters::eta_S, 0.0, false};
     }
 };
-
 
 /// History variables of the 3D Ko–Bathe law, mat::KoBathe3D.
 ///
@@ -177,8 +170,8 @@ struct KoBatheState3D {
     /// Number of smeared cracks at the point, 0 to 3 [-].
     int num_cracks{0};
     /// Unit normal of each crack in the global frame; entry i belongs to crack i [-].
-    std::array<Eigen::Vector3d, 3> crack_normals{
-        Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero()};
+    std::array<Eigen::Vector3d, 3> crack_normals{Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
+                                                 Eigen::Vector3d::Zero()};
 
     /// e_nn = n·ε^e·n, elastic normal strain across each crack, positive when open [-].
     std::array<double, 3> crack_strain{0.0, 0.0, 0.0};
@@ -187,7 +180,7 @@ struct KoBatheState3D {
     std::array<double, 3> crack_strain_max{0.0, 0.0, 0.0};
     /// Whether the intact concrete is compressed across each crack at the evaluation that produced
     /// the state, so that the crack carries its normal stress.
-    std::array<bool, 3>   crack_closed{false, false, false};
+    std::array<bool, 3> crack_closed{false, false, false};
 
     /// σ_a, normal stress on the crack plane when the crack formed, at most f_t [F/L²]. The
     /// softening of the crack starts from it.
@@ -196,8 +189,7 @@ struct KoBatheState3D {
     std::array<double, 3> anchor_strain{0.0, 0.0, 0.0};
 
     /// Solution mode of the evaluation that produced the state.
-    KoBatheMode last_branch{
-        KoBatheMode::predictor};
+    KoBatheMode last_branch{KoBatheMode::predictor};
     /// σ_o − σ_id of the trial secant stress, whose sign selected the mode [F/L²] in MPa.
     double last_sigma_o{0.0};
     /// τ_o of the trial secant stress [F/L²] in MPa.
@@ -205,17 +197,15 @@ struct KoBatheState3D {
     /// Plastic strain ε^p, as the field export reads it.
     ///
     /// \return Reference to eps_plastic [-].
-    [[nodiscard]] const Eigen::Matrix<double, 6, 1>& eps_p() const noexcept {
-        return eps_plastic;
-    }
+    [[nodiscard]] const Eigen::Matrix<double, 6, 1>& eps_p() const noexcept { return eps_plastic; }
     /// Norm of the effective plastic strains, √(ê_p1² + ê_p2² + ê_p3²).
     ///
     /// \return The norm [-].
-    [[nodiscard]] double eps_bar_p() const noexcept {
+    [[nodiscard]] double eps_bar_p() const noexcept
+    {
         return std::sqrt(ep1 * ep1 + ep2 * ep2 + ep3 * ep3);
     }
 };
-
 
 /// Writes the fields of a 3D Ko–Bathe state into a field snapshot.
 ///
@@ -274,21 +264,21 @@ enum class Tangent {
 class KoBathe3D {
 
 public:
-    using space_type    = Solid3D;  ///< 3D constitutive space.
-    using strain_type         = Strain<6>;                    ///< Strain (ε_xx, …, γ_xy) [-].
-    using stress_type         = Stress<6>;                    ///< Stress (σ_xx, …, τ_xy) [F/L²].
-    using tangent_type           = Eigen::Matrix<double, 6, 6>;  ///< D = ∂σ/∂ε [F/L²].
-    using state_type = KoBatheState3D;                        ///< History variables.
+    using space_type = Solid3D;                       ///< 3D constitutive space.
+    using strain_type = Strain<6>;                    ///< Strain (ε_xx, …, γ_xy) [-].
+    using stress_type = Stress<6>;                    ///< Stress (σ_xx, …, τ_xy) [F/L²].
+    using tangent_type = Eigen::Matrix<double, 6, 6>; ///< D = ∂σ/∂ε [F/L²].
+    using state_type = KoBatheState3D;                ///< History variables.
 
-    static constexpr std::size_t num_components   = 6;  ///< Voigt components [-].
-    static constexpr std::size_t dim = 3;               ///< Spatial dimension [-].
+    static constexpr std::size_t num_components = 6; ///< Voigt components [-].
+    static constexpr std::size_t dim = 3;            ///< Spatial dimension [-].
 
 private:
-    using Vec6 = Eigen::Matrix<double, 6, 1>;  ///< Voigt vector.
-    using Mat6 = Eigen::Matrix<double, 6, 6>;  ///< Voigt matrix.
-    using Vec3 = Eigen::Vector3d;              ///< Vector of the physical space.
-    using Mat3 = Eigen::Matrix3d;              ///< Tensor or rotation of the physical space.
-    using FractureModuli = KoBatheParameters::FractureModuli;  ///< K_s, G_s, K_c, G_c and σ_id.
+    using Vec6 = Eigen::Matrix<double, 6, 1>; ///< Voigt vector.
+    using Mat6 = Eigen::Matrix<double, 6, 6>; ///< Voigt matrix.
+    using Vec3 = Eigen::Vector3d;             ///< Vector of the physical space.
+    using Mat3 = Eigen::Matrix3d;             ///< Tensor or rotation of the physical space.
+    using FractureModuli = KoBatheParameters::FractureModuli; ///< K_s, G_s, K_c, G_c and σ_id.
 
     /// Coefficients fitted from f'c.
     KoBatheParameters params_;
@@ -301,8 +291,7 @@ private:
     /// State that commit(strain) advances; the overloads with an explicit state ignore it.
     KoBatheState3D state_{};
     /// Tangent that tangent() returns.
-    Tangent tangent_mode_{
-        Tangent::secant};
+    Tangent tangent_mode_{Tangent::secant};
     /// Relative finite-difference step, h = rel·max(|ε_j|, 10⁻⁵) [-].
     double h_rel_{1.0e-4};
     /// Smallest finite-difference step [-].
@@ -313,26 +302,24 @@ private:
 
     /// Absolute tolerance 10⁻¹² of the activation tests and the zero guards (MPa or [-]).
     static constexpr double atol = 1.0e-12;
-    static constexpr double sqrt2 = 1.4142135623730951;  ///< √2.
-    static constexpr double sqrt3 = 1.7320508075688772;  ///< √3.
+    static constexpr double sqrt2 = 1.4142135623730951; ///< √2.
+    static constexpr double sqrt3 = 1.7320508075688772; ///< √3.
 
     /// Options with viscous_ratchet_beta clamped to [0, 1], whatever the caller passes.
     ///
     /// \param options Options as given.
     /// \return The options to store.
-    [[nodiscard]] static KoBathe3DOptions normalized_options_(
-        KoBathe3DOptions options) noexcept
+    [[nodiscard]] static KoBathe3DOptions normalized_options_(KoBathe3DOptions options) noexcept
     {
-        options.viscous_ratchet_beta =
-            std::clamp(options.viscous_ratchet_beta, 0.0, 1.0);
+        options.viscous_ratchet_beta = std::clamp(options.viscous_ratchet_beta, 0.0, 1.0);
         return options;
     }
 
     /// Octahedral invariants and Lode angle of a stress.
     struct OctahedralStress {
-        double sigma_o;     ///< σ_o = tr σ/3 [F/L²].
-        double tau_o;       ///< τ_o = √(2J₂/3) [F/L²].
-        double cos3theta;   ///< cos 3θ of the Lode angle θ, in [−1, 1] [-].
+        double sigma_o;   ///< σ_o = tr σ/3 [F/L²].
+        double tau_o;     ///< τ_o = √(2J₂/3) [F/L²].
+        double cos3theta; ///< cos 3θ of the Lode angle θ, in [−1, 1] [-].
     };
 
     /// Octahedral invariants and Lode angle of a 3D stress [Ko-Bathe2026_NewConcreteMaterialModel].
@@ -343,16 +330,19 @@ private:
     ///
     /// \param stress Voigt stress [F/L²].
     /// \return σ_o, τ_o [F/L²] and cos 3θ [-].
-    [[nodiscard]] static OctahedralStress octahedral_3d(const Vec6& stress) {
+    [[nodiscard]] static OctahedralStress octahedral_3d(const Vec6& stress)
+    {
         // Build symmetric stress tensor
         Mat3 S;
+        // clang-format off: one row of the tensor per line
         S(0,0) = stress[0]; S(0,1) = stress[5]; S(0,2) = stress[4];
         S(1,0) = stress[5]; S(1,1) = stress[1]; S(1,2) = stress[3];
         S(2,0) = stress[4]; S(2,1) = stress[3]; S(2,2) = stress[2];
+        // clang-format on
 
         // Principal stresses (sorted ascending by Eigen)
         Eigen::SelfAdjointEigenSolver<Mat3> solver(S, Eigen::EigenvaluesOnly);
-        Vec3 p = solver.eigenvalues();  // p[0] ≤ p[1] ≤ p[2]
+        Vec3 p = solver.eigenvalues(); // p[0] ≤ p[1] ≤ p[2]
 
         // σ_o = (σ₁ + σ₂ + σ₃) / 3
         const double sigma_o = (p[0] + p[1] + p[2]) / 3.0;
@@ -363,7 +353,7 @@ private:
         const double s3 = p[2] - sigma_o;
 
         // J₂ = (s₁² + s₂² + s₃²) / 2
-        const double J2 = 0.5 * (s1*s1 + s2*s2 + s3*s3);
+        const double J2 = 0.5 * (s1 * s1 + s2 * s2 + s3 * s3);
 
         // τ_o = √(2J₂/3), the octahedral shear stress that the fitted constants of G_s, σ_id
         // and the crack envelope assume.
@@ -384,7 +374,8 @@ private:
     ///
     /// \param stress Voigt stress [F/L²].
     /// \return σ_o and τ_o [F/L²].
-    [[nodiscard]] static OctahedralStress octahedral_pair(const Vec6& stress) {
+    [[nodiscard]] static OctahedralStress octahedral_pair(const Vec6& stress)
+    {
         const double sigma_o = (stress[0] + stress[1] + stress[2]) / 3.0;
         const double normal = (stress.head<3>().array() - sigma_o).matrix().squaredNorm();
         const double shear = stress.tail<3>().squaredNorm();
@@ -393,10 +384,10 @@ private:
 
     /// Principal strains and directions of a strain.
     struct Principal {
-        double eps1;     ///< ε₁, largest principal strain (most tensile) [-].
-        double eps2;     ///< ε₂, middle principal strain [-].
-        double eps3;     ///< ε₃, smallest principal strain (most compressive) [-].
-        Mat3   V;        ///< Unit principal directions as rows, in the order of ε₁, ε₂, ε₃ [-].
+        double eps1; ///< ε₁, largest principal strain (most tensile) [-].
+        double eps2; ///< ε₂, middle principal strain [-].
+        double eps3; ///< ε₃, smallest principal strain (most compressive) [-].
+        Mat3 V;      ///< Unit principal directions as rows, in the order of ε₁, ε₂, ε₃ [-].
     };
 
     /// Principal strains of a Voigt strain, sorted ε₁ ≥ ε₂ ≥ ε₃, and their directions.
@@ -406,12 +397,15 @@ private:
     ///
     /// \param strain Voigt strain with engineering shears [-].
     /// \return ε₁, ε₂, ε₃ [-] and V.
-    [[nodiscard]] static Principal principal_strains_3d(const Vec6& strain) {
+    [[nodiscard]] static Principal principal_strains_3d(const Vec6& strain)
+    {
         // Build strain tensor (divide engineering shear by 2)
         Mat3 E;
+        // clang-format off: one row of the tensor per line
         E(0,0) = strain[0];              E(0,1) = strain[5] / 2.0;  E(0,2) = strain[4] / 2.0;
         E(1,0) = strain[5] / 2.0;        E(1,1) = strain[1];        E(1,2) = strain[3] / 2.0;
         E(2,0) = strain[4] / 2.0;        E(2,1) = strain[3] / 2.0;  E(2,2) = strain[2];
+        // clang-format on
 
         Eigen::SelfAdjointEigenSolver<Mat3> solver(E);
         // Eigenvalues sorted ascending: [0] ≤ [1] ≤ [2]
@@ -421,17 +415,17 @@ private:
         // Return sorted: eps1 ≥ eps2 ≥ eps3 (reverse Eigen's ascending order)
         // V rows = eigenvectors (principal directions), used as rotation global→principal
         Mat3 V;
-        V.row(0) = vecs.col(2).transpose();  // eigenvector for eps1 (largest)
-        V.row(1) = vecs.col(1).transpose();  // eigenvector for eps2 (middle)
-        V.row(2) = vecs.col(0).transpose();  // eigenvector for eps3 (smallest)
+        V.row(0) = vecs.col(2).transpose(); // eigenvector for eps1 (largest)
+        V.row(1) = vecs.col(1).transpose(); // eigenvector for eps2 (middle)
+        V.row(2) = vecs.col(0).transpose(); // eigenvector for eps3 (smallest)
         return {vals[2], vals[1], vals[0], V};
     }
 
     /// Compression coordinates of an elastic strain.
     struct CompressionCoords {
-        double e1;  ///< |D₁|/√3 ≥ 0, hydrostatic coordinate [-].
-        double e2;  ///< Coordinate along uniaxial compression, ≥ 0 [-].
-        double e3;  ///< Coordinate along biaxial compression, ≥ 0 [-].
+        double e1; ///< |D₁|/√3 ≥ 0, hydrostatic coordinate [-].
+        double e2; ///< Coordinate along uniaxial compression, ≥ 0 [-].
+        double e3; ///< Coordinate along biaxial compression, ≥ 0 [-].
     };
 
     /// Compression coordinates of the principal elastic strains ε₁ ≥ ε₂ ≥ ε₃
@@ -446,12 +440,10 @@ private:
     /// \param eps2 ε₂ ≤ ε₁ [-].
     /// \param eps3 ε₃ ≤ ε₂ [-].
     /// \return e1, e2, e3 [-].
-    [[nodiscard]] static CompressionCoords compression_coords(
-        double eps1, double eps2, double eps3)
+    [[nodiscard]] static CompressionCoords compression_coords(double eps1, double eps2, double eps3)
     {
         constexpr double sqrt6 = 2.449489742783178;
-        return {std::abs(eps1 + eps2 + eps3) / sqrt3,
-                (eps1 + eps2 - 2.0 * eps3) / sqrt6,
+        return {std::abs(eps1 + eps2 + eps3) / sqrt3, (eps1 + eps2 - 2.0 * eps3) / sqrt6,
                 (eps1 - eps2) / sqrt2};
     }
 
@@ -463,17 +455,20 @@ private:
     /// \param K Bulk modulus [F/L²].
     /// \param G Shear modulus [F/L²].
     /// \return D [F/L²].
-    [[nodiscard]] static Mat6 isotropic_3d_tangent(double K, double G) {
+    [[nodiscard]] static Mat6 isotropic_3d_tangent(double K, double G)
+    {
         const double lam = K - 2.0 * G / 3.0;
         const double c11 = lam + 2.0 * G;
 
         Mat6 C = Mat6::Zero();
+        // clang-format off: one row of the elastic matrix per line
         C(0,0) = c11;  C(0,1) = lam;  C(0,2) = lam;
         C(1,0) = lam;  C(1,1) = c11;  C(1,2) = lam;
         C(2,0) = lam;  C(2,1) = lam;  C(2,2) = c11;
-        C(3,3) = G;
-        C(4,4) = G;
-        C(5,5) = G;
+        // clang-format on
+        C(3, 3) = G;
+        C(4, 4) = G;
+        C(5, 5) = G;
         return C;
     }
 
@@ -486,14 +481,17 @@ private:
     /// \param t1 Receives t₁ [-].
     /// \param t2 Receives t₂ [-].
     /// \pre |n| = 1 (not checked).
-    static void build_orthonormal_basis(const Vec3& n, Vec3& t1, Vec3& t2) {
+    static void build_orthonormal_basis(const Vec3& n, Vec3& t1, Vec3& t2)
+    {
         Vec3 ref = (std::abs(n[0]) < 0.9) ? Vec3(1, 0, 0) : Vec3(0, 1, 0);
         t1 = n.cross(ref).normalized();
         t2 = n.cross(t1).normalized();
     }
 
     /// Shape coefficients of the uniaxial and biaxial failure curves: m₂, c₂, m₃, c₃ [-].
-    struct FailureCurve { double m2, c2, m3, c3; };
+    struct FailureCurve {
+        double m2, c2, m3, c3;
+    };
 
     /// Shape coefficients at a hydrostatic plastic strain [Ko-Bathe2026_NewConcreteMaterialModel,
     /// Eqs. (C.1) and (C.2)].
@@ -508,7 +506,8 @@ private:
     ///
     /// \param ep1 ê_p1 [-].
     /// \return m₂, c₂, m₃, c₃ [-].
-    [[nodiscard]] FailureCurve failure_coefficients(double ep1) const {
+    [[nodiscard]] FailureCurve failure_coefficients(double ep1) const
+    {
         constexpr double eps_p2 = KoBatheParameters::eps_p2_ref;
         constexpr double eps_p3 = KoBatheParameters::eps_p3_ref;
 
@@ -516,9 +515,9 @@ private:
         const double ecp3 = std::max(0.0, params_.Ke * ep1 - 2.17);
 
         const double alpha2 = 1.0 + 0.575 * std::pow(ecp2 + atol, 0.315);
-        const double beta2  = 1.0 + 8.4  * std::pow(ecp2 + atol, 0.25);
+        const double beta2 = 1.0 + 8.4 * std::pow(ecp2 + atol, 0.25);
         const double alpha3 = 1.0 + 0.389 * std::pow(ecp3 + atol, 0.315);
-        const double beta3  = 1.0 + 5.95  * std::pow(ecp3 + atol, 0.25);
+        const double beta3 = 1.0 + 5.95 * std::pow(ecp3 + atol, 0.25);
 
         const double arg2 = std::sqrt(2.0 / 3.0) * alpha2 / (beta2 * eps_p2);
         const double m2 = 1.0 / std::log(std::max(arg2, 1.001));
@@ -536,7 +535,8 @@ private:
     ///
     /// \param ep1 ê_p1 ≥ 0 [-].
     /// \return f'c·fp₁ [F/L²] in MPa.
-    [[nodiscard]] double fc_fp1(double ep1) const {
+    [[nodiscard]] double fc_fp1(double ep1) const
+    {
         constexpr double a = KoBatheParameters::hydro_a;
         constexpr double s = KoBatheParameters::hydro_s;
         return params_.fc * KoBatheParameters::cp1 * std::pow(1.0 + ep1 / a, -s) * ep1;
@@ -547,12 +547,13 @@ private:
     ///
     /// \param ep1 ê_p1 ≥ 0 [-].
     /// \return d(f'c·fp₁)/dê_p1 [F/L²] in MPa.
-    [[nodiscard]] double dfp1_dep(double ep1) const {
+    [[nodiscard]] double dfp1_dep(double ep1) const
+    {
         constexpr double a = KoBatheParameters::hydro_a;
         constexpr double s = KoBatheParameters::hydro_s;
         const double shifted = a + ep1;
-        return params_.fc * KoBatheParameters::cp1 * std::pow(shifted / a, -s)
-             * (s * a + (1.0 - s) * shifted) / shifted;
+        return params_.fc * KoBatheParameters::cp1 * std::pow(shifted / a, -s) *
+               (s * a + (1.0 - s) * shifted) / shifted;
     }
 
     /// Uniaxial failure curve f'c·fp₂(ê_p2) = f'c·cp2·exp(−(ê_p2/c₂)^m₂)·ê_p2.
@@ -562,8 +563,10 @@ private:
     /// \param ep2 ê_p2 [-].
     /// \param fcc Shape coefficients.
     /// \return f'c·fp₂ [F/L²] in MPa.
-    [[nodiscard]] double fc_fp2(double ep2, const FailureCurve& fcc) const {
-        if (ep2 <= 0.0) return 0.0;
+    [[nodiscard]] double fc_fp2(double ep2, const FailureCurve& fcc) const
+    {
+        if (ep2 <= 0.0)
+            return 0.0;
         const double r = ep2 / fcc.c2;
         return params_.fc * KoBatheParameters::cp2 * std::exp(-std::pow(r, fcc.m2)) * ep2;
     }
@@ -575,8 +578,10 @@ private:
     /// \param ep3 ê_p3 [-].
     /// \param fcc Shape coefficients.
     /// \return f'c·fp₃ [F/L²] in MPa.
-    [[nodiscard]] double fc_fp3(double ep3, const FailureCurve& fcc) const {
-        if (ep3 <= 0.0) return 0.0;
+    [[nodiscard]] double fc_fp3(double ep3, const FailureCurve& fcc) const
+    {
+        if (ep3 <= 0.0)
+            return 0.0;
         const double r = ep3 / fcc.c3;
         return params_.fc * KoBatheParameters::cp3 * std::exp(-std::pow(r, fcc.m3)) * ep3;
     }
@@ -587,8 +592,10 @@ private:
     /// \param ep2 ê_p2 [-].
     /// \param fcc Shape coefficients.
     /// \return d(f'c·fp₂)/dê_p2 [F/L²] in MPa.
-    [[nodiscard]] double dfp2_dep(double ep2, const FailureCurve& fcc) const {
-        if (ep2 <= 0.0) return params_.fc * KoBatheParameters::cp2;
+    [[nodiscard]] double dfp2_dep(double ep2, const FailureCurve& fcc) const
+    {
+        if (ep2 <= 0.0)
+            return params_.fc * KoBatheParameters::cp2;
         const double r = ep2 / fcc.c2;
         const double rm = std::pow(r, fcc.m2);
         return params_.fc * KoBatheParameters::cp2 * std::exp(-rm) * (1.0 - fcc.m2 * rm);
@@ -599,8 +606,10 @@ private:
     /// \param ep3 ê_p3 [-].
     /// \param fcc Shape coefficients.
     /// \return d(f'c·fp₃)/dê_p3 [F/L²] in MPa.
-    [[nodiscard]] double dfp3_dep(double ep3, const FailureCurve& fcc) const {
-        if (ep3 <= 0.0) return params_.fc * KoBatheParameters::cp3;
+    [[nodiscard]] double dfp3_dep(double ep3, const FailureCurve& fcc) const
+    {
+        if (ep3 <= 0.0)
+            return params_.fc * KoBatheParameters::cp3;
         const double r = ep3 / fcc.c3;
         const double rm = std::pow(r, fcc.m3);
         return params_.fc * KoBatheParameters::cp3 * std::exp(-rm) * (1.0 - fcc.m3 * rm);
@@ -608,15 +617,15 @@ private:
 
     /// Stiffness factors of the cracks of a point.
     struct CrackFactors {
-        std::array<double, 3> normal{1.0, 1.0, 1.0};  ///< σ_n over that of the intact concrete [-].
-        std::array<double, 3> shear{1.0, 1.0, 1.0};   ///< Shear stiffness over the intact one [-].
-        std::array<bool, 3> closed{false, false, false};  ///< Whether the crack is compressed.
+        std::array<double, 3> normal{1.0, 1.0, 1.0}; ///< σ_n over that of the intact concrete [-].
+        std::array<double, 3> shear{1.0, 1.0, 1.0};  ///< Shear stiffness over the intact one [-].
+        std::array<bool, 3> closed{false, false, false}; ///< Whether the crack is compressed.
     };
 
     /// Directions of one crack as strains: the unit opening and the two unit shears.
     struct CrackDirections {
-        Vec6 opening;              ///< n⊗n, engineering Voigt strain [-].
-        std::array<Vec6, 2> slip;  ///< ½(n⊗t + t⊗n), unit engineering shears of the plane [-].
+        Vec6 opening;             ///< n⊗n, engineering Voigt strain [-].
+        std::array<Vec6, 2> slip; ///< ½(n⊗t + t⊗n), unit engineering shears of the plane [-].
     };
 
     /// Directions of a crack of a state.
@@ -641,8 +650,10 @@ private:
         }
         const auto strain = [&n](const Vec3& t) {
             Vec6 v;
+            // clang-format off: one matrix row per line
             v << n[0] * t[0], n[1] * t[1], n[2] * t[2],
                  n[1] * t[2] + n[2] * t[1], n[0] * t[2] + n[2] * t[0], n[0] * t[1] + n[1] * t[0];
+            // clang-format on
             return v;
         };
         return {strain(n), {strain(t1), strain(t2)}};
@@ -668,8 +679,8 @@ private:
     /// Softening of one crack: the normal stress left at a crack strain and the damage that
     /// grades its shear stiffness.
     struct CrackSoftening {
-        double stress;  ///< σ_env, normal stress of the envelope [F/L²].
-        double damage;  ///< Shear damage, 0 at formation and 1 from 0.15·L on [-].
+        double stress; ///< σ_env, normal stress of the envelope [F/L²].
+        double damage; ///< Shear damage, 0 at formation and 1 from 0.15·L on [-].
     };
 
     /// Softening envelope of a crack.
@@ -706,8 +717,8 @@ private:
     /// \param st      State that supplies the normals.
     /// \param factors Factors of the cracks.
     /// \return The cracked matrix [F/L²].
-    [[nodiscard]] static Mat6 cracked_matrix(
-        Mat6 D, const KoBatheState3D& st, const CrackFactors& factors)
+    [[nodiscard]] static Mat6
+    cracked_matrix(Mat6 D, const KoBatheState3D& st, const CrackFactors& factors)
     {
         for (int ic = 0; ic < st.num_cracks; ++ic) {
             const auto directions = crack_directions(st, ic);
@@ -743,8 +754,8 @@ private:
     /// \param eps ε^e [-].
     /// \param st  State with its cracks updated at ε^e.
     /// \return The factors.
-    [[nodiscard]] CrackFactors crack_factors(
-        Mat6 D, const Vec6& eps, const KoBatheState3D& st) const
+    [[nodiscard]] CrackFactors
+    crack_factors(Mat6 D, const Vec6& eps, const KoBatheState3D& st) const
     {
         CrackFactors factors;
         for (int ic = 0; ic < st.num_cracks; ++ic) {
@@ -762,18 +773,17 @@ private:
             } else {
                 const double opening =
                     std::max(st.crack_strain_max[ic] - st.anchor_strain[ic], 0.0);
-                factors.normal[ic] = std::min(
-                    softening.stress / (st.anchor_stress[ic] + stiffness * opening), 1.0);
+                factors.normal[ic] =
+                    std::min(softening.stress / (st.anchor_stress[ic] + stiffness * opening), 1.0);
             }
 
             double alpha = factors.closed[ic] ? 0.0 : 1.0;
-            if (crack_stabilization_.smooth_closure
-                && crack_stabilization_.closure_strain > atol) {
-                alpha = 0.5 * (1.0 + std::tanh(intact / (stiffness
-                                                         * crack_stabilization_.closure_strain)));
+            if (crack_stabilization_.smooth_closure && crack_stabilization_.closure_strain > atol) {
+                alpha =
+                    0.5 *
+                    (1.0 + std::tanh(intact / (stiffness * crack_stabilization_.closure_strain)));
             }
-            factors.shear[ic] =
-                1.0 - alpha * softening.damage * (1.0 - crack_stabilization_.eta_S);
+            factors.shear[ic] = 1.0 - alpha * softening.damage * (1.0 - crack_stabilization_.eta_S);
 
             release(D, directions.opening, factors.normal[ic]);
             release(D, directions.slip[0], factors.shear[ic]);
@@ -784,13 +794,13 @@ private:
 
     /// Stress of an elastic strain with the moduli that this stress fixes.
     struct SecantResponse {
-        FractureModuli moduli;  ///< K_s, G_s, K_c, G_c and σ_id at the peaks below.
-        CrackFactors cracks;    ///< Factors of the cracks at the strain.
-        Vec6 stress;            ///< σ, Voigt order [F/L²].
-        double sigma_o;         ///< σ_o of the stress [F/L²].
-        double tau_o;           ///< τ_o of the stress [F/L²].
-        double sigma_o_peak;    ///< σ_o,peak, the committed one or σ_o if it is lower [F/L²].
-        double tau_o_peak;      ///< τ_o,peak, the committed one or τ_o if it is higher [F/L²].
+        FractureModuli moduli; ///< K_s, G_s, K_c, G_c and σ_id at the peaks below.
+        CrackFactors cracks;   ///< Factors of the cracks at the strain.
+        Vec6 stress;           ///< σ, Voigt order [F/L²].
+        double sigma_o;        ///< σ_o of the stress [F/L²].
+        double tau_o;          ///< τ_o of the stress [F/L²].
+        double sigma_o_peak;   ///< σ_o,peak, the committed one or σ_o if it is lower [F/L²].
+        double tau_o_peak;     ///< τ_o,peak, the committed one or τ_o if it is higher [F/L²].
     };
 
     /// Stress of an elastic strain in the cracked secant law σ = D_s(K_s, G_s)·ε^e.
@@ -812,10 +822,9 @@ private:
     /// \param st          State that supplies the cracks, updated at ε^e.
     /// \param committed   State that supplies the committed peaks.
     /// \return The stress, its invariants, the moduli and the advanced peaks.
-    [[nodiscard]] SecantResponse secant_response(
-        const Vec6& eps_elastic,
-        const KoBatheState3D& st,
-        const KoBatheState3D& committed) const
+    [[nodiscard]] SecantResponse secant_response(const Vec6& eps_elastic,
+                                                 const KoBatheState3D& st,
+                                                 const KoBatheState3D& committed) const
     {
         constexpr int max_iter = 40;
         SecantResponse r{};
@@ -836,8 +845,8 @@ private:
             }
             r.sigma_o_peak = std::min(committed.sigma_o_peak,
                                       r.sigma_o_peak + gap_o * r.moduli.Kc / r.moduli.Ks);
-            r.tau_o_peak = std::max(committed.tau_o_peak,
-                                    r.tau_o_peak + gap_t * r.moduli.Gc / r.moduli.Gs);
+            r.tau_o_peak =
+                std::max(committed.tau_o_peak, r.tau_o_peak + gap_t * r.moduli.Gc / r.moduli.Gs);
         }
         return r;
     }
@@ -852,8 +861,9 @@ private:
     [[nodiscard]] static Vec6 intact_strain(const SecantResponse& r)
     {
         Vec6 eps;
-        eps.head<3>() = ((r.stress.head<3>().array() - r.sigma_o) / (2.0 * r.moduli.Gs)
-                         + r.sigma_o / (3.0 * r.moduli.Ks)).matrix();
+        eps.head<3>() = ((r.stress.head<3>().array() - r.sigma_o) / (2.0 * r.moduli.Gs) +
+                         r.sigma_o / (3.0 * r.moduli.Ks))
+                            .matrix();
         eps.tail<3>() = r.stress.tail<3>() / r.moduli.Gs;
         return eps;
     }
@@ -868,20 +878,15 @@ private:
     /// \param st                         State whose cracks are updated.
     /// \param eps_elastic                ε^e [-].
     /// \param committed_crack_strain_max ê_c of each crack [-].
-    void update_cracks(
-        KoBatheState3D& st,
-        const Vec6& eps_elastic,
-        const std::array<double, 3>& committed_crack_strain_max) const
+    void update_cracks(KoBatheState3D& st,
+                       const Vec6& eps_elastic,
+                       const std::array<double, 3>& committed_crack_strain_max) const
     {
         for (int ic = 0; ic < st.num_cracks; ++ic) {
             const Vec3& n = st.crack_normals[ic];
-            const double e_nn =
-                eps_elastic[0] * n[0] * n[0]
-                + eps_elastic[1] * n[1] * n[1]
-                + eps_elastic[2] * n[2] * n[2]
-                + eps_elastic[3] * n[1] * n[2]
-                + eps_elastic[4] * n[0] * n[2]
-                + eps_elastic[5] * n[0] * n[1];
+            const double e_nn = eps_elastic[0] * n[0] * n[0] + eps_elastic[1] * n[1] * n[1] +
+                                eps_elastic[2] * n[2] * n[2] + eps_elastic[3] * n[1] * n[2] +
+                                eps_elastic[4] * n[0] * n[2] + eps_elastic[5] * n[0] * n[1];
 
             st.crack_strain[ic] = e_nn;
             double e_hat = std::max(committed_crack_strain_max[ic], e_nn);
@@ -895,10 +900,8 @@ private:
             {
                 const double viscous_beta = options_.viscous_ratchet_beta;
                 if (viscous_beta < 1.0) {
-                    e_hat =
-                        committed_crack_strain_max[ic]
-                        + viscous_beta
-                              * (e_hat - committed_crack_strain_max[ic]);
+                    e_hat = committed_crack_strain_max[ic] +
+                            viscous_beta * (e_hat - committed_crack_strain_max[ic]);
                 }
             }
             // Delay damage: cap the advance of the ratchet per step. The excess is not lost
@@ -907,10 +910,8 @@ private:
             // tangent. The next step starts from the committed ê and keeps advancing, so the
             // dissipated energy is preserved as the steps proceed.
             if (crack_stabilization_.damage_rate_cap > 0.0) {
-                e_hat = std::min(
-                    e_hat,
-                    committed_crack_strain_max[ic]
-                        + crack_stabilization_.damage_rate_cap);
+                e_hat = std::min(e_hat, committed_crack_strain_max[ic] +
+                                            crack_stabilization_.damage_rate_cap);
             }
             st.crack_strain_max[ic] = e_hat;
         }
@@ -920,11 +921,14 @@ private:
     ///
     /// \param sigma Voigt stress (σ_xx, σ_yy, σ_zz, τ_yz, τ_xz, τ_xy) [F/L²].
     /// \return σ as a 3×3 tensor [F/L²].
-    [[nodiscard]] static Mat3 stress_tensor(const Vec6& sigma) {
+    [[nodiscard]] static Mat3 stress_tensor(const Vec6& sigma)
+    {
         Mat3 S;
+        // clang-format off: one row of the tensor per line
         S(0,0) = sigma[0]; S(0,1) = sigma[5]; S(0,2) = sigma[4];
         S(1,0) = sigma[5]; S(1,1) = sigma[1]; S(1,2) = sigma[3];
         S(2,0) = sigma[4]; S(2,1) = sigma[3]; S(2,2) = sigma[2];
+        // clang-format on
         return S;
     }
 
@@ -932,17 +936,18 @@ private:
     ///
     /// \param S σ as a 3×3 tensor [F/L²].
     /// \return Voigt stress [F/L²].
-    [[nodiscard]] static Vec6 stress_voigt(const Mat3& S) {
+    [[nodiscard]] static Vec6 stress_voigt(const Mat3& S)
+    {
         Vec6 sigma;
-        sigma << S(0,0), S(1,1), S(2,2), S(1,2), S(0,2), S(0,1);
+        sigma << S(0, 0), S(1, 1), S(2, 2), S(1, 2), S(0, 2), S(0, 1);
         return sigma;
     }
 
     /// Plane on which the next crack may form and the stress that decides it.
     struct CrackPlane {
-        Mat3 stress;     ///< Stress at the point, as the cracks already open leave it [F/L²].
-        Vec3 normal;     ///< Unit normal of the plane [-].
-        double sigma_n;  ///< σ_n = n·σ·n, normal stress on the plane [F/L²].
+        Mat3 stress;    ///< Stress at the point, as the cracks already open leave it [F/L²].
+        Vec3 normal;    ///< Unit normal of the plane [-].
+        double sigma_n; ///< σ_n = n·σ·n, normal stress on the plane [F/L²].
     };
 
     /// Plane of the next crack of a point.
@@ -958,9 +963,7 @@ private:
     /// \param sigma σ at the point, Voigt order [F/L²].
     /// \param st    State with fewer than three cracks.
     /// \return The plane and the stress on it.
-    [[nodiscard]] CrackPlane next_crack_plane(
-        const Vec6& sigma,
-        const KoBatheState3D& st) const
+    [[nodiscard]] CrackPlane next_crack_plane(const Vec6& sigma, const KoBatheState3D& st) const
     {
         CrackPlane plane{stress_tensor(sigma), Vec3::Zero(), 0.0};
         if (st.num_cracks == 0 || options_.multi_crack_angle) {
@@ -982,8 +985,8 @@ private:
             build_orthonormal_basis(st.crack_normals[0], t1, t2);
             in_plane.col(0) = t1;
             in_plane.col(1) = t2;
-            const Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> solver(
-                in_plane.transpose() * plane.stress * in_plane);
+            const Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> solver(in_plane.transpose() *
+                                                                        plane.stress * in_plane);
             plane.normal = (in_plane * solver.eigenvectors().col(1)).normalized();
         } else {
             plane.normal = st.crack_normals[0].cross(st.crack_normals[1]).normalized();
@@ -1005,10 +1008,8 @@ private:
     /// \param st          State that receives the crack.
     /// \return Whether a crack was added.
     /// \pre The state has fewer than three cracks.
-    [[nodiscard]] bool forms_crack(
-        const SecantResponse& r,
-        const Vec6& eps_elastic,
-        KoBatheState3D& st) const
+    [[nodiscard]] bool
+    forms_crack(const SecantResponse& r, const Vec6& eps_elastic, KoBatheState3D& st) const
     {
         // A plane needs a tension that round-off cannot give: next to a free face in compression
         // the envelope is exceeded while σ_n is zero.
@@ -1039,13 +1040,13 @@ private:
         const int ic = st.num_cracks;
         st.crack_normals[ic] = plane.normal;
         const Vec6 opening = crack_directions(st, ic).opening;
-        const Mat6 matrix = cracked_matrix(
-            isotropic_3d_tangent(r.moduli.Ks, r.moduli.Gs), st, r.cracks);
+        const Mat6 matrix =
+            cracked_matrix(isotropic_3d_tangent(r.moduli.Ks, r.moduli.Gs), st, r.cracks);
         const double overshoot = std::max(plane.sigma_n - ft, 0.0);
         const Vec3& n = plane.normal;
-        const double eps_n = eps_elastic[0] * n[0] * n[0] + eps_elastic[1] * n[1] * n[1]
-                           + eps_elastic[2] * n[2] * n[2] + eps_elastic[3] * n[1] * n[2]
-                           + eps_elastic[4] * n[0] * n[2] + eps_elastic[5] * n[0] * n[1];
+        const double eps_n = eps_elastic[0] * n[0] * n[0] + eps_elastic[1] * n[1] * n[1] +
+                             eps_elastic[2] * n[2] * n[2] + eps_elastic[3] * n[1] * n[2] +
+                             eps_elastic[4] * n[0] * n[2] + eps_elastic[5] * n[0] * n[1];
         st.anchor_stress[ic] = plane.sigma_n - overshoot;
         st.anchor_strain[ic] = eps_n - overshoot / opening.dot(matrix * opening);
         st.num_cracks++;
@@ -1054,10 +1055,10 @@ private:
 
     /// Result of the plastic return.
     struct PlasticReturn {
-        Vec6 eps_elastic;             ///< ε^e after the return, Voigt order [-].
-        double ep1, ep2, ep3;         ///< ê_p1, ê_p2, ê_p3 after the return [-].
-        bool active{false};           ///< Whether some surface flowed.
-        bool converged{true};         ///< Whether every scalar return met its tolerance.
+        Vec6 eps_elastic;     ///< ε^e after the return, Voigt order [-].
+        double ep1, ep2, ep3; ///< ê_p1, ê_p2, ê_p3 after the return [-].
+        bool active{false};   ///< Whether some surface flowed.
+        bool converged{true}; ///< Whether every scalar return met its tolerance.
     };
 
     /// Plastic return of an elastic strain to the three surfaces
@@ -1076,11 +1077,9 @@ private:
     /// \param eps Trial elastic strain of the intact concrete, Voigt order [-].
     /// \param st  State that supplies ê_p1, ê_p2, ê_p3.
     /// \return The returned strain, the effective plastic strains and the flags.
-    [[nodiscard]] PlasticReturn plastic_return(
-        const Vec6& eps,
-        const KoBatheState3D& st) const
+    [[nodiscard]] PlasticReturn plastic_return(const Vec6& eps, const KoBatheState3D& st) const
     {
-        constexpr double sq23 = 0.816496580927726;  // √(2/3)
+        constexpr double sq23 = 0.816496580927726; // √(2/3)
         const auto pd = principal_strains_3d(eps);
         const auto trial = compression_coords(pd.eps1, pd.eps2, pd.eps3);
         PlasticReturn out{eps, st.ep1, st.ep2, st.ep3};
@@ -1096,19 +1095,19 @@ private:
             ep += sq23 * multiplier.dlam;
             return multiplier.dlam;
         };
-        const double e1 = trial.e1 - flow(
-            trial.e1, out.ep1,
-            [this](double ep) { return fc_fp1(ep); },
-            [this](double ep) { return dfp1_dep(ep); });
+        const double e1 =
+            trial.e1 - flow(
+                           trial.e1, out.ep1, [this](double ep) { return fc_fp1(ep); },
+                           [this](double ep) { return dfp1_dep(ep); });
         const auto curve = failure_coefficients(out.ep1);
-        const double e2 = trial.e2 - flow(
-            trial.e2, out.ep2,
-            [&](double ep) { return fc_fp2(ep, curve); },
-            [&](double ep) { return dfp2_dep(ep, curve); });
-        const double e3 = trial.e3 - flow(
-            trial.e3, out.ep3,
-            [&](double ep) { return fc_fp3(ep, curve); },
-            [&](double ep) { return dfp3_dep(ep, curve); });
+        const double e2 =
+            trial.e2 - flow(
+                           trial.e2, out.ep2, [&](double ep) { return fc_fp2(ep, curve); },
+                           [&](double ep) { return dfp2_dep(ep, curve); });
+        const double e3 =
+            trial.e3 - flow(
+                           trial.e3, out.ep3, [&](double ep) { return fc_fp3(ep, curve); },
+                           [&](double ep) { return dfp3_dep(ep, curve); });
         if (!out.active) {
             return out;
         }
@@ -1160,15 +1159,13 @@ private:
     /// \return h [-].
     [[nodiscard]] double fd_step(double component) const
     {
-        return std::max(
-            h_abs_,
-            h_rel_ * std::max(std::abs(component), 1.0e-5));
+        return std::max(h_abs_, h_rel_ * std::max(std::abs(component), 1.0e-5));
     }
 
     /// One column of a finite-difference tangent.
     struct FdColumn {
-        Vec6 column = Vec6::Zero();  ///< ∂σ/∂ε_j estimate [F/L²].
-        bool valid{false};           ///< Whether both evaluations succeeded and it is finite.
+        Vec6 column = Vec6::Zero(); ///< ∂σ/∂ε_j estimate [F/L²].
+        bool valid{false};          ///< Whether both evaluations succeeded and it is finite.
     };
 
     /// Central-difference column (σ(ε + h·e_j) − σ(ε − h·e_j))/(2h).
@@ -1181,11 +1178,8 @@ private:
     /// \param component Index j of the perturbed component, 0 to 5.
     /// \param h         Step [-].
     /// \return The column and its validity.
-    [[nodiscard]] FdColumn fd_column(
-        const Vec6& eps_total,
-        const KoBatheState3D& state,
-        int component,
-        double h) const
+    [[nodiscard]] FdColumn
+    fd_column(const Vec6& eps_total, const KoBatheState3D& state, int component, double h) const
     {
         Vec6 eps_plus = eps_total;
         Vec6 eps_minus = eps_total;
@@ -1196,8 +1190,8 @@ private:
         // column, as a non-finite one does.
         const auto plus = evaluate(eps_plus, state);
         const auto minus = evaluate(eps_minus, state);
-        if (!is_finite_vec_(plus.stress) || !is_finite_vec_(minus.stress)
-            || !plus.converged || !minus.converged) {
+        if (!is_finite_vec_(plus.stress) || !is_finite_vec_(minus.stress) || !plus.converged ||
+            !minus.converged) {
             return {};
         }
 
@@ -1216,9 +1210,7 @@ private:
     /// \param state     History at the start of the step.
     /// \return D [F/L²].
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 forward_fd_tangent(
-        const Vec6& eps_total,
-        const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 forward_fd_tangent(const Vec6& eps_total, const KoBatheState3D& state) const
     {
         auto base = evaluate_trial_(eps_total, state);
         Mat6 C;
@@ -1248,10 +1240,9 @@ private:
     /// \param allow_secant_fallback Whether the evaluation's column is kept unless confirmed.
     /// \return D [F/L²].
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 central_fd_tangent(
-        const Vec6& eps_total,
-        const KoBatheState3D& state,
-        bool allow_secant_fallback) const
+    [[nodiscard]] Mat6 central_fd_tangent(const Vec6& eps_total,
+                                          const KoBatheState3D& state,
+                                          bool allow_secant_fallback) const
     {
         const auto secant_eval = evaluate_trial_(eps_total, state);
         const Mat6 secant = secant_tangent(secant_eval, state);
@@ -1260,8 +1251,7 @@ private:
         for (int j = 0; j < 6; ++j) {
             const double h = fd_step(eps_total[j]);
             const auto coarse = fd_column(eps_total, state, j, h);
-            const auto fine =
-                fd_column(eps_total, state, j, 0.5 * h);
+            const auto fine = fd_column(eps_total, state, j, 0.5 * h);
 
             if (!coarse.valid && !fine.valid) {
                 if (!allow_secant_fallback) {
@@ -1277,17 +1267,13 @@ private:
             if (coarse.valid && fine.valid) {
                 const double denom =
                     std::max(fine.column.norm(), std::numeric_limits<double>::epsilon());
-                const double rel_gap =
-                    (coarse.column - fine.column).norm() / denom;
+                const double rel_gap = (coarse.column - fine.column).norm() / denom;
                 const Vec6 secant_column = secant.col(j);
                 const double secant_denom =
                     std::max(secant_column.norm(), std::numeric_limits<double>::epsilon());
-                const double secant_gap =
-                    (fine.column - secant_column).norm() / secant_denom;
+                const double secant_gap = (fine.column - secant_column).norm() / secant_denom;
                 if (rel_gap <= fd_rtol_) {
-                    if (!allow_secant_fallback
-                        || secant_gap <= fd_rtol_)
-                    {
+                    if (!allow_secant_fallback || secant_gap <= fd_rtol_) {
                         C.col(j) = fine.column;
                     }
                 } else if (!allow_secant_fallback) {
@@ -1309,8 +1295,7 @@ private:
     ///
     /// \param mode Solution mode.
     /// \return Its label from labels(KoBatheMode).
-    [[nodiscard]] static std::string_view to_string(
-        KoBatheMode mode) noexcept
+    [[nodiscard]] static std::string_view to_string(KoBatheMode mode) noexcept
     {
         return fall_n::util::to_string(mode);
     }
@@ -1321,9 +1306,7 @@ private:
     /// \param state     History at the start of the step.
     /// \return D [F/L²].
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 tangent_at(
-        const Vec6& eps_total,
-        const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 tangent_at(const Vec6& eps_total, const KoBatheState3D& state) const
     {
         switch (tangent_mode_) {
         case Tangent::secant:
@@ -1333,23 +1316,20 @@ private:
         case Tangent::forward_fd:
             return forward_fd_tangent(eps_total, state);
         case Tangent::central_fd:
-            return central_fd_tangent(
-                eps_total, state, /*allow_secant_fallback=*/false);
-        case Tangent::
-            central_fallback:
-            return central_fd_tangent(
-                eps_total, state, /*allow_secant_fallback=*/true);
+            return central_fd_tangent(eps_total, state, /*allow_secant_fallback=*/false);
+        case Tangent::central_fallback:
+            return central_fd_tangent(eps_total, state, /*allow_secant_fallback=*/true);
         }
         return secant_tangent(evaluate_trial_(eps_total, state), state);
     }
 
     /// Stress, state and the data of the tangent of one evaluation.
     struct Evaluation {
-        Vec6 stress;                  ///< σ, Voigt order [F/L²] in MPa.
-        KoBatheState3D next_state;     ///< History after the evaluation.
-        bool converged{true};         ///< Whether the plastic return converged.
-        SecantResponse response;      ///< Moduli and peaks of the stress.
-        Vec6 eps_trial;               ///< ε^e before the plastic return [-].
+        Vec6 stress;               ///< σ, Voigt order [F/L²] in MPa.
+        KoBatheState3D next_state; ///< History after the evaluation.
+        bool converged{true};      ///< Whether the plastic return converged.
+        SecantResponse response;   ///< Moduli and peaks of the stress.
+        Vec6 eps_trial;            ///< ε^e before the plastic return [-].
     };
 
     /// Full evaluation of the 3D law at a total strain from a given state.
@@ -1375,9 +1355,7 @@ private:
     /// \param eps_total ε, total strain, Voigt order [-].
     /// \param state     History at the start of the evaluation; not modified.
     /// \return Stress, advanced state and the convergence flag of the plastic return.
-    [[nodiscard]] Evaluation evaluate(
-        const Vec6& eps_total,
-        const KoBatheState3D& state) const
+    [[nodiscard]] Evaluation evaluate(const Vec6& eps_total, const KoBatheState3D& state) const
     {
         KoBatheState3D st = state;
         Vec6 eps_elastic = eps_total - state.eps_plastic;
@@ -1433,10 +1411,9 @@ private:
 
         st.sigma_o_peak = r.sigma_o_peak;
         st.tau_o_peak = r.tau_o_peak;
-        st.last_branch = !compression ? KoBatheMode::tension
-                       : flow || bulk_loading || shear_loading
-                             ? KoBatheMode::flow
-                             : KoBatheMode::unloading;
+        st.last_branch = !compression                            ? KoBatheMode::tension
+                         : flow || bulk_loading || shear_loading ? KoBatheMode::flow
+                                                                 : KoBatheMode::unloading;
         return {r.stress, st, converged, r, eps_total - state.eps_plastic};
     }
 
@@ -1453,9 +1430,8 @@ private:
     {
         const auto& r = eval.response;
         return cracked_matrix(
-            isotropic_3d_tangent(
-                r.sigma_o_peak < state.sigma_o_peak ? r.moduli.Kc : r.moduli.Ks,
-                r.tau_o_peak > state.tau_o_peak ? r.moduli.Gc : r.moduli.Gs),
+            isotropic_3d_tangent(r.sigma_o_peak < state.sigma_o_peak ? r.moduli.Kc : r.moduli.Ks,
+                                 r.tau_o_peak > state.tau_o_peak ? r.moduli.Gc : r.moduli.Gs),
             eval.next_state, r.cracks);
     }
 
@@ -1471,12 +1447,11 @@ private:
     /// \param before State at the start of the return.
     /// \param after  State after it.
     /// \return The derivative, rows and columns with engineering shears [-].
-    [[nodiscard]] Mat6 return_derivative(
-        const Vec6& eps,
-        const KoBatheState3D& before,
-        const KoBatheState3D& after) const
+    [[nodiscard]] Mat6 return_derivative(const Vec6& eps,
+                                         const KoBatheState3D& before,
+                                         const KoBatheState3D& after) const
     {
-        constexpr double q = 0.816496580927726;  // √(2/3)
+        constexpr double q = 0.816496580927726; // √(2/3)
         constexpr double sqrt6 = 2.449489742783178;
         const auto pd = principal_strains_3d(eps);
         const auto trial = compression_coords(pd.eps1, pd.eps2, pd.eps3);
@@ -1500,7 +1475,9 @@ private:
         const double width = after.ep1 + h - std::max(after.ep1 - h, 0.0);
 
         // Change of t with the coordinate of one surface and with ê_p1.
-        struct Surface { double value, d_own, d_ep1; };
+        struct Surface {
+            double value, d_own, d_ep1;
+        };
         const auto surface = [&](double e, double ep_before, double ep_after, double slope,
                                  double dF_dep1) {
             if (!(ep_after > ep_before)) {
@@ -1509,12 +1486,10 @@ private:
             return Surface{e - (ep_after - ep_before) / q, kept(slope),
                            dF_dep1 / (1.0 + q * slope)};
         };
-        const auto s2 = surface(
-            trial.e2, before.ep2, after.ep2, dfp2_dep(after.ep2, curve),
-            (fc_fp2(after.ep2, upper) - fc_fp2(after.ep2, lower)) / width);
-        const auto s3 = surface(
-            trial.e3, before.ep3, after.ep3, dfp3_dep(after.ep3, curve),
-            (fc_fp3(after.ep3, upper) - fc_fp3(after.ep3, lower)) / width);
+        const auto s2 = surface(trial.e2, before.ep2, after.ep2, dfp2_dep(after.ep2, curve),
+                                (fc_fp2(after.ep2, upper) - fc_fp2(after.ep2, lower)) / width);
+        const auto s3 = surface(trial.e3, before.ep3, after.ep3, dfp3_dep(after.ep3, curve),
+                                (fc_fp3(after.ep3, upper) - fc_fp3(after.ep3, lower)) / width);
         const double t = (s2.value * trial.e2 + s3.value * trial.e3) / radius2;
 
         // Gradients of e2 and e3: A:dε with A = Σ a_i v_i⊗v_i, on engineering shears.
@@ -1526,10 +1501,10 @@ private:
         const Vec6 de3 = gradient(1.0 / sqrt2, -1.0 / sqrt2, 0.0);
         const double trace = eps[0] + eps[1] + eps[2];
         const Vec6 dep1 = (trace < 0.0 ? -1.0 : 1.0) / sqrt3 * q * (1.0 - rho1) * ones;
-        const Vec6 dt = ((s2.d_own * trial.e2 + s2.value - 2.0 * t * trial.e2) * de2
-                         + (s3.d_own * trial.e3 + s3.value - 2.0 * t * trial.e3) * de3
-                         + (s2.d_ep1 * trial.e2 + s3.d_ep1 * trial.e3) * dep1)
-                      / radius2;
+        const Vec6 dt = ((s2.d_own * trial.e2 + s2.value - 2.0 * t * trial.e2) * de2 +
+                         (s3.d_own * trial.e3 + s3.value - 2.0 * t * trial.e3) * de3 +
+                         (s2.d_ep1 * trial.e2 + s3.d_ep1 * trial.e3) * dep1) /
+                        radius2;
         const Vec6 deviator = eps - trace / 3.0 * ones;
         M = t * Mat6::Identity();
         M += (rho1 - t) / 3.0 * ones * ones.transpose();
@@ -1548,8 +1523,7 @@ private:
     /// \param eval  Evaluation.
     /// \param state History at the start of the evaluation.
     /// \return D [F/L²].
-    [[nodiscard]] Mat6 consistent_tangent(
-        const Evaluation& eval, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 consistent_tangent(const Evaluation& eval, const KoBatheState3D& state) const
     {
         if (eval.next_state.num_cracks > 0) {
             return secant_tangent(eval, state);
@@ -1585,9 +1559,8 @@ private:
     /// \return The result of evaluate.
     /// \throws fall_n::DomainError when the plastic return did not converge, so that the
     ///         solver shortens the step instead of using that stress.
-    [[nodiscard]] Evaluation evaluate_trial_(
-        const Vec6& eps_total,
-        const KoBatheState3D& state) const
+    [[nodiscard]] Evaluation evaluate_trial_(const Vec6& eps_total,
+                                             const KoBatheState3D& state) const
     {
         auto result = evaluate(eps_total, state);
         if (!result.converged) {
@@ -1597,18 +1570,14 @@ private:
         return result;
     }
 
-
 public:
-
     /// Stress at a trial strain from an explicit state; the state is not modified.
     ///
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
     /// \return σ [F/L²] in MPa.
     /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] stress_type stress(
-        const strain_type& strain,
-        const state_type& alpha) const
+    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
     {
         auto result = evaluate_trial_(strain.components(), alpha);
         stress_type stress;
@@ -1622,9 +1591,7 @@ public:
     /// \param alpha  History at the start of the step.
     /// \return D [F/L²] in MPa.
     /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] tangent_type tangent(
-        const strain_type& strain,
-        const state_type& alpha) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         return tangent_at(strain.components(), alpha);
     }
@@ -1634,7 +1601,8 @@ public:
     ///
     /// \param alpha  History, replaced by the history at `strain`.
     /// \param strain Accepted total strain ε [-].
-    void commit(state_type& alpha, const strain_type& strain) const {
+    void commit(state_type& alpha, const strain_type& strain) const
+    {
         alpha = evaluate(strain.components(), alpha).next_state;
     }
 
@@ -1643,7 +1611,8 @@ public:
     /// \param strain Total strain ε [-].
     /// \return σ [F/L²] in MPa.
     /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] stress_type stress(const strain_type& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
+    {
         auto result = evaluate_trial_(strain.components(), state_);
         stress_type stress;
         stress.set_components(result.stress);
@@ -1655,45 +1624,37 @@ public:
     /// \param strain Total strain ε [-].
     /// \return D [F/L²] in MPa.
     /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
+    {
         return tangent_at(strain.components(), state_);
     }
 
     /// Advances the owned state to an accepted strain, as commit(alpha, strain).
     ///
     /// \param strain Accepted total strain ε [-].
-    void commit(const strain_type& strain) {
+    void commit(const strain_type& strain)
+    {
         state_ = evaluate(strain.components(), state_).next_state;
     }
 
     /// Owned state, as the last commit(strain) or set_state left it.
-    [[nodiscard]] const state_type& state() const {
-        return state_;
-    }
+    [[nodiscard]] const state_type& state() const { return state_; }
 
     /// Replaces the owned state, for the injection of a history from another model (FE² state
     /// transfer); models mat::InjectableLaw.
     ///
     /// \param s State to copy.
-    void set_state(const state_type& s) {
-        state_ = s;
-    }
+    void set_state(const state_type& s) { state_ = s; }
 
     /// Coefficients fitted from f'c.
-    [[nodiscard]] const KoBatheParameters& parameters() const noexcept {
-        return params_;
-    }
+    [[nodiscard]] const KoBatheParameters& parameters() const noexcept { return params_; }
     /// Crack regularization policy.
-    [[nodiscard]] const CrackStabilization&
-    crack_stabilization() const noexcept
+    [[nodiscard]] const CrackStabilization& crack_stabilization() const noexcept
     {
         return crack_stabilization_;
     }
     /// Options as stored, with viscous_ratchet_beta clamped to [0, 1].
-    [[nodiscard]] const KoBathe3DOptions& options() const noexcept
-    {
-        return options_;
-    }
+    [[nodiscard]] const KoBathe3DOptions& options() const noexcept { return options_; }
 
     /// f'c, compressive strength [F/L²] in MPa.
     [[nodiscard]] double compressive_strength() const noexcept { return params_.fc; }
@@ -1705,21 +1666,14 @@ public:
     /// Whether the selected tangent is a finite-difference one (any mode but Tangent::secant).
     [[nodiscard]] bool consistent_tangent() const noexcept
     {
-        return tangent_mode_
-            != Tangent::secant;
+        return tangent_mode_ != Tangent::secant;
     }
     /// Selects the tangent that tangent() returns.
     ///
     /// \param mode Tangent mode.
-    void set_tangent_mode(Tangent mode) noexcept
-    {
-        tangent_mode_ = mode;
-    }
+    void set_tangent_mode(Tangent mode) noexcept { tangent_mode_ = mode; }
     /// Selected tangent mode.
-    [[nodiscard]] Tangent material_tangent_mode() const noexcept
-    {
-        return tangent_mode_;
-    }
+    [[nodiscard]] Tangent material_tangent_mode() const noexcept { return tangent_mode_; }
     /// Law with the given coefficients, crack policy and options, and a virgin state.
     ///
     /// \param params              Coefficients, usually KoBatheParameters({.fc_MPa = …}).
@@ -1727,15 +1681,14 @@ public:
     /// \param options             Switches; viscous_ratchet_beta is clamped to [0, 1].
     explicit KoBathe3D(
         KoBatheParameters params,
-        CrackStabilization crack_stabilization =
-            CrackStabilization::stabilized_default(),
+        CrackStabilization crack_stabilization = CrackStabilization::stabilized_default(),
         KoBathe3DOptions options = {})
-        : params_(std::move(params))
-        , crack_stabilization_(crack_stabilization)
-        , options_(normalized_options_(options))
-        , crack_angle_cos_(crack_angle_cos(
-              options_.crack_angle_deg))
-    {}
+        : params_(std::move(params)),
+          crack_stabilization_(crack_stabilization),
+          options_(normalized_options_(options)),
+          crack_angle_cos_(crack_angle_cos(options_.crack_angle_deg))
+    {
+    }
 
     /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
@@ -1744,19 +1697,19 @@ public:
     /// \param options             Switches.
     explicit KoBathe3D(
         double fc_MPa,
-        CrackStabilization crack_stabilization =
-            CrackStabilization::stabilized_default(),
+        CrackStabilization crack_stabilization = CrackStabilization::stabilized_default(),
         KoBathe3DOptions options = {})
-        : KoBathe3D(
-            KoBatheParameters({.fc_MPa = fc_MPa}), crack_stabilization, options) {}
+        : KoBathe3D(KoBatheParameters({.fc_MPa = fc_MPa}), crack_stabilization, options)
+    {
+    }
 
-    ~KoBathe3D() = default;  ///< Defaulted; the law holds values only.
+    ~KoBathe3D() = default; ///< Defaulted; the law holds values only.
     /// Copies the coefficients, the crack policy, the options and the owned state.
-    KoBathe3D(const KoBathe3D&)               = default;
+    KoBathe3D(const KoBathe3D&) = default;
     /// Moves the coefficients, the crack policy, the options and the owned state.
-    KoBathe3D(KoBathe3D&&) noexcept            = default;
+    KoBathe3D(KoBathe3D&&) noexcept = default;
     /// Copies the coefficients, the crack policy, the options and the owned state.
-    KoBathe3D& operator=(const KoBathe3D&)     = default;
+    KoBathe3D& operator=(const KoBathe3D&) = default;
     /// Moves the coefficients, the crack policy, the options and the owned state.
     KoBathe3D& operator=(KoBathe3D&&) noexcept = default;
 
@@ -1766,7 +1719,8 @@ public:
     /// \param os Stream to write to.
     /// \param m  Law to describe.
     /// \return `os`.
-    friend std::ostream& operator<<(std::ostream& os, const KoBathe3D& m) {
+    friend std::ostream& operator<<(std::ostream& os, const KoBathe3D& m)
+    {
         os << "KoBatheConcrete3D(f'c = " << m.params_.fc << " MPa)\n"
            << "  Ke = " << m.params_.Ke << " MPa,  Ge = " << m.params_.Ge << " MPa\n"
            << "  E  = " << m.params_.E << " MPa,  ν  = " << m.params_.nu << "\n"
@@ -1774,11 +1728,9 @@ public:
            << "  crack_stab = {eta_N=" << m.crack_stabilization_.eta_N
            << ", eta_S=" << m.crack_stabilization_.eta_S
            << ", smooth=" << (m.crack_stabilization_.smooth_closure ? "yes" : "no")
-           << ", delta=" << m.crack_stabilization_.closure_strain
-           << "}\n"
+           << ", delta=" << m.crack_stabilization_.closure_strain << "}\n"
            << "  Cracks: " << m.state_.num_cracks << "\n"
-           << "  Last mode: "
-           << KoBathe3D::to_string(m.state_.last_branch)
+           << "  Last mode: " << KoBathe3D::to_string(m.state_.last_branch)
            << "  (trial sigma_o=" << m.state_.last_sigma_o
            << ", trial tau_o=" << m.state_.last_tau_o << ")\n";
         return os;
@@ -1786,20 +1738,12 @@ public:
 };
 
 // KoBathe3D models the constitutive concepts Law, InelasticLaw, DrivenLaw and InjectableLaw.
-static_assert(
-    Law<KoBathe3D>,
-    "KoBathe3D must satisfy Law");
+static_assert(Law<KoBathe3D>, "KoBathe3D must satisfy Law");
 
-static_assert(
-    InelasticLaw<KoBathe3D>,
-    "KoBathe3D must satisfy InelasticLaw");
+static_assert(InelasticLaw<KoBathe3D>, "KoBathe3D must satisfy InelasticLaw");
 
-static_assert(
-    DrivenLaw<KoBathe3D>,
-    "KoBathe3D must satisfy DrivenLaw");
+static_assert(DrivenLaw<KoBathe3D>, "KoBathe3D must satisfy DrivenLaw");
 
-static_assert(
-    InjectableLaw<KoBathe3D>,
-    "KoBathe3D must satisfy InjectableLaw");
+static_assert(InjectableLaw<KoBathe3D>, "KoBathe3D must satisfy InjectableLaw");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

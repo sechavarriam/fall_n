@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Unit tests for the beam-axis quadrature families and their use in TimoshenkoBeamN.
 
 #include <cmath>
@@ -20,25 +23,25 @@
 #include <fall_n/gauss/Radau.hh>
 
 // Passes when |a - b| <= tol.
-#define CHECK_WITHIN(a, b, tol)                                                   \
-    do {                                                                          \
-        const double within_a_ = (a);                                             \
-        const double within_b_ = (b);                                             \
-        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol)); \
-        CHECK(std::abs(within_a_ - within_b_) <= (tol));                          \
+#define CHECK_WITHIN(a, b, tol)                                                                    \
+    do {                                                                                           \
+        const double within_a_ = (a);                                                              \
+        const double within_b_ = (b);                                                              \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol));          \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                                           \
     } while (false)
 
 namespace {
 
 template <typename Quadrature>
-double integrate_monomial(int degree) {
+double integrate_monomial(int degree)
+{
     Quadrature q;
-    return q([&](std::span<const double> xi) {
-        return std::pow(xi[0], degree);
-    });
+    return q([&](std::span<const double> xi) { return std::pow(xi[0], degree); });
 }
 
-double monomial_integral(int degree) {
+double monomial_integral(int degree)
+{
     if (degree % 2 != 0) {
         return 0.0;
     }
@@ -47,13 +50,13 @@ double monomial_integral(int degree) {
 
 // Every monomial up to the advertised exactness degree integrates exactly on [-1, 1].
 template <fall_n::gauss::Family family, std::size_t n>
-void check_exactness_family() {
+void check_exactness_family()
+{
     using Quadrature = fall_n::gauss::FamilyRule<family, n>;
     constexpr int max_degree = fall_n::gauss::FamilyTraits<family, n>::exact_degree;
     for (int degree = 0; degree <= max_degree; ++degree) {
         INFO("points: " << n << ", degree: " << degree);
-        CHECK_WITHIN(integrate_monomial<Quadrature>(degree),
-                     monomial_integral(degree), 1e-11);
+        CHECK_WITHIN(integrate_monomial<Quadrature>(degree), monomial_integral(degree), 1e-11);
     }
 }
 
@@ -64,17 +67,22 @@ struct BeamFixtureN3 {
     Integrator integrator;
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
-                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
-                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0,
+                                                    .G = 80.0,
+                                                    .A = 0.01,
+                                                    .Iy = 8.33e-6,
+                                                    .Iz = 8.33e-6,
+                                                    .J = 1.41e-5,
+                                                    .ky = 5.0 / 6.0,
+                                                    .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamFixtureN3(double L)
-        : n0{0, 0.0, 0.0, 0.0}
-        , n1{1, L/2.0, 0.0, 0.0}
-        , n2{2, L, 0.0, 0.0}
-        , element{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}}
-        , geom{element, integrator}
+        : n0{0, 0.0, 0.0, 0.0},
+          n1{1, L / 2.0, 0.0, 0.0},
+          n2{2, L, 0.0, 0.0},
+          element{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
@@ -89,18 +97,23 @@ struct BeamFixtureN4 {
     Integrator integrator;
     fall_n::mesh::Cell<3> geom;
 
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0, .G = 80.0, .A = 0.01,
-                                                        .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5,
-                                                        .ky = 5.0/6.0, .kz = 5.0/6.0}};
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0,
+                                                    .G = 80.0,
+                                                    .A = 0.01,
+                                                    .Iy = 8.33e-6,
+                                                    .Iz = 8.33e-6,
+                                                    .J = 1.41e-5,
+                                                    .ky = 5.0 / 6.0,
+                                                    .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
 
     BeamFixtureN4(double L)
-        : n0{0, 0.0, 0.0, 0.0}
-        , n1{1, L / 3.0, 0.0, 0.0}
-        , n2{2, 2.0 * L / 3.0, 0.0, 0.0}
-        , n3{3, L, 0.0, 0.0}
-        , element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
-        , geom{element, integrator}
+        : n0{0, 0.0, 0.0, 0.0},
+          n1{1, L / 3.0, 0.0, 0.0},
+          n2{2, 2.0 * L / 3.0, 0.0, 0.0},
+          n3{3, L, 0.0, 0.0},
+          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
@@ -110,7 +123,8 @@ struct BeamFixtureN4 {
 
 } // namespace
 
-TEST_CASE("Gauss-Legendre exactness") {
+TEST_CASE("Gauss-Legendre exactness")
+{
     check_exactness_family<fall_n::gauss::Family::legendre, 1>();
     check_exactness_family<fall_n::gauss::Family::legendre, 2>();
     check_exactness_family<fall_n::gauss::Family::legendre, 3>();
@@ -118,7 +132,8 @@ TEST_CASE("Gauss-Legendre exactness") {
     check_exactness_family<fall_n::gauss::Family::legendre, 5>();
 }
 
-TEST_CASE("Gauss-Lobatto exactness") {
+TEST_CASE("Gauss-Lobatto exactness")
+{
     check_exactness_family<fall_n::gauss::Family::lobatto, 1>();
     check_exactness_family<fall_n::gauss::Family::lobatto, 2>();
     check_exactness_family<fall_n::gauss::Family::lobatto, 3>();
@@ -126,7 +141,8 @@ TEST_CASE("Gauss-Lobatto exactness") {
     check_exactness_family<fall_n::gauss::Family::lobatto, 5>();
 }
 
-TEST_CASE("Gauss-Radau left exactness") {
+TEST_CASE("Gauss-Radau left exactness")
+{
     check_exactness_family<fall_n::gauss::Family::radau_left, 1>();
     check_exactness_family<fall_n::gauss::Family::radau_left, 2>();
     check_exactness_family<fall_n::gauss::Family::radau_left, 3>();
@@ -134,7 +150,8 @@ TEST_CASE("Gauss-Radau left exactness") {
     check_exactness_family<fall_n::gauss::Family::radau_left, 5>();
 }
 
-TEST_CASE("Gauss-Radau right rule mirrors the left rule") {
+TEST_CASE("Gauss-Radau right rule mirrors the left rule")
+{
     using Left = fall_n::gauss::FamilyRule<fall_n::gauss::Family::radau_left, 4>;
     using Right = fall_n::gauss::FamilyRule<fall_n::gauss::Family::radau_right, 4>;
 
@@ -148,21 +165,23 @@ TEST_CASE("Gauss-Radau right rule mirrors the left rule") {
     }
 }
 
-TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates") {
+TEST_CASE("Lobatto Timoshenko beam shear basis tracks the station coordinates")
+{
     BeamFixtureN3<fall_n::gauss::Lobatto<2>> fixture(5.0);
     auto beam = fixture.make_beam();
     const auto& basis = beam.shear_basis();
 
     REQUIRE(basis.num_nodes() == 2);
     CHECK_WITHIN(basis.node(0), -1.0, 1e-14);
-    CHECK_WITHIN(basis.node(1),  1.0, 1e-14);
+    CHECK_WITHIN(basis.node(1), 1.0, 1e-14);
 
     for (std::size_t i = 0; i < basis.num_nodes(); ++i) {
         CHECK_WITHIN(basis.node(i), beam.geometry().xi(i)[0], 1e-14);
     }
 }
 
-TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates") {
+TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates")
+{
     BeamFixtureN4<fall_n::gauss::Radau<3, fall_n::gauss::Endpoint::left>> fixture(5.0);
     auto beam = fixture.make_beam();
     const auto& basis = beam.shear_basis();
@@ -175,7 +194,8 @@ TEST_CASE("Radau Timoshenko beam shear basis tracks the station coordinates") {
     }
 }
 
-TEST_CASE("Lobatto Timoshenko beam stiffness is symmetric") {
+TEST_CASE("Lobatto Timoshenko beam stiffness is symmetric")
+{
     BeamFixtureN3<fall_n::gauss::Lobatto<2>> fixture(5.0);
     auto beam = fixture.make_beam();
     auto K = beam.K();
@@ -186,7 +206,8 @@ TEST_CASE("Lobatto Timoshenko beam stiffness is symmetric") {
             CHECK_WITHIN(K(i, j), K(j, i), 1e-8);
 }
 
-TEST_CASE("Radau Timoshenko beam stiffness is symmetric") {
+TEST_CASE("Radau Timoshenko beam stiffness is symmetric")
+{
     BeamFixtureN4<fall_n::gauss::Radau<3, fall_n::gauss::Endpoint::left>> fixture(5.0);
     auto beam = fixture.make_beam();
     auto K = beam.K();

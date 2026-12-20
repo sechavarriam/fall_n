@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that the mixed-control arc-length continuation rejects steps whose observable jump is too large.
 
 #include <fall_n/solve/adapt_steps.hh>
@@ -25,8 +28,7 @@ public:
 
     bool step()
     {
-        return step_until(std::min(p_ + increment_, 1.0)) ==
-               fall_n::solve::StepVerdict::proceed;
+        return step_until(std::min(p_ + increment_, 1.0)) == fall_n::solve::StepVerdict::proceed;
     }
 
     fall_n::solve::StepVerdict step_until(double target)
@@ -54,10 +56,7 @@ public:
     }
 
     [[nodiscard]] double time() const noexcept { return p_; }
-    [[nodiscard]] PetscInt num_steps() const noexcept
-    {
-        return static_cast<PetscInt>(step_);
-    }
+    [[nodiscard]] PetscInt num_steps() const noexcept { return static_cast<PetscInt>(step_); }
 
     [[nodiscard]] checkpoint_type checkpoint() const noexcept
     {
@@ -71,10 +70,7 @@ public:
         increment_ = checkpoint.increment;
     }
 
-    void set_time_step(double increment) noexcept
-    {
-        increment_ = increment;
-    }
+    void set_time_step(double increment) noexcept { increment_ = increment; }
 
 private:
     double p_{0.0};
@@ -87,7 +83,8 @@ static_assert(fall_n::solve::Checkpointable<FakeMixedSolver>);
 
 } // namespace
 
-TEST_CASE("mixed arc length rejects large observable jumps") {
+TEST_CASE("mixed arc length rejects large observable jumps")
+{
     FakeMixedSolver solver;
     int accepted_calls = 0;
     std::vector<double> accepted_targets;
@@ -95,38 +92,27 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
     // The reaction slope grows fourfold past p = 0.48.
     auto sampler = [&]() {
         const double p = solver.time();
-        const double snap_reaction =
-            p < 0.48 ? p : p + 3.0 * (p - 0.48);
+        const double snap_reaction = p < 0.48 ? p : p + 3.0 * (p - 0.48);
         return fall_n::solve::Observables{
-            .control = 200.0 * p,
-            .reaction = snap_reaction,
-            .internal = std::max(0.0, p - 0.48)};
+            .control = 200.0 * p, .reaction = snap_reaction, .internal = std::max(0.0, p - 0.48)};
     };
 
-    const auto result =
-        fall_n::solve::adapt_steps(
-            solver,
-            sampler,
-            fall_n::solve::AdaptiveOptions{
-                .time_end = 1.0,
-                .dt = 0.20,
-                .min_dt = 1.0e-4,
-                .max_dt = 0.20,
-                .target_norm = 0.12,
-                .reject_ratio = 1.20,
-                .max_cuts = 16,
-                .scales = {
-                    .control = 200.0,
-                    .reaction = 1.0,
-                    .internal = 1.0},
-                .weights = {
-                    .control = 1.0,
-                    .reaction = 1.0,
-                    .internal = 0.0}},
-            [&](const fall_n::solve::AdaptiveRecord& record) {
-                ++accepted_calls;
-                accepted_targets.push_back(record.time_reached);
-            });
+    const auto result = fall_n::solve::adapt_steps(
+        solver, sampler,
+        fall_n::solve::AdaptiveOptions{
+            .time_end = 1.0,
+            .dt = 0.20,
+            .min_dt = 1.0e-4,
+            .max_dt = 0.20,
+            .target_norm = 0.12,
+            .reject_ratio = 1.20,
+            .max_cuts = 16,
+            .scales = {.control = 200.0, .reaction = 1.0, .internal = 1.0},
+            .weights = {.control = 1.0, .reaction = 1.0, .internal = 0.0}},
+        [&](const fall_n::solve::AdaptiveRecord& record) {
+            ++accepted_calls;
+            accepted_targets.push_back(record.time_reached);
+        });
 
     // The continuation reaches the target.
     CHECK(result.is_complete());
@@ -137,6 +123,5 @@ TEST_CASE("mixed arc length rejects large observable jumps") {
     // Accepted records respect the declared mixed arc bound.
     CHECK(result.max_norm <= 0.12 * 1.20 + 1.0e-12);
     // The last accepted target is the requested final control point.
-    CHECK((!accepted_targets.empty() &&
-           std::abs(accepted_targets.back() - 1.0) < 1.0e-12));
+    CHECK((!accepted_targets.empty() && std::abs(accepted_targets.back() - 1.0) < 1.0e-12));
 }

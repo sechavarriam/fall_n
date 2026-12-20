@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 /// \file
 /// Population models of the cultural algorithm and the `optim::PopulationModel` concept.
@@ -27,8 +30,8 @@ namespace fall_n::optim::detail {
 /// \return Reference to the winner, an element of `pop`.
 /// \pre `pop` is not empty. Assumed, not checked.
 template <class Rng>
-[[nodiscard]] const Individual& pick_fitter(std::span<const Individual> pop,
-                                                  Rng& rng) {
+[[nodiscard]] const Individual& pick_fitter(std::span<const Individual> pop, Rng& rng)
+{
     std::uniform_int_distribution<std::size_t> pick(0, pop.size() - 1);
     const Individual& a = pop[pick(rng)];
     const Individual& b = pop[pick(rng)];
@@ -51,8 +54,8 @@ template <class Rng>
 /// \param  space          Search space that gives the widths.
 /// \pre `sigma_fraction > 0` and `t.size() ≤ space.num_traits()`. Assumed, not checked.
 template <class Rng, class Space>
-void perturb(std::span<double> t, double sigma_fraction, Rng& rng,
-                           const Space& space) {
+void perturb(std::span<double> t, double sigma_fraction, Rng& rng, const Space& space)
+{
     for (std::size_t i = 0; i < t.size(); ++i) {
         const double reach = space.upper(i) - space.lower(i);
         const double sigma = sigma_fraction * ((reach > 0.0) ? reach : 1.0);
@@ -61,7 +64,7 @@ void perturb(std::span<double> t, double sigma_fraction, Rng& rng,
     }
 }
 
-}  // namespace fall_n::optim::detail
+} // namespace fall_n::optim::detail
 
 namespace fall_n::optim {
 
@@ -82,12 +85,11 @@ namespace fall_n::optim {
 /// \tparam Space Search space type passed to `vary`.
 /// \tparam Rng   Random engine type passed to both calls.
 template <class M, class Space, class Rng>
-concept PopulationModel =
-    requires(const M m, std::span<const Individual> pop, const Space& sp,
-             std::span<double> t, Rng& rng) {
-        { m.propose(pop, rng) } -> std::same_as<std::vector<double>>;
-        { m.vary(t, rng, sp) }  -> std::same_as<void>;
-    };
+concept PopulationModel = requires(
+    const M m, std::span<const Individual> pop, const Space& sp, std::span<double> t, Rng& rng) {
+    { m.propose(pop, rng) } -> std::same_as<std::vector<double>>;
+    { m.vary(t, rng, sp) } -> std::same_as<void>;
+};
 
 /// Evolutionary programming model, a binary tournament followed by a Gaussian step.
 ///
@@ -108,8 +110,8 @@ struct EvolutionaryProgramming {
     /// \return A copy of the winner's traits.
     /// \pre `pop` is not empty. Assumed, not checked.
     template <class Rng>
-    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
-                                              Rng& rng) const {
+    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop, Rng& rng) const
+    {
         return detail::pick_fitter(pop, rng).traits;
     }
 
@@ -121,7 +123,8 @@ struct EvolutionaryProgramming {
     /// \param  rng   Random engine.
     /// \param  space Search space that gives the box widths.
     template <class Rng, class Space>
-    void vary(std::span<double> t, Rng& rng, const Space& space) const {
+    void vary(std::span<double> t, Rng& rng, const Space& space) const
+    {
         detail::perturb(t, sigma_fraction, rng, space);
     }
 };
@@ -137,7 +140,7 @@ struct EvolutionaryProgramming {
 struct GeneticRecombination {
     /// Standard deviation of the step as a fraction of each box width [-].
     double sigma_fraction = 0.05;
-    double blend_alpha    = 0.5;   ///< BLX-α extension of the parent interval per side [-].
+    double blend_alpha = 0.5; ///< BLX-α extension of the parent interval per side [-].
 
     /// Child traits blended from the winners of two binary tournaments.
     ///
@@ -147,8 +150,8 @@ struct GeneticRecombination {
     /// \return The traits of the child, as many as the first parent has.
     /// \pre `pop` is not empty. Assumed, not checked.
     template <class Rng>
-    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
-                                              Rng& rng) const {
+    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop, Rng& rng) const
+    {
         const Individual& p1 = detail::pick_fitter(pop, rng);
         const Individual& p2 = detail::pick_fitter(pop, rng);
         std::vector<double> child(p1.traits);
@@ -171,7 +174,8 @@ struct GeneticRecombination {
     /// \param  rng   Random engine.
     /// \param  space Search space that gives the box widths.
     template <class Rng, class Space>
-    void vary(std::span<double> t, Rng& rng, const Space& space) const {
+    void vary(std::span<double> t, Rng& rng, const Space& space) const
+    {
         detail::perturb(t, sigma_fraction, rng, space);
     }
 };
@@ -195,10 +199,10 @@ struct RandomSearch {
     /// \return A copy of the drawn traits. Only their count survives `vary`.
     /// \pre `pop` is not empty. Assumed, not checked.
     template <class Rng>
-    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop,
-                                              Rng& rng) const {
+    [[nodiscard]] std::vector<double> propose(std::span<const Individual> pop, Rng& rng) const
+    {
         std::uniform_int_distribution<std::size_t> pick(0, pop.size() - 1);
-        return pop[pick(rng)].traits;   // only its size survives vary()
+        return pop[pick(rng)].traits; // only its size survives vary()
     }
 
     /// Overwrites every trait with a uniform draw from its box range.
@@ -210,7 +214,8 @@ struct RandomSearch {
     /// \param  space Search space that gives the bounds.
     /// \pre `t.size() ≤ space.num_traits()`. Assumed, not checked.
     template <class Rng, class Space>
-    void vary(std::span<double> t, Rng& rng, const Space& space) const {
+    void vary(std::span<double> t, Rng& rng, const Space& space) const
+    {
         for (std::size_t i = 0; i < t.size(); ++i) {
             const double lo = space.lower(i);
             const double hi = space.upper(i);
@@ -220,4 +225,4 @@ struct RandomSearch {
     }
 };
 
-}  // namespace fall_n::optim
+} // namespace fall_n::optim

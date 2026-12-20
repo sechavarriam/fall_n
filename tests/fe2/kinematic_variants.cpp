@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that each Ko-Bathe continuum kinematic variant builds a local model with its own label and checkpoint.
 
 #include <string>
@@ -61,61 +64,53 @@ namespace {
 }
 
 // The variant keeps the continuum family, records its kinematics and stores a typed checkpoint.
-template <typename Local,
-          fe2::CellKinematics ExpectedKinematics>
+template <typename Local, fe2::CellKinematics ExpectedKinematics>
 void check_variant(std::string_view label)
 {
     static_assert(fe2::LocalModel<Local>);
 
     INFO(label);
     auto coordinator = make_coordinator();
-    Local local_model{
-        coordinator.domains()[0],
-        30.0,
-        ".",
-        fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
-    fe2::LocalVariant local{
-        std::move(local_model),
-        fe2::LocalFamily::continuum_hex27};
+    Local local_model{coordinator.domains()[0], 30.0, ".",
+                      fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
+    fe2::LocalVariant local{std::move(local_model), fe2::LocalFamily::continuum_hex27};
 
     CHECK(local.family() == fe2::LocalFamily::continuum_hex27);
     CHECK(local.kinematics() == ExpectedKinematics);
 
     const auto checkpoint = local.checkpoint();
-    CHECK(std::holds_alternative<typename Local::checkpoint_type>(
-              checkpoint.local));
+    CHECK(std::holds_alternative<typename Local::checkpoint_type>(checkpoint.local));
 }
 
 } // namespace
 
-TEST_CASE("continuum kinematics command-line labels") {
+TEST_CASE("continuum kinematics command-line labels")
+{
     CHECK(to_string(fe2::CellKinematics::small_strain) == "small");
     CHECK(to_string(fe2::CellKinematics::total_lagrangian) == "tl");
     CHECK(to_string(fe2::CellKinematics::updated) == "ul");
-    CHECK(to_string(fe2::CellKinematics::corotational) ==
-              "corotational");
+    CHECK(to_string(fe2::CellKinematics::corotational) == "corotational");
 }
 
-TEST_CASE("small-strain variant") {
-    check_variant<fe2::ContinuumLocal<>,
-                  fe2::CellKinematics::small_strain>(
-        "SmallStrain");
+TEST_CASE("small-strain variant")
+{
+    check_variant<fe2::ContinuumLocal<>, fe2::CellKinematics::small_strain>("SmallStrain");
 }
 
-TEST_CASE("total Lagrangian variant") {
+TEST_CASE("total Lagrangian variant")
+{
     check_variant<fe2::ContinuumLocal<fall_n::kin::TotalLagrangian>,
-                  fe2::CellKinematics::total_lagrangian>(
-        "TotalLagrangian");
+                  fe2::CellKinematics::total_lagrangian>("TotalLagrangian");
 }
 
-TEST_CASE("updated Lagrangian variant") {
+TEST_CASE("updated Lagrangian variant")
+{
     check_variant<fe2::ContinuumLocal<fall_n::kin::UpdatedLagrangian>,
-                  fe2::CellKinematics::updated>(
-        "UpdatedLagrangian");
+                  fe2::CellKinematics::updated>("UpdatedLagrangian");
 }
 
-TEST_CASE("corotational variant") {
+TEST_CASE("corotational variant")
+{
     check_variant<fe2::ContinuumLocal<fall_n::kin::detail::Corotational>,
-                  fe2::CellKinematics::corotational>(
-        "Corotational");
+                  fe2::CellKinematics::corotational>("Corotational");
 }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Committed state of the inelastic laws, and steps that fail and are retried.
 //
 // mat.state: every inelastic law is driven through the type-erased Material<> handle
@@ -62,7 +65,8 @@ struct Gap {
     bool identical{true};
 };
 
-Gap compare(const std::vector<double>& a, const std::vector<double>& b) {
+Gap compare(const std::vector<double>& a, const std::vector<double>& b)
+{
     Gap gap;
     if (a.size() != b.size()) {
         return {std::numeric_limits<double>::infinity(), false};
@@ -72,14 +76,15 @@ Gap compare(const std::vector<double>& a, const std::vector<double>& b) {
             gap.identical = false;
         }
         const double d = std::abs(a[i] - b[i]);
-        gap.max_abs = std::isnan(d) ? std::numeric_limits<double>::infinity()
-                                    : std::max(gap.max_abs, d);
+        gap.max_abs =
+            std::isnan(d) ? std::numeric_limits<double>::infinity() : std::max(gap.max_abs, d);
     }
     return gap;
 }
 
 // Checks a bitwise equality and records its largest difference against zero.
-void check_identical(const char* test, const std::string& quantity, const Gap& gap) {
+void check_identical(const char* test, const std::string& quantity, const Gap& gap)
+{
     INFO(quantity << ": largest difference " << gap.max_abs);
     CHECK(gap.identical);
     fall_n::test::record({test, quantity, gap.max_abs, 0.0, 0.0, "exact (bitwise)"});
@@ -87,13 +92,15 @@ void check_identical(const char* test, const std::string& quantity, const Gap& g
 
 // ── Strains ─────────────────────────────────────────────────────────────────────
 
-fall_n::mat::Strain<1> strain1(double eps) {
+fall_n::mat::Strain<1> strain1(double eps)
+{
     fall_n::mat::Strain<1> s;
     s.set_components(eps);
     return s;
 }
 
-fall_n::mat::Strain<3> strain3(double a, double b, double c) {
+fall_n::mat::Strain<3> strain3(double a, double b, double c)
+{
     VecN<3> v;
     v << a, b, c;
     fall_n::mat::Strain<3> s;
@@ -101,7 +108,8 @@ fall_n::mat::Strain<3> strain3(double a, double b, double c) {
     return s;
 }
 
-fall_n::mat::Strain<6> strain6(double a, double b, double c, double d, double e, double f) {
+fall_n::mat::Strain<6> strain6(double a, double b, double c, double d, double e, double f)
+{
     VecN<6> v;
     v << a, b, c, d, e, f;
     fall_n::mat::Strain<6> s;
@@ -110,7 +118,8 @@ fall_n::mat::Strain<6> strain6(double a, double b, double c, double d, double e,
 }
 
 template <std::size_t N>
-fall_n::mat::Strain<N> scaled(const fall_n::mat::Strain<N>& s, double factor) {
+fall_n::mat::Strain<N> scaled(const fall_n::mat::Strain<N>& s, double factor)
+{
     fall_n::mat::Strain<N> out;
     if constexpr (N == 1) {
         out.set_components(factor * s.components());
@@ -128,15 +137,18 @@ constexpr char state_test[] = "mat.state";
 // Stress components followed by the tangent entries, column by column.
 template <typename Policy>
 std::vector<double> respond(const fall_n::Material<Policy>& material,
-                            const typename Policy::strain_type& strain) {
+                            const typename Policy::strain_type& strain)
+{
     constexpr std::size_t n = Policy::strain_type::num_components;
     const auto stress = material.stress(strain);
     const auto tangent = material.tangent(strain);
     std::vector<double> out;
     out.reserve(n + n * n);
-    for (std::size_t i = 0; i < n; ++i) out.push_back(stress[i]);
+    for (std::size_t i = 0; i < n; ++i)
+        out.push_back(stress[i]);
     for (Eigen::Index j = 0; j < tangent.cols(); ++j) {
-        for (Eigen::Index i = 0; i < tangent.rows(); ++i) out.push_back(tangent(i, j));
+        for (Eigen::Index i = 0; i < tangent.rows(); ++i)
+            out.push_back(tangent(i, j));
     }
     return out;
 }
@@ -145,13 +157,14 @@ template <typename Policy>
 struct LawCase {
     const char* name;
     fall_n::Material<Policy> material;
-    std::vector<typename Policy::strain_type> history;  // committed in order
-    typename Policy::strain_type trial;                 // A
-    typename Policy::strain_type other;                 // B
+    std::vector<typename Policy::strain_type> history; // committed in order
+    typename Policy::strain_type trial;                // A
+    typename Policy::strain_type other;                // B
 };
 
 template <typename Policy>
-void check_law(LawCase<Policy> law) {
+void check_law(LawCase<Policy> law)
+{
     INFO("law: " << std::string{law.name});
     auto& material = law.material;
     for (const auto& strain : law.history) {
@@ -174,7 +187,7 @@ void check_law(LawCase<Policy> law) {
     const fall_n::Material<Policy> saved = material;
     material.commit(law.other);
     const auto moved = respond(material, law.trial);
-    CHECK_FALSE(compare(moved, base).identical);  // otherwise the rollback check is empty
+    CHECK_FALSE(compare(moved, base).identical); // otherwise the rollback check is empty
     material.revert();
     CHECK(compare(respond(material, law.trial), moved).identical);
     CHECK(compare(respond(saved, law.trial), base).identical);
@@ -185,7 +198,8 @@ void check_law(LawCase<Policy> law) {
 }
 
 // The section of the fiber-section test: 4 x 6 Kent-Park fibers and four bars.
-fall_n::mat::FiberSection3D fiber_section() {
+fall_n::mat::FiberSection3D fiber_section()
+{
     constexpr double width = 0.30;
     constexpr double depth = 0.50;
     constexpr int ny = 4;
@@ -207,29 +221,33 @@ fall_n::mat::FiberSection3D fiber_section() {
     for (const double y : {-0.11, 0.11}) {
         for (const double z : {-0.21, 0.21}) {
             fall_n::Material<fall_n::mat::Uniaxial> steel{
-                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{{
-                        .E = 200000.0, .fy = 420.0, .b = 0.01}},
+                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
+                    {.E = 200000.0, .fy = 420.0, .b = 0.01}},
                 fall_n::mat::InelasticUpdate{}};
             fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 3.1416e-4, std::move(steel));
         }
     }
-    return fall_n::mat::FiberSection3D{{.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0,
-                                        .J = 2.8e-3}, std::move(fibers)};
+    return fall_n::mat::FiberSection3D{
+        {.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 2.8e-3}, std::move(fibers)};
 }
 
 std::vector<double> section_respond(const fall_n::mat::FiberSection3D& section,
-                                    const fall_n::mat::BeamStrain<6, 3>& strain) {
+                                    const fall_n::mat::BeamStrain<6, 3>& strain)
+{
     const auto forces = section.stress(strain);
     const auto tangent = section.tangent(strain);
     std::vector<double> out;
-    for (std::size_t i = 0; i < 6; ++i) out.push_back(forces[i]);
+    for (std::size_t i = 0; i < 6; ++i)
+        out.push_back(forces[i]);
     for (Eigen::Index j = 0; j < 6; ++j) {
-        for (Eigen::Index i = 0; i < 6; ++i) out.push_back(tangent(i, j));
+        for (Eigen::Index i = 0; i < 6; ++i)
+            out.push_back(tangent(i, j));
     }
     return out;
 }
 
-fall_n::mat::BeamStrain<6, 3> section_strain(const VecN<6>& v) {
+fall_n::mat::BeamStrain<6, 3> section_strain(const VecN<6>& v)
+{
     fall_n::mat::BeamStrain<6, 3> e;
     e.set_components(v);
     return e;
@@ -245,8 +263,8 @@ constexpr char cutback_test[] = "solve.cutback";
 // u = (F - 4.5) / 200 = 0.014, past the yield of both bars.
 constexpr double bar_modulus = 1000.0;
 constexpr double bar_area = 1.0;
-constexpr double first_yield = 1.0;   // stress, strain 1e-3
-constexpr double second_yield = 4.0;  // stress, strain 4e-3
+constexpr double first_yield = 1.0;  // stress, strain 1e-3
+constexpr double second_yield = 4.0; // stress, strain 4e-3
 constexpr double hardening = bar_modulus / 9.0;
 constexpr double load = 7.3;
 constexpr double exact_displacement = 0.014;
@@ -264,10 +282,11 @@ constexpr int newton_limit = 2;
 using TrussModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
 using TrussSolver = fall_n::NonlinearAnalysis<TrussModel>;
 
-fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield) {
-    return fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2Material1D{{
-            .E = bar_modulus, .nu = 0.3, .sigma_y = yield, .H = hardening}},
-                                      fall_n::mat::InelasticUpdate{}};
+fall_n::Material<fall_n::mat::Uniaxial> bar_material(double yield)
+{
+    return fall_n::Material<fall_n::mat::Uniaxial>{
+        fall_n::mat::J2Material1D{{.E = bar_modulus, .nu = 0.3, .sigma_y = yield, .H = hardening}},
+        fall_n::mat::InelasticUpdate{}};
 }
 
 struct BarPair {
@@ -275,19 +294,23 @@ struct BarPair {
     std::unique_ptr<TrussModel> model;
     std::unique_ptr<TrussSolver> solver;
 
-    BarPair() {
-        domain.add_node(0, 0.0, 0.0, 0.0);   // loaded node
+    BarPair()
+    {
+        domain.add_node(0, 0.0, 0.0, 0.0); // loaded node
         domain.add_node(1, -1.0, 0.0, 0.0);
         domain.add_node(2, 1.0, 0.0, 0.0);
         std::array<PetscInt, 2> left{1, 0};
         std::array<PetscInt, 2> right{0, 2};
         domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, left.data());
-        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 1,
+                                                      right.data());
         domain.build();
 
         std::vector<fall_n::Element> elements;
-        elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(0), bar_material(first_yield), bar_area});
-        elements.emplace_back(fall_n::elem::Truss<3>{&domain.cell(1), bar_material(second_yield), bar_area});
+        elements.emplace_back(
+            fall_n::elem::Truss<3>{&domain.cell(0), bar_material(first_yield), bar_area});
+        elements.emplace_back(
+            fall_n::elem::Truss<3>{&domain.cell(1), bar_material(second_yield), bar_area});
         model = std::make_unique<TrussModel>(domain, std::move(elements));
         model->fix(1);
         model->fix(2);
@@ -304,7 +327,8 @@ struct BarPair {
     }
 };
 
-std::vector<double> values(Vec v) {
+std::vector<double> values(Vec v)
+{
     PetscInt n = 0;
     VecGetLocalSize(v, &n);
     const PetscScalar* data = nullptr;
@@ -322,7 +346,8 @@ struct Observation {
     std::vector<double> tangent;
 };
 
-Observation observe(TrussSolver& solver) {
+Observation observe(TrussSolver& solver)
+{
     Observation out;
     Vec u = solver.solution();
     out.displacement = values(u);
@@ -350,7 +375,8 @@ Observation observe(TrussSolver& solver) {
     return out;
 }
 
-void check_same_path(const char* how, const Observation& run, const Observation& direct) {
+void check_same_path(const char* how, const Observation& run, const Observation& direct)
+{
     check_identical(cutback_test, std::string{how} + ": displacement against the direct path",
                     compare(run.displacement, direct.displacement));
     check_identical(cutback_test,
@@ -360,111 +386,142 @@ void check_same_path(const char* how, const Observation& run, const Observation&
                     compare(run.tangent, direct.tangent));
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("evaluating an inelastic law without commit leaves its committed state unchanged") {
-    SUBCASE("Menegotto-Pinto steel") {
+TEST_CASE("evaluating an inelastic law without commit leaves its committed state unchanged")
+{
+    SUBCASE("Menegotto-Pinto steel")
+    {
         const double ey = 420.0 / 200000.0;
         check_law<fall_n::mat::Uniaxial>(
             {"Menegotto-Pinto steel",
-             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{{.E = 200000.0, .fy = 420.0, .b = 0.01}},
-                                        fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Uniaxial>{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
+                     {.E = 200000.0, .fy = 420.0, .b = 0.01}},
+                 fall_n::mat::InelasticUpdate{}},
              {strain1(3.0 * ey), strain1(-2.0 * ey)},
              strain1(0.5 * ey),
              strain1(-5.0 * ey)});
     }
-    SUBCASE("Kent-Park concrete") {
+    SUBCASE("Kent-Park concrete")
+    {
         const fall_n::mat::KentParkParameters tension{
-            .fc = 30.0, .ft = 3.0, .softening = 10.0,
-            .transition = 0.25};
+            .fc = 30.0, .ft = 3.0, .softening = 10.0, .transition = 0.25};
         check_law<fall_n::mat::Uniaxial>(
             {"Kent-Park concrete",
-             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{tension},
-                                        fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Uniaxial>{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{tension},
+                 fall_n::mat::InelasticUpdate{}},
              {strain1(-2.5e-3), strain1(6.0e-4)},
-             strain1(-2.0e-3),  // on the unloading line, which a deeper compression moves
+             strain1(-2.0e-3), // on the unloading line, which a deeper compression moves
              strain1(-4.0e-3)});
     }
-    SUBCASE("J2 plasticity, three-dimensional, radial return") {
+    SUBCASE("J2 plasticity, three-dimensional, radial return")
+    {
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, radial return",
-             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::J2Material3D{{
-                     .E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}},
-                                                fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Solid3D>{
+                 fall_n::mat::J2Material3D{
+                     {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}},
+                 fall_n::mat::InelasticUpdate{}},
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
              scaled(p, -1.0)});
     }
-    SUBCASE("J2 plasticity, three-dimensional, Newton return") {
-        using Law = fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening,
-                                       fall_n::mat::AssociatedFlow, fall_n::mat::EquivalentYield,
-                                       fall_n::mat::NewtonReturn<>>;
+    SUBCASE("J2 plasticity, three-dimensional, Newton return")
+    {
+        using Law = fall_n::mat::Plasticity<
+            fall_n::mat::Solid3D, fall_n::mat::VonMises, fall_n::mat::LinearIsotropicHardening,
+            fall_n::mat::AssociatedFlow, fall_n::mat::EquivalentYield, fall_n::mat::NewtonReturn<>>;
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, Newton return",
-             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::InelasticMaterial<Law>{
-                 {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}},
-                                                fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Solid3D>{
+                 fall_n::mat::InelasticMaterial<Law>{
+                     {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}},
+                 fall_n::mat::InelasticUpdate{}},
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
              scaled(p, -1.0)});
     }
-    SUBCASE("J2 plasticity, uniaxial stress") {
+    SUBCASE("J2 plasticity, uniaxial stress")
+    {
         const double ey = 250.0 / 200000.0;
         check_law<fall_n::mat::Uniaxial>(
             {"J2 plasticity uniaxial",
-             fall_n::Material<fall_n::mat::Uniaxial>{fall_n::mat::J2Material1D{{
-                     .E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}},
-                                        fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Uniaxial>{
+                 fall_n::mat::J2Material1D{
+                     {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}},
+                 fall_n::mat::InelasticUpdate{}},
              {strain1(3.0 * ey), strain1(1.5 * ey)},
              strain1(3.6 * ey),
              strain1(-3.0 * ey)});
     }
-    SUBCASE("cyclic crack-band concrete 3D") {
+    SUBCASE("cyclic crack-band concrete 3D")
+    {
         const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
         check_law<fall_n::mat::Solid3D>(
             {"cyclic crack-band concrete 3D",
              fall_n::Material<fall_n::mat::Solid3D>{
                  fall_n::mat::InelasticMaterial<fall_n::mat::CyclicCrackBand3D>{
-                     {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}},
+                     {.fc = 30.0,
+                      .E = 30000.0,
+                      .nu = 0.2,
+                      .ft = 3.0,
+                      .Gf = 0.1,
+                      .band_width = 100.0}},
                  fall_n::mat::InelasticUpdate{}},
              {scaled(opened, 0.5)},
              scaled(opened, 0.25),
              scaled(opened, 2.0)});
     }
-    SUBCASE("fixed crack-band concrete 3D") {
-        const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 4.0e-5, 1.0e-5, 2.0e-5, 3.0e-5);
+    SUBCASE("fixed crack-band concrete 3D")
+    {
+        const fall_n::mat::Strain<6> opened =
+            strain6(4.0e-4, 5.0e-5, 4.0e-5, 1.0e-5, 2.0e-5, 3.0e-5);
         check_law<fall_n::mat::Solid3D>(
             {"fixed crack-band concrete 3D",
              fall_n::Material<fall_n::mat::Solid3D>{
                  fall_n::mat::InelasticMaterial<fall_n::mat::FixedCrackBand3D>{
-                     {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}},
+                     {.fc = 30.0,
+                      .E = 30000.0,
+                      .nu = 0.2,
+                      .ft = 3.0,
+                      .Gf = 0.1,
+                      .band_width = 100.0}},
                  fall_n::mat::InelasticUpdate{}},
              {opened},
              scaled(opened, 0.5),
              scaled(opened, 2.0)});
     }
-    SUBCASE("Ko-Bathe plane stress") {
+    SUBCASE("Ko-Bathe plane stress")
+    {
         check_law<fall_n::mat::Plane2D>(
             {"Ko-Bathe plane stress",
-             fall_n::Material<fall_n::mat::Plane2D>{fall_n::mat::InelasticMaterial<fall_n::mat::KoBathePlaneStress>{21.0}, fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Plane2D>{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::KoBathePlaneStress>{21.0},
+                 fall_n::mat::InelasticUpdate{}},
              {strain3(-3.0e-4, -0.9e-4, 0.0)},
              strain3(-1.5e-4, -0.45e-4, 0.0),
              strain3(-1.2e-3, -3.6e-4, 1.0e-4)});
     }
-    SUBCASE("Ko-Bathe 3D") {
+    SUBCASE("Ko-Bathe 3D")
+    {
         const fall_n::mat::Strain<6> crushed = strain6(-6.0e-4, -1.5e-4, -1.5e-4, 0.0, 0.0, 5.0e-5);
         check_law<fall_n::mat::Solid3D>(
             {"Ko-Bathe 3D",
-             fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::InelasticMaterial<fall_n::mat::KoBathe3D>{30.0},
-                                                fall_n::mat::InelasticUpdate{}},
+             fall_n::Material<fall_n::mat::Solid3D>{
+                 fall_n::mat::InelasticMaterial<fall_n::mat::KoBathe3D>{30.0},
+                 fall_n::mat::InelasticUpdate{}},
              {crushed},
              scaled(crushed, 0.5),
              strain6(3.0e-4, 2.0e-5, 2.0e-5, 0.0, 0.0, 0.0)});
     }
-    SUBCASE("finite-strain neo-Hookean damage") {
-        const fall_n::mat::Strain<6> loaded = strain6(2.0e-3, -8.0e-4, -6.0e-4, 2.0e-4, 1.0e-4, 4.0e-4);
+    SUBCASE("finite-strain neo-Hookean damage")
+    {
+        const fall_n::mat::Strain<6> loaded =
+            strain6(2.0e-3, -8.0e-4, -6.0e-4, 2.0e-4, 1.0e-4, 4.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"finite-strain neo-Hookean damage",
              fall_n::Material<fall_n::mat::Solid3D>{
@@ -475,7 +532,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
              scaled(loaded, 0.25),
              scaled(loaded, 1.5)});
     }
-    SUBCASE("fiber section of Kent-Park and Menegotto-Pinto fibers") {
+    SUBCASE("fiber section of Kent-Park and Menegotto-Pinto fibers")
+    {
         // The section holds its fibers' materials; update() commits them.
         VecN<6> bent;
         bent << -5.0e-4, 6.0e-3, 0.0, 1.0e-4, -5.0e-5, 2.0e-4;
@@ -499,15 +557,15 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     }
 }
 
-TEST_CASE("a load step that fails and is retried gives bitwise the direct path") {
+TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
+{
     // Direct path: two half steps, each solved within the iteration limit.
     BarPair direct;
     REQUIRE(direct.solver->solve_incremental({.count = 2, .max_bisections = 0}));
     CHECK(direct.solver->report().num_failures == 0);
     const Observation reference = observe(*direct.solver);
     REQUIRE(reference.displacement.size() == 1);
-    MESSAGE("displacement " << reference.displacement[0] << ", closed form "
-            << exact_displacement);
+    MESSAGE("displacement " << reference.displacement[0] << ", closed form " << exact_displacement);
     CHECK(std::abs(reference.displacement[0] - exact_displacement) <= closed_form_tol);
     fall_n::test::record({cutback_test, "displacement of the loaded node, two J2 bars in parallel",
                           reference.displacement[0], exact_displacement, closed_form_tol,
@@ -529,7 +587,8 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         CHECK(report.num_failures == 1);
         CHECK(report.num_substeps == 2);
         CHECK(report.bisection_depth == 1);
-        if (solved) check_same_path("bisection", observe(*bisected.solver), reference);
+        if (solved)
+            check_same_path("bisection", observe(*bisected.solver), reference);
     }
 
     // Requested-step cutback after the failed step: the increment is halved and the
@@ -546,7 +605,8 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
         CHECK(report.num_failures == 1);
         CHECK(report.num_substeps == 2);
         adaptive = observe(*cut.solver);
-        if (solved) check_same_path("cutback", adaptive, reference);
+        if (solved)
+            check_same_path("cutback", adaptive, reference);
     }
 
     // The empty bounds of the increment are the automatic ones: written out, Δp₀ = 1/count = 1

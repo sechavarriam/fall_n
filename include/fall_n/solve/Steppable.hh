@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -15,7 +18,6 @@
 #include <fall_n/solve/StepDirector.hh>
 
 namespace fall_n::solve {
-
 
 /// Analysis engine that advances its solution one step at a time along a time axis.
 ///
@@ -35,12 +37,10 @@ namespace fall_n::solve {
 ///
 /// \tparam S  engine type
 template <typename S>
-concept Steppable = requires(S& solver, const S& csolver,
-                                   double target, int n)
-{
-    { solver.step()          } -> std::convertible_to<bool>;
+concept Steppable = requires(S& solver, const S& csolver, double target, int n) {
+    { solver.step() } -> std::convertible_to<bool>;
     { solver.step_until(target) } -> std::same_as<StepVerdict>;
-    { solver.step_n(n)       } -> std::same_as<StepVerdict>;
+    { solver.step_n(n) } -> std::same_as<StepVerdict>;
     { csolver.time() } -> std::convertible_to<double>;
     { csolver.num_steps() } -> std::convertible_to<PetscInt>;
 };
@@ -60,17 +60,13 @@ concept Steppable = requires(S& solver, const S& csolver,
 ///            is looked up
 template <typename S>
 concept Checkpointable =
-    Steppable<S> &&
-    requires(
-        S& solver,
-        const S& csolver,
-        const typename std::remove_cvref_t<S>::checkpoint_type& checkpoint)
-{
-    typename std::remove_cvref_t<S>::checkpoint_type;
-    { csolver.checkpoint() }
-        -> std::same_as<typename std::remove_cvref_t<S>::checkpoint_type>;
-    { solver.restore(checkpoint) } -> std::same_as<void>;
-};
+    Steppable<S> && requires(S& solver,
+                             const S& csolver,
+                             const typename std::remove_cvref_t<S>::checkpoint_type& checkpoint) {
+        typename std::remove_cvref_t<S>::checkpoint_type;
+        { csolver.checkpoint() } -> std::same_as<typename std::remove_cvref_t<S>::checkpoint_type>;
+        { solver.restore(checkpoint) } -> std::same_as<void>;
+    };
 
 /// Who commits the material state of an accepted step of an analysis engine.
 enum class CommitRule {
@@ -110,9 +106,7 @@ enum class Trace {
 ///
 /// \tparam S  engine type
 template <typename S>
-concept TrialControllable =
-    requires(S& solver, CommitRule rule)
-{
+concept TrialControllable = requires(S& solver, CommitRule rule) {
     { solver.set_commit_rule(rule) } -> std::same_as<void>;
     { solver.commit() } -> std::same_as<void>;
 };
@@ -147,7 +141,6 @@ concept StepSizeSettable = requires(S& solver, double h) { solver.set_time_step(
 template <typename S>
 concept StepSizeControllable = StepSizeReadable<S> && StepSizeSettable<S>;
 
-
 /// State that one analysis engine hands to the next, such as a preload to a dynamic run.
 ///
 /// The vectors are borrowed. They belong to the engine that made the Handoff and stay valid
@@ -155,11 +148,10 @@ concept StepSizeControllable = StepSizeReadable<S> && StepSizeSettable<S>;
 /// longer copies the vectors (VecDuplicate, then VecCopy). Both vectors are global vectors
 /// of the DM of the model, so they hold the free degrees of freedom only.
 struct Handoff {
-    Vec      displacement{nullptr};   ///< displacement u [L] (rotations in [rad]); borrowed
-    Vec      velocity{nullptr};       ///< velocity [L/T]; borrowed; null for a static engine
-    double   time{0.0};               ///< control parameter p [-] or physical time t [T]
-    PetscInt step{0};                 ///< number of steps the engine had taken
+    Vec displacement{nullptr}; ///< displacement u [L] (rotations in [rad]); borrowed
+    Vec velocity{nullptr};     ///< velocity [L/T]; borrowed; null for a static engine
+    double time{0.0};          ///< control parameter p [-] or physical time t [T]
+    PetscInt step{0};          ///< number of steps the engine had taken
 };
 
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

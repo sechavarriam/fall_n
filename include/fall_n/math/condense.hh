@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,13 +23,13 @@ namespace fall_n::math {
 /// n_ext is the number of external (retained) DOFs and n_int the number of internal
 /// (condensed) DOFs. Units follow the input system.
 struct CondensedSystem {
-    Eigen::MatrixXd K_hat;      ///< K̂ = K_ee − K_ei K_ii⁻¹ K_ie, n_ext × n_ext
-    Eigen::VectorXd f_hat;      ///< f̂ = f_e − K_ei K_ii⁻¹ f_i, n_ext entries
+    Eigen::MatrixXd K_hat; ///< K̂ = K_ee − K_ei K_ii⁻¹ K_ie, n_ext × n_ext
+    Eigen::VectorXd f_hat; ///< f̂ = f_e − K_ei K_ii⁻¹ f_i, n_ext entries
 
     // Cached intermediates required for recovery
-    Eigen::MatrixXd K_ii_inv;   ///< explicit inverse K_ii⁻¹, n_int × n_int
-    Eigen::MatrixXd K_ie;       ///< coupling block K_ie, n_int × n_ext
-    Eigen::VectorXd f_i;        ///< internal load f_i, n_int entries
+    Eigen::MatrixXd K_ii_inv; ///< explicit inverse K_ii⁻¹, n_int × n_int
+    Eigen::MatrixXd K_ie;     ///< coupling block K_ie, n_int × n_ext
+    Eigen::VectorXd f_i;      ///< internal load f_i, n_int entries
 };
 
 /// Statically condenses the internal DOFs out of K u = f [Guyan1965].
@@ -49,7 +52,7 @@ struct CondensedSystem {
 ///         entry ≤ 0, that is K_ii is singular or not positive definite
 inline auto condense(const Eigen::MatrixXd& K_full,
                      const Eigen::VectorXd& f_full,
-                     std::size_t            n_ext) -> CondensedSystem
+                     std::size_t n_ext) -> CondensedSystem
 {
     const auto n = static_cast<std::size_t>(K_full.rows());
 
@@ -58,7 +61,7 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 
     if (static_cast<std::size_t>(f_full.size()) != n)
         throw Error{ErrorKind::usage,
-            "fall_n::math::condense: f_full size must match K_full dimension."};
+                    "fall_n::math::condense: f_full size must match K_full dimension."};
 
     if (n_ext == 0 || n_ext >= n)
         throw Error{ErrorKind::usage, "fall_n::math::condense: n_ext must satisfy 0 < n_ext < n."};
@@ -69,9 +72,9 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     const auto ni = static_cast<Eigen::Index>(n_int);
 
     // ── Extract sub-blocks ──────────────────────────────────────────────
-    Eigen::MatrixXd K_ee = K_full.topLeftCorner    (ne, ne);
-    Eigen::MatrixXd K_ei = K_full.topRightCorner   (ne, ni);
-    Eigen::MatrixXd K_ie = K_full.bottomLeftCorner (ni, ne);
+    Eigen::MatrixXd K_ee = K_full.topLeftCorner(ne, ne);
+    Eigen::MatrixXd K_ei = K_full.topRightCorner(ne, ni);
+    Eigen::MatrixXd K_ie = K_full.bottomLeftCorner(ni, ne);
     Eigen::MatrixXd K_ii = K_full.bottomRightCorner(ni, ni);
 
     Eigen::VectorXd f_e = f_full.head(ne);
@@ -80,16 +83,14 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     // ── Factor K_ii as LDLᵀ (Eigen::LDLT, with pivoting) ────────────────
     Eigen::LDLT<Eigen::MatrixXd> ldlt(K_ii);
 
-    if (ldlt.info() != Eigen::Success || !ldlt.isPositive()
-        || ldlt.vectorD().minCoeff() <= 0.0)
+    if (ldlt.info() != Eigen::Success || !ldlt.isPositive() || ldlt.vectorD().minCoeff() <= 0.0)
         throw Error{ErrorKind::input,
-            "fall_n::math::condense: K_ii is singular or not positive-definite; "
-            "cannot condense."};
+                    "fall_n::math::condense: K_ii is singular or not positive-definite; "
+                    "cannot condense."};
 
     // Compute K_ii⁻¹ explicitly — the dimension is typically small
     // (number of internal element DOFs), so the explicit inverse is fine.
-    Eigen::MatrixXd K_ii_inv = ldlt.solve(
-        Eigen::MatrixXd::Identity(ni, ni));
+    Eigen::MatrixXd K_ii_inv = ldlt.solve(Eigen::MatrixXd::Identity(ni, ni));
 
     // ── Schur complement ────────────────────────────────────────────────
     // K̂ = K_ee – K_ei · K_ii⁻¹ · K_ie
@@ -99,11 +100,11 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     Eigen::VectorXd f_hat = f_e - K_ei * K_ii_inv * f_i;
 
     return CondensedSystem{
-        .K_hat    = std::move(K_hat),
-        .f_hat    = std::move(f_hat),
+        .K_hat = std::move(K_hat),
+        .f_hat = std::move(f_hat),
         .K_ii_inv = std::move(K_ii_inv),
-        .K_ie     = std::move(K_ie),
-        .f_i      = std::move(f_i),
+        .K_ie = std::move(K_ie),
+        .f_i = std::move(f_i),
     };
 }
 
@@ -115,12 +116,11 @@ inline auto condense(const Eigen::MatrixXd& K_full,
 /// \param u_ext  solution u_e of K̂ u_e = f̂, with n_ext entries
 /// \return       u_i, with n_int entries, in the order of the internal DOFs of K_full
 /// \throws fall_n::Error of kind usage when u_ext does not have as many entries as K̂ has rows
-inline auto recover(const CondensedSystem& cs,
-                             const Eigen::VectorXd& u_ext) -> Eigen::VectorXd
+inline auto recover(const CondensedSystem& cs, const Eigen::VectorXd& u_ext) -> Eigen::VectorXd
 {
     if (u_ext.size() != cs.K_hat.rows())
         throw Error{ErrorKind::usage,
-            "fall_n::math::recover: u_ext size must match K_hat dimension."};
+                    "fall_n::math::recover: u_ext size must match K_hat dimension."};
 
     return cs.K_ii_inv * (cs.f_i - cs.K_ie * u_ext);
 }
@@ -130,9 +130,9 @@ inline auto recover(const CondensedSystem& cs,
 /// Result of the stiffness-only overload of condense(). n_ext and n_int are as in
 /// CondensedSystem.
 struct CondensedStiffness {
-    Eigen::MatrixXd K_hat;     ///< K̂ = K_ee − K_ei K_ii⁻¹ K_ie, n_ext × n_ext
-    Eigen::MatrixXd K_ii_inv;  ///< explicit inverse K_ii⁻¹, n_int × n_int
-    Eigen::MatrixXd K_ie;      ///< coupling block K_ie, n_int × n_ext
+    Eigen::MatrixXd K_hat;    ///< K̂ = K_ee − K_ei K_ii⁻¹ K_ie, n_ext × n_ext
+    Eigen::MatrixXd K_ii_inv; ///< explicit inverse K_ii⁻¹, n_int × n_int
+    Eigen::MatrixXd K_ie;     ///< coupling block K_ie, n_int × n_ext
 };
 
 /// Statically condenses the internal DOFs out of a matrix without a load vector [Guyan1965].
@@ -147,8 +147,7 @@ struct CondensedStiffness {
 /// \throws fall_n::Error of kind usage when K_full is not square or n_ext is not in
 ///         0 < n_ext < n
 /// \throws fall_n::Error of kind input when K_ii is singular or not positive definite
-inline auto condense(const Eigen::MatrixXd& K_full,
-                     std::size_t            n_ext) -> CondensedStiffness
+inline auto condense(const Eigen::MatrixXd& K_full, std::size_t n_ext) -> CondensedStiffness
 {
     const auto n = static_cast<std::size_t>(K_full.rows());
 
@@ -163,29 +162,27 @@ inline auto condense(const Eigen::MatrixXd& K_full,
     const auto ne = static_cast<Eigen::Index>(n_ext);
     const auto ni = static_cast<Eigen::Index>(n_int);
 
-    Eigen::MatrixXd K_ee = K_full.topLeftCorner    (ne, ne);
-    Eigen::MatrixXd K_ei = K_full.topRightCorner   (ne, ni);
-    Eigen::MatrixXd K_ie = K_full.bottomLeftCorner (ni, ne);
+    Eigen::MatrixXd K_ee = K_full.topLeftCorner(ne, ne);
+    Eigen::MatrixXd K_ei = K_full.topRightCorner(ne, ni);
+    Eigen::MatrixXd K_ie = K_full.bottomLeftCorner(ni, ne);
     Eigen::MatrixXd K_ii = K_full.bottomRightCorner(ni, ni);
 
     Eigen::LDLT<Eigen::MatrixXd> ldlt(K_ii);
 
-    if (ldlt.info() != Eigen::Success || !ldlt.isPositive()
-        || ldlt.vectorD().minCoeff() <= 0.0)
+    if (ldlt.info() != Eigen::Success || !ldlt.isPositive() || ldlt.vectorD().minCoeff() <= 0.0)
         throw Error{ErrorKind::input,
-            "fall_n::math::condense: K_ii is singular or not positive-definite; "
-            "cannot condense."};
+                    "fall_n::math::condense: K_ii is singular or not positive-definite; "
+                    "cannot condense."};
 
-    Eigen::MatrixXd K_ii_inv = ldlt.solve(
-        Eigen::MatrixXd::Identity(ni, ni));
+    Eigen::MatrixXd K_ii_inv = ldlt.solve(Eigen::MatrixXd::Identity(ni, ni));
 
     Eigen::MatrixXd K_hat = K_ee - K_ei * K_ii_inv * K_ie;
 
     return CondensedStiffness{
-        .K_hat    = std::move(K_hat),
+        .K_hat = std::move(K_hat),
         .K_ii_inv = std::move(K_ii_inv),
-        .K_ie     = std::move(K_ie),
+        .K_ie = std::move(K_ie),
     };
 }
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

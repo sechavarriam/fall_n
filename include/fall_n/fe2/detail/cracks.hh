@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -56,12 +59,11 @@ public:
     /// \return the records (empty unless retain_detail) and the summary
     /// \pre the elements of the model follow the order of domain().cells() and each returns
     ///      one snapshot per integration point (not checked)
-    [[nodiscard]] static fe2::CrackSnapshot collect(
-        ModelType& model,
-        const LocalDomain& sub,
-        Vec displacement,
-        double min_crack_opening,
-        bool retain_detail)
+    [[nodiscard]] static fe2::CrackSnapshot collect(ModelType& model,
+                                                    const LocalDomain& sub,
+                                                    Vec displacement,
+                                                    double min_crack_opening,
+                                                    bool retain_detail)
     {
         fe2::CrackSnapshot state;
 
@@ -73,9 +75,8 @@ public:
         VecAXPY(u_local, 1.0, model.prescribed());
 
         auto& domain = model.domain();
-        const std::size_t rebar_first = sub.has_rebar()
-            ? sub.rebar_range.first
-            : domain.num_cells();
+        const std::size_t rebar_first =
+            sub.has_rebar() ? sub.rebar_range.first : domain.num_cells();
 
         std::vector<GaussInfo> gp_info;
         if (retain_detail) {
@@ -162,4 +163,4 @@ public:
     }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

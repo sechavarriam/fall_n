@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,59 +23,57 @@
 #include <fall_n/mesh/msh/detail/read_number.hh>
 
 namespace fall_n::mesh::msh::detail {
-    /// Contents of the $MeshFormat section: format version, file type and data size.
+/// Contents of the $MeshFormat section: format version, file type and data size.
+///
+/// Layout of the section in the MSH 4.1 format:
+///
+///     $MeshFormat
+///     version(ASCII double; 4.1) file-type(ASCII int; 0 for ASCII, 1 for binary)
+///       data-size(ASCII int; sizeof(size_t))
+///     < int with value one; only in binary mode, to detect the byte order >
+///     $EndMeshFormat
+///
+/// A default-constructed object holds version = 0.0, file_type = −1 and data_size = −1,
+/// values that no file contains and that mark the section as not read.
+struct FormatSection {
+    /// Format version, the version field: 4.1 for the files this reader supports.
+    double version{0.0};
+    /// File type, the file-type field: 0 for ASCII, 1 for binary; −1 when not read.
+    int file_type{-1};
+    /// The data-size field: sizeof(size_t) of the writer in bytes; −1 when not read.
+    /// The ASCII reader does not use it.
+    int data_size{-1};
+
+    /// Section not read: version 0.0, file_type −1 and data_size −1.
+    FormatSection() = default;
+
+    /// Parses the text of a $MeshFormat section and checks that the reader can read the file.
     ///
-    /// Layout of the section in the MSH 4.1 format:
+    /// Reads the version, the file type and the data size with read_number, so each field
+    /// must be one number followed by one separator.
     ///
-    ///     $MeshFormat
-    ///     version(ASCII double; 4.1) file-type(ASCII int; 0 for ASCII, 1 for binary)
-    ///       data-size(ASCII int; sizeof(size_t))
-    ///     < int with value one; only in binary mode, to detect the byte order >
-    ///     $EndMeshFormat
-    ///
-    /// A default-constructed object holds version = 0.0, file_type = −1 and data_size = −1,
-    /// values that no file contains and that mark the section as not read.
-    struct FormatSection
+    /// \param text  text of the section, from the line after the $MeshFormat keyword
+    ///              to the $EndMeshFormat keyword
+    /// \throws fall_n::Error of kind input from read_number when a field is not a number;
+    ///         of kind unsupported when the version is not 4.x with x ≥ 1 (the reader reads
+    ///         MSH 4.1) or when file_type is not 0, because the reader reads only the ASCII
+    ///         form of the format.
+    FormatSection(std::string_view text)
     {
-        /// Format version, the version field: 4.1 for the files this reader supports.
-        double version{0.0};
-        /// File type, the file-type field: 0 for ASCII, 1 for binary; −1 when not read.
-        int file_type{-1};
-        /// The data-size field: sizeof(size_t) of the writer in bytes; −1 when not read.
-        /// The ASCII reader does not use it.
-        int data_size{-1};
+        std::size_t char_pos{0};
+        detail::read_number(text, char_pos, version, "$MeshFormat");
+        detail::read_number(text, char_pos, file_type, "$MeshFormat");
+        detail::read_number(text, char_pos, data_size, "$MeshFormat");
 
-        /// Section not read: version 0.0, file_type −1 and data_size −1.
-        FormatSection() = default;
+        if (!(version >= 4.1 && version < 5.0))
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::mesh::msh::DomainBuilder: MSH format version " +
+                            std::to_string(version) + " is not read; save the mesh in MSH 4.1"};
+        if (file_type != 0)
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::mesh::msh::DomainBuilder: binary MSH files are not read; "
+                        "save the mesh in ASCII form"};
+    }
+};
 
-        /// Parses the text of a $MeshFormat section and checks that the reader can read the file.
-        ///
-        /// Reads the version, the file type and the data size with read_number, so each field
-        /// must be one number followed by one separator.
-        ///
-        /// \param text  text of the section, from the line after the $MeshFormat keyword
-        ///              to the $EndMeshFormat keyword
-        /// \throws fall_n::Error of kind input from read_number when a field is not a number;
-        ///         of kind unsupported when the version is not 4.x with x ≥ 1 (the reader reads
-        ///         MSH 4.1) or when file_type is not 0, because the reader reads only the ASCII
-        ///         form of the format.
-        FormatSection(std::string_view text)
-        {
-            std::size_t char_pos{0};
-            detail::read_number(text, char_pos, version, "$MeshFormat");
-            detail::read_number(text, char_pos, file_type, "$MeshFormat");
-            detail::read_number(text, char_pos, data_size, "$MeshFormat");
-
-            if (!(version >= 4.1 && version < 5.0))
-                throw Error{ErrorKind::unsupported,
-                    "fall_n::mesh::msh::DomainBuilder: MSH format version "
-                    + std::to_string(version) + " is not read; save the mesh in MSH 4.1"};
-            if (file_type != 0)
-                throw Error{ErrorKind::unsupported,
-                    "fall_n::mesh::msh::DomainBuilder: binary MSH files are not read; "
-                    "save the mesh in ASCII form"};
-        }
-    };
-
-
-}  // namespace fall_n::mesh::msh::detail
+} // namespace fall_n::mesh::msh::detail

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the condition-based transition from linear to nonlinear analysis: a displacement
 // threshold director that pauses dynamic analysis, its transition report, state transfer
 // between models, AnalysisDirector pipelines and exceedance reports.
@@ -19,11 +22,12 @@
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -35,25 +39,25 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
 using Policy = fall_n::mat::Solid3D;
 using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using DynA   = fall_n::DynamicAnalysis<ModelT>;
-using NLA    = fall_n::NonlinearAnalysis<ModelT>;
-
+using DynA = fall_n::DynamicAnalysis<ModelT>;
+using NLA = fall_n::NonlinearAnalysis<ModelT>;
 
 // =============================================================================
 //  Displacement threshold director pauses dynamic analysis
 // =============================================================================
 
-TEST_CASE("displacement threshold director pauses dynamic analysis") {
-    fall_n::Domain<dim>                       domain;
+TEST_CASE("displacement threshold director pauses dynamic analysis")
+{
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -87,8 +91,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
 
     // Create threshold director: pause when max |u| > 0.001
     const double threshold = 0.001;
-    auto [director, report] =
-        fall_n::solve::pause_on_displacement<ModelT>(threshold);
+    auto [director, report] = fall_n::solve::pause_on_displacement<ModelT>(threshold);
 
     // Run up to 100 steps (enough to exceed threshold)
     auto verdict = dyn.step_n(100, director);
@@ -101,15 +104,15 @@ TEST_CASE("displacement threshold director pauses dynamic analysis") {
     CHECK(report->criterion == "displacement_threshold");
 }
 
-
 // =============================================================================
 //  TransitionReport captures complete detail
 // =============================================================================
 
-TEST_CASE("transition report captures the trigger details") {
-    fall_n::Domain<dim>                       domain;
+TEST_CASE("transition report captures the trigger details")
+{
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{100.0, 0.25};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -137,8 +140,7 @@ TEST_CASE("transition report captures the trigger details") {
     });
 
     const double threshold = 0.002;
-    auto [director, report] =
-        fall_n::solve::pause_on_displacement<ModelT>(threshold);
+    auto [director, report] = fall_n::solve::pause_on_displacement<ModelT>(threshold);
 
     dyn.step_n(200, director);
 
@@ -151,16 +153,16 @@ TEST_CASE("transition report captures the trigger details") {
     CHECK(std::abs(report->time - report->step * 0.005) < 1e-10);
 }
 
-
 // =============================================================================
 //  Two-model state transfer (elastic → stiffer model)
 // =============================================================================
 
-TEST_CASE("state transfer between two models") {
+TEST_CASE("state transfer between two models")
+{
     // Model A: soft elastic (E=100)
-    fall_n::Domain<dim>                       domain_a;
+    fall_n::Domain<dim> domain_a;
     fall_n::mat::ElasticMaterial3D mat_site_a{100.0, 0.25};
-    fall_n::Material<Policy>                  mat_a{mat_site_a, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat_a{mat_site_a, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_a);
     auto model_a = std::make_unique<ModelT>(domain_a, mat_a);
@@ -169,9 +171,9 @@ TEST_CASE("state transfer between two models") {
     model_a->set_density(1.0);
 
     // Model B: stiff elastic (E=500) — same domain topology
-    fall_n::Domain<dim>                       domain_b;
+    fall_n::Domain<dim> domain_b;
     fall_n::mat::ElasticMaterial3D mat_site_b{500.0, 0.25};
-    fall_n::Material<Policy>                  mat_b{mat_site_b, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat_b{mat_site_b, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_b);
     auto model_b = std::make_unique<ModelT>(domain_b, mat_b);
@@ -233,16 +235,16 @@ TEST_CASE("state transfer between two models") {
     CHECK(u_b_norm > 0.0);
 }
 
-
 // =============================================================================
 //  AnalysisDirector pipeline with threshold transition
 // =============================================================================
 
-TEST_CASE("analysis director pipeline with a threshold transition") {
+TEST_CASE("analysis director pipeline with a threshold transition")
+{
     // Shared domain and models
-    fall_n::Domain<dim>                       domain;
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -280,8 +282,7 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
             DMRestoreLocalVector(dm, &f_local);
         });
 
-        auto [dir, rpt] =
-            fall_n::solve::pause_on_displacement<ModelT>(threshold);
+        auto [dir, rpt] = fall_n::solve::pause_on_displacement<ModelT>(threshold);
         transition = rpt;
 
         auto verdict = dyn_a.step_n(200, dir);
@@ -315,15 +316,15 @@ TEST_CASE("analysis director pipeline with a threshold transition") {
     CHECK(phase_a_end > 0.0);
 }
 
-
 // =============================================================================
 //  ExceedanceReport identifies affected nodes
 // =============================================================================
 
-TEST_CASE("exceedance report identifies the affected nodes") {
-    fall_n::Domain<dim>                       domain;
+TEST_CASE("exceedance report identifies the affected nodes")
+{
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -358,8 +359,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
 
     // Set threshold at half the max displacement — only some nodes exceed
     double threshold = max_u * 0.5;
-    auto exc_report = fall_n::solve::find_exceedance(
-        domain, state.displacement, threshold);
+    auto exc_report = fall_n::solve::find_exceedance(domain, state.displacement, threshold);
 
     CHECK(exc_report.threshold == threshold);
 
@@ -370,8 +370,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     // Nodes should be sorted descending
     bool sorted = true;
     for (std::size_t i = 1; i < exc_report.nodes.size(); ++i) {
-        if (exc_report.nodes[i].norm >
-            exc_report.nodes[i-1].norm) {
+        if (exc_report.nodes[i].norm > exc_report.nodes[i - 1].norm) {
             sorted = false;
             break;
         }
@@ -381,8 +380,7 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     // No clamped node (x=0) should appear
     bool no_clamped = true;
     for (const auto& n : exc_report.nodes) {
-        if (n.node == 0 || n.node == 2 ||
-            n.node == 4 || n.node == 6) {
+        if (n.node == 0 || n.node == 2 || n.node == 4 || n.node == 6) {
             no_clamped = false;
             break;
         }
@@ -390,15 +388,15 @@ TEST_CASE("exceedance report identifies the affected nodes") {
     CHECK(no_clamped);
 }
 
-
 // =============================================================================
 //  Three-phase pipeline — preload → elastic + threshold → continue
 // =============================================================================
 
-TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") {
-    fall_n::Domain<dim>                       domain;
+TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation")
+{
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -413,7 +411,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
     auto* raw = model.get();
 
     // Keep solvers alive for borrowed Vec references
-    NLA  nl_pre{*raw};
+    NLA nl_pre{*raw};
     DynA dyn_elastic{*raw};
     DynA dyn_nl{*raw};
 
@@ -433,8 +431,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
             dyn_elastic.set_initial_displacement(prev.displacement);
         dyn_elastic.set_time_step(0.01);
 
-        auto [dir, rpt] =
-            fall_n::solve::pause_on_displacement<ModelT>(0.005);
+        auto [dir, rpt] = fall_n::solve::pause_on_displacement<ModelT>(0.005);
         trig_report = rpt;
 
         auto verdict = dyn_elastic.step_n(50, dir);
@@ -472,15 +469,15 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation") 
     CHECK(report.phases[2].handoff.velocity != nullptr);
 }
 
-
 // =============================================================================
 //  Threshold not reached — analysis completes normally
 // =============================================================================
 
-TEST_CASE("analysis completes when the threshold is not reached") {
-    fall_n::Domain<dim>                       domain;
+TEST_CASE("analysis completes when the threshold is not reached")
+{
+    fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy>                  mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelT>(domain, mat);
@@ -509,8 +506,7 @@ TEST_CASE("analysis completes when the threshold is not reached") {
 
     // Very high threshold — should never trigger
     const double high_threshold = 100.0;
-    auto [director, report] =
-        fall_n::solve::pause_on_displacement<ModelT>(high_threshold);
+    auto [director, report] = fall_n::solve::pause_on_displacement<ModelT>(high_threshold);
 
     // Run exactly 10 steps — should complete without pause
     auto verdict = dyn.step_n(10, director);

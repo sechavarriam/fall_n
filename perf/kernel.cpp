@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // =============================================================================
 //  bench_kernel.cpp — the algebraic kernel of an element assembly
 // =============================================================================
@@ -32,9 +35,9 @@
 namespace {
 
 using Clock = std::chrono::steady_clock;
-constexpr int NN = 27;          // nodes per cell
-constexpr int NDOF = 3 * NN;    // 81
-constexpr int NGP = 27;         // integration points
+constexpr int NN = 27;       // nodes per cell
+constexpr int NDOF = 3 * NN; // 81
+constexpr int NGP = 27;      // integration points
 
 using Bdyn = Eigen::Matrix<double, 6, Eigen::Dynamic>;
 using Bfix = Eigen::Matrix<double, 6, NDOF>;
@@ -45,7 +48,8 @@ template <typename F>
 double time_it(int reps, F&& f)
 {
     const auto t0 = Clock::now();
-    for (int i = 0; i < reps; ++i) f();
+    for (int i = 0; i < reps; ++i)
+        f();
     const auto t1 = Clock::now();
     return std::chrono::duration<double>(t1 - t0).count();
 }
@@ -61,14 +65,19 @@ void fill_B(Eigen::Ref<Eigen::Matrix<double, 6, Eigen::Dynamic>> B,
         const double gy = grad[static_cast<std::size_t>(I)][1];
         const double gz = grad[static_cast<std::size_t>(I)][2];
         const int k = 3 * I;
-        B(0, k) = gx;      B(1, k + 1) = gy;  B(2, k + 2) = gz;
-        B(3, k + 1) = gz;  B(3, k + 2) = gy;
-        B(4, k) = gz;      B(4, k + 2) = gx;
-        B(5, k) = gy;      B(5, k + 1) = gx;
+        B(0, k) = gx;
+        B(1, k + 1) = gy;
+        B(2, k + 2) = gz;
+        B(3, k + 1) = gz;
+        B(3, k + 2) = gy;
+        B(4, k) = gz;
+        B(4, k + 2) = gx;
+        B(5, k) = gy;
+        B(5, k + 1) = gx;
     }
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -82,8 +91,8 @@ int main(int argc, char** argv)
     for (int gp = 0; gp < NGP; ++gp) {
         grads[static_cast<std::size_t>(gp)].resize(NN);
         for (int I = 0; I < NN; ++I)
-            grads[static_cast<std::size_t>(gp)][static_cast<std::size_t>(I)] =
-                {dis(rng), dis(rng), dis(rng)};
+            grads[static_cast<std::size_t>(gp)][static_cast<std::size_t>(I)] = {dis(rng), dis(rng),
+                                                                                dis(rng)};
         wJ[static_cast<std::size_t>(gp)] = 1.0e-6 * (1.0 + 0.01 * gp);
     }
 
@@ -95,12 +104,13 @@ int main(int argc, char** argv)
     }
 
     C6 C = C6::Zero();
-    {   // a realistic symmetric positive-definite isotropic tangent
+    { // a realistic symmetric positive-definite isotropic tangent
         const double E = 3.0e4, nu = 0.2;
         const double lam = E * nu / ((1 + nu) * (1 - 2 * nu));
         const double mu = E / (2 * (1 + nu));
         for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) C(i, j) = lam;
+            for (int j = 0; j < 3; ++j)
+                C(i, j) = lam;
             C(i, i) += 2 * mu;
             C(3 + i, 3 + i) = mu;
         }
@@ -115,9 +125,8 @@ int main(int argc, char** argv)
     const double tA = time_it(reps, [&] {
         Ka.setZero();
         for (int gp = 0; gp < NGP; ++gp)
-            Ka += wJ[static_cast<std::size_t>(gp)]
-                * (Bd[static_cast<std::size_t>(gp)].transpose() * C
-                   * Bd[static_cast<std::size_t>(gp)]);
+            Ka += wJ[static_cast<std::size_t>(gp)] * (Bd[static_cast<std::size_t>(gp)].transpose() *
+                                                      C * Bd[static_cast<std::size_t>(gp)]);
         sink += Ka(0, 0);
     });
 
@@ -126,9 +135,8 @@ int main(int argc, char** argv)
     const double tB = time_it(reps, [&] {
         Kb.setZero();
         for (int gp = 0; gp < NGP; ++gp)
-            Kb += wJ[static_cast<std::size_t>(gp)]
-                * (Bf[static_cast<std::size_t>(gp)].transpose() * C
-                   * Bf[static_cast<std::size_t>(gp)]);
+            Kb += wJ[static_cast<std::size_t>(gp)] * (Bf[static_cast<std::size_t>(gp)].transpose() *
+                                                      C * Bf[static_cast<std::size_t>(gp)]);
         sink += Kb(0, 0);
     });
 
@@ -139,8 +147,8 @@ int main(int argc, char** argv)
         Kc.setZero();
         for (int gp = 0; gp < NGP; ++gp) {
             CB.noalias() = C * Bf[static_cast<std::size_t>(gp)];
-            Kc.noalias() += wJ[static_cast<std::size_t>(gp)]
-                          * (Bf[static_cast<std::size_t>(gp)].transpose() * CB);
+            Kc.noalias() += wJ[static_cast<std::size_t>(gp)] *
+                            (Bf[static_cast<std::size_t>(gp)].transpose() * CB);
         }
         sink += Kc(0, 0);
     });
@@ -195,8 +203,8 @@ int main(int argc, char** argv)
         Ke.setZero();
         for (int gp = 0; gp < NGP; ++gp) {
             LB.noalias() = L.transpose() * Bf[static_cast<std::size_t>(gp)];
-            Ke.selfadjointView<Eigen::Lower>().rankUpdate(
-                LB.transpose(), wJ[static_cast<std::size_t>(gp)]);
+            Ke.selfadjointView<Eigen::Lower>().rankUpdate(LB.transpose(),
+                                                          wJ[static_cast<std::size_t>(gp)]);
         }
         Ke.triangularView<Eigen::Upper>() = Ke.transpose();
         sink += Ke(0, 0);
@@ -211,20 +219,20 @@ int main(int argc, char** argv)
     const double us = 1.0e6 / static_cast<double>(reps);
     //  flops of the dense form: per gp, 6*6*81 (C*B) + 81*6*81 (B^T (CB))
     const double flops = static_cast<double>(NGP) * (6.0 * 6 * NDOF + 1.0 * NDOF * 6 * NDOF);
-    std::println("element tangent, {} integration points, {} dof, dense flops {:.0f}",
-                 NGP, NDOF, flops);
+    std::println("element tangent, {} integration points, {} dof, dense flops {:.0f}", NGP, NDOF,
+                 flops);
     std::println("");
     std::println("  variant                                    us     GFLOP/s   rel.err");
-    std::println("  A dynamic B, B^T C B (today)         {:9.2f}  {:9.2f}   {:.1e}",
-                 tA * us, flops * reps / tA * 1e-9, 0.0);
-    std::println("  B fixed-size B                       {:9.2f}  {:9.2f}   {:.1e}",
-                 tB * us, flops * reps / tB * 1e-9, eA);
-    std::println("  C fixed-size, hoisted C*B, noalias   {:9.2f}  {:9.2f}   {:.1e}",
-                 tC * us, flops * reps / tC * 1e-9, eC);
-    std::println("  D node blocks, sparsity + symmetry   {:9.2f}  {:9.2f}   {:.1e}",
-                 tD * us, flops * reps / tD * 1e-9, eD);
-    std::println("  E symmetric rank update              {:9.2f}  {:9.2f}   {:.1e}",
-                 tE * us, flops * reps / tE * 1e-9, eE);
+    std::println("  A dynamic B, B^T C B (today)         {:9.2f}  {:9.2f}   {:.1e}", tA * us,
+                 flops * reps / tA * 1e-9, 0.0);
+    std::println("  B fixed-size B                       {:9.2f}  {:9.2f}   {:.1e}", tB * us,
+                 flops * reps / tB * 1e-9, eA);
+    std::println("  C fixed-size, hoisted C*B, noalias   {:9.2f}  {:9.2f}   {:.1e}", tC * us,
+                 flops * reps / tC * 1e-9, eC);
+    std::println("  D node blocks, sparsity + symmetry   {:9.2f}  {:9.2f}   {:.1e}", tD * us,
+                 flops * reps / tD * 1e-9, eD);
+    std::println("  E symmetric rank update              {:9.2f}  {:9.2f}   {:.1e}", tE * us,
+                 flops * reps / tE * 1e-9, eE);
     std::println("");
     std::println("  best speed-up over today             {:9.2f} x",
                  tA / std::min({tB, tC, tD, tE}));

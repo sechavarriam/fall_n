@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -73,8 +76,7 @@ struct PlaneSpec {
     /// Activation order of the plane within the patch [-]; a later plane has a larger value.
     int sequence{1};
     /// Origin of the plane.
-    xfem::PlaneSource source{
-        xfem::PlaneSource::prescribed};
+    xfem::PlaneSource source{xfem::PlaneSource::prescribed};
     /// Index of the site sample (SiteSample::index) at which the plane was activated; 0 for a
     /// plane present from the start [-].
     int activation_step{0};
@@ -98,8 +100,7 @@ struct PlaneRecord {
     /// Activation order of the plane (PlaneSpec::sequence) [-].
     int sequence{0};
     /// Origin of the plane.
-    xfem::PlaneSource source{
-        xfem::PlaneSource::unspecified};
+    xfem::PlaneSource source{xfem::PlaneSource::unspecified};
     /// Sample index of the activation [-].
     int activation_step{0};
     /// Pseudo-time of the activation [T or -].
@@ -116,7 +117,7 @@ struct PlaneRecord {
     std::string_view status{"unknown"};
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2 {
 
@@ -124,12 +125,11 @@ namespace fall_n::fe2 {
 ///
 /// \param mode  boundary mode
 /// \return the enumerator name; "unknown" for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(
-    BoundaryMode mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(BoundaryMode mode) noexcept
 {
     switch (mode) {
-        case BoundaryMode::affine_section:
-            return "affine_section_dirichlet";
+    case BoundaryMode::affine_section:
+        return "affine_section_dirichlet";
     }
     return "unknown";
 }
@@ -139,23 +139,22 @@ namespace fall_n::fe2 {
 /// \param mode  crack-plane policy
 /// \return "single_horizontal", "prescribed", "auto" or "hybrid"; "unknown" for a
 ///         value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(
-    PlaneMode mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(PlaneMode mode) noexcept
 {
     switch (mode) {
-        case PlaneMode::single:
-            return "single_horizontal";
-        case PlaneMode::prescribed:
-            return "prescribed";
-        case PlaneMode::automatic:
-            return "auto";
-        case PlaneMode::hybrid:
-            return "hybrid";
+    case PlaneMode::single:
+        return "single_horizontal";
+    case PlaneMode::prescribed:
+        return "prescribed";
+    case PlaneMode::automatic:
+        return "auto";
+    case PlaneMode::hybrid:
+        return "hybrid";
     }
     return "unknown";
 }
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2 {
 
@@ -193,8 +192,7 @@ struct PatchSpec {
     /// Crack planes given by the input; empty lets XfemPatch build one default plane.
     std::vector<PlaneSpec> crack_planes{};
     /// Policy of the crack planes.
-    PlaneMode xfem_multiplane_mode{
-        PlaneMode::single};
+    PlaneMode xfem_multiplane_mode{PlaneMode::single};
     /// Activation of the automatic planes (PlaneMode::automatic and hybrid).
     struct AutomaticPlanes {
         /// Largest number of automatically activated planes [-]; negative counts as 0.
@@ -223,8 +221,7 @@ struct PatchSpec {
     /// The crack band position was inferred from the macro state, not given by the input.
     bool inferred_crack{false};
     /// Boundary operator intended for the patch; recorded, not read by XfemPatch.
-    BoundaryMode boundary_mode{
-        BoundaryMode::affine_section};
+    BoundaryMode boundary_mode{BoundaryMode::affine_section};
     /// The site is expected to start each solve from the last accepted state; recorded, not
     /// enforced by the patch.
     bool warm_start_required{true};
@@ -322,8 +319,7 @@ struct PatchReport {
     double residual_norm{0.0};
     /// Macro work increment of the sample [F·L] (SiteSample::work_increment, 0 when
     /// not finite); NaN before the first solve.
-    double macro_work{
-        std::numeric_limits<double>::quiet_NaN()};
+    double macro_work{std::numeric_limits<double>::quiet_NaN()};
     /// Macro damage indicator of the sample, clamped to [0, 1] [-].
     double macro_damage{0.0};
     /// Absolute value of the macro steel stress of the sample [F/L²].
@@ -378,17 +374,11 @@ struct MacroSample {
 /// XfemPatch models it.
 template <typename Adapter>
 concept PatchModel =
-    requires(Adapter adapter,
-             const fe2::PatchSpec& patch,
-             const fe2::SiteSample& sample) {
-        { adapter.initialize(patch) } ->
-            std::convertible_to<bool>;
-        { adapter.apply_sample(sample) } ->
-            std::convertible_to<bool>;
-        { adapter.solve_sample(sample) } ->
-            std::same_as<fe2::PatchReport>;
-        { adapter.response() } ->
-            std::same_as<HomogenizedResponse>;
+    requires(Adapter adapter, const fe2::PatchSpec& patch, const fe2::SiteSample& sample) {
+        { adapter.initialize(patch) } -> std::convertible_to<bool>;
+        { adapter.apply_sample(sample) } -> std::convertible_to<bool>;
+        { adapter.solve_sample(sample) } -> std::same_as<fe2::PatchReport>;
+        { adapter.response() } -> std::same_as<HomogenizedResponse>;
     };
 
 /// Boundary sample of a patch from a macro sample of its site.
@@ -405,12 +395,10 @@ concept PatchModel =
 /// \param sample_index  index of the sample in the sequence of the site [-]
 /// \param axial_strain  axial strain ε₀ of the section [-]
 /// \return the boundary sample
-[[nodiscard]] inline fe2::SiteSample
-make_site_sample(
-    const MacroSample& sample,
-    const fe2::PatchSpec& patch,
-    std::size_t sample_index,
-    double axial_strain = 0.0)
+[[nodiscard]] inline fe2::SiteSample make_site_sample(const MacroSample& sample,
+                                                      const fe2::PatchSpec& patch,
+                                                      std::size_t sample_index,
+                                                      double axial_strain = 0.0)
 {
     fe2::SiteSample out{};
     out.site = sample.site_index;
@@ -421,10 +409,8 @@ make_site_sample(
     out.tip_drift = sample.drift_mm / 1000.0;
     out.curvature_y = sample.curvature_y;
     out.curvature_z = sample.curvature_z;
-    out.rotation_y = sample.curvature_y *
-        std::max(patch.length_m, 0.0);
-    out.rotation_z = sample.curvature_z *
-        std::max(patch.length_m, 0.0);
+    out.rotation_y = sample.curvature_y * std::max(patch.length_m, 0.0);
+    out.rotation_z = sample.curvature_z * std::max(patch.length_m, 0.0);
     out.axial_strain = axial_strain;
     out.moment_y = sample.moment_y;
     out.moment_z = sample.moment_z;
@@ -435,14 +421,9 @@ make_site_sample(
 
     // One lateral direction and a plane loaded face. An adapter may read the same generalized
     // fields as an affine map over every boundary node instead.
-    out.top_translation =
-        Eigen::Vector3d{out.tip_drift, 0.0,
-                        axial_strain * patch.length_m};
-    out.top_rotation =
-        Eigen::Vector3d{0.0,
-                        out.rotation_y,
-                        out.rotation_z};
+    out.top_translation = Eigen::Vector3d{out.tip_drift, 0.0, axial_strain * patch.length_m};
+    out.top_rotation = Eigen::Vector3d{0.0, out.rotation_y, out.rotation_z};
     return out;
 }
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

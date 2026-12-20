@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Two-scale (FE²) analysis of an elastic cantilever, the smallest FE² model of fall_n.
 //
 // Macro scale: a cantilever on the x axis, clamped at x = 0, of two-node Timoshenko beams with
@@ -59,53 +62,55 @@ using namespace fall_n;
 
 namespace {
 
-constexpr double E     = 30000.0;                 // Young's modulus [MPa]
-constexpr double nu    = 0.0;                     // Poisson's ratio [-]
-constexpr double G     = E / (2.0 * (1.0 + nu));  // shear modulus [MPa]
-constexpr double kappa = 5.0 / 6.0;               // shear correction factor [-]
+constexpr double E = 30000.0;                // Young's modulus [MPa]
+constexpr double nu = 0.0;                   // Poisson's ratio [-]
+constexpr double G = E / (2.0 * (1.0 + nu)); // shear modulus [MPa]
+constexpr double kappa = 5.0 / 6.0;          // shear correction factor [-]
 
-constexpr double b  = 0.30;                   // section width along the local z axis [m]
-constexpr double h  = 0.50;                   // section height along the local y axis [m]
-constexpr double A  = b * h;                  // [m^2]
-constexpr double Iy = h * b * b * b / 12.0;   // integral of z^2 [m^4]
-constexpr double Iz = b * h * h * h / 12.0;   // integral of y^2 [m^4]
-constexpr double J  = b * b * b * h / 3.0 * (1.0 - 0.63 * b / h);  // approximate; unloaded [m^4]
+constexpr double b = 0.30;                  // section width along the local z axis [m]
+constexpr double h = 0.50;                  // section height along the local y axis [m]
+constexpr double A = b * h;                 // [m^2]
+constexpr double Iy = h * b * b * b / 12.0; // integral of z^2 [m^4]
+constexpr double Iz = b * h * h * h / 12.0; // integral of y^2 [m^4]
+constexpr double J = b * b * b * h / 3.0 * (1.0 - 0.63 * b / h); // approximate; unloaded [m^4]
 
-constexpr double L = 3.0;                                    // span [m]
-constexpr std::size_t num_elements = 8;                      // macro beam elements
-constexpr double Le = L / num_elements;                      // element length [m]
-constexpr std::array<std::size_t, 2> coupled{0, 4};          // elements with a local model
-constexpr int num_steps = 2;                                 // load steps
-constexpr std::array<double, 3> tip_force{0.5, 0.05, 0.02};  // F_x, F_y, F_z [MN]
+constexpr double L = 3.0;                                   // span [m]
+constexpr std::size_t num_elements = 8;                     // macro beam elements
+constexpr double Le = L / num_elements;                     // element length [m]
+constexpr std::array<std::size_t, 2> coupled{0, 4};         // elements with a local model
+constexpr int num_steps = 2;                                // load steps
+constexpr std::array<double, 3> tip_force{0.5, 0.05, 0.02}; // F_x, F_y, F_z [MN]
 
 // Two-node beam with small rotations. The macro model stores the beams by value, built from the
 // domain and the section material like any other model, and BeamBridge reads and writes them.
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
-using Block       = fe2::ContinuumLocal<>;      // hexahedral prism, small strains
-using SiteModel   = fe2::ConjugateLocal<Block>;  // the prism, read at mid-span
+using Block = fe2::ContinuumLocal<>;          // hexahedral prism, small strains
+using SiteModel = fe2::ConjugateLocal<Block>; // the prism, read at mid-span
 
 // Largest relative errors over all steps and sites.
 struct Errors {
-    std::array<double, 3> stiffness{};  // EA, EI_y, EI_z against E A, E I_y, E I_z [-]
-    double forces{0.0};                 // N, M_y, M_z, local against macro [-]
+    std::array<double, 3> stiffness{}; // EA, EI_y, EI_z against E A, E I_y, E I_z [-]
+    double forces{0.0};                // N, M_y, M_z, local against macro [-]
 };
 
 // Builds both scales, runs the load steps in the mode `coupling`, writes one CSV row per step
 // and site and returns the tip translation [m], or nothing when a step fails. Every PETSc object
 // lives in this function, so it is gone before the PETSc session ends.
-std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling,
-                                   std::ofstream& csv, Errors& errors) {
+std::optional<Eigen::Vector3d>
+run(std::string_view name, fe2::Coupling coupling, std::ofstream& csv, Errors& errors)
+{
     // Macro mesh: nodes 0 to n on the x axis, one two-node cell with one Gauss point per element.
     Domain<3> domain;
-    for (std::size_t i = 0; i <= num_elements; ++i) domain.add_node(i, i * Le, 0.0, 0.0);
+    for (std::size_t i = 0; i <= num_elements; ++i)
+        domain.add_node(i, i * Le, 0.0, 0.0);
     for (std::size_t e = 0; e < num_elements; ++e) {
         PetscInt nodes[2] = {static_cast<PetscInt>(e), static_cast<PetscInt>(e + 1)};
         domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<1>{}, e, nodes);
     }
     domain.build();
 
-    const Material material{mat::ElasticSection3D{{.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz,
-                                                   .J = J, .ky = kappa, .kz = kappa}}};
+    const Material material{mat::ElasticSection3D{
+        {.E = E, .G = G, .A = A, .Iy = Iy, .Iz = Iz, .J = J, .ky = kappa, .kz = kappa}}};
     Model<BeamElement> model{domain, material};
     model.fix(bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
@@ -117,9 +122,10 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
     // One prism per coupled element, laid on the element between its end sections; its width
     // runs along the local z axis of the beam and its height along the local y axis.
     fe2::Coordinator coordinator;
-    for (const std::size_t e : coupled) coordinator.add(bridge.extract_ends(e));
-    coordinator.build({.width = b, .height = h, .nx = 2, .ny = 2, .nz = 4,
-                       .hex_order = mesh::Hex::hex27});
+    for (const std::size_t e : coupled)
+        coordinator.add(bridge.extract_ends(e));
+    coordinator.build(
+        {.width = b, .height = h, .nx = 2, .ny = 2, .nz = 4, .hex_order = mesh::Hex::hex27});
 
     // Each site couples the section point of its element (xi = 0) to its prism. The prism takes
     // its material from a linear elastic prototype that every hexahedron copies; it has no
@@ -129,7 +135,8 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
         // First solve in one increment, tight tolerances (atol in MN), the condensed tangent
         // without correction, and no VTK.
         Block block{coordinator.domains()[i],
-                    fe2::Materials{.concrete = Material{mat::LinearElastic3D{E, nu}}}, ".",
+                    fe2::Materials{.concrete = Material{mat::LinearElastic3D{E, nu}}},
+                    ".",
                     {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
                      .first = {.count = 1, .max_bisections = 0},
                      .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
@@ -145,13 +152,15 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
     // the elastic case is already the fixed point, so a tight tolerance costs no iterations. A
     // two-way step runs at most 8 staggered iterations; the one-way run ignores the budget and
     // the tolerances.
-    fe2::Analysis analysis{solver, std::move(sites),
+    fe2::Analysis analysis{solver,
+                           std::move(sites),
                            {.coupling = coupling,
                             .max_iter = 8,
                             .rtol = {.force = 1.0e-8, .tangent = 1.0e-8},
                             .section = {.width = b, .height = h}}};
     // Builds every prism and solves it once in the unloaded state.
-    if (!analysis.initialize()) return std::nullopt;
+    if (!analysis.initialize())
+        return std::nullopt;
 
     const std::array<double, 3> reference{E * A, E * Iy, E * Iz};
     solver.begin_incremental({.count = num_steps, .max_bisections = 0});
@@ -159,38 +168,43 @@ std::optional<Eigen::Vector3d> run(std::string_view name, fe2::Coupling coupling
         // A two-way step counts only when the exchange met the tolerance (stop reason
         // converged), not when the fallback regime accepted it.
         const bool accepted = analysis.step();
-        const auto& report  = analysis.report();
-        if (!accepted || (report.coupling == fe2::Coupling::two_way
-                          && report.stop_reason != fe2::StopReason::converged)) {
+        const auto& report = analysis.report();
+        if (!accepted || (report.coupling == fe2::Coupling::two_way &&
+                          report.stop_reason != fe2::StopReason::converged)) {
             std::println(std::cerr, "fe2_cantilever: {} step {} failed", name, step);
             return std::nullopt;
         }
         std::println("  {:8} step {}: {} staggered iteration(s)", name, step, report.num_iter);
 
         for (std::size_t i = 0; i < coupled.size(); ++i) {
-            const auto& local = analysis.responses()[i];  // forces and tangent at mid-span
-            const auto macro  = analysis.model().bridge().extract(analysis.model().site(i));
+            const auto& local = analysis.responses()[i]; // forces and tangent at mid-span
+            const auto macro = analysis.model().bridge().extract(analysis.model().site(i));
             for (std::size_t k = 0; k < 3; ++k) {
-                errors.stiffness[k] = std::max(errors.stiffness[k],
-                    std::abs(local.tangent(k, k) - reference[k]) / reference[k]);
-                errors.forces = std::max(errors.forces,
-                    std::abs(local.forces[k] - macro.forces[k]) / std::abs(macro.forces[k]));
+                errors.stiffness[k] =
+                    std::max(errors.stiffness[k],
+                             std::abs(local.tangent(k, k) - reference[k]) / reference[k]);
+                errors.forces =
+                    std::max(errors.forces, std::abs(local.forces[k] - macro.forces[k]) /
+                                                std::abs(macro.forces[k]));
             }
-            std::println(csv, "{},{},{},{},{:.4f},{:.9e},{:.9e},{:.9e},{:.9e},{:.9e},{:.9e},"
-                              "{:.9e},{:.9e},{:.9e},{:.9e},{:.9e},{:.9e}",
+            std::println(csv,
+                         "{},{},{},{},{:.4f},{:.9e},{:.9e},{:.9e},{:.9e},{:.9e},{:.9e},"
+                         "{:.9e},{:.9e},{:.9e},{:.9e},{:.9e},{:.9e}",
                          name, step, i, coupled[i], (static_cast<double>(coupled[i]) + 0.5) * Le,
-                         macro.strain[0], macro.strain[1], macro.strain[2],
-                         local.forces[0], local.forces[1], local.forces[2],
-                         macro.forces[0], macro.forces[1], macro.forces[2],
-                         local.tangent(0, 0), local.tangent(1, 1), local.tangent(2, 2));
+                         macro.strain[0], macro.strain[1], macro.strain[2], local.forces[0],
+                         local.forces[1], local.forces[2], macro.forces[0], macro.forces[1],
+                         macro.forces[2], local.tangent(0, 0), local.tangent(1, 1),
+                         local.tangent(2, 2));
         }
     }
     return io::translation(model, num_elements);
 }
 
-bool run_all() {
+bool run_all()
+{
     std::println("fe2_cantilever: L = {} m, {} beam elements, prisms of 2 x 2 x 4 hex27 at "
-                 "elements {} and {}", L, num_elements, coupled[0], coupled[1]);
+                 "elements {} and {}",
+                 L, num_elements, coupled[0], coupled[1]);
     std::ofstream csv{"fe2_cantilever.csv"};
     std::println(csv, "run,step,site,element,x_m,eps,kappa_y_1pm,kappa_z_1pm,N_MN,My_MNm,Mz_MNm,"
                       "N_macro_MN,My_macro_MNm,Mz_macro_MNm,EA_MN,EIy_MNm2,EIz_MNm2");
@@ -198,7 +212,8 @@ bool run_all() {
     Errors errors;
     const auto one_way = run("one_way", fe2::Coupling::one_way, csv, errors);
     const auto two_way = run("two_way", fe2::Coupling::two_way, csv, errors);
-    if (!one_way || !two_way || !csv) return false;
+    if (!one_way || !two_way || !csv)
+        return false;
 
     // Timoshenko cantilever: F_y bends the beam about its local z axis, F_z about local y [m].
     const auto exact = [](double P, double I) {
@@ -212,20 +227,21 @@ bool run_all() {
         tip_error = std::max(tip_error, std::abs((*two_way)[k + 1] - reference[k]) / reference[k]);
     }
 
-    const bool passed = errors.stiffness[0] <= 0.01 && errors.stiffness[1] <= 0.02
-                     && errors.stiffness[2] <= 0.02 && errors.forces <= 0.01
-                     && tip_error <= 0.02;
+    const bool passed = errors.stiffness[0] <= 0.01 && errors.stiffness[1] <= 0.02 &&
+                        errors.stiffness[2] <= 0.02 && errors.forces <= 0.01 && tip_error <= 0.02;
     std::println("  relative errors: EA {:.1e}, EI_y {:.1e}, EI_z {:.1e} (1e-2, 2e-2, 2e-2); "
-                 "N, M_y, M_z {:.1e} (1e-2); tip {:.1e} (2e-2)", errors.stiffness[0],
-                 errors.stiffness[1], errors.stiffness[2], errors.forces, tip_error);
+                 "N, M_y, M_z {:.1e} (1e-2); tip {:.1e} (2e-2)",
+                 errors.stiffness[0], errors.stiffness[1], errors.stiffness[2], errors.forces,
+                 tip_error);
     std::println("  results per step and site in fe2_cantilever.csv\n  {}",
                  passed ? "PASS" : "FAIL");
     return passed;
 }
 
-}  // namespace
+} // namespace
 
-int main() {
+int main()
+{
     // The session starts PETSc without command-line options, as the test executables do, and
     // finalizes it when main returns, after run_all() has released every PETSc object.
     const fall_n::petsc::Session session;

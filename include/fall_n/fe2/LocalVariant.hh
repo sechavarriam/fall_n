@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -54,16 +57,15 @@ enum class CellKinematics {
 /// \param family  family
 /// \return "managed-xfem", "continuum-kobathe-hex20" or "continuum-kobathe-hex27"; "unknown" for
 ///         a value outside the enumeration
-[[nodiscard]] inline std::string_view to_string(
-    LocalFamily family) noexcept
+[[nodiscard]] inline std::string_view to_string(LocalFamily family) noexcept
 {
     switch (family) {
-        case LocalFamily::managed_xfem:
-            return "managed-xfem";
-        case LocalFamily::continuum_hex20:
-            return "continuum-kobathe-hex20";
-        case LocalFamily::continuum_hex27:
-            return "continuum-kobathe-hex27";
+    case LocalFamily::managed_xfem:
+        return "managed-xfem";
+    case LocalFamily::continuum_hex20:
+        return "continuum-kobathe-hex20";
+    case LocalFamily::continuum_hex27:
+        return "continuum-kobathe-hex27";
     }
     return "unknown";
 }
@@ -72,18 +74,17 @@ enum class CellKinematics {
 ///
 /// \param kinematics  kinematics
 /// \return "small", "tl", "ul" or "corotational"; "unknown" for a value outside the enumeration
-[[nodiscard]] inline std::string_view to_string(
-    CellKinematics kinematics) noexcept
+[[nodiscard]] inline std::string_view to_string(CellKinematics kinematics) noexcept
 {
     switch (kinematics) {
-        case CellKinematics::small_strain:
-            return "small";
-        case CellKinematics::total_lagrangian:
-            return "tl";
-        case CellKinematics::updated:
-            return "ul";
-        case CellKinematics::corotational:
-            return "corotational";
+    case CellKinematics::small_strain:
+        return "small";
+    case CellKinematics::total_lagrangian:
+        return "tl";
+    case CellKinematics::updated:
+        return "ul";
+    case CellKinematics::corotational:
+        return "corotational";
     }
     return "unknown";
 }
@@ -109,14 +110,11 @@ public:
     /// Checkpoint of the small-strain continuum alternative.
     using ContinuumCheckpoint = ContinuumLocal<>::checkpoint_type;
     /// Checkpoint of the total Lagrangian continuum alternative.
-    using TotalCheckpoint =
-        ContinuumLocal<kin::TotalLagrangian>::checkpoint_type;
+    using TotalCheckpoint = ContinuumLocal<kin::TotalLagrangian>::checkpoint_type;
     /// Checkpoint of the updated Lagrangian continuum alternative.
-    using UpdatedCheckpoint =
-        ContinuumLocal<kin::UpdatedLagrangian>::checkpoint_type;
+    using UpdatedCheckpoint = ContinuumLocal<kin::UpdatedLagrangian>::checkpoint_type;
     /// Checkpoint of the corotational continuum alternative.
-    using CorotatedCheckpoint =
-        ContinuumLocal<kin::detail::Corotational>::checkpoint_type;
+    using CorotatedCheckpoint = ContinuumLocal<kin::detail::Corotational>::checkpoint_type;
 
     /// Value copy of the whole state: the checkpoint of the held model and the state that the
     /// variant keeps itself.
@@ -126,7 +124,8 @@ public:
                      ContinuumCheckpoint,
                      TotalCheckpoint,
                      UpdatedCheckpoint,
-                     CorotatedCheckpoint> local{};
+                     CorotatedCheckpoint>
+            local{};
         /// Last response returned by response().
         SectionResponse last_response{};
         /// Boundary sample recorded by the variant.
@@ -151,12 +150,12 @@ private:
                  ContinuumLocal<>,
                  ContinuumLocal<kin::TotalLagrangian>,
                  ContinuumLocal<kin::UpdatedLagrangian>,
-                 ContinuumLocal<kin::detail::Corotational>> model_;
+                 ContinuumLocal<kin::detail::Corotational>>
+        model_;
     /// Family label given at construction.
     LocalFamily family_{LocalFamily::managed_xfem};
     /// Cell kinematics of the held model, set by the constructor overload.
-    CellKinematics kinematics_{
-        CellKinematics::small_strain};
+    CellKinematics kinematics_{CellKinematics::small_strain};
     /// Last response returned by response().
     SectionResponse last_response_{};
     /// last_response_ holds a response.
@@ -182,81 +181,63 @@ public:
     ///
     /// \param model  local model, moved in
     explicit LocalVariant(XfemLocal model)
-        : model_{std::move(model)}
-        , family_{LocalFamily::managed_xfem}
-        , kinematics_{CellKinematics::small_strain}
-    {}
+        : model_{std::move(model)},
+          family_{LocalFamily::managed_xfem},
+          kinematics_{CellKinematics::small_strain}
+    {
+    }
 
     /// Holds a small-strain continuum local model.
     ///
     /// \param model   local model, moved in
     /// \param family  family label, continuum_kobathe_hex20 or continuum_kobathe_hex27 after the
     ///                cells of the model (not checked)
-    LocalVariant(ContinuumLocal<> model,
-                         LocalFamily family)
-        : model_{std::move(model)}
-        , family_{family}
-        , kinematics_{CellKinematics::small_strain}
-    {}
+    LocalVariant(ContinuumLocal<> model, LocalFamily family)
+        : model_{std::move(model)}, family_{family}, kinematics_{CellKinematics::small_strain}
+    {
+    }
 
     /// Holds a total Lagrangian continuum local model.
     ///
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
-    LocalVariant(ContinuumLocal<kin::TotalLagrangian> model,
-                         LocalFamily family)
-        : model_{std::move(model)}
-        , family_{family}
-        , kinematics_{
-              CellKinematics::total_lagrangian}
-    {}
+    LocalVariant(ContinuumLocal<kin::TotalLagrangian> model, LocalFamily family)
+        : model_{std::move(model)}, family_{family}, kinematics_{CellKinematics::total_lagrangian}
+    {
+    }
 
     /// Holds an updated Lagrangian continuum local model.
     ///
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
-    LocalVariant(ContinuumLocal<kin::UpdatedLagrangian> model,
-                         LocalFamily family)
-        : model_{std::move(model)}
-        , family_{family}
-        , kinematics_{
-              CellKinematics::updated}
-    {}
+    LocalVariant(ContinuumLocal<kin::UpdatedLagrangian> model, LocalFamily family)
+        : model_{std::move(model)}, family_{family}, kinematics_{CellKinematics::updated}
+    {
+    }
 
     /// Holds a corotational continuum local model.
     ///
     /// \param model   local model, moved in
     /// \param family  family label after the cells of the model (not checked)
-    LocalVariant(ContinuumLocal<kin::detail::Corotational> model,
-                         LocalFamily family)
-        : model_{std::move(model)}
-        , family_{family}
-        , kinematics_{
-              CellKinematics::corotational}
-    {}
+    LocalVariant(ContinuumLocal<kin::detail::Corotational> model, LocalFamily family)
+        : model_{std::move(model)}, family_{family}, kinematics_{CellKinematics::corotational}
+    {
+    }
 
     /// Moves the held model and the recorded state.
     LocalVariant(LocalVariant&&) noexcept = default;
     /// Moves the held model and the recorded state.
-    LocalVariant& operator=(LocalVariant&&) noexcept =
-        default;
+    LocalVariant& operator=(LocalVariant&&) noexcept = default;
     /// Not copyable: the held models own PETSc objects.
     LocalVariant(const LocalVariant&) = delete;
     /// Not copyable: the held models own PETSc objects.
     LocalVariant& operator=(const LocalVariant&) = delete;
 
     /// Family label given at construction.
-    [[nodiscard]] LocalFamily family() const noexcept
-    {
-        return family_;
-    }
+    [[nodiscard]] LocalFamily family() const noexcept { return family_; }
 
     /// Cell kinematics of the held model.
-    [[nodiscard]] CellKinematics
-    kinematics() const noexcept
-    {
-        return kinematics_;
-    }
+    [[nodiscard]] CellKinematics kinematics() const noexcept { return kinematics_; }
 
     /// Passes the end-face kinematics to the held model for the next solve_step.
     ///
@@ -266,23 +247,15 @@ public:
     ///
     /// \param kin_A  section kinematics at the element end ξ = −1 (face A)
     /// \param kin_B  section kinematics at the element end ξ = +1 (face B)
-    void drive(const SectionKinematics& kin_A,
-                           const SectionKinematics& kin_B)
+    void drive(const SectionKinematics& kin_A, const SectionKinematics& kin_B)
     {
-        sample_.curvature_y =
-            0.5 * (kin_A.kappa_y + kin_B.kappa_y);
-        sample_.curvature_z =
-            0.5 * (kin_A.kappa_z + kin_B.kappa_z);
-        sample_.axial_strain =
-            0.5 * (kin_A.eps_0 + kin_B.eps_0);
-        sample_.rotation_y =
-            kin_B.kappa_y - kin_A.kappa_y;
-        sample_.rotation_z =
-            kin_B.kappa_z - kin_A.kappa_z;
+        sample_.curvature_y = 0.5 * (kin_A.kappa_y + kin_B.kappa_y);
+        sample_.curvature_z = 0.5 * (kin_A.kappa_z + kin_B.kappa_z);
+        sample_.axial_strain = 0.5 * (kin_A.eps_0 + kin_B.eps_0);
+        sample_.rotation_y = kin_B.kappa_y - kin_A.kappa_y;
+        sample_.rotation_z = kin_B.kappa_z - kin_A.kappa_z;
         has_sample_ = true;
-        std::visit([&](auto& model) {
-            model.drive(kin_A, kin_B);
-        }, model_);
+        std::visit([&](auto& model) { model.drive(kin_A, kin_B); }, model_);
     }
 
     /// Passes the macro section state of the site to the held model when it accepts one.
@@ -296,8 +269,7 @@ public:
     void set_macro_state(const SectionState& state)
     {
         sample_.site = state.site.element_id;
-        sample_.z_over_l = std::clamp(
-            0.5 * (state.site.xi + 1.0), 0.0, 1.0);
+        sample_.z_over_l = std::clamp(0.5 * (state.site.xi + 1.0), 0.0, 1.0);
         sample_.axial_strain = state.strain[0];
         sample_.curvature_y = state.strain[1];
         sample_.curvature_z = state.strain[2];
@@ -305,14 +277,15 @@ public:
         sample_.rotation_z = state.strain[2];
         sample_.moment_y = state.forces[1];
         sample_.moment_z = state.forces[2];
-        sample_.base_shear =
-            std::hypot(state.forces[3], state.forces[4]);
+        sample_.base_shear = std::hypot(state.forces[3], state.forces[4]);
         has_sample_ = true;
-        std::visit([&](auto& model) {
-            if constexpr (MacroAware<decltype(model)>) {
-                model.set_macro_state(state);
-            }
-        }, model_);
+        std::visit(
+            [&](auto& model) {
+                if constexpr (MacroAware<decltype(model)>) {
+                    model.set_macro_state(state);
+                }
+            },
+            model_);
     }
 
     /// Sets the route by which the held model forms its section tangent D.
@@ -320,23 +293,22 @@ public:
     /// \param mode  tangent route
     void set_tangent_mode(TangentMode mode) noexcept
     {
-        std::visit([&](auto& model) {
-            model.set_tangent_mode(mode);
-        }, model_);
+        std::visit([&](auto& model) { model.set_tangent_mode(mode); }, model_);
     }
 
     /// Sets the finite-difference options of the held model when it has them (XfemLocal); the
     /// continuum alternatives have no such member and ignore the call.
     ///
     /// \param settings  step rule and tolerances of the finite-difference tangent
-    void set_fd_tangent(
-        FdTangentOptions settings) noexcept
+    void set_fd_tangent(FdTangentOptions settings) noexcept
     {
-        std::visit([&](auto& model) {
-            if constexpr (FdTangentSettable<decltype(model)>) {
-                model.set_fd_tangent(settings);
-            }
-        }, model_);
+        std::visit(
+            [&](auto& model) {
+                if constexpr (FdTangentSettable<decltype(model)>) {
+                    model.set_fd_tangent(settings);
+                }
+            },
+            model_);
     }
 
     /// Solves the held model at the macro pseudo-time `time`.
@@ -350,11 +322,8 @@ public:
     {
         sample_.time = time;
         sample_.physical_time = time;
-        sample_.index =
-            static_cast<std::size_t>(std::max(num_steps(), 0));
-        return std::visit([&](auto& model) {
-            return model.solve_step(time);
-        }, model_);
+        sample_.index = static_cast<std::size_t>(std::max(num_steps(), 0));
+        return std::visit([&](auto& model) { return model.solve_step(time); }, model_);
     }
 
     /// Homogenized section response of the held model, kept as the last response.
@@ -363,12 +332,10 @@ public:
     /// \param height  section height [L]
     /// \param h_pert  finite-difference step h [-] (SectionRequest::h)
     /// \return the section resultants, the tangent D and their diagnostics
-    [[nodiscard]] SectionResponse
-    response(double width, double height, double h_pert = 1.0e-6)
+    [[nodiscard]] SectionResponse response(double width, double height, double h_pert = 1.0e-6)
     {
-        last_response_ = std::visit([&](auto& model) {
-            return model.response(width, height, h_pert);
-        }, model_);
+        last_response_ =
+            std::visit([&](auto& model) { return model.response(width, height, h_pert); }, model_);
         has_last_response_ = true;
         return last_response_;
     }
@@ -390,8 +357,7 @@ public:
     /// \param width   section width b [L]
     /// \param height  section height [L]
     /// \return s = (N, M_y, M_z, V_y, V_z, T) [F, F·L, F·L, F, F, F·L]
-    [[nodiscard]] Eigen::Vector<double, 6>
-    resultants(double width, double height)
+    [[nodiscard]] Eigen::Vector<double, 6> resultants(double width, double height)
     {
         return response(width, height).forces;
     }
@@ -399,73 +365,73 @@ public:
     /// Last response returned by response(), or a default SectionResponse before the first.
     [[nodiscard]] SectionResponse last_response() const
     {
-        return has_last_response_ ? last_response_
-                                  : SectionResponse{};
+        return has_last_response_ ? last_response_ : SectionResponse{};
     }
 
     /// Report of the last solve of the held model.
     [[nodiscard]] const SolveReport& last_report() const noexcept
     {
-        return std::visit([](const auto& model)
-            -> const SolveReport& {
-            return model.last_report();
-        }, model_);
+        return std::visit(
+            [](const auto& model) -> const SolveReport& { return model.last_report(); }, model_);
     }
 
     /// Boundary sample of the last solve: that of the held model when it has one (XfemLocal),
     /// otherwise the sample recorded by the variant.
-    [[nodiscard]] const SiteSample&
-    last_sample() const noexcept
+    [[nodiscard]] const SiteSample& last_sample() const noexcept
     {
-        return std::visit([&](const auto& model)
-            -> const SiteSample& {
-            if constexpr (Sampling<decltype(model)>) {
-                return model.last_sample();
-            } else {
-                return sample_;
-            }
-        }, model_);
+        return std::visit(
+            [&](const auto& model) -> const SiteSample& {
+                if constexpr (Sampling<decltype(model)>) {
+                    return model.last_sample();
+                } else {
+                    return sample_;
+                }
+            },
+            model_);
     }
 
     /// Whether the held model has committed a sample (XfemLocal); for the other alternatives,
     /// whether the variant has recorded a sample, committed or not.
     [[nodiscard]] bool has_committed_sample() const noexcept
     {
-        return std::visit([&](const auto& model) {
-            if constexpr (SampleCommitting<decltype(model)>) {
-                return model.has_committed_sample();
-            } else {
-                return has_sample_;
-            }
-        }, model_);
+        return std::visit(
+            [&](const auto& model) {
+                if constexpr (SampleCommitting<decltype(model)>) {
+                    return model.has_committed_sample();
+                } else {
+                    return has_sample_;
+                }
+            },
+            model_);
     }
 
     /// Patch of the held model when it has one (XfemLocal), otherwise a default PatchSpec.
     [[nodiscard]] const PatchSpec& patch() const noexcept
     {
-        return std::visit([&](const auto& model)
-            -> const PatchSpec& {
-            if constexpr (Patched<decltype(model)>) {
-                return model.patch();
-            } else {
-                return patch_;
-            }
-        }, model_);
+        return std::visit(
+            [&](const auto& model) -> const PatchSpec& {
+                if constexpr (Patched<decltype(model)>) {
+                    return model.patch();
+                } else {
+                    return patch_;
+                }
+            },
+            model_);
     }
 
     /// Sub-step plan of the last solve of the held model when it has one (XfemLocal), otherwise
     /// a default Transition.
-    [[nodiscard]] const Transition&
-    last_transition() const noexcept
+    [[nodiscard]] const Transition& last_transition() const noexcept
     {
-        return std::visit([&](const auto& model)
-            -> const Transition& {
-            if constexpr (TransitionReporting<decltype(model)>) {
-                return model.last_transition();
-            } else {
-                return transition_;
-            }
-        }, model_);
+        return std::visit(
+            [&](const auto& model) -> const Transition& {
+                if constexpr (TransitionReporting<decltype(model)>) {
+                    return model.last_transition();
+                } else {
+                    return transition_;
+                }
+            },
+            model_);
     }
 
     /// Makes the current state of the held model its committed state (LocalModel protocol).
@@ -494,8 +460,7 @@ public:
     /// \param rule  solve::CommitRule::automatic to commit after each converged solve
     void set_commit_rule(solve::CommitRule rule) noexcept
     {
-        std::visit([&](auto& model) { model.set_commit_rule(rule); },
-                   model_);
+        std::visit([&](auto& model) { model.set_commit_rule(rule); }, model_);
     }
 
     /// Value copy of the whole state: the checkpoint of the held model and the state of the
@@ -509,9 +474,7 @@ public:
         checkpoint.patch = patch_;
         checkpoint.transition = transition_;
         checkpoint.has_sample = has_sample_;
-        std::visit([&](const auto& model) {
-            checkpoint.local = model.checkpoint();
-        }, model_);
+        std::visit([&](const auto& model) { checkpoint.local = model.checkpoint(); }, model_);
         return checkpoint;
     }
 
@@ -530,111 +493,109 @@ public:
         patch_ = checkpoint.patch;
         transition_ = checkpoint.transition;
         has_sample_ = checkpoint.has_sample;
-        std::visit([&](auto& model) {
-            using ModelT = std::remove_cvref_t<decltype(model)>;
-            using CheckpointT = typename ModelT::checkpoint_type;
-            if (const auto* cp = std::get_if<CheckpointT>(
-                    &checkpoint.local))
-            {
-                model.restore(*cp);
-            }
-        }, model_);
+        std::visit(
+            [&](auto& model) {
+                using ModelT = std::remove_cvref_t<decltype(model)>;
+                using CheckpointT = typename ModelT::checkpoint_type;
+                if (const auto* cp = std::get_if<CheckpointT>(&checkpoint.local)) {
+                    model.restore(*cp);
+                }
+            },
+            model_);
     }
 
     /// Index of the macro element that hosts the site.
     [[nodiscard]] std::size_t element_id() const noexcept
     {
-        return std::visit([](const auto& model) {
-            return model.element_id();
-        }, model_);
+        return std::visit([](const auto& model) { return model.element_id(); }, model_);
     }
 
     /// Number of finished macro steps of the held model (finish_step calls) [-].
     [[nodiscard]] int num_steps() const noexcept
     {
-        return std::visit([](const auto& model) {
-            return model.num_steps();
-        }, model_);
+        return std::visit([](const auto& model) { return model.num_steps(); }, model_);
     }
 
     /// Crack summary of the held model at its last step.
     [[nodiscard]] mat::CrackReport crack_report() const noexcept
     {
-        return std::visit([](const auto& model) {
-            return model.crack_report();
-        }, model_);
+        return std::visit([](const auto& model) { return model.crack_report(); }, model_);
     }
 
     /// Crack-plane sequence of the held model when it has one (XfemLocal), otherwise an empty
     /// list.
     ///
     /// \return a reference valid while the held model lives, or to a static empty list
-    [[nodiscard]] const std::vector<
-        PlaneRecord>&
-    plane_records() const noexcept
+    [[nodiscard]] const std::vector<PlaneRecord>& plane_records() const noexcept
     {
-        static const std::vector<
-            PlaneRecord> empty{};
-        return std::visit([](const auto& model)
-            -> const std::vector<
-                PlaneRecord>& {
-            if constexpr (PlaneRecording<decltype(model)>) {
-                return model.plane_records();
-            } else {
-                return empty;
-            }
-        }, model_);
+        static const std::vector<PlaneRecord> empty{};
+        return std::visit(
+            [](const auto& model) -> const std::vector<PlaneRecord>& {
+                if constexpr (PlaneRecording<decltype(model)>) {
+                    return model.plane_records();
+                } else {
+                    return empty;
+                }
+            },
+            model_);
     }
 
     /// Writes the CSV of the cut-cell volumes of each crack plane when the held model has one
     /// (XfemLocal); the continuum alternatives write nothing.
     ///
     /// \param path  path of the CSV file
-    void write_cell_volumes(
-        const std::filesystem::path& path) const
+    void write_cell_volumes(const std::filesystem::path& path) const
     {
-        std::visit([&](const auto& model) {
-            if constexpr (VolumeWriting<decltype(model)>) {
-                model.write_cell_volumes(path);
-            }
-        }, model_);
+        std::visit(
+            [&](const auto& model) {
+                if constexpr (VolumeWriting<decltype(model)>) {
+                    model.write_cell_volumes(path);
+                }
+            },
+            model_);
     }
 
     /// Number of active crack planes of the held model (XfemLocal), otherwise 0 [-].
     [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
-        return std::visit([](const auto& model) -> std::size_t {
-            if constexpr (PlaneCounting<decltype(model)>) {
-                return model.num_active_planes();
-            } else {
-                return 0;
-            }
-        }, model_);
+        return std::visit(
+            [](const auto& model) -> std::size_t {
+                if constexpr (PlaneCounting<decltype(model)>) {
+                    return model.num_active_planes();
+                } else {
+                    return 0;
+                }
+            },
+            model_);
     }
 
     /// Identifier of the latest active crack plane of the held model (XfemLocal), otherwise 0.
     [[nodiscard]] int last_plane_id() const noexcept
     {
-        return std::visit([](const auto& model) -> int {
-            if constexpr (PlaneTracking<decltype(model)>) {
-                return model.last_plane_id();
-            } else {
-                return 0;
-            }
-        }, model_);
+        return std::visit(
+            [](const auto& model) -> int {
+                if constexpr (PlaneTracking<decltype(model)>) {
+                    return model.last_plane_id();
+                } else {
+                    return 0;
+                }
+            },
+            model_);
     }
 
     /// Crack summary of the current trial state when the held model has one (ContinuumLocal),
     /// otherwise crack_report().
     [[nodiscard]] mat::CrackReport trial_cracks() const noexcept
     {
-        return std::visit([](const auto& model) {
-            if constexpr (TrialCrackReporting<decltype(model)>) {
-                return model.trial_cracks();
-            } else {
-                return model.crack_report();
-            }
-        }, model_);
+        return std::visit(
+            [](const auto& model) {
+                if constexpr (TrialCrackReporting<decltype(model)>) {
+                    return model.trial_cracks();
+                } else {
+                    return model.crack_report();
+                }
+            },
+            model_);
     }
 
     /// Sets the output root of the VTK series when the held model takes one (XfemLocal, which
@@ -643,11 +604,13 @@ public:
     /// \param root  output root directory
     void set_output_root(const std::filesystem::path& root)
     {
-        std::visit([&](auto& model) {
-            if constexpr (OutputRootSettable<decltype(model)>) {
-                model.set_output_root(root);
-            }
-        }, model_);
+        std::visit(
+            [&](auto& model) {
+                if constexpr (OutputRootSettable<decltype(model)>) {
+                    model.set_output_root(root);
+                }
+            },
+            model_);
     }
 
     /// Replaces the VTK options of the held model, every alternative through its set_output.
@@ -655,11 +618,13 @@ public:
     /// \param vtk  VTK output from the next write on
     void set_output(const VtkOptions& vtk) noexcept
     {
-        std::visit([&](auto& model) {
-            if constexpr (OutputSettable<decltype(model)>) {
-                model.set_output(vtk);
-            }
-        }, model_);
+        std::visit(
+            [&](auto& model) {
+                if constexpr (OutputSettable<decltype(model)>) {
+                    model.set_output(vtk);
+                }
+            },
+            model_);
     }
 
     /// Writes one VTK snapshot of the held model at once.
@@ -670,14 +635,10 @@ public:
     ///                      smallest crack opening that counts as visible [L]; the continuum
     ///                      alternatives ignore it
     /// \return the report of the snapshot
-    [[nodiscard]] VtkReport write_output(
-        double time,
-        int step,
-        double visual_scale = 0.0)
+    [[nodiscard]] VtkReport write_output(double time, int step, double visual_scale = 0.0)
     {
-        return std::visit([&](auto& model) {
-            return model.write_output(time, step, visual_scale);
-        }, model_);
+        return std::visit([&](auto& model) { return model.write_output(time, step, visual_scale); },
+                          model_);
     }
 
     /// Closes the VTK series files of the held model.
@@ -687,4 +648,4 @@ public:
     }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

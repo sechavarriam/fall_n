@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -93,60 +96,61 @@ public:
     using parameters_type = Section3DParameters;
 
 private:
-    double E_{0.0};   ///< Young's modulus E [F/L²].
-    double G_{0.0};   ///< Shear modulus G [F/L²].
+    double E_{0.0}; ///< Young's modulus E [F/L²].
+    double G_{0.0}; ///< Shear modulus G [F/L²].
 
-    double A_{0.0};   ///< Cross-section area A [L²].
-    double Iy_{0.0};  ///< Second moment of area about the local y axis, I_y = ∫ z² dA [L⁴].
-    double Iz_{0.0};  ///< Second moment of area about the local z axis, I_z = ∫ y² dA [L⁴].
-    double J_{0.0};   ///< Saint-Venant torsional constant J [L⁴].
+    double A_{0.0};  ///< Cross-section area A [L²].
+    double Iy_{0.0}; ///< Second moment of area about the local y axis, I_y = ∫ z² dA [L⁴].
+    double Iz_{0.0}; ///< Second moment of area about the local z axis, I_z = ∫ y² dA [L⁴].
+    double J_{0.0};  ///< Saint-Venant torsional constant J [L⁴].
 
     // Shear correction factors k_y and k_z [-], so that k A is the effective shear area. Typical
     // values are 5/6 for a solid rectangle, about 9/10 for a solid circle and about 1/2 for a
     // thin-walled tube.
-    double ky_{5.0 / 6.0};  ///< Shear correction factor k_y for V_y [-].
-    double kz_{5.0 / 6.0};  ///< Shear correction factor k_z for V_z [-].
+    double ky_{5.0 / 6.0}; ///< Shear correction factor k_y for V_y [-].
+    double kz_{5.0 / 6.0}; ///< Shear correction factor k_z for V_z [-].
 
 public:
     /// Young's modulus E [F/L²].
-    constexpr double young_modulus()           const { return E_;  }
+    constexpr double young_modulus() const { return E_; }
     /// Shear modulus G [F/L²].
-    constexpr double shear_modulus()           const { return G_;  }
+    constexpr double shear_modulus() const { return G_; }
     /// Cross-section area A [L²].
-    constexpr double area()                    const { return A_;  }
+    constexpr double area() const { return A_; }
     /// Second moment of area I_y about the local y axis [L⁴].
-    constexpr double inertia_y()     const { return Iy_; }
+    constexpr double inertia_y() const { return Iy_; }
     /// Second moment of area I_z about the local z axis [L⁴].
-    constexpr double inertia_z()     const { return Iz_; }
+    constexpr double inertia_z() const { return Iz_; }
     /// Saint-Venant torsional constant J [L⁴].
-    constexpr double torsional_constant()      const { return J_;  }
+    constexpr double torsional_constant() const { return J_; }
     /// Shear correction factor k_y [-].
-    constexpr double shear_correction_y()      const { return ky_; }
+    constexpr double shear_correction_y() const { return ky_; }
     /// Shear correction factor k_z [-].
-    constexpr double shear_correction_z()      const { return kz_; }
+    constexpr double shear_correction_z() const { return kz_; }
 
     /// Axial rigidity EA [F].
-    constexpr double axial_stiffness()         const { return E_ * A_;  }
+    constexpr double axial_stiffness() const { return E_ * A_; }
     /// Bending rigidity EI_y about the local y axis [F·L²].
-    constexpr double bending_stiffness_y()     const { return E_ * Iy_; }
+    constexpr double bending_stiffness_y() const { return E_ * Iy_; }
     /// Bending rigidity EI_z about the local z axis [F·L²].
-    constexpr double bending_stiffness_z()     const { return E_ * Iz_; }
+    constexpr double bending_stiffness_z() const { return E_ * Iz_; }
     /// Shear rigidity k_y G A along the local y axis [F].
-    constexpr double shear_stiffness_y()       const { return ky_ * G_ * A_; }
+    constexpr double shear_stiffness_y() const { return ky_ * G_ * A_; }
     /// Shear rigidity k_z G A along the local z axis [F].
-    constexpr double shear_stiffness_z()       const { return kz_ * G_ * A_; }
+    constexpr double shear_stiffness_z() const { return kz_ * G_ * A_; }
     /// Torsional rigidity GJ [F·L²].
-    constexpr double torsional_stiffness()     const { return G_ * J_;  }
+    constexpr double torsional_stiffness() const { return G_ * J_; }
 
     /// Zeroes D and writes the six diagonal rigidities. A matrix given to set_matrix() is discarded.
-    constexpr void build_tangent() {
+    constexpr void build_tangent()
+    {
         D_.setZero();
-        D_(0, 0) = axial_stiffness();        //  EA
-        D_(1, 1) = bending_stiffness_y();    //  EI_y
-        D_(2, 2) = bending_stiffness_z();    //  EI_z
-        D_(3, 3) = shear_stiffness_y();      //  k_y · GA
-        D_(4, 4) = shear_stiffness_z();      //  k_z · GA
-        D_(5, 5) = torsional_stiffness();    //  GJ
+        D_(0, 0) = axial_stiffness();     //  EA
+        D_(1, 1) = bending_stiffness_y(); //  EI_y
+        D_(2, 2) = bending_stiffness_z(); //  EI_z
+        D_(3, 3) = shear_stiffness_y();   //  k_y · GA
+        D_(4, 4) = shear_stiffness_z();   //  k_z · GA
+        D_(5, 5) = torsional_stiffness(); //  GJ
     }
 
     /// Sets the material and section properties, then fills D.
@@ -154,9 +158,14 @@ public:
     /// \param parameters  constants of the section
     constexpr void build_tangent(const Section3DParameters& parameters)
     {
-        E_ = parameters.E;  G_ = parameters.G;
-        A_ = parameters.A;  Iy_ = parameters.Iy;  Iz_ = parameters.Iz;  J_ = parameters.J;
-        ky_ = parameters.ky;  kz_ = parameters.kz;
+        E_ = parameters.E;
+        G_ = parameters.G;
+        A_ = parameters.A;
+        Iy_ = parameters.Iy;
+        Iz_ = parameters.Iz;
+        J_ = parameters.J;
+        ky_ = parameters.ky;
+        kz_ = parameters.kz;
         build_tangent();
     }
 
@@ -179,8 +188,14 @@ public:
     ///
     /// \param parameters  constants of the section
     constexpr explicit ElasticSection3D(const Section3DParameters& parameters)
-        : E_{parameters.E}, G_{parameters.G}, A_{parameters.A}, Iy_{parameters.Iy},
-          Iz_{parameters.Iz}, J_{parameters.J}, ky_{parameters.ky}, kz_{parameters.kz}
+        : E_{parameters.E},
+          G_{parameters.G},
+          A_{parameters.A},
+          Iy_{parameters.Iy},
+          Iz_{parameters.Iz},
+          J_{parameters.J},
+          ky_{parameters.ky},
+          kz_{parameters.kz}
     {
         build_tangent();
     }
@@ -188,19 +203,19 @@ public:
     /// Writes the properties and D to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_section_properties(std::ostream& os = std::cout) const {
+    void print_section_properties(std::ostream& os = std::cout) const
+    {
         os << "=== Timoshenko Beam Section 3D ===" << std::endl;
-        os << "E  = " << E_  << "  G  = " << G_  << std::endl;
-        os << "A  = " << A_  << std::endl;
+        os << "E  = " << E_ << "  G  = " << G_ << std::endl;
+        os << "A  = " << A_ << std::endl;
         os << "Iy = " << Iy_ << "  Iz = " << Iz_ << std::endl;
-        os << "J  = " << J_  << std::endl;
+        os << "J  = " << J_ << std::endl;
         os << "ky = " << ky_ << "  kz = " << kz_ << std::endl;
         os << std::endl;
         os << "Section stiffness matrix D_s:" << std::endl;
         os << stiffness_matrix() << std::endl;
     }
 };
-
 
 /// Elastic section law of a 2D Timoshenko beam, s = D e with D = diag(EA, EI, kGA).
 ///
@@ -223,33 +238,34 @@ public:
     using parameters_type = Section2DParameters;
 
 private:
-    double E_{0.0};        ///< Young's modulus E [F/L²].
-    double G_{0.0};        ///< Shear modulus G [F/L²].
-    double A_{0.0};        ///< Cross-section area A [L²].
-    double I_{0.0};    ///< Second moment of area I about the in-plane bending axis [L⁴].
-    double k_{5.0 / 6.0};  ///< Shear correction factor k [-].
+    double E_{0.0};       ///< Young's modulus E [F/L²].
+    double G_{0.0};       ///< Shear modulus G [F/L²].
+    double A_{0.0};       ///< Cross-section area A [L²].
+    double I_{0.0};       ///< Second moment of area I about the in-plane bending axis [L⁴].
+    double k_{5.0 / 6.0}; ///< Shear correction factor k [-].
 
 public:
     /// Young's modulus E [F/L²].
-    constexpr double young_modulus()      const { return E_; }
+    constexpr double young_modulus() const { return E_; }
     /// Shear modulus G [F/L²].
-    constexpr double shear_modulus()      const { return G_; }
+    constexpr double shear_modulus() const { return G_; }
     /// Cross-section area A [L²].
-    constexpr double area()              const { return A_; }
+    constexpr double area() const { return A_; }
     /// Second moment of area I about the bending axis [L⁴].
     constexpr double moment_of_inertia() const { return I_; }
     /// Shear correction factor k [-].
-    constexpr double shear_factor()  const { return k_; }
+    constexpr double shear_factor() const { return k_; }
 
     /// Axial rigidity EA [F].
-    constexpr double axial_stiffness()   const { return E_ * A_; }
+    constexpr double axial_stiffness() const { return E_ * A_; }
     /// Bending rigidity EI [F·L²].
     constexpr double bending_stiffness() const { return E_ * I_; }
     /// Shear rigidity k G A [F].
-    constexpr double shear_stiffness()   const { return k_ * G_ * A_; }
+    constexpr double shear_stiffness() const { return k_ * G_ * A_; }
 
     /// Zeroes D and writes EA, EI and kGA on its diagonal.
-    constexpr void build_tangent() {
+    constexpr void build_tangent()
+    {
         D_.setZero();
         D_(0, 0) = axial_stiffness();
         D_(1, 1) = bending_stiffness();
@@ -261,7 +277,10 @@ public:
     /// \param parameters  constants of the section
     constexpr void build_tangent(const Section2DParameters& parameters)
     {
-        E_ = parameters.E;  G_ = parameters.G;  A_ = parameters.A;  I_ = parameters.I;
+        E_ = parameters.E;
+        G_ = parameters.G;
+        A_ = parameters.A;
+        I_ = parameters.I;
         k_ = parameters.k;
         build_tangent();
     }
@@ -277,8 +296,7 @@ public:
     ///
     /// \param parameters  constants of the section
     constexpr explicit ElasticSection2D(const Section2DParameters& parameters)
-        : E_{parameters.E}, G_{parameters.G}, A_{parameters.A}, I_{parameters.I},
-          k_{parameters.k}
+        : E_{parameters.E}, G_{parameters.G}, A_{parameters.A}, I_{parameters.I}, k_{parameters.k}
     {
         build_tangent();
     }
@@ -286,7 +304,8 @@ public:
     /// Writes the properties and D to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_section_properties(std::ostream& os = std::cout) const {
+    void print_section_properties(std::ostream& os = std::cout) const
+    {
         os << "=== Timoshenko Beam Section 2D ===" << std::endl;
         os << "E = " << E_ << "  G = " << G_ << std::endl;
         os << "A = " << A_ << "  I = " << I_ << "  k = " << k_ << std::endl;
@@ -296,39 +315,28 @@ public:
     }
 };
 
-
 // Compile-time checks that both sections, and the base law over Timoshenko3D, model mat::Law
 // and mat::LinearLaw.
 
-static_assert(
-    Law<ElasticSection3D>,
-    "ElasticSection3D must satisfy Law");
+static_assert(Law<ElasticSection3D>, "ElasticSection3D must satisfy Law");
 
-static_assert(
-    LinearLaw<ElasticSection3D>,
-    "ElasticSection3D must satisfy LinearLaw");
+static_assert(LinearLaw<ElasticSection3D>, "ElasticSection3D must satisfy LinearLaw");
 
-static_assert(
-    Law<ElasticSection2D>,
-    "ElasticSection2D must satisfy Law");
+static_assert(Law<ElasticSection2D>, "ElasticSection2D must satisfy Law");
 
-static_assert(
-    LinearLaw<ElasticSection2D>,
-    "ElasticSection2D must satisfy LinearLaw");
+static_assert(LinearLaw<ElasticSection2D>, "ElasticSection2D must satisfy LinearLaw");
 
-static_assert(
-    LinearLaw<detail::LinearElastic<Timoshenko3D>>,
-    "LinearElastic<Timoshenko3D> must satisfy LinearLaw");
+static_assert(LinearLaw<detail::LinearElastic<Timoshenko3D>>,
+              "LinearElastic<Timoshenko3D> must satisfy LinearLaw");
 
 // Both sections report their elastic properties to section_snapshot: the 3D section per axis,
 // the plane section with one inertia and one shear factor.
 static_assert(BeamSectionLaw<ElasticSection3D> && BeamSectionLaw<ElasticSection2D>);
-static_assert(detail::InertiaY<ElasticSection3D> && detail::InertiaZ<ElasticSection3D>
-              && detail::TorsionConstant<ElasticSection3D>
-              && detail::ShearCorrectionY<ElasticSection3D>
-              && detail::ShearCorrectionZ<ElasticSection3D>
-              && detail::ShearModulus<ElasticSection3D>);
-static_assert(detail::Inertia<ElasticSection2D> && detail::ShearFactor<ElasticSection2D>
-              && detail::ShearModulus<ElasticSection2D>);
+static_assert(detail::InertiaY<ElasticSection3D> && detail::InertiaZ<ElasticSection3D> &&
+              detail::TorsionConstant<ElasticSection3D> &&
+              detail::ShearCorrectionY<ElasticSection3D> &&
+              detail::ShearCorrectionZ<ElasticSection3D> && detail::ShearModulus<ElasticSection3D>);
+static_assert(detail::Inertia<ElasticSection2D> && detail::ShearFactor<ElasticSection2D> &&
+              detail::ShearModulus<ElasticSection2D>);
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

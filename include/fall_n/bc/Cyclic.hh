@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,33 +23,28 @@ namespace fall_n::bc {
 /// cycle goes past the peak of the cycle before it. The table holds the first four levels of
 /// cyclic_amplitudes_50mm and of cyclic_amplitudes_100mm, so a run under a longer table
 /// repeats this protocol before it goes further, and the runs compare on the shared levels.
-inline constexpr std::array<double, 4> cyclic_amplitudes_20mm{
-    0.0025, 0.0050, 0.0100, 0.0200
-};
+inline constexpr std::array<double, 4> cyclic_amplitudes_20mm{0.0025, 0.0050, 0.0100, 0.0200};
 
 /// Amplitude levels of the cyclic protocol with a peak of 50 mm, in meters [L].
 ///
 /// The six levels are 2.5, 5, 10, 20, 35 and 50 mm: the four levels of the 20 mm table above,
 /// then two steps of 15 mm. They ascend for the same reason, and the table holds the first six
 /// levels of cyclic_amplitudes_100mm.
-inline constexpr std::array<double, 6> cyclic_amplitudes_50mm{
-    0.0025, 0.0050, 0.0100, 0.0200, 0.0350, 0.0500
-};
+inline constexpr std::array<double, 6> cyclic_amplitudes_50mm{0.0025, 0.0050, 0.0100,
+                                                              0.0200, 0.0350, 0.0500};
 
 /// Amplitude levels of the cyclic protocol with a peak of 100 mm, in meters [L].
 ///
 /// The nine levels are 2.5, 5, 10, 20, 35, 50, 65, 80 and 100 mm: the six levels of
 /// cyclic_amplitudes_50mm, two more steps of 15 mm and a last step of 20 mm.
 inline constexpr std::array<double, 9> cyclic_amplitudes_100mm{
-    0.0025, 0.0050, 0.0100, 0.0200, 0.0350, 0.0500, 0.0650, 0.0800, 0.1000
-};
+    0.0025, 0.0050, 0.0100, 0.0200, 0.0350, 0.0500, 0.0650, 0.0800, 0.1000};
 
 /// Number of linear segments of the triangular protocol, three per amplitude level [-].
 ///
 /// \param num_levels  number of amplitude levels n [-]
 /// \return 3 n, as an int
-[[nodiscard]] inline constexpr int cyclic_segment_count(
-    std::size_t num_levels) noexcept
+[[nodiscard]] inline constexpr int cyclic_segment_count(std::size_t num_levels) noexcept
 {
     return static_cast<int>(3 * num_levels);
 }
@@ -59,12 +57,10 @@ inline constexpr std::array<double, 9> cyclic_amplitudes_100mm{
 /// \param num_levels         number of amplitude levels n [-]
 /// \param steps_per_segment  steps m per segment [-]; a value below 1 counts as 1
 /// \return 3 n · max(m, 1)
-[[nodiscard]] inline constexpr int cyclic_step_count(
-    std::size_t num_levels,
-    int steps_per_segment) noexcept
+[[nodiscard]] inline constexpr int cyclic_step_count(std::size_t num_levels,
+                                                     int steps_per_segment) noexcept
 {
-    return cyclic_segment_count(num_levels)
-         * ((steps_per_segment > 0) ? steps_per_segment : 1);
+    return cyclic_segment_count(num_levels) * ((steps_per_segment > 0) ? steps_per_segment : 1);
 }
 
 /// Triangular cyclic displacement protocol: one full cycle 0 → +A_k → −A_k → 0 per level k.
@@ -104,10 +100,14 @@ inline double cyclic_displacement(double p, std::span<const double> amplitudes_m
     const double A = amplitudes_m[static_cast<std::size_t>(level)];
 
     switch (phase) {
-    case 0:  return  f * A;                 // 0 → +A
-    case 1:  return  A * (1.0 - 2.0 * f);  // +A → −A
-    case 2:  return -A * (1.0 - f);        // −A → 0
-    default: return 0.0;
+    case 0:
+        return f * A; // 0 → +A
+    case 1:
+        return A * (1.0 - 2.0 * f); // +A → −A
+    case 2:
+        return -A * (1.0 - f); // −A → 0
+    default:
+        return 0.0;
     }
 }
 
@@ -136,11 +136,11 @@ inline double sampled_displacement(double p, std::span<const double> samples_m)
 
     const double n_seg = static_cast<double>(samples_m.size()) - 1.0;
     const double t = std::clamp(p, 0.0, 1.0) * n_seg;
-    const auto seg = std::clamp<std::size_t>(
-        static_cast<std::size_t>(t), 0u, samples_m.size() - 2u);
+    const auto seg =
+        std::clamp<std::size_t>(static_cast<std::size_t>(t), 0u, samples_m.size() - 2u);
     const double f = t - static_cast<double>(seg);
 
     return samples_m[seg] + f * (samples_m[seg + 1u] - samples_m[seg]);
 }
 
-}  // namespace fall_n::bc
+} // namespace fall_n::bc

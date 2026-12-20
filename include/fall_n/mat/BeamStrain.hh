@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -28,7 +31,8 @@ namespace fall_n::mat {
 ///
 /// \tparam N    number of generalized strains.
 /// \tparam Dim  spatial dimension of the structural model, 1 ≤ Dim ≤ 3.
-template <std::size_t N, std::size_t Dim> requires (N > 0 && Dim > 0 && Dim <= 3)
+template <std::size_t N, std::size_t Dim>
+    requires(N > 0 && Dim > 0 && Dim <= 3)
 class BeamStrain {
 
 public:
@@ -47,26 +51,27 @@ private:
 public:
     /// Generalized strain i in section order.
     /// \pre i < N (not checked).
-    constexpr double  operator[](std::size_t i) const { return components_[i]; }
+    constexpr double operator[](std::size_t i) const { return components_[i]; }
     /// Generalized strain i in section order, writable.
     /// \pre i < N (not checked).
-    constexpr double& operator[](std::size_t i)       { return components_[i]; }
+    constexpr double& operator[](std::size_t i) { return components_[i]; }
 
     /// Read-only view of the N generalized strains, for lvalues only.
-    Eigen::Ref<const vector_type> components() const &  { return components_; }
+    Eigen::Ref<const vector_type> components() const& { return components_; }
     /// Deleted: a view of a temporary would dangle.
-    Eigen::Ref<const vector_type> components() const && = delete;
+    Eigen::Ref<const vector_type> components() const&& = delete;
 
     /// Pointer to the N contiguous generalized strains, for lvalues only.
-    const double* data() const &  { return components_.data(); }
+    const double* data() const& { return components_.data(); }
     /// Deleted: a pointer into a temporary would dangle.
-    const double* data() const && = delete;
+    const double* data() const&& = delete;
 
     /// Overwrites the N generalized strains with an Eigen column vector in section order.
     /// \param v  generalized strains in section order.
     /// \pre v has N rows and one column (checked by Eigen).
     template <typename Derived>
-    constexpr void set_components(const Eigen::MatrixBase<Derived>& v) {
+    constexpr void set_components(const Eigen::MatrixBase<Derived>& v)
+    {
         components_ = v;
     }
 
@@ -74,23 +79,55 @@ public:
     ///
     /// The named accessors exist only for the values of N their requires-clauses admit. The
     /// Euler–Bernoulli section (N = 2) has this accessor only; its curvature is component 1.
-    constexpr double axial_strain() const requires (N >= 2) { return components_[0]; }
+    constexpr double axial_strain() const
+        requires(N >= 2)
+    {
+        return components_[0];
+    }
 
     /// Curvature κ_y about the local y axis, component 1 of the 3D section [1/L].
-    constexpr double curvature_y()  const requires (N == 6) { return components_[1]; }
+    constexpr double curvature_y() const
+        requires(N == 6)
+    {
+        return components_[1];
+    }
     /// Curvature κ_z about the local z axis, component 2 of the 3D section [1/L].
-    constexpr double curvature_z()  const requires (N == 6) { return components_[2]; }
+    constexpr double curvature_z() const
+        requires(N == 6)
+    {
+        return components_[2];
+    }
     /// Shear strain γ_y in the local y direction, component 3 of the 3D section [-].
-    constexpr double shear_y()      const requires (N == 6) { return components_[3]; }
+    constexpr double shear_y() const
+        requires(N == 6)
+    {
+        return components_[3];
+    }
     /// Shear strain γ_z in the local z direction, component 4 of the 3D section [-].
-    constexpr double shear_z()      const requires (N == 6) { return components_[4]; }
+    constexpr double shear_z() const
+        requires(N == 6)
+    {
+        return components_[4];
+    }
     /// Twist rate θ' about the reference axis, component 5 of the 3D section [rad/L].
-    constexpr double twist_rate()   const requires (N == 6) { return components_[5]; }
+    constexpr double twist_rate() const
+        requires(N == 6)
+    {
+        return components_[5];
+    }
 
     /// Curvature κ of the 2D Timoshenko section, component 1 [1/L].
-    constexpr double curvature()    const requires (N == 3) { return components_[1]; }
+    constexpr double curvature() const
+        requires(N == 3)
+    {
+        return components_[1];
+    }
     /// Shear strain γ of the 2D Timoshenko section, component 2 [-].
-    constexpr double shear()        const requires (N == 3) { return components_[2]; }
+    constexpr double shear() const
+        requires(N == 3)
+    {
+        return components_[2];
+    }
 
     /// Zero section strain.
     constexpr BeamStrain() = default;
@@ -109,9 +146,10 @@ public:
     /// Builds the section strain from its N components in section order.
     /// \param s  one value per component, each convertible to double.
     template <typename... S>
-        requires (sizeof...(S) == N && (std::convertible_to<S, double> && ...))
-    constexpr BeamStrain(S... s) : components_{ static_cast<double>(s)... } {}
+        requires(sizeof...(S) == N && (std::convertible_to<S, double> && ...))
+    constexpr BeamStrain(S... s) : components_{static_cast<double>(s)...}
+    {
+    }
 };
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

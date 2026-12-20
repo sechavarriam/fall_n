@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -41,7 +44,7 @@ namespace detail {
 struct Corotational {
 
     /// False: the element rebuilds the frame and removes the rigid motion at every evaluation.
-    static constexpr bool is_linear   = false;
+    static constexpr bool is_linear = false;
     /// True: declares the stiffness of tension_stiffness, which the element adds to its tangent.
     static constexpr bool has_geometric_stiffness = true;
 
@@ -49,7 +52,8 @@ struct Corotational {
     ///
     /// \param geometry  surface cell of the element. Non-owning, not null (not checked)
     /// \return R₀ with rows e₁, e₂, e₃ in global components [-]
-    static Eigen::Matrix3d make_axes(fall_n::mesh::Cell<3>* geometry) {
+    static Eigen::Matrix3d make_axes(fall_n::mesh::Cell<3>* geometry)
+    {
         return SmallRotation::make_axes(geometry);
     }
 
@@ -66,10 +70,9 @@ struct Corotational {
     ///                  translations [L] and rotations [rad]. The node count is its size / 6.
     /// \return R_n with rows e₁, e₂, e₃ [-], or R_ref when t₁ × t₂ is exactly zero. The test is
     ///         made on the normalized e₃, so nearly parallel tangents are not detected.
-    static Eigen::Matrix3d update_frame(
-        const Eigen::Matrix3d& R_ref,
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::VectorXd& u_global)
+    static Eigen::Matrix3d update_frame(const Eigen::Matrix3d& R_ref,
+                                        fall_n::mesh::Cell<3>* geometry,
+                                        const Eigen::VectorXd& u_global)
     {
         // Number of nodes from the global DOF vector (6 DOFs per node)
         const std::size_t n_nodes = u_global.size() / 6;
@@ -81,13 +84,13 @@ struct Corotational {
         Eigen::Vector3d t2 = Eigen::Vector3d::Zero();
 
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            double dN_dxi  = geometry->shape_derivative(I, 0, center);
+            double dN_dxi = geometry->shape_derivative(I, 0, center);
             double dN_deta = geometry->shape_derivative(I, 1, center);
 
             // Translation u_I of node I in global components
             Eigen::Vector3d u_I(u_global[I * 6], u_global[I * 6 + 1], u_global[I * 6 + 2]);
 
-            t1 += dN_dxi  * u_I;
+            t1 += dN_dxi * u_I;
             t2 += dN_deta * u_I;
         }
 
@@ -107,7 +110,8 @@ struct Corotational {
         R.row(2) = e3.transpose();
 
         // normalized() leaves a zero vector unchanged, so e₃ = 0 only when t₁ × t₂ = 0
-        if (e3.norm() < 1e-12) return R_ref;
+        if (e3.norm() < 1e-12)
+            return R_ref;
 
         return R;
     }
@@ -156,10 +160,8 @@ struct Corotational {
         Eigen::Vector3d x_def_bar = Eigen::Vector3d::Zero();
         for (int I = 0; I < n_nodes; ++I) {
             auto coords = geometry->node(I).coord();
-            Eigen::Vector3d x_def(
-                coords[0] + u_global[I * 6 + 0],
-                coords[1] + u_global[I * 6 + 1],
-                coords[2] + u_global[I * 6 + 2]);
+            Eigen::Vector3d x_def(coords[0] + u_global[I * 6 + 0], coords[1] + u_global[I * 6 + 1],
+                                  coords[2] + u_global[I * 6 + 2]);
             x_def_bar += x_def;
         }
         x_def_bar /= n_nodes;
@@ -168,18 +170,17 @@ struct Corotational {
         for (int I = 0; I < n_nodes; ++I) {
             auto coords = geometry->node(I).coord();
             Eigen::Vector3d X_I(coords[0], coords[1], coords[2]);
-            Eigen::Vector3d u_I(u_global[I*6], u_global[I*6+1], u_global[I*6+2]);
+            Eigen::Vector3d u_I(u_global[I * 6], u_global[I * 6 + 1], u_global[I * 6 + 2]);
             Eigen::Vector3d x_I = X_I + u_I;
 
             // Position in current frame minus position in reference frame
-            Eigen::Vector3d d_I = R_current * (x_I - x_def_bar)
-                                - R_ref * (X_I - x_ref_bar);
-            u_local[I*6 + 0] = d_I[0];
-            u_local[I*6 + 1] = d_I[1];
-            u_local[I*6 + 2] = d_I[2];
+            Eigen::Vector3d d_I = R_current * (x_I - x_def_bar) - R_ref * (X_I - x_ref_bar);
+            u_local[I * 6 + 0] = d_I[0];
+            u_local[I * 6 + 1] = d_I[1];
+            u_local[I * 6 + 2] = d_I[2];
 
             // Rotational DOFs: the nodal rotation vector in components of the current frame
-            Eigen::Vector3d theta_I(u_global[I*6+3], u_global[I*6+4], u_global[I*6+5]);
+            Eigen::Vector3d theta_I(u_global[I * 6 + 3], u_global[I * 6 + 4], u_global[I * 6 + 5]);
             Eigen::Vector3d theta_local = R_current * theta_I;
 
             // Only the rotation of the frame about its normal is removed, from the drilling
@@ -188,12 +189,12 @@ struct Corotational {
             // Extract rotation angle about local z from dR.  The frames map
             // global to local components, so a rotation Q of the element by
             // +α about its normal gives dR = Q_locᵀ and dR(0,1) = sin α.
-            double elem_rot_z = std::atan2(dR(0,1), dR(0,0));
+            double elem_rot_z = std::atan2(dR(0, 1), dR(0, 0));
             theta_local[2] -= elem_rot_z;
 
-            u_local[I*6 + 3] = theta_local[0];
-            u_local[I*6 + 4] = theta_local[1];
-            u_local[I*6 + 5] = theta_local[2];
+            u_local[I * 6 + 3] = theta_local[0];
+            u_local[I * 6 + 4] = theta_local[1];
+            u_local[I * 6 + 5] = theta_local[2];
         }
 
         return u_local;
@@ -209,9 +210,9 @@ struct Corotational {
     /// \param T_current  block-diagonal transformation with R_n on every 3×3 block [-]
     /// \return T_current·u_global
     template <int TotalDofs>
-    static Eigen::Vector<double, TotalDofs> extract_local_dofs(
-        const Eigen::Vector<double, TotalDofs>& u_global,
-        const Eigen::Matrix<double, TotalDofs, TotalDofs>& T_current)
+    static Eigen::Vector<double, TotalDofs>
+    extract_local_dofs(const Eigen::Vector<double, TotalDofs>& u_global,
+                       const Eigen::Matrix<double, TotalDofs, TotalDofs>& T_current)
     {
         return T_current * u_global;
     }
@@ -248,11 +249,11 @@ struct Corotational {
     /// \return Tᵀ K_σ T in [F/L²], or zero when det J(0) < 1e-15 or f̄ < 1e-15 (absolute thresholds
     ///         in the units of the model)
     template <int TotalDofs>
-    static Eigen::Matrix<double, TotalDofs, TotalDofs> tension_stiffness(
-        const Eigen::VectorXd& f_local,
-        const Eigen::Matrix<double, TotalDofs, TotalDofs>& T,
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::Matrix3d& R)
+    static Eigen::Matrix<double, TotalDofs, TotalDofs>
+    tension_stiffness(const Eigen::VectorXd& f_local,
+                      const Eigen::Matrix<double, TotalDofs, TotalDofs>& T,
+                      fall_n::mesh::Cell<3>* geometry,
+                      const Eigen::Matrix3d& R)
     {
         Eigen::Matrix<double, TotalDofs, TotalDofs> K_g =
             Eigen::Matrix<double, TotalDofs, TotalDofs>::Zero();
@@ -274,14 +275,15 @@ struct Corotational {
         f_membrane /= n_nodes;
 
         // s = f̄ / det J(0) [F/L²], where a membrane force per unit length [F/L] belongs
-        if (area < 1e-15 || f_membrane < 1e-15) return K_g;
+        if (area < 1e-15 || f_membrane < 1e-15)
+            return K_g;
         const double sigma = f_membrane / area;
 
         // K_σ(u₃I, u₃J) = s ∫ (∂N_I/∂x₁ ∂N_J/∂x₁ + ∂N_I/∂x₂ ∂N_J/∂x₂) dA
         const auto ngp = geometry->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
             auto xi_view = geometry->xi(gp);
-            const double w  = geometry->weight(gp);
+            const double w = geometry->weight(gp);
             const double dm = geometry->measure_density(xi_view);
 
             // Gradients in the local axes: ∂N/∂x = j⁻ᵀ ∂N/∂ξ
@@ -289,26 +291,25 @@ struct Corotational {
             Eigen::Matrix2d j_inv = j.inverse();
 
             for (std::size_t I = 0; I < n_nodes; ++I) {
-                double dN_I_dxi  = geometry->shape_derivative(I, 0, xi_view);
+                double dN_I_dxi = geometry->shape_derivative(I, 0, xi_view);
                 double dN_I_deta = geometry->shape_derivative(I, 1, xi_view);
 
-                double dN_I_dx1 = j_inv(0,0)*dN_I_dxi + j_inv(1,0)*dN_I_deta;
-                double dN_I_dx2 = j_inv(0,1)*dN_I_dxi + j_inv(1,1)*dN_I_deta;
+                double dN_I_dx1 = j_inv(0, 0) * dN_I_dxi + j_inv(1, 0) * dN_I_deta;
+                double dN_I_dx2 = j_inv(0, 1) * dN_I_dxi + j_inv(1, 1) * dN_I_deta;
 
                 for (std::size_t J = I; J < n_nodes; ++J) {
-                    double dN_J_dxi  = geometry->shape_derivative(J, 0, xi_view);
+                    double dN_J_dxi = geometry->shape_derivative(J, 0, xi_view);
                     double dN_J_deta = geometry->shape_derivative(J, 1, xi_view);
 
-                    double dN_J_dx1 = j_inv(0,0)*dN_J_dxi + j_inv(1,0)*dN_J_deta;
-                    double dN_J_dx2 = j_inv(0,1)*dN_J_dxi + j_inv(1,1)*dN_J_deta;
+                    double dN_J_dx1 = j_inv(0, 0) * dN_J_dxi + j_inv(1, 0) * dN_J_deta;
+                    double dN_J_dx2 = j_inv(0, 1) * dN_J_dxi + j_inv(1, 1) * dN_J_deta;
 
-                    double val = sigma * w * dm *
-                        (dN_I_dx1 * dN_J_dx1 + dN_I_dx2 * dN_J_dx2);
+                    double val = sigma * w * dm * (dN_I_dx1 * dN_J_dx1 + dN_I_dx2 * dN_J_dx2);
 
                     // Local transverse translation u₃ of node I sits at index I*6+2
-                    K_g(I*6+2, J*6+2) += val;
+                    K_g(I * 6 + 2, J * 6 + 2) += val;
                     if (I != J)
-                        K_g(J*6+2, I*6+2) += val;
+                        K_g(J * 6 + 2, I * 6 + 2) += val;
                 }
             }
         }
@@ -320,10 +321,10 @@ struct Corotational {
 private:
     /// Forwards to the free function kin::shell::in_plane_jacobian. The call is qualified:
     /// inside the class the bare name finds this member.
-    static Eigen::Matrix2d in_plane_jacobian(
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::Matrix3d& R,
-        double xi, double eta)
+    static Eigen::Matrix2d in_plane_jacobian(fall_n::mesh::Cell<3>* geometry,
+                                             const Eigen::Matrix3d& R,
+                                             double xi,
+                                             double eta)
     {
         return shell::in_plane_jacobian(geometry, R, xi, eta);
     }
@@ -345,4 +346,4 @@ struct Corotational : detail::Corotational {};
 static_assert(Formulation<detail::Corotational>);
 static_assert(Formulation<Corotational>);
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

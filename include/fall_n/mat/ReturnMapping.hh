@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -29,14 +32,13 @@ namespace fall_n::mat {
 /// \tparam Relation  relation with vector_type, state_type and response_type, such as
 ///                   mat::Plasticity
 template <typename A, typename Relation>
-concept ReturnMapping = requires(
-    const A& algorithm,
-    const Relation& relation,
-    const typename Relation::vector_type& total_strain,
-    const typename Relation::state_type& alpha)
-{
-    { algorithm.integrate(relation, total_strain, alpha) }
-        -> std::same_as<typename Relation::response_type>;
+concept ReturnMapping = requires(const A& algorithm,
+                                 const Relation& relation,
+                                 const typename Relation::vector_type& total_strain,
+                                 const typename Relation::state_type& alpha) {
+    {
+        algorithm.integrate(relation, total_strain, alpha)
+    } -> std::same_as<typename Relation::response_type>;
 };
 
 /// An algorithm that also offers integrate_committed(relation, ε, α), on a const algorithm,
@@ -49,15 +51,12 @@ concept ReturnMapping = requires(
 /// \tparam A         the algorithm
 /// \tparam Relation  relation with vector_type and state_type, such as mat::Plasticity
 template <typename A, typename Relation>
-concept TolerantReturn = requires(
-    const A& algorithm,
-    const Relation& relation,
-    const typename Relation::vector_type& total_strain,
-    const typename Relation::state_type& alpha)
-{
+concept TolerantReturn = requires(const A& algorithm,
+                                  const Relation& relation,
+                                  const typename Relation::vector_type& total_strain,
+                                  const typename Relation::state_type& alpha) {
     algorithm.integrate_committed(relation, total_strain, alpha);
 };
-
 
 /// Backward-Euler radial return with the closed-form multiplier, the default of mat::Plasticity.
 ///
@@ -77,11 +76,10 @@ struct RadialReturn {
     /// \return stress, tangent, updated state and plastic flag
     template <typename Relation>
         requires LinearHardening<typename Relation::hardening_type>
-    [[nodiscard]] auto integrate(
-        const Relation& relation,
-        const typename Relation::vector_type& total_strain,
-        const typename Relation::state_type& alpha) const
-        -> typename Relation::response_type
+    [[nodiscard]] auto integrate(const Relation& relation,
+                                 const typename Relation::vector_type& total_strain,
+                                 const typename Relation::state_type& alpha) const ->
+        typename Relation::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
@@ -104,7 +102,6 @@ struct RadialReturn {
     }
 };
 
-
 /// Return map whose plastic correction solves a local problem with an injected solver.
 ///
 /// After the elastic predictor and the trial check, it builds the problem's context from
@@ -116,10 +113,7 @@ struct RadialReturn {
 ///                        context must be aggregate-initializable from the five values above.
 ///                        ConsistencyProblem<> by default
 /// \tparam SolverPolicy   models ProblemSolver for ProblemPolicy; Newton<> by default
-template <
-    typename ProblemPolicy = ConsistencyProblem<>,
-    typename SolverPolicy = Newton<>
->
+template <typename ProblemPolicy = ConsistencyProblem<>, typename SolverPolicy = Newton<>>
 struct ProblemReturn {
     /// Local problem, the consistency equation and its policies.
     [[no_unique_address]] ProblemPolicy problem{};
@@ -135,20 +129,17 @@ struct ProblemReturn {
     ///         solution (see local_solve_acceptable), so the global solver shortens the step
     ///         instead of using the iterate
     template <typename Relation>
-        requires PointProblem<
-                     ProblemPolicy,
-                     Relation,
-                     typename ProblemPolicy::template context_type<Relation>> &&
-                 ProblemSolver<
-                     SolverPolicy,
-                     ProblemPolicy,
-                     Relation,
-                     typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate(
-        const Relation& relation,
-        const typename Relation::vector_type& total_strain,
-        const typename Relation::state_type& alpha) const
-        -> typename Relation::response_type
+        requires PointProblem<ProblemPolicy,
+                              Relation,
+                              typename ProblemPolicy::template context_type<Relation>> &&
+                 ProblemSolver<SolverPolicy,
+                               ProblemPolicy,
+                               Relation,
+                               typename ProblemPolicy::template context_type<Relation>>
+    [[nodiscard]] auto integrate(const Relation& relation,
+                                 const typename Relation::vector_type& total_strain,
+                                 const typename Relation::state_type& alpha) const ->
+        typename Relation::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
     }
@@ -162,20 +153,17 @@ struct ProblemReturn {
     /// \param total_strain  converged total strain ε, engineering Voigt [-]
     /// \param alpha         committed state α (not modified)
     template <typename Relation>
-        requires PointProblem<
-                     ProblemPolicy,
-                     Relation,
-                     typename ProblemPolicy::template context_type<Relation>> &&
-                 ProblemSolver<
-                     SolverPolicy,
-                     ProblemPolicy,
-                     Relation,
-                     typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate_committed(
-        const Relation& relation,
-        const typename Relation::vector_type& total_strain,
-        const typename Relation::state_type& alpha) const
-        -> typename Relation::response_type
+        requires PointProblem<ProblemPolicy,
+                              Relation,
+                              typename ProblemPolicy::template context_type<Relation>> &&
+                 ProblemSolver<SolverPolicy,
+                               ProblemPolicy,
+                               Relation,
+                               typename ProblemPolicy::template context_type<Relation>>
+    [[nodiscard]] auto integrate_committed(const Relation& relation,
+                                           const typename Relation::vector_type& total_strain,
+                                           const typename Relation::state_type& alpha) const ->
+        typename Relation::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/false);
     }
@@ -184,12 +172,10 @@ private:
     /// Body of integrate and integrate_committed; report_failure selects whether an
     /// unacceptable local solve throws fall_n::DomainError.
     template <typename Relation>
-    [[nodiscard]] auto integrate_(
-        const Relation& relation,
-        const typename Relation::vector_type& total_strain,
-        const typename Relation::state_type& alpha,
-        bool report_failure) const
-        -> typename Relation::response_type
+    [[nodiscard]] auto integrate_(const Relation& relation,
+                                  const typename Relation::vector_type& total_strain,
+                                  const typename Relation::state_type& alpha,
+                                  bool report_failure) const -> typename Relation::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
@@ -200,18 +186,15 @@ private:
         }
 
         const auto n_hat = relation.flow_direction(eff);
-        typename ProblemPolicy::template context_type<Relation> context{
-            trial, eff, alpha, n_hat, f_trial
-        };
+        typename ProblemPolicy::template context_type<Relation> context{trial, eff, alpha, n_hat,
+                                                                        f_trial};
 
-        const auto solve_result =
-            solver.solve(problem, relation, context);
+        const auto solve_result = solver.solve(problem, relation, context);
         if (report_failure && !local_solve_acceptable(solve_result)) {
             throw_failure("plastic consistency return", solve_result);
         }
         const double delta_gamma = solve_result.solution;
-        const auto alpha_next =
-            relation.evolve_state(alpha, delta_gamma, n_hat);
+        const auto alpha_next = relation.evolve_state(alpha, delta_gamma, n_hat);
         const double H_mod = relation.hardening_modulus(alpha_next);
 
         typename Relation::response_type out{};
@@ -223,7 +206,6 @@ private:
     }
 };
 
-
 /// Return map that solves the scalar consistency equation r(Δγ) = 0 by Newton.
 ///
 /// It is ProblemReturn over ConsistencyProblem<ResidualPolicy, JacobianPolicy> with
@@ -233,15 +215,12 @@ private:
 /// \tparam ResidualPolicy  models ConsistencyResidual; YieldResidual by default
 /// \tparam JacobianPolicy  models ConsistencyJacobian; AnalyticJacobian by default
 /// \tparam MaxIterations    Newton iteration cap, > 0 (checked at compile time by Newton)
-template <
-    typename ResidualPolicy = YieldResidual,
-    typename JacobianPolicy = AnalyticJacobian,
-    int MaxIterations = 20
->
+template <typename ResidualPolicy = YieldResidual,
+          typename JacobianPolicy = AnalyticJacobian,
+          int MaxIterations = 20>
 struct NewtonReturn {
     /// Local problem, ConsistencyProblem<ResidualPolicy, JacobianPolicy>.
-    using problem_type =
-        ConsistencyProblem<ResidualPolicy, JacobianPolicy>;
+    using problem_type = ConsistencyProblem<ResidualPolicy, JacobianPolicy>;
     /// Local solver, Newton<MaxIterations> with direct solve and full step.
     using solver_type = Newton<MaxIterations>;
 
@@ -255,30 +234,26 @@ struct NewtonReturn {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution
     template <typename Relation>
-    [[nodiscard]] auto integrate(
-        const Relation& relation,
-        const typename Relation::vector_type& total_strain,
-        const typename Relation::state_type& alpha) const
-        -> typename Relation::response_type
+    [[nodiscard]] auto integrate(const Relation& relation,
+                                 const typename Relation::vector_type& total_strain,
+                                 const typename Relation::state_type& alpha) const ->
+        typename Relation::response_type
     {
-        return ProblemReturn<problem_type, solver_type>{
-            problem, solver
-        }.integrate(relation, total_strain, alpha);
+        return ProblemReturn<problem_type, solver_type>{problem, solver}.integrate(
+            relation, total_strain, alpha);
     }
 
     /// Return map of an accepted state; see ProblemReturn::integrate_committed. Never throws
     /// for a local solve that stops early.
     template <typename Relation>
-    [[nodiscard]] auto integrate_committed(
-        const Relation& relation,
-        const typename Relation::vector_type& total_strain,
-        const typename Relation::state_type& alpha) const
-        -> typename Relation::response_type
+    [[nodiscard]] auto integrate_committed(const Relation& relation,
+                                           const typename Relation::vector_type& total_strain,
+                                           const typename Relation::state_type& alpha) const ->
+        typename Relation::response_type
     {
-        return ProblemReturn<problem_type, solver_type>{
-            problem, solver
-        }.integrate_committed(relation, total_strain, alpha);
+        return ProblemReturn<problem_type, solver_type>{problem, solver}.integrate_committed(
+            relation, total_strain, alpha);
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

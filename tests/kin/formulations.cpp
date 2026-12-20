@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the kinematic policies (SmallStrain, TotalLagrangian, Corotational) through their
 // gradient-based (_from_gradients) API, which depends only on Eigen, plus their compile-time
 // traits and the concepts that admit a formulation in an element.
@@ -27,23 +30,27 @@ using namespace fall_n::mat;
 
 namespace {
 
-constexpr bool approx(double a, double b, double tol = 1e-10) {
+constexpr bool approx(double a, double b, double tol = 1e-10)
+{
     return std::abs(a - b) <= tol;
 }
 
 // Random number generator for manufactured tests
 std::mt19937 rng{42};
-std::uniform_real_distribution<double> dist{-0.05, 0.05};  // small displacements
-double rand_small() { return dist(rng); }
+std::uniform_real_distribution<double> dist{-0.05, 0.05}; // small displacements
+double rand_small()
+{
+    return dist(rng);
+}
 
 } // anonymous namespace
-
 
 // =============================================================================
 //  Compile-time trait verification
 // =============================================================================
 
-TEST_CASE("policy traits") {
+TEST_CASE("policy traits")
+{
     // SmallStrain
     static_assert(fall_n::kin::SmallStrain::is_linear);
     static_assert(!fall_n::kin::SmallStrain::has_geometric_stiffness);
@@ -63,46 +70,54 @@ TEST_CASE("policy traits") {
                   fall_n::kin::CompatibilityKind::exact);
     static_assert(fall_n::kin::FormulationTraits<fall_n::kin::UpdatedLagrangian>::compatibility ==
                   fall_n::kin::CompatibilityKind::exact);
-    static_assert(fall_n::kin::FormulationTraits<fall_n::kin::detail::Corotational>::compatibility ==
-                  fall_n::kin::CompatibilityKind::unverified);
-    static_assert(fall_n::kin::ReferencePlacement<3>::from_configuration == fall_n::kin::ConfigurationKind::material_body);
-    static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::reference);
-    static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::current);
-    static_assert(fall_n::kin::CorotatedPlacement<3>::to_configuration == fall_n::kin::ConfigurationKind::corotated);
+    static_assert(
+        fall_n::kin::FormulationTraits<fall_n::kin::detail::Corotational>::compatibility ==
+        fall_n::kin::CompatibilityKind::unverified);
+    static_assert(fall_n::kin::ReferencePlacement<3>::from_configuration ==
+                  fall_n::kin::ConfigurationKind::material_body);
+    static_assert(fall_n::kin::ReferencePlacement<3>::to_configuration ==
+                  fall_n::kin::ConfigurationKind::reference);
+    static_assert(fall_n::kin::CurrentPlacement<3>::to_configuration ==
+                  fall_n::kin::ConfigurationKind::current);
+    static_assert(fall_n::kin::CorotatedPlacement<3>::to_configuration ==
+                  fall_n::kin::ConfigurationKind::corotated);
     // One runtime marker per group of static_asserts above.
-    CHECK(true);  // SmallStrain
-    CHECK(true);  // TotalLagrangian
-    CHECK(true);  // traits and placements
+    CHECK(true); // SmallStrain
+    CHECK(true); // TotalLagrangian
+    CHECK(true); // traits and placements
 }
-
 
 // =============================================================================
 //  SmallStrain B matrix structure
 // =============================================================================
 
-TEST_CASE("SmallStrain B matrix in 1D") {
+TEST_CASE("SmallStrain B matrix in 1D")
+{
     // 2-node bar element:  N₁ = (1-ξ)/2,  N₂ = (1+ξ)/2
     // For a unit bar: dN₁/dx = -1/L,  dN₂/dx = 1/L,  L=2
     Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
-    grad(0, 0) = -0.5;  // dN₁/dx
-    grad(1, 0) =  0.5;  // dN₂/dx
+    grad(0, 0) = -0.5; // dN₁/dx
+    grad(1, 0) = 0.5;  // dN₂/dx
 
     auto B = fall_n::kin::SmallStrain::b_matrix<1>(grad, 1);
 
     REQUIRE((B.rows() == 1 && B.cols() == 2));
-    CHECK((approx(B(0,0), -0.5) && approx(B(0,1), 0.5)));
+    CHECK((approx(B(0, 0), -0.5) && approx(B(0, 1), 0.5)));
 }
 
-TEST_CASE("SmallStrain B matrix in 2D") {
+TEST_CASE("SmallStrain B matrix in 2D")
+{
     // 3-node triangular element (constant strain triangle)
     // Gradients in a unit right triangle:
     //  dN₁/dx₁ = -1,  dN₁/dx₂ = -1
     //  dN₂/dx₁ =  1,  dN₂/dx₂ =  0
     //  dN₃/dx₁ =  0,  dN₃/dx₂ =  1
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     auto B = fall_n::kin::SmallStrain::b_matrix<2>(grad, 2);
 
@@ -110,26 +125,26 @@ TEST_CASE("SmallStrain B matrix in 2D") {
     REQUIRE((B.rows() == 3 && B.cols() == 6));
 
     // Row 0 (ε₁₁): B(0, 2I) = dN_I/dx₁
-    CHECK((approx(B(0,0), -1.0) && approx(B(0,2), 1.0)
-        && approx(B(0,4),  0.0)));
+    CHECK((approx(B(0, 0), -1.0) && approx(B(0, 2), 1.0) && approx(B(0, 4), 0.0)));
 
     // Row 1 (ε₂₂): B(1, 2I+1) = dN_I/dx₂
-    CHECK((approx(B(1,1), -1.0) && approx(B(1,3), 0.0)
-        && approx(B(1,5),  1.0)));
+    CHECK((approx(B(1, 1), -1.0) && approx(B(1, 3), 0.0) && approx(B(1, 5), 1.0)));
 
     // Row 2 (γ₁₂): B(2, 2I) = dN_I/dx₂,  B(2, 2I+1) = dN_I/dx₁
-    CHECK((approx(B(2,0), -1.0) && approx(B(2,1), -1.0)
-        && approx(B(2,2),  0.0) && approx(B(2,3),  1.0)
-        && approx(B(2,4),  1.0) && approx(B(2,5),  0.0)));
+    CHECK((approx(B(2, 0), -1.0) && approx(B(2, 1), -1.0) && approx(B(2, 2), 0.0) &&
+           approx(B(2, 3), 1.0) && approx(B(2, 4), 1.0) && approx(B(2, 5), 0.0)));
 }
 
-TEST_CASE("SmallStrain B matrix in 3D") {
+TEST_CASE("SmallStrain B matrix in 3D")
+{
     // 4-node tetrahedral element
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,   // Node 1
              1.0,  0.0,  0.0,   // Node 2
              0.0,  1.0,  0.0,   // Node 3
              0.0,  0.0,  1.0;   // Node 4
+    // clang-format on
 
     auto B = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
 
@@ -143,24 +158,26 @@ TEST_CASE("SmallStrain B matrix in 3D") {
     CHECK((approx(B(5, 3), 0.0) && approx(B(5, 4), 1.0)));
 }
 
-
 // =============================================================================
 //  SmallStrain evaluate consistency
 // =============================================================================
 
-TEST_CASE("SmallStrain evaluate in 2D") {
+TEST_CASE("SmallStrain evaluate in 2D")
+{
     // Triangular element with uniform strain ε₁₁ = 0.01
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     // Displacement: u = 0.01 · x₁  →  u_x increases linearly
     //  Node 1 at (0,0): u₁ = (0, 0)
     //  Node 2 at (1,0): u₂ = (0.01, 0)
     //  Node 3 at (0,1): u₃ = (0, 0)
     Eigen::VectorXd u_e(6);
-    u_e << 0.0, 0.0,  0.01, 0.0,  0.0, 0.0;
+    u_e << 0.0, 0.0, 0.01, 0.0, 0.0, 0.0;
 
     auto gp = fall_n::kin::SmallStrain::evaluate<2>(grad, 2, u_e);
 
@@ -175,24 +192,26 @@ TEST_CASE("SmallStrain evaluate in 2D") {
     CHECK(approx(gp.detF, 1.0, 1e-15));
 }
 
-
 // =============================================================================
 //  TotalLagrangian deformation gradient
 // =============================================================================
 
-TEST_CASE("TotalLagrangian deformation gradient in 2D") {
+TEST_CASE("TotalLagrangian deformation gradient in 2D")
+{
     // Right triangle, gradients as above
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     // Simple shear: u_x = γ · x₂ with γ = 0.1
     //  Node 1 at (0,0): u₁ = (0, 0)
     //  Node 2 at (1,0): u₂ = (0, 0)
     //  Node 3 at (0,1): u₃ = (0.1, 0)
     Eigen::VectorXd u_e(6);
-    u_e << 0.0, 0.0,  0.0, 0.0,  0.1, 0.0;
+    u_e << 0.0, 0.0, 0.0, 0.0, 0.1, 0.0;
 
     auto F = fall_n::kin::TotalLagrangian::deformation_gradient<2>(grad, u_e);
 
@@ -201,20 +220,23 @@ TEST_CASE("TotalLagrangian deformation gradient in 2D") {
     //   F₁₂ = ∂u_x/∂X₂ = γ = 0.1
     //   F₂₁ = ∂u_y/∂X₁ = 0
     //   F₂₂ = 1 + ∂u_y/∂X₂ = 1
-    CHECK(approx(F(0,0), 1.0, 1e-12));
-    CHECK(approx(F(0,1), 0.1, 1e-12));
-    CHECK(approx(F(1,0), 0.0, 1e-12));
-    CHECK(approx(F(1,1), 1.0, 1e-12));
+    CHECK(approx(F(0, 0), 1.0, 1e-12));
+    CHECK(approx(F(0, 1), 0.1, 1e-12));
+    CHECK(approx(F(1, 0), 0.0, 1e-12));
+    CHECK(approx(F(1, 1), 1.0, 1e-12));
     CHECK(approx(F.determinant(), 1.0, 1e-12));
 }
 
-TEST_CASE("TotalLagrangian deformation gradient in 3D") {
+TEST_CASE("TotalLagrangian deformation gradient in 3D")
+{
     // Tet gradients
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
     // Uniaxial extension: u_x = λ·X₁,  λ = 0.05
     //  Node 1 at (0,0,0): u = (0, 0, 0)
@@ -222,68 +244,71 @@ TEST_CASE("TotalLagrangian deformation gradient in 3D") {
     //  Node 3 at (0,1,0): u = (0, 0, 0)
     //  Node 4 at (0,0,1): u = (0, 0, 0)
     Eigen::VectorXd u_e(12);
-    u_e << 0.0, 0.0, 0.0,   0.05, 0.0, 0.0,   0.0, 0.0, 0.0,   0.0, 0.0, 0.0;
+    u_e << 0.0, 0.0, 0.0, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0;
 
     auto F = fall_n::kin::TotalLagrangian::deformation_gradient<3>(grad, u_e);
 
     // F = diag(1.05, 1, 1)
-    CHECK(approx(F(0,0), 1.05, 1e-12));
-    CHECK(approx(F(1,1), 1.0, 1e-12));
-    CHECK(approx(F(2,2), 1.0, 1e-12));
-    CHECK((approx(F(0,1), 0.0, 1e-12)
-        && approx(F(0,2), 0.0, 1e-12)
-        && approx(F(1,0), 0.0, 1e-12)
-        && approx(F(2,0), 0.0, 1e-12)));
+    CHECK(approx(F(0, 0), 1.05, 1e-12));
+    CHECK(approx(F(1, 1), 1.0, 1e-12));
+    CHECK(approx(F(2, 2), 1.0, 1e-12));
+    CHECK((approx(F(0, 1), 0.0, 1e-12) && approx(F(0, 2), 0.0, 1e-12) &&
+           approx(F(1, 0), 0.0, 1e-12) && approx(F(2, 0), 0.0, 1e-12)));
     CHECK(approx(F.determinant(), 1.05, 1e-12));
 }
-
 
 // =============================================================================
 //  B_NL(F=I) == SmallStrain B
 // =============================================================================
 
-TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 1D") {
+TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 1D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
     grad(0, 0) = -0.5;
-    grad(1, 0) =  0.5;
+    grad(1, 0) = 0.5;
 
-    auto B_ss  = fall_n::kin::SmallStrain::b_matrix<1>(grad, 1);
-    auto B_nl  = fall_n::kin::TotalLagrangian::b_nl_matrix<1>(
-                     grad, 1, fall_n::math::Tensor2<1>::identity());
+    auto B_ss = fall_n::kin::SmallStrain::b_matrix<1>(grad, 1);
+    auto B_nl =
+        fall_n::kin::TotalLagrangian::b_nl_matrix<1>(grad, 1, fall_n::math::Tensor2<1>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-15);
 }
 
-TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 2D") {
+TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 2D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
-    auto B_ss  = fall_n::kin::SmallStrain::b_matrix<2>(grad, 2);
-    auto B_nl  = fall_n::kin::TotalLagrangian::b_nl_matrix<2>(
-                     grad, 2, fall_n::math::Tensor2<2>::identity());
+    auto B_ss = fall_n::kin::SmallStrain::b_matrix<2>(grad, 2);
+    auto B_nl =
+        fall_n::kin::TotalLagrangian::b_nl_matrix<2>(grad, 2, fall_n::math::Tensor2<2>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-15);
 }
 
-TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 3D") {
+TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
-    auto B_ss  = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
-    auto B_nl  = fall_n::kin::TotalLagrangian::b_nl_matrix<3>(
-                     grad, 3, fall_n::math::Tensor2<3>::identity());
+    auto B_ss = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
+    auto B_nl =
+        fall_n::kin::TotalLagrangian::b_nl_matrix<3>(grad, 3, fall_n::math::Tensor2<3>::identity());
 
     double max_diff = (B_ss - B_nl).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-15);
 }
-
 
 // =============================================================================
 //  B_NL numerical derivative verification
@@ -292,13 +317,14 @@ TEST_CASE("TotalLagrangian B_NL at F = I reduces to the linear B in 3D") {
 //  Verify B_NL = ∂(E_eng_voigt)/∂u using finite differences.
 //
 
-TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
+TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 1> grad(2, 1);
     grad(0, 0) = -0.5;
-    grad(1, 0) =  0.5;
+    grad(1, 0) = 0.5;
 
     Eigen::VectorXd u_e(2);
-    u_e << 0.02, 0.05;  // Specific values for 1D
+    u_e << 0.02, 0.05; // Specific values for 1D
 
     auto F = fall_n::kin::TotalLagrangian::deformation_gradient<1>(grad, u_e);
     auto B_NL = fall_n::kin::TotalLagrangian::b_nl_matrix<1>(grad, 1, F);
@@ -312,9 +338,11 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
         u_m(dof) -= h;
 
         auto E_p = fall_n::math::green_lagrange(
-            fall_n::kin::TotalLagrangian::deformation_gradient<1>(grad, u_p)).voigt_engineering();
+                       fall_n::kin::TotalLagrangian::deformation_gradient<1>(grad, u_p))
+                       .voigt_engineering();
         auto E_m = fall_n::math::green_lagrange(
-            fall_n::kin::TotalLagrangian::deformation_gradient<1>(grad, u_m)).voigt_engineering();
+                       fall_n::kin::TotalLagrangian::deformation_gradient<1>(grad, u_m))
+                       .voigt_engineering();
 
         Eigen::Vector<double, 1> dE_num = (E_p - E_m) / (2.0 * h);
 
@@ -324,15 +352,19 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 1D") {
     CHECK(max_err < 1e-6);
 }
 
-TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D") {
+TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     // Random displacement
     Eigen::VectorXd u_e(6);
-    for (int i = 0; i < 6; ++i) u_e(i) = rand_small();
+    for (int i = 0; i < 6; ++i)
+        u_e(i) = rand_small();
 
     auto F = fall_n::kin::TotalLagrangian::deformation_gradient<2>(grad, u_e);
     auto B_NL = fall_n::kin::TotalLagrangian::b_nl_matrix<2>(grad, 2, F);
@@ -362,15 +394,19 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 2D") {
     CHECK(max_err < 1e-6);
 }
 
-TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
+TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
     Eigen::VectorXd u_e(12);
-    for (int i = 0; i < 12; ++i) u_e(i) = rand_small();
+    for (int i = 0; i < 12; ++i)
+        u_e(i) = rand_small();
 
     auto F = fall_n::kin::TotalLagrangian::deformation_gradient<3>(grad, u_e);
     auto B_NL = fall_n::kin::TotalLagrangian::b_nl_matrix<3>(grad, 3, F);
@@ -384,9 +420,11 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
         u_m(dof) -= h;
 
         auto E_p = fall_n::math::green_lagrange(
-            fall_n::kin::TotalLagrangian::deformation_gradient<3>(grad, u_p)).voigt_engineering();
+                       fall_n::kin::TotalLagrangian::deformation_gradient<3>(grad, u_p))
+                       .voigt_engineering();
         auto E_m = fall_n::math::green_lagrange(
-            fall_n::kin::TotalLagrangian::deformation_gradient<3>(grad, u_m)).voigt_engineering();
+                       fall_n::kin::TotalLagrangian::deformation_gradient<3>(grad, u_m))
+                       .voigt_engineering();
 
         Eigen::Vector<double, 6> dE_num = (E_p - E_m) / (2.0 * h);
 
@@ -398,19 +436,22 @@ TEST_CASE("TotalLagrangian B_NL matches a finite difference in 3D") {
     CHECK(max_err < 1e-6);
 }
 
-
 // =============================================================================
 //  TotalLagrangian evaluate consistency
 // =============================================================================
 
-TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D") {
+TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     Eigen::VectorXd u_e(6);
-    for (int i = 0; i < 6; ++i) u_e(i) = rand_small();
+    for (int i = 0; i < 6; ++i)
+        u_e(i) = rand_small();
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u_e);
 
@@ -430,15 +471,19 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 2D") {
     CHECK(approx(gp.detF, gp.F.determinant(), 1e-14));
 }
 
-TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D") {
+TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
     Eigen::VectorXd u_e(12);
-    for (int i = 0; i < 12; ++i) u_e(i) = rand_small();
+    for (int i = 0; i < 12; ++i)
+        u_e(i) = rand_small();
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u_e);
 
@@ -448,24 +493,27 @@ TEST_CASE("TotalLagrangian evaluate uses the Green-Lagrange strain in 3D") {
     CHECK(approx(gp.detF, gp.F.determinant(), 1e-14));
 }
 
-
 // =============================================================================
 //  Geometric stiffness tests
 // =============================================================================
 
-TEST_CASE("geometric stiffness is symmetric in 2D") {
+TEST_CASE("geometric stiffness is symmetric in 2D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     // Random symmetric stress
     Eigen::Matrix2d S;
+    // clang-format off: one matrix row per line
     S << 100.0, 30.0,
           30.0, 50.0;
+    // clang-format on
 
-    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(
-        grad, 2, S);
+    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(grad, 2, S);
 
     // K_σ must be symmetric
     double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
@@ -475,8 +523,10 @@ TEST_CASE("geometric stiffness is symmetric in 2D") {
     CHECK((K_sigma.rows() == 6 && K_sigma.cols() == 6));
 }
 
-TEST_CASE("geometric stiffness is symmetric in 3D") {
+TEST_CASE("geometric stiffness is symmetric in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
@@ -486,19 +536,21 @@ TEST_CASE("geometric stiffness is symmetric in 3D") {
     S << 200.0,  30.0, -10.0,
           30.0, 100.0,  20.0,
          -10.0,  20.0, 150.0;
+    // clang-format on
 
-    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<3>(
-        grad, 3, S);
+    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<3>(grad, 3, S);
 
     double asym = (K_sigma - K_sigma.transpose()).cwiseAbs().maxCoeff();
     CHECK(asym < 1e-12);
     CHECK((K_sigma.rows() == 12 && K_sigma.cols() == 12));
 }
 
-TEST_CASE("geometric stiffness has scalar-identity node blocks in 2D") {
+TEST_CASE("geometric stiffness has scalar-identity node blocks in 2D")
+{
     // K_σ[I·d + a, J·d + b] = δ_{ab} · (g_Iᵀ · S · g_J)
     // So the (I,J) block is a scalar times the identity
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
@@ -506,56 +558,63 @@ TEST_CASE("geometric stiffness has scalar-identity node blocks in 2D") {
     Eigen::Matrix2d S;
     S << 100.0, 30.0,
           30.0, 50.0;
+    // clang-format on
 
-    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(
-        grad, 2, S);
+    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(grad, 2, S);
 
     // For nodes I=0, J=1: block is K_sigma(0:2, 2:4)
     // Should be scalar * I₂
-    double s01 = K_sigma(0, 2);  // g_0ᵀ·S·g_1
-    CHECK((approx(K_sigma(0, 2), s01) && approx(K_sigma(1, 3), s01)
-        && approx(K_sigma(0, 3), 0.0, 1e-12) && approx(K_sigma(1, 2), 0.0, 1e-12)));
+    double s01 = K_sigma(0, 2); // g_0ᵀ·S·g_1
+    CHECK((approx(K_sigma(0, 2), s01) && approx(K_sigma(1, 3), s01) &&
+           approx(K_sigma(0, 3), 0.0, 1e-12) && approx(K_sigma(1, 2), 0.0, 1e-12)));
 }
 
-TEST_CASE("geometric stiffness vanishes for zero stress") {
+TEST_CASE("geometric stiffness vanishes for zero stress")
+{
     // Zero stress → zero K_σ
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     Eigen::Matrix2d S = Eigen::Matrix2d::Zero();
 
-    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(
-        grad, 2, S);
+    auto K_sigma = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(grad, 2, S);
 
     CHECK(K_sigma.cwiseAbs().maxCoeff() < 1e-15);
 }
 
-TEST_CASE("geometric stiffness matches a finite difference in 2D") {
+TEST_CASE("geometric stiffness matches a finite difference in 2D")
+{
     // Verify K_σ numerically: K_σ = d/du [ B_NL(F(u))ᵀ · S_voigt ]
     // where S_voigt is held constant (initial stress stiffness).
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     Eigen::VectorXd u_e(6);
-    for (int i = 0; i < 6; ++i) u_e(i) = rand_small();
+    for (int i = 0; i < 6; ++i)
+        u_e(i) = rand_small();
 
     // Compute stress at current state (F used implicitly by B_NL below)
     [[maybe_unused]] auto F = fall_n::kin::TotalLagrangian::deformation_gradient<2>(grad, u_e);
     Eigen::Matrix2d S;
+    // clang-format off: one matrix row per line
     S << 100.0, 25.0,
           25.0, 80.0;
+    // clang-format on
 
     // Voigt stress (tensor notation, no factor 2)
     Eigen::Vector3d S_voigt;
-    S_voigt << S(0,0), S(1,1), S(0,1);
+    S_voigt << S(0, 0), S(1, 1), S(0, 1);
 
     // Analytical K_σ
-    auto K_sigma_a = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(
-        grad, 2, S);
+    auto K_sigma_a = fall_n::kin::TotalLagrangian::geometric_stiffness<2>(grad, 2, S);
 
     // Numerical K_σ via finite differences on B_NLᵀ·S
     const double h = 1e-7;
@@ -582,44 +641,45 @@ TEST_CASE("geometric stiffness matches a finite difference in 2D") {
     CHECK(max_err < 1e-5);
 }
 
-
 // =============================================================================
 //  stress_voigt_to_matrix round-trip
 // =============================================================================
 
-TEST_CASE("stress_voigt_to_matrix in 1D") {
+TEST_CASE("stress_voigt_to_matrix in 1D")
+{
     Eigen::Vector<double, 1> S_v;
     S_v << 42.0;
     auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<1>(S_v);
-    CHECK(approx(S(0,0), 42.0));
+    CHECK(approx(S(0, 0), 42.0));
 }
 
-TEST_CASE("stress_voigt_to_matrix in 2D") {
+TEST_CASE("stress_voigt_to_matrix in 2D")
+{
     Eigen::Vector3d S_v;
-    S_v << 100.0, 50.0, 25.0;  // {S₁₁, S₂₂, S₁₂}
+    S_v << 100.0, 50.0, 25.0; // {S₁₁, S₂₂, S₁₂}
     auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<2>(S_v);
 
-    CHECK((approx(S(0,0), 100.0) && approx(S(1,1), 50.0)
-        && approx(S(0,1), 25.0)  && approx(S(1,0), 25.0)));
+    CHECK((approx(S(0, 0), 100.0) && approx(S(1, 1), 50.0) && approx(S(0, 1), 25.0) &&
+           approx(S(1, 0), 25.0)));
 }
 
-TEST_CASE("stress_voigt_to_matrix in 3D") {
+TEST_CASE("stress_voigt_to_matrix in 3D")
+{
     Eigen::Vector<double, 6> S_v;
     S_v << 100.0, 200.0, 300.0, 23.0, 13.0, 12.0;
     auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<3>(S_v);
 
-    CHECK((approx(S(0,0), 100.0) && approx(S(1,1), 200.0) && approx(S(2,2), 300.0)));
-    CHECK((approx(S(1,2), 23.0) && approx(S(2,1), 23.0)
-        && approx(S(0,2), 13.0) && approx(S(2,0), 13.0)
-        && approx(S(0,1), 12.0) && approx(S(1,0), 12.0)));
+    CHECK((approx(S(0, 0), 100.0) && approx(S(1, 1), 200.0) && approx(S(2, 2), 300.0)));
+    CHECK((approx(S(1, 2), 23.0) && approx(S(2, 1), 23.0) && approx(S(0, 2), 13.0) &&
+           approx(S(2, 0), 13.0) && approx(S(0, 1), 12.0) && approx(S(1, 0), 12.0)));
 }
-
 
 // =============================================================================
 //  GPKinematics struct integrity
 // =============================================================================
 
-TEST_CASE("GPKinematics sizes and determinant") {
+TEST_CASE("GPKinematics sizes and determinant")
+{
     fall_n::kin::Evaluation<2> gp2;
     gp2.F = fall_n::math::Tensor2<2>::identity();
     gp2.detF = 1.0;
@@ -629,12 +689,12 @@ TEST_CASE("GPKinematics sizes and determinant") {
     CHECK(approx(gp2.detF, 1.0));
 }
 
-
 // =============================================================================
 //  Formulation concepts
 // =============================================================================
 
-TEST_CASE("formulation concepts check the members each element calls") {
+TEST_CASE("formulation concepts check the members each element calls")
+{
     // Continuum: the four formulations in three dimensions and in fewer; the corotational one
     // is experimental and accepted. Beam and shell formulations lack the continuum members.
     static_assert(fall_n::kin::Formulation<fall_n::kin::SmallStrain>);
@@ -661,7 +721,6 @@ TEST_CASE("formulation concepts check the members each element calls") {
     CHECK(true);
 }
 
-
 // =============================================================================
 //  Manufactured-solution patch test (uniform Green-Lagrange)
 // =============================================================================
@@ -671,77 +730,86 @@ TEST_CASE("formulation concepts check the members each element calls") {
 //  approximate E to first order.
 //
 
-TEST_CASE("TotalLagrangian uniform extension in 3D") {
+TEST_CASE("TotalLagrangian uniform extension in 3D")
+{
     // Single tet under uniform uniaxial extension: λ = 1.1 (10% stretch)
     // u_x = (λ - 1) · X₁ = 0.1·X₁
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
     // Nodes at (0,0,0), (1,0,0), (0,1,0), (0,0,1)
     // u = 0.1·X₁ in x-direction only
     Eigen::VectorXd u_e(12);
+    // clang-format off: one matrix row per line
     u_e << 0.0, 0.0, 0.0,   // Node 1: X=(0,0,0)
            0.1, 0.0, 0.0,   // Node 2: X=(1,0,0)
            0.0, 0.0, 0.0,   // Node 3: X=(0,1,0)
            0.0, 0.0, 0.0;   // Node 4: X=(0,0,1)
+    // clang-format on
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u_e);
 
     // F = diag(1.1, 1, 1)
-    CHECK(approx(gp.F(0,0), 1.1, 1e-12));
+    CHECK(approx(gp.F(0, 0), 1.1, 1e-12));
 
     // E₁₁ = ½(F₁₁² - 1) = ½(1.21 - 1) = 0.105
     // E₂₂ = E₃₃ = 0
     CHECK(approx(gp.strain(0), 0.105, 1e-12));
     CHECK(approx(gp.strain(1), 0.0, 1e-12));
     CHECK(approx(gp.strain(2), 0.0, 1e-12));
-    CHECK((approx(gp.strain(3), 0.0, 1e-12)
-        && approx(gp.strain(4), 0.0, 1e-12)
-        && approx(gp.strain(5), 0.0, 1e-12)));
+    CHECK((approx(gp.strain(3), 0.0, 1e-12) && approx(gp.strain(4), 0.0, 1e-12) &&
+           approx(gp.strain(5), 0.0, 1e-12)));
 
     CHECK(approx(gp.detF, 1.1, 1e-12));
 }
 
-TEST_CASE("TotalLagrangian simple shear in 2D") {
+TEST_CASE("TotalLagrangian simple shear in 2D")
+{
     // Simple shear: F = [[1, γ], [0, 1]] with γ = 0.2
     // E = ½(FᵀF - I) = ½([[1, γ], [γ, 1+γ²]] - I) = [[0, γ/2], [γ/2, γ²/2]]
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     const double gamma = 0.2;
     // u_x = γ · X₂,  u_y = 0
     // Node 1 (0,0): u=(0,0),  Node 2 (1,0): u=(0,0),  Node 3 (0,1): u=(γ,0)
     Eigen::VectorXd u_e(6);
-    u_e << 0.0, 0.0,  0.0, 0.0,  gamma, 0.0;
+    u_e << 0.0, 0.0, 0.0, 0.0, gamma, 0.0;
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u_e);
 
     // E₁₁ = 0, E₂₂ = γ²/2, 2E₁₂ = 2·γ/2 = γ
     CHECK(approx(gp.strain(0), 0.0, 1e-12));
-    CHECK(approx(gp.strain(1), gamma*gamma/2.0, 1e-12));
+    CHECK(approx(gp.strain(1), gamma * gamma / 2.0, 1e-12));
     CHECK(approx(gp.strain(2), gamma, 1e-12));
 }
-
 
 // =============================================================================
 //  SmallStrain vs TotalLagrangian in the small deformation limit
 // =============================================================================
 
-TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 2D") {
+TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 2D")
+{
     // For very small displacements, TL and SS should give the same strain
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     // Very small displacement: 1e-8 scale
     Eigen::VectorXd u_e(6);
-    u_e << 0.0, 0.0,  1e-8, 0.0,  0.0, 5e-9;
+    u_e << 0.0, 0.0, 1e-8, 0.0, 0.0, 5e-9;
 
     auto gp_ss = fall_n::kin::SmallStrain::evaluate<2>(grad, 2, u_e);
     auto gp_tl = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u_e);
@@ -751,15 +819,18 @@ TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 2D") {
     CHECK(max_diff < 1e-14);
 }
 
-TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 3D") {
+TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
     Eigen::VectorXd u_e(12);
-    u_e << 0.0, 0.0, 0.0,  1e-8, 0.0, 0.0,  0.0, 2e-9, 0.0,  0.0, 0.0, 3e-9;
+    u_e << 0.0, 0.0, 0.0, 1e-8, 0.0, 0.0, 0.0, 2e-9, 0.0, 0.0, 0.0, 3e-9;
 
     auto gp_ss = fall_n::kin::SmallStrain::evaluate<3>(grad, 3, u_e);
     auto gp_tl = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u_e);
@@ -768,20 +839,22 @@ TEST_CASE("SmallStrain and TotalLagrangian agree for small deformation in 3D") {
     CHECK(max_diff < 1e-14);
 }
 
-
 // =============================================================================
 //  Objectivity test: rigid rotation should give zero strain
 // =============================================================================
 
-TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D") {
+TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D")
+{
     // 45° rigid rotation applied to a triangle
     const double theta = M_PI / 4.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
+    // clang-format on
 
     // Nodes at (0,0), (1,0), (0,1)
     // After rotation: new_pos = R · X
@@ -789,7 +862,7 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D") {
     //   Node 2 (1,0) → (c, s), u = (c-1, s)
     //   Node 3 (0,1) → (-s, c), u = (-s, c-1)
     Eigen::VectorXd u_e(6);
-    u_e << 0.0, 0.0,  c-1.0, s,  -s, c-1.0;
+    u_e << 0.0, 0.0, c - 1.0, s, -s, c - 1.0;
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<2>(grad, 2, u_e);
 
@@ -801,24 +874,29 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 2D") {
     CHECK(max_strain < 1e-10);
 }
 
-TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D") {
+TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D")
+{
     // 30° rotation about z-axis applied to a tet
     const double theta = M_PI / 6.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
     // Nodes: (0,0,0), (1,0,0), (0,1,0), (0,0,1)
     // R_z(θ) = [[c,-s,0],[s,c,0],[0,0,1]]
     Eigen::VectorXd u_e(12);
+    // clang-format off: one matrix row per line
     u_e << 0.0, 0.0, 0.0,          // Node 1 (0,0,0) → (0,0,0)
            c-1.0, s, 0.0,          // Node 2 (1,0,0) → (c,s,0)
            -s, c-1.0, 0.0,         // Node 3 (0,1,0) → (-s,c,0)
            0.0, 0.0, 0.0;          // Node 4 (0,0,1) → (0,0,1)
+    // clang-format on
 
     auto gp = fall_n::kin::TotalLagrangian::evaluate<3>(grad, 3, u_e);
 
@@ -828,11 +906,13 @@ TEST_CASE("TotalLagrangian rigid rotation gives zero strain in 3D") {
     CHECK(max_strain < 1e-10);
 }
 
-TEST_CASE("Corotational rotation filter and assembly transforms") {
+TEST_CASE("Corotational rotation filter and assembly transforms")
+{
     const double theta = M_PI / 2.0;
     const double c = std::cos(theta), s = std::sin(theta);
 
     Eigen::Matrix<double, Eigen::Dynamic, 2> grad(3, 2);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0,
              1.0,  0.0,
              0.0,  1.0;
@@ -841,36 +921,33 @@ TEST_CASE("Corotational rotation filter and assembly transforms") {
     u_e << 0.0, 0.0,
            c - 1.0, s,
           -s, c - 1.0;
+    // clang-format on
 
     // A rigid rotation leaves no corotated strain and an orthogonal rotation.
     auto gp = fall_n::kin::detail::Corotational::evaluate<2>(grad, 2, u_e);
     CHECK(approx(gp.detF, 1.0, 1e-10));
     CHECK(gp.strain.cwiseAbs().maxCoeff() < 1e-10);
-    CHECK((gp.rotation.matrix().transpose() *
-               gp.rotation.matrix() -
-           Eigen::Matrix2d::Identity()).norm() < 1e-10);
+    CHECK((gp.rotation.matrix().transpose() * gp.rotation.matrix() - Eigen::Matrix2d::Identity())
+              .norm() < 1e-10);
 
     // A local x stress maps to a global y stress under the 90° rotation.
     Eigen::Vector3d sigma_hat = Eigen::Vector3d::Zero();
     sigma_hat(0) = 1.0;
     const auto sigma_global =
-        fall_n::kin::detail::Corotational::rotate_stress<2>(
-            sigma_hat, gp.rotation);
-    CHECK((approx(sigma_global(0), 0.0, 1e-10) &&
-           approx(sigma_global(1), 1.0, 1e-10) &&
+        fall_n::kin::detail::Corotational::rotate_stress<2>(sigma_hat, gp.rotation);
+    CHECK((approx(sigma_global(0), 0.0, 1e-10) && approx(sigma_global(1), 1.0, 1e-10) &&
            approx(sigma_global(2), 0.0, 1e-10)));
 
     // The rotated tangent stays finite and symmetric.
     auto C_hat = Eigen::Matrix3d::Identity();
-    const auto C_global =
-        fall_n::kin::detail::Corotational::rotate_tangent<2>(
-            C_hat, gp.rotation);
-    CHECK((C_global.allFinite() &&
-           (C_global - C_global.transpose()).norm() < 1e-10));
+    const auto C_global = fall_n::kin::detail::Corotational::rotate_tangent<2>(C_hat, gp.rotation);
+    CHECK((C_global.allFinite() && (C_global - C_global.transpose()).norm() < 1e-10));
 }
 
-TEST_CASE("Corotational agrees with SmallStrain for small deformation in 3D") {
+TEST_CASE("Corotational agrees with SmallStrain for small deformation in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
@@ -881,23 +958,25 @@ TEST_CASE("Corotational agrees with SmallStrain for small deformation in 3D") {
            1.0e-8, 0.0, 0.0,
            0.0, 2.0e-9, 0.0,
            0.0, 0.0, 3.0e-9;
+    // clang-format on
 
     const auto gp_ss = fall_n::kin::SmallStrain::evaluate<3>(grad, 3, u_e);
     const auto gp_cr = fall_n::kin::detail::Corotational::evaluate<3>(grad, 3, u_e);
-    const double max_diff =
-        (gp_ss.strain - gp_cr.strain).cwiseAbs().maxCoeff();
+    const double max_diff = (gp_ss.strain - gp_cr.strain).cwiseAbs().maxCoeff();
     CHECK(max_diff < 1e-14);
 }
 
-TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D") {
+TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
 
-    auto nodal_displacements_from_F = [](
-        const Eigen::Matrix3d& F) {
+    auto nodal_displacements_from_F = [](const Eigen::Matrix3d& F) {
         Eigen::VectorXd u_e(12);
         u_e.setZero();
         u_e.segment<3>(3) = F.col(0) - Eigen::Vector3d::UnitX();
@@ -906,38 +985,40 @@ TEST_CASE("Corotational strain is invariant under a superposed rotation in 3D") 
         return u_e;
     };
 
-    const Eigen::Matrix3d U =
-        (Eigen::Vector3d{1.08, 0.96, 1.03}).asDiagonal();
+    const Eigen::Matrix3d U = (Eigen::Vector3d{1.08, 0.96, 1.03}).asDiagonal();
     const double theta = 0.73;
     const double c = std::cos(theta), s = std::sin(theta);
     Eigen::Matrix3d Q = Eigen::Matrix3d::Identity();
-    Q(0, 0) = c;  Q(0, 1) = -s;
-    Q(1, 0) = s;  Q(1, 1) = c;
+    Q(0, 0) = c;
+    Q(0, 1) = -s;
+    Q(1, 0) = s;
+    Q(1, 1) = c;
 
-    const auto gp_unrotated = fall_n::kin::detail::Corotational::evaluate<3>(
-        grad, 3, nodal_displacements_from_F(U));
-    const auto gp_superposed = fall_n::kin::detail::Corotational::evaluate<3>(
-        grad, 3, nodal_displacements_from_F(Q * U));
+    const auto gp_unrotated =
+        fall_n::kin::detail::Corotational::evaluate<3>(grad, 3, nodal_displacements_from_F(U));
+    const auto gp_superposed =
+        fall_n::kin::detail::Corotational::evaluate<3>(grad, 3, nodal_displacements_from_F(Q * U));
 
     // The Biot strain of U survives the rotation, which is extracted as Q.
     const Eigen::Vector<double, 6> expected =
-        (Eigen::Vector<double, 6>() << 0.08, -0.04, 0.03, 0.0, 0.0, 0.0)
-            .finished();
+        (Eigen::Vector<double, 6>() << 0.08, -0.04, 0.03, 0.0, 0.0, 0.0).finished();
     CHECK((gp_superposed.strain - expected).cwiseAbs().maxCoeff() < 1e-10);
-    CHECK((gp_superposed.strain - gp_unrotated.strain)
-              .cwiseAbs().maxCoeff() < 1e-10);
+    CHECK((gp_superposed.strain - gp_unrotated.strain).cwiseAbs().maxCoeff() < 1e-10);
     CHECK((gp_superposed.rotation.matrix() - Q).norm() < 1e-10);
 }
 
 // With R held fixed the corotational virtual work gives f_I = ∫ R σ̂ ∂N_I/∂X dV: the forces of a
 // rotated element are the forces of the unrotated element turned by R, node by node, and the
 // tangent is blkdiag(R) B₀ᵀ D̂ B₀ blkdiag(Rᵀ). One integration point of the affine tetrahedron.
-TEST_CASE("Corotational forces and tangent of a rotated element are the rotated ones in 3D") {
+TEST_CASE("Corotational forces and tangent of a rotated element are the rotated ones in 3D")
+{
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
     const Eigen::Matrix3d U = (Eigen::Vector3d{1.02, 0.99, 1.01}).asDiagonal();
     const Eigen::Matrix3d Q =
         Eigen::AngleAxisd(1.1, Eigen::Vector3d(1.0, 2.0, 2.0).normalized()).toRotationMatrix();
@@ -967,7 +1048,8 @@ TEST_CASE("Corotational forces and tangent of a rotated element are the rotated 
 
     const auto B0 = fall_n::kin::SmallStrain::b_matrix<3>(grad, 3);
     Eigen::MatrixXd T = Eigen::MatrixXd::Zero(12, 12);
-    for (int I = 0; I < 4; ++I) T.block<3, 3>(3 * I, 3 * I) = Q;
+    for (int I = 0; I < 4; ++I)
+        T.block<3, 3>(3 * I, 3 * I) = Q;
     const Eigen::VectorXd f_expected = T * (B0.transpose() * sigma_hat);
     const Eigen::MatrixXd K_expected = T * (B0.transpose() * D_hat * B0) * T.transpose();
 
@@ -975,12 +1057,15 @@ TEST_CASE("Corotational forces and tangent of a rotated element are the rotated 
     CHECK((K - K_expected).norm() <= 1e-12 * K_expected.norm());
 }
 
-TEST_CASE("Corotational tangent action matches the rotated stress increment in 3D") {
+TEST_CASE("Corotational tangent action matches the rotated stress increment in 3D")
+{
     const double theta = 0.41;
     const double c = std::cos(theta), s = std::sin(theta);
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
-    R(0, 0) = c;  R(0, 1) = -s;
-    R(1, 0) = s;  R(1, 1) = c;
+    R(0, 0) = c;
+    R(0, 1) = -s;
+    R(1, 0) = s;
+    R(1, 1) = c;
     const fall_n::math::Tensor2<3> rotation{R};
 
     Eigen::Matrix<double, 6, 6> C_hat = Eigen::Matrix<double, 6, 6>::Zero();
@@ -991,20 +1076,16 @@ TEST_CASE("Corotational tangent action matches the rotated stress increment in 3
     C_hat(3, 4) = C_hat(4, 3) = 0.20;
     C_hat(4, 5) = C_hat(5, 4) = 0.15;
 
-    const auto C_global =
-        fall_n::kin::detail::Corotational::rotate_tangent<3>(C_hat, rotation);
+    const auto C_global = fall_n::kin::detail::Corotational::rotate_tangent<3>(C_hat, rotation);
 
     Eigen::Vector<double, 6> delta_eps_global;
     delta_eps_global << 0.003, -0.002, 0.001, 0.004, -0.005, 0.002;
 
     const auto delta_eps_hat =
-        fall_n::kin::detail::Corotational::corotate_strain<3>(
-            delta_eps_global, rotation);
+        fall_n::kin::detail::Corotational::corotate_strain<3>(delta_eps_global, rotation);
     const auto delta_sigma_hat = C_hat * delta_eps_hat;
     const auto delta_sigma =
-        fall_n::kin::detail::Corotational::rotate_stress<3>(
-            delta_sigma_hat, rotation);
+        fall_n::kin::detail::Corotational::rotate_stress<3>(delta_sigma_hat, rotation);
 
-    CHECK((C_global * delta_eps_global - delta_sigma)
-              .cwiseAbs().maxCoeff() < 1e-12);
+    CHECK((C_global * delta_eps_global - delta_sigma).cwiseAbs().maxCoeff() < 1e-12);
 }

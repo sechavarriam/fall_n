@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -18,15 +21,13 @@
 
 namespace fall_n::gauss::detail {
 
-
 /// Nodes and weights of a Gauss–Jacobi rule on [−1, 1], the result of make_jacobi.
 ///
 /// The rule approximates ∫₋₁¹ f(x) (1 − x)^α (1 + x)^β dx by Σ_i w_i f(x_i).
 struct JacobiRule {
-    std::vector<double> nodes;    ///< Nodes x_i in (−1, 1), ascending.
-    std::vector<double> weights;  ///< Weights w_i, which include the weight function.
+    std::vector<double> nodes;   ///< Nodes x_i in (−1, 1), ascending.
+    std::vector<double> weights; ///< Weights w_i, which include the weight function.
 };
-
 
 /// n-point Gauss–Jacobi rule on [−1, 1] for the weight (1 − x)^α (1 + x)^β, by Golub–Welsch.
 ///
@@ -45,8 +46,7 @@ struct JacobiRule {
 /// \pre    α + β ≠ −1 for n ≥ 2 (assumed, not checked). There the recurrence coefficient
 ///         b_1 evaluates as 0/0 and the result is NaN.
 /// \return the nodes in ascending order and their weights
-inline auto make_jacobi(int n, double alpha, double beta)
-    -> JacobiRule
+inline auto make_jacobi(int n, double alpha, double beta) -> JacobiRule
 {
     assert(n >= 1);
     assert(alpha > -1.0 && beta > -1.0);
@@ -54,9 +54,8 @@ inline auto make_jacobi(int n, double alpha, double beta)
     double ab = alpha + beta;
 
     // μ₀ = ∫_{-1}^{1} (1−x)^α (1+x)^β dx = 2^{α+β+1} B(α+1, β+1)
-    double mu0 = std::pow(2.0, ab + 1.0)
-               * std::tgamma(alpha + 1.0) * std::tgamma(beta + 1.0)
-               / std::tgamma(ab + 2.0);
+    double mu0 = std::pow(2.0, ab + 1.0) * std::tgamma(alpha + 1.0) * std::tgamma(beta + 1.0) /
+                 std::tgamma(ab + 2.0);
 
     if (n == 1) {
         // Single-point rule: node = (β−α)/(α+β+2), weight = μ₀
@@ -87,7 +86,7 @@ inline auto make_jacobi(int n, double alpha, double beta)
 
         if (k > 0) {
             double num = 4.0 * kk * (kk + alpha) * (kk + beta) * (kk + ab);
-            double d   = denom1 * denom1 * (denom1 + 1.0) * (denom1 - 1.0);
+            double d = denom1 * denom1 * (denom1 + 1.0) * (denom1 - 1.0);
             offdiag[k - 1] = std::sqrt(num / d);
         }
     }
@@ -110,16 +109,15 @@ inline auto make_jacobi(int n, double alpha, double beta)
     rule.weights.resize(n);
 
     for (int i = 0; i < n; ++i) {
-        rule.nodes[i]   = solver.eigenvalues()(i);
-        double v0       = solver.eigenvectors()(0, i);
+        rule.nodes[i] = solver.eigenvalues()(i);
+        double v0 = solver.eigenvectors()(0, i);
         rule.weights[i] = mu0 * v0 * v0;
     }
 
     return rule;
 }
 
-
-}  // namespace fall_n::gauss::detail
+} // namespace fall_n::gauss::detail
 
 namespace fall_n::gauss {
 
@@ -141,19 +139,18 @@ namespace fall_n::gauss {
 inline auto gauss_jacobi_01(int n, double beta_power)
     -> std::pair<std::vector<double>, std::vector<double>>
 {
-    auto rule = detail::make_jacobi(n, beta_power, 0.0);  // weight (1−x)^β on [−1,1]
+    auto rule = detail::make_jacobi(n, beta_power, 0.0); // weight (1−x)^β on [−1,1]
 
     double scale = 1.0 / std::pow(2.0, beta_power + 1.0);
 
     std::vector<double> nodes_01(n), weights_01(n);
     for (int i = 0; i < n; ++i) {
-        nodes_01[i]   = (1.0 + rule.nodes[i]) / 2.0;
+        nodes_01[i] = (1.0 + rule.nodes[i]) / 2.0;
         weights_01[i] = rule.weights[i] * scale;
     }
 
     return {nodes_01, weights_01};
 }
-
 
 /// Points and weights of a quadrature rule on the unit Dim-simplex, sized at run time.
 ///
@@ -162,11 +159,10 @@ inline auto gauss_jacobi_01(int n, double beta_power)
 /// \tparam Dim  dimension of the simplex
 template <std::size_t Dim>
 struct DynamicRule {
-    std::vector<std::array<double, Dim>> points;     ///< Points ξ_i in the simplex.
-    std::vector<double>                  weights;    ///< Weights w_i, in point order.
-    std::size_t                          num_points; ///< Number of points.
+    std::vector<std::array<double, Dim>> points; ///< Points ξ_i in the simplex.
+    std::vector<double> weights;                 ///< Weights w_i, in point order.
+    std::size_t num_points;                      ///< Number of points.
 };
-
 
 /// Stroud conical product rule on the unit Dim-simplex with n points per direction.
 ///
@@ -189,15 +185,16 @@ struct DynamicRule {
 template <std::size_t Dim>
 inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 {
-    static_assert(Dim >= 1 && Dim <= 3,
-        "Stroud conical product implemented for Dim = 1, 2, 3.");
+    static_assert(Dim >= 1 && Dim <= 3, "Stroud conical product implemented for Dim = 1, 2, 3.");
     assert(n_per_dir >= 1);
 
     // One-dimensional Gauss–Jacobi rule of each direction k, for the weight
     // (1 − t)^{Dim−1−k} on [0, 1]. The last direction (k = Dim − 1) has exponent 0 and is
     // Gauss–Legendre.
 
-    struct Rule1D { std::vector<double> nodes, weights; };
+    struct Rule1D {
+        std::vector<double> nodes, weights;
+    };
 
     std::array<Rule1D, Dim> rules;
     for (std::size_t k = 0; k < Dim; ++k) {
@@ -208,7 +205,8 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 
     // Tensor product in collapsed coordinates.
     std::size_t total = 1;
-    for (std::size_t k = 0; k < Dim; ++k) total *= static_cast<std::size_t>(n_per_dir);
+    for (std::size_t k = 0; k < Dim; ++k)
+        total *= static_cast<std::size_t>(n_per_dir);
 
     DynamicRule<Dim> result;
     result.num_points = total;
@@ -230,7 +228,7 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
         //   ξ_0 = t_0
         //   ξ_k = t_k · ∏_{j<k} (1 − t_j)
         double weight = 1.0;
-        double running_product = 1.0;   // = ∏_{j<k} (1 − t_j)
+        double running_product = 1.0; // = ∏_{j<k} (1 − t_j)
 
         for (std::size_t k = 0; k < Dim; ++k) {
             double tk = rules[k].nodes[idx[k]];
@@ -244,7 +242,6 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 
     return result;
 }
-
 
 /// Stroud conical product rule on the unit simplex with NPerDir points per direction.
 ///
@@ -267,47 +264,44 @@ inline auto make_conical(int n_per_dir) -> DynamicRule<Dim>
 /// \tparam NPerDir  number of points per direction, at least 1, checked by assert in
 ///                  make_conical in builds without NDEBUG
 template <std::size_t TopDim, std::size_t NPerDir>
-class ConicalProduct
-{
+class ConicalProduct {
 public:
     /// Number of points, NPerDir^TopDim.
-    static constexpr std::size_t num_points = []{
+    static constexpr std::size_t num_points = [] {
         std::size_t val = 1;
-        for (std::size_t k = 0; k < TopDim; ++k) val *= NPerDir;
+        for (std::size_t k = 0; k < TopDim; ++k)
+            val *= NPerDir;
         return val;
     }();
 
 private:
-
-    using point_type          = std::array<double, TopDim>; ///< Coordinates ξ of one point.
-    using xi_type = std::span<const double>; ///< View of ξ for one point, TopDim entries.
+    using point_type = std::array<double, TopDim>; ///< Coordinates ξ of one point.
+    using xi_type = std::span<const double>;       ///< View of ξ for one point, TopDim entries.
 
     /// Fixed-size copy of the points and weights of make_conical<TopDim>(NPerDir).
     struct RuleData {
-        std::array<point_type,  num_points> points{}; ///< Points ξ_i, in the order of make_conical.
-        std::array<double, num_points> weights{};     ///< Weights w_i, in the order of points.
+        std::array<point_type, num_points> points{}; ///< Points ξ_i, in the order of make_conical.
+        std::array<double, num_points> weights{};    ///< Weights w_i, in the order of points.
     };
 
     /// The rule, built once at run time during the dynamic initialization of static data.
-    static inline const RuleData rule_ = []{
+    static inline const RuleData rule_ = [] {
         auto cpr = make_conical<TopDim>(static_cast<int>(NPerDir));
         RuleData r{};
         for (std::size_t i = 0; i < num_points; ++i) {
-            r.points[i]  = cpr.points[i];
+            r.points[i] = cpr.points[i];
             r.weights[i] = cpr.weights[i];
         }
         return r;
     }();
 
 public:
-
     /// Reference coordinates ξ_i of point i.
     ///
     /// \param i  point index
     /// \pre   i < num_points (assumed, not checked)
     /// \return a view of TopDim coordinates into static storage, valid for the whole program
-    static auto xi(std::size_t i) noexcept
-        -> xi_type
+    static auto xi(std::size_t i) noexcept -> xi_type
     {
         return xi_type{rule_.points[i].data(), TopDim};
     }
@@ -316,9 +310,7 @@ public:
     ///
     /// \param i  point index
     /// \pre   i < num_points (assumed, not checked)
-    static double weight(std::size_t i) noexcept {
-        return rule_.weights[i];
-    }
+    static double weight(std::size_t i) noexcept { return rule_.weights[i]; }
 
     /// Applies the rule to f and returns Σ_i w_i f(ξ_i), without any element Jacobian.
     ///
@@ -329,24 +321,21 @@ public:
     /// \param f  integrand, invocable with a std::span<const double>
     /// \pre   f does not throw (assumed). The operator is noexcept.
     /// \return the weighted sum over all num_points points
-    decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept {
+    decltype(auto) operator()(std::invocable<xi_type> auto&& f) const noexcept
+    {
         using ReturnType = std::invoke_result_t<decltype(f), xi_type>;
 
         if constexpr (std::is_arithmetic_v<std::decay_t<ReturnType>>) {
             double result = 0.0;
             for (std::size_t i = 0; i < num_points; ++i) {
-                result += rule_.weights[i]
-                        * f(xi_type{rule_.points[i].data(), TopDim});
+                result += rule_.weights[i] * f(xi_type{rule_.points[i].data(), TopDim});
             }
             return result;
-        }
-        else {
+        } else {
             // Eigen matrices or other algebraic types
-            auto result = (f(xi_type{rule_.points[0].data(), TopDim})
-                          * rule_.weights[0]).eval();
+            auto result = (f(xi_type{rule_.points[0].data(), TopDim}) * rule_.weights[0]).eval();
             for (std::size_t i = 1; i < num_points; ++i) {
-                result += f(xi_type{rule_.points[i].data(), TopDim})
-                        * rule_.weights[i];
+                result += f(xi_type{rule_.points[i].data(), TopDim}) * rule_.weights[i];
             }
             return result;
         }
@@ -358,5 +347,4 @@ public:
     ~ConicalProduct() noexcept = default;
 };
 
-
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss

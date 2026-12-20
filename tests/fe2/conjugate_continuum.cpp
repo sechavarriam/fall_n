@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // =============================================================================
 //  Dual operator on the real evolver (CAMP-F1.7, dual half of T2)
 // =============================================================================
@@ -94,8 +97,7 @@ struct LocalRun {
 // One solve through the wrapper with the sequence of MultiscaleAnalysis:
 // checkpoint, kinematics, macro state, solve, homogenization, commit and
 // restore.
-[[nodiscard]] LocalRun run_local(fe2::ConjugateOptions options,
-                                 double macro_moment)
+[[nodiscard]] LocalRun run_local(fe2::ConjugateOptions options, double macro_moment)
 {
     fe2::Coordinator coord;
     coord.add(make_ek(imposed_curvature));
@@ -104,11 +106,10 @@ struct LocalRun {
     // Tight local tolerances. With the default ones (rtol 1e-2) the residual
     // shear of pure bending sits at the level of the admitted imbalance, near
     // 1 % of M_y / L, and hides what the test wants to read.
-    fe2::ContinuumLocal<> ev(
-        coord.domains()[0], 30.0, ".",
-        {.newton = {.max_iter = 50, .atol = 1.0e-12, .rtol = 1.0e-10},
-         .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
-         .vtk = {.interval = 9999}});
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".",
+                             {.newton = {.max_iter = 50, .atol = 1.0e-12, .rtol = 1.0e-10},
+                              .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                              .vtk = {.interval = 9999}});
     ConjugateContinuum model{std::move(ev), options};
 
     const auto ek = make_ek(imposed_curvature);
@@ -119,8 +120,7 @@ struct LocalRun {
     LocalRun out;
     model.set_commit_rule(fall_n::solve::CommitRule::manual);
     const auto checkpoint = model.checkpoint();
-    model.set_tangent_mode(
-        fe2::TangentMode::condensed);
+    model.set_tangent_mode(fe2::TangentMode::condensed);
     model.drive(ek.face_a, ek.face_b);
     model.set_macro_state(state);
     const auto solve = model.solve_step(0.0);
@@ -158,8 +158,7 @@ void test_dual_continuum()
     check(m_kin > 0.0, "kinematic: moment of the sign of the curvature");
     check(std::abs(v_kin) * segment_length <= 1.0e-3 * std::abs(m_kin),
           "kinematic: pure bending, V_z L negligible against M_y");
-    check(std::abs(kinematic.applied_curvature - imposed_curvature)
-              <= 1.0e-12 * imposed_curvature,
+    check(std::abs(kinematic.applied_curvature - imposed_curvature) <= 1.0e-12 * imposed_curvature,
           "kinematic: the applied curvature is the chord curvature");
 
     // 2. Consistent dual.
@@ -174,14 +173,12 @@ void test_dual_continuum()
     if (!dual.converged) {
         return;
     }
-    const double gap = (dual.response.forces - kinematic.response.forces).norm()
-                     / kinematic.response.forces.norm();
+    const double gap = (dual.response.forces - kinematic.response.forces).norm() /
+                       kinematic.response.forces.norm();
     std::cout << "  [T2] consistent dual: M_y " << dual.response.forces[1]
               << " MN m, relative difference of the resultants " << gap << "\n";
-    check(gap <= 1.0e-6,
-          "consistent dual: the resultants match the kinematic ones");
-    check(std::abs(dual.applied_curvature - imposed_curvature)
-              <= 1.0e-12 * imposed_curvature,
+    check(gap <= 1.0e-6, "consistent dual: the resultants match the kinematic ones");
+    check(std::abs(dual.applied_curvature - imposed_curvature) <= 1.0e-12 * imposed_curvature,
           "consistent dual: the imposed curvature is the kinematic one");
 
     // 3. Dual with half the moment.
@@ -192,22 +189,18 @@ void test_dual_continuum()
     }
     const double m_half = half.response.forces[1];
     const double v_half = half.response.forces[4];
-    std::cout << "  [T2] dual at half the moment: imposed curvature "
-              << half.applied_curvature << " 1/m, M_y " << m_half
-              << " MN m (requested " << 0.5 * m_kin << "), V_z " << v_half
+    std::cout << "  [T2] dual at half the moment: imposed curvature " << half.applied_curvature
+              << " 1/m, M_y " << m_half << " MN m (requested " << 0.5 * m_kin << "), V_z " << v_half
               << " MN\n";
-    check(std::abs(half.applied_curvature - 0.5 * imposed_curvature)
-              <= 1.0e-12 * imposed_curvature,
+    check(std::abs(half.applied_curvature - 0.5 * imposed_curvature) <= 1.0e-12 * imposed_curvature,
           "dual at half the moment: the imposed curvature is M / D_hat");
     check(std::abs(m_half - 0.5 * m_kin) <= 1.0e-2 * std::abs(0.5 * m_kin),
           "dual at half the moment: the local model returns the requested moment");
     check(std::abs(v_half) * segment_length <= 1.0e-3 * std::abs(m_half),
           "dual at half the moment: the remap keeps pure bending");
-    check(half.secant_before_commit == secant,
-          "the secant does not change before the commit");
-    std::cout << "  [T2] secant: initial " << secant << ", promoted "
-              << half.secant_after_commit << ", after restore "
-              << half.secant_after_restore << "\n";
+    check(half.secant_before_commit == secant, "the secant does not change before the commit");
+    std::cout << "  [T2] secant: initial " << secant << ", promoted " << half.secant_after_commit
+              << ", after restore " << half.secant_after_restore << "\n";
     check(std::abs(half.secant_after_commit - secant) <= 1.0e-2 * secant,
           "on commit, the promoted secant is that of the elastic local model");
     check(half.secant_after_restore == secant,
@@ -224,8 +217,7 @@ int main(int argc, char** argv)
 
     test_dual_continuum();
 
-    std::cout << "\n  Summary: " << g_pass << " passed, " << g_fail
-              << " failed\n";
+    std::cout << "\n  Summary: " << g_pass << " passed, " << g_fail << " failed\n";
 
     PetscFinalize();
     return (g_fail == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

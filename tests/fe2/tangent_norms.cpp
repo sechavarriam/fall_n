@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Compares the tangent validation norms by the condensed operators they accept and the projected tangent cost.
 
 #include "tests/support/library.hh"
@@ -27,10 +30,8 @@ namespace {
     return Material<mat::Solid3D>{law, mat::ElasticUpdate{}};
 }
 
-[[nodiscard]] fe2::BeamEnds make_ek(
-    std::size_t id,
-    const Eigen::Vector3d& u_B,
-    const Eigen::Vector3d& theta_B)
+[[nodiscard]] fe2::BeamEnds
+make_ek(std::size_t id, const Eigen::Vector3d& u_B, const Eigen::Vector3d& theta_B)
 {
     fe2::BeamEnds ek;
     ek.element_id = id;
@@ -88,48 +89,38 @@ template <typename Fn>
     return best;
 }
 
-[[nodiscard]] bool is_accepted(
-    const fe2::SectionResponse& response)
+[[nodiscard]] bool is_accepted(const fe2::SectionResponse& response)
 {
-    return response.scheme
-               == fe2::TangentScheme::condensed
-        && response.condensation.status
-               == fe2::CondensationStatus::success
-        && response.check.status
-               == fe2::CheckStatus::accepted;
+    return response.scheme == fe2::TangentScheme::condensed &&
+           response.condensation.status == fe2::CondensationStatus::success &&
+           response.check.status == fe2::CheckStatus::accepted;
 }
 
 // A case whose local solve does not converge returns the default result: no norm accepts
 // and all times are zero.
-[[nodiscard]] BenchmarkResult run_case(const BenchmarkCase& load_case,
-                                       double width,
-                                       double height,
-                                       double tolerance)
+[[nodiscard]] BenchmarkResult
+run_case(const BenchmarkCase& load_case, double width, double height, double tolerance)
 {
     fe2::Coordinator coord;
-    coord.add(make_ek(
-        0, load_case.u_B, load_case.theta_b));
+    coord.add(make_ek(0, load_case.u_B, load_case.theta_b));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(
-        coord.domains()[0], 30.0, ".",
-        {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
-         .vtk = {.interval = 9999}});
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".",
+                             {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                              .vtk = {.interval = 9999}});
 
     const auto solve = ev.solve_step(0.0);
     if (!solve.converged) {
         return BenchmarkResult{load_case.name};
     }
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::condensed);
+    ev.set_tangent_mode(fe2::TangentMode::condensed);
     const double condensed_time = best_of_seconds(3, [&]() {
         const auto response = ev.response(width, height, 1.0e-6);
         (void)response;
     });
 
-    ev.set_tangent_mode(
-        fe2::TangentMode::fd_only);
+    ev.set_tangent_mode(fe2::TangentMode::fd_only);
     const double fd_time = best_of_seconds(2, [&]() {
         const auto response = ev.response(width, height, 1.0e-6);
         (void)response;
@@ -162,16 +153,13 @@ template <typename Fn>
     result.accepted_f = is_accepted(frobenius);
     result.accepted_sw = is_accepted(state_weighted);
     result.accepted_de = is_accepted(dual_energy);
-    result.projected_f_s =
-        result.accepted_f ? condensed_time : fd_time;
-    result.projected_sw_s =
-        result.accepted_sw ? condensed_time : fd_time;
-    result.projected_de_s =
-        result.accepted_de ? condensed_time : fd_time;
+    result.projected_f_s = result.accepted_f ? condensed_time : fd_time;
+    result.projected_sw_s = result.accepted_sw ? condensed_time : fd_time;
+    result.projected_de_s = result.accepted_de ? condensed_time : fd_time;
     return result;
 }
 
-}  // namespace
+} // namespace
 
 // With bond slip the rebar-host couplings soften. The condensed tangent must
 // linearize the same coupling law as the residual, so switching bond slip on must
@@ -184,8 +172,7 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     constexpr double width = 0.30;
     constexpr double height = 0.30;
     fe2::Coordinator coord;
-    coord.add(make_ek(
-        0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0e-3}));
+    coord.add(make_ek(0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0e-3}));
     fe2::LocalSpec spec{width, height, 2, 2, 4};
     for (const double y : {-0.10, 0.10}) {
         for (const double z : {-0.10, 0.10}) {
@@ -199,15 +186,13 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     // tangent of the law is zero.
     auto tangent = [&](bool bond_slip, fe2::TangentMode mode) {
         fe2::ContinuumLocal<> ev(coord.domains()[0],
-                                    fe2::Materials{.concrete = elastic_concrete(25742.96, 0.2)},
-                                    ".",
-                                    {.bond = {.penalty = 1.0e3,
-                                              .law = {.saturating = bond_slip,
-                                                      .slip_scale = 1.0e-12,
-                                                      .residual_ratio = 0.0}},
-                                     .tangent = {.correction = fe2::Correction::none,
-                                                 .floor = 0.0},
-                                     .vtk = {.interval = 9999}});
+                                 fe2::Materials{.concrete = elastic_concrete(25742.96, 0.2)}, ".",
+                                 {.bond = {.penalty = 1.0e3,
+                                           .law = {.saturating = bond_slip,
+                                                   .slip_scale = 1.0e-12,
+                                                   .residual_ratio = 0.0}},
+                                  .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                                  .vtk = {.interval = 9999}});
         REQUIRE(ev.solve_step(0.0).converged);
         ev.set_tangent_mode(mode);
         return Eigen::MatrixXd(ev.response(width, height, 1.0e-6).tangent);
@@ -218,8 +203,8 @@ TEST_CASE("the condensed tangent follows the bond-slip coupling law")
     const Eigen::MatrixXd d_fd = tangent(true, fd) - K_fd;
     const Eigen::MatrixXd d_cond = tangent(true, condensed) - tangent(false, condensed);
 
-    MESSAGE("change with bond slip: finite difference " << d_fd.norm() / K_fd.norm()
-            << " of the tangent, condensed minus finite difference "
+    MESSAGE("change with bond slip: finite difference "
+            << d_fd.norm() / K_fd.norm() << " of the tangent, condensed minus finite difference "
             << (d_cond - d_fd).norm() / d_fd.norm() << " of that change");
     REQUIRE(d_fd.norm() > 1.0e-3 * K_fd.norm());
     // With a linear host the two changes agree to the finite-difference error.
@@ -235,17 +220,13 @@ TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobeniu
     const double H = 0.20;
     const double tolerance = 4.5e-2;
     const std::array<BenchmarkCase, 4> cases{{
-        {"mixed_a",
-         Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
+        {"mixed_a", Eigen::Vector3d{1.0e-4, 2.5e-5, -1.5e-5},
          Eigen::Vector3d{2.0e-5, 1.0e-5, -1.5e-5}},
-        {"mixed_b",
-         Eigen::Vector3d{8.0e-5, -4.0e-5, 2.0e-5},
+        {"mixed_b", Eigen::Vector3d{8.0e-5, -4.0e-5, 2.0e-5},
          Eigen::Vector3d{2.5e-5, 2.0e-5, -1.0e-5}},
-        {"mixed_c",
-         Eigen::Vector3d{6.0e-5, 3.5e-5, -3.0e-5},
+        {"mixed_c", Eigen::Vector3d{6.0e-5, 3.5e-5, -3.0e-5},
          Eigen::Vector3d{-2.5e-5, 1.5e-5, 2.0e-5}},
-        {"mixed_d",
-         Eigen::Vector3d{9.0e-5, -2.5e-5, 4.0e-5},
+        {"mixed_d", Eigen::Vector3d{9.0e-5, -2.5e-5, 4.0e-5},
          Eigen::Vector3d{1.0e-5, -2.0e-5, 2.5e-5}},
     }};
 
@@ -267,37 +248,27 @@ TEST_CASE("state-weighted and dual-energy norms do not degrade on plain Frobeniu
         projected_sw += result.projected_sw_s;
         projected_de += result.projected_de_s;
 
-        table << "\n  " << result.name
-              << ": gap_F = " << result.frobenius_gap
+        table << "\n  " << result.name << ": gap_F = " << result.frobenius_gap
               << ", gap_SW = " << result.state_weighted_gap
               << ", gap_DE = " << result.dual_energy_gap
-              << ", accepted F/SW/DE = " << result.accepted_f << "/"
-              << result.accepted_sw << "/"
-              << result.accepted_de
-              << ", t_cond = " << result.condensed_time_s
+              << ", accepted F/SW/DE = " << result.accepted_f << "/" << result.accepted_sw << "/"
+              << result.accepted_de << ", t_cond = " << result.condensed_time_s
               << " s, t_fd = " << result.fd_time_s << " s";
     }
 
-    const double speedup =
-        projected_sw > 0.0
-            ? projected_f / projected_sw
-            : 1.0;
+    const double speedup = projected_sw > 0.0 ? projected_f / projected_sw : 1.0;
 
     INFO("tolerance = " << tolerance << table.str());
-    INFO("accepts F/SW/DE = " << accepts_f << "/" << accepts_sw
-         << "/" << accepts_de);
-    INFO("projected time F/SW/DE = " << projected_f << "/"
-         << projected_sw << "/" << projected_de
-         << " s, projected speedup = " << speedup);
+    INFO("accepts F/SW/DE = " << accepts_f << "/" << accepts_sw << "/" << accepts_de);
+    INFO("projected time F/SW/DE = " << projected_f << "/" << projected_sw << "/" << projected_de
+                                     << " s, projected speedup = " << speedup);
 
     // The state-weighted norm accepts no fewer condensed operators and does not raise
     // the projected tangent cost.
     CHECK(accepts_sw >= accepts_f);
-    CHECK(projected_sw
-          <= projected_f + 1.0e-12);
+    CHECK(projected_sw <= projected_f + 1.0e-12);
     // The same holds for the dual-energy norm.
     CHECK(accepts_de >= accepts_f);
-    CHECK(projected_de
-          <= projected_f + 1.0e-12);
+    CHECK(projected_de <= projected_f + 1.0e-12);
     CHECK(speedup >= 1.0);
 }

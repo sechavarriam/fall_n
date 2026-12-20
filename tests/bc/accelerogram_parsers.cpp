@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The K-NET, COSMOS V2 and two-column readers of bc::Accelerogram, format detection and trim(),
 // on synthetic records of a known sine.
 //
@@ -31,25 +34,37 @@ constexpr double knet_frequency = 6.25;
 constexpr double knet_dt = 0.01;
 constexpr std::size_t knet_samples = 64;
 constexpr double knet_offset_counts = -2000.0;
-constexpr double knet_count = 3920.0 / 6182761.0;  // gal per count
-constexpr double knet_header_peak = 100.000;       // "Max. Acc. (gal)" of the header
+constexpr double knet_count = 3920.0 / 6182761.0; // gal per count
+constexpr double knet_header_peak = 100.000;      // "Max. Acc. (gal)" of the header
 
 // The COSMOS file: 250 sin(2 pi 5 t) cm/s^2, 50 samples at 0.01 s, printed with three decimals.
 constexpr double cosmos_amplitude = 250.0;
 constexpr double cosmos_frequency = 5.0;
 constexpr double cosmos_dt = 0.01;
 constexpr std::size_t cosmos_samples = 50;
-constexpr double cosmos_print = 5.0e-4;  // half a unit of the third decimal
+constexpr double cosmos_print = 5.0e-4; // half a unit of the third decimal
 
 // Rounding in the file is the only gap between a sample and the sine; the factor leaves room
 // for the round-off of evaluating the sine.
 constexpr double slack = 1.0 + 1.0e-9;
 
-double knet_sine(double t) { return knet_amplitude * std::sin(two_pi * knet_frequency * t); }
-double cosmos_sine(double t) { return cosmos_amplitude * std::sin(two_pi * cosmos_frequency * t); }
+double knet_sine(double t)
+{
+    return knet_amplitude * std::sin(two_pi * knet_frequency * t);
+}
+double cosmos_sine(double t)
+{
+    return cosmos_amplitude * std::sin(two_pi * cosmos_frequency * t);
+}
 
-std::filesystem::path knet_file() { return fall_n::test::data("records/knet_sine.EW"); }
-std::filesystem::path cosmos_file() { return fall_n::test::data("records/cosmos_sine.v2"); }
+std::filesystem::path knet_file()
+{
+    return fall_n::test::data("records/knet_sine.EW");
+}
+std::filesystem::path cosmos_file()
+{
+    return fall_n::test::data("records/cosmos_sine.v2");
+}
 
 // Largest |values[i] - scale f(times[i])| of a record.
 template <class F>
@@ -62,9 +77,10 @@ double worst_gap(const fall_n::bc::Accelerogram& record, F&& f, double scale = 1
     return worst;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("the K-NET reader returns the counts times the scale factor of the header") {
+TEST_CASE("the K-NET reader returns the counts times the scale factor of the header")
+{
     REQUIRE(std::filesystem::exists(knet_file()));
     const auto record = fall_n::bc::Accelerogram::from_knet(knet_file(), {.scale = 1.0});
 
@@ -78,14 +94,14 @@ TEST_CASE("the K-NET reader returns the counts times the scale factor of the hea
 
     // Without a baseline the counts keep their offset: each sample is the sine plus the
     // offset, up to half a count of rounding.
-    const double gap = worst_gap(record, [](double t) {
-        return knet_offset_counts * knet_count + knet_sine(t);
-    });
+    const double gap =
+        worst_gap(record, [](double t) { return knet_offset_counts * knet_count + knet_sine(t); });
     INFO("largest gap to the sine " << gap << " gal, half a count " << 0.5 * knet_count);
     CHECK(gap <= 0.5 * knet_count * slack);
 }
 
-TEST_CASE("the K-NET baselines remove the offset of the counts") {
+TEST_CASE("the K-NET baselines remove the offset of the counts")
+{
     const auto whole = fall_n::bc::Accelerogram::from_knet(
         knet_file(), {.scale = 1.0, .baseline = fall_n::bc::KnetBaseline::record});
     // The record holds four whole periods, so the offset is the mean of the counts.
@@ -104,13 +120,14 @@ TEST_CASE("the K-NET baselines remove the offset of the counts") {
         CHECK(std::abs(pre_event.values()[i] - whole.values()[i]) <= 1e-9);
     }
 
-    CHECK_THROWS_KIND(static_cast<void>(fall_n::bc::Accelerogram::from_knet(
-                        knet_file(), {.baseline = fall_n::bc::KnetBaseline::pre_event,
-                                      .pre_event = 0.0})),
-                      fall_n::ErrorKind::input);
+    CHECK_THROWS_KIND(
+        static_cast<void>(fall_n::bc::Accelerogram::from_knet(
+            knet_file(), {.baseline = fall_n::bc::KnetBaseline::pre_event, .pre_event = 0.0})),
+        fall_n::ErrorKind::input);
 }
 
-TEST_CASE("the K-NET reader turns gal into m/s^2 by default") {
+TEST_CASE("the K-NET reader turns gal into m/s^2 by default")
+{
     const auto gal = fall_n::bc::Accelerogram::from_knet(knet_file(), {.scale = 1.0});
     const auto by_default = fall_n::bc::Accelerogram::from_knet(knet_file());
     const auto by_scale = fall_n::bc::Accelerogram::from_knet(knet_file(), 0.01);
@@ -121,7 +138,8 @@ TEST_CASE("the K-NET reader turns gal into m/s^2 by default") {
     }
 }
 
-TEST_CASE("the COSMOS V2 reader returns the acceleration block") {
+TEST_CASE("the COSMOS V2 reader returns the acceleration block")
+{
     REQUIRE(std::filesystem::exists(cosmos_file()));
     const auto record = fall_n::bc::Accelerogram::from_cosmos(cosmos_file(), 1.0);
 
@@ -143,7 +161,8 @@ TEST_CASE("the COSMOS V2 reader returns the acceleration block") {
     CHECK(worst_gap(metres, cosmos_sine, 0.01) <= 0.01 * cosmos_print * slack);
 }
 
-TEST_CASE("from_auto picks the reader from the first line and scales by one") {
+TEST_CASE("from_auto picks the reader from the first line and scales by one")
+{
     // K-NET is told by "Origin Time". from_auto keeps the values in gal, where from_knet turns
     // them into m/s^2 by default.
     const auto knet = fall_n::bc::Accelerogram::from_auto(knet_file());
@@ -165,7 +184,8 @@ TEST_CASE("from_auto picks the reader from the first line and scales by one") {
     CHECK(std::ranges::equal(columns.times(), synthetic.t));
 }
 
-TEST_CASE("trim extracts a time window from a two-column record") {
+TEST_CASE("trim extracts a time window from a two-column record")
+{
     const auto synthetic = fall_n::test::two_column_record(
         fall_n::test::out_dir("bc.accelerogram_parsers") / "two_column.dat");
     const auto record = fall_n::bc::Accelerogram::from_file(synthetic.path, 1.0);
@@ -181,11 +201,10 @@ TEST_CASE("trim extracts a time window from a two-column record") {
     CHECK(trimmed.values().back() == synthetic.a[400]);
 }
 
-TEST_CASE("trim edge cases") {
-    const auto record = fall_n::bc::Accelerogram::from_vectors(
-        {0.0, 1.0, 2.0, 3.0, 4.0},
-        {1.0, 2.0, 3.0, 4.0, 5.0},
-        "test");
+TEST_CASE("trim edge cases")
+{
+    const auto record = fall_n::bc::Accelerogram::from_vectors({0.0, 1.0, 2.0, 3.0, 4.0},
+                                                               {1.0, 2.0, 3.0, 4.0, 5.0}, "test");
 
     // The full range keeps all points.
     const auto full = record.trim(0.0, 4.0);
@@ -202,7 +221,8 @@ TEST_CASE("trim edge cases") {
     CHECK_THROWS_KIND(static_cast<void>(record.trim(3.0, 1.0)), fall_n::ErrorKind::input);
 }
 
-TEST_CASE("a trimmed K-NET record as a time function") {
+TEST_CASE("a trimmed K-NET record as a time function")
+{
     const auto record = fall_n::bc::Accelerogram::from_knet(
         knet_file(), {.scale = 1.0, .baseline = fall_n::bc::KnetBaseline::record});
     const auto trimmed = record.trim(0.16, 0.48);

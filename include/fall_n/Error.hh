@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -80,21 +83,19 @@ public:
     /// \param kind    Class of the failure.
     /// \param message Text that `what()` returns, starting with the qualified name of the
     ///                function or class that throws.
-    Error(ErrorKind kind, const std::string& message)
-        : std::runtime_error(message), kind_(kind) {}
+    Error(ErrorKind kind, const std::string& message) : std::runtime_error(message), kind_(kind) {}
 
     /// Builds an error of a kind with its message.
     ///
     /// \param kind    Class of the failure.
     /// \param message Text that `what()` returns. Not null.
-    Error(ErrorKind kind, const char* message)
-        : std::runtime_error(message), kind_(kind) {}
+    Error(ErrorKind kind, const char* message) : std::runtime_error(message), kind_(kind) {}
 
     /// Class of the failure.
     [[nodiscard]] ErrorKind kind() const noexcept { return kind_; }
 
 private:
-    ErrorKind kind_;  ///< Class of the failure.
+    ErrorKind kind_; ///< Class of the failure.
 };
 
 /// Error for a trial state outside the domain of a constitutive update, of kind `domain`.
@@ -125,4 +126,4 @@ public:
     explicit DomainError(const char* message) : Error(ErrorKind::domain, message) {}
 };
 
-}  // namespace fall_n
+} // namespace fall_n

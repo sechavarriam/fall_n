@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -17,12 +20,12 @@ namespace fall_n::test {
 
 /// A synthetic record as written to disk, with the values the file holds.
 struct SyntheticRecord {
-    std::filesystem::path path;  ///< file written
-    std::vector<double> t;       ///< sample times t_i [s]
-    std::vector<double> a;       ///< accelerations a_i as written (8 decimals) [g]
-    double pga = 0.0;            ///< max_i |a_i| [g]
-    double pga_time = 0.0;       ///< t_i of the first sample where |a_i| is largest [s]
-    double dt = 0.0;             ///< sampling step [s]
+    std::filesystem::path path; ///< file written
+    std::vector<double> t;      ///< sample times t_i [s]
+    std::vector<double> a;      ///< accelerations a_i as written (8 decimals) [g]
+    double pga = 0.0;           ///< max_i |a_i| [g]
+    double pga_time = 0.0;      ///< t_i of the first sample where |a_i| is largest [s]
+    double dt = 0.0;            ///< sampling step [s]
 };
 
 /// Writes a(t) = 0.3 sin(2π f t) exp(−((t − t_c)/w)²) with f = 1.25 Hz, t_c = 4.8 s and
@@ -59,4 +62,4 @@ inline SyntheticRecord two_column_record(const std::filesystem::path& path)
     return r;
 }
 
-}  // namespace fall_n::test
+} // namespace fall_n::test

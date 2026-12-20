@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the multiblock layout that StructuralVTMExporter writes for beam and shell
 // models: the blocks, their point counts, their field arrays, the legends of the
 // code arrays, the schema id and the block names.
@@ -33,27 +36,25 @@ struct BeamFixture {
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
     fall_n::mat::TimoshenkoMaterial3D relation{{.E = 200.0,
-                                      .G = 80.0,
-                                      .A = 0.4 * 0.8,
-                                      .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
-                                      .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
-                                      .J = 0.05,
-                                      .ky = 5.0 / 6.0,
-                                      .kz = 5.0 / 6.0}};
+                                                .G = 80.0,
+                                                .A = 0.4 * 0.8,
+                                                .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
+                                                .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
+                                                .J = 0.05,
+                                                .ky = 5.0 / 6.0,
+                                                .kz = 5.0 / 6.0}};
     fall_n::Material<fall_n::mat::Timoshenko3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     BeamFixture()
-        : n0{0, 0.0, 0.0, 0.0}
-        , n1{1, 2.0, 0.0, 0.0}
-        , element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}}
-        , geom{element, integrator}
+        : n0{0, 0.0, 0.0, 0.0},
+          n1{1, 2.0, 0.0, 0.0},
+          element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
-    BeamElement make_element() {
-        return BeamElement{&geom, material};
-    }
+    BeamElement make_element() { return BeamElement{&geom, material}; }
 };
 
 struct MockBeamModel {
@@ -74,19 +75,17 @@ struct ShellFixture {
     fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
 
     ShellFixture()
-        : n0{0, 0.0, 0.0, 0.0}
-        , n1{1, 1.0, 0.0, 0.0}
-        , n2{2, 0.0, 1.0, 0.0}
-        , n3{3, 1.0, 1.0, 0.0}
-        , element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}
-        , geom{element, integrator}
+        : n0{0, 0.0, 0.0, 0.0},
+          n1{1, 1.0, 0.0, 0.0},
+          n2{2, 0.0, 1.0, 0.0},
+          n3{3, 1.0, 1.0, 0.0},
+          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
 
-    ShellElement make_element() {
-        return ShellElement{&geom, material};
-    }
+    ShellElement make_element() { return ShellElement{&geom, material}; }
 };
 
 struct MockShellModel {
@@ -102,8 +101,7 @@ struct MockShellModel {
 std::vector<std::string> field_strings(vtkDataObject* block, const char* name)
 {
     std::vector<std::string> out;
-    auto* arr = vtkStringArray::SafeDownCast(
-        block->GetFieldData()->GetAbstractArray(name));
+    auto* arr = vtkStringArray::SafeDownCast(block->GetFieldData()->GetAbstractArray(name));
     if (arr == nullptr) {
         return out;
     }
@@ -115,7 +113,8 @@ std::vector<std::string> field_strings(vtkDataObject* block, const char* name)
 
 } // namespace
 
-TEST_CASE("beam structural multiblock writer contract") {
+TEST_CASE("beam structural multiblock writer contract")
+{
     BeamFixture fixture;
     MockBeamModel model;
     model.elements_.push_back(fixture.make_element());
@@ -126,17 +125,14 @@ TEST_CASE("beam structural multiblock writer contract") {
 
     const auto output_path = fall_n::test::out_dir("io.frame_exporter") / "beam.vtm";
 
-    fall_n::io::vtk::FrameExporter exporter(
-        model,
-        fall_n::io::vtk::RectangleOutline<1>{0.4, 0.8});
+    fall_n::io::vtk::FrameExporter exporter(model, fall_n::io::vtk::RectangleOutline<1>{0.4, 0.8});
     exporter.write(output_path.string(), [&](const auto&) { return u_loc; });
 
     vtkNew<vtkXMLMultiBlockDataReader> reader;
     reader->SetFileName(output_path.string().c_str());
     reader->Update();
 
-    auto* multiblock =
-        vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
+    auto* multiblock = vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
     REQUIRE(multiblock != nullptr);
     REQUIRE(multiblock->GetNumberOfBlocks() >= 4);
 
@@ -145,8 +141,8 @@ TEST_CASE("beam structural multiblock writer contract") {
     auto* sections = vtkPolyData::SafeDownCast(multiblock->GetBlock(2));
     auto* material_sites = vtkPolyData::SafeDownCast(multiblock->GetBlock(3));
     auto* fibers = multiblock->GetNumberOfBlocks() > 4
-        ? vtkPolyData::SafeDownCast(multiblock->GetBlock(4))
-        : nullptr;
+                       ? vtkPolyData::SafeDownCast(multiblock->GetBlock(4))
+                       : nullptr;
 
     REQUIRE(axis != nullptr);
     REQUIRE(surface != nullptr);
@@ -192,7 +188,8 @@ TEST_CASE("beam structural multiblock writer contract") {
     CHECK(std::string(block_name) == "axis");
 }
 
-TEST_CASE("shell structural multiblock writer contract") {
+TEST_CASE("shell structural multiblock writer contract")
+{
     ShellFixture fixture;
     MockShellModel model;
     model.elements_.push_back(fixture.make_element());
@@ -212,8 +209,7 @@ TEST_CASE("shell structural multiblock writer contract") {
     reader->SetFileName(output_path.string().c_str());
     reader->Update();
 
-    auto* multiblock =
-        vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
+    auto* multiblock = vtkMultiBlockDataSet::SafeDownCast(reader->GetOutputDataObject(0));
     REQUIRE(multiblock != nullptr);
     REQUIRE(multiblock->GetNumberOfBlocks() >= 4);
 
@@ -237,6 +233,5 @@ TEST_CASE("shell structural multiblock writer contract") {
     CHECK(surface->GetPointData()->GetArray("elastic_stress_xx") != nullptr);
     CHECK(surface->GetPointData()->GetArray("strain_xy") == nullptr);
     CHECK(material_sites->GetPointData()->GetArray("membrane_11") != nullptr);
-    CHECK(field_strings(surface, "schema") ==
-          std::vector<std::string>{"fall_n.vtk.frame/1"});
+    CHECK(field_strings(surface, "schema") == std::vector<std::string>{"fall_n.vtk.frame/1"});
 }

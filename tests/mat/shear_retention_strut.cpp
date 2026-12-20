@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Unit tests for the strut shield of CrackShearTransferLaw.
 
 #include <cmath>
@@ -12,81 +15,66 @@ using namespace fall_n::mat::detail;
 namespace {
 
 const CrackState base_input{
-    .opening_strain = 2.0e-3,
-    .normal_strain = 2.0e-3,
-    .damage = 0.95,
-    .cracking_strain = 1.2e-4};
+    .opening_strain = 2.0e-3, .normal_strain = 2.0e-3, .damage = 0.95, .cracking_strain = 1.2e-4};
 
 } // namespace
 
-TEST_CASE("unarmed shield leaves every law kind unchanged") {
+TEST_CASE("unarmed shield leaves every law kind unchanged")
+{
     // With a zero reference strain, any strut compression strain is inert.
-    for (const auto kind : {RetentionKind::constant,
-                            RetentionKind::exponential,
-                            RetentionKind::
-                                closure_gated,
-                            RetentionKind::stirrup_floor}) {
+    for (const auto kind : {RetentionKind::constant, RetentionKind::exponential,
+                            RetentionKind::closure_gated, RetentionKind::stirrup_floor}) {
         ShearRetention p{.kind = kind};
         CrackState with_strut = base_input;
         with_strut.strut_strain = -1.0e-3;
-        CHECK(retention(p, base_input) ==
-              retention(p, with_strut));
+        CHECK(retention(p, base_input) == retention(p, with_strut));
     }
 }
 
-TEST_CASE("armed shield matches the unarmed law in tension") {
-    ShearRetention armed{
-        .kind = RetentionKind::constant,
-        .shield_strain = 1.0e-3};
+TEST_CASE("armed shield matches the unarmed law in tension")
+{
+    ShearRetention armed{.kind = RetentionKind::constant, .shield_strain = 1.0e-3};
     CrackState tension = base_input;
     tension.strut_strain = 2.0e-4;
-    ShearRetention unarmed{
-        .kind = RetentionKind::constant};
-    CHECK(retention(armed, tension) ==
-          retention(unarmed, base_input));
+    ShearRetention unarmed{.kind = RetentionKind::constant};
+    CHECK(retention(armed, tension) == retention(unarmed, base_input));
 }
 
-TEST_CASE("shield engagement follows the closed-form smoothstep") {
+TEST_CASE("shield engagement follows the closed-form smoothstep")
+{
     // Residual 0.20 gives a base ratio of 0.20.
     ShearRetention armed{
-        .kind = RetentionKind::constant,
-        .residual_ratio = 0.20,
-        .shield_strain = 1.0e-3};
+        .kind = RetentionKind::constant, .residual_ratio = 0.20, .shield_strain = 1.0e-3};
     CrackState full = base_input;
     full.strut_strain = -1.0e-3;
-    CHECK(std::abs(retention(armed, full) - 1.0) <
-          1.0e-14);
+    CHECK(std::abs(retention(armed, full) - 1.0) < 1.0e-14);
     CrackState half = base_input;
     half.strut_strain = -0.5e-3;
     // smoothstep01(0.5) = 0.5 -> 0.2 + 0.8*0.5 = 0.6
-    CHECK(std::abs(retention(armed, half) - 0.6) <
-          1.0e-14);
+    CHECK(std::abs(retention(armed, half) - 0.6) < 1.0e-14);
 }
 
-TEST_CASE("shield saturates at the maximum ratio and never drops below the base") {
-    ShearRetention capped{
-        .kind = RetentionKind::constant,
-        .residual_ratio = 0.20,
-        .shield_strain = 1.0e-3,
-        .shield_ratio = 0.6};
+TEST_CASE("shield saturates at the maximum ratio and never drops below the base")
+{
+    ShearRetention capped{.kind = RetentionKind::constant,
+                          .residual_ratio = 0.20,
+                          .shield_strain = 1.0e-3,
+                          .shield_ratio = 0.6};
     CrackState full = base_input;
     full.strut_strain = -2.0e-3;
-    CHECK(std::abs(retention(capped, full) - 0.6) <
-          1.0e-14);
+    CHECK(std::abs(retention(capped, full) - 0.6) < 1.0e-14);
     CrackState lightly_damaged = full;
-    lightly_damaged.damage = 0.10;   // base = 1 - d = 0.90 > max_ratio
+    lightly_damaged.damage = 0.10; // base = 1 - d = 0.90 > max_ratio
     const double r = retention(capped, lightly_damaged);
     CHECK(r >= 0.90 - 1.0e-14);
 }
 
-TEST_CASE("retained ratio grows monotonically with strut compression") {
+TEST_CASE("retained ratio grows monotonically with strut compression")
+{
     ShearRetention armed{
-        .kind = RetentionKind::constant,
-        .residual_ratio = 0.20,
-        .shield_strain = 1.0e-3};
+        .kind = RetentionKind::constant, .residual_ratio = 0.20, .shield_strain = 1.0e-3};
     double prev = 0.0;
-    for (const double s : {0.0, -2.0e-4, -4.0e-4, -6.0e-4, -8.0e-4,
-                           -1.0e-3, -2.0e-3}) {
+    for (const double s : {0.0, -2.0e-4, -4.0e-4, -6.0e-4, -8.0e-4, -1.0e-3, -2.0e-3}) {
         CrackState in = base_input;
         in.strut_strain = s;
         const double r = retention(armed, in);

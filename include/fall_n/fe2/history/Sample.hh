@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -36,47 +39,45 @@ namespace fall_n::fe2::history {
 
 /// Direction in which a ledger carries material history between the scales.
 enum class Direction {
-    down,  ///< macro to local; label "macro_to_local"
-    up,    ///< local to macro; label "local_to_macro"
-    both   ///< both directions, for comparing the two scales; label "bidirectional_audit"
+    down, ///< macro to local; label "macro_to_local"
+    up,   ///< local to macro; label "local_to_macro"
+    both  ///< both directions, for comparing the two scales; label "bidirectional_audit"
 };
 
 /// Role of a material point in its model.
 enum class Role {
-    unknown,          ///< not set; label "unknown"
-    fiber,            ///< fiber of a macro fiber section; label "structural_fiber"
-    embedded_rebar,   ///< node or point of a bar embedded in a continuum; label "embedded_rebar"
-    truss_rebar,      ///< point of a bar modeled by truss cells; label "truss_rebar"
-    continuum_point,  ///< integration point of a continuum cell; label "continuum_material_point"
-    cohesive_bridge,  ///< point of an XFEM cohesive surface; label "xfem_cohesive_bridge"
-    section           ///< whole section, through its resultants; label "section_resultant"
+    unknown,         ///< not set; label "unknown"
+    fiber,           ///< fiber of a macro fiber section; label "structural_fiber"
+    embedded_rebar,  ///< node or point of a bar embedded in a continuum; label "embedded_rebar"
+    truss_rebar,     ///< point of a bar modeled by truss cells; label "truss_rebar"
+    continuum_point, ///< integration point of a continuum cell; label "continuum_material_point"
+    cohesive_bridge, ///< point of an XFEM cohesive surface; label "xfem_cohesive_bridge"
+    section          ///< whole section, through its resultants; label "section_resultant"
 };
 
 /// Pair of measures that a sample records.
 enum class Measure {
-    unknown,        ///< not set; label "unknown"
-    uniaxial,       ///< (ε, σ) of a uniaxial law; label "uniaxial_strain_stress"
-    section,        ///< (generalized strain, resultants) of a section; label "section_generalized"
-    voigt,          ///< Voigt (strain, stress) of a continuum point; label "continuum_voigt"
-    crack_opening   ///< (opening, traction) of a crack; label "crack_opening_traction"
+    unknown,      ///< not set; label "unknown"
+    uniaxial,     ///< (ε, σ) of a uniaxial law; label "uniaxial_strain_stress"
+    section,      ///< (generalized strain, resultants) of a section; label "section_generalized"
+    voigt,        ///< Voigt (strain, stress) of a continuum point; label "continuum_voigt"
+    crack_opening ///< (opening, traction) of a crack; label "crack_opening_traction"
 };
 
 /// How the target of a ledger receives the history of the source.
 enum class Seeding {
-    none,           ///< no history; label "none"
-    last_accepted,  ///< the last accepted state; label "seed_last_accepted_state"
-    full_replay,    ///< replay of every sample; label "replay_full_history"
-    seed_replay     ///< the last accepted state, then the current increment;
-                    ///< label "seed_then_replay_increment"
+    none,          ///< no history; label "none"
+    last_accepted, ///< the last accepted state; label "seed_last_accepted_state"
+    full_replay,   ///< replay of every sample; label "replay_full_history"
+    seed_replay    ///< the last accepted state, then the current increment;
+                   ///< label "seed_then_replay_increment"
 };
 
 /// Label table of Direction, found by argument-dependent lookup; an output schema.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<Direction>, 3> labels(Direction) noexcept
 {
     using enum Direction;
-    return {{{down, "macro_to_local"},
-             {up, "local_to_macro"},
-             {both, "bidirectional_audit"}}};
+    return {{{down, "macro_to_local"}, {up, "local_to_macro"}, {both, "bidirectional_audit"}}};
 }
 static_assert(fall_n::util::is_complete(labels(Direction{})));
 
@@ -163,32 +164,22 @@ static_assert(fall_n::util::is_complete(labels(Seeding{})));
 /// \param source  role of the recorded point
 /// \param target  role of the receiving point
 /// \return true when the roles are compatible; the relation is symmetric
-[[nodiscard]] constexpr bool is_compatible(
-    Role source,
-    Role target) noexcept
+[[nodiscard]] constexpr bool is_compatible(Role source, Role target) noexcept
 {
     if (source == target) {
         return true;
     }
 
     const bool source_is_rebar =
-        source == Role::fiber ||
-        source == Role::embedded_rebar ||
-        source == Role::truss_rebar;
+        source == Role::fiber || source == Role::embedded_rebar || source == Role::truss_rebar;
     const bool target_is_rebar =
-        target == Role::fiber ||
-        target == Role::embedded_rebar ||
-        target == Role::truss_rebar;
+        target == Role::fiber || target == Role::embedded_rebar || target == Role::truss_rebar;
     if (source_is_rebar && target_is_rebar) {
         return true;
     }
 
-    const bool concrete_source =
-        source == Role::continuum_point ||
-        source == Role::cohesive_bridge;
-    const bool concrete_target =
-        target == Role::continuum_point ||
-        target == Role::cohesive_bridge;
+    const bool concrete_source = source == Role::continuum_point || source == Role::cohesive_bridge;
+    const bool concrete_target = target == Role::continuum_point || target == Role::cohesive_bridge;
     return concrete_source && concrete_target;
 }
 
@@ -215,17 +206,12 @@ struct Key {
     /// \param other      key to compare
     /// \param tolerance  absolute tolerance on ξ [-] and on y, z [L]
     /// \return true when every field matches
-    [[nodiscard]] bool is_same(
-        const Key& other,
-        double tolerance = 1.0e-10) const noexcept
+    [[nodiscard]] bool is_same(const Key& other, double tolerance = 1.0e-10) const noexcept
     {
         return site.element_id == other.site.element_id &&
-               site.section_point == other.site.section_point &&
-               role == other.role &&
-               site_index == other.site_index &&
-               material_index == other.material_index &&
-               std::abs(xi - other.xi) <= tolerance &&
-               std::abs(y - other.y) <= tolerance &&
+               site.section_point == other.site.section_point && role == other.role &&
+               site_index == other.site_index && material_index == other.material_index &&
+               std::abs(xi - other.xi) <= tolerance && std::abs(y - other.y) <= tolerance &&
                std::abs(z - other.z) <= tolerance;
     }
 
@@ -237,15 +223,11 @@ struct Key {
     /// \param other      key to compare
     /// \param tolerance  absolute tolerance on ξ [-] and on y, z [L]
     /// \return true when the points coincide
-    [[nodiscard]] bool is_colocated(
-        const Key& other,
-        double tolerance = 1.0e-10) const noexcept
+    [[nodiscard]] bool is_colocated(const Key& other, double tolerance = 1.0e-10) const noexcept
     {
         return site.element_id == other.site.element_id &&
-               site.section_point == other.site.section_point &&
-               is_compatible(role, other.role) &&
-               std::abs(xi - other.xi) <= tolerance &&
-               std::abs(y - other.y) <= tolerance &&
+               site.section_point == other.site.section_point && is_compatible(role, other.role) &&
+               std::abs(xi - other.xi) <= tolerance && std::abs(y - other.y) <= tolerance &&
                std::abs(z - other.z) <= tolerance;
     }
 };
@@ -273,8 +255,7 @@ struct Sample {
     /// Location of the point.
     Key key{};
     /// Pair of measures recorded.
-    Measure measure{
-        Measure::unknown};
+    Measure measure{Measure::unknown};
     /// Pseudo-time of the analysis at the sample [-].
     double time{0.0};
     /// Physical time at the sample [T]; 0 in a static analysis.
@@ -291,21 +272,17 @@ struct Sample {
     /// Whether the sample carries a usable pair: nonempty, of equal sizes and finite.
     [[nodiscard]] bool has_measures() const noexcept
     {
-        return kinematic.size() > 0 &&
-               kinematic.size() == conjugate.size() &&
-               kinematic.allFinite() &&
-               conjugate.allFinite();
+        return kinematic.size() > 0 && kinematic.size() == conjugate.size() &&
+               kinematic.allFinite() && conjugate.allFinite();
     }
 };
 
 /// History of material points carried from a source model to a target model.
 struct Ledger {
     /// Direction between the scales.
-    Direction direction{
-        Direction::down};
+    Direction direction{Direction::down};
     /// How the target receives the history.
-    Seeding seeding{
-        Seeding::last_accepted};
+    Seeding seeding{Seeding::last_accepted};
     /// Label of the source model, free text.
     std::string source{};
     /// Label of the target model, free text.
@@ -367,16 +344,14 @@ struct Comparison {
 /// \param tag    type tag stored with the bytes
 /// \return the tagged bytes; the bytes are empty when mat::serialize writes nothing
 template <typename State>
-[[nodiscard]] StateBytes pack(
-    const State& state,
-    std::string_view tag)
-requires mat::Serializable<State>
+[[nodiscard]] StateBytes pack(const State& state, std::string_view tag)
+    requires mat::Serializable<State>
 {
     StateBytes blob;
     blob.tag = std::string(tag);
     blob.bytes.resize(mat::serialized_size<State>());
-    const auto written = mat::serialize(
-        state, std::span<std::byte>(blob.bytes.data(), blob.bytes.size()), tag);
+    const auto written =
+        mat::serialize(state, std::span<std::byte>(blob.bytes.data(), blob.bytes.size()), tag);
     if (written == 0) {
         blob.bytes.clear();
     }
@@ -392,19 +367,14 @@ requires mat::Serializable<State>
 /// \return true on success; false when the tag differs, the bytes are empty or
 ///         mat::deserialize rejects them
 template <typename State>
-[[nodiscard]] bool restore(
-    const StateBytes& blob,
-    State& state,
-    std::string_view expected_tag)
-requires mat::Serializable<State>
+[[nodiscard]] bool restore(const StateBytes& blob, State& state, std::string_view expected_tag)
+    requires mat::Serializable<State>
 {
     if (blob.tag != expected_tag || blob.bytes.empty()) {
         return false;
     }
-    return mat::deserialize(
-        std::span<const std::byte>(blob.bytes.data(), blob.bytes.size()),
-        state,
-        expected_tag);
+    return mat::deserialize(std::span<const std::byte>(blob.bytes.data(), blob.bytes.size()), state,
+                            expected_tag);
 }
 
 /// Sample of a uniaxial law, (ε, σ), without internal state.
@@ -416,11 +386,7 @@ requires mat::Serializable<State>
 /// \param physical_time  physical time [T]
 /// \return a committed sample with Measure::uniaxial
 [[nodiscard]] inline Sample make_uniaxial(
-    Key key,
-    double strain,
-    double stress,
-    double pseudo_time = 0.0,
-    double physical_time = 0.0)
+    Key key, double strain, double stress, double pseudo_time = 0.0, double physical_time = 0.0)
 {
     Sample sample;
     sample.key = key;
@@ -441,13 +407,12 @@ requires mat::Serializable<State>
 /// \param pseudo_time    pseudo-time of the analysis [-]
 /// \param physical_time  physical time [T]
 /// \return a committed sample
-[[nodiscard]] inline Sample make_sample(
-    Key key,
-    Measure kind,
-    Eigen::VectorXd kinematic,
-    Eigen::VectorXd conjugate,
-    double pseudo_time = 0.0,
-    double physical_time = 0.0)
+[[nodiscard]] inline Sample make_sample(Key key,
+                                        Measure kind,
+                                        Eigen::VectorXd kinematic,
+                                        Eigen::VectorXd conjugate,
+                                        double pseudo_time = 0.0,
+                                        double physical_time = 0.0)
 {
     Sample sample;
     sample.key = key;
@@ -468,21 +433,14 @@ requires mat::Serializable<State>
 /// \param pseudo_time            pseudo-time of the analysis [-]
 /// \param physical_time          physical time [T]
 /// \return a committed sample with Measure::section
-[[nodiscard]] inline Sample
-make_section(
-    Key key,
-    Eigen::VectorXd generalized_strain,
-    Eigen::VectorXd generalized_resultant,
-    double pseudo_time = 0.0,
-    double physical_time = 0.0)
+[[nodiscard]] inline Sample make_section(Key key,
+                                         Eigen::VectorXd generalized_strain,
+                                         Eigen::VectorXd generalized_resultant,
+                                         double pseudo_time = 0.0,
+                                         double physical_time = 0.0)
 {
-    return make_sample(
-        key,
-        Measure::section,
-        std::move(generalized_strain),
-        std::move(generalized_resultant),
-        pseudo_time,
-        physical_time);
+    return make_sample(key, Measure::section, std::move(generalized_strain),
+                       std::move(generalized_resultant), pseudo_time, physical_time);
 }
 
 /// Sample of a uniaxial law, (ε, σ), with its serialized internal state.
@@ -497,18 +455,16 @@ make_section(
 /// \param physical_time  physical time [T]
 /// \return a committed sample with Measure::uniaxial and the packed state
 template <typename State>
-[[nodiscard]] Sample make_uniaxial(
-    Key key,
-    double strain,
-    double stress,
-    const State& state,
-    std::string_view state_tag,
-    double pseudo_time = 0.0,
-    double physical_time = 0.0)
-requires mat::Serializable<State>
+[[nodiscard]] Sample make_uniaxial(Key key,
+                                   double strain,
+                                   double stress,
+                                   const State& state,
+                                   std::string_view state_tag,
+                                   double pseudo_time = 0.0,
+                                   double physical_time = 0.0)
+    requires mat::Serializable<State>
 {
-    auto sample = make_uniaxial(
-        key, strain, stress, pseudo_time, physical_time);
+    auto sample = make_uniaxial(key, strain, stress, pseudo_time, physical_time);
     sample.state = pack(state, state_tag);
     return sample;
 }
@@ -520,12 +476,9 @@ requires mat::Serializable<State>
 /// \param a  earlier sample
 /// \param b  later sample
 /// \return ΔW in units of qᵀQ; 0 when either sample lacks usable measures or their sizes differ
-[[nodiscard]] inline double integrate_work(
-    const Sample& a,
-    const Sample& b) noexcept
+[[nodiscard]] inline double integrate_work(const Sample& a, const Sample& b) noexcept
 {
-    if (!a.has_measures() || !b.has_measures() ||
-        a.kinematic.size() != b.kinematic.size()) {
+    if (!a.has_measures() || !b.has_measures() || a.kinematic.size() != b.kinematic.size()) {
         return 0.0;
     }
     const Eigen::VectorXd delta = b.kinematic - a.kinematic;
@@ -537,8 +490,7 @@ requires mat::Serializable<State>
 ///
 /// \param history  samples in time order
 /// \return W in units of qᵀQ; 0 for fewer than two samples
-[[nodiscard]] inline double integrate_work(
-    std::span<const Sample> history) noexcept
+[[nodiscard]] inline double integrate_work(std::span<const Sample> history) noexcept
 {
     if (history.size() < 2) {
         return 0.0;
@@ -561,50 +513,38 @@ requires mat::Serializable<State>
 /// \param target       history of the target model, in time order
 /// \param scale_floor  smallest denominator of work_gap, in units of qᵀQ
 /// \return the comparison
-[[nodiscard]] inline Comparison compare(
-    std::span<const Sample> source,
-    std::span<const Sample> target,
-    double scale_floor = 1.0e-12) noexcept
+[[nodiscard]] inline Comparison compare(std::span<const Sample> source,
+                                        std::span<const Sample> target,
+                                        double scale_floor = 1.0e-12) noexcept
 {
     Comparison comparison;
     comparison.num_samples = std::min(source.size(), target.size());
-    comparison.compatible =
-        comparison.num_samples > 0 && source.size() == target.size();
+    comparison.compatible = comparison.num_samples > 0 && source.size() == target.size();
     comparison.sites_match = comparison.compatible;
 
     for (std::size_t i = 0; i < comparison.num_samples; ++i) {
         const auto& s = source[i];
         const auto& t = target[i];
-        comparison.sites_match =
-            comparison.sites_match &&
-            s.key.is_colocated(t.key);
-        const bool ok = s.measure == t.measure &&
-                        s.has_measures() &&
-                        t.has_measures() &&
+        comparison.sites_match = comparison.sites_match && s.key.is_colocated(t.key);
+        const bool ok = s.measure == t.measure && s.has_measures() && t.has_measures() &&
                         s.kinematic.size() == t.kinematic.size();
         comparison.compatible = comparison.compatible && ok;
         if (!ok) {
             continue;
         }
         comparison.max_kinematic_gap = std::max(
-            comparison.max_kinematic_gap,
-            (s.kinematic - t.kinematic).lpNorm<Eigen::Infinity>());
+            comparison.max_kinematic_gap, (s.kinematic - t.kinematic).lpNorm<Eigen::Infinity>());
         comparison.max_conjugate_gap = std::max(
-            comparison.max_conjugate_gap,
-            (s.conjugate - t.conjugate).lpNorm<Eigen::Infinity>());
-        comparison.has_state = comparison.has_state ||
-                                (!s.state.empty() && !t.state.empty());
+            comparison.max_conjugate_gap, (s.conjugate - t.conjugate).lpNorm<Eigen::Infinity>());
+        comparison.has_state = comparison.has_state || (!s.state.empty() && !t.state.empty());
     }
 
     comparison.source_work = integrate_work(source);
     comparison.target_work = integrate_work(target);
     const double scale =
-        std::max({std::abs(comparison.source_work),
-                  std::abs(comparison.target_work),
-                  scale_floor});
-    comparison.work_gap =
-        std::abs(comparison.source_work - comparison.target_work) / scale;
+        std::max({std::abs(comparison.source_work), std::abs(comparison.target_work), scale_floor});
+    comparison.work_gap = std::abs(comparison.source_work - comparison.target_work) / scale;
     return comparison;
 }
 
-}  // namespace fall_n::fe2::history
+} // namespace fall_n::fe2::history

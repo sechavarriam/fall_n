@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,8 +25,7 @@ namespace fall_n::fe2 {
 /// t.solve_step(time) solves at the macro pseudo-time `time`; the result type is free, and the
 /// coupling analysis reads a member `converged` when the result has one.
 template <typename T>
-concept StepSolvable = requires(T& t, double pseudo_time)
-{
+concept StepSolvable = requires(T& t, double pseudo_time) {
     { t.solve_step(pseudo_time) };
 };
 
@@ -39,59 +41,46 @@ concept StepSolvable = requires(T& t, double pseudo_time)
 /// - checkpoint(): value copy of the whole state, of the nested type checkpoint_type.
 /// - restore(checkpoint): puts such a copy back.
 template <typename T>
-concept Transactional = requires(
-    T& t,
-    solve::CommitRule commit_rule,
-    double pseudo_time,
-    const typename std::remove_cvref_t<T>::checkpoint_type& checkpoint)
-{
-    { t.commit() };
-    { t.revert() };
-    { t.finish_step(pseudo_time) };
-    { t.set_commit_rule(commit_rule) };
-    { t.checkpoint() }
-        -> std::same_as<typename std::remove_cvref_t<T>::checkpoint_type>;
-    { t.restore(checkpoint) } -> std::same_as<void>;
-};
+concept Transactional =
+    requires(T& t,
+             solve::CommitRule commit_rule,
+             double pseudo_time,
+             const typename std::remove_cvref_t<T>::checkpoint_type& checkpoint) {
+        { t.commit() };
+        { t.revert() };
+        { t.finish_step(pseudo_time) };
+        { t.set_commit_rule(commit_rule) };
+        { t.checkpoint() } -> std::same_as<typename std::remove_cvref_t<T>::checkpoint_type>;
+        { t.restore(checkpoint) } -> std::same_as<void>;
+    };
 
 /// A subscale model that names its host: t.element_id() is the index of the macro element that
 /// hosts its site.
 template <typename T>
-concept Hosted = requires(const T& t)
-{
+concept Hosted = requires(const T& t) {
     { t.element_id() } -> std::convertible_to<std::size_t>;
 };
 
 /// A subscale model that accepts driving data of type Drive through
 /// t.apply_driving_state(state), to be used by the next solve_step.
 template <typename T, typename Drive>
-concept Driven = requires(T& t, const Drive& driving_state)
-{
+concept Driven = requires(T& t, const Drive& driving_state) {
     { t.apply_driving_state(driving_state) };
 };
 
 /// A subscale model that returns its effective operator for a request of type Request, through
 /// t.effective_operator(request).
 template <typename T, typename Request, typename Operator>
-concept OperatorProvider = requires(
-    T& t, const Request& request)
-{
+concept OperatorProvider = requires(T& t, const Request& request) {
     { t.effective_operator(request) } -> std::convertible_to<Operator>;
 };
 
 /// Generic subscale model whose effective operator is returned for a request of type Request.
-template <typename T,
-          typename Drive,
-          typename Request,
-          typename Operator>
-concept GenericLocal =
-    StepSolvable<T> &&
-    Transactional<T> &&
-    Hosted<T> &&
-    Driven<T, Drive> &&
-    OperatorProvider<T, Request, Operator>;
+template <typename T, typename Drive, typename Request, typename Operator>
+concept GenericLocal = StepSolvable<T> && Transactional<T> && Hosted<T> && Driven<T, Drive> &&
+                       OperatorProvider<T, Request, Operator>;
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 #include <filesystem>
 #include <memory>
@@ -101,7 +90,7 @@ concept GenericLocal =
 #include <Eigen/Dense>
 
 #include <fall_n/fe2/SectionResponse.hh>
-#include <fall_n/fe2/SectionKinematics.hh>   // SectionKinematics
+#include <fall_n/fe2/SectionKinematics.hh> // SectionKinematics
 #include <fall_n/fe2/TangentOptions.hh>
 #include <fall_n/fe2/VtkOptions.hh>
 
@@ -130,10 +119,7 @@ struct SectionRequest {
 /// A section local model driven by the end-face kinematics: t.drive(face_a, face_b) stores them
 /// for the next solve_step.
 template <typename T>
-concept SectionDriven = requires(
-    T& t,
-    const SectionDrive& driving)
-{
+concept SectionDriven = requires(T& t, const SectionDrive& driving) {
     { t.drive(driving.face_a, driving.face_b) };
 };
 
@@ -143,18 +129,16 @@ concept SectionDriven = requires(
 /// the section resultants s, and t.response(width, height, h) both with their diagnostics as a
 /// SectionResponse, in the component order of SectionState.
 template <typename T>
-concept ResponseProvider = requires(
-    T& t,
-    const SectionRequest& request)
-{
-    { t.tangent(
-          request.width, request.height, request.h) }
-        -> std::convertible_to<Eigen::Matrix<double, 6, 6>>;
-    { t.resultants(request.width, request.height) }
-        -> std::convertible_to<Eigen::Vector<double, 6>>;
-    { t.response(
-          request.width, request.height, request.h) }
-        -> std::convertible_to<SectionResponse>;
+concept ResponseProvider = requires(T& t, const SectionRequest& request) {
+    {
+        t.tangent(request.width, request.height, request.h)
+    } -> std::convertible_to<Eigen::Matrix<double, 6, 6>>;
+    {
+        t.resultants(request.width, request.height)
+    } -> std::convertible_to<Eigen::Vector<double, 6>>;
+    {
+        t.response(request.width, request.height, request.h)
+    } -> std::convertible_to<SectionResponse>;
 };
 
 /// Local model of the FE² coupling: the section specialization of the generic subscale model.
@@ -165,11 +149,7 @@ concept ResponseProvider = requires(
 /// through this concept.
 template <typename T>
 concept LocalModel =
-    StepSolvable<T> &&
-    Transactional<T> &&
-    Hosted<T> &&
-    SectionDriven<T> &&
-    ResponseProvider<T>;
+    StepSolvable<T> && Transactional<T> && Hosted<T> && SectionDriven<T> && ResponseProvider<T>;
 
 /// Imposes `driving` on a section local model, as Driven does for generic models.
 ///
@@ -177,8 +157,7 @@ concept LocalModel =
 /// \param model    local model to drive
 /// \param driving  end-face kinematics
 template <SectionDriven T>
-inline void apply_driving_state(
-    T& model, const SectionDrive& driving)
+inline void apply_driving_state(T& model, const SectionDrive& driving)
 {
     model.drive(driving.face_a, driving.face_b);
 }
@@ -191,12 +170,9 @@ inline void apply_driving_state(
 /// \param request  section width, height and finite-difference step
 /// \return model.response(request.width, request.height, request.h)
 template <ResponseProvider T>
-[[nodiscard]] inline SectionResponse
-effective_operator(
-    T& model, const SectionRequest& request)
+[[nodiscard]] inline SectionResponse effective_operator(T& model, const SectionRequest& request)
 {
-    return model.response(
-        request.width, request.height, request.h);
+    return model.response(request.width, request.height, request.h);
 }
 
 // Optional capabilities of a local model. fe2::Analysis calls a member on the local models that
@@ -212,9 +188,8 @@ effective_operator(
 ///
 /// \tparam L  local model type
 template <typename L>
-concept MacroAware = requires(L& model, const SectionState& state) {
-    model.set_macro_state(state);
-};
+concept MacroAware =
+    requires(L& model, const SectionState& state) { model.set_macro_state(state); };
 
 /// Local model whose route to the section tangent D is chosen through set_tangent_mode(mode),
 /// a TangentMode.
@@ -233,9 +208,7 @@ concept TangentSelectable = requires(L& model, TangentMode mode) { model.set_tan
 /// \tparam L        local model type
 /// \tparam Options  options type, FdTangentOptions for the local models of the library
 template <typename L, typename Options = FdTangentOptions>
-concept FdTangentSettable = requires(L& model, Options options) {
-    model.set_fd_tangent(options);
-};
+concept FdTangentSettable = requires(L& model, Options options) { model.set_fd_tangent(options); };
 
 /// Local model driven by the section kinematics at interior stations of its host beam:
 /// has_layers() (convertible to bool) says whether it is, stations() (convertible to
@@ -300,9 +273,8 @@ concept PlaneRecording = requires(L& model) { model.plane_records(); };
 ///
 /// \tparam L  local model type, const-qualified for a const model
 template <typename L>
-concept VolumeWriting = requires(L& model, const std::filesystem::path& path) {
-    model.write_cell_volumes(path);
-};
+concept VolumeWriting =
+    requires(L& model, const std::filesystem::path& path) { model.write_cell_volumes(path); };
 
 /// Local model that counts its active crack planes through num_active_planes().
 ///
@@ -336,9 +308,8 @@ concept TrialCrackReporting = requires(L& model) { model.trial_cracks(); };
 ///
 /// \tparam L  local model type
 template <typename L>
-concept OutputRootSettable = requires(L& model, const std::filesystem::path& root) {
-    model.set_output_root(root);
-};
+concept OutputRootSettable =
+    requires(L& model, const std::filesystem::path& root) { model.set_output_root(root); };
 
 /// Local model whose VTK output follows a VtkOptions given through set_output(options).
 ///
@@ -346,8 +317,7 @@ concept OutputRootSettable = requires(L& model, const std::filesystem::path& roo
 ///
 /// \tparam L  local model type
 template <typename L>
-concept OutputSettable = requires(L& model, const VtkOptions& options) {
-    model.set_output(options);
-};
+concept OutputSettable =
+    requires(L& model, const VtkOptions& options) { model.set_output(options); };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

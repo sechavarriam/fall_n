@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Precedence of the PETSc options of the user over the solver profiles: an option in the
 // options database wins over the primary profile of NonlinearAnalysis and DynamicAnalysis,
 // a fallback profile runs with its own settings, the ASM subdomain settings of a profile stay
@@ -36,7 +39,8 @@ struct ScopedOptions {
     }
     ~ScopedOptions()
     {
-        for (const auto& name : names) PetscOptionsClearValue(nullptr, name.c_str());
+        for (const auto& name : names)
+            PetscOptionsClearValue(nullptr, name.c_str());
     }
     ScopedOptions(const ScopedOptions&) = delete;
     ScopedOptions& operator=(const ScopedOptions&) = delete;
@@ -73,8 +77,8 @@ void create_unit_cube(fall_n::Domain<3>& domain)
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        conn.data());
     domain.build();
 }
 
@@ -98,7 +102,8 @@ struct Cube {
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(1.0);
-        for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) model->add_load(id, force / 4.0, 0.0, 0.0);
+        for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
+            model->add_load(id, force / 4.0, 0.0, 0.0);
     }
 };
 
@@ -140,7 +145,7 @@ std::pair<std::string, std::string> asm_subdomain_types(KSP ksp)
     return {ksp_type != nullptr ? ksp_type : "", pc_type != nullptr ? pc_type : ""};
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("a user option wins over the primary profile")
 {
@@ -158,8 +163,10 @@ TEST_CASE("a user option wins over the primary profile")
 
 TEST_CASE("the step report reads the solver settings back from PETSc")
 {
-    const ScopedOptions options{{"-snes_rtol", "1e-9"}, {"-snes_max_it", "25"},
-                                {"-ksp_type", "gmres"}, {"-pc_type", "jacobi"}};
+    const ScopedOptions options{{"-snes_rtol", "1e-9"},
+                                {"-snes_max_it", "25"},
+                                {"-ksp_type", "gmres"},
+                                {"-pc_type", "jacobi"}};
     Cube cube{0.5};
     fall_n::NonlinearAnalysis nl{*cube.model};
     REQUIRE(nl.solve());
@@ -239,8 +246,8 @@ TEST_CASE("a user option reaches the SNES of DynamicAnalysis only under the prim
     const ScopedOptions options{{"-snes_type", "newtontr"}};
     Cube cube{0.0};
     fall_n::DynamicAnalysis dyn{*cube.model};
-    dyn.set_profiles({fall_n::make_newton_backtracking("primary"),
-                      fall_n::make_newton_l2("fallback")});
+    dyn.set_profiles(
+        {fall_n::make_newton_backtracking("primary"), fall_n::make_newton_l2("fallback")});
     dyn.setup();
 
     SNES snes = nullptr;
@@ -286,9 +293,11 @@ TEST_CASE("the ASM subdomain settings stay out of the global options database")
     Mat A = nullptr;
     MatCreateSeqAIJ(PETSC_COMM_SELF, 8, 8, 3, nullptr, &A);
     for (PetscInt i = 0; i < 8; ++i) {
-        if (i > 0) MatSetValue(A, i, i - 1, -1.0, INSERT_VALUES);
+        if (i > 0)
+            MatSetValue(A, i, i - 1, -1.0, INSERT_VALUES);
         MatSetValue(A, i, i, 2.0, INSERT_VALUES);
-        if (i + 1 < 8) MatSetValue(A, i, i + 1, -1.0, INSERT_VALUES);
+        if (i + 1 < 8)
+            MatSetValue(A, i, i + 1, -1.0, INSERT_VALUES);
     }
     MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY);
@@ -361,7 +370,7 @@ fall_n::fe2::SolveReport solve_local_model()
     return local.solve_step(0.0);
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("a local model reads the options with the prefix local_ and no others")
 {
@@ -385,9 +394,9 @@ TEST_CASE("a local model reads the options with the prefix local_ and no others"
 
 TEST_CASE("every option the cases set is cleared")
 {
-    for (const char* name : {"-snes_type", "-snes_max_it", "-snes_rtol", "-ksp_type",
-                             "-pc_type", "-fall_n_asm_sub_pc_type", "-local_snes_type",
-                             "-predictor_ksp_type"}) {
+    for (const char* name :
+         {"-snes_type", "-snes_max_it", "-snes_rtol", "-ksp_type", "-pc_type",
+          "-fall_n_asm_sub_pc_type", "-local_snes_type", "-predictor_ksp_type"}) {
         PetscBool found = PETSC_TRUE;
         PetscOptionsHasName(nullptr, nullptr, name, &found);
         CHECK_MESSAGE(!found, name);

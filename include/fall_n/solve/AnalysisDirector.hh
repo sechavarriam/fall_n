@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 /// \file
 /// AnalysisDirector, which runs a sequence of named analysis phases on one model, such as a
 /// static gravity preload followed by a seismic dynamic run, and passes the solve::Handoff of
@@ -18,25 +21,23 @@
 
 namespace fall_n::solve {
 
-
 /// Status of one phase after AnalysisDirector::run.
 enum class PhaseStatus {
-    succeeded,    ///< the phase returned a Handoff with a displacement vector
-    failed,       ///< the phase returned a Handoff whose displacement is null
-    skipped       ///< the gate of the phase returned false; also the default of a PhaseResult
+    succeeded, ///< the phase returned a Handoff with a displacement vector
+    failed,    ///< the phase returned a Handoff whose displacement is null
+    skipped    ///< the gate of the phase returned false; also the default of a PhaseResult
 };
 
 /// Record of one phase of a run.
 struct PhaseResult {
-    std::string  name;                          ///< name given to add_phase
-    PhaseStatus  status{PhaseStatus::skipped};  ///< outcome of the phase
+    std::string name;                         ///< name given to add_phase
+    PhaseStatus status{PhaseStatus::skipped}; ///< outcome of the phase
     /// Wall-clock time of the phase callback [s]; 0 when skipped.
-    double       wall_time{0.0};
+    double wall_time{0.0};
     /// Handoff returned by the phase; empty when skipped. Its vectors are borrowed from the
     /// engine that made them and are valid only while that engine lives.
     Handoff handoff{};
 };
-
 
 /// Record of a whole run: one PhaseResult per phase that run() reached, in order.
 struct DirectorResult {
@@ -44,25 +45,31 @@ struct DirectorResult {
     std::vector<PhaseResult> phases;
 
     /// True when at least one phase ran and every recorded phase succeeded.
-    bool all_succeeded() const noexcept {
+    bool all_succeeded() const noexcept
+    {
         for (const auto& p : phases)
-            if (p.status != PhaseStatus::succeeded) return false;
+            if (p.status != PhaseStatus::succeeded)
+                return false;
         return !phases.empty();
     }
 
     /// Number of recorded phases that succeeded.
-    std::size_t num_succeeded() const noexcept {
+    std::size_t num_succeeded() const noexcept
+    {
         std::size_t n = 0;
         for (const auto& p : phases)
-            if (p.status == PhaseStatus::succeeded) ++n;
+            if (p.status == PhaseStatus::succeeded)
+                ++n;
         return n;
     }
 
     /// Number of recorded phases that failed.
-    std::size_t num_failed() const noexcept {
+    std::size_t num_failed() const noexcept
+    {
         std::size_t n = 0;
         for (const auto& p : phases)
-            if (p.status == PhaseStatus::failed) ++n;
+            if (p.status == PhaseStatus::failed)
+                ++n;
         return n;
     }
 
@@ -70,7 +77,8 @@ struct DirectorResult {
     /// a stream.
     ///
     /// \param os  stream that receives the table, std::cout by default
-    void print_table(std::ostream& os = std::cout) const {
+    void print_table(std::ostream& os = std::cout) const
+    {
         os << "\nAnalysisDirector — Phase Summary\n";
         os << "┌────┬────────────────────────────────┬───────────┬────────────┐\n";
         os << "│  # │ Phase                          │ Status    │ Time (s)   │\n";
@@ -78,11 +86,11 @@ struct DirectorResult {
         for (std::size_t i = 0; i < phases.size(); ++i) {
             const auto& p = phases[i];
             const char* status_str = (p.status == PhaseStatus::succeeded) ? "OK"
-                                   : (p.status == PhaseStatus::failed)    ? "FAILED"
-                                   : "SKIPPED";
+                                     : (p.status == PhaseStatus::failed)  ? "FAILED"
+                                                                          : "SKIPPED";
             char buf[128];
-            std::snprintf(buf, sizeof(buf), "│ %2zu │ %-30s │ %-9s │ %10.3f │",
-                          i + 1, p.name.c_str(), status_str, p.wall_time);
+            std::snprintf(buf, sizeof(buf), "│ %2zu │ %-30s │ %-9s │ %10.3f │", i + 1,
+                          p.name.c_str(), status_str, p.wall_time);
             os << buf << "\n";
         }
         os << "└────┴────────────────────────────────┴───────────┴────────────┘\n";
@@ -90,12 +98,11 @@ struct DirectorResult {
         if (all_succeeded()) {
             os << "All " << phases.size() << " phases completed successfully.\n";
         } else {
-            os << num_succeeded() << "/" << phases.size()
-               << " phases succeeded, " << num_failed() << " failed.\n";
+            os << num_succeeded() << "/" << phases.size() << " phases succeeded, " << num_failed()
+               << " failed.\n";
         }
     }
 };
-
 
 /// Body of a phase: receives the Handoff of the last phase that succeeded and returns its own.
 ///
@@ -117,7 +124,6 @@ enum class PhaseFailure {
     /// The run goes on with the next phase.
     proceed
 };
-
 
 /// Runs registered phases in order on one model and passes the state from phase to phase.
 ///
@@ -142,13 +148,13 @@ enum class PhaseFailure {
 /// \endcode
 class AnalysisDirector {
 public:
-
     /// Registers a phase without a gate; phases run in registration order.
     ///
     /// \param name      name of the phase in the result
     /// \param callback  body of the phase
     /// \return this director, for chained calls
-    AnalysisDirector& add_phase(std::string name, PhaseCallback callback) {
+    AnalysisDirector& add_phase(std::string name, PhaseCallback callback)
+    {
         phases_.push_back({std::move(name), std::move(callback), nullptr});
         return *this;
     }
@@ -159,11 +165,9 @@ public:
     /// \param callback  body of the phase
     /// \param gate      condition on the result of the phase recorded before this one
     /// \return this director, for chained calls
-    AnalysisDirector& add_phase(std::string name,
-                                PhaseCallback   callback,
-                                PhaseGate gate) {
-        phases_.push_back({std::move(name), std::move(callback),
-                           std::move(gate)});
+    AnalysisDirector& add_phase(std::string name, PhaseCallback callback, PhaseGate gate)
+    {
+        phases_.push_back({std::move(name), std::move(callback), std::move(gate)});
         return *this;
     }
 
@@ -172,11 +176,11 @@ public:
     ///
     /// \param rule  what a failed phase does to the run
     /// \return this director, for chained calls
-    AnalysisDirector& set_on_failure(PhaseFailure rule) noexcept {
+    AnalysisDirector& set_on_failure(PhaseFailure rule) noexcept
+    {
         continue_on_failure_ = (rule == PhaseFailure::proceed);
         return *this;
     }
-
 
     /// Runs the phases in registration order and returns their results.
     ///
@@ -189,9 +193,10 @@ public:
     ///
     /// \return the results of the phases that were reached
     /// \throws whatever a phase callback or gate throws; the results gathered so far are lost
-    DirectorResult run() {
+    DirectorResult run()
+    {
         DirectorResult report;
-        Handoff current_state{};   // empty until a phase succeeds
+        Handoff current_state{}; // empty until a phase succeeds
 
         for (auto& phase : phases_) {
             PhaseResult phase_result;
@@ -210,22 +215,20 @@ public:
             Handoff result = phase.callback(current_state);
             auto t1 = std::chrono::steady_clock::now();
 
-            phase_result.wall_time =
-                std::chrono::duration<double>(t1 - t0).count();
+            phase_result.wall_time = std::chrono::duration<double>(t1 - t0).count();
 
             if (result.displacement != nullptr) {
                 phase_result.status = PhaseStatus::succeeded;
-                phase_result.handoff  = result;
-                current_state  = result;
+                phase_result.handoff = result;
+                current_state = result;
             } else {
                 phase_result.status = PhaseStatus::failed;
-                phase_result.handoff  = result;
+                phase_result.handoff = result;
             }
 
             report.phases.push_back(std::move(phase_result));
 
-            if (report.phases.back().status == PhaseStatus::failed
-                && !continue_on_failure_) {
+            if (report.phases.back().status == PhaseStatus::failed && !continue_on_failure_) {
                 break;
             }
         }
@@ -233,24 +236,19 @@ public:
         return report;
     }
 
-
     /// Number of registered phases.
-    std::size_t num_phases() const noexcept {
-        return phases_.size();
-    }
+    std::size_t num_phases() const noexcept { return phases_.size(); }
 
 private:
-
     /// One registered phase.
     struct Phase {
-        std::string       name;      ///< name of the phase in the result
-        PhaseCallback     callback;  ///< body of the phase
+        std::string name;       ///< name of the phase in the result
+        PhaseCallback callback; ///< body of the phase
         PhaseGate gate;         ///< condition before the phase; empty means always run
     };
 
-    std::vector<Phase> phases_;               ///< registered phases, in order
-    bool continue_on_failure_{false};         ///< true: a failed phase does not stop run()
+    std::vector<Phase> phases_;       ///< registered phases, in order
+    bool continue_on_failure_{false}; ///< true: a failed phase does not stop run()
 };
 
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

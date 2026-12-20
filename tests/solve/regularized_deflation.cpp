@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests branch selection by deflation in RegularizedNewtonContinuation on a one-DOF cubic.
 //
 // The backend R(u) = (u-1)(u-2)(u-4) has stable roots at u = 1 and u = 4 (R' > 0) and an
@@ -25,30 +28,37 @@ using fall_n::solve::PowerDeflation;
 
 namespace {
 
-double get1(Vec v) {
+double get1(Vec v)
+{
     const PetscScalar* a = nullptr;
     VecGetArrayRead(v, &a);
     const double x = PetscRealPart(a[0]);
     VecRestoreArrayRead(v, &a);
     return x;
 }
-void set1(Vec v, double val) {
+void set1(Vec v, double val)
+{
     VecSetValue(v, 0, val, INSERT_VALUES);
     VecAssemblyBegin(v);
     VecAssemblyEnd(v);
 }
-double cubic(double u) { return (u - 1.0) * (u - 2.0) * (u - 4.0); }
+double cubic(double u)
+{
+    return (u - 1.0) * (u - 2.0) * (u - 4.0);
+}
 
 // Toy 1-DOF continuation backend: a fixed cubic residual (control is inert, so
 // advance() is a root find). Models ContinuationBackend.
 struct CubicBackend {
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const {
+    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
+    {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
         return fall_n::petsc::OwnedVec(v);
     }
-    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const {
+    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
+    {
         Mat k = nullptr;
         MatCreateSeqDense(PETSC_COMM_SELF, 1, 1, nullptr, &k);
         MatZeroEntries(k);
@@ -56,9 +66,10 @@ struct CubicBackend {
     }
     void apply_control(double) const {}
     void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }
-    void K_T(Vec u, Mat k) const {
+    void K_T(Vec u, Mat k) const
+    {
         const double uu = get1(u);
-        const double d = 3.0 * uu * uu - 14.0 * uu + 14.0;   // R'(u)
+        const double d = 3.0 * uu * uu - 14.0 * uu + 14.0; // R'(u)
         MatSetValue(k, 0, 0, d, INSERT_VALUES);
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
@@ -68,7 +79,8 @@ struct CubicBackend {
 
 // Set the solver's current iterate to a scalar value.
 template <class Solver>
-void seed(Solver& s, double value) {
+void seed(Solver& s, double value)
+{
     Vec v = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &v);
     set1(v, value);
@@ -76,16 +88,18 @@ void seed(Solver& s, double value) {
     VecDestroy(&v);
 }
 
-fall_n::solve::RegularizedOptions make_options() {
+fall_n::solve::RegularizedOptions make_options()
+{
     fall_n::solve::RegularizedOptions cfg;
     cfg.max_iter = 200;
     cfg.atol = 1.0e-9;
     return cfg;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("without deflation the solver lands on the nearest stable root") {
+TEST_CASE("without deflation the solver lands on the nearest stable root")
+{
     fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_options());
     seed(solver, 3.8);
     const auto r = solver.advance(0.0);
@@ -96,12 +110,13 @@ TEST_CASE("without deflation the solver lands on the nearest stable root") {
     CHECK(std::abs(u - 4.0) < 1.0e-3);
 }
 
-TEST_CASE("deflation escapes a registered spurious root") {
+TEST_CASE("deflation escapes a registered spurious root")
+{
     fall_n::solve::RegularizedNewton<CubicBackend, fall_n::solve::LevenbergMarquardt,
-                                  fall_n::solve::PowerDeflation>
+                                     fall_n::solve::PowerDeflation>
         solver(CubicBackend{}, make_options(), fall_n::solve::LevenbergMarquardt{},
                fall_n::solve::PowerDeflation{/*power=*/2.0, /*shift=*/1.0,
-                                        /*tau_max=*/50.0});
+                                             /*tau_max=*/50.0});
     seed(solver, 3.8);
     Vec root4 = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &root4);
@@ -118,14 +133,15 @@ TEST_CASE("deflation escapes a registered spurious root") {
     CHECK(std::abs(u - 4.0) > 0.5);
 }
 
-TEST_CASE("restore_state restores the captured solution") {
+TEST_CASE("restore_state restores the captured solution")
+{
     fall_n::solve::RegularizedNewton<CubicBackend> solver(CubicBackend{}, make_options());
     seed(solver, 3.8);
     solver.advance(0.0);
     const double before = get1(solver.solution());
     const auto snapshot = solver.checkpoint();
 
-    seed(solver, 0.5);          // perturb away
+    seed(solver, 0.5); // perturb away
     solver.advance(0.0);
     solver.restore(snapshot);
     const double after = get1(solver.solution());
@@ -141,11 +157,12 @@ struct CountingCubicBackend : CubicBackend {
     void commit(Vec, double) { ++accepts; }
 };
 
-}  // namespace
+} // namespace
 
-TEST_CASE("a step that does not converge commits nothing and keeps the history") {
-    fall_n::solve::RegularizedNewton<CountingCubicBackend> solver(
-        CountingCubicBackend{}, make_options());
+TEST_CASE("a step that does not converge commits nothing and keeps the history")
+{
+    fall_n::solve::RegularizedNewton<CountingCubicBackend> solver(CountingCubicBackend{},
+                                                                  make_options());
     seed(solver, 3.8);
     const auto before = solver.checkpoint();
 

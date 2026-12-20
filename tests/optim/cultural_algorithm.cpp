@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for the Cultural Algorithm: concept conformance, convergence on standard
 // benchmarks, box respect and bit-for-bit determinism under a fixed seed.
 
@@ -30,59 +33,83 @@ using fall_n::optim::TopographicKnowledge;
 namespace {
 using fall_n::optim::KnowledgeSource;
 using fall_n::optim::PopulationModel;
-static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::NormativeKnowledge, fall_n::optim::BoxSpace, std::mt19937_64>,
+static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::NormativeKnowledge,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "NormativeKnowledge must model KnowledgeSource");
-static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::SituationalKnowledge, fall_n::optim::BoxSpace, std::mt19937_64>,
+static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::SituationalKnowledge,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "SituationalKnowledge must model KnowledgeSource");
-static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::DomainKnowledge, fall_n::optim::BoxSpace, std::mt19937_64>,
+static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::DomainKnowledge,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "DomainKnowledge must model KnowledgeSource");
-static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::HistoryKnowledge, fall_n::optim::BoxSpace, std::mt19937_64>,
+static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::HistoryKnowledge,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "HistoryKnowledge must model KnowledgeSource");
-static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::TopographicKnowledge, fall_n::optim::BoxSpace, std::mt19937_64>,
+static_assert(fall_n::optim::KnowledgeSource<fall_n::optim::TopographicKnowledge,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "TopographicKnowledge must model KnowledgeSource");
-static_assert(fall_n::optim::PopulationModel<fall_n::optim::EvolutionaryProgramming, fall_n::optim::BoxSpace,
-                              std::mt19937_64>,
+static_assert(fall_n::optim::PopulationModel<fall_n::optim::EvolutionaryProgramming,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "EvolutionaryProgrammingModel must model PopulationModel");
-static_assert(fall_n::optim::PopulationModel<fall_n::optim::GeneticRecombination, fall_n::optim::BoxSpace,
-                              std::mt19937_64>,
+static_assert(fall_n::optim::PopulationModel<fall_n::optim::GeneticRecombination,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "GeneticRecombinationModel must model PopulationModel");
-static_assert(fall_n::optim::PopulationModel<fall_n::optim::RandomSearch, fall_n::optim::BoxSpace,
-                              std::mt19937_64>,
+static_assert(fall_n::optim::PopulationModel<fall_n::optim::RandomSearch,
+                                             fall_n::optim::BoxSpace,
+                                             std::mt19937_64>,
               "UniformRandomModel must model PopulationModel");
 
-fall_n::optim::BoxSpace box(std::size_t dim, double lo, double hi) {
-    return fall_n::optim::BoxSpace(std::vector<double>(dim, lo),
-                              std::vector<double>(dim, hi));
+fall_n::optim::BoxSpace box(std::size_t dim, double lo, double hi)
+{
+    return fall_n::optim::BoxSpace(std::vector<double>(dim, lo), std::vector<double>(dim, hi));
 }
 
-using CA = fall_n::optim::CulturalAlgorithm<fall_n::optim::BoxSpace, fall_n::optim::NormativeKnowledge, fall_n::optim::SituationalKnowledge>;
+using CA = fall_n::optim::CulturalAlgorithm<fall_n::optim::BoxSpace,
+                                            fall_n::optim::NormativeKnowledge,
+                                            fall_n::optim::SituationalKnowledge>;
 
 // Objectives: maximised, so each returns the negated cost.
-double sphere(std::span<const double> x) {
+double sphere(std::span<const double> x)
+{
     double s = 0.0;
-    for (double v : x) s += v * v;
+    for (double v : x)
+        s += v * v;
     return -s;
 }
-double rosenbrock2(std::span<const double> x) {
+double rosenbrock2(std::span<const double> x)
+{
     const double a = 1.0 - x[0];
     const double b = x[1] - x[0] * x[0];
     return -(a * a + 100.0 * b * b);
 }
-double rastrigin(std::span<const double> x) {
+double rastrigin(std::span<const double> x)
+{
     constexpr double kPi = 3.14159265358979323846;
     constexpr double A = 10.0;
     double s = A * static_cast<double>(x.size());
-    for (double v : x) s += v * v - A * std::cos(2.0 * kPi * v);
+    for (double v : x)
+        s += v * v - A * std::cos(2.0 * kPi * v);
     return -s;
 }
 
-bool within(const std::vector<double>& g, double lo, double hi) {
-    for (double v : g) if (v < lo || v > hi) return false;
+bool within(const std::vector<double>& g, double lo, double hi)
+{
+    for (double v : g)
+        if (v < lo || v > hi)
+            return false;
     return true;
 }
-}  // namespace
+} // namespace
 
-TEST_CASE("sphere in five dimensions converges near the optimum") {
+TEST_CASE("sphere in five dimensions converges near the optimum")
+{
     fall_n::optim::CulturalOptions cfg;
     cfg.num_individuals = 40;
     cfg.max_generations = 300;
@@ -99,19 +126,18 @@ TEST_CASE("sphere in five dimensions converges near the optimum") {
     // elitism => monotonically non-decreasing best history
     bool monotone = true;
     for (std::size_t i = 1; i < r.best_fitness_history.size(); ++i)
-        monotone = monotone &&
-                   (r.best_fitness_history[i] >= r.best_fitness_history[i - 1]);
+        monotone = monotone && (r.best_fitness_history[i] >= r.best_fitness_history[i - 1]);
     CHECK(monotone);
     // the population mean can never exceed the best-so-far it feeds
     bool mean_bounded = true;
     for (std::size_t i = 0; i < r.mean_fitness_history.size(); ++i)
-        mean_bounded = mean_bounded &&
-                       (r.mean_fitness_history[i] <=
-                        r.best_fitness_history[i] + 1e-12);
+        mean_bounded =
+            mean_bounded && (r.mean_fitness_history[i] <= r.best_fitness_history[i] + 1e-12);
     CHECK(mean_bounded);
 }
 
-TEST_CASE("Rosenbrock in two dimensions descends the curved valley") {
+TEST_CASE("Rosenbrock in two dimensions descends the curved valley")
+{
     fall_n::optim::CulturalOptions cfg;
     cfg.num_individuals = 40;
     cfg.max_generations = 500;
@@ -123,7 +149,8 @@ TEST_CASE("Rosenbrock in two dimensions descends the curved valley") {
     CHECK(within(r.best.traits, -5.0, 5.0));
 }
 
-TEST_CASE("Rastrigin in five dimensions improves markedly over random") {
+TEST_CASE("Rastrigin in five dimensions improves markedly over random")
+{
     fall_n::optim::CulturalOptions cfg;
     cfg.num_individuals = 60;
     cfg.max_generations = 500;
@@ -136,10 +163,12 @@ TEST_CASE("Rastrigin in five dimensions improves markedly over random") {
     CHECK(within(r.best.traits, -5.12, 5.12));
 }
 
-TEST_CASE("five-source belief space matches the two-source quality") {
-    using CA5 = fall_n::optim::CulturalAlgorithm<fall_n::optim::BoxSpace, fall_n::optim::NormativeKnowledge,
-                                  fall_n::optim::SituationalKnowledge, fall_n::optim::DomainKnowledge,
-                                  fall_n::optim::HistoryKnowledge, fall_n::optim::TopographicKnowledge>;
+TEST_CASE("five-source belief space matches the two-source quality")
+{
+    using CA5 = fall_n::optim::CulturalAlgorithm<
+        fall_n::optim::BoxSpace, fall_n::optim::NormativeKnowledge,
+        fall_n::optim::SituationalKnowledge, fall_n::optim::DomainKnowledge,
+        fall_n::optim::HistoryKnowledge, fall_n::optim::TopographicKnowledge>;
     fall_n::optim::CulturalOptions cfg;
     cfg.num_individuals = 60;
     cfg.max_generations = 500;
@@ -151,15 +180,15 @@ TEST_CASE("five-source belief space matches the two-source quality") {
     CHECK(within(r.best.traits, -5.12, 5.12));
 }
 
-TEST_CASE("genetic recombination population model converges on the sphere") {
+TEST_CASE("genetic recombination population model converges on the sphere")
+{
     // Swapping the population-space model keeps the belief space untouched.
     fall_n::optim::CulturalOptions cfg;
     cfg.num_individuals = 40;
     cfg.max_generations = 300;
     cfg.seed = 12345;
     CA ca(box(5, -5.0, 5.0), cfg);
-    const fall_n::optim::Result r =
-        ca.maximize(sphere, fall_n::optim::GeneticRecombination{});
+    const fall_n::optim::Result r = ca.maximize(sphere, fall_n::optim::GeneticRecombination{});
     INFO("best fitness = " << r.best.fitness);
     // Same threshold as the curved-valley benchmark: the check is that this
     // model converges, not that BLX-alpha matches the final polish rate of
@@ -168,7 +197,8 @@ TEST_CASE("genetic recombination population model converges on the sphere") {
     CHECK(within(r.best.traits, -5.0, 5.0));
 }
 
-TEST_CASE("identical seeds give bit-identical results") {
+TEST_CASE("identical seeds give bit-identical results")
+{
     fall_n::optim::CulturalOptions cfg;
     cfg.num_individuals = 30;
     cfg.max_generations = 120;
@@ -176,14 +206,14 @@ TEST_CASE("identical seeds give bit-identical results") {
     auto run = [&] { return CA(box(4, -3.0, 3.0), cfg).maximize(sphere); };
     const fall_n::optim::Result a = run();
     const fall_n::optim::Result b = run();
-    bool same = a.best.traits.size() == b.best.traits.size() &&
-                a.best.fitness == b.best.fitness;
+    bool same = a.best.traits.size() == b.best.traits.size() && a.best.fitness == b.best.fitness;
     for (std::size_t i = 0; same && i < a.best.traits.size(); ++i)
         same = same && (a.best.traits[i] == b.best.traits[i]);
     CHECK(same);
 }
 
-TEST_CASE("uniform random model is a weaker baseline with the same budget") {
+TEST_CASE("uniform random model is a weaker baseline with the same budget")
+{
     // The random model satisfies the same contract as the other two, stays
     // inside the box and, with the belief space switched off, searches worse
     // than evolutionary programming on a smooth problem.
@@ -197,8 +227,7 @@ TEST_CASE("uniform random model is a weaker baseline with the same budget") {
     fall_n::optim::CulturalOptions rnd_cfg = cfg;
     rnd_cfg.influence_rate = 0.0;
     const fall_n::optim::Result rnd =
-        CA(box(5, -5.0, 5.0), rnd_cfg).maximize(sphere,
-                                                fall_n::optim::RandomSearch{});
+        CA(box(5, -5.0, 5.0), rnd_cfg).maximize(sphere, fall_n::optim::RandomSearch{});
     const fall_n::optim::Result ep = CA(box(5, -5.0, 5.0), cfg).maximize(sphere);
 
     INFO("random best = " << rnd.best.fitness << ", EP best = " << ep.best.fitness);
@@ -211,8 +240,7 @@ TEST_CASE("uniform random model is a weaker baseline with the same budget") {
 
     // Determinism, same requirement as the other two models.
     auto run_rnd = [&] {
-        return CA(box(4, -3.0, 3.0), rnd_cfg).maximize(sphere,
-                                                       fall_n::optim::RandomSearch{});
+        return CA(box(4, -3.0, 3.0), rnd_cfg).maximize(sphere, fall_n::optim::RandomSearch{});
     };
     const fall_n::optim::Result a = run_rnd();
     const fall_n::optim::Result b = run_rnd();

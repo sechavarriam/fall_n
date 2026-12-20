@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // =============================================================================
 //  test_snes_gmsh_pipeline.cpp — Phase 7B: Multi-element SNES pipeline tests
 // =============================================================================
@@ -54,16 +57,16 @@
 // ── Project headers ───────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh>  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/HyperelasticRelation.hh> // SVKRelation, NeoHookeanRelation
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-static constexpr std::size_t dim  = 3;
+static constexpr std::size_t dim = 3;
 
-static constexpr double E_modulus   = 200.0;    // Young's modulus
-static constexpr double nu_poisson  = 0.3;      // Poisson's ratio
-static constexpr double sigma_y0    = 0.250;    // Initial yield stress (J2)
-static constexpr double H_hardening = 10.0;     // Isotropic hardening modulus
+static constexpr double E_modulus = 200.0;  // Young's modulus
+static constexpr double nu_poisson = 0.3;   // Poisson's ratio
+static constexpr double sigma_y0 = 0.250;   // Initial yield stress (J2)
+static constexpr double H_hardening = 10.0; // Isotropic hardening modulus
 
 static const std::string mesh_file =
 #ifdef FALL_N_SOURCE_DIR
@@ -71,14 +74,15 @@ static const std::string mesh_file =
 #else
     std::string("data/input/")
 #endif
-    "Test_BoxSide10_LagrangianElements27Nodes.msh";
+                                     "Test_BoxSide10_LagrangianElements27Nodes.msh";
 
 static int passed = 0;
 static int failed = 0;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-static void check(bool cond, const char* msg) {
+static void check(bool cond, const char* msg)
+{
     if (cond) {
         std::cout << "  [PASS] " << msg << "\n";
         ++passed;
@@ -89,7 +93,8 @@ static void check(bool cond, const char* msg) {
 }
 
 /// Extract full local solution vector from model's state_vector().
-static std::vector<double> extract_solution(auto& model) {
+static std::vector<double> extract_solution(auto& model)
+{
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(model.displacement(), &n);
@@ -100,8 +105,8 @@ static std::vector<double> extract_solution(auto& model) {
 }
 
 /// L∞ relative error between two solution vectors.
-static double linf_relative_error(const std::vector<double>& a,
-                                  const std::vector<double>& b) {
+static double linf_relative_error(const std::vector<double>& a, const std::vector<double>& b)
+{
     assert(a.size() == b.size());
     double max_err = 0.0;
     double max_val = 0.0;
@@ -113,7 +118,7 @@ static double linf_relative_error(const std::vector<double>& a,
 }
 
 /// Cube face area (side = 10).
-static constexpr double face_area = 10.0 * 10.0;  // = 100
+static constexpr double face_area = 10.0 * 10.0; // = 100
 
 /// Apply distributed uniaxial tension (in z-direction) on z = 10 face.
 /// Uses consistent nodal forces from surface Gauss quadrature:
@@ -121,8 +126,9 @@ static constexpr double face_area = 10.0 * 10.0;  // = 100
 /// The surface elements are created at runtime via create_boundary_from_plane
 /// because the mesh only has surface elements on z = 0 ("Fixed").
 template <typename ModelType>
-static void apply_z_traction(ModelType& M, double total_force) {
-    double traction_z = total_force / face_area;   // uniform traction
+static void apply_z_traction(ModelType& M, double total_force)
+{
+    double traction_z = total_force / face_area; // uniform traction
     auto& D = M.domain();
     if (!D.has_faces("Load_z10")) {
         D.add_plane_faces("Load_z10", 2, 10.0);
@@ -132,25 +138,26 @@ static void apply_z_traction(ModelType& M, double total_force) {
 
 /// Compute L∞ norm of a PETSc vector.
 [[maybe_unused]]
-static double vec_linf_norm(Vec v) {
+static double vec_linf_norm(Vec v)
+{
     PetscReal val;
     VecNorm(v, NORM_INFINITY, &val);
     return static_cast<double>(val);
 }
 
 /// Max z-displacement among all DOFs in the model.
-static double max_z_displacement(auto& model) {
+static double max_z_displacement(auto& model)
+{
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(model.displacement(), &n);
     VecGetArrayRead(model.displacement(), &arr);
     double max_uz = 0.0;
-    for (PetscInt i = 2; i < n; i += dim)  // z-component every 3 DOFs
+    for (PetscInt i = 2; i < n; i += dim) // z-component every 3 DOFs
         max_uz = std::max(max_uz, std::abs(arr[i]));
     VecRestoreArrayRead(model.displacement(), &arr);
     return max_uz;
 }
-
 
 // =============================================================================
 //  STEP 1: Multi-element Gmsh + SNES (hyperelastic)
@@ -160,7 +167,8 @@ static double max_z_displacement(auto& model) {
 
 static std::vector<double> ref_solution_gmsh;
 
-static void small_linear() {
+static void small_linear()
+{
     std::cout << "\n─── Test 1: Gmsh 64×hex27 — SmallStrain + Linear Elastic ───\n";
 
     fall_n::Domain<dim> D;
@@ -169,7 +177,8 @@ static void small_linear() {
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
+                                                                                             mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 5.0);
@@ -178,27 +187,26 @@ static void small_linear() {
     nl.solve();
 
     auto reason = nl.converged_reason();
-    auto its    = nl.num_iter();
+    auto its = nl.num_iter();
 
     check(reason > 0, "SNES converged");
-    check(its <= 2,   "Converged in ≤ 2 iterations (linear)");
+    check(its <= 2, "Converged in ≤ 2 iterations (linear)");
 
-    check(D.num_elements() == 64,     "64 hex27 elements loaded from Gmsh");
-    check(D.num_nodes()    == 729,    "729 nodes loaded from Gmsh");
+    check(D.num_elements() == 64, "64 hex27 elements loaded from Gmsh");
+    check(D.num_nodes() == 729, "729 nodes loaded from Gmsh");
 
     double max_uz = max_z_displacement(M);
-    std::cout << "  Max |uz|: " << std::scientific << std::setprecision(6)
-              << max_uz << "\n";
+    std::cout << "  Max |uz|: " << std::scientific << std::setprecision(6) << max_uz << "\n";
     check(max_uz > 0.0, "Positive z-displacement (tension)");
     check(std::isfinite(max_uz), "Finite displacement");
 
     ref_solution_gmsh = extract_solution(M);
 }
 
-
 // ─── TotalLagrangian + SVK on Gmsh mesh ────────────────────────────────────
 
-static void total_svk() {
+static void total_svk()
+{
     std::cout << "\n─── Test 2: Gmsh 64×hex27 — TL + SVK ───\n";
 
     fall_n::Domain<dim> D;
@@ -208,7 +216,8 @@ static void total_svk() {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 5.0);
@@ -217,7 +226,7 @@ static void total_svk() {
     nl.solve();
 
     auto reason = nl.converged_reason();
-    auto its    = nl.num_iter();
+    auto its = nl.num_iter();
 
     check(reason > 0, "SNES converged");
     std::cout << "  SNES iterations: " << its << "\n";
@@ -228,10 +237,10 @@ static void total_svk() {
     check(rel_err < 1e-2, "TL+SVK ≈ SmallStrain for small load (< 1%)");
 }
 
-
 // ─── TL + SVK incremental (larger deformation) ────────────────────────────
 
-static void total_svk_steps() {
+static void total_svk_steps()
+{
     std::cout << "\n─── Test 3: Gmsh 64×hex27 — TL + SVK incremental ───\n";
 
     fall_n::Domain<dim> D;
@@ -241,10 +250,11 @@ static void total_svk_steps() {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
-    apply_z_traction(M, 50.0);  // 10× larger load → geometric NL matters
+    apply_z_traction(M, 50.0); // 10× larger load → geometric NL matters
 
     fall_n::NonlinearAnalysis nl{M};
     nl.solve_incremental({.count = 5});
@@ -258,10 +268,10 @@ static void total_svk_steps() {
     check(std::isfinite(max_uz), "Finite displacement");
 }
 
-
 // ─── TL + Neo-Hookean incremental ─────────────────────────────────────────
 
-static void total_nh_steps() {
+static void total_nh_steps()
+{
     std::cout << "\n─── Test 4: Gmsh 64×hex27 — TL + Neo-Hookean incremental ───\n";
 
     fall_n::Domain<dim> D;
@@ -271,7 +281,8 @@ static void total_nh_steps() {
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 50.0);
@@ -288,14 +299,14 @@ static void total_nh_steps() {
     check(std::isfinite(max_uz), "Finite displacement");
 }
 
-
 // =============================================================================
 //  STEP 2: UpdatedLagrangian → SNES (spatial formulation end-to-end)
 // =============================================================================
 
 // ─── UL + SVK — matches TL for small load ──────────────────────────────────
 
-static void updated_svk() {
+static void updated_svk()
+{
     std::cout << "\n─── Test 5: Gmsh 64×hex27 — UL + SVK ───\n";
 
     // TL reference
@@ -308,7 +319,8 @@ static void updated_svk() {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 5.0);
@@ -328,7 +340,8 @@ static void updated_svk() {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 5.0);
@@ -346,10 +359,10 @@ static void updated_svk() {
     check(rel_err < 1e-8, "UL ≡ TL (same solution)");
 }
 
-
 // ─── UL + NH incremental (larger deformation) ─────────────────────────────
 
-static void updated_nh_steps() {
+static void updated_nh_steps()
+{
     std::cout << "\n─── Test 6: Gmsh 64×hex27 — UL + Neo-Hookean incremental ───\n";
 
     fall_n::Domain<dim> D;
@@ -359,7 +372,8 @@ static void updated_nh_steps() {
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 50.0);
@@ -376,24 +390,25 @@ static void updated_nh_steps() {
     check(std::isfinite(max_uz), "Finite displacement");
 }
 
-
 // =============================================================================
 //  STEP 3: Plasticity + SNES incremental
 // =============================================================================
 
 // ─── SmallStrain + J2 Von Mises: beyond yield point ───────────────────────
 
-static void j2_small_strain() {
+static void j2_small_strain()
+{
     std::cout << "\n─── Test 7: Gmsh 64×hex27 — SmallStrain + J2 Plasticity ───\n";
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
-                                              .H = H_hardening}};
+    fall_n::mat::J2Material3D j2_inst{
+        {.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0, .H = H_hardening}};
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
+                                                                                             mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
@@ -419,25 +434,26 @@ static void j2_small_strain() {
     // For a clamped cube, the 1D bar formula FL/(EA) overestimates displacement;
     // we compute the actual elastic displacement via a linear FE solve (test 9).
     // Here just verify plastic displacement is meaningfully large.
-    double elastic_1d_ref = 100.0 * 10.0 / (E_modulus * 100.0);  // = 0.05
+    double elastic_1d_ref = 100.0 * 10.0 / (E_modulus * 100.0); // = 0.05
     std::cout << "  1D bar reference: " << std::scientific << elastic_1d_ref << "\n";
     check(max_uz > elastic_1d_ref, "Plastic deformation > 1D bar elastic reference");
 }
 
-
 // ─── TL + J2 Von Mises incremental (geometrically + materially nonlinear) ──
 
-static void total_j2_steps() {
+static void total_j2_steps()
+{
     std::cout << "\n─── Test 8: Gmsh 64×hex27 — TL + J2 incremental ───\n";
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0,
-                                              .H = H_hardening}};
+    fall_n::mat::J2Material3D j2_inst{
+        {.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0, .H = H_hardening}};
     fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
     apply_z_traction(M, 100.0);
@@ -455,7 +471,6 @@ static void total_j2_steps() {
     check(std::isfinite(max_uz), "Finite displacement");
 }
 
-
 // ─── Test 9: Elastic-vs-plastic cross-validation ──────────────────────────
 //
 //  Same mesh + BCs + load, solved with:
@@ -463,7 +478,8 @@ static void total_j2_steps() {
 //    (b) J2 plasticity  — larger displacement (already from test 7)
 //  Verify the plastic solution is measurably softer.
 
-static void elastic_plastic() {
+static void elastic_plastic()
+{
     std::cout << "\n─── Test 9: Elastic vs Plastic cross-validation ───\n";
 
     // (a) Elastic reference at F = 100
@@ -475,7 +491,8 @@ static void elastic_plastic() {
         fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
+            D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 100.0);
@@ -491,11 +508,12 @@ static void elastic_plastic() {
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-        fall_n::mat::J2Material3D j2_inst{{.E = E_modulus, .nu = nu_poisson,
-                                                  .sigma_y = sigma_y0, .H = H_hardening}};
+        fall_n::mat::J2Material3D j2_inst{
+            {.E = E_modulus, .nu = nu_poisson, .sigma_y = sigma_y0, .H = H_hardening}};
         fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
+            D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 100.0);
@@ -510,22 +528,20 @@ static void elastic_plastic() {
     std::cout << "  Max |uz| plastic: " << std::scientific << max_uz_plastic << "\n";
 
     double ratio = max_uz_plastic / max_uz_elastic;
-    std::cout << "  Softening ratio (plastic/elastic): " << std::fixed
-              << std::setprecision(2) << ratio << "\n";
+    std::cout << "  Softening ratio (plastic/elastic): " << std::fixed << std::setprecision(2)
+              << ratio << "\n";
 
-    check(max_uz_plastic > max_uz_elastic,
-          "Plastic displacement > elastic displacement");
-    check(ratio > 1.5,
-          "Significant softening (ratio > 1.5)");
+    check(max_uz_plastic > max_uz_elastic, "Plastic displacement > elastic displacement");
+    check(ratio > 1.5, "Significant softening (ratio > 1.5)");
     check(std::isfinite(ratio), "Finite ratio");
 }
-
 
 // =============================================================================
 //  Main
 // =============================================================================
 
-int main(int argc, char** args) {
+int main(int argc, char** args)
+{
     PetscInitialize(&argc, &args, nullptr, nullptr);
 
     // The solves use the default profile of NonlinearAnalysis (Newton with backtracking,
@@ -557,8 +573,8 @@ int main(int argc, char** args) {
         elastic_plastic();
 
         std::cout << "\n============================================================\n"
-                  << " Results: " << passed << " passed, "
-                  << failed << " failed  (of " << (passed + failed) << ")\n"
+                  << " Results: " << passed << " passed, " << failed << " failed  (of "
+                  << (passed + failed) << ")\n"
                   << "============================================================\n";
     }
 

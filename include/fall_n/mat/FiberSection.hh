@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -24,7 +27,6 @@
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
-
 namespace fall_n::mat {
 
 /// Position of a fiber in its cross-section, measured from the centroid along the local section
@@ -48,12 +50,13 @@ struct FiberPosition {
 /// y and z are measured from the section centroid along the local section axes. The fiber owns
 /// its law: copying a Fiber clones the law together with its history.
 struct Fiber {
-    double y;   ///< Coordinate y from the centroid along the local section axis [L].
-    double z;   ///< Coordinate z from the centroid along the local section axis [L]; 0 in 2D.
-    double A;   ///< Tributary area of the fiber [L²].
-    FiberRole role{FiberRole::unknown};  ///< Role: unconfined or confined concrete, steel, or unknown.
+    double y; ///< Coordinate y from the centroid along the local section axis [L].
+    double z; ///< Coordinate z from the centroid along the local section axis [L]; 0 in 2D.
+    double A; ///< Tributary area of the fiber [L²].
+    FiberRole role{
+        FiberRole::unknown}; ///< Role: unconfined or confined concrete, steel, or unknown.
 
-    Material<Uniaxial> material;   ///< Uniaxial law with its history, owned and type-erased.
+    Material<Uniaxial> material; ///< Uniaxial law with its history, owned and type-erased.
 
     /// Fiber at a position with area A and uniaxial law mat, for example
     /// Fiber{{.y = 0.1, .z = -0.2}, 4.0e-4, steel} in 3D or Fiber{{.y = 0.1}, 4.0e-4, steel} in
@@ -67,9 +70,10 @@ struct Fiber {
           double A_,
           Material<Uniaxial> mat,
           FiberRole role = FiberRole::unknown)
-        : y{position.y}, z{position.z}, A{A_}, role{role}, material{std::move(mat)} {}
+        : y{position.y}, z{position.z}, A{A_}, role{role}, material{std::move(mat)}
+    {
+    }
 };
-
 
 /// Summary of the last section evaluation, for post-processing and diagnostics.
 ///
@@ -77,14 +81,13 @@ struct Fiber {
 /// add_fiber() update num_fibers only. It is the state_type that mat::InelasticLaw requires, while
 /// the fiber histories live in the Material of each fiber.
 struct SectionReport {
-    std::size_t num_fibers{0};       ///< Number of fibers of the section.
-    double      max_fiber_strain{0}; ///< Largest fiber strain of the last evaluation [-].
-    double      min_fiber_strain{0}; ///< Smallest fiber strain of the last evaluation [-].
-    double      axial_force{0};      ///< Axial force N of the last evaluation [F].
-    double      moment_y{0};         ///< Moment M_y in 3D, the in-plane moment M in 2D [F·L].
-    double      moment_z{0};         ///< Moment M_z in 3D, zero in 2D [F·L].
+    std::size_t num_fibers{0};  ///< Number of fibers of the section.
+    double max_fiber_strain{0}; ///< Largest fiber strain of the last evaluation [-].
+    double min_fiber_strain{0}; ///< Smallest fiber strain of the last evaluation [-].
+    double axial_force{0};      ///< Axial force N of the last evaluation [F].
+    double moment_y{0};         ///< Moment M_y in 3D, the in-plane moment M in 2D [F·L].
+    double moment_z{0};         ///< Moment M_z in 3D, zero in 2D [F·L].
 };
-
 
 /// Elastic closure of a fiber section for the shear and torsion that the fibers do not resolve.
 ///
@@ -126,27 +129,25 @@ struct ShearTorsion {
 ///                     mat::Timoshenko2D (N = 3) or mat::EulerBernoulli2D (N = 2). The fiber
 ///                     strain above holds for these three spaces only, and no other is accepted.
 template <typename Space>
-    requires (std::same_as<Space, Timoshenko3D> ||
-              std::same_as<Space, Timoshenko2D> ||
-              std::same_as<Space, EulerBernoulli2D>)
+    requires(std::same_as<Space, Timoshenko3D> || std::same_as<Space, Timoshenko2D> ||
+             std::same_as<Space, EulerBernoulli2D>)
 class FiberSection {
 
 public:
     /// Constitutive space of the section, the template argument.
-    using space_type    = Space;
+    using space_type = Space;
     /// Generalized strain e of the section, Space::strain_type.
-    using strain_type         = typename Space::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Section resultants s, Space::stress_type.
-    using stress_type         = typename Space::stress_type;
+    using stress_type = typename Space::stress_type;
     /// N × N section tangent D.
-    using tangent_type           = Eigen::Matrix<double,
-                                   strain_type::num_components,
-                                   strain_type::num_components>;
+    using tangent_type =
+        Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
     /// Summary that state() returns, SectionReport.
     using state_type = SectionReport;
 
     /// Number N of generalized strain components: 6, 3 or 2.
-    static constexpr std::size_t num_components   = strain_type::num_components;
+    static constexpr std::size_t num_components = strain_type::num_components;
     /// Spatial dimension Dim of the beam: 3 or 2.
     static constexpr std::size_t dim = strain_type::dim;
 
@@ -172,10 +173,10 @@ private:
     /// Buffer behind the span that fiber_field_snapshot() returns.
     mutable std::vector<FiberSample> fiber_field_cache_;
 
-
     /// Initial axial rigidity E_f A_f of one fiber, with E_f the tangent of its law at the
     /// virgin point [F]. A fiber that enters with history keeps its virgin E_f.
-    static double initial_axial_rigidity(const Fiber& fiber) {
+    static double initial_axial_rigidity(const Fiber& fiber)
+    {
         return fiber.material.tangent()(0, 0) * fiber.A;
     }
 
@@ -187,8 +188,8 @@ private:
     /// \param y  fiber coordinate y [L]
     /// \param z  fiber coordinate z [L], unused unless N = 6
     /// \return   fiber strain ε_f [-]
-    static double fiber_strain(const strain_type& e,
-                               double y, double z) {
+    static double fiber_strain(const strain_type& e, double y, double z)
+    {
         if constexpr (num_components == 6) {
             return e[0] - z * e[1] + y * e[2];
         } else if constexpr (num_components == 3) {
@@ -199,7 +200,6 @@ private:
         }
     }
 
-
     /// Adds to D the term E_f A_f bᵀb of one fiber.
     ///
     /// D_ij = Σ E_f (∂ε_f/∂e_i)(∂ε_f/∂e_j) A_f, with b = ∂ε_f/∂e = [1, −z, y, 0, 0, 0] in 3D,
@@ -208,39 +208,41 @@ private:
     /// \param fiber  the fiber, whose position and area enter
     /// \param Et     tangent modulus E_f of the fiber [F/L²]
     /// \param D      section tangent, updated in place
-    static void add_fiber_tangent(const Fiber& fiber, double Et, tangent_type& D) {
+    static void add_fiber_tangent(const Fiber& fiber, double Et, tangent_type& D)
+    {
         const double A = fiber.A;
         const double y = fiber.y;
         const double z = fiber.z;
         if constexpr (num_components == 6) {
-            double EtA  = Et * A;
+            double EtA = Et * A;
             double EtAz = Et * A * z;
             double EtAy = Et * A * y;
 
-            D(0, 0) +=  EtA;             // Σ Et·A
-            D(0, 1) += -EtAz;            // Σ Et·(-z)·A
-            D(0, 2) +=  EtAy;            // Σ Et·y·A
-            D(1, 0) += -EtAz;            // symmetric
-            D(1, 1) +=  EtAz * z;        // Σ Et·z²·A
-            D(1, 2) += -EtAy * z;        // Σ Et·(-yz)·A
-            D(2, 0) +=  EtAy;            // symmetric
-            D(2, 1) += -EtAy * z;        // symmetric
-            D(2, 2) +=  EtAy * y;        // Σ Et·y²·A
+            D(0, 0) += EtA;       // Σ Et·A
+            D(0, 1) += -EtAz;     // Σ Et·(-z)·A
+            D(0, 2) += EtAy;      // Σ Et·y·A
+            D(1, 0) += -EtAz;     // symmetric
+            D(1, 1) += EtAz * z;  // Σ Et·z²·A
+            D(1, 2) += -EtAy * z; // Σ Et·(-yz)·A
+            D(2, 0) += EtAy;      // symmetric
+            D(2, 1) += -EtAy * z; // symmetric
+            D(2, 2) += EtAy * y;  // Σ Et·y²·A
         } else {
-            double EtA  = Et * A;
+            double EtA = Et * A;
             double EtAy = Et * A * y;
 
-            D(0, 0) +=  EtA;             // Σ Et·A
-            D(0, 1) +=  EtAy;            // Σ Et·y·A
-            D(1, 0) +=  EtAy;            // symmetric
-            D(1, 1) +=  EtAy * y;        // Σ Et·y²·A
+            D(0, 0) += EtA;      // Σ Et·A
+            D(0, 1) += EtAy;     // Σ Et·y·A
+            D(1, 0) += EtAy;     // symmetric
+            D(1, 1) += EtAy * y; // Σ Et·y²·A
         }
     }
 
     /// Writes into D the elastic shear and torsion closure. The two-component space has none.
     ///
     /// \param D  section tangent, updated in place
-    void add_closure_tangent(tangent_type& D) const {
+    void add_closure_tangent(tangent_type& D) const
+    {
         if constexpr (num_components == 6) {
             const double GA = G_ * A_total_;
             D(3, 3) = ky_ * GA;
@@ -260,16 +262,14 @@ private:
     /// \param e       section generalized strain
     /// \param forces  output: section resultants s
     /// \param D       output: section tangent, zeroed first
-    void integrate_fibers(const strain_type& e,
-                          stress_type& forces,
-                          tangent_type& D) const
+    void integrate_fibers(const strain_type& e, stress_type& forces, tangent_type& D) const
     {
         Eigen::Vector<double, num_components> f = Eigen::Vector<double, num_components>::Zero();
         D.setZero();
 
         // Start values of the strain extremes; with no fibers they stay in the report.
         double max_eps = -1e30;
-        double min_eps =  1e30;
+        double min_eps = 1e30;
 
         for (const auto& fiber : fibers_) {
             double eps_f = fiber_strain(e, fiber.y, fiber.z);
@@ -294,15 +294,15 @@ private:
 
             // Resultants N, M_y, M_z (3D) or N, M (2D); shear and torsion are added after the loop.
             if constexpr (num_components == 6) {
-                f[0] +=  sig_f * A;           // N
-                f[1] += -sig_f * z * A;       // M_y  = Σ σ·(-z)·A
-                f[2] +=  sig_f * y * A;       // M_z  = Σ σ·y·A
+                f[0] += sig_f * A;      // N
+                f[1] += -sig_f * z * A; // M_y  = Σ σ·(-z)·A
+                f[2] += sig_f * y * A;  // M_z  = Σ σ·y·A
             } else if constexpr (num_components == 3) {
-                f[0] += sig_f * A;            // N
-                f[1] += sig_f * y * A;        // M  = Σ σ·y·A
+                f[0] += sig_f * A;     // N
+                f[1] += sig_f * y * A; // M  = Σ σ·y·A
             } else {
-                f[0] += sig_f * A;            // N
-                f[1] += sig_f * y * A;        // M
+                f[0] += sig_f * A;     // N
+                f[1] += sig_f * y * A; // M
             }
 
             add_fiber_tangent(fiber, Et, D);
@@ -311,12 +311,12 @@ private:
         // Elastic shear and torsion closure.
         if constexpr (num_components == 6) {
             double GA = G_ * A_total_;
-            f[3] = ky_ * GA * e[3];   // V_y = k_y·GA·γ_y
-            f[4] = kz_ * GA * e[4];   // V_z = k_z·GA·γ_z
-            f[5] = G_ * J_ * e[5];    // T   = GJ·θ'
+            f[3] = ky_ * GA * e[3]; // V_y = k_y·GA·γ_y
+            f[4] = kz_ * GA * e[4]; // V_z = k_z·GA·γ_z
+            f[5] = G_ * J_ * e[5];  // T   = GJ·θ'
         } else if constexpr (num_components == 3) {
             double kGA = ky_ * G_ * A_total_;
-            f[2] = kGA * e[2];        // V = k·GA·γ
+            f[2] = kGA * e[2]; // V = k·GA·γ
         }
         // Two components (Euler–Bernoulli): no shear component.
         add_closure_tangent(D);
@@ -324,10 +324,10 @@ private:
         forces.set_components(f);
 
         // Section summary of this evaluation.
-        state_.num_fibers       = fibers_.size();
+        state_.num_fibers = fibers_.size();
         state_.max_fiber_strain = max_eps;
         state_.min_fiber_strain = min_eps;
-        state_.axial_force      = f[0];
+        state_.axial_force = f[0];
         if constexpr (num_components == 6) {
             state_.moment_y = f[1];
             state_.moment_z = f[2];
@@ -337,18 +337,17 @@ private:
         }
     }
 
-
 public:
-
     /// Section resultants s(e) from the trial responses of all fibers.
     ///
     /// Overwrites the SectionReport.
     ///
     /// \param e  section generalized strain
     /// \return   resultants s, in the component order of stress_type
-    [[nodiscard]] stress_type stress(const strain_type& e) const {
+    [[nodiscard]] stress_type stress(const strain_type& e) const
+    {
         stress_type forces;
-        tangent_type   D;
+        tangent_type D;
         integrate_fibers(e, forces, D);
         return forces;
     }
@@ -359,13 +358,13 @@ public:
     ///
     /// \param e  section generalized strain
     /// \return   N × N section tangent
-    [[nodiscard]] tangent_type tangent(const strain_type& e) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& e) const
+    {
         stress_type forces;
-        tangent_type   D;
+        tangent_type D;
         integrate_fibers(e, forces, D);
         return D;
     }
-
 
     /// Section tangent before any history, D₀ = Σ E_f A_f bᵀb with the elastic closure, where E_f
     /// is the tangent of the law of fiber f at its virgin point.
@@ -374,7 +373,8 @@ public:
     /// committed histories do not enter, and the SectionReport is left alone.
     ///
     /// \return   N × N section tangent at zero strain
-    [[nodiscard]] tangent_type initial_tangent() const {
+    [[nodiscard]] tangent_type initial_tangent() const
+    {
         tangent_type D = tangent_type::Zero();
         for (const auto& fiber : fibers_) {
             add_fiber_tangent(fiber, fiber.material.tangent()(0, 0), D);
@@ -383,7 +383,6 @@ public:
         return D;
     }
 
-
     /// Commits the fiber strains of the section strain e to every fiber.
     ///
     /// Called once the global iteration has converged. Each fiber law then commits its internal
@@ -391,7 +390,8 @@ public:
     /// SectionReport is updated.
     ///
     /// \param e  converged section generalized strain
-    void commit(const strain_type& e) {
+    void commit(const strain_type& e)
+    {
         for (auto& fiber : fibers_) {
             double eps_f = fiber_strain(e, fiber.y, fiber.z);
             Strain<1> strain_1d;
@@ -403,17 +403,14 @@ public:
     }
 
     /// Summary of the last evaluation, the state that mat::InelasticLaw requires.
-    [[nodiscard]] const state_type& state() const {
-        return state_;
-    }
-
+    [[nodiscard]] const state_type& state() const { return state_; }
 
     /// Number of fibers.
-    [[nodiscard]] std::size_t num_fibers()       const noexcept { return fibers_.size(); }
+    [[nodiscard]] std::size_t num_fibers() const noexcept { return fibers_.size(); }
     /// Total fiber area A = Σ A_f [L²].
-    [[nodiscard]] double      total_area()       const noexcept { return A_total_; }
+    [[nodiscard]] double total_area() const noexcept { return A_total_; }
     /// Total fiber area A = Σ A_f [L²], the name that section snapshots read.
-    [[nodiscard]] double      area()             const noexcept { return A_total_; }
+    [[nodiscard]] double area() const noexcept { return A_total_; }
     /// Axial modulus of the uncracked elastic section, E = EA/A = Σ E_f A_f / Σ A_f [F/L²]; zero
     /// without fibers.
     ///
@@ -422,17 +419,18 @@ public:
     /// elastic strain ε₀, and E ε is the elastic stress estimate that section snapshots export.
     /// In a section of several materials E is the modulus of none of them, and E/(2G) − 1 is not
     /// a Poisson's ratio.
-    [[nodiscard]] double      young_modulus()    const noexcept {
+    [[nodiscard]] double young_modulus() const noexcept
+    {
         return A_total_ > 0.0 ? EA_ / A_total_ : 0.0;
     }
     /// Shear modulus G of the elastic shear and torsion closure [F/L²].
-    [[nodiscard]] double      shear_modulus()    const noexcept { return G_; }
+    [[nodiscard]] double shear_modulus() const noexcept { return G_; }
     /// Shear correction factor k_y of the closure V_y = k_y G A γ_y [-]; the single factor k in 2D.
-    [[nodiscard]] double      shear_correction_y() const noexcept { return ky_; }
+    [[nodiscard]] double shear_correction_y() const noexcept { return ky_; }
     /// Shear correction factor k_z of the closure V_z = k_z G A γ_z [-]; the single factor k in 2D.
-    [[nodiscard]] double      shear_correction_z() const noexcept { return kz_; }
+    [[nodiscard]] double shear_correction_z() const noexcept { return kz_; }
     /// Saint-Venant torsional constant J [L⁴].
-    [[nodiscard]] double      torsional_constant() const noexcept { return J_; }
+    [[nodiscard]] double torsional_constant() const noexcept { return J_; }
 
     /// Fibers of the section, read-only: add_fiber() is the way to add one, so that the area and
     /// the axial rigidity stay the sums over the fibers.
@@ -445,7 +443,8 @@ public:
     /// \param e  section generalized strain
     /// \return   one FiberSample per fiber, in fiber order; the span views an internal buffer
     ///           and stays valid until the next call or until the section is modified or destroyed
-    [[nodiscard]] std::span<const FiberSample> fiber_field_snapshot(const strain_type& e) const {
+    [[nodiscard]] std::span<const FiberSample> fiber_field_snapshot(const strain_type& e) const
+    {
         if (fiber_field_cache_.size() != fibers_.size()) {
             fiber_field_cache_.resize(fibers_.size());
         }
@@ -460,40 +459,37 @@ public:
             const auto tangent_1d = fiber.material.tangent(strain_1d);
 
             fiber_field_cache_[i] = FiberSample{
-                    .fiber_index = i,
-                    .y = fiber.y,
-                    .z = fiber.z,
-                    .area = fiber.A,
-                    .role = fiber.role,
-                    .strain_xx = eps_f,
-                    .stress_xx = stress_1d.components(),
-                    .tangent_xx = tangent_1d(0, 0),
-                    .fields = fiber.material.field_snapshot(),
-                };
+                .fiber_index = i,
+                .y = fiber.y,
+                .z = fiber.z,
+                .area = fiber.A,
+                .role = fiber.role,
+                .strain_xx = eps_f,
+                .stress_xx = stress_1d.components(),
+                .tangent_xx = tangent_1d(0, 0),
+                .fields = fiber.material.field_snapshot(),
+            };
         }
         return fiber_field_cache_;
     }
 
-
     /// Appends a fiber and adds its area and its initial axial rigidity to those of the section.
     ///
     /// \param fiber  fiber to append, moved into the section
-    void add_fiber(Fiber fiber) {
+    void add_fiber(Fiber fiber)
+    {
         A_total_ += fiber.A;
         EA_ += initial_axial_rigidity(fiber);
         fibers_.push_back(std::move(fiber));
         state_.num_fibers = fibers_.size();
     }
 
-
-
     /// 3D section from its fibers and the elastic shear and torsion closure.
     ///
     /// \param closure  G, k_y, k_z and J of the closure
     /// \param fibers   fibers of the section, moved in; their areas sum to A
     FiberSection(const ShearTorsion& closure, std::vector<Fiber> fibers)
-        : fibers_{std::move(fibers)},
-          G_{closure.G}, ky_{closure.ky}, kz_{closure.kz}, J_{closure.J}
+        : fibers_{std::move(fibers)}, G_{closure.G}, ky_{closure.ky}, kz_{closure.kz}, J_{closure.J}
     {
         for (const auto& f : fibers_) {
             A_total_ += f.A;
@@ -508,8 +504,7 @@ public:
     /// \param k       shear correction factor [-]
     /// \param fibers  fibers of the section, moved in; their areas sum to A
     FiberSection(double G, double k, std::vector<Fiber> fibers)
-        : fibers_{std::move(fibers)},
-          G_{G}, ky_{k}, kz_{k}, J_{0.0}
+        : fibers_{std::move(fibers)}, G_{G}, ky_{k}, kz_{k}, J_{0.0}
     {
         for (const auto& f : fibers_) {
             A_total_ += f.A;
@@ -522,7 +517,9 @@ public:
     ///
     /// \param closure  G, k_y, k_z and J of the closure
     explicit FiberSection(const ShearTorsion& closure)
-        : G_{closure.G}, ky_{closure.ky}, kz_{closure.kz}, J_{closure.J} {}
+        : G_{closure.G}, ky_{closure.ky}, kz_{closure.kz}, J_{closure.J}
+    {
+    }
 
     /// Section with no fibers, G = J = 0 and k_y = k_z = 5/6.
     FiberSection() = default;
@@ -539,11 +536,11 @@ public:
     /// Move assignment.
     FiberSection& operator=(FiberSection&&) noexcept = default;
 
-
     /// Writes the section properties and the position and area of every fiber to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_section_properties(std::ostream& os = std::cout) const {
+    void print_section_properties(std::ostream& os = std::cout) const
+    {
         os << "=== Fiber Section ===" << std::endl;
         os << "Number of fibers: " << fibers_.size() << std::endl;
         os << "Total area:       " << A_total_ << std::endl;
@@ -554,35 +551,24 @@ public:
         os << "Fibers (y, z, A):" << std::endl;
         for (std::size_t i = 0; i < fibers_.size(); ++i) {
             const auto& f = fibers_[i];
-            os << "  [" << i << "] y=" << f.y
-               << " z=" << f.z << " A=" << f.A << std::endl;
+            os << "  [" << i << "] y=" << f.y << " z=" << f.z << " A=" << f.A << std::endl;
         }
     }
 };
-
 
 /// Fiber section of a 3D Timoshenko beam, six generalized strains.
 using FiberSection3D = FiberSection<Timoshenko3D>;
 /// Fiber section of a 2D Timoshenko beam, three generalized strains.
 using FiberSection2D = FiberSection<Timoshenko2D>;
 
-
 // Compile-time checks that both instantiations model mat::Law and mat::InelasticLaw.
 
-static_assert(
-    Law<FiberSection3D>,
-    "FiberSection3D must satisfy Law");
+static_assert(Law<FiberSection3D>, "FiberSection3D must satisfy Law");
 
-static_assert(
-    InelasticLaw<FiberSection3D>,
-    "FiberSection3D must satisfy InelasticLaw");
+static_assert(InelasticLaw<FiberSection3D>, "FiberSection3D must satisfy InelasticLaw");
 
-static_assert(
-    Law<FiberSection2D>,
-    "FiberSection2D must satisfy Law");
+static_assert(Law<FiberSection2D>, "FiberSection2D must satisfy Law");
 
-static_assert(
-    InelasticLaw<FiberSection2D>,
-    "FiberSection2D must satisfy InelasticLaw");
+static_assert(InelasticLaw<FiberSection2D>, "FiberSection2D must satisfy InelasticLaw");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

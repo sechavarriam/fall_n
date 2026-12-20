@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // elem::Beam accepts only the formulations that model kin::beam::Formulation, the members the
 // element calls. kin::TotalLagrangian is a continuum formulation: it has no State, Kinematics or
 // make_axes of a beam.

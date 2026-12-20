@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -29,9 +32,9 @@ namespace fall_n::solve::bordered {
 
 /// Point (u, λ) at which the evaluator linearizes; a view that does not own u.
 struct State {
-    Vec u{nullptr};      ///< borrowed vector of the free unknowns, [L] and [rad]
-    double lambda{0.0};  ///< continuation unknown λ; for the analysis adapter the control
-                         ///< parameter p of the control law [-]
+    Vec u{nullptr};     ///< borrowed vector of the free unknowns, [L] and [rad]
+    double lambda{0.0}; ///< continuation unknown λ; for the analysis adapter the control
+                        ///< parameter p of the control law [-]
 };
 
 /// Residual, constraint and their derivatives at a state, the blocks of the bordered system.
@@ -44,43 +47,42 @@ struct State {
 /// with the column ∂r/∂λ as given, so for load control (r = f_int − λ f) it is −f. Every member
 /// is owned. newton shifts K_T in place when its diagonal shift is on.
 struct System {
-    petsc::OwnedVec residual{};    ///< residual r(u, λ) = f_int − f_ext over the free unknowns [F]
-    petsc::OwnedMat K_T{};         ///< tangent stiffness ∂r/∂u, n × n [F/L]
-    petsc::OwnedVec dr_dlambda{};  ///< column ∂r/∂λ [F]
-    petsc::OwnedVec dc_du{};       ///< row ∂c/∂u of the constraint
-    double constraint{0.0};        ///< scalar constraint c(u, λ) of the control, zero on the path
-    double dc_dlambda{0.0};        ///< corner entry ∂c/∂λ
+    petsc::OwnedVec residual{};   ///< residual r(u, λ) = f_int − f_ext over the free unknowns [F]
+    petsc::OwnedMat K_T{};        ///< tangent stiffness ∂r/∂u, n × n [F/L]
+    petsc::OwnedVec dr_dlambda{}; ///< column ∂r/∂λ [F]
+    petsc::OwnedVec dc_du{};      ///< row ∂c/∂u of the constraint
+    double constraint{0.0};       ///< scalar constraint c(u, λ) of the control, zero on the path
+    double dc_dlambda{0.0};       ///< corner entry ∂c/∂λ
 };
 
 /// Merit function that the line search of newton must decrease.
 enum class Merit {
-    full,     ///< m = ‖r‖₂² + c²
-    residual  ///< m = ‖r‖₂², which leaves the constraint out
+    full,    ///< m = ‖r‖₂² + c²
+    residual ///< m = ‖r‖₂², which leaves the constraint out
 };
 
 /// Iteration limits, tolerances, line search, linear solver and diagonal shift of newton.
 ///
 /// newton clamps the values into the ranges stated on the members before it uses them.
 struct NewtonOptions {
-    int max_iter{30};                 ///< loop passes allowed, at least 1; a pass that only
-                                      ///< raises the diagonal shift counts as one
-    double atol{1.0e-10};             ///< absolute tolerance on ‖r‖₂ [F]
-    double constraint_atol{1.0e-10};  ///< absolute tolerance on |c|
-    double step_atol{1.0e-12};        ///< tolerance on ‖(Δu, Δλ)‖₂ of the step test
+    int max_iter{30};                ///< loop passes allowed, at least 1; a pass that only
+                                     ///< raises the diagonal shift counts as one
+    double atol{1.0e-10};            ///< absolute tolerance on ‖r‖₂ [F]
+    double constraint_atol{1.0e-10}; ///< absolute tolerance on |c|
+    double step_atol{1.0e-12};       ///< tolerance on ‖(Δu, Δλ)‖₂ of the step test
 
-    bool line_search_enabled{true};   ///< false takes every full step, α = 1
-    int max_cuts{10}; ///< cuts of α after the full step, at least 0
-    double cut_factor{0.5};           ///< multiplier β of α per cut, clamped to [0.05, 0.95] [-]
-    double min_alpha{1.0e-4};         ///< smallest α tried, clamped to [1e-12, 1] [-]
+    bool line_search_enabled{true}; ///< false takes every full step, α = 1
+    int max_cuts{10};               ///< cuts of α after the full step, at least 0
+    double cut_factor{0.5};         ///< multiplier β of α per cut, clamped to [0.05, 0.95] [-]
+    double min_alpha{1.0e-4};       ///< smallest α tried, clamped to [1e-12, 1] [-]
     /// Number k of fractions α = i/(k + 1), i = k, …, 1, tried after the cuts fail; at least 0.
     int extra_trials{0};
-    double armijo{1.0e-4};            ///< sufficient-decrease constant c₁, clamped to [0, 0.5] [-]
-    Merit merit{
-        Merit::full};                 ///< merit function of the line search
+    double armijo{1.0e-4};    ///< sufficient-decrease constant c₁, clamped to [0, 0.5] [-]
+    Merit merit{Merit::full}; ///< merit function of the line search
     /// When every trial fails, accept the trial of least merit if it is at most
     /// (1 + best_growth) times the merit at α = 0, an increase when best_growth > 0.
     bool accept_best{false};
-    double best_growth{0.0};          ///< allowed relative growth of that trial, at least 0 [-]
+    double best_growth{0.0}; ///< allowed relative growth of that trial, at least 0 [-]
 
     std::string ksp_type{KSPPREONLY}; ///< KSP type of the bordered solve
     std::string pc_type{PCLU};        ///< preconditioner type; with preonly, LU is a direct solve
@@ -102,38 +104,34 @@ struct NewtonOptions {
     /// solve or search repeats the iteration at the same state with the larger μ while μ is below
     /// its cap and fewer than max_raises raises have followed the last applied step.
     double start{0.0};
-    double cap{1.0e-1};  ///< cap on μ as a fraction of ‖diag K_T‖₂ [-]
-    double grow{4.0};    ///< multiplier of μ after a failure or a damped step [-]
-    double drop{0.25};   ///< multiplier of μ after a full step [-]
-    int    max_raises{12};  ///< consecutive raises of μ allowed without an applied step
+    double cap{1.0e-1}; ///< cap on μ as a fraction of ‖diag K_T‖₂ [-]
+    double grow{4.0};   ///< multiplier of μ after a failure or a damped step [-]
+    double drop{0.25};  ///< multiplier of μ after a full step [-]
+    int max_raises{12}; ///< consecutive raises of μ allowed without an applied step
 };
 
 /// Result of newton: status, final state, last norms, solver counters and iteration history.
 struct NewtonReport {
-    NewtonStatus status{
-        NewtonStatus::invalid_input};  ///< outcome of the solve
-    petsc::OwnedVec u{};               ///< owned copy of the final unknowns
-    double lambda{0.0};                ///< final continuation unknown λ [-]
+    NewtonStatus status{NewtonStatus::invalid_input}; ///< outcome of the solve
+    petsc::OwnedVec u{};                              ///< owned copy of the final unknowns
+    double lambda{0.0};                               ///< final continuation unknown λ [-]
     /// Index of the pass that stopped the loop, or the passes up to the last applied update when
     /// the budget ran out.
     int num_iter{0};
-    int last_ksp_iterations{0};        ///< KSP iterations of the last linear solve
-    int total_ksp_iterations{0};       ///< KSP iterations of all linear solves of the call
-    KSPConvergedReason last_reason{KSP_CONVERGED_ITERATING};  ///< reason of the last solve
-    double residual_norm{0.0};         ///< last computed ‖r‖₂ [F]
-    double constraint{0.0};            ///< last computed |c|
-    double correction{0.0};            ///< ‖(Δu, Δλ)‖₂ of the last solved step
-    int num_evals{0};                  ///< evaluator calls, line-search trials included
+    int last_ksp_iterations{0};  ///< KSP iterations of the last linear solve
+    int total_ksp_iterations{0}; ///< KSP iterations of all linear solves of the call
+    KSPConvergedReason last_reason{KSP_CONVERGED_ITERATING}; ///< reason of the last solve
+    double residual_norm{0.0};                               ///< last computed ‖r‖₂ [F]
+    double constraint{0.0};                                  ///< last computed |c|
+    double correction{0.0}; ///< ‖(Δu, Δλ)‖₂ of the last solved step
+    int num_evals{0};       ///< evaluator calls, line-search trials included
     /// PETSc objects allocated for the bordered solve: 4 (matrix, right-hand side, step and
     /// trial vector), allocated once per call; the work vector of the shift is not counted.
     int num_allocations{0};
-    std::vector<Iteration> history{};  ///< one entry per applied update
+    std::vector<Iteration> history{}; ///< one entry per applied update
 
     /// True when status is NewtonStatus::converged.
-    [[nodiscard]] bool is_converged() const noexcept
-    {
-        return status == NewtonStatus::converged;
-    }
+    [[nodiscard]] bool is_converged() const noexcept { return status == NewtonStatus::converged; }
 };
 
 namespace detail {
@@ -171,14 +169,10 @@ namespace detail {
 /// \param n  number of unknowns
 /// \return true when n > 0, every member is allocated, every vector has length n, K_T is n × n,
 ///         and c and ∂c/∂λ are finite
-[[nodiscard]] inline bool is_valid(
-    const System& e,
-    PetscInt n)
+[[nodiscard]] inline bool is_valid(const System& e, PetscInt n)
 {
-    if (n <= 0 || !e.residual || !e.K_T || !e.dr_dlambda ||
-        !e.dc_du || !std::isfinite(e.constraint) ||
-        !std::isfinite(e.dc_dlambda))
-    {
+    if (n <= 0 || !e.residual || !e.K_T || !e.dr_dlambda || !e.dc_du ||
+        !std::isfinite(e.constraint) || !std::isfinite(e.dc_dlambda)) {
         return false;
     }
 
@@ -198,9 +192,7 @@ namespace detail {
 ///
 /// The two terms of the full merit carry the units of r² and of c², so the scaling the caller
 /// gives c sets their relative weight.
-[[nodiscard]] inline double merit(
-    const System& e,
-    Merit kind)
+[[nodiscard]] inline double merit(const System& e, Merit kind)
 {
     const double r = norm2(e.residual.get());
     const double residual_merit = r * r;
@@ -215,8 +207,7 @@ namespace detail {
 /// \return the evaluation, or std::nullopt when the evaluator throws fall_n::DomainError
 /// \throws any other exception of the evaluator
 template <typename Evaluator>
-[[nodiscard]] std::optional<System>
-try_evaluate(Evaluator& evaluator, const State& state)
+[[nodiscard]] std::optional<System> try_evaluate(Evaluator& evaluator, const State& state)
 {
     try {
         return evaluator(state);
@@ -242,9 +233,7 @@ try_evaluate(Evaluator& evaluator, const State& state)
 }
 
 /// Zero vector of length n + 1 for the bordered right-hand side or step, laid out by PETSc.
-[[nodiscard]] inline petsc::OwnedVec create_augmented_vec(
-    MPI_Comm comm,
-    PetscInt n)
+[[nodiscard]] inline petsc::OwnedVec create_augmented_vec(MPI_Comm comm, PetscInt n)
 {
     petsc::OwnedVec out;
     FALL_N_PETSC_CHECK(VecCreate(comm, out.ptr()));
@@ -258,21 +247,16 @@ try_evaluate(Evaluator& evaluator, const State& state)
 ///
 /// New nonzeros are allowed, and MatZeroEntries keeps the pattern, so one matrix serves every
 /// iteration of a call.
-[[nodiscard]] inline petsc::OwnedMat create_augmented_mat(
-    MPI_Comm comm,
-    PetscInt n)
+[[nodiscard]] inline petsc::OwnedMat create_augmented_mat(MPI_Comm comm, PetscInt n)
 {
     petsc::OwnedMat out;
     FALL_N_PETSC_CHECK(MatCreate(comm, out.ptr()));
-    FALL_N_PETSC_CHECK(
-        MatSetSizes(out.get(), PETSC_DECIDE, PETSC_DECIDE, n + 1, n + 1));
+    FALL_N_PETSC_CHECK(MatSetSizes(out.get(), PETSC_DECIDE, PETSC_DECIDE, n + 1, n + 1));
     FALL_N_PETSC_CHECK(MatSetType(out.get(), MATAIJ));
     FALL_N_PETSC_CHECK(MatSetFromOptions(out.get()));
     FALL_N_PETSC_CHECK(MatSetUp(out.get()));
-    FALL_N_PETSC_CHECK(
-        MatSetOption(out.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-    FALL_N_PETSC_CHECK(
-        MatSetOption(out.get(), MAT_KEEP_NONZERO_PATTERN, PETSC_TRUE));
+    FALL_N_PETSC_CHECK(MatSetOption(out.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+    FALL_N_PETSC_CHECK(MatSetOption(out.get(), MAT_KEEP_NONZERO_PATTERN, PETSC_TRUE));
     return out;
 }
 
@@ -288,9 +272,7 @@ inline void set_last(Vec v, PetscInt n, PetscScalar value)
 }
 
 /// Writes the bordered right-hand side −[r; c] into rhs and assembles it.
-inline void assemble_rhs(
-    const System& e,
-    Vec rhs)
+inline void assemble_rhs(const System& e, Vec rhs)
 {
     PetscInt r0 = 0;
     PetscInt r1 = 0;
@@ -313,9 +295,7 @@ inline void assemble_rhs(
 /// ∂c/∂u fills row n and ∂c/∂λ the corner (n, n).
 ///
 /// \pre augmented is (n + 1) × (n + 1) with its entries zeroed (not checked)
-inline void assemble_matrix(
-    const System& e,
-    Mat augmented)
+inline void assemble_matrix(const System& e, Mat augmented)
 {
     const PetscInt n = global_size(e.residual.get());
 
@@ -326,14 +306,11 @@ inline void assemble_matrix(
         PetscInt ncols = 0;
         const PetscInt* cols = nullptr;
         const PetscScalar* values = nullptr;
-        FALL_N_PETSC_CHECK(MatGetRow(
-            e.K_T.get(), r, &ncols, &cols, &values));
+        FALL_N_PETSC_CHECK(MatGetRow(e.K_T.get(), r, &ncols, &cols, &values));
         if (ncols > 0) {
-            FALL_N_PETSC_CHECK(MatSetValues(
-                augmented, 1, &r, ncols, cols, values, INSERT_VALUES));
+            FALL_N_PETSC_CHECK(MatSetValues(augmented, 1, &r, ncols, cols, values, INSERT_VALUES));
         }
-        FALL_N_PETSC_CHECK(MatRestoreRow(
-            e.K_T.get(), r, &ncols, &cols, &values));
+        FALL_N_PETSC_CHECK(MatRestoreRow(e.K_T.get(), r, &ncols, &cols, &values));
     }
 
     PetscInt v0 = 0;
@@ -343,36 +320,27 @@ inline void assemble_matrix(
     FALL_N_PETSC_CHECK(VecGetArrayRead(e.dr_dlambda.get(), &load));
     for (PetscInt r = v0; r < v1; ++r) {
         const PetscScalar value = load[r - v0];
-        FALL_N_PETSC_CHECK(
-            MatSetValue(augmented, r, n, value, INSERT_VALUES));
+        FALL_N_PETSC_CHECK(MatSetValue(augmented, r, n, value, INSERT_VALUES));
     }
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(e.dr_dlambda.get(), &load));
 
     PetscInt g0 = 0;
     PetscInt g1 = 0;
-    FALL_N_PETSC_CHECK(
-        VecGetOwnershipRange(e.dc_du.get(), &g0, &g1));
+    FALL_N_PETSC_CHECK(VecGetOwnershipRange(e.dc_du.get(), &g0, &g1));
     const PetscScalar* gradient = nullptr;
-    FALL_N_PETSC_CHECK(
-        VecGetArrayRead(e.dc_du.get(), &gradient));
+    FALL_N_PETSC_CHECK(VecGetArrayRead(e.dc_du.get(), &gradient));
     for (PetscInt c = g0; c < g1; ++c) {
         const PetscScalar value = gradient[c - g0];
-        FALL_N_PETSC_CHECK(
-            MatSetValue(augmented, n, c, value, INSERT_VALUES));
+        FALL_N_PETSC_CHECK(MatSetValue(augmented, n, c, value, INSERT_VALUES));
     }
-    FALL_N_PETSC_CHECK(
-        VecRestoreArrayRead(e.dc_du.get(), &gradient));
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(e.dc_du.get(), &gradient));
 
     MPI_Comm comm = object_comm(reinterpret_cast<PetscObject>(augmented));
     int rank = 0;
     MPI_Comm_rank(comm, &rank);
     if (rank == 0) {
-        FALL_N_PETSC_CHECK(MatSetValue(
-            augmented,
-            n,
-            n,
-            static_cast<PetscScalar>(e.dc_dlambda),
-            INSERT_VALUES));
+        FALL_N_PETSC_CHECK(
+            MatSetValue(augmented, n, n, static_cast<PetscScalar>(e.dc_dlambda), INSERT_VALUES));
     }
 
     FALL_N_PETSC_CHECK(MatAssemblyBegin(augmented, MAT_FINAL_ASSEMBLY));
@@ -386,10 +354,7 @@ inline void assemble_matrix(
 /// \param alpha           step fraction α [-]
 /// \pre the entries that unknowns owns on this rank are also local to augmented_step, which holds
 ///      on one rank (not checked); VecGetValues reads local entries only
-inline void add_step(
-    Vec unknowns,
-    Vec augmented_step,
-    double alpha)
+inline void add_step(Vec unknowns, Vec augmented_step, double alpha)
 {
     PetscInt u0 = 0;
     PetscInt u1 = 0;
@@ -400,57 +365,38 @@ inline void add_step(
         for (PetscInt i = u0; i < u1; ++i) {
             rows[static_cast<std::size_t>(i - u0)] = i;
         }
-        FALL_N_PETSC_CHECK(VecGetValues(
-            augmented_step,
-            static_cast<PetscInt>(rows.size()),
-            rows.data(),
-            values.data()));
+        FALL_N_PETSC_CHECK(VecGetValues(augmented_step, static_cast<PetscInt>(rows.size()),
+                                        rows.data(), values.data()));
         for (auto& value : values) {
             value *= static_cast<PetscScalar>(alpha);
         }
-        FALL_N_PETSC_CHECK(VecSetValues(
-            unknowns,
-            static_cast<PetscInt>(rows.size()),
-            rows.data(),
-            values.data(),
-            ADD_VALUES));
+        FALL_N_PETSC_CHECK(VecSetValues(unknowns, static_cast<PetscInt>(rows.size()), rows.data(),
+                                        values.data(), ADD_VALUES));
         FALL_N_PETSC_CHECK(VecAssemblyBegin(unknowns));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(unknowns));
     }
 }
 
 /// New vector u + α Δu, with Δu the first n entries of the bordered step; current is unchanged.
-[[nodiscard]] inline petsc::OwnedVec make_trial_unknowns(
-    Vec current,
-    Vec augmented_step,
-    double alpha)
+[[nodiscard]] inline petsc::OwnedVec
+make_trial_unknowns(Vec current, Vec augmented_step, double alpha)
 {
     auto trial = clone(current);
-    add_step(
-        trial.get(),
-        augmented_step,
-        alpha);
+    add_step(trial.get(), augmented_step, alpha);
     return trial;
 }
 
 /// Writes u + α Δu into the preallocated vector trial, with the layout of current.
-inline void make_trial(
-    Vec current,
-    Vec augmented_step,
-    double alpha,
-    Vec trial)
+inline void make_trial(Vec current, Vec augmented_step, double alpha, Vec trial)
 {
     FALL_N_PETSC_CHECK(VecCopy(current, trial));
     add_step(trial, augmented_step, alpha);
 }
 
 /// Load step Δλ, the entry n of the bordered step, read on its owner and summed over the ranks.
-[[nodiscard]] inline double read_dlambda(
-    Vec augmented_step,
-    PetscInt n)
+[[nodiscard]] inline double read_dlambda(Vec augmented_step, PetscInt n)
 {
-    MPI_Comm comm =
-        object_comm(reinterpret_cast<PetscObject>(augmented_step));
+    MPI_Comm comm = object_comm(reinterpret_cast<PetscObject>(augmented_step));
     PetscInt r0 = 0;
     PetscInt r1 = 0;
     FALL_N_PETSC_CHECK(VecGetOwnershipRange(augmented_step, &r0, &r1));
@@ -468,9 +414,7 @@ inline void make_trial(
 ///
 /// \param augmented_step  bordered step of length n + 1
 /// \param n               unused
-[[nodiscard]] inline double step_norm(
-    Vec augmented_step,
-    PetscInt n)
+[[nodiscard]] inline double step_norm(Vec augmented_step, PetscInt n)
 {
     (void)n;
     PetscInt r0 = 0;
@@ -484,8 +428,7 @@ inline void make_trial(
         local += value * value;
     }
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(augmented_step, &values));
-    MPI_Comm comm =
-        object_comm(reinterpret_cast<PetscObject>(augmented_step));
+    MPI_Comm comm = object_comm(reinterpret_cast<PetscObject>(augmented_step));
     double global = 0.0;
     MPI_Allreduce(&local, &global, 1, MPI_DOUBLE, MPI_SUM, comm);
     return std::sqrt(std::max(global, 0.0));
@@ -496,19 +439,12 @@ inline void make_trial(
 ///
 /// KSPSetFromOptions runs last and the KSP has no options prefix, so -ksp_* and -pc_* options of
 /// the database override these settings.
-inline void configure_linear_solver(
-    KSP ksp,
-    Mat augmented,
-    const NewtonOptions& settings)
+inline void configure_linear_solver(KSP ksp, Mat augmented, const NewtonOptions& settings)
 {
     FALL_N_PETSC_CHECK(KSPSetOperators(ksp, augmented, augmented));
     FALL_N_PETSC_CHECK(KSPSetType(ksp, settings.ksp_type.c_str()));
-    FALL_N_PETSC_CHECK(KSPSetTolerances(
-        ksp,
-        settings.ksp_rtol,
-        settings.ksp_atol,
-        PETSC_DEFAULT,
-        settings.ksp_max_iterations));
+    FALL_N_PETSC_CHECK(KSPSetTolerances(ksp, settings.ksp_rtol, settings.ksp_atol, PETSC_DEFAULT,
+                                        settings.ksp_max_iterations));
     PC pc = nullptr;
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
     FALL_N_PETSC_CHECK(PCSetType(pc, settings.pc_type.c_str()));
@@ -575,10 +511,7 @@ inline void configure_linear_solver(
 /// \throws fall_n::petsc::Error when a PETSc call fails
 template <typename Evaluator>
 [[nodiscard]] NewtonReport
-newton(
-    State initial_state,
-    Evaluator&& evaluator,
-    NewtonOptions settings = {})
+newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
 {
     NewtonReport result{};
     if (!initial_state.u) {
@@ -586,18 +519,12 @@ newton(
     }
 
     settings.max_iter = std::max(settings.max_iter, 1);
-    settings.max_cuts =
-        std::max(settings.max_cuts, 0);
-    settings.cut_factor =
-        std::clamp(settings.cut_factor, 0.05, 0.95);
-    settings.min_alpha =
-        std::clamp(settings.min_alpha, 1.0e-12, 1.0);
-    settings.extra_trials =
-        std::max(settings.extra_trials, 0);
+    settings.max_cuts = std::max(settings.max_cuts, 0);
+    settings.cut_factor = std::clamp(settings.cut_factor, 0.05, 0.95);
+    settings.min_alpha = std::clamp(settings.min_alpha, 1.0e-12, 1.0);
+    settings.extra_trials = std::max(settings.extra_trials, 0);
     settings.armijo = std::clamp(settings.armijo, 0.0, 0.5);
-    settings.best_growth = std::max(
-        0.0,
-        settings.best_growth);
+    settings.best_growth = std::max(0.0, settings.best_growth);
     settings.ksp_max_iterations = std::max(settings.ksp_max_iterations, 1);
 
     result.u = detail::clone(initial_state.u);
@@ -607,8 +534,7 @@ newton(
         result.status = NewtonStatus::invalid_input;
         return result;
     }
-    MPI_Comm solve_comm = detail::object_comm(
-        reinterpret_cast<PetscObject>(result.u.get()));
+    MPI_Comm solve_comm = detail::object_comm(reinterpret_cast<PetscObject>(result.u.get()));
     petsc::OwnedKSP ksp;
     FALL_N_PETSC_CHECK(KSPCreate(solve_comm, ksp.ptr()));
     auto augmented = detail::create_augmented_mat(solve_comm, n);
@@ -628,27 +554,18 @@ newton(
     for (int iter = 0; iter < settings.max_iter; ++iter) {
         // An iterate outside a material's domain has no evaluation: the solve stops with
         // invalid_input, a failed step for the caller.
-        auto evaluated = detail::try_evaluate(
-            evaluator,
-            State{
-                .u = result.u.get(),
-                .lambda = result.lambda});
+        auto evaluated =
+            detail::try_evaluate(evaluator, State{.u = result.u.get(), .lambda = result.lambda});
         ++result.num_evals;
-        if (!evaluated ||
-            !detail::is_valid(*evaluated, n))
-        {
-            result.status =
-                NewtonStatus::invalid_input;
+        if (!evaluated || !detail::is_valid(*evaluated, n)) {
+            result.status = NewtonStatus::invalid_input;
             return result;
         }
         auto& eval = *evaluated;
 
-        const double residual_norm =
-            detail::norm2(eval.residual.get());
+        const double residual_norm = detail::norm2(eval.residual.get());
         const double constraint_abs = std::abs(eval.constraint);
-        if (residual_norm <= settings.atol &&
-            constraint_abs <= settings.constraint_atol)
-        {
+        if (residual_norm <= settings.atol && constraint_abs <= settings.constraint_atol) {
             result.status = NewtonStatus::converged;
             result.num_iter = iter;
             result.residual_norm = residual_norm;
@@ -663,15 +580,13 @@ newton(
         if (reg_on) {
             FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag_vec.get()));
             const double diagn = detail::norm2(diag_vec.get());
-            mu_max = settings.cap *
-                     std::max(diagn, 1.0e-30);
+            mu_max = settings.cap * std::max(diagn, 1.0e-30);
             if (mu <= 0.0) {
                 mu = settings.start * std::max(diagn, 1.0e-30);
             }
             mu = std::min(mu, mu_max);
             if (mu > 0.0) {
-                FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(),
-                                            static_cast<PetscScalar>(mu)));
+                FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(), static_cast<PetscScalar>(mu)));
             }
         }
 
@@ -693,24 +608,20 @@ newton(
         if (ksp_reason < 0) {
             // The bordered solve failed: with the shift on and room below its cap, raise mu
             // and repeat the iteration at the same state.
-            if (reg_on && mu < mu_max &&
-                escalations < settings.max_raises) {
+            if (reg_on && mu < mu_max && escalations < settings.max_raises) {
                 mu = std::min(mu * settings.grow, mu_max);
                 ++escalations;
                 continue;
             }
-            result.status =
-                NewtonStatus::singular;
+            result.status = NewtonStatus::singular;
             result.num_iter = iter;
             result.residual_norm = residual_norm;
             result.constraint = constraint_abs;
             return result;
         }
 
-        const double dlambda =
-            detail::read_dlambda(step.get(), n);
-        const double correction_norm =
-            detail::step_norm(step.get(), n);
+        const double dlambda = detail::read_dlambda(step.get(), n);
+        const double correction_norm = detail::step_norm(step.get(), n);
 
         double alpha = 1.0;
         if (settings.line_search_enabled) {
@@ -719,64 +630,41 @@ newton(
             // for ||r||^2 + c^2 the slope along the step is -2 m(0). A trial length a is
             // accepted when m(a) <= (1 - 2 armijo a) m(0). Under the diagonal shift, -2 m(0) is
             // the slope of the linear model of the shifted system.
-            const double merit_0 = detail::merit(
-                eval,
-                settings.merit);
+            const double merit_0 = detail::merit(eval, settings.merit);
             bool accepted = false;
             bool best_valid = false;
             double best_alpha = alpha;
             double best_merit = std::numeric_limits<double>::infinity();
             const auto try_alpha = [&](double trial_alpha) {
-                if (!std::isfinite(trial_alpha) ||
-                    trial_alpha < settings.min_alpha ||
-                    trial_alpha > 1.0)
-                {
+                if (!std::isfinite(trial_alpha) || trial_alpha < settings.min_alpha ||
+                    trial_alpha > 1.0) {
                     return false;
                 }
-                detail::make_trial(
-                    result.u.get(),
-                    step.get(),
-                    trial_alpha,
-                    trial_unknowns.get());
+                detail::make_trial(result.u.get(), step.get(), trial_alpha, trial_unknowns.get());
                 // A trial point outside a material's domain is rejected like one that does
                 // not decrease the merit: the step is cut.
                 const auto trial_eval = detail::try_evaluate(
-                    evaluator,
-                    State{
-                        .u = trial_unknowns.get(),
-                        .lambda =
-                            result.lambda + trial_alpha * dlambda});
+                    evaluator, State{.u = trial_unknowns.get(),
+                                     .lambda = result.lambda + trial_alpha * dlambda});
                 ++result.num_evals;
-                if (!trial_eval ||
-                    !detail::is_valid(
-                        *trial_eval, n))
-                {
+                if (!trial_eval || !detail::is_valid(*trial_eval, n)) {
                     return false;
                 }
 
-                const double trial_merit = detail::merit(
-                    *trial_eval,
-                    settings.merit);
-                if (std::isfinite(trial_merit) &&
-                    (!best_valid || trial_merit < best_merit))
-                {
+                const double trial_merit = detail::merit(*trial_eval, settings.merit);
+                if (std::isfinite(trial_merit) && (!best_valid || trial_merit < best_merit)) {
                     best_valid = true;
                     best_alpha = trial_alpha;
                     best_merit = trial_merit;
                 }
-                const double target =
-                    (1.0 - 2.0 * settings.armijo * trial_alpha) *
-                    merit_0;
+                const double target = (1.0 - 2.0 * settings.armijo * trial_alpha) * merit_0;
                 if (trial_merit <= target) {
                     alpha = trial_alpha;
                     return true;
                 }
                 return false;
             };
-            for (int cutback = 0;
-                 cutback <= settings.max_cuts;
-                 ++cutback)
-            {
+            for (int cutback = 0; cutback <= settings.max_cuts; ++cutback) {
                 if (try_alpha(alpha)) {
                     accepted = true;
                     break;
@@ -790,20 +678,15 @@ newton(
                 const int samples = settings.extra_trials;
                 for (int i = samples; i >= 1; --i) {
                     const double trial_alpha =
-                        static_cast<double>(i) /
-                        static_cast<double>(samples + 1);
+                        static_cast<double>(i) / static_cast<double>(samples + 1);
                     if (try_alpha(trial_alpha)) {
                         accepted = true;
                         break;
                     }
                 }
             }
-            if (!accepted && settings.accept_best &&
-                best_valid)
-            {
-                const double allowed =
-                    (1.0 + settings.best_growth) *
-                    merit_0;
+            if (!accepted && settings.accept_best && best_valid) {
+                const double allowed = (1.0 + settings.best_growth) * merit_0;
                 if (best_merit <= allowed) {
                     alpha = best_alpha;
                     accepted = true;
@@ -812,14 +695,12 @@ newton(
             if (!accepted) {
                 // No trial passed: with the shift on and room below its cap, raise mu and
                 // repeat the iteration at the same state without a step.
-                if (reg_on && mu < mu_max &&
-                    escalations < settings.max_raises) {
+                if (reg_on && mu < mu_max && escalations < settings.max_raises) {
                     mu = std::min(mu * settings.grow, mu_max);
                     ++escalations;
                     continue;
                 }
-                result.status =
-                    NewtonStatus::search_failed;
+                result.status = NewtonStatus::search_failed;
                 result.num_iter = iter;
                 result.residual_norm = residual_norm;
                 result.constraint = constraint_abs;
@@ -828,10 +709,7 @@ newton(
             }
         }
 
-        detail::add_step(
-            result.u.get(),
-            step.get(),
-            alpha);
+        detail::add_step(result.u.get(), step.get(), alpha);
         result.lambda += alpha * dlambda;
         // After an applied step: lower mu after a full step, raise it after a damped one, and
         // reset the count of raises.
@@ -843,43 +721,33 @@ newton(
             }
             escalations = 0;
         }
-        result.history.push_back(
-            Iteration{
-                .iter = iter + 1,
-                .residual_norm = residual_norm,
-                .constraint = constraint_abs,
-                .correction = correction_norm,
-                .dlambda = std::abs(dlambda),
-                .alpha = alpha});
+        result.history.push_back(Iteration{.iter = iter + 1,
+                                           .residual_norm = residual_norm,
+                                           .constraint = constraint_abs,
+                                           .correction = correction_norm,
+                                           .dlambda = std::abs(dlambda),
+                                           .alpha = alpha});
         result.num_iter = iter + 1;
         result.residual_norm = residual_norm;
         result.constraint = constraint_abs;
         result.correction = correction_norm;
 
         // Step test: a vanishing step near the tolerances ends the loop.
-        if (correction_norm <= settings.step_atol &&
-            residual_norm <= 10.0 * settings.atol &&
-            constraint_abs <= 10.0 * settings.constraint_atol)
-        {
+        if (correction_norm <= settings.step_atol && residual_norm <= 10.0 * settings.atol &&
+            constraint_abs <= 10.0 * settings.constraint_atol) {
             result.status = NewtonStatus::converged;
             return result;
         }
     }
 
-    const auto final_eval = detail::try_evaluate(
-        evaluator,
-        State{
-            .u = result.u.get(),
-            .lambda = result.lambda});
+    const auto final_eval =
+        detail::try_evaluate(evaluator, State{.u = result.u.get(), .lambda = result.lambda});
     ++result.num_evals;
-    if (final_eval &&
-        detail::is_valid(*final_eval, n))
-    {
+    if (final_eval && detail::is_valid(*final_eval, n)) {
         result.residual_norm = detail::norm2(final_eval->residual.get());
         result.constraint = std::abs(final_eval->constraint);
         if (result.residual_norm <= settings.atol &&
-            result.constraint <= settings.constraint_atol)
-        {
+            result.constraint <= settings.constraint_atol) {
             result.status = NewtonStatus::converged;
             return result;
         }
@@ -888,4 +756,4 @@ newton(
     return result;
 }
 
-}  // namespace fall_n::solve::bordered
+} // namespace fall_n::solve::bordered

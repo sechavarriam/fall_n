@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -72,11 +75,12 @@ class RectangleOutline {
     /// Number of points of the ring, 4 segments_per_edge.
     static constexpr std::size_t ring_size = 4 * segments_per_edge;
 
-    double width_{1.0};   ///< width b along the local y axis [L]
-    double height_{1.0};  ///< height h along the local z axis [L]
+    double width_{1.0};  ///< width b along the local y axis [L]
+    double height_{1.0}; ///< height h along the local z axis [L]
 
     /// Ring of the unit square [−½, ½]², in the order of the class description [-].
-    static consteval auto unit_ring() {
+    static consteval auto unit_ring()
+    {
         std::array<std::array<double, 2>, ring_size> pts{};
         std::size_t k = 0;
 
@@ -115,8 +119,7 @@ public:
     /// \param width   width b along the local y axis [L]
     /// \param height  height h along the local z axis [L]
     /// \pre width > 0 and height > 0 (not checked)
-    constexpr RectangleOutline(double width, double height)
-        : width_{width}, height_{height} {}
+    constexpr RectangleOutline(double width, double height) : width_{width}, height_{height} {}
 
     /// Width b along the local y axis [L].
     [[nodiscard]] constexpr double width() const noexcept { return width_; }
@@ -124,20 +127,19 @@ public:
     [[nodiscard]] constexpr double height() const noexcept { return height_; }
 
     /// Number of points of the ring, 4 (SamplesPerEdge + 1).
-    [[nodiscard]] static consteval std::size_t num_points() noexcept {
-        return ring_size;
-    }
+    [[nodiscard]] static consteval std::size_t num_points() noexcept { return ring_size; }
 
     /// Point i of the ring as {y, z} in the local section axes [L].
     ///
     /// \pre i < num_points() (not checked)
-    [[nodiscard]] constexpr std::array<double, 2> point(std::size_t i) const noexcept {
+    [[nodiscard]] constexpr std::array<double, 2> point(std::size_t i) const noexcept
+    {
         const auto& p = unit_ring_[i];
         return {p[0] * width_, p[1] * height_};
     }
 };
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk
 
 namespace fall_n::io::vtk::detail {
 
@@ -147,18 +149,16 @@ struct is_rectangle : std::false_type {};
 
 /// True for every RectangleOutline<SamplesPerEdge>.
 template <std::size_t SamplesPerEdge>
-struct is_rectangle<RectangleOutline<SamplesPerEdge>>
-    : std::true_type {};
+struct is_rectangle<RectangleOutline<SamplesPerEdge>> : std::true_type {};
 
-}  // namespace fall_n::io::vtk::detail
+} // namespace fall_n::io::vtk::detail
 
 namespace fall_n::io::vtk {
 
 /// True when T is a RectangleOutline. detail::fit_outline resizes only such outlines to the
 /// section of each station; any other outline is drawn as given.
 template <typename T>
-inline constexpr bool is_rectangle_v =
-    detail::is_rectangle<T>::value;
+inline constexpr bool is_rectangle_v = detail::is_rectangle<T>::value;
 
 /// Circle of radius r centered at the origin of the section axes, sampled as a regular
 /// polygon; models Outline.
@@ -173,10 +173,11 @@ inline constexpr bool is_rectangle_v =
 /// \tparam Segments  number of points of the ring
 template <std::size_t Segments = 24>
 class CircleOutline {
-    double radius_{0.5};  ///< radius r [L]
+    double radius_{0.5}; ///< radius r [L]
 
     /// Ring of the unit circle, (cos a_i, sin a_i) with a_i = 2π i / Segments [-].
-    static consteval auto unit_ring() {
+    static consteval auto unit_ring()
+    {
         std::array<std::array<double, 2>, Segments> pts{};
         for (std::size_t i = 0; i < Segments; ++i) {
             const double a =
@@ -205,14 +206,13 @@ public:
     [[nodiscard]] constexpr double radius() const noexcept { return radius_; }
 
     /// Number of points of the ring, Segments.
-    [[nodiscard]] static consteval std::size_t num_points() noexcept {
-        return Segments;
-    }
+    [[nodiscard]] static consteval std::size_t num_points() noexcept { return Segments; }
 
     /// Point i of the ring as {y, z} = r (cos a_i, sin a_i) in the local section axes [L].
     ///
     /// \pre i < num_points() (not checked)
-    [[nodiscard]] constexpr std::array<double, 2> point(std::size_t i) const noexcept {
+    [[nodiscard]] constexpr std::array<double, 2> point(std::size_t i) const noexcept
+    {
         const auto& p = unit_ring_[i];
         return {p[0] * radius_, p[1] * radius_};
     }
@@ -230,7 +230,8 @@ class ThicknessSamples {
     static_assert(Samples >= 2, "ShellThicknessProfile needs at least two samples.");
 
     /// Fractions ζ_k of the thickness, computed at compile time [-].
-    static consteval auto reference_offsets() {
+    static consteval auto reference_offsets()
+    {
         std::array<double, Samples> out{};
         for (std::size_t i = 0; i < Samples; ++i) {
             out[i] = -0.5 + static_cast<double>(i) / static_cast<double>(Samples - 1);
@@ -246,16 +247,12 @@ public:
     static constexpr std::size_t local_dim = 1;
 
     /// Number of samples, Samples.
-    [[nodiscard]] static consteval std::size_t num_offsets() noexcept {
-        return Samples;
-    }
+    [[nodiscard]] static consteval std::size_t num_offsets() noexcept { return Samples; }
 
     /// Fraction ζ_i of the thickness of sample i, in [−½, ½] [-].
     ///
     /// \pre i < num_offsets() (not checked)
-    [[nodiscard]] constexpr double offset(std::size_t i) const noexcept {
-        return offsets_[i];
-    }
+    [[nodiscard]] constexpr double offset(std::size_t i) const noexcept { return offsets_[i]; }
 };
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

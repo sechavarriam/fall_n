@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Summary of the cracks of a local model, mat::accumulate on mat::CrackReport.
 
 #include <fall_n/mat/CrackRecord.hh>
@@ -12,7 +15,7 @@ using fall_n::mat::accumulate;
 using fall_n::mat::CrackRecord;
 using fall_n::mat::CrackReport;
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the report separates the current opening from the largest one reached")
 {
@@ -22,7 +25,7 @@ TEST_CASE("the report separates the current opening from the largest one reached
     closing.opening_max_1 = 9.0e-4;
     closing.opening_2 = -3.0e-4;
     closing.opening_max_2 = 2.0e-4;
-    closing.opening_3 = 5.0;  // beyond num_cracks, not read
+    closing.opening_3 = 5.0; // beyond num_cracks, not read
     CrackRecord opening;
     opening.num_cracks = 1;
     opening.opening_1 = 2.0e-4;

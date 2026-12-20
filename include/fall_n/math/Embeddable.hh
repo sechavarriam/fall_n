@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -19,4 +22,4 @@ namespace fall_n::math {
 template <std::size_t D>
 concept Embeddable = (D >= 1 && D <= 3);
 
-}  // namespace fall_n::math
+} // namespace fall_n::math

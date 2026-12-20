@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -50,15 +53,14 @@ namespace fall_n::mesh::msh {
 ///
 /// The domain stores nodes in direct-address tables sized by the largest id, so sparse node
 /// tags cost memory in proportion to the largest tag.
-class DomainBuilder
-{
+class DomainBuilder {
     /// Domain type that the builder fills: three spatial dimensions.
     using Domain3D = Domain<3>;
     /// Reader of the MSH file, msh::detail::Reader.
     using reader_type = detail::Reader;
 
     /// Reader that holds the parsed MSH file, one object per section; the constructor reads it.
-    reader_type  reader_;
+    reader_type reader_;
     /// The domain being filled; not owned. Set by the constructor from its domain argument.
     Domain3D* domain_;
 
@@ -80,9 +82,12 @@ class DomainBuilder
     /// group in Gmsh: a surface group and a volume group may share a tag.
     ///
     /// Known limitation: point and curve entities get no name.
-    void map_groups() {
-        if (!reader_.names.has_value()) return;
-        if (!reader_.entities.has_value())       return;
+    void map_groups()
+    {
+        if (!reader_.names.has_value())
+            return;
+        if (!reader_.entities.has_value())
+            return;
 
         // (dimension, physical tag) → name
         std::map<std::pair<int, int>, std::string> phys_tag_map;
@@ -120,23 +125,21 @@ public:
     /// \throws fall_n::Error of kind input when a node tag is not positive (MSH node tags start at
     ///         1).
     /// \post the domain holds numNodes more vertices.
-    void add_nodes(){
+    void add_nodes()
+    {
         // Reserve vertex storage for all numNodes nodes before the insertion loop.
         domain_->reserve_nodes(reader_.nodes.num_nodes);
 
-        for (auto &block : reader_.nodes.blocks)
-        {
-            for (std::size_t node = 0; node < block.num_nodes; node++)
-            {
+        for (auto& block : reader_.nodes.blocks) {
+            for (std::size_t node = 0; node < block.num_nodes; node++) {
                 if (block.tags[node] <= 0)
-                    throw Error{ErrorKind::input,
-                        "fall_n::mesh::msh::DomainBuilder: node tag "
-                        + std::to_string(block.tags[node]) + " is not positive"};
-                domain_->add_node(
-                    block.tags[node] - 1, // MSH node tags start at 1, fall_n node ids at 0.
-                    block.coordinates[node][0],
-                    block.coordinates[node][1],
-                    block.coordinates[node][2]);
+                    throw Error{ErrorKind::input, "fall_n::mesh::msh::DomainBuilder: node tag " +
+                                                      std::to_string(block.tags[node]) +
+                                                      " is not positive"};
+                domain_->add_node(block.tags[node] -
+                                      1, // MSH node tags start at 1, fall_n node ids at 0.
+                                  block.coordinates[node][0], block.coordinates[node][1],
+                                  block.coordinates[node][2]);
             }
         }
     };
@@ -182,52 +185,51 @@ public:
         // when the record does not hold one node tag per index i_k, or holds the node tag 0.
         auto connectivity = [&](auto& tags, std::integral auto... i) {
             if (tags.size() != sizeof...(i))
-                throw Error{ErrorKind::input,
-                    "fall_n::mesh::msh::DomainBuilder: element with "
-                    + std::to_string(tags.size()) + " node tags where its type has "
-                    + std::to_string(sizeof...(i))};
+                throw Error{ErrorKind::input, "fall_n::mesh::msh::DomainBuilder: element with " +
+                                                  std::to_string(tags.size()) +
+                                                  " node tags where its type has " +
+                                                  std::to_string(sizeof...(i))};
             for (auto t : tags)
                 if (t == 0)
                     throw Error{ErrorKind::input,
-                        "fall_n::mesh::msh::DomainBuilder: node tag 0 in an element"};
+                                "fall_n::mesh::msh::DomainBuilder: node tag 0 in an element"};
             return std::array{static_cast<PetscInt>(tags[i] - 1)...};
         };
 
-        for (auto &block : reader_.elements.blocks){
-            if (block.entity_dim == 3){ // 3-dimensional block: volume cells
+        for (auto& block : reader_.elements.blocks) {
+            if (block.entity_dim == 3) { // 3-dimensional block: volume cells
                 // Physical-group name of the volume entity of the block; empty if it has none.
                 std::string vol_group;
-                if (auto it = groups_[3].find(block.entity_tag);
-                    it != groups_[3].end()) {
+                if (auto it = groups_[3].find(block.entity_tag); it != groups_[3].end()) {
                     vol_group = it->second;
                 }
 
-                for (auto &[element_tag, node_tags] : block.elements){
-                    switch (block.elementType){
+                for (auto& [element_tag, node_tags] : block.elements) {
+                    switch (block.elementType) {
                     case 4: // CellType::tet4 → Simplex<3,3,1>; Gmsh and fall_n share the vertex order.
-                        {
-                        auto integrator = fall_n::gauss::SimplexRule<3,1>{};
-                        auto& elem = domain_->add_cell<Simplex<3,3,1>, decltype(integrator)>(
-                            std::move(integrator),
-                            static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 1, 2, 3).data()
-                          );
-                        if (!vol_group.empty()) elem.set_group(vol_group);
+                    {
+                        auto integrator = fall_n::gauss::SimplexRule<3, 1>{};
+                        auto& elem = domain_->add_cell<Simplex<3, 3, 1>, decltype(integrator)>(
+                            std::move(integrator), static_cast<std::size_t>(element_tag),
+                            connectivity(node_tags, 0, 1, 2, 3).data());
+                        if (!vol_group.empty())
+                            elem.set_group(vol_group);
                         break;
-                        }
+                    }
                     case 11: // CellType::tet10 → Simplex<3,3,2>; vertices kept, edge nodes permuted.
-                        {
-                        auto integrator = fall_n::gauss::ConicalProduct<3,3>{}; // 27-point Stroud conical product: 3 points per direction, exact to degree 5, positive weights
+                    {
+                        auto integrator = fall_n::gauss::ConicalProduct<
+                            3,
+                            3>{}; // 27-point Stroud conical product: 3 points per direction, exact to degree 5, positive weights
                         // Gmsh edge midpoints: (0,1)=4, (1,2)=5, (0,2)=6, (0,3)=7, (2,3)=8, (1,3)=9
                         // fall_n edge midpoints (lexicographic): (0,1)=4, (0,2)=5, (0,3)=6, (1,2)=7, (1,3)=8, (2,3)=9
-                        auto& elem = domain_->add_cell<Simplex<3,3,2>, decltype(integrator)>(
-                            std::move(integrator),
-                            static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 1, 2, 3, 4, 6, 7, 5, 9, 8).data()
-                          );
-                        if (!vol_group.empty()) elem.set_group(vol_group);
+                        auto& elem = domain_->add_cell<Simplex<3, 3, 2>, decltype(integrator)>(
+                            std::move(integrator), static_cast<std::size_t>(element_tag),
+                            connectivity(node_tags, 0, 1, 2, 3, 4, 6, 7, 5, 9, 8).data());
+                        if (!vol_group.empty())
+                            elem.set_group(vol_group);
                         break;
-                        }
+                    }
                     // CellType::hex8 (code 5) → Lagrange<3,2,2,2>.
                     // Entry k is the Gmsh local index of the node that becomes fall_n node k,
                     // in lexicographic order (flat = i0 + 2·i1 + 4·i2, first axis fastest).
@@ -236,40 +238,35 @@ public:
                     // reference cube, so the Jacobian determinant keeps its sign. A wrong
                     // entry gives a node to the wrong shape function and changes the Jacobian
                     // and the strain–displacement matrix of the cell.
-                    case 5:
-                        {
-                        auto integrator = fall_n::gauss::Legendre<2,2,2>{}; // 2×2×2 Gauss–Legendre points
+                    case 5: {
+                        auto integrator =
+                            fall_n::gauss::Legendre<2, 2, 2>{}; // 2×2×2 Gauss–Legendre points
 
-                        auto& elem = domain_->add_cell<Lagrange<3,2,2,2>, decltype(integrator)>(
-                            std::move(integrator),
-                            static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 2, 6, 3, 7, 1, 5, 0, 4).data()
-                          );
-                        if (!vol_group.empty()) elem.set_group(vol_group);
+                        auto& elem = domain_->add_cell<Lagrange<3, 2, 2, 2>, decltype(integrator)>(
+                            std::move(integrator), static_cast<std::size_t>(element_tag),
+                            connectivity(node_tags, 2, 6, 3, 7, 1, 5, 0, 4).data());
+                        if (!vol_group.empty())
+                            elem.set_group(vol_group);
 
                         break;
-                        }
+                    }
                     // CellType::hex27 (code 12) → Lagrange<3,3,3,3>.
                     // The 27 entries map Gmsh's local order (8 vertices, 12 edge nodes, 6 face
                     // nodes, 1 interior node) to fall_n's lexicographic order
                     // (flat = i0 + 3·i1 + 9·i2), with the same rotation ξ = (w, −u, −v) as
                     // hex8. A wrong entry gives a node to the wrong shape function.
-                    case 12:
-                        {
-                        auto integrator = fall_n::gauss::Legendre<3,3,3>{};
+                    case 12: {
+                        auto integrator = fall_n::gauss::Legendre<3, 3, 3>{};
 
-                        auto& elem = domain_->add_cell<Lagrange<3,3,3,3>, decltype(integrator)>(
-                            std::move(integrator),
-                            static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags,
-                              2,14, 6,13,24,19,3,15, 7,
-                             11,23,18,20,26,25,9,22,17,
-                              1,12, 5, 8,21,16,0,10, 4
-                             ).data()
-                          );
-                        if (!vol_group.empty()) elem.set_group(vol_group);
+                        auto& elem = domain_->add_cell<Lagrange<3, 3, 3, 3>, decltype(integrator)>(
+                            std::move(integrator), static_cast<std::size_t>(element_tag),
+                            connectivity(node_tags, 2, 14, 6, 13, 24, 19, 3, 15, 7, 11, 23, 18, 20,
+                                         26, 25, 9, 22, 17, 1, 12, 5, 8, 21, 16, 0, 10, 4)
+                                .data());
+                        if (!vol_group.empty())
+                            elem.set_group(vol_group);
                         break;
-                        }
+                    }
                     // CellType::hex20 (code 17) → Serendipity<3,3,2>. The vertices keep the order
                     // of Gmsh (geom::detail::serendipity_nodes). The edge nodes do not: fall_n
                     // places them on edges (0,1), (1,2), (2,3), (3,0), (4,5), (5,6), (6,7),
@@ -277,112 +274,94 @@ public:
                     // (0,3), (0,4), (1,2), (1,5), (2,3), (2,6), (3,7), (4,5), (4,7), (5,6),
                     // (6,7), the order the hex27 permutation also assumes. Entry k is the Gmsh
                     // position of the node on fall_n's edge k − 8.
-                    case 17:
-                        {
-                        auto integrator = fall_n::gauss::Legendre<3,3,3>{};
+                    case 17: {
+                        auto integrator = fall_n::gauss::Legendre<3, 3, 3>{};
 
-                        auto& elem = domain_->add_cell<Serendipity<3,3,2>, decltype(integrator)>(
-                            std::move(integrator),
-                            static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags,
-                                0, 1, 2, 3, 4, 5, 6, 7,
-                                8, 11, 13, 9, 16, 18, 19, 17,
-                                10, 12, 14, 15).data()
-                        );
-                        if (!vol_group.empty()) elem.set_group(vol_group);
+                        auto& elem = domain_->add_cell<Serendipity<3, 3, 2>, decltype(integrator)>(
+                            std::move(integrator), static_cast<std::size_t>(element_tag),
+                            connectivity(node_tags, 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 13, 9, 16, 18,
+                                         19, 17, 10, 12, 14, 15)
+                                .data());
+                        if (!vol_group.empty())
+                            elem.set_group(vol_group);
                         break;
-                        }
+                    }
                     default:
                         throw Error{ErrorKind::unsupported,
-                            "fall_n::mesh::msh::DomainBuilder: volume element type "
-                            + std::to_string(block.elementType) + " (entity "
-                            + std::to_string(block.entity_tag) + ") is not supported"};
+                                    "fall_n::mesh::msh::DomainBuilder: volume element type " +
+                                        std::to_string(block.elementType) + " (entity " +
+                                        std::to_string(block.entity_tag) + ") is not supported"};
                     }
                 }
-            }
-            else if (block.entity_dim == 2) { // 2-dimensional block: boundary cells
+            } else if (block.entity_dim == 2) { // 2-dimensional block: boundary cells
                 // Face-group name: the physical group of the surface entity, or surface_<entityTag>.
                 std::string group_name;
-                if (auto it = groups_[2].find(block.entity_tag);
-                    it != groups_[2].end()) {
+                if (auto it = groups_[2].find(block.entity_tag); it != groups_[2].end()) {
                     group_name = it->second;
                 } else {
                     group_name = "surface_" + std::to_string(block.entity_tag);
                 }
 
-                for (auto &[element_tag, node_tags] : block.elements) {
+                for (auto& [element_tag, node_tags] : block.elements) {
                     switch (block.elementType) {
                     // CellType::quad4 (code 3) → Lagrange<3,2,2>. Lagrange<3,2,2> numbers its
                     // nodes lexicographically, (−1,−1), (1,−1), (−1,1), (1,1), and Gmsh
                     // counterclockwise, (−1,−1), (1,−1), (1,1), (−1,1), so nodes 2 and 3 swap.
-                    case 3:
-                        {
-                        auto integrator = fall_n::gauss::Legendre<2,2>{};
-                        domain_->add_face<Lagrange<3,2,2>, decltype(integrator)>(
-                            group_name,
-                            std::move(integrator),
+                    case 3: {
+                        auto integrator = fall_n::gauss::Legendre<2, 2>{};
+                        domain_->add_face<Lagrange<3, 2, 2>, decltype(integrator)>(
+                            group_name, std::move(integrator),
                             static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 1, 3, 2).data()
-                        );
+                            connectivity(node_tags, 0, 1, 3, 2).data());
                         break;
-                        }
+                    }
                     // CellType::quad9 (code 10) → Lagrange<3,3,3>. The permutation maps Gmsh's
                     // order (4 vertices counterclockwise, 4 edge nodes, 1 face node) to
                     // fall_n's lexicographic order (flat = i0 + 3·i1), reference axes aligned.
-                    case 10:
-                        {
-                        auto integrator = fall_n::gauss::Legendre<3,3>{};
-                        domain_->add_face<Lagrange<3,3,3>, decltype(integrator)>(
-                            group_name,
-                            std::move(integrator),
+                    case 10: {
+                        auto integrator = fall_n::gauss::Legendre<3, 3>{};
+                        domain_->add_face<Lagrange<3, 3, 3>, decltype(integrator)>(
+                            group_name, std::move(integrator),
                             static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 4, 1, 7, 8, 5, 3, 6, 2).data()
-                        );
+                            connectivity(node_tags, 0, 4, 1, 7, 8, 5, 3, 6, 2).data());
                         break;
-                        }
+                    }
                     // CellType::quad8 (code 16) → Serendipity<3,2,2>, identity permutation:
                     // both number the vertices counterclockwise and then the edge nodes of
                     // edges (0,1), (1,2), (2,3), (3,0).
-                    case 16:
-                        {
-                        auto integrator = fall_n::gauss::Legendre<3,3>{};
-                        domain_->add_face<Serendipity<3,2,2>, decltype(integrator)>(
-                            group_name,
-                            std::move(integrator),
+                    case 16: {
+                        auto integrator = fall_n::gauss::Legendre<3, 3>{};
+                        domain_->add_face<Serendipity<3, 2, 2>, decltype(integrator)>(
+                            group_name, std::move(integrator),
                             static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 1, 2, 3, 4, 5, 6, 7).data()
-                        );
+                            connectivity(node_tags, 0, 1, 2, 3, 4, 5, 6, 7).data());
                         break;
-                        }
+                    }
                     case 2: // CellType::tri3 → Simplex<3,2,1>; Gmsh and fall_n share the vertex order.
-                        {
-                        auto integrator = fall_n::gauss::SimplexRule<2,1>{};
-                        domain_->add_face<Simplex<3,2,1>, decltype(integrator)>(
-                            group_name,
-                            std::move(integrator),
+                    {
+                        auto integrator = fall_n::gauss::SimplexRule<2, 1>{};
+                        domain_->add_face<Simplex<3, 2, 1>, decltype(integrator)>(
+                            group_name, std::move(integrator),
                             static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 1, 2).data()
-                        );
+                            connectivity(node_tags, 0, 1, 2).data());
                         break;
-                        }
+                    }
                     case 9: // CellType::tri6 → Simplex<3,2,2>; vertices kept, edge nodes permuted.
-                        {
-                        auto integrator = fall_n::gauss::SimplexRule<2,2>{};
+                    {
+                        auto integrator = fall_n::gauss::SimplexRule<2, 2>{};
                         // Gmsh edge midpoints: (0,1)=3, (1,2)=4, (0,2)=5
                         // fall_n edge midpoints: (0,1)=3, (0,2)=4, (1,2)=5
-                        domain_->add_face<Simplex<3,2,2>, decltype(integrator)>(
-                            group_name,
-                            std::move(integrator),
+                        domain_->add_face<Simplex<3, 2, 2>, decltype(integrator)>(
+                            group_name, std::move(integrator),
                             static_cast<std::size_t>(element_tag),
-                            connectivity(node_tags, 0, 1, 2, 3, 5, 4).data()
-                        );
+                            connectivity(node_tags, 0, 1, 2, 3, 5, 4).data());
                         break;
-                        }
+                    }
                     default:
                         throw Error{ErrorKind::unsupported,
-                            "fall_n::mesh::msh::DomainBuilder: boundary element type "
-                            + std::to_string(block.elementType) + " (entity "
-                            + std::to_string(block.entity_tag) + ") is not supported"};
+                                    "fall_n::mesh::msh::DomainBuilder: boundary element type " +
+                                        std::to_string(block.elementType) + " (entity " +
+                                        std::to_string(block.entity_tag) + ") is not supported"};
                     }
                 }
             }
@@ -409,11 +388,12 @@ public:
     ///         for a node tag that is not positive, and from add_cells for a malformed element
     ///         record; of kind unsupported for an MSH version, a binary file, a parametric
     ///         block or an element type that it does not read.
-    DomainBuilder(std::string_view filename, Domain3D &domain) : reader_(filename), domain_(std::addressof(domain))
+    DomainBuilder(std::string_view filename, Domain3D& domain)
+        : reader_(filename), domain_(std::addressof(domain))
     {
-        map_groups();   // entity → physical-group name
+        map_groups(); // entity → physical-group name
         add_nodes();
-        add_cells();        // volume cells and boundary cells
+        add_cells(); // volume cells and boundary cells
 
         domain_->sort_vertices(); // order the vertices by id
 
@@ -421,4 +401,4 @@ public:
     };
 };
 
-}  // namespace fall_n::mesh::msh
+} // namespace fall_n::mesh::msh

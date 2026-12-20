@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -24,13 +27,13 @@ namespace fall_n::elem {
 struct PointRecord {
     /// Stress at the point in Voigt notation as the element reports it [F/L²]; a truss writes
     /// six components with the axial stress first.
-    std::vector<double>     stress;
+    std::vector<double> stress;
     /// Strain at the point in Voigt notation with engineering shear [-]; a truss writes six
     /// components with the axial strain first.
-    std::vector<double>     strain;
+    std::vector<double> strain;
     /// Owned copy of the plastic strain components, viewed by fields.plastic_strain [-]; empty
     /// when the element exports no plastic strain.
-    std::vector<double>     plastic_strain;
+    std::vector<double> plastic_strain;
     /// Internal fields of the law at the point (damage, cracks, plastic strain view, ...).
     mat::FieldSnapshot fields;
 
@@ -53,7 +56,8 @@ struct PointRecord {
         }
     }
     /// Copies the data as the copy constructor does.
-    PointRecord& operator=(const PointRecord& other) {
+    PointRecord& operator=(const PointRecord& other)
+    {
         if (this != &other) {
             *this = PointRecord{other};
         }
@@ -66,5 +70,4 @@ struct PointRecord {
     PointRecord& operator=(PointRecord&&) noexcept = default;
 };
 
-
-}  // namespace fall_n::elem
+} // namespace fall_n::elem

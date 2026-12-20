@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -39,8 +42,8 @@ inline constexpr std::string_view curve_schema_id{"fall_n.vtk.curve/1"};
 inline constexpr std::string_view local_schema_id{"fall_n.vtk.local/1"};
 
 /// The four VTK schema ids, in the order model, frame, curve, local.
-inline constexpr std::array<std::string_view, 4> schema_ids{
-    model_schema_id, frame_schema_id, curve_schema_id, local_schema_id};
+inline constexpr std::array<std::string_view, 4> schema_ids{model_schema_id, frame_schema_id,
+                                                            curve_schema_id, local_schema_id};
 
 // ── Code tables of the VTK arrays ────────────────────────────────────────────
 //
@@ -52,46 +55,41 @@ inline constexpr std::array<std::string_view, 4> schema_ids{
 /// Role of a point of a beam axis polyline, the code array "station_role" of
 /// io::vtk::FrameExporter.
 enum class StationRole : std::int32_t {
-    end_node,           ///< end node of the element
-    integration_point,  ///< integration point of the element
-    none                ///< point of a shell outline written into the same block, no station
+    end_node,          ///< end node of the element
+    integration_point, ///< integration point of the element
+    none               ///< point of a shell outline written into the same block, no station
 };
 
 /// Label table of StationRole: "end_node", "integration_point" and "none", the legend
 /// "station_role_labels".
-[[nodiscard]] constexpr std::array<util::Label<StationRole>, 3>
-labels(StationRole) noexcept
+[[nodiscard]] constexpr std::array<util::Label<StationRole>, 3> labels(StationRole) noexcept
 {
     using enum StationRole;
-    return {{{end_node, "end_node"},
-             {integration_point, "integration_point"},
-             {none, "none"}}};
+    return {{{end_node, "end_node"}, {integration_point, "integration_point"}, {none, "none"}}};
 }
 static_assert(util::is_complete(labels(StationRole{})));
 
 /// Station of a beam section ring or of a shell thickness line, the code array "section_role"
 /// of io::vtk::FrameExporter. Shell thickness lines sit at integration points.
 enum class SectionRole : std::int32_t {
-    end_section,       ///< ring at an end of the element
-    integration_point  ///< ring or thickness line at an integration point of the element
+    end_section,      ///< ring at an end of the element
+    integration_point ///< ring or thickness line at an integration point of the element
 };
 
 /// Label table of SectionRole: "end_section" and "integration_point", the legend
 /// "section_role_labels".
-[[nodiscard]] constexpr std::array<util::Label<SectionRole>, 2>
-labels(SectionRole) noexcept
+[[nodiscard]] constexpr std::array<util::Label<SectionRole>, 2> labels(SectionRole) noexcept
 {
     using enum SectionRole;
-    return {{{end_section, "end_section"},
-             {integration_point, "integration_point"}}};
+    return {{{end_section, "end_section"}, {integration_point, "integration_point"}}};
 }
 static_assert(util::is_complete(labels(SectionRole{})));
 
 /// Element family of a point or cell in a block of io::vtk::FrameExporter that holds beams and
 /// shells, the code array "structural_family".
 enum class StructuralFamily : std::int32_t {
-    beam,  ///< belongs to a beam element
-    shell  ///< belongs to a shell element
+    beam, ///< belongs to a beam element
+    shell ///< belongs to a shell element
 };
 
 /// Label table of StructuralFamily: "beam" and "shell", the legend "structural_family_labels".
@@ -99,25 +97,22 @@ enum class StructuralFamily : std::int32_t {
 labels(StructuralFamily) noexcept
 {
     using enum StructuralFamily;
-    return {{{beam, "beam"},
-             {shell, "shell"}}};
+    return {{{beam, "beam"}, {shell, "shell"}}};
 }
 static_assert(util::is_complete(labels(StructuralFamily{})));
 
 /// Closure state of a crack plane, the code array "crack_state" of the crack-plane files of
 /// the local-model writer.
 enum class CrackState : std::int32_t {
-    closed,  ///< the crack is closed
-    open     ///< the crack is open
+    closed, ///< the crack is closed
+    open    ///< the crack is open
 };
 
 /// Label table of CrackState: "closed" and "open", the legend "crack_state_labels".
-[[nodiscard]] constexpr std::array<util::Label<CrackState>, 2>
-labels(CrackState) noexcept
+[[nodiscard]] constexpr std::array<util::Label<CrackState>, 2> labels(CrackState) noexcept
 {
     using enum CrackState;
-    return {{{closed, "closed"},
-             {open, "open"}}};
+    return {{{closed, "closed"}, {open, "open"}}};
 }
 static_assert(util::is_complete(labels(CrackState{})));
 
@@ -189,4 +184,4 @@ inline void add_schema(vtkFieldData* field_data, std::string_view id)
     field_data->AddArray(schema);
 }
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

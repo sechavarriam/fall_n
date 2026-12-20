@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests rc::aci_modulus, rc::nsr10_modulus and rc::bar_modulus_MPa against hand values of
 // ACI 318-19 §19.2.2.1 and NSR-10 C.8.5.1, CR8.5.1 and C.8.5.2.
 //
@@ -7,7 +10,6 @@
 #include "check.hh"
 #include "doctest.h"
 
-
 #include <fall_n/rc/modulus.hh>
 
 namespace {
@@ -16,10 +18,10 @@ using fall_n::rc::Aggregate;
 using fall_n::rc::aci_modulus;
 using fall_n::rc::nsr10_modulus;
 
-constexpr double fc = 25.0;    // MPa, √fc = 5
-constexpr double wc = 2304.0;  // kg/m³, wc^1.5 = 110 592
+constexpr double fc = 25.0;   // MPa, √fc = 5
+constexpr double wc = 2304.0; // kg/m³, wc^1.5 = 110 592
 
-}  // namespace
+} // namespace
 
 TEST_CASE("aci_modulus follows ACI 318-19 19.2.2.1")
 {
@@ -32,16 +34,19 @@ TEST_CASE("aci_modulus follows ACI 318-19 19.2.2.1")
 
 TEST_CASE("nsr10_modulus follows the NSR-10 commentary CR8.5.1")
 {
-    CHECK(nsr10_modulus(fc, Aggregate::igneous)     == doctest::Approx(27'500.0).epsilon(1e-14));
+    CHECK(nsr10_modulus(fc, Aggregate::igneous) == doctest::Approx(27'500.0).epsilon(1e-14));
     CHECK(nsr10_modulus(fc, Aggregate::metamorphic) == doctest::Approx(23'500.0).epsilon(1e-14));
     CHECK(nsr10_modulus(fc, Aggregate::sedimentary) == doctest::Approx(18'000.0).epsilon(1e-14));
     CHECK(nsr10_modulus(fc, Aggregate::unspecified) == doctest::Approx(19'500.0).epsilon(1e-14));
 
-    const double w = 110'592.0 * 5.0;  // wc^1.5 √fc
-    CHECK(nsr10_modulus(fc, wc, Aggregate::igneous)     == doctest::Approx(w * 0.047).epsilon(1e-14));
-    CHECK(nsr10_modulus(fc, wc, Aggregate::metamorphic) == doctest::Approx(w * 0.041).epsilon(1e-14));
-    CHECK(nsr10_modulus(fc, wc, Aggregate::sedimentary) == doctest::Approx(w * 0.031).epsilon(1e-14));
-    CHECK(nsr10_modulus(fc, wc, Aggregate::unspecified) == doctest::Approx(w * 0.034).epsilon(1e-14));
+    const double w = 110'592.0 * 5.0; // wc^1.5 √fc
+    CHECK(nsr10_modulus(fc, wc, Aggregate::igneous) == doctest::Approx(w * 0.047).epsilon(1e-14));
+    CHECK(nsr10_modulus(fc, wc, Aggregate::metamorphic) ==
+          doctest::Approx(w * 0.041).epsilon(1e-14));
+    CHECK(nsr10_modulus(fc, wc, Aggregate::sedimentary) ==
+          doctest::Approx(w * 0.031).epsilon(1e-14));
+    CHECK(nsr10_modulus(fc, wc, Aggregate::unspecified) ==
+          doctest::Approx(w * 0.034).epsilon(1e-14));
 }
 
 TEST_CASE("the metamorphic NSR-10 value equals the ACI normal-density expression")

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -55,13 +58,10 @@ namespace fall_n::mat {
 /// \tparam Model             stored-energy model of the intact material, models mat::StoredEnergy
 /// \tparam DriverPolicy     driving force Y, models mat::DamageDriver for Model::dimension
 /// \tparam EvolutionPolicy  evolution law d(κ) and g(d), models mat::DamageEvolution
-template <
-    StoredEnergy Model,
-    typename DriverPolicy = PositiveStrainNorm<Model::dimension>,
-    typename EvolutionPolicy = ExponentialDamage
->
-    requires DamageDriver<DriverPolicy, Model::dimension> &&
-             DamageEvolution<EvolutionPolicy>
+template <StoredEnergy Model,
+          typename DriverPolicy = PositiveStrainNorm<Model::dimension>,
+          typename EvolutionPolicy = ExponentialDamage>
+    requires DamageDriver<DriverPolicy, Model::dimension> && DamageEvolution<EvolutionPolicy>
 class FiniteStrainDamage {
 public:
     /// Spatial dimension, Model::dimension.
@@ -101,20 +101,21 @@ public:
     /// \param model             stored-energy model of the intact material
     /// \param driving_force     driving-force evaluator, stored as driver()
     /// \param damage_evolution  evolution law, stored as evolution()
-    constexpr explicit FiniteStrainDamage(
-        Model model,
-        DriverPolicy driving_force = {},
-        EvolutionPolicy damage_evolution = {}) noexcept
-        : potential_{std::move(model)}
-        , driver_{std::move(driving_force)}
-        , evolution_{std::move(damage_evolution)}
-    {}
+    constexpr explicit FiniteStrainDamage(Model model,
+                                          DriverPolicy driving_force = {},
+                                          EvolutionPolicy damage_evolution = {}) noexcept
+        : potential_{std::move(model)},
+          driver_{std::move(driving_force)},
+          evolution_{std::move(damage_evolution)}
+    {
+    }
 
     /// Stress S at the strain, updated from the stored state, as stress(strain, alpha) describes.
     ///
     /// \param strain  E in engineering Voigt form [-]
     /// \return        S in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
+    {
         return stress(strain, state_);
     }
 
@@ -122,34 +123,29 @@ public:
     ///
     /// \param strain  E in engineering Voigt form [-]
     /// \return        ∂S/∂E as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
+    {
         return tangent(strain, state_);
     }
 
     /// Advances the stored state to the strain: κ ← max(κ, Y(E)), d ← d(κ).
     ///
     /// \param strain  E in engineering Voigt form [-]
-    void commit(const strain_type& strain) {
-        commit(state_, strain);
-    }
+    void commit(const strain_type& strain) { commit(state_, strain); }
 
     /// Stored state (κ, d), the one commit(strain) and commit(kin) advance.
-    [[nodiscard]] const state_type& state() const noexcept {
-        return state_;
-    }
+    [[nodiscard]] const state_type& state() const noexcept { return state_; }
 
     /// Stress S = g(d(κ)) S₀(E) with κ = max(κₙ, Y(E)), the damage this strain produces.
     ///
     /// \param strain  E in engineering Voigt form [-]
     /// \param alpha   committed state (κₙ, dₙ), not changed
     /// \return        S in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type stress(
-        const strain_type& strain,
-        const state_type& alpha) const
+    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
     {
         const auto E = to_tensor<dim>(strain);
-        return to_stress<dim>(
-            intact_stress(E) * degradation(advanced(alpha, driving_force(strain))));
+        return to_stress<dim>(intact_stress(E) *
+                              degradation(advanced(alpha, driving_force(strain))));
     }
 
     /// Tangent ∂S/∂E of stress(strain, alpha) with alpha fixed (reference_tangent).
@@ -161,24 +157,19 @@ public:
     /// \param strain  E in engineering Voigt form [-]
     /// \param alpha   committed state (κₙ, dₙ), not changed
     /// \return        ∂S/∂E as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type tangent(
-        const strain_type& strain,
-        const state_type& alpha) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         const auto E = to_tensor<dim>(strain);
         const double Y = driving_force(strain);
-        return reference_tangent(
-            E,
-            advanced(alpha, Y),
-            Y,
-            driver_gradient(strain));
+        return reference_tangent(E, advanced(alpha, Y), Y, driver_gradient(strain));
     }
 
     /// Advances alpha to the strain: κ ← max(κ, Y(E)), d ← d(κ).
     ///
     /// \param alpha   state (κ, d), updated in place
     /// \param strain  E in engineering Voigt form [-]
-    void commit(state_type& alpha, const strain_type& strain) const {
+    void commit(state_type& alpha, const strain_type& strain) const
+    {
         alpha = advanced(alpha, driving_force(strain));
     }
 
@@ -186,8 +177,7 @@ public:
     ///
     /// \param kin  kinematic state of the point
     /// \return     S or σ in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type stress(
-        const fall_n::kin::Measures<dim>& kin) const
+    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<dim>& kin) const
     {
         return stress(kin, state_);
     }
@@ -196,8 +186,7 @@ public:
     ///
     /// \param kin  kinematic state of the point
     /// \return     ∂S/∂E or 𝕔 as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type tangent(
-        const fall_n::kin::Measures<dim>& kin) const
+    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<dim>& kin) const
     {
         return tangent(kin, state_);
     }
@@ -213,9 +202,8 @@ public:
     /// \param alpha  committed state (κₙ, dₙ), not changed
     /// \return       S or σ in tensor Voigt form [F/L²]
     /// \pre          det F > 0 when σ is requested (not checked)
-    [[nodiscard]] stress_type stress(
-        const fall_n::kin::Measures<dim>& kin,
-        const state_type& alpha) const
+    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<dim>& kin,
+                                     const state_type& alpha) const
     {
         const auto S_eff =
             intact_stress(kin.green_lagrange) * degradation(advanced(alpha, driver_(kin)));
@@ -237,16 +225,12 @@ public:
     /// \param alpha  committed state (κₙ, dₙ), not changed
     /// \return       ∂S/∂E or 𝕔 as an N × N mixed Voigt matrix [F/L²]
     /// \pre          det F > 0 when 𝕔 is requested (not checked)
-    [[nodiscard]] tangent_type tangent(
-        const fall_n::kin::Measures<dim>& kin,
-        const state_type& alpha) const
+    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<dim>& kin,
+                                       const state_type& alpha) const
     {
         const double Y = driver_(kin);
-        const auto C_ref = reference_tangent(
-            kin.green_lagrange,
-            advanced(alpha, Y),
-            Y,
-            driver_gradient(kin));
+        const auto C_ref =
+            reference_tangent(kin.green_lagrange, advanced(alpha, Y), Y, driver_gradient(kin));
 
         if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
             return C_ref;
@@ -259,9 +243,7 @@ public:
     ///
     /// \param alpha  state (κ, d), updated in place
     /// \param kin    kinematic state of the point
-    void commit(
-        state_type& alpha,
-        const fall_n::kin::Measures<dim>& kin) const
+    void commit(state_type& alpha, const fall_n::kin::Measures<dim>& kin) const
     {
         alpha = advanced(alpha, driver_(kin));
     }
@@ -271,16 +253,15 @@ public:
     /// Driving-force evaluator; driver()(kin) returns Y for a kin::Measures.
     [[nodiscard]] const DriverPolicy& driver() const noexcept { return driver_; }
     /// Evolution law d(κ), g(d).
-    [[nodiscard]] const EvolutionPolicy& evolution() const noexcept {
-        return evolution_;
-    }
+    [[nodiscard]] const EvolutionPolicy& evolution() const noexcept { return evolution_; }
 
 private:
     /// Driving force Y for a strain object [-].
     ///
     /// Calls the driver with the strain object when the driver accepts one; otherwise it calls
     /// the driver with reference_measures(E).
-    [[nodiscard]] double driving_force(const strain_type& strain) const {
+    [[nodiscard]] double driving_force(const strain_type& strain) const
+    {
         if constexpr (StrainDamageDriver<DriverPolicy, strain_type>) {
             return driver_(strain);
         } else {
@@ -290,14 +271,12 @@ private:
 
     /// Gradient ∂Y/∂γ for a strain object [-]: the driver's engineering_gradient(strain) when it
     /// has one, otherwise driver_gradient(reference_measures(E)).
-    [[nodiscard]] gradient_type driver_gradient(
-        const strain_type& strain) const
+    [[nodiscard]] gradient_type driver_gradient(const strain_type& strain) const
     {
         if constexpr (VoigtGradientDriver<DriverPolicy, strain_type>) {
             return driver_.engineering_gradient(strain);
         } else {
-            return driver_gradient(
-                reference_measures(to_tensor<dim>(strain)));
+            return driver_gradient(reference_measures(to_tensor<dim>(strain)));
         }
     }
 
@@ -306,8 +285,7 @@ private:
     /// The driver's engineering_gradient(kin) when it has one; otherwise the tensor Voigt
     /// components of its gradient(kin) = ∂Y/∂E, which equal ∂Y/∂γ (see
     /// PositiveStrainNorm::engineering_gradient); otherwise zero, for a driver without gradient.
-    [[nodiscard]] gradient_type driver_gradient(
-        const fall_n::kin::Measures<dim>& kin) const
+    [[nodiscard]] gradient_type driver_gradient(const fall_n::kin::Measures<dim>& kin) const
     {
         if constexpr (VoigtGradientDriver<DriverPolicy, fall_n::kin::Measures<dim>>) {
             return driver_.engineering_gradient(kin);
@@ -319,16 +297,15 @@ private:
     }
 
     /// State the update reaches from alpha under the driving force Y: κ = max(κₙ, Y), d = d(κ).
-    [[nodiscard]] state_type advanced(
-        const state_type& alpha,
-        double driving_force) const
+    [[nodiscard]] state_type advanced(const state_type& alpha, double driving_force) const
     {
         const double kappa = std::max(alpha.kappa, driving_force);
         return state_type{kappa, evolution_.damage(kappa)};
     }
 
     /// Degradation g(d) at the damage of alpha [-].
-    [[nodiscard]] double degradation(const state_type& alpha) const {
+    [[nodiscard]] double degradation(const state_type& alpha) const
+    {
         return evolution_.degradation(alpha.damage);
     }
 
@@ -344,8 +321,8 @@ private:
     /// \param E  Green–Lagrange strain, tensor Voigt form [-]
     /// \throws fall_n::DomainError  when I + 2E is not positive definite, so no
     ///         deformation has the strain E
-    [[nodiscard]] static fall_n::kin::Measures<dim> reference_measures(
-        const fall_n::math::SymmetricTensor2<dim>& E)
+    [[nodiscard]] static fall_n::kin::Measures<dim>
+    reference_measures(const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto C = E * 2.0 + fall_n::math::SymmetricTensor2<dim>::identity();
         const double smallest = C.eigenvalues().minCoeff();
@@ -370,13 +347,10 @@ private:
     /// Tests κ > κ₀ + tol and |κ − Y| ≤ tol with tol = 10⁻¹⁰ max(1, |Y|, |κ|), a round-off
     /// margin on strain-unit values: the history follows Y and damage grows with it, so the
     /// tangent takes the damage term.
-    [[nodiscard]] bool is_loading(
-        double driving_force,
-        const state_type& alpha) const
+    [[nodiscard]] bool is_loading(double driving_force, const state_type& alpha) const
     {
-        const double tol = 1.0e-10 * std::max(
-            1.0,
-            std::max(std::abs(driving_force), std::abs(alpha.kappa)));
+        const double tol =
+            1.0e-10 * std::max(1.0, std::max(std::abs(driving_force), std::abs(alpha.kappa)));
         return alpha.kappa > evolution_.threshold() + tol &&
                std::abs(alpha.kappa - driving_force) <= tol;
     }
@@ -398,22 +372,18 @@ private:
     /// \param driving_force           Y at E [-]
     /// \param driving_force_gradient  ∂Y/∂γ at E, engineering Voigt form [-]
     /// \return                        ∂S/∂E as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type reference_tangent(
-        const fall_n::math::SymmetricTensor2<dim>& E,
-        const state_type& alpha,
-        double driving_force,
-        const gradient_type& driving_force_gradient) const
+    [[nodiscard]] tangent_type reference_tangent(const fall_n::math::SymmetricTensor2<dim>& E,
+                                                 const state_type& alpha,
+                                                 double driving_force,
+                                                 const gradient_type& driving_force_gradient) const
     {
-        tangent_type tangent = degradation(alpha) *
-                           intact_tangent(E).matrix();
+        tangent_type tangent = degradation(alpha) * intact_tangent(E).matrix();
 
-        if constexpr (SmoothDamageDriver<DriverPolicy, dim> &&
-                      SmoothEvolution<EvolutionPolicy>) {
+        if constexpr (SmoothDamageDriver<DriverPolicy, dim> && SmoothEvolution<EvolutionPolicy>) {
             if (is_loading(driving_force, alpha)) {
                 const auto S0 = intact_stress(E).voigt();
-                const double dg_dk =
-                    evolution_.degradation_derivative(alpha.damage) *
-                    evolution_.damage_derivative(alpha.kappa);
+                const double dg_dk = evolution_.degradation_derivative(alpha.damage) *
+                                     evolution_.damage_derivative(alpha.kappa);
 
                 // dg/dκ times the rank-one product S₀ (∂Y/∂γ)ᵀ.
                 tangent += dg_dk * (S0 * driving_force_gradient.transpose());
@@ -424,23 +394,23 @@ private:
     }
 
     /// Stress S₀(E) = ∂W/∂E of the intact material, tensor Voigt form [F/L²].
-    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> intact_stress(
-        const fall_n::math::SymmetricTensor2<dim>& E) const
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
+    intact_stress(const fall_n::math::SymmetricTensor2<dim>& E) const
     {
         return potential_.second_piola_kirchhoff(E);
     }
 
     /// Tangent ℂ₀(E) = ∂S₀/∂E of the intact material, mixed Voigt form [F/L²].
-    [[nodiscard]] fall_n::math::Tensor4<dim> intact_tangent(
-        const fall_n::math::SymmetricTensor2<dim>& E) const
+    [[nodiscard]] fall_n::math::Tensor4<dim>
+    intact_tangent(const fall_n::math::SymmetricTensor2<dim>& E) const
     {
         return potential_.material_tangent(E);
     }
 
-    Model potential_{};             ///< stored-energy model of the intact material
-    DriverPolicy driver_{};        ///< driving-force evaluator Y
-    EvolutionPolicy evolution_{};  ///< evolution law d(κ), g(d)
-    state_type state_{};            ///< stored state (κ, d), advanced by commit without α
+    Model potential_{};           ///< stored-energy model of the intact material
+    DriverPolicy driver_{};       ///< driving-force evaluator Y
+    EvolutionPolicy evolution_{}; ///< evolution law d(κ), g(d)
+    state_type state_{};          ///< stored state (κ, d), advanced by commit without α
 };
 
 /// Damage law over the compressible neo-Hookean model, with PositiveStrainNorm and
@@ -459,9 +429,6 @@ static_assert(InelasticLaw<NeoHookeanDamage<3>>);
 static_assert(DrivenLaw<NeoHookeanDamage<3>>);
 static_assert(DeformationLaw<NeoHookeanDamage<3>>);
 static_assert(DrivenDeformationLaw<NeoHookeanDamage<3>>);
-static_assert(
-    ContinuumProblem<
-        DamageProblem,
-        NeoHookeanDamage<3>>);
+static_assert(ContinuumProblem<DamageProblem, NeoHookeanDamage<3>>);
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

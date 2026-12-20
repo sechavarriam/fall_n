@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -32,14 +35,11 @@ namespace fall_n::mat {
 template <typename K>
 concept KinematicMeasure = requires {
     { K::num_components } -> std::convertible_to<std::size_t>;
-    { K::dim }            -> std::convertible_to<std::size_t>;
+    { K::dim } -> std::convertible_to<std::size_t>;
 } && requires(const K k, std::size_t i) {
-    { k[i]            } -> std::convertible_to<double>;
-    { k.components()  };
-} &&
-    std::default_initializable<K> &&
-    std::copyable<K>;
-
+    { k[i] } -> std::convertible_to<double>;
+    { k.components() };
+} && std::default_initializable<K> && std::copyable<K>;
 
 /// A stress measure σ conjugate to a strain, the effect in a constitutive law.
 ///
@@ -52,12 +52,9 @@ template <typename T>
 concept ConjugateStress = requires {
     { T::num_components } -> std::convertible_to<std::size_t>;
 } && requires(const T t, std::size_t i) {
-    { t[i]           } -> std::convertible_to<double>;
+    { t[i] } -> std::convertible_to<double>;
     { t.components() };
-} &&
-    std::default_initializable<T> &&
-    std::copyable<T>;
-
+} && std::default_initializable<T> && std::copyable<T>;
 
 /// A strain K and a stress T with the same number of components.
 ///
@@ -68,10 +65,7 @@ concept ConjugateStress = requires {
 /// \tparam T  stress type
 template <typename K, typename T>
 concept ConjugatePair =
-    KinematicMeasure<K> &&
-    ConjugateStress<T> &&
-    (K::num_components == T::num_components);
-
+    KinematicMeasure<K> && ConjugateStress<T> && (K::num_components == T::num_components);
 
 /// Any constitutive law, linear, hyperelastic, elastoplastic or damaging.
 ///
@@ -83,17 +77,16 @@ concept ConjugatePair =
 ///
 /// \tparam R  law type
 template <typename R>
-concept Law = requires {
-    typename R::strain_type;
-    typename R::stress_type;
-    typename R::tangent_type;
-} &&
-    ConjugatePair<typename R::strain_type, typename R::stress_type> &&
+concept Law =
+    requires {
+        typename R::strain_type;
+        typename R::stress_type;
+        typename R::tangent_type;
+    } && ConjugatePair<typename R::strain_type, typename R::stress_type> &&
     requires(const R r, const typename R::strain_type& k) {
         { r.stress(k) } -> std::same_as<typename R::stress_type>;
-        { r.tangent(k)          } -> std::same_as<typename R::tangent_type>;
+        { r.tangent(k) } -> std::same_as<typename R::tangent_type>;
     };
-
 
 /// A law whose tangent D is constant, a linear elastic law.
 ///
@@ -103,12 +96,9 @@ concept Law = requires {
 ///
 /// \tparam R  law type
 template <typename R>
-concept LinearLaw =
-    Law<R> &&
-    requires(const R r) {
-        { r.tangent() } -> std::same_as<typename R::tangent_type>;
-    };
-
+concept LinearLaw = Law<R> && requires(const R r) {
+    { r.tangent() } -> std::same_as<typename R::tangent_type>;
+};
 
 /// A path-dependent law with internal variables α of type R::state_type.
 ///
@@ -119,16 +109,11 @@ concept LinearLaw =
 ///
 /// \tparam R  law type
 template <typename R>
-concept InelasticLaw =
-    Law<R> &&
-    requires {
-        typename R::state_type;
-    } &&
-    requires(R r, const R cr, const typename R::strain_type& k) {
-        { r.commit(k) };
-        { cr.state() } -> std::same_as<const typename R::state_type&>;
-    };
-
+concept InelasticLaw = Law<R> && requires { typename R::state_type; } &&
+                       requires(R r, const R cr, const typename R::strain_type& k) {
+                           { r.commit(k) };
+                           { cr.state() } -> std::same_as<const typename R::state_type&>;
+                       };
 
 /// An inelastic law that also evaluates and commits against an external α.
 ///
@@ -138,16 +123,14 @@ concept InelasticLaw =
 ///
 /// \tparam R  law type
 template <typename R>
-concept DrivenLaw =
-    InelasticLaw<R> &&
-    requires(const R cr, typename R::state_type& alpha,
-             const typename R::state_type& calpha,
-             const typename R::strain_type& k) {
-        { cr.stress(k, calpha) } -> std::same_as<typename R::stress_type>;
-        { cr.tangent(k, calpha) } -> std::same_as<typename R::tangent_type>;
-        { cr.commit(alpha, k) };
-    };
-
+concept DrivenLaw = InelasticLaw<R> && requires(const R cr,
+                                                typename R::state_type& alpha,
+                                                const typename R::state_type& calpha,
+                                                const typename R::strain_type& k) {
+    { cr.stress(k, calpha) } -> std::same_as<typename R::stress_type>;
+    { cr.tangent(k, calpha) } -> std::same_as<typename R::tangent_type>;
+    { cr.commit(alpha, k) };
+};
 
 /// A law or an instance that reads its internal variables through state().
 ///
@@ -157,7 +140,6 @@ concept DrivenLaw =
 /// \tparam M  law or instance type, const-qualified for a read-only object
 template <typename M>
 concept Stateful = requires(M& m) { m.state(); };
-
 
 /// A law or an instance that accepts a converged value k of type K through commit(k).
 ///
@@ -170,7 +152,6 @@ concept Stateful = requires(M& m) { m.state(); };
 template <typename T, typename K>
 concept Committing = requires(T& t, const K& k) { t.commit(k); };
 
-
 /// A law that one object can serve to several instances.
 ///
 /// A commit at one material point must not change the response at another. The concept holds for
@@ -180,11 +161,7 @@ concept Committing = requires(T& t, const K& k) { t.commit(k); };
 ///
 /// \tparam R  law type
 template <typename R>
-concept ShareableLaw =
-    Law<R> &&
-    (DrivenLaw<R> ||
-     !Committing<R, typename R::strain_type>);
-
+concept ShareableLaw = Law<R> && (DrivenLaw<R> || !Committing<R, typename R::strain_type>);
 
 /// A law that gives its tangent D₀ at the virgin point through initial_tangent(), on a const
 /// law.
@@ -197,7 +174,6 @@ template <typename R>
 concept InitialTangentLaw = requires(const R& r) {
     { r.initial_tangent() } -> std::same_as<typename R::tangent_type>;
 };
-
 
 /// Tangent D₀ of the virgin point, at zero strain and before any commit.
 ///
@@ -224,7 +200,6 @@ template <Law R>
     }
 }
 
-
 /// An inelastic law whose internal variables can be replaced wholesale through r.set_state(α).
 ///
 /// FE² state transfer uses it. The macro model extracts the history of a point, maps it to the
@@ -232,12 +207,9 @@ template <Law R>
 ///
 /// \tparam R  law type
 template <typename R>
-concept InjectableLaw =
-    InelasticLaw<R> &&
-    requires(R r, const typename R::state_type& alpha) {
-        { r.set_state(alpha) };
-    };
-
+concept InjectableLaw = InelasticLaw<R> && requires(R r, const typename R::state_type& alpha) {
+    { r.set_state(alpha) };
+};
 
 /// Tangent type of a pair, Eigen::Matrix<double, n, n> with n the component count of K and T.
 ///
@@ -245,7 +217,8 @@ concept InjectableLaw =
 ///
 /// \tparam K  strain type
 /// \tparam T  stress type, conjugate to K
-template <typename K, typename T> requires ConjugatePair<K, T>
+template <typename K, typename T>
+    requires ConjugatePair<K, T>
 using TangentMatrix = Eigen::Matrix<double, K::num_components, T::num_components>;
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

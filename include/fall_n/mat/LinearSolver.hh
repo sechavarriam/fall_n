@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -19,13 +22,10 @@ namespace fall_n::mat {
 /// \tparam Jacobian  type of ∂r/∂x: double or a square Eigen matrix
 /// \tparam Residual  type of r: double or an Eigen vector
 template <typename Solver, typename Unknown, typename Jacobian, typename Residual>
-concept LinearSolver = requires(
-    const Solver& solver,
-    const Jacobian& jacobian,
-    const Residual& residual)
-{
-    { solver.solve(jacobian, residual) } -> std::same_as<Unknown>;
-};
+concept LinearSolver =
+    requires(const Solver& solver, const Jacobian& jacobian, const Residual& residual) {
+        { solver.solve(jacobian, residual) } -> std::same_as<Unknown>;
+    };
 
 /// Direct solve of the local Newton system, the default LinearSolver of Newton.
 struct DirectSolver {
@@ -39,9 +39,7 @@ struct DirectSolver {
     /// \param jacobian  ∂r/∂x at the current iterate
     /// \param residual  r at the current iterate
     template <typename Jacobian, typename Residual>
-    [[nodiscard]] auto solve(
-        const Jacobian& jacobian,
-        const Residual& residual) const
+    [[nodiscard]] auto solve(const Jacobian& jacobian, const Residual& residual) const
     {
         if constexpr (std::is_arithmetic_v<std::remove_cvref_t<Residual>>) {
             return -residual / jacobian;
@@ -51,4 +49,4 @@ struct DirectSolver {
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

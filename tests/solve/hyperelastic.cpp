@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // End-to-end SNES tests of hyperelastic continuum models through Material<> type erasure.
 //
 // Pipeline: Domain → Model → ContinuumElement → KinematicPolicy → HyperelasticRelation
@@ -19,35 +22,37 @@
 // ── Project headers ───────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh>  // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/HyperelasticRelation.hh> // SVKRelation, NeoHookeanRelation
 
 namespace {
 
-constexpr std::size_t dim  = 3;
+constexpr std::size_t dim = 3;
 
-constexpr double E_modulus  = 200.0;
+constexpr double E_modulus = 200.0;
 constexpr double nu_poisson = 0.3;
 
 /// Create a unit cube [0,1]³ domain with 1 hex8 element (2×2×2 GP).
-void create_unit_cube(fall_n::Domain<dim>& D) {
+void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
-    D.add_node(0, 0.0, 0.0, 0.0);  // x=0 face
-    D.add_node(1, 1.0, 0.0, 0.0);  // x=1 face
-    D.add_node(2, 0.0, 1.0, 0.0);  // x=0 face
-    D.add_node(3, 1.0, 1.0, 0.0);  // x=1 face
-    D.add_node(4, 0.0, 0.0, 1.0);  // x=0 face
-    D.add_node(5, 1.0, 0.0, 1.0);  // x=1 face
-    D.add_node(6, 0.0, 1.0, 1.0);  // x=0 face
-    D.add_node(7, 1.0, 1.0, 1.0);  // x=1 face
+    D.add_node(0, 0.0, 0.0, 0.0); // x=0 face
+    D.add_node(1, 1.0, 0.0, 0.0); // x=1 face
+    D.add_node(2, 0.0, 1.0, 0.0); // x=0 face
+    D.add_node(3, 1.0, 1.0, 0.0); // x=1 face
+    D.add_node(4, 0.0, 0.0, 1.0); // x=0 face
+    D.add_node(5, 1.0, 0.0, 1.0); // x=1 face
+    D.add_node(6, 0.0, 1.0, 1.0); // x=0 face
+    D.add_node(7, 1.0, 1.0, 1.0); // x=1 face
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
 /// Extract full local solution vector from a model's state_vector().
-std::vector<double> extract_solution(auto& model) {
+std::vector<double> extract_solution(auto& model)
+{
     const PetscScalar* arr;
     PetscInt n;
     VecGetLocalSize(model.displacement(), &n);
@@ -58,7 +63,8 @@ std::vector<double> extract_solution(auto& model) {
 }
 
 /// Extract displacement of a specific node from a model's current_state.
-std::array<double, dim> node_displacement(auto& model, std::size_t node_idx) {
+std::array<double, dim> node_displacement(auto& model, std::size_t node_idx)
+{
     auto& node = model.domain().node(node_idx);
     auto dof_idx = node.dofs();
     std::array<double, dim> u{};
@@ -71,15 +77,16 @@ std::array<double, dim> node_displacement(auto& model, std::size_t node_idx) {
 
 /// Apply distributed uniaxial tension on the x = 1 face (nodes 1,3,5,7).
 template <typename ModelType>
-void apply_uniaxial_tension(ModelType& M, double total_force) {
+void apply_uniaxial_tension(ModelType& M, double total_force)
+{
     const double f_per_node = total_force / 4.0;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         M.add_load(id, f_per_node, 0.0, 0.0);
 }
 
 /// L∞ relative error between two solution vectors.
-double linf_relative_error(const std::vector<double>& a,
-                           const std::vector<double>& b) {
+double linf_relative_error(const std::vector<double>& a, const std::vector<double>& b)
+{
     REQUIRE(a.size() == b.size());
     double max_err = 0.0;
     double max_val = 0.0;
@@ -92,7 +99,8 @@ double linf_relative_error(const std::vector<double>& a,
 
 /// Small-strain linear elastic solution under the small load, the reference for the
 /// hyperelastic runs. Solved once on first use.
-const std::vector<double>& reference_solution() {
+const std::vector<double>& reference_solution()
+{
     static const std::vector<double> solution = [] {
         fall_n::Domain<dim> D;
         create_unit_cube(D);
@@ -100,7 +108,8 @@ const std::vector<double>& reference_solution() {
         fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
         fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
+            D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         apply_uniaxial_tension(M, 0.02);
@@ -112,18 +121,19 @@ const std::vector<double>& reference_solution() {
     return solution;
 }
 
-}  // namespace
-
+} // namespace
 
 // A linear problem converges in one Newton iteration; it is also the reference solution.
-TEST_CASE("small strain linear elastic SNES solve") {
+TEST_CASE("small strain linear elastic SNES solve")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
     fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
+                                                                                             mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -132,7 +142,7 @@ TEST_CASE("small strain linear elastic SNES solve") {
     nl.solve();
 
     auto reason = nl.converged_reason();
-    auto its    = nl.num_iter();
+    auto its = nl.num_iter();
 
     REQUIRE(reason > 0);
     CHECK(its <= 2);
@@ -151,9 +161,9 @@ TEST_CASE("small strain linear elastic SNES solve") {
     CHECK(std::abs(u1[0] - u7[0]) < tol);
 }
 
-
 // SVK with SmallStrain reduces to linear elasticity, so it matches the reference.
-TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
+TEST_CASE("small strain SVK through type erasure matches linear elasticity")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -161,7 +171,8 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
+                                                                                             mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -177,9 +188,9 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity") {
     CHECK(rel_err < 1e-8);
 }
 
-
 // For a small load TL + SVK differs from small strain by O(ε²).
-TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
+TEST_CASE("total Lagrangian SVK is close to small strain for a small load")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -187,7 +198,8 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -200,16 +212,16 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load") {
     auto sol = extract_solution(M);
     double rel_err = linf_relative_error(sol, reference_solution());
     INFO("SNES iterations: " << nl.num_iter()
-         << ", L∞ relative error vs small strain: " << rel_err);
+                             << ", L∞ relative error vs small strain: " << rel_err);
     CHECK(rel_err < 1e-3);
 
     auto u1 = node_displacement(M, 1);
     CHECK(u1[0] > 0.0);
 }
 
-
 // All hyperelastic models share the linearization at the reference configuration.
-TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small load") {
+TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small load")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -217,7 +229,8 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     apply_uniaxial_tension(M, 0.02);
@@ -230,16 +243,16 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     auto sol = extract_solution(M);
     double rel_err = linf_relative_error(sol, reference_solution());
     INFO("SNES iterations: " << nl.num_iter()
-         << ", L∞ relative error vs small strain: " << rel_err);
+                             << ", L∞ relative error vs small strain: " << rel_err);
     CHECK(rel_err < 1e-3);
 
     auto u1 = node_displacement(M, 1);
     CHECK(u1[0] > 0.0);
 }
 
-
 // A larger load makes geometric nonlinearity matter; five load steps converge.
-TEST_CASE("total Lagrangian SVK converges under incremental loading") {
+TEST_CASE("total Lagrangian SVK converges under incremental loading")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -247,14 +260,15 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
     apply_uniaxial_tension(M, 2.0);
 
     fall_n::NonlinearAnalysis nl{M};
-    nl.solve_incremental({.count = 5});  // 5 load steps
+    nl.solve_incremental({.count = 5}); // 5 load steps
 
     REQUIRE(nl.converged_reason() > 0);
 
@@ -264,8 +278,8 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading") {
     CHECK(std::isfinite(u1[0]));
 }
 
-
-TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
+TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading")
+{
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
@@ -273,7 +287,8 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
+        D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -290,11 +305,11 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading") {
     CHECK(std::isfinite(u1[0]));
 }
 
-
 // The same problem solved twice gives identical solutions. Both runs use the two-phase
 // compute-then-inject assembly; with OpenMP and a multi-element mesh this would exercise
 // the parallel path.
-TEST_CASE("two identical runs give identical solutions") {
+TEST_CASE("two identical runs give identical solutions")
+{
     std::vector<double> sol1;
     {
         fall_n::Domain<dim> D;
@@ -303,7 +318,8 @@ TEST_CASE("two identical runs give identical solutions") {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         apply_uniaxial_tension(M, 0.5);
@@ -321,7 +337,8 @@ TEST_CASE("two identical runs give identical solutions") {
         fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
+            M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         apply_uniaxial_tension(M, 0.5);

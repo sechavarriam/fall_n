@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -18,24 +21,24 @@ namespace fall_n::petsc {
 /// scope ends, also when an exception leaves it, for instance a `DomainError` that
 /// the solver survives. It is neither copyable nor movable.
 class DMLocalVector {
-    DM  dm_{nullptr};  ///< DM that lent the vector. Not owned.
-    Vec v_{nullptr};   ///< Borrowed local vector.
+    DM dm_{nullptr}; ///< DM that lent the vector. Not owned.
+    Vec v_{nullptr}; ///< Borrowed local vector.
 
 public:
     /// Borrows a local vector from a DM.
     ///
     /// \param dm DM that lends the vector. Not owned. It must outlive this object.
     /// \throws petsc::Error when `DMGetLocalVector` fails.
-    explicit DMLocalVector(DM dm) : dm_(dm) {
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm_, &v_));
-    }
+    explicit DMLocalVector(DM dm) : dm_(dm) { FALL_N_PETSC_CHECK(DMGetLocalVector(dm_, &v_)); }
     /// Returns the vector to the DM. The error code of `DMRestoreLocalVector` is ignored.
-    ~DMLocalVector() {
-        if (v_) DMRestoreLocalVector(dm_, &v_);
+    ~DMLocalVector()
+    {
+        if (v_)
+            DMRestoreLocalVector(dm_, &v_);
     }
 
     /// Not copyable, so the vector is returned once.
-    DMLocalVector(const DMLocalVector&)            = delete;
+    DMLocalVector(const DMLocalVector&) = delete;
     /// Not copy-assignable, so the vector is returned once.
     DMLocalVector& operator=(const DMLocalVector&) = delete;
 
@@ -45,4 +48,4 @@ public:
     operator Vec() const noexcept { return v_; }
 };
 
-}  // namespace fall_n::petsc
+} // namespace fall_n::petsc

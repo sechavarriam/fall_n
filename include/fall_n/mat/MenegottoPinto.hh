@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -16,7 +19,6 @@
 
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Law.hh>
-
 
 namespace fall_n::mat {
 
@@ -53,7 +55,7 @@ struct MenegottoPintoState {
 
     /// Sign of the strain increment along the active branch: +1 increasing, −1 decreasing,
     /// 0 for the virgin material.
-    int    direction{0};
+    int direction{0};
 
     /// Strain of the last commit, the reference for detecting a reversal [-].
     double eps_committed{0.0};
@@ -61,10 +63,8 @@ struct MenegottoPintoState {
     double sigma_committed{0.0};
 
     /// True once a committed |σ| has reached the effective yield stress f_y,eff.
-    bool   yielded{false};
+    bool yielded{false};
 };
-
-
 
 /// Constants of the uniaxial steel law MenegottoPinto.
 ///
@@ -129,20 +129,20 @@ class MenegottoPinto {
 
 public:
     /// One-dimensional constitutive space of the law.
-    using space_type    = Uniaxial;
+    using space_type = Uniaxial;
     /// Axial strain ε [-].
-    using strain_type         = Strain<1>;
+    using strain_type = Strain<1>;
     /// Axial stress σ [F/L²].
-    using stress_type         = Stress<1>;
+    using stress_type = Stress<1>;
     /// Tangent D = dσ/dε as a 1×1 matrix [F/L²].
-    using tangent_type           = Eigen::Matrix<double, 1, 1>;
+    using tangent_type = Eigen::Matrix<double, 1, 1>;
     /// Committed history of one material point.
     using state_type = MenegottoPintoState;
     /// Constants of the law.
     using parameters_type = MenegottoPintoParameters;
 
     /// Number of strain components, one.
-    static constexpr std::size_t num_components   = 1;
+    static constexpr std::size_t num_components = 1;
     /// Dimension of the constitutive space, one.
     static constexpr std::size_t dim = 1;
 
@@ -227,9 +227,9 @@ private:
 
         // σ* = b ε* + (1 − b) ε* (1 + |ε*|^R)^(−1/R) and dσ*/dε* = b + (1 − b) (1 + |ε*|^R)^(−1/R − 1).
         double abs_eps_star = std::abs(eps_star);
-        double pow_term     = std::pow(abs_eps_star, R);
-        double bracket      = 1.0 + pow_term;
-        double bracket_inv  = std::pow(bracket, -1.0 / R);
+        double pow_term = std::pow(abs_eps_star, R);
+        double bracket = 1.0 + pow_term;
+        double bracket_inv = std::pow(bracket, -1.0 / R);
 
         double sig_star = b_ * eps_star + (1.0 - b_) * eps_star * bracket_inv;
 
@@ -241,14 +241,15 @@ private:
                 .tangent = dsig_deps_star * sig_range / denom};
     }
 
-
     /// Effective yield stress f_y,eff = f_y [1 + a₁ ε_p,max/(a₂ + ε_p,max)] of a state.
     ///
     /// \param s  committed state that supplies ε_p,max
     /// \return   f_y,eff [F/L²]; f_y when a₁ ≤ 0 and while ε_p,max = 0, also for a₂ = 0
-    double yield_stress(const MenegottoPintoState& s) const {
+    double yield_stress(const MenegottoPintoState& s) const
+    {
         const double eps_max = s.eps_p_max;
-        if (a1_ <= 0.0 || eps_max <= 0.0) return fy_;
+        if (a1_ <= 0.0 || eps_max <= 0.0)
+            return fy_;
 
         double shift = a1_ * eps_max / (a2_ + eps_max);
         return fy_ * (1.0 + shift);
@@ -258,11 +259,12 @@ private:
     ///
     /// \param s    state to set: direction, reversal point and target
     /// \param eps  first strain ε [-]; ε ≤ 0 selects the compressive side
-    void start_virgin(MenegottoPintoState& s, double eps) const {
+    void start_virgin(MenegottoPintoState& s, double eps) const
+    {
         const double fy_eff = yield_stress(s);
         s.direction = (eps > 0.0) ? 1 : -1;
-        s.eps_r     = 0.0;
-        s.sigma_r     = 0.0;
+        s.eps_r = 0.0;
+        s.sigma_r = 0.0;
         const double sgn = static_cast<double>(s.direction);
         s.eps_0 = sgn * fy_eff / Es_;
         s.sigma_0 = sgn * fy_eff;
@@ -278,15 +280,14 @@ private:
     ///
     /// \param s        state to update
     /// \param trial_direction  direction d = ±1 of the branch that starts
-    void start_reversed_branch_(MenegottoPintoState& s, int trial_direction) const {
+    void start_reversed_branch_(MenegottoPintoState& s, int trial_direction) const
+    {
         s.eps_r = s.eps_committed;
         s.sigma_r = s.sigma_committed;
 
         const double d = static_cast<double>(trial_direction);
         const double fy_eff = yield_stress(s);
-        s.eps_0 = (d * (1.0 - b_) * fy_eff
-                 - s.sigma_r
-                 + Es_ * s.eps_r) / (Es_ - Eh_);
+        s.eps_0 = (d * (1.0 - b_) * fy_eff - s.sigma_r + Es_ * s.eps_r) / (Es_ - Eh_);
         s.sigma_0 = s.sigma_r + Es_ * (s.eps_0 - s.eps_r);
 
         s.direction = trial_direction;
@@ -296,8 +297,8 @@ private:
         } else {
             s.eps_peak_neg = std::min(s.eps_peak_neg, s.eps_r);
         }
-        const double eps_pl = (trial_direction < 0) ? std::min(s.eps_peak_neg, -ey_)
-                                            : std::max(s.eps_peak_pos, ey_);
+        const double eps_pl =
+            (trial_direction < 0) ? std::min(s.eps_peak_neg, -ey_) : std::max(s.eps_peak_pos, ey_);
         s.xi = std::abs(eps_pl - s.eps_0) / ey_;
     }
 
@@ -309,7 +310,8 @@ private:
     /// \param state  committed state, updated in place
     /// \param eps    converged strain ε [-]
     /// \param sig    stress σ evaluated at ε from state [F/L²]
-    void advance(MenegottoPintoState& state, double eps, double sig) const {
+    void advance(MenegottoPintoState& state, double eps, double sig) const
+    {
         const bool moved = std::abs(eps - state.eps_committed) >= 1e-20;
         if (state.direction == 0 && moved) {
             start_virgin(state, eps);
@@ -337,15 +339,12 @@ private:
     }
 
 public:
-
     /// Stress at a trial strain from a committed state, which is not changed.
     ///
     /// \param strain  trial strain ε [-]
     /// \param state   committed history
     /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(
-        const strain_type& strain,
-        const state_type& state) const
+    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& state) const
     {
         stress_type stress;
         stress.set_components(evaluate(strain.components(), state).sigma);
@@ -357,9 +356,7 @@ public:
     /// \param strain  trial strain ε [-]
     /// \param state   committed history
     /// \return        D = dσ/dε [F/L²]
-    [[nodiscard]] tangent_type tangent(
-        const strain_type& strain,
-        const state_type& state) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& state) const
     {
         tangent_type C;
         C(0, 0) = evaluate(strain.components(), state).tangent;
@@ -370,7 +367,8 @@ public:
     ///
     /// \param state   committed history, updated in place
     /// \param strain  converged strain ε [-]
-    void commit(state_type& state, const strain_type& strain) const {
+    void commit(state_type& state, const strain_type& strain) const
+    {
         const double eps = strain.components();
         advance(state, eps, evaluate(eps, state).sigma);
     }
@@ -379,7 +377,8 @@ public:
     ///
     /// \param strain  trial strain ε [-]
     /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain) const {
+    [[nodiscard]] stress_type stress(const strain_type& strain) const
+    {
         stress_type stress;
         stress.set_components(evaluate(strain.components(), state_).sigma);
         return stress;
@@ -389,7 +388,8 @@ public:
     ///
     /// \param strain  trial strain ε [-]
     /// \return        D = dσ/dε [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
+    {
         tangent_type C;
         C(0, 0) = evaluate(strain.components(), state_).tangent;
         return C;
@@ -398,43 +398,44 @@ public:
     /// Advances the law's own committed state to a converged strain.
     ///
     /// \param strain  converged strain ε [-]
-    void commit(const strain_type& strain) {
+    void commit(const strain_type& strain)
+    {
         const double eps = strain.components();
         advance(state_, eps, evaluate(eps, state_).sigma);
     }
 
     /// The law's own committed state.
-    [[nodiscard]] const state_type& state() const {
-        return state_;
-    }
+    [[nodiscard]] const state_type& state() const { return state_; }
 
     /// Replaces the law's own committed state, for example with a state built by another model.
     ///
     /// \param s  committed state to copy
-    void set_state(const state_type& s) {
-        state_ = s;
-    }
-
+    void set_state(const state_type& s) { state_ = s; }
 
     /// Initial elastic modulus E₀ [F/L²].
-    [[nodiscard]] double young_modulus()    const noexcept { return Es_; }
+    [[nodiscard]] double young_modulus() const noexcept { return Es_; }
     /// Initial yield stress f_y, without isotropic hardening [F/L²].
-    [[nodiscard]] double yield_stress()    const noexcept { return fy_; }
+    [[nodiscard]] double yield_stress() const noexcept { return fy_; }
     /// Hardening ratio b = E_h/E₀ [-].
-    [[nodiscard]] double hardening_ratio() const noexcept { return b_;  }
+    [[nodiscard]] double hardening_ratio() const noexcept { return b_; }
     /// Curvature R₀ of the virgin branch [-].
-    [[nodiscard]] double R0()              const noexcept { return R0_; }
+    [[nodiscard]] double R0() const noexcept { return R0_; }
     /// Curvature degradation amplitude c_R1 [-].
-    [[nodiscard]] double cR1()             const noexcept { return cR1_; }
+    [[nodiscard]] double cR1() const noexcept { return cR1_; }
     /// Curvature degradation constant c_R2 [-].
-    [[nodiscard]] double cR2()             const noexcept { return cR2_; }
+    [[nodiscard]] double cR2() const noexcept { return cR2_; }
     /// Constants the law was built from.
     [[nodiscard]] MenegottoPintoParameters parameters() const noexcept
     {
-        return {.E = Es_, .fy = fy_, .b = b_, .R0 = R0_, .cR1 = cR1_, .cR2 = cR2_,
-                .a1 = a1_, .a2 = a2_};
+        return {.E = Es_,
+                .fy = fy_,
+                .b = b_,
+                .R0 = R0_,
+                .cR1 = cR1_,
+                .cR2 = cR2_,
+                .a1 = a1_,
+                .a2 = a2_};
     }
-
 
     /// Steel from its constants, for example
     /// MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}.
@@ -442,48 +443,45 @@ public:
     /// \param parameters  constants of the law
     /// \pre  E₀ > 0, f_y > 0, 0 ≤ b < 1 and a₂ ≥ 0 (not checked)
     constexpr explicit MenegottoPinto(const MenegottoPintoParameters& parameters)
-        : Es_{parameters.E}, fy_{parameters.fy}, b_{parameters.b},
-          R0_{parameters.R0}, cR1_{parameters.cR1}, cR2_{parameters.cR2},
-          a1_{parameters.a1}, a2_{parameters.a2},
-          ey_{parameters.fy / parameters.E}, Eh_{parameters.b * parameters.E}
-    {}
+        : Es_{parameters.E},
+          fy_{parameters.fy},
+          b_{parameters.b},
+          R0_{parameters.R0},
+          cR1_{parameters.cR1},
+          cR2_{parameters.cR2},
+          a1_{parameters.a1},
+          a2_{parameters.a2},
+          ey_{parameters.fy / parameters.E},
+          Eh_{parameters.b * parameters.E}
+    {
+    }
 
-    ~MenegottoPinto() = default;                                   ///< Destroys the law.
+    ~MenegottoPinto() = default; ///< Destroys the law.
 
-    MenegottoPinto(const MenegottoPinto&)               = default;  ///< Copies parameters and state.
-    MenegottoPinto(MenegottoPinto&&) noexcept           = default;  ///< Moves parameters and state.
-    MenegottoPinto& operator=(const MenegottoPinto&)    = default;  ///< Copies parameters and state.
+    MenegottoPinto(const MenegottoPinto&) = default;            ///< Copies parameters and state.
+    MenegottoPinto(MenegottoPinto&&) noexcept = default;        ///< Moves parameters and state.
+    MenegottoPinto& operator=(const MenegottoPinto&) = default; ///< Copies parameters and state.
     MenegottoPinto& operator=(MenegottoPinto&&) noexcept = default; ///< Moves parameters and state.
-
 
     /// Writes the parameters to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const
+    {
         os << "=== Menegotto-Pinto Steel ===" << std::endl;
         os << "E0 = " << Es_ << ",  fy = " << fy_ << std::endl;
-        os << "b  = " << b_  << ",  εy = " << ey_ << std::endl;
-        os << "R0 = " << R0_ << ",  cR1 = " << cR1_
-           << ",  cR2 = " << cR2_ << std::endl;
+        os << "b  = " << b_ << ",  εy = " << ey_ << std::endl;
+        os << "R0 = " << R0_ << ",  cR1 = " << cR1_ << ",  cR2 = " << cR2_ << std::endl;
         os << "a1 = " << a1_ << ",  a2 = " << a2_ << std::endl;
     }
 };
 
+static_assert(Law<MenegottoPinto>, "MenegottoPinto must satisfy Law");
 
-static_assert(
-    Law<MenegottoPinto>,
-    "MenegottoPinto must satisfy Law");
+static_assert(InelasticLaw<MenegottoPinto>, "MenegottoPinto must satisfy InelasticLaw");
 
-static_assert(
-    InelasticLaw<MenegottoPinto>,
-    "MenegottoPinto must satisfy InelasticLaw");
+static_assert(DrivenLaw<MenegottoPinto>, "MenegottoPinto must satisfy DrivenLaw");
 
-static_assert(
-    DrivenLaw<MenegottoPinto>,
-    "MenegottoPinto must satisfy DrivenLaw");
+static_assert(InjectableLaw<MenegottoPinto>, "MenegottoPinto must satisfy InjectableLaw");
 
-static_assert(
-    InjectableLaw<MenegottoPinto>,
-    "MenegottoPinto must satisfy InjectableLaw");
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -24,8 +27,8 @@ namespace fall_n::rc {
 /// \param height  side along the local z axis [L]
 /// \return J [L⁴], symmetric in width and height
 /// \pre width > 0 and height > 0 (not checked)
-constexpr double torsion_constant(double width,
-                                              double height) noexcept {
+constexpr double torsion_constant(double width, double height) noexcept
+{
     const double a = std::max(width, height);
     const double b = std::min(width, height);
     const double r = b / a;
@@ -36,11 +39,12 @@ constexpr double torsion_constant(double width,
 ///
 /// \param diameter  bar diameter d [L]
 /// \return A [L²]
-constexpr double bar_area(double diameter) noexcept {
+constexpr double bar_area(double diameter) noexcept
+{
     return std::numbers::pi * diameter * diameter / 4.0;
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc
 
 namespace fall_n::rc {
 
@@ -52,8 +56,9 @@ namespace fall_n::rc {
 ///
 /// \param fpc  compressive strength f'c [F/L²], in MPa
 /// \return E_c [F/L²], in MPa
-constexpr double kent_park_modulus(double fpc) noexcept {
+constexpr double kent_park_modulus(double fpc) noexcept
+{
     return 1000.0 * fpc;
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -42,38 +45,36 @@ struct MITC16Shear {
     static constexpr std::size_t n_nodes = 16;
 
     /// 4-point Gauss–Legendre positions g₁ < g₂ on (0, 1): the cross-direction tying points ±g₁, ±g₂.
-    static constexpr double g1 = 0.33998104358485626;   // √((3 − 2√(6/5))/7)
-    static constexpr double g2 = 0.86113631159405258;   // √((3 + 2√(6/5))/7)
+    static constexpr double g1 = 0.33998104358485626; // √((3 − 2√(6/5))/7)
+    static constexpr double g2 = 0.86113631159405258; // √((3 + 2√(6/5))/7)
 
     /// Cubic Lagrange basis function of the point s = −g₂ on {−g₂, −g₁, +g₁, +g₂} [-].
-    static constexpr double C0(double s) {
+    static constexpr double C0(double s)
+    {
         return (s + g1) * (s - g1) * (s - g2) / ((-g2 + g1) * (-g2 - g1) * (-g2 - g2));
     }
     /// Cubic Lagrange basis function of the point s = −g₁ on {−g₂, −g₁, +g₁, +g₂} [-].
-    static constexpr double C1(double s) {
+    static constexpr double C1(double s)
+    {
         return (s + g2) * (s - g1) * (s - g2) / ((-g1 + g2) * (-g1 - g1) * (-g1 - g2));
     }
     /// Cubic Lagrange basis function of the point s = +g₁ on {−g₂, −g₁, +g₁, +g₂} [-].
-    static constexpr double C2(double s) {
+    static constexpr double C2(double s)
+    {
         return (s + g2) * (s + g1) * (s - g2) / ((g1 + g2) * (g1 + g1) * (g1 - g2));
     }
     /// Cubic Lagrange basis function of the point s = +g₂ on {−g₂, −g₁, +g₁, +g₂} [-].
-    static constexpr double C3(double s) {
+    static constexpr double C3(double s)
+    {
         return (s + g2) * (s + g1) * (s - g1) / ((g2 + g2) * (g2 + g1) * (g2 - g1));
     }
 
     /// Quadratic Lagrange basis function of the point s = −b on {−b, 0, +b} [-].
-    static double Q0(double s, double b) {
-        return  s * (s - b) / (2.0 * b * b);
-    }
+    static double Q0(double s, double b) { return s * (s - b) / (2.0 * b * b); }
     /// Quadratic Lagrange basis function of the point s = 0 on {−b, 0, +b} [-].
-    static double Q1(double s, double b) {
-        return -(s - b) * (s + b) / (b * b);
-    }
+    static double Q1(double s, double b) { return -(s - b) * (s + b) / (b * b); }
     /// Quadratic Lagrange basis function of the point s = +b on {−b, 0, +b} [-].
-    static double Q2(double s, double b) {
-        return  s * (s + b) / (2.0 * b * b);
-    }
+    static double Q2(double s, double b) { return s * (s + b) / (2.0 * b * b); }
 
     /// Fills B_shear with the MITC16 assumed transverse shear rows at (ξ, η).
     ///
@@ -94,12 +95,12 @@ struct MITC16Shear {
     ///                       θ₁ and θ₂ in [-]
     /// \pre  j(ξ, η) is invertible (not checked)
     template <int TotalDofs>
-    static void compute_assumed_shear(
-        double xi, double eta,
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::Matrix3d& R,
-        std::size_t dofs_per_node,
-        Eigen::Matrix<double, 2, TotalDofs>& B_shear)
+    static void compute_assumed_shear(double xi,
+                                      double eta,
+                                      fall_n::mesh::Cell<3>* geometry,
+                                      const Eigen::Matrix3d& R,
+                                      std::size_t dofs_per_node,
+                                      Eigen::Matrix<double, 2, TotalDofs>& B_shear)
     {
         B_shear.setZero();
 
@@ -108,9 +109,11 @@ struct MITC16Shear {
         // η positions of the cubic interpolation of e_ξ3: the 4-point Gauss positions
         static constexpr std::array<double, 4> eta_nodes = {-g2, -g1, g1, g2};
         // ξ positions of the cubic interpolation of e_η3: the 4-point Gauss positions
-        static constexpr std::array<double, 4> xi_nodes  = {-g2, -g1, g1, g2};
+        static constexpr std::array<double, 4> xi_nodes = {-g2, -g1, g1, g2};
 
-        struct TyPt { double xi, eta; };
+        struct TyPt {
+            double xi, eta;
+        };
 
         // ── 12 tying points for e_ξ3 ──
         // 3 ξ-lines × 4 η-points, index k * 4 + j
@@ -149,15 +152,15 @@ struct MITC16Shear {
         }
 
         // Covariant shear rows by tying-point interpolation
-        Eigen::Matrix<double, 2, TotalDofs> B_cov =
-            Eigen::Matrix<double, 2, TotalDofs>::Zero();
+        Eigen::Matrix<double, 2, TotalDofs> B_cov = Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
         // ── e_ξ3 assembly ──
         for (std::size_t t = 0; t < 12; ++t) {
             const double xi_t = tp_xi3[t].xi;
             const double eta_t = tp_xi3[t].eta;
             const double w = w_xi3[t];
-            if (std::abs(w) < 1e-15) continue;
+            if (std::abs(w) < 1e-15)
+                continue;
 
             const std::array<double, 2> pt = {xi_t, eta_t};
             Eigen::Matrix2d j_t = in_plane_jacobian(geometry, R, xi_t, eta_t);
@@ -168,8 +171,8 @@ struct MITC16Shear {
                 const double dN_dxi_I = geometry->shape_derivative(I, 0, pt);
 
                 B_cov(0, c + 2) += w * dN_dxi_I;
-                B_cov(0, c + 3) += w * (-j_t(1,0)) * N_I;
-                B_cov(0, c + 4) += w * ( j_t(0,0)) * N_I;
+                B_cov(0, c + 3) += w * (-j_t(1, 0)) * N_I;
+                B_cov(0, c + 4) += w * (j_t(0, 0)) * N_I;
             }
         }
 
@@ -178,7 +181,8 @@ struct MITC16Shear {
             const double xi_t = tp_eta3[t].xi;
             const double eta_t = tp_eta3[t].eta;
             const double w = w_eta3[t];
-            if (std::abs(w) < 1e-15) continue;
+            if (std::abs(w) < 1e-15)
+                continue;
 
             const std::array<double, 2> pt = {xi_t, eta_t};
             Eigen::Matrix2d j_t = in_plane_jacobian(geometry, R, xi_t, eta_t);
@@ -189,8 +193,8 @@ struct MITC16Shear {
                 const double dN_deta_I = geometry->shape_derivative(I, 1, pt);
 
                 B_cov(1, c + 2) += w * dN_deta_I;
-                B_cov(1, c + 3) += w * (-j_t(1,1)) * N_I;
-                B_cov(1, c + 4) += w * ( j_t(0,1)) * N_I;
+                B_cov(1, c + 3) += w * (-j_t(1, 1)) * N_I;
+                B_cov(1, c + 4) += w * (j_t(0, 1)) * N_I;
             }
         }
 
@@ -202,4 +206,4 @@ struct MITC16Shear {
     }
 };
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

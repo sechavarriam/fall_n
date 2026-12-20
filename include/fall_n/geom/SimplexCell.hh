@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -13,7 +16,6 @@
 
 namespace fall_n::geom::detail {
 
-
 // ── Node count and node table ──────────────────────────────────────────────────
 
 /// Number of nodes of the Lagrange simplex of dimension D and degree p, C(D + p, D).
@@ -25,7 +27,8 @@ namespace fall_n::geom::detail {
 /// \param D  dimension of the simplex [-]
 /// \param p  polynomial degree [-]
 /// \return the node count
-consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p) {
+consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p)
+{
     // C(D + p, p) as a running product. After step i, result = C(D + p, i + 1), so each
     // division is exact.
     std::size_t result = 1;
@@ -34,7 +37,6 @@ consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p) {
     }
     return result;
 }
-
 
 /// Natural coordinates ξ̂_i of the nodes of the Lagrange simplex of dimension D and degree Order.
 ///
@@ -51,7 +53,8 @@ consteval std::size_t num_simplex_nodes(std::size_t D, std::size_t p) {
 /// \tparam Order  polynomial degree, 1 or 2
 /// \return the nodes as points of S_D
 template <std::size_t D, std::size_t Order>
-consteval auto simplex_nodes() {
+consteval auto simplex_nodes()
+{
     constexpr std::size_t N = num_simplex_nodes(D, Order);
     std::array<Point<D>, N> nodes{};
 
@@ -64,8 +67,7 @@ consteval auto simplex_nodes() {
             c[i - 1] = 1.0;
             nodes[i] = Point<D>(c);
         }
-    }
-    else if constexpr (Order == 2) {
+    } else if constexpr (Order == 2) {
         // Vertices (same as order 1)
         nodes[0] = Point<D>{};
         for (std::size_t i = 1; i <= D; ++i) {
@@ -89,8 +91,7 @@ consteval auto simplex_nodes() {
     return nodes;
 }
 
-
-}  // namespace fall_n::geom::detail
+} // namespace fall_n::geom::detail
 
 namespace fall_n::geom {
 
@@ -110,13 +111,13 @@ namespace fall_n::geom {
 ///                SimplexCell does, through Point<D>.
 /// \tparam Order  polynomial degree, 1 or 2 (constraint)
 template <std::size_t D, std::size_t Order>
-    requires (Order == 1 || Order == 2)
+    requires(Order == 1 || Order == 2)
 class SimplexBasis {
 public:
     /// Dimension D of the simplex.
-    static constexpr std::size_t dim       = D;
+    static constexpr std::size_t dim = D;
     /// Polynomial degree p, equal to Order.
-    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t degree = Order;
     /// Number of nodes and of shape functions, num_simplex_nodes(D, p).
     static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
 
@@ -126,10 +127,12 @@ public:
     ///
     /// \param i   index of the vertex, 0 ≤ i ≤ D (assumed, not checked)
     /// \param xi  natural coordinates ξ of the point [-]
-    static constexpr double barycentric(std::size_t i, const std::array<double, D>& xi) noexcept {
+    static constexpr double barycentric(std::size_t i, const std::array<double, D>& xi) noexcept
+    {
         if (i == 0) {
             double sum = 0.0;
-            for (std::size_t d = 0; d < D; ++d) sum += xi[d];
+            for (std::size_t d = 0; d < D; ++d)
+                sum += xi[d];
             return 1.0 - sum;
         }
         return xi[i - 1];
@@ -141,9 +144,11 @@ public:
     ///
     /// \param i  index of the vertex, 0 ≤ i ≤ D (assumed, not checked)
     /// \param j  index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
-    static constexpr double barycentric_derivative(std::size_t i, std::size_t j) noexcept {
-        if (i == 0) return -1.0;   // dλ₀/dξ_j = −1  for all j
-        return (i == j + 1) ? 1.0 : 0.0;  // dλ_i/dξ_j = δ_{i,j+1}
+    static constexpr double barycentric_derivative(std::size_t i, std::size_t j) noexcept
+    {
+        if (i == 0)
+            return -1.0;                 // dλ₀/dξ_j = −1  for all j
+        return (i == j + 1) ? 1.0 : 0.0; // dλ_i/dξ_j = δ_{i,j+1}
     }
 
     /// Callable that evaluates the shape function N_i(ξ).
@@ -155,14 +160,12 @@ public:
     /// \param i  node index, i < num_nodes (assumed, not checked)
     /// \return a callable double(const std::array<double, D>& xi) that captures i, a and b by
     ///         value and gives N_i [-]
-    constexpr auto shape_function(std::size_t i) const noexcept {
+    constexpr auto shape_function(std::size_t i) const noexcept
+    {
         if constexpr (Order == 1) {
             // Linear: N_i = λ_i
-            return [i](const std::array<double, D>& xi) -> double {
-                return barycentric(i, xi);
-            };
-        }
-        else if constexpr (Order == 2) {
+            return [i](const std::array<double, D>& xi) -> double { return barycentric(i, xi); };
+        } else if constexpr (Order == 2) {
             // One closure type for vertices and midpoints: the branch on i is taken when the
             // callable is evaluated.
             constexpr std::size_t num_verts = D + 1;
@@ -174,7 +177,10 @@ public:
                 std::size_t cnt = 0;
                 for (std::size_t ii = 0; ii <= D; ++ii) {
                     for (std::size_t jj = ii + 1; jj <= D; ++jj) {
-                        if (cnt == mid_idx) { a = ii; b = jj; }
+                        if (cnt == mid_idx) {
+                            a = ii;
+                            b = jj;
+                        }
                         ++cnt;
                     }
                 }
@@ -202,14 +208,14 @@ public:
     /// \param j  index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
     /// \return a callable double(const std::array<double, D>& xi) that captures the indices by
     ///         value and gives ∂N_i/∂ξ_j [-]
-    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept {
+    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept
+    {
         if constexpr (Order == 1) {
             // dN_i/dξ_j = dλ_i/dξ_j
             return [i, j](const std::array<double, D>& /*xi*/) -> double {
                 return barycentric_derivative(i, j);
             };
-        }
-        else if constexpr (Order == 2) {
+        } else if constexpr (Order == 2) {
             // One closure type for vertices and midpoints, as in shape_function.
             constexpr std::size_t num_verts = D + 1;
 
@@ -219,7 +225,10 @@ public:
                 std::size_t cnt = 0;
                 for (std::size_t ii = 0; ii <= D; ++ii) {
                     for (std::size_t jj = ii + 1; jj <= D; ++jj) {
-                        if (cnt == mid_idx) { a = ii; b = jj; }
+                        if (cnt == mid_idx) {
+                            a = ii;
+                            b = jj;
+                        }
                         ++cnt;
                     }
                 }
@@ -244,7 +253,8 @@ public:
     ///            double; read only
     /// \param xi  natural coordinates ξ of the evaluation point [-]
     /// \return the interpolated value, in the units of F
-    constexpr double interpolate(const auto& F, const std::array<double, D>& xi) const noexcept {
+    constexpr double interpolate(const auto& F, const std::array<double, D>& xi) const noexcept
+    {
         double val = 0.0;
         for (std::size_t i = 0; i < num_nodes; ++i) {
             val += F[i] * shape_function(i)(xi);
@@ -255,7 +265,6 @@ public:
     /// Stateless basis.
     constexpr SimplexBasis() = default;
 };
-
 
 /// Lagrange reference simplex S_D of degree 1 or 2: nodes, basis and faces.
 ///
@@ -272,13 +281,13 @@ public:
 /// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3 (math::Embeddable, enforced by Point<D>)
 /// \tparam Order  polynomial degree, 1 or 2 (constraint)
 template <std::size_t D, std::size_t Order>
-    requires (Order == 1 || Order == 2)
+    requires(Order == 1 || Order == 2)
 class SimplexCell {
 public:
     /// Dimension D of the simplex, its topological dimension.
-    static constexpr std::size_t dim       = D;
+    static constexpr std::size_t dim = D;
     /// Polynomial degree p, equal to Order.
-    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t degree = Order;
     /// Number of nodes, num_simplex_nodes(D, p).
     static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
 
@@ -290,7 +299,7 @@ public:
     // ── Subentity topology ──────────────────────────────────────────
 
     /// Number of faces, D + 1. Face f is the subsimplex opposite vertex f.
-    static constexpr std::size_t num_faces    = D + 1;
+    static constexpr std::size_t num_faces = D + 1;
     /// Number of corners, the D + 1 vertices v_0, …, v_D of the simplex.
     static constexpr std::size_t num_corners = D + 1;
 
@@ -298,7 +307,8 @@ public:
     /// degree 2.
     ///
     /// Every face has the same node count, so the face index f is ignored.
-    static constexpr std::size_t num_face_nodes(std::size_t /*f*/) {
+    static constexpr std::size_t num_face_nodes(std::size_t /*f*/)
+    {
         return detail::num_simplex_nodes(D - 1, Order);
     }
 
@@ -320,19 +330,21 @@ public:
     /// \param f  face index, equal to the index of the opposite vertex
     /// \pre   f ≤ D (assumed, not checked). A larger f lists every node of the cell.
     /// \return the node indices and their count
-    static constexpr FaceNodeIndices face_nodes(std::size_t f) {
+    static constexpr FaceNodeIndices face_nodes(std::size_t f)
+    {
         FaceNodeIndices result{};
 
         if constexpr (Order == 1) {
             // Vertices except f
             for (std::size_t v = 0; v <= D; ++v) {
-                if (v != f) result.indices[result.size++] = v;
+                if (v != f)
+                    result.indices[result.size++] = v;
             }
-        }
-        else if constexpr (Order == 2) {
+        } else if constexpr (Order == 2) {
             // Vertices except f
             for (std::size_t v = 0; v <= D; ++v) {
-                if (v != f) result.indices[result.size++] = v;
+                if (v != f)
+                    result.indices[result.size++] = v;
             }
             // Edge midpoints: include those whose pair (a,b) does NOT contain f
             std::size_t mid_start = D + 1;
@@ -354,5 +366,4 @@ public:
     consteval SimplexCell() = default;
 };
 
-
-}  // namespace fall_n::geom
+} // namespace fall_n::geom

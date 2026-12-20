@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,8 +28,8 @@ namespace fall_n::geom::detail {
 /// \param order    polynomial degree p [-]
 /// \return the node count, or 0 when p is neither 1 nor 2
 /// \pre top_dim ≥ 1 (assumed, not checked). For top_dim = 0 and p = 2 the shift count wraps.
-consteval std::size_t num_serendipity_nodes(std::size_t top_dim,
-                                            std::size_t order) {
+consteval std::size_t num_serendipity_nodes(std::size_t top_dim, std::size_t order)
+{
     if (order == 1) {
         return std::size_t{1} << top_dim;
     }
@@ -51,8 +54,9 @@ consteval std::size_t num_serendipity_nodes(std::size_t top_dim,
 /// \tparam Order   polynomial degree p, 1 or 2 (checked by the requires clause)
 /// \return the num_serendipity_nodes(d, p) nodes as points of [−1, 1]^d
 template <std::size_t TopDim, std::size_t Order>
-    requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
-consteval auto serendipity_nodes() {
+    requires(fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
+consteval auto serendipity_nodes()
+{
     constexpr std::size_t num_nodes = num_serendipity_nodes(TopDim, Order);
     std::array<Point<TopDim>, num_nodes> nodes{};
 
@@ -65,6 +69,7 @@ consteval auto serendipity_nodes() {
             nodes[2] = Point<1>(std::array<double, 1>{1.0});
         }
     } else if constexpr (TopDim == 2) {
+        // clang-format off: one column per reference coordinate
         nodes[0] = Point<2>(std::array<double, 2>{-1.0, -1.0});
         nodes[1] = Point<2>(std::array<double, 2>{ 1.0, -1.0});
         nodes[2] = Point<2>(std::array<double, 2>{ 1.0,  1.0});
@@ -98,12 +103,13 @@ consteval auto serendipity_nodes() {
             nodes[18] = Point<3>(std::array<double, 3>{ 1.0,  1.0,  0.0});
             nodes[19] = Point<3>(std::array<double, 3>{-1.0,  1.0,  0.0});
         }
+        // clang-format on
     }
 
     return nodes;
 }
 
-}  // namespace fall_n::geom::detail
+} // namespace fall_n::geom::detail
 
 namespace fall_n::geom {
 
@@ -124,13 +130,13 @@ namespace fall_n::geom {
 /// \tparam TopDim  topological dimension d, 1 ≤ d ≤ 3 (models math::Embeddable)
 /// \tparam Order   polynomial degree p, 1 or 2 (checked by the requires clause)
 template <std::size_t TopDim, std::size_t Order>
-    requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
+    requires(fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 class SerendipityBasis {
 public:
     /// Topological dimension d of the reference cell, equal to TopDim.
-    static constexpr std::size_t dim       = TopDim;
+    static constexpr std::size_t dim = TopDim;
     /// Polynomial degree p, equal to Order.
-    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t degree = Order;
     /// Number of nodes and of shape functions, num_serendipity_nodes(d, p).
     static constexpr std::size_t num_nodes = detail::num_serendipity_nodes(TopDim, Order);
 
@@ -142,7 +148,8 @@ private:
     static constexpr auto reference_nodes_ = detail::serendipity_nodes<TopDim, Order>();
 
     /// 2^{−exp}, exact in binary floating point.
-    static constexpr double inv_pow2(std::size_t exp) noexcept {
+    static constexpr double inv_pow2(std::size_t exp) noexcept
+    {
         double value = 1.0;
         for (std::size_t i = 0; i < exp; ++i) {
             value *= 0.5;
@@ -156,7 +163,8 @@ private:
     /// and a degree-2 node has at most one zero coordinate.
     ///
     /// \param r  natural coordinates ξ̂_i of the node
-    static constexpr std::size_t zero_axis(const xi_type& r) noexcept {
+    static constexpr std::size_t zero_axis(const xi_type& r) noexcept
+    {
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (r[j] == 0.0) {
                 return j;
@@ -169,8 +177,8 @@ private:
     ///
     /// \param r   natural coordinates ξ̂_i of the node
     /// \param xi  natural coordinates ξ of the evaluation point
-    static constexpr double multilinear_shape(const xi_type& r,
-                                              const xi_type& xi) noexcept {
+    static constexpr double multilinear_shape(const xi_type& r, const xi_type& xi) noexcept
+    {
         double value = inv_pow2(TopDim);
         for (std::size_t j = 0; j < TopDim; ++j) {
             value *= (1.0 + r[j] * xi[j]);
@@ -183,9 +191,9 @@ private:
     /// \param r          natural coordinates ξ̂_i of the node
     /// \param deriv_dir  axis k of the derivative, k < d (assumed, not checked)
     /// \param xi         natural coordinates ξ of the evaluation point
-    static constexpr double multilinear_derivative(const xi_type& r,
-                                                   std::size_t deriv_dir,
-                                                   const xi_type& xi) noexcept {
+    static constexpr double
+    multilinear_derivative(const xi_type& r, std::size_t deriv_dir, const xi_type& xi) noexcept
+    {
         double value = inv_pow2(TopDim) * r[deriv_dir];
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == deriv_dir) {
@@ -200,13 +208,13 @@ private:
     ///
     /// \param r   natural coordinates ξ̂_i of the corner, every entry ±1
     /// \param xi  natural coordinates ξ of the evaluation point
-    static constexpr double corner_shape(const xi_type& r,
-                                         const xi_type& xi) noexcept {
+    static constexpr double corner_shape(const xi_type& r, const xi_type& xi) noexcept
+    {
         double prod = 1.0;
-        double sum  = 0.0;
+        double sum = 0.0;
         for (std::size_t j = 0; j < TopDim; ++j) {
             prod *= (1.0 + r[j] * xi[j]);
-            sum  += r[j] * xi[j];
+            sum += r[j] * xi[j];
         }
         return inv_pow2(TopDim) * prod * (1.0 + sum - static_cast<double>(TopDim));
     }
@@ -218,9 +226,9 @@ private:
     /// \param r          natural coordinates ξ̂_i of the corner, every entry ±1
     /// \param deriv_dir  axis k of the derivative, k < d (assumed, not checked)
     /// \param xi         natural coordinates ξ of the evaluation point
-    static constexpr double corner_derivative(const xi_type& r,
-                                              std::size_t deriv_dir,
-                                              const xi_type& xi) noexcept {
+    static constexpr double
+    corner_derivative(const xi_type& r, std::size_t deriv_dir, const xi_type& xi) noexcept
+    {
         double prod = 1.0;
         double prod_except = 1.0;
         double sum = 0.0;
@@ -242,9 +250,9 @@ private:
     /// \param r     natural coordinates ξ̂_i of the midpoint, with r_a = 0
     /// \param axis  axis a parallel to the edge, the zero_axis of r
     /// \param xi    natural coordinates ξ of the evaluation point
-    static constexpr double edge_shape(const xi_type& r,
-                                       std::size_t axis,
-                                       const xi_type& xi) noexcept {
+    static constexpr double
+    edge_shape(const xi_type& r, std::size_t axis, const xi_type& xi) noexcept
+    {
         double value = inv_pow2(TopDim - 1) * (1.0 - xi[axis] * xi[axis]);
         for (std::size_t j = 0; j < TopDim; ++j) {
             if (j == axis) {
@@ -267,7 +275,8 @@ private:
     static constexpr double edge_derivative(const xi_type& r,
                                             std::size_t axis,
                                             std::size_t deriv_dir,
-                                            const xi_type& xi) noexcept {
+                                            const xi_type& xi) noexcept
+    {
         const double factor = inv_pow2(TopDim - 1);
         double value = 1.0;
 
@@ -298,7 +307,8 @@ public:
     /// \param i   node index
     /// \param xi  natural coordinates ξ of the evaluation point [-]
     /// \pre   i < num_nodes (assumed, not checked)
-    constexpr double shape_function(std::size_t i, const xi_type& xi) const noexcept {
+    constexpr double shape_function(std::size_t i, const xi_type& xi) const noexcept
+    {
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {
@@ -321,8 +331,9 @@ public:
     /// \param deriv_dir  axis k of the derivative
     /// \param xi         natural coordinates ξ of the evaluation point [-]
     /// \pre   i < num_nodes and deriv_dir < d (assumed, not checked)
-    constexpr double shape_derivative(std::size_t i, std::size_t deriv_dir,
-                                      const xi_type& xi) const noexcept {
+    constexpr double
+    shape_derivative(std::size_t i, std::size_t deriv_dir, const xi_type& xi) const noexcept
+    {
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {
@@ -342,8 +353,8 @@ public:
     ///            to double; read only
     /// \param xi  natural coordinates ξ of the evaluation point [-]
     /// \return the interpolated value, in the units of F
-    constexpr double interpolate(const auto& F,
-                                 const xi_type& xi) const noexcept {
+    constexpr double interpolate(const auto& F, const xi_type& xi) const noexcept
+    {
         double value = 0.0;
         for (std::size_t i = 0; i < num_nodes; ++i) {
             value += F[i] * shape_function(i, xi);
@@ -370,13 +381,13 @@ public:
 /// \tparam TopDim  topological dimension d, 1 ≤ d ≤ 3 (models math::Embeddable)
 /// \tparam Order   polynomial degree p, 1 or 2 (checked by the requires clause)
 template <std::size_t TopDim, std::size_t Order>
-    requires (fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
+    requires(fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 class SerendipityCell {
 public:
     /// Topological dimension d of the reference cell, equal to TopDim.
-    static constexpr std::size_t dim       = TopDim;
+    static constexpr std::size_t dim = TopDim;
     /// Polynomial degree p, equal to Order.
-    static constexpr std::size_t degree     = Order;
+    static constexpr std::size_t degree = Order;
     /// Number of nodes, num_serendipity_nodes(d, p).
     static constexpr std::size_t num_nodes = detail::num_serendipity_nodes(TopDim, Order);
     /// Number of faces, 2d.
@@ -399,7 +410,8 @@ public:
     ///
     /// The unnamed argument is the face index. It is ignored, since every face has the same node
     /// count.
-    static constexpr std::size_t num_face_nodes(std::size_t) {
+    static constexpr std::size_t num_face_nodes(std::size_t)
+    {
         if constexpr (TopDim == 1) {
             return 1;
         } else if constexpr (TopDim == 2) {
@@ -427,7 +439,8 @@ public:
     /// \param f  face index
     /// \pre   f < num_faces (assumed, not checked)
     /// \return the node indices and their count
-    static constexpr FaceNodeIndices face_nodes(std::size_t f) {
+    static constexpr FaceNodeIndices face_nodes(std::size_t f)
+    {
         FaceNodeIndices result{};
 
         if constexpr (TopDim == 1) {
@@ -438,20 +451,15 @@ public:
 
         if constexpr (TopDim == 2) {
             if constexpr (Order == 1) {
-                constexpr std::array<std::array<std::size_t, 2>, 4> faces{{
-                    {0, 1}, {1, 2}, {2, 3}, {3, 0}
-                }};
+                constexpr std::array<std::array<std::size_t, 2>, 4> faces{
+                    {{0, 1}, {1, 2}, {2, 3}, {3, 0}}};
                 result.size = 2;
                 for (std::size_t i = 0; i < 2; ++i) {
                     result.indices[i] = faces[f][i];
                 }
             } else {
-                constexpr std::array<std::array<std::size_t, 3>, 4> faces{{
-                    {0, 4, 1},
-                    {1, 5, 2},
-                    {2, 6, 3},
-                    {3, 7, 0}
-                }};
+                constexpr std::array<std::array<std::size_t, 3>, 4> faces{
+                    {{0, 4, 1}, {1, 5, 2}, {2, 6, 3}, {3, 7, 0}}};
                 result.size = 3;
                 for (std::size_t i = 0; i < 3; ++i) {
                     result.indices[i] = faces[f][i];
@@ -461,14 +469,12 @@ public:
         }
 
         if constexpr (Order == 1) {
-            constexpr std::array<std::array<std::size_t, 4>, 6> faces{{
-                {0, 1, 2, 3},
-                {4, 5, 6, 7},
-                {0, 1, 5, 4},
-                {1, 2, 6, 5},
-                {3, 2, 6, 7},
-                {0, 3, 7, 4}
-            }};
+            constexpr std::array<std::array<std::size_t, 4>, 6> faces{{{0, 1, 2, 3},
+                                                                       {4, 5, 6, 7},
+                                                                       {0, 1, 5, 4},
+                                                                       {1, 2, 6, 5},
+                                                                       {3, 2, 6, 7},
+                                                                       {0, 3, 7, 4}}};
             result.size = 4;
             for (std::size_t i = 0; i < 4; ++i) {
                 result.indices[i] = faces[f][i];
@@ -476,14 +482,12 @@ public:
             return result;
         }
 
-        constexpr std::array<std::array<std::size_t, 8>, 6> faces{{
-            {0, 1, 2, 3, 8,  9, 10, 11},
-            {4, 5, 6, 7, 12, 13, 14, 15},
-            {0, 1, 5, 4, 8, 17, 12, 16},
-            {1, 2, 6, 5, 9, 18, 13, 17},
-            {3, 2, 6, 7, 10, 18, 14, 19},
-            {0, 3, 7, 4, 11, 19, 15, 16}
-        }};
+        constexpr std::array<std::array<std::size_t, 8>, 6> faces{{{0, 1, 2, 3, 8, 9, 10, 11},
+                                                                   {4, 5, 6, 7, 12, 13, 14, 15},
+                                                                   {0, 1, 5, 4, 8, 17, 12, 16},
+                                                                   {1, 2, 6, 5, 9, 18, 13, 17},
+                                                                   {3, 2, 6, 7, 10, 18, 14, 19},
+                                                                   {0, 3, 7, 4, 11, 19, 15, 16}}};
 
         result.size = 8;
         for (std::size_t i = 0; i < 8; ++i) {
@@ -493,4 +497,4 @@ public:
     }
 };
 
-}  // namespace fall_n::geom
+} // namespace fall_n::geom

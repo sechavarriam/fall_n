@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -54,8 +57,8 @@ enum class FieldSet {
 
 /// Configuration in which the local-model mesh and quadrature points are placed.
 enum class Placement {
-    reference,  ///< reference coordinates X
-    current,    ///< current coordinates x = X + u
+    reference, ///< reference coordinates X
+    current,   ///< current coordinates x = X + u
     /// Reference coordinates, plus a second set of files, named with "_current", in current
     /// coordinates.
     both
@@ -66,9 +69,7 @@ enum class Placement {
 [[nodiscard]] constexpr std::array<util::Label<OutputLevel>, 3> labels(OutputLevel) noexcept
 {
     using enum OutputLevel;
-    return {{{minimal, "minimal"},
-             {padded, "padded"},
-             {full, "full"}}};
+    return {{{minimal, "minimal"}, {padded, "padded"}, {full, "full"}}};
 }
 static_assert(util::is_complete(labels(OutputLevel{})));
 
@@ -82,9 +83,7 @@ static_assert(util::is_complete(labels(OutputLevel{})));
 [[nodiscard]] constexpr std::array<util::Label<CrackFilter>, 3> labels(CrackFilter) noexcept
 {
     using enum CrackFilter;
-    return {{{all, "all"},
-             {visible, "visible"},
-             {both, "both"}}};
+    return {{{all, "all"}, {visible, "visible"}, {both, "both"}}};
 }
 static_assert(util::is_complete(labels(CrackFilter{})));
 
@@ -98,9 +97,7 @@ static_assert(util::is_complete(labels(CrackFilter{})));
 [[nodiscard]] constexpr std::array<util::Label<FieldSet>, 3> labels(FieldSet) noexcept
 {
     using enum FieldSet;
-    return {{{damage, "damage"},
-             {compact, "compact"},
-             {full, "full"}}};
+    return {{{damage, "damage"}, {compact, "compact"}, {full, "full"}}};
 }
 static_assert(util::is_complete(labels(FieldSet{})));
 
@@ -114,9 +111,7 @@ static_assert(util::is_complete(labels(FieldSet{})));
 [[nodiscard]] constexpr std::array<util::Label<Placement>, 3> labels(Placement) noexcept
 {
     using enum Placement;
-    return {{{reference, "reference"},
-             {current, "current"},
-             {both, "both"}}};
+    return {{{reference, "reference"}, {current, "current"}, {both, "both"}}};
 }
 static_assert(util::is_complete(labels(Placement{})));
 
@@ -144,9 +139,8 @@ template <class E>
 [[nodiscard]] E parse_label(std::string_view raw, const char* option, std::string_view who)
 {
     std::string value{raw};
-    std::ranges::transform(value, value.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
+    std::ranges::transform(value, value.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     std::ranges::replace(value, '-', '_');
 
     if (const auto parsed = util::from_string<E>(value)) {
@@ -170,11 +164,10 @@ template <class E>
 /// \param raw  value of the option, read without regard to case and with '-' as '_'
 /// \return the OutputLevel whose label matches
 /// \throws fall_n::Error of kind input when the value is not a label of OutputLevel
-[[nodiscard]] inline OutputLevel
-parse_output_level(std::string_view raw)
+[[nodiscard]] inline OutputLevel parse_output_level(std::string_view raw)
 {
-    return detail::parse_label<OutputLevel>(
-        raw, "--local-vtk-profile", "fall_n::io::vtk::parse_output_level");
+    return detail::parse_label<OutputLevel>(raw, "--local-vtk-profile",
+                                            "fall_n::io::vtk::parse_output_level");
 }
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,10 +23,10 @@ namespace fall_n::mat {
 
 /// Material role of a fiber in a reinforced-concrete fiber section.
 enum class FiberRole {
-    unknown,     ///< role not declared by the section builder
-    unconfined,  ///< unconfined concrete (cover)
-    confined,    ///< concrete confined by the transverse reinforcement (core)
-    steel,       ///< longitudinal reinforcing steel bar
+    unknown,    ///< role not declared by the section builder
+    unconfined, ///< unconfined concrete (cover)
+    confined,   ///< concrete confined by the transverse reinforcement (core)
+    steel,      ///< longitudinal reinforcing steel bar
 };
 
 /// Text of each FiberRole written to output files.
@@ -47,16 +50,13 @@ static_assert(fall_n::util::is_complete(labels(FiberRole{})));
 }
 
 /// True if role is unconfined or confined concrete.
-[[nodiscard]] constexpr bool
-is_concrete(FiberRole role) noexcept
+[[nodiscard]] constexpr bool is_concrete(FiberRole role) noexcept
 {
-    return role == FiberRole::unconfined ||
-           role == FiberRole::confined;
+    return role == FiberRole::unconfined || role == FiberRole::confined;
 }
 
 /// True if role is reinforcing steel.
-[[nodiscard]] constexpr bool
-is_steel(FiberRole role) noexcept
+[[nodiscard]] constexpr bool is_steel(FiberRole role) noexcept
 {
     return role == FiberRole::steel;
 }
@@ -67,14 +67,14 @@ is_steel(FiberRole role) noexcept
 /// ε − z κ_y + y κ_z and in 2D is ε + y κ, with (ε, κ_y, κ_z) or (ε, κ) the section strain
 /// [Spacone1996_FibreBeamColumnModel].
 struct FiberSample {
-    std::size_t fiber_index{0};  ///< position of the fiber in the section's fiber list
-    double y{0.0};               ///< fiber centroid coordinate on the local y axis [L]
-    double z{0.0};               ///< fiber centroid coordinate on the local z axis [L]
-    double area{0.0};            ///< fiber area [L²]
-    FiberRole role{FiberRole::unknown};  ///< material role of the fiber
-    double strain_xx{0.0};       ///< axial strain of the fiber [-]
-    double stress_xx{0.0};       ///< axial stress of the fiber's uniaxial law [F/L²]
-    double tangent_xx{0.0};      ///< tangent modulus dσ/dε of the fiber's uniaxial law [F/L²]
+    std::size_t fiber_index{0};         ///< position of the fiber in the section's fiber list
+    double y{0.0};                      ///< fiber centroid coordinate on the local y axis [L]
+    double z{0.0};                      ///< fiber centroid coordinate on the local z axis [L]
+    double area{0.0};                   ///< fiber area [L²]
+    FiberRole role{FiberRole::unknown}; ///< material role of the fiber
+    double strain_xx{0.0};              ///< axial strain of the fiber [-]
+    double stress_xx{0.0};              ///< axial stress of the fiber's uniaxial law [F/L²]
+    double tangent_xx{0.0}; ///< tangent modulus dσ/dε of the fiber's uniaxial law [F/L²]
     /// Internal fields of the fiber's uniaxial law. Its span members view the state of that
     /// law and are valid while the section and its state are unchanged.
     FieldSnapshot fields{};
@@ -86,52 +86,46 @@ struct BeamSnapshot {
     /// Young's modulus E [F/L²]. For a fiber section it is the axial modulus Σ E_f A_f / Σ A_f of
     /// the initial fiber moduli, so E ε is an elastic estimate and not the stress of a fiber.
     double young_modulus{0.0};
-    double shear_modulus{0.0};     ///< shear modulus G [F/L²]
-    double area{0.0};              ///< cross-section area A [L²]
+    double shear_modulus{0.0}; ///< shear modulus G [F/L²]
+    double area{0.0};          ///< cross-section area A [L²]
     /// Second moment of area I_y about the local y axis [L⁴]; for a 2D section, its single
     /// second moment of area.
     double inertia_y{0.0};
-    double inertia_z{0.0};         ///< second moment of area I_z about the local z axis [L⁴]
-    double torsion_constant{0.0};  ///< Saint-Venant torsion constant J [L⁴]
+    double inertia_z{0.0};        ///< second moment of area I_z about the local z axis [L⁴]
+    double torsion_constant{0.0}; ///< Saint-Venant torsion constant J [L⁴]
     /// Shear correction factor k_y of the shear in the local y direction [-]; a law with a
     /// single factor gives it to both directions.
     double shear_factor_y{0.0};
-    double shear_factor_z{0.0};    ///< shear correction factor k_z of the shear in z [-]
+    double shear_factor_z{0.0}; ///< shear correction factor k_z of the shear in z [-]
 };
 
 /// Elastic properties of a shell section, for export. A member stays zero when the section
 /// law does not provide it.
 struct ShellSnapshot {
-    double young_modulus{0.0};  ///< Young's modulus E [F/L²]
-    double poisson_ratio{0.0};  ///< Poisson's ratio ν [-]
-    double shear_modulus{0.0};  ///< shear modulus G [F/L²]
-    double thickness{0.0};      ///< shell thickness t [L]
-    double shear_factor{0.0};   ///< transverse shear correction factor k [-]
+    double young_modulus{0.0}; ///< Young's modulus E [F/L²]
+    double poisson_ratio{0.0}; ///< Poisson's ratio ν [-]
+    double shear_modulus{0.0}; ///< shear modulus G [F/L²]
+    double thickness{0.0};     ///< shell thickness t [L]
+    double shear_factor{0.0};  ///< transverse shear correction factor k [-]
 };
 
 /// Snapshot of a structural section: the properties of a beam or shell section and the
 /// samples of its fibers, each present only when the section law provides it.
 struct SectionSnapshot {
-    std::optional<BeamSnapshot>  beam{};   ///< beam section properties, if the law has them
-    std::optional<ShellSnapshot> shell{};  ///< shell section properties, if the law has them
+    std::optional<BeamSnapshot> beam{};   ///< beam section properties, if the law has them
+    std::optional<ShellSnapshot> shell{}; ///< shell section properties, if the law has them
     /// One sample per fiber, empty for a section without fibers. A view into storage owned by
     /// the section law, valid until the law recomputes it or is destroyed.
-    std::span<const FiberSample>             fibers{};
+    std::span<const FiberSample> fibers{};
 
     /// True if beam section properties are present.
-    [[nodiscard]] bool has_beam() const noexcept {
-        return beam.has_value();
-    }
+    [[nodiscard]] bool has_beam() const noexcept { return beam.has_value(); }
 
     /// True if shell section properties are present.
-    [[nodiscard]] bool has_shell() const noexcept {
-        return shell.has_value();
-    }
+    [[nodiscard]] bool has_shell() const noexcept { return shell.has_value(); }
 
     /// True if the section has at least one fiber sample.
-    [[nodiscard]] bool has_fibers() const noexcept {
-        return !fibers.empty();
-    }
+    [[nodiscard]] bool has_fibers() const noexcept { return !fibers.empty(); }
 };
 
 /// Beam section law that reports its elastic properties: young_modulus() E, shear_modulus() G
@@ -173,7 +167,7 @@ concept ShellSectionLaw = requires(const R& r) {
 template <typename R, typename K>
 concept FiberSampledLaw = requires(const R& r, const K& k) { r.fiber_field_snapshot(k); };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat
 
 // Optional section properties that section_snapshot (Material.hh) reads one by one, each on a
 // const law, when the law reports them.
@@ -219,4 +213,4 @@ concept ShearFactor = requires(const R& r) { r.shear_factor(); };
 template <typename R>
 concept ShearModulus = requires(const R& r) { r.shear_modulus(); };
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail

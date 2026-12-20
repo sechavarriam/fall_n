@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -100,14 +103,13 @@ struct XfemPatchOptions {
     /// crack planes. With linear softening the traction vanishes at δ_f = 2 G_f / f_t, about
     /// 67 mm with the default values. The other members keep the defaults of
     /// xfem::CohesiveParameters.
-    xfem::CohesiveParameters cohesive{
-        .normal_stiffness = 1.0e6,
-        .shear_stiffness = 5.0e5,
-        .tensile_strength = 3.0,
-        .fracture_energy = 0.10,
-        .mode_mixity_weight = 1.0,
-        .contact_stiffness = 2.0e6,
-        .residual_shear = 0.10};
+    xfem::CohesiveParameters cohesive{.normal_stiffness = 1.0e6,
+                                      .shear_stiffness = 5.0e5,
+                                      .tensile_strength = 3.0,
+                                      .fracture_energy = 0.10,
+                                      .mode_mixity_weight = 1.0,
+                                      .contact_stiffness = 2.0e6,
+                                      .residual_shear = 0.10};
     /// Height of the seed crack plane as a fraction z/L of the patch length [-], read only for
     /// a patch without crack planes whose PatchSpec::crack_z_over_l is not finite. The default
     /// 0.40 lies off the node levels of a uniform mesh unless nz is a multiple of 5; a plane on
@@ -119,11 +121,9 @@ struct XfemPatchOptions {
     /// When true, the top face gets u_y = SiteSample::top_translation.y(); when false, u_y = 0.
     bool prescribe_top_y{true};
     /// How the solution becomes a section response (default reaction).
-    PatchHomogenization homogenization{
-        PatchHomogenization::reaction};
+    PatchHomogenization homogenization{PatchHomogenization::reaction};
     /// How a macro sample sets the top face (default shear_dual).
-    PatchDownscaling downscaling{
-        PatchDownscaling::shear_dual};
+    PatchDownscaling downscaling{PatchDownscaling::shear_dual};
     /// When true, response() keeps the response with the largest |M_y| so far instead of the
     /// last one. Off by default: the FE² feedback needs the response conjugate to the current
     /// imposed state, and an envelope would feed stale forces and stiffnesses to the macro
@@ -165,7 +165,7 @@ enum class PlaneActivation {
     on_demand
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2 {
 
@@ -175,22 +175,20 @@ namespace fall_n::fe2 {
 /// \return "tip_drift_top_face", "section_kinematics_only", "macro_shear_compliance",
 ///         "macro_resultant_compliance" or "moment_y_compliance_only"; a fallback label for a
 ///         value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(
-    XfemPatchOptions::PatchDownscaling mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(XfemPatchOptions::PatchDownscaling mode) noexcept
 {
-    using DownscalingMode =
-        XfemPatchOptions::PatchDownscaling;
+    using DownscalingMode = XfemPatchOptions::PatchDownscaling;
     switch (mode) {
-        case DownscalingMode::tip_drift:
-            return "tip_drift_top_face";
-        case DownscalingMode::kinematic:
-            return "section_kinematics_only";
-        case DownscalingMode::shear_dual:
-            return "macro_shear_compliance";
-        case DownscalingMode::resultant_dual:
-            return "macro_resultant_compliance";
-        case DownscalingMode::bending_dual:
-            return "moment_y_compliance_only";
+    case DownscalingMode::tip_drift:
+        return "tip_drift_top_face";
+    case DownscalingMode::kinematic:
+        return "section_kinematics_only";
+    case DownscalingMode::shear_dual:
+        return "macro_shear_compliance";
+    case DownscalingMode::resultant_dual:
+        return "macro_resultant_compliance";
+    case DownscalingMode::bending_dual:
+        return "moment_y_compliance_only";
     }
     return "unknown";
 }
@@ -229,8 +227,7 @@ namespace fall_n::fe2 {
 class XfemPatch {
 public:
     /// Element of every cell: the shifted-Heaviside solid with small-strain kinematics.
-    using element_type =
-        xfem::Continuum<mat::Solid3D>;
+    using element_type = xfem::Continuum<mat::Solid3D>;
     /// Model of the patch: element_type in its space mat::Solid3D, with its 3 standard DOFs per
     /// node (the enriched DOFs follow them).
     using model_type = Model<element_type>;
@@ -255,23 +252,17 @@ public:
         /// Response returned by response().
         HomogenizedResponse last_response{};
         /// Height of the first crack plane as a ratio z/L [-]; NaN before a build.
-        double adjusted_crack_z{
-            std::numeric_limits<double>::quiet_NaN()};
+        double adjusted_crack_z{std::numeric_limits<double>::quiet_NaN()};
         /// Grading exponent p ≥ 1 of the z levels of the mesh [-].
         double bias_power{1.0};
         /// PatchSpec::bias_end of the last build; the mesh grading follows refined_end.
-        mesh::BiasEnd
-            bias_end{
-                mesh::BiasEnd::z_min};
+        mesh::BiasEnd bias_end{mesh::BiasEnd::z_min};
         /// End of the z axis toward which the mesh levels cluster.
-        mesh::BiasEnd
-            refined_end{
-                mesh::BiasEnd::z_min};
+        mesh::BiasEnd refined_end{mesh::BiasEnd::z_min};
         /// Number of model builds [-].
         std::size_t num_initializations{0};
         /// Activation records of the crack planes.
-        std::vector<PlaneRecord>
-            plane_records{};
+        std::vector<PlaneRecord> plane_records{};
         /// Whether apply_sample has set a pending boundary.
         bool has_pending_boundary{false};
         /// Whether a solve has converged since the last build.
@@ -300,13 +291,11 @@ public:
     /// \param x_prism       x of the point in the patch frame [L]
     /// \param y_prism       y of the point in the patch frame [L]
     /// \return ε_zz [-]
-    [[nodiscard]] static double
-    prism_strain(
-        double axial_strain,
-        double curvature_y,
-        double curvature_z,
-        double x_prism,
-        double y_prism) noexcept
+    [[nodiscard]] static double prism_strain(double axial_strain,
+                                             double curvature_y,
+                                             double curvature_z,
+                                             double x_prism,
+                                             double y_prism) noexcept
     {
         return axial_strain + curvature_y * x_prism + curvature_z * y_prism;
     }
@@ -324,27 +313,21 @@ public:
     /// \param x_prism                  x of the node in the patch frame [L]
     /// \param y_prism                  y of the node in the patch frame [L]
     /// \return u_z [L]
-    [[nodiscard]] static double
-    top_displacement(
-        double top_axial_translation_m,
-        double patch_length_m,
-        double curvature_y,
-        double curvature_z,
-        double x_prism,
-        double y_prism) noexcept
+    [[nodiscard]] static double top_displacement(double top_axial_translation_m,
+                                                 double patch_length_m,
+                                                 double curvature_y,
+                                                 double curvature_z,
+                                                 double x_prism,
+                                                 double y_prism) noexcept
     {
         return top_axial_translation_m +
-               patch_length_m *
-                   (curvature_y * x_prism + curvature_z * y_prism);
+               patch_length_m * (curvature_y * x_prism + curvature_z * y_prism);
     }
 
     /// Patch with the given options; initialize builds the model.
     ///
     /// \param options  material, crack, boundary, solver and output options
-    explicit XfemPatch(
-        XfemPatchOptions options = {})
-        : options_{options}
-    {}
+    explicit XfemPatch(XfemPatchOptions options = {}) : options_{options} {}
 
     /// Value copy of the whole state of the patch.
     ///
@@ -361,18 +344,14 @@ public:
         checkpoint.current_response = current_response_;
         checkpoint.last_response = last_response_;
         checkpoint.adjusted_crack_z = adjusted_crack_z_;
-        checkpoint.bias_power =
-            bias_power_;
-        checkpoint.bias_end =
-            bias_end_;
-        checkpoint.refined_end =
-            refined_end_;
+        checkpoint.bias_power = bias_power_;
+        checkpoint.bias_end = bias_end_;
+        checkpoint.refined_end = refined_end_;
         checkpoint.num_initializations = num_initializations_;
         checkpoint.plane_records = plane_records_;
         checkpoint.has_pending_boundary = has_pending_;
         checkpoint.has_accepted = has_accepted_;
-        checkpoint.plane_activation =
-            plane_activation_;
+        checkpoint.plane_activation = plane_activation_;
         checkpoint.initialized = initialized_;
         if (initialized_ && model_) {
             checkpoint.model = model_->checkpoint();
@@ -399,23 +378,19 @@ public:
     void restore(const checkpoint_type& checkpoint)
     {
         const bool can_deep_restore =
-            checkpoint.initialized && checkpoint.model.has_value() &&
-            initialized_ && model_;
+            checkpoint.initialized && checkpoint.model.has_value() && initialized_ && model_;
         if (can_deep_restore) {
             model_->restore(*checkpoint.model);
-        } else if (checkpoint.initialized &&
-                   checkpoint.model.has_value()) {
+        } else if (checkpoint.initialized && checkpoint.model.has_value()) {
             // The element copies of a model checkpoint point into the domain that was live
             // when it was taken, which this patch does not hold when it has no model. The
             // topology is rebuilt and the boundary written again; the element copies are not
             // used.
             (void)initialize(checkpoint.patch);
             if (model_ && checkpoint.has_accepted) {
-                (void)apply_sample(
-                    checkpoint.accepted_boundary);
+                (void)apply_sample(checkpoint.accepted_boundary);
             } else if (model_ && checkpoint.has_pending_boundary) {
-                (void)apply_sample(
-                    checkpoint.pending_boundary);
+                (void)apply_sample(checkpoint.pending_boundary);
             }
         } else {
             if (checkpoint.initialized) {
@@ -437,18 +412,14 @@ public:
         current_response_ = checkpoint.current_response;
         last_response_ = checkpoint.last_response;
         adjusted_crack_z_ = checkpoint.adjusted_crack_z;
-        bias_power_ =
-            checkpoint.bias_power;
-        bias_end_ =
-            checkpoint.bias_end;
-        refined_end_ =
-            checkpoint.refined_end;
+        bias_power_ = checkpoint.bias_power;
+        bias_end_ = checkpoint.bias_end;
+        refined_end_ = checkpoint.refined_end;
         num_initializations_ = checkpoint.num_initializations;
         plane_records_ = checkpoint.plane_records;
         has_pending_ = checkpoint.has_pending_boundary;
         has_accepted_ = checkpoint.has_accepted;
-        plane_activation_ =
-            checkpoint.plane_activation;
+        plane_activation_ = checkpoint.plane_activation;
         initialized_ = checkpoint.initialized && model_ != nullptr;
     }
 
@@ -457,8 +428,7 @@ public:
     /// \param transition_steps  load steps from the accepted to the target boundary [-], raised
     ///                          to 1
     /// \param max_bisections    bisection levels allowed per load step [-], raised to 0
-    void set_transition(int transition_steps,
-                                       int max_bisections) noexcept
+    void set_transition(int transition_steps, int max_bisections) noexcept
     {
         options_.transition_steps = std::max(1, transition_steps);
         options_.max_cuts = std::max(0, max_bisections);
@@ -467,10 +437,7 @@ public:
     /// Replaces the VTK options of write_output, XfemPatchOptions::vtk.
     ///
     /// \param vtk  files and arrays of the next writes
-    void set_output(const VtkOptions& vtk) noexcept
-    {
-        options_.vtk = vtk;
-    }
+    void set_output(const VtkOptions& vtk) noexcept { options_.vtk = vtk; }
 
     /// Sets when automatic crack planes are activated: after each converged solve
     /// (PlaneActivation::after_solve, the default) or only by activate_planes.
@@ -489,17 +456,10 @@ public:
     ///
     /// \param sample  sample of the accepted step; its index and time become the activation
     ///                step and time of an activated plane
-    void activate_planes(
-        const SiteSample& sample)
-    {
-        try_activate_plane_(sample);
-    }
+    void activate_planes(const SiteSample& sample) { try_activate_plane_(sample); }
 
     /// Options of the patch, with the transition plan last set by set_transition.
-    [[nodiscard]] const XfemPatchOptions& options() const noexcept
-    {
-        return options_;
-    }
+    [[nodiscard]] const XfemPatchOptions& options() const noexcept { return options_; }
 
     /// Builds the mesh, the elements, the crack planes and the boundary of the patch.
     ///
@@ -521,16 +481,10 @@ public:
     /// \return true when the model is built; false when a dimension or a cell count is not
     ///         positive (the patch is then left unchanged) or when the build throws a
     ///         std::exception (the model is then dropped and the reason is logged as a warning)
-    [[nodiscard]] bool initialize(
-        const PatchSpec& patch,
-        bool reset_plane_sequence_records = true)
+    [[nodiscard]] bool initialize(const PatchSpec& patch, bool reset_plane_sequence_records = true)
     {
-        if (patch.length_m <= 0.0 ||
-            patch.width_m <= 0.0 ||
-            patch.depth_m <= 0.0 ||
-            patch.nx == 0 ||
-            patch.ny == 0 ||
-            patch.nz == 0) {
+        if (patch.length_m <= 0.0 || patch.width_m <= 0.0 || patch.depth_m <= 0.0 ||
+            patch.nx == 0 || patch.ny == 0 || patch.nz == 0) {
             return false;
         }
 
@@ -540,12 +494,9 @@ public:
 
         patch_ = patch;
         adjusted_crack_z_ = std::numeric_limits<double>::quiet_NaN();
-        bias_power_ =
-            std::max(1.0, patch.bias_power);
-        bias_end_ =
-            patch.bias_end;
-        refined_end_ =
-            patch.graded_end.value_or(patch.bias_end);
+        bias_power_ = std::max(1.0, patch.bias_power);
+        bias_end_ = patch.bias_end;
+        refined_end_ = patch.graded_end.value_or(patch.bias_end);
         current_response_ = HomogenizedResponse{};
         last_response_ = HomogenizedResponse{};
         last_step_ = PatchReport{};
@@ -560,33 +511,22 @@ public:
                 .num_cells_y = static_cast<int>(patch.ny),
                 .num_cells_z = static_cast<int>(patch.nz),
                 .hex = mesh::Hex::hex8,
-                .bias_power =
-                    bias_power_,
-                .bias_end =
-                    refined_end_,
+                .bias_power = bias_power_,
+                .bias_end = refined_end_,
             });
 
             domain_ = std::make_unique<Domain<3>>(std::move(domain));
             grid_ = std::move(grid);
 
-            mat::ElasticMaterial3D mat_site{
-                options_.elastic_modulus,
-                options_.nu};
-            Material<mat::Solid3D> material{
-                mat_site,
-                mat::ElasticUpdate{}};
+            mat::ElasticMaterial3D mat_site{options_.elastic_modulus, options_.nu};
+            Material<mat::Solid3D> material{mat_site, mat::ElasticUpdate{}};
 
             if (patch_.crack_planes.empty()) {
                 const double seed_ratio =
-                    std::isfinite(patch_.crack_z_over_l)
-                        ? patch_.crack_z_over_l
-                        : options_.crack_z;
-                const double crack_ratio =
-                    off_grid_ratio_(seed_ratio,
-                                                     patch_.nz);
+                    std::isfinite(patch_.crack_z_over_l) ? patch_.crack_z_over_l : options_.crack_z;
+                const double crack_ratio = off_grid_ratio_(seed_ratio, patch_.nz);
                 adjusted_crack_z_ = crack_ratio;
-                const double crack_z =
-                    crack_ratio * patch_.length_m;
+                const double crack_z = crack_ratio * patch_.length_m;
                 // In PlaneMode::automatic the seed plane stays inactive: it fixes the geometry
                 // the model is built around while the patch waits for the strain-driven onset.
                 // It cuts no element and enriches no node, so drop_inactive_seeds_
@@ -596,22 +536,14 @@ public:
                 implicit.normal = {0.0, 0.0, 1.0};
                 implicit.id = 1;
                 implicit.sequence = 1;
-                implicit.source =
-                    patch_.xfem_multiplane_mode ==
-                            PlaneMode::
-                                single
-                        ? xfem::PlaneSource::unspecified
-                        : xfem::PlaneSource::prescribed;
-                implicit.active =
-                    patch_.xfem_multiplane_mode !=
-                    PlaneMode::automatic;
+                implicit.source = patch_.xfem_multiplane_mode == PlaneMode::single
+                                      ? xfem::PlaneSource::unspecified
+                                      : xfem::PlaneSource::prescribed;
+                implicit.active = patch_.xfem_multiplane_mode != PlaneMode::automatic;
                 patch_.crack_planes.push_back(implicit);
             } else {
                 adjusted_crack_z_ =
-                    std::clamp(patch_.crack_planes.front().point[2] /
-                                   patch_.length_m,
-                               0.0,
-                               1.0);
+                    std::clamp(patch_.crack_planes.front().point[2] / patch_.length_m, 0.0, 1.0);
             }
 
             std::vector<xfem::CrackPlane> crack_planes;
@@ -619,18 +551,10 @@ public:
             for (const auto& plane : patch_.crack_planes) {
                 crack_planes.emplace_back(
                     xfem::PlaneLevelSet{
-                        Eigen::Vector3d{plane.point[0],
-                                        plane.point[1],
-                                        plane.point[2]},
-                        Eigen::Vector3d{plane.normal[0],
-                                        plane.normal[1],
-                                        plane.normal[2]}},
-                    plane.id,
-                    plane.sequence,
-                    plane.source,
-                    plane.activation_step,
-                    plane.activation_time,
-                    plane.active);
+                        Eigen::Vector3d{plane.point[0], plane.point[1], plane.point[2]},
+                        Eigen::Vector3d{plane.normal[0], plane.normal[1], plane.normal[2]}},
+                    plane.id, plane.sequence, plane.source, plane.activation_step,
+                    plane.activation_time, plane.active);
             }
             const xfem::CohesiveParameters& cohesive = options_.cohesive;
 
@@ -666,8 +590,7 @@ public:
             domain_.reset();
             grid_.reset();
             top_face_nodes_.clear();
-            adjusted_crack_z_ =
-                std::numeric_limits<double>::quiet_NaN();
+            adjusted_crack_z_ = std::numeric_limits<double>::quiet_NaN();
             util::warning("fe2::XfemPatch", "the patch model was not built: {}", e.what());
             return false;
         }
@@ -677,8 +600,7 @@ public:
     ///
     /// \param sample  macro sample of the site for the next solve
     /// \return false when the model is not built; otherwise the result of write_boundary
-    [[nodiscard]] bool apply_sample(
-        const SiteSample& sample)
+    [[nodiscard]] bool apply_sample(const SiteSample& sample)
     {
         if (!initialized_ || !model_ || !domain_) {
             return false;
@@ -702,8 +624,7 @@ public:
     ///
     /// \param sample  sample whose boundary is written
     /// \return false when the model is not built, true otherwise
-    [[nodiscard]] bool write_boundary(
-        const SiteSample& sample)
+    [[nodiscard]] bool write_boundary(const SiteSample& sample)
     {
         if (!initialized_ || !model_ || !domain_) {
             return false;
@@ -717,17 +638,10 @@ public:
             // VTK output use the same map.
             const double x = node.coord(0);
             const double ux = imposed_u_x_(sample);
-            const double uy = options_.prescribe_top_y
-                ? sample.top_translation.y()
-                : 0.0;
-            const double uz =
-                top_displacement(
-                    sample.top_translation.z(),
-                    patch_.length_m,
-                    imposed_curvature_y_(sample),
-                    imposed_curvature_z_(sample),
-                    x,
-                    node.coord(1));
+            const double uy = options_.prescribe_top_y ? sample.top_translation.y() : 0.0;
+            const double uz = top_displacement(sample.top_translation.z(), patch_.length_m,
+                                               imposed_curvature_y_(sample),
+                                               imposed_curvature_z_(sample), x, node.coord(1));
 
             model_->queue_prescribed(id, 0, ux);
             model_->queue_prescribed(id, 1, uy);
@@ -757,9 +671,7 @@ public:
     ///         "managed_xfem_exception" when the solve throws (the responses are then kept) or
     ///         "managed_xfem_model_not_initialized"
     /// \pre apply_sample(sample) was called for this step (not checked)
-    [[nodiscard]] PatchReport
-    solve_sample(
-        const SiteSample& sample)
+    [[nodiscard]] PatchReport solve_sample(const SiteSample& sample)
     {
         PatchReport step{};
         if (!initialized_ || !model_) {
@@ -775,35 +687,28 @@ public:
             analysis.set_log(options_.trace);
             bool ok = false;
             if (options_.incremental) {
-                const auto target =
-                    has_pending_ ? pending_boundary_ : sample;
+                const auto target = has_pending_ ? pending_boundary_ : sample;
                 const auto start =
-                    has_accepted_
-                        ? accepted_boundary_
-                        : zero_boundary_anchor_(target);
-                const int steps =
-                    std::max(1, options_.transition_steps);
-                const int max_bisections =
-                    std::max(0, options_.max_cuts);
+                    has_accepted_ ? accepted_boundary_ : zero_boundary_anchor_(target);
+                const int steps = std::max(1, options_.transition_steps);
+                const int max_bisections = std::max(0, options_.max_cuts);
                 // Control law of the transition: no external force, and the boundary
                 // interpolated between start and target at the load parameter p ∈ [0, 1].
                 auto scheme = solve::make_control(
-                    [this, start, target](
-                        double p, Vec f_full, Vec f_ext, model_type* model) {
+                    [this, start, target](double p, Vec f_full, Vec f_ext, model_type* model) {
                         VecCopy(f_full, f_ext);
                         VecScale(f_ext, 0.0);
                         (void)model;
-                        const auto boundary =
-                            interpolate_boundary_(start, target, p);
+                        const auto boundary = interpolate_boundary_(start, target, p);
                         if (!this->write_boundary(boundary)) {
-                            throw Error{ErrorKind::usage,
+                            throw Error{
+                                ErrorKind::usage,
                                 "fall_n::fe2::XfemPatch::solve_sample: managed XFEM local boundary "
                                 "interpolation failed"};
                         }
                     });
-                ok = analysis.solve_incremental(
-                    {.count = steps, .max_bisections = max_bisections},
-                    std::move(scheme));
+                ok = analysis.solve_incremental({.count = steps, .max_bisections = max_bisections},
+                                                std::move(scheme));
             } else {
                 ok = analysis.solve();
             }
@@ -814,49 +719,33 @@ public:
             step.hard_failure = !ok;
             step.label = ok ? "converged" : "petsc_snes_failed";
             step.num_iter =
-                inc_diag.num_iter > 0
-                    ? inc_diag.num_iter
-                    : static_cast<int>(analysis.num_iter());
+                inc_diag.num_iter > 0 ? inc_diag.num_iter : static_cast<int>(analysis.num_iter());
             step.residual_norm = analysis.residual_norm();
-            step.elapsed_seconds =
-                std::chrono::duration<double>(t1 - t0).count();
-            step.macro_work =
-                std::isfinite(sample.work_increment)
-                    ? sample.work_increment
-                    : 0.0;
-            step.macro_damage =
-                std::clamp(sample.damage_indicator, 0.0, 1.0);
-            step.macro_steel =
-                std::abs(sample.steel_stress);
+            step.elapsed_seconds = std::chrono::duration<double>(t1 - t0).count();
+            step.macro_work = std::isfinite(sample.work_increment) ? sample.work_increment : 0.0;
+            step.macro_damage = std::clamp(sample.damage_indicator, 0.0, 1.0);
+            step.macro_steel = std::abs(sample.steel_stress);
 
             last_step_ = step;
             if (ok) {
-                accepted_boundary_ =
-                    has_pending_ ? pending_boundary_ : sample;
+                accepted_boundary_ = has_pending_ ? pending_boundary_ : sample;
                 has_accepted_ = true;
             }
             auto response =
-                options_.homogenization ==
-                    XfemPatchOptions::
-                        PatchHomogenization::reaction
-                ? make_reaction_(sample, step)
-                : make_linearized_(sample, step);
+                options_.homogenization == XfemPatchOptions::PatchHomogenization::reaction
+                    ? make_reaction_(sample, step)
+                    : make_linearized_(sample, step);
             current_response_ = response;
-            if (options_.peak_envelope &&
-                last_response_.is_valid() &&
-                response.is_valid() &&
-                response.resultants.size() > 1 &&
-                last_response_.resultants.size() > 1) {
-                if (std::abs(response.resultants(1)) >=
-                    std::abs(last_response_.resultants(1))) {
+            if (options_.peak_envelope && last_response_.is_valid() && response.is_valid() &&
+                response.resultants.size() > 1 && last_response_.resultants.size() > 1) {
+                if (std::abs(response.resultants(1)) >= std::abs(last_response_.resultants(1))) {
                     last_response_ = response;
                 }
             } else {
                 last_response_ = response;
             }
             if (ok && plane_activation_ == PlaneActivation::after_solve) {
-                try_activate_plane_(
-                    sample);
+                try_activate_plane_(sample);
             }
             return step;
         } catch (...) {
@@ -864,8 +753,7 @@ public:
             step.converged = false;
             step.hard_failure = true;
             step.label = "managed_xfem_exception";
-            step.elapsed_seconds =
-                std::chrono::duration<double>(t1 - t0).count();
+            step.elapsed_seconds = std::chrono::duration<double>(t1 - t0).count();
             last_step_ = step;
             return step;
         }
@@ -876,27 +764,20 @@ public:
     /// \return the response of the last solve, or the one with the largest |M_y| so far when
     ///         XfemPatchOptions::peak_envelope is on: resultants [N, M_y, M_z] [F, F·L, F·L]
     ///         and a diagonal 3 × 3 stiffness ordered like them; empty before the first solve
-    [[nodiscard]] HomogenizedResponse response() const
-    {
-        return last_response_;
-    }
+    [[nodiscard]] HomogenizedResponse response() const { return last_response_; }
 
     /// Response of the last solve, converged or not, without the peak-envelope filter of
     /// response().
     ///
     /// Callers that trace the returned moment sample by sample read this one.
-    [[nodiscard]] const HomogenizedResponse&
-    sample_response() const noexcept
+    [[nodiscard]] const HomogenizedResponse& sample_response() const noexcept
     {
         return current_response_;
     }
 
     /// Number of model builds [-], rebuilds after plane activations included; restore sets it
     /// to the value of the checkpoint.
-    [[nodiscard]] std::size_t num_initializations() const noexcept
-    {
-        return num_initializations_;
-    }
+    [[nodiscard]] std::size_t num_initializations() const noexcept { return num_initializations_; }
 
     /// Number of nodes of the patch mesh [-]; 0 before a build.
     [[nodiscard]] std::size_t num_nodes() const noexcept
@@ -911,55 +792,30 @@ public:
     }
 
     /// Last sample given to apply_sample.
-    [[nodiscard]] const SiteSample&
-    last_sample() const noexcept
-    {
-        return last_boundary_;
-    }
+    [[nodiscard]] const SiteSample& last_sample() const noexcept { return last_boundary_; }
 
     /// Report of the last solve_sample.
-    [[nodiscard]] const PatchReport&
-    last_report() const noexcept
-    {
-        return last_step_;
-    }
+    [[nodiscard]] const PatchReport& last_report() const noexcept { return last_step_; }
 
     /// Height of the first crack plane as a ratio z/L [-].
     ///
     /// It is the seed-plane ratio after the off-grid adjustment, or, when the patch came with
     /// crack planes or after a plane activation, the z/L of the point of the first plane
     /// clamped to [0, 1], whatever its normal. NaN before a build and after a failed one.
-    [[nodiscard]] double adjusted_crack_z() const noexcept
-    {
-        return adjusted_crack_z_;
-    }
+    [[nodiscard]] double adjusted_crack_z() const noexcept { return adjusted_crack_z_; }
 
     /// Grading exponent p ≥ 1 of the z levels of the mesh [-].
-    [[nodiscard]] double bias_power() const noexcept
-    {
-        return bias_power_;
-    }
+    [[nodiscard]] double bias_power() const noexcept { return bias_power_; }
 
     /// PatchSpec::bias_end of the last build. The mesh grading follows refined_end().
-    [[nodiscard]] mesh::BiasEnd
-    bias_end() const noexcept
-    {
-        return bias_end_;
-    }
+    [[nodiscard]] mesh::BiasEnd bias_end() const noexcept { return bias_end_; }
 
     /// End of the z axis toward which the mesh levels cluster: PatchSpec::graded_end when it
     /// is set, else PatchSpec::bias_end.
-    [[nodiscard]] mesh::BiasEnd
-    refined_end() const noexcept
-    {
-        return refined_end_;
-    }
+    [[nodiscard]] mesh::BiasEnd refined_end() const noexcept { return refined_end_; }
 
     /// Structured grid of the patch mesh, not owned; null before a build.
-    [[nodiscard]] const mesh::BoxGrid* grid() const noexcept
-    {
-        return grid_ ? &(*grid_) : nullptr;
-    }
+    [[nodiscard]] const mesh::BoxGrid* grid() const noexcept { return grid_ ? &(*grid_) : nullptr; }
 
     /// Crack records of every crack-surface point at the current displacement, with their
     /// summary.
@@ -976,8 +832,7 @@ public:
     }
 
     /// Activation records of the crack planes, one per plane id, in recording order.
-    [[nodiscard]] const std::vector<PlaneRecord>&
-    plane_records() const noexcept
+    [[nodiscard]] const std::vector<PlaneRecord>& plane_records() const noexcept
     {
         return plane_records_;
     }
@@ -992,8 +847,7 @@ public:
     ///
     /// \param path  output file
     /// \throws std::filesystem::filesystem_error when the parent directory cannot be created
-    void write_cell_volumes(
-        const std::filesystem::path& path) const
+    void write_cell_volumes(const std::filesystem::path& path) const
     {
         if (!path.parent_path().empty()) {
             std::filesystem::create_directories(path.parent_path());
@@ -1012,20 +866,13 @@ public:
         for (const auto& element : model_->elements()) {
             const auto& planes = element.planes();
             for (std::size_t plane = 0; plane < planes.size(); ++plane) {
-                const auto cut =
-                    element.cut_report(plane);
-                out << patch_.site << "," << element.plex_id() << ","
-                    << cut.plane << "," << cut.sequence << ","
-                    << cut.status << "," << cut.volume << ","
-                    << cut.gauss_volume.positive << ","
-                    << cut.gauss_volume.negative << ","
-                    << cut.reference_volume.positive << ","
-                    << cut.reference_volume.negative << ","
-                    << cut.error << ","
-                    << cut.area << ","
-                    << cut.gauss_points.positive << ","
-                    << cut.gauss_points.negative << ","
-                    << cut.gauss_points.band << "\n";
+                const auto cut = element.cut_report(plane);
+                out << patch_.site << "," << element.plex_id() << "," << cut.plane << ","
+                    << cut.sequence << "," << cut.status << "," << cut.volume << ","
+                    << cut.gauss_volume.positive << "," << cut.gauss_volume.negative << ","
+                    << cut.reference_volume.positive << "," << cut.reference_volume.negative << ","
+                    << cut.error << "," << cut.area << "," << cut.gauss_points.positive << ","
+                    << cut.gauss_points.negative << "," << cut.gauss_points.band << "\n";
             }
         }
     }
@@ -1039,8 +886,7 @@ public:
     ///
     /// \param path  output file
     /// \throws std::filesystem::filesystem_error when the parent directory cannot be created
-    void write_plane_records(
-        const std::filesystem::path& path) const
+    void write_plane_records(const std::filesystem::path& path) const
     {
         if (!path.parent_path().empty()) {
             std::filesystem::create_directories(path.parent_path());
@@ -1050,14 +896,11 @@ public:
                "activation_time,point_x,point_y,point_z,normal_x,normal_y,"
                "normal_z,criterion_value,status\n";
         for (const auto& record : plane_records_) {
-            out << record.site << "," << record.plane << ","
-                << record.sequence << "," << to_string(record.source)
-                << "," << record.activation_step << ","
-                << record.activation_time << "," << record.point[0] << ","
-                << record.point[1] << "," << record.point[2] << ","
-                << record.normal[0] << "," << record.normal[1] << ","
-                << record.normal[2] << "," << record.criterion << ","
-                << record.status << "\n";
+            out << record.site << "," << record.plane << "," << record.sequence << ","
+                << to_string(record.source) << "," << record.activation_step << ","
+                << record.activation_time << "," << record.point[0] << "," << record.point[1] << ","
+                << record.point[2] << "," << record.normal[0] << "," << record.normal[1] << ","
+                << record.normal[2] << "," << record.criterion << "," << record.status << "\n";
         }
     }
 
@@ -1065,10 +908,7 @@ public:
     [[nodiscard]] std::size_t num_active_planes() const noexcept
     {
         return static_cast<std::size_t>(std::ranges::count_if(
-            patch_.crack_planes,
-            [](const PlaneSpec& plane) {
-                return plane.active;
-            }));
+            patch_.crack_planes, [](const PlaneSpec& plane) { return plane.active; }));
     }
 
     /// Id of the active plane with the largest sequence, the later one on a tie; 0 when none
@@ -1110,11 +950,10 @@ public:
     /// \return the report: written = true with status "written"; otherwise written = false
     ///         and the status "managed_xfem_model_not_initialized" or the message of the caught
     ///         exception
-    [[nodiscard]] VtkReport write_output(
-        const std::filesystem::path& site_output_dir,
-        double /*time*/,
-        int step_count,
-        double min_abs_crack_opening = 0.0)
+    [[nodiscard]] VtkReport write_output(const std::filesystem::path& site_output_dir,
+                                         double /*time*/,
+                                         int step_count,
+                                         double min_abs_crack_opening = 0.0)
     {
         VtkReport snapshot{};
         if (!initialized_ || !model_ || !domain_ || !grid_) {
@@ -1125,25 +964,19 @@ public:
         try {
             std::filesystem::create_directories(site_output_dir);
             const auto prefix =
-                site_output_dir /
-                std::format("managed_xfem_step_{:06d}", step_count);
+                site_output_dir / std::format("managed_xfem_step_{:06d}", step_count);
             snapshot.mesh_path = prefix.string() + "_mesh.vtu";
             snapshot.gauss_path = prefix.string() + "_gauss.vtu";
             snapshot.cracks_path = prefix.string() + "_cracks.vtu";
-            snapshot.cracks_visible_path =
-                prefix.string() + "_cracks_visible.vtu";
+            snapshot.cracks_visible_path = prefix.string() + "_cracks_visible.vtu";
             snapshot.rebar_path = prefix.string() + "_rebar.vtu";
-            snapshot.current_rebar_path =
-                prefix.string() + "_current_rebar.vtu";
-            snapshot.rebar_tubes_path =
-                prefix.string() + "_rebar_tubes.vtu";
-            snapshot.current_tubes_path =
-                prefix.string() + "_current_rebar_tubes.vtu";
+            snapshot.current_rebar_path = prefix.string() + "_current_rebar.vtu";
+            snapshot.rebar_tubes_path = prefix.string() + "_rebar_tubes.vtu";
+            snapshot.current_tubes_path = prefix.string() + "_current_rebar_tubes.vtu";
 
             io::vtk::ModelExporter exporter{*model_};
             exporter.set_point_fields(options_.vtk.point_fields);
-            exporter.set_current_points(
-                options_.vtk.placement == io::vtk::Placement::current);
+            exporter.set_current_points(options_.vtk.placement == io::vtk::Placement::current);
             if (patch_.output.global) {
                 Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                 for (int r = 0; r < 3; ++r) {
@@ -1151,33 +984,24 @@ public:
                     basis(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
                     basis(r, 2) = patch_.output.e_z[static_cast<std::size_t>(r)];
                 }
-                exporter.set_transform(
-                    Eigen::Vector3d{patch_.output.origin[0],
-                                    patch_.output.origin[1],
-                                    patch_.output.origin[2]},
-                    basis);
-                exporter.set_offset(
-                    Eigen::Vector3d{patch_.output.offset[0],
-                                    patch_.output.offset[1],
-                                    patch_.output.offset[2]});
+                exporter.set_transform(Eigen::Vector3d{patch_.output.origin[0],
+                                                       patch_.output.origin[1],
+                                                       patch_.output.origin[2]},
+                                       basis);
+                exporter.set_offset(Eigen::Vector3d{
+                    patch_.output.offset[0], patch_.output.offset[1], patch_.output.offset[2]});
             }
             exporter.set_displacement();
-            if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
-                options_.vtk.volume_fields) {
+            if (options_.vtk.level != io::vtk::OutputLevel::minimal && options_.vtk.volume_fields) {
                 exporter.compute_material_fields();
                 if (options_.vtk.level == io::vtk::OutputLevel::padded) {
                     exporter.add_crack_defaults();
                 }
             }
             exporter.set_gauss_metadata(
-                patch_.site,
-                patch_.output.global
-                    ? patch_.output.element_id
-                    : patch_.site,
-                1.0);
+                patch_.site, patch_.output.global ? patch_.output.element_id : patch_.site, 1.0);
             exporter.write_mesh(snapshot.mesh_path);
-            if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
-                options_.vtk.volume_fields) {
+            if (options_.vtk.level != io::vtk::OutputLevel::minimal && options_.vtk.volume_fields) {
                 exporter.write_gauss_points(snapshot.gauss_path);
             } else {
                 snapshot.gauss_path.clear();
@@ -1185,117 +1009,73 @@ public:
 
             if (options_.vtk.placement == io::vtk::Placement::both) {
                 io::vtk::ModelExporter current_exporter{*model_};
-                current_exporter.set_point_fields(
-                    options_.vtk.point_fields);
+                current_exporter.set_point_fields(options_.vtk.point_fields);
                 current_exporter.set_current_points(true);
                 if (patch_.output.global) {
                     Eigen::Matrix3d basis = Eigen::Matrix3d::Identity();
                     for (int r = 0; r < 3; ++r) {
-                        basis(r, 0) =
-                            patch_.output.e_x[static_cast<std::size_t>(r)];
-                        basis(r, 1) =
-                            patch_.output.e_y[static_cast<std::size_t>(r)];
-                        basis(r, 2) =
-                            patch_.output.e_z[static_cast<std::size_t>(r)];
+                        basis(r, 0) = patch_.output.e_x[static_cast<std::size_t>(r)];
+                        basis(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
+                        basis(r, 2) = patch_.output.e_z[static_cast<std::size_t>(r)];
                     }
-                    current_exporter.set_transform(
-                        Eigen::Vector3d{patch_.output.origin[0],
-                                        patch_.output.origin[1],
-                                        patch_.output.origin[2]},
-                        basis);
-                    current_exporter.set_offset(
-                        Eigen::Vector3d{
-                            patch_.output.offset[0],
-                            patch_.output.offset[1],
-                            patch_.output.offset[2]});
+                    current_exporter.set_transform(Eigen::Vector3d{patch_.output.origin[0],
+                                                                   patch_.output.origin[1],
+                                                                   patch_.output.origin[2]},
+                                                   basis);
+                    current_exporter.set_offset(Eigen::Vector3d{
+                        patch_.output.offset[0], patch_.output.offset[1], patch_.output.offset[2]});
                 }
                 current_exporter.set_displacement();
                 if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
                     options_.vtk.volume_fields) {
                     current_exporter.compute_material_fields();
-                    if (options_.vtk.level ==
-                        io::vtk::OutputLevel::padded)
-                    {
-                        current_exporter
-                            .add_crack_defaults();
+                    if (options_.vtk.level == io::vtk::OutputLevel::padded) {
+                        current_exporter.add_crack_defaults();
                     }
                 }
                 current_exporter.set_gauss_metadata(
-                    patch_.site,
-                    patch_.output.global
-                        ? patch_.output.element_id
-                        : patch_.site,
+                    patch_.site, patch_.output.global ? patch_.output.element_id : patch_.site,
                     1.0);
-                current_exporter.write_mesh(
-                    prefix.string() + "_current_mesh.vtu");
+                current_exporter.write_mesh(prefix.string() + "_current_mesh.vtu");
                 if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
                     options_.vtk.volume_fields) {
-                    current_exporter.write_gauss_points(
-                        prefix.string() + "_current_gauss.vtu");
+                    current_exporter.write_gauss_points(prefix.string() + "_current_gauss.vtu");
                 }
             } else {
                 snapshot.current_rebar_path.clear();
                 snapshot.current_tubes_path.clear();
             }
 
-            write_bars_(
-                snapshot.rebar_path,
-                options_.vtk.placement == io::vtk::Placement::current,
-                false);
-            write_bars_(
-                snapshot.rebar_tubes_path,
-                options_.vtk.placement == io::vtk::Placement::current,
-                true);
+            write_bars_(snapshot.rebar_path, options_.vtk.placement == io::vtk::Placement::current,
+                        false);
+            write_bars_(snapshot.rebar_tubes_path,
+                        options_.vtk.placement == io::vtk::Placement::current, true);
             if (options_.vtk.placement == io::vtk::Placement::both) {
-                write_bars_(
-                    snapshot.current_rebar_path,
-                    true,
-                    false);
-                write_bars_(
-                    snapshot.current_tubes_path,
-                    true,
-                    true);
+                write_bars_(snapshot.current_rebar_path, true, false);
+                write_bars_(snapshot.current_tubes_path, true, true);
             }
 
             const auto cracks = collect_crack_records_();
             snapshot.num_cracks = cracks.size();
             snapshot.num_planes = num_active_planes();
-            snapshot.last_plane_id =
-                last_plane_id();
+            snapshot.last_plane_id = last_plane_id();
             if (options_.vtk.level != io::vtk::OutputLevel::minimal) {
-                const auto element_id = patch_.output.global
-                    ? patch_.output.element_id
-                    : patch_.site;
-                const bool write_raw =
-                    options_.vtk.crack_filter == io::vtk::CrackFilter::all ||
-                    options_.vtk.crack_filter == io::vtk::CrackFilter::both;
+                const auto element_id =
+                    patch_.output.global ? patch_.output.element_id : patch_.site;
+                const bool write_raw = options_.vtk.crack_filter == io::vtk::CrackFilter::all ||
+                                       options_.vtk.crack_filter == io::vtk::CrackFilter::both;
                 const bool write_visible =
-                    options_.vtk.crack_filter ==
-                        io::vtk::CrackFilter::visible ||
+                    options_.vtk.crack_filter == io::vtk::CrackFilter::visible ||
                     options_.vtk.crack_filter == io::vtk::CrackFilter::both;
                 if (write_raw) {
-                    write_cracks_(
-                        snapshot.cracks_path,
-                        cracks,
-                        *grid_,
-                        patch_.site,
-                        element_id,
-                        min_abs_crack_opening,
-                        false,
-                        patch_);
+                    write_cracks_(snapshot.cracks_path, cracks, *grid_, patch_.site, element_id,
+                                  min_abs_crack_opening, false, patch_);
                 } else {
                     snapshot.cracks_path.clear();
                 }
                 if (write_visible) {
-                    write_cracks_(
-                        snapshot.cracks_visible_path,
-                        cracks,
-                        *grid_,
-                        patch_.site,
-                        element_id,
-                        min_abs_crack_opening,
-                        true,
-                        patch_);
+                    write_cracks_(snapshot.cracks_visible_path, cracks, *grid_, patch_.site,
+                                  element_id, min_abs_crack_opening, true, patch_);
                 } else {
                     snapshot.cracks_visible_path.clear();
                 }
@@ -1308,8 +1088,7 @@ public:
             snapshot.status = "written";
         } catch (const std::exception& ex) {
             snapshot.written = false;
-            snapshot.status =
-                std::format("managed_xfem_vtk_exception: {}", ex.what());
+            snapshot.status = std::format("managed_xfem_vtk_exception: {}", ex.what());
         } catch (...) {
             snapshot.written = false;
             snapshot.status = "managed_xfem_vtk_unknown_exception";
@@ -1334,14 +1113,10 @@ private:
     }
 
     /// True when plane_records() already holds a record of the plane `plane_id`.
-    [[nodiscard]] bool is_recorded_(int plane_id) const
-        noexcept
+    [[nodiscard]] bool is_recorded_(int plane_id) const noexcept
     {
         return std::ranges::any_of(
-            plane_records_,
-            [plane_id](const auto& record) {
-                return record.plane == plane_id;
-            });
+            plane_records_, [plane_id](const auto& record) { return record.plane == plane_id; });
     }
 
     /// Records `plane` with `status`, unless its id is already recorded.
@@ -1349,25 +1124,21 @@ private:
     /// \param plane   plane to record
     /// \param status  "active", "inactive" or "inactive_not_cut"; stored as a view, so it must
     ///                outlive the record (the callers pass string literals)
-    void record_plane_(
-        const PlaneSpec& plane,
-        std::string_view status)
+    void record_plane_(const PlaneSpec& plane, std::string_view status)
     {
         if (is_recorded_(plane.id)) {
             return;
         }
-        plane_records_.push_back(
-            PlaneRecord{
-                .site = patch_.site,
-                .plane = plane.id,
-                .sequence = plane.sequence,
-                .source = plane.source,
-                .activation_step = plane.activation_step,
-                .activation_time = plane.activation_time,
-                .point = plane.point,
-                .normal = plane.normal,
-                .criterion = plane.criterion,
-                .status = status});
+        plane_records_.push_back(PlaneRecord{.site = patch_.site,
+                                             .plane = plane.id,
+                                             .sequence = plane.sequence,
+                                             .source = plane.source,
+                                             .activation_step = plane.activation_step,
+                                             .activation_time = plane.activation_time,
+                                             .point = plane.point,
+                                             .normal = plane.normal,
+                                             .criterion = plane.criterion,
+                                             .status = status});
     }
 
     /// Records every plane of the patch after a build: "inactive" for an inactive plane,
@@ -1379,8 +1150,7 @@ private:
             const auto& plane = patch_.crack_planes[i];
             const std::string_view status =
                 !plane.active ? "inactive"
-                              : (plane_has_surface_(i) ? "active"
-                                                       : "inactive_not_cut");
+                              : (plane_has_surface_(i) ? "active" : "inactive_not_cut");
             record_plane_(plane, status);
         }
     }
@@ -1394,18 +1164,15 @@ private:
             return records;
         }
         for (auto& element : model_->elements()) {
-            auto element_records =
-                element.crack_records(model_->displacement());
-            records.insert(records.end(),
-                           element_records.begin(),
-                           element_records.end());
+            auto element_records = element.crack_records(model_->displacement());
+            records.insert(records.end(), element_records.begin(), element_records.end());
         }
         return records;
     }
 
     /// Summary of `records`, accumulated by mat::accumulate.
-    [[nodiscard]] static mat::CrackReport summarize_crack_records_(
-        const std::vector<mat::CrackRecord>& records) noexcept
+    [[nodiscard]] static mat::CrackReport
+    summarize_crack_records_(const std::vector<mat::CrackRecord>& records) noexcept
     {
         mat::CrackReport totals{};
         for (const auto& record : records) {
@@ -1432,10 +1199,7 @@ private:
     ///                        false, points at X and the displacement array u
     /// \param tube_surface    when true, tube surfaces; when false, line segments
     /// \pre the model is built (not checked)
-    void write_bars_(
-        const std::string& filename,
-        bool current_points,
-        bool tube_surface) const
+    void write_bars_(const std::string& filename, bool current_points, bool tube_surface) const
     {
         if (filename.empty() || !grid_) {
             return;
@@ -1524,13 +1288,10 @@ private:
         Eigen::Vector3d origin = Eigen::Vector3d::Zero();
         Eigen::Vector3d u_offset = Eigen::Vector3d::Zero();
         if (patch_.output.global) {
-            origin = Eigen::Vector3d{patch_.output.origin[0],
-                                     patch_.output.origin[1],
+            origin = Eigen::Vector3d{patch_.output.origin[0], patch_.output.origin[1],
                                      patch_.output.origin[2]};
-            u_offset =
-                Eigen::Vector3d{patch_.output.offset[0],
-                                patch_.output.offset[1],
-                                patch_.output.offset[2]};
+            u_offset = Eigen::Vector3d{patch_.output.offset[0], patch_.output.offset[1],
+                                       patch_.output.offset[2]};
             for (int r = 0; r < 3; ++r) {
                 basis(r, 0) = patch_.output.e_x[static_cast<std::size_t>(r)];
                 basis(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
@@ -1547,20 +1308,14 @@ private:
 
         const double length = patch_.length_m;
         const double radius = 0.5 * options_.overlay.diameter;
-        const double center_depth =
-            options_.overlay.cover + radius;
-        const double half_x =
-            0.5 * patch_.width_m - center_depth;
-        const double half_y =
-            0.5 * patch_.depth_m - center_depth;
-        const double bar_area =
-            3.1415926535897932384626433832795 * radius * radius;
-        const double fy =
-            std::max(1.0, options_.overlay.yield_strength);
+        const double center_depth = options_.overlay.cover + radius;
+        const double half_x = 0.5 * patch_.width_m - center_depth;
+        const double half_y = 0.5 * patch_.depth_m - center_depth;
+        const double bar_area = 3.1415926535897932384626433832795 * radius * radius;
+        const double fy = std::max(1.0, options_.overlay.yield_strength);
         const double Es = options_.overlay.elastic_modulus;
 
-        if (!(length > 0.0) || !(radius > 0.0) ||
-            !(half_x > 0.0) || !(half_y > 0.0)) {
+        if (!(length > 0.0) || !(radius > 0.0) || !(half_x > 0.0) || !(half_y > 0.0)) {
             tube_grid->SetPoints(pts);
             tube_grid->GetPointData()->AddArray(disp_arr);
             tube_grid->GetPointData()->SetActiveVectors("displacement");
@@ -1575,14 +1330,10 @@ private:
 
         // Bar centers (x, y): four corners, then the mid-sides of the four faces.
         const std::array<Eigen::Vector2d, 8> bars = {
-            Eigen::Vector2d{-half_x, -half_y},
-            Eigen::Vector2d{ half_x, -half_y},
-            Eigen::Vector2d{ half_x,  half_y},
-            Eigen::Vector2d{-half_x,  half_y},
-            Eigen::Vector2d{ 0.0,    -half_y},
-            Eigen::Vector2d{ half_x,  0.0},
-            Eigen::Vector2d{ 0.0,     half_y},
-            Eigen::Vector2d{-half_x,  0.0},
+            Eigen::Vector2d{-half_x, -half_y}, Eigen::Vector2d{half_x, -half_y},
+            Eigen::Vector2d{half_x, half_y},   Eigen::Vector2d{-half_x, half_y},
+            Eigen::Vector2d{0.0, -half_y},     Eigen::Vector2d{half_x, 0.0},
+            Eigen::Vector2d{0.0, half_y},      Eigen::Vector2d{-half_x, 0.0},
         };
 
         PetscInt local_size = 0;
@@ -1592,11 +1343,8 @@ private:
 
         // Index of the cell along one axis that contains `value`, by a scan of the cell ends
         // with a tolerance of 1e-12 m; clamped to the first and the last cell.
-        const auto locate_element =
-            [](const mesh::BoxGrid& grid,
-               int n_elem,
-               double value,
-               auto coord_at) {
+        const auto locate_element = [](const mesh::BoxGrid& grid, int n_elem, double value,
+                                       auto coord_at) {
             const int step = std::max(1, grid.step);
             if (n_elem <= 1) {
                 return 0;
@@ -1616,22 +1364,18 @@ private:
 
         // Standard displacement of grid node (ix, iy, iz), read from the local displacement
         // vector at the first three DOFs of the node; zero for a node outside the grid.
-        const auto node_displacement =
-            [&](int ix, int iy, int iz) -> Eigen::Vector3d {
+        const auto node_displacement = [&](int ix, int iy, int iz) -> Eigen::Vector3d {
             const PetscInt node_id = grid_->node_id(ix, iy, iz);
-            if (node_id < 0 ||
-                static_cast<std::size_t>(node_id) >= domain_->num_nodes()) {
+            if (node_id < 0 || static_cast<std::size_t>(node_id) >= domain_->num_nodes()) {
                 return Eigen::Vector3d::Zero();
             }
-            const auto& node =
-                domain_->node(static_cast<std::size_t>(node_id));
+            const auto& node = domain_->node(static_cast<std::size_t>(node_id));
             const auto dofs = node.dofs();
             Eigen::Vector3d u = Eigen::Vector3d::Zero();
             for (std::size_t d = 0; d < 3 && d < dofs.size(); ++d) {
                 const PetscInt idx = dofs[d];
                 if (idx >= 0 && idx < local_size) {
-                    u[static_cast<Eigen::Index>(d)] =
-                        static_cast<double>(u_arr[idx]);
+                    u[static_cast<Eigen::Index>(d)] = static_cast<double>(u_arr[idx]);
                 }
             }
             return u;
@@ -1639,17 +1383,13 @@ private:
 
         // Displacement at the patch point p: trilinear interpolation of the standard
         // displacements of the eight corner nodes of its cell.
-        const auto local_displacement =
-            [&](const Eigen::Vector3d& p) -> Eigen::Vector3d {
-            const int ix_e = locate_element(
-                *grid_, grid_->num_cells_x, p.x(),
-                [this](int i) { return grid_->x(i); });
-            const int iy_e = locate_element(
-                *grid_, grid_->num_cells_y, p.y(),
-                [this](int i) { return grid_->y(i); });
-            const int iz_e = locate_element(
-                *grid_, grid_->num_cells_z, p.z(),
-                [this](int i) { return grid_->z(i); });
+        const auto local_displacement = [&](const Eigen::Vector3d& p) -> Eigen::Vector3d {
+            const int ix_e = locate_element(*grid_, grid_->num_cells_x, p.x(),
+                                            [this](int i) { return grid_->x(i); });
+            const int iy_e = locate_element(*grid_, grid_->num_cells_y, p.y(),
+                                            [this](int i) { return grid_->y(i); });
+            const int iz_e = locate_element(*grid_, grid_->num_cells_z, p.z(),
+                                            [this](int i) { return grid_->z(i); });
 
             const int step = std::max(1, grid_->step);
             const int ix0 = ix_e * step;
@@ -1666,12 +1406,9 @@ private:
                 }
                 return std::clamp((value - a) / denom, 0.0, 1.0);
             };
-            const double rx = fraction(
-                p.x(), grid_->x(ix0), grid_->x(ix1));
-            const double ry = fraction(
-                p.y(), grid_->y(iy0), grid_->y(iy1));
-            const double rz = fraction(
-                p.z(), grid_->z(iz0), grid_->z(iz1));
+            const double rx = fraction(p.x(), grid_->x(ix0), grid_->x(ix1));
+            const double ry = fraction(p.y(), grid_->y(iy0), grid_->y(iy1));
+            const double rz = fraction(p.z(), grid_->z(iz0), grid_->z(iz1));
 
             const double wx[2] = {1.0 - rx, rx};
             const double wy[2] = {1.0 - ry, ry};
@@ -1681,10 +1418,8 @@ private:
                 for (int b = 0; b < 2; ++b) {
                     for (int c = 0; c < 2; ++c) {
                         const double w = wx[a] * wy[b] * wz[c];
-                        u += w * node_displacement(
-                            a == 0 ? ix0 : ix1,
-                            b == 0 ? iy0 : iy1,
-                            c == 0 ? iz0 : iz1);
+                        u += w * node_displacement(a == 0 ? ix0 : ix1, b == 0 ? iy0 : iy1,
+                                                   c == 0 ? iz0 : iz1);
                     }
                 }
             }
@@ -1693,17 +1428,11 @@ private:
 
         // Adds the bar segment from local_p0 to local_p1 (patch frame) with its cell data,
         // as one line or as ten quads around the axis.
-        const auto insert_tube_segment =
-            [&](const Eigen::Vector3d& local_p0,
-                const Eigen::Vector3d& local_p1,
-                double axial_sigma,
-                double axial_eps,
-                double bar_id)
-        {
-            Eigen::Vector3d u0 =
-                u_offset + map_vector(local_displacement(local_p0));
-            Eigen::Vector3d u1 =
-                u_offset + map_vector(local_displacement(local_p1));
+        const auto insert_tube_segment = [&](const Eigen::Vector3d& local_p0,
+                                             const Eigen::Vector3d& local_p1, double axial_sigma,
+                                             double axial_eps, double bar_id) {
+            Eigen::Vector3d u0 = u_offset + map_vector(local_displacement(local_p0));
+            Eigen::Vector3d u1 = u_offset + map_vector(local_displacement(local_p1));
             Eigen::Vector3d p0 = map_point(local_p0);
             Eigen::Vector3d p1 = map_point(local_p1);
             if (current_points) {
@@ -1719,10 +1448,9 @@ private:
                 return;
             }
             const Eigen::Vector3d e = axis / segment_length;
-            Eigen::Vector3d a =
-                std::abs(e.dot(Eigen::Vector3d::UnitX())) < 0.9
-                    ? Eigen::Vector3d::UnitX()
-                    : Eigen::Vector3d::UnitY();
+            Eigen::Vector3d a = std::abs(e.dot(Eigen::Vector3d::UnitX())) < 0.9
+                                    ? Eigen::Vector3d::UnitX()
+                                    : Eigen::Vector3d::UnitY();
             const Eigen::Vector3d n1 = e.cross(a).normalized();
             const Eigen::Vector3d n2 = e.cross(n1).normalized();
 
@@ -1731,8 +1459,7 @@ private:
                 area_arr->InsertNextValue(bar_area);
                 tube_rad_arr->InsertNextValue(radius);
                 strain_arr->InsertNextValue(axial_eps);
-                yield_ratio_arr->InsertNextValue(
-                    std::abs(axial_sigma) / fy);
+                yield_ratio_arr->InsertNextValue(std::abs(axial_sigma) / fy);
                 bar_id_arr->InsertNextValue(bar_id);
                 bond_slip_arr->InsertNextValue(0.0);
                 axial_slip_arr->InsertNextValue(0.0);
@@ -1744,12 +1471,9 @@ private:
                 bond_tangent_arr->InsertNextValue(0.0);
                 slip_ratio_arr->InsertNextValue(0.0);
                 slip_valid_arr->InsertNextValue(0.0);
-                site_arr->InsertNextValue(
-                    static_cast<double>(patch_.site));
-                parent_arr->InsertNextValue(
-                    static_cast<double>(patch_.output.global
-                        ? patch_.output.element_id
-                        : patch_.site));
+                site_arr->InsertNextValue(static_cast<double>(patch_.site));
+                parent_arr->InsertNextValue(static_cast<double>(
+                    patch_.output.global ? patch_.output.element_id : patch_.site));
             };
 
             if (!tube_surface) {
@@ -1766,25 +1490,16 @@ private:
             constexpr int sides = 10;
             constexpr double two_pi = 6.283185307179586476925286766559;
             for (int s = 0; s < sides; ++s) {
-                const double th0 = two_pi * static_cast<double>(s) /
-                                   static_cast<double>(sides);
-                const double th1 = two_pi * static_cast<double>(s + 1) /
-                                   static_cast<double>(sides);
-                const Eigen::Vector3d r0 =
-                    radius * (std::cos(th0) * n1 + std::sin(th0) * n2);
-                const Eigen::Vector3d r1 =
-                    radius * (std::cos(th1) * n1 + std::sin(th1) * n2);
-                const Eigen::Vector3d corners[4] = {
-                    p0 + r0, p1 + r0, p1 + r1, p0 + r1};
+                const double th0 = two_pi * static_cast<double>(s) / static_cast<double>(sides);
+                const double th1 = two_pi * static_cast<double>(s + 1) / static_cast<double>(sides);
+                const Eigen::Vector3d r0 = radius * (std::cos(th0) * n1 + std::sin(th0) * n2);
+                const Eigen::Vector3d r1 = radius * (std::cos(th1) * n1 + std::sin(th1) * n2);
+                const Eigen::Vector3d corners[4] = {p0 + r0, p1 + r0, p1 + r1, p0 + r1};
                 const Eigen::Vector3d disps[4] = {u0, u1, u1, u0};
                 vtkIdType ids[4];
                 for (int k = 0; k < 4; ++k) {
-                    ids[k] = pts->InsertNextPoint(corners[k].x(),
-                                                  corners[k].y(),
-                                                  corners[k].z());
-                    disp_arr->InsertNextTuple3(disps[k].x(),
-                                               disps[k].y(),
-                                               disps[k].z());
+                    ids[k] = pts->InsertNextPoint(corners[k].x(), corners[k].y(), corners[k].z());
+                    disp_arr->InsertNextTuple3(disps[k].x(), disps[k].y(), disps[k].z());
                 }
                 tube_grid->InsertNextCell(VTK_QUAD, 4, ids);
                 add_rebar_cell_data();
@@ -1797,18 +1512,12 @@ private:
             // In the moment-controlled modes the curvatures are recomputed here with the
             // stiffness of the current response, which the solve has already updated.
             const double axial_eps =
-                prism_strain(
-                    last_boundary_.axial_strain,
-                    imposed_curvature_y_(last_boundary_),
-                    imposed_curvature_z_(last_boundary_),
-                    x,
-                    y);
+                prism_strain(last_boundary_.axial_strain, imposed_curvature_y_(last_boundary_),
+                             imposed_curvature_z_(last_boundary_), x, y);
             const double axial_sigma = Es * axial_eps;
             for (std::size_t iz = 0; iz + 1 < z_coords.size(); ++iz) {
                 insert_tube_segment(Eigen::Vector3d{x, y, z_coords[iz]},
-                                    Eigen::Vector3d{x, y, z_coords[iz + 1]},
-                                    axial_sigma,
-                                    axial_eps,
+                                    Eigen::Vector3d{x, y, z_coords[iz + 1]}, axial_sigma, axial_eps,
                                     static_cast<double>(bar));
             }
         }
@@ -1861,18 +1570,16 @@ private:
     /// \param min_abs_crack_opening  visibility threshold on the opening [L]
     /// \param visible_only           when true, the cracks that are not visible are skipped
     /// \param patch                  patch, for the global placement
-    static void write_cracks_(
-        const std::string& filename,
-        const std::vector<mat::CrackRecord>& cracks,
-        const mesh::BoxGrid& grid,
-        std::size_t site_id,
-        std::size_t element_id,
-        double min_abs_crack_opening,
-        bool visible_only,
-        const PatchSpec& patch)
+    static void write_cracks_(const std::string& filename,
+                              const std::vector<mat::CrackRecord>& cracks,
+                              const mesh::BoxGrid& grid,
+                              std::size_t site_id,
+                              std::size_t element_id,
+                              double min_abs_crack_opening,
+                              bool visible_only,
+                              const PatchSpec& patch)
     {
-        const double half =
-            0.2 * std::min({grid.dx, grid.dy, grid.dz}) / 2.0;
+        const double half = 0.2 * std::min({grid.dx, grid.dy, grid.dz}) / 2.0;
 
         vtkNew<vtkPoints> pts;
         vtkNew<vtkUnstructuredGrid> crack_grid;
@@ -1949,13 +1656,10 @@ private:
         Eigen::Vector3d origin = Eigen::Vector3d::Zero();
         Eigen::Vector3d u_offset = Eigen::Vector3d::Zero();
         if (patch.output.global) {
-            origin = Eigen::Vector3d{patch.output.origin[0],
-                                     patch.output.origin[1],
+            origin = Eigen::Vector3d{patch.output.origin[0], patch.output.origin[1],
                                      patch.output.origin[2]};
-            u_offset =
-                Eigen::Vector3d{patch.output.offset[0],
-                                patch.output.offset[1],
-                                patch.output.offset[2]};
+            u_offset = Eigen::Vector3d{patch.output.offset[0], patch.output.offset[1],
+                                       patch.output.offset[2]};
             for (int r = 0; r < 3; ++r) {
                 basis(r, 0) = patch.output.e_x[static_cast<std::size_t>(r)];
                 basis(r, 1) = patch.output.e_y[static_cast<std::size_t>(r)];
@@ -1971,21 +1675,13 @@ private:
 
         // Adds the glyph of one crack of `record` with its cell data, unless it is filtered
         // out or has no normal.
-        auto add_crack = [&](const mat::CrackRecord& record,
-                             const Eigen::Vector3d& normal_raw,
-                             double opening,
-                             double opening_max,
-                             bool closed,
-                             int plane_id,
-                             int sequence_id,
-                             int activation_step,
-                             double activation_time,
+        auto add_crack = [&](const mat::CrackRecord& record, const Eigen::Vector3d& normal_raw,
+                             double opening, double opening_max, bool closed, int plane_id,
+                             int sequence_id, int activation_step, double activation_time,
                              int source_id) {
-            const double visible_opening =
-                std::max(std::abs(opening), std::abs(opening_max));
+            const double visible_opening = std::max(std::abs(opening), std::abs(opening_max));
             const bool visible = visible_opening > min_abs_crack_opening;
-            if ((visible_only && !visible) ||
-                normal_raw.squaredNorm() < 1.0e-20) {
+            if ((visible_only && !visible) || normal_raw.squaredNorm() < 1.0e-20) {
                 return;
             }
 
@@ -1996,11 +1692,9 @@ private:
             } else {
                 tangent_1 = normal.cross(Eigen::Vector3d::UnitY()).normalized();
             }
-            const Eigen::Vector3d tangent_2 =
-                normal.cross(tangent_1).normalized();
+            const Eigen::Vector3d tangent_2 = normal.cross(tangent_1).normalized();
             const Eigen::Vector3d position = map_point(record.position);
-            const Eigen::Vector3d displacement =
-                u_offset + map_vector(record.displacement);
+            const Eigen::Vector3d displacement = u_offset + map_vector(record.displacement);
 
             const Eigen::Vector3d corners[4] = {
                 position - half * tangent_1 - half * tangent_2,
@@ -2011,13 +1705,9 @@ private:
 
             vtkIdType ids[4];
             for (int corner = 0; corner < 4; ++corner) {
-                ids[corner] = pts->InsertNextPoint(
-                    corners[corner].x(),
-                    corners[corner].y(),
-                    corners[corner].z());
-                disp_arr->InsertNextTuple3(displacement.x(),
-                                           displacement.y(),
-                                           displacement.z());
+                ids[corner] = pts->InsertNextPoint(corners[corner].x(), corners[corner].y(),
+                                                   corners[corner].z());
+                disp_arr->InsertNextTuple3(displacement.x(), displacement.y(), displacement.z());
             }
 
             crack_grid->InsertNextCell(VTK_QUAD, 4, ids);
@@ -2026,67 +1716,37 @@ private:
             visible_arr->InsertNextValue(visible ? 1.0 : 0.0);
             normal_arr->InsertNextTuple3(normal.x(), normal.y(), normal.z());
             const Eigen::Vector3d opening_vec = opening * normal;
-            opening_vec_arr->InsertNextTuple3(opening_vec.x(),
-                                             opening_vec.y(),
-                                             opening_vec.z());
+            opening_vec_arr->InsertNextTuple3(opening_vec.x(), opening_vec.y(), opening_vec.z());
             state_arr->InsertNextValue(closed ? 0.0 : 1.0);
             plane_id_arr->InsertNextValue(static_cast<double>(plane_id));
-            sequence_id_arr->InsertNextValue(
-                static_cast<double>(sequence_id));
-            step_arr->InsertNextValue(
-                static_cast<double>(activation_step));
+            sequence_id_arr->InsertNextValue(static_cast<double>(sequence_id));
+            step_arr->InsertNextValue(static_cast<double>(activation_step));
             time_arr->InsertNextValue(activation_time);
             source_id_arr->InsertNextValue(static_cast<double>(source_id));
             site_arr->InsertNextValue(static_cast<double>(site_id));
-            parent_arr->InsertNextValue(
-                static_cast<double>(element_id));
+            parent_arr->InsertNextValue(static_cast<double>(element_id));
             damage_arr->InsertNextValue(record.damage);
-            const Eigen::Vector3d t_vec =
-                record.peak_normal * normal;
-            traction_vec_arr->InsertNextTuple3(
-                t_vec.x(),
-                t_vec.y(),
-                t_vec.z());
-            traction_arr->InsertNextTuple2(record.peak_normal,
-                                           record.peak_shear);
+            const Eigen::Vector3d t_vec = record.peak_normal * normal;
+            traction_vec_arr->InsertNextTuple3(t_vec.x(), t_vec.y(), t_vec.z());
+            traction_arr->InsertNextTuple2(record.peak_normal, record.peak_shear);
         };
 
         for (const auto& record : cracks) {
             if (record.num_cracks >= 1) {
-                add_crack(record,
-                          record.normal_1,
-                          record.opening_1,
-                          record.opening_max_1,
-                          record.closed_1,
-                          record.plane > 0 ? record.plane : 1,
-                          record.sequence > 0 ? record.sequence : 1,
-                          record.activation_step,
-                          record.activation_time,
-                          record.source);
+                add_crack(record, record.normal_1, record.opening_1, record.opening_max_1,
+                          record.closed_1, record.plane > 0 ? record.plane : 1,
+                          record.sequence > 0 ? record.sequence : 1, record.activation_step,
+                          record.activation_time, record.source);
             }
             if (record.num_cracks >= 2) {
-                add_crack(record,
-                          record.normal_2,
-                          record.opening_2,
-                          record.opening_max_2,
-                          record.closed_2,
-                          2,
-                          record.sequence > 0 ? record.sequence : 2,
-                          record.activation_step,
-                          record.activation_time,
-                          record.source);
+                add_crack(record, record.normal_2, record.opening_2, record.opening_max_2,
+                          record.closed_2, 2, record.sequence > 0 ? record.sequence : 2,
+                          record.activation_step, record.activation_time, record.source);
             }
             if (record.num_cracks >= 3) {
-                add_crack(record,
-                          record.normal_3,
-                          record.opening_3,
-                          record.opening_max_3,
-                          record.closed_3,
-                          3,
-                          record.sequence > 0 ? record.sequence : 3,
-                          record.activation_step,
-                          record.activation_time,
-                          record.source);
+                add_crack(record, record.normal_3, record.opening_3, record.opening_max_3,
+                          record.closed_3, 3, record.sequence > 0 ? record.sequence : 3,
+                          record.activation_step, record.activation_time, record.source);
             }
         }
 
@@ -2115,20 +1775,16 @@ private:
     /// True when the patch activates planes from its strain: PlaneMode::automatic or hybrid.
     [[nodiscard]] bool can_activate_() const noexcept
     {
-        return patch_.xfem_multiplane_mode ==
-                   PlaneMode::automatic ||
-               patch_.xfem_multiplane_mode ==
-                   PlaneMode::hybrid;
+        return patch_.xfem_multiplane_mode == PlaneMode::automatic ||
+               patch_.xfem_multiplane_mode == PlaneMode::hybrid;
     }
 
     /// Number of planes of automatic source in the patch, active or not [-].
     [[nodiscard]] int automatic_plane_count_() const noexcept
     {
-        return static_cast<int>(std::ranges::count_if(
-            patch_.crack_planes,
-            [](const PlaneSpec& plane) {
-                return plane.source ==
-                       xfem::PlaneSource::automatic;
+        return static_cast<int>(
+            std::ranges::count_if(patch_.crack_planes, [](const PlaneSpec& plane) {
+                return plane.source == xfem::PlaneSource::automatic;
             }));
     }
 
@@ -2162,8 +1818,7 @@ private:
     /// activation would leave a block of 3 DOFs per enriched node that no element touches,
     /// with zero rows and columns in the Jacobian, and every later local solve would fail.
     [[nodiscard]] static std::vector<PlaneSpec>
-    drop_inactive_seeds_(
-        const std::vector<PlaneSpec>& planes)
+    drop_inactive_seeds_(const std::vector<PlaneSpec>& planes)
     {
         std::vector<PlaneSpec> kept;
         kept.reserve(planes.size());
@@ -2182,38 +1837,31 @@ private:
     ///
     /// \param point   point p_c of the candidate plane [L]
     /// \param normal  unit normal n_c of the candidate plane [-]
-    [[nodiscard]] bool is_duplicate_(
-        const Eigen::Vector3d& point,
-        const Eigen::Vector3d& normal) const noexcept
+    [[nodiscard]] bool is_duplicate_(const Eigen::Vector3d& point,
+                                     const Eigen::Vector3d& normal) const noexcept
     {
         if (!grid_) {
             return true;
         }
         constexpr double pi = 3.1415926535897932384626433832795;
         const double angle_rad =
-            std::clamp(patch_.automatic_planes.min_angle_deg, 0.0, 89.9) *
-            pi / 180.0;
+            std::clamp(patch_.automatic_planes.min_angle_deg, 0.0, 89.9) * pi / 180.0;
         const double cos_limit = std::cos(angle_rad);
-        const double spacing =
-            std::max(0.0, patch_.automatic_planes.min_spacing_factor) *
-            std::min({grid_->dx, grid_->dy, grid_->dz});
+        const double spacing = std::max(0.0, patch_.automatic_planes.min_spacing_factor) *
+                               std::min({grid_->dx, grid_->dy, grid_->dz});
 
         for (const auto& plane : patch_.crack_planes) {
             if (!plane.active) {
                 continue;
             }
-            Eigen::Vector3d n{plane.normal[0],
-                              plane.normal[1],
-                              plane.normal[2]};
+            Eigen::Vector3d n{plane.normal[0], plane.normal[1], plane.normal[2]};
             const double norm = n.norm();
             if (norm <= 1.0e-14) {
                 continue;
             }
             n /= norm;
             const double alignment = std::abs(n.dot(normal));
-            const Eigen::Vector3d p{plane.point[0],
-                                    plane.point[1],
-                                    plane.point[2]};
+            const Eigen::Vector3d p{plane.point[0], plane.point[1], plane.point[2]};
             const double distance = std::abs(n.dot(point - p));
             if (alignment >= cos_limit && distance <= spacing) {
                 return true;
@@ -2247,26 +1895,22 @@ private:
             state.element_states.push_back(element.checkpoint());
         }
         state.values.resize(domain_->num_nodes());
-        for (std::size_t node_id = 0; node_id < domain_->num_nodes();
-             ++node_id) {
+        for (std::size_t node_id = 0; node_id < domain_->num_nodes(); ++node_id) {
             const auto& node = domain_->node(node_id);
             const auto dofs = node.dofs();
             state.values[node_id].assign(dofs.size(), 0.0);
             if (dofs.empty()) {
                 continue;
             }
-            VecGetValues(model_->displacement(),
-                         static_cast<PetscInt>(dofs.size()),
-                         dofs.data(),
+            VecGetValues(model_->displacement(), static_cast<PetscInt>(dofs.size()), dofs.data(),
                          state.values[node_id].data());
         }
         return state;
     }
 
     /// Position of the first plane with id `plane_id` in `planes`; empty when there is none.
-    [[nodiscard]] static std::optional<std::size_t> plane_index_(
-        const std::vector<PlaneSpec>& planes,
-        int plane_id) noexcept
+    [[nodiscard]] static std::optional<std::size_t>
+    plane_index_(const std::vector<PlaneSpec>& planes, int plane_id) noexcept
     {
         for (std::size_t i = 0; i < planes.size(); ++i) {
             if (planes[i].id == plane_id) {
@@ -2285,57 +1929,45 @@ private:
     ///
     /// \param prior_state  state captured before the rebuild
     /// \pre the rebuilt mesh has the node numbering of the captured one (not checked)
-    void restore_dofs_(
-        const NodalComponentState& prior_state)
+    void restore_dofs_(const NodalComponentState& prior_state)
     {
         if (!model_ || !domain_) {
             return;
         }
         std::vector<PetscInt> indices;
         std::vector<PetscScalar> values;
-        for (std::size_t node_id = 0; node_id < domain_->num_nodes();
-             ++node_id) {
+        for (std::size_t node_id = 0; node_id < domain_->num_nodes(); ++node_id) {
             const auto& node = domain_->node(node_id);
             const auto dofs = node.dofs();
             if (node_id >= prior_state.values.size()) {
                 continue;
             }
             const auto& prior_values = prior_state.values[node_id];
-            for (std::size_t c = 0; c < 3 && c < dofs.size() &&
-                                    c < prior_values.size();
-                 ++c) {
+            for (std::size_t c = 0; c < 3 && c < dofs.size() && c < prior_values.size(); ++c) {
                 indices.push_back(dofs[c]);
                 values.push_back(static_cast<PetscScalar>(prior_values[c]));
             }
-            for (std::size_t target_plane = 0;
-                 target_plane < patch_.crack_planes.size();
+            for (std::size_t target_plane = 0; target_plane < patch_.crack_planes.size();
                  ++target_plane) {
-                const auto prior_plane = plane_index_(
-                    prior_state.planes, patch_.crack_planes[target_plane].id);
+                const auto prior_plane =
+                    plane_index_(prior_state.planes, patch_.crack_planes[target_plane].id);
                 if (!prior_plane) {
                     continue;
                 }
                 for (std::size_t c = 0; c < 3; ++c) {
-                    const std::size_t prior_component =
-                        3 + (*prior_plane) * 3 + c;
-                    const std::size_t target_component =
-                        3 + target_plane * 3 + c;
-                    if (prior_component >= prior_values.size() ||
-                        target_component >= dofs.size()) {
+                    const std::size_t prior_component = 3 + (*prior_plane) * 3 + c;
+                    const std::size_t target_component = 3 + target_plane * 3 + c;
+                    if (prior_component >= prior_values.size() || target_component >= dofs.size()) {
                         continue;
                     }
                     indices.push_back(dofs[target_component]);
-                    values.push_back(
-                        static_cast<PetscScalar>(prior_values[prior_component]));
+                    values.push_back(static_cast<PetscScalar>(prior_values[prior_component]));
                 }
             }
         }
         if (!indices.empty()) {
-            VecSetValues(model_->displacement(),
-                         static_cast<PetscInt>(indices.size()),
-                         indices.data(),
-                         values.data(),
-                         INSERT_VALUES);
+            VecSetValues(model_->displacement(), static_cast<PetscInt>(indices.size()),
+                         indices.data(), values.data(), INSERT_VALUES);
             VecAssemblyBegin(model_->displacement());
             VecAssemblyEnd(model_->displacement());
         }
@@ -2347,18 +1979,15 @@ private:
     /// across the rebuild keep their histories and an added plane starts without one.
     ///
     /// \param prior_state  state captured before the rebuild
-    void restore_elements_(
-        const NodalComponentState& prior_state)
+    void restore_elements_(const NodalComponentState& prior_state)
     {
         if (!model_) {
             return;
         }
         const std::size_t count =
-            std::min(model_->elements().size(),
-                     prior_state.element_states.size());
+            std::min(model_->elements().size(), prior_state.element_states.size());
         for (std::size_t e = 0; e < count; ++e) {
-            model_->elements()[e].restore(
-                prior_state.element_states[e]);
+            model_->elements()[e].restore(prior_state.element_states[e]);
         }
     }
 
@@ -2371,8 +2000,7 @@ private:
     ///
     /// \param rebuilt_planes  plane list of the rebuilt model
     /// \return false when the rebuild fails, which leaves the patch without a model
-    [[nodiscard]] bool rebuild_model_(
-        std::vector<PlaneSpec> rebuilt_planes)
+    [[nodiscard]] bool rebuild_model_(std::vector<PlaneSpec> rebuilt_planes)
     {
         const auto prior_state = capture_state_();
         const auto saved_sample = last_boundary_;
@@ -2424,25 +2052,20 @@ private:
     /// as "active" when it cuts the mesh and "inactive_not_cut" otherwise.
     ///
     /// \param sample  sample of the accepted step
-    void try_activate_plane_(
-        const SiteSample& sample)
+    void try_activate_plane_(const SiteSample& sample)
     {
         if (!can_activate_() || !model_ || !grid_) {
             return;
         }
-        if (automatic_plane_count_() >=
-            std::max(0, patch_.automatic_planes.max_count)) {
+        if (automatic_plane_count_() >= std::max(0, patch_.automatic_planes.max_count)) {
             return;
         }
 
         xfem::CrackCandidate best{};
         for (auto& element : model_->elements()) {
-            const auto candidate =
-                element.propose_crack(
-                    model_->displacement());
+            const auto candidate = element.propose_crack(model_->displacement());
             if (candidate.valid &&
-                (!best.valid ||
-                 candidate.principal_strain > best.principal_strain)) {
+                (!best.valid || candidate.principal_strain > best.principal_strain)) {
                 best = candidate;
             }
         }
@@ -2450,10 +2073,9 @@ private:
             return;
         }
 
-        const double threshold =
-            std::max(0.0, patch_.automatic_planes.onset_multiplier) *
-            options_.cohesive.tensile_strength /
-            std::max(options_.elastic_modulus, 1.0e-12);
+        const double threshold = std::max(0.0, patch_.automatic_planes.onset_multiplier) *
+                                 options_.cohesive.tensile_strength /
+                                 std::max(options_.elastic_modulus, 1.0e-12);
         if (best.principal_strain < threshold) {
             return;
         }
@@ -2475,12 +2097,9 @@ private:
         auto rebuilt_planes = drop_inactive_seeds_(patch_.crack_planes);
         rebuilt_planes.push_back(plane);
         if (rebuild_model_(std::move(rebuilt_planes))) {
-            const auto added_index = plane_index_(
-                patch_.crack_planes, plane.id);
+            const auto added_index = plane_index_(patch_.crack_planes, plane.id);
             const std::string_view status =
-                added_index && plane_has_surface_(*added_index)
-                    ? "active"
-                    : "inactive_not_cut";
+                added_index && plane_has_surface_(*added_index) ? "active" : "inactive_not_cut";
             record_plane_(plane, status);
         }
     }
@@ -2496,9 +2115,7 @@ private:
     /// \param requested_ratio  requested z/L [-]
     /// \param nz               number of cells along z [-]
     /// \return the ratio, in [0, 1]
-    [[nodiscard]] double off_grid_ratio_(
-        double requested_ratio,
-        std::size_t nz) const noexcept
+    [[nodiscard]] double off_grid_ratio_(double requested_ratio, std::size_t nz) const noexcept
     {
         double ratio = std::clamp(requested_ratio, 0.0, 1.0);
         if (!options_.crack_off_grid || nz == 0) {
@@ -2533,8 +2150,7 @@ private:
     ///
     /// \param target  target sample of the solve
     /// \return the zero anchor
-    [[nodiscard]] static SiteSample
-    zero_boundary_anchor_(SiteSample target) noexcept
+    [[nodiscard]] static SiteSample zero_boundary_anchor_(SiteSample target) noexcept
     {
         target.tip_drift = 0.0;
         target.curvature_y = 0.0;
@@ -2561,42 +2177,26 @@ private:
     /// \param p  load parameter [-]
     /// \return the interpolated sample
     [[nodiscard]] static SiteSample
-    interpolate_boundary_(const SiteSample& a,
-                          const SiteSample& b,
-                          double p) noexcept
+    interpolate_boundary_(const SiteSample& a, const SiteSample& b, double p) noexcept
     {
         const double q = std::clamp(p, 0.0, 1.0);
-        const auto lerp = [q](double x, double y) noexcept {
-            return (1.0 - q) * x + q * y;
-        };
+        const auto lerp = [q](double x, double y) noexcept { return (1.0 - q) * x + q * y; };
 
         SiteSample out = b;
         out.tip_drift = lerp(a.tip_drift, b.tip_drift);
         out.curvature_y = lerp(a.curvature_y, b.curvature_y);
         out.curvature_z = lerp(a.curvature_z, b.curvature_z);
-        out.rotation_y =
-            lerp(a.rotation_y, b.rotation_y);
-        out.rotation_z =
-            lerp(a.rotation_z, b.rotation_z);
+        out.rotation_y = lerp(a.rotation_y, b.rotation_y);
+        out.rotation_z = lerp(a.rotation_z, b.rotation_z);
         out.axial_strain = lerp(a.axial_strain, b.axial_strain);
-        out.moment_y =
-            lerp(a.moment_y, b.moment_y);
-        out.moment_z =
-            lerp(a.moment_z, b.moment_z);
-        out.base_shear =
-            lerp(a.base_shear, b.base_shear);
-        out.steel_stress =
-            lerp(a.steel_stress, b.steel_stress);
-        out.damage_indicator =
-            lerp(a.damage_indicator, b.damage_indicator);
-        out.work_increment =
-            lerp(a.work_increment, b.work_increment);
-        out.top_translation =
-            (1.0 - q) * a.top_translation +
-            q * b.top_translation;
-        out.top_rotation =
-            (1.0 - q) * a.top_rotation +
-            q * b.top_rotation;
+        out.moment_y = lerp(a.moment_y, b.moment_y);
+        out.moment_z = lerp(a.moment_z, b.moment_z);
+        out.base_shear = lerp(a.base_shear, b.base_shear);
+        out.steel_stress = lerp(a.steel_stress, b.steel_stress);
+        out.damage_indicator = lerp(a.damage_indicator, b.damage_indicator);
+        out.work_increment = lerp(a.work_increment, b.work_increment);
+        out.top_translation = (1.0 - q) * a.top_translation + q * b.top_translation;
+        out.top_rotation = (1.0 - q) * a.top_rotation + q * b.top_rotation;
         return out;
     }
 
@@ -2612,33 +2212,30 @@ private:
     ///
     /// \param sample  sample of the boundary
     /// \return ū_x [L]
-    [[nodiscard]] double imposed_u_x_(
-        const SiteSample& sample) const noexcept
+    [[nodiscard]] double imposed_u_x_(const SiteSample& sample) const noexcept
     {
-        using DownscalingMode =
-            XfemPatchOptions::PatchDownscaling;
+        using DownscalingMode = XfemPatchOptions::PatchDownscaling;
         switch (options_.downscaling) {
-            case DownscalingMode::tip_drift:
-                return sample.top_translation.x();
-            case DownscalingMode::kinematic:
-            case DownscalingMode::bending_dual:
+        case DownscalingMode::tip_drift:
+            return sample.top_translation.x();
+        case DownscalingMode::kinematic:
+        case DownscalingMode::bending_dual:
+            return 0.0;
+        case DownscalingMode::resultant_dual:
+        case DownscalingMode::shear_dual: {
+            const double b = patch_.width_m;
+            const double h = patch_.depth_m;
+            const double area = b * h;
+            const double E = options_.elastic_modulus;
+            const double nu = options_.nu;
+            const double G = E / (2.0 * (1.0 + nu));
+            constexpr double kappa_shear = 5.0 / 6.0;
+            const double denom = kappa_shear * G * area;
+            if (denom <= 0.0 || !std::isfinite(denom)) {
                 return 0.0;
-            case DownscalingMode::resultant_dual:
-            case DownscalingMode::shear_dual: {
-                const double b = patch_.width_m;
-                const double h = patch_.depth_m;
-                const double area = b * h;
-                const double E = options_.elastic_modulus;
-                const double nu = options_.nu;
-                const double G = E / (2.0 * (1.0 + nu));
-                constexpr double kappa_shear = 5.0 / 6.0;
-                const double denom = kappa_shear * G * area;
-                if (denom <= 0.0 || !std::isfinite(denom)) {
-                    return 0.0;
-                }
-                return sample.base_shear *
-                       patch_.length_m / denom;
             }
+            return sample.base_shear * patch_.length_m / denom;
+        }
         }
         return 0.0;
     }
@@ -2655,15 +2252,11 @@ private:
     ///
     /// \param sample  sample of the boundary
     /// \return κ_y [1/L]
-    [[nodiscard]] double imposed_curvature_y_(
-        const SiteSample& sample) const noexcept
+    [[nodiscard]] double imposed_curvature_y_(const SiteSample& sample) const noexcept
     {
-        using DownscalingMode =
-            XfemPatchOptions::PatchDownscaling;
-        if (options_.downscaling !=
-                DownscalingMode::resultant_dual &&
-            options_.downscaling !=
-                DownscalingMode::bending_dual) {
+        using DownscalingMode = XfemPatchOptions::PatchDownscaling;
+        if (options_.downscaling != DownscalingMode::resultant_dual &&
+            options_.downscaling != DownscalingMode::bending_dual) {
             return sample.curvature_y;
         }
 
@@ -2672,8 +2265,7 @@ private:
         // local problem stays well posed, while the gap between the macro curvature and the
         // curvature of the patch stays visible.
         double EI = elastic_flexural_y_();
-        if (current_response_.is_valid() &&
-            current_response_.tangent.rows() > 1 &&
+        if (current_response_.is_valid() && current_response_.tangent.rows() > 1 &&
             current_response_.tangent.cols() > 1 &&
             std::isfinite(current_response_.tangent(1, 1))) {
             const double candidate = std::abs(current_response_.tangent(1, 1));
@@ -2683,8 +2275,7 @@ private:
             EI = std::clamp(candidate, floor, ceiling);
         }
 
-        if (!(EI > 0.0) ||
-            !std::isfinite(sample.moment_y)) {
+        if (!(EI > 0.0) || !std::isfinite(sample.moment_y)) {
             return sample.curvature_y;
         }
         return sample.moment_y / EI;
@@ -2698,20 +2289,15 @@ private:
     ///
     /// \param sample  sample of the boundary
     /// \return κ_z [1/L]
-    [[nodiscard]] double imposed_curvature_z_(
-        const SiteSample& sample) const noexcept
+    [[nodiscard]] double imposed_curvature_z_(const SiteSample& sample) const noexcept
     {
-        using DownscalingMode =
-            XfemPatchOptions::PatchDownscaling;
-        if (options_.downscaling !=
-            DownscalingMode::resultant_dual) {
+        using DownscalingMode = XfemPatchOptions::PatchDownscaling;
+        if (options_.downscaling != DownscalingMode::resultant_dual) {
             return sample.curvature_z;
         }
 
-        const double EI =
-            elastic_flexural_z_();
-        if (!(EI > 0.0) ||
-            !std::isfinite(sample.moment_z)) {
+        const double EI = elastic_flexural_z_();
+        if (!(EI > 0.0) || !std::isfinite(sample.moment_z)) {
             return sample.curvature_z;
         }
         return sample.moment_z / EI;
@@ -2720,14 +2306,12 @@ private:
     /// Axial stiffness E A = E b h of the gross concrete section [F].
     [[nodiscard]] double elastic_axial_() const noexcept
     {
-        return options_.elastic_modulus *
-               patch_.width_m * patch_.depth_m;
+        return options_.elastic_modulus * patch_.width_m * patch_.depth_m;
     }
 
     /// Flexural stiffness E I_y = E h b³ / 12 of the gross section for κ_y, the curvature
     /// across the width (patch x) [F·L²].
-    [[nodiscard]] double elastic_flexural_y_()
-        const noexcept
+    [[nodiscard]] double elastic_flexural_y_() const noexcept
     {
         const double b = patch_.width_m;
         const double h = patch_.depth_m;
@@ -2736,8 +2320,7 @@ private:
 
     /// Flexural stiffness E I_z = E b h³ / 12 of the gross section for κ_z, the curvature
     /// across the depth (patch y) [F·L²].
-    [[nodiscard]] double elastic_flexural_z_()
-        const noexcept
+    [[nodiscard]] double elastic_flexural_z_() const noexcept
     {
         const double b = patch_.width_m;
         const double h = patch_.depth_m;
@@ -2752,14 +2335,12 @@ private:
     /// \param generalized_force    s, the conjugate force [F] or moment [F·L]
     /// \param reference_stiffness  stiffness used near ε̄ = 0
     /// \return the stiffness, in the units of s / ε̄
-    [[nodiscard]] static double secant_stiffness_(
-        double generalized_strain,
-        double generalized_force,
-        double reference_stiffness) noexcept
+    [[nodiscard]] static double secant_stiffness_(double generalized_strain,
+                                                  double generalized_force,
+                                                  double reference_stiffness) noexcept
     {
         constexpr double eps = 1.0e-14;
-        if (std::abs(generalized_strain) > eps &&
-            std::isfinite(generalized_force)) {
+        if (std::abs(generalized_strain) > eps && std::isfinite(generalized_force)) {
             return generalized_force / generalized_strain;
         }
         return reference_stiffness;
@@ -2780,9 +2361,8 @@ private:
     /// \param sample  sample of the step
     /// \param step    report of the solve
     /// \return the response, resultants in [F, F·L, F·L]
-    [[nodiscard]] HomogenizedResponse make_reaction_(
-        const SiteSample& sample,
-        const PatchReport& step) const
+    [[nodiscard]] HomogenizedResponse make_reaction_(const SiteSample& sample,
+                                                     const PatchReport& step) const
     {
         HomogenizedResponse out{};
         out.strain_ref = Eigen::VectorXd::Zero(3);
@@ -2838,23 +2418,17 @@ private:
         out.resultants[0] = axial_force_mn;
         out.resultants[1] = M_y;
         out.resultants[2] = M_z;
-        out.tangent(0, 0) = secant_stiffness_(
-            out.strain_ref[0], out.resultants[0],
-            elastic_axial_());
-        out.tangent(1, 1) = secant_stiffness_(
-            out.strain_ref[1], out.resultants[1],
-            elastic_flexural_y_());
-        out.tangent(2, 2) = secant_stiffness_(
-            out.strain_ref[2], out.resultants[2],
-            elastic_flexural_z_());
+        out.tangent(0, 0) =
+            secant_stiffness_(out.strain_ref[0], out.resultants[0], elastic_axial_());
+        out.tangent(1, 1) =
+            secant_stiffness_(out.strain_ref[1], out.resultants[1], elastic_flexural_y_());
+        out.tangent(2, 2) =
+            secant_stiffness_(out.strain_ref[2], out.resultants[2], elastic_flexural_z_());
 
         out.residual_norm = std::abs(step.residual_norm);
-        out.num_iter =
-            static_cast<std::size_t>(std::max(0, step.num_iter));
+        out.num_iter = static_cast<std::size_t>(std::max(0, step.num_iter));
         out.converged = step.converged;
-        out.status = step.converged
-            ? ResponseStatus::ok
-            : ResponseStatus::solve_failed;
+        out.status = step.converged ? ResponseStatus::ok : ResponseStatus::solve_failed;
         out.scheme = TangentScheme::unknown;
         out.condensation = CondensationStatus::not_attempted;
         return out;
@@ -2869,9 +2443,8 @@ private:
     /// \param sample  sample of the step
     /// \param step    report of the solve
     /// \return the response, resultants in [F, F·L, F·L]
-    [[nodiscard]] HomogenizedResponse make_linearized_(
-        const SiteSample& sample,
-        const PatchReport& step) const
+    [[nodiscard]] HomogenizedResponse make_linearized_(const SiteSample& sample,
+                                                       const PatchReport& step) const
     {
         HomogenizedResponse out{};
         out.strain_ref = Eigen::VectorXd::Zero(3);
@@ -2886,12 +2459,9 @@ private:
         out.resultants = out.tangent * out.strain_ref;
 
         out.residual_norm = std::abs(step.residual_norm);
-        out.num_iter =
-            static_cast<std::size_t>(std::max(0, step.num_iter));
+        out.num_iter = static_cast<std::size_t>(std::max(0, step.num_iter));
         out.converged = step.converged;
-        out.status = step.converged
-            ? ResponseStatus::ok
-            : ResponseStatus::solve_failed;
+        out.status = step.converged ? ResponseStatus::ok : ResponseStatus::solve_failed;
         out.scheme = TangentScheme::unknown;
         out.condensation = CondensationStatus::not_attempted;
         return out;
@@ -2910,8 +2480,7 @@ private:
     /// Node ids of the face z = L, where the sample is prescribed.
     std::vector<PetscInt> top_face_nodes_{};
     /// Activation records of the crack planes.
-    std::vector<PlaneRecord>
-        plane_records_{};
+    std::vector<PlaneRecord> plane_records_{};
     /// Last sample given to apply_sample.
     SiteSample last_boundary_{};
     /// Target of the next solve, set by apply_sample.
@@ -2925,18 +2494,13 @@ private:
     /// Response returned by response().
     HomogenizedResponse last_response_{};
     /// Height of the first crack plane as a ratio z/L [-]; NaN before a build.
-    double adjusted_crack_z_{
-        std::numeric_limits<double>::quiet_NaN()};
+    double adjusted_crack_z_{std::numeric_limits<double>::quiet_NaN()};
     /// Grading exponent of the z levels, at least 1 [-].
     double bias_power_{1.0};
     /// PatchSpec::bias_end of the last build; the mesh does not read it.
-    mesh::BiasEnd
-        bias_end_{
-            mesh::BiasEnd::z_min};
+    mesh::BiasEnd bias_end_{mesh::BiasEnd::z_min};
     /// End of the z axis toward which the mesh levels cluster.
-    mesh::BiasEnd
-        refined_end_{
-            mesh::BiasEnd::z_min};
+    mesh::BiasEnd refined_end_{mesh::BiasEnd::z_min};
     /// Number of model builds [-].
     std::size_t num_initializations_{0};
     /// Whether apply_sample has set a pending boundary; it stays set after the solve.
@@ -2951,7 +2515,6 @@ private:
 };
 
 // XfemPatch implements the protocol of a managed local site.
-static_assert(PatchModel<
-              XfemPatch>);
+static_assert(PatchModel<XfemPatch>);
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

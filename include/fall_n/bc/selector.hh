@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -41,7 +44,6 @@ concept NodeSelector = requires(const S& s, const NodeType& n) {
     { s(n) } -> std::convertible_to<bool>;
 };
 
-
 /// Selects the nodes on the coordinate plane x_axis = at: |x_axis − at| < atol.
 ///
 /// The test is strict, while BoxSelector and SphereSelector include their bound.
@@ -53,8 +55,8 @@ concept NodeSelector = requires(const S& s, const NodeType& n) {
 struct OnPlane {
     /// Index of the coordinate axis normal to the plane: 0 = x, 1 = y, 2 = z. It must lie in
     /// 0 ≤ axis < dim of the node (not checked).
-    int    axis;
-    double at;  ///< coordinate of the plane along `axis` [L]
+    int axis;
+    double at; ///< coordinate of the plane along `axis` [L]
     /// Absolute tolerance on |x_axis − at| [L], 10⁻⁶ by default. It does not scale with the
     /// model: 10⁻⁶ is 1 µm when lengths are in meters. It must exceed the round-off of the
     /// coordinates and stay below the distance from the plane to the next layer of nodes.
@@ -66,11 +68,11 @@ struct OnPlane {
     /// \param node    the node; only read
     /// \return |node.coord(axis) − at| < atol
     template <typename NodeType>
-    constexpr bool operator()(const NodeType& node) const {
+    constexpr bool operator()(const NodeType& node) const
+    {
         return std::abs(node.coord(axis) - at) < atol;
     }
 };
-
 
 /// Selects the nodes in the axis-aligned box with corners lo and hi, enlarged by atol on every
 /// side: lo_i − atol ≤ x_i ≤ hi_i + atol for every i < dim.
@@ -85,24 +87,23 @@ struct BoxSelector {
     /// Corner with the lowest coordinates [L]. lo_i ≤ hi_i is expected (not checked); a box
     /// with lo_i > hi_i + 2 atol selects nothing.
     std::array<double, dim> lo;
-    std::array<double, dim> hi;  ///< corner with the highest coordinates [L]
-    double atol = 1.0e-6;  ///< absolute tolerance added on every side of the box [L]
+    std::array<double, dim> hi; ///< corner with the highest coordinates [L]
+    double atol = 1.0e-6;       ///< absolute tolerance added on every side of the box [L]
 
     /// Tells whether the node lies in the enlarged box.
     ///
     /// \tparam NodeType  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
     template <typename NodeType>
-    constexpr bool operator()(const NodeType& node) const {
+    constexpr bool operator()(const NodeType& node) const
+    {
         for (std::size_t i = 0; i < dim; ++i) {
-            if (node.coord(i) < lo[i] - atol ||
-                node.coord(i) > hi[i] + atol)
+            if (node.coord(i) < lo[i] - atol || node.coord(i) > hi[i] + atol)
                 return false;
         }
         return true;
     }
 };
-
 
 /// Selects the nodes in the closed ball of a given center and radius, enlarged by atol:
 /// ‖x − center‖ ≤ radius + atol, with the Euclidean norm over the first dim coordinates.
@@ -110,16 +111,17 @@ struct BoxSelector {
 /// \tparam dim  number of coordinates tested, at most the dimension of the node
 template <std::size_t dim>
 struct SphereSelector {
-    std::array<double, dim> center;  ///< center of the ball [L]
-    double radius;                   ///< radius of the ball [L], nonnegative
-    double atol = 1.0e-6;            ///< absolute tolerance added to the radius [L]
+    std::array<double, dim> center; ///< center of the ball [L]
+    double radius;                  ///< radius of the ball [L], nonnegative
+    double atol = 1.0e-6;           ///< absolute tolerance added to the radius [L]
 
     /// Tells whether the node lies in the enlarged ball.
     ///
     /// \tparam NodeType  node type with coord(i) [L], such as fall_n::Node<dim>
     /// \param node    the node; only read
     template <typename NodeType>
-    constexpr bool operator()(const NodeType& node) const {
+    constexpr bool operator()(const NodeType& node) const
+    {
         double r2 = 0.0;
         for (std::size_t i = 0; i < dim; ++i) {
             double d = node.coord(i) - center[i];
@@ -129,35 +131,32 @@ struct SphereSelector {
     }
 };
 
-
 /// Selects the nodes whose user id is in a list.
 ///
 /// The call searches the list from the start; repeated ids are harmless.
 struct Ids {
-    std::vector<std::size_t> ids;  ///< user ids of the selected nodes, as Node::id() returns them
+    std::vector<std::size_t> ids; ///< user ids of the selected nodes, as Node::id() returns them
 
     /// Selector of the ids of a braced list, such as Ids{0, 5, 12}.
     ///
     /// \param id_list  the user ids; copied
-    Ids(std::initializer_list<std::size_t> id_list)
-        : ids(id_list) {}
+    Ids(std::initializer_list<std::size_t> id_list) : ids(id_list) {}
 
     /// Selector of the ids held in a vector.
     ///
     /// \param id_vec  the user ids; moved into the selector
-    explicit Ids(std::vector<std::size_t> id_vec)
-        : ids(std::move(id_vec)) {}
+    explicit Ids(std::vector<std::size_t> id_vec) : ids(std::move(id_vec)) {}
 
     /// Tells whether the user id of the node is in the list.
     ///
     /// \tparam NodeType  node type with id(), such as fall_n::Node<dim>
     /// \param node    the node; only read
     template <typename NodeType>
-    bool operator()(const NodeType& node) const {
+    bool operator()(const NodeType& node) const
+    {
         return std::find(ids.begin(), ids.end(), node.id()) != ids.end();
     }
 };
-
 
 /// Selects the nodes that both a and b select: a(n) && b(n), with b not called when a(n) is
 /// false.
@@ -165,12 +164,13 @@ struct Ids {
 /// \tparam A, B  selector types, models of NodeSelector for the node type at hand
 template <typename A, typename B>
 struct SelectorAnd {
-    A a;  ///< first selector, held by value
-    B b;  ///< second selector, held by value
+    A a; ///< first selector, held by value
+    B b; ///< second selector, held by value
 
     /// Tells whether both selectors select the node.
     template <typename NodeType>
-    constexpr bool operator()(const NodeType& node) const {
+    constexpr bool operator()(const NodeType& node) const
+    {
         return a(node) && b(node);
     }
 };
@@ -180,12 +180,13 @@ struct SelectorAnd {
 /// \tparam A, B  selector types, models of NodeSelector for the node type at hand
 template <typename A, typename B>
 struct SelectorOr {
-    A a;  ///< first selector, held by value
-    B b;  ///< second selector, held by value
+    A a; ///< first selector, held by value
+    B b; ///< second selector, held by value
 
     /// Tells whether at least one of the selectors selects the node.
     template <typename NodeType>
-    constexpr bool operator()(const NodeType& node) const {
+    constexpr bool operator()(const NodeType& node) const
+    {
         return a(node) || b(node);
     }
 };
@@ -195,11 +196,12 @@ struct SelectorOr {
 /// \tparam S  selector type, a model of NodeSelector for the node type at hand
 template <typename S>
 struct SelectorNot {
-    S s;  ///< the negated selector, held by value
+    S s; ///< the negated selector, held by value
 
     /// Tells whether the selector rejects the node.
     template <typename NodeType>
-    constexpr bool operator()(const NodeType& node) const {
+    constexpr bool operator()(const NodeType& node) const
+    {
         return !s(node);
     }
 };
@@ -209,7 +211,8 @@ struct SelectorNot {
 /// \param a, b  the selectors; moved into the result
 /// \return SelectorAnd<A, B>{a, b}
 template <typename A, typename B>
-constexpr auto select_both(A a, B b) {
+constexpr auto select_both(A a, B b)
+{
     return SelectorAnd<A, B>{std::move(a), std::move(b)};
 }
 
@@ -218,7 +221,8 @@ constexpr auto select_both(A a, B b) {
 /// \param a, b  the selectors; moved into the result
 /// \return SelectorOr<A, B>{a, b}
 template <typename A, typename B>
-constexpr auto select_or(A a, B b) {
+constexpr auto select_or(A a, B b)
+{
     return SelectorOr<A, B>{std::move(a), std::move(b)};
 }
 
@@ -227,8 +231,9 @@ constexpr auto select_or(A a, B b) {
 /// \param s  the selector; moved into the result
 /// \return SelectorNot<S>{s}
 template <typename S>
-constexpr auto select_not(S s) {
+constexpr auto select_not(S s)
+{
     return SelectorNot<S>{std::move(s)};
 }
 
-}  // namespace fall_n::bc
+} // namespace fall_n::bc

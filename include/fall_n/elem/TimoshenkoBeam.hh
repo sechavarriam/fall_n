@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -26,7 +29,6 @@
 
 #include <fall_n/Material.hh>
 #include <fall_n/geom/LagrangeBasis.hh>
-
 
 namespace fall_n::elem {
 
@@ -57,9 +59,8 @@ namespace fall_n::elem {
 /// \tparam N           number of nodes, N ≥ 2
 /// \tparam Space  section constitutive space with six generalized strains (default
 ///                     mat::Timoshenko3D)
-template <std::size_t N,
-          typename Space  = fall_n::mat::Timoshenko3D>
-    requires (N >= 2)
+template <std::size_t N, typename Space = fall_n::mat::Timoshenko3D>
+    requires(N >= 2)
 class TimoshenkoBeam {
 
     // ========================= Constants & Types =============================
@@ -72,29 +73,29 @@ public:
 
 private:
     /// Spatial dimension, always 3.
-    static constexpr std::size_t dim           = 3;
+    static constexpr std::size_t dim = 3;
     /// Generalized strain components per section, 6.
-    static constexpr std::size_t num_components   = Space::strain_type::num_components;
+    static constexpr std::size_t num_components = Space::strain_type::num_components;
     /// Number of nodes N.
-    static constexpr std::size_t n_nodes       = N;
+    static constexpr std::size_t n_nodes = N;
     /// DOFs of the element, 6N.
-    static constexpr std::size_t num_dofs    = ndof * N;
+    static constexpr std::size_t num_dofs = ndof * N;
     /// Number of integration stations and shear tying points, N − 1.
-    static constexpr std::size_t n_gp          = N - 1;
+    static constexpr std::size_t n_gp = N - 1;
 
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ_x').
-    using strain_type   = typename Space::strain_type;
+    using strain_type = typename Space::strain_type;
     /// Owning type-erased section law.
-    using material_type        = fall_n::Material<Space>;
+    using material_type = fall_n::Material<Space>;
     /// Constitutive site of one station.
     using section_type = MaterialSection<Space, dim>;
 
     /// Strain–displacement matrix B, 6 × 6N.
     using strain_matrix_type = Eigen::Matrix<double, num_components, num_dofs>;
     /// Element stiffness or mass matrix, 6N × 6N.
-    using matrix_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using matrix_type = Eigen::Matrix<double, num_dofs, num_dofs>;
     /// Element transformation matrix T, 6N × 6N.
-    using transform_type = Eigen::Matrix<double, num_dofs,  num_dofs>;
+    using transform_type = Eigen::Matrix<double, num_dofs, num_dofs>;
 
     /// Reduced Lagrange basis of the transverse shear: N − 1 points, order N − 2.
     using ShearBasis = fall_n::math::LagrangeBasis1D<n_gp>;
@@ -102,9 +103,9 @@ private:
     // ========================= Data ==========================================
 
     /// Cell of the element (an N-node line): nodes, DOFs and quadrature rule. Non-owning.
-    fall_n::mesh::Cell<dim>*          geometry_;
+    fall_n::mesh::Cell<dim>* geometry_;
     /// One constitutive site per station, in rule order.
-    std::vector<section_type>  sections_{};
+    std::vector<section_type> sections_{};
 
     /// Element frame R; its rows are the local axes e₁, e₂, e₃ in global components.
     Eigen::Matrix3d R_ = Eigen::Matrix3d::Identity();
@@ -117,20 +118,23 @@ private:
     /// Global DOF indices of the element in node order, filled on first use.
     mutable std::vector<PetscInt> dof_indices_;
     /// True when dof_indices_ is filled.
-    mutable bool                  dofs_cached_{false};
+    mutable bool dofs_cached_{false};
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
-    double                        density_{0.0};
+    double density_{0.0};
     /// Mass representation that mass_matrix() and add_mass() use.
-    Lumping  lumping_{Lumping::consistent};
+    Lumping lumping_{Lumping::consistent};
 
     /// Fills dof_indices_ when it is not filled yet.
-    void ensure_dof_cache() const noexcept {
-        if (dofs_cached_) return;
+    void ensure_dof_cache() const noexcept
+    {
+        if (dofs_cached_)
+            return;
         collect_dof_indices();
     }
 
     /// Fills dof_indices_ with the DOF indices of every node, in node order.
-    void collect_dof_indices() const noexcept {
+    void collect_dof_indices() const noexcept
+    {
         dof_indices_.clear();
         dof_indices_.reserve(num_dofs);
         for (std::size_t i = 0; i < num_nodes(); ++i)
@@ -149,7 +153,8 @@ private:
     /// e₁ = J(0)/‖J(0)‖ is the tangent of the axis, e₂ = (r × e₁)/‖r × e₁‖ with the reference
     /// vector r = global Z, or global X when |e₁ · Z| > 0.99, and e₃ = e₁ × e₂, so e₃ lies in
     /// the plane of e₁ and r.
-    void compute_frame() noexcept {
+    void compute_frame() noexcept
+    {
         const std::array<double, 1> center = {0.0};
         auto J = geometry_->jacobian(center); // 3×1
 
@@ -172,13 +177,13 @@ private:
 
     /// Transformation T = blkdiag(T_node, ..., T_node) with T_node = blkdiag(R, R) (N blocks of
     /// 6 × 6), so that u_loc = T u for translations and rotations.
-    transform_type transformation_matrix() const {
+    transform_type transformation_matrix() const
+    {
         transform_type T = transform_type::Zero();
 
-        Eigen::Matrix<double, ndof, ndof> T_node =
-            Eigen::Matrix<double, ndof, ndof>::Zero();
+        Eigen::Matrix<double, ndof, ndof> T_node = Eigen::Matrix<double, ndof, ndof>::Zero();
 
-        T_node.template topLeftCorner<3, 3>()     = R_;
+        T_node.template topLeftCorner<3, 3>() = R_;
         T_node.template bottomRightCorner<3, 3>() = R_;
 
         for (std::size_t nd = 0; nd < N; ++nd) {
@@ -201,18 +206,19 @@ private:
     ///
     /// \param xi      natural coordinate ξ [-]
     /// \param ds_dxi  ds/dξ = ‖J(ξ)‖ at xi [L]
-    strain_matrix_type B_local(double xi, double ds_dxi) const {
+    strain_matrix_type B_local(double xi, double ds_dxi) const
+    {
         strain_matrix_type B = strain_matrix_type::Zero();
 
         const std::array<double, 1> xi_arr = {xi};
-        const double inv_J = 1.0 / ds_dxi;  // 1 / (ds/dξ)
+        const double inv_J = 1.0 / ds_dxi; // 1 / (ds/dξ)
 
         // ── Full-basis rows (axial, bending, torsion) ────────────────────
 
         for (std::size_t I = 0; I < N; ++I) {
             const auto c = I * ndof;
             const double dh_ds = geometry_->shape_derivative(I, 0, xi_arr) * inv_J;
-            const double h_I   = geometry_->shape(I, xi_arr);
+            const double h_I = geometry_->shape(I, xi_arr);
 
             // [0] ε   = du_x/ds
             B(0, c + 0) = dh_ds;
@@ -234,7 +240,7 @@ private:
         // γ_z(ξ) = Σ_j h̄_j(ξ) · [Σ_I (dh_I/ds(ξ_j)·u_z_I + h_I(ξ_j)·θ_y_I)]
 
         for (std::size_t j = 0; j < n_gp; ++j) {
-            const double h_bar_j = shear_basis_[j](xi);  // reduced basis at ξ
+            const double h_bar_j = shear_basis_[j](xi); // reduced basis at ξ
 
             auto xi_j_view = geometry_->xi(j);
             const double xi_j = xi_j_view[0];
@@ -246,15 +252,15 @@ private:
             for (std::size_t I = 0; I < N; ++I) {
                 const auto c = I * ndof;
                 const double dhds_I_j = geometry_->shape_derivative(I, 0, xi_j_arr) * inv_J_j;
-                const double h_I_j     = geometry_->shape(I, xi_j_arr);
+                const double h_I_j = geometry_->shape(I, xi_j_arr);
 
                 // [3] γ_y = du_y/ds − θ_z
-                B(3, c + 1) += h_bar_j * dhds_I_j;       // u_y contribution
-                B(3, c + 5) += h_bar_j * (-h_I_j);        // −θ_z contribution
+                B(3, c + 1) += h_bar_j * dhds_I_j; // u_y contribution
+                B(3, c + 5) += h_bar_j * (-h_I_j); // −θ_z contribution
 
                 // [4] γ_z = du_z/ds + θ_y
-                B(4, c + 2) += h_bar_j * dhds_I_j;       // u_z contribution
-                B(4, c + 4) += h_bar_j * h_I_j;           // +θ_y contribution
+                B(4, c + 2) += h_bar_j * dhds_I_j; // u_z contribution
+                B(4, c + 4) += h_bar_j * h_I_j;    // +θ_y contribution
             }
         }
 
@@ -262,11 +268,11 @@ private:
     }
 
 public:
-
     /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    Eigen::VectorXd gather(Vec u_local) const {
+    Eigen::VectorXd gather(Vec u_local) const
+    {
         ensure_dof_cache();
         const auto n = static_cast<PetscInt>(dof_indices_.size());
         Eigen::VectorXd u_e(n);
@@ -277,15 +283,16 @@ public:
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
     /// Number of nodes of the cell, N.
-    constexpr auto num_nodes()              const noexcept { return geometry_->num_nodes(); }
+    constexpr auto num_nodes() const noexcept { return geometry_->num_nodes(); }
     /// Number of stations (sections), N − 1; the constructor checks that the cell's rule has
     /// as many points.
     constexpr auto num_points() const noexcept -> std::size_t { return n_gp; }
     /// DMPlex point id of the cell.
-    constexpr auto plex_id()               const noexcept { return geometry_->plex_id(); }
+    constexpr auto plex_id() const noexcept { return geometry_->plex_id(); }
 
     /// Declares 6 DOFs at every node of the cell, before the model numbers the DOFs.
-    constexpr void declare_dofs() noexcept {
+    constexpr void declare_dofs() noexcept
+    {
         for (std::size_t i = 0; i < num_nodes(); ++i)
             geometry_->node(i).set_num_dof(ndof);
     }
@@ -310,9 +317,8 @@ public:
     /// MaterialSection::override_tangent.
     ///
     /// \throws std::out_of_range  when gp ≥ N − 1
-    void override_tangent(
-        std::size_t gp,
-        const Eigen::Matrix<double, num_components, num_components>& D_hom)
+    void override_tangent(std::size_t gp,
+                          const Eigen::Matrix<double, num_components, num_components>& D_hom)
     {
         sections_.at(gp).override_tangent(D_hom);
     }
@@ -321,10 +327,9 @@ public:
     /// strain strain_ref at which they were computed, see MaterialSection::override_forces.
     ///
     /// \throws std::out_of_range  when gp ≥ N − 1
-    void override_forces(
-        std::size_t gp,
-        const Eigen::Vector<double, num_components>& f_hom,
-        const Eigen::Vector<double, num_components>& strain_ref)
+    void override_forces(std::size_t gp,
+                         const Eigen::Vector<double, num_components>& f_hom,
+                         const Eigen::Vector<double, num_components>& strain_ref)
     {
         sections_.at(gp).override_forces(f_hom, strain_ref);
     }
@@ -332,33 +337,29 @@ public:
     /// Removes the homogenized overrides of the section at station gp.
     ///
     /// \pre gp < N − 1 (checked by at(); a failure terminates, since the function is noexcept)
-    void clear_overrides(std::size_t gp) noexcept {
-        sections_.at(gp).clear_overrides();
-    }
+    void clear_overrides(std::size_t gp) noexcept { sections_.at(gp).clear_overrides(); }
 
     /// True when the section at station gp has a homogenized tangent override.
     ///
     /// \throws std::out_of_range  when gp ≥ N − 1
-    [[nodiscard]] bool has_override(std::size_t gp) const {
+    [[nodiscard]] bool has_override(std::size_t gp) const
+    {
         return sections_.at(gp).has_override();
     }
 
     /// Natural coordinate ξ_g ∈ [−1, 1] of station gp [-].
-    [[nodiscard]] double xi(std::size_t gp) const {
-        return geometry_->xi(gp)[0];
-    }
+    [[nodiscard]] double xi(std::size_t gp) const { return geometry_->xi(gp)[0]; }
 
     /// Local DOFs u_loc = T u_e of the configuration in u_local [L, rad].
-    auto local_dofs(Vec u_local) const {
+    auto local_dofs(Vec u_local) const
+    {
         Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
         return (T * u_e).eval();
     }
 
     /// Generalized strain B(ξ) u_loc at the natural coordinate ξ for the local DOFs u_loc.
-    strain_type strain_at(
-        double xi,
-        const Eigen::Vector<double, num_dofs>& u_loc) const
+    strain_type strain_at(double xi, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const std::array<double, 1> xi_arr = {xi};
         const double ds_dxi = geometry_->measure_density(xi_arr);
@@ -368,9 +369,7 @@ public:
     }
 
     /// Generalized strain at station gp for the local DOFs u_loc.
-    strain_type point_strain(
-        std::size_t gp,
-        const Eigen::Vector<double, num_dofs>& u_loc) const
+    strain_type point_strain(std::size_t gp, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const auto xi = geometry_->xi(gp);
         return strain_at(xi[0], u_loc);
@@ -378,17 +377,13 @@ public:
 
     /// Section resultants at station gp for the local DOFs u_loc, with the committed internal
     /// variables and the active overrides; nothing changes.
-    auto point_resultants(
-        std::size_t gp,
-        const Eigen::Vector<double, num_dofs>& u_loc) const
+    auto point_resultants(std::size_t gp, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         return sections_[gp].stress(point_strain(gp, u_loc));
     }
 
     /// Local translation of the axis at ξ, Σ_I h_I(ξ) u_I of the local nodal translations [L].
-    Eigen::Vector3d local_translation(
-        double xi,
-        const Eigen::Vector<double, num_dofs>& u_loc) const
+    Eigen::Vector3d local_translation(double xi, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const std::array<double, 1> xi_arr = {xi};
         Eigen::Vector3d u = Eigen::Vector3d::Zero();
@@ -403,9 +398,7 @@ public:
     }
 
     /// Local rotation at ξ, Σ_I h_I(ξ) θ_I of the local nodal rotations [rad].
-    Eigen::Vector3d local_rotation(
-        double xi,
-        const Eigen::Vector<double, num_dofs>& u_loc) const
+    Eigen::Vector3d local_rotation(double xi, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
         const std::array<double, 1> xi_arr = {xi};
         Eigen::Vector3d theta = Eigen::Vector3d::Zero();
@@ -424,16 +417,17 @@ public:
     /// Linear element stiffness K = Tᵀ K_loc T in global components, with
     ///     K_loc = Σ_g w_g ‖J(ξ_g)‖ B(ξ_g)ᵀ D₀ B(ξ_g)
     /// and the tangent D₀ of the virgin sections.
-    matrix_type K() {
+    matrix_type K()
+    {
         matrix_type K_loc = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
             auto xi_view = geometry_->xi(gp);
-            const double w     = geometry_->weight(gp);
+            const double w = geometry_->weight(gp);
             const double ds_dx = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], ds_dx);
-            auto C    = sections_[gp].tangent();
+            auto C = sections_[gp].tangent();
 
             K_loc += w * ds_dx * (B_gp.transpose() * C * B_gp);
         }
@@ -445,7 +439,8 @@ public:
     /// Adds K() into the global matrix model_K at the DOFs of the element.
     ///
     /// \param model_K  assembled PETSc matrix, not owned
-    void add_K(Mat& model_K) {
+    void add_K(Mat& model_K)
+    {
         ensure_dof_cache();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
@@ -455,7 +450,8 @@ public:
 
     /// Global internal force f = Tᵀ Σ_g w_g ‖J(ξ_g)‖ B_gᵀ s(B_g T u_e) for the global element
     /// DOFs u_e [F, F·L], with the committed internal variables of the sections.
-    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) const {
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) const
+    {
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
@@ -463,7 +459,7 @@ public:
 
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
             auto xi_view = geometry_->xi(gp);
-            const double w     = geometry_->weight(gp);
+            const double w = geometry_->weight(gp);
             const double ds_dx = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], ds_dx);
@@ -482,7 +478,8 @@ public:
     /// u_e, with the section tangents D_g at the strains of u_e; no geometric stiffness.
     ///
     /// \pre u_e.size() == 6N (checked by assert in debug builds)
-    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) const {
+    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) const
+    {
         assert(u_e.size() == num_dofs && "compute_tangent_stiffness_matrix: u_e size mismatch");
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
@@ -491,7 +488,7 @@ public:
 
         for (std::size_t gp = 0; gp < n_gp; ++gp) {
             auto xi_view = geometry_->xi(gp);
-            const double w     = geometry_->weight(gp);
+            const double w = geometry_->weight(gp);
             const double ds_dx = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], ds_dx);
@@ -508,7 +505,8 @@ public:
 
     /// Global DOF indices of the element in node order, for callers that assemble the results
     /// of internal_force and K_T themselves.
-    const std::vector<PetscInt>& dofs() {
+    const std::vector<PetscInt>& dofs()
+    {
         ensure_dof_cache();
         return dof_indices_;
     }
@@ -519,20 +517,22 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
-    void add_internal_force(Vec u_local, Vec f_local) {
+    void add_internal_force(Vec u_local, Vec f_local)
+    {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_glob = internal_force(u_e);
 
         ensure_dof_cache();
-        VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
-                     dof_indices_.data(), f_glob.data(), ADD_VALUES);
+        VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                     f_glob.data(), ADD_VALUES);
     }
 
     /// Adds K_T(u_e) into J_mat at the DOFs of the element.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
-    void add_K_T(Vec u_local, Mat J_mat) {
+    void add_K_T(Vec u_local, Mat J_mat)
+    {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::MatrixXd K_glob = K_T(u_e);
 
@@ -542,7 +542,8 @@ public:
 
     /// Commits the converged configuration in u_local: every section commits and stores its
     /// generalized strain.
-    void commit(Vec u_local) {
+    void commit(Vec u_local)
+    {
         Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
         Eigen::VectorXd u_loc = T * u_e;
@@ -562,7 +563,8 @@ public:
     }
 
     /// Restores the last committed state of every section.
-    void revert() {
+    void revert()
+    {
         for (auto& section : sections_) {
             section.revert();
         }
@@ -576,16 +578,10 @@ public:
     [[nodiscard]] double density() const noexcept { return density_; }
 
     /// Selects the mass representation of mass_matrix() and add_mass().
-    void set_lumping(Lumping policy) noexcept
-    {
-        lumping_ = policy;
-    }
+    void set_lumping(Lumping policy) noexcept { lumping_ = policy; }
 
     /// Mass representation of mass_matrix() and add_mass(); consistent by default.
-    [[nodiscard]] Lumping lumping() const noexcept
-    {
-        return lumping_;
-    }
+    [[nodiscard]] Lumping lumping() const noexcept { return lumping_; }
 
     /// Consistent translational mass matrix of the element in global components.
     ///
@@ -595,7 +591,8 @@ public:
     /// ρ ≤ 0, there is no section or the section reports no area. The sum runs over the N − 1
     /// stations, which does not integrate NᵀN exactly: in each direction the N × N block is a
     /// sum of N − 1 rank-one terms, so the matrix is singular for every N.
-    [[nodiscard]] matrix_type consistent_mass() const {
+    [[nodiscard]] matrix_type consistent_mass() const
+    {
         matrix_type M_loc = matrix_type::Zero();
         if (!(density_ > 0.0) || sections_.empty()) {
             return M_loc;
@@ -723,7 +720,8 @@ public:
     /// Adds mass_matrix() into the global mass matrix M; nothing when it is zero.
     ///
     /// \param M  assembled PETSc mass matrix, not owned
-    void add_mass(Mat M) {
+    void add_mass(Mat M)
+    {
         ensure_dof_cache();
         const auto M_e = mass_matrix();
         if (M_e.isZero()) {
@@ -751,8 +749,8 @@ public:
     {
         if (geometry_->num_points() != n_gp) {
             throw Error{ErrorKind::usage,
-                "fall_n::elem::TimoshenkoBeam: geometry quadrature must use exactly N-1 "
-                "integration points."};
+                        "fall_n::elem::TimoshenkoBeam: geometry quadrature must use exactly N-1 "
+                        "integration points."};
         }
 
         // Reduced basis on the station coordinates of the rule.
@@ -777,19 +775,14 @@ public:
 
     /// Destroys the sections; the cell is not touched.
     ~TimoshenkoBeam() = default;
-
 };
-
 
 // The 2-, 3- and 4-node elements with the default section model FiniteElement.
 
-static_assert(FiniteElement<TimoshenkoBeam<2>>,
-    "TimoshenkoBeamN<2> must satisfy FiniteElement");
+static_assert(FiniteElement<TimoshenkoBeam<2>>, "TimoshenkoBeamN<2> must satisfy FiniteElement");
 
-static_assert(FiniteElement<TimoshenkoBeam<3>>,
-    "TimoshenkoBeamN<3> must satisfy FiniteElement");
+static_assert(FiniteElement<TimoshenkoBeam<3>>, "TimoshenkoBeamN<3> must satisfy FiniteElement");
 
-static_assert(FiniteElement<TimoshenkoBeam<4>>,
-    "TimoshenkoBeamN<4> must satisfy FiniteElement");
+static_assert(FiniteElement<TimoshenkoBeam<4>>, "TimoshenkoBeamN<4> must satisfy FiniteElement");
 
-}  // namespace fall_n::elem
+} // namespace fall_n::elem

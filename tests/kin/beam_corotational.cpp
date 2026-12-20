@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Corotational kinematics of the 2-node beam (beam::Corotational), checked on the policy
 // alone with a synthetic local response f_local = A u_local (A fixed, not symmetric), so
 // that every check isolates the transformation:
@@ -49,7 +52,7 @@ struct Chord {
     Eigen::Vector<double, Dim> x0, x1;
     fall_n::kin::beam::Axes<Dim> frame0;
     Corotational::State<Dim> state{};
-    Eigen::Matrix<double, n, n> A;   // synthetic local tangent
+    Eigen::Matrix<double, n, n> A; // synthetic local tangent
 
     Chord(Eigen::Vector<double, Dim> a, Eigen::Vector<double, Dim> b) : x0{a}, x1{b}
     {
@@ -99,15 +102,20 @@ double tangent_error(const auto& e, const auto& u)
 
 void record_check(std::string_view quantity, double observed, double tol)
 {
-    fall_n::test::record({.test = "beam.corotational", .quantity = quantity,
-                          .observed = observed, .reference = 0.0, .tol = tol,
+    fall_n::test::record({.test = "beam.corotational",
+                          .quantity = quantity,
+                          .observed = observed,
+                          .reference = 0.0,
+                          .tol = tol,
                           .source = "exact"});
 }
 
 // Element DOFs of the rigid motion x -> Q x + t with nodal rotation vector `theta`
 // (3D: theta is log of the rotation relative to the committed one).
-Eigen::Vector<double, 12> rigid_3d(const Eigen::Vector3d& x0, const Eigen::Vector3d& x1,
-                                   const Eigen::Matrix3d& Q, const Eigen::Vector3d& t,
+Eigen::Vector<double, 12> rigid_3d(const Eigen::Vector3d& x0,
+                                   const Eigen::Vector3d& x1,
+                                   const Eigen::Matrix3d& Q,
+                                   const Eigen::Vector3d& t,
                                    const Eigen::Vector3d& theta)
 {
     Eigen::Vector<double, 12> u;
@@ -118,7 +126,7 @@ Eigen::Vector<double, 12> rigid_3d(const Eigen::Vector3d& x0, const Eigen::Vecto
     return u;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("2D corotational tangent matches the difference of the force at large rotations")
 {
@@ -127,10 +135,10 @@ TEST_CASE("2D corotational tangent matches the difference of the force at large 
         // Rigid rotation by `turn` plus stretch, transverse offset and bending.
         const double c = std::cos(turn), s = std::sin(turn);
         Eigen::Vector<double, 6> u;
-        const Eigen::Vector2d d0 = Eigen::Vector2d{c * e.x0[0] - s * e.x0[1],
-                                                   s * e.x0[0] + c * e.x0[1]} - e.x0;
-        const Eigen::Vector2d d1 = Eigen::Vector2d{c * e.x1[0] - s * e.x1[1],
-                                                   s * e.x1[0] + c * e.x1[1]} - e.x1;
+        const Eigen::Vector2d d0 =
+            Eigen::Vector2d{c * e.x0[0] - s * e.x0[1], s * e.x0[0] + c * e.x0[1]} - e.x0;
+        const Eigen::Vector2d d1 =
+            Eigen::Vector2d{c * e.x1[0] - s * e.x1[1], s * e.x1[0] + c * e.x1[1]} - e.x1;
         u << d0[0], d0[1], turn + 0.12, d1[0] + 0.03, d1[1] - 0.05, turn - 0.07;
         INFO("rigid turn " << turn);
         const double error = tangent_error(e, u);
@@ -156,16 +164,18 @@ TEST_CASE("3D corotational tangent matches the difference of the force at large 
     Chord<3> e({0.1, 0.2, -0.3}, {1.9, 0.6, 0.4});
     const Eigen::Vector3d axis = Eigen::Vector3d{1.0, 2.0, 3.0}.normalized();
 
-    Eigen::Vector<double, 12> u = rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(1.2 * axis), {0.2, -0.1, 0.3},
-                                           1.2 * axis);
-    u.segment<3>(3) += Eigen::Vector3d{0.05, -0.08, 0.11};   // bending and twist
+    Eigen::Vector<double, 12> u = rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(1.2 * axis),
+                                           {0.2, -0.1, 0.3}, 1.2 * axis);
+    u.segment<3>(3) += Eigen::Vector3d{0.05, -0.08, 0.11}; // bending and twist
     u.segment<3>(9) += Eigen::Vector3d{-0.04, 0.09, -0.06};
-    u.segment<3>(6) += Eigen::Vector3d{0.02, 0.01, -0.03};   // stretch and offset
+    u.segment<3>(6) += Eigen::Vector3d{0.02, 0.01, -0.03}; // stretch and offset
 
-    SUBCASE("from the reference configuration") {
+    SUBCASE("from the reference configuration")
+    {
         CHECK(tangent_error(e, u) <= tangent_rtol);
     }
-    SUBCASE("after a commit at a rotated configuration") {
+    SUBCASE("after a commit at a rotated configuration")
+    {
         Corotational::commit<3>(e.state, (0.6 * u).eval());
         const double error = tangent_error(e, u);
         CHECK(error <= tangent_rtol);
@@ -179,18 +189,21 @@ TEST_CASE("3D corotational rigid motion gives zero local DOFs, also beyond pi")
     const Eigen::Vector3d axis = Eigen::Vector3d{-1.0, 2.0, 0.5}.normalized();
     const Eigen::Vector3d t{0.3, -0.2, 0.1};
 
-    SUBCASE("one step") {
+    SUBCASE("one step")
+    {
         const Eigen::Vector<double, 12> u =
             rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(2.0 * axis), t, 2.0 * axis);
         CHECK(e.kinematics(u).local.cwiseAbs().maxCoeff() <= rigid_atol);
     }
-    SUBCASE("1.6 pi in two committed steps") {
+    SUBCASE("1.6 pi in two committed steps")
+    {
         const double half = 0.8 * std::numbers::pi;
-        Corotational::commit<3>(e.state,
-                                rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(half * axis), t, half * axis));
+        Corotational::commit<3>(
+            e.state,
+            rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(half * axis), t, half * axis));
         // The DOFs accumulate the two incremental rotation vectors.
-        const Eigen::Vector<double, 12> u =
-            rigid_3d(e.x0, e.x1, fall_n::kin::beam::detail::exp(2.0 * half * axis), t, 2.0 * half * axis);
+        const Eigen::Vector<double, 12> u = rigid_3d(
+            e.x0, e.x1, fall_n::kin::beam::detail::exp(2.0 * half * axis), t, 2.0 * half * axis);
         const double local = e.kinematics(u).local.cwiseAbs().maxCoeff();
         CHECK(local <= rigid_atol);
         record_check("3D local DOFs of a rigid rotation of 1.6 pi", local, rigid_atol);

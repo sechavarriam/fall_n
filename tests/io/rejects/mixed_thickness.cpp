@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // The exporter of a mixed model of elem::StructuralElement checks its thickness profile like
 // the single-type exporter: a profile without offset(i) is rejected.
 
@@ -18,7 +21,7 @@ struct CountOnly {
     [[nodiscard]] static constexpr std::size_t num_offsets() { return 3; }
 };
 
-}  // namespace
+} // namespace
 
 static_assert(sizeof(fall_n::io::vtk::FrameExporter<MixedModel,
                                                     fall_n::io::vtk::RectangleOutline<1>,

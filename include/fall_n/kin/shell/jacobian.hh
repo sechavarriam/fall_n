@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -28,10 +31,8 @@ namespace fall_n::kin::shell {
 /// \param xi        natural coordinate ξ of the point [-]
 /// \param eta       natural coordinate η of the point [-]
 /// \return j [L], with det j > 0 when e₃ has the orientation of ∂x/∂ξ × ∂x/∂η
-inline Eigen::Matrix2d in_plane_jacobian(
-    fall_n::mesh::Cell<3>* geometry,
-    const Eigen::Matrix3d& R,
-    double xi, double eta)
+inline Eigen::Matrix2d
+in_plane_jacobian(fall_n::mesh::Cell<3>* geometry, const Eigen::Matrix3d& R, double xi, double eta)
 {
     const std::array<double, 2> pt = {xi, eta};
     auto J = geometry->jacobian(pt); // 3×2
@@ -39,7 +40,7 @@ inline Eigen::Matrix2d in_plane_jacobian(
     Eigen::Matrix<double, 2, 3> T_proj;
     T_proj.row(0) = R.row(0); // e₁
     T_proj.row(1) = R.row(1); // e₂
-    return T_proj * J;         // 2×2 in-plane Jacobian
+    return T_proj * J;        // 2×2 in-plane Jacobian
 }
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

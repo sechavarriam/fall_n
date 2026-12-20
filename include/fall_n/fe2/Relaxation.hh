@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -66,7 +69,7 @@ struct Aitken {
 /// NoRelaxation when default-constructed.
 using Relaxation = std::variant<NoRelaxation, FixedRelaxation, Aitken>;
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
@@ -84,9 +87,8 @@ struct Relaxer {
     /// \param previous   predictor u_k of the iteration
     /// \param iteration  index of the staggered iteration within the step; the analysis passes
     ///                   it counted from 0 [-]
-    virtual void relax(SectionResponse& current,
-                       const SectionResponse& previous,
-                       int iteration) = 0;
+    virtual void
+    relax(SectionResponse& current, const SectionResponse& previous, int iteration) = 0;
 
     /// Copy with the same parameters and an empty history.
     ///
@@ -108,12 +110,10 @@ struct Relaxer {
 /// \param response    response that defines s₀ = forces, D = tangent and ε̄₀ = strain_ref
 /// \param strain_ref  generalized strain ε̄ at which the law is evaluated
 /// \return s(ε̄) [F, F·L, F·L, F, F, F·L]
-[[nodiscard]] inline Eigen::Vector<double, 6> affine_force(
-    const SectionResponse& response,
-    const Eigen::Vector<double, 6>& strain_ref)
+[[nodiscard]] inline Eigen::Vector<double, 6>
+affine_force(const SectionResponse& response, const Eigen::Vector<double, 6>& strain_ref)
 {
-    return response.forces
-         + response.tangent * (strain_ref - response.strain_ref);
+    return response.forces + response.tangent * (strain_ref - response.strain_ref);
 }
 
 /// Blends `current` toward `previous`: u ← α u_cur + (1 − α) u_prev = u_prev + α (u_cur − u_prev).
@@ -128,25 +128,16 @@ struct Relaxer {
 /// \param current   response u_cur, replaced by the blend
 /// \param previous  response u_prev
 /// \param alpha     weight α of `current` [-]; not clamped
-inline void blend(
-    SectionResponse& current,
-    const SectionResponse& previous,
-    double alpha)
+inline void blend(SectionResponse& current, const SectionResponse& previous, double alpha)
 {
     const double beta = 1.0 - alpha;
-    const auto relaxed_tangent =
-        alpha * current.tangent + beta * previous.tangent;
+    const auto relaxed_tangent = alpha * current.tangent + beta * previous.tangent;
 
-    if (current.consistent
-        && previous.consistent)
-    {
+    if (current.consistent && previous.consistent) {
         const auto strain_ref = current.strain_ref;
-        const auto current_force =
-            affine_force(current, strain_ref);
-        const auto previous_force =
-            affine_force(previous, strain_ref);
-        current.forces = alpha * current_force
-                       + beta * previous_force;
+        const auto current_force = affine_force(current, strain_ref);
+        const auto previous_force = affine_force(previous, strain_ref);
+        current.forces = alpha * current_force + beta * previous_force;
         current.tangent = relaxed_tangent;
         current.consistent = true;
         refresh_spectrum(current);
@@ -163,10 +154,7 @@ inline void blend(
 class NoRelaxer final : public Relaxer {
 public:
     /// Leaves `current` unchanged.
-    void relax(SectionResponse&,
-               const SectionResponse&,
-               [[maybe_unused]] int iteration) override
-    {}
+    void relax(SectionResponse&, const SectionResponse&, [[maybe_unused]] int iteration) override {}
 
     /// Fresh NoRelaxer.
     [[nodiscard]] std::unique_ptr<Relaxer> clone() const override
@@ -175,20 +163,14 @@ public:
     }
 
     /// "none".
-    [[nodiscard]] std::string_view name() const noexcept override
-    {
-        return "none";
-    }
+    [[nodiscard]] std::string_view name() const noexcept override { return "none"; }
     /// 1.
-    [[nodiscard]] double omega() const noexcept override
-    {
-        return 1.0;
-    }
+    [[nodiscard]] double omega() const noexcept override { return 1.0; }
 };
 
 /// Relaxer of FixedRelaxation: blend(current, previous, ω) with the fixed ω.
 class FixedRelaxer final : public Relaxer {
-    FixedRelaxation parameters_;  ///< relaxation factor ω
+    FixedRelaxation parameters_; ///< relaxation factor ω
 
 public:
     /// \param parameters  relaxation factor ω
@@ -209,33 +191,25 @@ public:
     }
 
     /// "constant".
-    [[nodiscard]] std::string_view name() const noexcept override
-    {
-        return "constant";
-    }
+    [[nodiscard]] std::string_view name() const noexcept override { return "constant"; }
     /// The fixed ω.
-    [[nodiscard]] double omega() const noexcept override
-    {
-        return parameters_.omega;
-    }
+    [[nodiscard]] double omega() const noexcept override { return parameters_.omega; }
 };
 
 /// Relaxer of Aitken: the dynamic factor of one site, with its history (see Aitken).
 class AitkenRelaxer final : public Relaxer {
-    Aitken parameters_;   ///< starting factor and bounds of the update
-    double omega_{0.0};   ///< factor of the last relax() call; 0 before the first [-]
+    Aitken parameters_; ///< starting factor and bounds of the update
+    double omega_{0.0}; ///< factor of the last relax() call; 0 before the first [-]
     /// Force residual r_{k−1} of the previous call [F, F·L, F·L, F, F, F·L].
     Eigen::Vector<double, 6> prev_delta_ = Eigen::Vector<double, 6>::Zero();
-    bool has_prev_{false};  ///< prev_delta_ holds a residual
+    bool has_prev_{false}; ///< prev_delta_ holds a residual
 
 public:
     /// \param parameters  starting factor and bounds of the update
     explicit AitkenRelaxer(const Aitken& parameters) : parameters_{parameters} {}
 
     /// Updates ω from the force residuals and blends `current` toward `previous` with it.
-    void relax(SectionResponse& current,
-               const SectionResponse& previous,
-               int iteration) override
+    void relax(SectionResponse& current, const SectionResponse& previous, int iteration) override
     {
         const auto ref = current.strain_ref;
         const Eigen::Vector<double, 6> delta =
@@ -264,15 +238,9 @@ public:
     }
 
     /// "aitken".
-    [[nodiscard]] std::string_view name() const noexcept override
-    {
-        return "aitken";
-    }
+    [[nodiscard]] std::string_view name() const noexcept override { return "aitken"; }
     /// Factor of the last relax() call of this instance, that is of its site [-].
-    [[nodiscard]] double omega() const noexcept override
-    {
-        return omega_;
-    }
+    [[nodiscard]] double omega() const noexcept override { return omega_; }
 };
 
 /// Relaxer with the parameters of `relaxation` and an empty history.
@@ -295,4 +263,4 @@ public:
         relaxation);
 }
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail

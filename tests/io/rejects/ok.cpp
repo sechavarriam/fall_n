@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive control of io::vtk::FrameExporter: models of 3D beams (also with a corotational
 // formulation), of isoparametric Timoshenko beams, of MITC shells
 // and of the mixed handle elem::StructuralElement, with the default profiles and with a
@@ -38,12 +41,13 @@ struct ShellModel {
     using element_type = fall_n::elem::MITC4<>;
 };
 
-}  // namespace
+} // namespace
 
 static_assert(sizeof(exporter::FrameExporter<BeamModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<CorotationalModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<MixedModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<TimoshenkoModel>) > 0);
 static_assert(sizeof(exporter::FrameExporter<ShellModel>) > 0);
-static_assert(sizeof(exporter::FrameExporter<BeamModel, exporter::CircleOutline<>,
+static_assert(sizeof(exporter::FrameExporter<BeamModel,
+                                             exporter::CircleOutline<>,
                                              exporter::ThicknessSamples<5>>) > 0);

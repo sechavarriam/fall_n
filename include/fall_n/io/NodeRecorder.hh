@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -48,12 +51,7 @@ enum class NodalComponent : std::uint8_t { ux, uy, uz, rx, ry, rz };
 [[nodiscard]] constexpr std::array<util::Label<NodalComponent>, 6> labels(NodalComponent) noexcept
 {
     using enum NodalComponent;
-    return {{{ux, "ux"},
-             {uy, "uy"},
-             {uz, "uz"},
-             {rx, "rx"},
-             {ry, "ry"},
-             {rz, "rz"}}};
+    return {{{ux, "ux"}, {uy, "uy"}, {uz, "uz"}, {rx, "rx"}, {ry, "ry"}, {rz, "rz"}}};
 }
 static_assert(util::is_complete(labels(NodalComponent{})));
 
@@ -63,8 +61,7 @@ static_assert(util::is_complete(labels(NodalComponent{})));
 /// \param dof      local index of the degree of freedom in the node
 /// \return `node_<node_id>_<label>` with the label of NodalComponent when dof < 6, for example
 ///         `node_42_ux`; `node_<node_id>_dof_<dof>` for a higher index
-[[nodiscard]] inline std::string node_recorder_column(std::size_t node_id,
-                                                      std::size_t dof)
+[[nodiscard]] inline std::string node_recorder_column(std::size_t node_id, std::size_t dof)
 {
     if (dof < util::label_count<NodalComponent>) {
         return std::format("node_{}_{}", node_id,
@@ -91,15 +88,15 @@ class NodeRecorder : public solve::Observer<ModelType> {
 public:
     /// One recorded quantity: a degree of freedom of a node.
     struct Channel {
-        std::size_t node;  ///< user id of the node, the key of Domain::node(id)
-        std::size_t dof;   ///< local index of the degree of freedom, numbered as NodalComponent
+        std::size_t node; ///< user id of the node, the key of Domain::node(id)
+        std::size_t dof;  ///< local index of the degree of freedom, numbered as NodalComponent
     };
 
 private:
-    std::vector<Channel>              channels_;  ///< the channels, in column order
-    std::vector<std::vector<double>>  data_;      ///< data_[c][s], channel c at sample s, [L] or [rad]
-    std::vector<double>               times_;     ///< time of each sample, [T] or [-]
-    int                               interval_;  ///< recording period in steps [-]
+    std::vector<Channel> channels_;         ///< the channels, in column order
+    std::vector<std::vector<double>> data_; ///< data_[c][s], channel c at sample s, [L] or [rad]
+    std::vector<double> times_;             ///< time of each sample, [T] or [-]
+    int interval_;                          ///< recording period in steps [-]
 
 public:
     /// Recorder of the given channels, sampled every interval steps.
@@ -108,10 +105,9 @@ public:
     /// \param interval  recording period in steps [-]
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     explicit NodeRecorder(std::vector<Channel> channels, int interval = 1)
-        : channels_(std::move(channels))
-        , data_(channels_.size())
-        , interval_{interval}
-    {}
+        : channels_(std::move(channels)), data_(channels_.size()), interval_{interval}
+    {
+    }
 
     /// Appends a channel after construction.
     ///
@@ -120,7 +116,8 @@ public:
     /// \pre no sample has been recorded yet (not checked): the history of the added channel
     ///      starts empty, so it would be shorter than times() and write_csv would read past its
     ///      end
-    void add(std::size_t node, std::size_t dof) {
+    void add(std::size_t node, std::size_t dof)
+    {
         channels_.push_back({node, dof});
         data_.emplace_back();
     }
@@ -128,9 +125,9 @@ public:
     /// Logs a header line with the number of channels and the interval at util::Level::info;
     /// earlier samples are kept. The batch entry points of the analyses call it once before the
     /// first step.
-    void on_start([[maybe_unused]] const ModelType& model) override {
-        util::info("io::NodeRecorder",
-                   "Observer: NodeRecorder ({} channels, every {} steps)",
+    void on_start([[maybe_unused]] const ModelType& model) override
+    {
+        util::info("io::NodeRecorder", "Observer: NodeRecorder ({} channels, every {} steps)",
                    channels_.size(), interval_);
     }
 
@@ -141,10 +138,10 @@ public:
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
     /// \pre the node of every channel exists in the domain (not checked)
-    void on_step(const solve::StepEvent& ev,
-                 const ModelType& model) override
+    void on_step(const solve::StepEvent& ev, const ModelType& model) override
     {
-        if (ev.step % interval_ != 0) return;
+        if (ev.step % interval_ != 0)
+            return;
 
         times_.push_back(ev.time);
 
@@ -156,7 +153,7 @@ public:
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
             const auto& node = model.domain().node(ch.node);
-            const auto  dofs = node.dofs();
+            const auto dofs = node.dofs();
 
             double val = 0.0;
             if (ch.dof < dofs.size()) {
@@ -171,36 +168,32 @@ public:
 
     /// Logs the number of samples and channels at util::Level::info. The batch entry points of
     /// the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelType& model) override {
-        util::info("io::NodeRecorder", "NodeRecorder: {} samples × {} channels",
-                   times_.size(), channels_.size());
+    void on_end([[maybe_unused]] const ModelType& model) override
+    {
+        util::info("io::NodeRecorder", "NodeRecorder: {} samples × {} channels", times_.size(),
+                   channels_.size());
     }
 
     // ── Accessors ────────────────────────────────────────────────────
 
     /// Time of each sample: physical time [T] under DynamicAnalysis, load parameter [-] under
     /// NonlinearAnalysis.
-    [[nodiscard]] std::span<const double> times() const noexcept {
-        return times_;
-    }
+    [[nodiscard]] std::span<const double> times() const noexcept { return times_; }
 
     /// Samples of one channel, in the order of times(), [L] or [rad].
     ///
     /// \param channel  position of the channel in channels()
     /// \throws std::out_of_range when channel ≥ channels().size()
-    [[nodiscard]] std::span<const double> history(std::size_t channel) const {
+    [[nodiscard]] std::span<const double> history(std::size_t channel) const
+    {
         return data_.at(channel);
     }
 
     /// The channels, in column order.
-    [[nodiscard]] const std::vector<Channel>& channels() const noexcept {
-        return channels_;
-    }
+    [[nodiscard]] const std::vector<Channel>& channels() const noexcept { return channels_; }
 
     /// Number of recorded samples [-], the length of times().
-    [[nodiscard]] std::size_t num_samples() const noexcept {
-        return times_.size();
-    }
+    [[nodiscard]] std::size_t num_samples() const noexcept { return times_.size(); }
 
     // ── CSV export ───────────────────────────────────────────────────
 
@@ -212,9 +205,11 @@ public:
     /// error.
     ///
     /// \param filename  path of the file; its directory must exist
-    void write_csv(const std::string& filename) const {
+    void write_csv(const std::string& filename) const
+    {
         std::ofstream ofs(filename);
-        if (!ofs) return;
+        if (!ofs)
+            return;
 
         // Header
         ofs << "time";
@@ -232,4 +227,4 @@ public:
     }
 };
 
-}  // namespace fall_n::io
+} // namespace fall_n::io

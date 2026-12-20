@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -31,9 +34,9 @@ struct ElasticTrial {
     /// Deviator s = dev σ in tensor Voigt components [F/L²]; σ itself for N = 1.
     Eigen::Vector<double, N> deviatoric;
     /// Tensor norm ‖s‖ = √(s : s), shear terms counted twice [F/L²]; |σ| for N = 1.
-    double                   deviatoric_norm = 0;
+    double deviatoric_norm = 0;
     /// Mean stress p = tr σ / 3 [F/L²].
-    double                   hydrostatic     = 0;
+    double hydrostatic = 0;
 };
 
 /// Internal variables α = (εᵖ, hardening state) of a point governed by mat::Plasticity.
@@ -53,7 +56,7 @@ struct PlasticState {
     /// Plastic strain εᵖ in engineering Voigt form (shear γ = 2ε), like the total strain [-].
     Eigen::Vector<double, N> plastic_strain = Eigen::Vector<double, N>::Zero();
     /// State of the hardening law.
-    HardeningState          hardening{};
+    HardeningState hardening{};
 
     /// Plastic strain εᵖ, the member plastic_strain [-].
     [[nodiscard]] const auto& eps_p() const noexcept { return plastic_strain; }
@@ -67,15 +70,15 @@ struct PlasticState {
     }
 
     /// Virgin state: zero plastic strain and the default hardening state.
-    PlasticState()                                              = default;
+    PlasticState() = default;
     /// Destroys the state.
-    ~PlasticState()                                             = default;
+    ~PlasticState() = default;
     /// Copies plastic strain and hardening state.
-    PlasticState(const PlasticState&)               = default;
+    PlasticState(const PlasticState&) = default;
     /// Moves plastic strain and hardening state.
-    PlasticState(PlasticState&&) noexcept           = default;
+    PlasticState(PlasticState&&) noexcept = default;
     /// Copy assignment of plastic strain and hardening state.
-    PlasticState& operator=(const PlasticState&)    = default;
+    PlasticState& operator=(const PlasticState&) = default;
     /// Move assignment of plastic strain and hardening state.
     PlasticState& operator=(PlasticState&&) noexcept = default;
 };
@@ -104,7 +107,6 @@ void fields(const PlasticState<N, HardeningState>& s, FieldSnapshot& out)
     }
 }
 
-
 /// Geometry of a yield surface in stress space: an equivalent stress and a unit normal.
 ///
 /// y.equivalent_stress(trial) returns the scalar measure q compared with the yield stress,
@@ -119,9 +121,8 @@ void fields(const PlasticState<N, HardeningState>& s, FieldSnapshot& out)
 template <typename Y, std::size_t N>
 concept YieldCriterion = requires(const Y& y, const ElasticTrial<N>& trial) {
     { y.equivalent_stress(trial) } -> std::convertible_to<double>;
-    { y.gradient(trial)          } -> std::same_as<Eigen::Vector<double, N>>;
+    { y.gradient(trial) } -> std::same_as<Eigen::Vector<double, N>>;
 };
-
 
 /// Evolution of the yield stress with the plastic history.
 ///
@@ -140,13 +141,10 @@ template <typename H>
 concept HardeningLaw = requires {
     typename H::state_type;
 } && requires(const H& h, const typename H::state_type& state, double delta_gamma) {
-    { h.yield_stress(state)        } -> std::convertible_to<double>;
-    { h.modulus(state)             } -> std::convertible_to<double>;
+    { h.yield_stress(state) } -> std::convertible_to<double>;
+    { h.modulus(state) } -> std::convertible_to<double>;
     { h.evolve(state, delta_gamma) } -> std::same_as<typename H::state_type>;
-} &&
-    std::default_initializable<typename H::state_type> &&
-    std::copyable<typename H::state_type>;
-
+} && std::default_initializable<typename H::state_type> && std::copyable<typename H::state_type>;
 
 /// Hardening law whose modulus H is the same at every state, so σ_y is linear in ε̄ᵖ.
 ///
@@ -157,10 +155,7 @@ concept HardeningLaw = requires {
 ///
 /// \tparam H  the hardening law
 template <typename H>
-concept LinearHardening = HardeningLaw<H> && requires {
-    requires H::has_constant_modulus;
-};
-
+concept LinearHardening = HardeningLaw<H> && requires { requires H::has_constant_modulus; };
 
 /// Direction of the plastic strain increment.
 ///
@@ -175,12 +170,8 @@ concept LinearHardening = HardeningLaw<H> && requires {
 /// \tparam N  number of Voigt components
 /// \tparam Y  the yield criterion passed to direction
 template <typename F, std::size_t N, typename Y>
-concept FlowRule = requires(
-    const F& f,
-    const Y& yield,
-    const ElasticTrial<N>& trial)
-{
+concept FlowRule = requires(const F& f, const Y& yield, const ElasticTrial<N>& trial) {
     { f.direction(yield, trial) } -> std::same_as<Eigen::Vector<double, N>>;
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -12,8 +15,9 @@ namespace fall_n::mat {
 /// \param nu  Poisson's ratio ν [-]
 /// \return    shear modulus G [F/L²]
 /// \pre ν > −1 (not checked)
-constexpr double shear_modulus(double E, double nu) noexcept {
+constexpr double shear_modulus(double E, double nu) noexcept
+{
     return E / (2.0 * (1.0 + nu));
 }
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

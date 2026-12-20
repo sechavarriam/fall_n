@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -93,20 +96,20 @@ enum class TangentMode {
 
 /// Outcome of the attempt to build the condensed tangent.
 enum class CondensationStatus {
-    not_attempted,    ///< no attempt was made
-    success,          ///< the condensed tangent was built
-    missing_model,    ///< the local model, its sub-domain or its state vector is missing
-    assembly_failed,  ///< the sparse local stiffness could not be assembled
-    no_constraints,   ///< the local model has no constrained DOFs to condense onto
-    zero_transfer,    ///< the face-transfer matrix is empty or zero
-    factor_failed,    ///< the factorization of K_ff failed
-    missing_tangent,  ///< an element returned no tangent matrix
-    size_mismatch,    ///< an element tangent does not match the element's DOF count
-    bad_index,        ///< an element DOF index lies outside the local system
-    solve_failed,     ///< the solve with the factorized K_ff failed or gave non-finite values
-    large_residual,   ///< the relative residual of that solve exceeded its tolerance
-    rejected,         ///< built, then rejected by the finite-difference check
-    forced_fd         ///< not attempted because the mode is TangentMode::fd_only
+    not_attempted,   ///< no attempt was made
+    success,         ///< the condensed tangent was built
+    missing_model,   ///< the local model, its sub-domain or its state vector is missing
+    assembly_failed, ///< the sparse local stiffness could not be assembled
+    no_constraints,  ///< the local model has no constrained DOFs to condense onto
+    zero_transfer,   ///< the face-transfer matrix is empty or zero
+    factor_failed,   ///< the factorization of K_ff failed
+    missing_tangent, ///< an element returned no tangent matrix
+    size_mismatch,   ///< an element tangent does not match the element's DOF count
+    bad_index,       ///< an element DOF index lies outside the local system
+    solve_failed,    ///< the solve with the factorized K_ff failed or gave non-finite values
+    large_residual,  ///< the relative residual of that solve exceeded its tolerance
+    rejected,        ///< built, then rejected by the finite-difference check
+    forced_fd        ///< not attempted because the mode is TangentMode::fd_only
 };
 
 /// Outcome of the check of a condensed tangent against a finite-difference reference.
@@ -255,11 +258,11 @@ enum class Regularizer {
 /// A coupling site: one section integration point of one macro beam element.
 struct Site {
     /// Index of the macro beam element in the element list of the macro model.
-    std::size_t   element_id{0};
+    std::size_t element_id{0};
     /// Index of the section integration point of that element whose law the response replaces.
-    std::size_t   section_point{0};
+    std::size_t section_point{0};
     /// Natural coordinate ξ ∈ [−1, 1] of that section point along the element [-].
-    double        xi{0.0};
+    double xi{0.0};
     /// Rotation R of the element local frame, R v_global = v_local [-].
     Eigen::Matrix3d frame{Eigen::Matrix3d::Identity()};
 };
@@ -316,10 +319,10 @@ struct TangentCheck {
 
 /// Spectral diagnostics of a section tangent D, in the mixed units of D (refresh_spectrum).
 struct Spectrum {
-    double lowest{0.0};      ///< smallest eigenvalue of (D + Dᵀ)/2
-    double highest{0.0};     ///< largest eigenvalue of (D + Dᵀ)/2
-    double trace{0.0};       ///< trace of D
-    int num_nonpositive{0};  ///< number of diagonal entries D_ii ≤ 0 [-]
+    double lowest{0.0};     ///< smallest eigenvalue of (D + Dᵀ)/2
+    double highest{0.0};    ///< largest eigenvalue of (D + Dᵀ)/2
+    double trace{0.0};      ///< trace of D
+    int num_nonpositive{0}; ///< number of diagonal entries D_ii ≤ 0 [-]
 };
 
 /// Change of a section tangent made by the two-way regularization.
@@ -338,18 +341,18 @@ struct TangentChange {
 
 /// Residuals of a site against the tolerances of the exchange (Tolerances) [-].
 struct Residuals {
-    double force{0.0};      ///< force residual
-    double component{0.0};  ///< largest component force residual
-    double tangent{0.0};    ///< tangent residual; zero when the iteration had no predictor
-    double column{0.0};     ///< largest column tangent residual
+    double force{0.0};     ///< force residual
+    double component{0.0}; ///< largest component force residual
+    double tangent{0.0};   ///< tangent residual; zero when the iteration had no predictor
+    double column{0.0};    ///< largest column tangent residual
 };
 
 /// Site adaptive relaxation (AdaptiveRelaxation): whether it acted, its blend attempts and the
 /// blend weight it kept.
 struct Blend {
-    bool applied{false};  ///< it replaced the response
-    int num_cuts{0};      ///< blend attempts [-]
-    double alpha{1.0};    ///< blend weight it kept; 1 when it did not act [-]
+    bool applied{false}; ///< it replaced the response
+    int num_cuts{0};     ///< blend attempts [-]
+    double alpha{1.0};   ///< blend weight it kept; 1 when it did not act [-]
 };
 
 /// Last macro solve of a step, as the macro solver reports it.
@@ -357,8 +360,8 @@ struct MacroSolve {
     /// Converged reason (for a PETSc solver the SNES reason: positive converged, negative
     /// diverged) [-].
     int reason{0};
-    int num_iter{0};            ///< nonlinear iterations [-]
-    double residual_norm{0.0};  ///< residual norm
+    int num_iter{0};           ///< nonlinear iterations [-]
+    double residual_norm{0.0}; ///< residual norm
 };
 
 /// Predictor admissibility filter (PredictorFilter) of a step.
@@ -377,13 +380,13 @@ struct Admissibility {
 
 /// Increment cutbacks of a step.
 struct CutbackReport {
-    int num_cuts{0};          ///< cutbacks tried [-]
-    bool succeeded{false};    ///< a cutback made the solve converge
+    int num_cuts{0};       ///< cutbacks tried [-]
+    bool succeeded{false}; ///< a cutback made the solve converge
     /// Factor of the last cutback relative to the initial increment [-].
     double last_factor{1.0};
     /// Macro increment at the start, in the units of the macro control parameter.
     double initial_increment{0.0};
-    double last_increment{0.0};  ///< macro increment of the last attempt
+    double last_increment{0.0}; ///< macro increment of the last attempt
     /// Largest number of failed local models over the attempts [-].
     int num_failed{0};
 };
@@ -411,8 +414,8 @@ struct Hybrid {
 /// State of the macro solver after the last successful macro solve of a step, captured before
 /// commit or rollback.
 struct Attempt {
-    int step{0};        ///< step counter of the macro solver [-]
-    double time{0.0};   ///< control parameter (pseudo-time) of the macro solver
+    int step{0};      ///< step counter of the macro solver [-]
+    double time{0.0}; ///< control parameter (pseudo-time) of the macro solver
 };
 
 /// Summary of the local-model runtime over all sites (detail::Runtime::report()).
@@ -465,8 +468,7 @@ struct SectionResponse {
     /// Section resultants s₀ at strain_ref [F, F·L, F·L, F, F, F·L].
     Eigen::Vector<double, 6> forces{Eigen::Vector<double, 6>::Zero()};
     /// Section tangent D = ∂s/∂ε̄ at strain_ref; entry (i, j) has the dimension of s_i / ε̄_j.
-    Eigen::Matrix<double, 6, 6> tangent{
-        Eigen::Matrix<double, 6, 6>::Zero()};
+    Eigen::Matrix<double, 6, 6> tangent{Eigen::Matrix<double, 6, 6>::Zero()};
     /// Reference generalized strain ε̄₀, the linearization point of the affine law. The coupling
     /// analysis sets it to the macro strain of the site.
     Eigen::Vector<double, 6> strain_ref{Eigen::Vector<double, 6>::Zero()};
@@ -474,11 +476,9 @@ struct SectionResponse {
     /// Classification of the response.
     ResponseStatus status{ResponseStatus::not_ready};
     /// How the forces were obtained.
-    Homogenization homogenization{
-        Homogenization::reaction};
+    Homogenization homogenization{Homogenization::reaction};
     /// Correction policy in force for the operator; `regularized` tells whether it changed it.
-    Correction correction{
-        Correction::none};
+    Correction correction{Correction::none};
 
     /// ‖D − Dᵀ‖ (Frobenius, unscaled) of the tangent before the producer symmetrized it.
     double asymmetry{0.0};
@@ -487,17 +487,15 @@ struct SectionResponse {
     double diagonal_floor{0.0};
     /// A correction changed the operator (local regularization, two-way regularization or force
     /// gap limiter).
-    bool   regularized{false};
+    bool regularized{false};
     /// s₀ and D describe the same local state, so s(ε̄) is a linearization of the local response
     /// at ε̄₀. False after any correction, limiter or relaxation that mixes inconsistent
     /// responses, and for finite-difference tangents with one-sided columns.
-    bool   consistent{true};
+    bool consistent{true};
     /// How D was obtained.
-    TangentScheme scheme{
-        TangentScheme::unknown};
+    TangentScheme scheme{TangentScheme::unknown};
     /// How D was requested.
-    TangentMode requested{
-        TangentMode::condensed};
+    TangentMode requested{TangentMode::condensed};
     /// Outcome of the condensation and its solve.
     Condensation condensation{};
     /// Finite-difference check of the condensed tangent.
@@ -532,17 +530,13 @@ struct SiteRecord {
     /// Status of the response.
     ResponseStatus status{ResponseStatus::not_ready};
     /// How the forces were obtained.
-    Homogenization homogenization{
-        Homogenization::reaction};
+    Homogenization homogenization{Homogenization::reaction};
     /// How the tangent was obtained.
-    TangentScheme scheme{
-        TangentScheme::unknown};
+    TangentScheme scheme{TangentScheme::unknown};
     /// Outcome of the condensation attempt.
-    CondensationStatus condensation{
-        CondensationStatus::not_attempted};
+    CondensationStatus condensation{CondensationStatus::not_attempted};
     /// Correction in force for the operator.
-    Correction correction{
-        Correction::none};
+    Correction correction{Correction::none};
     /// A correction changed the operator.
     bool regularized{false};
     /// Residuals of the site (CouplingReport::residuals).
@@ -578,8 +572,7 @@ struct CouplingReport {
     /// Coupling mode of the step.
     Coupling coupling{Coupling::one_way};
     /// Why the step ended.
-    StopReason stop_reason{
-        StopReason::not_run};
+    StopReason stop_reason{StopReason::not_run};
     /// Regime in which the step ended.
     Regime regime{Regime::strict};
     /// Source of the feedback the step leaves injected.
@@ -600,17 +593,15 @@ struct CouplingReport {
     /// the convergence test; see stop_reason and regime.
     bool converged{true};
     /// Staggered iterations performed (1 for one-way, lagged and macro-only steps) [-].
-    int  num_iter{0};
+    int num_iter{0};
     /// Sites whose last response is not_ready, solve_failed or invalid_operator [-].
-    int  num_failed{0};
+    int num_failed{0};
     /// Sites whose last response was changed by a correction [-].
-    int  num_regularized{0};
+    int num_regularized{0};
     /// Norm of the force residuals.
-    Norm force_norm{
-        Norm::state_weighted};
+    Norm force_norm{Norm::state_weighted};
     /// Norm of the tangent residuals.
-    Norm tangent_norm{
-        Norm::state_weighted};
+    Norm tangent_norm{Norm::state_weighted};
 
     /// Largest residuals over the sites (Tolerances).
     Residuals worst{};
@@ -666,7 +657,7 @@ struct CouplingReport {
     std::vector<SiteRecord> records{};
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2
 
 namespace fall_n::fe2::detail {
 
@@ -684,47 +675,45 @@ namespace fall_n::fe2::detail {
 /// \param adaptive_relaxation_attempts  its blend attempts [-]
 /// \param adaptive_relaxation_alpha     its kept blend weight [-]
 /// \param relaxation_omega              relaxation factor ω applied to the site [-]
-inline void append_record(
-    CouplingReport& report,
-    int iteration,
-    std::size_t local_site_index,
-    const SectionState& macro_state,
-    const SectionResponse& response,
-    double previous_force_residual_rel = 0.0,
-    bool adaptive_relaxation_applied = false,
-    int adaptive_relaxation_attempts = 0,
-    double adaptive_relaxation_alpha = 1.0,
-    double relaxation_omega = 0.0)
+inline void append_record(CouplingReport& report,
+                          int iteration,
+                          std::size_t local_site_index,
+                          const SectionState& macro_state,
+                          const SectionResponse& response,
+                          double previous_force_residual_rel = 0.0,
+                          bool adaptive_relaxation_applied = false,
+                          int adaptive_relaxation_attempts = 0,
+                          double adaptive_relaxation_alpha = 1.0,
+                          double relaxation_omega = 0.0)
 {
     const Residuals residual = local_site_index < report.residuals.size()
-        ? report.residuals[local_site_index]
-        : Residuals{};
+                                   ? report.residuals[local_site_index]
+                                   : Residuals{};
 
-    report.records.push_back(SiteRecord{
-        .iteration = iteration,
-        .site_index = local_site_index,
-        .site = response.site,
-        .status = response.status,
-        .homogenization = response.homogenization,
-        .scheme = response.scheme,
-        .condensation = response.condensation.status,
-        .correction = response.correction,
-        .regularized = response.regularized,
-        .residual = residual,
-        .spectrum = response.spectrum,
-        .change = response.change,
-        .adaptive = {.applied = adaptive_relaxation_applied,
-                     .num_cuts = adaptive_relaxation_attempts,
-                     .alpha = adaptive_relaxation_alpha},
-        .omega = relaxation_omega,
-        .prior_force = previous_force_residual_rel,
-        .macro_strain = macro_state.strain,
-        .macro_forces = macro_state.forces,
-        .strain_ref = response.strain_ref,
-        .resultants = response.forces});
+    report.records.push_back(SiteRecord{.iteration = iteration,
+                                        .site_index = local_site_index,
+                                        .site = response.site,
+                                        .status = response.status,
+                                        .homogenization = response.homogenization,
+                                        .scheme = response.scheme,
+                                        .condensation = response.condensation.status,
+                                        .correction = response.correction,
+                                        .regularized = response.regularized,
+                                        .residual = residual,
+                                        .spectrum = response.spectrum,
+                                        .change = response.change,
+                                        .adaptive = {.applied = adaptive_relaxation_applied,
+                                                     .num_cuts = adaptive_relaxation_attempts,
+                                                     .alpha = adaptive_relaxation_alpha},
+                                        .omega = relaxation_omega,
+                                        .prior_force = previous_force_residual_rel,
+                                        .macro_strain = macro_state.strain,
+                                        .macro_forces = macro_state.forces,
+                                        .strain_ref = response.strain_ref,
+                                        .resultants = response.forces});
 }
 
-}  // namespace fall_n::fe2::detail
+} // namespace fall_n::fe2::detail
 
 namespace fall_n::fe2 {
 
@@ -734,8 +723,7 @@ namespace fall_n::fe2 {
 /// eigensolver fails), the trace of D and the number of diagonal entries D_ii ≤ 0.
 ///
 /// \param response  response whose diagnostics are refreshed in place
-inline void refresh_spectrum(
-    SectionResponse& response)
+inline void refresh_spectrum(SectionResponse& response)
 {
     const auto sym = 0.5 * (response.tangent + response.tangent.transpose());
     Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eig(sym);
@@ -813,8 +801,7 @@ static_assert(util::is_complete(labels(Feedback{})));
 [[nodiscard]] constexpr std::array<util::Label<Homogenization>, 2> labels(Homogenization) noexcept
 {
     using enum Homogenization;
-    return {{{reaction, "boundary_reaction"},
-             {volume_average, "volume_average"}}};
+    return {{{reaction, "boundary_reaction"}, {volume_average, "volume_average"}}};
 }
 static_assert(util::is_complete(labels(Homogenization{})));
 
@@ -875,7 +862,8 @@ static_assert(util::is_complete(labels(TangentMode{})));
 }
 
 /// Labels of CondensationStatus written to reports and CSV files.
-[[nodiscard]] constexpr std::array<util::Label<CondensationStatus>, 14> labels(CondensationStatus) noexcept
+[[nodiscard]] constexpr std::array<util::Label<CondensationStatus>, 14>
+labels(CondensationStatus) noexcept
 {
     using enum CondensationStatus;
     return {{{not_attempted, "not_attempted"},
@@ -1014,25 +1002,28 @@ struct HomogenizedResponse {
 
     /// Residual defined by the producer, for a local nonlinear solve the norm of its final
     /// residual; not a Frobenius norm of the tangent.
-    double         residual_norm{0.0};
+    double residual_norm{0.0};
     /// Nonlinear iterations of the local sub-step [-].
-    std::size_t    num_iter{0};
+    std::size_t num_iter{0};
     /// The local sub-step converged within its iteration budget.
-    bool           converged{false};
+    bool converged{false};
 
     /// Classification of the response.
-    ResponseStatus            status{ResponseStatus::not_ready};
+    ResponseStatus status{ResponseStatus::not_ready};
     /// How the tangent was obtained.
     TangentScheme scheme{TangentScheme::unknown};
     /// Outcome of the condensation attempt, kept as a diagnostic.
-    CondensationStatus    condensation{CondensationStatus::not_attempted};
+    CondensationStatus condensation{CondensationStatus::not_attempted};
 
     /// Whether the sizes agree: n = resultants.size() > 0, strain_ref empty or of size n, and
     /// tangent n × n.
-    [[nodiscard]] bool is_valid() const noexcept {
+    [[nodiscard]] bool is_valid() const noexcept
+    {
         const auto n = static_cast<Eigen::Index>(resultants.size());
-        if (n == 0) return false;
-        if (strain_ref.size() != 0 && strain_ref.size() != n) return false;
+        if (n == 0)
+            return false;
+        if (strain_ref.size() != 0 && strain_ref.size() != n)
+            return false;
         return tangent.rows() == n && tangent.cols() == n;
     }
 
@@ -1042,17 +1033,13 @@ struct HomogenizedResponse {
     ///
     /// \param max_frobenius_residual  bound on residual_norm, in the producer's residual units
     /// \param max_snes_iters          bound on num_iter [-]
-    [[nodiscard]] bool is_acceptable(
-        double max_frobenius_residual = 0.03,
-        std::size_t max_snes_iters = 6) const noexcept
+    [[nodiscard]] bool is_acceptable(double max_frobenius_residual = 0.03,
+                                     std::size_t max_snes_iters = 6) const noexcept
     {
-        return converged
-            && status != ResponseStatus::solve_failed
-            && status != ResponseStatus::invalid_operator
-            && num_iter <= max_snes_iters
-            && residual_norm <= max_frobenius_residual
-            && is_valid();
+        return converged && status != ResponseStatus::solve_failed &&
+               status != ResponseStatus::invalid_operator && num_iter <= max_snes_iters &&
+               residual_norm <= max_frobenius_residual && is_valid();
     }
 };
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

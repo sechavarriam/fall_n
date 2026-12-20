@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,7 +23,7 @@ namespace fall_n::kin::shell {
 struct SmallRotation {
 
     /// True: the frame is fixed and the local DOFs are T·u.
-    static constexpr bool is_linear   = true;
+    static constexpr bool is_linear = true;
     /// False: no geometric stiffness is added to the tangent.
     static constexpr bool has_geometric_stiffness = false;
 
@@ -34,8 +37,7 @@ struct SmallRotation {
     ///                  (not checked)
     /// \return R with rows e₁, e₂, e₃ in global components [-], so that v_loc = R·v
     /// \pre  g_ξ and g_η are not parallel at the center (not checked; otherwise e₂ = e₃ = 0)
-    static Eigen::Matrix3d make_axes(
-        fall_n::mesh::Cell<3>* geometry)
+    static Eigen::Matrix3d make_axes(fall_n::mesh::Cell<3>* geometry)
     {
         const std::array<double, 2> center = {0.0, 0.0};
         auto J = geometry->jacobian(center); // 3×2
@@ -60,10 +62,9 @@ struct SmallRotation {
     /// \param geometry  unused
     /// \param u_global  unused
     /// \return R_ref
-    static Eigen::Matrix3d update_frame(
-        const Eigen::Matrix3d& R_ref,
-        [[maybe_unused]] fall_n::mesh::Cell<3>* geometry,
-        [[maybe_unused]] const Eigen::VectorXd& u_global)
+    static Eigen::Matrix3d update_frame(const Eigen::Matrix3d& R_ref,
+                                        [[maybe_unused]] fall_n::mesh::Cell<3>* geometry,
+                                        [[maybe_unused]] const Eigen::VectorXd& u_global)
     {
         return R_ref;
     }
@@ -76,9 +77,9 @@ struct SmallRotation {
     /// \param T         block-diagonal transformation with R on every 3×3 block [-]
     /// \return T·u_global, the same DOFs in the element frame
     template <int TotalDofs>
-    static Eigen::Vector<double, TotalDofs> extract_local_dofs(
-        const Eigen::Vector<double, TotalDofs>& u_global,
-        const Eigen::Matrix<double, TotalDofs, TotalDofs>& T)
+    static Eigen::Vector<double, TotalDofs>
+    extract_local_dofs(const Eigen::Vector<double, TotalDofs>& u_global,
+                       const Eigen::Matrix<double, TotalDofs, TotalDofs>& T)
     {
         return T * u_global;
     }
@@ -86,4 +87,4 @@ struct SmallRotation {
 
 static_assert(Formulation<SmallRotation>);
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

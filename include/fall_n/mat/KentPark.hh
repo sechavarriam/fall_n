@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -53,7 +56,6 @@ struct KentParkState {
     /// Tension envelope stress at ε_t,max [F/L²]; zero once the envelope has softened to zero.
     double sigma_t_max{0.0};
 };
-
 
 /// Writes the branch and the history points of a KentParkState into an output snapshot.
 ///
@@ -234,10 +236,8 @@ private:
     {
         ft_ = tension.ft ? *tension.ft : 0.10 * fc_;
         softening_ = std::max(tension.softening, 0.0);
-        D_res_ =
-            std::max(tension.residual_tangent, 0.0) * Ec_;
-        transition_ =
-            std::clamp(tension.transition, 0.0, 1.0);
+        D_res_ = std::max(tension.residual_tangent, 0.0) * Ec_;
+        transition_ = std::clamp(tension.transition, 0.0, 1.0);
         eps_t_crack_ = ft_ / std::max(Ec_, 1.0e-12);
         eps_t_corner_ = eps_t_crack_;
         sig_t_corner_ = ft_;
@@ -246,14 +246,13 @@ private:
 
         if (softening_ > 0.0) {
             // The 1e-12 floor keeps E_ts finite for a vanishing softening length.
-            const double softening_span =
-                std::max(softening_ * eps_t_crack_, 1.0e-12);
+            const double softening_span = std::max(softening_ * eps_t_crack_, 1.0e-12);
             eps_t_zero_ = eps_t_crack_ + softening_span;
             Ets_ = ft_ / softening_span;
             if (transition_ > 0.0) {
-                const double widest = std::min(
-                    eps_t_zero_ * (1.0 - std::sqrt(eps_t_crack_ / eps_t_zero_)),
-                    0.5 * eps_t_crack_);
+                const double widest =
+                    std::min(eps_t_zero_ * (1.0 - std::sqrt(eps_t_crack_ / eps_t_zero_)),
+                             0.5 * eps_t_crack_);
                 const double delta = transition_ * widest;
                 eps_t_corner_ = eps_t_crack_ / (1.0 - delta / eps_t_zero_);
                 sig_t_corner_ = Ec_ * eps_t_corner_;
@@ -295,8 +294,7 @@ private:
     {
         const double x = eps - eps_t_start_;
         const double curvature = (Ec_ + Ets_) / (eps_t_end_ - eps_t_start_);
-        return {.sigma = Ec_ * eps - 0.5 * curvature * x * x,
-                .tangent = Ec_ - curvature * x};
+        return {.sigma = Ec_ * eps - 0.5 * curvature * x * x, .tangent = Ec_ - curvature * x};
     }
 
     /// Sets Z, the residual strength and ε_u of unconfined concrete (ε_50h = 0).
@@ -305,9 +303,7 @@ private:
     /// negative, or when ε_50u ≤ |ε_c0|.
     void init_unconfined() noexcept
     {
-        const double eps_50u = std::max(
-            (3.0 + 0.29 * fc_) / (145.0 * fc_ - 1000.0),
-            1.0e-6);
+        const double eps_50u = std::max((3.0 + 0.29 * fc_) / (145.0 * fc_ - 1000.0), 1.0e-6);
         const double denom_z = std::max(eps_50u + eps0_, 1.0e-6);
         Z_ = 0.5 / denom_z;
         fc_res_ = 0.2 * K_ * fc_;
@@ -319,9 +315,7 @@ private:
     /// \param confinement  constants of the law; reads ρ_s, h' and s_h
     void init_confined(const KentParkParameters& confinement) noexcept
     {
-        const double eps_50u = std::max(
-            (3.0 + 0.29 * fc_) / (145.0 * fc_ - 1000.0),
-            1.0e-6);
+        const double eps_50u = std::max((3.0 + 0.29 * fc_) / (145.0 * fc_ - 1000.0), 1.0e-6);
         const double eps_50h =
             0.75 * confinement.rho_s * std::sqrt(confinement.h_core / confinement.s_hoop);
         const double denom_z = std::max(eps_50u + eps_50h + eps0_, 1.0e-6);
@@ -445,8 +439,7 @@ public:
     /// \param parameters  constants of the law
     /// \pre  f'c > 1000/145 MPa, so that ε_50u is positive, f_t > 0 when given, and s_h > 0 when
     ///       ρ_s > 0 (not checked)
-    explicit KentPark(const KentParkParameters& parameters)
-        : fc_{parameters.fc}
+    explicit KentPark(const KentParkParameters& parameters) : fc_{parameters.fc}
     {
         if (parameters.rho_s > 0.0) {
             eps0_ = -0.002 * (1.0 + parameters.rho_s * parameters.fy_hoop / parameters.fc);
@@ -463,20 +456,18 @@ public:
         }
     }
 
-    ~KentPark() = default;                                       ///< Destroys the law.
-    KentPark(const KentPark&) = default;                         ///< Copies parameters and state.
-    KentPark(KentPark&&) noexcept = default;                     ///< Moves parameters and state.
-    KentPark& operator=(const KentPark&) = default;              ///< Copies parameters and state.
-    KentPark& operator=(KentPark&&) noexcept = default;          ///< Moves parameters and state.
+    ~KentPark() = default;                              ///< Destroys the law.
+    KentPark(const KentPark&) = default;                ///< Copies parameters and state.
+    KentPark(KentPark&&) noexcept = default;            ///< Moves parameters and state.
+    KentPark& operator=(const KentPark&) = default;     ///< Copies parameters and state.
+    KentPark& operator=(KentPark&&) noexcept = default; ///< Moves parameters and state.
 
     /// Stress at a trial strain from a committed state, which is not changed.
     ///
     /// \param strain  trial strain ε [-]
     /// \param state   committed history
     /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(
-        const strain_type& strain,
-        const state_type& state) const
+    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& state) const
     {
         stress_type stress;
         stress.set_components(evaluate(strain.components(), state).sigma);
@@ -488,9 +479,7 @@ public:
     /// \param strain  trial strain ε [-]
     /// \param state   committed history
     /// \return        D = dσ/dε [F/L²]
-    [[nodiscard]] tangent_type tangent(
-        const strain_type& strain,
-        const state_type& state) const
+    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& state) const
     {
         tangent_type C;
         C(0, 0) = evaluate(strain.components(), state).tangent;
@@ -535,10 +524,7 @@ public:
     }
 
     /// The law's own committed state.
-    [[nodiscard]] const state_type& state() const
-    {
-        return state_;
-    }
+    [[nodiscard]] const state_type& state() const { return state_; }
 
     /// Peak compressive strength f'c of the unconfined concrete [F/L²]; the confined peak is K f'c.
     [[nodiscard]] double peak_strength() const noexcept { return fc_; }
@@ -555,20 +541,11 @@ public:
     /// Magnitude E_ts of the softening slope [F/L²]; zero under a cut-off.
     [[nodiscard]] double tension_slope() const noexcept { return Ets_; }
     /// Softening length in units of ε_cr [-].
-    [[nodiscard]] double tension_softening() const noexcept
-    {
-        return softening_;
-    }
+    [[nodiscard]] double tension_softening() const noexcept { return softening_; }
     /// Rounding of the peak, from 0 (corner) to 1 (widest arc) [-].
-    [[nodiscard]] double tension_transition() const noexcept
-    {
-        return transition_;
-    }
+    [[nodiscard]] double tension_transition() const noexcept { return transition_; }
     /// Strain where the rounded peak joins the softening line [-]; ε_cr without rounding.
-    [[nodiscard]] double transition_strain() const noexcept
-    {
-        return eps_t_end_;
-    }
+    [[nodiscard]] double transition_strain() const noexcept { return eps_t_end_; }
     /// Confinement factor K [-].
     [[nodiscard]] double confinement_factor() const noexcept { return K_; }
     /// Slope Z of the descending compression branch [-].
@@ -593,16 +570,10 @@ public:
     }
 };
 
-static_assert(
-    Law<KentPark>,
-    "KentPark must satisfy Law");
+static_assert(Law<KentPark>, "KentPark must satisfy Law");
 
-static_assert(
-    InelasticLaw<KentPark>,
-    "KentPark must satisfy InelasticLaw");
+static_assert(InelasticLaw<KentPark>, "KentPark must satisfy InelasticLaw");
 
-static_assert(
-    DrivenLaw<KentPark>,
-    "KentPark must satisfy DrivenLaw");
+static_assert(DrivenLaw<KentPark>, "KentPark must satisfy DrivenLaw");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

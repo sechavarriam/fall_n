@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -51,19 +54,19 @@ public:
     /// Elastic properties of the first section station of one element at one sample, copied
     /// from mat::BeamSnapshot; all zero when the element has no beam snapshot.
     struct SectionRecord {
-        double E;               ///< Young's modulus E [F/L²]
-        double G;               ///< shear modulus G [F/L²]; not written by write_csv
-        double area;            ///< cross-section area A [L²]
-        double Iy;              ///< second moment of area I_y about the local y axis [L⁴]
-        double Iz;              ///< second moment of area I_z about the local z axis [L⁴]
-        double J;               ///< Saint-Venant torsion constant J [L⁴]; not written by write_csv
+        double E;    ///< Young's modulus E [F/L²]
+        double G;    ///< shear modulus G [F/L²]; not written by write_csv
+        double area; ///< cross-section area A [L²]
+        double Iy;   ///< second moment of area I_y about the local y axis [L⁴]
+        double Iz;   ///< second moment of area I_z about the local z axis [L⁴]
+        double J;    ///< Saint-Venant torsion constant J [L⁴]; not written by write_csv
     };
 
 private:
-    std::vector<std::size_t>                    element_indices_;  ///< positions in model.elements()
-    std::vector<std::vector<SectionRecord>>     data_;             ///< data_[i][s], element i at sample s
-    std::vector<double>                         times_;            ///< time of each sample, [T] or [-]
-    int                                         interval_;         ///< recording period in steps [-]
+    std::vector<std::size_t> element_indices_;     ///< positions in model.elements()
+    std::vector<std::vector<SectionRecord>> data_; ///< data_[i][s], element i at sample s
+    std::vector<double> times_;                    ///< time of each sample, [T] or [-]
+    int interval_;                                 ///< recording period in steps [-]
 
 public:
     /// Recorder of the given elements, sampled every interval steps.
@@ -71,18 +74,18 @@ public:
     /// \param element_indices  positions in model.elements() of the recorded elements
     /// \param interval         recording period in steps [-]
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit ElementRecorder(std::vector<std::size_t> element_indices,
-                             int interval = 1)
-        : element_indices_(std::move(element_indices))
-        , data_(element_indices_.size())
-        , interval_{interval}
-    {}
+    explicit ElementRecorder(std::vector<std::size_t> element_indices, int interval = 1)
+        : element_indices_(std::move(element_indices)),
+          data_(element_indices_.size()),
+          interval_{interval}
+    {
+    }
 
     /// Logs a header line with the number of elements and the interval at util::Level::info.
     /// The batch entry points of the analyses call it once before the first step.
-    void on_start([[maybe_unused]] const ModelType& model) override {
-        util::info("io::ElementRecorder",
-                   "Observer: ElementRecorder ({} elements, every {} steps)",
+    void on_start([[maybe_unused]] const ModelType& model) override
+    {
+        util::info("io::ElementRecorder", "Observer: ElementRecorder ({} elements, every {} steps)",
                    element_indices_.size(), interval_);
     }
 
@@ -92,10 +95,10 @@ public:
     ///
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
-    void on_step(const solve::StepEvent& ev,
-                 const ModelType& model) override
+    void on_step(const solve::StepEvent& ev, const ModelType& model) override
     {
-        if (ev.step % interval_ != 0) return;
+        if (ev.step % interval_ != 0)
+            return;
 
         times_.push_back(ev.time);
 
@@ -111,12 +114,12 @@ public:
 
                 if (!snapshots.empty() && snapshots[0].has_beam()) {
                     const auto& sec = *snapshots[0].beam;
-                    rec.E    = sec.young_modulus;
-                    rec.G    = sec.shear_modulus;
+                    rec.E = sec.young_modulus;
+                    rec.G = sec.shear_modulus;
                     rec.area = sec.area;
-                    rec.Iy   = sec.inertia_y;
-                    rec.Iz   = sec.inertia_z;
-                    rec.J    = sec.torsion_constant;
+                    rec.Iy = sec.inertia_y;
+                    rec.Iz = sec.inertia_z;
+                    rec.J = sec.torsion_constant;
                 }
             }
 
@@ -126,7 +129,8 @@ public:
 
     /// Logs the number of samples and elements at util::Level::info. The batch entry points of
     /// the analyses call it once when the run ends.
-    void on_end([[maybe_unused]] const ModelType& model) override {
+    void on_end([[maybe_unused]] const ModelType& model) override
+    {
         util::info("io::ElementRecorder", "ElementRecorder: {} samples × {} elements",
                    times_.size(), element_indices_.size());
     }
@@ -138,7 +142,10 @@ public:
     ///
     /// \param elem  position of the element in the list given to the constructor
     /// \throws std::out_of_range when elem is not below that list's size
-    [[nodiscard]] std::span<const SectionRecord> history(std::size_t elem) const { return data_.at(elem); }
+    [[nodiscard]] std::span<const SectionRecord> history(std::size_t elem) const
+    {
+        return data_.at(elem);
+    }
 
     /// Writes the records as CSV.
     ///
@@ -148,27 +155,27 @@ public:
     /// the function returns without writing and without an error.
     ///
     /// \param filename  path of the file; its directory must exist
-    void write_csv(const std::string& filename) const {
+    void write_csv(const std::string& filename) const
+    {
         std::ofstream ofs(filename);
-        if (!ofs) return;
+        if (!ofs)
+            return;
 
         ofs << "time";
         for (std::size_t i = 0; i < element_indices_.size(); ++i)
-            ofs << std::format(",elem{}_E,elem{}_A,elem{}_Iy,elem{}_Iz",
-                               element_indices_[i], element_indices_[i],
-                               element_indices_[i], element_indices_[i]);
+            ofs << std::format(",elem{}_E,elem{}_A,elem{}_Iy,elem{}_Iz", element_indices_[i],
+                               element_indices_[i], element_indices_[i], element_indices_[i]);
         ofs << '\n';
 
         for (std::size_t s = 0; s < times_.size(); ++s) {
             ofs << std::format("{:.8e}", times_[s]);
             for (std::size_t i = 0; i < element_indices_.size(); ++i) {
                 const auto& r = data_[i][s];
-                ofs << std::format(",{:.8e},{:.8e},{:.8e},{:.8e}",
-                                   r.E, r.area, r.Iy, r.Iz);
+                ofs << std::format(",{:.8e},{:.8e},{:.8e},{:.8e}", r.E, r.area, r.Iy, r.Iz);
             }
             ofs << '\n';
         }
     }
 };
 
-}  // namespace fall_n::io
+} // namespace fall_n::io

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Unit tests for the shifted-Heaviside kinematic policies and the cohesive surface kinematics.
 
 #include <fall_n/xfem/Formulation.hh>
@@ -18,17 +21,13 @@ bool approx(double a, double b, double tol = 1.0e-12)
     return std::abs(a - b) <= tol;
 }
 
-std::vector<fall_n::xfem::DofSlot>
-standard_tetra_slots()
+std::vector<fall_n::xfem::DofSlot> standard_tetra_slots()
 {
     std::vector<fall_n::xfem::DofSlot> slots;
     slots.reserve(12);
     for (std::size_t node = 0; node < 4; ++node) {
         for (std::size_t c = 0; c < 3; ++c) {
-            slots.push_back({
-                .node = node,
-                .component = c,
-                .scale = 1.0});
+            slots.push_back({.node = node, .component = c, .scale = 1.0});
         }
     }
     return slots;
@@ -37,10 +36,12 @@ standard_tetra_slots()
 Eigen::Matrix<double, Eigen::Dynamic, 3> affine_tetra_gradients()
 {
     Eigen::Matrix<double, Eigen::Dynamic, 3> grad(4, 3);
+    // clang-format off: one matrix row per line
     grad << -1.0, -1.0, -1.0,
              1.0,  0.0,  0.0,
              0.0,  1.0,  0.0,
              0.0,  0.0,  1.0;
+    // clang-format on
     return grad;
 }
 
@@ -54,17 +55,14 @@ Eigen::VectorXd rigid_rotation()
     R(1, 1) = std::cos(angle);
 
     const std::array<Eigen::Vector3d, 4> X{
-        Eigen::Vector3d{0.0, 0.0, 0.0},
-        Eigen::Vector3d{1.0, 0.0, 0.0},
-        Eigen::Vector3d{0.0, 1.0, 0.0},
-        Eigen::Vector3d{0.0, 0.0, 1.0}};
+        Eigen::Vector3d{0.0, 0.0, 0.0}, Eigen::Vector3d{1.0, 0.0, 0.0},
+        Eigen::Vector3d{0.0, 1.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0}};
 
     Eigen::VectorXd u(12);
     for (std::size_t node = 0; node < X.size(); ++node) {
         const Eigen::Vector3d ui = R * X[node] - X[node];
         for (std::size_t c = 0; c < 3; ++c) {
-            u[static_cast<Eigen::Index>(3 * node + c)] =
-                ui[static_cast<Eigen::Index>(c)];
+            u[static_cast<Eigen::Index>(3 * node + c)] = ui[static_cast<Eigen::Index>(c)];
         }
     }
     return u;
@@ -73,17 +71,14 @@ Eigen::VectorXd rigid_rotation()
 Eigen::VectorXd axial_stretch(double lambda)
 {
     const std::array<Eigen::Vector3d, 4> X{
-        Eigen::Vector3d{0.0, 0.0, 0.0},
-        Eigen::Vector3d{1.0, 0.0, 0.0},
-        Eigen::Vector3d{0.0, 1.0, 0.0},
-        Eigen::Vector3d{0.0, 0.0, 1.0}};
+        Eigen::Vector3d{0.0, 0.0, 0.0}, Eigen::Vector3d{1.0, 0.0, 0.0},
+        Eigen::Vector3d{0.0, 1.0, 0.0}, Eigen::Vector3d{0.0, 0.0, 1.0}};
 
     Eigen::VectorXd u(12);
     for (std::size_t node = 0; node < X.size(); ++node) {
         const Eigen::Vector3d ui{(lambda - 1.0) * X[node].x(), 0.0, 0.0};
         for (std::size_t c = 0; c < 3; ++c) {
-            u[static_cast<Eigen::Index>(3 * node + c)] =
-                ui[static_cast<Eigen::Index>(c)];
+            u[static_cast<Eigen::Index>(3 * node + c)] = ui[static_cast<Eigen::Index>(c)];
         }
     }
     return u;
@@ -104,12 +99,8 @@ const auto slots = standard_tetra_slots();
 template <typename Kinematics>
 auto evaluate(const Eigen::VectorXd& u)
 {
-    const std::span<const fall_n::xfem::DofSlot> slot_span{
-        slots.data(),
-        slots.size()};
-    return fall_n::xfem::evaluate_kinematics<
-        Kinematics,
-        3>(affine_tetra_gradients(), slot_span, u);
+    const std::span<const fall_n::xfem::DofSlot> slot_span{slots.data(), slots.size()};
+    return fall_n::xfem::evaluate_kinematics<Kinematics, 3>(affine_tetra_gradients(), slot_span, u);
 }
 
 constexpr double lambda = 1.17;
@@ -118,9 +109,7 @@ constexpr double lambda = 1.17;
 template <typename Kinematics>
 auto surface(const Eigen::Vector3d& normal, const Eigen::Matrix3d& F)
 {
-    return fall_n::xfem::map_area<Kinematics>(
-            normal,
-            make_point(F));
+    return fall_n::xfem::map_area<Kinematics>(normal, make_point(F));
 }
 
 Eigen::Matrix3d diagonal_stretch()
@@ -134,12 +123,14 @@ Eigen::Matrix3d diagonal_stretch()
 
 } // namespace
 
-TEST_CASE("small-strain path sees a finite rigid-rotation strain") {
+TEST_CASE("small-strain path sees a finite rigid-rotation strain")
+{
     const auto small_strain = evaluate<fall_n::kin::SmallStrain>(rigid_rotation());
     CHECK(small_strain.strain.norm() > 1.0e-3);
 }
 
-TEST_CASE("corotational path filters a rigid rotation") {
+TEST_CASE("corotational path filters a rigid rotation")
+{
     const auto coro = evaluate<fall_n::kin::detail::Corotational>(rigid_rotation());
     CHECK(coro.strain.norm() < 1.0e-12);
     // The deformation gradient stays proper.
@@ -151,7 +142,8 @@ TEST_CASE("corotational path filters a rigid rotation") {
 
 // With R held fixed the corotational nodal forces are R σ̂ ∂N_I/∂X: B of the corotational path
 // applied to the rotated stress R σ̂ Rᵀ gives the forces of the unrotated element turned by R.
-TEST_CASE("corotational path turns the forces of the unrotated element by R") {
+TEST_CASE("corotational path turns the forces of the unrotated element by R")
+{
     const Eigen::Matrix3d U = (Eigen::Vector3d{1.02, 0.99, 1.01}).asDiagonal();
     const Eigen::Matrix3d Q =
         Eigen::AngleAxisd(0.9, Eigen::Vector3d(2.0, -1.0, 2.0).normalized()).toRotationMatrix();
@@ -170,41 +162,44 @@ TEST_CASE("corotational path turns the forces of the unrotated element by R") {
     const Eigen::VectorXd f =
         coro.B.transpose() * fall_n::kin::assembly_stress_voigt<Corot, 3>(sigma_hat, coro);
     Eigen::MatrixXd T = Eigen::MatrixXd::Zero(12, 12);
-    for (int I = 0; I < 4; ++I) T.block<3, 3>(3 * I, 3 * I) = Q;
+    for (int I = 0; I < 4; ++I)
+        T.block<3, 3>(3 * I, 3 * I) = Q;
     const Eigen::VectorXd f_expected = T * (reference.B.transpose() * sigma_hat);
     CHECK((f - f_expected).norm() <= 1e-12 * f_expected.norm());
 }
 
-TEST_CASE("total-Lagrangian path filters a rigid rotation") {
-    const auto tl_rotation =
-        evaluate<fall_n::kin::TotalLagrangian>(rigid_rotation());
+TEST_CASE("total-Lagrangian path filters a rigid rotation")
+{
+    const auto tl_rotation = evaluate<fall_n::kin::TotalLagrangian>(rigid_rotation());
     CHECK(tl_rotation.strain.norm() < 1.0e-12);
     CHECK(approx(tl_rotation.detF, 1.0, 1.0e-12));
 }
 
-TEST_CASE("updated-Lagrangian path filters a rigid rotation") {
-    const auto ul_rotation =
-        evaluate<fall_n::kin::UpdatedLagrangian>(rigid_rotation());
+TEST_CASE("updated-Lagrangian path filters a rigid rotation")
+{
+    const auto ul_rotation = evaluate<fall_n::kin::UpdatedLagrangian>(rigid_rotation());
     CHECK(ul_rotation.strain.norm() < 1.0e-12);
     CHECK(approx(ul_rotation.detF, 1.0, 1.0e-12));
 }
 
-TEST_CASE("finite-strain paths measure an axial stretch") {
+TEST_CASE("finite-strain paths measure an axial stretch")
+{
     const auto stretch_u = axial_stretch(lambda);
     const auto tl_stretch = evaluate<fall_n::kin::TotalLagrangian>(stretch_u);
     const auto ul_stretch = evaluate<fall_n::kin::UpdatedLagrangian>(stretch_u);
 
-    SUBCASE("total-Lagrangian uses the Green-Lagrange strain") {
+    SUBCASE("total-Lagrangian uses the Green-Lagrange strain")
+    {
         CHECK(approx(tl_stretch.strain[0], 0.5 * (lambda * lambda - 1.0)));
         CHECK(approx(tl_stretch.detF, lambda));
     }
-    SUBCASE("updated-Lagrangian uses the Almansi strain") {
-        CHECK(approx(
-            ul_stretch.strain[0],
-            0.5 * (1.0 - 1.0 / (lambda * lambda))));
+    SUBCASE("updated-Lagrangian uses the Almansi strain")
+    {
+        CHECK(approx(ul_stretch.strain[0], 0.5 * (1.0 - 1.0 / (lambda * lambda))));
         CHECK(approx(ul_stretch.detF, lambda));
     }
-    SUBCASE("B operators keep the slot layout") {
+    SUBCASE("B operators keep the slot layout")
+    {
         CHECK(tl_stretch.B.cols() == static_cast<Eigen::Index>(slots.size()));
         CHECK(tl_stretch.B.rows() == 6);
         CHECK(ul_stretch.B.cols() == static_cast<Eigen::Index>(slots.size()));
@@ -212,17 +207,17 @@ TEST_CASE("finite-strain paths measure an axial stretch") {
     }
 }
 
-TEST_CASE("small-strain cohesive surface keeps the reference normal and area") {
-    const auto small_surface = surface<fall_n::kin::SmallStrain>(
-        Eigen::Vector3d::UnitZ(), Eigen::Matrix3d::Identity());
+TEST_CASE("small-strain cohesive surface keeps the reference normal and area")
+{
+    const auto small_surface =
+        surface<fall_n::kin::SmallStrain>(Eigen::Vector3d::UnitZ(), Eigen::Matrix3d::Identity());
     CHECK(small_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
     CHECK(approx(small_surface.area_ratio, 1.0));
-    CHECK(small_surface.measure ==
-          fall_n::xfem::SurfaceMeasure::
-                  reference);
+    CHECK(small_surface.measure == fall_n::xfem::SurfaceMeasure::reference);
 }
 
-TEST_CASE("corotational cohesive surface rotates the crack normal without area stretch") {
+TEST_CASE("corotational cohesive surface rotates the crack normal without area stretch")
+{
     const double angle = 0.37;
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
     R(0, 0) = std::cos(angle);
@@ -236,11 +231,12 @@ TEST_CASE("corotational cohesive surface rotates the crack normal without area s
     CHECK(!corot_surface.is_constant);
 }
 
-TEST_CASE("finite-strain cohesive surfaces use Nanson area scaling") {
-    const auto tl_surface = surface<fall_n::kin::TotalLagrangian>(
-        Eigen::Vector3d::UnitZ(), diagonal_stretch());
-    const auto ul_surface = surface<fall_n::kin::UpdatedLagrangian>(
-        Eigen::Vector3d::UnitZ(), diagonal_stretch());
+TEST_CASE("finite-strain cohesive surfaces use Nanson area scaling")
+{
+    const auto tl_surface =
+        surface<fall_n::kin::TotalLagrangian>(Eigen::Vector3d::UnitZ(), diagonal_stretch());
+    const auto ul_surface =
+        surface<fall_n::kin::UpdatedLagrangian>(Eigen::Vector3d::UnitZ(), diagonal_stretch());
     CHECK(tl_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
     CHECK(ul_surface.normal.isApprox(Eigen::Vector3d::UnitZ()));
     CHECK(approx(tl_surface.area_ratio, 1.20 * 0.85));
@@ -249,24 +245,16 @@ TEST_CASE("finite-strain cohesive surfaces use Nanson area scaling") {
     CHECK(ul_surface.needs_positive_det);
 }
 
-TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carriers") {
-    const auto tl_surface = surface<fall_n::kin::TotalLagrangian>(
-        Eigen::Vector3d::UnitZ(), diagonal_stretch());
+TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carriers")
+{
+    const auto tl_surface =
+        surface<fall_n::kin::TotalLagrangian>(Eigen::Vector3d::UnitZ(), diagonal_stretch());
     const auto nominal_measure =
-        fall_n::xfem::select_frame(
-            fall_n::xfem::TractionMeasure::
-                nominal,
-            tl_surface);
+        fall_n::xfem::select_frame(fall_n::xfem::TractionMeasure::nominal, tl_surface);
     const auto spatial_measure =
-        fall_n::xfem::select_frame(
-            fall_n::xfem::TractionMeasure::
-                current_spatial,
-            tl_surface);
+        fall_n::xfem::select_frame(fall_n::xfem::TractionMeasure::current_spatial, tl_surface);
     const auto dual_measure =
-        fall_n::xfem::select_frame(
-            fall_n::xfem::TractionMeasure::
-                dual_work,
-            tl_surface);
+        fall_n::xfem::select_frame(fall_n::xfem::TractionMeasure::dual_work, tl_surface);
     CHECK(nominal_measure.is_reference);
     CHECK(approx(nominal_measure.area_ratio, 1.0));
     CHECK(!spatial_measure.is_reference);
@@ -274,46 +262,33 @@ TEST_CASE("cohesive traction measure distinguishes nominal and spatial work carr
     CHECK(dual_measure.audits_dual_work);
 }
 
-TEST_CASE("cohesive dual work audit closes equivalent nominal and spatial tractions") {
-    const auto tl_surface = surface<fall_n::kin::TotalLagrangian>(
-        Eigen::Vector3d::UnitZ(), diagonal_stretch());
+TEST_CASE("cohesive dual work audit closes equivalent nominal and spatial tractions")
+{
+    const auto tl_surface =
+        surface<fall_n::kin::TotalLagrangian>(Eigen::Vector3d::UnitZ(), diagonal_stretch());
     const Eigen::Vector3d nominal_traction{0.0, 0.0, 2.0};
-    const Eigen::Vector3d spatial_traction =
-        nominal_traction / tl_surface.area_ratio;
+    const Eigen::Vector3d spatial_traction = nominal_traction / tl_surface.area_ratio;
     const auto work_audit =
-        fall_n::xfem::compare_work(
-                nominal_traction,
-                spatial_traction,
-                Eigen::Vector3d{0.0, 0.0, 0.003},
-                tl_surface.area_ratio);
+        fall_n::xfem::compare_work(nominal_traction, spatial_traction,
+                                   Eigen::Vector3d{0.0, 0.0, 0.003}, tl_surface.area_ratio);
     CHECK(approx(work_audit.relative_gap, 0.0, 1.0e-12));
 }
 
-TEST_CASE("Nanson cohesive surface differential matches finite differences") {
+TEST_CASE("Nanson cohesive surface differential matches finite differences")
+{
     const Eigen::Matrix3d stretch = diagonal_stretch();
     Eigen::Matrix3d dF = Eigen::Matrix3d::Zero();
     dF(0, 0) = 0.20;
     dF(2, 0) = 0.05;
     const auto nanson_diff =
-        fall_n::xfem::nanson_derivative(
-            Eigen::Vector3d::UnitZ(),
-            make_point(stretch),
-            dF);
+        fall_n::xfem::nanson_derivative(Eigen::Vector3d::UnitZ(), make_point(stretch), dF);
     constexpr double h = 1.0e-7;
-    const auto plus_surface = surface<fall_n::kin::TotalLagrangian>(
-        Eigen::Vector3d::UnitZ(), stretch + h * dF);
-    const auto minus_surface = surface<fall_n::kin::TotalLagrangian>(
-        Eigen::Vector3d::UnitZ(), stretch - h * dF);
-    const Eigen::Vector3d fd_normal =
-        (plus_surface.normal - minus_surface.normal) / (2.0 * h);
-    const double fd_area =
-        (plus_surface.area_ratio - minus_surface.area_ratio) /
-        (2.0 * h);
-    CHECK(nanson_diff.d_normal.isApprox(
-        fd_normal,
-        1.0e-7));
-    CHECK(approx(
-        nanson_diff.d_area_ratio,
-        fd_area,
-        1.0e-7));
+    const auto plus_surface =
+        surface<fall_n::kin::TotalLagrangian>(Eigen::Vector3d::UnitZ(), stretch + h * dF);
+    const auto minus_surface =
+        surface<fall_n::kin::TotalLagrangian>(Eigen::Vector3d::UnitZ(), stretch - h * dF);
+    const Eigen::Vector3d fd_normal = (plus_surface.normal - minus_surface.normal) / (2.0 * h);
+    const double fd_area = (plus_surface.area_ratio - minus_surface.area_ratio) / (2.0 * h);
+    CHECK(nanson_diff.d_normal.isApprox(fd_normal, 1.0e-7));
+    CHECK(approx(nanson_diff.d_area_ratio, fd_area, 1.0e-7));
 }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,7 +28,8 @@ struct VonMises {
 
     /// Equivalent stress q = √(3/2)‖s‖ [F/L²]; |σ| for N = 1, read from deviatoric[0].
     template <std::size_t N>
-    [[nodiscard]] static double equivalent_stress(const ElasticTrial<N>& trial) {
+    [[nodiscard]] static double equivalent_stress(const ElasticTrial<N>& trial)
+    {
         if constexpr (N == 1) {
             // Uniaxial stress: √(3J₂) reduces to |σ|.
             return std::abs(trial.deviatoric[0]);
@@ -43,7 +47,8 @@ struct VonMises {
     /// returns the zero vector: a point on the hydrostatic axis has no normal, and the
     /// threshold only guards the division.
     template <std::size_t N>
-    [[nodiscard]] static Eigen::Vector<double, N> gradient(const ElasticTrial<N>& trial) {
+    [[nodiscard]] static Eigen::Vector<double, N> gradient(const ElasticTrial<N>& trial)
+    {
         if (trial.deviatoric_norm > 1e-30) {
             return trial.deviatoric / trial.deviatoric_norm;
         }
@@ -51,11 +56,10 @@ struct VonMises {
     }
 };
 
-
 // Compile-time checks that VonMises models YieldCriterion for 6, 3 and 1 components.
 
 static_assert(YieldCriterion<VonMises, 6>, "VonMises must satisfy YieldCriterion<6>");
 static_assert(YieldCriterion<VonMises, 3>, "VonMises must satisfy YieldCriterion<3>");
 static_assert(YieldCriterion<VonMises, 1>, "VonMises must satisfy YieldCriterion<1>");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

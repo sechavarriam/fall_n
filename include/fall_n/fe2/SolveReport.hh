@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -17,7 +20,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
-#include <fall_n/fe2/Coordinator.hh>       // LocalDomain
+#include <fall_n/fe2/Coordinator.hh> // LocalDomain
 #include <fall_n/rc/BondSlip.hh>
 
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -26,7 +29,7 @@
 #include <fall_n/rc/detail/KoBatheConcrete.hh>
 
 #include <fall_n/Model.hh>
-#include <fall_n/rc/reinforced_box.hh>   // ElementRange
+#include <fall_n/rc/reinforced_box.hh> // ElementRange
 #include <fall_n/kin.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
@@ -38,9 +41,7 @@
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/util/Label.hh>
 
-
 namespace fall_n::fe2 {
-
 
 /// Which solve branch of a local model produced a SolveReport.
 ///
@@ -198,15 +199,13 @@ enum class PenaltyMode {
 /// Penalty tie between embedded bar nodes and their host concrete cells.
 struct PenaltyOptions {
     /// How α is chosen.
-    PenaltyMode mode{
-        PenaltyMode::concrete_scaled};
+    PenaltyMode mode{PenaltyMode::concrete_scaled};
     /// α for explicit_alpha: penalty stiffness per tied node [F/L].
     double alpha_penalty{0.0};
     /// Multiplier of E_c for concrete_scaled; α takes the numerical value
     /// stiffness_factor · E_c in the force and length units of the model [-].
     double stiffness_factor{1.0e4};
 };
-
 
 /// One-shot nonlinear solve of a prismatic local domain under prescribed end-face displacements.
 ///
@@ -221,7 +220,7 @@ struct PenaltyOptions {
 /// steel prototype, or Menegotto–Pinto steel built from mat::MenegottoPintoParameters when there is none.
 class SubModelSolver {
 
-    double fc_;  ///< concrete compressive strength f'c [MPa]
+    double fc_; ///< concrete compressive strength f'c [MPa]
     /// Prototype of the concrete law, copied by every solve.
     Material<mat::Solid3D> concrete_;
     /// Prototype of the bar law; empty selects Menegotto–Pinto steel from mat::MenegottoPintoParameters.
@@ -242,9 +241,7 @@ class SubModelSolver {
     /// Penalty stiffness α of the bar tie (PenaltyMode).
     [[nodiscard]] double penalty_alpha_() const noexcept
     {
-        if (penalty_.mode
-            == PenaltyMode::explicit_alpha)
-        {
+        if (penalty_.mode == PenaltyMode::explicit_alpha) {
             return penalty_.alpha_penalty;
         }
         const double E_c = 4700.0 * std::sqrt(fc_);
@@ -252,14 +249,13 @@ class SubModelSolver {
     }
 
 public:
-
     /// Solver with the default Ko–Bathe concrete law and the default bar law.
     ///
     /// \param fc_MPa  concrete compressive strength f'c [MPa], for example 30.0
     explicit SubModelSolver(double fc_MPa)
-        : fc_{fc_MPa}
-        , concrete_{rc::detail::make_concrete({.fc_MPa = fc_MPa})}
-    {}
+        : fc_{fc_MPa}, concrete_{rc::detail::make_concrete({.fc_MPa = fc_MPa})}
+    {
+    }
 
     /// Solver with caller-supplied material prototypes.
     ///
@@ -270,17 +266,12 @@ public:
     SubModelSolver(double fc_MPa,
                    Material<mat::Solid3D> concrete,
                    std::optional<Material<mat::Uniaxial>> steel = std::nullopt)
-        : fc_{fc_MPa}
-        , concrete_{std::move(concrete)}
-        , steel_{std::move(steel)}
-    {}
+        : fc_{fc_MPa}, concrete_{std::move(concrete)}, steel_{std::move(steel)}
+    {
+    }
 
     /// Sets how the penalty tie of the embedded bars chooses α.
-    void set_penalty(
-        const PenaltyOptions& config) noexcept
-    {
-        penalty_ = config;
-    }
+    void set_penalty(const PenaltyOptions& config) noexcept { penalty_ = config; }
 
     /// Solves the plain local domain with the concrete law and returns its report.
     ///
@@ -294,10 +285,10 @@ public:
     /// \param vtk_prefix  when not empty, the deformed mesh and the material-point cloud are
     ///                    written to {vtk_prefix}_mesh.vtu and {vtk_prefix}_gauss.vtu
     /// \return the report; route, failure and the counters keep their defaults
-    SolveReport solve(LocalDomain& sub,
-                               const std::string& vtk_prefix = "") {
+    SolveReport solve(LocalDomain& sub, const std::string& vtk_prefix = "")
+    {
 
-        using Policy  = mat::Solid3D;
+        using Policy = mat::Solid3D;
 
         // 1. Material, a copy of the prototype.
         Material<Policy> mat = concrete_;
@@ -326,12 +317,12 @@ public:
         VecDuplicate(M.prescribed(), &u_full);
         VecCopy(M.prescribed(), u_full);
 
-        constexpr int NUM_STEPS    = 20;
-        constexpr int MAX_BISECT   = 8;
+        constexpr int NUM_STEPS = 20;
+        constexpr int MAX_BISECT = 8;
 
-        auto displacement_scheme = solve::make_control(
-            [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
-                VecSet(f_ext, 0.0);                        // no body forces
+        auto displacement_scheme =
+            solve::make_control([&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
+                VecSet(f_ext, 0.0);                   // no body forces
                 VecCopy(u_full, model->prescribed()); // restore the full prescribed values
                 VecScale(model->prescribed(), p);     // scale them to p · u_bc
             });
@@ -351,8 +342,7 @@ public:
         VecGetLocalSize(M.displacement(), &n);
         VecGetArrayRead(M.displacement(), &arr);
         for (PetscInt i = 0; i < n; ++i)
-            result.max_displacement = std::max(result.max_displacement,
-                                               std::abs(arr[i]));
+            result.max_displacement = std::max(result.max_displacement, std::abs(arr[i]));
         VecRestoreArrayRead(M.displacement(), &arr);
 
         // 6. Mean stress and strain over the material points. On a regular hex8 mesh (equal
@@ -364,7 +354,7 @@ public:
         for (const auto& elem : M.elements()) {
             for (const auto& mp : elem.material_points()) {
                 const auto& strain = mp.strain();
-                const auto  stress = mp.stress(strain);
+                const auto stress = mp.stress(strain);
 
                 const auto& sv = stress.components();
                 const auto& ev = strain.components();
@@ -375,11 +365,9 @@ public:
                 // von Mises: σ_vm = √(σ_xx² + σ_yy² + σ_zz² − σ_xx σ_yy − σ_yy σ_zz − σ_zz σ_xx
                 //                      + 3 (τ_yz² + τ_xz² + τ_xy²)).
                 const double vm = std::sqrt(
-                    std::max(0.0,
-                        sv[0]*sv[0] + sv[1]*sv[1] + sv[2]*sv[2]
-                      - sv[0]*sv[1] - sv[1]*sv[2] - sv[0]*sv[2]
-                      + 3.0*(sv[3]*sv[3] + sv[4]*sv[4] + sv[5]*sv[5])
-                    ));
+                    std::max(0.0, sv[0] * sv[0] + sv[1] * sv[1] + sv[2] * sv[2] - sv[0] * sv[1] -
+                                      sv[1] * sv[2] - sv[0] * sv[2] +
+                                      3.0 * (sv[3] * sv[3] + sv[4] * sv[4] + sv[5] * sv[5])));
                 max_vm = std::max(max_vm, vm);
 
                 ++result.num_points;
@@ -413,7 +401,6 @@ public:
         return result;
     }
 
-
     /// Solves the local domain with embedded bars and returns a report built from face reactions.
     ///
     /// Host cells use the concrete law; bar cells become two-node trusses with the bar law and
@@ -443,15 +430,14 @@ public:
     /// \pre rebar_areas has one entry per bar, (rebar_range.end − rebar_range.first) / nz
     ///      (not checked)
     /// \pre nz > 0 (not checked)
-    SolveReport solve_reinforced(
-            LocalDomain& sub,
-            const mat::MenegottoPintoParameters& steel,
-            const rc::ElementRange& rebar_range,
-            const std::vector<double>& rebar_areas,
-            int nz,
-            const std::string& vtk_prefix = "")
+    SolveReport solve_reinforced(LocalDomain& sub,
+                                 const mat::MenegottoPintoParameters& steel,
+                                 const rc::ElementRange& rebar_range,
+                                 const std::vector<double>& rebar_areas,
+                                 int nz,
+                                 const std::string& vtk_prefix = "")
     {
-        using Policy  = mat::Solid3D;
+        using Policy = mat::Solid3D;
         constexpr std::size_t NDOF = 3;
 
         // 1. Materials.
@@ -466,8 +452,7 @@ public:
 
         // Host hexahedra, indices [0, rebar_range.first).
         for (std::size_t i = 0; i < rebar_range.first; ++i) {
-            all_elements.emplace_back(
-                HexElement{&sub.domain.cell(i), concrete_mat});
+            all_elements.emplace_back(HexElement{&sub.domain.cell(i), concrete_mat});
         }
 
         // Bar trusses, indices [rebar_range.first, rebar_range.end), nz per bar.
@@ -475,8 +460,7 @@ public:
         for (std::size_t i = rebar_range.first; i < rebar_range.end; ++i) {
             std::size_t bar_idx = (i - rebar_range.first) / nz_sz;
             double area = rebar_areas[bar_idx];
-            all_elements.emplace_back(
-                elem::Truss<3>{&sub.domain.cell(i), rebar_mat, area});
+            all_elements.emplace_back(elem::Truss<3>{&sub.domain.cell(i), rebar_mat, area});
         }
 
         // 3. Model of type-erased elements.
@@ -495,9 +479,8 @@ public:
         rc::RebarTie penalty;
         if (!sub.rebar_embeddings.empty()) {
             const auto num_bars = sub.rebar_diameters.size();
-            penalty.setup(sub.domain, sub.grid, sub.rebar_embeddings,
-                          num_bars, penalty_alpha_(), rc::BarEnds::free,
-                          sub.grid.hex);
+            penalty.setup(sub.domain, sub.grid, sub.rebar_embeddings, num_bars, penalty_alpha_(),
+                          rc::BarEnds::free, sub.grid.hex);
         }
 
         // 5. Incremental solve. The solver settings come from the typed profile that
@@ -508,20 +491,20 @@ public:
 
         if (!sub.rebar_embeddings.empty()) {
             nl.set_residual_hook(
-                [&penalty](Vec u, Vec f, DM dm){ penalty.add_ghosted_force(u, f, dm); });
+                [&penalty](Vec u, Vec f, DM dm) { penalty.add_ghosted_force(u, f, dm); });
             nl.set_jacobian_hook(
-                [&penalty](Vec u, Mat J, DM dm){ penalty.add_tangent(u, J, dm); });
+                [&penalty](Vec u, Mat J, DM dm) { penalty.add_tangent(u, J, dm); });
         }
 
         Vec u_full;
         VecDuplicate(M.prescribed(), &u_full);
         VecCopy(M.prescribed(), u_full);
 
-        constexpr int NUM_STEPS  = 20;
+        constexpr int NUM_STEPS = 20;
         constexpr int MAX_BISECT = 8;
 
-        auto displacement_scheme = solve::make_control(
-            [&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
+        auto displacement_scheme =
+            solve::make_control([&u_full](double p, Vec /*f_full*/, Vec f_ext, auto* model) {
                 VecSet(f_ext, 0.0);
                 VecCopy(u_full, model->prescribed());
                 VecScale(model->prescribed(), p);
@@ -544,8 +527,7 @@ public:
         VecGetLocalSize(M.displacement(), &n);
         VecGetArrayRead(M.displacement(), &arr);
         for (PetscInt i = 0; i < n; ++i)
-            result.max_displacement = std::max(result.max_displacement,
-                                               std::abs(arr[i]));
+            result.max_displacement = std::max(result.max_displacement, std::abs(arr[i]));
         VecRestoreArrayRead(M.displacement(), &arr);
 
         // Internal forces of the elements at the final state.
@@ -561,12 +543,10 @@ public:
         Eigen::Vector3d reaction = Eigen::Vector3d::Zero();
         for (const auto& [nid, u] : sub.bc_b) {
             auto& node = sub.domain.node(nid);
-            auto  dofs = node.dofs();
+            auto dofs = node.dofs();
             PetscScalar vals[3];
-            PetscInt idx[3] = {
-                static_cast<PetscInt>(dofs[0]),
-                static_cast<PetscInt>(dofs[1]),
-                static_cast<PetscInt>(dofs[2])};
+            PetscInt idx[3] = {static_cast<PetscInt>(dofs[0]), static_cast<PetscInt>(dofs[1]),
+                               static_cast<PetscInt>(dofs[2])};
             VecGetValues(f_int, 3, idx, vals);
             reaction += Eigen::Vector3d{vals[0], vals[1], vals[2]};
         }
@@ -584,16 +564,16 @@ public:
 
         // Axial measure in slot 2 (z), transverse measure in slot 5.
         double cross_area = sub.grid.width * sub.grid.height;
-        double length     = sub.grid.length;
+        double length = sub.grid.length;
 
         // Slot 2: σ_zz ≈ R_z / A. Slot 5: R_x / A, an x–z force measure in the τ_xy slot.
         if (cross_area > 0.0) {
-            result.avg_stress[2] = reaction[2] / cross_area;      // σ_zz
-            result.avg_stress[5] = reaction[0] / cross_area;      // R_x / A
+            result.avg_stress[2] = reaction[2] / cross_area; // σ_zz
+            result.avg_stress[5] = reaction[0] / cross_area; // R_x / A
         }
         if (length > 0.0) {
-            result.avg_strain[2] = avg_bc_disp[2] / length;       // ε_zz
-            result.avg_strain[5] = avg_bc_disp[0] / length;       // chord rotation ū_x / L
+            result.avg_strain[2] = avg_bc_disp[2] / length; // ε_zz
+            result.avg_strain[5] = avg_bc_disp[0] / length; // chord rotation ū_x / L
         }
 
         constexpr double eps_tol = 1e-15;
@@ -615,5 +595,4 @@ public:
     }
 };
 
-
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -93,17 +96,13 @@ struct SlipResponse {
 /// \param p       parameters of the law
 /// \param state   committed history
 /// \param slip_m  s, slip along the bridge axis [L] (metres in the RC models)
-[[nodiscard]] inline SlipResponse evaluate_slip_law(
-    const SlipParameters& p,
-    const SlipState& state,
-    double slip_m)
+[[nodiscard]] inline SlipResponse
+evaluate_slip_law(const SlipParameters& p, const SlipState& state, double slip_m)
 {
     const double k0 = std::max(p.stiffness, 1.0e-18);
     const double fy = std::max(p.yield_force, 0.0);
     const double hardening_ratio = std::clamp(p.hardening_ratio, 0.0, 0.999);
-    const double H = hardening_ratio > 0.0
-        ? hardening_ratio * k0 / (1.0 - hardening_ratio)
-        : 0.0;
+    const double H = hardening_ratio > 0.0 ? hardening_ratio * k0 / (1.0 - hardening_ratio) : 0.0;
 
     SlipResponse response;
     response.state = state;
@@ -117,19 +116,14 @@ struct SlipResponse {
     } else {
         const double direction = shifted_trial >= 0.0 ? 1.0 : -1.0;
         const double dgamma = yield_value / (k0 + H);
-        response.state.plastic_slip =
-            state.plastic_slip + dgamma * direction;
-        response.state.back_force =
-            state.back_force + H * dgamma * direction;
-        response.force =
-            k0 * (slip_m - response.state.plastic_slip);
+        response.state.plastic_slip = state.plastic_slip + dgamma * direction;
+        response.state.back_force = state.back_force + H * dgamma * direction;
+        response.force = k0 * (slip_m - response.state.plastic_slip);
         response.tangent = (k0 * H) / (k0 + H);
     }
 
-    if (std::isfinite(p.force_cap) &&
-        std::abs(response.force) > p.force_cap) {
-        response.force =
-            std::copysign(std::max(p.force_cap, 0.0), response.force);
+    if (std::isfinite(p.force_cap) && std::abs(response.force) > p.force_cap) {
+        response.force = std::copysign(std::max(p.force_cap, 0.0), response.force);
         response.tangent = 0.0;
     }
     return response;
@@ -159,8 +153,7 @@ public:
         /// Nodes with |N_I(ξ_c)| ≤ min_shape get no enriched slot and no enriched DOFs [-].
         double min_shape{1.0e-14};
         /// Frame of the bridge axis (default fixed).
-        AxisFrame axis_frame{
-            AxisFrame::fixed};
+        AxisFrame axis_frame{AxisFrame::fixed};
         /// With the corotated frame, adds the finite-difference columns of ∂f/∂u_host for the
         /// rotation of the axis. False keeps the axis frozen in K_T.
         bool axis_tangent{false};
@@ -192,8 +185,7 @@ private:
     /// Uniaxial material of the material_strain law; empty for bounded_slip.
     std::optional<Material<mat::Uniaxial>> material_{};
     /// Law of the bridge force.
-    BridgeLaw law_kind_{
-        BridgeLaw::material_strain};
+    BridgeLaw law_kind_{BridgeLaw::material_strain};
     /// Parameters of the bounded slip law.
     SlipParameters slip_parameters_{};
     /// Committed state of the bounded slip law.
@@ -209,8 +201,7 @@ private:
     /// Shape threshold and axis frame of the bridge.
     BridgeOptions options_{};
     /// Frame of the axis, a copy of options_.axis_frame.
-    AxisFrame axis_frame_kind_{
-        AxisFrame::fixed};
+    AxisFrame axis_frame_kind_{AxisFrame::fixed};
 
     /// Column descriptors node by node: host slots first (corotated frame), then enriched slots.
     std::vector<DofSlot> dof_slots_{};
@@ -223,10 +214,7 @@ private:
     [[nodiscard]] double shape_(std::size_t node) const
     {
         return geometry_->shape(
-            node,
-            std::span<const double>{
-                local_coordinates_.data(),
-                local_coordinates_.size()});
+            node, std::span<const double>{local_coordinates_.data(), local_coordinates_.size()});
     }
 
     /// Fills dof_slots_ and dof_indices_ node by node.
@@ -242,29 +230,24 @@ private:
         dof_slots_.clear();
         dof_indices_.clear();
         const std::size_t standard_slots =
-            axis_frame_kind_ ==
-                    AxisFrame::corotated
-                ? num_nodes() * dim
-                : 0;
+            axis_frame_kind_ == AxisFrame::corotated ? num_nodes() * dim : 0;
         dof_slots_.reserve(standard_slots + num_nodes() * dim);
         dof_indices_.reserve(standard_slots + num_nodes() * dim);
 
         for (std::size_t node = 0; node < num_nodes(); ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
-            if (axis_frame_kind_ ==
-                AxisFrame::corotated) {
+            if (axis_frame_kind_ == AxisFrame::corotated) {
                 if (node_dofs.size() < dim) {
-                    throw Error{ErrorKind::usage,
+                    throw Error{
+                        ErrorKind::usage,
                         "fall_n::xfem::RebarBridge: Corotational crack-crossing bridge requires "
                         "host displacement DOFs."};
                 }
-                for (std::size_t component = 0; component < dim;
-                     ++component) {
-                    dof_slots_.push_back({
-                        .node = node,
-                        .component = component,
-                        .shape_weight = 0.0,
-                        .kind = DofSlotKind::host_frame});
+                for (std::size_t component = 0; component < dim; ++component) {
+                    dof_slots_.push_back({.node = node,
+                                          .component = component,
+                                          .shape_weight = 0.0,
+                                          .kind = DofSlotKind::host_frame});
                     dof_indices_.push_back(node_dofs[component]);
                 }
             }
@@ -274,29 +257,21 @@ private:
                 continue;
             }
 
-            if (node_dofs.size() <
-                DofLayout<dim>::total_dofs) {
+            if (node_dofs.size() < DofLayout<dim>::total_dofs) {
                 throw Error{ErrorKind::usage,
-                    "fall_n::xfem::RebarBridge: requires enriched host-node DOFs."};
+                            "fall_n::xfem::RebarBridge: requires enriched host-node DOFs."};
             }
 
             for (std::size_t component = 0; component < dim; ++component) {
-                if (axis_frame_kind_ ==
-                        AxisFrame::fixed &&
-                    std::abs(
-                        axis_[static_cast<Eigen::Index>(component)]) <=
-                        1.0e-18) {
+                if (axis_frame_kind_ == AxisFrame::fixed &&
+                    std::abs(axis_[static_cast<Eigen::Index>(component)]) <= 1.0e-18) {
                     continue;
                 }
-                dof_slots_.push_back({
-                    .node = node,
-                    .component = component,
-                    .shape_weight = 2.0 * N,
-                    .kind = DofSlotKind::enriched_jump});
-                dof_indices_.push_back(
-                    node_dofs[
-                        enriched_component<dim>(
-                            component)]);
+                dof_slots_.push_back({.node = node,
+                                      .component = component,
+                                      .shape_weight = 2.0 * N,
+                                      .kind = DofSlotKind::enriched_jump});
+                dof_indices_.push_back(node_dofs[enriched_component<dim>(component)]);
             }
         }
         dofs_cached_ = true;
@@ -314,19 +289,14 @@ private:
     ///
     /// e_s0 for the fixed frame. For the corotated frame, R e_s0 normalized, with R the polar
     /// rotation of the host F = I + Σ u_{Ik} e_k ⊗ ∂N_I/∂X at ξ_c built from the host slots.
-    [[nodiscard]] Eigen::Vector3d active_axis_(
-        const Eigen::VectorXd& u_e) const
+    [[nodiscard]] Eigen::Vector3d active_axis_(const Eigen::VectorXd& u_e) const
     {
-        if (axis_frame_kind_ ==
-            AxisFrame::fixed) {
+        if (axis_frame_kind_ == AxisFrame::fixed) {
             return axis_;
         }
 
         Eigen::Matrix3d F = Eigen::Matrix3d::Identity();
-        const auto grad = kin::material_gradients<dim>(
-            geometry_,
-            num_nodes(),
-            local_coordinates_);
+        const auto grad = kin::material_gradients<dim>(geometry_, num_nodes(), local_coordinates_);
         for (std::size_t i = 0; i < dof_slots_.size(); ++i) {
             const auto& slot = dof_slots_[i];
             if (slot.kind != DofSlotKind::host_frame) {
@@ -341,8 +311,7 @@ private:
             }
         }
 
-        const auto R = kin::detail::Corotational::extract_rotation<dim>(
-            math::Tensor2<dim>{F});
+        const auto R = kin::detail::Corotational::extract_rotation<dim>(math::Tensor2<dim>{F});
         return (R.matrix() * axis_).normalized();
     }
 
@@ -352,25 +321,21 @@ private:
     {
         ensure_dof_cache_();
         const Eigen::Vector3d active_axis = active_axis_(u_e);
-        Eigen::VectorXd gradient = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_slots_.size()));
+        Eigen::VectorXd gradient =
+            Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_slots_.size()));
         for (std::size_t i = 0; i < dof_slots_.size(); ++i) {
             const auto& slot = dof_slots_[i];
             if (slot.kind != DofSlotKind::enriched_jump) {
                 continue;
             }
             gradient[static_cast<Eigen::Index>(i)] =
-                slot.shape_weight *
-                active_axis[static_cast<Eigen::Index>(slot.component)];
+                slot.shape_weight * active_axis[static_cast<Eigen::Index>(slot.component)];
         }
         return gradient;
     }
 
     /// Slip s = e_s · ⟦u⟧(ξ_c) at u_e [L].
-    [[nodiscard]] double slip_(const Eigen::VectorXd& u_e)
-    {
-        return slip_gradient_(u_e).dot(u_e);
-    }
+    [[nodiscard]] double slip_(const Eigen::VectorXd& u_e) { return slip_gradient_(u_e).dot(u_e); }
 
     /// Bar strain ε = s/l_g at u_e [-].
     [[nodiscard]] mat::Strain<1> strain_state_(const Eigen::VectorXd& u_e)
@@ -395,41 +360,34 @@ private:
     /// For material_strain, N = A σ(ε) and dN/ds = A E_t/l_g with E_t the material tangent.
     ///
     /// \throws fall_n::Error of kind usage for material_strain without a material
-    [[nodiscard]] BridgeResponse bridge_response_(
-        const Eigen::VectorXd& u_e) const
+    [[nodiscard]] BridgeResponse bridge_response_(const Eigen::VectorXd& u_e) const
     {
-        auto& self =
-            const_cast<RebarBridge&>(*this);
+        auto& self = const_cast<RebarBridge&>(*this);
         if (law_kind_ == BridgeLaw::bounded_slip) {
-            const auto response = evaluate_slip_law(
-                slip_parameters_,
-                bounded_slip_state_,
-                self.slip_(u_e));
-            return BridgeResponse{
-                .force = response.force,
-                .tangent = response.tangent,
-                .stress = response.force / area_,
-                .bounded_state = response.state};
+            const auto response =
+                evaluate_slip_law(slip_parameters_, bounded_slip_state_, self.slip_(u_e));
+            return BridgeResponse{.force = response.force,
+                                  .tangent = response.tangent,
+                                  .stress = response.force / area_,
+                                  .bounded_state = response.state};
         }
 
         if (!material_.has_value()) {
             throw Error{ErrorKind::usage,
-                "fall_n::xfem::RebarBridge: Material-backed crack-crossing bridge has no "
-                "material."};
+                        "fall_n::xfem::RebarBridge: Material-backed crack-crossing bridge has no "
+                        "material."};
         }
         const auto eps = self.strain_state_(u_e);
         const auto sigma = material_->stress(eps);
         const double Et = material_->tangent(eps)(0, 0);
-        return BridgeResponse{
-            .force = area_ * sigma.components(),
-            .tangent = area_ * Et / gauge_length_,
-            .stress = sigma.components(),
-            .bounded_state = bounded_slip_state_};
+        return BridgeResponse{.force = area_ * sigma.components(),
+                              .tangent = area_ * Et / gauge_length_,
+                              .stress = sigma.components(),
+                              .bounded_state = bounded_slip_state_};
     }
 
     /// Element force f = N ∂s/∂u_e at u_e [F], nonzero on the enriched slots only.
-    [[nodiscard]] Eigen::VectorXd local_force_vector_(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::VectorXd local_force_vector_(const Eigen::VectorXd& u_e)
     {
         const auto response = bridge_response_(u_e);
         return response.force * slip_gradient_(u_e);
@@ -438,9 +396,7 @@ private:
     /// True when the axis is corotated and BridgeOptions::axis_tangent is set.
     [[nodiscard]] bool has_axis_tangent_() const noexcept
     {
-        return axis_frame_kind_ ==
-                   AxisFrame::corotated &&
-               options_.axis_tangent;
+        return axis_frame_kind_ == AxisFrame::corotated && options_.axis_tangent;
     }
 
     /// Step of the axis finite differences, max(10⁻⁸, 10⁻⁷(1 + |u|)) [L].
@@ -457,10 +413,8 @@ private:
     /// \param K    tangent to complete [F/L]
     /// \param u_e  element DOFs in slot order [L]
     /// \param f0   force at u_e [F], used only for its size
-    void add_axis_tangent_(
-        Eigen::MatrixXd& K,
-        const Eigen::VectorXd& u_e,
-        const Eigen::VectorXd& f0)
+    void
+    add_axis_tangent_(Eigen::MatrixXd& K, const Eigen::VectorXd& u_e, const Eigen::VectorXd& f0)
     {
         if (!has_axis_tangent_()) {
             return;
@@ -475,16 +429,13 @@ private:
                 continue;
             }
             const auto col = static_cast<Eigen::Index>(j);
-            const double h =
-                axis_step_(u_e[col]);
+            const double h = axis_step_(u_e[col]);
             Eigen::VectorXd u_plus = u_e;
             Eigen::VectorXd u_minus = u_e;
             u_plus[col] += h;
             u_minus[col] -= h;
             const Eigen::VectorXd df =
-                (local_force_vector_(u_plus) -
-                 local_force_vector_(u_minus)) /
-                (2.0 * h);
+                (local_force_vector_(u_plus) - local_force_vector_(u_minus)) / (2.0 * h);
             if (df.allFinite()) {
                 K.col(col) = df;
             } else {
@@ -508,14 +459,13 @@ public:
     /// \param options            shape threshold and axis frame
     /// \throws fall_n::Error of kind usage when geometry is null, and of kind input when A ≤ 0,
     ///         l_g ≤ 0 or |axis| ≤ 10⁻¹⁴
-    RebarBridge(
-        mesh::Cell<dim>* geometry,
-        Material<mat::Uniaxial> material,
-        std::array<double, dim> local_coordinates,
-        Eigen::Vector3d axis,
-        double area,
-        double gauge_length,
-        BridgeOptions options)
+    RebarBridge(mesh::Cell<dim>* geometry,
+                Material<mat::Uniaxial> material,
+                std::array<double, dim> local_coordinates,
+                Eigen::Vector3d axis,
+                double area,
+                double gauge_length,
+                BridgeOptions options)
         : geometry_{geometry},
           material_{std::move(material)},
           law_kind_{BridgeLaw::material_strain},
@@ -527,21 +477,20 @@ public:
           axis_frame_kind_{options.axis_frame}
     {
         if (geometry_ == nullptr) {
-            throw Error{ErrorKind::usage,
-                "fall_n::xfem::RebarBridge: requires a host geometry."};
+            throw Error{ErrorKind::usage, "fall_n::xfem::RebarBridge: requires a host geometry."};
         }
         if (!(area_ > 0.0)) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: requires a positive bar area."};
+                        "fall_n::xfem::RebarBridge: requires a positive bar area."};
         }
         if (!(gauge_length_ > 0.0)) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: requires a positive gauge length."};
+                        "fall_n::xfem::RebarBridge: requires a positive gauge length."};
         }
         const double norm = axis_.norm();
         if (norm <= 1.0e-14) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: requires a non-zero bar axis."};
+                        "fall_n::xfem::RebarBridge: requires a non-zero bar axis."};
         }
         axis_ /= norm;
     }
@@ -549,22 +498,21 @@ public:
     /// Bridge with a uniaxial material and default options (fixed axis).
     ///
     /// \throws fall_n::Error as the form with options
-    RebarBridge(
-        mesh::Cell<dim>* geometry,
-        Material<mat::Uniaxial> material,
-        std::array<double, dim> local_coordinates,
-        Eigen::Vector3d axis,
-        double area,
-        double gauge_length)
-        : RebarBridge(
-              geometry,
-              std::move(material),
-              local_coordinates,
-              std::move(axis),
-              area,
-              gauge_length,
-              BridgeOptions{})
-    {}
+    RebarBridge(mesh::Cell<dim>* geometry,
+                Material<mat::Uniaxial> material,
+                std::array<double, dim> local_coordinates,
+                Eigen::Vector3d axis,
+                double area,
+                double gauge_length)
+        : RebarBridge(geometry,
+                      std::move(material),
+                      local_coordinates,
+                      std::move(axis),
+                      area,
+                      gauge_length,
+                      BridgeOptions{})
+    {
+    }
 
     /// Bridge with the bounded slip law on the slip s.
     ///
@@ -581,14 +529,13 @@ public:
     /// \param options                  shape threshold and axis frame
     /// \throws fall_n::Error of kind usage when geometry is null, and of kind input when A ≤ 0,
     ///         l_g ≤ 0, the stiffness is not positive or |axis| ≤ 10⁻¹⁴
-    RebarBridge(
-        mesh::Cell<dim>* geometry,
-        std::array<double, dim> local_coordinates,
-        Eigen::Vector3d axis,
-        double area,
-        double gauge_length,
-        SlipParameters bounded_slip_parameters,
-        BridgeOptions options)
+    RebarBridge(mesh::Cell<dim>* geometry,
+                std::array<double, dim> local_coordinates,
+                Eigen::Vector3d axis,
+                double area,
+                double gauge_length,
+                SlipParameters bounded_slip_parameters,
+                BridgeOptions options)
         : geometry_{geometry},
           law_kind_{BridgeLaw::bounded_slip},
           slip_parameters_{bounded_slip_parameters},
@@ -600,26 +547,25 @@ public:
           axis_frame_kind_{options.axis_frame}
     {
         if (geometry_ == nullptr) {
-            throw Error{ErrorKind::usage,
-                "fall_n::xfem::RebarBridge: requires a host geometry."};
+            throw Error{ErrorKind::usage, "fall_n::xfem::RebarBridge: requires a host geometry."};
         }
         if (!(area_ > 0.0)) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: requires a positive bar area."};
+                        "fall_n::xfem::RebarBridge: requires a positive bar area."};
         }
         if (!(gauge_length_ > 0.0)) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: requires a positive gauge length."};
+                        "fall_n::xfem::RebarBridge: requires a positive gauge length."};
         }
         if (!(slip_parameters_.stiffness > 0.0)) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: Bounded slip bridge requires positive initial "
-                "stiffness."};
+                        "fall_n::xfem::RebarBridge: Bounded slip bridge requires positive initial "
+                        "stiffness."};
         }
         const double norm = axis_.norm();
         if (norm <= 1.0e-14) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::RebarBridge: requires a non-zero bridge axis."};
+                        "fall_n::xfem::RebarBridge: requires a non-zero bridge axis."};
         }
         axis_ /= norm;
     }
@@ -627,22 +573,21 @@ public:
     /// Bridge with the bounded slip law and default options (fixed axis).
     ///
     /// \throws fall_n::Error as the form with options
-    RebarBridge(
-        mesh::Cell<dim>* geometry,
-        std::array<double, dim> local_coordinates,
-        Eigen::Vector3d axis,
-        double area,
-        double gauge_length,
-        SlipParameters bounded_slip_parameters)
-        : RebarBridge(
-              geometry,
-              local_coordinates,
-              std::move(axis),
-              area,
-              gauge_length,
-              bounded_slip_parameters,
-              BridgeOptions{})
-    {}
+    RebarBridge(mesh::Cell<dim>* geometry,
+                std::array<double, dim> local_coordinates,
+                Eigen::Vector3d axis,
+                double area,
+                double gauge_length,
+                SlipParameters bounded_slip_parameters)
+        : RebarBridge(geometry,
+                      local_coordinates,
+                      std::move(axis),
+                      area,
+                      gauge_length,
+                      bounded_slip_parameters,
+                      BridgeOptions{})
+    {
+    }
 
     /// Number of nodes of the host cell.
     [[nodiscard]] constexpr std::size_t num_nodes() const noexcept
@@ -651,16 +596,10 @@ public:
     }
 
     /// Number of integration points, 1: the crossing point.
-    [[nodiscard]] constexpr std::size_t num_points() const noexcept
-    {
-        return 1;
-    }
+    [[nodiscard]] constexpr std::size_t num_points() const noexcept { return 1; }
 
     /// DMPlex point id of the host cell.
-    [[nodiscard]] constexpr PetscInt plex_id() const noexcept
-    {
-        return geometry_->plex_id();
-    }
+    [[nodiscard]] constexpr PetscInt plex_id() const noexcept { return geometry_->plex_id(); }
 
     /// A, bar area [L²].
     [[nodiscard]] double area() const noexcept { return area_; }
@@ -677,10 +616,8 @@ public:
                 continue;
             }
             auto& host = geometry_->node(node);
-            if (host.num_dofs() <
-                DofLayout<dim>::total_dofs) {
-                host.set_num_dof(
-                    DofLayout<dim>::total_dofs);
+            if (host.num_dofs() < DofLayout<dim>::total_dofs) {
+                host.set_num_dof(DofLayout<dim>::total_dofs);
             }
         }
     }
@@ -693,11 +630,8 @@ public:
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
         if (!dof_indices_.empty()) {
-            VecGetValues(
-                u_local,
-                static_cast<PetscInt>(dof_indices_.size()),
-                dof_indices_.data(),
-                u_e.data());
+            VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                         u_e.data());
         }
         return u_e;
     }
@@ -705,12 +639,12 @@ public:
     /// Internal force f = N ∂s/∂u_e at u_e [F], from the committed state.
     ///
     /// \throws fall_n::Error of kind usage when u_e does not have one entry per slot
-    [[nodiscard]] Eigen::VectorXd internal_force(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
         if (u_e.size() != static_cast<Eigen::Index>(dof_indices_.size())) {
-            throw Error{ErrorKind::usage,
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::xfem::RebarBridge::internal_force: local vector has incompatible size."};
         }
         return local_force_vector_(u_e);
@@ -722,21 +656,17 @@ public:
     /// differences of f. Otherwise the axis is frozen and those columns are zero.
     ///
     /// \throws fall_n::Error of kind usage when u_e does not have one entry per slot
-    [[nodiscard]] Eigen::MatrixXd K_T(
-        const Eigen::VectorXd& u_e)
+    [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
         if (u_e.size() != static_cast<Eigen::Index>(dof_indices_.size())) {
             throw Error{ErrorKind::usage,
-                "fall_n::xfem::RebarBridge::K_T: local vector has incompatible size."};
+                        "fall_n::xfem::RebarBridge::K_T: local vector has incompatible size."};
         }
         const auto response = bridge_response_(u_e);
         const Eigen::VectorXd G = slip_gradient_(u_e);
         Eigen::MatrixXd K = response.tangent * (G * G.transpose());
-        add_axis_tangent_(
-            K,
-            u_e,
-            response.force * G);
+        add_axis_tangent_(K, u_e, response.force * G);
         return K;
     }
 
@@ -748,12 +678,10 @@ public:
         ensure_dof_cache_();
         const double stiffness_mn_per_m =
             law_kind_ == BridgeLaw::bounded_slip
-                ? evaluate_slip_law(
-                      slip_parameters_, SlipState{}, 0.0)
-                      .tangent
+                ? evaluate_slip_law(slip_parameters_, SlipState{}, 0.0).tangent
                 : area_ * material_.value().tangent()(0, 0) / gauge_length_;
-        const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(
-            static_cast<Eigen::Index>(dof_indices_.size()));
+        const Eigen::VectorXd u_zero =
+            Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
         const Eigen::VectorXd G = slip_gradient_(u_zero);
         return stiffness_mn_per_m * (G * G.transpose());
     }
@@ -764,12 +692,8 @@ public:
         const auto u_e = gather(u_local);
         const auto f_e = internal_force(u_e);
         if (!dof_indices_.empty()) {
-            VecSetValues(
-                f_local,
-                static_cast<PetscInt>(dof_indices_.size()),
-                dof_indices_.data(),
-                f_e.data(),
-                ADD_VALUES);
+            VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                         f_e.data(), ADD_VALUES);
         }
     }
 
@@ -779,19 +703,11 @@ public:
         const auto u_e = gather(u_local);
         const auto K_e = K_T(u_e);
         if (!dof_indices_.empty()) {
-            const Eigen::Matrix<double,
-                                Eigen::Dynamic,
-                                Eigen::Dynamic,
-                                Eigen::RowMajor>
-                K_row = K_e;
-            MatSetValuesLocal(
-                K,
-                static_cast<PetscInt>(dof_indices_.size()),
-                dof_indices_.data(),
-                static_cast<PetscInt>(dof_indices_.size()),
-                dof_indices_.data(),
-                K_row.data(),
-                ADD_VALUES);
+            const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row =
+                K_e;
+            MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                              static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                              K_row.data(), ADD_VALUES);
         }
     }
 
@@ -800,19 +716,11 @@ public:
     {
         const auto K_e = initial_stiffness_matrix();
         if (!dof_indices_.empty()) {
-            const Eigen::Matrix<double,
-                                Eigen::Dynamic,
-                                Eigen::Dynamic,
-                                Eigen::RowMajor>
-                K_row = K_e;
-            MatSetValuesLocal(
-                K,
-                static_cast<PetscInt>(dof_indices_.size()),
-                dof_indices_.data(),
-                static_cast<PetscInt>(dof_indices_.size()),
-                dof_indices_.data(),
-                K_row.data(),
-                ADD_VALUES);
+            const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row =
+                K_e;
+            MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                              static_cast<PetscInt>(dof_indices_.size()), dof_indices_.data(),
+                              K_row.data(), ADD_VALUES);
         }
     }
 
@@ -850,23 +758,15 @@ public:
     /// The first strain component is ε = s/l_g and the first stress component is σ(ε) for
     /// material_strain or N/A for bounded_slip, the others zero. The material fields come with
     /// the record when the bridge has a material.
-    [[nodiscard]] std::vector<elem::PointRecord> fields(
-        const Eigen::VectorXd& u_e) const
+    [[nodiscard]] std::vector<elem::PointRecord> fields(const Eigen::VectorXd& u_e) const
     {
-        auto& self =
-            const_cast<RebarBridge&>(*this);
+        auto& self = const_cast<RebarBridge&>(*this);
         const auto eps = self.strain_state_(u_e);
         const auto response = self.bridge_response_(u_e);
 
         elem::PointRecord rec;
         rec.strain = {eps.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
-        rec.stress = {
-            response.stress,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0};
+        rec.stress = {response.stress, 0.0, 0.0, 0.0, 0.0, 0.0};
         if (material_.has_value()) {
             rec.fields = material_->field_snapshot();
         }
@@ -874,11 +774,9 @@ public:
     }
 
     /// fields for the element DOFs read from a local PETSc vector.
-    [[nodiscard]] std::vector<elem::PointRecord> fields(
-        Vec u_local) const
+    [[nodiscard]] std::vector<elem::PointRecord> fields(Vec u_local) const
     {
-        auto& self =
-            const_cast<RebarBridge&>(*this);
+        auto& self = const_cast<RebarBridge&>(*this);
         return fields(self.gather(u_local));
     }
 };

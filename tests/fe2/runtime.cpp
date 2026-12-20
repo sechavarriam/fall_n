@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the local subproblem runtime of the multiscale analysis: adaptive activation,
 // seed-state reuse, the seed-cache budget, hysteresis and cost accounting.
 
@@ -86,13 +89,7 @@ struct RuntimeSolver {
 
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        return {
-            committed_step,
-            trial_step,
-            committed_time,
-            trial_time,
-            auto_commit
-        };
+        return {committed_step, trial_step, committed_time, trial_time, auto_commit};
     }
 
     void restore(const checkpoint_type& checkpoint)
@@ -104,10 +101,7 @@ struct RuntimeSolver {
         auto_commit = checkpoint.auto_commit;
     }
 
-    [[nodiscard]] double time() const noexcept
-    {
-        return auto_commit ? committed_time : trial_time;
-    }
+    [[nodiscard]] double time() const noexcept { return auto_commit ? committed_time : trial_time; }
 
     [[nodiscard]] int num_steps() const noexcept
     {
@@ -125,13 +119,11 @@ struct RuntimeBridge {
     std::vector<std::optional<fe2::SectionResponse>> injected{};
 
     explicit RuntimeBridge(RuntimeSolver* solver_in, std::size_t sites)
-        : solver{solver_in}
-        , strains(sites, Eigen::Vector<double, 6>::Zero())
-        , injected(sites)
-    {}
+        : solver{solver_in}, strains(sites, Eigen::Vector<double, 6>::Zero()), injected(sites)
+    {
+    }
 
-    [[nodiscard]] fe2::BeamEnds
-    extract_ends(std::size_t element_id) const
+    [[nodiscard]] fe2::BeamEnds extract_ends(std::size_t element_id) const
     {
         fe2::BeamEnds ek;
         ek.element_id = element_id;
@@ -140,8 +132,7 @@ struct RuntimeBridge {
         return ek;
     }
 
-    [[nodiscard]] fe2::SectionState
-    extract(const fe2::Site& site) const
+    [[nodiscard]] fe2::SectionState extract(const fe2::Site& site) const
     {
         fe2::SectionState state;
         state.site = site;
@@ -155,10 +146,7 @@ struct RuntimeBridge {
         injected.at(response.site.section_point) = response;
     }
 
-    void clear(const fe2::Site& site)
-    {
-        injected.at(site.section_point).reset();
-    }
+    void clear(const fe2::Site& site) { injected.at(site.section_point).reset(); }
 };
 
 struct RuntimeLocalResult {
@@ -184,9 +172,7 @@ struct RuntimeLocalModel {
     fe2::SectionKinematics kin_a{};
     fe2::SectionKinematics kin_b{};
 
-    void drive(
-        const fe2::SectionKinematics& a,
-        const fe2::SectionKinematics& b)
+    void drive(const fe2::SectionKinematics& a, const fe2::SectionKinematics& b)
     {
         kin_a = a;
         kin_b = b;
@@ -198,29 +184,24 @@ struct RuntimeLocalModel {
         return {.converged = solve_converged};
     }
 
-    [[nodiscard]] fe2::SectionResponse
-    response(double, double, double) const
+    [[nodiscard]] fe2::SectionResponse response(double, double, double) const
     {
         fe2::SectionResponse response;
         response.status =
             solve_converged ? fe2::ResponseStatus::ok : fe2::ResponseStatus::solve_failed;
-        response.forces =
-            Eigen::Vector<double, 6>::Constant(static_cast<double>(solve_calls));
+        response.forces = Eigen::Vector<double, 6>::Constant(static_cast<double>(solve_calls));
         response.tangent =
-            (1.0 + static_cast<double>(parent_id)) *
-            Eigen::Matrix<double, 6, 6>::Identity();
+            (1.0 + static_cast<double>(parent_id)) * Eigen::Matrix<double, 6, 6>::Identity();
         fe2::refresh_spectrum(response);
         return response;
     }
 
-    [[nodiscard]] Eigen::Matrix<double, 6, 6>
-    tangent(double w, double h, double p) const
+    [[nodiscard]] Eigen::Matrix<double, 6, 6> tangent(double w, double h, double p) const
     {
         return response(w, h, p).tangent;
     }
 
-    [[nodiscard]] Eigen::Vector<double, 6>
-    resultants(double w, double h) const
+    [[nodiscard]] Eigen::Vector<double, 6> resultants(double w, double h) const
     {
         return response(w, h, 0.0).forces;
     }
@@ -246,28 +227,18 @@ struct RuntimeLocalModel {
         auto_commit = checkpoint.auto_commit;
     }
 
-    [[nodiscard]] std::size_t element_id() const
-    {
-        return parent_id;
-    }
+    [[nodiscard]] std::size_t element_id() const { return parent_id; }
 };
 
 using RuntimeModel = fe2::CoupledModel<RuntimeBridge, RuntimeLocalModel>;
-using RuntimeAnalysis =
-    fe2::Analysis<RuntimeSolver, RuntimeBridge, RuntimeLocalModel>;
+using RuntimeAnalysis = fe2::Analysis<RuntimeSolver, RuntimeBridge, RuntimeLocalModel>;
 
-[[nodiscard]] RuntimeModel make_runtime_model(
-    RuntimeSolver& solver,
-    std::size_t site_count)
+[[nodiscard]] RuntimeModel make_runtime_model(RuntimeSolver& solver, std::size_t site_count)
 {
     RuntimeModel model{RuntimeBridge{&solver, site_count}};
     for (std::size_t i = 0; i < site_count; ++i) {
-        model.add(
-            fe2::Site{
-                .element_id = i,
-                .section_point = i,
-                .xi = 0.0},
-            RuntimeLocalModel{.parent_id = i});
+        model.add(fe2::Site{.element_id = i, .section_point = i, .xi = 0.0},
+                  RuntimeLocalModel{.parent_id = i});
     }
     return model;
 }
@@ -278,19 +249,15 @@ TEST_CASE("adaptive activation skips low-demand sites")
 {
     RuntimeSolver solver;
     auto model = make_runtime_model(solver, 2);
-    model.bridge().strains[0] =
-        Eigen::Vector<double, 6>::Constant(0.01);
-    model.bridge().strains[1] =
-        Eigen::Vector<double, 6>::Constant(0.50);
+    model.bridge().strains[0] = Eigen::Vector<double, 6>::Constant(0.01);
+    model.bridge().strains[1] = Eigen::Vector<double, 6>::Constant(0.50);
 
     RuntimeAnalysis analysis(
-        solver,
-        std::move(model),
+        solver, std::move(model),
         {.coupling = fe2::Coupling::lagged,
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
-         .runtime = {.adaptive_activation = true,
-                     .triggers = {.strain = 0.50}}});
+         .runtime = {.adaptive_activation = true, .triggers = {.strain = 0.50}}});
 
     const bool ok = analysis.step();
 
@@ -304,26 +271,20 @@ TEST_CASE("adaptive activation skips low-demand sites")
     // The inactive site still receives a fallback operator, marked degraded
     // rather than exact.
     REQUIRE(analysis.model().bridge().injected[0].has_value());
-    CHECK(
-        analysis.model().bridge().injected[0]->status ==
-            fe2::ResponseStatus::degraded);
+    CHECK(analysis.model().bridge().injected[0]->status == fe2::ResponseStatus::degraded);
 }
 
 TEST_CASE("seed reuse restores the last accepted local checkpoint")
 {
     RuntimeSolver solver;
     auto model = make_runtime_model(solver, 1);
-    model.bridge().strains[0] =
-        Eigen::Vector<double, 6>::Constant(1.0);
+    model.bridge().strains[0] = Eigen::Vector<double, 6>::Constant(1.0);
 
-    RuntimeAnalysis analysis(
-        solver,
-        std::move(model),
-        {.coupling = fe2::Coupling::lagged,
-         .relaxation = fe2::NoRelaxation{},
-         .start_step = 1,
-         .runtime = {.reuse_seeds = true,
-                     .restore_seeds = true}});
+    RuntimeAnalysis analysis(solver, std::move(model),
+                             {.coupling = fe2::Coupling::lagged,
+                              .relaxation = fe2::NoRelaxation{},
+                              .start_step = 1,
+                              .runtime = {.reuse_seeds = true, .restore_seeds = true}});
 
     // The first step saves one accepted local checkpoint.
     CHECK(analysis.step());
@@ -342,10 +303,7 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
     fall_n::fe2::detail::Runtime<RuntimeLocalModel> runtime;
     runtime.resize(3);
     runtime.set_options(
-        fall_n::fe2::RuntimeOptions{
-            .reuse_seeds = true,
-            .restore_seeds = true,
-            .max_seeds = 2});
+        fall_n::fe2::RuntimeOptions{.reuse_seeds = true, .restore_seeds = true, .max_seeds = 2});
 
     std::array<RuntimeLocalModel, 3> locals{};
     for (std::size_t i = 0; i < locals.size(); ++i) {
@@ -353,16 +311,13 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
 
         fall_n::fe2::SectionState macro_state;
         macro_state.site.section_point = i;
-        macro_state.strain =
-            Eigen::Vector<double, 6>::Constant(static_cast<double>(i + 1));
+        macro_state.strain = Eigen::Vector<double, 6>::Constant(static_cast<double>(i + 1));
 
         fall_n::fe2::SectionResponse response;
         response.site = macro_state.site;
         response.status = fe2::ResponseStatus::ok;
-        response.forces =
-            Eigen::Vector<double, 6>::Constant(static_cast<double>(i + 1));
-        response.tangent =
-            Eigen::Matrix<double, 6, 6>::Identity();
+        response.forces = Eigen::Vector<double, 6>::Constant(static_cast<double>(i + 1));
+        response.tangent = Eigen::Matrix<double, 6, 6>::Identity();
         fall_n::fe2::refresh_spectrum(response);
 
         runtime.save_accepted(i, locals[i], response, macro_state);
@@ -387,12 +342,10 @@ TEST_CASE("adaptive activation uses deactivation hysteresis")
 {
     fall_n::fe2::detail::Runtime<RuntimeLocalModel> runtime;
     runtime.resize(1);
-    runtime.set_options(
-        fall_n::fe2::RuntimeOptions{
-            .adaptive_activation = true,
-            .keep_active = false,
-            .deactivation_level = 0.40,
-            .triggers = {.strain = 1.0}});
+    runtime.set_options(fall_n::fe2::RuntimeOptions{.adaptive_activation = true,
+                                                    .keep_active = false,
+                                                    .deactivation_level = 0.40,
+                                                    .triggers = {.strain = 1.0}});
 
     // Activates above the upper gate.
     fall_n::fe2::SectionState macro_state;
@@ -413,8 +366,7 @@ TEST_CASE("runtime summary reports accumulated site costs")
 {
     fall_n::fe2::detail::Runtime<RuntimeLocalModel> runtime;
     runtime.resize(3);
-    runtime.set_options(fall_n::fe2::RuntimeOptions{
-        .timing = true});
+    runtime.set_options(fall_n::fe2::RuntimeOptions{.timing = true});
 
     runtime.record_solve_attempt(0, 1.0, true);
     runtime.record_solve_attempt(0, 2.0, true);

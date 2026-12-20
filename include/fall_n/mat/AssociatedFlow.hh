@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -26,12 +29,11 @@ struct AssociatedFlow {
     /// \param yield    yield criterion of the law
     /// \param trial    effective trial state
     template <std::size_t N, typename YieldF>
-    [[nodiscard]] Eigen::Vector<double, N> direction(
-        const YieldF& yield,
-        const ElasticTrial<N>& trial) const
+    [[nodiscard]] Eigen::Vector<double, N> direction(const YieldF& yield,
+                                                     const ElasticTrial<N>& trial) const
     {
         return yield.gradient(trial);
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

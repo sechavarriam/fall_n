@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -30,10 +33,8 @@ namespace detail {
 ///
 /// \tparam Relation  law type
 /// \tparam IsDriven  true when Relation models DrivenLaw
-template <typename Relation, bool IsDriven =
-    DrivenLaw<Relation>>
-struct StateHolder {
-};
+template <typename Relation, bool IsDriven = DrivenLaw<Relation>>
+struct StateHolder {};
 
 /// Storage of the committed internal variables α of a driven law. Instance inherits it privately.
 ///
@@ -46,14 +47,10 @@ struct StateHolder<Relation, true> {
     state_type state_{};
 
     /// Committed internal variables α.
-    [[nodiscard]] constexpr const state_type& state() const noexcept {
-        return state_;
-    }
+    [[nodiscard]] constexpr const state_type& state() const noexcept { return state_; }
 
     /// Committed internal variables α, mutable.
-    [[nodiscard]] constexpr state_type& state() noexcept {
-        return state_;
-    }
+    [[nodiscard]] constexpr state_type& state() noexcept { return state_; }
 };
 
 /// Placeholder parameter type of a law that declares no parameters_type.
@@ -78,7 +75,7 @@ struct ParametersOf<Relation> {
     using type = typename Relation::parameters_type;
 };
 
-}  // namespace detail
+} // namespace detail
 
 /// One constitutive law with the strain stored at one material point and, for a driven law, the
 /// committed internal variables α.
@@ -100,30 +97,28 @@ struct ParametersOf<Relation> {
 /// \tparam StatePolicy  storage of the strain, a template modeling StrainStorage for
 ///                      Relation::strain_type. LastStrain (the default), HistoryState,
 ///                      StrainRing<n>::store_type or TrialStrain
-template <Law Relation, template<typename> class StatePolicy = LastStrain>
+template <Law Relation, template <typename> class StatePolicy = LastStrain>
     requires StrainStorage<StatePolicy, typename Relation::strain_type>
-class Instance
-    : private detail::StateHolder<Relation> {
+class Instance : private detail::StateHolder<Relation> {
 
 public:
     /// Constitutive space of the law (ContinuumSpace, BeamSpace or ShellSpace).
     using space_type = typename Relation::space_type;
     /// The law type, Relation.
-    using law_type         = Relation;
+    using law_type = Relation;
     /// Generalized strain ε of the law.
-    using strain_type        = typename Relation::strain_type;
+    using strain_type = typename Relation::strain_type;
     /// Generalized stress σ of the law.
-    using stress_type        = typename Relation::stress_type;
+    using stress_type = typename Relation::stress_type;
     /// Tangent matrix D = ∂σ/∂ε of the law.
-    using tangent_type          = typename Relation::tangent_type;
+    using tangent_type = typename Relation::tangent_type;
     /// Container of the stored strain, ConstitutiveState<StatePolicy, strain_type>.
     using storage_type = detail::ConstitutiveState<StatePolicy, strain_type>;
     /// Base that holds α for a driven law. Empty for any other law.
-    using state_holder_type =
-        detail::StateHolder<Relation>;
+    using state_holder_type = detail::StateHolder<Relation>;
 
     /// Spatial dimension of the strain type.
-    static constexpr std::size_t dim            = strain_type::dim;
+    static constexpr std::size_t dim = strain_type::dim;
     /// Number of strain components.
     static constexpr std::size_t num_components = strain_type::num_components;
 
@@ -139,7 +134,8 @@ public:
     /// Stress σ(k) of the law at strain k. A driven law reads the stored α. Nothing changes.
     ///
     /// \pre  the instance was not moved from (not checked)
-    [[nodiscard]] stress_type stress(const strain_type& k) const {
+    [[nodiscard]] stress_type stress(const strain_type& k) const
+    {
         if constexpr (DrivenLaw<Relation>) {
             return law_->stress(k, this->algorithmic_state());
         } else {
@@ -150,7 +146,8 @@ public:
     /// Tangent D = ∂σ/∂ε of the law at strain k. A driven law reads the stored α.
     ///
     /// \pre  the instance was not moved from (not checked)
-    [[nodiscard]] tangent_type tangent(const strain_type& k) const {
+    [[nodiscard]] tangent_type tangent(const strain_type& k) const
+    {
         if constexpr (DrivenLaw<Relation>) {
             return law_->tangent(k, this->algorithmic_state());
         } else {
@@ -162,7 +159,8 @@ public:
     /// strain do not enter. See mat::initial_tangent.
     ///
     /// \pre  the instance was not moved from (not checked)
-    [[nodiscard]] tangent_type initial_tangent() const {
+    [[nodiscard]] tangent_type initial_tangent() const
+    {
         return fall_n::mat::initial_tangent(*law_);
     }
 
@@ -231,30 +229,26 @@ public:
     ///
     /// \pre  with HistoryState or a StrainRing storage at least one strain was stored (checked
     ///       by an assertion in debug builds only)
-    [[nodiscard]] const strain_type& strain() const noexcept {
-        return storage_.current();
-    }
+    [[nodiscard]] const strain_type& strain() const noexcept { return storage_.current(); }
 
     /// The strain container.
-    [[nodiscard]] const storage_type& storage() const noexcept {
-        return storage_;
-    }
+    [[nodiscard]] const storage_type& storage() const noexcept { return storage_; }
 
     /// The strain container, mutable.
-    [[nodiscard]] storage_type& storage() noexcept {
-        return storage_;
-    }
+    [[nodiscard]] storage_type& storage() noexcept { return storage_; }
 
     /// Stores strain e as the committed strain. Neither α nor the law changes. With TrialStrain
     /// the value is committed at once.
-    void set_strain(const strain_type& e) {
+    void set_strain(const strain_type& e)
+    {
         storage_.push(e);
         if constexpr (CommittableStorage<storage_type>) {
             storage_.commit();
         }
     }
     /// Stores strain e by move as the committed strain, as the copying overload does.
-    void set_strain(strain_type&& e) {
+    void set_strain(strain_type&& e)
+    {
         storage_.push(std::move(e));
         if constexpr (CommittableStorage<storage_type>) {
             storage_.commit();
@@ -271,15 +265,14 @@ public:
     /// The law object, mutable. A change reaches every instance that shares the law.
     ///
     /// \pre  the instance was not moved from (not checked)
-    [[nodiscard]]       Relation& law()       noexcept { return *law_; }
+    [[nodiscard]] Relation& law() noexcept { return *law_; }
 
     /// Read-only shared handle to the law. Null only in a moved-from instance.
-    [[nodiscard]] std::shared_ptr<const Relation> shared_law() const noexcept {
-        return law_;
-    }
+    [[nodiscard]] std::shared_ptr<const Relation> shared_law() const noexcept { return law_; }
 
     /// Same as shared_law().
-    [[nodiscard]] std::shared_ptr<const Relation> shared_relation_handle() const noexcept {
+    [[nodiscard]] std::shared_ptr<const Relation> shared_relation_handle() const noexcept
+    {
         return law_;
     }
 
@@ -292,17 +285,19 @@ public:
         requires std::constructible_from<Relation, Args...>
     explicit Instance(Args&&... args)
         : law_{std::make_shared<Relation>(std::forward<Args>(args)...)}
-    {}
+    {
+    }
 
     /// Builds a private law from its parameters, for a law that declares parameters_type and
     /// takes it alone, for example Instance<MenegottoPinto>{{.E = 200000.0, .fy = 420.0}}.
     ///
     /// \param parameters  parameters of the law
     explicit Instance(const typename detail::ParametersOf<Relation>::type& parameters)
-        requires std::constructible_from<
-            Relation, const typename detail::ParametersOf<Relation>::type&>
+        requires std::constructible_from<Relation,
+                                         const typename detail::ParametersOf<Relation>::type&>
         : law_{std::make_shared<Relation>(parameters)}
-    {}
+    {
+    }
 
     /// Shares relation with every instance built from the same pointer.
     ///
@@ -317,40 +312,37 @@ public:
     {
         if (!law_) {
             throw Error{ErrorKind::usage,
-                "fall_n::mat::Instance: the shared law is null. Pass a pointer to a "
-                "constructed law."};
+                        "fall_n::mat::Instance: the shared law is null. Pass a pointer to a "
+                        "constructed law."};
         }
     }
 
     /// An instance needs a law, so it has no default constructor, not even for a law that has
     /// one. Those laws start with zero parameters and would answer with zero stress.
-    Instance()                                      = delete;
+    Instance() = delete;
     /// Destroys the storage and releases the law handle.
-    ~Instance()                                     = default;
+    ~Instance() = default;
 
     /// Copies α and the storage and deep-copies the law, so the copy owns its own law even when
     /// other shared one.
     Instance(const Instance& other)
-        : state_holder_type(static_cast<const state_holder_type&>(other))
-        , storage_(other.storage_)
-        , law_(other.law_
-            ? std::make_shared<Relation>(*other.law_)
-            : nullptr)
-    {}
+        : state_holder_type(static_cast<const state_holder_type&>(other)),
+          storage_(other.storage_),
+          law_(other.law_ ? std::make_shared<Relation>(*other.law_) : nullptr)
+    {
+    }
 
     /// Takes the law handle, α and the storage of the source.
-    Instance(Instance&&) noexcept            = default;
+    Instance(Instance&&) noexcept = default;
 
     /// Copies α and the storage and deep-copies the law, as the copy constructor does.
     /// Self-assignment changes nothing.
-    Instance& operator=(const Instance& other) {
+    Instance& operator=(const Instance& other)
+    {
         if (this != &other) {
-            static_cast<state_holder_type&>(*this) =
-                static_cast<const state_holder_type&>(other);
+            static_cast<state_holder_type&>(*this) = static_cast<const state_holder_type&>(other);
             storage_ = other.storage_;
-            law_ = other.law_
-                ? std::make_shared<Relation>(*other.law_)
-                : nullptr;
+            law_ = other.law_ ? std::make_shared<Relation>(*other.law_) : nullptr;
         }
         return *this;
     }
@@ -359,9 +351,8 @@ public:
     Instance& operator=(Instance&&) noexcept = default;
 };
 
-
 /// Alias of Instance<R, StatePolicy>.
-template <Law R, template<typename> class StatePolicy = LastStrain>
+template <Law R, template <typename> class StatePolicy = LastStrain>
 using ConstitutiveSite = Instance<R, StatePolicy>;
 
 /// Instance of a linear law that stores the last strain.
@@ -380,27 +371,22 @@ using HistoryMaterial = Instance<R, HistoryState>;
 template <InelasticLaw R, std::size_t Capacity>
 using RingMaterial = Instance<R, StrainRing<Capacity>::template store_type>;
 
-
 /// Instance of the isotropic linear elastic law for 3D solids.
 using ElasticMaterial3D = ElasticMaterial<LinearElastic3D>;
 /// Instance of the uniaxial isotropic linear elastic law.
-using ElasticMaterial1D  = ElasticMaterial<LinearElastic1D>;
-
+using ElasticMaterial1D = ElasticMaterial<LinearElastic1D>;
 
 /// Instance of the elastic Timoshenko beam section in 3D (six generalized strains).
 using TimoshenkoMaterial3D = ElasticMaterial<ElasticSection3D>;
 /// Instance of the elastic Timoshenko beam section in 2D (three generalized strains).
 using TimoshenkoMaterial2D = ElasticMaterial<ElasticSection2D>;
 
-
 /// Instance of the elastic Mindlin–Reissner shell section (eight generalized strains).
 using MindlinShellMaterial = ElasticMaterial<ElasticShellSection>;
 
-
 /// Instance of the J2 plasticity law for 3D solids.
-using J2Material3D  = InelasticMaterial<J2Plasticity<Solid3D>>;
+using J2Material3D = InelasticMaterial<J2Plasticity<Solid3D>>;
 /// Instance of the J2 plasticity law for the uniaxial space (one strain component).
-using J2Material1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
+using J2Material1D = InelasticMaterial<J2Plasticity<Uniaxial>>;
 
-
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

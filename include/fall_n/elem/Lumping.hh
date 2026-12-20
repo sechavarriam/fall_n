@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -37,8 +40,7 @@ enum class Lumping {
 ///
 /// \param policy  the form
 /// \return a view of a string literal; "unknown" for a value outside the enumeration
-[[nodiscard]] inline constexpr std::string_view
-to_string(Lumping policy) noexcept
+[[nodiscard]] inline constexpr std::string_view to_string(Lumping policy) noexcept
 {
     switch (policy) {
     case Lumping::consistent:
@@ -54,11 +56,9 @@ to_string(Lumping policy) noexcept
 /// True when the form gives a diagonal mass matrix, that is, for row_sum and nodal.
 ///
 /// \param policy  the form
-[[nodiscard]] inline constexpr bool
-is_lumped(Lumping policy) noexcept
+[[nodiscard]] inline constexpr bool is_lumped(Lumping policy) noexcept
 {
-    return policy == Lumping::row_sum ||
-           policy == Lumping::nodal;
+    return policy == Lumping::row_sum || policy == Lumping::nodal;
 }
 
-}  // namespace fall_n::elem
+} // namespace fall_n::elem

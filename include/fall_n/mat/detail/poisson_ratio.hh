@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,11 +26,13 @@ namespace fall_n::mat::detail {
 constexpr void require_poisson_ratio(std::string_view where, double nu)
 {
     if (!(nu > -1.0 && nu < 0.5)) {
-        throw Error{ErrorKind::input, std::format(
-            "{}: Poisson's ratio is {} and must lie between -1 and 0.5, both excluded; for a "
-            "nearly incompressible material use a value such as 0.499",
-            where, nu)};
+        throw Error{
+            ErrorKind::input,
+            std::format(
+                "{}: Poisson's ratio is {} and must lie between -1 and 0.5, both excluded; for a "
+                "nearly incompressible material use a value such as 0.499",
+                where, nu)};
     }
 }
 
-}  // namespace fall_n::mat::detail
+} // namespace fall_n::mat::detail

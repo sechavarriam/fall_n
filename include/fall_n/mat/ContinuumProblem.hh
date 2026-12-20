@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,11 +26,7 @@ namespace fall_n::mat {
 /// \tparam Relation     the law, with space_type::dim and state_type
 /// \tparam Trial  problem-defined trial quantities; std::monostate when unused
 /// \tparam Auxiliary   other problem-defined data; std::monostate when unused
-template <
-    typename Relation,
-    typename Trial = std::monostate,
-    typename Auxiliary = std::monostate
->
+template <typename Relation, typename Trial = std::monostate, typename Auxiliary = std::monostate>
 struct ProblemContext {
     /// Spatial dimension of the law's constitutive space.
     static constexpr std::size_t dim = Relation::space_type::dim;
@@ -73,7 +72,6 @@ struct Response {
     bool inelastic{false};
 };
 
-
 /// A local problem of a continuum law that reads kin::Measures.
 ///
 /// Relation models DrivenDeformationLaw. The problem models PointProblem with
@@ -95,31 +93,29 @@ concept ContinuumProblem =
         typename Problem::jacobian_type;
         typename Problem::template context_type<Relation>;
         typename Problem::template result_type<Relation>;
-    } &&
-    PointProblem<Problem, Relation, typename Problem::template context_type<Relation>> &&
+    } && PointProblem<Problem, Relation, typename Problem::template context_type<Relation>> &&
     requires(const typename Problem::template context_type<Relation>& context) {
-        requires std::same_as<
-            std::remove_cvref_t<decltype(context.measures)>,
-            fall_n::kin::Measures<Relation::space_type::dim>>;
-        requires std::same_as<
-            std::remove_cvref_t<decltype(context.committed_state)>,
-            typename Relation::state_type>;
+        requires std::same_as<std::remove_cvref_t<decltype(context.measures)>,
+                              fall_n::kin::Measures<Relation::space_type::dim>>;
+        requires std::same_as<std::remove_cvref_t<decltype(context.committed_state)>,
+                              typename Relation::state_type>;
     } &&
-    requires(
-        const Problem& problem,
-        const Relation& relation,
-        const typename Problem::template context_type<Relation>& context,
-        const typename Problem::unknown_type& unknown,
-        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-        const typename Relation::state_type& alpha)
-    {
-        { problem.make_context(relation, kin, alpha) }
-            -> std::same_as<typename Problem::template context_type<Relation>>;
+    requires(const Problem& problem,
+             const Relation& relation,
+             const typename Problem::template context_type<Relation>& context,
+             const typename Problem::unknown_type& unknown,
+             const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+             const typename Relation::state_type& alpha) {
+        {
+            problem.make_context(relation, kin, alpha)
+        } -> std::same_as<typename Problem::template context_type<Relation>>;
         { problem.is_inelastic(relation, context) } -> std::convertible_to<bool>;
-        { problem.elastic_result(relation, context) }
-            -> std::same_as<typename Problem::template result_type<Relation>>;
-        { problem.finalize(relation, context, unknown) }
-            -> std::same_as<typename Problem::template result_type<Relation>>;
+        {
+            problem.elastic_result(relation, context)
+        } -> std::same_as<typename Problem::template result_type<Relation>>;
+        {
+            problem.finalize(relation, context, unknown)
+        } -> std::same_as<typename Problem::template result_type<Relation>>;
     };
 
 /// Local update of a continuum law: an elastic result, or the solve of a ContinuumProblem.
@@ -129,10 +125,7 @@ concept ContinuumProblem =
 ///
 /// \tparam ProblemPolicy  models ContinuumProblem for the law
 /// \tparam SolverPolicy   models ProblemSolver for ProblemPolicy; Newton<> by default
-template <
-    typename ProblemPolicy,
-    typename SolverPolicy = Newton<>
->
+template <typename ProblemPolicy, typename SolverPolicy = Newton<>>
 struct ProblemIntegrator {
     /// Local problem.
     [[no_unique_address]] ProblemPolicy problem{};
@@ -149,16 +142,14 @@ struct ProblemIntegrator {
     ///         instead of using the iterate
     template <typename Relation>
         requires ContinuumProblem<ProblemPolicy, Relation> &&
-                 ProblemSolver<
-                     SolverPolicy,
-                     ProblemPolicy,
-                     Relation,
-                     typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate(
-        const Relation& relation,
-        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-        const typename Relation::state_type& alpha) const
-        -> typename ProblemPolicy::template result_type<Relation>
+                 ProblemSolver<SolverPolicy,
+                               ProblemPolicy,
+                               Relation,
+                               typename ProblemPolicy::template context_type<Relation>>
+    [[nodiscard]] auto integrate(const Relation& relation,
+                                 const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+                                 const typename Relation::state_type& alpha) const ->
+        typename ProblemPolicy::template result_type<Relation>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/true);
     }
@@ -173,16 +164,15 @@ struct ProblemIntegrator {
     /// \param alpha     committed state (not modified)
     template <typename Relation>
         requires ContinuumProblem<ProblemPolicy, Relation> &&
-                 ProblemSolver<
-                     SolverPolicy,
-                     ProblemPolicy,
-                     Relation,
-                     typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate_committed(
-        const Relation& relation,
-        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-        const typename Relation::state_type& alpha) const
-        -> typename ProblemPolicy::template result_type<Relation>
+                 ProblemSolver<SolverPolicy,
+                               ProblemPolicy,
+                               Relation,
+                               typename ProblemPolicy::template context_type<Relation>>
+    [[nodiscard]] auto
+    integrate_committed(const Relation& relation,
+                        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+                        const typename Relation::state_type& alpha) const ->
+        typename ProblemPolicy::template result_type<Relation>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/false);
     }
@@ -191,20 +181,18 @@ private:
     /// Body of integrate and integrate_committed; report_failure selects whether an
     /// unacceptable local solve throws fall_n::DomainError.
     template <typename Relation>
-    [[nodiscard]] auto integrate_(
-        const Relation& relation,
-        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-        const typename Relation::state_type& alpha,
-        bool report_failure) const
-        -> typename ProblemPolicy::template result_type<Relation>
+    [[nodiscard]] auto integrate_(const Relation& relation,
+                                  const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+                                  const typename Relation::state_type& alpha,
+                                  bool report_failure) const ->
+        typename ProblemPolicy::template result_type<Relation>
     {
         const auto context = problem.make_context(relation, kin, alpha);
         if (!problem.is_inelastic(relation, context)) {
             return problem.elastic_result(relation, context);
         }
 
-        const auto solve_result =
-            solver.solve(problem, relation, context);
+        const auto solve_result = solver.solve(problem, relation, context);
         if (report_failure && !local_solve_acceptable(solve_result)) {
             throw_failure("continuum local problem", solve_result);
         }
@@ -212,4 +200,4 @@ private:
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -26,12 +29,10 @@ namespace fall_n::mat {
 /// \tparam Relation  the constitutive relation passed to the problem
 /// \tparam Context  the context of the solve
 template <typename Solver, typename Problem, typename Relation, typename Context>
-concept ProblemSolver = requires(
-    const Solver& solver,
-    const Problem& problem,
-    const Relation& relation,
-    const Context& context)
-{
+concept ProblemSolver = requires(const Solver& solver,
+                                 const Problem& problem,
+                                 const Relation& relation,
+                                 const Context& context) {
     typename Problem::unknown_type;
 
     requires std::same_as<
@@ -117,10 +118,7 @@ template <typename Report>
             return true;
         }
         if constexpr (StallReport<Report>) {
-            return is_stalled(
-                result.residual_norm,
-                result.correction_norm,
-                result.solution_norm);
+            return is_stalled(result.residual_norm, result.correction_norm, result.solution_norm);
         } else {
             return false;
         }
@@ -137,9 +135,7 @@ template <typename Report>
 /// \param result  the rejected result
 /// \throws fall_n::DomainError  always (see detail::throw_failure)
 template <typename Report>
-[[noreturn]] void throw_failure(
-    std::string_view where,
-    const Report& result)
+[[noreturn]] void throw_failure(std::string_view where, const Report& result)
 {
     int iterations = 0;
     double residual_norm = std::numeric_limits<double>::quiet_NaN();
@@ -168,11 +164,9 @@ template <typename Report>
 /// \tparam LinearPolicy  models LinearSolver for the problem's types; DirectSolver by
 ///                             default
 /// \tparam ControlPolicy  models StepControl for the problem; FullStep by default
-template <
-    int MaxIterations = 20,
-    typename LinearPolicy = DirectSolver,
-    typename ControlPolicy = FullStep
->
+template <int MaxIterations = 20,
+          typename LinearPolicy = DirectSolver,
+          typename ControlPolicy = FullStep>
 struct Newton {
     static_assert(MaxIterations > 0, "Newton needs MaxIterations > 0");
 
@@ -201,20 +195,13 @@ struct Newton {
     ///         stall data when the iteration ends without convergence
     template <typename Problem, typename Relation, typename Context>
         requires PointProblem<Problem, Relation, Context> &&
-                 LinearSolver<
-                     LinearPolicy,
-                     typename Problem::unknown_type,
-                     typename Problem::jacobian_type,
-                     typename Problem::residual_type> &&
-                 StepControl<
-                     ControlPolicy,
-                     Problem,
-                     Relation,
-                     Context>
-    [[nodiscard]] auto solve(
-        const Problem& problem,
-        const Relation& relation,
-        const Context& context) const
+                 LinearSolver<LinearPolicy,
+                              typename Problem::unknown_type,
+                              typename Problem::jacobian_type,
+                              typename Problem::residual_type> &&
+                 StepControl<ControlPolicy, Problem, Relation, Context>
+    [[nodiscard]] auto
+    solve(const Problem& problem, const Relation& relation, const Context& context) const
         -> PointReport<typename Problem::unknown_type>
     {
         using Unknown = typename Problem::unknown_type;
@@ -240,11 +227,9 @@ struct Newton {
             }
 
             const auto jacobian = problem.jacobian(relation, context, unknown);
-            const auto delta_unknown =
-                linear.solve(jacobian, residual);
+            const auto delta_unknown = linear.solve(jacobian, residual);
             const auto controlled_delta =
-                control.compute(
-                    problem, relation, context, unknown, delta_unknown, residual_norm);
+                control.compute(problem, relation, context, unknown, delta_unknown, residual_norm);
             if (detail::norm(controlled_delta) == 0.0) {
                 break;
             }
@@ -261,12 +246,11 @@ struct Newton {
             // The Newton correction at the returned iterate estimates its
             // distance to the root (see local_solve_acceptable).
             const auto jacobian = problem.jacobian(relation, context, unknown);
-            out.correction_norm = detail::norm(
-                linear.solve(jacobian, residual));
+            out.correction_norm = detail::norm(linear.solve(jacobian, residual));
             out.solution_norm = detail::norm(unknown);
         }
         return out;
     }
 };
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

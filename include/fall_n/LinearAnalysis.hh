@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -56,15 +59,14 @@ namespace fall_n {
 /// \tparam ModelType  model that the analysis solves, a Model; its element type, space,
 ///                    dimension and DOF count fix the analysis
 template <typename ModelType>
-class LinearAnalysis
-{
+class LinearAnalysis {
     /// Spatial dimension of the model, ModelType::dim.
     static constexpr auto dim = ModelType::dim;
 
-    ModelType* model_;             ///< model being solved; not owned, never null
-    petsc::OwnedKSP solver_{};     ///< linear solver, created by the constructor
+    ModelType* model_;         ///< model being solved; not owned, never null
+    petsc::OwnedKSP solver_{}; ///< linear solver, created by the constructor
 
-    petsc::OwnedMat K_{};          ///< global stiffness K on the free degrees of freedom
+    petsc::OwnedMat K_{}; ///< global stiffness K on the free degrees of freedom
     /// Solution u_f [L] and right-hand side f_f − K_fc u_c [F] on the free degrees of freedom.
     ///
     /// For frames, rotations are in [rad] and moments in [F·L].
@@ -85,7 +87,7 @@ public:
     /// Timer with the wall-clock time of the stages of solve().
     const util::Timer& timer() const { return timer_; }
     /// Timer with the wall-clock time of the stages of solve(), writable.
-          util::Timer& timer()       { return timer_; }
+    util::Timer& timer() { return timer_; }
 
     /// Model that the analysis solves.
     [[nodiscard]] ModelType& model() noexcept { return *model_; }
@@ -99,7 +101,8 @@ public:
     ///
     /// A stage of solve(), which builds its system afresh: reset() releases the vectors of the
     /// previous solve before PETSc writes the handles of this one.
-    void create_vectors(){
+    void create_vectors()
+    {
         u_.reset();
         f_.reset();
         FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->dm(), u_.ptr()));
@@ -112,7 +115,8 @@ public:
     ///
     /// A stage of solve(); it releases the matrix of the previous solve first. The matrix
     /// accepts nonzeros outside its preallocation.
-    void create_matrix(){
+    void create_matrix()
+    {
         K_.reset();
         FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K_.ptr()));
         FALL_N_PETSC_CHECK(MatSetOption(K_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -127,11 +131,13 @@ public:
     /// degrees of freedom remain. It is skipped when no rank holds a prescribed value.
     ///
     /// \pre create_vectors() has run, so f exists (not checked).
-    void assemble_rhs(){
+    void assemble_rhs()
+    {
         DM dm = model_->dm();
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_.get()));
 
-        if (!has_imposed_values()) return;
+        if (!has_imposed_values())
+            return;
 
         // Internal forces of the elements at the prescribed field into a local vector, then
         // a scatter that keeps only the free degrees of freedom.
@@ -159,14 +165,15 @@ public:
     /// values the right-hand side is the nodal load alone.
     ///
     /// \return true when the largest prescribed value in absolute value is above zero
-    [[nodiscard]] bool has_imposed_values(){
+    [[nodiscard]] bool has_imposed_values()
+    {
         PetscReal local_max = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(model_->prescribed(), NORM_INFINITY, &local_max));
         const PetscReal local_range[2] = {local_max, local_max};
         PetscReal global_range[2] = {0.0, 0.0};
-        FALL_N_PETSC_CHECK(PetscGlobalMinMaxReal(
-            PetscObjectComm(reinterpret_cast<PetscObject>(model_->dm())),
-            local_range, global_range));
+        FALL_N_PETSC_CHECK(
+            PetscGlobalMinMaxReal(PetscObjectComm(reinterpret_cast<PetscObject>(model_->dm())),
+                                  local_range, global_range));
         return global_range[1] > 0.0;
     }
 
@@ -177,13 +184,13 @@ public:
     ///
     /// Because KSPSetFromOptions comes after the profile, -ksp_type, -pc_type and the KSP
     /// tolerances of the options database replace the direct LU. The constructor calls it.
-    void setup_solver(){
+    void setup_solver()
+    {
         FALL_N_PETSC_CHECK(KSPSetDM(solver_.get(), model_->dm()));
         // Direct LU by default, the linear part of the default nonlinear solver profile.
         // KSPSetFromOptions comes after it, so -ksp_type, -pc_type and the tolerances in
         // the options database still win.
-        write_profile(
-            solver_.get(), default_profiles().front());
+        write_profile(solver_.get(), default_profiles().front());
         FALL_N_PETSC_CHECK(KSPSetFromOptions(solver_.get()));
         FALL_N_PETSC_CHECK(petsc::ignore_dm(solver_.get()));
     }
@@ -195,10 +202,12 @@ public:
     ///
     /// It commits no material state and does not update the strains; solve() does the
     /// latter. The PETSc calls other than the scatter are not checked.
-    void sync_model(){
+    void sync_model()
+    {
         VecSet(model_->displacement(), 0.0);
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(model_->dm(), u_.get(), INSERT_VALUES, model_->displacement()));
-        VecAXPY        (model_->displacement(), 1.0, model_->prescribed());
+        FALL_N_PETSC_CHECK(
+            DMGlobalToLocal(model_->dm(), u_.get(), INSERT_VALUES, model_->displacement()));
+        VecAXPY(model_->displacement(), 1.0, model_->prescribed());
     }
 
     /// Assembles and solves K u = f on the free degrees of freedom.
@@ -212,7 +221,8 @@ public:
     ///         model keeps the displacement and strains it had (see converged_reason())
     /// \throws petsc::Error when a checked PETSc call fails, or the exception that an element
     ///         raised during the assembly
-    bool solve(){
+    bool solve()
+    {
         timer_.start("setup");
         model_->setup();
         create_vectors();
@@ -231,7 +241,8 @@ public:
         FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), f_.get(), u_.get()));
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(solver_.get(), &reason_));
         timer_.stop("solve");
-        if (reason_ < 0) return false;
+        if (reason_ < 0)
+            return false;
 
         timer_.start("commit");
         sync_model();
@@ -244,7 +255,8 @@ public:
     ///
     /// \param model  model to solve; not owned, must outlive the analysis. solve() sets it up
     ///               (Model::setup) when its caller has not.
-    explicit LinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
+    explicit LinearAnalysis(ModelType& model) : model_{std::addressof(model)}
+    {
         FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, solver_.ptr()));
         setup_solver();
     }
@@ -258,10 +270,10 @@ public:
     // Built in place from the model, like NonlinearAnalysis and DynamicAnalysis. No PETSc
     // context points into this object; the deleted operations keep the analyses on one
     // ownership contract.
-    LinearAnalysis(const LinearAnalysis&)            = delete;
+    LinearAnalysis(const LinearAnalysis&) = delete;
     LinearAnalysis& operator=(const LinearAnalysis&) = delete;
-    LinearAnalysis(LinearAnalysis&&)                 = delete;
-    LinearAnalysis& operator=(LinearAnalysis&&)      = delete;
+    LinearAnalysis(LinearAnalysis&&) = delete;
+    LinearAnalysis& operator=(LinearAnalysis&&) = delete;
 };
 
 } // namespace fall_n

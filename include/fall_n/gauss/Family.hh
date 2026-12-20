@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -25,10 +28,10 @@ namespace fall_n::gauss {
 /// With one point every family holds the midpoint rule, exact to degree 1 and without end
 /// points.
 enum class Family {
-    legendre,    ///< Gauss–Legendre, interior points only, exact to degree 2n − 1.
-    lobatto,     ///< Gauss–Lobatto, with both end points −1 and +1, exact to degree 2n − 3.
-    radau_left,  ///< Gauss–Radau with the end point −1, exact to degree 2n − 2.
-    radau_right  ///< Gauss–Radau with the end point +1, exact to degree 2n − 2.
+    legendre,   ///< Gauss–Legendre, interior points only, exact to degree 2n − 1.
+    lobatto,    ///< Gauss–Lobatto, with both end points −1 and +1, exact to degree 2n − 3.
+    radau_left, ///< Gauss–Radau with the end point −1, exact to degree 2n − 2.
+    radau_right ///< Gauss–Radau with the end point +1, exact to degree 2n − 2.
 };
 
 /// Label table of Family, found by argument-dependent lookup.
@@ -37,8 +40,7 @@ enum class Family {
 /// this table, and the static_assert below checks it with util::is_complete.
 ///
 /// \return one (enumerator, label) pair per enumerator, in enumerator order
-[[nodiscard]] constexpr std::array<fall_n::util::Label<Family>, 4>
-labels(Family) noexcept
+[[nodiscard]] constexpr std::array<fall_n::util::Label<Family>, 4> labels(Family) noexcept
 {
     using enum Family;
     return {{{legendre, "legendre"},
@@ -48,7 +50,7 @@ labels(Family) noexcept
 }
 static_assert(fall_n::util::is_complete(labels(Family{})));
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss
 
 namespace fall_n::gauss::detail {
 
@@ -86,7 +88,7 @@ struct RuleFor<Family::radau_right, n> {
     using type = Radau<n, Endpoint::right>; ///< Gauss–Radau rule with n points and the node +1.
 };
 
-}  // namespace fall_n::gauss::detail
+} // namespace fall_n::gauss::detail
 
 namespace fall_n::gauss {
 
@@ -114,15 +116,11 @@ struct FamilyTraits {
     /// True when ξ = −1 is a point of the rule: Family::lobatto or Family::radau_left with
     /// n ≥ 2.
     static constexpr bool has_left_end =
-        (family == Family::lobatto ||
-         family == Family::radau_left) &&
-        (n >= 2);
+        (family == Family::lobatto || family == Family::radau_left) && (n >= 2);
     /// True when ξ = +1 is a point of the rule: Family::lobatto or Family::radau_right with
     /// n ≥ 2.
     static constexpr bool has_right_end =
-        (family == Family::lobatto ||
-         family == Family::radau_right) &&
-        (n >= 2);
+        (family == Family::lobatto || family == Family::radau_right) && (n >= 2);
     /// Highest degree p such that the rule integrates every polynomial of degree at most p
     /// exactly.
     ///
@@ -142,4 +140,4 @@ struct FamilyTraits {
     }();
 };
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss

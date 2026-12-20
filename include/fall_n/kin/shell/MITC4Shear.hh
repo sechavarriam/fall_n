@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -61,28 +64,29 @@ struct MITC4Shear {
     /// \param R         element frame, rows e₁, e₂, e₃ in global components [-]
     /// \return the Sample at (ξ_t, η_t)
     /// \pre  the cell has 4 nodes in tensor-product order (not checked)
-    static Sample make_sample(
-        double xi_t, double eta_t,
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::Matrix3d& R)
+    static Sample make_sample(double xi_t,
+                              double eta_t,
+                              fall_n::mesh::Cell<3>* geometry,
+                              const Eigen::Matrix3d& R)
     {
         Sample td;
-        td.xi = xi_t;  td.eta = eta_t;
+        td.xi = xi_t;
+        td.eta = eta_t;
 
-        td.N[0] = 0.25*(1-xi_t)*(1-eta_t);
-        td.N[1] = 0.25*(1+xi_t)*(1-eta_t);
-        td.N[2] = 0.25*(1-xi_t)*(1+eta_t);
-        td.N[3] = 0.25*(1+xi_t)*(1+eta_t);
+        td.N[0] = 0.25 * (1 - xi_t) * (1 - eta_t);
+        td.N[1] = 0.25 * (1 + xi_t) * (1 - eta_t);
+        td.N[2] = 0.25 * (1 - xi_t) * (1 + eta_t);
+        td.N[3] = 0.25 * (1 + xi_t) * (1 + eta_t);
 
-        td.dN_dxi[0]  = -0.25*(1-eta_t);
-        td.dN_dxi[1]  =  0.25*(1-eta_t);
-        td.dN_dxi[2]  = -0.25*(1+eta_t);
-        td.dN_dxi[3]  =  0.25*(1+eta_t);
+        td.dN_dxi[0] = -0.25 * (1 - eta_t);
+        td.dN_dxi[1] = 0.25 * (1 - eta_t);
+        td.dN_dxi[2] = -0.25 * (1 + eta_t);
+        td.dN_dxi[3] = 0.25 * (1 + eta_t);
 
-        td.dN_deta[0] = -0.25*(1-xi_t);
-        td.dN_deta[1] = -0.25*(1+xi_t);
-        td.dN_deta[2] =  0.25*(1-xi_t);
-        td.dN_deta[3] =  0.25*(1+xi_t);
+        td.dN_deta[0] = -0.25 * (1 - xi_t);
+        td.dN_deta[1] = -0.25 * (1 + xi_t);
+        td.dN_deta[2] = 0.25 * (1 - xi_t);
+        td.dN_deta[3] = 0.25 * (1 + xi_t);
 
         td.j = in_plane_jacobian(geometry, R, xi_t, eta_t);
         return td;
@@ -106,19 +110,19 @@ struct MITC4Shear {
     ///                       θ₁ and θ₂ in [-]
     /// \pre  j(ξ, η) is invertible (not checked)
     template <int TotalDofs>
-    static void compute_assumed_shear(
-        double xi, double eta,
-        fall_n::mesh::Cell<3>* geometry,
-        const Eigen::Matrix3d& R,
-        std::size_t dofs_per_node,
-        Eigen::Matrix<double, 2, TotalDofs>& B_shear)
+    static void compute_assumed_shear(double xi,
+                                      double eta,
+                                      fall_n::mesh::Cell<3>* geometry,
+                                      const Eigen::Matrix3d& R,
+                                      std::size_t dofs_per_node,
+                                      Eigen::Matrix<double, 2, TotalDofs>& B_shear)
     {
         B_shear.setZero();
 
-        auto A  = make_sample( 0.0, -1.0, geometry, R);
-        auto Bp = make_sample( 0.0,  1.0, geometry, R);
-        auto C  = make_sample(-1.0,  0.0, geometry, R);
-        auto D  = make_sample( 1.0,  0.0, geometry, R);
+        auto A = make_sample(0.0, -1.0, geometry, R);
+        auto Bp = make_sample(0.0, 1.0, geometry, R);
+        auto C = make_sample(-1.0, 0.0, geometry, R);
+        auto D = make_sample(1.0, 0.0, geometry, R);
 
         const double fA = 0.5 * (1.0 - eta);
         const double fB = 0.5 * (1.0 + eta);
@@ -126,21 +130,20 @@ struct MITC4Shear {
         const double fD = 0.5 * (1.0 + xi);
 
         // Interpolated covariant shear rows (e_ξ3, e_η3)
-        Eigen::Matrix<double, 2, TotalDofs> B_cov =
-            Eigen::Matrix<double, 2, TotalDofs>::Zero();
+        Eigen::Matrix<double, 2, TotalDofs> B_cov = Eigen::Matrix<double, 2, TotalDofs>::Zero();
 
         for (std::size_t I = 0; I < num_nodes; ++I) {
             const auto c = I * dofs_per_node;
 
             // e_ξ3 row (from A and B), uses column 0 of j (∂x/∂ξ)
-            B_cov(0, c + 2) += fA * A.dN_dxi[I]               + fB * Bp.dN_dxi[I];
-            B_cov(0, c + 3) += fA * (-A.j(1,0)) * A.N[I]      + fB * (-Bp.j(1,0)) * Bp.N[I];
-            B_cov(0, c + 4) += fA * ( A.j(0,0)) * A.N[I]      + fB * ( Bp.j(0,0)) * Bp.N[I];
+            B_cov(0, c + 2) += fA * A.dN_dxi[I] + fB * Bp.dN_dxi[I];
+            B_cov(0, c + 3) += fA * (-A.j(1, 0)) * A.N[I] + fB * (-Bp.j(1, 0)) * Bp.N[I];
+            B_cov(0, c + 4) += fA * (A.j(0, 0)) * A.N[I] + fB * (Bp.j(0, 0)) * Bp.N[I];
 
             // e_η3 row (from C and D), uses column 1 of j (∂x/∂η)
-            B_cov(1, c + 2) += fC * C.dN_deta[I]               + fD * D.dN_deta[I];
-            B_cov(1, c + 3) += fC * (-C.j(1,1)) * C.N[I]      + fD * (-D.j(1,1)) * D.N[I];
-            B_cov(1, c + 4) += fC * ( C.j(0,1)) * C.N[I]      + fD * ( D.j(0,1)) * D.N[I];
+            B_cov(1, c + 2) += fC * C.dN_deta[I] + fD * D.dN_deta[I];
+            B_cov(1, c + 3) += fC * (-C.j(1, 1)) * C.N[I] + fD * (-D.j(1, 1)) * D.N[I];
+            B_cov(1, c + 4) += fC * (C.j(0, 1)) * C.N[I] + fD * (D.j(0, 1)) * D.N[I];
         }
 
         // Transform covariant → local Cartesian
@@ -151,4 +154,4 @@ struct MITC4Shear {
     }
 };
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

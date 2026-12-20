@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Domain::build on one rank builds the plex; on more ranks it refuses with the single-rank
 // message, because fall_n never distributes the mesh. CTest runs this program on one rank
 // (rank_guard_serial) and, when mpiexec is available, on two (rank_guard_two_ranks).
@@ -27,8 +30,8 @@ void build_unit_cube(fall_n::Domain<3>& domain)
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> nodes{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, nodes.data());
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        nodes.data());
     domain.build();
 }
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Where tests read their data and write their output.
 //
 // Output goes under test_output/<name>/ in the working directory, which CTest sets to the
@@ -53,10 +56,12 @@ inline std::filesystem::path data(std::string_view rel)
 inline std::optional<std::filesystem::path> external_data(std::string_view rel)
 {
     const char* root = std::getenv("FALL_N_DATA_DIR");
-    if (root == nullptr || *root == '\0') return std::nullopt;
+    if (root == nullptr || *root == '\0')
+        return std::nullopt;
     auto path = std::filesystem::path{root} / std::string{rel};
-    if (!std::filesystem::exists(path)) return std::nullopt;
+    if (!std::filesystem::exists(path))
+        return std::nullopt;
     return path;
 }
 
-}  // namespace fall_n::test
+} // namespace fall_n::test

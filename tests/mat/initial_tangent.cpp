@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests that the tangent without a strain is the stiffness of the virgin point, whatever the
 // history of the material.
 //
@@ -36,9 +39,9 @@ namespace {
 
 using Vector6 = Eigen::Vector<double, 6>;
 
-constexpr double fpc = 30.0;                       // MPa
+constexpr double fpc = 30.0; // MPa
 constexpr double concrete_modulus = 2.0 * fpc / 0.002;
-constexpr double steel_modulus = 200000.0;         // MPa
+constexpr double steel_modulus = 200000.0; // MPa
 
 Material<mat::Uniaxial> concrete()
 {
@@ -65,17 +68,17 @@ mat::BeamStrain<6, 3> section_strain(double axial, double curvature_y, double cu
 Material<mat::Timoshenko3D> rc_column()
 {
     return rc::make_section(rc::ColumnSpec{.b = 0.5,
-                                   .h = 0.5,
-                                   .cover = 0.04,
-                                   .bar_diameter = 0.020,
-                                   .tie_spacing = 0.10,
-                                   .fpc = 35.0,
-                                   .nu = 0.20,
-                                   .steel = {.E = steel_modulus, .fy = 420.0, .b = 0.01},
-                                   .tie_fy = 420.0});
+                                           .h = 0.5,
+                                           .cover = 0.04,
+                                           .bar_diameter = 0.020,
+                                           .tie_spacing = 0.10,
+                                           .fpc = 35.0,
+                                           .nu = 0.20,
+                                           .steel = {.E = steel_modulus, .fy = 420.0, .b = 0.01},
+                                           .tie_fy = 420.0});
 }
 
-}  // namespace
+} // namespace
 
 // =============================================================================
 //  Section
@@ -85,21 +88,23 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
 {
     // Four concrete fibers and two bars, not symmetric about z, so that EI_z and the coupling
     // terms enter the comparison too.
-    struct Layout { double y, z, area, modulus; };
+    struct Layout {
+        double y, z, area, modulus;
+    };
     const std::array<Layout, 6> layout{{{-0.10, -0.15, 0.030, concrete_modulus},
-                                        { 0.10, -0.15, 0.030, concrete_modulus},
-                                        {-0.10,  0.15, 0.030, concrete_modulus},
-                                        { 0.10,  0.15, 0.030, concrete_modulus},
-                                        { 0.05, -0.20, 4.0e-4, steel_modulus},
-                                        { 0.05,  0.20, 6.0e-4, steel_modulus}}};
+                                        {0.10, -0.15, 0.030, concrete_modulus},
+                                        {-0.10, 0.15, 0.030, concrete_modulus},
+                                        {0.10, 0.15, 0.030, concrete_modulus},
+                                        {0.05, -0.20, 4.0e-4, steel_modulus},
+                                        {0.05, 0.20, 6.0e-4, steel_modulus}}};
     constexpr double G = 12500.0, ky = 5.0 / 6.0, kz = 5.0 / 6.0, J = 1.0e-3;
 
     mat::FiberSection3D law{{.G = G, .ky = ky, .kz = kz, .J = J}};
     Eigen::Matrix<double, 6, 6> expected = Eigen::Matrix<double, 6, 6>::Zero();
     double area = 0.0;
     for (const auto& f : layout) {
-        law.add_fiber(mat::Fiber{{f.y, f.z}, f.area,
-                                 f.modulus == steel_modulus ? steel() : concrete()});
+        law.add_fiber(
+            mat::Fiber{{f.y, f.z}, f.area, f.modulus == steel_modulus ? steel() : concrete()});
         Eigen::RowVector<double, 6> b;
         b << 1.0, -f.z, f.y, 0.0, 0.0, 0.0;
         expected += f.modulus * f.area * b.transpose() * b;
@@ -114,7 +119,10 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
     const double tol = 1.0e-12 * expected.norm();
     REQUIRE((virgin.tangent() - expected).norm() <= tol);
 
-    struct History { std::string_view name; mat::BeamStrain<6, 3> strain; };
+    struct History {
+        std::string_view name;
+        mat::BeamStrain<6, 3> strain;
+    };
     for (const auto& [name, strain] :
          {History{"compression", section_strain(-3.0e-4, 0.0, 0.0)},
           History{"crushing", section_strain(-3.0e-3, 0.0, 0.0)},
@@ -125,7 +133,8 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
         INFO(name << ": EA " << EA << " of " << expected(0, 0) << ", EI_y "
                   << section.tangent()(1, 1) << " of " << expected(1, 1));
         // The history changes the tangent at zero strain, so the two are different questions.
-        REQUIRE((section.tangent(mat::BeamStrain<6, 3>{}) - expected).norm() > 0.1 * expected.norm());
+        REQUIRE((section.tangent(mat::BeamStrain<6, 3>{}) - expected).norm() >
+                0.1 * expected.norm());
         CHECK((section.tangent() - expected).norm() <= tol);
         CHECK((section.ref().tangent() - expected).norm() <= tol);
         CHECK((section.cref().tangent() - expected).norm() <= tol);
@@ -150,7 +159,7 @@ void check_law(std::string_view name, const Material<Space>& virgin, const Strai
     CHECK((loaded.tangent() - virgin.tangent()).norm() == 0.0);
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the tangent without a strain does not change with the history of the law")
 {
@@ -165,31 +174,39 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
         return k;
     }();
     using Solid = Material<mat::Solid3D>;
-    check_law("J2", Solid{mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}, mat::InelasticUpdate{}},
+    check_law("J2",
+              Solid{mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}},
+                    mat::InelasticUpdate{}},
               tension);
     for (const auto& strain : {tension, compression}) {
         check_law("Ko-Bathe 3D",
                   Solid{mat::InelasticMaterial<mat::KoBathe3D>{30.0}, mat::InelasticUpdate{}},
                   strain);
         check_law("cyclic crack band",
-                  Solid{mat::InelasticMaterial<mat::CyclicCrackBand3D>{
-                            {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1,
-                             .band_width = 100.0}},
+                  Solid{mat::InelasticMaterial<mat::CyclicCrackBand3D>{{.fc = 30.0,
+                                                                        .E = 25000.0,
+                                                                        .nu = 0.2,
+                                                                        .ft = 3.0,
+                                                                        .Gf = 0.1,
+                                                                        .band_width = 100.0}},
                         mat::InelasticUpdate{}},
                   strain);
         check_law("fixed crack band",
-                  Solid{mat::InelasticMaterial<mat::FixedCrackBand3D>{
-                            {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1,
-                             .band_width = 100.0}},
+                  Solid{mat::InelasticMaterial<mat::FixedCrackBand3D>{{.fc = 30.0,
+                                                                       .E = 25000.0,
+                                                                       .nu = 0.2,
+                                                                       .ft = 3.0,
+                                                                       .Gf = 0.1,
+                                                                       .band_width = 100.0}},
                         mat::InelasticUpdate{}},
                   strain);
     }
     check_law("neo-Hookean damage",
-              Solid{mat::InelasticMaterial<mat::NeoHookeanDamage<3>>{mat::NeoHookean<3>::from_E_nu(200.0, 0.3)},
+              Solid{mat::InelasticMaterial<mat::NeoHookeanDamage<3>>{
+                        mat::NeoHookean<3>::from_E_nu(200.0, 0.3)},
                     mat::InelasticUpdate{}},
               tension);
-    check_law("linear elastic",
-              Solid{mat::ElasticMaterial3D{200.0, 0.3}, mat::ElasticUpdate{}},
+    check_law("linear elastic", Solid{mat::ElasticMaterial3D{200.0, 0.3}, mat::ElasticUpdate{}},
               tension);
     for (const double strain : {-1.0e-4, -2.0e-3, -8.0e-3, 1.0e-2}) {
         check_law("Kent-Park", concrete(), mat::Strain<1>{strain});
@@ -211,7 +228,8 @@ PetscInt number_dofs(Domain<3>& domain, ElementType& element)
     PetscInt next = 0;
     for (auto& node : domain.nodes()) {
         std::vector<PetscInt> dofs(node.num_dofs());
-        for (auto& dof : dofs) dof = next++;
+        for (auto& dof : dofs)
+            dof = next++;
         node.set_dof_index(dofs);
     }
     return next;
@@ -224,7 +242,8 @@ Eigen::MatrixXd linear_stiffness(ElementType& element, PetscInt n)
     Mat K = nullptr;
     MatCreateSeqDense(PETSC_COMM_SELF, n, n, nullptr, &K);
     std::vector<PetscInt> identity(static_cast<std::size_t>(n));
-    for (PetscInt i = 0; i < n; ++i) identity[static_cast<std::size_t>(i)] = i;
+    for (PetscInt i = 0; i < n; ++i)
+        identity[static_cast<std::size_t>(i)] = i;
     ISLocalToGlobalMapping map = nullptr;
     ISLocalToGlobalMappingCreate(PETSC_COMM_SELF, 1, n, identity.data(), PETSC_COPY_VALUES, &map);
     MatSetLocalToGlobalMapping(K, map, map);
@@ -236,7 +255,7 @@ Eigen::MatrixXd linear_stiffness(ElementType& element, PetscInt n)
     Eigen::MatrixXd dense(n, n);
     MatGetValues(K, n, identity.data(), n, identity.data(), dense.data());
     MatDestroy(&K);
-    return dense.transpose();  // MatGetValues writes by rows
+    return dense.transpose(); // MatGetValues writes by rows
 }
 
 // Evaluates and commits the element at the nodal DOF values u.
@@ -256,7 +275,9 @@ void commit_at(ElementType& element, const Eigen::VectorXd& u)
 }
 
 template <typename ElementType>
-void check_element(std::string_view name, Domain<3>& domain, ElementType& element,
+void check_element(std::string_view name,
+                   Domain<3>& domain,
+                   ElementType& element,
                    const std::vector<Eigen::VectorXd>& history)
 {
     const PetscInt n = number_dofs(domain, element);
@@ -302,8 +323,8 @@ void build_hexahedron(Domain<3>& domain)
 // Nodal values of u_z = e z, with the other DOFs at zero.
 Eigen::VectorXd axial_field(const Domain<3>& domain, int dofs_per_node, double e)
 {
-    Eigen::VectorXd u = Eigen::VectorXd::Zero(
-        static_cast<Eigen::Index>(dofs_per_node * domain.num_nodes()));
+    Eigen::VectorXd u =
+        Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dofs_per_node * domain.num_nodes()));
     for (std::size_t i = 0; i < domain.num_nodes(); ++i) {
         u[dofs_per_node * static_cast<Eigen::Index>(i) + 2] = e * domain.node(i).coord(2);
     }
@@ -324,57 +345,60 @@ Eigen::VectorXd rigid_rotation(const Domain<3>& domain, const Eigen::Vector3d& w
     return u;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the linear stiffness of an element does not change with its history")
 {
-    SUBCASE("hexahedron, Ko-Bathe concrete") {
+    SUBCASE("hexahedron, Ko-Bathe concrete")
+    {
         Domain<3> domain;
         build_hexahedron(domain);
         elem::Continuum<mat::Solid3D> element{
-            &domain.cell(0),
-            Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
-                                   mat::InelasticUpdate{}}};
+            &domain.cell(0), Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
+                                                    mat::InelasticUpdate{}}};
         check_element("hexahedron", domain, element, {axial_field(domain, 3, -2.0e-3)});
     }
-    SUBCASE("truss, Kent-Park concrete") {
+    SUBCASE("truss, Kent-Park concrete")
+    {
         Domain<3> domain;
         build_line(domain, 2, 2.0);
         elem::Truss<3> element{&domain.cell(0), concrete(), 0.04};
         check_element("truss", domain, element, {axial_field(domain, 3, -3.0e-4)});
     }
-    SUBCASE("two-node beam, RC column section") {
+    SUBCASE("two-node beam, RC column section")
+    {
         Domain<3> domain;
         build_line(domain, 2, 3.2);
         elem::Beam<mat::Timoshenko3D, 3> element{&domain.cell(0), rc_column()};
         check_element("beam", domain, element, {axial_field(domain, 6, -3.0e-4)});
     }
-    SUBCASE("four-node beam, RC column section") {
+    SUBCASE("four-node beam, RC column section")
+    {
         Domain<3> domain;
         build_line(domain, 4, 3.2);
         elem::TimoshenkoBeam<4> element{&domain.cell(0), rc_column()};
         check_element("four-node beam", domain, element, {axial_field(domain, 6, -3.0e-4)});
     }
-    SUBCASE("corotational beam, elastic section after two rotations about different axes") {
+    SUBCASE("corotational beam, elastic section after two rotations about different axes")
+    {
         Domain<3> domain;
         build_line(domain, 2, 3.2);
-        const Material<mat::Timoshenko3D> section{
-            mat::TimoshenkoMaterial3D{{.E = 30000.0,
-                                          .G = 12500.0,
-                                          .A = 0.25,
-                                          .Iy = 5.2e-3,
-                                          .Iz = 5.2e-3,
-                                          .J = 8.8e-3,
-                                          .ky = 5.0 / 6.0,
-                                          .kz = 5.0 / 6.0}},
-            mat::ElasticUpdate{}};
-        elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0),
-                                                                           section};
+        const Material<mat::Timoshenko3D> section{mat::TimoshenkoMaterial3D{{.E = 30000.0,
+                                                                             .G = 12500.0,
+                                                                             .A = 0.25,
+                                                                             .Iy = 5.2e-3,
+                                                                             .Iz = 5.2e-3,
+                                                                             .J = 8.8e-3,
+                                                                             .ky = 5.0 / 6.0,
+                                                                             .kz = 5.0 / 6.0}},
+                                                  mat::ElasticUpdate{}};
+        elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0), section};
         check_element("corotational beam", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.6, 0.0, 0.0}),
                        rigid_rotation(domain, Eigen::Vector3d{0.6, 0.5, 0.0})});
     }
-    SUBCASE("corotational shell, elastic section after a rotation") {
+    SUBCASE("corotational shell, elastic section after a rotation")
+    {
         Domain<3> domain;
         domain.add_node(0, 0.0, 0.0, 0.0);
         domain.add_node(1, 1.0, 0.0, 0.0);
@@ -390,7 +414,8 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         check_element("corotational shell", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.4, 0.0, 0.0})});
     }
-    SUBCASE("cut hexahedron, Ko-Bathe concrete and an opened cohesive crack") {
+    SUBCASE("cut hexahedron, Ko-Bathe concrete and an opened cohesive crack")
+    {
         Domain<3> domain;
         build_hexahedron(domain);
         xfem::Continuum<mat::Solid3D> element{
@@ -399,39 +424,42 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
                                    mat::InelasticUpdate{}},
             xfem::PlaneLevelSet{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()},
             xfem::CohesiveParameters{.normal_stiffness = 1.0e5,
-                                                .shear_stiffness = 5.0e4,
-                                                .tensile_strength = 3.0,
-                                                .fracture_energy = 1.0e-4,
-                                                .mode_mixity_weight = 1.0,
-                                                .contact_stiffness = 1.0e5,
-                                                .residual_shear = 0.10}};
+                                     .shear_stiffness = 5.0e4,
+                                     .tensile_strength = 3.0,
+                                     .fracture_energy = 1.0e-4,
+                                     .mode_mixity_weight = 1.0,
+                                     .contact_stiffness = 1.0e5,
+                                     .residual_shear = 0.10}};
         Eigen::VectorXd u = Eigen::VectorXd::Zero(48);
         for (Eigen::Index node = 0; node < 8; ++node) {
-            u[6 * node + 2] = node < 4 ? 0.0 : -2.0e-3;  // compression of the solid
-            u[6 * node + 5] = 5.0e-5;                    // opening of the crack
+            u[6 * node + 2] = node < 4 ? 0.0 : -2.0e-3; // compression of the solid
+            u[6 * node + 5] = 5.0e-5;                   // opening of the crack
         }
         check_element("cut hexahedron", domain, element, {u});
     }
-    SUBCASE("crack-crossing bar, yielded steel") {
+    SUBCASE("crack-crossing bar, yielded steel")
+    {
         Domain<3> domain;
         build_hexahedron(domain);
         xfem::RebarBridge element{
-            &domain.cell(0), steel(), std::array<double, 3>{0.0, 0.0, 0.0},
-            Eigen::Vector3d::UnitZ(), 1.0e-4, 0.10};
+            &domain.cell(0),          steel(), std::array<double, 3>{0.0, 0.0, 0.0},
+            Eigen::Vector3d::UnitZ(), 1.0e-4,  0.10};
         element.declare_dofs();
         const Eigen::VectorXd u = Eigen::VectorXd::Constant(48, 5.0e-4);
         check_element("crack-crossing bar", domain, element, {u});
     }
-    SUBCASE("crack-crossing bar, bounded slip past its yield force") {
+    SUBCASE("crack-crossing bar, bounded slip past its yield force")
+    {
         Domain<3> domain;
         build_hexahedron(domain);
         xfem::RebarBridge element{
-            &domain.cell(0), std::array<double, 3>{0.0, 0.0, 0.0}, Eigen::Vector3d::UnitZ(),
-            1.0e-4, 0.10,
-            xfem::SlipParameters{.stiffness = 2.0,
-                                              .yield_force = 1.0e-4,
-                                              .hardening_ratio = 0.1,
-                                              .force_cap = 1.0}};
+            &domain.cell(0),
+            std::array<double, 3>{0.0, 0.0, 0.0},
+            Eigen::Vector3d::UnitZ(),
+            1.0e-4,
+            0.10,
+            xfem::SlipParameters{
+                .stiffness = 2.0, .yield_force = 1.0e-4, .hardening_ratio = 0.1, .force_cap = 1.0}};
         const Eigen::VectorXd u = Eigen::VectorXd::Constant(48, 1.0e-3);
         check_element("bounded slip", domain, element, {u});
     }
@@ -482,7 +510,7 @@ Eigen::MatrixXd stiffness_damping(double P)
     return C;
 }
 
-}  // namespace
+} // namespace
 
 TEST_CASE("the stiffness-proportional damping does not depend on a static preload")
 {

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -20,8 +23,6 @@ struct IsotropicHardeningState {
     double eps_bar_p = 0.0;
 };
 
-
-
 /// Linear isotropic hardening σ_y(ε̄ᵖ) = σ_y0 + H ε̄ᵖ, a bilinear uniaxial backbone.
 ///
 /// H = 0 gives perfect plasticity. H < 0 gives softening, whose solution depends on the mesh
@@ -41,12 +42,14 @@ private:
 
 public:
     /// Yield stress σ_y = σ_y0 + H ε̄ᵖ at a state [F/L²].
-    [[nodiscard]] double yield_stress(const state_type& state) const noexcept {
+    [[nodiscard]] double yield_stress(const state_type& state) const noexcept
+    {
         return sigma_y0_ + H_ * state.eps_bar_p;
     }
 
     /// Hardening modulus dσ_y/dε̄ᵖ = H, the same at every state [F/L²].
-    [[nodiscard]] double modulus([[maybe_unused]] const state_type& state) const noexcept {
+    [[nodiscard]] double modulus([[maybe_unused]] const state_type& state) const noexcept
+    {
         return H_;
     }
 
@@ -57,29 +60,27 @@ public:
     ///
     /// \param state        state before the correction (left unchanged)
     /// \param delta_gamma  consistency parameter Δγ ≥ 0 [-]
-    [[nodiscard]] state_type evolve(const state_type& state, double delta_gamma) const {
-        return state_type{state.eps_bar_p
-                      + std::sqrt(2.0 / 3.0) * delta_gamma};
+    [[nodiscard]] state_type evolve(const state_type& state, double delta_gamma) const
+    {
+        return state_type{state.eps_bar_p + std::sqrt(2.0 / 3.0) * delta_gamma};
     }
 
     /// Initial yield stress σ_y0 [F/L²].
     [[nodiscard]] double initial_yield_stress() const noexcept { return sigma_y0_; }
     /// Hardening modulus H [F/L²].
-    [[nodiscard]] double hardening_modulus()     const noexcept { return H_; }
+    [[nodiscard]] double hardening_modulus() const noexcept { return H_; }
 
     /// Law from σ_y0 [F/L²] and H [F/L²].
-    constexpr LinearIsotropicHardening(double sigma_y0, double H)
-        : sigma_y0_{sigma_y0}, H_{H} {}
+    constexpr LinearIsotropicHardening(double sigma_y0, double H) : sigma_y0_{sigma_y0}, H_{H} {}
 
     /// Law with σ_y0 = 0 and H = 0, which yields at zero stress; assign a constructed law
     /// before use (not checked).
     constexpr LinearIsotropicHardening() = default;
 };
 
-
 // Compile-time check that LinearIsotropicHardening models HardeningLaw and LinearHardening.
 
 static_assert(LinearHardening<LinearIsotropicHardening>,
               "LinearIsotropicHardening must satisfy HardeningLaw with a constant modulus");
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

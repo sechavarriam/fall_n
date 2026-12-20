@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests for Domain vertex storage: canonical vertex order, the node view over it, and
 // geometry binding of elements and boundaries without materializing analysis nodes.
 
@@ -8,7 +11,8 @@
 
 #include <fall_n/Domain.hh>
 
-TEST_CASE("domain stores vertices canonically") {
+TEST_CASE("domain stores vertices canonically")
+{
     fall_n::Domain<3> domain;
     domain.add_node(2, 2.0, 0.0, 0.0);
     domain.add_node(0, 0.0, 0.0, 0.0);
@@ -30,7 +34,8 @@ TEST_CASE("domain stores vertices canonically") {
     CHECK(nodes[2].coord(0) == 1.0);
 }
 
-TEST_CASE("sorting vertices updates the node view") {
+TEST_CASE("sorting vertices updates the node view")
+{
     fall_n::Domain<3> domain;
     domain.add_node(2, 2.0, 0.0, 0.0);
     domain.add_node(0, 0.0, 0.0, 0.0);
@@ -52,7 +57,8 @@ TEST_CASE("sorting vertices updates the node view") {
     CHECK(nodes[2].coord(0) == 2.0);
 }
 
-TEST_CASE("analysis nodes remain distinct from vertices") {
+TEST_CASE("analysis nodes remain distinct from vertices")
+{
     fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -71,7 +77,8 @@ TEST_CASE("analysis nodes remain distinct from vertices") {
     CHECK(vertex.coord(2) == 0.0);
 }
 
-TEST_CASE("geometry link does not materialize analysis nodes") {
+TEST_CASE("geometry link does not materialize analysis nodes")
+{
     fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
@@ -79,15 +86,15 @@ TEST_CASE("geometry link does not materialize analysis nodes") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     CHECK(!domain.is_built());
     domain.bind_points();
     CHECK(!domain.is_built());
 }
 
-TEST_CASE("element geometry binds vertices before nodes") {
+TEST_CASE("element geometry binds vertices before nodes")
+{
     fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
@@ -95,8 +102,7 @@ TEST_CASE("element geometry binds vertices before nodes") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     domain.bind_points();
 
@@ -109,13 +115,12 @@ TEST_CASE("element geometry binds vertices before nodes") {
     CHECK(std::abs(element.node_point(0).coord(0) - 0.0) < 1.0e-12);
     CHECK(std::abs(element.node_point(3).coord(1) - 1.0) < 1.0e-12);
 
-    const double area = element.integrate([](std::span<const double>) {
-        return 1.0;
-    });
+    const double area = element.integrate([](std::span<const double>) { return 1.0; });
     CHECK(std::abs(area - 1.0) < 1.0e-12);
 }
 
-TEST_CASE("boundary from a plane uses the vertex binding") {
+TEST_CASE("boundary from a plane uses the vertex binding")
+{
     fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
@@ -123,8 +128,7 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     domain.bind_points();
     CHECK(!domain.is_built());
@@ -138,9 +142,7 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
     const auto& edge = edges[0];
     const std::array<double, 1> midpoint_ref{0.0};
     const auto midpoint = edge.position(midpoint_ref);
-    const double length = edge.integrate([](std::span<const double>) {
-        return 1.0;
-    });
+    const double length = edge.integrate([](std::span<const double>) { return 1.0; });
 
     CHECK(edge.num_nodes() == 2);
     CHECK(std::abs(midpoint[0] - 0.0) < 1.0e-12);
@@ -148,7 +150,8 @@ TEST_CASE("boundary from a plane uses the vertex binding") {
     CHECK(std::abs(length - 1.0) < 1.0e-12);
 }
 
-TEST_CASE("boundary from a plane builds the vertex index it reads") {
+TEST_CASE("boundary from a plane builds the vertex index it reads")
+{
     fall_n::Domain<2> domain;
     domain.add_node(0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0);
@@ -156,8 +159,7 @@ TEST_CASE("boundary from a plane builds the vertex index it reads") {
     domain.add_node(3, 1.0, 1.0);
 
     PetscInt node_ids[] = {0, 1, 2, 3};
-    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0, node_ids);
 
     // No geometry link before: the boundary is the first reader of the index.
     domain.add_plane_faces("bottom", 1, 0.0);

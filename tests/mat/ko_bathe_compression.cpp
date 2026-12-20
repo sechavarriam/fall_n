@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Compression and load reversal of the 3D Ko–Bathe law at one point: the uniaxial curves and the
 // biaxial strength against the figures of its source [Ko-Bathe2026_NewConcreteMaterialModel], the
 // response in tension after compression and in compression after cracking, the continuity of the
@@ -46,7 +49,8 @@ public:
     enum class Loading { uniaxial, biaxial };
 
     explicit FreePoint(double fc, Loading loading = Loading::uniaxial) : law_{fc}, loading_{loading}
-    {}
+    {
+    }
 
     // Axial stress at an axial strain, after committing it.
     double advance(double axial)
@@ -54,9 +58,11 @@ public:
         double width = 0.5 * std::abs(axial - axial_) + 1.0e-7;
         double lo = transverse_;
         double hi = transverse_;
-        while (transverse_stress(axial, lo) > 0.0) lo -= (width *= 1.5);
+        while (transverse_stress(axial, lo) > 0.0)
+            lo -= (width *= 1.5);
         width = 0.5 * std::abs(axial - axial_) + 1.0e-7;
-        while (transverse_stress(axial, hi) < 0.0) hi += (width *= 1.5);
+        while (transverse_stress(axial, hi) < 0.0)
+            hi += (width *= 1.5);
         for (int i = 0; i < 60; ++i) {
             const double mid = 0.5 * (lo + hi);
             (transverse_stress(axial, mid) > 0.0 ? hi : lo) = mid;
@@ -86,8 +92,8 @@ public:
     [[nodiscard]] const fall_n::mat::KoBatheState3D& state() const { return state_; }
     [[nodiscard]] double ft() const { return law_.parameters().tp * law_.parameters().fc; }
 
-    double largest{0.0};   // largest axial stress walked through
-    double smallest{0.0};  // most compressive one
+    double largest{0.0};  // largest axial stress walked through
+    double smallest{0.0}; // most compressive one
 
 private:
     [[nodiscard]] Vec6 strain(double axial, double transverse) const
@@ -126,7 +132,8 @@ std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>> visited_states(const K
         {voigt(-5.0e-3, 1.0e-3, 8.0e-4, 2.0e-4, 1.0e-4, 5.0e-4)},
         {voigt(-2.0e-3, 4.0e-4, 3.0e-4, 1.0e-4, 0.0, 2.0e-4),
          voigt(-1.5e-3, 3.0e-4, 2.5e-4, 1.0e-4, 0.0, 1.0e-4)},
-        {voigt(1.0e-3, 0.0, 0.0, 0.0, 0.0, 2.0e-4), voigt(-1.0e-3, 2.0e-4, 1.0e-4, 0.0, 0.0, 1.0e-4)}};
+        {voigt(1.0e-3, 0.0, 0.0, 0.0, 0.0, 2.0e-4),
+         voigt(-1.0e-3, 2.0e-4, 1.0e-4, 0.0, 0.0, 1.0e-4)}};
     std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>> visited;
     for (const auto& path : paths) {
         fall_n::mat::KoBatheState3D state{};
@@ -143,9 +150,10 @@ std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>> visited_states(const K
     return visited;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("uniaxial compression reaches f'c and descends") {
+TEST_CASE("uniaxial compression reaches f'c and descends")
+{
     // Points read from the curves «Present» of Fig. 9 of the source, strain and stress in MPa. The
     // printed equations give a stiffer ascending branch than the figure, up to 18 %.
     struct Curve {
@@ -160,8 +168,8 @@ TEST_CASE("uniaxial compression reaches f'c and descends") {
         FreePoint point{curve.fc};
         for (const auto& [strain, stress] : curve.points) {
             const double computed = -point.walk(-strain, 2.0e-5);
-            INFO("f'c = " << curve.fc << " MPa, strain " << strain << ": " << computed << " against "
-                 << stress << " MPa");
+            INFO("f'c = " << curve.fc << " MPa, strain " << strain << ": " << computed
+                          << " against " << stress << " MPa");
             CHECK(computed == doctest::Approx(stress).epsilon(0.20));
         }
         const double last = -point.walk(-1.0e-2, 2.0e-5);
@@ -172,7 +180,8 @@ TEST_CASE("uniaxial compression reaches f'c and descends") {
     }
 }
 
-TEST_CASE("equal biaxial compression is stronger than uniaxial compression") {
+TEST_CASE("equal biaxial compression is stronger than uniaxial compression")
+{
     // Tests give 1.16·f'c (Kupfer, Hilsdorf and Rüsch); the surfaces of the law give about 1.35.
     FreePoint uniaxial{32.0};
     FreePoint biaxial{32.0, FreePoint::Loading::biaxial};
@@ -184,7 +193,8 @@ TEST_CASE("equal biaxial compression is stronger than uniaxial compression") {
     CHECK(ratio < 1.40);
 }
 
-TEST_CASE("the compression curve does not depend on the step") {
+TEST_CASE("the compression curve does not depend on the step")
+{
     FreePoint coarse{30.0};
     FreePoint fine{30.0};
     for (const double strain : {5.0e-4, 1.0e-3, 2.0e-3, 4.0e-3}) {
@@ -195,7 +205,8 @@ TEST_CASE("the compression curve does not depend on the step") {
     }
 }
 
-TEST_CASE("compression does not raise the tensile strength") {
+TEST_CASE("compression does not raise the tensile strength")
+{
     for (const double compression : {0.0, 5.0e-4, 1.0e-3, 2.0e-3, 4.0e-3}) {
         FreePoint point{30.0};
         point.walk(-compression, 2.0e-5);
@@ -203,14 +214,15 @@ TEST_CASE("compression does not raise the tensile strength") {
         point.largest = 0.0;
         point.walk(from + 6.0e-3, 2.0e-6);
         INFO("after compression to " << from << ": largest tension " << point.largest / point.ft()
-             << " f_t");
+                                     << " f_t");
         CHECK(point.state().num_cracks == 1);
         CHECK(point.largest <= 1.01 * point.ft());
         CHECK(point.largest >= 0.90 * point.ft());
     }
 }
 
-TEST_CASE("a crack that closes leaves the compression curve unchanged") {
+TEST_CASE("a crack that closes leaves the compression curve unchanged")
+{
     FreePoint intact{30.0};
     std::vector<double> reference;
     const std::vector<double> strains{-1.0e-3, -2.0e-3, -3.0e-3, -5.0e-3};
@@ -229,7 +241,8 @@ TEST_CASE("a crack that closes leaves the compression curve unchanged") {
     }
 }
 
-TEST_CASE("a committed strain returns the committed stress") {
+TEST_CASE("a committed strain returns the committed stress")
+{
     // Up to the part of a surface that the return at a fixed Lode angle leaves, of second order in
     // the step.
     for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(),
@@ -243,13 +256,14 @@ TEST_CASE("a committed strain returns the committed stress") {
             law.commit(next, solid_strain(eps + step));
             const Vec6 after = stress_at(law, eps + step, next);
             INFO("strain " << eps.transpose() << ", cracks " << state.num_cracks << " then "
-                 << next.num_cracks);
+                           << next.num_cracks);
             CHECK((after - before).norm() <= 1.0e-6 * 30.0);
         }
     }
 }
 
-TEST_CASE("the stress is a continuous function of the trial strain") {
+TEST_CASE("the stress is a continuous function of the trial strain")
+{
     // From each committed state the trial strain moves along random directions. The change of the
     // stress over one sample stays below a multiple of the initial stiffness. The preset of the
     // source closes its cracks abruptly, which jumps the shear, so it runs with the closure ramp.
@@ -283,7 +297,8 @@ TEST_CASE("the stress is a continuous function of the trial strain") {
     }
 }
 
-TEST_CASE("closed strain cycles take work") {
+TEST_CASE("closed strain cycles take work")
+{
     std::mt19937 generator{7};
     const KoBathe3D law{30.0};
     double least = std::numeric_limits<double>::infinity();
@@ -319,7 +334,8 @@ TEST_CASE("closed strain cycles take work") {
     CHECK(least > 0.0);
 }
 
-TEST_CASE("the consistent tangent is the derivative of the stress") {
+TEST_CASE("the consistent tangent is the derivative of the stress")
+{
     KoBathe3D law{30.0};
     law.set_tangent_mode(Tangent::consistent);
     const double scale = law.young_modulus();
@@ -329,7 +345,7 @@ TEST_CASE("the consistent tangent is the derivative of the stress") {
             fall_n::mat::KoBatheState3D next = state;
             law.commit(next, solid_strain(trial));
             if (next.num_cracks > 0) {
-                continue;  // the secant matrix of a cracked point is not the derivative
+                continue; // the secant matrix of a cracked point is not the derivative
             }
             const Mat6 D = law.tangent(solid_strain(trial), state);
             Mat6 difference;
@@ -343,7 +359,7 @@ TEST_CASE("the consistent tangent is the derivative of the stress") {
                     (stress_at(law, plus, state) - stress_at(law, minus, state)) / (2.0 * h);
             }
             INFO("strain " << trial.transpose() << "\nflow " << (next.ep2 > state.ep2)
-                 << ", relative difference " << (D - difference).norm() / scale);
+                           << ", relative difference " << (D - difference).norm() / scale);
             CHECK((D - difference).norm() <= 1.0e-4 * scale);
         }
     }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -24,9 +27,7 @@
 #include <fall_n/util/log.hh>
 #include <fall_n/solve/Control.hh>
 
-
 namespace fall_n::solve {
-
 
 /// Outcome of one arc-length step of solve::ArcLength.
 ///
@@ -34,9 +35,9 @@ namespace fall_n::solve {
 /// parameter of the last converged state and dlambda is 0.
 struct ArcReport {
     /// True when the corrector met the residual tolerance; only such a step is committed.
-    bool   converged{false};
-    double lambda{0.0};         ///< load parameter λ after the step, or after the rollback [-]
-    double dlambda{0.0};   ///< load increment Δλ of the step; 0 after a failed step [-]
+    bool converged{false};
+    double lambda{0.0};  ///< load parameter λ after the step, or after the rollback [-]
+    double dlambda{0.0}; ///< load increment Δλ of the step; 0 after a failed step [-]
     /// √(‖Δu‖² + ψ²Δλ²‖f_ref‖²) of the step, [L] when ψ is in [L/F]. With the spherical
     /// constraint and a converged step it equals the requested Δℓ unless a negative
     /// discriminant was set to 0; with the normal plane it may differ. After a failed step it
@@ -46,10 +47,9 @@ struct ArcReport {
     /// Corrector iterations whose residual and tangent were assembled, the predicted state
     /// included. A converged step applied one correction fewer; 0 when the first assembly threw
     /// fall_n::DomainError.
-    int    num_iter{0};
-    double residual_norm{0.0};  ///< ‖R‖₂ at the last evaluated iterate [F]
+    int num_iter{0};
+    double residual_norm{0.0}; ///< ‖R‖₂ at the last evaluated iterate [F]
 };
-
 
 /// Experimental arc-length solver for a Model under a load-proportional external force.
 ///
@@ -121,18 +121,18 @@ private:
     ModelType* model_;
 
     // PETSc objects, owned and destroyed by destroy().
-    Vec  u_{nullptr};           ///< global displacement u on the free DOFs [L]
-    Vec  R_{nullptr};           ///< residual R = f_int − λ f_ref; also holds −R before a solve [F]
-    Vec  f_ref_{nullptr};       ///< reference external force f_ref, unscaled [F]
-    Vec  f_ext_{nullptr};       ///< current external force λ f_ref [F]
-    Mat  K_{nullptr};           ///< tangent stiffness K_T [F/L]
-    KSP  ksp_{nullptr};         ///< direct LU solver for K_T x = b
+    Vec u_{nullptr};     ///< global displacement u on the free DOFs [L]
+    Vec R_{nullptr};     ///< residual R = f_int − λ f_ref; also holds −R before a solve [F]
+    Vec f_ref_{nullptr}; ///< reference external force f_ref, unscaled [F]
+    Vec f_ext_{nullptr}; ///< current external force λ f_ref [F]
+    Mat K_{nullptr};     ///< tangent stiffness K_T [F/L]
+    KSP ksp_{nullptr};   ///< direct LU solver for K_T x = b
 
     // Work vectors of the corrector.
-    Vec  du_R_{nullptr};   ///< residual correction δu_R = −K_T⁻¹ R [L]
-    Vec  delta_u_f_{nullptr};   ///< load sensitivity δu_f = K_T⁻¹ f_ref [L]
-    Vec  delta_u_step_{nullptr};///< displacement increment Δu accumulated in the step [L]
-    Vec  u_trial_{nullptr};     ///< u at the start of the step, restored on failure [L]
+    Vec du_R_{nullptr};         ///< residual correction δu_R = −K_T⁻¹ R [L]
+    Vec delta_u_f_{nullptr};    ///< load sensitivity δu_f = K_T⁻¹ f_ref [L]
+    Vec delta_u_step_{nullptr}; ///< displacement increment Δu accumulated in the step [L]
+    Vec u_trial_{nullptr};      ///< u at the start of the step, restored on failure [L]
 
     // Path state.
     double lambda_{0.0};            ///< current load parameter λ [-]
@@ -141,28 +141,29 @@ private:
 
     // Configuration.
     ArcConstraint variant_{ArcConstraint::normal_plane}; ///< constraint of the corrector
-    double delta_ell_{1.0};         ///< arc length Δℓ of a step [L]
-    double psi_{1.0};               ///< load scaling ψ of the arc norm [L/F]
-    double f_ref_sq_{0.0};     ///< ‖f_ref‖², cached by setup() and set_reference_force() [F²]
+    double delta_ell_{1.0};                              ///< arc length Δℓ of a step [L]
+    double psi_{1.0};                                    ///< load scaling ψ of the arc norm [L/F]
+    double f_ref_sq_{0.0}; ///< ‖f_ref‖², cached by setup() and set_reference_force() [F²]
 
-    int    max_iter_{50};           ///< maximum residual evaluations of the corrector per step
-    double rtol_{1e-6};             ///< tolerance on ‖R‖₂ / ‖R₀‖₂ [-]
-    double atol_{1e-10};            ///< tolerance on ‖R‖₂ [F]
+    int max_iter_{50};   ///< maximum residual evaluations of the corrector per step
+    double rtol_{1e-6};  ///< tolerance on ‖R‖₂ / ‖R₀‖₂ [-]
+    double atol_{1e-10}; ///< tolerance on ‖R‖₂ [F]
 
     // Coupling hooks with the signatures of NonlinearAnalysis. They carry residual terms that
     // live outside the element loop, such as the penalty tie between embedded rebar and its host
     // in XFEM models. Empty hooks are skipped.
-    ResidualHook residual_hook_{};               ///< see ResidualHook
-    GlobalResidualHook global_hook_{};  ///< see GlobalResidualHook
-    JacobianHook jacobian_hook_{};               ///< see JacobianHook
+    ResidualHook residual_hook_{};     ///< see ResidualHook
+    GlobalResidualHook global_hook_{}; ///< see GlobalResidualHook
+    JacobianHook jacobian_hook_{};     ///< see JacobianHook
 
-    bool is_setup_{false};  ///< true once setup() has created the PETSc objects
+    bool is_setup_{false}; ///< true once setup() has created the PETSc objects
 
     /// Assembles R(u, λ) = f_int(u) − λ f_ref into R_ at the current u_ and f_ext_.
     ///
     /// \throws fall_n::DomainError when a trial state leaves a material's domain; the local
     ///         vectors go back to the DM all the same.
-    void assemble_residual() {
+    void assemble_residual()
+    {
         DM dm = model_->dm();
 
         petsc::DMLocalVector u_local_lease{dm};
@@ -187,14 +188,15 @@ private:
             global_hook_(u_local, R_, dm);
         VecAssemblyBegin(R_);
         VecAssemblyEnd(R_);
-        VecAXPY(R_, -1.0, f_ext_);   // R = f_int − λ·f_ref
+        VecAXPY(R_, -1.0, f_ext_); // R = f_int − λ·f_ref
     }
 
     /// Assembles the tangent stiffness K_T(u) into K_ at the current u_.
     ///
     /// \throws fall_n::DomainError when a trial state leaves a material's domain; the matrix is
     ///         then left half assembled.
-    void assemble_tangent() {
+    void assemble_tangent()
+    {
         DM dm = model_->dm();
         MatZeroEntries(K_);
 
@@ -216,7 +218,8 @@ private:
 
     /// Commits the material state of every element at the current u_ (Model::commit) and copies
     /// the local displacement, prescribed values included, into the model's displacement vector.
-    void commit_materials() {
+    void commit_materials()
+    {
         DM dm = model_->dm();
 
         Vec u_local;
@@ -232,24 +235,27 @@ private:
     }
 
     /// Destroys the owned PETSc objects and sets their handles to null.
-    void destroy() {
+    void destroy()
+    {
         auto safe_destroy = [](auto& obj, auto fn) {
-            if (obj) { fn(&obj); obj = nullptr; }
+            if (obj) {
+                fn(&obj);
+                obj = nullptr;
+            }
         };
-        safe_destroy(u_,            VecDestroy);
-        safe_destroy(R_,            VecDestroy);
-        safe_destroy(f_ref_,        VecDestroy);
-        safe_destroy(f_ext_,        VecDestroy);
-        safe_destroy(du_R_,    VecDestroy);
-        safe_destroy(delta_u_f_,    VecDestroy);
+        safe_destroy(u_, VecDestroy);
+        safe_destroy(R_, VecDestroy);
+        safe_destroy(f_ref_, VecDestroy);
+        safe_destroy(f_ext_, VecDestroy);
+        safe_destroy(du_R_, VecDestroy);
+        safe_destroy(delta_u_f_, VecDestroy);
         safe_destroy(delta_u_step_, VecDestroy);
-        safe_destroy(u_trial_,      VecDestroy);
-        safe_destroy(K_,            MatDestroy);
-        safe_destroy(ksp_,          KSPDestroy);
+        safe_destroy(u_trial_, VecDestroy);
+        safe_destroy(K_, MatDestroy);
+        safe_destroy(ksp_, KSPDestroy);
     }
 
 public:
-
     /// Binds the solver to a model; PETSc objects are created by setup().
     ///
     /// \param model  model to drive; not owned, must outlive the solver
@@ -273,24 +279,26 @@ public:
 
     /// Sets the arc length Δℓ of each step.
     /// \param dell  arc length in the scaled norm ‖Δu‖² + ψ²Δλ²‖f_ref‖² [L]; not checked
-    void set_arc_length(double dell)     { delta_ell_ = dell; }
+    void set_arc_length(double dell) { delta_ell_ = dell; }
     /// Sets the load scaling ψ of the arc norm.
     /// \param p  ψ [L/F]; 0 gives a displacement-only norm; default 1
-    void set_psi(double p)               { psi_ = p; }
+    void set_psi(double p) { psi_ = p; }
     /// Selects the corrector constraint, ArcConstraint::normal_plane by default.
     void set_variant(ArcConstraint v) { variant_ = v; }
     /// Sets the maximum number of residual evaluations of the corrector per step (default 50).
-    void set_max_iterations(int n)       { max_iter_ = n; }
+    void set_max_iterations(int n) { max_iter_ = n; }
     /// Sets the convergence tolerances of the corrector.
     /// \param rtol  bound on ‖R‖₂ / ‖R₀‖₂, R₀ the residual of the predicted state [-]
     /// \param atol  bound on ‖R‖₂ [F]
-    void set_tolerances(double rtol, double atol) { rtol_ = rtol; atol_ = atol; }
+    void set_tolerances(double rtol, double atol)
+    {
+        rtol_ = rtol;
+        atol_ = atol;
+    }
     /// Installs the hook that adds a term to the local internal force (see ResidualHook).
     void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
     /// Installs the hook that adds a term to the global residual (see GlobalResidualHook).
-    void set_global_hook(GlobalResidualHook hook) {
-        global_hook_ = std::move(hook);
-    }
+    void set_global_hook(GlobalResidualHook hook) { global_hook_ = std::move(hook); }
     /// Installs the hook that adds a term to the tangent stiffness (see JacobianHook).
     void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
 
@@ -305,8 +313,10 @@ public:
     /// The KSP is created on PETSC_COMM_SELF with type preonly and an LU preconditioner, then
     /// reads the PETSc options database without a prefix, so -ksp_* and -pc_* options apply.
     /// \pre the loads of the model are added, since f_ref is read here (not checked)
-    void setup() {
-        if (is_setup_) return;
+    void setup()
+    {
+        if (is_setup_)
+            return;
 
         model_->setup();
         DM dm = model_->dm();
@@ -346,8 +356,10 @@ public:
     /// \param f_ref  global vector in the layout of the model's DM [F]; copied, not owned
     /// \pre setup() has run (not checked). Before it the copy is skipped and setup() then takes
     ///      f_ref from the model's loads.
-    void set_reference_force(Vec f_ref) {
-        if (f_ref_) VecCopy(f_ref, f_ref_);
+    void set_reference_force(Vec f_ref)
+    {
+        if (f_ref_)
+            VecCopy(f_ref, f_ref_);
         VecDot(f_ref_, f_ref_, &f_ref_sq_);
     }
 
@@ -362,7 +374,8 @@ public:
     /// \return the report of the step
     /// \throws fall_n::DomainError when the tangent at the start of the step leaves a material's
     ///         domain; this happens before the predictor, so u and λ are unchanged
-    ArcReport step() {
+    ArcReport step()
+    {
         setup();
 
         ArcReport result;
@@ -381,9 +394,7 @@ public:
         VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf);
 
         double denom = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
-        double abs_dlam = (denom > 1e-30)
-                              ? delta_ell_ / std::sqrt(denom)
-                              : delta_ell_;
+        double abs_dlam = (denom > 1e-30) ? delta_ell_ / std::sqrt(denom) : delta_ell_;
 
         // Sign of the predictor. delta_u_step_ is never null after setup(), so the else
         // branch does not run; the test reads the displacement increment of the previous call,
@@ -438,16 +449,15 @@ public:
             model_->revert();
         }
 
-        result.converged    = converged;
-        result.lambda       = lambda_;
+        result.converged = converged;
+        result.lambda = lambda_;
         result.dlambda = delta_lambda_step_;
 
         // Length of the increment in the scaled norm (see ArcReport::arc_length).
         double du_norm;
         VecNorm(delta_u_step_, NORM_2, &du_norm);
-        result.arc_length = std::sqrt(du_norm * du_norm
-                                      + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_
-                                        * f_ref_sq_);
+        result.arc_length = std::sqrt(du_norm * du_norm + psi_ * psi_ * delta_lambda_step_ *
+                                                              delta_lambda_step_ * f_ref_sq_);
 
         return result;
     }
@@ -473,7 +483,8 @@ private:
             // Convergence test, relative to the residual of the predicted state.
             double R_norm;
             VecNorm(R_, NORM_2, &R_norm);
-            if (iter == 0) R_norm0 = R_norm;
+            if (iter == 0)
+                R_norm0 = R_norm;
 
             result.residual_norm = R_norm;
             result.num_iter = iter + 1;
@@ -518,16 +529,16 @@ private:
                 VecDestroy(&v);
 
                 double a = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
-                double b = 2.0 * v_dot_duf
-                         + 2.0 * psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
-                double c = v_dot_v
-                         + psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_ * f_ref_sq_
-                         - delta_ell_ * delta_ell_;
+                double b = 2.0 * v_dot_duf + 2.0 * psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
+                double c = v_dot_v +
+                           psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_ * f_ref_sq_ -
+                           delta_ell_ * delta_ell_;
 
                 // Deviation from [Crisfield1991_NLFEA_Vol1]: a negative discriminant is set to
                 // 0 and the root with the smaller |δλ| is kept (see the class description).
                 double disc = b * b - 4.0 * a * c;
-                if (disc < 0.0) disc = 0.0;
+                if (disc < 0.0)
+                    disc = 0.0;
                 double sq = std::sqrt(disc);
                 double s1 = (-b + sq) / (2.0 * a);
                 double s2 = (-b - sq) / (2.0 * a);
@@ -553,13 +564,13 @@ private:
     }
 
 public:
-
     /// Runs up to n_steps calls of step(), logging one line per step (util::Level::info), and
     /// stops at the first step that does not converge, which it logs as a warning.
     ///
     /// \param n_steps  number of steps to attempt
     /// \return the reports of the attempted steps, the failed one included
-    std::vector<ArcReport> solve_n_steps(int n_steps) {
+    std::vector<ArcReport> solve_n_steps(int n_steps)
+    {
         setup();
         std::vector<ArcReport> results;
         results.reserve(n_steps);
@@ -569,13 +580,12 @@ public:
             results.push_back(r);
 
             util::info("solve::ArcLength",
-                       "Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  iter={}  converged={}",
-                       i + 1, n_steps, r.lambda, r.dlambda,
-                       r.num_iter, r.converged ? "yes" : "no");
+                       "Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  iter={}  converged={}", i + 1,
+                       n_steps, r.lambda, r.dlambda, r.num_iter, r.converged ? "yes" : "no");
 
             if (!r.converged) {
-                util::warning("solve::ArcLength",
-                              "Arc-length diverged at step {} — stopping.", i + 1);
+                util::warning("solve::ArcLength", "Arc-length diverged at step {} — stopping.",
+                              i + 1);
                 break;
             }
         }
@@ -587,8 +597,7 @@ public:
     [[nodiscard]] Vec solution() const noexcept { return u_; }
     /// Reference external force f_ref in the global layout [F]; owned by the solver, null
     /// before setup().
-    [[nodiscard]] Vec reference_force()     const noexcept { return f_ref_; }
+    [[nodiscard]] Vec reference_force() const noexcept { return f_ref_; }
 };
 
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -18,10 +21,10 @@ namespace fall_n::fe2 {
 /// Plain data. fe2::Analysis and the executors of this file do not read it: every local model
 /// runs on the process that holds the macro model.
 struct Communicators {
-    MPI_Comm macro_comm{MPI_COMM_WORLD};  ///< communicator of the macro model
-    MPI_Comm micro_comm{MPI_COMM_WORLD};  ///< communicator of the local models
+    MPI_Comm macro_comm{MPI_COMM_WORLD}; ///< communicator of the macro model
+    MPI_Comm micro_comm{MPI_COMM_WORLD}; ///< communicator of the local models
     /// True when the local models run in the memory of the process of the macro model.
-    bool     shared_memory{true};
+    bool shared_memory{true};
 };
 
 /// Opt-in trait: true when several instances of local model type L may solve concurrently.
@@ -42,9 +45,8 @@ inline constexpr bool thread_safe_local = false;
 ///
 /// \tparam E  executor type
 template <class E>
-concept Executor = requires(const E& e, std::size_t count, void (*fn)(std::size_t)) {
-    e.for_each(count, fn);
-};
+concept Executor =
+    requires(const E& e, std::size_t count, void (*fn)(std::size_t)) { e.for_each(count, fn); };
 
 /// Executor that calls fn(i) for i = 0, 1, …, count − 1 in order, on the calling thread.
 ///
@@ -74,7 +76,7 @@ public:
 /// SerialExecutor does. fe2::Analysis accepts it only for local models whose thread_safe_local
 /// is true.
 class OpenMPExecutor {
-    int num_threads_{0};  ///< size of the OpenMP team; 0 or negative keeps the OpenMP default
+    int num_threads_{0}; ///< size of the OpenMP team; 0 or negative keeps the OpenMP default
 
 public:
     /// \param num_threads  size of the OpenMP team [-]; 0 or a negative value keeps the default
@@ -113,4 +115,4 @@ public:
 
 static_assert(Executor<SerialExecutor> && Executor<OpenMPExecutor>);
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

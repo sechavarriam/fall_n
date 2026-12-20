@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Order of accuracy in time of the default implicit integrator of DynamicAnalysis.
 //
 // The oscillator is one hexahedron with seven nodes held and one free degree of freedom
@@ -54,8 +57,8 @@ constexpr double young = 100.0;
 constexpr double poisson = 0.0;
 constexpr double density = 1.0;
 
-constexpr std::size_t free_node = 7;  // corner (1, 1, 1)
-constexpr double amplitude = 1.0;     // initial displacement u0, zero initial velocity
+constexpr std::size_t free_node = 7; // corner (1, 1, 1)
+constexpr double amplitude = 1.0;    // initial displacement u0, zero initial velocity
 constexpr double final_time = 1.0;
 
 // Steps dt = 2^-6 ... 2^-9: every time level is a dyadic rational, so the step sums
@@ -99,7 +102,8 @@ struct Run {
     bool fixed_step{false};
 };
 
-void build_cube(fall_n::Domain<3>& domain) {
+void build_cube(fall_n::Domain<3>& domain)
+{
     domain.reserve_nodes(8);
     domain.add_node(0, 0.0, 0.0, 0.0);
     domain.add_node(1, 1.0, 0.0, 0.0);
@@ -110,12 +114,13 @@ void build_cube(fall_n::Domain<3>& domain) {
     domain.add_node(6, 0.0, 1.0, 1.0);
     domain.add_node(7, 1.0, 1.0, 1.0);
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        conn.data());
     domain.build();
 }
 
-double first_entry(Vec v) {
+double first_entry(Vec v)
+{
     const PetscScalar* values = nullptr;
     VecGetArrayRead(v, &values);
     const double out = static_cast<double>(values[0]);
@@ -123,7 +128,8 @@ double first_entry(Vec v) {
     return out;
 }
 
-double first_entry(Mat a) {
+double first_entry(Mat a)
+{
     PetscInt row = 0;
     PetscScalar value = 0.0;
     MatGetValues(a, 1, &row, 1, &row, &value);
@@ -131,7 +137,8 @@ double first_entry(Mat a) {
 }
 
 // Integrates the free vibration with step dt up to final_time.
-Run integrate(double dt) {
+Run integrate(double dt)
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<3> domain;
@@ -140,7 +147,8 @@ Run integrate(double dt) {
     fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
     fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
-        if (id != free_node) model.fix(id);
+        if (id != free_node)
+            model.fix(id);
     }
     model.prescribe(free_node, 1);
     model.prescribe(free_node, 2);
@@ -209,23 +217,26 @@ Run integrate(double dt) {
 }
 
 // Error of the final state in the energy norm, relative to the initial energy norm.
-double state_error(const Run& run) {
+double state_error(const Run& run)
+{
     const double w = run.system.omega;
     const double u_exact = amplitude * std::cos(w * run.time);
     const double v_exact = -amplitude * w * std::sin(w * run.time);
     const double du = run.displacement - u_exact;
     const double dv = run.velocity - v_exact;
-    return std::sqrt(run.system.stiffness * du * du + run.system.mass * dv * dv)
-         / (std::sqrt(run.system.stiffness) * amplitude);
+    return std::sqrt(run.system.stiffness * du * du + run.system.mass * dv * dv) /
+           (std::sqrt(run.system.stiffness) * amplitude);
 }
 
 // Rotation angle per step of the trapezoidal rule.
-double trapezoidal_angle(double omega, double dt) {
+double trapezoidal_angle(double omega, double dt)
+{
     return 2.0 * std::atan(0.5 * omega * dt);
 }
 
 // Angle per step fitted to u(n+1) + u(n-1) = 2 cos(theta) u(n) by least squares.
-double fitted_angle(const std::vector<double>& u) {
+double fitted_angle(const std::vector<double>& u)
+{
     double num = 0.0;
     double den = 0.0;
     for (std::size_t n = 1; n + 1 < u.size(); ++n) {
@@ -235,10 +246,14 @@ double fitted_angle(const std::vector<double>& u) {
     return std::acos(num / den);
 }
 
-double step_size(std::size_t i) { return std::ldexp(1.0, -step_exponents[i]); }
+double step_size(std::size_t i)
+{
+    return std::ldexp(1.0, -step_exponents[i]);
+}
 
 // The four integrations, computed once and shared by the subcases.
-const std::vector<Run>& all_runs() {
+const std::vector<Run>& all_runs()
+{
     static const std::vector<Run> runs = [] {
         std::vector<Run> out;
         for (std::size_t i = 0; i < step_exponents.size(); ++i) {
@@ -249,9 +264,10 @@ const std::vector<Run>& all_runs() {
     return runs;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("the default integrator is the trapezoidal rule and is second order in dt") {
+TEST_CASE("the default integrator is the trapezoidal rule and is second order in dt")
+{
     const std::vector<Run>& runs = all_runs();
     REQUIRE(runs.size() == step_exponents.size());
     std::vector<double> steps;
@@ -261,16 +277,17 @@ TEST_CASE("the default integrator is the trapezoidal rule and is second order in
 
     const Run& first = runs.front();
 
-    SUBCASE("default TSALPHA2 parameters give the trapezoidal rule") {
+    SUBCASE("default TSALPHA2 parameters give the trapezoidal rule")
+    {
         MESSAGE("k = " << first.system.stiffness << ", m = " << first.system.mass
-                << ", omega = " << first.system.omega
-                << ", period = " << 2.0 * std::numbers::pi / first.system.omega);
+                       << ", omega = " << first.system.omega
+                       << ", period = " << 2.0 * std::numbers::pi / first.system.omega);
         // Chung and Hulbert with spectral radius 1: alpha_m = alpha_f = gamma = 1/2,
         // beta = 1/4. Any other value changes the scheme, so the comparison is exact.
         constexpr std::array<double, 4> expected{0.5, 0.5, 0.5, 0.25};
         constexpr std::array<const char*, 4> names{
-            "TSALPHA2 default alpha_m", "TSALPHA2 default alpha_f",
-            "TSALPHA2 default gamma", "TSALPHA2 default beta"};
+            "TSALPHA2 default alpha_m", "TSALPHA2 default alpha_f", "TSALPHA2 default gamma",
+            "TSALPHA2 default beta"};
         for (std::size_t i = 0; i < 4; ++i) {
             INFO(names[i] << " = " << first.params[i]);
             CHECK(first.params[i] == expected[i]);
@@ -282,7 +299,8 @@ TEST_CASE("the default integrator is the trapezoidal rule and is second order in
         }
     }
 
-    SUBCASE("every run takes exactly final_time / dt steps") {
+    SUBCASE("every run takes exactly final_time / dt steps")
+    {
         for (std::size_t i = 0; i < runs.size(); ++i) {
             const auto expected = static_cast<PetscInt>(std::lround(final_time / steps[i]));
             INFO("dt = " << steps[i] << ": " << runs[i].steps << " steps, t = " << runs[i].time);
@@ -292,31 +310,31 @@ TEST_CASE("the default integrator is the trapezoidal rule and is second order in
         }
     }
 
-    SUBCASE("the final-state error matches the trapezoidal rule and is second order") {
+    SUBCASE("the final-state error matches the trapezoidal rule and is second order")
+    {
         std::vector<double> errors;
         for (std::size_t i = 0; i < runs.size(); ++i) {
             const Run& run = runs[i];
             const double error = state_error(run);
             const double angle = trapezoidal_angle(run.system.omega, steps[i]);
             // Angle lag of the discrete rotation behind the exact one at t = 1.
-            const double lag = run.system.omega * run.time
-                             - static_cast<double>(run.steps) * angle;
+            const double lag = run.system.omega * run.time - static_cast<double>(run.steps) * angle;
             const double predicted = 2.0 * std::abs(std::sin(0.5 * lag));
             errors.push_back(error);
             MESSAGE("dt = 2^-" << step_exponents[i] << ", w dt = " << run.system.omega * steps[i]
-                    << ": error " << error << ", predicted " << predicted
-                    << ", difference " << error - predicted);
+                               << ": error " << error << ", predicted " << predicted
+                               << ", difference " << error - predicted);
             CHECK(std::abs(error - predicted) <= prediction_tol);
-            fall_n::test::record({test_name,
-                                  std::format("energy-norm state error at t = 1, dt = 2^-{}",
-                                              step_exponents[i]),
-                                  error, predicted, prediction_tol,
-                                  "exact discrete solution of the trapezoidal rule"});
+            fall_n::test::record(
+                {test_name,
+                 std::format("energy-norm state error at t = 1, dt = 2^-{}", step_exponents[i]),
+                 error, predicted, prediction_tol,
+                 "exact discrete solution of the trapezoidal rule"});
         }
         for (std::size_t i = 0; i + 1 < errors.size(); ++i) {
             const double order = fall_n::test::observed_order(errors[i], errors[i + 1], 2.0);
             MESSAGE("observed order between dt = 2^-" << step_exponents[i] << " and 2^-"
-                    << step_exponents[i + 1] << ": " << order);
+                                                      << step_exponents[i + 1] << ": " << order);
             CHECK(order >= order_floor);
             fall_n::test::record({test_name,
                                   std::format("observed order in dt, 2^-{} to 2^-{}",
@@ -326,7 +344,8 @@ TEST_CASE("the default integrator is the trapezoidal rule and is second order in
         }
     }
 
-    SUBCASE("the period error is that of the trapezoidal rule") {
+    SUBCASE("the period error is that of the trapezoidal rule")
+    {
         for (std::size_t i = 0; i < runs.size(); ++i) {
             const Run& run = runs[i];
             const double wdt = run.system.omega * steps[i];
@@ -334,25 +353,26 @@ TEST_CASE("the default integrator is the trapezoidal rule and is second order in
             const double exact = wdt / trapezoidal_angle(run.system.omega, steps[i]) - 1.0;
             const double leading = wdt * wdt / 12.0;
             MESSAGE("dt = 2^-" << step_exponents[i] << ": period elongation " << observed
-                    << ", exact " << exact << ", difference " << observed - exact
-                    << ", leading term (w dt)^2 / 12 = " << leading);
+                               << ", exact " << exact << ", difference " << observed - exact
+                               << ", leading term (w dt)^2 / 12 = " << leading);
             CHECK(std::abs(observed - exact) <= period_tol);
-            fall_n::test::record({test_name,
-                                  std::format("relative period elongation, dt = 2^-{}",
-                                              step_exponents[i]),
-                                  observed, exact, period_tol,
-                                  "Hughes (2000) section 9.3, trapezoidal rule"});
+            fall_n::test::record(
+                {test_name,
+                 std::format("relative period elongation, dt = 2^-{}", step_exponents[i]), observed,
+                 exact, period_tol, "Hughes (2000) section 9.3, trapezoidal rule"});
         }
     }
 
-    SUBCASE("the energy is conserved over four periods") {
+    SUBCASE("the energy is conserved over four periods")
+    {
         for (std::size_t i = 0; i < runs.size(); ++i) {
-            MESSAGE("dt = 2^-" << step_exponents[i] << ": max |E/E0 - 1| = "
-                    << runs[i].energy_drift);
+            MESSAGE("dt = 2^-" << step_exponents[i]
+                               << ": max |E/E0 - 1| = " << runs[i].energy_drift);
             CHECK(runs[i].energy_drift <= energy_tol);
             fall_n::test::record({test_name,
                                   std::format("max relative energy drift over t in [0, 1], "
-                                              "dt = 2^-{}", step_exponents[i]),
+                                              "dt = 2^-{}",
+                                              step_exponents[i]),
                                   runs[i].energy_drift, 0.0, energy_tol,
                                   "trapezoidal rule conserves energy, Hughes (2000) 9.3"});
         }
@@ -363,8 +383,8 @@ namespace {
 
 // Clamped cube for the modal case: E = 1000, Poisson ratio zero, unit density.
 constexpr double modal_young = 1000.0;
-constexpr double modal_amplitude = 1.0e-3;  // largest initial displacement [L]
-constexpr std::size_t modal_dofs = 12;      // four free nodes, three components each
+constexpr double modal_amplitude = 1.0e-3; // largest initial displacement [L]
+constexpr std::size_t modal_dofs = 12;     // four free nodes, three components each
 
 // 200 steps per period over 1.5 periods. The trapezoidal rule lags the exact phase by
 // n theta - w t = w t (w dt)^2 / 12 + O(dt^4), 7.8e-4 rad at the end, so the gap to
@@ -380,7 +400,8 @@ constexpr double modal_discrete_tol = 1.0e-12;
 Eigen::MatrixXd dense(Mat a, PetscInt n)
 {
     std::vector<PetscInt> rows(static_cast<std::size_t>(n));
-    for (PetscInt i = 0; i < n; ++i) rows[static_cast<std::size_t>(i)] = i;
+    for (PetscInt i = 0; i < n; ++i)
+        rows[static_cast<std::size_t>(i)] = i;
     std::vector<PetscScalar> values(static_cast<std::size_t>(n * n));
     FALL_N_PETSC_CHECK(MatGetValues(a, n, rows.data(), n, rows.data(), values.data()));
     Eigen::MatrixXd out(n, n);
@@ -399,14 +420,16 @@ Eigen::VectorXd to_vector(Vec v)
     const PetscScalar* values = nullptr;
     VecGetArrayRead(v, &values);
     Eigen::VectorXd out(n);
-    for (PetscInt i = 0; i < n; ++i) out(i) = static_cast<double>(values[i]);
+    for (PetscInt i = 0; i < n; ++i)
+        out(i) = static_cast<double>(values[i]);
     VecRestoreArrayRead(v, &values);
     return out;
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
+TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<3> domain;
@@ -457,19 +480,20 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     PetscInt last_step = 0;
     analysis.set_monitor([&](PetscInt step, double t, Vec U, Vec) {
         const Eigen::VectorXd u = to_vector(U);
-        continuous_gap = std::max(continuous_gap,
-                                  (u - phi * std::cos(omega * t)).cwiseAbs().maxCoeff());
-        discrete_gap = std::max(
-            discrete_gap,
-            (u - phi * std::cos(static_cast<double>(step) * theta)).cwiseAbs().maxCoeff());
+        continuous_gap =
+            std::max(continuous_gap, (u - phi * std::cos(omega * t)).cwiseAbs().maxCoeff());
+        discrete_gap =
+            std::max(discrete_gap,
+                     (u - phi * std::cos(static_cast<double>(step) * theta)).cwiseAbs().maxCoeff());
         last_step = step;
     });
     REQUIRE(analysis.solve({.end = modal_periods * period, .dt = dt}));
 
     continuous_gap /= modal_amplitude;
     discrete_gap /= modal_amplitude;
-    MESSAGE("first discrete mode: w_h = " << omega << " rad/s, period " << period << " s, "
-            << last_step << " steps; largest gap to u0 phi cos(w_h t) " << continuous_gap
+    MESSAGE("first discrete mode: w_h = "
+            << omega << " rad/s, period " << period << " s, " << last_step
+            << " steps; largest gap to u0 phi cos(w_h t) " << continuous_gap
             << " u0, to u0 phi cos(n theta) " << discrete_gap << " u0");
     CHECK(last_step >= static_cast<PetscInt>(modal_periods * steps_per_period));
     CHECK(continuous_gap <= modal_continuous_tol);
@@ -477,8 +501,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)") {
     fall_n::test::record({test_name, "first-mode free vibration, max |u - u0 phi cos(w_h t)| / u0",
                           continuous_gap, 0.0, modal_continuous_tol,
                           "semi-discrete modal solution"});
-    fall_n::test::record({test_name,
-                          "first-mode free vibration, max |u - u0 phi cos(n theta)| / u0",
-                          discrete_gap, 0.0, modal_discrete_tol,
-                          "exact discrete solution of the trapezoidal rule"});
+    fall_n::test::record(
+        {test_name, "first-mode free vibration, max |u - u0 phi cos(n theta)| / u0", discrete_gap,
+         0.0, modal_discrete_tol, "exact discrete solution of the trapezoidal rule"});
 }

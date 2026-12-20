@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -27,7 +30,7 @@ namespace fall_n::petsc {
 /// \post After a move, the source is empty.
 template <class T, PetscErrorCode (*Destroy)(T*)>
 class OwnedHandle {
-    T h_{nullptr};  ///< Owned handle, or null when the owner is empty.
+    T h_{nullptr}; ///< Owned handle, or null when the owner is empty.
 
 public:
     /// Empty owner.
@@ -37,16 +40,17 @@ public:
     /// \param h Handle to own. It may be null.
     explicit OwnedHandle(T h) noexcept : h_(h) {}
     /// Releases the owned handle, if any, with `Destroy`.
-    ~OwnedHandle() {
-        if (h_) Destroy(&h_);
+    ~OwnedHandle()
+    {
+        if (h_)
+            Destroy(&h_);
     }
 
     /// Takes the handle of another owner.
     ///
     /// \param other Owner to move from.
     /// \post `other` is empty.
-    OwnedHandle(OwnedHandle&& other) noexcept
-        : h_(std::exchange(other.h_, nullptr)) {}
+    OwnedHandle(OwnedHandle&& other) noexcept : h_(std::exchange(other.h_, nullptr)) {}
 
     /// Releases the owned handle, if any, and takes the handle of another owner.
     ///
@@ -55,21 +59,23 @@ public:
     /// \param other Owner to move from.
     /// \return This owner.
     /// \post `other` is empty unless it is this owner.
-    OwnedHandle& operator=(OwnedHandle&& other) noexcept {
+    OwnedHandle& operator=(OwnedHandle&& other) noexcept
+    {
         if (this != &other) {
-            if (h_) Destroy(&h_);
+            if (h_)
+                Destroy(&h_);
             h_ = std::exchange(other.h_, nullptr);
         }
         return *this;
     }
 
     /// Not copyable, so each handle has one owner.
-    OwnedHandle(const OwnedHandle&)            = delete;
+    OwnedHandle(const OwnedHandle&) = delete;
     /// Not copy-assignable, so each handle has one owner.
     OwnedHandle& operator=(const OwnedHandle&) = delete;
 
     /// Owned handle, without transfer of ownership. Null when the owner is empty.
-    [[nodiscard]] T  get() const noexcept { return h_; }
+    [[nodiscard]] T get() const noexcept { return h_; }
     /// Address of the owned handle, for PETSc creation functions that write a handle.
     ///
     /// It does not release the current handle, so a creation call through it on an owner
@@ -77,7 +83,7 @@ public:
     ///
     /// \pre The owner is empty when a handle is written through the pointer. Assumed,
     ///      not checked.
-    [[nodiscard]] T* ptr()       noexcept { return &h_; }
+    [[nodiscard]] T* ptr() noexcept { return &h_; }
     /// Converts to the owned handle for direct use in the PETSc C API.
     operator T() const noexcept { return h_; }
     /// Tells whether the owner holds a handle.
@@ -91,8 +97,10 @@ public:
     /// Releases the owned handle, if any, with `Destroy`.
     ///
     /// \post The owner is empty.
-    void reset() noexcept {
-        if (h_) Destroy(&h_);
+    void reset() noexcept
+    {
+        if (h_)
+            Destroy(&h_);
         h_ = nullptr;
     }
     /// Releases the owned handle, if any, and takes ownership of another one.
@@ -101,38 +109,36 @@ public:
     ///
     /// \param h Handle to own. It may be null.
     /// \post `get() == h`.
-    void reset(T h) noexcept {
-        if (h_ && h_ != h) Destroy(&h_);
+    void reset(T h) noexcept
+    {
+        if (h_ && h_ != h)
+            Destroy(&h_);
         h_ = h;
     }
 };
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 namespace fall_n::petsc {
 
 /// Owner of a PETSc KSP linear solver, released with `KSPDestroy`.
 using OwnedKSP = OwnedHandle<KSP, KSPDestroy>;
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 namespace fall_n::petsc {
 
 /// Owner of a PETSc Mat, released with `MatDestroy`.
 using OwnedMat = OwnedHandle<Mat, MatDestroy>;
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 namespace fall_n::petsc {
 
 /// Owner of a PETSc SNES nonlinear solver, released with `SNESDestroy`.
 using OwnedSNES = OwnedHandle<SNES, SNESDestroy>;
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 namespace fall_n::petsc {
 
@@ -140,20 +146,18 @@ namespace fall_n::petsc {
 /// released with `PetscSectionDestroy`.
 using OwnedSection = OwnedHandle<PetscSection, PetscSectionDestroy>;
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 namespace fall_n::petsc {
 
 /// Owner of a PETSc TS time stepper, released with `TSDestroy`.
 using OwnedTS = OwnedHandle<TS, TSDestroy>;
 
-}  // namespace fall_n::petsc
-
+} // namespace fall_n::petsc
 
 namespace fall_n::petsc {
 
 /// Owner of a PETSc Vec, released with `VecDestroy`.
 using OwnedVec = OwnedHandle<Vec, VecDestroy>;
 
-}  // namespace fall_n::petsc
+} // namespace fall_n::petsc

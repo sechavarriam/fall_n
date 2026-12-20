@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests continuum local problems integrated by Newton, direct and tracking local solvers.
 
 #include <cmath>
@@ -35,12 +38,14 @@ using namespace fall_n::mat;
 namespace {
 
 template <typename VecA, typename VecB>
-double max_abs_diff(const VecA& a, const VecB& b) {
+double max_abs_diff(const VecA& a, const VecB& b)
+{
     return (a - b).cwiseAbs().maxCoeff();
 }
 
 template <typename MatA, typename MatB>
-double max_matrix_diff(const MatA& a, const MatB& b) {
+double max_matrix_diff(const MatA& a, const MatB& b)
+{
     return (a - b).cwiseAbs().maxCoeff();
 }
 
@@ -56,77 +61,63 @@ public:
     using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;
     using state_type = ToyState;
 
-    [[nodiscard]] stress_type stress(const strain_type& k) const {
+    [[nodiscard]] stress_type stress(const strain_type& k) const
+    {
         return small_strain_stress(k, embedded_state_);
     }
 
-    [[nodiscard]] tangent_type tangent(const strain_type&) const {
-        return has_constant_tangent();
-    }
+    [[nodiscard]] tangent_type tangent(const strain_type&) const { return has_constant_tangent(); }
 
-    void commit(const strain_type& k) {
-        commit(embedded_state_, k);
-    }
+    void commit(const strain_type& k) { commit(embedded_state_, k); }
 
-    [[nodiscard]] const state_type& state() const {
-        return embedded_state_;
-    }
+    [[nodiscard]] const state_type& state() const { return embedded_state_; }
 
-    [[nodiscard]] stress_type stress(
-        const strain_type& k,
-        const state_type& alpha) const
+    [[nodiscard]] stress_type stress(const strain_type& k, const state_type& alpha) const
     {
         return small_strain_stress(k, alpha);
     }
 
-    [[nodiscard]] tangent_type tangent(
-        const strain_type&,
-        const state_type&) const
+    [[nodiscard]] tangent_type tangent(const strain_type&, const state_type&) const
     {
         return has_constant_tangent();
     }
 
-    void commit(state_type& alpha, const strain_type& k) const {
+    void commit(state_type& alpha, const strain_type& k) const
+    {
         alpha.q[0] = 0.5 * k.components()(0);
         alpha.q[1] = 0.25 * k.components()(1);
     }
 
-    [[nodiscard]] stress_type stress(
-        const fall_n::kin::Measures<3>& kin) const
+    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<3>& kin) const
     {
         return finite_strain_stress(kin, embedded_state_);
     }
 
-    [[nodiscard]] tangent_type tangent(
-        const fall_n::kin::Measures<3>&) const
+    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<3>&) const
     {
         return has_constant_tangent();
     }
 
-    [[nodiscard]] stress_type stress(
-        const fall_n::kin::Measures<3>& kin,
-        const state_type& alpha) const
+    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<3>& kin,
+                                     const state_type& alpha) const
     {
         return finite_strain_stress(kin, alpha);
     }
 
-    [[nodiscard]] tangent_type tangent(
-        const fall_n::kin::Measures<3>&,
-        const state_type&) const
+    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<3>&, const state_type&) const
     {
         return has_constant_tangent();
     }
 
-    void commit(
-        state_type& alpha,
-        const fall_n::kin::Measures<3>& kin) const
+    void commit(state_type& alpha, const fall_n::kin::Measures<3>& kin) const
     {
         alpha.q[0] = 0.5 * kin.green_lagrange.voigt_engineering()(0);
         alpha.q[1] = 0.25 * (kin.detF - 1.0);
     }
 
 private:
-    [[nodiscard]] static tangent_type has_constant_tangent() {
+    [[nodiscard]] static tangent_type has_constant_tangent()
+    {
         tangent_type C = tangent_type::Zero();
         C(0, 0) = axial_modulus;
         C(1, 1) = volumetric_modulus;
@@ -134,9 +125,8 @@ private:
         return C;
     }
 
-    [[nodiscard]] static stress_type small_strain_stress(
-        const strain_type& k,
-        const state_type& alpha)
+    [[nodiscard]] static stress_type small_strain_stress(const strain_type& k,
+                                                         const state_type& alpha)
     {
         Eigen::Matrix<double, 6, 1> sigma = Eigen::Matrix<double, 6, 1>::Zero();
         sigma(0) = axial_modulus * (k.components()(0) - alpha.q(0));
@@ -148,9 +138,8 @@ private:
         return out;
     }
 
-    [[nodiscard]] static stress_type finite_strain_stress(
-        const fall_n::kin::Measures<3>& kin,
-        const state_type& alpha)
+    [[nodiscard]] static stress_type finite_strain_stress(const fall_n::kin::Measures<3>& kin,
+                                                          const state_type& alpha)
     {
         const auto E = kin.green_lagrange.voigt_engineering();
         const auto e = kin.almansi.voigt_engineering();
@@ -184,107 +173,85 @@ struct ToyProblem {
     using jacobian_type = Eigen::Matrix2d;
 
     template <typename Relation>
-    using context_type =
-        ProblemContext<Relation, Eigen::Vector2d>;
+    using context_type = ProblemContext<Relation, Eigen::Vector2d>;
 
     template <typename Relation>
-    using result_type =
-        Response<Relation>;
+    using result_type = Response<Relation>;
 
     template <typename Relation>
-    [[nodiscard]] context_type<Relation> make_context(
-        const Relation&,
-        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-        const typename Relation::state_type& alpha) const
+    [[nodiscard]] context_type<Relation>
+    make_context(const Relation&,
+                 const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+                 const typename Relation::state_type& alpha) const
     {
         context_type<Relation> context{};
         context.measures = kin;
         context.committed_state = alpha;
-        context.trial_state <<
-            0.5 * kin.green_lagrange.voigt_engineering()(0),
+        context.trial_state << 0.5 * kin.green_lagrange.voigt_engineering()(0),
             0.25 * (kin.detF - 1.0);
         return context;
     }
 
     template <typename Relation>
-    [[nodiscard]] unknown_type initial_guess(
-        const Relation&,
-        const context_type<Relation>& context) const
+    [[nodiscard]] unknown_type initial_guess(const Relation&,
+                                             const context_type<Relation>& context) const
     {
         return context.committed_state.q;
     }
 
     template <typename Relation>
-    [[nodiscard]] residual_type residual(
-        const Relation&,
-        const context_type<Relation>& context,
-        const unknown_type& unknown) const
+    [[nodiscard]] residual_type residual(const Relation&,
+                                         const context_type<Relation>& context,
+                                         const unknown_type& unknown) const
     {
         return unknown - context.trial_state;
     }
 
     template <typename Relation>
-    [[nodiscard]] jacobian_type jacobian(
-        const Relation&,
-        const context_type<Relation>&,
-        const unknown_type&) const
+    [[nodiscard]] jacobian_type
+    jacobian(const Relation&, const context_type<Relation>&, const unknown_type&) const
     {
         return jacobian_type::Identity();
     }
 
-    [[nodiscard]] double residual_norm(const residual_type& residual) const {
+    [[nodiscard]] double residual_norm(const residual_type& residual) const
+    {
         return residual.norm();
     }
 
     template <typename Relation>
-    [[nodiscard]] bool is_inelastic(
-        const Relation&,
-        const context_type<Relation>& context) const
+    [[nodiscard]] bool is_inelastic(const Relation&, const context_type<Relation>& context) const
     {
-        return context.measures.is_finite_strain() &&
-               context.trial_state.norm() > 1e-14;
+        return context.measures.is_finite_strain() && context.trial_state.norm() > 1e-14;
     }
 
     template <typename Relation>
-    [[nodiscard]] result_type<Relation> elastic_result(
-        const Relation& relation,
-        const context_type<Relation>& context) const
+    [[nodiscard]] result_type<Relation> elastic_result(const Relation& relation,
+                                                       const context_type<Relation>& context) const
     {
-        return {
-            relation.stress(context.measures, context.committed_state),
-            relation.tangent(context.measures, context.committed_state),
-            context.committed_state,
-            false
-        };
+        return {relation.stress(context.measures, context.committed_state),
+                relation.tangent(context.measures, context.committed_state),
+                context.committed_state, false};
     }
 
     template <typename Relation>
-    [[nodiscard]] result_type<Relation> finalize(
-        const Relation& relation,
-        const context_type<Relation>& context,
-        const unknown_type& unknown) const
+    [[nodiscard]] result_type<Relation> finalize(const Relation& relation,
+                                                 const context_type<Relation>& context,
+                                                 const unknown_type& unknown) const
     {
         auto alpha_next = context.committed_state;
         alpha_next.q = unknown;
-        return {
-            relation.stress(context.measures, alpha_next),
-            relation.tangent(context.measures, alpha_next),
-            alpha_next,
-            true
-        };
+        return {relation.stress(context.measures, alpha_next),
+                relation.tangent(context.measures, alpha_next), alpha_next, true};
     }
 };
 
-static_assert(ContinuumProblem<
-    ToyProblem,
-    ToyLaw>);
+static_assert(ContinuumProblem<ToyProblem, ToyLaw>);
 
 struct SingleStepSolver {
     template <typename Problem, typename Relation, typename Context>
-    [[nodiscard]] auto solve(
-        const Problem& problem,
-        const Relation& relation,
-        const Context& context) const
+    [[nodiscard]] auto
+    solve(const Problem& problem, const Relation& relation, const Context& context) const
         -> PointReport<typename Problem::unknown_type>
     {
         using UnknownT = typename Problem::unknown_type;
@@ -298,35 +265,24 @@ struct SingleStepSolver {
         unknown = detail::project(problem, unknown);
 
         const auto final_residual = problem.residual(relation, context, unknown);
-        return {
-            unknown,
-            problem.residual_norm(final_residual) < 1e-12,
-            1,
-            problem.residual_norm(final_residual)
-        };
+        return {unknown, problem.residual_norm(final_residual) < 1e-12, 1,
+                problem.residual_norm(final_residual)};
     }
 };
 
 template <typename Problem, typename Relation>
-concept SingleStepSolvable =
-    ProblemSolver<
-        SingleStepSolver,
-        Problem,
-        Relation,
-        typename Problem::template context_type<Relation>>;
+concept SingleStepSolvable = ProblemSolver<SingleStepSolver,
+                                           Problem,
+                                           Relation,
+                                           typename Problem::template context_type<Relation>>;
 
-static_assert(SingleStepSolvable<
-    ToyProblem,
-    ToyLaw>);
+static_assert(SingleStepSolvable<ToyProblem, ToyLaw>);
 
 struct TrackingSolver {
     bool* called{nullptr};
 
     template <typename Problem, typename Relation, typename Context>
-    [[nodiscard]] auto solve(
-        const Problem&,
-        const Relation&,
-        const Context&) const
+    [[nodiscard]] auto solve(const Problem&, const Relation&, const Context&) const
         -> PointReport<typename Problem::unknown_type>
     {
         if (called != nullptr) {
@@ -336,15 +292,20 @@ struct TrackingSolver {
     }
 };
 
-using ToyNewtonIntegrator = ProblemUpdate<
-    ToyProblem,
-    Newton<12>>;
+using ToyNewtonIntegrator = ProblemUpdate<ToyProblem, Newton<12>>;
 
-[[nodiscard]] fall_n::kin::Measures<3> finite_kinematics() {
+[[nodiscard]] fall_n::kin::Measures<3> finite_kinematics()
+{
     fall_n::math::Tensor2<3> F;
-    F(0,0) = 1.08;  F(0,1) = 0.03;  F(0,2) = -0.01;
-    F(1,0) = 0.01;  F(1,1) = 0.97;  F(1,2) = 0.02;
-    F(2,0) = -0.02; F(2,1) = 0.01;  F(2,2) = 1.05;
+    F(0, 0) = 1.08;
+    F(0, 1) = 0.03;
+    F(0, 2) = -0.01;
+    F(1, 0) = 0.01;
+    F(1, 1) = 0.97;
+    F(1, 2) = 0.02;
+    F(2, 0) = -0.02;
+    F(2, 1) = 0.01;
+    F(2, 2) = 1.05;
 
     fall_n::kin::Evaluation<3> gp;
     gp.F = F;
@@ -355,10 +316,9 @@ using ToyNewtonIntegrator = ProblemUpdate<
 
 } // namespace
 
-TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
-    using AlgorithmT = ProblemIntegrator<
-        ToyProblem,
-        Newton<12>>;
+TEST_CASE("Newton local solver integrates the finite-strain toy problem")
+{
+    using AlgorithmT = ProblemIntegrator<ToyProblem, Newton<12>>;
 
     ToyLaw relation{};
     const auto kin = finite_kinematics();
@@ -366,10 +326,8 @@ TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
 
     const auto result = AlgorithmT{}.integrate(relation, kin, alpha);
 
-    const Eigen::Vector2d expected_state{
-        0.5 * kin.green_lagrange.voigt_engineering()(0),
-        0.25 * (kin.detF - 1.0)
-    };
+    const Eigen::Vector2d expected_state{0.5 * kin.green_lagrange.voigt_engineering()(0),
+                                         0.25 * (kin.detF - 1.0)};
     const auto expected_stress = relation.stress(kin, result.state);
     const auto expected_tangent = relation.tangent(kin, result.state);
 
@@ -379,13 +337,10 @@ TEST_CASE("Newton local solver integrates the finite-strain toy problem") {
     CHECK(max_matrix_diff(result.tangent, expected_tangent) < 1e-12);
 }
 
-TEST_CASE("direct single-step solver matches Newton") {
-    using NewtonAlgorithmT = ProblemIntegrator<
-        ToyProblem,
-        Newton<12>>;
-    using DirectAlgorithmT = ProblemIntegrator<
-        ToyProblem,
-        SingleStepSolver>;
+TEST_CASE("direct single-step solver matches Newton")
+{
+    using NewtonAlgorithmT = ProblemIntegrator<ToyProblem, Newton<12>>;
+    using DirectAlgorithmT = ProblemIntegrator<ToyProblem, SingleStepSolver>;
 
     ToyLaw relation{};
     const auto kin = finite_kinematics();
@@ -395,14 +350,14 @@ TEST_CASE("direct single-step solver matches Newton") {
     const auto direct_result = DirectAlgorithmT{}.integrate(relation, kin, alpha);
 
     CHECK(max_abs_diff(newton_result.state.q, direct_result.state.q) < 1e-12);
-    CHECK(max_abs_diff(newton_result.stress.components(), direct_result.stress.components()) < 1e-12);
+    CHECK(max_abs_diff(newton_result.stress.components(), direct_result.stress.components()) <
+          1e-12);
     CHECK(max_matrix_diff(newton_result.tangent, direct_result.tangent) < 1e-12);
 }
 
-TEST_CASE("elastic step skips the local solver") {
-    using AlgorithmT = ProblemIntegrator<
-        ToyProblem,
-        TrackingSolver>;
+TEST_CASE("elastic step skips the local solver")
+{
+    using AlgorithmT = ProblemIntegrator<ToyProblem, TrackingSolver>;
 
     ToyLaw relation{};
     ToyState alpha{};
@@ -414,10 +369,7 @@ TEST_CASE("elastic step skips the local solver") {
     const auto kin = fall_n::kin::make_measures<fall_n::kin::SmallStrain>(gp);
 
     bool solver_called = false;
-    AlgorithmT algorithm{
-        ToyProblem{},
-        TrackingSolver{&solver_called}
-    };
+    AlgorithmT algorithm{ToyProblem{}, TrackingSolver{&solver_called}};
 
     const auto result = algorithm.integrate(relation, kin, alpha);
 
@@ -426,7 +378,8 @@ TEST_CASE("elastic step skips the local solver") {
     CHECK(max_abs_diff(result.state.q, alpha.q) < 1e-14);
 }
 
-TEST_CASE("integration through the Material handle") {
+TEST_CASE("integration through the Material handle")
+{
     Instance<ToyLaw> site{ToyLaw{}};
     fall_n::Material<Solid3D> material{site, ToyNewtonIntegrator{}};
 
@@ -438,10 +391,8 @@ TEST_CASE("integration through the Material handle") {
     material.commit(kin);
     const auto stress_after = material.stress(kin);
 
-    const Eigen::Vector2d expected_state{
-        0.5 * kin.green_lagrange.voigt_engineering()(0),
-        0.25 * (kin.detF - 1.0)
-    };
+    const Eigen::Vector2d expected_state{0.5 * kin.green_lagrange.voigt_engineering()(0),
+                                         0.25 * (kin.detF - 1.0)};
 
     CHECK(material.tangent(kin).rows() == 6);
     CHECK(material.tangent(kin).cols() == 6);
@@ -451,13 +402,13 @@ TEST_CASE("integration through the Material handle") {
     Instance<ToyLaw> committed_site{ToyLaw{}};
     committed_site.algorithmic_state().q = expected_state;
     const auto expected_stress =
-        committed_site.law().stress(
-            kin, committed_site.algorithmic_state());
+        committed_site.law().stress(kin, committed_site.algorithmic_state());
     CHECK(max_abs_diff(stress_before.components(), expected_stress.components()) < 1e-12);
     CHECK(max_abs_diff(stress_after.components(), expected_stress.components()) < 1e-12);
 }
 
-TEST_CASE("integration through a MaterialPoint") {
+TEST_CASE("integration through a MaterialPoint")
+{
     Instance<ToyLaw> site{ToyLaw{}};
     fall_n::Material<Solid3D> material{site, ToyNewtonIntegrator{}};
     fall_n::elem::MaterialPoint<Solid3D> point{material};

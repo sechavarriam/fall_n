@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
 
 #pragma once
 
@@ -26,7 +28,6 @@ namespace fall_n::mat {
 class LinearElastic3D : public detail::LinearElastic<Solid3D> {
 
 public:
-
     /// Base law that stores D.
     using Base = detail::LinearElastic<Solid3D>;
     /// Strain<6> in engineering Voigt order [-], from Base.
@@ -35,7 +36,6 @@ public:
     using Base::stress_type;
     /// 6 × 6 tangent D [F/L²], from Base.
     using Base::tangent_type;
-
 
 private:
     /// Young's modulus E [F/L²].
@@ -50,22 +50,22 @@ public:
     constexpr void set_v(double v) { nu_ = v; }
 
     /// Young's modulus E [F/L²].
-    constexpr double young_modulus()  const { return E_; }
+    constexpr double young_modulus() const { return E_; }
     /// Poisson's ratio ν [-].
-    constexpr double poisson_ratio()  const { return nu_; }
+    constexpr double poisson_ratio() const { return nu_; }
 
     /// Normal diagonal entry D₁₁ = E(1 − ν)/((1 + ν)(1 − 2ν)) = λ + 2μ [F/L²].
-    constexpr double c11()    const { return E_ * (1.0 - nu_) / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
+    constexpr double c11() const { return E_ * (1.0 - nu_) / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
     /// Normal off-diagonal entry D₁₂ = Eν/((1 + ν)(1 − 2ν)) = λ [F/L²].
-    constexpr double c12()    const { return E_ * nu_         / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
+    constexpr double c12() const { return E_ * nu_ / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
     /// Shear modulus G = E/(2(1 + ν)) [F/L²], the same value as mu().
-    constexpr double G()      const { return E_ / (2.0 * (1.0 + nu_)); }
+    constexpr double G() const { return E_ / (2.0 * (1.0 + nu_)); }
     /// Bulk modulus K = E/(3(1 − 2ν)) [F/L²].
-    constexpr double bulk_modulus()      const { return E_ / (3.0 * (1.0 - 2.0 * nu_)); }
+    constexpr double bulk_modulus() const { return E_ / (3.0 * (1.0 - 2.0 * nu_)); }
     /// First Lamé constant λ = Eν/((1 + ν)(1 − 2ν)) [F/L²], the same value as c12().
     constexpr double lam() const { return E_ * nu_ / ((1.0 + nu_) * (1.0 - 2.0 * nu_)); }
     /// Second Lamé constant μ = E/(2(1 + ν)) [F/L²], the same value as G().
-    constexpr double mu()     const { return E_ / (2.0 * (1.0 + nu_)); }
+    constexpr double mu() const { return E_ / (2.0 * (1.0 + nu_)); }
 
     /// Fills D from the stored E and ν.
     ///
@@ -74,7 +74,8 @@ public:
     /// value, which is zero because nothing else writes D.
     ///
     /// \pre  −1 < ν < ½ (not checked); ν = ½ divides by zero
-    constexpr void build_tangent() {
+    constexpr void build_tangent()
+    {
         D_(0, 0) = c11();
         D_(1, 1) = c11();
         D_(2, 2) = c11();
@@ -94,7 +95,8 @@ public:
     /// \param young_modulus  Young's modulus E [F/L²]
     /// \param poisson_ratio  Poisson's ratio ν [-]
     /// \pre   −1 < ν < ½ (not checked)
-    constexpr void build_tangent(double young_modulus, double poisson_ratio) {
+    constexpr void build_tangent(double young_modulus, double poisson_ratio)
+    {
         E_ = young_modulus;
         nu_ = poisson_ratio;
         build_tangent();
@@ -103,7 +105,8 @@ public:
     /// Writes E and ν to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
-    void print_parameters(std::ostream& os = std::cout) const {
+    void print_parameters(std::ostream& os = std::cout) const
+    {
         os << "E = " << E_ << ", ν = " << nu_ << std::endl;
     }
 
@@ -125,4 +128,4 @@ public:
 /// Uniaxial linear elastic law σ = E ε, mat::detail::LinearElastic<Uniaxial>.
 using LinearElastic1D = detail::LinearElastic<Uniaxial>;
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

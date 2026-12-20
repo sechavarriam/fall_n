@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -34,24 +37,25 @@ concept Formulation =
     requires(fall_n::mesh::Cell<3>* cell) {
         { P::is_linear } -> std::convertible_to<bool>;
         { P::make_axes(cell) } -> std::convertible_to<Eigen::Matrix3d>;
-    } &&
-    ((P::is_linear &&
-      requires(const Eigen::Vector<double, NumDofs>& u,
-               const Eigen::Matrix<double, NumDofs, NumDofs>& T) {
-          { P::template extract_local_dofs<NumDofs>(u, T) }
-              -> std::convertible_to<Eigen::Vector<double, NumDofs>>;
-      }) ||
-     (!P::is_linear &&
-      requires(fall_n::mesh::Cell<3>* cell,
-               const Eigen::Matrix3d& R,
-               const Eigen::VectorXd& u_global,
-               const Eigen::Vector<double, NumDofs>& u,
-               const Eigen::Matrix<double, NumDofs, NumDofs>& T) {
-          { P::update_frame(R, cell, u_global) } -> std::convertible_to<Eigen::Matrix3d>;
-          { P::template extract_local_dofs<NumDofs>(u, T, R, R, cell) }
-              -> std::convertible_to<Eigen::Vector<double, NumDofs>>;
-          { P::template tension_stiffness<NumDofs>(u_global, T, cell, R) }
-              -> std::convertible_to<Eigen::Matrix<double, NumDofs, NumDofs>>;
-      }));
+    } && ((P::is_linear &&
+           requires(const Eigen::Vector<double, NumDofs>& u,
+                    const Eigen::Matrix<double, NumDofs, NumDofs>& T) {
+               {
+                   P::template extract_local_dofs<NumDofs>(u, T)
+               } -> std::convertible_to<Eigen::Vector<double, NumDofs>>;
+           }) ||
+          (!P::is_linear && requires(fall_n::mesh::Cell<3>* cell,
+                                     const Eigen::Matrix3d& R,
+                                     const Eigen::VectorXd& u_global,
+                                     const Eigen::Vector<double, NumDofs>& u,
+                                     const Eigen::Matrix<double, NumDofs, NumDofs>& T) {
+              { P::update_frame(R, cell, u_global) } -> std::convertible_to<Eigen::Matrix3d>;
+              {
+                  P::template extract_local_dofs<NumDofs>(u, T, R, R, cell)
+              } -> std::convertible_to<Eigen::Vector<double, NumDofs>>;
+              {
+                  P::template tension_stiffness<NumDofs>(u_global, T, cell, R)
+              } -> std::convertible_to<Eigen::Matrix<double, NumDofs, NumDofs>>;
+          }));
 
-}  // namespace fall_n::kin::shell
+} // namespace fall_n::kin::shell

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // util::Log filters messages by level, delivers them whole to an injectable sink, formats
 // only the messages that pass, and serializes the deliveries of several threads.
 
@@ -53,7 +56,7 @@ public:
     std::vector<Captured> messages;
 };
 
-}  // namespace
+} // namespace
 
 template <>
 struct std::formatter<Tally> : std::formatter<int> {
@@ -64,7 +67,8 @@ struct std::formatter<Tally> : std::formatter<int> {
     }
 };
 
-TEST_CASE("the default level is warning") {
+TEST_CASE("the default level is warning")
+{
     CHECK(util::level() == util::Level::warning);
     CHECK_FALSE(util::enabled(util::Level::debug));
     CHECK_FALSE(util::enabled(util::Level::info));
@@ -73,7 +77,8 @@ TEST_CASE("the default level is warning") {
     CHECK_FALSE(util::enabled(util::Level::off));
 }
 
-TEST_CASE("a sink receives the level, source and text of the messages that pass") {
+TEST_CASE("a sink receives the level, source and text of the messages that pass")
+{
     Capture capture;
 
     util::debug("test::source", "dropped {}", 1);
@@ -103,7 +108,8 @@ TEST_CASE("a sink receives the level, source and text of the messages that pass"
     CHECK(capture.messages[4].text == "progress 5");
 }
 
-TEST_CASE("set_level(off) silences every message") {
+TEST_CASE("set_level(off) silences every message")
+{
     Capture capture;
     util::set_level(util::Level::off);
 
@@ -122,7 +128,8 @@ TEST_CASE("set_level(off) silences every message") {
     CHECK(capture.messages.empty());
 }
 
-TEST_CASE("the arguments are formatted only when the level passes") {
+TEST_CASE("the arguments are formatted only when the level passes")
+{
     Capture capture;
     tally_formats = 0;
 
@@ -141,7 +148,8 @@ TEST_CASE("the arguments are formatted only when the level passes") {
     CHECK(tally_formats == 1);
 }
 
-TEST_CASE("an empty sink restores the default one, which writes to std::cerr") {
+TEST_CASE("an empty sink restores the default one, which writes to std::cerr")
+{
     std::ostringstream err;
     auto* const saved = std::cerr.rdbuf(err.rdbuf());
     {
@@ -156,7 +164,8 @@ TEST_CASE("an empty sink restores the default one, which writes to std::cerr") {
     CHECK(err.str() == "fall_n warning [test::sink]: to cerr 7\n");
 }
 
-TEST_CASE("messages from several threads all arrive whole") {
+TEST_CASE("messages from several threads all arrive whole")
+{
     constexpr int num_threads = 8;
     constexpr int per_thread = 500;
 

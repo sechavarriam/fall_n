@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests of the life cycle of fall_n::Model: the built domain its constructors require, the
 // setup() that runs once, the constrained degrees of freedom that are final after it, the
 // loads added before it, the analyses that set a model up, and the integration points that
@@ -27,43 +30,52 @@
 namespace {
 
 using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
-using SolidModel   = fall_n::Model<SolidElement>;
+using SolidModel = fall_n::Model<SolidElement>;
 
-fall_n::Material<fall_n::mat::Solid3D> steel() {
+fall_n::Material<fall_n::mat::Solid3D> steel()
+{
     return fall_n::Material<fall_n::mat::Solid3D>{fall_n::mat::LinearElastic3D{200.0, 0.3}};
 }
 
 // A built block of two Hex8 cells, 1 × 1 × 2, with its base on the plane z = 0.
-std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> block() {
-    return fall_n::mesh::make_box(fall_n::mesh::BoxSpec{
-        .width = 1.0, .height = 1.0, .length = 2.0,
-        .num_cells_x = 1, .num_cells_y = 1, .num_cells_z = 2});
+std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> block()
+{
+    return fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                        .height = 1.0,
+                                                        .length = 2.0,
+                                                        .num_cells_x = 1,
+                                                        .num_cells_y = 1,
+                                                        .num_cells_z = 2});
 }
 
 // A unit cube of one Hex8 cell, not built.
-void unit_cube(fall_n::Domain<3>& domain) {
+void unit_cube(fall_n::Domain<3>& domain)
+{
     for (std::size_t id = 0; id < 8; ++id) {
         domain.add_node(id, static_cast<double>(id % 2), static_cast<double>((id / 2) % 2),
                         static_cast<double>(id / 4));
     }
     PetscInt nodes[8] = {0, 1, 2, 3, 4, 5, 6, 7};
-    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, nodes);
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        nodes);
 }
 
 const fall_n::bc::OnPlane base_plane{.axis = 2, .at = 0.0};
 
-std::size_t tip_node(const fall_n::mesh::BoxGrid& grid) {
+std::size_t tip_node(const fall_n::mesh::BoxGrid& grid)
+{
     return static_cast<std::size_t>(
         grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
 }
 
-std::size_t base_node(const fall_n::mesh::BoxGrid& grid) {
+std::size_t base_node(const fall_n::mesh::BoxGrid& grid)
+{
     return static_cast<std::size_t>(grid.node_id(0, 0, 0));
 }
 
 // The local values of a vector.
-std::vector<double> values(Vec v) {
+std::vector<double> values(Vec v)
+{
     PetscInt n = 0;
     REQUIRE(VecGetLocalSize(v, &n) == 0);
     const PetscScalar* a = nullptr;
@@ -73,29 +85,34 @@ std::vector<double> values(Vec v) {
     return out;
 }
 
-std::string not_constrained(const std::string& call, std::size_t dof, std::size_t node) {
-    return "fall_n::Model::" + call + ": degree of freedom " + std::to_string(dof) + " of node "
-           + std::to_string(node)
-           + " is not constrained, and setup() has already laid out the degrees of freedom; "
-             "fix or prescribe it before Model::setup(), and after it change only its value "
-             "(set_prescribed)";
+std::string not_constrained(const std::string& call, std::size_t dof, std::size_t node)
+{
+    return "fall_n::Model::" + call + ": degree of freedom " + std::to_string(dof) + " of node " +
+           std::to_string(node) +
+           " is not constrained, and setup() has already laid out the degrees of freedom; "
+           "fix or prescribe it before Model::setup(), and after it change only its value "
+           "(set_prescribed)";
 }
 
-std::string changes_constraints(const std::string& call, std::size_t node) {
-    return "fall_n::Model::" + call + ": the call changes which degrees of freedom of node "
-           + std::to_string(node)
-           + " are constrained, and setup() has already laid them out; fix or prescribe them "
-             "before Model::setup(), and after it change only their values (set_prescribed)";
+std::string changes_constraints(const std::string& call, std::size_t node)
+{
+    return "fall_n::Model::" + call + ": the call changes which degrees of freedom of node " +
+           std::to_string(node) +
+           " are constrained, and setup() has already laid them out; fix or prescribe them "
+           "before Model::setup(), and after it change only their values (set_prescribed)";
 }
 
-std::string before_setup(const std::string& call) {
-    return "fall_n::Model::" + call + ": called before setup(), which creates prescribed(); "
+std::string before_setup(const std::string& call)
+{
+    return "fall_n::Model::" + call +
+           ": called before setup(), which creates prescribed(); "
            "give the value with prescribe before Model::setup(), or call setup() first";
 }
 
-}  // namespace
+} // namespace
 
-TEST_CASE("the constructors of Model require a built domain") {
+TEST_CASE("the constructors of Model require a built domain")
+{
     const std::string message =
         "fall_n::Model: the domain is not built; call Domain::build() after its last add_node "
         "and add_cell, before the Model is constructed";
@@ -115,7 +132,8 @@ TEST_CASE("the constructors of Model require a built domain") {
     CHECK_NOTHROW((SolidModel{domain, steel()}));
 }
 
-TEST_CASE("a continuum element needs the integration points of its cell") {
+TEST_CASE("a continuum element needs the integration points of its cell")
+{
     fall_n::Domain<3> domain;
     unit_cube(domain);
     domain.bind_points();
@@ -131,7 +149,8 @@ TEST_CASE("a continuum element needs the integration points of its cell") {
     CHECK(element.material_points().size() == 8);
 }
 
-TEST_CASE("setup runs once") {
+TEST_CASE("setup runs once")
+{
     auto [domain, grid] = block();
     SolidModel model{domain, steel()};
     model.fix(base_plane);
@@ -156,7 +175,8 @@ TEST_CASE("setup runs once") {
     CHECK(model.num_constraints() == num_constraints);
 }
 
-TEST_CASE("after setup a call that constrains another degree of freedom throws") {
+TEST_CASE("after setup a call that constrains another degree of freedom throws")
+{
     auto [domain, grid] = block();
     const auto tip = tip_node(grid);
     const auto base = base_node(grid);
@@ -185,15 +205,15 @@ TEST_CASE("after setup a call that constrains another degree of freedom throws")
     CHECK(model.prescribed_value(tip, 0) == 0.2);
     CHECK_NOTHROW(model.set_prescribed(tip, 0, 0.3));
     CHECK(model.prescribed_value(tip, 0) == 0.3);
-    CHECK(values(model.prescribed())[static_cast<std::size_t>(domain.node(tip).dofs()[0])]
-          == 0.3);
+    CHECK(values(model.prescribed())[static_cast<std::size_t>(domain.node(tip).dofs()[0])] == 0.3);
     CHECK_NOTHROW(model.fix(base));
     CHECK_NOTHROW(model.prescribe(base, std::array{0.0, 0.0, 0.0}));
     CHECK_NOTHROW(model.fix(base_plane));
     CHECK(model.num_constraints() == num_constraints);
 }
 
-TEST_CASE("set_prescribed and queue_prescribed need setup and a constrained degree of freedom") {
+TEST_CASE("set_prescribed and queue_prescribed need setup and a constrained degree of freedom")
+{
     auto [domain, grid] = block();
     const auto tip = tip_node(grid);
 
@@ -218,7 +238,8 @@ TEST_CASE("set_prescribed and queue_prescribed need setup and a constrained degr
     CHECK(model.prescribed_value(tip, 0) == 0.1);
 }
 
-TEST_CASE("loads added before setup enter loads() as the same calls after setup") {
+TEST_CASE("loads added before setup enter loads() as the same calls after setup")
+{
     auto [domain_a, grid] = block();
     auto [domain_b, grid_b] = block();
     const auto tip = tip_node(grid);
@@ -247,7 +268,8 @@ TEST_CASE("loads added before setup enter loads() as the same calls after setup"
     CHECK(values(before.loads()) == values(after.loads()));
 }
 
-TEST_CASE("fix(node) after a partial prescribe fixes every degree of freedom at zero") {
+TEST_CASE("fix(node) after a partial prescribe fixes every degree of freedom at zero")
+{
     auto [domain, grid] = block();
     const auto tip = tip_node(grid);
 
@@ -261,10 +283,12 @@ TEST_CASE("fix(node) after a partial prescribe fixes every degree of freedom at 
         CHECK(model.is_constrained(tip, d));
         CHECK(model.prescribed_value(tip, d) == 0.0);
     }
-    for (const double v : values(model.prescribed())) CHECK(v == 0.0);
+    for (const double v : values(model.prescribed()))
+        CHECK(v == 0.0);
 }
 
-TEST_CASE("an analysis sets up a model that its caller did not") {
+TEST_CASE("an analysis sets up a model that its caller did not")
+{
     auto [domain_a, grid] = block();
     auto [domain_b, grid_b] = block();
     const auto tip = tip_node(grid);

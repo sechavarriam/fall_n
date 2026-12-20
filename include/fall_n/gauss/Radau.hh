@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,7 +26,8 @@ struct RadauTable {
     /// \tparam n  number of points, 1..10, checked at compile time by radau_points
     /// \return radau_points<n, endpoint>()
     template <std::size_t n>
-    static consteval auto points() {
+    static consteval auto points()
+    {
         return radau_points<n, endpoint>();
     }
 
@@ -32,12 +36,13 @@ struct RadauTable {
     /// \tparam n  number of points, 1..10, checked at compile time by radau_weights
     /// \return radau_weights<n, endpoint>()
     template <std::size_t n>
-    static consteval auto weights() {
+    static consteval auto weights()
+    {
         return radau_weights<n, endpoint>();
     }
 };
 
-}  // namespace detail
+} // namespace detail
 
 /// Gauss–Radau rule with n points on the reference segment [−1, 1] and one end point.
 ///
@@ -51,7 +56,6 @@ struct RadauTable {
 /// \tparam n         number of points, 1..10, checked at compile time by the tables
 /// \tparam endpoint  end point that belongs to the rule, Endpoint::left by default
 template <std::size_t n, Endpoint endpoint = Endpoint::left>
-using Radau =
-    detail::LineRule<detail::RadauTable<endpoint>, n>;
+using Radau = detail::LineRule<detail::RadauTable<endpoint>, n>;
 
-}  // namespace fall_n::gauss
+} // namespace fall_n::gauss

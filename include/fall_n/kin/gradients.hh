@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -17,7 +20,7 @@ namespace fall_n::mesh {
 template <std::size_t dim>
 class Cell;
 
-}  // namespace fall_n::mesh
+} // namespace fall_n::mesh
 
 namespace fall_n::kin {
 
@@ -34,11 +37,8 @@ namespace fall_n::kin {
 /// \return           num_nodes × dim matrix whose row I is (∂N_I/∂X)ᵀ [1/L]
 /// \pre              the cell is full-dimensional and det J ≠ 0 at Xi (not checked)
 template <std::size_t dim>
-inline Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>
-material_gradients(
-    fall_n::mesh::Cell<dim>* geo,
-    std::size_t num_nodes,
-    const std::array<double, dim>& Xi)
+inline Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)> material_gradients(
+    fall_n::mesh::Cell<dim>* geo, std::size_t num_nodes, const std::array<double, dim>& Xi)
 {
     constexpr auto D = static_cast<int>(dim);
     const auto N = static_cast<Eigen::Index>(num_nodes);
@@ -47,8 +47,8 @@ material_gradients(
     Eigen::Matrix<double, Eigen::Dynamic, D> dN_dxi(N, D);
     for (std::size_t I = 0; I < num_nodes; ++I)
         for (std::size_t j = 0; j < dim; ++j)
-            dN_dxi(static_cast<Eigen::Index>(I), static_cast<Eigen::Index>(j))
-                = geo->shape_derivative(I, j, Xi);
+            dN_dxi(static_cast<Eigen::Index>(I), static_cast<Eigen::Index>(j)) =
+                geo->shape_derivative(I, j, Xi);
 
     // J = ∂X/∂ξ, dim × dim for a full-dimensional cell.
     auto J = geo->jacobian(Xi);
@@ -57,4 +57,4 @@ material_gradients(
     return dN_dxi * J.inverse();
 }
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Reinforced-concrete cantilever column of fiber-section beam elements under a constant axial
 // load and a cyclic lateral drift at the top, solved with Newton's method under displacement
 // control. The column is the reference column of the library, rc::reference_column: 3.2 m
@@ -41,32 +44,33 @@ using namespace fall_n;
 namespace {
 
 constexpr auto& specimen = rc::reference_column;
-constexpr double L = specimen.height;  // [m]
-constexpr double P =                   // axial load 0.10 f'c A_g [MN]
+constexpr double L = specimen.height; // [m]
+constexpr double P =                  // axial load 0.10 f'c A_g [MN]
     0.10 * specimen.concrete_fpc_mpa * specimen.section_b_m * specimen.section_h_m;
 
 // Protocol: cycles 0 -> +A -> 0 -> -A -> 0 with A = drift L, each quarter in equal steps.
-constexpr std::array<double, 4> drift_levels{0.0025, 0.005, 0.01, 0.02};  // [-]
-constexpr std::size_t cycles_per_level  = 2;
+constexpr std::array<double, 4> drift_levels{0.0025, 0.005, 0.01, 0.02}; // [-]
+constexpr std::size_t cycles_per_level = 2;
 constexpr std::size_t steps_per_quarter = 8;
-constexpr std::size_t steps_per_cycle   = 4 * steps_per_quarter;
-constexpr int preload_steps = 4;  // steps that bring the axial load to P
+constexpr std::size_t steps_per_cycle = 4 * steps_per_quarter;
+constexpr int preload_steps = 4; // steps that bring the axial load to P
 
 // Shears derived by hand in README.md from the section data and P [MN].
-constexpr double first_yield_shear = 21.7e-3;  // V_y = M_y / L
-constexpr double nominal_shear     = 25.5e-3;  // V_n = M_n / L, ACI 318-19 stress block
+constexpr double first_yield_shear = 21.7e-3; // V_y = M_y / L
+constexpr double nominal_shear = 25.5e-3;     // V_n = M_n / L, ACI 318-19 stress block
 
 // Four-node Timoshenko elements with three Gauss-Lobatto sections each, so one section sits
 // at the base, where the moment is largest.
-constexpr std::size_t num_elements      = 4;
+constexpr std::size_t num_elements = 4;
 constexpr std::size_t nodes_per_element = 4;
-constexpr std::size_t top = num_elements * (nodes_per_element - 1);  // id of the top node
+constexpr std::size_t top = num_elements * (nodes_per_element - 1); // id of the top node
 
-using BeamElement     = elem::TimoshenkoBeam<nodes_per_element>;
+using BeamElement = elem::TimoshenkoBeam<nodes_per_element>;
 using ColumnModel = Model<BeamElement>;
 
 // Top displacement u_x at the end of every lateral step, from 0 at step 0 [m].
-std::vector<double> lateral_protocol() {
+std::vector<double> lateral_protocol()
+{
     std::vector<double> u{0.0};
     for (const double drift : drift_levels) {
         for (std::size_t cycle = 0; cycle < cycles_per_level; ++cycle) {
@@ -83,15 +87,17 @@ std::vector<double> lateral_protocol() {
 
 // Base shear [MN]: the x force of the top element at the top node, which holds the prescribed
 // drift. No other lateral force acts, so it equals the shear at the base.
-double base_shear(ColumnModel& model) {
+double base_shear(ColumnModel& model)
+{
     auto& element = model.elements().back();
     const Eigen::VectorXd f = element.internal_force(element.gather(model.displacement()));
-    return f[6 * (nodes_per_element - 1)];  // u_x of the last node of the element
+    return f[6 * (nodes_per_element - 1)]; // u_x of the last node of the element
 }
 
 // Builds and runs the model, writes the CSV and returns true when every check passes. Every
 // PETSc object lives in this function, so it is gone before the PETSc session ends.
-bool run() {
+bool run()
+{
     Domain<3> domain;
     for (std::size_t i = 0; i <= top; ++i) {
         domain.add_node(i, 0.0, 0.0, L * static_cast<double>(i) / static_cast<double>(top));
@@ -115,10 +121,10 @@ bool run() {
 
     // The model type, Model<Element>, comes from the elements.
     Model model{domain, std::move(elements)};
-    model.fix(bc::OnPlane{.axis = 2, .at = 0.0});              // clamp at the base
-    model.prescribe(top, 0, 0.0);  // u_x of the top node is driven by the protocol
+    model.fix(bc::OnPlane{.axis = 2, .at = 0.0}); // clamp at the base
+    model.prescribe(top, 0, 0.0);                 // u_x of the top node is driven by the protocol
     model.setup();
-    model.add_load(top, 0.0, 0.0, -P, 0.0, 0.0, 0.0);  // reference load, scaled by the control
+    model.add_load(top, 0.0, 0.0, -P, 0.0, 0.0, 0.0); // reference load, scaled by the control
 
     // Control law, absolute in the pseudo-time p as solve::Control asks: the axial load grows
     // to P over the preload steps with u_x = 0 at the top, then stays while u_x follows the
@@ -141,15 +147,16 @@ bool run() {
 
     std::ofstream csv{"rc_column_cyclic.csv"};
     std::println(csv, "step,drift_pct,top_displacement_mm,base_shear_kN,converged");
-    std::vector<double> shear;  // base shear after lateral step k, k = 0 after the preload [MN]
+    std::vector<double> shear; // base shear after lateral step k, k = 0 after the preload [MN]
     bool converged = true;
     int iterations = 0;
     for (int k = 1; k <= total_steps && converged; ++k) {
         // Converged means SNES converged, not accepted on a small residual.
-        converged = analysis.step() && analysis.report().converged &&
-                    !analysis.report().by_residual;
+        converged =
+            analysis.step() && analysis.report().converged && !analysis.report().by_residual;
         iterations += analysis.report().num_iter;
-        if (k < preload_steps) continue;
+        if (k < preload_steps)
+            continue;
         // A failed step leaves the last accepted state, so its row gives the target and flag 0.
         const auto step = static_cast<std::size_t>(k - preload_steps);
         const double u = converged ? io::translation(model, top)[0] : history[step];
@@ -165,7 +172,7 @@ bool run() {
     }
 
     // 1. Initial stiffness, with EI_y = sum of E A z^2 over the fibers of the elastic section.
-    const double EI = rc::make_elastic_section(section).tangent()(1, 1);  // [MN m^2]
+    const double EI = rc::make_elastic_section(section).tangent()(1, 1); // [MN m^2]
     const double stiffness = shear[1] / history[1];
     const double stiffness_ratio = stiffness / (3.0 * EI / (L * L * L));
     // 3. Shear at the end of the first quarter of the first 2 % cycle.
@@ -180,13 +187,13 @@ bool run() {
     }
     std::array<double, drift_levels.size()> cycle_ratio{};
     for (std::size_t level = 0; level < drift_levels.size(); ++level) {
-        cycle_ratio[level] = cycle_peak[level * cycles_per_level + 1] /
-                             cycle_peak[level * cycles_per_level];
+        cycle_ratio[level] =
+            cycle_peak[level * cycles_per_level + 1] / cycle_peak[level * cycles_per_level];
     }
 
     const bool passed =
-        std::abs(stiffness_ratio - 1.0) <= 0.05 &&
-        peak_shear >= first_yield_shear && peak_shear <= 1.5 * nominal_shear &&
+        std::abs(stiffness_ratio - 1.0) <= 0.05 && peak_shear >= first_yield_shear &&
+        peak_shear <= 1.5 * nominal_shear &&
         std::ranges::all_of(cycle_ratio, [](double r) { return std::abs(r - 1.0) <= 0.15; });
     std::println("  initial stiffness {:.4f} MN/m, 3 EI/L^3 = {:.4f} MN/m, ratio {:.3f} (5 %)",
                  stiffness, 3.0 * EI / (L * L * L), stiffness_ratio);
@@ -198,9 +205,10 @@ bool run() {
     return passed;
 }
 
-}  // namespace
+} // namespace
 
-int main() {
+int main()
+{
     // The session starts PETSc without command-line options, as the test executables do, and
     // finalizes it when main returns, after run() has released every PETSc object.
     const fall_n::petsc::Session session;

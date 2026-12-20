@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -29,11 +32,11 @@ namespace fall_n::rc {
 /// x and y axes of the box (e_x and e_y). Its nodes are not snapped to the host grid. Each node
 /// lies inside a host cell, and an Embedding records the cell and the natural coordinates.
 struct Bar {
-    double y{0};         ///< section coordinate y, along the local x axis (width) of the box [L]
-    double z{0};         ///< section coordinate z, along the local y axis (height) of the box [L]
-    double area{0};      ///< cross-sectional area of the bar [L²]
-    double diameter{0};  ///< bar diameter [L], passed to ReinforcedBox::diameters for output
-    std::string group = "rebar";  ///< group of the bar cells in the domain
+    double y{0};        ///< section coordinate y, along the local x axis (width) of the box [L]
+    double z{0};        ///< section coordinate z, along the local y axis (height) of the box [L]
+    double area{0};     ///< cross-sectional area of the bar [L²]
+    double diameter{0}; ///< bar diameter [L], passed to ReinforcedBox::diameters for output
+    std::string group = "rebar"; ///< group of the bar cells in the domain
 };
 
 /// Host cell and natural coordinates of one embedded node in a box mesh.
@@ -41,18 +44,18 @@ struct Bar {
 /// The host displacement at the node is u = Σ_a N_a(ξ, η, ζ) u_a over the nodes a of the host
 /// cell, and rc::RebarTie ties the node to it.
 struct Embedding {
-    PetscInt  node{-1};         ///< node id in the Domain; −1 until set
-    int       host_elem_ix{0};  ///< index of the host cell along the local x axis of the box [-]
-    int       host_elem_iy{0};  ///< index of the host cell along the local y axis of the box [-]
-    int       host_elem_iz{0};  ///< index of the host cell along the local z axis of the box [-]
-    double    xi{0};            ///< natural coordinate ξ ∈ [−1, 1] in the host cell, along x [-]
-    double    eta{0};           ///< natural coordinate η ∈ [−1, 1] in the host cell, along y [-]
-    double    zeta{0};          ///< natural coordinate ζ ∈ [−1, 1] in the host cell, along z [-]
+    PetscInt node{-1};   ///< node id in the Domain; −1 until set
+    int host_elem_ix{0}; ///< index of the host cell along the local x axis of the box [-]
+    int host_elem_iy{0}; ///< index of the host cell along the local y axis of the box [-]
+    int host_elem_iz{0}; ///< index of the host cell along the local z axis of the box [-]
+    double xi{0};        ///< natural coordinate ξ ∈ [−1, 1] in the host cell, along x [-]
+    double eta{0};       ///< natural coordinate η ∈ [−1, 1] in the host cell, along y [-]
+    double zeta{0};      ///< natural coordinate ζ ∈ [−1, 1] in the host cell, along z [-]
 };
 
 /// Longitudinal bars of a reinforced box.
 struct LongitudinalBars {
-    std::vector<Bar> bars;  ///< the bars, in the order of ReinforcedBox::diameters and embeddings
+    std::vector<Bar> bars; ///< the bars, in the order of ReinforcedBox::diameters and embeddings
 };
 
 /// Embedded path of reinforcement: a polyline whose points become nodes at exact positions.
@@ -63,10 +66,10 @@ struct LongitudinalBars {
 struct BarPath {
     /// Points in the local frame of the box (x, y, z) [L], at least two.
     std::vector<std::array<double, 3>> points{};
-    bool closed{false};      ///< true adds the segment from the final point back to the first
-    double area{0.0};        ///< cross-sectional area [L²], positive
-    double diameter{0.0};    ///< diameter [L]
-    std::string group{"embedded_rebar"};  ///< group of the path cells in the domain
+    bool closed{false};   ///< true adds the segment from the final point back to the first
+    double area{0.0};     ///< cross-sectional area [L²], positive
+    double diameter{0.0}; ///< diameter [L]
+    std::string group{"embedded_rebar"}; ///< group of the path cells in the domain
     /// Gauss points per segment [-]. 1 gives one station, which the two-node Timoshenko beam
     /// TimoshenkoBeamN<2> needs when the path is modeled with beams. Any other value gives 2,
     /// as for a truss.
@@ -75,23 +78,23 @@ struct BarPath {
 
 /// Transverse reinforcement of a reinforced box: its embedded paths.
 struct TransverseSpec {
-    std::vector<BarPath> polylines{};  ///< the paths; PathSegment::path indexes them
+    std::vector<BarPath> polylines{}; ///< the paths; PathSegment::path indexes them
 };
 
 /// Data of one line cell of an embedded path: owning path, segment and bar properties.
 struct PathSegment {
-    std::size_t path{0};     ///< index of the owning path in TransverseSpec::polylines [-]
-    std::size_t segment{0};  ///< index of the segment within the path [-]
-    double area{0.0};        ///< cross-sectional area of the path [L²]
-    double diameter{0.0};    ///< diameter of the path [L]
-    std::string group{"embedded_rebar"};  ///< group of the cell in the domain
+    std::size_t path{0};    ///< index of the owning path in TransverseSpec::polylines [-]
+    std::size_t segment{0}; ///< index of the segment within the path [-]
+    double area{0.0};       ///< cross-sectional area of the path [L²]
+    double diameter{0.0};   ///< diameter of the path [L]
+    std::string group{"embedded_rebar"}; ///< group of the cell in the domain
 };
 
 /// Number of nodes of the line cells of the longitudinal bars.
 enum class BarDegree {
-    automatic,  ///< three nodes on a hex27 host, two on hex8 and hex20 hosts
-    linear,     ///< two-node cells
-    quadratic   ///< three-node cells; needs a quadratic host, hex20 or hex27
+    automatic, ///< three nodes on a hex27 host, two on hex8 and hex20 hosts
+    linear,    ///< two-node cells
+    quadratic  ///< three-node cells; needs a quadratic host, hex20 or hex27
 };
 
 /// Label table of BarDegree, found by argument-dependent lookup (see util::Label).
@@ -113,7 +116,7 @@ static_assert(fall_n::util::is_complete(labels(BarDegree{})));
     return fall_n::util::to_string(interpolation);
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc
 
 namespace fall_n::rc::detail {
 
@@ -124,36 +127,34 @@ namespace fall_n::rc::detail {
 /// \return 2 or 3 [-]
 /// \throws fall_n::Error of kind unsupported if quadratic is requested on a hex8 host, and of
 ///         kind input for a value outside the enumerators
-[[nodiscard]] inline std::size_t num_bar_nodes(
-    mesh::Hex hex_order,
-    BarDegree interpolation)
+[[nodiscard]] inline std::size_t num_bar_nodes(mesh::Hex hex_order, BarDegree interpolation)
 {
     switch (interpolation) {
-        case BarDegree::automatic:
-            // Three-node bars only on a hex27 host. A hex20 host gets
-            // two-node bars unless quadratic is requested.
-            return hex_order == mesh::Hex::hex27 ? 3u : 2u;
-        case BarDegree::linear:
-            return 2u;
-        case BarDegree::quadratic:
-            if (hex_order == mesh::Hex::hex8) {
-                throw Error{ErrorKind::unsupported,
-                    "fall_n::rc::make_reinforced_box: Three-node embedded rebar interpolation "
-                    "requires a quadratic host mesh."};
-            }
-            return 3u;
+    case BarDegree::automatic:
+        // Three-node bars only on a hex27 host. A hex20 host gets
+        // two-node bars unless quadratic is requested.
+        return hex_order == mesh::Hex::hex27 ? 3u : 2u;
+    case BarDegree::linear:
+        return 2u;
+    case BarDegree::quadratic:
+        if (hex_order == mesh::Hex::hex8) {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::rc::make_reinforced_box: Three-node embedded rebar interpolation "
+                        "requires a quadratic host mesh."};
+        }
+        return 3u;
     }
     throw Error{ErrorKind::input,
-        "fall_n::rc::make_reinforced_box: Unsupported rebar line interpolation."};
+                "fall_n::rc::make_reinforced_box: Unsupported rebar line interpolation."};
 }
 
-}  // namespace fall_n::rc::detail
+} // namespace fall_n::rc::detail
 
 namespace fall_n::rc {
 
 /// Half-open range [first, end) of cell indices in Domain::cells().
 struct ElementRange {
-    std::size_t first;  ///< index of the first cell of the range
+    std::size_t first; ///< index of the first cell of the range
     std::size_t end;   ///< index one past the final cell of the range
 };
 
@@ -163,13 +164,12 @@ struct ElementRange {
 /// (path_range). Its nodes are the host grid nodes, then the bar nodes bar by bar, then the
 /// path nodes path by path.
 struct ReinforcedBox {
-    Domain<3>          domain;  ///< host, bar and path cells with their nodes, built
-    mesh::BoxGrid      grid;    ///< grid of the host box mesh
-    ElementRange  bar_range;    ///< cells of the longitudinal bars, num_cells_z per bar
-    ElementRange  path_range{0, 0};  ///< cells of the embedded paths, one per segment
-    BarDegree degree{
-        BarDegree::automatic};  ///< degree requested for the bar cells
-    std::size_t num_bar_nodes{2};  ///< nodes per bar cell, 2 or 3 [-]
+    Domain<3> domain;                       ///< host, bar and path cells with their nodes, built
+    mesh::BoxGrid grid;                     ///< grid of the host box mesh
+    ElementRange bar_range;                 ///< cells of the longitudinal bars, num_cells_z per bar
+    ElementRange path_range{0, 0};          ///< cells of the embedded paths, one per segment
+    BarDegree degree{BarDegree::automatic}; ///< degree requested for the bar cells
+    std::size_t num_bar_nodes{2};           ///< nodes per bar cell, 2 or 3 [-]
 
     /// Host cell and natural coordinates of every bar node, bar by bar, with
     /// step · num_cells_z + 1 nodes per bar (step = 1 for hex8, 2 otherwise).
@@ -196,27 +196,17 @@ struct ReinforcedBox {
 /// \param local            local coordinates (x, y, z) of the node [L]
 /// \return the embedding of the node
 /// \throws fall_n::Error of kind input if a level vector has fewer than two values
-inline Embedding embed_point(
-    const std::vector<double>& x_corner_levels,
-    const std::vector<double>& y_corner_levels,
-    const std::vector<double>& z_corner_levels,
-    PetscInt node_id,
-    const std::array<double, 3>& local)
+inline Embedding embed_point(const std::vector<double>& x_corner_levels,
+                             const std::vector<double>& y_corner_levels,
+                             const std::vector<double>& z_corner_levels,
+                             PetscInt node_id,
+                             const std::array<double, 3>& local)
 {
-    const auto x_location =
-        mesh::find_interval(x_corner_levels, local[0]);
-    const auto y_location =
-        mesh::find_interval(y_corner_levels, local[1]);
-    const auto z_location =
-        mesh::find_interval(z_corner_levels, local[2]);
-    return Embedding{
-        node_id,
-        x_location.cell,
-        y_location.cell,
-        z_location.cell,
-        x_location.xi,
-        y_location.xi,
-        z_location.xi};
+    const auto x_location = mesh::find_interval(x_corner_levels, local[0]);
+    const auto y_location = mesh::find_interval(y_corner_levels, local[1]);
+    const auto z_location = mesh::find_interval(z_corner_levels, local[2]);
+    return Embedding{node_id,       x_location.cell, y_location.cell, z_location.cell,
+                     x_location.xi, y_location.xi,   z_location.xi};
 }
 
 /// Builds a box mesh of hexahedral cells with longitudinal bars and embedded paths.
@@ -238,73 +228,62 @@ inline Embedding embed_point(
 /// \throws fall_n::Error of kind unsupported if quadratic bar cells are requested on a hex8
 ///         host, and of kind input if a path has fewer than two points or an area that is
 ///         not positive, or if the levels of spec are invalid (mesh::check_axis)
-inline ReinforcedBox
-make_reinforced_box(const mesh::BoxSpec& spec,
-                                 const LongitudinalBars& rebar,
-                                 BarDegree rebar_line_interpolation =
-                                     BarDegree::automatic,
-                                 const TransverseSpec& embedded_rebar = {})
+inline ReinforcedBox make_reinforced_box(const mesh::BoxSpec& spec,
+                                         const LongitudinalBars& rebar,
+                                         BarDegree rebar_line_interpolation = BarDegree::automatic,
+                                         const TransverseSpec& embedded_rebar = {})
 {
     const int step = (spec.hex == mesh::Hex::hex8) ? 1 : 2;
-    const double dx = spec.width  / static_cast<double>(spec.num_cells_x);
+    const double dx = spec.width / static_cast<double>(spec.num_cells_x);
     const double dy = spec.height / static_cast<double>(spec.num_cells_y);
     const double dz = spec.length / static_cast<double>(spec.num_cells_z);
-    const auto x_corner_levels = spec.x_levels.empty()
-                                     ? mesh::split_axis(
-                                           -0.5 * spec.width,
-                                           0.5 * spec.width,
-                                           spec.num_cells_x)
-                                     : spec.x_levels;
+    const auto x_corner_levels =
+        spec.x_levels.empty()
+            ? mesh::split_axis(-0.5 * spec.width, 0.5 * spec.width, spec.num_cells_x)
+            : spec.x_levels;
     mesh::check_axis(x_corner_levels, spec.num_cells_x, "x");
-    const auto y_corner_levels = spec.y_levels.empty()
-                                     ? mesh::split_axis(
-                                           -0.5 * spec.height,
-                                           0.5 * spec.height,
-                                           spec.num_cells_y)
-                                     : spec.y_levels;
+    const auto y_corner_levels =
+        spec.y_levels.empty()
+            ? mesh::split_axis(-0.5 * spec.height, 0.5 * spec.height, spec.num_cells_y)
+            : spec.y_levels;
     mesh::check_axis(y_corner_levels, spec.num_cells_y, "y");
-    const auto z_corner_levels = mesh::bias_axis(
-        spec.length,
-        spec.num_cells_z,
-        spec.bias_power,
-        spec.bias_end);
-    const auto x_coordinates =
-        mesh::refine_axis(x_corner_levels, step);
-    const auto y_coordinates =
-        mesh::refine_axis(y_corner_levels, step);
-    const auto z_coordinates =
-        mesh::refine_axis(z_corner_levels, step);
+    const auto z_corner_levels =
+        mesh::bias_axis(spec.length, spec.num_cells_z, spec.bias_power, spec.bias_end);
+    const auto x_coordinates = mesh::refine_axis(x_corner_levels, step);
+    const auto y_coordinates = mesh::refine_axis(y_corner_levels, step);
+    const auto z_coordinates = mesh::refine_axis(z_corner_levels, step);
 
-    mesh::BoxGrid grid{
-        spec.num_cells_x, spec.num_cells_y, spec.num_cells_z,
-        step,
-        dx, dy, dz,
-        spec.width, spec.height, spec.length,
-        spec.hex,
-        spec.bias_power,
-        spec.bias_end,
-        x_coordinates,
-        y_coordinates,
-        z_coordinates
-    };
+    mesh::BoxGrid grid{spec.num_cells_x,
+                       spec.num_cells_y,
+                       spec.num_cells_z,
+                       step,
+                       dx,
+                       dy,
+                       dz,
+                       spec.width,
+                       spec.height,
+                       spec.length,
+                       spec.hex,
+                       spec.bias_power,
+                       spec.bias_end,
+                       x_coordinates,
+                       y_coordinates,
+                       z_coordinates};
 
     Domain<3> domain;
 
     // ── Host nodes, with the ids and positions of mesh::make_box ──
     const auto total_hex_nodes = static_cast<std::size_t>(grid.num_nodes());
     const auto num_bars = rebar.bars.size();
-    const auto nodes_per_bar =
-        static_cast<std::size_t>(step * spec.num_cells_z + 1);
+    const auto nodes_per_bar = static_cast<std::size_t>(step * spec.num_cells_z + 1);
     const auto n_bar_nodes = num_bars * nodes_per_bar;
     std::size_t n_path_nodes = 0;
     for (const auto& polyline : embedded_rebar.polylines) {
         n_path_nodes += polyline.points.size();
     }
-    const auto n_line_nodes =
-        detail::num_bar_nodes(spec.hex, rebar_line_interpolation);
+    const auto n_line_nodes = detail::num_bar_nodes(spec.hex, rebar_line_interpolation);
 
-    domain.reserve_nodes(
-        total_hex_nodes + n_bar_nodes + n_path_nodes);
+    domain.reserve_nodes(total_hex_nodes + n_bar_nodes + n_path_nodes);
 
     for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
         for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
@@ -313,12 +292,12 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                 const double ly = grid.y(iy);
                 const double lz = grid.z(iz);
 
-                const double gx = spec.origin[0]
-                    + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
-                const double gy = spec.origin[1]
-                    + lx * spec.e_x[1] + ly * spec.e_y[1] + lz * spec.e_z[1];
-                const double gz = spec.origin[2]
-                    + lx * spec.e_x[2] + ly * spec.e_y[2] + lz * spec.e_z[2];
+                const double gx =
+                    spec.origin[0] + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
+                const double gy =
+                    spec.origin[1] + lx * spec.e_x[1] + ly * spec.e_y[1] + lz * spec.e_z[1];
+                const double gz =
+                    spec.origin[2] + lx * spec.e_x[2] + ly * spec.e_y[2] + lz * spec.e_z[2];
 
                 domain.add_node(grid.node_id(ix, iy, iz), gx, gy, gz);
             }
@@ -333,14 +312,10 @@ make_reinforced_box(const mesh::BoxSpec& spec,
             for (int iy = 0; iy < spec.num_cells_y; ++iy) {
                 for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     PetscInt conn[8] = {
-                        grid.node_id(ix,     iy,     iz),
-                        grid.node_id(ix + 1, iy,     iz),
-                        grid.node_id(ix,     iy + 1, iz),
-                        grid.node_id(ix + 1, iy + 1, iz),
-                        grid.node_id(ix,     iy,     iz + 1),
-                        grid.node_id(ix + 1, iy,     iz + 1),
-                        grid.node_id(ix,     iy + 1, iz + 1),
-                        grid.node_id(ix + 1, iy + 1, iz + 1),
+                        grid.node_id(ix, iy, iz),         grid.node_id(ix + 1, iy, iz),
+                        grid.node_id(ix, iy + 1, iz),     grid.node_id(ix + 1, iy + 1, iz),
+                        grid.node_id(ix, iy, iz + 1),     grid.node_id(ix + 1, iy, iz + 1),
+                        grid.node_id(ix, iy + 1, iz + 1), grid.node_id(ix + 1, iy + 1, iz + 1),
                     };
                     auto& geom = domain.add_cell<mesh::Lagrange<3, 2, 2, 2>>(
                         gauss::Legendre<2, 2, 2>{}, tag++, conn);
@@ -354,26 +329,26 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                 for (int ix = 0; ix < spec.num_cells_x; ++ix) {
                     const int bx = 2 * ix, by = 2 * iy, bz = 2 * iz;
                     PetscInt conn[20] = {
-                        grid.node_id(bx,   by,   bz  ),
-                        grid.node_id(bx+2, by,   bz  ),
-                        grid.node_id(bx+2, by+2, bz  ),
-                        grid.node_id(bx,   by+2, bz  ),
-                        grid.node_id(bx,   by,   bz+2),
-                        grid.node_id(bx+2, by,   bz+2),
-                        grid.node_id(bx+2, by+2, bz+2),
-                        grid.node_id(bx,   by+2, bz+2),
-                        grid.node_id(bx+1, by,   bz  ),
-                        grid.node_id(bx+2, by+1, bz  ),
-                        grid.node_id(bx+1, by+2, bz  ),
-                        grid.node_id(bx,   by+1, bz  ),
-                        grid.node_id(bx+1, by,   bz+2),
-                        grid.node_id(bx+2, by+1, bz+2),
-                        grid.node_id(bx+1, by+2, bz+2),
-                        grid.node_id(bx,   by+1, bz+2),
-                        grid.node_id(bx,   by,   bz+1),
-                        grid.node_id(bx+2, by,   bz+1),
-                        grid.node_id(bx+2, by+2, bz+1),
-                        grid.node_id(bx,   by+2, bz+1),
+                        grid.node_id(bx, by, bz),
+                        grid.node_id(bx + 2, by, bz),
+                        grid.node_id(bx + 2, by + 2, bz),
+                        grid.node_id(bx, by + 2, bz),
+                        grid.node_id(bx, by, bz + 2),
+                        grid.node_id(bx + 2, by, bz + 2),
+                        grid.node_id(bx + 2, by + 2, bz + 2),
+                        grid.node_id(bx, by + 2, bz + 2),
+                        grid.node_id(bx + 1, by, bz),
+                        grid.node_id(bx + 2, by + 1, bz),
+                        grid.node_id(bx + 1, by + 2, bz),
+                        grid.node_id(bx, by + 1, bz),
+                        grid.node_id(bx + 1, by, bz + 2),
+                        grid.node_id(bx + 2, by + 1, bz + 2),
+                        grid.node_id(bx + 1, by + 2, bz + 2),
+                        grid.node_id(bx, by + 1, bz + 2),
+                        grid.node_id(bx, by, bz + 1),
+                        grid.node_id(bx + 2, by, bz + 1),
+                        grid.node_id(bx + 2, by + 2, bz + 1),
+                        grid.node_id(bx, by + 2, bz + 1),
                     };
                     auto& geom = domain.add_cell<mesh::Serendipity<3, 3, 2>>(
                         gauss::Legendre<3, 3, 3>{}, tag++, conn);
@@ -420,10 +395,8 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         // Host cell and natural coordinates across the section:
         //   bar.y lies along the local x axis of the box (width)
         //   bar.z lies along the local y axis of the box (height)
-        const auto x_location =
-            mesh::find_interval(x_corner_levels, bar.y);
-        const auto y_location =
-            mesh::find_interval(y_corner_levels, bar.z);
+        const auto x_location = mesh::find_interval(x_corner_levels, bar.y);
+        const auto y_location = mesh::find_interval(y_corner_levels, bar.z);
         const int ix_host = x_location.cell;
         const int iy_host = y_location.cell;
         const double xi = x_location.xi;
@@ -434,29 +407,25 @@ make_reinforced_box(const mesh::BoxSpec& spec,
             const PetscInt nid = rebar_base_id++;
             const double lz_pos = grid.z(static_cast<int>(iz));
 
-            const double gx = spec.origin[0]
-                + bar.y * spec.e_x[0] + bar.z * spec.e_y[0]
-                + lz_pos * spec.e_z[0];
-            const double gy = spec.origin[1]
-                + bar.y * spec.e_x[1] + bar.z * spec.e_y[1]
-                + lz_pos * spec.e_z[1];
-            const double gz = spec.origin[2]
-                + bar.y * spec.e_x[2] + bar.z * spec.e_y[2]
-                + lz_pos * spec.e_z[2];
+            const double gx =
+                spec.origin[0] + bar.y * spec.e_x[0] + bar.z * spec.e_y[0] + lz_pos * spec.e_z[0];
+            const double gy =
+                spec.origin[1] + bar.y * spec.e_x[1] + bar.z * spec.e_y[1] + lz_pos * spec.e_z[1];
+            const double gz =
+                spec.origin[2] + bar.y * spec.e_x[2] + bar.z * spec.e_y[2] + lz_pos * spec.e_z[2];
 
             domain.add_node(nid, gx, gy, gz);
 
             // Host cell along z and natural coordinate ζ; the node at
             // z = length belongs to the final cell, at ζ = +1
             int iz_elem = static_cast<int>(iz) / step;
-            if (iz_elem >= spec.num_cells_z) iz_elem = spec.num_cells_z - 1;
-            const double zeta_r = 2.0
-                * static_cast<double>(static_cast<int>(iz) - iz_elem * step)
-                / static_cast<double>(step) - 1.0;
+            if (iz_elem >= spec.num_cells_z)
+                iz_elem = spec.num_cells_z - 1;
+            const double zeta_r = 2.0 * static_cast<double>(static_cast<int>(iz) - iz_elem * step) /
+                                      static_cast<double>(step) -
+                                  1.0;
 
-            embeddings.push_back(Embedding{
-                nid, ix_host, iy_host, iz_elem,
-                xi, eta, zeta_r});
+            embeddings.push_back(Embedding{nid, ix_host, iy_host, iz_elem, xi, eta, zeta_r});
         }
     }
 
@@ -465,12 +434,10 @@ make_reinforced_box(const mesh::BoxSpec& spec,
     //  bar nodes at the corner levels of each host cell layer, every
     //  step-th node, and three-node cells take consecutive triples.
     const std::size_t rebar_first = domain.num_cells();
-    const PetscInt rebar_nodes_base =
-        static_cast<PetscInt>(total_hex_nodes);
+    const PetscInt rebar_nodes_base = static_cast<PetscInt>(total_hex_nodes);
 
     for (std::size_t b = 0; b < num_bars; ++b) {
-        const PetscInt bar_start =
-            rebar_nodes_base + static_cast<PetscInt>(b * nodes_per_bar);
+        const PetscInt bar_start = rebar_nodes_base + static_cast<PetscInt>(b * nodes_per_bar);
 
         for (int iz = 0; iz < spec.num_cells_z; ++iz) {
             if (n_line_nodes == 2) {
@@ -478,14 +445,15 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                     bar_start + static_cast<PetscInt>(step * iz),
                     bar_start + static_cast<PetscInt>(step * (iz + 1)),
                 };
-                auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
-                    gauss::Legendre<2>{}, tag++, conn);
+                auto& geom =
+                    domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, tag++, conn);
                 geom.set_group(rebar.bars[b].group);
                 continue;
             }
 
             if (step != 2) {
-                throw Error{ErrorKind::unsupported,
+                throw Error{
+                    ErrorKind::unsupported,
                     "fall_n::rc::make_reinforced_box: Three-node embedded rebar interpolation "
                     "requires quadratic z-level subdivision."};
             }
@@ -495,8 +463,7 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                 bar_start + static_cast<PetscInt>(2 * iz + 1),
                 bar_start + static_cast<PetscInt>(2 * iz + 2),
             };
-            auto& geom = domain.add_cell<mesh::Lagrange<3, 3>>(
-                gauss::Legendre<3>{}, tag++, conn);
+            auto& geom = domain.add_cell<mesh::Lagrange<3, 3>>(gauss::Legendre<3>{}, tag++, conn);
             geom.set_group(rebar.bars[b].group);
         }
     }
@@ -513,12 +480,14 @@ make_reinforced_box(const mesh::BoxSpec& spec,
         const auto& polyline = embedded_rebar.polylines[p];
         const auto point_count = polyline.points.size();
         if (point_count < 2) {
-            throw Error{ErrorKind::input,
+            throw Error{
+                ErrorKind::input,
                 "fall_n::rc::make_reinforced_box: Embedded rebar polylines require at least two "
                 "local points."};
         }
         if (!(polyline.area > 0.0)) {
-            throw Error{ErrorKind::input,
+            throw Error{
+                ErrorKind::input,
                 "fall_n::rc::make_reinforced_box: Embedded rebar polylines require a positive "
                 "cross-section area."};
         }
@@ -531,18 +500,11 @@ make_reinforced_box(const mesh::BoxSpec& spec,
             domain.add_node(nid, global[0], global[1], global[2]);
             path_node_ids.push_back(nid);
             path_hosts.push_back(
-                embed_point(
-                    x_corner_levels,
-                    y_corner_levels,
-                    z_corner_levels,
-                    nid,
-                    local));
+                embed_point(x_corner_levels, y_corner_levels, z_corner_levels, nid, local));
         }
 
-        const auto segment_count =
-            polyline.closed ? point_count : point_count - 1;
-        path_segments.reserve(
-            path_segments.size() + segment_count);
+        const auto segment_count = polyline.closed ? point_count : point_count - 1;
+        path_segments.reserve(path_segments.size() + segment_count);
         for (std::size_t s = 0; s < segment_count; ++s) {
             const auto next = (s + 1) % point_count;
             PetscInt conn[2] = {
@@ -550,20 +512,19 @@ make_reinforced_box(const mesh::BoxSpec& spec,
                 path_node_ids[next],
             };
             if (polyline.num_points == 1) {
-                auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
-                    gauss::Legendre<1>{}, tag++, conn);
+                auto& geom =
+                    domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<1>{}, tag++, conn);
                 geom.set_group(polyline.group);
             } else {
-                auto& geom = domain.add_cell<mesh::Lagrange<3, 2>>(
-                    gauss::Legendre<2>{}, tag++, conn);
+                auto& geom =
+                    domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, tag++, conn);
                 geom.set_group(polyline.group);
             }
-            path_segments.push_back({
-                .path = p,
-                .segment = s,
-                .area = polyline.area,
-                .diameter = polyline.diameter,
-                .group = polyline.group});
+            path_segments.push_back({.path = p,
+                                     .segment = s,
+                                     .area = polyline.area,
+                                     .diameter = polyline.diameter,
+                                     .group = polyline.group});
         }
     }
 
@@ -583,4 +544,4 @@ make_reinforced_box(const mesh::BoxSpec& spec,
             std::move(path_segments)};
 }
 
-}  // namespace fall_n::rc
+} // namespace fall_n::rc

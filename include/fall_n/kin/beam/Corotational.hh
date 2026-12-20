@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -47,9 +50,9 @@ namespace fall_n::kin::beam {
 struct Corotational {
 
     /// The local DOFs are nonlinear in the global DOFs; the global tangent needs the local force.
-    static constexpr bool is_linear    = false;
+    static constexpr bool is_linear = false;
     /// global_tangent adds the geometric stiffness K_σ, the variation of Bᵀ at fixed local force.
-    static constexpr bool has_geometric_stiffness  = true;
+    static constexpr bool has_geometric_stiffness = true;
 
     /// History between steps: empty in 2D; the committed nodal rotations in 3D (State<3> below).
     /// \tparam Dim space dimension, 2 or 3.
@@ -68,9 +71,8 @@ struct Corotational {
     /// \return the reference frame, with length L₀ [L].
     /// \pre x1 ≠ x0 (not checked).
     template <std::size_t Dim>
-    static Axes<Dim> make_axes(
-        const Eigen::Vector<double, Dim>& x0,
-        const Eigen::Vector<double, Dim>& x1)
+    static Axes<Dim> make_axes(const Eigen::Vector<double, Dim>& x0,
+                               const Eigen::Vector<double, Dim>& x1)
     {
         return SmallRotation::make_axes<Dim>(x0, x1);
     }
@@ -96,15 +98,16 @@ struct Corotational {
     /// \pre l > 0, and the deformational rotations θ̄_I are far below π, which the choice of the
     ///      branch of α relies on (not checked).
     template <std::size_t Dim, typename VectorType>
-        requires (Dim == 2)
-    static Kinematics<Dim> evaluate(
-        const Axes<Dim>& frame0, const State<Dim>& /*state*/,
-        const Eigen::Vector<double, Dim>& x0, const Eigen::Vector<double, Dim>& x1,
-        const VectorType& u)
+        requires(Dim == 2)
+    static Kinematics<Dim> evaluate(const Axes<Dim>& frame0,
+                                    const State<Dim>& /*state*/,
+                                    const Eigen::Vector<double, Dim>& x0,
+                                    const Eigen::Vector<double, Dim>& x1,
+                                    const VectorType& u)
     {
         Kinematics<Dim> k;
-        const Eigen::Vector2d dx = (x1 + Eigen::Vector2d{u[3], u[4]})
-                                 - (x0 + Eigen::Vector2d{u[0], u[1]});
+        const Eigen::Vector2d dx =
+            (x1 + Eigen::Vector2d{u[3], u[4]}) - (x0 + Eigen::Vector2d{u[0], u[1]});
         k.l = dx.norm();
         const double c = dx[0] / k.l;
         const double s = dx[1] / k.l;
@@ -114,8 +117,8 @@ struct Corotational {
         // deformational rotations of an element are far smaller than π).
         const double beta0 = std::atan2(frame0.R(0, 1), frame0.R(0, 0));
         const double mean = 0.5 * (u[2] + u[5]);
-        const double alpha = mean + std::remainder(std::atan2(s, c) - beta0 - mean,
-                                                   2.0 * std::numbers::pi);
+        const double alpha =
+            mean + std::remainder(std::atan2(s, c) - beta0 - mean, 2.0 * std::numbers::pi);
 
         k.frame.length = k.l;
         k.frame.R << c, s, -s, c;
@@ -156,29 +159,30 @@ struct Corotational {
     /// \pre l > 0; q̄₂ = |r₁ × q| > 0, that is q is not parallel to the chord; |θ̄_I| < π; all
     ///      not checked.
     template <std::size_t Dim, typename VectorType>
-        requires (Dim == 3)
-    static Kinematics<Dim> evaluate(
-        const Axes<Dim>& frame0, const State<Dim>& state,
-        const Eigen::Vector<double, Dim>& x0, const Eigen::Vector<double, Dim>& x1,
-        const VectorType& u)
+        requires(Dim == 3)
+    static Kinematics<Dim> evaluate(const Axes<Dim>& frame0,
+                                    const State<Dim>& state,
+                                    const Eigen::Vector<double, Dim>& x0,
+                                    const Eigen::Vector<double, Dim>& x1,
+                                    const VectorType& u)
     {
         Kinematics<Dim> k;
 
         // Nodal rotations: R_I = exp(θ_I − θ_c,I) R_c,I.
         std::array<Eigen::Matrix3d, 2> R;
         for (int I = 0; I < 2; ++I) {
-            k.dtheta[I] = Eigen::Vector3d{u[6 * I + 3], u[6 * I + 4], u[6 * I + 5]}
-                        - state.theta[I];
+            k.dtheta[I] =
+                Eigen::Vector3d{u[6 * I + 3], u[6 * I + 4], u[6 * I + 5]} - state.theta[I];
             R[I] = detail::exp(k.dtheta[I]) * state.R[I];
         }
 
         // Corotated frame.
-        const Eigen::Vector3d dx = (x1 + Eigen::Vector3d{u[6], u[7], u[8]})
-                                 - (x0 + Eigen::Vector3d{u[0], u[1], u[2]});
+        const Eigen::Vector3d dx =
+            (x1 + Eigen::Vector3d{u[6], u[7], u[8]}) - (x0 + Eigen::Vector3d{u[0], u[1], u[2]});
         k.l = dx.norm();
         const double l = k.l;
         const Eigen::Vector3d r1 = dx / l;
-        const Eigen::Matrix3d R0 = frame0.R.transpose();   // columns e₁⁰, e₂⁰, e₃⁰
+        const Eigen::Matrix3d R0 = frame0.R.transpose(); // columns e₁⁰, e₂⁰, e₃⁰
         const Eigen::Vector3d q1 = R[0] * R0.col(1);
         const Eigen::Vector3d q2 = R[1] * R0.col(1);
         const Eigen::Vector3d q = 0.5 * (q1 + q2);
@@ -201,16 +205,16 @@ struct Corotational {
         k.qI[1] = k.Rr.transpose() * q2;
         k.eta = k.qb[0] / k.qb[1];
         k.Gt.setZero();
-        k.Gt(0, 2) =  k.eta / l;
-        k.Gt(0, 3) =  0.5 * k.qI[0][1] / k.qb[1];
+        k.Gt(0, 2) = k.eta / l;
+        k.Gt(0, 3) = 0.5 * k.qI[0][1] / k.qb[1];
         k.Gt(0, 4) = -0.5 * k.qI[0][0] / k.qb[1];
         k.Gt(0, 8) = -k.eta / l;
-        k.Gt(0, 9) =  0.5 * k.qI[1][1] / k.qb[1];
+        k.Gt(0, 9) = 0.5 * k.qI[1][1] / k.qb[1];
         k.Gt(0, 10) = -0.5 * k.qI[1][0] / k.qb[1];
-        k.Gt(1, 2) =  1.0 / l;
+        k.Gt(1, 2) = 1.0 / l;
         k.Gt(1, 8) = -1.0 / l;
         k.Gt(2, 1) = -1.0 / l;
-        k.Gt(2, 7) =  1.0 / l;
+        k.Gt(2, 7) = 1.0 / l;
 
         // Local spins of R̄_I: δθ̄ˢ_I = w̄_I − w̄_r = P_I δp̄.
         k.P.setZero();
@@ -225,7 +229,7 @@ struct Corotational {
 
         k.r.setZero();
         k.r.template segment<3>(0) = -r1;
-        k.r.template segment<3>(6) =  r1;
+        k.r.template segment<3>(6) = r1;
 
         // B = [rᵀ; T_s⁻¹(θ̄₁) P₁ Eᵀ; T_s⁻¹(θ̄₂) P₂ Eᵀ], for spin variations.
         k.B.row(0) = k.r.transpose();
@@ -279,8 +283,8 @@ struct Corotational {
     /// \param f_local internal force of the local element at the same state [F, F·L].
     /// \return the global tangent stiffness K_T, n×n.
     template <std::size_t Dim, typename MatrixType, typename VectorType>
-    static auto global_tangent(const Kinematics<Dim>& k, const MatrixType& K_local,
-                               const VectorType& f_local)
+    static auto
+    global_tangent(const Kinematics<Dim>& k, const MatrixType& K_local, const VectorType& f_local)
     {
         constexpr int n = Kinematics<Dim>::n;
         constexpr int m = Kinematics<Dim>::m;
@@ -292,8 +296,8 @@ struct Corotational {
         if constexpr (Dim == 2) {
             const double N = f_l[0];
             const double M = f_l[1] + f_l[2];
-            K += (N / k.l) * k.z * k.z.transpose()
-               + (M / (k.l * k.l)) * (k.r * k.z.transpose() + k.z * k.r.transpose());
+            K += (N / k.l) * k.z * k.z.transpose() +
+                 (M / (k.l * k.l)) * (k.r * k.z.transpose() + k.z * k.r.transpose());
             return K;
         } else {
             using detail::skew;
@@ -301,21 +305,20 @@ struct Corotational {
             const double l = k.l;
             const Eigen::Vector3d mb1 = f_l.template segment<3>(1);
             const Eigen::Vector3d mb2 = f_l.template segment<3>(4);
-            Eigen::Vector<double, 6> nv;                       // n_I = T_s⁻ᵀ(θ̄_I) m̄_I
+            Eigen::Vector<double, 6> nv; // n_I = T_s⁻ᵀ(θ̄_I) m̄_I
             nv.template segment<3>(0) = k.Tinv[0].transpose() * mb1;
             nv.template segment<3>(3) = k.Tinv[1].transpose() * mb2;
             const Eigen::Vector3d v = nv.template segment<3>(0) + nv.template segment<3>(3);
-            const Eigen::Vector<double, 12> y = k.P.transpose() * nv;   // Pᵀ n
+            const Eigen::Vector<double, 12> y = k.P.transpose() * nv; // Pᵀ n
 
             // N δr: D₃ = (I − r₁r₁ᵀ)/l on the translations.
             const Eigen::Vector3d r1 = k.Rr.col(0);
-            const Eigen::Matrix3d D3 =
-                (Eigen::Matrix3d::Identity() - r1 * r1.transpose()) / l;
+            const Eigen::Matrix3d D3 = (Eigen::Matrix3d::Identity() - r1 * r1.transpose()) / l;
             Eigen::Matrix<double, 12, 12> Km = Eigen::Matrix<double, 12, 12>::Zero();
-            Km.template block<3, 3>(0, 0) =  N * D3;
+            Km.template block<3, 3>(0, 0) = N * D3;
             Km.template block<3, 3>(0, 6) = -N * D3;
             Km.template block<3, 3>(6, 0) = -N * D3;
-            Km.template block<3, 3>(6, 6) =  N * D3;
+            Km.template block<3, 3>(6, 6) = N * D3;
 
             // Variation of E at fixed Pᵀn: −E Q Gᵀ Eᵀ, Q = [skew(y_b)] by blocks.
             Eigen::Matrix<double, 12, 3> Q;
@@ -327,7 +330,7 @@ struct Corotational {
             Eigen::Vector<double, 12> g = Eigen::Vector<double, 12>::Zero();
             g[1] = -v[2] / l;
             g[2] = (k.eta * v[0] + v[1]) / l;
-            g[7] =  v[2] / l;
+            g[7] = v[2] / l;
             g[8] = -(k.eta * v[0] + v[1]) / l;
             Km += (k.E * g) * k.r.transpose() / l;
 
@@ -340,18 +343,18 @@ struct Corotational {
                 -detail::skew(k.qI[1]) * k.P.template block<3, 12>(3, 0);
             const Eigen::Matrix<double, 3, 12> Mq = 0.5 * (M1 + M2);
             Eigen::Matrix<double, 5, 12> J;
-            J.row(0) = (Mq.row(0) - k.eta * Mq.row(1)) / q2;                // η
-            J.row(1) = (M1.row(0) - (k.qI[0][0] / q2) * Mq.row(1)) / q2;   // η₁₁
-            J.row(2) = (M1.row(1) - (k.qI[0][1] / q2) * Mq.row(1)) / q2;   // η₁₂
-            J.row(3) = (M2.row(0) - (k.qI[1][0] / q2) * Mq.row(1)) / q2;   // η₂₁
-            J.row(4) = (M2.row(1) - (k.qI[1][1] / q2) * Mq.row(1)) / q2;   // η₂₂
+            J.row(0) = (Mq.row(0) - k.eta * Mq.row(1)) / q2;             // η
+            J.row(1) = (M1.row(0) - (k.qI[0][0] / q2) * Mq.row(1)) / q2; // η₁₁
+            J.row(2) = (M1.row(1) - (k.qI[0][1] / q2) * Mq.row(1)) / q2; // η₁₂
+            J.row(3) = (M2.row(0) - (k.qI[1][0] / q2) * Mq.row(1)) / q2; // η₂₁
+            J.row(4) = (M2.row(1) - (k.qI[1][1] / q2) * Mq.row(1)) / q2; // η₂₂
             Eigen::Matrix<double, 12, 5> H = Eigen::Matrix<double, 12, 5>::Zero();
-            H(2, 0) =  1.0 / l;
+            H(2, 0) = 1.0 / l;
             H(8, 0) = -1.0 / l;
             H(4, 1) = -0.5;
-            H(3, 2) =  0.5;
+            H(3, 2) = 0.5;
             H(10, 3) = -0.5;
-            H(9, 4) =  0.5;
+            H(9, 4) = 0.5;
             Km -= v[0] * (k.E * H * J * k.E.transpose());
 
             // Variation of T_s⁻ᵀ(θ̄_I) at fixed m̄_I.
@@ -401,12 +404,11 @@ private:
     {
         using Kin = Kinematics<Dim>;
         static const auto S = [] {
-            Eigen::Matrix<double, Kin::n, Kin::m> s =
-                Eigen::Matrix<double, Kin::n, Kin::m>::Zero();
+            Eigen::Matrix<double, Kin::n, Kin::m> s = Eigen::Matrix<double, Kin::n, Kin::m>::Zero();
             if constexpr (Dim == 2) {
-                s(3, 0) = 1.0;   // ū: axial DOF of node 2
-                s(2, 1) = 1.0;   // θ̄₁
-                s(5, 2) = 1.0;   // θ̄₂
+                s(3, 0) = 1.0; // ū: axial DOF of node 2
+                s(2, 1) = 1.0; // θ̄₁
+                s(5, 2) = 1.0; // θ̄₂
             } else {
                 s(6, 0) = 1.0;
                 for (int j = 0; j < 3; ++j) {
@@ -439,38 +441,39 @@ struct Corotational::State<3> {
 /// Kinematics of the 2D corotational beam.
 template <>
 struct Corotational::Kinematics<2> {
-    static constexpr int n = 6;   ///< element DOFs
-    static constexpr int m = 3;   ///< reduced local DOFs (ū, θ̄₁, θ̄₂)
-    Axes<2> frame;                      ///< current frame: rows (c, s) and (−s, c); length l
-    Eigen::Vector<double, 6> local;     ///< local DOFs: θ̄₁ at 2, ū at 3, θ̄₂ at 5, else 0 [L, rad]
-    Eigen::Matrix<double, 3, 6> B;      ///< B = ∂(ū, θ̄₁, θ̄₂)/∂u
-    Eigen::Vector<double, 6> r, z;      ///< r = ∂l/∂u and z = l ∂β/∂u, β the chord angle [-]
-    double l{0.0};                      ///< current chord length l [L]
+    static constexpr int n = 6;     ///< element DOFs
+    static constexpr int m = 3;     ///< reduced local DOFs (ū, θ̄₁, θ̄₂)
+    Axes<2> frame;                  ///< current frame: rows (c, s) and (−s, c); length l
+    Eigen::Vector<double, 6> local; ///< local DOFs: θ̄₁ at 2, ū at 3, θ̄₂ at 5, else 0 [L, rad]
+    Eigen::Matrix<double, 3, 6> B;  ///< B = ∂(ū, θ̄₁, θ̄₂)/∂u
+    Eigen::Vector<double, 6> r, z;  ///< r = ∂l/∂u and z = l ∂β/∂u, β the chord angle [-]
+    double l{0.0};                  ///< current chord length l [L]
 };
 
 /// Kinematics of the 3D corotational beam, with the data that global_tangent needs.
 template <>
 struct Corotational::Kinematics<3> {
-    static constexpr int n = 12;  ///< element DOFs
-    static constexpr int m = 7;   ///< reduced local DOFs (ū, θ̄₁, θ̄₂)
-    Axes<3> frame;                          ///< current frame: rows r₁, r₂, r₃; length l
-    Eigen::Vector<double, 12> local;        ///< local DOFs: θ̄₁ at 3–5, ū at 6, θ̄₂ at 9–11 [L, rad]
-    Eigen::Matrix<double, 7, 12> B;         ///< B: maps δp (translations, spins) to (δū, δθ̄₁, δθ̄₂)
-    Eigen::Matrix3d Rr;                     ///< corotated frame R_r, columns r₁ r₂ r₃ [-]
-    Eigen::Matrix<double, 12, 12> E;        ///< E = blkdiag(R_r, R_r, R_r, R_r) [-]
-    Eigen::Matrix<double, 3, 12> Gt;        ///< Gᵀ: spin of R_r in R_r components, w̄_r = Gᵀ Eᵀ δp
-    Eigen::Matrix<double, 6, 12> P;         ///< P = [P₁; P₂]: local spins of R̄₁ and R̄₂
-    Eigen::Vector<double, 12> r;            ///< r = ∂l/∂u = (−r₁, 0, r₁, 0) [-]
-    std::array<Eigen::Vector3d, 2> theta;   ///< local rotations θ̄_I [rad]
-    std::array<Eigen::Vector3d, 2> dtheta;  ///< Δθ_I = θ_I − θ_c,I, increments since the commit [rad]
-    std::array<Eigen::Matrix3d, 2> Tinv;    ///< T_s⁻¹(θ̄_I) [-]
-    std::array<Eigen::Vector3d, 2> qI;      ///< q̄_I = R_rᵀ R_I e₂⁰, nodal e₂ axis in R_r [-]
-    Eigen::Vector3d qb;                     ///< q̄ = R_rᵀ q, with q̄₃ = 0 [-]
-    double eta{0.0};                        ///< η = q̄₁/q̄₂ [-]
-    double l{0.0};                          ///< current chord length l [L]
+    static constexpr int n = 12;          ///< element DOFs
+    static constexpr int m = 7;           ///< reduced local DOFs (ū, θ̄₁, θ̄₂)
+    Axes<3> frame;                        ///< current frame: rows r₁, r₂, r₃; length l
+    Eigen::Vector<double, 12> local;      ///< local DOFs: θ̄₁ at 3–5, ū at 6, θ̄₂ at 9–11 [L, rad]
+    Eigen::Matrix<double, 7, 12> B;       ///< B: maps δp (translations, spins) to (δū, δθ̄₁, δθ̄₂)
+    Eigen::Matrix3d Rr;                   ///< corotated frame R_r, columns r₁ r₂ r₃ [-]
+    Eigen::Matrix<double, 12, 12> E;      ///< E = blkdiag(R_r, R_r, R_r, R_r) [-]
+    Eigen::Matrix<double, 3, 12> Gt;      ///< Gᵀ: spin of R_r in R_r components, w̄_r = Gᵀ Eᵀ δp
+    Eigen::Matrix<double, 6, 12> P;       ///< P = [P₁; P₂]: local spins of R̄₁ and R̄₂
+    Eigen::Vector<double, 12> r;          ///< r = ∂l/∂u = (−r₁, 0, r₁, 0) [-]
+    std::array<Eigen::Vector3d, 2> theta; ///< local rotations θ̄_I [rad]
+    std::array<Eigen::Vector3d, 2>
+        dtheta;                          ///< Δθ_I = θ_I − θ_c,I, increments since the commit [rad]
+    std::array<Eigen::Matrix3d, 2> Tinv; ///< T_s⁻¹(θ̄_I) [-]
+    std::array<Eigen::Vector3d, 2> qI;   ///< q̄_I = R_rᵀ R_I e₂⁰, nodal e₂ axis in R_r [-]
+    Eigen::Vector3d qb;                  ///< q̄ = R_rᵀ q, with q̄₃ = 0 [-]
+    double eta{0.0};                     ///< η = q̄₁/q̄₂ [-]
+    double l{0.0};                       ///< current chord length l [L]
 };
 
 static_assert(Formulation<Corotational, 2>);
 static_assert(Formulation<Corotational, 3>);
 
-}  // namespace fall_n::kin::beam
+} // namespace fall_n::kin::beam

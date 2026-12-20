@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -18,15 +21,14 @@
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/PointProblem.hh>
 
-
 namespace fall_n::mat {
 
 /// History variables of the isotropic damage law at one integration point.
 ///
 /// κ has the units of the driving force Y, a strain for PositiveStrainNorm.
 struct DamageState {
-    double kappa{0.0};   ///< history κ, the largest driving force Y reached [-]
-    double damage{0.0};  ///< damage d ∈ [0, 1]: 0 intact, 1 fully damaged [-]
+    double kappa{0.0};  ///< history κ, the largest driving force Y reached [-]
+    double damage{0.0}; ///< damage d ∈ [0, 1]: 0 intact, 1 fully damaged [-]
 
     /// Damage d, the value of damage.
     [[nodiscard]] double d() const noexcept { return damage; }
@@ -42,20 +44,18 @@ inline void fields(const DamageState& s, FieldSnapshot& out)
 }
 static_assert(FieldSource<DamageState>);
 
-}  // namespace fall_n::mat
-
+} // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
 /// Trial values of a damage update for the current strain, computed once per DamageProblem context.
 struct DamageTrial {
-    double driving_force{0.0};  ///< driving force Yₙ₊₁ of the current kinematic state [-]
-    double target_kappa{0.0};   ///< trial history κₙ₊₁ = max(κₙ, Yₙ₊₁) [-]
-    double target_damage{0.0};  ///< trial damage d(κₙ₊₁) of the evolution law [-]
+    double driving_force{0.0}; ///< driving force Yₙ₊₁ of the current kinematic state [-]
+    double target_kappa{0.0};  ///< trial history κₙ₊₁ = max(κₙ, Yₙ₊₁) [-]
+    double target_damage{0.0}; ///< trial damage d(κₙ₊₁) of the evolution law [-]
 };
 
-}  // namespace fall_n::mat::detail
-
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -77,8 +77,7 @@ struct PositiveStrainNorm {
     ///
     /// \param kin  kinematic state of the point; reads green_lagrange only
     /// \return     Y [-]
-    [[nodiscard]] double operator()(
-        const fall_n::kin::Measures<dim>& kin) const
+    [[nodiscard]] double operator()(const fall_n::kin::Measures<dim>& kin) const
     {
         return positive_norm(kin.green_lagrange);
     }
@@ -90,7 +89,7 @@ struct PositiveStrainNorm {
     /// \param k            E in engineering Voigt form [-]
     /// \return             Y [-]
     template <typename StrainType>
-        requires (StrainType::num_components == fall_n::math::voigt_size<dim>())
+        requires(StrainType::num_components == fall_n::math::voigt_size<dim>())
     [[nodiscard]] double operator()(const StrainType& k) const
     {
         fall_n::math::SymmetricTensor2<dim> E;
@@ -102,8 +101,8 @@ struct PositiveStrainNorm {
     ///
     /// \param kin  kinematic state of the point; reads green_lagrange only
     /// \return     ∂Y/∂E, a symmetric tensor of unit norm, or zero [-]
-    [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(
-        const fall_n::kin::Measures<dim>& kin) const
+    [[nodiscard]] fall_n::math::SymmetricTensor2<dim>
+    gradient(const fall_n::kin::Measures<dim>& kin) const
     {
         return gradient(kin.green_lagrange);
     }
@@ -114,7 +113,7 @@ struct PositiveStrainNorm {
     /// \param k            E in engineering Voigt form [-]
     /// \return             ∂Y/∂E, a symmetric tensor of unit norm, or zero [-]
     template <typename StrainType>
-        requires (StrainType::num_components == fall_n::math::voigt_size<dim>())
+        requires(StrainType::num_components == fall_n::math::voigt_size<dim>())
     [[nodiscard]] fall_n::math::SymmetricTensor2<dim> gradient(const StrainType& k) const
     {
         fall_n::math::SymmetricTensor2<dim> E;
@@ -130,8 +129,7 @@ struct PositiveStrainNorm {
     ///
     /// \param kin  kinematic state of the point; reads green_lagrange only
     /// \return     ∂Y/∂γ [-]
-    [[nodiscard]] gradient_type engineering_gradient(
-        const fall_n::kin::Measures<dim>& kin) const
+    [[nodiscard]] gradient_type engineering_gradient(const fall_n::kin::Measures<dim>& kin) const
     {
         return gradient(kin.green_lagrange).voigt();
     }
@@ -142,46 +140,42 @@ struct PositiveStrainNorm {
     /// \param k            E in engineering Voigt form [-]
     /// \return             ∂Y/∂γ [-]
     template <typename StrainType>
-        requires (StrainType::num_components == fall_n::math::voigt_size<dim>())
-    [[nodiscard]] gradient_type engineering_gradient(
-        const StrainType& k) const
+        requires(StrainType::num_components == fall_n::math::voigt_size<dim>())
+    [[nodiscard]] gradient_type engineering_gradient(const StrainType& k) const
     {
         return gradient(k).voigt();
     }
 
 private:
     /// ‖E₊‖ = (Σ_a ⟨E_a⟩²)^½ from the eigenvalues E_a of E [-].
-    [[nodiscard]] static double positive_norm(
-        const fall_n::math::SymmetricTensor2<dim>& E)
+    [[nodiscard]] static double positive_norm(const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto spectral = E.eigensystem();
         double sum = 0.0;
         for (std::size_t a = 0; a < dim; ++a) {
-            const double eps_pos = std::max(0.0, spectral.eigenvalues(
-                static_cast<Eigen::Index>(a)));
+            const double eps_pos =
+                std::max(0.0, spectral.eigenvalues(static_cast<Eigen::Index>(a)));
             sum += eps_pos * eps_pos;
         }
         return std::sqrt(sum);
     }
 
     /// Positive part E₊ = Σ_a ⟨E_a⟩ n_a ⊗ n_a from the eigensystem of E [-].
-    [[nodiscard]] static fall_n::math::SymmetricTensor2<dim> positive_part(
-        const fall_n::math::SymmetricTensor2<dim>& E)
+    [[nodiscard]] static fall_n::math::SymmetricTensor2<dim>
+    positive_part(const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto spectral = E.eigensystem();
         typename fall_n::math::SymmetricTensor2<dim>::matrix_type E_pos =
             fall_n::math::SymmetricTensor2<dim>::matrix_type::Zero();
 
         for (std::size_t a = 0; a < dim; ++a) {
-            const double eps_pos = std::max(
-                0.0,
-                spectral.eigenvalues(static_cast<Eigen::Index>(a)));
+            const double eps_pos =
+                std::max(0.0, spectral.eigenvalues(static_cast<Eigen::Index>(a)));
             if (eps_pos <= 0.0) {
                 continue;
             }
 
-            const auto na = spectral.eigenvectors.col(
-                static_cast<Eigen::Index>(a));
+            const auto na = spectral.eigenvectors.col(static_cast<Eigen::Index>(a));
             E_pos += eps_pos * (na * na.transpose()).eval();
         }
 
@@ -192,8 +186,8 @@ private:
     ///
     /// Where ‖E₊‖ ≤ 10⁻¹⁶ (no tensile principal strain above round-off) Y is not differentiable,
     /// and the function returns zero, which is a subgradient of the convex Y there.
-    [[nodiscard]] static fall_n::math::SymmetricTensor2<dim> gradient(
-        const fall_n::math::SymmetricTensor2<dim>& E)
+    [[nodiscard]] static fall_n::math::SymmetricTensor2<dim>
+    gradient(const fall_n::math::SymmetricTensor2<dim>& E)
     {
         const auto E_pos = positive_part(E);
         const double norm_pos = positive_norm(E);
@@ -210,11 +204,9 @@ private:
 /// \tparam dim            spatial dimension of the kin::Measures it reads
 template <typename DriverPolicy, std::size_t dim>
 concept DamageDriver =
-    requires(const DriverPolicy& driving,
-             const fall_n::kin::Measures<dim>& kin)
-{
-    { driving(kin) } -> std::convertible_to<double>;
-};
+    requires(const DriverPolicy& driving, const fall_n::kin::Measures<dim>& kin) {
+        { driving(kin) } -> std::convertible_to<double>;
+    };
 
 /// Damage driver that also provides the gradient of Y, which the damage term of the tangent needs.
 ///
@@ -261,9 +253,8 @@ concept StrainDamageDriver = requires(const DriverPolicy& driving, const K& k) {
 /// \tparam DriverPolicy  candidate driver type
 /// \tparam X              argument type: a strain type or a kin::Measures
 template <typename DriverPolicy, typename X>
-concept VoigtGradientDriver = requires(const DriverPolicy& driving, const X& x) {
-    driving.engineering_gradient(x);
-};
+concept VoigtGradientDriver =
+    requires(const DriverPolicy& driving, const X& x) { driving.engineering_gradient(x); };
 
 /// Damage driver that gives ∂Y/∂E, the gradient of the driving force with respect to the
 /// Green-Lagrange strain, at x through gradient(x), on a const driver.
@@ -273,9 +264,8 @@ concept VoigtGradientDriver = requires(const DriverPolicy& driving, const X& x) 
 /// \tparam DriverPolicy  candidate driver type
 /// \tparam X              argument type, a kin::Measures
 template <typename DriverPolicy, typename X>
-concept TensorGradientDriver = requires(const DriverPolicy& driving, const X& x) {
-    driving.gradient(x);
-};
+concept TensorGradientDriver =
+    requires(const DriverPolicy& driving, const X& x) { driving.gradient(x); };
 
 /// Constants of ExponentialDamage, in the units of the driving force (strain for
 /// PositiveStrainNorm).
@@ -327,23 +317,21 @@ public:
     /// \param parameters  κ₀, κ_f and r
     /// \pre κ_f > 0 and 0 ≤ r ≤ 1 (not checked)
     constexpr explicit ExponentialDamage(const DamageParameters& parameters) noexcept
-        : kappa0_{parameters.kappa0}
-        , kappa_f_{parameters.kappa_f}
-        , residual_stiffness_{parameters.residual}
-    {}
+        : kappa0_{parameters.kappa0},
+          kappa_f_{parameters.kappa_f},
+          residual_stiffness_{parameters.residual}
+    {
+    }
 
     /// Damage threshold κ₀ [-].
-    [[nodiscard]] constexpr double threshold() const noexcept {
-        return kappa0_;
-    }
+    [[nodiscard]] constexpr double threshold() const noexcept { return kappa0_; }
 
     /// Softening scale κ_f as given to the constructor [-].
-    [[nodiscard]] constexpr double softening_scale() const noexcept {
-        return kappa_f_;
-    }
+    [[nodiscard]] constexpr double softening_scale() const noexcept { return kappa_f_; }
 
     /// Residual stiffness ratio r [-].
-    [[nodiscard]] constexpr double residual_stiffness() const noexcept {
+    [[nodiscard]] constexpr double residual_stiffness() const noexcept
+    {
         return residual_stiffness_;
     }
 
@@ -351,7 +339,8 @@ public:
     ///
     /// \param kappa  history κ [-]
     /// \return       d [-]
-    [[nodiscard]] double damage(double kappa) const noexcept {
+    [[nodiscard]] double damage(double kappa) const noexcept
+    {
         if (kappa <= kappa0_) {
             return 0.0;
         }
@@ -365,11 +354,11 @@ public:
     ///
     /// \param damage  damage d [-]
     /// \return        g, in [r, 1] for 0 ≤ r ≤ 1 [-]
-    [[nodiscard]] double degradation(double damage) const noexcept {
+    [[nodiscard]] double degradation(double damage) const noexcept
+    {
         const double d = std::clamp(damage, 0.0, 1.0);
         const double one_minus_d = 1.0 - d;
-        return residual_stiffness_ +
-               (1.0 - residual_stiffness_) * one_minus_d * one_minus_d;
+        return residual_stiffness_ + (1.0 - residual_stiffness_) * one_minus_d * one_minus_d;
     }
 
     /// Derivative d′(κ) = exp(−(κ − κ₀)/κ_f) / κ_f for κ > κ₀, and 0 for κ ≤ κ₀ (the left
@@ -377,7 +366,8 @@ public:
     ///
     /// \param kappa  history κ [-]
     /// \return       dd/dκ [-]
-    [[nodiscard]] double damage_derivative(double kappa) const noexcept {
+    [[nodiscard]] double damage_derivative(double kappa) const noexcept
+    {
         if (kappa <= kappa0_) {
             return 0.0;
         }
@@ -390,26 +380,23 @@ public:
     ///
     /// \param damage  damage d [-]
     /// \return        dg/dd [-]
-    [[nodiscard]] double degradation_derivative(double damage) const noexcept {
+    [[nodiscard]] double degradation_derivative(double damage) const noexcept
+    {
         const double d = std::clamp(damage, 0.0, 1.0);
         return -2.0 * (1.0 - residual_stiffness_) * (1.0 - d);
     }
 
 private:
-    double kappa0_{1.0e-4};               ///< threshold κ₀ [-]
-    double kappa_f_{5.0e-3};              ///< softening scale κ_f [-]
-    double residual_stiffness_{1.0e-8};   ///< residual stiffness ratio r [-]
+    double kappa0_{1.0e-4};             ///< threshold κ₀ [-]
+    double kappa_f_{5.0e-3};            ///< softening scale κ_f [-]
+    double residual_stiffness_{1.0e-8}; ///< residual stiffness ratio r [-]
 };
 
 /// Damage evolution law: the threshold κ₀, the damage d(κ) and the degradation g(d).
 ///
 /// \tparam Evolution  candidate evolution type
 template <typename Evolution>
-concept DamageEvolution =
-    requires(const Evolution& evolution,
-             double kappa,
-             double damage)
-{
+concept DamageEvolution = requires(const Evolution& evolution, double kappa, double damage) {
     { evolution.threshold() } -> std::convertible_to<double>;
     { evolution.damage(kappa) } -> std::convertible_to<double>;
     { evolution.degradation(damage) } -> std::convertible_to<double>;
@@ -420,18 +407,15 @@ concept DamageEvolution =
 ///
 /// \tparam Evolution  candidate evolution type, models DamageEvolution
 template <typename Evolution>
-concept SmoothEvolution =
-    DamageEvolution<Evolution> &&
-    requires(const Evolution& evolution,
-             double kappa,
-             double damage)
-{
-    { evolution.damage_derivative(kappa) } -> std::convertible_to<double>;
-    { evolution.degradation_derivative(damage) } -> std::convertible_to<double>;
-};
+concept SmoothEvolution = DamageEvolution<Evolution> &&
+                          requires(const Evolution& evolution, double kappa, double damage) {
+                              { evolution.damage_derivative(kappa) } -> std::convertible_to<double>;
+                              {
+                                  evolution.degradation_derivative(damage)
+                              } -> std::convertible_to<double>;
+                          };
 
-}  // namespace fall_n::mat
-
+} // namespace fall_n::mat
 
 namespace fall_n::mat::detail {
 
@@ -442,20 +426,17 @@ namespace fall_n::mat::detail {
 ///
 /// \tparam Relation  candidate law type
 template <typename Relation>
-concept DamageLaw =
-    DrivenDeformationLaw<Relation> &&
-    requires(const Relation& relation,
-             const typename Relation::state_type& alpha,
-             const fall_n::kin::Measures<Relation::space_type::dim>& kin)
-{
-    { relation.driver()(kin) } -> std::convertible_to<double>;
-    { relation.evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
-    { alpha.kappa } -> std::convertible_to<double>;
-    { alpha.damage } -> std::convertible_to<double>;
-};
+concept DamageLaw = DrivenDeformationLaw<Relation> &&
+                    requires(const Relation& relation,
+                             const typename Relation::state_type& alpha,
+                             const fall_n::kin::Measures<Relation::space_type::dim>& kin) {
+                        { relation.driver()(kin) } -> std::convertible_to<double>;
+                        { relation.evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
+                        { alpha.kappa } -> std::convertible_to<double>;
+                        { alpha.damage } -> std::convertible_to<double>;
+                    };
 
-}  // namespace fall_n::mat::detail
-
+} // namespace fall_n::mat::detail
 
 namespace fall_n::mat {
 
@@ -498,10 +479,9 @@ struct DamageProblem {
     /// \return          the context
     template <typename Relation>
         requires detail::DamageLaw<Relation>
-    [[nodiscard]] auto make_context(
-        const Relation& relation,
-        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-        const typename Relation::state_type& alpha) const
+    [[nodiscard]] auto make_context(const Relation& relation,
+                                    const fall_n::kin::Measures<Relation::space_type::dim>& kin,
+                                    const typename Relation::state_type& alpha) const
         -> context_type<Relation>
     {
         context_type<Relation> context{};
@@ -517,9 +497,8 @@ struct DamageProblem {
 
     /// Starting point x₀ = (κₙ₊₁, d(κₙ₊₁)) from the context, which is already the solution.
     template <typename Relation>
-    [[nodiscard]] unknown_type initial_guess(
-        const Relation&,
-        const context_type<Relation>& context) const
+    [[nodiscard]] unknown_type initial_guess(const Relation&,
+                                             const context_type<Relation>& context) const
     {
         unknown_type guess = unknown_type::Zero();
         guess(0) = context.trial_state.target_kappa;
@@ -534,10 +513,9 @@ struct DamageProblem {
     /// \param unknown   iterate x = (κ, d)
     /// \return          R(x)
     template <typename Relation>
-    [[nodiscard]] residual_type residual(
-        const Relation& relation,
-        const context_type<Relation>& context,
-        const unknown_type& unknown) const
+    [[nodiscard]] residual_type residual(const Relation& relation,
+                                         const context_type<Relation>& context,
+                                         const unknown_type& unknown) const
     {
         residual_type residual = residual_type::Zero();
         residual(0) = unknown(0) - context.trial_state.target_kappa;
@@ -554,10 +532,9 @@ struct DamageProblem {
     /// \param unknown   iterate x = (κ, d)
     /// \return          ∂R/∂x
     template <typename Relation>
-    [[nodiscard]] jacobian_type jacobian(
-        const Relation& relation,
-        const context_type<Relation>&,
-        const unknown_type& unknown) const
+    [[nodiscard]] jacobian_type jacobian(const Relation& relation,
+                                         const context_type<Relation>&,
+                                         const unknown_type& unknown) const
     {
         jacobian_type jacobian = jacobian_type::Identity();
         if constexpr (SmoothEvolution<typename Relation::evolution_type>) {
@@ -572,7 +549,8 @@ struct DamageProblem {
     }
 
     /// Euclidean norm ‖R‖ of the residual [-], the convergence measure of the local solver.
-    [[nodiscard]] double residual_norm(const residual_type& residual) const {
+    [[nodiscard]] double residual_norm(const residual_type& residual) const
+    {
         return residual.norm();
     }
 
@@ -581,7 +559,8 @@ struct DamageProblem {
     ///
     /// \param unknown  iterate (κ, d)
     /// \return (max(κ, 0), clamp(d, 0, 1))
-    [[nodiscard]] unknown_type project(const unknown_type& unknown) const {
+    [[nodiscard]] unknown_type project(const unknown_type& unknown) const
+    {
         unknown_type projected = unknown;
         projected(0) = std::max(0.0, unknown(0));
         projected(1) = std::clamp(unknown(1), 0.0, 1.0);
@@ -592,12 +571,10 @@ struct DamageProblem {
     /// d ∈ [0, 1]; the local solve runs only then.
     template <typename Relation>
         requires detail::DamageLaw<Relation>
-    [[nodiscard]] bool is_inelastic(
-        [[maybe_unused]] const Relation& relation,
-        const context_type<Relation>& context) const
+    [[nodiscard]] bool is_inelastic([[maybe_unused]] const Relation& relation,
+                                    const context_type<Relation>& context) const
     {
-        return context.trial_state.target_damage >
-               context.committed_state.damage + 1.0e-14;
+        return context.trial_state.target_damage > context.committed_state.damage + 1.0e-14;
     }
 
     /// Result without damage growth: finalize at the explicit solution x₀, with
@@ -607,9 +584,8 @@ struct DamageProblem {
     /// κₙ₊₁ = max(κₙ, Yₙ₊₁) and not κₙ.
     template <typename Relation>
         requires detail::DamageLaw<Relation>
-    [[nodiscard]] result_type<Relation> elastic_result(
-        const Relation& relation,
-        const context_type<Relation>& context) const
+    [[nodiscard]] result_type<Relation> elastic_result(const Relation& relation,
+                                                       const context_type<Relation>& context) const
     {
         return finalize(relation, context, initial_guess(relation, context));
     }
@@ -626,27 +602,22 @@ struct DamageProblem {
     /// \return          stress, tangent, updated state and the inelastic flag
     template <typename Relation>
         requires detail::DamageLaw<Relation>
-    [[nodiscard]] result_type<Relation> finalize(
-        const Relation& relation,
-        const context_type<Relation>& context,
-        const unknown_type& unknown) const
+    [[nodiscard]] result_type<Relation> finalize(const Relation& relation,
+                                                 const context_type<Relation>& context,
+                                                 const unknown_type& unknown) const
     {
         auto alpha_next = context.committed_state;
         alpha_next.kappa = std::max(context.committed_state.kappa, unknown(0));
-        alpha_next.damage = std::max(
-            context.committed_state.damage,
-            std::clamp(unknown(1), 0.0, 1.0));
+        alpha_next.damage =
+            std::max(context.committed_state.damage, std::clamp(unknown(1), 0.0, 1.0));
 
-        return {
-            relation.stress(context.measures, alpha_next),
-            relation.tangent(context.measures, alpha_next),
-            alpha_next,
-            alpha_next.damage > context.committed_state.damage + 1.0e-14
-        };
+        return {relation.stress(context.measures, alpha_next),
+                relation.tangent(context.measures, alpha_next), alpha_next,
+                alpha_next.damage > context.committed_state.damage + 1.0e-14};
     }
 };
 
 // The damage update projects its iterates onto κ ≥ 0, 0 ≤ d ≤ 1.
 static_assert(ProjectedProblem<DamageProblem, DamageProblem::unknown_type>);
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

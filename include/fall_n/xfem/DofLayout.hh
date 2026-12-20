@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -41,11 +44,9 @@ struct DofLayout {
 ///
 /// \param displacement_component  c, 0 ≤ c < Dim (not checked)
 template <std::size_t Dim>
-[[nodiscard]] constexpr std::size_t
-enriched_component(std::size_t displacement_component)
+[[nodiscard]] constexpr std::size_t enriched_component(std::size_t displacement_component)
 {
-    return DofLayout<Dim>::enriched_offset +
-           displacement_component;
+    return DofLayout<Dim>::enriched_offset + displacement_component;
 }
 
 /// Node DOF index Dim·(1 + p) + c of the enriched component c of plane p.
@@ -53,30 +54,25 @@ enriched_component(std::size_t displacement_component)
 /// \param plane_index             p, position of the plane in its element
 /// \param displacement_component  c, 0 ≤ c < Dim (not checked)
 template <std::size_t Dim>
-[[nodiscard]] constexpr std::size_t enriched_component(
-    std::size_t plane_index,
-    std::size_t displacement_component)
+[[nodiscard]] constexpr std::size_t enriched_component(std::size_t plane_index,
+                                                       std::size_t displacement_component)
 {
-    return DofLayout<Dim>::ndof +
-           plane_index * DofLayout<Dim>::enriched_dofs +
+    return DofLayout<Dim>::ndof + plane_index * DofLayout<Dim>::enriched_dofs +
            displacement_component;
 }
 
 /// DOFs Dim·(1 + plane_count) of a node enriched for `plane_count` planes.
 template <std::size_t Dim>
-[[nodiscard]] constexpr std::size_t
-num_node_dofs(std::size_t plane_count)
+[[nodiscard]] constexpr std::size_t num_node_dofs(std::size_t plane_count)
 {
-    return DofLayout<Dim>::ndof +
-           plane_count * DofLayout<Dim>::enriched_dofs;
+    return DofLayout<Dim>::ndof + plane_count * DofLayout<Dim>::enriched_dofs;
 }
 
 /// True when the node has at least the 2·Dim DOFs of the single-plane layout.
 ///
 /// The test counts DOFs only. It does not tell which plane enriches the node.
 template <std::size_t Dim>
-[[nodiscard]] constexpr bool
-is_enriched(const Node<Dim>& node) noexcept
+[[nodiscard]] constexpr bool is_enriched(const Node<Dim>& node) noexcept
 {
     return node.num_dofs() >= DofLayout<Dim>::total_dofs;
 }
@@ -95,12 +91,11 @@ is_enriched(const Node<Dim>& node) noexcept
 /// \throws fall_n::Error of kind usage when the mask size differs from domain.num_nodes()
 /// \throws fall_n::Error of kind usage when a masked node has fewer than Dim DOFs
 template <std::size_t Dim, typename EnrichedMask>
-std::size_t enrich(
-    Domain<Dim>& domain,
-    const EnrichedMask& enriched_mask)
+std::size_t enrich(Domain<Dim>& domain, const EnrichedMask& enriched_mask)
 {
     if (enriched_mask.size() != domain.num_nodes()) {
-        throw Error{ErrorKind::usage,
+        throw Error{
+            ErrorKind::usage,
             "fall_n::xfem::enrich: enriched-node mask size does not match the domain node count."};
     }
 
@@ -112,7 +107,8 @@ std::size_t enrich(
 
         auto& node = domain.node(node_id);
         if (node.num_dofs() < DofLayout<Dim>::ndof) {
-            throw Error{ErrorKind::usage,
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::xfem::enrich: XFEM enrichment must be applied after standard element DOFs "
                 "are declared."};
         }

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -65,14 +68,13 @@ struct ModelCheckpoint {
 
     /// True when the displacement and prescribed copies exist, that is, when the model had been
     /// set up. The loads copy is not tested.
-    [[nodiscard]] bool valid() const noexcept {
-        return static_cast<bool>(displacement)
-            && static_cast<bool>(prescribed);
+    [[nodiscard]] bool valid() const noexcept
+    {
+        return static_cast<bool>(displacement) && static_cast<bool>(prescribed);
     }
 };
 
-}  // namespace fall_n
-
+} // namespace fall_n
 
 namespace fall_n {
 
@@ -102,8 +104,9 @@ struct ModelState {
 
     /// Values at one integration point.
     struct PointValues {
-        std::array<double, num_components> stress{};  ///< stress in Voigt order [F/L²]
-        std::array<double, num_components> strain{};  ///< strain in Voigt order, engineering shear [-]
+        std::array<double, num_components> stress{}; ///< stress in Voigt order [F/L²]
+        std::array<double, num_components>
+            strain{}; ///< strain in Voigt order, engineering shear [-]
     };
 
     /// Values at the integration points of one element.
@@ -115,34 +118,25 @@ struct ModelState {
     };
 
     /// One entry per node, in the order of Domain::nodes().
-    std::vector<NodeValues>   nodes;
+    std::vector<NodeValues> nodes;
     /// One entry per element, in the order of Model::elements(); empty when the elements have no
     /// material points.
     std::vector<ElementValues> elements;
 
     /// True when the state holds neither nodes nor elements.
-    [[nodiscard]] bool empty() const noexcept {
-        return nodes.empty() && elements.empty();
-    }
+    [[nodiscard]] bool empty() const noexcept { return nodes.empty() && elements.empty(); }
 
     /// True when the state holds integration-point data.
-    [[nodiscard]] bool has_elements() const noexcept {
-        return !elements.empty();
-    }
+    [[nodiscard]] bool has_elements() const noexcept { return !elements.empty(); }
 
     /// Number of nodes in the state.
-    [[nodiscard]] std::size_t num_nodes() const noexcept {
-        return nodes.size();
-    }
+    [[nodiscard]] std::size_t num_nodes() const noexcept { return nodes.size(); }
 
     /// Number of elements in the state.
-    [[nodiscard]] std::size_t num_elements() const noexcept {
-        return elements.size();
-    }
+    [[nodiscard]] std::size_t num_elements() const noexcept { return elements.size(); }
 };
 
-}  // namespace fall_n
-
+} // namespace fall_n
 
 namespace fall_n {
 
@@ -179,26 +173,25 @@ namespace fall_n {
 ///                      into the elements (material_type); ElementType::space_type by default
 /// \tparam Ndof         degrees of freedom per node taken by the array overloads of prescribe
 ///                      (ndof); ElementType::ndof by default
-template <
-    typename ElementType,
-    typename Space = typename ElementType::space_type,
-    std::size_t Ndof = ElementType::ndof
-    >
+template <typename ElementType,
+          typename Space = typename ElementType::space_type,
+          std::size_t Ndof = ElementType::ndof>
 class Model {
 
-public:    
+public:
     /// Constitutive space of the model, Space.
     using space_type = Space;
     /// Material handle that the generating constructors copy into each element.
-    using material_type         = fall_n::Material<Space>;
+    using material_type = fall_n::Material<Space>;
     /// Element type of the model, ElementType.
-    using element_type      = ElementType;
+    using element_type = ElementType;
     /// Container of the elements, a std::vector of ElementType.
-    using container_type    = std::vector<ElementType>;
+    using container_type = std::vector<ElementType>;
     /// Constraints by node: plex id of the node → (local DOF indices in increasing order,
     /// prescribed values), the value at position k belonging to the index at position k.
-    using constraints_type = std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>; 
-    
+    using constraints_type =
+        std::map<PetscInt, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>;
+
     /// Spatial dimension [-]: ElementType::dim when the element declares it publicly (the truss,
     /// whose law works in the one-dimensional mat::Uniaxial), Space::dim otherwise.
     static constexpr std::size_t dim = [] {
@@ -212,33 +205,33 @@ public:
     static constexpr std::size_t ndof = Ndof;
     /// Callback run on the domain after the elements declared the degrees of freedom of their
     /// nodes and before the section is laid out, so that it can add degrees of freedom of its own.
-    using dof_hook_type     = std::function<void(fall_n::Domain<dim>&)>;
+    using dof_hook_type = std::function<void(fall_n::Domain<dim>&)>;
     /// Copy made by checkpoint() and put back by restore().
-    using checkpoint_type   = ModelCheckpoint<dim, container_type>;
+    using checkpoint_type = ModelCheckpoint<dim, container_type>;
 
     /// Not copyable: the model owns PETSc objects and its elements point into the domain.
-    Model(const Model&)            = delete;
+    Model(const Model&) = delete;
     /// Not copyable.
     Model& operator=(const Model&) = delete;
     /// Moves the PETSc objects and the elements; the source must not be used afterwards.
-    Model(Model&&)                 = default;
+    Model(Model&&) = default;
     /// Moves the PETSc objects and the elements; the source must not be used afterwards.
-    Model& operator=(Model&&)      = default;
+    Model& operator=(Model&&) = default;
 
 private:
-    fall_n::Domain<dim>*      domain_;  ///< the domain, not owned; it must outlive the model
-    constraints_type constraints_;     ///< fixed and prescribed degrees of freedom by node
+    fall_n::Domain<dim>* domain_;  ///< the domain, not owned; it must outlive the model
+    constraints_type constraints_; ///< fixed and prescribed degrees of freedom by node
 
     /// PETSc section of the local degrees of freedom on the DMPlex chart, constraints included.
-    fall_n::petsc::OwnedSection  dof_section_{};
+    fall_n::petsc::OwnedSection dof_section_{};
 
-    container_type elements_;  ///< the elements; one per cell, in cell order, when generated
+    container_type elements_; ///< the elements; one per cell, in cell order, when generated
 
-    fall_n::petsc::OwnedVec loads_{};       ///< local vector of nodal loads, see loads()
-    fall_n::petsc::OwnedVec prescribed_{};  ///< local vector of prescribed values, see prescribed()
-    fall_n::petsc::OwnedVec state_{};       ///< local displacement vector u, see displacement()
+    fall_n::petsc::OwnedVec loads_{};      ///< local vector of nodal loads, see loads()
+    fall_n::petsc::OwnedVec prescribed_{}; ///< local vector of prescribed values, see prescribed()
+    fall_n::petsc::OwnedVec state_{};      ///< local displacement vector u, see displacement()
 
-    fall_n::petsc::OwnedMat K_{};  ///< global matrix with the sparsity of the DM, see K()
+    fall_n::petsc::OwnedMat K_{}; ///< global matrix with the sparsity of the DM, see K()
 
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
@@ -251,34 +244,34 @@ private:
     ///
     /// \pre dst is empty (not checked); a filled dst leaks its vector, see
     ///      petsc::OwnedHandle::ptr
-    static void clone(const fall_n::petsc::OwnedVec& src, fall_n::petsc::OwnedVec& dst) {
+    static void clone(const fall_n::petsc::OwnedVec& src, fall_n::petsc::OwnedVec& dst)
+    {
         if (src) {
             FALL_N_PETSC_CHECK(VecDuplicate(src.get(), dst.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
         }
     }
     /// Copies the values of src into the existing vector dst; no effect when either is null.
-    static void copy_into(const fall_n::petsc::OwnedVec& src,
-                              const fall_n::petsc::OwnedVec& dst) {
+    static void copy_into(const fall_n::petsc::OwnedVec& src, const fall_n::petsc::OwnedVec& dst)
+    {
         if (src && dst) {
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
         }
     }
 
 public:
-
     /// One edit of a prescribed value: node, local degree of freedom and value. No member of
     /// Model takes it; set_prescribed and queue_prescribed take the three values directly.
     struct ImposedValueUpdate {
-        std::size_t node_idx;   ///< user id of the node, the key of Domain::node(id)
-        std::size_t local_dof;  ///< index of the degree of freedom within the node
-        double value;           ///< prescribed value, [L] for a translation, [rad] for a rotation
+        std::size_t node_idx;  ///< user id of the node, the key of Domain::node(id)
+        std::size_t local_dof; ///< index of the degree of freedom within the node
+        double value;          ///< prescribed value, [L] for a translation, [rad] for a rotation
     };
 
     /// The elements, read only; in cell order for the generating constructors.
     const container_type& elements() const noexcept { return elements_; }
     /// The elements; in cell order for the generating constructors.
-          container_type& elements()       noexcept { return elements_; }
+    container_type& elements() noexcept { return elements_; }
 
     /// Number of elements.
     std::size_t num_elements() const noexcept { return elements_.size(); }
@@ -286,23 +279,23 @@ public:
     /// Local displacement vector u of the DM, constrained entries included: translations [L]
     /// and rotations [rad]. The analyses write it after a converged step. Null before setup();
     /// the model keeps ownership.
-    Vec  displacement()        const noexcept { return state_.get(); }
+    Vec displacement() const noexcept { return state_.get(); }
     /// Local vector of prescribed values: the value at every prescribed degree of freedom and
     /// zero elsewhere. Null before setup(); the model keeps ownership.
-    Vec  prescribed()    const noexcept { return prescribed_.get(); }
+    Vec prescribed() const noexcept { return prescribed_.get(); }
     /// Local vector of nodal loads: forces [F] at translations and moments [F·L] at rotations.
     /// Null before setup(); the model keeps ownership.
-    Vec  loads()        const noexcept { return loads_.get(); }
+    Vec loads() const noexcept { return loads_.get(); }
     /// Global matrix with the sparsity of the DM, zeroed by setup(). The model does not fill
     /// it; callers assemble into it, for example with add_K. Null before setup().
-    Mat  K()    const noexcept { return K_.get(); }
+    Mat K() const noexcept { return K_.get(); }
 
     /// The domain of the model.
-    auto& domain()       { return *domain_; }
+    auto& domain() { return *domain_; }
     /// The domain of the model, read only.
     const auto& domain() const { return *domain_; }
     /// The DMPlex of the domain; the domain keeps ownership.
-    auto  dm()         { return domain_->plex.dm; };
+    auto dm() { return domain_->plex.dm; };
 
     /// Copy of the state of the model: the three vectors and the elements with their material
     /// state.
@@ -311,7 +304,8 @@ public:
     /// checkpoint_type::valid() is false.
     ///
     /// \return the copy, which owns its vectors and elements
-    [[nodiscard]] checkpoint_type checkpoint() const {
+    [[nodiscard]] checkpoint_type checkpoint() const
+    {
         checkpoint_type checkpoint;
 
         clone(state_, checkpoint.displacement);
@@ -331,7 +325,8 @@ public:
     ///
     /// \param checkpoint  copy taken from this model, or from one with the same DM layout and
     ///                    element order (not checked)
-    void restore(const checkpoint_type& checkpoint) {
+    void restore(const checkpoint_type& checkpoint)
+    {
         if (checkpoint.elements) {
             elements_ = *checkpoint.elements;
         }
@@ -352,7 +347,8 @@ public:
     ///
     /// \param u_local  local vector of the DM with the total displacement, prescribed values
     ///                 included; borrowed
-    void commit(Vec u_local) {
+    void commit(Vec u_local)
+    {
         for (auto& element : elements_) {
             element.commit(u_local);
         }
@@ -360,16 +356,20 @@ public:
 
     /// Returns the material state of every element to its last commit (revert() of the
     /// element). The vectors of the model do not change.
-    void revert() {
+    void revert()
+    {
         for (auto& element : elements_) {
             element.revert();
         }
     }
 
 private:
-
     /// Has every element set the number of degrees of freedom of its nodes.
-    void declare_dofs(){ for (auto &element : elements_) element.declare_dofs();}
+    void declare_dofs()
+    {
+        for (auto& element : elements_)
+            element.declare_dofs();
+    }
 
     /// Runs the DOF hook on the domain when the hook is not empty.
     void run_hook(const dof_hook_type& dof_layout_hook)
@@ -383,14 +383,15 @@ private:
     /// offset + n − 1, with the offset and the count n of its plex id in the local section of
     /// the DM. The indices follow the DMPlex chart; no bandwidth-reducing renumbering (such as
     /// Cuthill–McKee) is applied.
-    void index_dofs(){
+    void index_dofs()
+    {
         PetscSection local_section;
         PetscInt num_dofs, offset;
 
         DMGetLocalSection(domain_->plex.dm, &local_section);
-        for (auto &node : domain_->nodes()){
+        for (auto& node : domain_->nodes()) {
 
-            PetscSectionGetDof   (local_section, node.plex_id.value(), &num_dofs);
+            PetscSectionGetDof(local_section, node.plex_id.value(), &num_dofs);
             PetscSectionGetOffset(local_section, node.plex_id.value(), &offset);
 
             node.set_dof_index(std::ranges::iota_view{offset, offset + num_dofs});
@@ -403,7 +404,8 @@ private:
     /// The DMPlex holds cells and vertices only; cells of different dimension may coexist, and
     /// the degrees of freedom live on the vertices. Every constructor calls it once; setup()
     /// adds the constraints later.
-    void create_dof_section (){
+    void create_dof_section()
+    {
 
         PetscInt pStart, pEnd;
 
@@ -416,9 +418,10 @@ private:
         // per-point storage with the point instead of point − pStart, which reads out of
         // bounds when the chart does not start at 0. The cells keep 0 degrees of freedom.
         FALL_N_PETSC_CHECK(PetscSectionSetChart(dof_section_.get(), pStart, pEnd));
-        for (auto &node: domain_->nodes()) {
-            FALL_N_PETSC_CHECK(PetscSectionSetDof(dof_section_.get(), node.plex_id.value(), node.num_dofs())); 
-            }
+        for (auto& node : domain_->nodes()) {
+            FALL_N_PETSC_CHECK(
+                PetscSectionSetDof(dof_section_.get(), node.plex_id.value(), node.num_dofs()));
+        }
     };
 
     /// Adds the constraints to the section, sets the section up on the DM and stores the
@@ -427,11 +430,11 @@ private:
     /// First it drops every constrained index that is not below the DOF count of its node
     /// (the array overloads of prescribe write ndof indices, which may exceed it), and a node
     /// left without constrained indices loses its entry. setup() calls it once.
-    void setup_constraints(){
-        for (auto it = constraints_.begin(); it != constraints_.end(); ) {
+    void setup_constraints()
+    {
+        for (auto it = constraints_.begin(); it != constraints_.end();) {
             PetscInt point_dof = 0;
-            FALL_N_PETSC_CHECK(
-                PetscSectionGetDof(dof_section_.get(), it->first, &point_dof));
+            FALL_N_PETSC_CHECK(PetscSectionGetDof(dof_section_.get(), it->first, &point_dof));
 
             auto& [dof_indices, values] = it->second;
             std::vector<PetscInt> filtered_dofs;
@@ -441,9 +444,7 @@ private:
             for (std::size_t i = 0; i < dof_indices.size(); ++i) {
                 if (dof_indices[i] >= 0 && dof_indices[i] < point_dof) {
                     filtered_dofs.push_back(dof_indices[i]);
-                    filtered_values.push_back(i < values.size()
-                        ? values[i]
-                        : PetscScalar{0.0});
+                    filtered_values.push_back(i < values.size() ? values[i] : PetscScalar{0.0});
                 }
             }
 
@@ -456,15 +457,17 @@ private:
             }
         }
 
-        for (auto &[plex_id, idx] : constraints_){
-            FALL_N_PETSC_CHECK(PetscSectionAddConstraintDof(dof_section_.get(), plex_id,static_cast<PetscInt>(idx.first.size())));
+        for (auto& [plex_id, idx] : constraints_) {
+            FALL_N_PETSC_CHECK(PetscSectionAddConstraintDof(
+                dof_section_.get(), plex_id, static_cast<PetscInt>(idx.first.size())));
         }
 
         FALL_N_PETSC_CHECK(PetscSectionSetUp(dof_section_.get()));
-        
-        for (const auto &[plex_id, idx] : constraints_){
-            FALL_N_PETSC_CHECK(PetscSectionSetConstraintIndices(dof_section_.get(), plex_id, idx.first.data()));
-            }
+
+        for (const auto& [plex_id, idx] : constraints_) {
+            FALL_N_PETSC_CHECK(
+                PetscSectionSetConstraintIndices(dof_section_.get(), plex_id, idx.first.data()));
+        }
 
         FALL_N_PETSC_CHECK(DMSetLocalSection(domain_->plex.dm, dof_section_.get()));
         FALL_N_PETSC_CHECK(DMSetUp(domain_->plex.dm));
@@ -474,18 +477,20 @@ private:
 
     /// Creates the load, prescribed-value and displacement vectors as local vectors of the DM,
     /// all zero.
-    void create_vectors(){
+    void create_vectors()
+    {
         FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, loads_.ptr()));
         FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, prescribed_.ptr()));
         FALL_N_PETSC_CHECK(VecDuplicate(prescribed_.get(), state_.ptr()));
 
-        FALL_N_PETSC_CHECK(VecSet(loads_.get()           , 0.0));
+        FALL_N_PETSC_CHECK(VecSet(loads_.get(), 0.0));
         FALL_N_PETSC_CHECK(VecSet(prescribed_.get(), 0.0));
-        FALL_N_PETSC_CHECK(VecSet(state_.get()          , 0.0));
+        FALL_N_PETSC_CHECK(VecSet(state_.get(), 0.0));
     };
 
     /// Creates K with the sparsity of the DM and zeroes it.
-    void create_matrix(){
+    void create_matrix()
+    {
         FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->plex.dm, K_.ptr()));
         // Allow dynamic allocation for entries missed by DMPlex preallocation
         // (unstructured simplex meshes may have adjacency underestimates).
@@ -500,22 +505,23 @@ private:
     /// the vector untouched. NonlinearAnalysis and DynamicAnalysis evaluate the internal forces
     /// with the full u, prescribed values included; LinearAnalysis moves the coupling K_fc u_c
     /// to its right-hand side. setup() calls it after setup_constraints and create_vectors.
-    void fill_prescribed(){
+    void fill_prescribed()
+    {
         bool has_nonzero = false;
 
         for (const auto& node : domain_->nodes()) {
             auto plex_id = node.plex_id.value();
             auto it = constraints_.find(plex_id);
-            if (it == constraints_.end()) continue;
+            if (it == constraints_.end())
+                continue;
 
             const auto& [dof_indices, values] = it->second;
             auto all_dofs = node.dofs();
 
             for (std::size_t i = 0; i < dof_indices.size(); ++i) {
                 if (values[i] != 0.0) {
-                    VecSetValueLocal(prescribed_.get(),
-                                     all_dofs[dof_indices[i]],
-                                     values[i], INSERT_VALUES);
+                    VecSetValueLocal(prescribed_.get(), all_dofs[dof_indices[i]], values[i],
+                                     INSERT_VALUES);
                     has_nonzero = true;
                 }
             }
@@ -534,10 +540,11 @@ private:
     /// \param force     one component per degree of freedom of the node
     /// \throws fall_n::Error of kind usage when the number of components differs from the DOF count
     ///         of the node
-    void add_load_now(std::size_t node_idx, std::span<const PetscScalar> force){
+    void add_load_now(std::size_t node_idx, std::span<const PetscScalar> force)
+    {
         PetscSection local_section = nullptr;
         PetscInt num_dofs = 0;
-        PetscInt offset   = 0;
+        PetscInt offset = 0;
         const auto plex_id = domain_->node(node_idx).plex_id.value();
 
         DMGetLocalSection(domain_->plex.dm, &local_section);
@@ -545,7 +552,7 @@ private:
 
         if (force.size() != static_cast<std::size_t>(num_dofs))
             throw Error{ErrorKind::usage,
-                "fall_n::Model::add_load: Force components size mismatch."};
+                        "fall_n::Model::add_load: Force components size mismatch."};
 
         PetscSectionGetOffset(local_section, plex_id, &offset);
 
@@ -556,38 +563,44 @@ private:
 
         VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force.data(), ADD_VALUES);
 
-        VecAssemblyBegin (loads_.get());
-        VecAssemblyEnd   (loads_.get());
+        VecAssemblyBegin(loads_.get());
+        VecAssemblyEnd(loads_.get());
     }
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the degree of
     /// freedom is not constrained.
-    void require_constrained(std::string_view call, std::size_t node_idx,
-                                         std::size_t local_dof) const
+    void
+    require_constrained(std::string_view call, std::size_t node_idx, std::size_t local_dof) const
     {
         if (is_set_up_ && !is_constrained(node_idx, local_dof)) {
-            throw Error{ErrorKind::usage, std::format(
-                "fall_n::Model::{}: degree of freedom {} of node {} is not constrained, and "
-                "setup() has already laid out the degrees of freedom; fix or prescribe it "
-                "before Model::setup(), and after it change only its value (set_prescribed)",
-                call, local_dof, node_idx)};
+            throw Error{
+                ErrorKind::usage,
+                std::format(
+                    "fall_n::Model::{}: degree of freedom {} of node {} is not constrained, and "
+                    "setup() has already laid out the degrees of freedom; fix or prescribe it "
+                    "before Model::setup(), and after it change only its value (set_prescribed)",
+                    call, local_dof, node_idx)};
         }
     }
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the constrained
     /// local indices of the node differ from dofs, so that the call would change the section.
-    void require_same_constraints(std::string_view call, std::size_t node_idx,
-                                              PetscInt plex_id,
-                                              const std::vector<PetscInt>& dofs) const
+    void require_same_constraints(std::string_view call,
+                                  std::size_t node_idx,
+                                  PetscInt plex_id,
+                                  const std::vector<PetscInt>& dofs) const
     {
-        if (!is_set_up_) return;
+        if (!is_set_up_)
+            return;
         const auto it = constraints_.find(plex_id);
         if (it == constraints_.end() || it->second.first != dofs) {
-            throw Error{ErrorKind::usage, std::format(
-                "fall_n::Model::{}: the call changes which degrees of freedom of node {} are "
-                "constrained, and setup() has already laid them out; fix or prescribe them "
-                "before Model::setup(), and after it change only their values (set_prescribed)",
-                call, node_idx)};
+            throw Error{
+                ErrorKind::usage,
+                std::format(
+                    "fall_n::Model::{}: the call changes which degrees of freedom of node {} are "
+                    "constrained, and setup() has already laid them out; fix or prescribe them "
+                    "before Model::setup(), and after it change only their values (set_prescribed)",
+                    call, node_idx)};
         }
     }
 
@@ -618,13 +631,18 @@ private:
     ///
     /// \throws fall_n::Error of kind usage naming call before setup(), or when the degree of
     ///         freedom is not constrained
-    void queue_prescribed_value(std::string_view call, std::size_t node_idx,
-                                std::size_t local_dof, double value)
+    void queue_prescribed_value(std::string_view call,
+                                std::size_t node_idx,
+                                std::size_t local_dof,
+                                double value)
     {
         if (!is_set_up_) {
-            throw Error{ErrorKind::usage, std::format(
-                "fall_n::Model::{}: called before setup(), which creates prescribed(); give the "
-                "value with prescribe before Model::setup(), or call setup() first", call)};
+            throw Error{
+                ErrorKind::usage,
+                std::format(
+                    "fall_n::Model::{}: called before setup(), which creates prescribed(); give the "
+                    "value with prescribe before Model::setup(), or call setup() first",
+                    call)};
         }
         require_constrained(call, node_idx, local_dof);
 
@@ -632,9 +650,7 @@ private:
         store_constraint(node.plex_id.value(), static_cast<PetscInt>(local_dof), value);
 
         auto all_dofs = node.dofs();
-        VecSetValueLocal(prescribed_.get(),
-                         all_dofs[local_dof],
-                         static_cast<PetscScalar>(value),
+        VecSetValueLocal(prescribed_.get(), all_dofs[local_dof], static_cast<PetscScalar>(value),
                          INSERT_VALUES);
     }
 
@@ -645,9 +661,10 @@ private:
     static fall_n::Domain<dim>* require_built(fall_n::Domain<dim>& domain)
     {
         const auto has_plex_id = [](const auto& node) { return node.plex_id.has_value(); };
-        if (!domain.is_built()
-            || !std::ranges::all_of(std::as_const(domain).nodes(), has_plex_id)) {
-            throw Error{ErrorKind::usage,
+        if (!domain.is_built() ||
+            !std::ranges::all_of(std::as_const(domain).nodes(), has_plex_id)) {
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::Model: the domain is not built; call Domain::build() after its last "
                 "add_node and add_cell, before the Model is constructed"};
         }
@@ -658,7 +675,8 @@ private:
     /// formulation that fall_n 0.1 ships as experimental (elem::experimental): the corotational
     /// continuum formulation, known limitation T3. util::set_level(util::Level::error) silences
     /// it.
-    void warn_experimental() const {
+    void warn_experimental() const
+    {
         const bool found = std::ranges::any_of(
             elements_, [](const element_type& element) { return elem::experimental(element); });
         if (found) {
@@ -671,7 +689,6 @@ private:
     }
 
 public:
-
     /// Completes the model once its constraints are set: constraints in the section, vectors,
     /// prescribed values and matrix, then the loads added before it, in call order.
     ///
@@ -684,8 +701,10 @@ public:
     /// \post displacement(), prescribed(), loads() and K() exist, every node holds the indices
     ///       of its degrees of freedom, and the constrained degrees of freedom are final: fix
     ///       and prescribe may change only their values
-    void setup(){
-        if (is_set_up_) return;
+    void setup()
+    {
+        if (is_set_up_)
+            return;
 
         warn_experimental();
         setup_constraints();
@@ -717,12 +736,11 @@ public:
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
     /// \throws fall_n::Error of kind usage when setup() has run and the degree of freedom is not
     ///         constrained, since setup() lays out the section once
-    void prescribe(std::size_t node_idx, std::size_t local_dof,
-                       double value = 0.0)
+    void prescribe(std::size_t node_idx, std::size_t local_dof, double value = 0.0)
     {
         require_constrained("prescribe", node_idx, local_dof);
-        store_constraint(domain_->node(node_idx).plex_id.value(),
-                         static_cast<PetscInt>(local_dof), value);
+        store_constraint(domain_->node(node_idx).plex_id.value(), static_cast<PetscInt>(local_dof),
+                         value);
     }
 
     /// Changes the value of a constrained degree of freedom, in the constraints and in
@@ -736,8 +754,7 @@ public:
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
     /// \throws fall_n::Error of kind usage before setup(), or when the degree of freedom was not
     ///         fixed or prescribed before setup()
-    void set_prescribed(std::size_t node_idx, std::size_t local_dof,
-                              double value)
+    void set_prescribed(std::size_t node_idx, std::size_t local_dof, double value)
     {
         queue_prescribed_value("set_prescribed", node_idx, local_dof, value);
         flush_prescribed();
@@ -752,9 +769,7 @@ public:
     /// \param local_dof  index of the degree of freedom within the node
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
     /// \throws fall_n::Error of kind usage as set_prescribed
-    void queue_prescribed(std::size_t node_idx,
-                                       std::size_t local_dof,
-                                       double value)
+    void queue_prescribed(std::size_t node_idx, std::size_t local_dof, double value)
     {
         queue_prescribed_value("queue_prescribed", node_idx, local_dof, value);
     }
@@ -775,17 +790,17 @@ public:
     /// \param node_idx  user id of the node
     /// \throws fall_n::Error of kind usage when setup() has run and a degree of freedom of the node
     ///         is not constrained; with every one constrained, it sets their values to zero
-    void fix(std::size_t node_idx) {
+    void fix(std::size_t node_idx)
+    {
         auto& node = domain_->node(node_idx);
-        auto  num_dofs = node.num_dofs();
-        auto  plex_id  = node.plex_id.value();
+        auto num_dofs = node.num_dofs();
+        auto plex_id = node.plex_id.value();
 
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
         std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
         require_same_constraints("fix", node_idx, plex_id, dofs_idx);
 
-        constraints_[plex_id] = {std::move(dofs_idx),
-                                 std::vector<PetscScalar>(num_dofs, 0.0)};
+        constraints_[plex_id] = {std::move(dofs_idx), std::vector<PetscScalar>(num_dofs, 0.0)};
     }
 
     /// Prescribes the first ndof degrees of freedom of a node, replacing any earlier
@@ -797,11 +812,10 @@ public:
     /// \throws fall_n::Error of kind usage when setup() has run and the constrained degrees of
     ///         freedom of the node are not exactly the first min(ndof, DOF count) ones; with those,
     ///         it changes their values and drops the values beyond the DOF count
-    void prescribe(std::size_t node_idx,
-                        const std::array<double, ndof>& values)
+    void prescribe(std::size_t node_idx, const std::array<double, ndof>& values)
     {
-        auto& node    = domain_->node(node_idx);
-        auto  plex_id = node.plex_id.value();
+        auto& node = domain_->node(node_idx);
+        auto plex_id = node.plex_id.value();
 
         if (is_set_up_) {
             const auto n = std::min<std::size_t>(ndof, node.num_dofs());
@@ -809,8 +823,8 @@ public:
             std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
             require_same_constraints("prescribe", node_idx, plex_id, dofs_idx);
 
-            auto vals = std::vector<PetscScalar>(
-                values.begin(), values.begin() + static_cast<std::ptrdiff_t>(n));
+            auto vals = std::vector<PetscScalar>(values.begin(),
+                                                 values.begin() + static_cast<std::ptrdiff_t>(n));
             constraints_[plex_id] = {std::move(dofs_idx), std::move(vals)};
             return;
         }
@@ -837,8 +851,7 @@ public:
     /// \param value      prescribed value, [L] for a translation, [rad] for a rotation
     template <typename Predicate>
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
-    void prescribe(Predicate&& where, std::size_t local_dof,
-                             double value = 0.0)
+    void prescribe(Predicate&& where, std::size_t local_dof, double value = 0.0)
     {
         for (const auto& node : domain_->nodes()) {
             if (where(node)) {
@@ -873,8 +886,7 @@ public:
     /// \param values  one value per degree of freedom, as in the array overload
     template <typename Predicate>
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
-    void prescribe(Predicate&& where,
-                   const std::array<double, ndof>& values)
+    void prescribe(Predicate&& where, const std::array<double, ndof>& values)
     {
         for (const auto& node : domain_->nodes()) {
             if (where(node)) {
@@ -896,7 +908,8 @@ public:
     /// \throws fall_n::Error of kind usage when the number of components differs from the DOF count
     ///         of the node
     void add_load(std::size_t node_idx, auto... force_components)
-    requires (std::is_convertible_v<decltype(force_components), PetscScalar> && ...){
+        requires(std::is_convertible_v<decltype(force_components), PetscScalar> && ...)
+    {
 
         const PetscScalar force[] = {static_cast<PetscScalar>(force_components)...};
 
@@ -907,11 +920,10 @@ public:
             FALL_N_PETSC_CHECK(PetscSectionGetDof(dof_section_.get(), plex_id, &num_dofs));
             if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
                 throw Error{ErrorKind::usage,
-                    "fall_n::Model::add_load: Force components size mismatch."};
+                            "fall_n::Model::add_load: Force components size mismatch."};
 
-            queued_loads_.emplace_back(node_idx,
-                                       std::vector<PetscScalar>(std::begin(force),
-                                                                std::end(force)));
+            queued_loads_.emplace_back(
+                node_idx, std::vector<PetscScalar>(std::begin(force), std::end(force)));
             return;
         }
 
@@ -932,8 +944,8 @@ public:
     ///                             surface and [F/L] on a line
     /// \pre setup() has run (not checked)
     void apply_surface_traction(const std::string& group_name, auto... traction_components)
-    requires (sizeof...(traction_components) == dim
-              && (std::is_convertible_v<decltype(traction_components), double> && ...))
+        requires(sizeof...(traction_components) == dim &&
+                 (std::is_convertible_v<decltype(traction_components), double> && ...))
     {
         auto surf_elems = domain_->faces(group_name);
         if (surf_elems.empty()) {
@@ -957,7 +969,8 @@ public:
     ///
     /// \return the state; its element list is empty for elements without material points
     /// \pre a solve has written displacement() (not checked)
-    [[nodiscard]] ModelState<dim> snapshot() const {
+    [[nodiscard]] ModelState<dim> snapshot() const
+    {
         ModelState<dim> state;
 
         // Nodal displacements.
@@ -997,17 +1010,15 @@ public:
                     const auto& strain_state = mp.strain();
                     // Copy the strain in Voigt order; num_components is a compile-time
                     // constant.
-                    constexpr std::size_t nc = std::remove_cvref_t<
-                        decltype(strain_state)>::num_components;
-                    for (std::size_t v = 0;
-                         v < ModelState<dim>::num_components && v < nc; ++v)
+                    constexpr std::size_t nc =
+                        std::remove_cvref_t<decltype(strain_state)>::num_components;
+                    for (std::size_t v = 0; v < ModelState<dim>::num_components && v < nc; ++v)
                         gpd.strain[v] = strain_state[v];
                     // Copy the stress.
                     auto copy_stress = [&gpd](const auto& stress) {
-                        constexpr std::size_t sc = std::remove_cvref_t<
-                            decltype(stress)>::num_components;
-                        for (std::size_t v = 0;
-                             v < ModelState<dim>::num_components && v < sc; ++v)
+                        constexpr std::size_t sc =
+                            std::remove_cvref_t<decltype(stress)>::num_components;
+                        for (std::size_t v = 0; v < ModelState<dim>::num_components && v < sc; ++v)
                             gpd.stress[v] = stress[v];
                     };
                     if constexpr (reports)
@@ -1026,7 +1037,8 @@ public:
 
     /// Number of constrained degrees of freedom, fixed or prescribed, over all nodes. Before
     /// setup() it also counts indices that setup() will drop.
-    [[nodiscard]] std::size_t num_constraints() const noexcept {
+    [[nodiscard]] std::size_t num_constraints() const noexcept
+    {
         std::size_t n = 0;
         for (const auto& [plex_id, info] : constraints_)
             n += info.first.size();
@@ -1036,7 +1048,8 @@ public:
     /// True when at least one degree of freedom of the node is fixed or prescribed.
     ///
     /// \param node_idx  user id of the node
-    [[nodiscard]] bool is_constrained(std::size_t node_idx) const {
+    [[nodiscard]] bool is_constrained(std::size_t node_idx) const
+    {
         auto plex_id = domain_->node(node_idx).plex_id.value();
         return constraints_.find(plex_id) != constraints_.end();
     }
@@ -1045,15 +1058,14 @@ public:
     ///
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
-    [[nodiscard]] bool is_constrained(std::size_t node_idx,
-                                          std::size_t local_dof) const
+    [[nodiscard]] bool is_constrained(std::size_t node_idx, std::size_t local_dof) const
     {
         auto plex_id = domain_->node(node_idx).plex_id.value();
         auto it = constraints_.find(plex_id);
-        if (it == constraints_.end()) return false;
+        if (it == constraints_.end())
+            return false;
         auto dof = static_cast<PetscInt>(local_dof);
-        return std::binary_search(it->second.first.begin(),
-                                  it->second.first.end(), dof);
+        return std::binary_search(it->second.first.begin(), it->second.first.end(), dof);
     }
 
     /// Prescribed value of a degree of freedom as the constraints hold it, [L] or [rad]; 0 for
@@ -1061,12 +1073,12 @@ public:
     ///
     /// \param node_idx   user id of the node
     /// \param local_dof  index of the degree of freedom within the node
-    [[nodiscard]] double prescribed_value(std::size_t node_idx,
-                                          std::size_t local_dof) const
+    [[nodiscard]] double prescribed_value(std::size_t node_idx, std::size_t local_dof) const
     {
         auto plex_id = domain_->node(node_idx).plex_id.value();
         auto it = constraints_.find(plex_id);
-        if (it == constraints_.end()) return 0.0;
+        if (it == constraints_.end())
+            return 0.0;
         const auto& [dof_indices, values] = it->second;
         auto dof = static_cast<PetscInt>(local_dof);
         auto dit = std::lower_bound(dof_indices.begin(), dof_indices.end(), dof);
@@ -1075,7 +1087,7 @@ public:
             return static_cast<double>(values[idx]);
         }
         return 0.0;
-    }       
+    }
 
     /// Adds the stiffness K_e of every element into analysis_K and assembles it
     /// (MAT_FINAL_ASSEMBLY).
@@ -1084,11 +1096,13 @@ public:
     /// DynamicAnalysis its initial stiffness K_0.
     ///
     /// \param analysis_K  matrix with the layout of the DM of the model; not owned
-    void add_K(Mat analysis_K){
-        for (auto &element : elements_) element.add_K(analysis_K);
+    void add_K(Mat analysis_K)
+    {
+        for (auto& element : elements_)
+            element.add_K(analysis_K);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(analysis_K, MAT_FINAL_ASSEMBLY));
-        FALL_N_PETSC_CHECK(MatAssemblyEnd  (analysis_K, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(analysis_K, MAT_FINAL_ASSEMBLY));
     }
 
     /// Assembles the global mass matrix M = Σ_e M_e from the elements that have add_mass.
@@ -1100,7 +1114,8 @@ public:
     ///
     /// \param M  matrix with the layout of the DM of the model; not owned
     /// \pre the densities are set with set_density (not checked)
-    void assemble_mass(Mat M) {
+    void assemble_mass(Mat M)
+    {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
         for (auto& element : elements_) {
             if constexpr (elem::MassAssembling<element_type>) {
@@ -1112,7 +1127,8 @@ public:
     }
 
     /// Sets the mass density ρ [M/L³] of every element that has one.
-    void set_density(double rho) {
+    void set_density(double rho)
+    {
         for (auto& element : elements_) {
             if constexpr (elem::DensitySettable<element_type>) {
                 element.set_density(rho);
@@ -1126,15 +1142,15 @@ public:
     ///
     /// \param density_map      group name → ρ [M/L³]
     /// \param default_density  ρ of the other elements [M/L³], 0 by default
-    void set_density(const std::map<std::string, double>& density_map,
-                     double default_density = 0.0)
+    void set_density(const std::map<std::string, double>& density_map, double default_density = 0.0)
     {
         for (auto& element : elements_) {
             double rho = default_density;
             if constexpr (elem::Grouped<element_type>) {
                 if (element.has_group()) {
                     auto it = density_map.find(element.group());
-                    if (it != density_map.end()) rho = it->second;
+                    if (it != density_map.end())
+                        rho = it->second;
                 }
             }
             if constexpr (elem::DensitySettable<element_type>) {
@@ -1145,7 +1161,8 @@ public:
 
     /// Selects the form of the mass matrix of every element that offers a choice; the others
     /// keep their single form. See elem::Lumping.
-    void set_lumping(elem::Lumping policy) {
+    void set_lumping(elem::Lumping policy)
+    {
         for (auto& element : elements_) {
             if constexpr (elem::LumpingSettable<element_type>) {
                 element.set_lumping(policy);
@@ -1158,9 +1175,10 @@ public:
     /// It calls update_strains(model) on every element that has it (the continuum element);
     /// the others, the type-erased handles among them, are skipped. The analyses call it after
     /// a solve and restore() calls it, so that output reads the strains of the current u.
-    void update_strains(){
+    void update_strains()
+    {
         if constexpr (elem::StrainUpdating<element_type, Model>) {
-            for (auto &element : elements_) {
+            for (auto& element : elements_) {
                 element.update_strains(*this);
             }
         }
@@ -1177,22 +1195,22 @@ public:
     /// \param default_mat      material of every element, copied into each
     /// \param dof_layout_hook  optional callback, see dof_hook_type
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
-    Model(fall_n::Domain<dim> &domain,
+    Model(fall_n::Domain<dim>& domain,
           material_type default_mat,
           dof_hook_type dof_layout_hook = {})
-        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
+        requires(std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
         : domain_(require_built(domain))
     {
         elements_.reserve(domain_->num_cells());
 
         // One element per cell, in cell order, all with the same material.
-        for (auto &element : domain_->cells()){
+        for (auto& element : domain_->cells()) {
             elements_.emplace_back(element_type{std::addressof(element), default_mat});
         }
 
         // DM set-up; the adjacency (useCone = false, useClosure = true) is the one of finite
         // elements.
-        DMSetVecType(domain_->plex.dm, VECSTANDARD);        
+        DMSetVecType(domain_->plex.dm, VECSTANDARD);
         DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
         DMSetBasicAdjacency(domain_->plex.dm, PETSC_FALSE, PETSC_TRUE);
 
@@ -1216,14 +1234,12 @@ public:
     /// \param dof_layout_hook  optional callback, see dof_hook_type
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
     template <mat::Law L>
-        requires (std::constructible_from<material_type, L>
-                  && std::constructible_from<element_type, fall_n::mesh::Cell<dim>*,
-                                             material_type>)
-    Model(fall_n::Domain<dim> &domain,
-          L law,
-          dof_hook_type dof_layout_hook = {})
+        requires(std::constructible_from<material_type, L> &&
+                 std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
+    Model(fall_n::Domain<dim>& domain, L law, dof_hook_type dof_layout_hook = {})
         : Model(domain, material_type{std::move(law)}, std::move(dof_layout_hook))
-    {}
+    {
+    }
 
     /// Takes pre-built elements and lays out the degrees of freedom as the first constructor
     /// does.
@@ -1235,11 +1251,8 @@ public:
     /// \param pre_built        the elements, moved in; their cells belong to domain (not checked)
     /// \param dof_layout_hook  optional callback, see dof_hook_type
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
-    Model(fall_n::Domain<dim> &domain,
-          container_type pre_built,
-          dof_hook_type dof_layout_hook = {})
-        : domain_(require_built(domain)),
-          elements_(std::move(pre_built))
+    Model(fall_n::Domain<dim>& domain, container_type pre_built, dof_hook_type dof_layout_hook = {})
+        : domain_(require_built(domain)), elements_(std::move(pre_built))
     {
         DMSetVecType(domain_->plex.dm, VECSTANDARD);
         DMSetDimension(domain_->plex.dm, static_cast<PetscInt>(domain_->plex_dim()));
@@ -1267,16 +1280,16 @@ public:
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
     /// \throws fall_n::Error of kind input when a cell's group is not in the map and default_mat is
     ///         empty
-    Model(fall_n::Domain<dim> &domain,
+    Model(fall_n::Domain<dim>& domain,
           const std::map<std::string, material_type>& material_map,
           std::optional<material_type> default_mat = std::nullopt,
           dof_hook_type dof_layout_hook = {})
-        requires (std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
+        requires(std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
         : domain_(require_built(domain))
     {
         elements_.reserve(domain_->num_cells());
 
-        for (auto &geom : domain_->cells()) {
+        for (auto& geom : domain_->cells()) {
             const auto& group = geom.group();
 
             if (auto it = material_map.find(group); it != material_map.end()) {
@@ -1284,9 +1297,8 @@ public:
             } else if (default_mat.has_value()) {
                 elements_.emplace_back(element_type{std::addressof(geom), *default_mat});
             } else {
-                throw Error{ErrorKind::input,
-                    "fall_n::Model: no material for physical group '" + group
-                    + "' and no default material provided."};
+                throw Error{ErrorKind::input, "fall_n::Model: no material for physical group '" +
+                                                  group + "' and no default material provided."};
             }
         }
 
@@ -1305,7 +1317,6 @@ public:
     /// Releases the section, the vectors and the matrix through their petsc::OwnedHandle
     /// owners; the domain is not touched.
     ~Model() = default;
-
 };
 
 /// Model of frame and shell elements behind the type-erased elem::StructuralElement handle, as
@@ -1329,7 +1340,7 @@ using FrameModel = Model<elem::StructuralElement, mat::Timoshenko3D, 6>;
 /// \tparam d  spatial dimension of the domain
 /// \tparam S  constitutive space of the material, with S::is_continuum and S::dim == d
 template <std::size_t d, typename S>
-    requires (S::is_continuum && S::dim == d)
+    requires(S::is_continuum && S::dim == d)
 Model(Domain<d>&, const Material<S>&) -> Model<elem::Continuum<S, kin::SmallStrain>>;
 
 /// Deduces a model of small-strain continuum elements from a domain and a law of a continuum
@@ -1343,8 +1354,8 @@ Model(Domain<d>&, const Material<S>&) -> Model<elem::Continuum<S, kin::SmallStra
 /// \tparam L  law type modeling mat::Law, whose space_type is a continuum space of dimension
 ///            d and from which a Material of that space is constructible
 template <std::size_t d, mat::Law L>
-    requires (L::space_type::is_continuum && L::space_type::dim == d
-              && std::constructible_from<Material<typename L::space_type>, L>)
+    requires(L::space_type::is_continuum && L::space_type::dim == d &&
+             std::constructible_from<Material<typename L::space_type>, L>)
 Model(Domain<d>&, L) -> Model<elem::Continuum<typename L::space_type, kin::SmallStrain>>;
 
 /// Deduces a model of the element type of pre-built elements.
@@ -1357,7 +1368,10 @@ Model(Domain<d>&, L) -> Model<elem::Continuum<typename L::space_type, kin::Small
 /// \tparam E  element type that declares space_type and ndof; a type-erased handle, which
 ///            declares neither, needs the model type written out (FrameModel)
 template <std::size_t d, typename E>
-    requires requires { typename E::space_type; E::ndof; }
+    requires requires {
+        typename E::space_type;
+        E::ndof;
+    }
 Model(Domain<d>&, std::vector<E>) -> Model<E>;
 
-}  // namespace fall_n
+} // namespace fall_n

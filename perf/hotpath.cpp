@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // =============================================================================
 //  bench_hotpath.cpp — where the time of a local (sub-model) solve goes
 // =============================================================================
@@ -49,7 +52,7 @@ double time_it(int reps, F&& f)
     return std::chrono::duration<double>(t1 - t0).count();
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv)
 {
@@ -67,10 +70,9 @@ int main(int argc, char** argv)
     for (std::size_t k = 0; k < 3; ++k) {
         for (std::size_t j = 0; j < 3; ++j) {
             for (std::size_t i = 0; i < 3; ++i) {
-                nodes.emplace_back(id++,
-                                   std::array<double, 3>{0.5 * h * static_cast<double>(i),
-                                                         0.5 * h * static_cast<double>(j),
-                                                         0.5 * h * static_cast<double>(k)});
+                nodes.emplace_back(id++, std::array<double, 3>{0.5 * h * static_cast<double>(i),
+                                                               0.5 * h * static_cast<double>(j),
+                                                               0.5 * h * static_cast<double>(k)});
             }
         }
     }
@@ -85,8 +87,7 @@ int main(int argc, char** argv)
     const std::size_t nn = geo.num_nodes();
     const std::size_t ndof = DIM * nn;
 
-    std::println("Hex27 cell: {} nodes, {} integration points, {} dof",
-                 nn, ngp, ndof);
+    std::println("Hex27 cell: {} nodes, {} integration points, {} dof", nn, ngp, ndof);
 
     // ── (1) dH_dx alone ────────────────────────────────────────────────────
     double sink = 0.0;
@@ -107,7 +108,8 @@ int main(int argc, char** argv)
             const auto xi = geo.xi(gp);
             sink += geo.measure_density(xi);
             std::array<double, DIM> Xi{};
-            for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
+            for (std::size_t k = 0; k < DIM; ++k)
+                Xi[k] = xi[k];
             auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi);
             sink += B(0, 0);
         }
@@ -121,7 +123,8 @@ int main(int argc, char** argv)
     for (std::size_t gp = 0; gp < ngp; ++gp) {
         const auto xi = geo.xi(gp);
         std::array<double, DIM> Xi{};
-        for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
+        for (std::size_t k = 0; k < DIM; ++k)
+            Xi[k] = xi[k];
         B_cache.push_back(kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi));
         wJ_cache.push_back(geo.weight(gp) * geo.measure_density(xi));
     }
@@ -144,7 +147,8 @@ int main(int argc, char** argv)
             const double w = geo.weight(gp);
             const double Jdet = geo.measure_density(xi);
             std::array<double, DIM> Xi{};
-            for (std::size_t k = 0; k < DIM; ++k) Xi[k] = xi[k];
+            for (std::size_t k = 0; k < DIM; ++k)
+                Xi[k] = xi[k];
             auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi);
             K += w * Jdet * (B.transpose() * C * B);
         }

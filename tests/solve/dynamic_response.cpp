@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the DynamicAnalysis pipeline on a single hex8 element (unit cube [0,1]³, 8 nodes,
 // 24 DOFs): free vibration, Rayleigh damping, damping factories, seismic ground motion,
 // forced vibration, J2 plasticity under dynamic loading and the generalized-alpha radius.
@@ -33,38 +36,41 @@
 
 static constexpr std::size_t dim = 3;
 
-static constexpr double E_mod  = 1000.0;  // Young's modulus
-static constexpr double nu     = 0.0;     // Poisson ratio (1-D like axial)
-static constexpr double rho    = 1.0;     // Mass density
+static constexpr double E_mod = 1000.0; // Young's modulus
+static constexpr double nu = 0.0;       // Poisson ratio (1-D like axial)
+static constexpr double rho = 1.0;      // Mass density
 
 // Analytical first axial natural frequency for uniform bar:
 //   ω₁ = (π / 2L) √(E / ρ)
-static const double omega_analytical =
-    M_PI / 2.0 * std::sqrt(E_mod / rho);
+static const double omega_analytical = M_PI / 2.0 * std::sqrt(E_mod / rho);
 static const double T_analytical = 2.0 * M_PI / omega_analytical;
 
 // =============================================================================
 //  Helpers
 // =============================================================================
 
-static std::filesystem::path output_dir() {
+static std::filesystem::path output_dir()
+{
     return fall_n::test::out_dir("solve.dynamic_response");
 }
 
 static void write_csv(const std::string& filename,
                       const std::vector<std::string>& headers,
-                      const std::vector<std::vector<double>>& columns) {
+                      const std::vector<std::vector<double>>& columns)
+{
     auto path = output_dir() / filename;
     std::ofstream ofs(path);
     for (std::size_t i = 0; i < headers.size(); ++i) {
-        if (i > 0) ofs << ",";
+        if (i > 0)
+            ofs << ",";
         ofs << headers[i];
     }
     ofs << "\n";
     std::size_t nrows = columns.empty() ? 0 : columns[0].size();
     for (std::size_t r = 0; r < nrows; ++r) {
         for (std::size_t c = 0; c < columns.size(); ++c) {
-            if (c > 0) ofs << ",";
+            if (c > 0)
+                ofs << ",";
             ofs << std::scientific << std::setprecision(10) << columns[c][r];
         }
         ofs << "\n";
@@ -72,7 +78,8 @@ static void write_csv(const std::string& filename,
 }
 
 /// Create a unit cube [0,1]³ with 1 hex8 element, 8 nodes.
-static void create_unit_cube(fall_n::Domain<dim>& D) {
+static void create_unit_cube(fall_n::Domain<dim>& D)
+{
     D.reserve_nodes(8);
     D.add_node(0, 0.0, 0.0, 0.0);
     D.add_node(1, 1.0, 0.0, 0.0);
@@ -84,8 +91,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D) {
     D.add_node(7, 1.0, 1.0, 1.0);
 
     std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(
-        fall_n::gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                   conn.data());
     D.build();
 }
 
@@ -99,7 +106,8 @@ struct Operators {
 };
 
 template <class ModelType>
-static Operators assemble_operators(ModelType& model) {
+static Operators assemble_operators(ModelType& model)
+{
     Operators ops;
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.K.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(ops.K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -112,7 +120,8 @@ static Operators assemble_operators(ModelType& model) {
 }
 
 // u'Au for a global vector u.
-static double quadratic_form(Mat A, Vec u) {
+static double quadratic_form(Mat A, Vec u)
+{
     fall_n::petsc::OwnedVec Au;
     FALL_N_PETSC_CHECK(VecDuplicate(u, Au.ptr()));
     FALL_N_PETSC_CHECK(MatMult(A, u, Au));
@@ -128,7 +137,8 @@ struct ModalFrequency {
     double residual{0.0};
 };
 
-static ModalFrequency modal_frequency(const Operators& ops, Vec u) {
+static ModalFrequency modal_frequency(const Operators& ops, Vec u)
+{
     const double w2 = quadratic_form(ops.K, u) / quadratic_form(ops.M, u);
     fall_n::petsc::OwnedVec Ku;
     fall_n::petsc::OwnedVec Mu;
@@ -144,7 +154,6 @@ static ModalFrequency modal_frequency(const Operators& ops, Vec u) {
     return {std::sqrt(w2), static_cast<double>(norm_r / norm_Ku)};
 }
 
-
 // =============================================================================
 //  Free vibration — period via zero crossings + CSV
 // =============================================================================
@@ -158,7 +167,8 @@ static ModalFrequency modal_frequency(const Operators& ops, Vec u) {
 //  2 pi / w_h, and within 1e-5 of the discrete period, the error of locating each crossing by
 //  linear interpolation between steps (largest measured 1.1e-6).
 
-TEST_CASE("free vibration oscillates with the period of its discrete mode") {
+TEST_CASE("free vibration oscillates with the period of its discrete mode")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -202,10 +212,10 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     // Zero crossings, located by linear interpolation between steps
     std::vector<double> crossings;
     for (std::size_t i = 1; i < ux_history.size(); ++i) {
-        if (ux_history[i-1] * ux_history[i] < 0.0) {
-            double t_cross = times[i-1] +
-                (0.0 - ux_history[i-1]) / (ux_history[i] - ux_history[i-1])
-                * (times[i] - times[i-1]);
+        if (ux_history[i - 1] * ux_history[i] < 0.0) {
+            double t_cross = times[i - 1] + (0.0 - ux_history[i - 1]) /
+                                                (ux_history[i] - ux_history[i - 1]) *
+                                                (times[i] - times[i - 1]);
             crossings.push_back(t_cross);
         }
     }
@@ -215,20 +225,17 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
     const double T_obs = crossings[2] - crossings[0];
     const double theta = 2.0 * std::atan(0.5 * mode.omega * dt);
     const double T_disc = 2.0 * M_PI * dt / theta;
-    MESSAGE("T_measured = " << T_obs << " s, 2 pi / w_h = " << T_h
-            << " s, discrete period " << T_disc << " s, 1D bar estimate " << T_analytical
-            << " s; relative gaps " << T_obs / T_h - 1.0 << " and "
-            << T_obs / T_disc - 1.0);
+    MESSAGE("T_measured = " << T_obs << " s, 2 pi / w_h = " << T_h << " s, discrete period "
+                            << T_disc << " s, 1D bar estimate " << T_analytical
+                            << " s; relative gaps " << T_obs / T_h - 1.0 << " and "
+                            << T_obs / T_disc - 1.0);
     CHECK(std::abs(T_obs / T_h - 1.0) <= 1.0e-2);
     CHECK(std::abs(T_obs / T_disc - 1.0) <= 1.0e-5);
 
     // CSV output
-    write_csv("free_vibration_history.csv",
-              {"time", "ux"},
-              {times, ux_history});
+    write_csv("free_vibration_history.csv", {"time", "ux"}, {times, ux_history});
     CHECK(std::filesystem::exists(output_dir() / "free_vibration_history.csv"));
 }
-
 
 // =============================================================================
 //  Undamped amplitude and energy conservation
@@ -240,7 +247,8 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode") {
 //  The sampled peaks of u_x stay within u0 cos(theta / 2) and u0, theta = w_h dt being the
 //  phase step between samples.
 
-TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
+TEST_CASE("undamped free vibration conserves the amplitude and the energy")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -283,7 +291,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
 
     const double sampling_floor = std::cos(0.5 * mode.omega * dt);
     MESSAGE("u_x range [" << min_ux << ", " << max_ux << "], u0 = " << u0
-            << "; max |E/E0 - 1| over ten periods " << drift);
+                          << "; max |E/E0 - 1| over ten periods " << drift);
 
     // Both peaks are reached and neither grows nor decays.
     CHECK(max_ux <= u0 * (1.0 + 1e-12));
@@ -293,12 +301,12 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy") {
     CHECK(drift <= 1.0e-11);
 }
 
-
 // =============================================================================
 //  Rayleigh damping amplitude decay
 // =============================================================================
 
-TEST_CASE("Rayleigh damping makes the amplitude decay") {
+TEST_CASE("Rayleigh damping makes the amplitude decay")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -351,18 +359,16 @@ TEST_CASE("Rayleigh damping makes the amplitude decay") {
     CHECK(max_early > 1e-8);
     CHECK(max_late < max_early);
 
-    write_csv("rayleigh_damping_decay.csv",
-              {"time", "ux"},
-              {times, ux_history});
+    write_csv("rayleigh_damping_decay.csv", {"time", "ux"}, {times, ux_history});
     CHECK(std::filesystem::exists(output_dir() / "rayleigh_damping_decay.csv"));
 }
-
 
 // =============================================================================
 //  Damping factory completeness
 // =============================================================================
 
-TEST_CASE("damping factories return a damping model except none") {
+TEST_CASE("damping factories return a damping model except none")
+{
     double alpha = 1.0, beta = 0.001;
     double omega1 = 10.0, omega2 = 50.0, xi = 0.05;
 
@@ -387,12 +393,12 @@ TEST_CASE("damping factories return a damping model except none") {
     CHECK(!static_cast<bool>(d6));
 }
 
-
 // =============================================================================
 //  Ground motion seismic input
 // =============================================================================
 
-TEST_CASE("ground motion pulse gives a seismic response") {
+TEST_CASE("ground motion pulse gives a seismic response")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -415,7 +421,7 @@ TEST_CASE("ground motion pulse gives a seismic response") {
 
     fall_n::bc::Pattern<dim> bcs;
     fall_n::bc::UniformExcitation gm;
-    gm.axis = 0;  // x-direction
+    gm.axis = 0; // x-direction
     gm.acceleration = [=](double t) -> double {
         return (t <= t_pulse) ? A0 * std::sin(omega_g * t) : 0.0;
     };
@@ -439,23 +445,22 @@ TEST_CASE("ground motion pulse gives a seismic response") {
     CHECK(ok);
 
     double max_response = 0.0;
-    for (double v : ux_hist) max_response = std::max(max_response, std::abs(v));
+    for (double v : ux_hist)
+        max_response = std::max(max_response, std::abs(v));
 
     CHECK(max_response > 1e-8);
     CHECK(ux_hist.size() > 10);
 
-    write_csv("ground_motion_response.csv",
-              {"time", "ux_relative"},
-              {times, ux_hist});
+    write_csv("ground_motion_response.csv", {"time", "ux_relative"}, {times, ux_hist});
     CHECK(std::filesystem::exists(output_dir() / "ground_motion_response.csv"));
 }
-
 
 // =============================================================================
 //  Multi-directional ground motion (x + z)
 // =============================================================================
 
-TEST_CASE("simultaneous x and z ground motion excites both directions") {
+TEST_CASE("simultaneous x and z ground motion excites both directions")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -510,12 +515,12 @@ TEST_CASE("simultaneous x and z ground motion excites both directions") {
     CHECK(max_uz > 1e-10);
 }
 
-
 // =============================================================================
 //  Forced vibration with CSV time-history
 // =============================================================================
 
-TEST_CASE("harmonic nodal forces drive a forced vibration") {
+TEST_CASE("harmonic nodal forces drive a forced vibration")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
@@ -562,30 +567,29 @@ TEST_CASE("harmonic nodal forces drive a forced vibration") {
     CHECK(t_vec.size() > 20);
 
     double max_ux = 0.0;
-    for (double v : ux_vec) max_ux = std::max(max_ux, std::abs(v));
+    for (double v : ux_vec)
+        max_ux = std::max(max_ux, std::abs(v));
     CHECK(max_ux > 1e-10);
 
-    write_csv("forced_vibration_history.csv",
-              {"time", "ux"},
-              {t_vec, ux_vec});
+    write_csv("forced_vibration_history.csv", {"time", "ux"}, {t_vec, ux_vec});
     CHECK(std::filesystem::exists(output_dir() / "forced_vibration_history.csv"));
 }
-
 
 // =============================================================================
 //  J₂ plasticity under dynamic loading
 // =============================================================================
 
-TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
+TEST_CASE("J2 plasticity under dynamic loading stays bounded")
+{
     using Policy = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    double E_soft  = 200.0;
+    double E_soft = 200.0;
     double nu_soft = 0.3;
-    double sy      = 0.05;
-    double H       = 5.0;
+    double sy = 0.05;
+    double H = 5.0;
 
     fall_n::mat::J2Material3D j2_site{{.E = E_soft, .nu = nu_soft, .sigma_y = sy, .H = H}};
     fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
@@ -606,9 +610,8 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.0005});
 
     int monitor_calls = 0;
-    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
-        ++monitor_calls;
-    });
+    dyn.set_monitor(
+        [&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) { ++monitor_calls; });
 
     double omega_est = (M_PI / 2.0) * std::sqrt(E_soft / rho);
     double T_est = 2.0 * M_PI / omega_est;
@@ -622,12 +625,12 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded") {
     CHECK(std::abs(u_tip[0]) < 10.0 * u0_large);
 }
 
-
 // =============================================================================
 //  Spectral radius comparison (ρ∞=1 vs ρ∞=0)
 // =============================================================================
 
-TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
+TEST_CASE("generalized-alpha runs with spectral radius 1 and 0")
+{
     using Policy = fall_n::mat::Solid3D;
 
     auto run_with_radius = [](double rho_inf) {
@@ -668,8 +671,8 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0") {
     auto [ok1, ux1, amp1] = run_with_radius(1.0);
     auto [ok0, ux0, amp0] = run_with_radius(0.0);
 
-    INFO("rho_inf = 1: max|ux| = " << amp1 << ", final ux = " << ux1
-         << "; rho_inf = 0: max|ux| = " << amp0 << ", final ux = " << ux0);
+    INFO("rho_inf = 1: max|ux| = " << amp1 << ", final ux = " << ux1 << "; rho_inf = 0: max|ux| = "
+                                   << amp0 << ", final ux = " << ux0);
 
     CHECK(ok1);
     CHECK(ok0);

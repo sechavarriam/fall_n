@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -17,10 +20,10 @@ namespace fall_n::fe2 {
 /// A plain tag that a driver reads without a query of the dynamic type of the local model. The
 /// values written to files are the labels of labels(LocalKind).
 enum class LocalKind {
-    unspecified = 0,  ///< not set; the value of a default-constructed SiteIndicators
-    continuum,        ///< smeared-crack continuum block without enrichment
-    xfem,             ///< continuum block with shifted-Heaviside XFEM enrichment
-    external,         ///< local response computed by an external program, used as a reference
+    unspecified = 0, ///< not set; the value of a default-constructed SiteIndicators
+    continuum,       ///< smeared-crack continuum block without enrichment
+    xfem,            ///< continuum block with shifted-Heaviside XFEM enrichment
+    external,        ///< local response computed by an external program, used as a reference
 };
 
 /// Label table of LocalKind, found by argument-dependent lookup (util::Label).
@@ -41,8 +44,7 @@ static_assert(util::is_complete(labels(LocalKind{})));
 ///
 /// \param k  kind of the local model
 /// \return the label, a view of a string literal
-[[nodiscard]] constexpr std::string_view
-to_string(LocalKind k) noexcept
+[[nodiscard]] constexpr std::string_view to_string(LocalKind k) noexcept
 {
     return util::to_string(k);
 }
@@ -53,10 +55,9 @@ to_string(LocalKind k) noexcept
 ///
 /// \param k  kind of the local model
 /// \return true for LocalKind::xfem
-[[nodiscard]] constexpr bool
-is_enrichable(LocalKind k) noexcept
+[[nodiscard]] constexpr bool is_enrichable(LocalKind k) noexcept
 {
     return k == LocalKind::xfem;
 }
 
-}  // namespace fall_n::fe2
+} // namespace fall_n::fe2

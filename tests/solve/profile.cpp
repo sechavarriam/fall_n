@@ -1,16 +1,18 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Tests the Newton L2 line-search profile with FGMRES and an additive Schwarz preconditioner.
 
 #include "doctest.h"
 
 #include <fall_n/solve/Profile.hh>
 
-TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
-    const auto profile =
-        fall_n::make_newton_asm("probe_l2_asm");
+TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path")
+{
+    const auto profile = fall_n::make_newton_asm("probe_l2_asm");
 
     CHECK(profile.label == "probe_l2_asm");
-    CHECK(profile.method ==
-          fall_n::solve::Method::newton);
+    CHECK(profile.method == fall_n::solve::Method::newton);
     CHECK(profile.line_search == fall_n::solve::LineSearch::l2);
     CHECK(profile.ksp_type == KSPFGMRES);
     CHECK(profile.pc_type == PCASM);
@@ -26,7 +28,8 @@ TEST_CASE("Newton L2 GMRES ASM profile declares the general AIJ scaling path") {
     CHECK(profile.linear_tuning.subdomain.pc_type == PCLU);
 }
 
-TEST_CASE("ASM profile does not use a factor preconditioner") {
+TEST_CASE("ASM profile does not use a factor preconditioner")
+{
     const auto profile = fall_n::make_newton_asm();
 
     CHECK(!fall_n::has_factorization(profile));

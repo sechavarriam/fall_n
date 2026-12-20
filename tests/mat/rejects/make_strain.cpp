@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // mat::make_strain builds a strain object from the measures of a continuum point and writes it
 // through set_strain(v) or set_components(v). A strain type with neither is rejected.
 
@@ -23,4 +26,4 @@ double axial_strain(const fall_n::kin::Measures<1>& measures)
     return fall_n::mat::make_strain<ReadOnlyStrain>(measures)[0];
 }
 
-}  // namespace fall_n_test
+} // namespace fall_n_test

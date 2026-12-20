@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -54,16 +57,14 @@ struct DofSlot {
 template <typename Policy>
 concept Formulation =
     kin::Formulation<Policy> &&
-    (std::same_as<Policy, kin::SmallStrain> ||
-     std::same_as<Policy, kin::detail::Corotational> ||
-     std::same_as<Policy, kin::TotalLagrangian> ||
-     std::same_as<Policy, kin::UpdatedLagrangian>);
+    (std::same_as<Policy, kin::SmallStrain> || std::same_as<Policy, kin::detail::Corotational> ||
+     std::same_as<Policy, kin::TotalLagrangian> || std::same_as<Policy, kin::UpdatedLagrangian>);
 
 /// False for every type. A static_assert on it fails only in an instantiated branch.
 template <typename>
 inline constexpr bool dependent_false_v = false;
 
-}  // namespace fall_n::xfem
+} // namespace fall_n::xfem
 
 namespace fall_n::xfem::detail {
 
@@ -83,21 +84,17 @@ namespace fall_n::xfem::detail {
 /// \return B, voigt_size(dim) × slot_count [1/L]
 /// \pre slot.node < grad.rows() (not checked). A component ≥ dim leaves its column zero.
 template <std::size_t dim, typename SlotProvider>
-[[nodiscard]] inline auto strain_operator(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::size_t slot_count,
-    SlotProvider&& slot_at)
-    -> Eigen::Matrix<double,
-                     static_cast<int>(math::voigt_size<dim>()),
-                     Eigen::Dynamic>
+[[nodiscard]] inline auto
+strain_operator(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                std::size_t slot_count,
+                SlotProvider&& slot_at)
+    -> Eigen::Matrix<double, static_cast<int>(math::voigt_size<dim>()), Eigen::Dynamic>
 {
     constexpr auto NV = math::voigt_size<dim>();
-    using BMatrixT =
-        Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
+    using BMatrixT = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
-    BMatrixT B = BMatrixT::Zero(
-        static_cast<Eigen::Index>(NV),
-        static_cast<Eigen::Index>(slot_count));
+    BMatrixT B =
+        BMatrixT::Zero(static_cast<Eigen::Index>(NV), static_cast<Eigen::Index>(slot_count));
 
     for (std::size_t local_col = 0; local_col < slot_count; ++local_col) {
         const auto slot = slot_at(local_col);
@@ -156,22 +153,17 @@ template <std::size_t dim, typename SlotProvider>
 /// \return B(F), voigt_size(dim) × slot_count [1/L]
 template <std::size_t dim, typename SlotProvider>
 [[nodiscard]] inline auto
-lagrangian_operator(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::size_t slot_count,
-    SlotProvider&& slot_at,
-    const math::Tensor2<dim>& F)
-    -> Eigen::Matrix<double,
-                     static_cast<int>(math::voigt_size<dim>()),
-                     Eigen::Dynamic>
+lagrangian_operator(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                    std::size_t slot_count,
+                    SlotProvider&& slot_at,
+                    const math::Tensor2<dim>& F)
+    -> Eigen::Matrix<double, static_cast<int>(math::voigt_size<dim>()), Eigen::Dynamic>
 {
     constexpr auto NV = math::voigt_size<dim>();
-    using BMatrixT =
-        Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
+    using BMatrixT = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
-    BMatrixT B = BMatrixT::Zero(
-        static_cast<Eigen::Index>(NV),
-        static_cast<Eigen::Index>(slot_count));
+    BMatrixT B =
+        BMatrixT::Zero(static_cast<Eigen::Index>(NV), static_cast<Eigen::Index>(slot_count));
     const auto& F_mat = F.matrix();
 
     for (std::size_t local_col = 0; local_col < slot_count; ++local_col) {
@@ -217,14 +209,12 @@ lagrangian_operator(
 /// \param u_e         element DOFs in slot order [L]
 template <std::size_t dim, typename SlotProvider>
 [[nodiscard]] inline math::Tensor2<dim>
-deformation_gradient(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::size_t slot_count,
-    SlotProvider&& slot_at,
-    const Eigen::VectorXd& u_e)
+deformation_gradient(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                     std::size_t slot_count,
+                     SlotProvider&& slot_at,
+                     const Eigen::VectorXd& u_e)
 {
-    using MatrixT =
-        Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
+    using MatrixT = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
     MatrixT F = MatrixT::Identity();
 
     for (std::size_t local_col = 0; local_col < slot_count; ++local_col) {
@@ -234,13 +224,11 @@ deformation_gradient(
         const double u = u_e[static_cast<Eigen::Index>(local_col)];
         for (std::size_t j = 0; j < dim; ++j) {
             F(i, static_cast<Eigen::Index>(j)) +=
-                u * slot.scale *
-                grad(I, static_cast<Eigen::Index>(j));
+                u * slot.scale * grad(I, static_cast<Eigen::Index>(j));
         }
     }
     return math::Tensor2<dim>{F};
 }
-
 
 /// Kinematic state of the enriched field at one point under KinematicPolicy.
 ///
@@ -260,96 +248,51 @@ deformation_gradient(
 template <typename KinematicPolicy, std::size_t dim, typename SlotProvider>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline kin::Evaluation<dim>
-kinematics(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::size_t slot_count,
-    SlotProvider&& slot_at,
-    const Eigen::VectorXd& u_e)
+kinematics(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+           std::size_t slot_count,
+           SlotProvider&& slot_at,
+           const Eigen::VectorXd& u_e)
 {
     kin::Evaluation<dim> gp;
-    gp.B = strain_operator<dim>(
-        grad,
-        slot_count,
-        slot_at);
+    gp.B = strain_operator<dim>(grad, slot_count, slot_at);
 
     if constexpr (std::same_as<KinematicPolicy, kin::SmallStrain>) {
         gp.strain = gp.B * u_e;
         gp.F = math::Tensor2<dim>::identity();
         gp.detF = 1.0;
         return gp;
-    } else if constexpr (std::same_as<KinematicPolicy,
-                                      kin::detail::Corotational>) {
-        gp.F =
-            deformation_gradient<
-                dim>(
-                grad,
-                slot_count,
-                slot_at,
-                u_e);
+    } else if constexpr (std::same_as<KinematicPolicy, kin::detail::Corotational>) {
+        gp.F = deformation_gradient<dim>(grad, slot_count, slot_at, u_e);
         gp.detF = gp.F.determinant();
-        gp.rotation =
-            kin::detail::Corotational::extract_rotation<dim>(gp.F);
+        gp.rotation = kin::detail::Corotational::extract_rotation<dim>(gp.F);
         gp.strain =
-            kin::detail::Corotational::corotated_strain<dim>(
-                gp.F,
-                gp.rotation)
-                .voigt_engineering();
+            kin::detail::Corotational::corotated_strain<dim>(gp.F, gp.rotation).voigt_engineering();
         // B from the rotated gradients R ∂N/∂X, as in kin::detail::Corotational: with the
         // stress rotated to R σ̂ Rᵀ, Bᵀ gives the frozen-R nodal forces R σ̂ ∂N_I/∂X.
-        gp.B = strain_operator<dim>(
-            Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>(
-                grad * gp.rotation.matrix().transpose()),
-            slot_count,
-            slot_at);
+        gp.B = strain_operator<dim>(Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>(
+                                        grad * gp.rotation.matrix().transpose()),
+                                    slot_count, slot_at);
         return gp;
-    } else if constexpr (std::same_as<KinematicPolicy,
-                                      kin::TotalLagrangian>) {
-        gp.F =
-            deformation_gradient<
-                dim>(
-                grad,
-                slot_count,
-                slot_at,
-                u_e);
+    } else if constexpr (std::same_as<KinematicPolicy, kin::TotalLagrangian>) {
+        gp.F = deformation_gradient<dim>(grad, slot_count, slot_at, u_e);
         gp.detF = gp.F.determinant();
-        gp.strain =
-            math::green_lagrange(gp.F).voigt_engineering();
-        gp.B = lagrangian_operator<
-            dim>(
-            grad,
-            slot_count,
-            slot_at,
-            gp.F);
+        gp.strain = math::green_lagrange(gp.F).voigt_engineering();
+        gp.B = lagrangian_operator<dim>(grad, slot_count, slot_at, gp.F);
         return gp;
-    } else if constexpr (std::same_as<KinematicPolicy,
-                                      kin::UpdatedLagrangian>) {
-        gp.F =
-            deformation_gradient<
-                dim>(
-                grad,
-                slot_count,
-                slot_at,
-                u_e);
+    } else if constexpr (std::same_as<KinematicPolicy, kin::UpdatedLagrangian>) {
+        gp.F = deformation_gradient<dim>(grad, slot_count, slot_at, u_e);
         gp.detF = gp.F.determinant();
-        const auto grad_x =
-            kin::UpdatedLagrangian::spatial_gradients<dim>(
-                grad,
-                gp.F);
-        gp.strain =
-            math::almansi(gp.F).voigt_engineering();
-        gp.B = strain_operator<dim>(
-            grad_x,
-            slot_count,
-            slot_at);
+        const auto grad_x = kin::UpdatedLagrangian::spatial_gradients<dim>(grad, gp.F);
+        gp.strain = math::almansi(gp.F).voigt_engineering();
+        gp.B = strain_operator<dim>(grad_x, slot_count, slot_at);
         return gp;
     } else {
-        static_assert(
-            dependent_false_v<KinematicPolicy>,
-            "Unsupported shifted-Heaviside XFEM kinematic policy.");
+        static_assert(dependent_false_v<KinematicPolicy>,
+                      "Unsupported shifted-Heaviside XFEM kinematic policy.");
     }
 }
 
-}  // namespace fall_n::xfem::detail
+} // namespace fall_n::xfem::detail
 
 namespace fall_n::xfem {
 
@@ -357,20 +300,12 @@ namespace fall_n::xfem {
 template <typename KinematicPolicy, std::size_t dim>
     requires Formulation<KinematicPolicy>
 [[nodiscard]] inline kin::Evaluation<dim>
-evaluate_kinematics(
-    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
-    std::span<const DofSlot> slots,
-    const Eigen::VectorXd& u_e)
+evaluate_kinematics(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                    std::span<const DofSlot> slots,
+                    const Eigen::VectorXd& u_e)
 {
-    return detail::kinematics<
-        KinematicPolicy,
-        dim>(
-        grad,
-        slots.size(),
-        [&](std::size_t i) -> DofSlot {
-            return slots[i];
-        },
-        u_e);
+    return detail::kinematics<KinematicPolicy, dim>(
+        grad, slots.size(), [&](std::size_t i) -> DofSlot { return slots[i]; }, u_e);
 }
 
 } // namespace fall_n::xfem

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 /// \file
 /// `optim::BeliefSpace`, the belief space of the cultural algorithm, and its acceptance
@@ -17,7 +20,7 @@ namespace fall_n::optim {
 ///
 /// The elite holds at least one individual whenever the population is not empty.
 struct TopFraction {
-    double fraction = 0.25;  ///< Share of the population accepted [-]. The default is a quarter.
+    double fraction = 0.25; ///< Share of the population accepted [-]. The default is a quarter.
 
     /// Number of individuals accepted from a population of a given size.
     ///
@@ -26,11 +29,15 @@ struct TopFraction {
     /// \param population_size Number N of ranked individuals [-].
     /// \return The elite size k [-].
     /// \pre `fraction ≥ 0`. Assumed, not checked.
-    [[nodiscard]] std::size_t num_accepted(std::size_t population_size) const noexcept {
-        if (population_size == 0) return 0;
+    [[nodiscard]] std::size_t num_accepted(std::size_t population_size) const noexcept
+    {
+        if (population_size == 0)
+            return 0;
         auto k = static_cast<std::size_t>(fraction * static_cast<double>(population_size));
-        if (k < 1) k = 1;
-        if (k > population_size) k = population_size;
+        if (k < 1)
+            k = 1;
+        if (k > population_size)
+            k = population_size;
         return k;
     }
 };
@@ -45,8 +52,8 @@ struct TopFraction {
 ///                          pack is not checked against the concept here.
 template <class... KnowledgeSources>
 class BeliefSpace {
-    std::tuple<KnowledgeSources...> sources_{};  ///< State of each knowledge source.
-    TopFraction acceptance_{};                   ///< Policy that sizes the elite.
+    std::tuple<KnowledgeSources...> sources_{}; ///< State of each knowledge source.
+    TopFraction acceptance_{};                  ///< Policy that sizes the elite.
 
 public:
     /// Belief space with default sources that accepts the best quarter.
@@ -65,7 +72,8 @@ public:
     /// \param  space  Search space of the traits.
     /// \pre `ranked` is sorted by descending fitness. Assumed, not checked.
     template <class Space>
-    void accept(std::span<const Individual> ranked, const Space& space) {
+    void accept(std::span<const Individual> ranked, const Space& space)
+    {
         const std::size_t k = acceptance_.num_accepted(ranked.size());
         const std::span<const Individual> elite = ranked.subspan(0, k);
         std::apply([&](auto&... src) { (src.update(elite, space), ...); }, sources_);
@@ -81,9 +89,10 @@ public:
     /// \param  rng   Random engine.
     /// \param  space Search space of the traits.
     template <class Rng, class Space>
-    void influence(std::span<double> t, Rng& rng, const Space& space) const {
+    void influence(std::span<double> t, Rng& rng, const Space& space) const
+    {
         std::apply([&](const auto&... src) { (src.influence(t, rng, space), ...); }, sources_);
     }
 };
 
-}  // namespace fall_n::optim
+} // namespace fall_n::optim

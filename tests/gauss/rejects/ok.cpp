@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive control of the quadrature rules: the largest table of each family, a tensor-product
 // Legendre rule, the default rule of the quadratic tetrahedron and the conical product rule in
 // three dimensions, with integrands that return a value.

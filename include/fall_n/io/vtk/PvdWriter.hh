@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -38,36 +41,31 @@ namespace fall_n::io::vtk {
 /// call write once after the last step.
 class PvdWriter {
 public:
-
     /// Writer of the collection `<base_path>.pvd`.
     ///
     /// \param base_path  path of the collection without extension; snapshot_filename names the
     ///                   snapshots `<base_path>_<step>.vtu` in the same directory
-    explicit PvdWriter(std::string base_path)
-        : base_path_{std::move(base_path)} {}
-
+    explicit PvdWriter(std::string base_path) : base_path_{std::move(base_path)} {}
 
     /// Name of the snapshot of a step.
     ///
     /// \param step  step number [-]
     /// \return `<base_path>_<step>.vtu`, with the step zero-padded to six digits
-    std::string snapshot_filename(PetscInt step) const {
+    std::string snapshot_filename(PetscInt step) const
+    {
         std::ostringstream oss;
-        oss << base_path_ << "_"
-            << std::setw(6) << std::setfill('0') << step
-            << ".vtu";
+        oss << base_path_ << "_" << std::setw(6) << std::setfill('0') << step << ".vtu";
         return oss.str();
     }
-
 
     /// Registers a snapshot file at a time; the order of the calls is the order of the file.
     ///
     /// \param time          time of the snapshot, physical time [T] or load parameter [-]
     /// \param vtu_filename  path of the snapshot, any VTK XML file
-    void add(double time, const std::string& vtu_filename) {
+    void add(double time, const std::string& vtu_filename)
+    {
         entries_.push_back({time, vtu_filename});
     }
-
 
     /// Writes `<base_path>.pvd` with every registered snapshot, in registration order.
     ///
@@ -79,7 +77,8 @@ public:
     ///
     /// \throws std::filesystem::filesystem_error when the directory cannot be created or a
     ///         relative path cannot be formed
-    void write() const {
+    void write() const
+    {
         std::string pvd_path = base_path_ + ".pvd";
 
         // Create parent directory if needed
@@ -100,12 +99,11 @@ public:
 
         for (const auto& [t, filename] : entries_) {
             // Path relative to the directory of the .pvd
-            auto rel = std::filesystem::relative(
-                std::filesystem::path(filename),
-                parent.empty() ? std::filesystem::current_path() : parent);
+            auto rel = std::filesystem::relative(std::filesystem::path(filename),
+                                                 parent.empty() ? std::filesystem::current_path()
+                                                                : parent);
 
-            ofs << "    <DataSet timestep=\""
-                << std::fixed << std::setprecision(8) << t
+            ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t
                 << "\" file=\"" << rel.string() << "\"/>\n";
         }
 
@@ -115,17 +113,15 @@ public:
         ofs.close();
     }
 
-
     /// Number of registered snapshots [-].
     std::size_t num_steps() const { return entries_.size(); }
 
     /// Forgets every registered snapshot, so that the writer starts a collection over.
     void clear() { entries_.clear(); }
 
-
 private:
-    std::string base_path_;  ///< path of the collection without extension
-    std::vector<std::pair<double, std::string>> entries_;  ///< (time, file) in registration order
+    std::string base_path_; ///< path of the collection without extension
+    std::vector<std::pair<double, std::string>> entries_; ///< (time, file) in registration order
 };
 
-}  // namespace fall_n::io::vtk
+} // namespace fall_n::io::vtk

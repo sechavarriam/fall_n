@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 // Positive control of the constitutive checks, one accepted counterpart for each rejection of
 // tests/mat/rejects: J2 plasticity in 3D and uniaxial stress, a saturating hardening law through
 // NewtonReturn<>, a strain ring of one entry, a self-committing law that provides
@@ -25,8 +28,7 @@ using Measures3 = fall_n::kin::Measures<3>;
 
 static_assert(sizeof(mat::J2Plasticity<mat::Solid3D>) > 0);
 static_assert(sizeof(mat::J2Plasticity<mat::Uniaxial>) > 0);
-static_assert(sizeof(mat::RingMaterial<mat::J2Plasticity<mat::Uniaxial>, 1>) >
-              0);
+static_assert(sizeof(mat::RingMaterial<mat::J2Plasticity<mat::Uniaxial>, 1>) > 0);
 
 // sigma_y = s_inf - (s_inf - s_0) exp(-b eps_bar_p), with s_0 = 1, s_inf = 2 and b = 10.
 struct SaturatingHardening {
@@ -46,8 +48,11 @@ struct SaturatingHardening {
     }
 };
 
-using SaturatingLaw = mat::Plasticity<mat::Solid3D, mat::VonMises, SaturatingHardening,
-                                      mat::AssociatedFlow, mat::EquivalentYield,
+using SaturatingLaw = mat::Plasticity<mat::Solid3D,
+                                      mat::VonMises,
+                                      SaturatingHardening,
+                                      mat::AssociatedFlow,
+                                      mat::EquivalentYield,
                                       mat::NewtonReturn<>>;
 
 SaturatingLaw::stress_type evaluate(const SaturatingLaw& law,
@@ -115,4 +120,4 @@ DrivenReadsMeasures::stress_type evaluate(const mat::InelasticMaterial<DrivenRea
     return mat::InelasticUpdate{}.stress(site, measures);
 }
 
-}  // namespace fall_n_test
+} // namespace fall_n_test

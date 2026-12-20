@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,9 +26,9 @@ namespace fall_n::xfem {
 
 /// Side of a crack plane on which a point lies, by the sign of its level-set value φ.
 enum class Side {
-    negative = -1,     ///< φ < −tolerance.
-    on_interface = 0,  ///< |φ| ≤ tolerance: the point is taken as lying on the plane.
-    positive = 1       ///< φ > tolerance: the side the plane normal points to.
+    negative = -1,    ///< φ < −tolerance.
+    on_interface = 0, ///< |φ| ≤ tolerance: the point is taken as lying on the plane.
+    positive = 1      ///< φ > tolerance: the side the plane normal points to.
 };
 
 /// Signed Heaviside function H(φ) ∈ {−1, 0, +1}, with a band of half-width `tolerance` at 0.
@@ -37,9 +40,7 @@ enum class Side {
 /// \param phi        level-set value φ, a signed distance [L]
 /// \param tolerance  half-width of the band taken as the plane [L], ≥ 0 (not checked)
 /// \return H(φ) [-]
-[[nodiscard]] constexpr double heaviside(
-    double phi,
-    double tolerance = 1.0e-12) noexcept
+[[nodiscard]] constexpr double heaviside(double phi, double tolerance = 1.0e-12) noexcept
 {
     if (phi > tolerance) {
         return 1.0;
@@ -50,16 +51,14 @@ enum class Side {
     return 0.0;
 }
 
-}  // namespace fall_n::xfem
+} // namespace fall_n::xfem
 
 namespace fall_n::xfem::detail {
 
 /// Side of a plane for the level-set value φ, with the band |φ| ≤ tolerance [L] as the plane.
 ///
 /// It classifies as heaviside does, and PlaneLevelSet::side calls it.
-[[nodiscard]] constexpr Side side_of(
-    double phi,
-    double tolerance = 1.0e-12) noexcept
+[[nodiscard]] constexpr Side side_of(double phi, double tolerance = 1.0e-12) noexcept
 {
     if (phi > tolerance) {
         return Side::positive;
@@ -70,7 +69,7 @@ namespace fall_n::xfem::detail {
     return Side::on_interface;
 }
 
-}  // namespace fall_n::xfem::detail
+} // namespace fall_n::xfem::detail
 
 namespace fall_n::xfem {
 
@@ -94,29 +93,25 @@ struct PlaneLevelSet {
     /// \param point_on_crack  x₀ [L]
     /// \param crack_normal    normal direction, of any non-zero length
     /// \throws fall_n::Error of kind input when |crack_normal| ≤ 10⁻¹⁴
-    PlaneLevelSet(Eigen::Vector3d point_on_crack,
-                       Eigen::Vector3d crack_normal)
+    PlaneLevelSet(Eigen::Vector3d point_on_crack, Eigen::Vector3d crack_normal)
         : point{std::move(point_on_crack)}
     {
         const double n = crack_normal.norm();
         if (n <= 1.0e-14) {
             throw Error{ErrorKind::input,
-                "fall_n::xfem::PlaneLevelSet: requires a non-zero crack normal."};
+                        "fall_n::xfem::PlaneLevelSet: requires a non-zero crack normal."};
         }
         normal = crack_normal / n;
     }
 
     /// φ(x) = n · (x − x₀), the signed distance of x to the plane [L].
-    [[nodiscard]] double signed_distance(
-        const Eigen::Vector3d& x) const noexcept
+    [[nodiscard]] double signed_distance(const Eigen::Vector3d& x) const noexcept
     {
         return normal.dot(x - point);
     }
 
     /// Side of the plane on which x [L] lies, with |φ(x)| ≤ tolerance [L] taken as the plane.
-    [[nodiscard]] Side side(
-        const Eigen::Vector3d& x,
-        double tolerance = 1.0e-12) const noexcept
+    [[nodiscard]] Side side(const Eigen::Vector3d& x, double tolerance = 1.0e-12) const noexcept
     {
         return detail::side_of(signed_distance(x), tolerance);
     }
@@ -191,13 +186,12 @@ struct CrackPlane {
     /// \param time          activation pseudo-time
     /// \param is_active     whether the plane is active
     CrackPlane(PlaneLevelSet plane,
-                   int id,
-                   int sequence,
-                   PlaneSource plane_source =
-                       PlaneSource::prescribed,
-                   int step = 0,
-                   double time = 0.0,
-                   bool is_active = true)
+               int id,
+               int sequence,
+               PlaneSource plane_source = PlaneSource::prescribed,
+               int step = 0,
+               double time = 0.0,
+               bool is_active = true)
         : level_set{std::move(plane)},
           id{id},
           sequence{sequence},
@@ -205,7 +199,8 @@ struct CrackPlane {
           activation_step{step},
           activation_time{time},
           active{is_active}
-    {}
+    {
+    }
 };
 
 /// Shifted Heaviside enrichment ψ_I(x) = H(φ(x)) − H(φ(x_I)) of one plane
@@ -223,14 +218,11 @@ struct Enrichment {
     ///
     /// \param x                       evaluation point [L]
     /// \param enriched_node_position  x_I, position of the enriched node [L]
-    [[nodiscard]] double operator()(
-        const Eigen::Vector3d& x,
-        const Eigen::Vector3d& enriched_node_position) const noexcept
+    [[nodiscard]] double operator()(const Eigen::Vector3d& x,
+                                    const Eigen::Vector3d& enriched_node_position) const noexcept
     {
         return heaviside(level_set.signed_distance(x), atol) -
-               heaviside(
-                   level_set.signed_distance(enriched_node_position),
-                   atol);
+               heaviside(level_set.signed_distance(enriched_node_position), atol);
     }
 };
 
@@ -245,11 +237,10 @@ struct Enrichment {
 /// \param crack         level set of the plane
 /// \param tolerance     half-width of the band taken as the plane [L]
 /// \throws fall_n::Error of kind usage when an index of `connectivity` is not < nodes.size()
-[[nodiscard]] inline bool is_cut(
-    std::span<const Eigen::Vector3d> nodes,
-    std::span<const std::size_t> connectivity,
-    const PlaneLevelSet& crack,
-    double tolerance = 1.0e-12)
+[[nodiscard]] inline bool is_cut(std::span<const Eigen::Vector3d> nodes,
+                                 std::span<const std::size_t> connectivity,
+                                 const PlaneLevelSet& crack,
+                                 double tolerance = 1.0e-12)
 {
     bool has_positive = false;
     bool has_negative = false;
@@ -257,25 +248,25 @@ struct Enrichment {
 
     for (const std::size_t node_id : connectivity) {
         if (node_id >= nodes.size()) {
-            throw Error{ErrorKind::usage,
+            throw Error{
+                ErrorKind::usage,
                 "fall_n::xfem::is_cut: XFEM connectivity references a node outside the coordinate "
                 "array."};
         }
         switch (crack.side(nodes[node_id], tolerance)) {
-            case Side::positive:
-                has_positive = true;
-                break;
-            case Side::negative:
-                has_negative = true;
-                break;
-            case Side::on_interface:
-                has_interface = true;
-                break;
+        case Side::positive:
+            has_positive = true;
+            break;
+        case Side::negative:
+            has_negative = true;
+            break;
+        case Side::on_interface:
+            has_interface = true;
+            break;
         }
     }
 
-    return (has_positive && has_negative) ||
-           (has_interface && (has_positive || has_negative));
+    return (has_positive && has_negative) || (has_interface && (has_positive || has_negative));
 }
 
 /// Enrichment mask of the mesh nodes for one plane: true for every node of a cell it cuts.
@@ -286,25 +277,23 @@ struct Enrichment {
 /// \param tolerance             half-width of the band taken as the plane [L] (see is_cut)
 /// \return one flag per entry of `nodes`
 /// \throws fall_n::Error of kind usage when a cell references a node not in `nodes`
-[[nodiscard]] inline std::vector<bool> mark_enriched(
-    std::span<const Eigen::Vector3d> nodes,
-    std::span<const std::vector<std::size_t>> element_connectivity,
-    const PlaneLevelSet& crack,
-    double tolerance = 1.0e-12)
+[[nodiscard]] inline std::vector<bool>
+mark_enriched(std::span<const Eigen::Vector3d> nodes,
+              std::span<const std::vector<std::size_t>> element_connectivity,
+              const PlaneLevelSet& crack,
+              double tolerance = 1.0e-12)
 {
     std::vector<bool> enriched(nodes.size(), false);
 
     for (const auto& element : element_connectivity) {
-        if (!is_cut(
-                nodes,
-                std::span<const std::size_t>{element.data(), element.size()},
-                crack,
-                tolerance)) {
+        if (!is_cut(nodes, std::span<const std::size_t>{element.data(), element.size()}, crack,
+                    tolerance)) {
             continue;
         }
         for (const std::size_t node_id : element) {
             if (node_id >= enriched.size()) {
-                throw Error{ErrorKind::usage,
+                throw Error{
+                    ErrorKind::usage,
                     "fall_n::xfem::mark_enriched: XFEM connectivity references a node outside the "
                     "enrichment mask."};
             }

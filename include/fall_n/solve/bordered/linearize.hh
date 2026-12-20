@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -23,9 +26,9 @@ namespace fall_n::solve::bordered {
 /// The step is h_fd = max(|h|·max(1, |λ|, h), |min_h|), with λ the control parameter of the
 /// state.
 struct FdOptions {
-    double h{1.0e-6};                    ///< relative step [-]
-    double min_h{1.0e-10};               ///< absolute floor of the step [-]
-    bool central{true};   ///< read only when order is 2: false selects order 1
+    double h{1.0e-6};      ///< relative step [-]
+    double min_h{1.0e-10}; ///< absolute floor of the step [-]
+    bool central{true};    ///< read only when order is 2: false selects order 1
     /// Order of the difference stencil: 1 forward, error O(h); 2 central, O(h²); 4 five-point
     /// central, O(h⁴). Any other value counts as 2. Order 1 evaluates the residual once besides
     /// r(p), order 2 twice and order 4 four times.
@@ -59,18 +62,14 @@ namespace detail {
 /// \param settings  relative step and floor
 /// \return h_fd = max(|h|·max(1, |p|, h), |min_h|) [-]
 /// \throws fall_n::Error of kind input when h_fd is not finite or not positive
-[[nodiscard]] inline double choose_h(
-    double p,
-    FdOptions settings)
+[[nodiscard]] inline double choose_h(double p, FdOptions settings)
 {
     const double scale = std::max({1.0, std::abs(p), settings.h});
-    const double h = std::max(
-        std::abs(settings.h) * scale,
-        std::abs(settings.min_h));
+    const double h = std::max(std::abs(settings.h) * scale, std::abs(settings.min_h));
     if (!std::isfinite(h) || h <= 0.0) {
         throw Error{ErrorKind::input,
-            "fall_n::solve::bordered::estimate_column: Invalid finite-difference control "
-            "perturbation for bordered adapter"};
+                    "fall_n::solve::bordered::estimate_column: Invalid finite-difference control "
+                    "perturbation for bordered adapter"};
     }
     return h;
 }
@@ -99,12 +98,8 @@ namespace detail {
 /// \pre the control law accepts p − 2h (not checked)
 /// \throws fall_n::Error of kind input from choose_h; exceptions of the residual assembly propagate
 template <typename Analysis>
-[[nodiscard]] petsc::OwnedVec estimate_column(
-    Analysis& analysis,
-    Vec unknowns,
-    Vec residual_at_p,
-    double p,
-    FdOptions settings)
+[[nodiscard]] petsc::OwnedVec
+estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, FdOptions settings)
 {
     const double h = choose_h(p, settings);
     auto column = analysis.make_vector();
@@ -112,8 +107,10 @@ template <typename Analysis>
     // Effective order: order decides, except that order 2 with central false
     // selects the forward difference.
     int order = settings.order;
-    if (order != 1 && order != 2 && order != 4) order = 2;
-    if (order == 2 && !settings.central) order = 1;
+    if (order != 1 && order != 2 && order != 4)
+        order = 2;
+    if (order == 2 && !settings.central)
+        order = 1;
 
     auto eval_at = [&](double pp, Vec out) {
         analysis.revert();
@@ -146,7 +143,7 @@ template <typename Analysis>
         FALL_N_PETSC_CHECK(VecCopy(r_plus.get(), column.get()));
         FALL_N_PETSC_CHECK(VecAXPY(column.get(), -1.0, r_minus.get()));
         FALL_N_PETSC_CHECK(VecScale(column.get(), 0.5 / h));
-    } else {  // order == 1, forward difference
+    } else { // order == 1, forward difference
         auto r_plus = analysis.make_vector();
         eval_at(p + h, r_plus.get());
         FALL_N_PETSC_CHECK(VecCopy(r_plus.get(), column.get()));
@@ -184,12 +181,10 @@ template <typename Analysis>
 /// \throws fall_n::Error of kind input from choose_h; fall_n::DomainError from the assembly
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename Analysis>
-[[nodiscard]] System
-linearize(
-    Analysis& analysis,
-    const State& state,
-    double target_control_parameter,
-    FdOptions settings = {})
+[[nodiscard]] System linearize(Analysis& analysis,
+                               const State& state,
+                               double target_control_parameter,
+                               FdOptions settings = {})
 {
     System eval;
     eval.residual = analysis.make_vector();
@@ -200,12 +195,8 @@ linearize(
     analysis.apply_control(state.lambda);
     analysis.assemble_residual(state.u, eval.residual.get());
     analysis.assemble_K_T(state.u, eval.K_T.get());
-    eval.dr_dlambda = detail::estimate_column(
-        analysis,
-        state.u,
-        eval.residual.get(),
-        state.lambda,
-        settings);
+    eval.dr_dlambda =
+        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, settings);
 
     // c(lambda) = lambda - lambda_target, independent of u.
     FALL_N_PETSC_CHECK(VecSet(eval.dc_du.get(), 0.0));
@@ -251,11 +242,7 @@ linearize(
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename Analysis>
 [[nodiscard]] System
-linearize(
-    Analysis& analysis,
-    const State& state,
-    const ArcSphere& sphere,
-    FdOptions settings = {})
+linearize(Analysis& analysis, const State& state, const ArcSphere& sphere, FdOptions settings = {})
 {
     System eval;
     eval.residual = analysis.make_vector();
@@ -273,31 +260,23 @@ linearize(
         FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag.get()));
         PetscReal dn = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(diag.get(), NORM_2, &dn));
-        const double mu =
-            sphere.shift * std::max<double>(static_cast<double>(dn), 1.0e-30);
+        const double mu = sphere.shift * std::max<double>(static_cast<double>(dn), 1.0e-30);
         FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(), mu));
     }
-    eval.dr_dlambda = detail::estimate_column(
-        analysis,
-        state.u,
-        eval.residual.get(),
-        state.lambda,
-        settings);
+    eval.dr_dlambda =
+        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, settings);
 
     // u - u0 is stored in dc_du, used for the constraint value, then scaled by 2.
-    FALL_N_PETSC_CHECK(
-        VecWAXPY(eval.dc_du.get(), -1.0,
-                 sphere.center.u, state.u));
+    FALL_N_PETSC_CHECK(VecWAXPY(eval.dc_du.get(), -1.0, sphere.center.u, state.u));
     PetscReal du_norm = 0.0;
-    FALL_N_PETSC_CHECK(
-        VecNorm(eval.dc_du.get(), NORM_2, &du_norm));
+    FALL_N_PETSC_CHECK(VecNorm(eval.dc_du.get(), NORM_2, &du_norm));
     const double dl = state.lambda - sphere.center.lambda;
-    eval.constraint = static_cast<double>(du_norm) * static_cast<double>(du_norm)
-                      + sphere.load_scaling * sphere.load_scaling * dl * dl
-                      - sphere.radius * sphere.radius;
+    eval.constraint = static_cast<double>(du_norm) * static_cast<double>(du_norm) +
+                      sphere.load_scaling * sphere.load_scaling * dl * dl -
+                      sphere.radius * sphere.radius;
     FALL_N_PETSC_CHECK(VecScale(eval.dc_du.get(), 2.0));
     eval.dc_dlambda = 2.0 * sphere.load_scaling * sphere.load_scaling * dl;
     return eval;
 }
 
-}  // namespace fall_n::solve::bordered
+} // namespace fall_n::solve::bordered

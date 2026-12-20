@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -38,13 +41,10 @@ inline constexpr double step_rtol = 1.0e-8;
 /// \param unknown_norm            norm of the iterate, in the unknown's units
 /// \return true when the residual is finite and the correction is at most
 ///         step_rtol · unknown_norm; a zero unknown passes only with a zero correction
-[[nodiscard]] inline bool is_stalled(
-    double residual_norm,
-    double newton_correction_norm,
-    double unknown_norm) noexcept
+[[nodiscard]] inline bool
+is_stalled(double residual_norm, double newton_correction_norm, double unknown_norm) noexcept
 {
-    return std::isfinite(residual_norm)
-        && newton_correction_norm <= step_rtol * unknown_norm;
+    return std::isfinite(residual_norm) && newton_correction_norm <= step_rtol * unknown_norm;
 }
 
 namespace detail {
@@ -56,16 +56,13 @@ namespace detail {
 /// \param residual_norm  residual norm at the last iterate
 /// \throws fall_n::DomainError  always, with the message
 ///         "<where>: local Newton stopped after <iterations> iterations with residual <r>"
-[[noreturn]] inline void throw_failure(
-    std::string_view where,
-    int iterations,
-    double residual_norm)
+[[noreturn]] inline void throw_failure(std::string_view where, int iterations, double residual_norm)
 {
-    throw DomainError{std::format(
-        "{}: local Newton stopped after {} iterations with residual {:.3e}",
-        where, iterations, residual_norm)};
+    throw DomainError{
+        std::format("{}: local Newton stopped after {} iterations with residual {:.3e}", where,
+                    iterations, residual_norm)};
 }
 
-}  // namespace detail
+} // namespace detail
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

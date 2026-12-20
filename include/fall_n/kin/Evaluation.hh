@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -35,20 +38,20 @@ struct Evaluation {
     static constexpr std::size_t num_components = fall_n::math::voigt_size<dim>();
 
     /// Eigen type of B, N rows and a run-time number ndof · num_nodes of columns.
-    using b_matrix_type  = Eigen::Matrix<double, static_cast<int>(num_components), Eigen::Dynamic>;
+    using b_matrix_type = Eigen::Matrix<double, static_cast<int>(num_components), Eigen::Dynamic>;
     /// Eigen column vector with N Voigt components.
     using voigt_type = Eigen::Vector<double, static_cast<int>(num_components)>;
 
     /// Strain–displacement matrix of the formulation [1/L]: B₀, B(F), B_x or B_R (see above).
-    b_matrix_type    B;
+    b_matrix_type B;
     /// Strain of the formulation [-] in engineering Voigt form: ε, E, e or ε̂ (see above).
-    voigt_type   strain;
+    voigt_type strain;
     /// Deformation gradient F = I + ∂u/∂X [-]. SmallStrain sets F = I whatever u_e is.
     fall_n::math::Tensor2<dim> F;
     /// Rotation R of F = RU [-], set by the corotational formulation; the others leave R = I.
     fall_n::math::Tensor2<dim> rotation = fall_n::math::Tensor2<dim>::identity();
     /// det F, the ratio dv/dV of current to reference volume [-]. SmallStrain sets 1.
-    double       detF{1.0};
+    double detF{1.0};
 };
 
-}  // namespace fall_n::kin
+} // namespace fall_n::kin

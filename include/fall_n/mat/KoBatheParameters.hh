@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -95,9 +98,9 @@ struct KoBatheParameters {
     /// ε̂_p3, reference effective plastic strain of the biaxial failure curve [-].
     static constexpr double eps_p3_ref = 0.0025;
     /// a, reference strain of the hydrostatic failure curve fp₁ = cp1·(1 + ê_p1/a)^(−s)·ê_p1 [-].
-    static constexpr double hydro_a    = 2.5e-5;
+    static constexpr double hydro_a = 2.5e-5;
     /// s, exponent of the hydrostatic failure curve [-].
-    static constexpr double hydro_s    = 0.8;
+    static constexpr double hydro_s = 0.8;
 
     /// G_f, fracture energy [F/L] in N/mm, KoBatheSpec::Gf_Nmm.
     double Gf;
@@ -128,7 +131,7 @@ struct KoBatheParameters {
         Ke = 11000.0 + 3.2 * fc;
         Ge = 9224.0 + 136.0 * fc + 3296e-15 * std::pow(fc, 8.273);
 
-        E  = 9.0 * Ke * Ge / (3.0 * Ke + Ge);
+        E = 9.0 * Ke * Ge / (3.0 * Ke + Ge);
         nu = (3.0 * Ke - 2.0 * Ge) / (2.0 * (3.0 * Ke + Ge));
 
         // Fracturing and confinement coefficients, with one fit up to 31.7 MPa and one above.
@@ -196,7 +199,7 @@ struct KoBatheParameters {
         double Ks = Ke;
         double Kc = Ke;
         if (sigma_o < -atol) {
-            const double ratio_s = std::abs(sigma_o) / fc;  // r_σ = −σ_o/f'c
+            const double ratio_s = std::abs(sigma_o) / fc; // r_σ = −σ_o/f'c
             if (ratio_s <= 2.0) {
                 const double p_s = std::pow(ratio_s, b - 1.0);
                 Ks = Ke / (1.0 + A * p_s);
@@ -205,8 +208,7 @@ struct KoBatheParameters {
                 // Branch for r_σ > 2, with the tangent frozen at its value at r_σ = 2.
                 const double Ab = A * b;
                 const double two_bm1 = std::pow(2.0, b - 1.0);
-                Ks = Ke / (1.0 + two_bm1 * Ab
-                           - std::pow(2.0, b) * (b - 1.0) * A / ratio_s);
+                Ks = Ke / (1.0 + two_bm1 * Ab - std::pow(2.0, b) * (b - 1.0) * A / ratio_s);
                 Kc = Ke / (1.0 + two_bm1 * Ab);
             }
         }
@@ -225,8 +227,7 @@ struct KoBatheParameters {
         double sigma_id = 0.0;
         if (tau_o > atol && sigma_o < -atol) {
             const double ratio_s = std::abs(sigma_o) / fc;
-            sigma_id = k * fc * std::pow(tau_o / fc, n)
-                     / (1.0 + l * std::pow(ratio_s, m));
+            sigma_id = k * fc * std::pow(tau_o / fc, n) / (1.0 + l * std::pow(ratio_s, m));
         }
 
         // Floor of 1 % of the initial moduli.
@@ -257,8 +258,9 @@ struct KoBatheParameters {
     /// \return g [F/L²] in MPa.
     [[nodiscard]] double crack_function(double sigma_o, double tau_o, double cos3theta) const
     {
-        const double ratio = tp - sigma_o / fc;  // positive while σ_o < f_t
-        if (ratio <= atol) return tau_o + (sigma_o - tp * fc);
+        const double ratio = tp - sigma_o / fc; // positive while σ_o < f_t
+        if (ratio <= atol)
+            return tau_o + (sigma_o - tp * fc);
 
         const double e = 0.670551 * std::pow(ratio, 0.133);
 
@@ -270,8 +272,8 @@ struct KoBatheParameters {
         const double ct2 = cos_theta * cos_theta;
         const double num = 4.0 * (1.0 - e2) * ct2 + (2.0 * e - 1.0) * (2.0 * e - 1.0);
         const double disc = 4.0 * (1.0 - e2) * ct2 + 5.0 * e2 - 4.0 * e;
-        const double den = 2.0 * (1.0 - e2) * cos_theta
-                         + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
+        const double den =
+            2.0 * (1.0 - e2) * cos_theta + (2.0 * e - 1.0) * std::sqrt(std::max(disc, 0.0));
         const double w = (std::abs(den) > atol) ? num / den : 1.0;
 
         return tau_o - 0.944 * fc / w * std::pow(ratio, 0.724);
@@ -279,9 +281,9 @@ struct KoBatheParameters {
 
     /// Constants of the tension-softening band.
     struct TensionSoftening {
-        double eps_tp;  ///< ε_TP, strain at the tensile strength [-].
-        double eps_tu;  ///< ε_TU, strain at the end of the band, where the stress reaches zero [-].
-        double ft;      ///< f_t, tensile strength [F/L²] in MPa.
+        double eps_tp; ///< ε_TP, strain at the tensile strength [-].
+        double eps_tu; ///< ε_TU, strain at the end of the band, where the stress reaches zero [-].
+        double ft;     ///< f_t, tensile strength [F/L²] in MPa.
     };
 
     /// Tension-softening constants of the crack band.
@@ -308,8 +310,8 @@ struct KoBatheParameters {
 
 /// Plastic multiplier of one surface, with its convergence flag.
 struct SurfaceMultiplier {
-    double dlam{0.0};        ///< Δλ ≥ 0, plastic multiplier of the surface [-].
-    bool   converged{true};  ///< Whether |g| < tol, or the iterate at the cap stalled on round-off.
+    double dlam{0.0};     ///< Δλ ≥ 0, plastic multiplier of the surface [-].
+    bool converged{true}; ///< Whether |g| < tol, or the iterate at the cap stalled on round-off.
 };
 
 /// Plastic multiplier Δλ of one surface
@@ -337,11 +339,14 @@ struct SurfaceMultiplier {
 /// \param max_iter Iteration cap [-].
 /// \return Δλ and whether it converged.
 template <class FailureCurve, class FailureSlope>
-[[nodiscard]] SurfaceMultiplier surface_multiplier(
-    double ee, double ep, FailureCurve&& F, FailureSlope&& dF,
-    double tol = 1.0e-12, int max_iter = 50)
+[[nodiscard]] SurfaceMultiplier surface_multiplier(double ee,
+                                                   double ep,
+                                                   FailureCurve&& F,
+                                                   FailureSlope&& dF,
+                                                   double tol = 1.0e-12,
+                                                   int max_iter = 50)
 {
-    constexpr double sq23 = 0.816496580927726;  // √(2/3)
+    constexpr double sq23 = 0.816496580927726;           // √(2/3)
     double lo = 0.0;                                     // g(lo) > 0
     double hi = std::numeric_limits<double>::infinity(); // g(hi) ≤ 0 once known
     double dlam = 0.0;
@@ -351,7 +356,10 @@ template <class FailureCurve, class FailureSlope>
     const auto next_iterate = [&](double& res, double& correction) {
         const double ep_t = ep + sq23 * dlam;
         res = ee - dlam - F(ep_t);
-        if (res > 0.0) lo = dlam; else hi = dlam;
+        if (res > 0.0)
+            lo = dlam;
+        else
+            hi = dlam;
         const double J = -1.0 - sq23 * dF(ep_t);
         const double newton = dlam - res / J;
         if (J < 0.0 && newton > lo && newton < hi) {
@@ -366,13 +374,14 @@ template <class FailureCurve, class FailureSlope>
     double correction = 0.0;
     for (int it = 0; it < max_iter; ++it) {
         const double next = next_iterate(res, correction);
-        if (std::abs(res) < tol) return {dlam, true};
+        if (std::abs(res) < tol)
+            return {dlam, true};
         dlam = next;
     }
     next_iterate(res, correction);
-    if (std::abs(res) < tol) return {dlam, true};
-    return {dlam, is_stalled(
-                      std::abs(res), correction, dlam)};
+    if (std::abs(res) < tol)
+        return {dlam, true};
+    return {dlam, is_stalled(std::abs(res), correction, dlam)};
 }
 
-}  // namespace fall_n::mat
+} // namespace fall_n::mat

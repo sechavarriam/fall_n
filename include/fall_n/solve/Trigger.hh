@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
 #pragma once
 
 /// \file
@@ -22,9 +25,7 @@
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 
-
 namespace fall_n::solve {
-
 
 /// Record of a threshold director: whether it fired, when, and the measure at that step.
 ///
@@ -32,21 +33,20 @@ namespace fall_n::solve {
 /// threshold; before that, fired is false and the fields of the step are zero. The element
 /// fields are written only by pause_on_damage.
 struct Trigger {
-    bool         fired{false};     ///< true once the measure has exceeded the threshold
-    double       time{0.0};        ///< time of the step that fired, on the time axis of the engine
-    PetscInt     step{0};          ///< number of the step that fired [-]
-    double       value{0.0};       ///< measure at the step that fired, in the units of threshold
-    double       threshold{0.0};   ///< threshold of the director
+    bool fired{false};     ///< true once the measure has exceeded the threshold
+    double time{0.0};      ///< time of the step that fired, on the time axis of the engine
+    PetscInt step{0};      ///< number of the step that fired [-]
+    double value{0.0};     ///< measure at the step that fired, in the units of threshold
+    double threshold{0.0}; ///< threshold of the director
     /// Name of the measure: "displacement_threshold" or FailureCriterion::name().
-    std::string  criterion;
+    std::string criterion;
 
     /// Index into model.elements() of the element with the largest ratio.
-    std::size_t  element{0};
+    std::size_t element{0};
     /// Index of the section station of that element with the largest ratio.
-    std::size_t  point_id{0};
-    std::size_t  fiber{0};         ///< index of the fiber of that station with the largest ratio
+    std::size_t point_id{0};
+    std::size_t fiber{0}; ///< index of the fiber of that station with the largest ratio
 };
-
 
 /// Director that pauses once, at the first step where ‖u‖_∞ of the global displacement exceeds
 /// u_max.
@@ -71,20 +71,19 @@ auto pause_on_displacement(double u_max)
     -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>
 {
     auto report = std::make_shared<Trigger>();
-    report->threshold      = u_max;
+    report->threshold = u_max;
     report->criterion = "displacement_threshold";
 
-    auto director = [report, u_max]
-                    (const StepEvent& ev,
-                     [[maybe_unused]] const ModelType& /*model*/) -> StepVerdict
-    {
-        if (report->fired) return StepVerdict::proceed;  // fires once
+    auto director = [report, u_max](const StepEvent& ev,
+                                    [[maybe_unused]] const ModelType& /*model*/) -> StepVerdict {
+        if (report->fired)
+            return StepVerdict::proceed; // fires once
 
         PetscReal norm_inf;
         VecNorm(ev.displacement, NORM_INFINITY, &norm_inf);
 
         if (norm_inf > u_max) {
-            report->fired    = true;
+            report->fired = true;
             report->time = ev.time;
             report->step = ev.step;
             report->value = norm_inf;
@@ -95,7 +94,6 @@ auto pause_on_displacement(double u_max)
 
     return {std::move(director), report};
 }
-
 
 /// Director that pauses once, at the first step where the largest demand ratio of a criterion
 /// over the elements exceeds damage_limit.
@@ -117,24 +115,21 @@ auto pause_on_displacement(double u_max)
 /// \return the director and the shared Trigger it writes, with threshold = damage_limit and
 ///         criterion = criterion.name()
 template <typename ModelType>
-auto pause_on_damage(const FailureCriterion& criterion,
-                                    double damage_limit)
+auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
     -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>
 {
     auto report = std::make_shared<Trigger>();
-    report->threshold      = damage_limit;
+    report->threshold = damage_limit;
     report->criterion = criterion.name();
 
-    auto crit_clone = criterion.clone();  // own a copy
+    auto crit_clone = criterion.clone(); // own a copy
     // A shared_ptr keeps the lambda copy-constructible, as std::function requires.
     auto crit_shared = std::shared_ptr<FailureCriterion>(std::move(crit_clone));
 
-    auto director = [report, damage_limit,
-                     crit = crit_shared]
-                    (const StepEvent& ev,
-                     const ModelType& model) mutable -> StepVerdict
-    {
-        if (report->fired) return StepVerdict::proceed;
+    auto director = [report, damage_limit, crit = crit_shared](
+                        const StepEvent& ev, const ModelType& model) mutable -> StepVerdict {
+        if (report->fired)
+            return StepVerdict::proceed;
 
         Vec u_local = model.displacement();
 
@@ -149,19 +144,19 @@ auto pause_on_damage(const FailureCriterion& criterion,
                 auto info = crit->evaluate(elem, e, u_local);
                 if (info.ratio > max_damage) {
                     max_damage = info.ratio;
-                    worst      = info;
+                    worst = info;
                 }
             }
         }
 
         if (max_damage > damage_limit) {
-            report->fired        = true;
-            report->time     = ev.time;
-            report->step     = ev.step;
-            report->value     = max_damage;
+            report->fired = true;
+            report->time = ev.time;
+            report->step = ev.step;
+            report->value = max_damage;
             report->element = worst.element;
-            report->point_id      = worst.point_id;
-            report->fiber   = worst.fiber;
+            report->point_id = worst.point_id;
+            report->fiber = worst.fiber;
             return StepVerdict::pause;
         }
         return StepVerdict::proceed;
@@ -170,20 +165,19 @@ auto pause_on_damage(const FailureCriterion& criterion,
     return {std::move(director), report};
 }
 
-
 /// One node whose displacement norm exceeds the threshold of find_exceedance.
 struct NodeExceedance {
-    std::size_t  node;   ///< id of the node, Node::id()
+    std::size_t node; ///< id of the node, Node::id()
     /// Euclidean norm of all degrees of freedom of the node; on frame and shell nodes the
     /// rotations [rad] enter the same norm as the displacements [L].
-    double       norm;
+    double norm;
 };
 
 /// Nodes whose displacement norm exceeds a threshold, for choosing the region of the model to
 /// refine after a transition.
 struct Exceedance {
-    double                      threshold;  ///< threshold given to find_exceedance [L]
-    std::vector<NodeExceedance> nodes;      ///< nodes above the threshold, by decreasing norm
+    double threshold;                  ///< threshold given to find_exceedance [L]
+    std::vector<NodeExceedance> nodes; ///< nodes above the threshold, by decreasing norm
 };
 
 /// Lists the nodes whose displacement norm exceeds u_threshold, by decreasing norm.
@@ -201,8 +195,7 @@ struct Exceedance {
 /// \param u_threshold  threshold on the nodal norm [L]
 /// \return the exceeding nodes and the threshold
 template <typename DomainType>
-Exceedance find_exceedance(
-    const DomainType& domain, Vec u_global, double u_threshold)
+Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_threshold)
 {
     Exceedance report;
     report.threshold = u_threshold;
@@ -232,10 +225,7 @@ Exceedance find_exceedance(
         }
         double norm = std::sqrt(norm_sq);
         if (norm > u_threshold) {
-            report.nodes.push_back({
-                static_cast<std::size_t>(node.id()),
-                norm
-            });
+            report.nodes.push_back({static_cast<std::size_t>(node.id()), norm});
         }
     }
 
@@ -244,13 +234,10 @@ Exceedance find_exceedance(
 
     // By decreasing norm
     std::sort(report.nodes.begin(), report.nodes.end(),
-              [](const auto& a, const auto& b) {
-                  return a.norm > b.norm;
-              });
+              [](const auto& a, const auto& b) { return a.norm > b.norm; });
 
     return report;
 }
-
 
 /// Starts another DynamicAnalysis from the displacement, velocity and time of a pause.
 ///
@@ -280,10 +267,7 @@ Exceedance find_exceedance(
 /// \param t         time to start from [T]; 0 leaves the TS time of the target unchanged
 /// \pre the source and target models share the DM layout (not checked)
 template <typename Analysis>
-void inject_dynamic_state(Analysis& target,
-                           Vec u_global,
-                           Vec v_global,
-                           double t = 0.0)
+void inject_dynamic_state(Analysis& target, Vec u_global, Vec v_global, double t = 0.0)
 {
     // Both setters create the vector before setup() and copy into the live TS vector after it.
     target.set_initial_displacement(u_global);
@@ -296,5 +280,4 @@ void inject_dynamic_state(Analysis& target,
     }
 }
 
-
-}  // namespace fall_n::solve
+} // namespace fall_n::solve
