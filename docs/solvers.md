@@ -43,8 +43,45 @@ takes a list of typed `NonlinearSolveProfile`s
 (`set_solve_profiles(...)`). Each attempt configures the SNES/KSP/PC from a
 profile (SNES type, line search, tolerances, factor solver), and the driver
 tries them in order until one is accepted. This keeps solver configuration
-local and reproducible; no global `PetscOptionsSetValue` is used in the
-library hot path.
+local and reproducible; the library never writes the global options
+database.
+
+### PETSc options of the user
+
+Options given on the command line, in `PETSC_OPTIONS` or in a `.petscrc`
+file win over the first profile of the list, the primary: before each of its
+attempts the analysis writes the profile and then applies the options database
+on top of it (`SNESSetFromOptions`), so `-snes_type newtontr`, `-snes_rtol`,
+`-ksp_type` or `-pc_type` take effect. The later profiles are the fallbacks,
+the library's rescue: they are written without the options on top, so a
+fallback attempt really changes method. A fallback resets what the profile
+writes (SNES type and tolerances, divergence tolerance, KSP prefix, type and
+tolerances, PC type, line-search type when the profile names one, and the
+factorization, ASM, lag and reuse settings it sets) and keeps everything else
+(monitors, line-search parameters, settings that no profile field covers).
+`DynamicAnalysis` follows the same rule for the SNES of its TS: the profile at
+index 0 gets the options on top, the others do not. The step report of
+`NonlinearAnalysis` reads the SNES, line-search, KSP and PC types and the
+SNES tolerances of every attempt back from PETSc.
+
+The solvers that the library creates for its own use read only the options
+with their prefix, which win over the library's settings in the same way:
+
+| Solver | Owner | Options prefix |
+|---|---|---|
+| SNES and line search | `NonlinearAnalysis`; `DynamicAnalysis` (SNES of the TS) | none |
+| KSP and PC of that SNES | the same | the profile's `linear_tuning.prefix` (empty by default) |
+| ASM subdomain KSP and PC | PCASM of a profile | prefix of the KSP, then `sub_` |
+| KSP of the tangent predictor | `NonlinearAnalysis` | `predictor_`, then the profile's prefix |
+| SNES of each local model | `fe2::ContinuumLocal` | `local_` |
+| SNES of the analyses inside the local models | `fe2::ContinuumLocal`, `fe2::SubModelSolver`, `fe2::XfemPatch` | `local_` |
+| KSP | `LinearAnalysis`, `solve::ArcLength`, the bordered Newton | none |
+
+A `NonlinearAnalysis` built with an options prefix puts it in front of its
+rows. The ASM subdomain settings of a profile go to the subdomain solvers
+directly when PCSetUp creates them, never to the global options database.
+`solve::RegularizedNewton` and `solve::EnergyMinimizer` do not read the options
+database.
 
 ## Dynamics
 

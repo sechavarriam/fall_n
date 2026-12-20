@@ -173,6 +173,10 @@ std::vector<Line> schema_lines()
     out.push_back({"option_prefix", "solve.newton_l2_gmres_asm",
                    fall_n::make_newton_l2_gmres_asm_profile()
                        .linear_tuning.prefix});
+    out.push_back({"option_prefix", "solve.predictor",
+                   std::string(fall_n::solve::predictor_options_prefix)});
+    out.push_back({"option_prefix", "fe2.local",
+                   std::string(fall_n::solve::local_options_prefix)});
 
     out.push_back({"schema", "csv.curve", std::string(fall_n::io::vtk::curve_csv_schema_id)});
     out.push_back({"schema", "csv.fiber", std::string(fall_n::io::fiber_schema)});

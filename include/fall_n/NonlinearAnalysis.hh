@@ -16,6 +16,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <concepts>
@@ -55,9 +56,25 @@ namespace fall_n {
 /// SNES; the default is Newton with backtracking line search and a direct LU solve. An
 /// attempt is accepted when SNES converges, or when the solve::ResidualAcceptance rule of the
 /// profile admits it; otherwise the next profile of the list is tried, in the incremental
-/// path from the same start. The PETSc options database is read once, at construction, so
-/// its settings for the method, the tolerances, the KSP and PC types and the line search are
-/// replaced by the profiles.
+/// path from the same start.
+///
+/// PETSc options. The constructor reads the PETSc options database once (SNESSetFromOptions).
+/// The first profile of the list is the primary: before each of its attempts the analysis
+/// writes it and then applies the options database on top of it
+/// (solve::detail::apply_user_options), so an option given on the command line, in
+/// PETSC_OPTIONS or in a .petscrc file (-snes_type, -snes_rtol, -ksp_type, -pc_type,
+/// -snes_linesearch_type, ...) wins over the primary profile. The later profiles are the
+/// fallbacks: each is written without the options on top, so a fallback attempt runs the
+/// method of its profile. A fallback resets what fall_n::apply_nonlinear_solve_profile
+/// writes: the SNES type, the SNES tolerances (atol, rtol, stol and the iteration cap; the
+/// evaluation cap when the profile gives one), the divergence tolerance, the KSP options
+/// prefix, type and four tolerances, the PC type, the line-search type when the profile
+/// names one, and the factorization, ASM, lag and reuse settings that the profile sets.
+/// Everything else survives from the attempts before: monitors and viewers, the line-search
+/// parameters, the settings of the method and of the PC that no profile field covers, and
+/// every field that the profile leaves at its "leave" value. The tangent predictor follows
+/// the same rule on its own KSP, whose options prefix is solve::predictor_options_prefix
+/// followed by the prefix of the profile.
 ///
 /// Use. solve() takes the whole load in one step from u = 0. The incremental path
 /// (begin_incremental, then step, step_to or step_n; or solve_incremental) advances p from 0
@@ -258,7 +275,9 @@ private:
     petsc::OwnedVec r_pred_{};
     /// Work vector of the tangent predictor: the right-hand side −R(u_n).
     petsc::OwnedVec du_lin_{};
-    /// KSP of the tangent predictor, configured with the profile of the attempt.
+    /// KSP of the tangent predictor, configured with the profile of the attempt; its options
+    /// prefix is that of the analysis, then solve::predictor_options_prefix, then the prefix
+    /// of the profile.
     petsc::OwnedKSP ksp_pred_{};
     double time_prior_{0.0};     ///< p_prior, the control parameter of u_prior [-]
     bool has_previous_converged_u_{false};  ///< u_prior holds an accepted state
@@ -416,15 +435,20 @@ private:
     ///
     /// The residual and the tangent are evaluated through the SNES callbacks, so the hooks act
     /// and the materials see u_n as a trial state; the linear solve uses the linear part of
-    /// the profile on a KSP of its own.
+    /// the profile on a KSP of its own, under the options prefix of the analysis, then
+    /// solve::predictor_options_prefix, then the prefix of the profile. With the primary
+    /// profile the PETSc options with that prefix are applied on top
+    /// (solve::detail::apply_user_options).
     ///
     /// \param current_state  u_n; nothing happens when null
     /// \param profile        profile whose linear solver is used
+    /// \param primary        profile is the first of the list
     /// \return true when u holds the prediction; false, with u = u_n, when R is zero or not
     ///         finite (a domain error), the KSP diverged or Δu is zero
     bool predict_tangent(
         Vec current_state,
-        const NonlinearSolveProfile& profile)
+        const NonlinearSolveProfile& profile,
+        bool primary)
     {
         if (!current_state) {
             return false;
@@ -454,7 +478,16 @@ private:
 
         FALL_N_PETSC_CHECK(
             SNESComputeJacobian(snes_.get(), u_.get(), K_.get(), K_.get()));
-        fall_n::apply_linear_solver_profile(ksp_pred_.get(), profile);
+        const char* snes_prefix{nullptr};
+        FALL_N_PETSC_CHECK(SNESGetOptionsPrefix(snes_.get(), &snes_prefix));
+        const std::string predictor_prefix =
+            std::string{snes_prefix != nullptr ? snes_prefix : ""} +
+            std::string{solve::predictor_options_prefix};
+        solve::detail::write_linear_solver_profile(
+            ksp_pred_.get(), profile, predictor_prefix);
+        if (primary) {
+            solve::detail::apply_user_options(ksp_pred_.get());
+        }
         FALL_N_PETSC_CHECK(
             KSPSetOperators(ksp_pred_.get(), K_.get(), K_.get()));
 
@@ -504,12 +537,14 @@ private:
     /// \param p_target         end of the interval of the attempt [-]
     /// \param bisection_level  bisection level of the attempt; 0 for a whole sub-increment
     /// \param profile          profile of the attempt, for the linear solve of the tangent
+    /// \param primary          profile is the first of the list
     /// \return true when u holds a prediction, false when u = u_n
     bool predict(Vec current_state,
                                     double p_current,
                                     double p_target,
                                     int bisection_level,
-                                    const NonlinearSolveProfile& profile)
+                                    const NonlinearSolveProfile& profile,
+                                    bool primary)
     {
         FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
 
@@ -524,7 +559,7 @@ private:
                 bisection_level > 0) {
                 return false;
             }
-            return predict_tangent(current_state, profile);
+            return predict_tangent(current_state, profile, primary);
         }
 
         if (predictor_.kind ==
@@ -534,7 +569,7 @@ private:
                 bisection_level > 0) {
                 return false;
             }
-            return predict_tangent(current_state, profile);
+            return predict_tangent(current_state, profile, primary);
         }
 
         if (!has_previous_converged_u_) {
@@ -671,10 +706,17 @@ private:
         return solve::detail::active_profiles(profiles_);
     }
 
-    /// Writes a profile into the SNES (fall_n::apply_nonlinear_solve_profile).
-    void apply_solve_profile_(const NonlinearSolveProfile& profile)
+    /// Writes a profile into the SNES (fall_n::apply_nonlinear_solve_profile) and, when it is
+    /// the primary, the PETSc options on top of it (solve::detail::apply_user_options).
+    ///
+    /// \param profile  profile of the attempt
+    /// \param primary  profile is the first of the list; a fallback gets no options on top
+    void apply_solve_profile_(const NonlinearSolveProfile& profile, bool primary)
     {
         fall_n::apply_nonlinear_solve_profile(snes_.get(), profile);
+        if (primary) {
+            solve::detail::apply_user_options(snes_.get());
+        }
     }
 
     /// Records one attempt in report_.
@@ -1452,7 +1494,9 @@ public:
 
     /// Sets the solver profiles, tried in this order; an empty list selects the default.
     ///
-    /// The default is Newton with backtracking line search and a direct LU solve.
+    /// The default is Newton with backtracking line search and a direct LU solve. The first
+    /// profile is the primary, which the PETSc options override; the others are fallbacks,
+    /// which they do not (see the class description).
     void set_profiles(std::vector<NonlinearSolveProfile> profiles)
     {
         profiles_ = std::move(profiles);
@@ -1487,7 +1531,8 @@ public:
 
     /// Solves R(u) = 0 for the whole load in one step, starting from u = 0.
     ///
-    /// The profiles are tried in order until one attempt is accepted. The first starts from
+    /// The profiles are tried in order until one attempt is accepted, the first with the PETSc
+    /// options on top (see the class description). The first starts from
     /// u = 0, and each following one starts from the iterate where the previous one stopped,
     /// without reverting the material trial state in between. An accepted attempt commits the
     /// material state (or only copies the solution, with commit_rule() false) and recomputes
@@ -1511,8 +1556,9 @@ public:
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
         double norm = 0.0;
         solve::Acceptance acceptance{};
-        for (const auto& profile : active_profiles()) {
-            apply_solve_profile_(profile);
+        const auto& profiles = active_profiles();
+        for (const auto& profile : profiles) {
+            apply_solve_profile_(profile, &profile == &profiles.front());
             FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, u_));
             FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
             norm = residual_norm();
@@ -1636,7 +1682,8 @@ private:
     /// Advances from p_current to p_target through the profile list, bisecting on failure.
     ///
     /// For each profile: revert the trial state, apply the control law at p_target, set the
-    /// initial guess (predict), write the profile, run SNESSolve, record the attempt. The first
+    /// initial guess (predict), write the profile (with the PETSc options on top for the
+    /// primary, see the class description), run SNESSolve, record the attempt. The first
     /// accepted attempt commits (or only syncs, with commit_rule() false), stores the secant
     /// history and adds its iterations to the report. When all fail: the failed iterate goes
     /// into the model for the failure callback; then u, the trial state and the control law
@@ -1664,13 +1711,15 @@ private:
         PetscInt its{0};
         double norm = 0.0;
 
-        for (const auto& profile : active_profiles()) {
+        const auto& profiles = active_profiles();
+        for (const auto& profile : profiles) {
+            const bool primary = &profile == &profiles.front();
             model_->revert();
             apply_fn_(p_target, f_ref_, f_ext_, model_);
             ctx_.f_ext = f_ext_;
             const bool used_predictor = predict(
-                U_snap.get(), p_current, p_target, bisection_level, profile);
-            apply_solve_profile_(profile);
+                U_snap.get(), p_current, p_target, bisection_level, profile, primary);
+            apply_solve_profile_(profile, primary);
 
             trace(util::Level::debug,
                 "trying solver profile '{}' at p={:.6f} ({} guess)",
@@ -2125,8 +2174,27 @@ public:
     ///
     /// \param model  model to solve; not owned, must outlive the analysis. setup() sets it up
     ///               (Model::setup) when its caller has not.
-    explicit NonlinearAnalysis(ModelType& model) : model_{std::addressof(model)} {
+    explicit NonlinearAnalysis(ModelType& model) : NonlinearAnalysis(model, std::string_view{}) {}
+
+    /// Creates the SNES on PETSC_COMM_WORLD with an options prefix, reads the options database
+    /// and attaches the DM.
+    ///
+    /// The SNES, its line search, its KSP and PC and the KSP of the tangent predictor read only
+    /// the options that start with the prefix (see solve::Profile), so the options meant for
+    /// other solvers do not reach them. The library gives its internal analyses the prefix
+    /// solve::local_options_prefix.
+    ///
+    /// \param model           model to solve; not owned, must outlive the analysis. setup()
+    ///                        sets it up (Model::setup) when its caller has not.
+    /// \param options_prefix  options prefix of the SNES, such as "local_"; empty for none
+    NonlinearAnalysis(ModelType& model, std::string_view options_prefix)
+        : model_{std::addressof(model)}
+    {
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_WORLD, snes_.ptr()));
+        if (!options_prefix.empty()) {
+            FALL_N_PETSC_CHECK(
+                SNESSetOptionsPrefix(snes_.get(), std::string{options_prefix}.c_str()));
+        }
         FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_.get()));
         FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), model_->dm()));
     }

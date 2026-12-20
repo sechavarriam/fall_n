@@ -31,6 +31,7 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/rc/BondSlip.hh>
+#include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
@@ -250,8 +251,9 @@ class ContinuumLocal {
         solve::RegularizedNewton<solve::EnergyAdapter<LocalNL>>;
     static_assert(!std::is_move_constructible_v<LocalNL>,
         "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
-    /// Analysis of the regularized driver, built lazily once the model exists; its hooks capture
-    /// this, so it is never moved to another object (owned).
+    /// Analysis of the regularized driver, built lazily once the model exists with the options
+    /// prefix solve::local_options_prefix; its hooks capture this, so it is never moved to
+    /// another object (owned).
     std::unique_ptr<LocalNL> engine_nl_{};
     /// Regularized driver, built with engine_nl_ (owned).
     std::unique_ptr<LocalEnergyEngine> engine_lm_{};
@@ -417,7 +419,7 @@ class ContinuumLocal {
             return;
         }
 
-        engine_nl_ = std::make_unique<LocalNL>(*model_);
+        engine_nl_ = std::make_unique<LocalNL>(*model_, solve::local_options_prefix);
         engine_nl_->set_log(solve::Trace::off);
         engine_nl_->set_commit_rule(solve::CommitRule::manual);
         engine_nl_->set_residual_hook(
@@ -2021,9 +2023,11 @@ private:
     /// matrix, the heap Context and the SNES with its callbacks.
     ///
     /// The Context takes copies of α and the tie law, and SNES takes the tolerances and the
-    /// iteration cap, at this call only. The settings below are applied after SNESSetFromOptions,
-    /// so they override the same options given on the command line without changing PETSc's
-    /// global options database; the other options still apply.
+    /// iteration cap, at this call only. The SNES has the options prefix
+    /// solve::local_options_prefix ("local_"), so the unprefixed options meant for the macro
+    /// solver do not reach it. The settings below are written first and SNESSetFromOptions
+    /// runs after them, so an option with that prefix (-local_snes_type, -local_snes_rtol,
+    /// -local_ksp_type, -local_pc_type, -local_snes_linesearch_type, ...) wins over them.
     void setup_snes() {
         DM dm = model_->dm();
 
@@ -2048,18 +2052,20 @@ private:
                         options_.bond.law};
 
         SNESCreate(PETSC_COMM_SELF, &snes_);
+        SNESSetOptionsPrefix(snes_, std::string{solve::local_options_prefix}.c_str());
         SNESSetFunction(snes_, R_, FormResidual, ctx_.get());
         SNESSetJacobian(snes_, J_, J_, FormJacobian, ctx_.get());
-        SNESSetFromOptions(snes_);
 
-        // Settings of this solver only, applied after SNESSetFromOptions so that they win.
+        // Settings of this solver, written before SNESSetFromOptions so that the options with
+        // the prefix of the local models win over them.
         //
-        // The L2 line search minimizes ‖F(x + λΔx)‖₂² along the Newton direction. Backtracking
-        // (bt) rejects many steps when the material tangent is secant, and the full step
-        // (basic) can overshoot into states outside the material domain
-        // (SNES_DIVERGED_FUNCTION_DOMAIN). The step-size tolerance and the function-evaluation
-        // cap keep the PETSc defaults.
+        // Newton with a line search. The L2 line search minimizes ‖F(x + λΔx)‖₂² along the
+        // Newton direction. Backtracking (bt) rejects many steps when the material tangent is
+        // secant, and the full step (basic) can overshoot into states outside the material
+        // domain (SNES_DIVERGED_FUNCTION_DOMAIN). The step-size tolerance and the
+        // function-evaluation cap keep the PETSc defaults.
         {
+            SNESSetType(snes_, SNESNEWTONLS);
             SNESSetTolerances(snes_, options_.newton.atol, options_.newton.rtol,
                               PETSC_DEFAULT, options_.newton.max_iter, PETSC_DEFAULT);
             SNESLineSearch linesearch;
@@ -2077,6 +2083,7 @@ private:
             PCSetType(pc, PCLU);
             PCFactorSetReuseOrdering(pc, PETSC_TRUE);
         }
+        SNESSetFromOptions(snes_);
     }
 
 

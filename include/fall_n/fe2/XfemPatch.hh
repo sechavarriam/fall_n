@@ -27,6 +27,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/solve/Profile.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/Instance.hh>
@@ -235,7 +236,8 @@ public:
     /// Model of the patch: element_type in its space mat::Solid3D, with its 3 standard DOFs per
     /// node (the enriched DOFs follow them).
     using model_type = Model<element_type>;
-    /// Nonlinear analysis of model_type; solve_sample creates one per solve.
+    /// Nonlinear analysis of model_type; solve_sample creates one per solve, with the options
+    /// prefix solve::local_options_prefix.
     using analysis_type = NonlinearAnalysis<model_type>;
 
     /// Value copy of the whole state of a patch, taken by checkpoint() and put back by restore().
@@ -777,7 +779,7 @@ public:
 
         const auto t0 = std::chrono::steady_clock::now();
         try {
-            analysis_type analysis{*model_};
+            analysis_type analysis{*model_, solve::local_options_prefix};
             analysis.set_log(options_.trace);
             bool ok = false;
             if (options_.incremental) {

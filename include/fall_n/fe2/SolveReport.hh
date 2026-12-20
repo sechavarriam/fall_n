@@ -32,6 +32,7 @@
 #include <fall_n/Element.hh>
 
 #include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/solve/Profile.hh>
 
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/util/Label.hh>
@@ -226,8 +227,9 @@ struct RebarSteelConfig {
 /// the displacements bc_a and bc_b of the two end faces (z = 0 and z = length) and solves with
 /// NonlinearAnalysis::solve_incremental: 20 increments of the control p ∈ [0, 1] that scales the
 /// prescribed displacements, a failed increment split by bisection up to 8 levels deep, without
-/// body forces. Nothing persists between calls; the persistent local models of the coupling are
-/// separate classes. The concrete law is a copy of the concrete prototype, Ko–Bathe concrete for
+/// body forces. The analysis has the options prefix solve::local_options_prefix. Nothing
+/// persists between calls; the persistent local models of the coupling are separate
+/// classes. The concrete law is a copy of the concrete prototype, Ko–Bathe concrete for
 /// f'c by default [Ko-Bathe2026_NewConcreteMaterialModel]. The bars of solve_reinforced copy the
 /// steel prototype, or Menegotto–Pinto steel built from RebarSteelConfig when there is none.
 class SubModelSolver {
@@ -329,8 +331,9 @@ public:
         // 4. Incremental solve. The control lambda scales the full prescribed displacement
         //    vector by p ∈ [0, 1]. The solver settings come from the typed profile that
         //    solve_incremental applies on every attempt, Newton with backtracking and a direct
-        //    LU solve, and no global PETSc option is changed.
-        NonlinearAnalysis nl{M};
+        //    LU solve, with the PETSc options of the local models (prefix local_) on top; no
+        //    global PETSc option is changed.
+        NonlinearAnalysis nl{M, solve::local_options_prefix};
 
         // Snapshot of the full prescribed displacement vector.
         Vec u_full;
@@ -513,8 +516,9 @@ public:
 
         // 5. Incremental solve. The solver settings come from the typed profile that
         //    solve_incremental applies on every attempt, Newton with backtracking and a direct
-        //    LU solve, and no global PETSc option is changed.
-        NonlinearAnalysis nl{M};
+        //    LU solve, with the PETSc options of the local models (prefix local_) on top; no
+        //    global PETSc option is changed.
+        NonlinearAnalysis nl{M, solve::local_options_prefix};
 
         if (!sub.rebar_embeddings.empty()) {
             nl.set_residual_hook(

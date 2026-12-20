@@ -69,6 +69,15 @@ namespace fall_n {
 /// no right-hand side and no first-order IFunction, so explicit types such as euler or rk stop
 /// with a PETSc error.
 ///
+/// Solver profiles and PETSc options. One declared solve::Profile is active at a time
+/// (select_profile) and is written into the SNES of the TS. The profile at index 0 is the
+/// primary: after it is written, the PETSc options database is applied on top of it
+/// (solve::detail::apply_user_options), so an option given on the command line, in
+/// PETSC_OPTIONS or in a .petscrc file (-snes_type, -snes_rtol, -ksp_type, -pc_type, ...)
+/// wins over it. The other profiles are fallbacks, written without the options on top; a
+/// fallback resets what fall_n::apply_nonlinear_solve_profile writes and leaves the rest as
+/// the profile before left it, as NonlinearAnalysis describes.
+///
 /// Two ways to run. The batch solve() calls TSSolve, and the TS monitor runs the post-step
 /// pipeline after each step. The single-step API (step, step_to, step_n) calls TSStep and runs
 /// the pipeline itself. The pipeline writes u into the model, commits the material state when
@@ -213,7 +222,11 @@ private:
             profile_index_);
     }
 
-    /// Applies the active profile to the SNES of the TS.
+    /// Applies the active profile to the SNES of the TS and, when it is the primary (index
+    /// 0), the PETSc options on top of it (solve::detail::apply_user_options).
+    ///
+    /// The options reach the SNES, its KSP, PC and line search; the TS settings that
+    /// TSSetFromOptions already read are not read again.
     void apply_profile()
     {
         SNES snes{nullptr};
@@ -222,6 +235,9 @@ private:
             fall_n::apply_nonlinear_solve_profile(
                 snes,
                 active_profile());
+            if (profile_index() == 0) {
+                solve::detail::apply_user_options(snes);
+            }
         }
     }
 
@@ -587,7 +603,8 @@ public:
     /// Declares the nonlinear solve profiles of the SNES inside TS.
     ///
     /// One declared profile is active at a time (select_profile); the representation is the
-    /// one NonlinearAnalysis uses. After setup() the active profile is applied at once.
+    /// one NonlinearAnalysis uses. After setup() the active profile is applied at once, with
+    /// the PETSc options on top when it is the primary (index 0).
     ///
     /// \param profiles  the profiles; an empty list restores the defaults
     void set_profiles(
@@ -606,8 +623,9 @@ public:
         return active_profiles();
     }
 
-    /// Makes the profile at index active; after setup() it is applied at once. An index past
-    /// the end selects the last profile.
+    /// Makes the profile at index active; after setup() it is applied at once, with the PETSc
+    /// options on top when it is the primary (profile_index() 0). An index past the end
+    /// selects the last profile.
     void select_profile(std::size_t index)
     {
         profile_index_ = index;
@@ -791,7 +809,7 @@ public:
     /// K_0 and C when a damping is set, builds the influence vectors of the base excitations,
     /// creates J, registers the TS callbacks with the context ctx_, hands u and u̇ to
     /// TS2SetSolution, reads the PETSc options (TSSetFromOptions) and applies the active
-    /// profile.
+    /// profile, with the PETSc options on top of it when it is the primary.
     ///
     /// \pre the densities are set (not checked; a zero density gives a zero M)
     void setup() {
