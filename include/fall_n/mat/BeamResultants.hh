@@ -2,8 +2,7 @@
 
 /// \file
 /// BeamResultants<N>, the stress resultants of a beam cross-section (axial force, bending
-/// moments, shear forces, torque), the work conjugate of BeamStrain [Timoshenko1921], with the
-/// aliases TimoshenkoBeamForces3D, TimoshenkoBeamForces2D and EulerBernoulliBeamForces2D. It is
+/// moments, shear forces, torque), the work conjugate of BeamStrain [Timoshenko1921]. It is
 /// the stress_type of BeamSpace and models ConjugateStress.
 
 #include <concepts>
@@ -112,12 +111,5 @@ public:
     constexpr BeamResultants(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
-
-/// Resultants of the 3D Timoshenko section: (N, M_y, M_z, V_y, V_z, T).
-using TimoshenkoBeamForces3D      = BeamResultants<6>;
-/// Resultants of the 2D Timoshenko section: (N, M, V).
-using TimoshenkoBeamForces2D      = BeamResultants<3>;
-/// Resultants of the 2D Euler–Bernoulli section: (N, M).
-using EulerBernoulliBeamForces2D  = BeamResultants<2>;
 
 }  // namespace fall_n::mat

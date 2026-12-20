@@ -3,7 +3,7 @@
 /// \file
 /// Fiber sections of reinforced-concrete members: the patch and bar fiber helpers, the uniaxial
 /// material factories, and the nonlinear and elastic Timoshenko fiber sections rc::make_section
-/// and rc::make_elastic_section of a column (rc::ColumnSpec, rc::RCRectColumnSpec) and a beam
+/// and rc::make_elastic_section of a column (rc::ColumnSpec) and a beam
 /// (rc::BeamSpec). Fiber sections after [Spacone1996_FibreBeamColumnModel], concrete after
 /// [KentPark1971_FlexuralMembersConfinedConcrete], steel after
 /// [MenegottoPinto1973_SteelHysteresis].
@@ -300,131 +300,6 @@ make_elastic_section(const ColumnSpec& s) {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-//  Twelve-bar column section
-// ═════════════════════════════════════════════════════════════════════════
-
-/// Geometry and materials of a rectangular column section with twelve longitudinal bars.
-///
-/// make_rc_rect_column_section builds its nonlinear fiber section with a fixed subdivision and
-/// a fixed bar layout. Stresses are in MPa, as in ColumnSpec.
-struct RCRectColumnSpec {
-    // Section geometry
-    double bx;              ///< width along the local y axis [L]
-    double by;              ///< depth along the local z axis [L]
-    double cover;           ///< distance from each face to the bar centers and core boundary [L]
-    double bar_diameter;    ///< longitudinal bar diameter [L]
-    double tie_spacing;     ///< spacing s_h of the transverse ties [L]
-
-    // Concrete
-    double fpc;             ///< compressive strength f'c of the unconfined concrete [F/L²], in MPa
-    double nu;              ///< Poisson's ratio ν of the concrete [-], for the shear modulus
-
-    // Steel
-    double steel_E;         ///< Young's modulus E_s of the bars [F/L²]
-    double steel_fy;        ///< yield stress f_y of the bars [F/L²]
-    double steel_b;         ///< strain-hardening ratio b of the Menegotto–Pinto steel [-]
-
-    // Transverse reinforcement
-    double tie_fy;          ///< yield stress f_yh of the ties [F/L²]
-    double rho_s = 0.015;   ///< volume of transverse steel over volume of the core ρ_s [-]
-
-    // Shear correction factors
-    double ky = 5.0/6.0;    ///< shear correction factor k_y [-]
-    double kz = 5.0/6.0;    ///< shear correction factor k_z [-]
-};
-
-/// Nonlinear Timoshenko fiber section of a rectangular column with twelve longitudinal bars.
-///
-/// The concrete has 104 fibers: top and bottom covers of 10 × 2, side covers of 2 × 4 and a core
-/// of 8 × 6, with unconfined and confined Kent–Park laws at f_t = 0.10 f'c. Each face normal
-/// to z carries 5 bars, at y = −y_bar, −y_bar/3, 0, y_bar/3 and y_bar (uneven spacing), and
-/// each face normal to y carries one more bar at z = 0. This layout differs from the twelve
-/// bars of place_bars(const ColumnSpec&). The concrete patches cover the full bx × by without
-/// deducting the area of the bars. h', shear and torsion follow make_section(const ColumnSpec&).
-///
-/// \param s  column section, stresses in MPa
-/// \return the section law with the inelastic update, with virgin fiber histories
-inline Material<mat::Timoshenko3D>
-make_rc_rect_column_section(const RCRectColumnSpec& s) {
-    const double Ec = kent_park_modulus(s.fpc);
-    const double Gc = mat::shear_modulus(Ec, s.nu);
-    const double J  = torsion_constant(s.bx, s.by);
-
-    std::vector<mat::Fiber> fibers;
-    fibers.reserve(80);
-
-    const double y_edge = 0.5 * s.bx;
-    const double z_edge = 0.5 * s.by;
-    const double y_core = y_edge - s.cover;
-    const double z_core = z_edge - s.cover;
-
-    // Cover concrete (4 patches)
-    auto unconfined = [&] { return make_concrete({.fc = s.fpc}); };
-
-    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {-z_edge, -z_core}, .num_y = 10, .num_z = 2,
-                       .role = mat::FiberRole::unconfined}, unconfined);
-    add_patch(fibers, {.y = {-y_edge, y_edge}, .z = {z_core, z_edge}, .num_y = 10, .num_z = 2,
-                       .role = mat::FiberRole::unconfined}, unconfined);
-    add_patch(fibers, {.y = {-y_edge, -y_core}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 4,
-                       .role = mat::FiberRole::unconfined}, unconfined);
-    add_patch(fibers, {.y = {y_core, y_edge}, .z = {-z_core, z_core}, .num_y = 2, .num_z = 4,
-                       .role = mat::FiberRole::unconfined}, unconfined);
-
-    // Confined core
-    add_patch(
-        fibers,
-        {.y = {-y_core, y_core}, .z = {-z_core, z_core}, .num_y = 8, .num_z = 6,
-         .role = mat::FiberRole::confined},
-        [&] {
-            return make_concrete({.fc = s.fpc,
-                                  .rho_s = s.rho_s,
-                                  .fy_hoop = s.tie_fy,
-                                  .h_core = 2.0 * std::min(y_core, z_core),
-                                  .s_hoop = s.tie_spacing});
-        });
-
-    // 12-bar reinforcement pattern:
-    //   4 corners
-    //   faces normal to z: bars at y = ±y_bar/3 and at y = 0
-    //   faces normal to y: one bar at z = 0
-    const double y_bar = y_edge - s.cover;
-    const double z_bar = z_edge - s.cover;
-    const double A_bar = bar_area(s.bar_diameter);
-
-    // Intermediate bars of the faces normal to z, at ±y_bar/3
-    const double y_mid1 = -y_bar / 3.0;
-    const double y_mid2 =  y_bar / 3.0;
-
-    const std::array<std::pair<double, double>, 12> bars = {{
-        // corners
-        {-y_bar, -z_bar}, { y_bar, -z_bar},
-        {-y_bar,  z_bar}, { y_bar,  z_bar},
-        // bottom face intermediates
-        { y_mid1, -z_bar}, { y_mid2, -z_bar},
-        // top face intermediates
-        { y_mid1,  z_bar}, { y_mid2,  z_bar},
-        // left face, middle bar
-        {-y_bar, 0.0},
-        // right face, middle bar
-        { y_bar, 0.0},
-        // faces normal to z: center bar
-        { 0.0, -z_bar}, { 0.0, z_bar}
-    }};
-
-    add_bars(
-        fibers,
-        {.positions = bars, .area = A_bar, .role = mat::FiberRole::steel},
-        [&] { return make_steel_fiber_material(
-            {.E = s.steel_E, .fy = s.steel_fy, .b = s.steel_b}); });
-
-    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
-    return Material<mat::Timoshenko3D>{
-        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
-        mat::InelasticUpdate{}
-    };
-}
-
-// ═════════════════════════════════════════════════════════════════════════
 //  Beam sections
 // ═════════════════════════════════════════════════════════════════════════
 
@@ -576,16 +451,6 @@ make_elastic_section(const BeamSpec& s) {
         mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)},
         mat::InelasticUpdate{}
     };
-}
-
-/// Nonlinear fiber section of the reference column, make_section of reference_column.
-///
-/// \return the section law with the inelastic update, with virgin fiber histories
-[[nodiscard]] inline Material<mat::Timoshenko3D>
-make_default_reduced_rc_column_section_material()
-{
-    return make_section(
-        to_rc_column_section_spec(reference_column));
 }
 
 }  // namespace fall_n::rc

@@ -51,7 +51,7 @@ constexpr double d = h - cover;            // effective depth of the bottom bars
 constexpr double eps_y = fy / Es;          // yield strain of the bars [-]
 constexpr double bar_area = fall_n::rc::bar_area(bar_diameter);  // one bar [m²]
 
-using SectionStrain = fall_n::mat::TimoshenkoBeamStrain3D;  // (ε₀, κ_y, κ_z, γ_y, γ_z, θ')
+using SectionStrain = fall_n::mat::Timoshenko3D::strain_type;  // (ε₀, κ_y, κ_z, γ_y, γ_z, θ')
 using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;
 
 // Fiber section: one concrete patch over the whole b x h, split into rows (the strain does

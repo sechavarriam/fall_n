@@ -3,8 +3,7 @@
 /// \file
 /// BeamStrain<N, Dim>, the generalized strain of a beam cross-section (axial strain,
 /// curvatures, shear strains, twist rate) for Timoshenko [Timoshenko1921] and Euler–Bernoulli
-/// sections, with the aliases TimoshenkoBeamStrain3D, TimoshenkoBeamStrain2D and
-/// EulerBernoulliBeamStrain2D. It is the strain_type of BeamSpace and models KinematicMeasure.
+/// sections. It is the strain_type of BeamSpace and models KinematicMeasure.
 
 #include <concepts>
 #include <cstddef>
@@ -114,14 +113,5 @@ public:
     constexpr BeamStrain(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
-
-/// Section strain of the 3D Timoshenko beam: (ε, κ_y, κ_z, γ_y, γ_z, θ').
-using TimoshenkoBeamStrain3D = BeamStrain<6, 3>;
-
-/// Section strain of the 2D Timoshenko beam: (ε, κ, γ).
-using TimoshenkoBeamStrain2D = BeamStrain<3, 2>;
-
-/// Section strain of the 2D Euler–Bernoulli beam: (ε, κ), without shear deformation.
-using EulerBernoulliBeamStrain2D = BeamStrain<2, 2>;
 
 }  // namespace fall_n::mat

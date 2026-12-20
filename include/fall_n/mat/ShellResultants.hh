@@ -3,7 +3,7 @@
 /// \file
 /// ShellResultants<N>, the stress resultants of a Mindlin–Reissner shell per unit length of
 /// the mid-surface (membrane forces, moments, transverse shear forces), the work conjugate of
-/// ShellStrain [zienkiewicz2], with the alias MindlinReissnerShellResultants. It is the
+/// ShellStrain [zienkiewicz2]. It is the
 /// stress_type of ShellSpace and models ConjugateStress.
 
 #include <concepts>
@@ -103,9 +103,5 @@ public:
     constexpr ShellResultants(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
-
-/// Resultants of the Mindlin–Reissner shell: three membrane forces, three moments and two
-/// transverse shear forces.
-using MindlinReissnerShellResultants = ShellResultants<8>;
 
 }  // namespace fall_n::mat

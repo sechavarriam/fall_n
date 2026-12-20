@@ -381,10 +381,6 @@ template <InelasticLaw R, std::size_t Capacity>
 using CircularHistoryConstitutiveSite =
     Instance<R, StrainRing<Capacity>::template store_type>;
 
-/// Instance of an inelastic law with a trial strain kept next to the committed one.
-template <InelasticLaw R>
-using TrialConstitutiveSite = ConstitutiveSite<R, TrialStrain>;
-
 /// Alias of ElasticConstitutiveSite<R>.
 template <LinearLaw R>
 using ElasticMaterial = ElasticConstitutiveSite<R>;
@@ -432,11 +428,7 @@ using J2PlasticMaterial1D  = InelasticMaterial<J2Plasticity<Uniaxial>>;
 
 /// Instance of the finite-strain damage law over a neo-Hookean energy, 3D.
 using NeoHookeanDamageMaterial3D = InelasticMaterial<NeoHookeanDamage<3>>;
-/// Instance of the finite-strain damage law over a neo-Hookean energy, 2D.
-using NeoHookeanDamageMaterial2D = InelasticMaterial<NeoHookeanDamage<2>>;
 /// Instance of the finite-strain damage law over a Saint Venant–Kirchhoff energy, 3D.
 using SVKDamageMaterial3D        = InelasticMaterial<SVKDamageRelation<3>>;
-/// Instance of the finite-strain damage law over a Saint Venant–Kirchhoff energy, 2D.
-using SVKDamageMaterial2D        = InelasticMaterial<SVKDamageRelation<2>>;
 
 }  // namespace fall_n::mat

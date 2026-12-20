@@ -833,30 +833,6 @@ static_assert(
     FlowRule<AssociatedFlow, 3, VonMises>,
     "AssociatedFlow must satisfy FlowRule<3, VonMises>");
 
-/// J₂ composition in three dimensions (von Mises, linear isotropic hardening, associative flow,
-/// radial return), the subject of the static assertions of this file.
-using J2_3D_Check_ = Plasticity<
-    Solid3D, VonMises, LinearIsotropicHardening, AssociatedFlow>;
-
-static_assert(
-    ReturnMapping<RadialReturn, J2_3D_Check_>,
-    "RadialReturn must satisfy ReturnMapping for J2");
-
-static_assert(
-    Law<J2_3D_Check_>,
-    "Plasticity<3D, VonMises, LinearIsoHard, Assoc> "
-    "must satisfy Law");
-
-static_assert(
-    InelasticLaw<J2_3D_Check_>,
-    "Plasticity<3D, VonMises, LinearIsoHard, Assoc> "
-    "must satisfy InelasticLaw");
-
-static_assert(
-    DrivenLaw<J2_3D_Check_>,
-    "Plasticity<3D, VonMises, LinearIsoHard, Assoc> "
-    "must satisfy DrivenLaw");
-
 }  // namespace fall_n::mat
 
 // J₂ composition: short names of mat::Plasticity with von Mises yield, linear isotropic
@@ -884,7 +860,12 @@ using J2Plasticity = fall_n::mat::Plasticity<
 template <std::size_t N>
 using J2State = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
 
-// Compile-time checks: J2Plasticity<Solid3D> models Law and InelasticLaw.
+// Compile-time checks: J2Plasticity<Solid3D> models Law, InelasticLaw and DrivenLaw, and
+// RadialReturn integrates it.
+
+static_assert(
+    ReturnMapping<RadialReturn, J2Plasticity<Solid3D>>,
+    "RadialReturn must satisfy ReturnMapping for J2");
 
 static_assert(
     fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,
@@ -893,5 +874,9 @@ static_assert(
 static_assert(
     fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
     "J2Plasticity<3D> must satisfy InelasticLaw");
+
+static_assert(
+    DrivenLaw<J2Plasticity<Solid3D>>,
+    "J2Plasticity<3D> must satisfy DrivenLaw");
 
 }  // namespace fall_n::mat

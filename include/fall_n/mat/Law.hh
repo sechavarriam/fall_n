@@ -7,8 +7,7 @@
 /// can serve several instances. Stateful, Committing and InitialTangentLaw name the optional
 /// members that the instances and the stress updates call when a law has them.
 /// initial_tangent is the tangent of a law before any history.
-/// TangentMatrix names the tangent type of a pair, and
-/// InternalStateOf the internal-variable type of a law. Work-conjugate pairs follow
+/// TangentMatrix names the tangent type of a pair. Work-conjugate pairs follow
 /// [BonetWood2008] and the commit protocol [SimoHughes1998_ComputationalInelasticity].
 
 #include <concepts>
@@ -248,38 +247,5 @@ concept InjectableLaw =
 /// \tparam T  stress type, conjugate to K
 template <typename K, typename T> requires ConjugatePair<K, T>
 using TangentMatrix = Eigen::Matrix<double, K::num_components, T::num_components>;
-
-
-/// Internal-variable type of a law that has none.
-struct NoInternalState {};
-
-/// Internal-variable type of R. NoInternalState for a law without state_type.
-///
-/// \tparam R  law type
-template <typename R, typename = void>
-struct InternalStateOf {
-    /// NoInternalState.
-    using type = NoInternalState;
-};
-
-/// Internal-variable type of R, R::state_type for a law that declares one.
-///
-/// \tparam R  law type with state_type
-template <typename R>
-struct InternalStateOf<R, std::void_t<typename R::state_type>> {
-    /// R::state_type.
-    using type = typename R::state_type;
-};
-
-/// InternalStateOf<R>::type.
-template <typename R>
-using InternalStateOf_t = typename InternalStateOf<R>::type;
-
-/// True when R declares an internal-variable type (state_type).
-///
-/// \tparam R  law type
-template <typename R>
-concept HasSeparatedInternalState =
-    !std::same_as<InternalStateOf_t<R>, NoInternalState>;
 
 }  // namespace fall_n::mat

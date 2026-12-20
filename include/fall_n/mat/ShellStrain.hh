@@ -3,7 +3,7 @@
 /// \file
 /// ShellStrain<N, Dim>, the generalized strain of a Mindlin–Reissner shell at a mid-surface
 /// point (membrane strains, curvatures, transverse shear strains) [zienkiewicz2]
-/// [bathe2014_FiniteElementProcedures], with the alias MindlinReissnerShellStrain3D. It is the
+/// [bathe2014_FiniteElementProcedures]. It is the
 /// strain_type of ShellSpace and models KinematicMeasure.
 
 #include <concepts>
@@ -113,9 +113,5 @@ public:
     constexpr ShellStrain(S... s) : components_{ static_cast<double>(s)... } {}
 };
 
-
-/// Section strain of the Mindlin–Reissner shell: three membrane strains, three curvatures and
-/// two transverse shear strains.
-using MindlinReissnerShellStrain3D = ShellStrain<8, 3>;
 
 }  // namespace fall_n::mat

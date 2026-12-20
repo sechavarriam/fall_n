@@ -1722,27 +1722,6 @@ public:
     {
         return tangent_mode_;
     }
-    /// Sets the finite-difference steps (see fd_step).
-    ///
-    /// \param rel_step Relative step [-], floored at 10⁻¹².
-    /// \param abs_step Smallest step [-], floored at 10⁻¹⁴.
-    void set_numerical_tangent_steps(double rel_step, double abs_step) noexcept
-    {
-        h_rel_ = std::max(rel_step, 1.0e-12);
-        h_abs_ = std::max(abs_step, 1.0e-14);
-    }
-    /// Sets the relative agreement required of central-difference columns.
-    ///
-    /// \param tol Tolerance [-], floored at 0.
-    void set_numerical_tangent_validation_tolerance(double tol) noexcept
-    {
-        fd_rtol_ = std::max(tol, 0.0);
-    }
-    /// Relative agreement required of central-difference columns [-].
-    [[nodiscard]] double numerical_tangent_validation_tolerance() const noexcept
-    {
-        return fd_rtol_;
-    }
     /// Law with the given coefficients, crack policy and options, and a virgin state.
     ///
     /// \param params              Coefficients, usually KoBatheParameters({.fc_MPa = …}).

@@ -167,11 +167,6 @@ using CommittedConstitutiveState = ConstitutiveState<fall_n::mat::LastStrain, S>
 template <typename S>
 using HistoryConstitutiveState = ConstitutiveState<fall_n::mat::HistoryState, S>;
 
-/// ConstitutiveState that keeps the last Capacity values (fall_n::mat::StrainRing).
-template <typename S, std::size_t Capacity>
-using CircularHistoryConstitutiveState =
-    ConstitutiveState<fall_n::mat::StrainRing<Capacity>::template store_type, S>;
-
 /// ConstitutiveState with a trial value next to the committed one (fall_n::mat::TrialStrain).
 template <typename S>
 using TrialCommittedConstitutiveState = ConstitutiveState<fall_n::mat::TrialStrain, S>;
