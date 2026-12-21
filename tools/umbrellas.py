@@ -17,8 +17,10 @@ solve.hh are written by hand (solve.hh also includes the model and the analysis 
 kin.hh one detail header): the tool checks them and never rewrites them.
 
 Usage
-  py -3.12 tools/umbrellas.py --check   exit 1 when an umbrella misses a public header or
-                                        includes a file that does not exist
+  py -3.12 tools/umbrellas.py --check   exit 1 when an umbrella misses a public header,
+                                        includes a file that does not exist, or (for the
+                                        umbrellas the tool writes) lists its headers in
+                                        another order than --write would
   py -3.12 tools/umbrellas.py --write   rewrite the include lines of every umbrella
 """
 import argparse
@@ -146,6 +148,9 @@ def main():
         if missing:
             bad += 1
             print(f"{path.relative_to(ROOT).as_posix()}: missing {', '.join(missing)}")
+        elif path.stem not in HAND and have != umbrella_text(path, title, incs):
+            bad += 1
+            print(f"{path.relative_to(ROOT).as_posix()}: includes out of order; run --write")
     # every include of every umbrella names an existing header (version.hh is generated)
     for path in list(INC.glob("*.hh")):
         if path.stem not in set(SUMMARY) | {"fall_n"}:

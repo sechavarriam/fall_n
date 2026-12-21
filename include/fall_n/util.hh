@@ -8,7 +8,7 @@
 /// containers. It declares nothing itself.
 
 #include <fall_n/util/Label.hh>
-#include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
+#include <fall_n/util/log.hh>
 #include <fall_n/util/index.hh>
 #include <fall_n/util/parallel_for.hh>

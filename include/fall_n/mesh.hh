@@ -10,11 +10,11 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
-#include <fall_n/mesh/forward.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/DofStorage.hh>
 #include <fall_n/mesh/Plex.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/mesh/building.hh>
+#include <fall_n/mesh/forward.hh>
 #include <fall_n/mesh/msh/CellType.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>
