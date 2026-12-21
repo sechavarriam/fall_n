@@ -438,6 +438,11 @@ snapshot are reproduced by building that tag, not this release.
   such as one taken before a crack-plane activation, and leave the patch as it was. In the
   snapshot such a restore copied elements that pointed into the destroyed domain and vectors
   of the former numbering (a PETSc size error and a crash).
+- `fe2::XfemPatch::restore` throws a `fall_n::Error` of kind `unsupported` for a checkpoint
+  with a model part when the patch has no model, and leaves the patch as it was. In the
+  snapshot it rebuilt the model with a virgin bulk and crack state, so the displacements and
+  cohesive histories of the checkpoint were lost while the flags said initialized and
+  accepted.
 
 ### Known limitations
 
@@ -465,8 +470,9 @@ snapshot are reproduced by building that tag, not this release.
   by a fixed 420. It is a yield ratio only for f_y = 420 MPa with stresses in MPa.
 - `elem::Continuum` with the uniaxial space `mat::Uniaxial` does not compile its internal
   force. Its interpolation and mass work. A one-dimensional model uses the truss element.
-- A checkpoint of `fe2::XfemPatch` or `fe2::XfemLocal` taken before a crack-plane activation
-  cannot be restored after it: the activation rebuilds the patch domain and numbers its
-  degrees of freedom again, and the restore throws.
+- A checkpoint of `fe2::XfemPatch` or `fe2::XfemLocal` is restored only into the patch it was
+  taken from and in the same build: not after a crack-plane activation, which rebuilds the
+  patch domain and numbers its degrees of freedom again, and not into another or a new patch.
+  Such a restore throws.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0

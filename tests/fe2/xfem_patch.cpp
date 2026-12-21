@@ -356,3 +356,29 @@ TEST_CASE("a checkpoint taken before a plane activation is refused")
     adapter.restore(after);
     CHECK(adapter.num_active_planes() == 1);
 }
+
+TEST_CASE("a model checkpoint is refused by a patch without that model")
+{
+    auto patch = make_patch();
+    patch.xfem_multiplane_mode = fall_n::fe2::PlaneMode::automatic;
+
+    fall_n::fe2::XfemPatch solved;
+    REQUIRE(solved.initialize(patch));
+    const auto sample = make_sample(1, 2.0e-5, 1.0e-6);
+    REQUIRE(solved.apply_sample(sample));
+    REQUIRE(solved.solve_sample(sample).converged);
+    const auto checkpoint = solved.checkpoint();
+    REQUIRE(checkpoint.model.has_value());
+
+    // The displacements and cohesive histories of the checkpoint belong to the domain of the
+    // other patch, so they cannot be put back here.
+    fall_n::fe2::XfemPatch fresh;
+    bool refused = false;
+    try {
+        fresh.restore(checkpoint);
+    } catch (const fall_n::Error& error) {
+        refused = error.kind() == fall_n::ErrorKind::unsupported;
+    }
+    CHECK(refused);
+    CHECK(fresh.num_nodes() == 0);
+}

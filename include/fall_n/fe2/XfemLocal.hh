@@ -749,16 +749,17 @@ public:
 
     /// Puts a checkpoint back.
     ///
-    /// With a patch checkpoint, the patch (built if missing) receives the stored output settings
-    /// and the checkpoint, with automatic plane activation during the solve kept off. Without
+    /// With a patch checkpoint, the patch receives the stored output settings and the
+    /// checkpoint, with automatic plane activation during the solve kept off. Without
     /// one, the patch is dropped; when the checkpoint still holds a sample, another patch is built
     /// and solved once for the trial sample (or the committed one), from a zero state and with
     /// the outcome discarded, so the material history before that sample is not recovered.
     ///
     /// \param checkpoint  checkpoint taken by checkpoint()
-    /// \throws fall_n::Error of kind unsupported, before any member changes, when the patch
-    ///         refuses its checkpoint (XfemPatch::restore): a checkpoint taken before a
-    ///         crack-plane activation of finish_step, or from another local model
+    /// \throws fall_n::Error of kind unsupported, with the state of the model unchanged, when
+    ///         the patch refuses its checkpoint (XfemPatch::restore): a checkpoint taken before a
+    ///         crack-plane activation of finish_step, from another local model, or before the
+    ///         patch was dropped and built again
     void restore(const checkpoint_type& checkpoint)
     {
         if (checkpoint.adapter.has_value()) {

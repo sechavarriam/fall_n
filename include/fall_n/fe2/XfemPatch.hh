@@ -417,44 +417,29 @@ public:
 
     /// Puts a checkpoint back.
     ///
-    /// With a built model and a model part of the same build in the checkpoint, the model state
-    /// is copied back (deep restore). Without a built model, the model is rebuilt from the
-    /// checkpoint patch and the accepted (else pending) boundary of the checkpoint is written,
-    /// with a virgin bulk and crack state: the displacements and cohesive histories of the
-    /// checkpoint are lost, because its element copies point into a domain that this patch does
-    /// not hold. A checkpoint without a model part rebuilds the model when it was built and
-    /// drops the model otherwise. The samples, reports, responses, mesh data, plane records and
-    /// flags of the checkpoint are then copied; the options and the VTK settings stay.
+    /// A model part of the checkpoint is copied back into the live model (deep restore). It must
+    /// come from the live build of this patch: its element copies point into the domain that
+    /// was live when it was taken, and its vectors follow the DOF numbering of that build. A
+    /// checkpoint without a model part rebuilds the model when it was built and drops the model
+    /// otherwise. The samples, reports, responses, mesh data, plane records and flags of the
+    /// checkpoint are then copied; the options and the VTK settings stay.
     ///
     /// \param checkpoint  copy taken by checkpoint()
-    /// \throws fall_n::Error of kind unsupported, with the patch unchanged, when this patch has
-    ///         a built model and the checkpoint holds the state of another build: one taken
-    ///         before a crack-plane activation, which rebuilds the domain and numbers the DOFs
-    ///         again, or one taken from another patch
+    /// \throws fall_n::Error of kind unsupported, with the patch unchanged, when the checkpoint
+    ///         holds a model part of another build: one taken before a crack-plane activation,
+    ///         which rebuilds the domain and numbers the DOFs again, one taken from another
+    ///         patch, or any model part when this patch has no model
     void restore(const checkpoint_type& checkpoint)
     {
         const bool has_model = initialized_ && model_ != nullptr;
-        if (checkpoint.model.has_value() && has_model && checkpoint.build != build_) {
+        if (checkpoint.model.has_value() && (!has_model || checkpoint.build != build_)) {
             throw Error{ErrorKind::unsupported,
                         "fall_n::fe2::XfemPatch::restore: the checkpoint holds the state of "
                         "another build of the patch model (taken before a crack-plane "
                         "activation, or from another patch), which cannot be put back"};
         }
-        const bool can_deep_restore =
-            checkpoint.initialized && checkpoint.model.has_value() && has_model;
-        if (can_deep_restore) {
+        if (checkpoint.model.has_value()) {
             model_->restore(*checkpoint.model);
-        } else if (checkpoint.initialized && checkpoint.model.has_value()) {
-            // The element copies of a model checkpoint point into the domain that was live
-            // when it was taken, which this patch does not hold when it has no model. The
-            // topology is rebuilt and the boundary written again; the element copies are not
-            // used.
-            (void)initialize(checkpoint.patch);
-            if (model_ && checkpoint.has_accepted) {
-                (void)apply_sample(checkpoint.accepted_boundary);
-            } else if (model_ && checkpoint.has_pending_boundary) {
-                (void)apply_sample(checkpoint.pending_boundary);
-            }
         } else {
             if (checkpoint.initialized) {
                 (void)initialize(checkpoint.patch);
