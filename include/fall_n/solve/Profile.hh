@@ -6,12 +6,12 @@
 /// \file
 /// Named solver profiles of the nonlinear analyses. solve::Profile bundles a PETSc SNES
 /// method and line search, tolerances, KSP and PC settings and a small-residual acceptance
-/// rule; fall_n::write_profile and fall_n::write_profile write
-/// one into a SNES or a KSP [PETScUsersManual2026]. solve::Profile also documents how the
-/// PETSc options of the user combine with the profiles and the options prefixes of the
-/// solvers that the library creates. Also the incremental predictors
-/// (solve::Predictor, solve::PredictorOptions) and the factories of the named profiles
-/// [NocedalWright2006_NumericalOptimization], [Deuflhard2011_NewtonMethods].
+/// rule; Profile::write writes one into a SNES or a KSP [PETScUsersManual2026].
+/// solve::Profile also documents how the PETSc options of the user combine with the profiles
+/// and the options prefixes of the solvers that the library creates. Also the incremental
+/// predictors (solve::Predictor, solve::PredictorOptions) and the named profiles, which are
+/// static constructors of solve::Profile [NocedalWright2006_NumericalOptimization],
+/// [Deuflhard2011_NewtonMethods].
 
 #include <algorithm>
 #include <array>
@@ -168,7 +168,7 @@ namespace fall_n::solve::detail {
 /// PETSc SNESLineSearchType name of a line search.
 ///
 /// \return a string literal; the empty string for LineSearch::none and for a value outside
-///         the enumeration, which write_profile reads as "set no type"
+///         the enumeration, which Profile::write reads as "set no type"
 [[nodiscard]] constexpr const char* line_search_type(LineSearch kind) noexcept
 {
     switch (kind) {
@@ -311,13 +311,22 @@ inline constexpr std::string_view predictor_options_prefix{"predictor_"};
 /// the analyses that the local models build for their own use (see Profile).
 inline constexpr std::string_view local_options_prefix{"local_"};
 
+/// Verdict on one SNES attempt, as Profile::assess gives it.
+struct Acceptance {
+    bool accepted{false}; ///< the attempt may be committed
+    /// Accepted by the ResidualAcceptance rule, with a negative SNES reason.
+    bool by_residual{false};
+    /// Limit on ‖R‖₂ that accepted it, in the units of the residual; 0 unless by_residual.
+    double residual_limit{0.0};
+};
+
 /// Named bundle of the solver settings of one nonlinear solve attempt.
 ///
 /// It holds the SNES method and line search, the convergence tolerances, the KSP and PC,
 /// their tuning, and the small-residual acceptance rule.
 ///
 /// NonlinearAnalysis keeps a list of profiles and writes them into its SNES one after the
-/// other (write_profile), one per attempt, until an attempt is accepted.
+/// other (write), one per attempt, until an attempt is accepted.
 /// DynamicAnalysis writes the profile it selects into the SNES of its TS. The settings
 /// travel with the profile and not through the PETSc options database. The default profile
 /// is Newton with backtracking line search and one direct LU solve per iteration (KSPPREONLY
@@ -329,7 +338,7 @@ inline constexpr std::string_view local_options_prefix{"local_"};
 /// primary. The later profiles are the fallbacks, written without the options on top: a
 /// fallback resets what it writes and keeps what it leaves alone (NonlinearAnalysis lists
 /// both). The library never writes the global options database; the ASM subdomain settings
-/// go to the subdomain solvers directly (write_profile). Before PETSc 3.24 the
+/// go to the subdomain solvers directly (write). Before PETSc 3.24 the
 /// subdomain solvers read the user's options with their prefix on top of those settings for
 /// every profile, fallbacks included.
 ///
@@ -468,84 +477,129 @@ struct Profile {
         }
         return std::string{detail::line_search_type(line_search)};
     }
+
+    /// Newton with backtracking line search and a direct LU solve; the default profile.
+    ///
+    /// \param label  name of the profile in the trace and in StepReport
+    [[nodiscard]] static Profile newton_backtracking(std::string label = "newton_backtracking");
+
+    /// Newton with full steps (basic line search) and a direct LU solve.
+    ///
+    /// \param label  name of the profile in the trace and in StepReport
+    [[nodiscard]] static Profile newton_basic(std::string label = "newton_basic");
+
+    /// Newton with the secant line search on ‖R‖₂² (LineSearch::l2) and a direct LU solve.
+    ///
+    /// \param label  name of the profile in the trace and in StepReport
+    [[nodiscard]] static Profile newton_l2(std::string label = "newton_l2");
+
+    /// Newton with the secant line search and FGMRES preconditioned by additive Schwarz (ASM).
+    ///
+    /// The ASM subdomains are solved exactly with LU.
+    ///
+    /// Settings: KSP relative tolerance 1e-8, absolute 1e-12, no divergence test
+    /// (PETSC_UNLIMITED), at most 1000 iterations; ASM with one layer of overlap and the basic
+    /// (symmetric) variant; options prefix "asm_"; subdomains KSPPREONLY with PCLU.
+    ///
+    /// \param label  name of the profile in the trace and in StepReport
+    [[nodiscard]] static Profile newton_gmres_asm(std::string label = "newton_l2_gmres_asm");
+
+    /// Default profile list: the single profile of newton_backtracking().
+    ///
+    /// \return a list built on the first call and alive until the end of the program
+    [[nodiscard]] static const std::vector<Profile>& defaults();
+
+    /// True when the PC of the profile is a factorization: LU, Cholesky, ILU or ICC.
+    ///
+    /// write then writes the ordering, levels and reuse fields.
+    [[nodiscard]] bool has_factorization() const noexcept;
+
+    /// Limit on ‖R‖₂ of the ResidualAcceptance rule of the profile.
+    ///
+    ///     limit = max(acceptance.atol, acceptance.atol_factor · atol)
+    ///
+    /// when acceptance.atol_factor > 0 and the profile atol is finite and positive, and
+    /// acceptance.atol otherwise.
+    ///
+    /// \return the limit, in the units of the residual; 0 when the rule is off
+    [[nodiscard]] double residual_limit() const noexcept;
+
+    /// Decides whether a finished SNES attempt of this profile is accepted.
+    ///
+    /// A positive reason (converged) is accepted. A negative reason is accepted only when the
+    /// ResidualAcceptance rule of the profile is on, its limit is positive, it admits that
+    /// reason, and function_norm is finite and at most the limit; the verdict then has
+    /// by_residual true (see the known limitation of ResidualAcceptance). Reason 0 (still
+    /// iterating) is never accepted.
+    ///
+    /// \param reason         SNES reason at the end of the attempt
+    /// \param function_norm  ‖R‖₂ at the end of the attempt, in the units of the residual
+    /// \return the verdict; its residual_limit is 0 unless by_residual
+    [[nodiscard]] Acceptance assess(SNESConvergedReason reason,
+                                    double function_norm) const noexcept;
+
+    /// Writes the linear part of the profile into a KSP and its PC.
+    ///
+    /// The options prefix of the KSP becomes the prefix of the profile (cleared when empty); the
+    /// rest is detail::write_linear_profile, which lists the order and writes the
+    /// ASM subdomain settings into the subdomain solvers. It does not set the operators and does
+    /// not read the options database; KSPSetFromOptions after it lets the options of the user win
+    /// over the profile.
+    ///
+    /// \param ksp  linear solver to configure; not owned
+    /// \throws petsc::Error when a PETSc call fails
+    void write(KSP ksp) const;
+
+    /// Writes the whole profile into a SNES: method, tolerances, lags, linear solver, line search.
+    ///
+    /// In order: SNESSetType with resolved_method(); SNESSetTolerances with atol, rtol,
+    /// step_rtol, max_iter and max_evals; SNESSetDivergenceTolerance with dtol; the
+    /// preconditioner and Jacobian lags when not zero; the linear part on the KSP of the SNES
+    /// (detail::write_linear_profile), whose options prefix becomes the prefix of
+    /// the SNES followed by the prefix of the profile; and the line-search type when
+    /// resolved_line_search() is not empty. It does not read the options database: the values
+    /// written replace those that the options database gave the SNES before, and
+    /// detail::apply_user_options after it lets the options of the user win over the
+    /// profile. Settings that this profile leaves alone (an empty line-search type, a zero lag,
+    /// the "leave" fields of the linear tuning) keep what an earlier profile or the options
+    /// database wrote into the same SNES.
+    ///
+    /// \param snes  nonlinear solver to configure; not owned
+    /// \throws petsc::Error when a PETSc call fails
+    void write(SNES snes) const;
 };
 
 } // namespace fall_n::solve
-
-namespace fall_n {
-
-/// True when the PC of the profile is a factorization: LU, Cholesky, ILU or ICC.
-///
-/// write_profile then writes the ordering, levels and reuse fields.
-[[nodiscard]] inline bool has_factorization(const solve::Profile& profile) noexcept
-{
-    return profile.pc_type == PCLU || profile.pc_type == PCCHOLESKY || profile.pc_type == PCILU ||
-           profile.pc_type == PCICC;
-}
-
-} // namespace fall_n
 
 namespace fall_n::solve {
 
-/// Verdict on one SNES attempt, as assess_attempt gives it.
-struct Acceptance {
-    bool accepted{false}; ///< the attempt may be committed
-    /// Accepted by the ResidualAcceptance rule, with a negative SNES reason.
-    bool by_residual{false};
-    /// Limit on ‖R‖₂ that accepted it, in the units of the residual; 0 unless by_residual.
-    double residual_limit{0.0};
-};
-
-} // namespace fall_n::solve
-
-namespace fall_n {
-
-/// Limit on ‖R‖₂ of the ResidualAcceptance rule of a profile.
-///
-///     limit = max(acceptance.atol, acceptance.atol_factor · atol)
-///
-/// when acceptance.atol_factor > 0 and the profile atol is finite and positive, and
-/// acceptance.atol otherwise.
-///
-/// \return the limit, in the units of the residual; 0 when the rule is off
-[[nodiscard]] inline double acceptance_limit(const solve::Profile& profile) noexcept
+inline bool Profile::has_factorization() const noexcept
 {
-    const auto& policy = profile.acceptance;
-    if (!policy.is_enabled()) {
+    return pc_type == PCLU || pc_type == PCCHOLESKY || pc_type == PCILU || pc_type == PCICC;
+}
+
+inline double Profile::residual_limit() const noexcept
+{
+    if (!acceptance.is_enabled()) {
         return 0.0;
     }
 
-    double threshold = policy.atol;
-    if (policy.atol_factor > 0.0 && std::isfinite(profile.atol) && profile.atol > 0.0) {
-        threshold = std::max(threshold, profile.atol * policy.atol_factor);
+    double threshold = acceptance.atol;
+    if (acceptance.atol_factor > 0.0 && std::isfinite(atol) && atol > 0.0) {
+        threshold = std::max(threshold, atol * acceptance.atol_factor);
     }
 
     return threshold;
 }
 
-/// Decides whether a finished SNES attempt is accepted.
-///
-/// A positive reason (converged) is accepted. A negative reason is accepted only when the
-/// ResidualAcceptance rule of the profile is on, its limit is positive, it admits that
-/// reason, and function_norm is finite and at most the limit; the verdict then has
-/// by_residual true (see the known limitation of ResidualAcceptance). Reason 0 (still
-/// iterating) is never accepted.
-///
-/// \param profile        profile of the attempt
-/// \param reason         SNES reason at the end of the attempt
-/// \param function_norm  ‖R‖₂ at the end of the attempt, in the units of the residual
-/// \return the verdict; its residual_limit is 0 unless by_residual
-[[nodiscard]] inline solve::Acceptance assess_attempt(const solve::Profile& profile,
-                                                      SNESConvergedReason reason,
-                                                      double function_norm) noexcept
+inline Acceptance Profile::assess(SNESConvergedReason reason, double function_norm) const noexcept
 {
     if (reason > 0) {
         return {.accepted = true, .by_residual = false, .residual_limit = 0.0};
     }
 
-    const auto threshold = acceptance_limit(profile);
-    if (!profile.acceptance.is_enabled() || threshold <= 0.0 ||
-        !profile.acceptance.can_accept(reason)) {
+    const auto threshold = residual_limit();
+    if (!acceptance.is_enabled() || threshold <= 0.0 || !acceptance.can_accept(reason)) {
         return {};
     }
 
@@ -556,47 +610,36 @@ namespace fall_n {
     return {};
 }
 
-/// Newton with backtracking line search and a direct LU solve; the default profile.
-[[nodiscard]] inline solve::Profile
-make_newton_backtracking(std::string label = "newton_backtracking")
+inline Profile Profile::newton_backtracking(std::string label)
 {
-    return solve::Profile{
+    return Profile{
         .label = std::move(label),
-        .method = solve::Method::newton,
-        .line_search = solve::LineSearch::backtracking,
+        .method = Method::newton,
+        .line_search = LineSearch::backtracking,
     };
 }
 
-/// Newton with full steps (basic line search) and a direct LU solve.
-[[nodiscard]] inline solve::Profile make_newton_basic(std::string label = "newton_basic")
+inline Profile Profile::newton_basic(std::string label)
 {
-    return solve::Profile{
+    return Profile{
         .label = std::move(label),
-        .method = solve::Method::newton,
-        .line_search = solve::LineSearch::basic,
+        .method = Method::newton,
+        .line_search = LineSearch::basic,
     };
 }
 
-/// Newton with the secant line search on ‖R‖₂² (LineSearch::l2) and a direct LU solve.
-[[nodiscard]] inline solve::Profile make_newton_l2(std::string label = "newton_l2")
+inline Profile Profile::newton_l2(std::string label)
 {
-    return solve::Profile{
+    return Profile{
         .label = std::move(label),
-        .method = solve::Method::newton,
-        .line_search = solve::LineSearch::l2,
+        .method = Method::newton,
+        .line_search = LineSearch::l2,
     };
 }
 
-/// Newton with the secant line search and FGMRES preconditioned by additive Schwarz (ASM).
-///
-/// The ASM subdomains are solved exactly with LU.
-///
-/// Settings: KSP relative tolerance 1e-8, absolute 1e-12, no divergence test
-/// (PETSC_UNLIMITED), at most 1000 iterations; ASM with one layer of overlap and the basic
-/// (symmetric) variant; options prefix "fall_n_asm_"; subdomains KSPPREONLY with PCLU.
-[[nodiscard]] inline solve::Profile make_newton_asm(std::string label = "newton_l2_gmres_asm")
+inline Profile Profile::newton_gmres_asm(std::string label)
 {
-    auto profile = make_newton_l2(std::move(label));
+    auto profile = newton_l2(std::move(label));
     profile.ksp_type = KSPFGMRES;
     profile.pc_type = PCASM;
     profile.linear_tuning.rtol = 1.0e-8;
@@ -606,22 +649,19 @@ make_newton_backtracking(std::string label = "newton_backtracking")
     profile.linear_tuning.overlap = 1;
     profile.linear_tuning.use_asm_type = true;
     profile.linear_tuning.asm_type = PC_ASM_BASIC;
-    profile.linear_tuning.prefix = "fall_n_asm_";
+    profile.linear_tuning.prefix = "asm_";
     profile.linear_tuning.subdomain.ksp_type = KSPPREONLY;
     profile.linear_tuning.subdomain.pc_type = PCLU;
     return profile;
 }
 
-/// Default profile list: the single profile of make_newton_backtracking.
-///
-/// \return a list built on the first call and alive until the end of the program
-inline const std::vector<solve::Profile>& default_profiles()
+inline const std::vector<Profile>& Profile::defaults()
 {
-    static const std::vector<solve::Profile> defaults{make_newton_backtracking()};
-    return defaults;
+    static const std::vector<Profile> list{newton_backtracking()};
+    return list;
 }
 
-} // namespace fall_n
+} // namespace fall_n::solve
 
 namespace fall_n::solve::detail {
 
@@ -630,7 +670,7 @@ namespace fall_n::solve::detail {
 /// \return profiles itself, or the static default list; never empty
 inline const std::vector<Profile>& active_profiles(const std::vector<Profile>& profiles)
 {
-    return profiles.empty() ? default_profiles() : profiles;
+    return profiles.empty() ? Profile::defaults() : profiles;
 }
 
 /// Profile at position requested_index of active_profiles(profiles).
@@ -678,9 +718,9 @@ struct AsmSubdomainOptions {
 };
 
 /// Name under which a PC holds its AsmSubdomainOptions.
-inline constexpr const char* asm_options_name = "fall_n_asm_subdomain_settings";
+inline constexpr const char* asm_options_name = "asm_subdomain_options";
 /// Name under which a subdomain solver records that configure_asm_subdomains has written it.
-inline constexpr const char* asm_configured_name = "fall_n_asm_subdomain_configured";
+inline constexpr const char* asm_configured_name = "asm_subdomain_configured";
 
 /// Restores the options that stage_asm_options staged in the global options database: the
 /// value each held before, or none, in the reverse order of staging.
@@ -915,7 +955,7 @@ inline PetscErrorCode restore_asm_options(PC pc) noexcept
 ///
 /// In order: the options prefix (cleared when both parts are empty), the KSP type, the four
 /// KSP tolerances, the PC type; for PCLU or PCCHOLESKY the factorization package when given;
-/// for a factorization PC (has_factorization) the ordering, the fill levels
+/// for a factorization PC (Profile::has_factorization) the ordering, the fill levels
 /// and the reuse flags when set; for PCASM the overlap and the variant when set and the
 /// subdomain settings; and the reuse of the preconditioner when set. It does not set the
 /// operators and does not read the options database.
@@ -957,7 +997,7 @@ inline void write_linear_profile(KSP ksp, const Profile& profile, std::string_vi
         FALL_N_PETSC_CHECK(PCFactorSetMatSolverType(pc, profile.factor_solver_type.c_str()));
     }
 
-    if (has_factorization(profile)) {
+    if (profile.has_factorization()) {
         if (!tuning.ordering.empty()) {
             FALL_N_PETSC_CHECK(PCFactorSetMatOrderingType(pc, tuning.ordering.c_str()));
         }
@@ -1066,64 +1106,35 @@ inline void apply_user_options(SNES snes)
 
 } // namespace fall_n::solve::detail
 
-namespace fall_n {
+namespace fall_n::solve {
 
-/// Writes the linear part of a profile into a KSP and its PC.
-///
-/// The options prefix of the KSP becomes the prefix of the profile (cleared when empty); the
-/// rest is solve::detail::write_linear_profile, which lists the order and writes the
-/// ASM subdomain settings into the subdomain solvers. It does not set the operators and does
-/// not read the options database; KSPSetFromOptions after it lets the options of the user win
-/// over the profile.
-///
-/// \param ksp      linear solver to configure; not owned
-/// \param profile  profile whose linear part is written
-/// \throws petsc::Error when a PETSc call fails
-inline void write_profile(KSP ksp, const solve::Profile& profile)
+inline void Profile::write(KSP ksp) const
 {
-    solve::detail::write_linear_profile(ksp, profile, {});
+    detail::write_linear_profile(ksp, *this, {});
 }
 
-/// Writes a whole profile into a SNES: method, tolerances, lags, linear solver, line search.
-///
-/// In order: SNESSetType with resolved_method(); SNESSetTolerances with atol, rtol,
-/// step_rtol, max_iter and max_evals; SNESSetDivergenceTolerance with dtol; the
-/// preconditioner and Jacobian lags when not zero; the linear part on the KSP of the SNES
-/// (solve::detail::write_linear_profile), whose options prefix becomes the prefix of
-/// the SNES followed by the prefix of the profile; and the line-search type when
-/// resolved_line_search() is not empty. It does not read the options database: the values
-/// written replace those that the options database gave the SNES before, and
-/// solve::detail::apply_user_options after it lets the options of the user win over the
-/// profile. Settings that this profile leaves alone (an empty line-search type, a zero lag,
-/// the "leave" fields of the linear tuning) keep what an earlier profile or the options
-/// database wrote into the same SNES.
-///
-/// \param snes     nonlinear solver to configure; not owned
-/// \param profile  profile to write
-/// \throws petsc::Error when a PETSc call fails
-inline void write_profile(SNES snes, const solve::Profile& profile)
+inline void Profile::write(SNES snes) const
 {
-    const auto snes_type = profile.resolved_method();
-    const auto linesearch_type = profile.resolved_line_search();
+    const auto snes_type = resolved_method();
+    const auto linesearch_type = resolved_line_search();
 
     FALL_N_PETSC_CHECK(SNESSetType(snes, snes_type.c_str()));
-    FALL_N_PETSC_CHECK(SNESSetTolerances(snes, profile.atol, profile.rtol, profile.step_rtol,
-                                         profile.max_iter, profile.max_evals));
-    FALL_N_PETSC_CHECK(SNESSetDivergenceTolerance(snes, profile.dtol));
+    FALL_N_PETSC_CHECK(SNESSetTolerances(snes, atol, rtol, step_rtol, max_iter, max_evals));
+    FALL_N_PETSC_CHECK(SNESSetDivergenceTolerance(snes, dtol));
 
-    if (profile.linear_tuning.lag_pc != 0) {
-        FALL_N_PETSC_CHECK(SNESSetLagPreconditioner(snes, profile.linear_tuning.lag_pc));
+    if (linear_tuning.lag_pc != 0) {
+        FALL_N_PETSC_CHECK(SNESSetLagPreconditioner(snes, linear_tuning.lag_pc));
     }
-    if (profile.linear_tuning.lag_jacobian != 0) {
-        FALL_N_PETSC_CHECK(SNESSetLagJacobian(snes, profile.linear_tuning.lag_jacobian));
+    if (linear_tuning.lag_jacobian != 0) {
+        FALL_N_PETSC_CHECK(SNESSetLagJacobian(snes, linear_tuning.lag_jacobian));
     }
 
     const char* snes_prefix{nullptr};
     FALL_N_PETSC_CHECK(SNESGetOptionsPrefix(snes, &snes_prefix));
     KSP ksp{nullptr};
     FALL_N_PETSC_CHECK(SNESGetKSP(snes, &ksp));
-    solve::detail::write_linear_profile(
-        ksp, profile, snes_prefix != nullptr ? std::string_view{snes_prefix} : std::string_view{});
+    detail::write_linear_profile(
+        ksp, *this, snes_prefix != nullptr ? std::string_view{snes_prefix} : std::string_view{});
 
     if (!linesearch_type.empty()) {
         SNESLineSearch line_search{nullptr};
@@ -1132,4 +1143,4 @@ inline void write_profile(SNES snes, const solve::Profile& profile)
     }
 }
 
-} // namespace fall_n
+} // namespace fall_n::solve

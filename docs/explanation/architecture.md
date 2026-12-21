@@ -273,7 +273,7 @@ Every exception that fall_n throws is a `fall_n::Error`, derived from `std::runt
 
 `what()` starts with the qualified name of the function or class that throws. Exceptions of
 the standard library and of Eigen pass through unchanged. A solve that does not converge is
-not an error. The analyses return it in their reports (`NonlinearAnalysis::StepReport`,
+not an error. The analyses return it in their reports (`solve::StepReport`,
 `solve::ArcReport`, `fe2::CouplingReport`) and never throw it. A material throws
 `DomainError` when it has no response for a trial strain, and the solvers catch that type to
 shorten the step, as {doc}`state` describes. The test `util.error` checks the hierarchy.

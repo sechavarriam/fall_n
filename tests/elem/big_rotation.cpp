@@ -114,7 +114,7 @@ Run roll_up(ModelType& model, std::size_t lateral, double top, const std::vector
     const auto tip = static_cast<std::size_t>(elements);
     Solver solver{model};
     solver.set_log(fall_n::solve::Trace::off);
-    solver.set_profiles({fall_n::make_newton_basic()});
+    solver.set_profiles({fall_n::solve::Profile::newton_basic()});
 
     Run run;
     run.tips.assign(levels.size(), Tip{});

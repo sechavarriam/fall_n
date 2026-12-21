@@ -190,7 +190,7 @@ public:
         // Direct LU by default, the linear part of the default nonlinear solver profile.
         // KSPSetFromOptions comes after it, so -ksp_type, -pc_type and the tolerances in
         // the options database still win.
-        write_profile(solver_.get(), default_profiles().front());
+        solve::Profile::defaults().front().write(solver_.get());
         FALL_N_PETSC_CHECK(KSPSetFromOptions(solver_.get()));
         FALL_N_PETSC_CHECK(petsc::ignore_dm(solver_.get()));
     }

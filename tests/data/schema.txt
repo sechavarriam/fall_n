@@ -295,7 +295,7 @@ legend	vtk.local:crack_source	macro_inferred
 legend	vtk.local:crack_state	closed
 legend	vtk.local:crack_state	open
 option_prefix	fe2.local	local_
-option_prefix	solve.newton_l2_gmres_asm	fall_n_asm_
+option_prefix	solve.newton_l2_gmres_asm	asm_
 option_prefix	solve.predictor	predictor_
 schema	csv.curve	fall_n.csv.curve/1
 schema	csv.fiber	fall_n.csv.fiber/1

@@ -90,11 +90,11 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
 
     // The accepted state synchronizes back to the model and advances the clock.
     analysis.apply_control(result.lambda);
-    analysis.accept(result.u.get(), result.lambda,
-                    decltype(analysis)::StepReport{
-                        .num_iter = result.num_iter,
-                        .last = {.residual_norm = result.residual_norm,
-                                 .profile = {.label = "bordered-fixed-control-test"}}});
+    analysis.accept(
+        result.u.get(), result.lambda,
+        fall_n::solve::StepReport{.num_iter = result.num_iter,
+                                  .last = {.residual_norm = result.residual_norm,
+                                           .profile = {.label = "bordered-fixed-control-test"}}});
     PetscReal model_state_norm = 0.0;
     VecNorm(model.displacement(), NORM_2, &model_state_norm);
     CHECK(model_state_norm > 1.0e-12);

@@ -63,14 +63,14 @@ writes them into its SNES one after the other, one per attempt, until an attempt
 - The default list holds one profile, Newton with a backtracking line search
   {cite:p}`Armijo1966_Minimization,NocedalWright2006_NumericalOptimization` and one direct LU
   solve per iteration, with rtol = 10⁻⁸, atol = 10⁻¹⁰, a step tolerance of 10⁻¹² and at most 100
-  iterations. `fall_n::make_newton_backtracking()` builds it, `make_newton_basic()`,
-  `make_newton_l2()` and `make_newton_asm()` build three variants, and any other profile is
+  iterations. `solve::Profile::newton_backtracking()` builds it, `newton_basic()`,
+  `newton_l2()` and `newton_gmres_asm()` build three variants, and any other profile is
   written as a `solve::Profile` aggregate.
 - The first profile of the list is the primary. The PETSc options of the user apply on top of
   it, and the later profiles, the fallbacks, are written without them.
 - An attempt is accepted when SNES converges, or when the `solve::ResidualAcceptance` of its
   profile admits it. That rule is off by default. A step that it accepts is committed like a
-  converged one and reported with `StepReport::by_residual`.
+  converged one and reported with `solve::StepReport::by_residual`.
 
 `NonlinearAnalysis::solve()` takes the whole load in one step from u = 0.
 
@@ -93,7 +93,7 @@ predictor (`solve::PredictorOptions`) starts each attempt from a secant extrapol
 last accepted states or from one linearized solve at the target load
 {cite:p}`Crisfield1991_NLFEA_Vol1`.
 
-After each requested step `report()` returns a `NonlinearAnalysis::StepReport`: the interval,
+After each requested step `report()` returns a `solve::StepReport`: the interval,
 the accepted sub-increments, the deepest bisection, the SNES iterations, the failures, the
 attempts and the settings of the last attempt. The SNES, line search, KSP and PC types and the
 SNES tolerances of that attempt are read back from PETSc, so the report shows what ran, with

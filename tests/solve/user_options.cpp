@@ -185,8 +185,8 @@ TEST_CASE("the step report reads the solver settings back from PETSc")
 
 TEST_CASE("a fallback profile runs with its own type and tolerances, not the user's")
 {
-    auto primary = fall_n::make_newton_backtracking("primary");
-    auto fallback = fall_n::make_newton_l2("fallback");
+    auto primary = fall_n::solve::Profile::newton_backtracking("primary");
+    auto fallback = fall_n::solve::Profile::newton_l2("fallback");
     fallback.rtol = 1.0e-9;
     fallback.max_iter = 30;
 
@@ -246,8 +246,8 @@ TEST_CASE("a user option reaches the SNES of DynamicAnalysis only under the prim
     const ScopedOptions options{{"-snes_type", "newtontr"}};
     Cube cube{0.0};
     fall_n::DynamicAnalysis dyn{*cube.model};
-    dyn.set_profiles(
-        {fall_n::make_newton_backtracking("primary"), fall_n::make_newton_l2("fallback")});
+    dyn.set_profiles({fall_n::solve::Profile::newton_backtracking("primary"),
+                      fall_n::solve::Profile::newton_l2("fallback")});
     dyn.setup();
 
     SNES snes = nullptr;
@@ -265,7 +265,7 @@ TEST_CASE("the ASM subdomain settings stay out of the global options database")
 {
     // An empty prefix: the subdomain options of the profile would read -sub_ksp_type and
     // -sub_pc_type, which every unprefixed solver reads too.
-    auto profile = fall_n::make_newton_asm();
+    auto profile = fall_n::solve::Profile::newton_gmres_asm();
     profile.linear_tuning.prefix.clear();
 
     const std::string before = global_options();
@@ -322,11 +322,11 @@ TEST_CASE("the ASM subdomain settings stay out of the global options database")
 
 TEST_CASE("a user option with the ASM prefix wins over the subdomain settings of the profile")
 {
-    const ScopedOptions options{{"-fall_n_asm_sub_pc_type", "ilu"}};
+    const ScopedOptions options{{"-asm_sub_pc_type", "ilu"}};
     const std::string before = global_options();
     Cube cube{0.5};
     fall_n::NonlinearAnalysis nl{*cube.model};
-    nl.set_profiles({fall_n::make_newton_asm()});
+    nl.set_profiles({fall_n::solve::Profile::newton_gmres_asm()});
     REQUIRE(nl.solve());
 
     KSP ksp = nullptr;
@@ -394,9 +394,8 @@ TEST_CASE("a local model reads the options with the prefix local_ and no others"
 
 TEST_CASE("every option the cases set is cleared")
 {
-    for (const char* name :
-         {"-snes_type", "-snes_max_it", "-snes_rtol", "-ksp_type", "-pc_type",
-          "-fall_n_asm_sub_pc_type", "-local_snes_type", "-predictor_ksp_type"}) {
+    for (const char* name : {"-snes_type", "-snes_max_it", "-snes_rtol", "-ksp_type", "-pc_type",
+                             "-asm_sub_pc_type", "-local_snes_type", "-predictor_ksp_type"}) {
         PetscBool found = PETSC_TRUE;
         PetscOptionsHasName(nullptr, nullptr, name, &found);
         CHECK_MESSAGE(!found, name);

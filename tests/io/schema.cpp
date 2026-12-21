@@ -183,7 +183,7 @@ std::vector<Line> schema_lines()
     }
 
     out.push_back({"option_prefix", "solve.newton_l2_gmres_asm",
-                   fall_n::make_newton_asm().linear_tuning.prefix});
+                   fall_n::solve::Profile::newton_gmres_asm().linear_tuning.prefix});
     out.push_back(
         {"option_prefix", "solve.predictor", std::string(fall_n::solve::predictor_options_prefix)});
     out.push_back({"option_prefix", "fe2.local", std::string(fall_n::solve::local_options_prefix)});

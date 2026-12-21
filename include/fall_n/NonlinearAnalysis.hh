@@ -7,7 +7,7 @@
 /// fall_n::NonlinearAnalysis, the nonlinear static analysis of a Model: it solves
 /// R(u) = f_int(u) − f_ext = 0 with a PETSc SNES, in one step or in increments of a control
 /// parameter p ∈ [0, 1], with bisection, adaptive increments, predictors and a list of solver
-/// profiles, and records each step in a StepReport [PETScUsersManual2026],
+/// profiles, and records each step in a solve::StepReport [PETScUsersManual2026],
 /// [Crisfield1991_NLFEA_Vol1].
 
 #include <algorithm>
@@ -37,6 +37,7 @@
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/Steps.hh>
 
@@ -68,7 +69,7 @@ namespace fall_n {
 /// PETSC_OPTIONS or in a .petscrc file (-snes_type, -snes_rtol, -ksp_type, -pc_type,
 /// -snes_linesearch_type, ...) wins over the primary profile. The later profiles are the
 /// fallbacks: each is written without the options on top, so a fallback attempt runs the
-/// method of its profile. A fallback resets what fall_n::write_profile
+/// method of its profile. A fallback resets what solve::Profile::write
 /// writes: the SNES type, the SNES tolerances (atol, rtol, stol and the iteration cap; the
 /// evaluation cap when the profile gives one), the divergence tolerance, the KSP options
 /// prefix, type and four tolerances, the PC type, the line-search type when the profile
@@ -95,9 +96,9 @@ namespace fall_n {
 /// attempt survives.
 ///
 /// Known limitations. An attempt that the small-residual rule accepts is committed and
-/// reported as converged although SNES reported divergence (StepReport::by_residual tells it
-/// apart). accept() commits the state an external kernel hands it and reports it as converged
-/// without checking its residual; see accept().
+/// reported as converged although SNES reported divergence (solve::StepReport::by_residual
+/// tells it apart). accept() commits the state an external kernel hands it and reports it as
+/// converged without checking its residual; see accept().
 ///
 /// The analysis is built in place from a reference to the model, keeps its address, and is
 /// neither default-constructible, copyable nor movable. The model must outlive it (not
@@ -126,6 +127,8 @@ public:
     using predictor_type = solve::Predictor;
     /// Predictor settings, solve::PredictorOptions.
     using predictor_options_type = solve::PredictorOptions;
+    /// Report of a requested step, solve::StepReport.
+    using report_type = solve::StepReport;
 
 private:
     /// True when the element type offers the local kernel of the parallel assembly,
@@ -152,69 +155,13 @@ private:
     /// Wall-clock time of the stages "setup", "solve" and "commit" of solve().
     util::Timer timer_;
 
-public:
-    /// Settings and outcome of one attempt of a profile on an interval.
-    ///
-    /// profile is the profile of the attempt as it was given. The SNES, line-search, KSP and PC
-    /// types, the SNES tolerances and the KSP reason and iteration count are read back from
-    /// PETSc after the attempt, so they show what ran, the PETSc options included; the
-    /// tolerances carry the names of the Profile fields they correspond to.
-    struct Attempt {
-        double p_start{0.0};       ///< start of the interval [-]
-        double p_target{0.0};      ///< end of the interval [-]
-        int reason{0};             ///< SNESConvergedReason
-        double residual_norm{0.0}; ///< ‖R‖₂ at the end, in the units of R
-        solve::Profile profile{};  ///< profile of the attempt, as given
-        std::string snes_type{};   ///< SNES type that ran (SNESGetType)
-        /// Line-search type that the SNES held (SNESLineSearchGetType).
-        ///
-        /// A method without a line search, such as the trust region, holds one that it does
-        /// not use; empty when PETSc gives no type.
-        std::string line_search_type{};
-        std::string ksp_type{}; ///< KSP type that ran (KSPGetType)
-        std::string pc_type{};  ///< PC type that ran (PCGetType)
-        /// SNES absolute residual tolerance that ran, in the units of R (SNESGetTolerances).
-        double atol{0.0};
-        double rtol{0.0};      ///< SNES relative residual tolerance that ran [-]
-        double step_rtol{0.0}; ///< SNES relative step tolerance on ‖Δu‖₂ / ‖u‖₂ that ran [-]
-        int max_iter{0};       ///< SNES iteration cap that ran
-        int max_evals{0};      ///< SNES cap on residual evaluations that ran
-        int ksp_reason{0};     ///< KSPConvergedReason of the last linear solve
-        int ksp_num_iter{0};   ///< iterations of the last linear solve
-    };
-
-    /// Record of one requested step, of solve() or of accept().
-    ///
-    /// It holds the interval, the work the step took, and the settings and outcome of its
-    /// last attempt (last).
-    ///
-    /// step(), step_until() and solve_incremental() reset it at the start of every requested
-    /// step, solve() at its start, and accept() replaces it.
-    struct StepReport {
-        double time_start{0.0};  ///< p at the start of the requested step [-]
-        double time_target{0.0}; ///< p requested for the step [-]
-        int num_substeps{0};     ///< accepted sub-increments (bisection halves, cut pieces)
-        int bisection_depth{0};  ///< deepest bisection level of any attempt; 0 without bisection
-        int num_iter{0};         ///< SNES iterations summed over the accepted sub-increments
-        int num_failures{0};     ///< sub-increments on which every profile failed
-        int num_attempts{0};     ///< profile attempts, accepted or not
-        Attempt last{};          ///< the last attempt
-        /// The step reached its target, also by small-residual acceptance or by accept().
-        bool converged{false};
-        /// The last attempt was accepted by the small-residual rule (earlier ones not recorded).
-        bool by_residual{false};
-        /// Limit on ‖R‖₂ that accepted the last attempt, units of R; 0 unless by_residual.
-        double residual_limit{0.0};
-    };
-
-private:
     /// Step callback: (number of steps taken, p, model), after every accepted requested step.
     using StepCallback = std::function<void(int, double, const ModelType&)>;
     StepCallback step_callback_{}; ///< step callback; empty for none
     /// Failure callback, run when every profile failed on a sub-increment.
     ///
     /// Arguments: the model holding the failed iterate and the report so far.
-    using FailureCallback = std::function<void(const ModelType&, const StepReport&)>;
+    using FailureCallback = std::function<void(const ModelType&, const solve::StepReport&)>;
     FailureCallback failure_callback_{}; ///< failure callback; empty for none
 
     /// Observer callbacks; each of on_start, on_step and on_end may be empty.
@@ -260,7 +207,7 @@ private:
     double time_prior_{0.0}; ///< p_prior, the control parameter of u_prior [-]
     bool has_prior_{false};  ///< u_prior holds an accepted state
     /// Report of the previous requested step, read by the adaptive-secant predictor.
-    StepReport prior_report_{};
+    solve::StepReport prior_report_{};
 
 public:
     /// Copy of the state of the analysis and its model, for checkpoint() and restore().
@@ -284,7 +231,7 @@ public:
         bool active{false};     ///< begin_incremental had run
         /// prior_displacement holds an accepted state.
         bool has_prior{false};
-        StepReport prior_report{}; ///< report of the previous requested step
+        solve::StepReport prior_report{}; ///< report of the previous requested step
     };
 
     /// Checkpoint type of the solve::Checkpointable concept.
@@ -307,7 +254,7 @@ private:
     ResidualHook residual_hook_{};     ///< residual hook; empty for none
     GlobalResidualHook global_hook_{}; ///< global residual hook; empty for none
     JacobianHook jacobian_hook_{};     ///< Jacobian hook; empty for none
-    StepReport report_{};              ///< report of the current or last step
+    solve::StepReport report_{};       ///< report of the current or last step
 
     /// Logs a message of the step trace under the source "NonlinearAnalysis".
     ///
@@ -383,7 +330,7 @@ private:
         ksp_pred_ = petsc::OwnedKSP{};
         time_prior_ = 0.0;
         has_prior_ = false;
-        prior_report_ = StepReport{};
+        prior_report_ = solve::StepReport{};
     }
 
     /// Stores the start of an accepted sub-increment as the secant history (u_prior, p_prior).
@@ -629,14 +576,14 @@ private:
         return solve::detail::active_profiles(profiles_);
     }
 
-    /// Writes a profile into the SNES (fall_n::write_profile) and, when it is
+    /// Writes a profile into the SNES (solve::Profile::write) and, when it is
     /// the primary, the PETSc options on top of it (solve::detail::apply_user_options).
     ///
     /// \param profile  profile of the attempt
     /// \param primary  profile is the first of the list; a fallback gets no options on top
     void apply_solve_profile_(const profile_type& profile, bool primary)
     {
-        write_profile(snes_.get(), profile);
+        profile.write(snes_.get());
         if (primary) {
             solve::detail::apply_user_options(snes_.get());
         }
@@ -652,7 +599,7 @@ private:
     /// \param profile     profile of the attempt
     /// \param reason      SNES reason at the end of the attempt
     /// \param norm        ‖R‖₂ at the end of the attempt, units of R
-    /// \param acceptance  verdict of assess_attempt
+    /// \param acceptance  verdict of solve::Profile::assess
     void record_attempt(const profile_type& profile,
                         SNESConvergedReason reason,
                         double norm,
@@ -1115,8 +1062,8 @@ public:
 
     /// SNES iterations of the last SNESSolve, of one attempt only.
     ///
-    /// StepReport::num_iter sums the accepted sub-increments instead. The PETSc call is not
-    /// checked.
+    /// solve::StepReport::num_iter sums the accepted sub-increments instead. The PETSc call is
+    /// not checked.
     PetscInt num_iter() const
     {
         PetscInt its;
@@ -1272,12 +1219,12 @@ public:
     /// The seam of the continuation kernels that reuse this assembly without SNESSolve:
     /// solve::RegularizedNewton and the energy minimizer call it through their adapters. It
     /// copies the solution into u and into the model, commits the material state when
-    /// commit_rule() is true, sets time() to accepted_p, counts one step, stores diagnostics
+    /// commit_rule() is true, sets time() to accepted_p, counts one step, stores report
     /// as report() and as the previous report, recomputes the strains and calls the step
     /// callbacks (when commit_rule() is true).
     ///
     /// Known limitation: it checks neither the residual of accepted_solution nor
-    /// diagnostics.converged, and it sets converged to true. The regularized Newton
+    /// report.converged, and it sets converged to true. The regularized Newton
     /// continuation also calls it for a state whose residual is only below its acceptance
     /// floor (RegularizedOptions::accept_atol) and did not meet its convergence tolerances;
     /// that state is committed and reported as converged. The secant history of the
@@ -1285,11 +1232,11 @@ public:
     ///
     /// \param accepted_solution  global vector with the layout of u; not owned
     /// \param accepted_p         control parameter of the solution [-]
-    /// \param diagnostics        report of the kernel; time_target, last.p_target,
+    /// \param report             report of the kernel; time_target, last.p_target,
     ///                           num_substeps (at least 1) and converged are overwritten
     /// \pre the control law was applied at accepted_p (apply_control), so f_ext and the
     ///      prescribed values match the solution (not checked)
-    void accept(Vec accepted_solution, double accepted_p, StepReport report = {})
+    void accept(Vec accepted_solution, double accepted_p, solve::StepReport report = {})
     {
         setup();
         FALL_N_PETSC_CHECK(VecCopy(accepted_solution, u_.get()));
@@ -1347,7 +1294,7 @@ public:
     }
 
     /// Report of the last solve(), requested step or accept().
-    [[nodiscard]] const StepReport& report() const noexcept { return report_; }
+    [[nodiscard]] const solve::StepReport& report() const noexcept { return report_; }
 
     /// Sets the solver profiles, tried in this order; an empty list selects the default.
     ///
@@ -1393,7 +1340,7 @@ public:
         setup();
         timer_.stop("setup");
 
-        report_ = StepReport{};
+        report_ = solve::StepReport{};
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
 
         timer_.start("solve");
@@ -1406,7 +1353,7 @@ public:
             FALL_N_PETSC_CHECK(SNESSolve(snes_, nullptr, u_));
             FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
             norm = residual_norm();
-            acceptance = assess_attempt(profile, reason, norm);
+            acceptance = profile.assess(reason, norm);
             record_attempt(profile, reason, norm, acceptance);
             if (acceptance.accepted) {
                 break;
@@ -1491,7 +1438,7 @@ public:
             trace(util::Level::info, "Step {}/{}: p = {:.4f} → {:.4f}", step, num_steps, time_,
                   p_target);
 
-            report_ = StepReport{
+            report_ = solve::StepReport{
                 .time_start = time_,
                 .time_target = p_target,
             };
@@ -1565,7 +1512,7 @@ private:
             FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
             FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes_, &its));
             norm = residual_norm();
-            const auto acceptance = assess_attempt(profile, reason, norm);
+            const auto acceptance = profile.assess(reason, norm);
             record_attempt(profile, reason, norm, acceptance);
             report_.bisection_depth = std::max(report_.bisection_depth, bisection_level);
 
@@ -1758,7 +1705,7 @@ public:
         time_ = 0.0;
         step_ = 0;
         easy_streak_ = 0;
-        report_ = StepReport{};
+        report_ = solve::StepReport{};
         reset_predictor();
 
         // Type-erase the scheme into a std::function
@@ -1790,7 +1737,7 @@ public:
 
         trace(util::Level::info, "Step {}: p = {:.4f} → {:.4f}", step_ + 1, time_, p_target);
 
-        report_ = StepReport{
+        report_ = solve::StepReport{
             .time_start = time_,
             .time_target = p_target,
         };
@@ -1821,7 +1768,7 @@ public:
         while (time_ < p_target - 1e-14) {
             const double step_target = std::min(time_ + std::max(dt_, 0.0), p_target);
 
-            report_ = StepReport{
+            report_ = solve::StepReport{
                 .time_start = time_,
                 .time_target = step_target,
             };
@@ -1901,8 +1848,8 @@ public:
 
     /// Sets the adaptive increment of the requested steps; std::nullopt switches it off.
     ///
-    /// \param settings  bounds, factors and thresholds of the increment, for example
-    ///                  solve::AdaptiveSteps{}; empty for none, the default
+    /// \param options  bounds, factors and thresholds of the increment, for example
+    ///                 solve::AdaptiveSteps{}; empty for none, the default
     void set_step_options(std::optional<solve::AdaptiveSteps> options)
     {
         step_options_ = std::move(options);

@@ -302,7 +302,7 @@ TEST_CASE("custom control from a lambda")
 
 TEST_CASE("small-residual acceptance policy")
 {
-    auto profile = fall_n::make_newton_backtracking();
+    auto profile = fall_n::solve::Profile::newton_backtracking();
     profile.atol = 1.0e-10;
     profile.acceptance = {.atol = 0.0,
                           .atol_factor = 100.0,
@@ -310,17 +310,17 @@ TEST_CASE("small-residual acceptance policy")
 
     // A line-search divergence with a tiny ||F|| is accepted as an override,
     // with the threshold resolved from the profile atol.
-    const auto accepted = fall_n::assess_attempt(profile, SNES_DIVERGED_LINE_SEARCH, 4.0e-9);
+    const auto accepted = profile.assess(SNES_DIVERGED_LINE_SEARCH, 4.0e-9);
     CHECK(accepted.accepted);
     CHECK(accepted.by_residual);
     CHECK(std::abs(accepted.residual_limit - 1.0e-8) < 1.0e-18);
 
     // Unlisted negative SNES reasons are not accepted.
-    const auto rejected = fall_n::assess_attempt(profile, SNES_DIVERGED_DTOL, 4.0e-9);
+    const auto rejected = profile.assess(SNES_DIVERGED_DTOL, 4.0e-9);
     CHECK(!rejected.accepted);
 
     // Large residuals are still rejected.
-    const auto rejected_large = fall_n::assess_attempt(profile, SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
+    const auto rejected_large = profile.assess(SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
     CHECK(!rejected_large.accepted);
 }
 

@@ -49,21 +49,21 @@ The methods and line searches are enumerations with one PETSc type each.
 
 ## Named profiles
 
-Four functions of namespace `fall_n` return a ready profile. Each takes the label as an
-optional argument.
+Four static constructors of `fall_n::solve::Profile` return a ready profile. Each takes the
+label as an optional argument.
 
-| Function | Label | Settings |
+| Constructor | Label | Settings |
 |---|---|---|
-| `fall_n::make_newton_backtracking` | `newton_backtracking` | Newton, backtracking, direct LU (the default) |
-| `fall_n::make_newton_basic` | `newton_basic` | Newton with full steps, direct LU |
-| `fall_n::make_newton_l2` | `newton_l2` | Newton with the secant line search on ‖R‖₂², direct LU |
-| `fall_n::make_newton_asm` | `newton_l2_gmres_asm` | as `newton_l2`, with FGMRES preconditioned by additive Schwarz |
+| `Profile::newton_backtracking` | `newton_backtracking` | Newton, backtracking, direct LU (the default) |
+| `Profile::newton_basic` | `newton_basic` | Newton with full steps, direct LU |
+| `Profile::newton_l2` | `newton_l2` | Newton with the secant line search on ‖R‖₂², direct LU |
+| `Profile::newton_gmres_asm` | `newton_l2_gmres_asm` | as `newton_l2`, with FGMRES preconditioned by additive Schwarz |
 
-`make_newton_asm` sets the KSP tolerances to 1e-8 relative and 1e-12 absolute, no divergence
+`newton_gmres_asm` sets the KSP tolerances to 1e-8 relative and 1e-12 absolute, no divergence
 test and at most 1000 iterations, one layer of overlap with the basic ASM variant, the KSP
-options prefix `fall_n_asm_`, and an exact LU solve on each subdomain. The test `solve.profile`
-checks these values. `fall_n::default_profiles()` is the list that an analysis uses when it
-is given none, the single profile of `make_newton_backtracking`.
+options prefix `asm_`, and an exact LU solve on each subdomain. The test `solve.profile`
+checks these values. `Profile::defaults()` is the list that an analysis uses when it is
+given none, the single profile of `newton_backtracking`.
 
 Any other method is written as an aggregate with designated initializers. The test
 `solve.dynamic_stepping` gives a `fall_n::DynamicAnalysis` a trust-region profile:
@@ -82,7 +82,7 @@ first is the primary. On an interval where the primary fails, the analysis rever
 state and tries the next profile from the same start, and so on until one attempt is
 accepted. In the incremental path, a sub-increment on which every profile fails is bisected,
 up to `solve::Steps::max_bisections` levels (4 by default). An empty list selects
-`default_profiles()`.
+`Profile::defaults()`.
 
 `DynamicAnalysis::set_profiles` declares the profiles of the SNES of its TS. One of them is
 active at a time, `select_profile(index)` makes another one active, and the profile at index 0
@@ -93,7 +93,7 @@ the primary fail through the options of the user:
 
 ```{literalinclude} ../../tests/solve/user_options.cpp
 :language: cpp
-:start-at: auto primary = fall_n::make_newton_backtracking("primary");
+:start-at: auto primary = fall_n::solve::Profile::newton_backtracking("primary");
 :end-at: CHECK(tolerances.max_it == 30);
 :dedent: 4
 ```
@@ -162,14 +162,14 @@ An analysis built with the prefix `local_` reads `-local_snes_type` and leaves
 :dedent: 4
 ```
 
-The KSP prefix `fall_n_asm_` of `make_newton_asm` keeps its subdomain options apart from those
+The KSP prefix `asm_` of `newton_gmres_asm` keeps its subdomain options apart from those
 of other solvers. With an empty prefix the subdomain solvers would read `-sub_ksp_type` and
 `-sub_pc_type`, which every solver without a prefix reads too. A user option with the full
 prefix wins over the subdomain settings of the profile:
 
 ```{literalinclude} ../../tests/solve/user_options.cpp
 :language: cpp
-:start-at: 'const ScopedOptions options{{"-fall_n_asm_sub_pc_type", "ilu"}};'
+:start-at: 'const ScopedOptions options{{"-asm_sub_pc_type", "ilu"}};'
 :end-at: CHECK(asm_subdomain_types(ksp).second == PCILU);
 :dedent: 4
 ```

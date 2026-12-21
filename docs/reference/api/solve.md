@@ -83,34 +83,23 @@ choose the initial guess of an incremental step.
 :members:
 ```
 
-The factories of the named profiles, the writers of a profile into a SNES or a KSP and the
-acceptance test of an attempt are declared in `<fall_n/solve/Profile.hh>` in namespace
-`fall_n`: `make_newton_backtracking` (the default), `make_newton_basic`, `make_newton_l2`,
-`make_newton_asm`, `default_profiles`, `write_profile`, `assess_attempt`, `acceptance_limit` and
-`has_factorization`.
+The named profiles are static constructors of `Profile`: `Profile::newton_backtracking()`
+(the default), `newton_basic()`, `newton_l2()` and `newton_gmres_asm()`, and
+`Profile::defaults()` is the list that an analysis uses when it is given none. A profile
+writes itself into a SNES or a KSP with `write`, and `assess` decides whether an attempt is
+accepted, with the limit `residual_limit` and the predicate `has_factorization`. They are
+listed with the members of `Profile` above, and `Acceptance` holds the verdict.
 
-```{doxygenfunction} fall_n::make_newton_backtracking
+```{doxygenstruct} fall_n::solve::Acceptance
+:members:
 ```
 
-```{doxygenfunction} fall_n::make_newton_basic
-```
+`StepReport`, declared in `<fall_n/solve/StepReport.hh>`, records one requested step of
+`NonlinearAnalysis`: the interval, the work it took and its last attempt
+(`StepReport::Attempt`). `NonlinearAnalysis::report()` returns it.
 
-```{doxygenfunction} fall_n::make_newton_l2
-```
-
-```{doxygenfunction} fall_n::make_newton_asm
-```
-
-```{doxygenfunction} fall_n::default_profiles
-```
-
-```{doxygenfunction} fall_n::write_profile(SNES snes, const solve::Profile &profile)
-```
-
-```{doxygenfunction} fall_n::write_profile(KSP ksp, const solve::Profile &profile)
-```
-
-```{doxygenfunction} fall_n::assess_attempt
+```{doxygenstruct} fall_n::solve::StepReport
+:members:
 ```
 
 ## Observers and step directors

@@ -1182,6 +1182,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `are_work_conjugate` | `fall_n::kin::are_work_conjugate` |
 | `assembly_stress_voigt` | `fall_n::kin::assembly_stress_voigt` |
 | `assembly_tangent_matrix` | `fall_n::kin::assembly_tangent_matrix` |
+| `assess_nonlinear_solve_attempt` | `fall_n::solve::Profile::assess` |
 | `audit_material_history_transfer` | `fall_n::fe2::history::compare` |
 | `bar_area` | `fall_n::rc::bar_area` |
 | `biot` | `fall_n::math::biot` |
@@ -1283,6 +1284,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `make_material_history_state_blob` | `fall_n::fe2::history::pack` |
 | `make_newton_backtracking_profile` | `fall_n::solve::Profile::newton_backtracking` |
 | `make_newton_basic_profile` | `fall_n::solve::Profile::newton_basic` |
+| `make_newton_l2_gmres_asm_profile` | `fall_n::solve::Profile::newton_gmres_asm` |
 | `make_newton_l2_profile` | `fall_n::solve::Profile::newton_l2` |
 | `make_newton_trust_region_profile` | `fall_n::solve::Profile::newton_trust_region` |
 | `make_nonlinear_gmres_profile` | `fall_n::solve::Profile::nonlinear_gmres` |

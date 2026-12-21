@@ -197,8 +197,8 @@ The legends and the options prefixes appear in the listing as follows.
 ```
 
 The option prefixes belong to the inner PETSc solvers. `local_` serves the local models of
-`fe2`, `predictor_` the tangent predictor and `fall_n_asm_` the linear solver of
-`fall_n::make_newton_asm()` ({doc}`../guides/solver-options`).
+`fe2`, `predictor_` the tangent predictor and `asm_` the linear solver of
+`solve::Profile::newton_gmres_asm()` ({doc}`../guides/solver-options`).
 
 ## Schema ids
 

@@ -77,7 +77,7 @@ namespace fall_n {
 /// (solve::detail::apply_user_options), so an option given on the command line, in
 /// PETSC_OPTIONS or in a .petscrc file (-snes_type, -snes_rtol, -ksp_type, -pc_type, ...)
 /// wins over it. The other profiles are fallbacks, written without the options on top; a
-/// fallback resets what fall_n::write_profile writes and leaves the rest as
+/// fallback resets what solve::Profile::write writes and leaves the rest as
 /// the profile before left it, as NonlinearAnalysis describes.
 ///
 /// Two ways to run. The batch solve() calls TSSolve, and the TS monitor runs the post-step
@@ -226,7 +226,7 @@ private:
         SNES snes{nullptr};
         FALL_N_PETSC_CHECK(TSGetSNES(ts_, &snes));
         if (snes != nullptr) {
-            write_profile(snes, active_profile());
+            active_profile().write(snes);
             if (profile_index() == 0) {
                 solve::detail::apply_user_options(snes);
             }

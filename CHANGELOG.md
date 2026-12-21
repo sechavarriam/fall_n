@@ -145,6 +145,12 @@ snapshot are reproduced by building that tag, not this release.
   the cell volumes are renamed: `sampled_positive_volume`, `sampled_negative_volume` and
   `positive_volume_error` instead of `reference_positive_volume`,
   `reference_negative_volume` and `positive_volume_relative_error`.
+- The profile `solve::Profile::newton_gmres_asm` gives its KSP the options prefix `asm_`
+  instead of `fall_n_asm_`, so its subdomain options are `-asm_sub_ksp_type`,
+  `-asm_sub_pc_type` and the like. The PC holds the subdomain settings under the name
+  `asm_subdomain_options` instead of `fall_n_asm_subdomain_settings`, and a subdomain solver
+  that received them carries `asm_subdomain_configured` instead of
+  `fall_n_asm_subdomain_configured`.
 
 ### Removed
 
