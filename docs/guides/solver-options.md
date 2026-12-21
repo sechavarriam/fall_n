@@ -174,6 +174,18 @@ prefix wins over the subdomain settings of the profile:
 :dedent: 4
 ```
 
+## The shift of the regularized engine
+
+`solve::RegularizedNewton` takes its options as structures and not from the options database.
+Its shift schedule `solve::LevenbergMarquardt` starts every step at μ₀ = `start`, an absolute
+shift in the units of the stiffness, 10⁻² by default, while `RegularizedOptions::shift_cap`
+bounds μ relative to ‖diag K_T‖₂. The default `start` does not scale with the model, and for a
+structural model in N–mm or MN–m it is far below the diagonal entries of K_T. A run of
+rejected iterations multiplies μ by at most `grow` to the power `max_stall`, 4¹² ≈ 1.7 × 10⁷
+with the defaults, before the stall rule stops the step, so from a start that small the shift
+can stay negligible until the step stalls. Choose `start` from the stiffness of the model, for
+example a fraction of a typical diagonal entry of K_T ({doc}`../explanation/solvers`).
+
 ## The step report
 
 `NonlinearAnalysis::report()` returns the record of the last requested step. Its fields

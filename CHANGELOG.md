@@ -540,5 +540,11 @@ snapshot are reproduced by building that tag, not this release.
 - `elem::Beam` has no `set_lumping`: it always assembles the consistent mass, and
   `Model::set_lumping` leaves it so. `elem::TimoshenkoBeam` is the beam with row-sum and nodal
   lumped masses.
+- `solve::LevenbergMarquardt::start`, the shift μ₀ at the start of every step of
+  `solve::RegularizedNewton`, is absolute, in the units of the stiffness, while
+  `RegularizedOptions::shift_cap` is relative to ‖diag K_T‖₂. The default 10⁻² does not scale
+  with the model and, for a structural model in N–mm or MN–m, the shift can stay negligible
+  against K_T until the stall rule stops the step. Choose `start` from the stiffness of the
+  model.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0

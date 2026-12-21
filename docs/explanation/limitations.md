@@ -66,6 +66,15 @@ These parts compile and run, and the release does not claim them as verified
   generalized strains of `mat::BeamStrain`, (ε, κ_y, κ_z, γ_y, γ_z, θ′) in
   `mat::Timoshenko3D` ({doc}`materials`).
 
+## Solvers
+
+- **Initial shift of the regularized engine.** `solve::LevenbergMarquardt::start`, the shift
+  μ₀ at the start of every step of `solve::RegularizedNewton`, is absolute, in the units of
+  the stiffness, while `RegularizedOptions::shift_cap` is relative to ‖diag K_T‖₂. The default
+  10⁻² does not scale with the model and, for a structural model in N–mm or MN–m, the shift
+  can stay negligible against K_T until the stall rule stops the step. Choose `start` from the
+  stiffness of the model ({doc}`../guides/solver-options`).
+
 ## Parallel execution and storage
 
 - **One MPI rank.** A model lives on one MPI rank: the DMPlex is not distributed, and

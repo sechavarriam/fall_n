@@ -53,6 +53,15 @@ concept ShiftSchedule = requires(const P p, double mu, double mu_max) {
 /// multiplicative.
 struct LevenbergMarquardt {
     /// Shift μ₀ at the start of every step, absolute rather than scaled by K_T [F/L].
+    ///
+    /// Unlike RegularizedOptions::shift_cap, which is relative to ‖diag K_T‖₂, start is in the
+    /// units of the stiffness, so the default 10⁻² is a different shift in each unit system
+    /// and, for a structural model in N–mm or MN–m, far below the diagonal entries of K_T. A
+    /// run of rejected iterations multiplies μ by at most grow^max_stall (4¹² ≈ 1.7 × 10⁷ with
+    /// the defaults) before the stall rule of RegularizedNewton stops the step, so from a start
+    /// that small the shift can stay negligible against K_T until the step stalls. Choose
+    /// start from the stiffness of the model, for example a fraction of a typical diagonal
+    /// entry of K_T.
     double start{1.0e-2};
     double grow{4.0};  ///< factor after a rejected iteration, > 1 (not checked) [-]
     double drop{0.3};  ///< factor after an accepted iteration, in (0, 1) (not checked) [-]
