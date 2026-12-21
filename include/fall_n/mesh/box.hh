@@ -500,8 +500,7 @@ check_axis(const std::vector<double>& levels, int subdivisions, std::string_view
 /// \param step           grid index stride between cell corners, 1 or 2
 /// \return the n · step + 1 node levels [L]
 /// \throws fall_n::Error of kind input if corner_levels has fewer than two values, and of kind
-///         unsupported if step is not 1 or 2. The message speaks of z levels whatever the
-///         axis.
+///         unsupported if step is not 1 or 2.
 inline std::vector<double> refine_axis(const std::vector<double>& corner_levels, int step)
 {
     if (corner_levels.size() < 2) {
@@ -509,9 +508,8 @@ inline std::vector<double> refine_axis(const std::vector<double>& corner_levels,
                     "fall_n::mesh::refine_axis: requires at least two corner levels."};
     }
     if (step != 1 && step != 2) {
-        throw Error{
-            ErrorKind::unsupported,
-            "fall_n::mesh::refine_axis: supports only linear or quadratic z-level expansion."};
+        throw Error{ErrorKind::unsupported,
+                    "fall_n::mesh::refine_axis: supports only step 1 (linear) or 2 (quadratic)."};
     }
 
     if (step == 1) {
