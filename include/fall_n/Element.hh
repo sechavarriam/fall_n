@@ -180,8 +180,10 @@ class Element {
     /// \tparam T  concrete element type, a model of FiniteElement
     template <FiniteElement T>
     struct Holder final : Interface {
+    private:
         T element_; ///< the held element, owned by value
 
+    public:
         /// Takes ownership of elem.
         explicit Holder(T elem) : element_(std::move(elem)) {}
 
@@ -658,8 +660,10 @@ class StructuralElement {
     /// \tparam T  concrete element type, a model of FiniteElement
     template <FiniteElement T>
     struct Holder final : Interface {
+    private:
         T element_; ///< the held element, owned by value
 
+    public:
         /// Takes ownership of elem.
         explicit Holder(T elem) : element_(std::move(elem)) {}
 

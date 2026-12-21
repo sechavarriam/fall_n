@@ -91,6 +91,7 @@ public:
     /// constructor takes an array of this type.
     using nodes_type = std::array<Node<dim>*, num_nodes>;
 
+private:
     /// Identifier of the cell, the tag given at construction, 0 by
     /// default. It is not the DMPlex point of the cell (mesh::Cell::plex_id).
     std::size_t id_{0};
@@ -113,7 +114,6 @@ public:
     /// cell. It is neither a DMPlex point nor a degree-of-freedom index.
     std::array<PetscInt, num_nodes> node_ids_{};
 
-private:
     /// Reference node of each local node: local node a uses the basis function and the
     /// reference node ordering_[a] of cell_type. It is the identity 0, 1, …, num_nodes − 1
     /// unless the ordering constructor sets it, and it must be a permutation (not checked).

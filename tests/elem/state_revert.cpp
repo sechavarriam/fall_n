@@ -105,8 +105,10 @@ struct TrackingElement {
 };
 
 struct LinearizationElement {
+private:
     std::vector<PetscInt> dofs_{0, 1};
 
+public:
     void declare_dofs() {}
     void add_K(Mat) {}
     void add_internal_force(Vec, Vec) {}

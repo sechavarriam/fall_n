@@ -103,6 +103,9 @@ snapshot are reproduced by building that tag, not this release.
   assembled the whole model on every rank.
 - The consistency Newton solve of the plastic return converges relative to the yield stress,
   so its iteration count no longer depends on the stress unit.
+- The data members of `mesh::Lagrange`, `mesh::Serendipity`, `mesh::Simplex` and
+  `mat::StateRef` are private. Their accessors (`id()`, `coords()`, `as<T>()` and the others)
+  remain.
 
 ### Changed (output)
 

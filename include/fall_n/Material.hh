@@ -48,11 +48,13 @@ namespace mat {
 /// the referred object must outlive every use of the reference. Build one with
 /// StateRef::from(state) and read it with as<T>().
 struct StateRef {
+private:
     /// Address of the referred state. Null for an empty reference.
     const void* data_ = nullptr;
     /// Type of the referred state. Null for an empty reference.
     const std::type_info* type_ = nullptr;
 
+public:
     /// Empty reference. data_ and type_ are null and operator bool is false.
     constexpr StateRef() noexcept = default;
     /// Reference to the object at d, whose type t describes.

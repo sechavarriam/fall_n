@@ -32,21 +32,24 @@ namespace detail {
 
 /// Empty base of an Instance whose law is not driven. Such a law keeps α inside itself.
 ///
-/// \tparam Relation  law type
-/// \tparam IsDriven  true when Relation models DrivenLaw
+/// \tparam LawType   law type
+/// \tparam IsDriven  true when LawType models DrivenLaw
 template <typename LawType, bool IsDriven = DrivenLaw<LawType>>
 struct StateHolder {};
 
 /// Storage of the committed internal variables α of a driven law. Instance inherits it privately.
 ///
-/// \tparam Relation  law modeling DrivenLaw
+/// \tparam LawType  law modeling DrivenLaw
 template <typename LawType>
 struct StateHolder<LawType, true> {
     /// Internal-variable type of the law.
     using state_type = typename LawType::state_type;
+
+private:
     /// Committed internal variables α, value-initialized.
     state_type state_{};
 
+public:
     /// Committed internal variables α.
     [[nodiscard]] constexpr const state_type& state() const noexcept { return state_; }
 
@@ -57,9 +60,9 @@ struct StateHolder<LawType, true> {
 /// Placeholder parameter type of a law that declares no parameters_type.
 struct NoParameters {};
 
-/// Parameters type of a law: Relation::parameters_type, or NoParameters when the law has none.
+/// Parameters type of a law: LawType::parameters_type, or NoParameters when the law has none.
 ///
-/// \tparam Relation  law type
+/// \tparam LawType  law type
 template <typename LawType>
 struct ParametersOf {
     /// NoParameters.
@@ -68,11 +71,11 @@ struct ParametersOf {
 
 /// Parameters type of a law that declares parameters_type.
 ///
-/// \tparam Relation  law type with a member parameters_type
+/// \tparam LawType  law type with a member parameters_type
 template <typename LawType>
     requires requires { typename LawType::parameters_type; }
 struct ParametersOf<LawType> {
-    /// Relation::parameters_type.
+    /// LawType::parameters_type.
     using type = typename LawType::parameters_type;
 };
 
@@ -94,9 +97,9 @@ struct ParametersOf<LawType> {
 /// DrivenLaw. Here σ and ε are the generalized stress and strain of the law's space and
 /// D = ∂σ/∂ε the tangent.
 ///
-/// \tparam Relation  law modeling mat::Law
+/// \tparam LawType      law modeling mat::Law
 /// \tparam StatePolicy  storage of the strain, a template modeling StrainStorage for
-///                      Relation::strain_type. LastStrain (the default), HistoryState,
+///                      LawType::strain_type. LastStrain (the default), HistoryState,
 ///                      StrainRing<n>::store_type or TrialStrain
 template <Law LawType, template <typename> class StatePolicy = LastStrain>
     requires StrainStorage<StatePolicy, typename LawType::strain_type>
@@ -105,7 +108,7 @@ class Instance : private detail::StateHolder<LawType> {
 public:
     /// Constitutive space of the law (ContinuumSpace, BeamSpace or ShellSpace).
     using space_type = typename LawType::space_type;
-    /// The law type, Relation.
+    /// The law type, LawType.
     using law_type = LawType;
     /// Generalized strain ε of the law.
     using strain_type = typename LawType::strain_type;
@@ -281,7 +284,7 @@ public:
     ///
     /// The constraint keeps this template out of copy and move construction.
     ///
-    /// \tparam Args  constructor arguments of Relation
+    /// \tparam Args  constructor arguments of LawType
     template <typename... Args>
         requires std::constructible_from<LawType, Args...>
     explicit Instance(Args&&... args) : law_{std::make_shared<LawType>(std::forward<Args>(args)...)}

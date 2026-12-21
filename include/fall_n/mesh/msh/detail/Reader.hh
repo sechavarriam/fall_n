@@ -118,6 +118,7 @@ public:
     /// The $Elements section: element type, element tags and node tags, by entity block.
     Elements elements;
 
+private:
     /// Offset in text_ of the first occurrence of each keyword of keywords.
     ///
     /// Entry i belongs to keywords[i]; it is std::string::npos when the file does not
@@ -134,7 +135,6 @@ public:
     /// views that the parsers receive point into it.
     std::string text_;
 
-private:
     /// Text of section N, or std::nullopt when keyword N or N + 1 is missing.
     ///
     /// The text starts one character after keyword N, which skips the newline of an LF
