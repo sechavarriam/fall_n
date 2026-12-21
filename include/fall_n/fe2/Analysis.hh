@@ -118,7 +118,7 @@ enum class Seed {
 ///   accepted by the Tolerances AnalysisOptions::rtol, with a fallback regime when it fails
 ///   (step_two_way_).
 ///
-/// Accepted versus converged: CouplingReport::converged and last_converged() are true whenever
+/// Accepted versus converged: CouplingReport::converged is true whenever
 /// step() accepted the step and advanced. In the two-way mode a step accepted by the fallback
 /// rule (Recovery mode Regime::hybrid) also reports converged = true, with
 /// regime = Regime::hybrid and stop_reason = StopReason::hybrid_done, although the iterates
@@ -2110,26 +2110,9 @@ public:
     /// which relaxation ran and not only its factor.
     [[nodiscard]] std::string_view relaxation_name() const noexcept { return relaxation_->name(); }
 
-    /// CouplingReport::converged of the last step: true when the step was accepted, including a
-    /// two-way step accepted in the hybrid regime without meeting the exchange tolerance.
-    [[nodiscard]] bool last_converged() const noexcept { return last_report_.converged; }
-
     /// Accepted steps since construction, or since the step count of the restored checkpoint
     /// [-].
     [[nodiscard]] std::size_t num_steps() const noexcept { return analysis_steps_; }
-
-    /// Per-site runtime services, read-only: activation, seed checkpoints, solve counts and
-    /// timings.
-    [[nodiscard]] const detail::Runtime<Local>& local_subproblem_runtime() const noexcept
-    {
-        return local_runtime_;
-    }
-
-    /// Per-site runtime services: activation, seed checkpoints, solve counts and timings.
-    [[nodiscard]] detail::Runtime<Local>& local_subproblem_runtime() noexcept
-    {
-        return local_runtime_;
-    }
 
     /// Copies the state of both scales and the responses held.
     ///

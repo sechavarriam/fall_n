@@ -530,7 +530,7 @@ TEST_CASE(
     for (int step = 1; step <= load_steps; ++step) {
         INFO("load step " << step);
         REQUIRE(analysis.step());
-        CHECK(analysis.last_converged());
+        CHECK(analysis.report().converged);
         CHECK(analysis.report().stop_reason == fe2::StopReason::converged);
         MESSAGE("load step " << step << ": " << analysis.report().num_iter
                              << " staggered iterations");
