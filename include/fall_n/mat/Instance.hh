@@ -93,9 +93,9 @@ struct ParametersOf<LawType> {
 /// law object.
 ///
 /// The members depend on the tier of the law. stress(k), tangent(k) and initial_tangent() exist
-/// always, tangent() and C() for a LinearLaw, commit(k) and state() for an InelasticLaw, algorithmic_state() for a
-/// DrivenLaw. Here σ and ε are the generalized stress and strain of the law's space and
-/// D = ∂σ/∂ε the tangent.
+/// always, tangent() for a LinearLaw, commit(k) and state() for an InelasticLaw, and
+/// algorithmic_state() for a DrivenLaw. Here σ and ε are the generalized stress and strain of
+/// the law's space and D = ∂σ/∂ε the tangent.
 ///
 /// \tparam LawType      law modeling mat::Law
 /// \tparam StatePolicy  storage of the strain, a template modeling StrainStorage for
@@ -166,13 +166,6 @@ public:
     [[nodiscard]] tangent_type initial_tangent() const
     {
         return fall_n::mat::initial_tangent(*law_);
-    }
-
-    /// Constant tangent D of a linear law. Same as tangent().
-    [[nodiscard]] tangent_type C() const
-        requires LinearLaw<LawType>
-    {
-        return law_->tangent();
     }
 
     /// Constant tangent D of a linear law, with no strain argument.
@@ -273,12 +266,6 @@ public:
 
     /// Read-only shared handle to the law. Null only in a moved-from instance.
     [[nodiscard]] std::shared_ptr<const LawType> shared_law() const noexcept { return law_; }
-
-    /// Same as shared_law().
-    [[nodiscard]] std::shared_ptr<const LawType> shared_relation_handle() const noexcept
-    {
-        return law_;
-    }
 
     /// Builds a private law in place from args, for example Instance<LinearElastic3D>{E, ν}.
     ///
