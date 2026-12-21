@@ -132,35 +132,12 @@ before `setup()`, because only a degree of freedom constrained before `setup()` 
 values. The nodal load $-P$ along $z$ at the top goes in after `setup()`. It is the reference load,
 which the control law scales.
 
-## The control law
-
-```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
-:language: cpp
-:start-after: 'model.add_load(top, 0.0, 0.0, -P, 0.0, 0.0, 0.0);'
-:end-before: '// Newton with backtracking and a direct LU solve'
-:dedent: 4
-```
-
-A nonlinear analysis advances a pseudo-time $p$ from 0 to 1, and a control law sets the external
-force and the prescribed displacements for each $p$. `fall_n::solve::make_control` wraps a callable
-`(p, f_full, f_ext, model)` as a law. `f_full` is the reference load vector, here the load of
-`add_load`, and `f_ext` the external force that the residual
-$\mathbf r = \mathbf f_{int} - \mathbf f_{ext}$ reads. A law must be absolute in $p$, which means
-that the state it sets depends on $p$ alone and never on earlier calls. The analysis can then retry
-a step from a checkpoint by calling the law again ({doc}`../reference/api/solve`).
-
-The law splits $p$ in two parts. Up to $p_{pre}$ = 4/388 it raises the axial load to $P$ with the
-top held at $u_x = 0$. After that the load stays and $q = (p - p_{pre}) / (1 - p_{pre})$ runs from 0
-to 1 over the lateral steps, so step $k$ of the analysis, at $p = k / 388$, takes lateral step
-$k - 4$ of the protocol. `Model::set_prescribed` writes `lateral_drift(q)` into $u_x$ of the top
-node.
-
 ## The analysis
 
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp
-:start-after: '// is bisected up to 4 levels before the run stops.'
-:end-before: 'std::ofstream csv{"rc_column_cyclic.csv"};'
+:start-after: 'model.add_load(top, 0.0, 0.0, -P, 0.0, 0.0, 0.0);'
+:end-before: '// First run: the axial load grows to P'
 :dedent: 4
 ```
 
@@ -170,31 +147,65 @@ element. Its default solver profile is Newton with a backtracking line search an
 and options of the PETSc options database apply on top of it ({doc}`../guides/solver-options`).
 `set_log(fall_n::solve::Trace::off)` silences the step trace of this analysis.
 
-`begin_incremental` starts the incremental path with $p = 0$ and the step $\Delta p = 1/388$, copies
-the current external force as the reference load and installs the control law. A sub-increment that
-fails is bisected, here up to 4 levels, before the step fails. Every accepted step commits the
-material state of every element, which is the default commit rule ({doc}`../explanation/solvers`,
-{doc}`../explanation/state`).
+`advance` takes one step. `NonlinearAnalysis::step()` advances one requested step and returns true
+when it was accepted. `report()` describes the step. `converged` is true when the step reached its
+target, and `by_residual` is true when the last attempt was accepted by the small-residual rule of
+the profile although SNES reported divergence. The default profile has that rule switched off, and
+the program still counts a step as converged only when SNES converged. `num_iter` sums the SNES
+iterations of the step.
 
-## Stepping
+## The preload
 
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp
-:start-after: 'analysis.begin_incremental({.count = total_steps, .max_bisections = 4}, std::move(loading));'
-:end-before: '// 1. Initial stiffness'
+:start-at: '// First run: the axial load grows to P'
+:end-before: 'std::ofstream csv{"rc_column_cyclic.csv"};'
 :dedent: 4
 ```
 
-`NonlinearAnalysis::step()` advances one requested step and returns true when it was accepted.
-`report()` describes the step. `converged` is true when the step reached its target, and
-`by_residual` is true when the last attempt was accepted by the small-residual rule of the profile
-although SNES reported divergence. The default profile has that rule switched off, and the program
-still counts a step as converged only when SNES converged. `num_iter` sums the SNES iterations of
-the step.
+A nonlinear analysis advances a pseudo-time $p$ from 0 to 1 in each incremental run, and a control
+law sets the external force and the prescribed displacements for each $p$. `begin_incremental`
+starts a run with $p = 0$ and the step $\Delta p = 1/4$, copies the current external force, the
+load of `add_load`, as the reference load, and installs the control law, here the default
+`fall_n::solve::LoadControl`, which scales the reference load by $p$. The top stays at the
+prescribed $u_x = 0$. A sub-increment that fails is bisected, here up to 4 levels, before the step
+fails. Every accepted step commits the material state of every element, which is the default commit
+rule ({doc}`../explanation/solvers`, {doc}`../explanation/state`).
 
-From step 4 on, each step writes one row of the CSV file with the top displacement and the base
-shear. A failed step stops the loop. Its row gives the target displacement, a shear of 0 and the
-flag 0, since the analysis keeps the last accepted state.
+```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
+:language: cpp
+:start-at: 'std::ofstream csv{"rc_column_cyclic.csv"};'
+:end-at: 'record(0);'
+:dedent: 4
+```
+
+`record` writes one row of the CSV file with the top displacement and the base shear. Row 0 is the
+state after the preload. A failed step has no state of its own, since the analysis keeps the last
+accepted one, so its row gives the target displacement, a shear of 0 and the flag 0.
+
+## The cycles
+
+```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
+:language: cpp
+:start-after: 'record(0);'
+:end-before: 'std::println("rc_column_cyclic: L = {} m, P = {:.1f} kN'
+:dedent: 4
+```
+
+The second run starts with a second call of `begin_incremental`. `fall_n::solve::make_control`
+wraps a callable `(p, f_full, f_ext, model)` as a control law. `f_full` is the reference load of the
+run, the external force that the first run left, which is $P$, and `f_ext` the external force that
+the residual $\mathbf r = \mathbf f_{int} - \mathbf f_{ext}$ reads. A law must be absolute in $p$,
+which means that the state it sets depends on $p$ alone and never on earlier calls. The analysis can
+then retry a step from a checkpoint by calling the law again ({doc}`../reference/api/solve`). This
+one copies $P$ and writes `lateral_drift(p)` into $u_x$ of the top node with
+`Model::set_prescribed`, so step $k$ of the run, at $p = k / 384$, takes lateral step $k$ of the
+protocol.
+
+`fall_n::solve::Start::converged` starts the run from the displacement of the model, the
+equilibrium under $P$ that the first run reached. With the default, `fall_n::solve::Start::zero`,
+the run would start its first iterations from $u = 0$ over the committed state of the preload. The
+loop stops at the first step that fails.
 
 ## The checks
 
@@ -250,7 +261,7 @@ also runs on its own and writes the file to its working directory. The README of
 this output:
 
 ```text
-rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 388 steps
+rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 4 preload and 384 lateral steps
   initial stiffness 1.0538 MN/m, 3 EI/L^3 = 1.0785 MN/m, ratio 0.977 (5 %)
   every step converged, 1133 Newton iterations
   shear at the first +2 % peak 24.31 kN, bounds 21.70 and 38.25 kN

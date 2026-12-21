@@ -14,9 +14,10 @@ strength at 2 % drift and the stability of the hysteresis.
   reference bending stiffness.
 - Four-node Timoshenko elements, `elem::TimoshenkoBeam<4>`, on `mesh::Lagrange<3, 4>` cells
   with three Gauss–Lobatto sections each (`gauss::Lobatto<3>`), so a section sits at the base.
-- A control law written as a lambda (`solve::make_control`) that first applies the axial load
-  and then drives the top displacement through the protocol `bc::cyclic_displacement`, with two
-  cycles per drift level.
+- Two incremental runs of one analysis: the axial load under the default load control, then,
+  from that equilibrium (`solve::Start::converged`), a control law written as a lambda
+  (`solve::make_control`) that holds the load and drives the top displacement through the
+  protocol `bc::cyclic_displacement`, with two cycles per drift level.
 - `NonlinearAnalysis` stepped one step at a time (`begin_incremental`, `step`) and its
   `report()`, which tells a converged step from one accepted on a small residual.
 - Results read back with `io::translation` and `io::reaction`.
@@ -38,7 +39,7 @@ Scott, Park and Priestley (1982), and Menegotto and Pinto (1973) for the steel.
 | Concrete | f'c = 30 MPa, E_c = 1000 f'c = 30 000 MPa, f_t = 0.02 f'c with softening; core confined by ties at 80 mm, ρ_s = 0.015, f_yh = 420 MPa (K = 1.21) |
 | Steel | E_s = 200 000 MPa, f_y = 420 MPa, hardening ratio b = 0.01 |
 | Fibers | 84 concrete fibers and 8 bars per section |
-| Axial load P | 0.10 f'c A_g = 187.5 kN, applied in 4 steps and then held |
+| Axial load P | 0.10 f'c A_g = 187.5 kN, applied in a first run of 4 steps and then held |
 | Protocol | `bc::cyclic_displacement`, two cycles 0 → +A → −A → 0 at drifts 0.25, 0.5, 1 and 2 % (A = 8, 16, 32, 64 mm), 16 steps per segment (A/16 from and to 0, A/8 from +A to −A), 384 lateral steps |
 | Mesh | 4 elements of 4 nodes, 12 sections; small rotations, so no P-Δ effect |
 | Solver | Newton with backtracking line search and a direct LU solve, up to 4 bisection levels per step |
@@ -104,7 +105,7 @@ directory. It returns 0 when every check passes and 1 otherwise.
 
 Expected output:
 
-    rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 388 steps
+    rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 4 preload and 384 lateral steps
       initial stiffness 1.0538 MN/m, 3 EI/L^3 = 1.0785 MN/m, ratio 0.977 (5 %)
       every step converged, 1133 Newton iterations
       shear at the first +2 % peak 24.31 kN, bounds 21.70 and 38.25 kN

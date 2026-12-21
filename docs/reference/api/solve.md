@@ -14,7 +14,9 @@ in {doc}`../../explanation/solvers`.
 ## Steps and control laws
 
 `NonlinearAnalysis` advances a control parameter p from 0 to 1. `Steps` requests the number of
-steps and `AdaptiveSteps` splits each requested step adaptively. A control law maps p to the
+steps and `AdaptiveSteps` splits each requested step adaptively. `Start` chooses the displacement
+at p = 0: zero, the default, or the displacement that the model holds after the run before, so
+that a run continues a preload. A control law maps p to the
 external force and the prescribed displacements: `LoadControl` (f_ext = p f_full, the default),
 `DisplacementControl` of one or more degrees of freedom, and `CustomControl` for a callable,
 built by `make_control`. `TimeSpan` is the time interval and time step of a run of
@@ -26,6 +28,9 @@ built by `make_control`. `TimeSpan` is the time interval and time step of a run 
 
 ```{doxygenstruct} fall_n::solve::AdaptiveSteps
 :members:
+```
+
+```{doxygenenum} fall_n::solve::Start
 ```
 
 ```{doxygenconcept} fall_n::solve::Control

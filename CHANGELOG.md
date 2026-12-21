@@ -67,6 +67,11 @@ snapshot are reproduced by building that tag, not this release.
 - A cycle count per amplitude level in `bc::cyclic_displacement`, `bc::cyclic_segment_count`
   and `bc::cyclic_step_count`, one by default. The example `rc_column_cyclic` drives its two
   cycles per drift level with it.
+- `solve::Start` and a third argument of `NonlinearAnalysis::begin_incremental` and
+  `solve_incremental`: `solve::Start::converged` starts an incremental run from the
+  displacement that the model holds, so a run continues a preload from its equilibrium;
+  `solve::Start::zero`, the default, keeps u = 0. The example `rc_column_cyclic` applies its
+  axial load in a first run and its drift cycles in a second one.
 
 ### Changed
 

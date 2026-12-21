@@ -1421,7 +1421,7 @@ public:
 
     /// Incremental solve of p from 0 to 1 in num_steps requested steps under a control law.
     ///
-    /// It calls begin_incremental, then the observer's on_start, then advances to
+    /// It calls begin_incremental with start, then the observer's on_start, then advances to
     /// p_k = k / num_steps for k = 1, …, num_steps, and calls on_end. At each p the law sets
     /// f_ext and the prescribed values, and SNES solves R(u) = 0 from the previous accepted
     /// u [Crisfield1991_NLFEA_Vol1]. A sub-increment [p_a, p_b] whose profiles all fail is
@@ -1437,16 +1437,18 @@ public:
     /// \tparam CS     control law modeling solve::Control<CS, ModelType> (checked)
     /// \param steps   requested steps, count positive (not checked), and bisection levels
     /// \param scheme  control law, moved into the analysis
+    /// \param start   displacement at p = 0, as in begin_incremental; solve::Start::zero by
+    ///                default
     /// \return true when every requested step was accepted
     template <typename CS>
-    bool solve_incremental(solve::Steps steps, CS scheme)
+    bool solve_incremental(solve::Steps steps, CS scheme, solve::Start start = solve::Start::zero)
     {
         static_assert(solve::Control<CS, ModelType>,
                       "CS must satisfy solve::Control<CS, ModelType>");
 
         const int num_steps = steps.count;
         const int max_bisections = steps.max_bisections;
-        begin_incremental(steps, std::move(scheme));
+        begin_incremental(steps, std::move(scheme), start);
         bool all_ok = true;
 
         trace(util::Level::info, "Incremental solve: {} steps, max bisection depth = {}", num_steps,
@@ -1695,19 +1697,32 @@ public:
 
     /// Starts the incremental path: p = 0, Δp = 1 / num_steps, and the control law installed.
     ///
-    /// It sets the analysis up, sets u = 0, copies f_ext into f_ref (the reference load that
-    /// the law scales), resets the step counter, the easy-step streak, the report and the
+    /// It sets the analysis up, sets u by start, copies f_ext into f_ref (the reference load
+    /// that the law scales), resets the step counter, the easy-step streak, the report and the
     /// predictor history, and stores the law. It does not reset the model, its committed
     /// material state or the configuration, and it does not apply the law at p = 0. f_ref is
     /// the f_ext found at the call: after the first setup() that is Model::loads(), but after
     /// an earlier incremental run it is what the control law of that run left in f_ext.
     ///
+    /// With solve::Start::zero, the default, u = 0, so the first step of a run that follows
+    /// another one starts its iterations from zero displacement over the committed material
+    /// state of the run before. With solve::Start::converged, u takes the free degrees of
+    /// freedom of Model::displacement(), the state of the last accepted step, so a run that
+    /// follows a preload starts from the preloaded equilibrium:
+    ///
+    /// \code
+    /// analysis.begin_incremental({.count = 4});  // the axial load, under load control
+    /// // ... four calls of step()
+    /// analysis.begin_incremental({.count = 96}, drift, solve::Start::converged);
+    /// \endcode
+    ///
     /// \tparam CS     control law modeling solve::Control<CS, ModelType> (checked)
     /// \param steps   requested steps of the run, count positive (not checked), and bisection
     ///                levels allowed per sub-increment
     /// \param scheme  control law, moved into the analysis
+    /// \param start   displacement u at p = 0; solve::Start::zero by default
     template <typename CS>
-    void begin_incremental(solve::Steps steps, CS scheme)
+    void begin_incremental(solve::Steps steps, CS scheme, solve::Start start = solve::Start::zero)
     {
         static_assert(solve::Control<CS, ModelType>,
                       "CS must satisfy solve::Control<CS, ModelType>");
@@ -1715,7 +1730,14 @@ public:
         const int max_bisections = steps.max_bisections;
 
         setup();
-        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
+        if (start == solve::Start::converged) {
+            // The global vector holds the free degrees of freedom only, so the constrained
+            // entries of the local displacement are left out.
+            FALL_N_PETSC_CHECK(
+                DMLocalToGlobal(model_->dm(), model_->displacement(), INSERT_VALUES, u_));
+        } else {
+            FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
+        }
 
         // Capture reference force at p = 1.0
         f_ref_ = petsc::OwnedVec{};

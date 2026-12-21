@@ -4,12 +4,22 @@
 #pragma once
 
 /// \file
-/// Requested steps solve::Steps of an incremental solve of NonlinearAnalysis, and
-/// solve::AdaptiveSteps, the adaptive increment that splits each requested step.
+/// Requested steps solve::Steps of an incremental solve of NonlinearAnalysis, the displacement
+/// solve::Start that a run starts from, and solve::AdaptiveSteps, the adaptive increment that
+/// splits each requested step.
 
 #include <optional>
 
 namespace fall_n::solve {
+
+/// Displacement u at p = 0 of an incremental run of NonlinearAnalysis.
+enum class Start {
+    /// u = 0 on the free degrees of freedom. The default.
+    zero,
+    /// u of the free degrees of freedom of Model::displacement(), which an analysis writes
+    /// after every accepted step, so a run continues from where the run before it stopped.
+    converged
+};
 
 /// Requested steps of an incremental solve from p = 0 to p = 1.
 ///

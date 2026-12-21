@@ -88,7 +88,11 @@ stops. {doc}`state` describes the rollback.
 
 `solve_incremental(steps, control)` runs the whole path. `begin_incremental(steps, control)`
 followed by `step()`, `step_until(p)` or `step_n(n)` advances it one step at a time, and a
-`solve::StepDirector` may pause or stop the run after any converged step. An optional
+`solve::StepDirector` may pause or stop the run after any converged step. A run starts from
+u = 0 on the free degrees of freedom. A third argument `solve::Start::converged` starts it
+instead from the displacement that the model holds, the last accepted state, so that a run
+under a second control law continues a preload from its equilibrium. The committed material
+state carries over either way. An optional
 predictor (`solve::PredictorOptions`) starts each attempt from a secant extrapolation of the
 last accepted states or from one linearized solve at the target load
 {cite:p}`Crisfield1991_NLFEA_Vol1`.

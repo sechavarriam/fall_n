@@ -5,8 +5,9 @@
 // load and a cyclic lateral drift at the top, solved with Newton's method under displacement
 // control. The column is the reference column of the library, rc::reference_column: 3.2 m
 // tall, 0.25 m x 0.25 m, eight 16 mm bars, Kent-Park concrete (confined in the core) and
-// Menegotto-Pinto bars. Clamped at z = 0, it carries P = 0.10 f'c A_g and its top is driven
-// along x through two cycles at each drift of 0.25, 0.5, 1 and 2 %. Checks, with the
+// Menegotto-Pinto bars. Clamped at z = 0, it carries P = 0.10 f'c A_g, applied in a first
+// incremental run, and a second run that starts from that state drives its top along x through
+// two cycles at each drift of 0.25, 0.5, 1 and 2 %. Checks, with the
 // references derived in README.md: (1) the first lateral step has the stiffness 3 EI / L^3 of
 // the elastic section within 5 %; (2) every step converged; (3) the base shear at the first
 // +2 % peak lies between M_y / L and 1.5 M_n / L; (4) at every drift level the peak base shear
@@ -123,48 +124,59 @@ bool run()
     model.setup();
     model.add_load(top, 0.0, 0.0, -P, 0.0, 0.0, 0.0); // reference load, scaled by the control
 
-    // Control law, absolute in the pseudo-time p as solve::Control asks: the axial load grows
-    // to P over the preload steps with u_x = 0 at the top, then stays while u_x follows the
-    // protocol.
-    const int total_steps = preload_steps + lateral_steps;
-    const double p_preload = static_cast<double>(preload_steps) / total_steps;
-    auto loading = solve::make_control([&](double p, Vec f_full, Vec f_ext, ColumnModel* column) {
-        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-        FALL_N_PETSC_CHECK(VecScale(f_ext, std::min(p / p_preload, 1.0)));
-        const double q = std::max(p - p_preload, 0.0) / (1.0 - p_preload);
-        column->set_prescribed(top, 0, lateral_drift(q));
-    });
-
     // Newton with backtracking and a direct LU solve, the default profile; a step that fails
-    // is bisected up to 4 levels before the run stops.
+    // is bisected up to 4 levels before the run stops. A step counts as converged when SNES
+    // converged, not when it was accepted on a small residual.
     NonlinearAnalysis analysis{model};
     analysis.set_log(fall_n::solve::Trace::off);
-    analysis.begin_incremental({.count = total_steps, .max_bisections = 4}, std::move(loading));
+    int iterations = 0;
+    const auto advance = [&] {
+        const bool ok =
+            analysis.step() && analysis.report().converged && !analysis.report().by_residual;
+        iterations += analysis.report().num_iter;
+        return ok;
+    };
+
+    // First run: the axial load grows to P under load control, the default control law, with
+    // u_x = 0 at the top.
+    analysis.begin_incremental({.count = preload_steps, .max_bisections = 4});
+    bool converged = true;
+    for (int k = 1; k <= preload_steps && converged; ++k)
+        converged = advance();
 
     std::ofstream csv{"rc_column_cyclic.csv"};
     std::println(csv, "step,drift_pct,top_displacement_mm,base_shear_kN,converged");
     std::vector<double> shear; // base shear after lateral step k, k = 0 after the preload [MN]
     std::vector<double> drift; // top displacement u_x after lateral step k [m]
-    bool converged = true;
-    int iterations = 0;
-    for (int k = 1; k <= total_steps && converged; ++k) {
-        // Converged means SNES converged, not accepted on a small residual.
-        converged =
-            analysis.step() && analysis.report().converged && !analysis.report().by_residual;
-        iterations += analysis.report().num_iter;
-        if (k < preload_steps)
-            continue;
-        // A failed step leaves the last accepted state, so its row gives the target and flag 0.
-        const int step = k - preload_steps;
+    // A failed step leaves the last accepted state, so its row gives the target and flag 0.
+    const auto record = [&](int step) {
         const double u = converged ? io::translation(model, top)[0]
                                    : lateral_drift(static_cast<double>(step) / lateral_steps);
         drift.push_back(u);
         shear.push_back(converged ? base_shear(model) : 0.0);
         std::println(csv, "{},{:.4f},{:.4f},{:.4f},{:d}", step, 100.0 * u / L, 1.0e3 * u,
                      1.0e3 * shear.back(), converged ? 1 : 0);
+    };
+    record(0);
+
+    // Second run, from the preloaded equilibrium (solve::Start::converged). Its control law,
+    // absolute in the pseudo-time p of the run as solve::Control asks, holds the load that the
+    // first run left, P, and drives u_x through the protocol.
+    if (converged) {
+        auto cycles = solve::make_control([](double p, Vec f_full, Vec f_ext, ColumnModel* column) {
+            FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+            column->set_prescribed(top, 0, lateral_drift(p));
+        });
+        analysis.begin_incremental({.count = lateral_steps, .max_bisections = 4}, std::move(cycles),
+                                   solve::Start::converged);
     }
-    std::println("rc_column_cyclic: L = {} m, P = {:.1f} kN, {} four-node fiber elements, {} steps",
-                 L, 1.0e3 * P, num_elements, total_steps);
+    for (int step = 1; step <= lateral_steps && converged; ++step) {
+        converged = advance();
+        record(step);
+    }
+    std::println("rc_column_cyclic: L = {} m, P = {:.1f} kN, {} four-node fiber elements, {} "
+                 "preload and {} lateral steps",
+                 L, 1.0e3 * P, num_elements, preload_steps, lateral_steps);
     if (!csv || !converged) {
         std::println("  {}\n  FAILED", converged ? "could not write the CSV" : "a step failed");
         return false;

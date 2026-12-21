@@ -131,6 +131,9 @@ fall_n_test(solve regularized_energy
 fall_n_test(solve energy_minimizer
     LIBS CORE  LABEL unit)
 
+fall_n_test(solve chained_runs
+    LIBS FULL  LABEL unit)
+
 fall_n_test(optim solver_tuning
     LIBS CORE  LABEL unit)
 
