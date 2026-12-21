@@ -1372,3 +1372,36 @@ TEST_CASE("an XFEM solid needs the integration points of its cell")
     XFEMElement element{&domain.cell(0), material, mid_height, CohesiveParameters{}};
     CHECK(element.material_points().size() == 8);
 }
+
+TEST_CASE("an XFEM solid restores only a checkpoint with its number of bulk points")
+{
+    fall_n::Domain<3> coarse_domain;
+    make_unit_cube(coarse_domain);
+    fall_n::Domain<3> fine_domain;
+    fine_domain.reserve_nodes(8);
+    for (std::size_t id = 0; id < 8; ++id) {
+        fine_domain.add_node(id, static_cast<double>(id % 2), static_cast<double>((id / 2) % 2),
+                             static_cast<double>(id / 4));
+    }
+    std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
+    fine_domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<3, 3, 3>{}, 0,
+                                                             conn.data());
+    fine_domain.build();
+
+    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
+    XFEMElement coarse{&coarse_domain.cell(0), material, mid_height, CohesiveParameters{}};
+    XFEMElement fine{&fine_domain.cell(0), material, mid_height, CohesiveParameters{}};
+    REQUIRE(coarse.material_points().size() == 8);
+    REQUIRE(fine.material_points().size() == 27);
+
+    CHECK_THROWS_WITH_KIND(fine.restore(coarse.checkpoint()),
+                           "fall_n::xfem::Continuum::restore: the checkpoint holds 8 bulk material "
+                           "points and the element has 27; restore a checkpoint of an element "
+                           "with the same integration rule",
+                           fall_n::ErrorKind::usage);
+    CHECK(fine.material_points().size() == 27);
+    CHECK_NOTHROW(fine.restore(fine.checkpoint()));
+}

@@ -374,6 +374,10 @@ snapshot are reproduced by building that tag, not this release.
   force, so an unloading leaves the cap along the elastic stiffness. The history kept the slip
   of the uncapped return mapping, and the force stayed at the cap through part of the
   unloading.
+- `xfem::Continuum::restore` throws a `fall_n::Error` of kind `usage` for a checkpoint with
+  another number of bulk material points, such as one of an element with another integration
+  rule, and leaves the element as it was. The snapshot kept the bulk points of the element in
+  silence and took the cohesive states of the checkpoint.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent
   only on a `fall_n::DomainError`. The snapshot caught every exception, which hid PETSc and
   usage errors.

@@ -1646,16 +1646,25 @@ public:
 
     /// Restores a checkpoint, matching the cohesive states of each plane by plane id.
     ///
-    /// The bulk points are restored and bound again when their count matches, and kept
-    /// unchanged otherwise. Each plane of the element takes the cohesive states of the
-    /// checkpoint plane with the same id. A plane without a match gets no state, that is, a
-    /// crack without history.
+    /// The bulk points are restored and bound again. Each plane of the element takes the
+    /// cohesive states of the checkpoint plane with the same id. A plane without a match gets no
+    /// state, that is, a crack without history.
+    ///
+    /// \throws fall_n::Error of kind usage when the checkpoint holds another number of bulk
+    ///         material points than the element, as one of an element with another integration
+    ///         rule; the element does not change
     void restore(const Checkpoint& state)
     {
-        if (state.points.size() == material_points_.size()) {
-            material_points_ = state.points;
-            bind_points();
+        if (state.points.size() != material_points_.size()) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::xfem::Continuum::restore: the checkpoint holds {} bulk "
+                            "material points and the element has {}; restore a checkpoint "
+                            "of an element with the same integration rule",
+                            state.points.size(), material_points_.size())};
         }
+        material_points_ = state.points;
+        bind_points();
 
         std::vector<std::vector<CohesiveCrackState>> restored(crack_planes_.size());
         for (std::size_t target_plane = 0; target_plane < crack_planes_.size(); ++target_plane) {
