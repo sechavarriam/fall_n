@@ -80,6 +80,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `example.material_point` | example | `examples/material_point/main.cpp` |
 | `example.rc_column_cyclic` | example | `examples/rc_column_cyclic/main.cpp` |
 | `example.solver_tuner` | example | `examples/solver_tuner/main.cpp` |
+| `example.xfem_notched_beam` | example | `examples/xfem_notched_beam/main.cpp` |
 
 ## fe2
 
