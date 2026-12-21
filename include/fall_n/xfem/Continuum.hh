@@ -68,9 +68,12 @@ struct ContinuumOptions {
     /// Measure in which the cohesive law evaluates the traction (default current_spatial).
     TractionMeasure traction{TractionMeasure::current_spatial};
     /// Relative step of the fd surface tangent [-]. The step of DOF j is
-    /// h = max(min_h, h_rel · max(|u_j|, s, 10⁻¹²)) with s = max(1, |u_e|/√n).
+    /// h = max(min_h, h_rel · max(|u_j|, s, 10⁻¹²)) with s = |u_e|/√n, the root mean square of
+    /// the n element DOFs, so the step follows the scale of the displacements and not the unit
+    /// of length.
     double h_rel{1.0e-6};
-    /// Absolute floor of the step of the fd surface tangent [L].
+    /// Absolute floor of the step of the fd surface tangent [L]; keep it well below the
+    /// separation δ₀ = f_t/K_n of the cohesive law, so that a step does not cross its peak.
     double min_h{1.0e-9};
     /// Step on the crack normal for ∂t/∂n in the nanson tangent [-], floored at 10⁻¹².
     double h_normal{1.0e-7};
@@ -1127,7 +1130,7 @@ private:
         }
 
         const double vector_scale =
-            std::max(1.0, u_e.norm() / std::sqrt(std::max<Eigen::Index>(u_e.size(), 1)));
+            u_e.norm() / std::sqrt(static_cast<double>(std::max<Eigen::Index>(u_e.size(), 1)));
         const double rel_step = std::max(options_.h_rel, 0.0);
         const double abs_step = std::max(options_.min_h, 0.0);
 

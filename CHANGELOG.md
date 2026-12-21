@@ -374,6 +374,11 @@ snapshot are reproduced by building that tag, not this release.
   force, so an unloading leaves the cap along the elastic stiffness. The history kept the slip
   of the uncapped return mapping, and the force stayed at the cap through part of the
   unloading.
+- **Changes results.** The step of the finite-difference cohesive tangent of `xfem::Continuum`
+  (`ContinuumOptions::SurfaceTangent::fd`) scales with the root mean square |u_e|/√n of the
+  element DOFs and keeps `min_h` as its only absolute floor. The snapshot floored that scale at
+  1, so the step was at least `h_rel` = 10⁻⁶ in the unit of length, which in metres is
+  comparable to the separation at peak traction of concrete and crossed the peak of the law.
 - **Changes results.** The sampled side volumes of a cut cell of `xfem::Continuum`, which
   correct its Gauss weights and fill `CutCellReport::reference_volume`, count a sample in the
   band |φ| ≤ `ContinuumOptions::cut_atol` half to each side, as the Gauss points do. The

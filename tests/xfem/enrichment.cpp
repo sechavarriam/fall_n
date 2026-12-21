@@ -1426,3 +1426,45 @@ TEST_CASE("the sampled side volumes split the samples that lie on the plane")
     CHECK(std::abs(report.reference_volume.negative - 0.53125) <= 1.0e-14);
     CHECK(std::abs(report.gauss_volume.positive - 0.46875) <= 1.0e-12);
 }
+
+TEST_CASE("the step of the finite-difference cohesive tangent follows the scale of the jump")
+{
+    // A crack opening of 5e-8 below δ₀ = f_t/K_n = 5e-7: the law is linear about it, and the
+    // frozen tangent is its exact derivative in small strain. The difference step must stay
+    // well below δ₀, which no absolute floor of the unit of length can promise.
+    const CohesiveParameters cohesive{.normal_stiffness = 1.0e6,
+                                      .shear_stiffness = 1.0e6,
+                                      .tensile_strength = 0.5,
+                                      .fracture_energy = 1.0e-3,
+                                      .mode_mixity_weight = 1.0,
+                                      .contact_stiffness = 1.0e6};
+    const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
+    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
+    using XFEMModel = fall_n::Model<XFEMElement>;
+
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(48);
+    for (Eigen::Index local = 5; local < 48; local += 6) {
+        u[local] = 2.5e-8; // enriched z DOF of each node: a jump of 5e-8
+    }
+
+    const auto cohesive_tangent = [&](fall_n::xfem::ContinuumOptions::SurfaceTangent mode) {
+        fall_n::Domain<3> domain;
+        make_unit_cube(domain);
+        fall_n::xfem::ContinuumOptions options;
+        options.surface_tangent = mode;
+        std::vector<XFEMElement> elements;
+        elements.emplace_back(&domain.cell(0), material, mid_height, cohesive, options);
+        XFEMModel model{domain, std::move(elements)};
+        model.setup();
+        return Eigen::MatrixXd{model.elements().front().cohesive_K_T(u)};
+    };
+
+    const Eigen::MatrixXd K_fd =
+        cohesive_tangent(fall_n::xfem::ContinuumOptions::SurfaceTangent::fd);
+    const Eigen::MatrixXd K_frozen =
+        cohesive_tangent(fall_n::xfem::ContinuumOptions::SurfaceTangent::frozen);
+    REQUIRE(K_frozen.norm() > 0.0);
+    CHECK((K_fd - K_frozen).norm() <= 1.0e-6 * K_frozen.norm());
+}
