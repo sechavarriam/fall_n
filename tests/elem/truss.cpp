@@ -3,7 +3,8 @@
 
 // Tests for the elem::Truss axial bar family, including the quadratic Truss<3, 3>:
 // geometry, linear and tangent stiffness, internal forces, commit and revert of material
-// state, Element wrapping and the consistent mass matrix.
+// state, Element wrapping, a model of handles that holds a truss without the local kernel and
+// the consistent mass matrix.
 
 #include <cmath>
 #include <utility>
@@ -22,6 +23,8 @@
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/FiniteElement.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
@@ -696,6 +699,54 @@ TEST_CASE("FEM_Element wrapping")
     CHECK(fem.num_nodes() == 2);
     CHECK(fem.num_points() == 2);
     CHECK(fem.plex_id() >= 0);
+}
+
+// A truss behind the FiniteElement protocol alone, without gather, internal_force, K_T and dofs.
+struct ProtocolOnlyTruss {
+    fall_n::elem::Truss<3> truss;
+
+    void declare_dofs() { truss.declare_dofs(); }
+    void add_K(Mat K) { truss.add_K(K); }
+    void add_internal_force(Vec u, Vec f) { truss.add_internal_force(u, f); }
+    void add_K_T(Vec u, Mat K) { truss.add_K_T(u, K); }
+    void commit(Vec u) { truss.commit(u); }
+    void revert() { truss.revert(); }
+    std::size_t num_nodes() const { return truss.num_nodes(); }
+    std::size_t num_points() const { return truss.num_points(); }
+    PetscInt plex_id() const { return truss.plex_id(); }
+};
+static_assert(fall_n::FiniteElement<ProtocolOnlyTruss>);
+static_assert(!fall_n::elem::KernelEvaluating<ProtocolOnlyTruss>);
+
+TEST_CASE("a model of handles assembles an element without the local kernel")
+{
+    const double L = 2.0;
+    const double A = 1.0e-4;
+    const double F = 1.0e-3;
+    TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
+
+    std::vector<fall_n::Element> elements;
+    elements.emplace_back(ProtocolOnlyTruss{fix.make_truss(make_elastic_steel())});
+    CHECK_FALSE(elements.front().evaluates_kernel());
+    CHECK_FALSE(fall_n::elem::evaluates_kernel(elements.front()));
+    CHECK(fall_n::Element{fix.make_truss(make_elastic_steel())}.evaluates_kernel());
+    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3> model{fix.domain, std::move(elements)};
+    model.fix(0);
+    model.prescribe(1, 1, 0.0);
+    model.prescribe(1, 2, 0.0);
+    model.setup();
+    model.add_load(1, F, 0.0, 0.0);
+
+    fall_n::NonlinearAnalysis analysis{model};
+    analysis.set_log(fall_n::solve::Trace::off);
+    REQUIRE(analysis.solve());
+
+    // u = F L / (E A) at the free end.
+    const auto& node = model.domain().node(1);
+    PetscScalar u = 0.0;
+    const PetscInt dof = node.dofs()[0];
+    REQUIRE(VecGetValues(model.displacement(), 1, &dof, &u) == 0);
+    CHECK(u == doctest::Approx(F * L / (Es * A)).epsilon(1e-10));
 }
 
 // =============================================================================

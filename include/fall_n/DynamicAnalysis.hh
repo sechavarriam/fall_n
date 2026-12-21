@@ -293,14 +293,20 @@ private:
         elem_dofs.resize(num_elems);
         elem_f.resize(num_elems);
 
-        // Gather the element DOFs (sequential)
+        // Gather the element DOFs (sequential). A type-erased handle offers the local kernel
+        // whatever it holds; an element without it is added through add_internal_force in the
+        // scatter loop.
         for (std::size_t e = 0; e < num_elems; ++e) {
-            elem_dofs[e] = model->elements()[e].gather(u_local);
+            auto& element = model->elements()[e];
+            elem_dofs[e] =
+                elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
         }
 
         // Element internal forces (parallel)
         util::parallel_for(num_elems, [&](std::size_t e) {
-            elem_f[e] = model->elements()[e].internal_force(elem_dofs[e]);
+            auto& element = model->elements()[e];
+            if (elem::evaluates_kernel(element))
+                elem_f[e] = element.internal_force(elem_dofs[e]);
         });
 
         // Scatter into a local vector (sequential)
@@ -309,7 +315,12 @@ private:
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (std::size_t e = 0; e < num_elems; ++e) {
-            const auto& dofs = model->elements()[e].dofs();
+            auto& element = model->elements()[e];
+            if (!elem::evaluates_kernel(element)) {
+                element.add_internal_force(u_local, f_int_local);
+                continue;
+            }
+            const auto& dofs = element.dofs();
             FALL_N_PETSC_CHECK(VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
                                             dofs.data(), elem_f[e].data(), ADD_VALUES));
         }
@@ -408,18 +419,29 @@ private:
         elem_dofs.resize(num_elems);
         elem_K.resize(num_elems);
 
-        // Gather the element DOFs (sequential)
+        // Gather the element DOFs (sequential); an element without the local kernel is added
+        // through add_K_T in the last loop.
         for (std::size_t e = 0; e < num_elems; ++e) {
-            elem_dofs[e] = model->elements()[e].gather(u_local);
+            auto& element = model->elements()[e];
+            elem_dofs[e] =
+                elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
         }
 
         // Element tangent stiffnesses (parallel)
-        util::parallel_for(
-            num_elems, [&](std::size_t e) { elem_K[e] = model->elements()[e].K_T(elem_dofs[e]); });
+        util::parallel_for(num_elems, [&](std::size_t e) {
+            auto& element = model->elements()[e];
+            if (elem::evaluates_kernel(element))
+                elem_K[e] = element.K_T(elem_dofs[e]);
+        });
 
         // Add into the PETSc matrix (sequential)
         for (std::size_t e = 0; e < num_elems; ++e) {
-            const auto& dofs = model->elements()[e].dofs();
+            auto& element = model->elements()[e];
+            if (!elem::evaluates_kernel(element)) {
+                element.add_K_T(u_local, J_mat);
+                continue;
+            }
+            const auto& dofs = element.dofs();
             FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
         }
 

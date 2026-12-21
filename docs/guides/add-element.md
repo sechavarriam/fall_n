@@ -187,7 +187,7 @@ uses a default.
 
 | Concept | Member | Caller |
 |---|---|---|
-| `elem::KernelEvaluating` | `gather(u_local)`, `internal_force(u_e)`, `K_T(u_e)`, `dofs()` | `NonlinearAnalysis` evaluates such elements in parallel and adds their contributions afterward |
+| `elem::KernelEvaluating` | `gather(u_local)`, `internal_force(u_e)`, `K_T(u_e)`, `dofs()` | `NonlinearAnalysis` and `DynamicAnalysis` evaluate such elements in parallel and add their contributions afterward; behind a handle, an element without the kernel is added through `add_internal_force` and `add_K_T` |
 | `elem::Inertial`, `elem::DensitySettable` | `density()`, `set_density(ρ)` | `Model::set_density`, the handles |
 | `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_mass` |
 | `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles |

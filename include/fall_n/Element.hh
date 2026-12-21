@@ -96,8 +96,10 @@ namespace fall_n {
 /// material state included, through Interface::clone; moving transfers the holder. The members
 /// of FiniteElement are pure virtual in Interface. The other members (local-vector assembly,
 /// mass, output) forward to the element when it provides them and otherwise return the empty
-/// or zero defaults of Interface. When every element has the same type, a Model of that type
-/// stores it directly and avoids the dispatch.
+/// or zero defaults of Interface; evaluates_kernel() says whether the held element has the
+/// local kernel, so that the analyses add one without it through add_internal_force and
+/// add_K_T. When every element has the same type, a Model of that type stores it directly and
+/// avoids the dispatch.
 ///
 /// A moved-from handle holds no element and must not be called (not checked).
 class Element {
@@ -134,6 +136,8 @@ class Element {
         virtual PetscInt plex_id() const = 0;
         /// Whether the element models Experimental.
         virtual bool experimental() const noexcept = 0;
+        /// Whether the element models elem::KernelEvaluating.
+        virtual bool evaluates_kernel() const noexcept = 0;
 
         /// Element displacement vector u_e read from a local vector; empty by default.
         virtual Eigen::VectorXd gather(Vec /*u_local*/) { return {}; }
@@ -217,6 +221,8 @@ class Element {
         PetscInt plex_id() const override { return element_.plex_id(); }
         /// Experimental<T>.
         bool experimental() const noexcept override { return elem::Experimental<T>; }
+        /// KernelEvaluating<T>.
+        bool evaluates_kernel() const noexcept override { return elem::KernelEvaluating<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
         Eigen::VectorXd gather(Vec u_local) override
@@ -486,13 +492,17 @@ public:
     /// experimental (it models Experimental): the corotational continuum formulation, known
     /// limitation.
     [[nodiscard]] bool experimental() const noexcept { return impl_->experimental(); }
+    /// Whether the held element has the local kernel of the parallel assembly, gather,
+    /// internal_force, K_T and dofs (it models elem::KernelEvaluating). The handle offers the
+    /// four members whatever it holds, so the analyses ask this to choose the path.
+    [[nodiscard]] bool evaluates_kernel() const noexcept { return impl_->evaluates_kernel(); }
 
     /// Element displacement vector u_e read from a local vector of the DM, in the order of
     /// dofs(); empty when the element does not provide gather.
     ///
-    /// The analyses use gather, internal_force or K_T and dofs to compute the elements in
-    /// parallel and add their contributions afterwards. An element without these members
-    /// returns empty vectors and contributes nothing on that path (not checked).
+    /// The analyses use gather, internal_force or K_T and dofs to compute the elements whose
+    /// evaluates_kernel() is true in parallel and add their contributions afterwards; they add
+    /// the other elements through add_internal_force and add_K_T.
     Eigen::VectorXd gather(Vec u_local) { return impl_->gather(u_local); }
     /// Element internal force for the element displacements u_e, computed without writing to
     /// PETSc; empty when the element does not provide it.
@@ -567,6 +577,14 @@ static_assert(FieldReporting<const Element>);
     return handle.experimental();
 }
 
+/// Whether the element held by handle has the local kernel of the parallel assembly,
+/// Element::evaluates_kernel. It takes the place of the template evaluates_kernel, which a
+/// handle, a model of KernelEvaluating whatever it holds, does not answer.
+[[nodiscard]] inline bool evaluates_kernel(const Element& handle) noexcept
+{
+    return handle.evaluates_kernel();
+}
+
 } // namespace fall_n::elem
 
 namespace fall_n::elem {
@@ -614,6 +632,8 @@ class StructuralElement {
         virtual std::size_t num_points() const = 0;
         /// DMPlex point id of the cell of the element.
         virtual PetscInt plex_id() const = 0;
+        /// Whether the element models KernelEvaluating.
+        virtual bool evaluates_kernel() const noexcept = 0;
 
         /// Element displacement vector u_e read from a local vector; empty by default.
         virtual Eigen::VectorXd gather(Vec /*u_local*/) const { return {}; }
@@ -690,6 +710,8 @@ class StructuralElement {
         std::size_t num_points() const override { return element_.num_points(); }
         /// Forwards to T::plex_id.
         PetscInt plex_id() const override { return element_.plex_id(); }
+        /// KernelEvaluating<T>.
+        bool evaluates_kernel() const noexcept override { return KernelEvaluating<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
         Eigen::VectorXd gather(Vec u_local) const override
@@ -850,13 +872,17 @@ public:
     auto num_points() const -> std::size_t { return impl_->num_points(); }
     /// DMPlex point id of the cell of the element.
     auto plex_id() const -> PetscInt { return impl_->plex_id(); }
+    /// Whether the held element has the local kernel of the parallel assembly, gather,
+    /// internal_force, K_T and dofs (it models KernelEvaluating). The handle offers the four
+    /// members whatever it holds, so the analyses ask this to choose the path.
+    [[nodiscard]] bool evaluates_kernel() const noexcept { return impl_->evaluates_kernel(); }
 
     /// Element displacement vector u_e read from a local vector of the DM, in the order of
     /// dofs(); empty when the element does not provide gather.
     ///
-    /// The analyses use gather, internal_force or K_T and dofs to compute the elements in
-    /// parallel and add their contributions afterwards. An element without these members
-    /// returns empty vectors and contributes nothing on that path (not checked).
+    /// The analyses use gather, internal_force or K_T and dofs to compute the elements whose
+    /// evaluates_kernel() is true in parallel and add their contributions afterwards; they add
+    /// the other elements through add_internal_force and add_K_T.
     Eigen::VectorXd gather(Vec u_local) const { return impl_->gather(u_local); }
     /// Element internal force for the element displacements u_e, computed without writing to
     /// PETSc; empty when the element does not provide it.
@@ -928,5 +954,12 @@ static_assert(Inertial<const StructuralElement> && DensitySettable<StructuralEle
               MassAssembling<StructuralElement>);
 static_assert(LumpingSettable<StructuralElement> && LumpingReadable<const StructuralElement>);
 static_assert(SectionReporting<const StructuralElement>);
+
+/// Whether the element held by handle has the local kernel of the parallel assembly,
+/// StructuralElement::evaluates_kernel; see evaluates_kernel(const Element&).
+[[nodiscard]] inline bool evaluates_kernel(const StructuralElement& handle) noexcept
+{
+    return handle.evaluates_kernel();
+}
 
 } // namespace fall_n::elem

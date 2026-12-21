@@ -137,7 +137,9 @@ private:
     /// The kernel is gather(u_local), which gives u_e, internal_force(u_e), which gives f_e,
     /// K_T(u_e), which gives K_e, and dofs(), the global indices. The assembly then evaluates
     /// the elements in parallel (util::parallel_for); otherwise it calls add_internal_force
-    /// and add_K_T of each element, one after the other.
+    /// and add_K_T of each element, one after the other. A type-erased handle offers the
+    /// kernel whatever it holds, so the assembly asks elem::evaluates_kernel of each element and
+    /// adds one without it through add_internal_force and add_K_T.
     static constexpr bool has_local_kernel = elem::KernelEvaluating<element_type>;
 
     ModelType* model_;        ///< model being solved; not owned, never null
@@ -730,23 +732,33 @@ private:
             elem_dofs.resize(num_elems);
             elem_f.resize(num_elems);
 
+            // A handle offers the kernel whatever it holds; an element without it is added
+            // through add_internal_force in the last loop.
             for (std::size_t e = 0; e < num_elems; ++e) {
-                elem_dofs[e] = model->elements()[e].gather(u_local);
+                auto& element = model->elements()[e];
+                elem_dofs[e] =
+                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
             }
 
             util::parallel_for(num_elems, [&](std::size_t e) {
-                elem_f[e] = model->elements()[e].internal_force(elem_dofs[e]);
+                auto& element = model->elements()[e];
+                if (elem::evaluates_kernel(element))
+                    elem_f[e] = element.internal_force(elem_dofs[e]);
             });
 
             for (std::size_t e = 0; e < num_elems; ++e) {
-                const auto& dofs = model->elements()[e].dofs();
+                auto& element = model->elements()[e];
+                if (!elem::evaluates_kernel(element)) {
+                    element.add_internal_force(u_local, f_int_local);
+                    continue;
+                }
+                const auto& dofs = element.dofs();
                 FALL_N_PETSC_CHECK(VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
                                                 dofs.data(), elem_f[e].data(), ADD_VALUES));
             }
         } else {
-            // Generic path for structural type-erased elements: assemble through
-            // the FiniteElement interface without assuming access to local DOF
-            // extraction or explicit local stiffness vectors.
+            // Element types without the local kernel: assemble through the FiniteElement
+            // protocol, one element after the other.
             for (auto& element : model->elements()) {
                 element.add_internal_force(u_local, f_int_local);
             }
@@ -832,16 +844,27 @@ private:
             elem_dofs.resize(num_elems);
             elem_K.resize(num_elems);
 
+            // A handle offers the kernel whatever it holds; an element without it is added
+            // through add_K_T in the last loop.
             for (std::size_t e = 0; e < num_elems; ++e) {
-                elem_dofs[e] = model->elements()[e].gather(u_local);
+                auto& element = model->elements()[e];
+                elem_dofs[e] =
+                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
             }
 
             util::parallel_for(num_elems, [&](std::size_t e) {
-                elem_K[e] = model->elements()[e].K_T(elem_dofs[e]);
+                auto& element = model->elements()[e];
+                if (elem::evaluates_kernel(element))
+                    elem_K[e] = element.K_T(elem_dofs[e]);
             });
 
             for (std::size_t e = 0; e < num_elems; ++e) {
-                const auto& dofs = model->elements()[e].dofs();
+                auto& element = model->elements()[e];
+                if (!elem::evaluates_kernel(element)) {
+                    element.add_K_T(u_local, J_mat);
+                    continue;
+                }
+                const auto& dofs = element.dofs();
                 FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
             }
         } else {

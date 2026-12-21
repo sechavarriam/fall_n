@@ -499,6 +499,12 @@ snapshot are reproduced by building that tag, not this release.
   of their first query, so a query before `Model::setup()` numbered the degrees of freedom
   (`dofs()`, for example) left the element on the unnumbered indices, and the first `gather`
   wrote that cache from a const member, a race between concurrent first calls.
+- `NonlinearAnalysis` and `DynamicAnalysis` assemble an element held by `fall_n::Element` or
+  `elem::StructuralElement` that lacks the local kernel (`gather`, `internal_force`, `K_T`,
+  `dofs`) through its `add_internal_force` and `add_K_T`; the new `evaluates_kernel()` of the
+  handles, and `elem::evaluates_kernel`, tell which elements have it. In the snapshot the
+  handles answered the kernel calls of such an element with empty results, and the element
+  added no force and no stiffness.
 
 ### Known limitations
 

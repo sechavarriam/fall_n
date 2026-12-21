@@ -103,7 +103,9 @@ concept DofIndexed = requires(E& e) { e.dofs(); };
 ///
 /// NonlinearAnalysis evaluates the elements of such a type in parallel and adds their
 /// contributions afterwards; otherwise it calls add_internal_force and add_K_T one element
-/// after the other. elem::Continuum and the handles model it.
+/// after the other. elem::Continuum and the handles model it. A handle models it whatever it
+/// holds, so the analyses ask evaluates_kernel of each element and add an element whose kernel
+/// is missing through add_internal_force and add_K_T.
 ///
 /// \tparam E  element type
 template <typename E>
@@ -113,6 +115,17 @@ concept KernelEvaluating = requires(E& e, Vec u_local, const Eigen::VectorXd& u_
     { e.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
     e.dofs();
 };
+
+/// Whether element has the local kernel of the parallel assembly: KernelEvaluating<E>, the same
+/// for every element of the type. fall_n::Element and elem::StructuralElement have overloads
+/// that ask the element they hold.
+///
+/// \tparam E  element type
+template <typename E>
+[[nodiscard]] constexpr bool evaluates_kernel(const E& /*element*/) noexcept
+{
+    return KernelEvaluating<E>;
+}
 
 /// Element with a mass density ρ [M/L³], read through density().
 ///
