@@ -117,7 +117,6 @@ struct QuietSolvers {
     return fe2::ContinuumLocal<>{
         sub,
         fe2::Materials{.concrete = Material<mat::Solid3D>{site, mat::ElasticUpdate{}}},
-        ".",
         {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
          .first = {.count = 1, .max_bisections = 0},
          .tangent = {.mode = fe2::TangentMode::condensed,

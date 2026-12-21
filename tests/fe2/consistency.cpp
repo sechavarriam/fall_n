@@ -191,7 +191,6 @@ struct SectionProperties {
 {
     fe2::ContinuumLocal<> local_model{sub,
                                       fe2::Materials{.concrete = elastic_continuum(E, nu)},
-                                      ".",
                                       {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
                                        .first = {.count = 1, .max_bisections = 0},
                                        .tangent = {.mode = fe2::TangentMode::condensed,

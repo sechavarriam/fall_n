@@ -136,7 +136,6 @@ run(std::string_view name, fe2::Coupling coupling, std::ofstream& csv, Errors& e
         // without correction, and no VTK.
         Block block{coordinator.domains()[i],
                     fe2::Materials{.concrete = Material{mat::LinearElastic3D{E, nu}}},
-                    ".",
                     {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
                      .first = {.count = 1, .max_bisections = 0},
                      .tangent = {.correction = fe2::Correction::none, .floor = 0.0},

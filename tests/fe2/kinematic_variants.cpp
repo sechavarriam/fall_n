@@ -71,7 +71,7 @@ void check_variant(std::string_view label)
 
     INFO(label);
     auto coordinator = make_coordinator();
-    Local local_model{coordinator.domains()[0], 30.0, ".",
+    Local local_model{coordinator.domains()[0], 30.0,
                       fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
     fe2::LocalVariant local{std::move(local_model), fe2::LocalFamily::continuum_hex27};
 

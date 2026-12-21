@@ -170,9 +170,9 @@ $\mathbf u = \mathbf R^{\mathsf T}(\mathbf u_c + \boldsymbol\theta \times (0, y,
 Each `Block` is a `ContinuumLocal` on one local domain. `fall_n::fe2::Materials` holds the
 prototypes that every cell copies when the model is built, `concrete` for the hexahedra and `steel`
 for the embedded bars. The prisms have no bars, so the default steel is not read. The constructor
-that takes $f'_c$ instead builds Ko–Bathe concrete and Menegotto–Pinto bars. The string `"."` is the
-directory of the VTK files. The options set here depart from the defaults of
-`fall_n::fe2::ContinuumLocalOptions`:
+that takes $f'_c$ instead builds Ko–Bathe concrete and Menegotto–Pinto bars. The VTK files go to
+`vtk.directory` of the options, the working directory by default. The options set here depart
+from the defaults of `fall_n::fe2::ContinuumLocalOptions`:
 
 - `newton` gives every local solve at most 20 iterations and the tolerances `atol` $= 10^{-12}$ MN
   and `rtol` $= 10^{-12}$, against 50, $10^{-6}$ and $10^{-2}$ by default.

@@ -160,7 +160,6 @@ std::pair<std::vector<Step>, Matrix6> run_two_scale(const rc::ColumnSpec& sectio
     // counts, whatever its opening, and no VTK is written.
     Block block{coordinator.domains()[0],
                 specimen.concrete_fpc_mpa,
-                ".",
                 {.newton = {.max_iter = 100, .atol = 1.0e-10, .rtol = local_tolerance},
                  .first = {.count = 1, .max_bisections = 0},
                  .substep = {.when = fe2::Substep::on_failure},

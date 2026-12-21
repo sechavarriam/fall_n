@@ -963,7 +963,14 @@ class ContinuumLocal {
     }
 
     /// Passes the VTK settings of the options to the writer.
-    void configure_writer_() noexcept { output_writer_.set_options(options_.vtk); }
+    void configure_writer_()
+    {
+        if (output_writer_.directory() != options_.vtk.directory) {
+            output_writer_ =
+                detail::VtkWriter{options_.vtk.directory, sub_->element_id, sub_->output_id()};
+        }
+        output_writer_.set_options(options_.vtk);
+    }
 
     /// Takes normalized options at construction: seeds the sub-step rule and the first
     /// sub-step fraction, caches the layer nodes in layers mode and configures the writer.
@@ -1004,36 +1011,30 @@ public:
     /// f_y = 420 MPa and b = 0.01 [MenegottoPinto1973_SteelHysteresis]. No model is built until
     /// the first solve_step.
     ///
-    /// \param sub         local domain (not owned; must outlive this object and stay at its
-    ///                    address)
-    /// \param fc_MPa      f'c, concrete compressive strength [F/L²] in MPa
-    /// \param output_dir  directory of the VTK files
-    /// \param options     options, brought into range by detail::normalize
-    ContinuumLocal(LocalDomain& sub,
-                   double fc_MPa,
-                   std::string output_dir,
-                   const ContinuumLocalOptions& options = {})
+    /// \param sub      local domain (not owned; must outlive this object and stay at its
+    ///                 address)
+    /// \param fc_MPa   f'c, concrete compressive strength [F/L²] in MPa
+    /// \param options  options, brought into range by detail::normalize; options.vtk.directory
+    ///                 is the directory of the VTK files
+    ContinuumLocal(LocalDomain& sub, double fc_MPa, const ContinuumLocalOptions& options = {})
         : sub_{&sub},
           materials_{.concrete = rc::detail::make_concrete(
                          {.fc_MPa = fc_MPa, .lb_mm = band_length_mm(sub)})},
-          output_writer_{std::move(output_dir), sub.element_id, sub.output_id()}
+          output_writer_{options.vtk.directory, sub.element_id, sub.output_id()}
     {
         adopt_options_(options);
     }
 
     /// Local model with the given materials.
     ///
-    /// \param sub         local domain (not owned; must outlive this object)
-    /// \param materials   prototypes of the concrete of every cell and the steel of every bar
-    /// \param output_dir  directory of the VTK files
-    /// \param options     options, brought into range by detail::normalize
-    ContinuumLocal(LocalDomain& sub,
-                   Materials materials,
-                   std::string output_dir,
-                   const ContinuumLocalOptions& options = {})
+    /// \param sub        local domain (not owned; must outlive this object)
+    /// \param materials  prototypes of the concrete of every cell and the steel of every bar
+    /// \param options    options, brought into range by detail::normalize; options.vtk.directory
+    ///                   is the directory of the VTK files
+    ContinuumLocal(LocalDomain& sub, Materials materials, const ContinuumLocalOptions& options = {})
         : sub_{&sub},
           materials_{std::move(materials)},
-          output_writer_{std::move(output_dir), sub.element_id, sub.output_id()}
+          output_writer_{options.vtk.directory, sub.element_id, sub.output_id()}
     {
         adopt_options_(options);
     }
@@ -1077,7 +1078,7 @@ public:
     /// Replaces the VTK options, ContinuumLocalOptions::vtk (OutputSettable).
     ///
     /// \param vtk  VTK output from the next write on
-    void set_output(const VtkOptions& vtk) noexcept
+    void set_output(const VtkOptions& vtk)
     {
         options_.vtk = vtk;
         configure_writer_();

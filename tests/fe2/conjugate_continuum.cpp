@@ -103,7 +103,7 @@ struct LocalRun {
     // Tight local tolerances. With the default ones (rtol 1e-2) the residual
     // shear of pure bending sits at the level of the admitted imbalance, near
     // 1 % of M_y / L, and hides what the test wants to read.
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".",
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0,
                              {.newton = {.max_iter = 50, .atol = 1.0e-12, .rtol = 1.0e-10},
                               .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
                               .vtk = {.interval = 9999}});

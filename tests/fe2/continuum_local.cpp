@@ -110,7 +110,7 @@ struct SolvedCase {
     coord.add(make_ek(0, u_B, theta_B));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     SolvedCase solved;
     solved.result = ev.solve_step(0.0);
@@ -137,7 +137,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced local model is stiffer than plain co
     coord_plain.add(fe2::BeamEnds{ek});
     coord_plain.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> plain_ev(coord_plain.domains()[0], fc, ".", plain_options());
+    fe2::ContinuumLocal<> plain_ev(coord_plain.domains()[0], fc, plain_options());
     const auto r_plain = plain_ev.solve_step(0.0);
     // plain local model converges
     CHECK(r_plain.converged);
@@ -154,7 +154,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced local model is stiffer than plain co
     };
     coord_rebar.build(spec);
 
-    fe2::ContinuumLocal<> rebar_ev(coord_rebar.domains()[0], fc, ".", plain_options());
+    fe2::ContinuumLocal<> rebar_ev(coord_rebar.domains()[0], fc, plain_options());
     const auto r_rebar = rebar_ev.solve_step(0.0);
 
     // reinforced local model converges
@@ -176,7 +176,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger incr
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
     const auto r0 = ev.solve_step(0.0);
     // initial solve converges
     REQUIRE(r0.converged);
@@ -218,7 +218,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping accepts completion exactl
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
     const auto r0 = ev.solve_step(0.0);
     // initial solve converges
     REQUIRE(r0.converged);
@@ -260,7 +260,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve honours the initial bisection contr
 
     auto options = plain_options();
     options.first = {.count = 4, .max_bisections = 3};
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
 
     const auto solve = ev.solve_step(0.0);
     // first solve converges under the configured ramp contract
@@ -289,7 +289,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "first solve can start in arc-length mode")
     auto options = plain_options();
     options.first = {.count = 2, .max_bisections = 2};
     options.substep.when = fe2::Substep::always;
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
 
     const auto solve = ev.solve_step(0.0);
     // first solve converges when adaptive mode is enabled from the start
@@ -319,7 +319,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "tail rescue policy stays dormant on an easy fir
                       .extra_steps = 8,
                       .extra_cuts = 2,
                       .first_fraction = 0.5};
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
 
     const auto solve = ev.solve_step(0.0);
     // easy first ramp still converges when tail rescue policy is enabled
@@ -483,7 +483,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "crack summary reports a missing damage scalar a
 
     auto options = plain_options();
     options.min_opening = 0.0;
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
 
     const auto solve = ev.solve_step(0.0);
     const auto attempted = ev.trial_cracks();
@@ -523,7 +523,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local solver unloads from a cracked state")
 
     auto options = plain_options();
     options.min_opening = 0.0;
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
 
     const auto cracked = ev.solve_step(0.0);
     // cracked axial-tension reference step converges
@@ -555,7 +555,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "local checkpoint restores the path-dependent st
 
     auto options = plain_options();
     options.min_opening = 0.0;
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", options);
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
 
     const auto elastic = ev.solve_step(0.0);
     const auto elastic_response = ev.response(W, H, 1.0e-6);
@@ -598,7 +598,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "trial-mode adaptive checkpoint restores the com
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto base = ev.solve_step(0.0);
     const auto base_response = ev.response(W, H, 1.0e-6);
@@ -651,7 +651,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto saved_virgin = ev.checkpoint();
     const auto first = ev.solve_step(0.0);
@@ -747,7 +747,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator matches forced finite differ
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before operator comparison
@@ -797,7 +797,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator accepts the elasti
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before validated acceptance
@@ -847,7 +847,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "validated condensed operator rejects with a str
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before validated rejection
@@ -898,7 +898,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "every validation norm sees agreement in an elas
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before norm comparison
@@ -973,7 +973,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "condensed operator reuses the symbolic pattern"
     coord.add(fe2::BeamEnds{ek});
     coord.build(fe2::LocalSpec{W, H, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, plain_options());
 
     const auto solve = ev.solve_step(0.0);
     // mixed elastic reference case converges before the pattern reuse check
@@ -1063,11 +1063,11 @@ TEST_CASE_FIXTURE(QuietSolvers,
     build_reinforced_site(coord_moved);
     build_reinforced_site(coord_filler);
 
-    fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, plain_options());
 
     std::vector<fe2::ContinuumLocal<>> pool;
     pool.reserve(1);
-    pool.emplace_back(coord_moved.domains()[0], 30.0, ".", plain_options());
+    pool.emplace_back(coord_moved.domains()[0], 30.0, plain_options());
 
     // both first solves converge
     REQUIRE(twin.solve_step(0.0).converged);
@@ -1076,7 +1076,7 @@ TEST_CASE_FIXTURE(QuietSolvers,
     // Growing past the reserved capacity move-constructs the solved local model
     // into new storage and destroys the old element, SNES context included.
     const auto capacity_before = pool.capacity();
-    pool.emplace_back(coord_filler.domains()[0], 30.0, ".",
+    pool.emplace_back(coord_filler.domains()[0], 30.0,
                       fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}});
     // the vector reallocated
     REQUIRE(pool.capacity() > capacity_before);
@@ -1096,8 +1096,8 @@ TEST_CASE_FIXTURE(QuietSolvers,
     build_reinforced_site(coord_moved);
     build_reinforced_site(coord_spare);
 
-    fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, ".", plain_options());
-    fe2::ContinuumLocal<> source(coord_moved.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> twin(coord_twin.domains()[0], 30.0, plain_options());
+    fe2::ContinuumLocal<> source(coord_moved.domains()[0], 30.0, plain_options());
 
     // both first solves converge
     REQUIRE(twin.solve_step(0.0).converged);
@@ -1111,7 +1111,7 @@ TEST_CASE_FIXTURE(QuietSolvers,
     check_same_response(moved, r_moved_1, twin, r_twin_1);
 
     // Move assignment over a local model that owns a live SNES of its own.
-    fe2::ContinuumLocal<> target(coord_spare.domains()[0], 30.0, ".", plain_options());
+    fe2::ContinuumLocal<> target(coord_spare.domains()[0], 30.0, plain_options());
     // the overwritten local model had solved before
     REQUIRE(target.solve_step(0.0).converged);
     target = std::move(moved);

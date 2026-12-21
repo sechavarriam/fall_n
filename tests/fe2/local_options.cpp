@@ -201,7 +201,7 @@ TEST_CASE("ContinuumLocal runs with the normalized options and set_options seeds
     coordinator.build(fe2::LocalSpec{0.20, 0.20, 2, 2, 4});
     auto& domain = coordinator.domains()[0];
 
-    const fe2::ContinuumLocal<> plain{domain, 30.0, "."};
+    const fe2::ContinuumLocal<> plain{domain, 30.0};
     CHECK(plain.options() == fe2::ContinuumLocalOptions{});
     CHECK(!plain.is_substepping());
     CHECK(!plain.has_layers());
@@ -211,7 +211,7 @@ TEST_CASE("ContinuumLocal runs with the normalized options and set_options seeds
     options.substep.when = fe2::Substep::always;
     options.substep.max_cuts = 0;
     options.tangent.rtol = -1.0;
-    fe2::ContinuumLocal<> local{domain, 30.0, ".", options};
+    fe2::ContinuumLocal<> local{domain, 30.0, options};
     CHECK(local.options() == fe2::detail::normalize(options));
     CHECK(local.options().substep.max_cuts == 1);
     CHECK(local.is_substepping());
@@ -254,7 +254,7 @@ TEST_CASE("a VTK group reaches the continuum local model as one value")
     coordinator.add(rest_ends());
     coordinator.build(fe2::LocalSpec{0.20, 0.20, 2, 2, 4});
 
-    fe2::ContinuumLocal<> local{coordinator.domains()[0], 30.0, "."};
+    fe2::ContinuumLocal<> local{coordinator.domains()[0], 30.0};
     const fe2::VtkOptions sparse{.interval = 0,
                                  .level = fall_n::io::vtk::OutputLevel::minimal,
                                  .crack_filter = fall_n::io::vtk::CrackFilter::visible,

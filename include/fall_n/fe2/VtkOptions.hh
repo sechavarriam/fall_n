@@ -9,6 +9,7 @@
 /// placed and how the continuum block is oriented.
 
 #include <array>
+#include <string>
 
 #include <fall_n/io/vtk/output_options.hh>
 
@@ -18,9 +19,12 @@ namespace fall_n::fe2 {
 ///
 /// The fields follow the order of use of a snapshot: whether one is written at the end of a
 /// step, which files it holds, which crack and quadrature-point arrays, in which configuration
-/// and with which axes. interval and axes are read by ContinuumLocal only; the XFEM patch writes
-/// on demand (write_output) and places its output through PatchSpec.
+/// and with which axes. directory, interval and axes are read by ContinuumLocal only; the XFEM
+/// patch writes on demand (write_output) and places its output through PatchSpec.
 struct VtkOptions {
+    /// Directory of the VTK files of ContinuumLocal; ".", the working directory, by default.
+    /// Changing it through set_output starts new collections there.
+    std::string directory{"."};
     /// ContinuumLocal::finish_step writes a snapshot when its call count is a multiple of
     /// interval [-]; a value ≤ 0 writes none, while write_output still writes on demand. 1 by
     /// default.

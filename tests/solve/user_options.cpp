@@ -387,7 +387,7 @@ fall_n::fe2::SolveReport solve_local_model()
     coordinator.add(pulled_segment());
     coordinator.build(fall_n::fe2::LocalSpec{0.30, 0.40, 2, 2, 4});
     fall_n::fe2::ContinuumLocal<> local{
-        coordinator.domains()[0], 30.0, ".",
+        coordinator.domains()[0], 30.0,
         fall_n::fe2::ContinuumLocalOptions{.vtk = {.interval = 9999}}};
     return local.solve_step(0.0);
 }

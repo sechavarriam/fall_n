@@ -108,7 +108,7 @@ template <typename Fn>
     coord.add(make_ek(0, load_case.u_B, load_case.theta_b));
     coord.build(fe2::LocalSpec{width, height, 2, 2, 4});
 
-    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, ".",
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0,
                              {.tangent = {.correction = fe2::Correction::none, .floor = 0.0},
                               .vtk = {.interval = 9999}});
 

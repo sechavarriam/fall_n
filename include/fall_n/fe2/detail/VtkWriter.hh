@@ -789,6 +789,9 @@ public:
     /// Writer without directory or collections; configure a real writer before writing.
     VtkWriter() = default;
 
+    /// Directory of the files, as the constructor took it.
+    [[nodiscard]] const std::string& directory() const noexcept { return output_dir_; }
+
     /// Writer of one site in a directory, with its four collections and the default
     /// VtkOptions.
     ///
