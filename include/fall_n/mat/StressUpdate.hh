@@ -80,17 +80,31 @@ template <typename U, typename S, std::size_t dim>
 concept KinematicCommit =
     requires(const U& u, S& s, const fall_n::kin::Measures<dim>& kin) { u.commit(s, kin); };
 
-/// Instance of a driven law whose law returns the α that the instance stores to its committed
-/// value, site.law().revert(site.algorithmic_state()), on a mutable instance.
-///
-/// InelasticUpdate and ProblemUpdate call it from revert when the instance models it; the
-/// expression stays whole because algorithmic_state() exists only for a DrivenLaw.
-///
-/// \tparam S  instance type
-template <typename S>
-concept RevertingSite = requires(S& site) { site.law().revert(site.algorithmic_state()); };
-
 namespace detail {
+
+/// Mutable access of the stress updates to the law and to α of a mat::Instance, which keeps
+/// both out of its public interface: law() is read-only and α changes through set_state.
+struct InstanceAccess {
+    /// The law of site, mutable.
+    ///
+    /// \tparam Site  instance type
+    /// \param site  instance whose law is returned
+    template <typename Site>
+    [[nodiscard]] static constexpr auto& law(Site& site) noexcept
+    {
+        return site.mutable_law();
+    }
+
+    /// The committed internal variables α of the driven law of site, mutable.
+    ///
+    /// \tparam Site  instance type of a driven law
+    /// \param site  instance whose α is returned
+    template <typename Site>
+    [[nodiscard]] static constexpr auto& state(Site& site) noexcept
+    {
+        return site.mutable_state();
+    }
+};
 
 /// Stores the committed strain k in the instance's storage and commits it in a trial storage.
 ///
@@ -269,9 +283,9 @@ template <typename MaterialType>
 inline void commit_law(MaterialType& site, const typename MaterialType::strain_type& k)
 {
     if constexpr (DrivenLaw<MaterialLaw<MaterialType>>) {
-        site.law().commit(site.algorithmic_state(), k);
-    } else if constexpr (Committing<decltype(site.law()), decltype(k)>) {
-        site.law().commit(k);
+        InstanceAccess::law(site).commit(InstanceAccess::state(site), k);
+    } else if constexpr (Committing<MaterialLaw<MaterialType>, decltype(k)>) {
+        InstanceAccess::law(site).commit(k);
     }
 
     commit_storage(site, k);
@@ -296,13 +310,13 @@ inline void commit_continuum(MaterialType& site, const ContinuumMeasures<Materia
 
     if constexpr (DrivenLaw<law_type>) {
         if constexpr (reads_measures<law_type, dim>()) {
-            site.law().commit(site.algorithmic_state(), kin);
+            InstanceAccess::law(site).commit(InstanceAccess::state(site), kin);
             commit_storage(site, k);
         } else {
             commit_law(site, k);
         }
-    } else if constexpr (Committing<decltype(site.law()), decltype(kin)>) {
-        site.law().commit(kin);
+    } else if constexpr (Committing<law_type, decltype(kin)>) {
+        InstanceAccess::law(site).commit(kin);
         commit_storage(site, k);
     } else {
         commit_law(site, k);
@@ -459,14 +473,10 @@ struct InelasticUpdate {
         detail::commit_continuum(site, kin);
     }
 
-    /// Restores the committed α through law.revert(α) when the law has it, then drops a pending
-    /// trial strain.
+    /// Drops a pending trial strain. α holds committed values only, so nothing else changes.
     template <typename MaterialType>
     void revert(MaterialType& site) const
     {
-        if constexpr (RevertingSite<MaterialType>) {
-            site.law().revert(site.algorithmic_state());
-        }
         detail::revert_storage(site);
     }
 };
@@ -537,7 +547,7 @@ struct ProblemUpdate {
                       ProblemSolver<SolverPolicy, ProblemPolicy, law_type,
                                     typename ProblemPolicy::template context_type<law_type>>) {
             auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{problem, solver}.integrate(
-                site.law(), kin, site.algorithmic_state());
+                site.law(), kin, site.state());
             return result.stress;
         } else {
             return detail::continuum_stress(site, kin);
@@ -563,7 +573,7 @@ struct ProblemUpdate {
                       ProblemSolver<SolverPolicy, ProblemPolicy, law_type,
                                     typename ProblemPolicy::template context_type<law_type>>) {
             auto result = ProblemIntegrator<ProblemPolicy, SolverPolicy>{problem, solver}.integrate(
-                site.law(), kin, site.algorithmic_state());
+                site.law(), kin, site.state());
             return result.tangent;
         } else {
             return detail::continuum_tangent(site, kin);
@@ -597,22 +607,18 @@ struct ProblemUpdate {
                                     typename ProblemPolicy::template context_type<law_type>>) {
             auto result =
                 ProblemIntegrator<ProblemPolicy, SolverPolicy>{problem, solver}.integrate_committed(
-                    site.law(), kin, site.algorithmic_state());
-            site.algorithmic_state() = result.state;
+                    site.law(), kin, site.state());
+            detail::InstanceAccess::state(site) = result.state;
             detail::commit_storage(site, make_strain<typename MaterialType::strain_type>(kin));
         } else {
             detail::commit_continuum(site, kin);
         }
     }
 
-    /// Restores the committed α through law.revert(α) when the law has it, then drops a pending
-    /// trial strain.
+    /// Drops a pending trial strain. α holds committed values only, so nothing else changes.
     template <typename MaterialType>
     void revert(MaterialType& site) const
     {
-        if constexpr (RevertingSite<MaterialType>) {
-            site.law().revert(site.algorithmic_state());
-        }
         detail::revert_storage(site);
     }
 };

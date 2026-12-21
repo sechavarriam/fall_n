@@ -67,17 +67,6 @@ struct Bare {};
 
 // ── Mocks for capabilities that no library type offers ───────────────────────────────────────────
 
-/// Law that returns its internal variables to a given α.
-struct RevertingLaw {
-    void revert(double& alpha);
-};
-
-/// Instance of a RevertingLaw that stores α.
-struct RevertibleSite {
-    RevertingLaw& law();
-    double& algorithmic_state();
-};
-
 /// Local solve result with a residual norm only.
 struct ResidualOnly {
     double residual_norm{0.0};
@@ -140,9 +129,6 @@ static_assert(mat::KinematicTangent<mat::ElasticUpdate, Solid, 3>);
 static_assert(!mat::KinematicTangent<mat::ElasticUpdate, Section3, 3>);
 static_assert(mat::KinematicCommit<mat::ElasticUpdate, Solid, 3>);
 static_assert(!mat::KinematicCommit<mat::ElasticUpdate, Section3, 3>);
-
-static_assert(mat::RevertingSite<RevertibleSite>);
-static_assert(!mat::RevertingSite<Steel>);
 
 // Section properties; the elastic sections assert theirs in their headers.
 static_assert(mat::BeamSectionLaw<Fibers>);

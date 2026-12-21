@@ -156,10 +156,11 @@ elements assemble their linear stiffness K_0 from it. A value-initialized `state
 therefore the virgin state of the law.
 
 **State injection.** Two-scale analysis transfers the history of a point with
-`Material::set_state(mat::StateRef::from(α))`. For an `InjectableLaw` the call writes α into the
-instance when the law is driven and calls `law().set_state(α)` otherwise. `can_set_state()`
-tells whether such a route exists, and without one `set_state` throws `fall_n::Error` of kind
-`unsupported`. `StateRef::as<T>()` accepts only the exact type it was built from and throws
+`Material::set_state(mat::StateRef::from(α))`, which calls `mat::Instance::set_state(α)`. The
+instance keeps α itself when the law is driven, so every driven law accepts an injected state,
+and it calls `set_state(α)` of a law that keeps α inside itself. `Instance::law()` is read-only,
+so this is the one way to replace α. `can_set_state()` tells whether the instance has
+`set_state`, and without it `set_state` throws `fall_n::Error` of kind `unsupported`. `StateRef::as<T>()` accepts only the exact type it was built from and throws
 `fall_n::Error` of kind `usage` on any other. The test `mat.state_injection` drives this path.
 
 ```{literalinclude} ../../tests/mat/state_injection.cpp

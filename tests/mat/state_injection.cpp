@@ -13,6 +13,8 @@
 #include <fall_n/mat/Instance.hh>
 
 #include <cmath>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -142,6 +144,43 @@ TEST_CASE("type-erased state injection through Material")
     auto sig_mat = mat.stress(test_s);
 
     CHECK(approx_eq(sig_orig.components(), sig_mat.components()));
+}
+
+// mat::Instance offers commit, revert, state and set_state. Its law is read-only, so set_state is
+// the one way to replace the internal variables: a driven law, such as Menegotto-Pinto, keeps
+// them in the instance and accepts an injected state without a set_state of its own.
+TEST_CASE("an instance replaces its state through set_state and reverts a trial strain")
+{
+    using Steel = fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::TrialStrain>;
+    static_assert(std::is_const_v<std::remove_reference_t<decltype(std::declval<Steel&>().law())>>,
+                  "Instance::law() is read-only");
+
+    const fall_n::mat::MenegottoPintoParameters steel{.E = 200000.0, .fy = 420.0, .b = 0.01};
+    const double ey = 420.0 / 200000.0;
+    const auto strain = [](double eps) {
+        fall_n::mat::Strain<1> s;
+        s.set_components(eps);
+        return s;
+    };
+
+    Steel cycled{steel};
+    for (const double eps : {3.0 * ey, -2.0 * ey, 5.0 * ey}) {
+        cycled.commit(strain(eps));
+    }
+
+    Steel injected{steel};
+    injected.set_state(cycled.state());
+    CHECK(approx_eq(injected.stress(strain(4.0 * ey)).components(),
+                    cycled.stress(strain(4.0 * ey)).components()));
+
+    // A trial strain pushed into the storage is pending until revert drops it.
+    injected.set_strain(strain(ey));
+    injected.storage().push(strain(2.0 * ey));
+    CHECK(approx_eq(injected.strain().components(), 2.0 * ey));
+    injected.revert();
+    CHECK(approx_eq(injected.strain().components(), ey));
+    CHECK(approx_eq(injected.stress(strain(4.0 * ey)).components(),
+                    cycled.stress(strain(4.0 * ey)).components()));
 }
 
 TEST_CASE("materials satisfy InjectableLaw")

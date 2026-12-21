@@ -169,22 +169,15 @@ public:
     virtual SectionSnapshot section_snapshot() const { return {}; }
 };
 
-/// True when M accepts its internal variables directly through set_state(const M::state_type&).
-///
-/// \tparam M  instance or law type
-template <typename M>
-concept StateSettable = requires(M& m, const typename M::state_type& a) { m.set_state(a); };
-
-/// True when M exposes law() and that law satisfies StateSettable.
-///
-/// A mat::Instance of an injectable law models it. The holders write the state into the
-/// instance of a driven law and pass it to law() otherwise.
+/// True when the instance M accepts the internal variables of its law through
+/// set_state(const state_type&). A mat::Instance of a driven law, or of a law with set_state,
+/// models it.
 ///
 /// \tparam M  instance type
 template <typename M>
-concept LawStateSettable = requires(M& m) {
-    { m.law() };
-} && StateSettable<std::remove_cvref_t<decltype(std::declval<M&>().law())>>;
+concept StateSettable = requires {
+    typename MaterialLaw<M>::state_type;
+} && requires(M& m, const typename MaterialLaw<M>::state_type& a) { m.set_state(a); };
 
 /// Mutable virtual interface of the erased material.
 ///
@@ -218,8 +211,8 @@ public:
     virtual void commit(const fall_n::kin::Measures<Space::dim>& kin) = 0;
     /// Discards what was not committed, as far as the stress update and the storage allow.
     ///
-    /// InelasticUpdate and ProblemUpdate call law.revert(α) when the law has it and drop a pending
-    /// trial strain of a TrialStrain storage. ElasticUpdate does nothing.
+    /// InelasticUpdate and ProblemUpdate drop a pending trial strain of a TrialStrain storage.
+    /// ElasticUpdate does nothing.
     virtual void revert() = 0;
 
     /// Replaces the internal variables with the object state refers to, for FE² state transfer.
@@ -492,39 +485,25 @@ public:
     /// Revert through the update, see Interface::revert().
     void revert() override { integrator_.revert(material_); }
 
-    /// Replaces the internal variables with the object state refers to.
-    ///
-    /// An instance with its own set_state(state_type) receives the object directly. An instance
-    /// of a driven law keeps it in algorithmic_state(), the α the updates read. Any other instance
-    /// with an injectable law passes it to law().set_state().
+    /// Replaces the internal variables with the object state refers to, through the instance's
+    /// set_state (mat::Instance::set_state).
     ///
     /// \param state  reference to an object of the law's state_type, not owned
     /// \throws fall_n::Error of kind usage when state refers to another type, and of kind
-    ///         unsupported when the instance has no injection route
+    ///         unsupported when the instance has no set_state
     void set_state(StateRef state) override
     {
         if constexpr (StateSettable<MaterialType>) {
-            material_.set_state(state.as<typename MaterialType::state_type>());
-        } else if constexpr (LawStateSettable<MaterialType>) {
-            using LawType = std::remove_cvref_t<decltype(material_.law())>;
-            const auto& s = state.as<typename LawType::state_type>();
-            if constexpr (DrivenLaw<LawType>) {
-                material_.algorithmic_state() = s;
-            } else {
-                material_.law().set_state(s);
-            }
+            material_.set_state(state.as<typename MaterialLaw<MaterialType>::state_type>());
         } else {
             throw Error{ErrorKind::unsupported,
-                        "fall_n::Material::set_state: neither the instance nor its law has "
+                        "fall_n::Material::set_state: the instance has no "
                         "set_state(state_type). Check can_set_state() before the call."};
         }
     }
 
-    /// True when set_state has an injection route for MaterialType.
-    bool can_set_state() const noexcept override
-    {
-        return StateSettable<MaterialType> || LawStateSettable<MaterialType>;
-    }
+    /// True when the instance has set_state.
+    bool can_set_state() const noexcept override { return StateSettable<MaterialType>; }
 
     /// Internal fields of the instance, see detail::field_snapshot.
     FieldSnapshot field_snapshot() const override { return detail::field_snapshot(material_); }
@@ -750,27 +729,18 @@ public:
     {
         using MT = std::remove_cvref_t<MaterialType>;
         if constexpr (StateSettable<MT>) {
-            material_->set_state(state.as<typename MT::state_type>());
-        } else if constexpr (LawStateSettable<MT>) {
-            using LawType = std::remove_cvref_t<decltype(material_->law())>;
-            const auto& s = state.as<typename LawType::state_type>();
-            if constexpr (DrivenLaw<LawType>) {
-                material_->algorithmic_state() = s;
-            } else {
-                material_->law().set_state(s);
-            }
+            material_->set_state(state.as<typename MaterialLaw<MT>::state_type>());
         } else {
             throw Error{ErrorKind::unsupported,
-                        "fall_n::MaterialRef::set_state: neither the instance nor its law has "
+                        "fall_n::MaterialRef::set_state: the instance has no "
                         "set_state(state_type). Check can_set_state() before the call."};
         }
     }
 
-    /// True when set_state has an injection route for the instance type.
+    /// True when the instance has set_state.
     bool can_set_state() const noexcept override
     {
-        using MT = std::remove_cvref_t<MaterialType>;
-        return StateSettable<MT> || LawStateSettable<MT>;
+        return StateSettable<std::remove_cvref_t<MaterialType>>;
     }
 
     /// Internal fields of the viewed instance, see detail::field_snapshot.

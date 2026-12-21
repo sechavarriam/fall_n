@@ -30,6 +30,9 @@ namespace fall_n::mat {
 
 namespace detail {
 
+/// Mutable access of the stress updates to the law and to α of an Instance (StressUpdate.hh).
+struct InstanceAccess;
+
 /// Empty base of an Instance whose law is not driven. Such a law keeps α inside itself.
 ///
 /// \tparam LawType   law type
@@ -55,6 +58,28 @@ public:
 
     /// Committed internal variables α, mutable.
     [[nodiscard]] constexpr state_type& state() noexcept { return state_; }
+};
+
+/// Placeholder state type of a law that declares no state_type.
+struct NoState {};
+
+/// Internal-variable type of a law: LawType::state_type, or NoState when the law has none.
+///
+/// \tparam LawType  law type
+template <typename LawType>
+struct StateOf {
+    /// NoState.
+    using type = NoState;
+};
+
+/// Internal-variable type of a law that declares state_type.
+///
+/// \tparam LawType  law type with a member state_type
+template <typename LawType>
+    requires requires { typename LawType::state_type; }
+struct StateOf<LawType> {
+    /// LawType::state_type.
+    using type = typename LawType::state_type;
 };
 
 /// Placeholder parameter type of a law that declares no parameters_type.
@@ -92,10 +117,11 @@ struct ParametersOf<LawType> {
 /// inside the law object is not read on that path. Any other inelastic law keeps α inside the
 /// law object.
 ///
-/// The members depend on the tier of the law. stress(k), tangent(k) and initial_tangent() exist
-/// always, tangent() for a LinearLaw, commit(k) and state() for an InelasticLaw, and
-/// algorithmic_state() for a DrivenLaw. Here σ and ε are the generalized stress and strain of
-/// the law's space and D = ∂σ/∂ε the tangent.
+/// The members depend on the tier of the law. stress(k), tangent(k), initial_tangent() and
+/// revert() exist always, tangent() for a LinearLaw, and commit(k), state() and set_state(α)
+/// for an InelasticLaw (set_state when the law is driven or has set_state itself). law() is
+/// read-only, so set_state is the one way to replace α. Here σ and ε are the generalized
+/// stress and strain of the law's space and D = ∂σ/∂ε the tangent.
 ///
 /// \tparam LawType        law modeling mat::Law
 /// \tparam StoragePolicy  storage of the strain, a template modeling StrainStorage for
@@ -127,12 +153,25 @@ public:
     static constexpr std::size_t num_components = strain_type::num_components;
 
 private:
+    /// The stress updates reach the mutable law and α through detail::InstanceAccess.
+    friend struct detail::InstanceAccess;
+
     /// Stored strain. The policy decides whether it keeps the last value, a history, a ring or a
     /// trial next to a committed value.
     storage_type storage_{};
 
     /// The law, owned or shared as the constructor decides. Null only in a moved-from instance.
     std::shared_ptr<LawType> law_;
+
+    /// The law, mutable, for the commit of a law that keeps α inside itself.
+    [[nodiscard]] LawType& mutable_law() noexcept { return *law_; }
+
+    /// α of a driven law, mutable, for the stress updates that advance it.
+    [[nodiscard]] auto& mutable_state() noexcept
+        requires DrivenLaw<LawType>
+    {
+        return state_holder_type::state();
+    }
 
 public:
     /// Stress σ(k) of the law at strain k. A driven law reads the stored α. Nothing changes.
@@ -141,7 +180,7 @@ public:
     [[nodiscard]] stress_type stress(const strain_type& k) const
     {
         if constexpr (DrivenLaw<LawType>) {
-            return law_->stress(k, this->algorithmic_state());
+            return law_->stress(k, state_holder_type::state());
         } else {
             return law_->stress(k);
         }
@@ -153,7 +192,7 @@ public:
     [[nodiscard]] tangent_type tangent(const strain_type& k) const
     {
         if constexpr (DrivenLaw<LawType>) {
-            return law_->tangent(k, this->algorithmic_state());
+            return law_->tangent(k, state_holder_type::state());
         } else {
             return law_->tangent(k);
         }
@@ -185,7 +224,7 @@ public:
         requires InelasticLaw<LawType>
     {
         if constexpr (DrivenLaw<LawType>) {
-            law_->commit(this->algorithmic_state(), k);
+            law_->commit(state_holder_type::state(), k);
         } else {
             law_->commit(k);
         }
@@ -195,31 +234,44 @@ public:
         }
     }
 
-    /// Committed internal variables α. The stored copy for a driven law, law.state() otherwise.
+    /// Committed internal variables α: the copy the instance stores for a driven law, the one
+    /// that stress, tangent and commit read, and law.state() otherwise.
     [[nodiscard]] const auto& state() const
         requires InelasticLaw<LawType>
     {
         if constexpr (DrivenLaw<LawType>) {
-            return this->algorithmic_state();
+            return state_holder_type::state();
         } else {
             return law_->state();
         }
     }
 
-    /// Committed internal variables α of a driven law, the object the law reads in stress,
-    /// tangent and commit.
-    [[nodiscard]] const auto& algorithmic_state() const noexcept
-        requires DrivenLaw<LawType>
+    /// Replaces the committed internal variables α with s, for the injection of a history from
+    /// another model (FE² state transfer). A driven law keeps s in the instance, and any other
+    /// law takes law.set_state(s). The stored strain does not change.
+    ///
+    /// \param s  internal variables of the law's state_type
+    void set_state(const typename detail::StateOf<LawType>::type& s)
+        requires InelasticLaw<LawType> &&
+                 (DrivenLaw<LawType> ||
+                  requires(LawType& law, const typename detail::StateOf<LawType>::type& a) {
+                      law.set_state(a);
+                  })
     {
-        return state_holder_type::state();
+        if constexpr (DrivenLaw<LawType>) {
+            state_holder_type::state() = s;
+        } else {
+            law_->set_state(s);
+        }
     }
 
-    /// Committed internal variables α of a driven law, mutable for the stress updates and for
-    /// state injection.
-    [[nodiscard]] auto& algorithmic_state() noexcept
-        requires DrivenLaw<LawType>
+    /// Discards what was not committed: a pending trial strain of a TrialStrain storage. α does
+    /// not change, because stress and tangent never write it.
+    void revert()
     {
-        return state_holder_type::state();
+        if constexpr (RevertibleStorage<storage_type>) {
+            storage_.revert();
+        }
     }
 
     /// Strain the storage holds. With TrialStrain a pending trial wins over the committed value.
@@ -252,17 +304,14 @@ public:
         }
     }
 
-    /// The law object, for parameter queries and updates specific to one law type.
+    /// The law object, read-only, for parameter queries specific to one law type.
     ///
-    /// Evaluate the point through stress, tangent and commit of the instance. A driven law
-    /// object called without α answers from its own α, which no commit of the instance advances.
+    /// Evaluate the point through stress, tangent and commit of the instance, and replace its
+    /// internal variables through set_state. A driven law object called without α answers from
+    /// its own α, which no commit of the instance advances.
     ///
     /// \pre  the instance was not moved from (not checked)
     [[nodiscard]] const LawType& law() const noexcept { return *law_; }
-    /// The law object, mutable. A change reaches every instance that shares the law.
-    ///
-    /// \pre  the instance was not moved from (not checked)
-    [[nodiscard]] LawType& law() noexcept { return *law_; }
 
     /// Read-only shared handle to the law. Null only in a moved-from instance.
     [[nodiscard]] std::shared_ptr<const LawType> shared_law() const noexcept { return law_; }

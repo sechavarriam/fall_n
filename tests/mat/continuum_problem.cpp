@@ -400,9 +400,10 @@ TEST_CASE("integration through the Material handle")
     CHECK(max_abs_diff(material.strain().components(), kin.active_strain_voigt()) < 1e-12);
 
     Instance<ToyLaw> committed_site{ToyLaw{}};
-    committed_site.algorithmic_state().q = expected_state;
-    const auto expected_stress =
-        committed_site.law().stress(kin, committed_site.algorithmic_state());
+    auto injected = committed_site.state();
+    injected.q = expected_state;
+    committed_site.set_state(injected);
+    const auto expected_stress = committed_site.law().stress(kin, committed_site.state());
     CHECK(max_abs_diff(stress_before.components(), expected_stress.components()) < 1e-12);
     CHECK(max_abs_diff(stress_after.components(), expected_stress.components()) < 1e-12);
 }
