@@ -1104,24 +1104,16 @@ private:
     /// frame [L].
     ///
     /// Each face translation goes to global components with Rᵀ u_local, and the difference goes
-    /// to the patch frame with the axes output.e_x, output.e_y, output.e_z when output.global is
-    /// set. Without it the global components are taken as patch components, which holds only
-    /// when the patch frame is the global frame. The value is a macro quantity; "local" in the
-    /// name refers to the patch frame it is expressed in.
+    /// to the local axes (x, y, z) of the beam at face A with R_A. The patch axes are x = −z,
+    /// y = y and z = x of the beam (the placement of XfemPatch), so the result is
+    /// (−Δz, Δy, Δx). The VTK placement PatchSpec::output does not enter. The value is a macro
+    /// quantity.
     [[nodiscard]] Eigen::Vector3d relative_translation_() const noexcept
     {
-        Eigen::Matrix3d patch_axes = Eigen::Matrix3d::Identity();
-        if (patch_.output.global) {
-            for (int r = 0; r < 3; ++r) {
-                patch_axes(r, 0) = patch_.output.e_x[static_cast<std::size_t>(r)];
-                patch_axes(r, 1) = patch_.output.e_y[static_cast<std::size_t>(r)];
-                patch_axes(r, 2) = patch_.output.e_z[static_cast<std::size_t>(r)];
-            }
-        }
-
         const Eigen::Vector3d u_A_global = kin_A_.R.transpose() * kin_A_.u_local;
         const Eigen::Vector3d u_B_global = kin_B_.R.transpose() * kin_B_.u_local;
-        return patch_axes.transpose() * (u_B_global - u_A_global);
+        const Eigen::Vector3d beam = kin_A_.R * (u_B_global - u_A_global);
+        return Eigen::Vector3d{-beam.z(), beam.y(), beam.x()};
     }
 
     /// Control vector (ε₀, κ_y, κ_z, 0, 0, 0) of a boundary sample.

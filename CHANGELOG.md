@@ -418,6 +418,11 @@ snapshot are reproduced by building that tag, not this release.
   follows the sign of the macro shear: `SiteSample::base_shear` holds −V_z, the shear along
   the patch x axis. In the snapshot it held the magnitude √(V_y² + V_z²), so the translation
   did not reverse in cyclic loading.
+- **Changes results.** `fe2::XfemLocal` takes the relative translation of the element ends to
+  the patch frame through the axes of the element (x = −z, y = y and z = x of the beam),
+  whatever the VTK placement. In the snapshot the mechanical boundary read the output flag
+  `PatchSpec::output.global`: it used the axes of the VTK placement when the flag was set and
+  the global axes otherwise.
 
 ### Known limitations
 

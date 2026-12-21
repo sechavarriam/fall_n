@@ -312,3 +312,31 @@ TEST_CASE("a reversed macro shear reverses the imposed lateral translation")
     CHECK(std::abs(moment_plus) > 0.0);
     CHECK(moment_minus == doctest::Approx(-moment_plus).epsilon(1.0e-8));
 }
+
+TEST_CASE("the boundary of the patch does not depend on the VTK placement")
+{
+    auto options = make_options();
+    options.downscaling = fall_n::fe2::XfemPatchOptions::PatchDownscaling::tip_drift;
+
+    // A beam along global x, so the local axes are the global ones; face B moves along the axis
+    // and across it.
+    const auto face_a = make_face(0.0, 0.0, 0.0);
+    const auto face_b = make_face(0.0, 0.0, 0.0, Eigen::Vector3d{1.0e-6, 2.0e-6, -3.0e-6});
+    const auto solve_with = [&](bool global_placement) {
+        auto patch = make_elastic_patch();
+        patch.output.global = global_placement;
+        patch.output.e_x = {0.0, 0.0, -1.0};
+        patch.output.e_y = {0.0, 1.0, 0.0};
+        patch.output.e_z = {1.0, 0.0, 0.0};
+        fall_n::fe2::XfemLocal local_model{4, patch, options};
+        local_model.drive(face_a, face_b);
+        const bool converged = local_model.solve_step(0.0).converged;
+        return std::pair{converged, local_model.last_response().forces};
+    };
+    const auto [placed_converged, placed] = solve_with(true);
+    const auto [unplaced_converged, unplaced] = solve_with(false);
+    REQUIRE(placed_converged);
+    REQUIRE(unplaced_converged);
+    CHECK(placed.norm() > 0.0);
+    CHECK((placed - unplaced).norm() <= 1.0e-12 * placed.norm());
+}
