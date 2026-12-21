@@ -124,7 +124,10 @@ static_assert(FieldSource<FixedCrackBandState>);
 /// and dissipates no energy. tangent() returns the secant stiffness, the diagonal of local secant
 /// moduli rotated to the global axes; it is symmetric positive definite and satisfies D ε = σ, and
 /// it is not the consistent tangent. Inputs follow the N–mm–MPa system named by the members;
-/// f'c must be in MPa because Z comes from an empirical formula in MPa.
+/// f'c must be in MPa because Z comes from an empirical formula in MPa. With one crack, e₁
+/// comes from a global axis (fallback_axis) and not from the strain; the two axes of the crack
+/// plane carry their own softening history and shear retention, so the response depends on
+/// the orientation of the global axes and not only on the crack normal and the strain.
 class FixedCrackBand3D {
 
 public:

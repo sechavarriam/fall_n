@@ -603,7 +603,10 @@ the energy dissipated per unit volume at full softening is G_f/h + f_t²/(2E).
 The headers state these known limitations. Compression has no history, so unloading retraces
 the Kent–Park envelope and dissipates no energy. The slope of that envelope at the origin,
 2 f'c/|ε_c0|, equals E only when E is chosen so. In `CyclicCrackBand3D` the damage degrades the
-tensile stiffness of every coordinate axis in tension, not only across the crack. The tests are
+tensile stiffness of every coordinate axis in tension, not only across the crack. In
+`FixedCrackBand3D` with one crack, the second axis of the crack basis comes from a global axis
+and not from the strain, so the response depends on the orientation of the global axes and not
+only on the crack normal and the strain. The tests are
 `mat.fixed_crack_band` and `mat.cyclic_crack_band`.
 
 ### Shear retention of a crack

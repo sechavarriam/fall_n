@@ -34,6 +34,15 @@ These parts compile and run, and the release does not claim them as verified
   axial and transverse components is exact only where the axis is parallel to the first axis
   of the frame ({doc}`elements`).
 
+## Materials
+
+- **Fixed crack with one crack.** `mat::FixedCrackBand3D` completes the crack basis of a
+  single crack with a global axis (x, or y when |n · x| > 0.75 for the crack normal n) made
+  orthogonal to the normal, not with a principal direction of the strain. The two axes of the
+  crack plane carry their own softening history and shear retention, so the response depends
+  on the orientation of the global axes and not only on the crack normal and the strain
+  ({doc}`materials`).
+
 ## Parallel execution and storage
 
 - **One MPI rank.** A model lives on one MPI rank: the DMPlex is not distributed, and

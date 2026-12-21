@@ -518,5 +518,10 @@ snapshot are reproduced by building that tag, not this release.
 - `elem::TimoshenkoBeam` computes its frame once at the element center. For a curved cell it
   takes the strains in that single frame, so the split into axial and transverse components
   is exact only where the axis is parallel to the first axis of the frame.
+- With one crack, `mat::FixedCrackBand3D` completes its crack basis with a global axis (x, or
+  y when |n · x| > 0.75 for the crack normal n) made orthogonal to the normal, not with a
+  principal direction of the strain. The two axes of the crack plane carry their own softening
+  history and shear retention, so the response depends on the orientation of the global axes
+  and not only on the crack normal and the strain.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0
