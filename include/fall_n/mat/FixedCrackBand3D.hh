@@ -257,12 +257,6 @@ private:
         return out;
     }
 
-    /// Cracking strain ε_cr = f_t/E [-]; the public cracking_strain() returns it.
-    [[nodiscard]] double crack_onset_strain() const noexcept
-    {
-        return ft_mpa_ / std::max(elastic_modulus_mpa_, 1.0e-12);
-    }
-
     /// Decay strain ε_f = G_f/(f_t h) of the exponential softening [-].
     [[nodiscard]] double softening_strain_scale() const noexcept
     {
@@ -275,7 +269,7 @@ private:
     /// \return       damage d [-]; zero for κ ≤ ε_cr
     [[nodiscard]] double damage_at(double kappa) const noexcept
     {
-        const double eps0 = crack_onset_strain();
+        const double eps0 = cracking_strain();
         if (kappa <= eps0 || eps0 <= 0.0) {
             return 0.0;
         }
@@ -319,8 +313,8 @@ private:
     /// Closure strain ε_cl = max(κ − ε_cr, m ε_cr) over which a crack recloses in compression [-].
     [[nodiscard]] double crack_closure_strain(double kappa) const noexcept
     {
-        const double peak_opening = std::max(kappa - crack_onset_strain(), 0.0);
-        const double floor = shear_.closure_scale * crack_onset_strain();
+        const double peak_opening = std::max(kappa - cracking_strain(), 0.0);
+        const double floor = shear_.closure_scale * cracking_strain();
         return std::max(peak_opening, floor);
     }
 
@@ -332,7 +326,7 @@ private:
     ///                          −ε ≥ ε_cl
     [[nodiscard]] double crack_closure_factor(double strain_component, double kappa) const noexcept
     {
-        if (strain_component >= 0.0 || kappa <= crack_onset_strain()) {
+        if (strain_component >= 0.0 || kappa <= cracking_strain()) {
             return 1.0;
         }
 
@@ -378,10 +372,10 @@ private:
     crack_shear_floor(double kappa, double normal_strain, double damage) const noexcept
     {
         return retention_floor(shear_retention(),
-                               {.opening_strain = std::max(kappa - crack_onset_strain(), 0.0),
+                               {.opening_strain = std::max(kappa - cracking_strain(), 0.0),
                                 .normal_strain = normal_strain,
                                 .damage = damage,
-                                .cracking_strain = crack_onset_strain()});
+                                .cracking_strain = cracking_strain()});
     }
 
     /// Shear modulus of the crack-basis pair (a, b): max(√(β_a β_b), √((1 − d_a)(1 − d_b))) G.
@@ -443,7 +437,7 @@ private:
                         const Eigen::Vector3d& direction,
                         double principal_strain) const noexcept
     {
-        if (principal_strain <= crack_onset_strain() || next.num_cracks >= 3) {
+        if (principal_strain <= cracking_strain() || next.num_cracks >= 3) {
             return;
         }
         const auto normal = normalized_or(direction, Eigen::Vector3d::UnitX());
@@ -514,7 +508,7 @@ private:
             }
             next.kappa[a] = kappa;
             next.damage[a] = damage_at(kappa);
-            next.crack_strain_max[a] = std::max(kappa - crack_onset_strain(), 0.0);
+            next.crack_strain_max[a] = std::max(kappa - cracking_strain(), 0.0);
         }
     }
 
@@ -622,13 +616,13 @@ private:
         const Vec6 local_strain = local_strain_components(strain, next);
         for (int i = 0; i < 3; ++i) {
             const double eps_i = local_strain(i);
-            if (next.num_cracks > i || eps_i > crack_onset_strain()) {
+            if (next.num_cracks > i || eps_i > cracking_strain()) {
                 next.kappa[static_cast<std::size_t>(i)] =
                     std::max(next.kappa[static_cast<std::size_t>(i)], eps_i);
                 next.damage[static_cast<std::size_t>(i)] =
                     damage_at(next.kappa[static_cast<std::size_t>(i)]);
                 next.crack_strain[static_cast<std::size_t>(i)] =
-                    std::max(eps_i - crack_onset_strain(), 0.0);
+                    std::max(eps_i - cracking_strain(), 0.0);
                 next.crack_strain_max[static_cast<std::size_t>(i)] =
                     std::max(next.crack_strain_max[static_cast<std::size_t>(i)],
                              next.crack_strain[static_cast<std::size_t>(i)]);
@@ -706,7 +700,10 @@ public:
     }
 
     /// Cracking strain ε_cr = f_t/E [-].
-    [[nodiscard]] double cracking_strain() const noexcept { return crack_onset_strain(); }
+    [[nodiscard]] double cracking_strain() const noexcept
+    {
+        return ft_mpa_ / std::max(elastic_modulus_mpa_, 1.0e-12);
+    }
 
     /// Strain at the peak compressive stress ε_c0 < 0 [-].
     [[nodiscard]] double peak_compressive_strain() const noexcept { return eps_c0_; }

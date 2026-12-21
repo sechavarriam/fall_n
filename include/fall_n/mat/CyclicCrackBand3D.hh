@@ -363,12 +363,6 @@ private:
         return out;
     }
 
-    /// Cracking strain ε_cr = f_t/E [-]; the public cracking_strain() returns it.
-    [[nodiscard]] double crack_onset_strain() const noexcept
-    {
-        return ft_mpa_ / std::max(elastic_modulus_mpa_, 1.0e-12);
-    }
-
     /// Decay strain ε_f = G_f/(f_t h) of the exponential softening [-].
     [[nodiscard]] double softening_strain_scale() const noexcept
     {
@@ -381,7 +375,7 @@ private:
     /// \return       damage d [-]; zero for κ ≤ ε_cr
     [[nodiscard]] double damage_at(double kappa) const noexcept
     {
-        const double eps0 = crack_onset_strain();
+        const double eps0 = cracking_strain();
         if (kappa <= eps0 || eps0 <= 0.0) {
             return 0.0;
         }
@@ -465,8 +459,8 @@ private:
     /// Closure strain ε_cl = max(κ − ε_cr, m ε_cr) over which the crack recloses in compression [-].
     [[nodiscard]] double crack_closure_strain(double kappa) const noexcept
     {
-        const double peak_opening = std::max(kappa - crack_onset_strain(), 0.0);
-        const double floor = shear_.closure_scale * crack_onset_strain();
+        const double peak_opening = std::max(kappa - cracking_strain(), 0.0);
+        const double floor = shear_.closure_scale * cracking_strain();
         return std::max(peak_opening, floor);
     }
 
@@ -477,7 +471,7 @@ private:
     /// \return                  c in [ρ, 1]; 1 for ε ≥ 0, before cracking and for −ε ≥ ε_cl
     [[nodiscard]] double crack_closure_factor(double strain_component, double kappa) const noexcept
     {
-        if (strain_component >= 0.0 || kappa <= crack_onset_strain()) {
+        if (strain_component >= 0.0 || kappa <= cracking_strain()) {
             return 1.0;
         }
 
@@ -497,7 +491,7 @@ private:
     /// Derivative dc/dε of the closure factor with respect to the normal strain [-].
     [[nodiscard]] double crack_closure_slope(double strain_component, double kappa) const noexcept
     {
-        if (strain_component >= 0.0 || kappa <= crack_onset_strain()) {
+        if (strain_component >= 0.0 || kappa <= cracking_strain()) {
             return 0.0;
         }
 
@@ -610,7 +604,7 @@ private:
                                                const strain_type& strain,
                                                const state_type& alpha) const
     {
-        const double opening = std::max(kappa - crack_onset_strain(), 0.0);
+        const double opening = std::max(kappa - cracking_strain(), 0.0);
         // Only the closure-gated law and the strut shield read the principal strains of the
         // trial strain; for the other laws the eigenvalue problem is skipped.
         const bool reads_normal = shear_.kind == RetentionKind::closure_gated;
@@ -632,7 +626,7 @@ private:
             retention(shear_retention(), {.opening_strain = opening,
                                           .normal_strain = normal_strain,
                                           .damage = damage,
-                                          .cracking_strain = crack_onset_strain(),
+                                          .cracking_strain = cracking_strain(),
                                           .strut_strain = strut_strain});
         return retained_fraction * G_;
     }
@@ -711,7 +705,7 @@ private:
         const tangent_type D_sec = secant_tangent(strain, alpha, damage, kappa);
         tangent_type tangent = D_sec;
 
-        const double strain_scale_floor = std::max({crack_onset_strain(), 1.0e-6, alpha.kappa});
+        const double strain_scale_floor = std::max({cracking_strain(), 1.0e-6, alpha.kappa});
         const double rel_step = std::clamp(h_rel_, 1.0e-8, 1.0e-2);
 
         for (std::size_t j = 0; j < num_components; ++j) {
@@ -789,7 +783,7 @@ private:
                 next.crack_normals[0] = principal.max_direction;
             }
             next.crack_strain[0] =
-                std::max(principal.max_principal_strain - crack_onset_strain(), 0.0);
+                std::max(principal.max_principal_strain - cracking_strain(), 0.0);
             next.crack_strain_max[0] = std::max(alpha.crack_strain_max[0], next.crack_strain[0]);
             next.crack_closed[0] = principal.max_principal_strain <= 0.0;
 
@@ -884,7 +878,10 @@ public:
     [[nodiscard]] double characteristic_length_mm() const noexcept { return band_width_mm_; }
 
     /// Cracking strain ε_cr = f_t/E [-].
-    [[nodiscard]] double cracking_strain() const noexcept { return crack_onset_strain(); }
+    [[nodiscard]] double cracking_strain() const noexcept
+    {
+        return ft_mpa_ / std::max(elastic_modulus_mpa_, 1.0e-12);
+    }
 
     /// Strain at the peak compressive stress ε_c0 < 0 [-].
     [[nodiscard]] double peak_compressive_strain() const noexcept { return eps_c0_; }
@@ -896,7 +893,7 @@ public:
     /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L].
     [[nodiscard]] double crack_opening(const state_type& alpha) const noexcept
     {
-        return std::max(alpha.kappa - crack_onset_strain(), 0.0) * band_width_mm_;
+        return std::max(alpha.kappa - cracking_strain(), 0.0) * band_width_mm_;
     }
 
     /// Shear retention max(β_floor, 1 − d) of a committed state [-].
@@ -906,10 +903,10 @@ public:
     {
         return std::max(
             retention_floor(shear_retention(),
-                            {.opening_strain = std::max(alpha.kappa - crack_onset_strain(), 0.0),
-                             .normal_strain = std::max(alpha.kappa - crack_onset_strain(), 0.0),
+                            {.opening_strain = std::max(alpha.kappa - cracking_strain(), 0.0),
+                             .normal_strain = std::max(alpha.kappa - cracking_strain(), 0.0),
                              .damage = alpha.damage,
-                             .cracking_strain = crack_onset_strain()}),
+                             .cracking_strain = cracking_strain()}),
             1.0 - alpha.damage);
     }
 
