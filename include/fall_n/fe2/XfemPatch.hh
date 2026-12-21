@@ -552,6 +552,8 @@ public:
         num_initializations_ += 1;
 
         try {
+            // The model points into the domain, so it goes first.
+            model_.reset();
             auto [domain, grid] = mesh::make_box(mesh::BoxSpec{
                 .width = patch.width_m,
                 .height = patch.depth_m,

@@ -382,3 +382,20 @@ TEST_CASE("a model checkpoint is refused by a patch without that model")
     CHECK(refused);
     CHECK(fresh.num_nodes() == 0);
 }
+
+TEST_CASE("a built patch is built again with another mesh and solves")
+{
+    auto patch = make_patch();
+    patch.xfem_multiplane_mode = fall_n::fe2::PlaneMode::automatic;
+    fall_n::fe2::XfemPatch adapter;
+    REQUIRE(adapter.initialize(patch));
+    const auto coarse_nodes = adapter.num_nodes();
+
+    patch.nz = 4;
+    REQUIRE(adapter.initialize(patch));
+    CHECK(adapter.num_nodes() > coarse_nodes);
+    CHECK(adapter.num_initializations() == 2);
+    const auto sample = make_sample(1, 1.0e-5, 0.0);
+    REQUIRE(adapter.apply_sample(sample));
+    CHECK(adapter.solve_sample(sample).converged);
+}
