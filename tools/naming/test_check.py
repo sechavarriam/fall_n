@@ -226,6 +226,9 @@ def main():
             "namespace fall_n {\ninline int make_newton_basic() { return 0; }\n"
             "inline void solve::Profile::write() const {}\n}\n",
         "include/fall_n/io/vtk/Writer.hh": "#pragma once\nnamespace fall_n::io::vtk { struct Writer {}; }\n",
+        "include/fall_n/mesh/building.hh":
+            "#pragma once\nnamespace fall_n::mesh {\ntemplate <typename ModelT> void load(ModelT& m);\n}\n",
+        "build-dev/_deps/x/include/fall_n/mesh/bad.hh": "struct bad_type {};\n",
         "include/fall_n/mesh/Lagrange.hh":
             "#pragma once\nnamespace fall_n::mesh {\nclass Lagrange {\n    int order_{0};\n"
             "public:\n    int id_{0};\n    int points_{0};\nprivate:\n    int ordering_{0};\n};\n"
@@ -262,6 +265,8 @@ def main():
     expect({(lg, "id_", "N12"), (lg, "points_", "N12"), (lg, "num_nodes_", "N12")} <= found,
            "a public data member with a trailing underscore (N12)")
     expect(not {f for f in found if f[1] in ("order_", "ordering_")}, "private members keep it")
+    expect(("include/fall_n/mesh/building.hh", "ModelT", "N17") in found,
+           "a header whose name starts with build is read")
     lb, cma = "include/fall_n/geom/LagrangeBasis.hh", "include/fall_n/optim/cma_es.hh"
     expect((lb, "nPoints", "CASE") in found, "a camelCase value template parameter")
     expect((lb, "xCoordinates", "CASE") in found, "a camelCase function parameter")

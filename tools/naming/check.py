@@ -838,6 +838,12 @@ def retired_prefixes(text: str):
                 yield text.count("\n", 0, m.start() + k.start()) + 1, prefix, new
 
 
+def build_tree(rel: pathlib.PurePath) -> bool:
+    """True for a file inside a build directory (build, build-*, _deps) of the tree; a file
+    whose own name starts with build, such as mesh/building.hh, is read."""
+    return any(part.startswith("build") or part == "_deps" for part in rel.parts[:-1])
+
+
 def module_of(rel: str) -> str:
     parts = rel.split("/")
     if parts[0] == "src" and len(parts) > 2:
@@ -869,7 +875,8 @@ def main(argv=None) -> int:
             if (root / d).is_dir():
                 files += sorted((root / d).rglob("*"))
     files = [f for f in files if f.suffix in (".hh", ".h", ".hpp", ".cpp", ".cc")
-             and not any(x in f.as_posix() for x in ["/build", "/_deps/"] + args.exclude)
+             and not build_tree(f.relative_to(root))
+             and not any(x in f.as_posix() for x in args.exclude)
              and f.relative_to(root).as_posix() not in VENDORED]
 
     exc_path = root / "tools/naming/exceptions.toml"
