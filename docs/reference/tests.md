@@ -76,6 +76,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `example.cube_linear` | example | `examples/cube_linear/main.cpp` |
 | `example.dynamic_frame` | example | `examples/dynamic_frame/main.cpp` |
 | `example.fe2_cantilever` | example | `examples/fe2_cantilever/main.cpp` |
+| `example.fe2_column` | example | `examples/fe2_column/main.cpp` |
 | `example.fiber_section` | example | `examples/fiber_section/main.cpp` |
 | `example.material_point` | example | `examples/material_point/main.cpp` |
 | `example.rc_column_cyclic` | example | `examples/rc_column_cyclic/main.cpp` |
