@@ -43,6 +43,21 @@
 
 namespace fall_n::xfem {
 
+/// How the cohesive tangent of xfem::Continuum treats the dependence of the crack normal and
+/// area on u (ContinuumOptions::surface_tangent).
+enum class SurfaceTangent {
+    /// Normal and area frozen at their values at u. Complete for small strain.
+    frozen,
+    /// Frozen part plus the Nanson derivatives of the normal and the area, for the total and
+    /// updated Lagrangian formulations with a current_spatial traction. The rotation of the
+    /// corotated normal is not differentiated.
+    nanson,
+    /// Central differences of the cohesive force in every element DOF (see
+    /// ContinuumOptions::h_rel and ContinuumOptions::min_h), one-sided where one side fails, and
+    /// the frozen tangent where both sides fail.
+    fd
+};
+
 /// Tolerances and tangent choices of xfem::Continuum.
 struct ContinuumOptions {
     /// Half-width of the band |φ| ≤ cut_atol taken as the plane [L], an absolute tolerance on φ.
@@ -51,18 +66,6 @@ struct ContinuumOptions {
     /// Smallest area of a surface triangle that receives quadrature points [L²]. cut_report calls
     /// a cut cell degenerate when its crack area does not exceed it.
     double min_area{1.0e-14};
-    /// How the cohesive tangent treats the dependence of the crack normal and area on u.
-    enum class SurfaceTangent {
-        /// Normal and area frozen at their values at u. Complete for small strain.
-        frozen,
-        /// Frozen part plus the Nanson derivatives of the normal and the area, for the total and
-        /// updated Lagrangian formulations with a current_spatial traction. The rotation of the
-        /// corotated normal is not differentiated.
-        nanson,
-        /// Central differences of the cohesive force in every element DOF (see h_rel and min_h),
-        /// one-sided where one side fails, and the frozen tangent where both sides fail.
-        fd
-    };
     /// Cohesive surface tangent of K_T (default frozen).
     SurfaceTangent surface_tangent{SurfaceTangent::frozen};
     /// Measure in which the cohesive law evaluates the traction (default current_spatial).
@@ -79,19 +82,18 @@ struct ContinuumOptions {
     double h_normal{1.0e-7};
 };
 
-/// Text labels of ContinuumOptions::SurfaceTangent, as written to output files.
-[[nodiscard]] constexpr std::array<util::Label<ContinuumOptions::SurfaceTangent>, 3>
-labels(ContinuumOptions::SurfaceTangent) noexcept
+/// Text labels of SurfaceTangent, as written to output files.
+[[nodiscard]] constexpr std::array<util::Label<SurfaceTangent>, 3> labels(SurfaceTangent) noexcept
 {
-    using enum ContinuumOptions::SurfaceTangent;
+    using enum SurfaceTangent;
     return {{{frozen, "frozen_surface_frame"},
              {nanson, "nanson_geometric_surface_frame"},
              {fd, "finite_difference_surface_frame"}}};
 }
-static_assert(util::is_complete(labels(ContinuumOptions::SurfaceTangent{})));
+static_assert(util::is_complete(labels(SurfaceTangent{})));
 
 /// Text label of `mode`.
-[[nodiscard]] constexpr std::string_view to_string(ContinuumOptions::SurfaceTangent mode) noexcept
+[[nodiscard]] constexpr std::string_view to_string(SurfaceTangent mode) noexcept
 {
     return util::to_string(mode);
 }
@@ -165,7 +167,7 @@ struct CutCellReport {
 /// the weight of surface point q, γ_q the area ratio of its traction frame, G_q maps the
 /// enriched DOFs to ⟦u⟧, K_σ is the initial-stress stiffness of the total and updated
 /// Lagrangian formulations (detail::initial_stress_stiffness) and K_c is the cohesive tangent of
-/// ContinuumOptions::SurfaceTangent.
+/// SurfaceTangent.
 /// The crack surface of a plane is the polygon where it cuts the cell edges, split into
 /// triangles from its centroid with three quadrature points of weight A/3 each. The cohesive
 /// states advance only in commit.
@@ -291,25 +293,9 @@ private:
         if (plane < crack_planes_.size() && !crack_planes_[plane].active) {
             return false;
         }
-        const auto& crack = cracks_[plane];
-        bool has_positive = false;
-        bool has_negative = false;
-        bool has_interface = false;
-        for (std::size_t i = 0; i < num_nodes(); ++i) {
-            const auto x = node_position_(i);
-            switch (crack.side(x, options_.cut_atol)) {
-            case Side::positive:
-                has_positive = true;
-                break;
-            case Side::negative:
-                has_negative = true;
-                break;
-            case Side::on_interface:
-                has_interface = true;
-                break;
-            }
-        }
-        return (has_positive && has_negative) || (has_interface && (has_positive || has_negative));
+        return detail::cuts_cell(
+            num_nodes(), [this](std::size_t i) { return node_position_(i); }, cracks_[plane],
+            options_.cut_atol);
     }
 
     /// Descriptors of plain level sets: id = sequence = position + 1, unspecified source, active
@@ -1180,14 +1166,13 @@ private:
                              Eigen::MatrixXd* K_e,
                              bool advance_state)
     {
-        if (K_e != nullptr &&
-            options_.surface_tangent == ContinuumOptions::SurfaceTangent::nanson) {
+        if (K_e != nullptr && options_.surface_tangent == SurfaceTangent::nanson) {
             add_frozen_terms_(u_e, f_e, nullptr, advance_state);
             *K_e += nanson_tangent_(u_e);
             return;
         }
 
-        if (K_e != nullptr && options_.surface_tangent == ContinuumOptions::SurfaceTangent::fd) {
+        if (K_e != nullptr && options_.surface_tangent == SurfaceTangent::fd) {
             add_frozen_terms_(u_e, f_e, nullptr, advance_state);
             *K_e += fd_tangent_(u_e);
             return;
@@ -1932,10 +1917,10 @@ public:
     [[nodiscard]] Eigen::MatrixXd cohesive_K_T(const Eigen::VectorXd& u_e)
     {
         ensure_dof_cache_();
-        if (options_.surface_tangent == ContinuumOptions::SurfaceTangent::nanson) {
+        if (options_.surface_tangent == SurfaceTangent::nanson) {
             return nanson_tangent_(u_e);
         }
-        if (options_.surface_tangent == ContinuumOptions::SurfaceTangent::fd) {
+        if (options_.surface_tangent == SurfaceTangent::fd) {
             return fd_tangent_(u_e);
         }
         return frozen_tangent_(u_e);

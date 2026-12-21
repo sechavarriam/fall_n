@@ -138,8 +138,7 @@ void for_each_table(Visit&& visit)
     // xfem
     visit.template operator()<fall_n::xfem::SurfaceMeasure>("xfem::SurfaceMeasure");
     visit.template operator()<fall_n::xfem::TractionMeasure>("xfem::TractionMeasure");
-    visit.template operator()<fall_n::xfem::ContinuumOptions::SurfaceTangent>(
-        "xfem::ContinuumOptions::SurfaceTangent");
+    visit.template operator()<fall_n::xfem::SurfaceTangent>("xfem::SurfaceTangent");
     visit.template operator()<fall_n::xfem::PlaneSource>("xfem::PlaneSource");
 }
 

@@ -241,7 +241,7 @@ reports.
 | `kin` | `FormulationKind`, `StrainMeasure`, `StressMeasure` |
 | `mat` | `FiberRole`, `KentParkBranch`, `KoBatheMode`, `PeakMeasure`, `RetentionKind` |
 | `rc` | `Zone`, `BarDegree` |
-| `xfem` | `PlaneSource`, `SurfaceMeasure`, `TractionMeasure`, `ContinuumOptions::SurfaceTangent` |
+| `xfem` | `PlaneSource`, `SurfaceMeasure`, `TractionMeasure`, `SurfaceTangent` |
 | `solve` | `Method`, `LineSearch`, `AdaptiveStatus`, `bordered::NewtonStatus` |
 | `fe2` | `Coupling`, `Regime`, `Feedback`, `StopReason`, `Homogenization`, `Correction`, `Regularizer`, `ResponseStatus`, `TangentMode`, `TangentScheme`, `Norm`, `CheckStatus`, `CondensationStatus`, `LocalKind`, `FailureCause`, `SolveRoute`, `Downscaling`, `Station`, `DualForm`, `DualAnchor`, `LocalFamily`, `CellKinematics` |
 | `fe2::history` | `Measure`, `Seeding`, `Role`, `Direction` |

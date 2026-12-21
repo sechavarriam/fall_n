@@ -226,6 +226,42 @@ struct Enrichment {
     }
 };
 
+namespace detail {
+
+/// True when the plane cuts a cell of n nodes whose node i lies at position(i), by the rule of
+/// is_cut.
+///
+/// \param n          number of nodes of the cell
+/// \param position   callable that returns the coordinates of node i [L]
+/// \param crack      level set of the plane
+/// \param tolerance  half-width of the band taken as the plane [L]
+template <typename Position>
+[[nodiscard]] bool
+cuts_cell(std::size_t n, Position&& position, const PlaneLevelSet& crack, double tolerance)
+{
+    bool has_positive = false;
+    bool has_negative = false;
+    bool has_interface = false;
+
+    for (std::size_t i = 0; i < n; ++i) {
+        switch (crack.side(position(i), tolerance)) {
+        case Side::positive:
+            has_positive = true;
+            break;
+        case Side::negative:
+            has_negative = true;
+            break;
+        case Side::on_interface:
+            has_interface = true;
+            break;
+        }
+    }
+
+    return (has_positive && has_negative) || (has_interface && (has_positive || has_negative));
+}
+
+} // namespace detail
+
 /// True when the plane cuts the cell: nodes on both sides, or nodes on the plane and off it.
 ///
 /// A cell with all its nodes on one side is not cut. A cell with some nodes in the band
@@ -242,31 +278,17 @@ struct Enrichment {
                                  const PlaneLevelSet& crack,
                                  double tolerance = 1.0e-12)
 {
-    bool has_positive = false;
-    bool has_negative = false;
-    bool has_interface = false;
-
-    for (const std::size_t node_id : connectivity) {
+    const auto position = [&](std::size_t i) -> const Eigen::Vector3d& {
+        const std::size_t node_id = connectivity[i];
         if (node_id >= nodes.size()) {
             throw Error{
                 ErrorKind::usage,
                 "fall_n::xfem::is_cut: XFEM connectivity references a node outside the coordinate "
                 "array."};
         }
-        switch (crack.side(nodes[node_id], tolerance)) {
-        case Side::positive:
-            has_positive = true;
-            break;
-        case Side::negative:
-            has_negative = true;
-            break;
-        case Side::on_interface:
-            has_interface = true;
-            break;
-        }
-    }
-
-    return (has_positive && has_negative) || (has_interface && (has_positive || has_negative));
+        return nodes[node_id];
+    };
+    return detail::cuts_cell(connectivity.size(), position, crack, tolerance);
 }
 
 /// Enrichment mask of the mesh nodes for one plane: true for every node of a cell it cuts.

@@ -629,7 +629,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents")
                                                     .contact_stiffness = 2000.0,
                                                     .residual_shear = 0.10};
     fall_n::xfem::ContinuumOptions options;
-    options.surface_tangent = fall_n::xfem::ContinuumOptions::SurfaceTangent::fd;
+    options.surface_tangent = fall_n::xfem::SurfaceTangent::fd;
     options.traction = fall_n::xfem::TractionMeasure::current_spatial;
     options.h_rel = 0.0;
     options.min_h = 1.0e-7;
@@ -665,7 +665,7 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents")
     fall_n::Domain<3> nanson_domain;
     make_unit_cube(nanson_domain);
     auto nanson_options = options;
-    nanson_options.surface_tangent = fall_n::xfem::ContinuumOptions::SurfaceTangent::nanson;
+    nanson_options.surface_tangent = fall_n::xfem::SurfaceTangent::nanson;
     std::vector<XFEMElement> nanson_elements;
     for (auto& geometry : nanson_domain.cells()) {
         nanson_elements.emplace_back(&geometry, material, mid_height_crack, cohesive,
@@ -1449,7 +1449,7 @@ TEST_CASE("the step of the finite-difference cohesive tangent follows the scale 
         u[local] = 2.5e-8; // enriched z DOF of each node: a jump of 5e-8
     }
 
-    const auto cohesive_tangent = [&](fall_n::xfem::ContinuumOptions::SurfaceTangent mode) {
+    const auto cohesive_tangent = [&](fall_n::xfem::SurfaceTangent mode) {
         fall_n::Domain<3> domain;
         make_unit_cube(domain);
         fall_n::xfem::ContinuumOptions options;
@@ -1461,10 +1461,8 @@ TEST_CASE("the step of the finite-difference cohesive tangent follows the scale 
         return Eigen::MatrixXd{model.elements().front().cohesive_K_T(u)};
     };
 
-    const Eigen::MatrixXd K_fd =
-        cohesive_tangent(fall_n::xfem::ContinuumOptions::SurfaceTangent::fd);
-    const Eigen::MatrixXd K_frozen =
-        cohesive_tangent(fall_n::xfem::ContinuumOptions::SurfaceTangent::frozen);
+    const Eigen::MatrixXd K_fd = cohesive_tangent(fall_n::xfem::SurfaceTangent::fd);
+    const Eigen::MatrixXd K_frozen = cohesive_tangent(fall_n::xfem::SurfaceTangent::frozen);
     REQUIRE(K_frozen.norm() > 0.0);
     CHECK((K_fd - K_frozen).norm() <= 1.0e-6 * K_frozen.norm());
 }

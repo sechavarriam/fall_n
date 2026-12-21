@@ -268,9 +268,6 @@ enum	solve::bordered::NewtonStatus	max_iterations
 enum	solve::bordered::NewtonStatus	invalid_evaluation
 enum	solve::bordered::NewtonStatus	singular_augmented_system
 enum	solve::bordered::NewtonStatus	line_search_failed
-enum	xfem::ContinuumOptions::SurfaceTangent	frozen_surface_frame
-enum	xfem::ContinuumOptions::SurfaceTangent	nanson_geometric_surface_frame
-enum	xfem::ContinuumOptions::SurfaceTangent	finite_difference_surface_frame
 enum	xfem::PlaneSource	unspecified
 enum	xfem::PlaneSource	prescribed
 enum	xfem::PlaneSource	automatic
@@ -278,6 +275,9 @@ enum	xfem::PlaneSource	macro_inferred
 enum	xfem::SurfaceMeasure	reference_area_reference_normal
 enum	xfem::SurfaceMeasure	corotated_reference_area
 enum	xfem::SurfaceMeasure	nanson_current_area
+enum	xfem::SurfaceTangent	frozen_surface_frame
+enum	xfem::SurfaceTangent	nanson_geometric_surface_frame
+enum	xfem::SurfaceTangent	finite_difference_surface_frame
 enum	xfem::TractionMeasure	nominal
 enum	xfem::TractionMeasure	current_spatial
 enum	xfem::TractionMeasure	dual_work
