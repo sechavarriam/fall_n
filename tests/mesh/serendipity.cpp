@@ -3,7 +3,8 @@
 
 // Tests for the serendipity element family (Hex20, Tet10): bases, geometry, VTK traits and output.
 //
-// The VTK output test writes four .vtu files to data/output in the source tree.
+// The VTK output test writes four .vtu files to test_output/mesh.serendipity/ under the working
+// directory, the build directory under CTest.
 
 #include <array>
 #include <cmath>

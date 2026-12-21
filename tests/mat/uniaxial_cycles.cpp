@@ -3,8 +3,8 @@
 
 // Tests for Menegotto-Pinto steel, Kent-Park concrete and uniaxial J2 plasticity under cyclic strain protocols.
 //
-// Each cyclic test also writes its stress-strain curve as CSV to data/output/hysteretic_cycles
-// in the source tree, for the hysteresis plotting script.
+// Each cyclic test also writes its stress-strain curve as CSV to
+// test_output/mat.uniaxial_cycles/ under the working directory, the build directory under CTest.
 
 #include <algorithm>
 #include <cmath>
