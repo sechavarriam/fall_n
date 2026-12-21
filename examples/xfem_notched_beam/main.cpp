@@ -117,24 +117,22 @@ struct Sample {
     double dissipated{0.0};
 };
 
-// Reads the converged state. kappa holds κ of every crack point, cell after cell, and each
-// point first raises it to its effective opening √(⟨δ_n⟩² + |δ_t|²) (mode mixity weight 1).
+// Reads the converged state. The load P is the downward reaction of the plate nodes. kappa
+// holds κ of every crack point, cell after cell, and each point first raises it to its
+// effective opening √(⟨δ_n⟩² + |δ_t|²) (mode mixity weight 1).
 Sample measure(BeamModel& model,
                const std::vector<solve::DisplacementControl::Target>& plate,
-               const std::vector<PetscInt>& plate_dofs,
                std::vector<double>& kappa)
 {
     Sample state{.delta = -io::translation(model, plate.front().node)[1]};
+    for (const auto& target : plate) {
+        state.load -= io::reaction(model, target.node)[1];
+    }
     std::size_t q = 0;
     for (auto& element : model.elements()) {
         const Eigen::VectorXd u_e = element.gather(model.displacement());
         const Eigen::VectorXd f_e = element.internal_force(u_e);
         state.stored += 0.5 * u_e.dot(f_e);
-        for (std::size_t k = 0; k < element.dofs().size(); ++k) {
-            if (std::ranges::find(plate_dofs, element.dofs()[k]) != plate_dofs.end()) {
-                state.load -= f_e[Eigen::Index(k)];
-            }
-        }
         if (!element.is_cut()) {
             continue;
         }
@@ -189,10 +187,6 @@ bool run()
     }
     model.prescribe(node_id(0, 0, 0), 2);
     model.setup();
-    std::vector<PetscInt> plate_dofs;
-    for (const auto& target : plate) {
-        plate_dofs.push_back(model.domain().node(target.node).dofs()[1]);
-    }
     std::size_t cut_cells = 0;
     double crack_area = 0.0;
     for (const auto& element : model.elements()) {
@@ -212,7 +206,7 @@ bool run()
     while (samples.size() <= num_steps && analysis.step() && analysis.report().converged &&
            !analysis.report().by_residual) {
         iterations += analysis.report().num_iter;
-        samples.push_back(measure(model, plate, plate_dofs, kappa));
+        samples.push_back(measure(model, plate, kappa));
     }
     const std::size_t steps = samples.size() - 1;
 

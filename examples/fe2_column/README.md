@@ -41,8 +41,9 @@ Units: m, MN, MPa. The summary and the CSV give mm and kN.
 | Axial load P | 0.10 f'c A_g = 187.5 kN, in 2 steps, then held |
 | Drift | along x, from 0 to 1 % (32 mm) in 40 steps of 0.025 % |
 
-The base shear is the lateral force that the top element needs at the top node to hold the
-prescribed drift. No other lateral force acts, so equilibrium makes it the shear at the base.
+The base shear is the reaction along x at the top node, which holds the prescribed drift,
+read with `io::reaction`. No other lateral force acts, so equilibrium makes it the shear at the
+base.
 
 ## Checks
 

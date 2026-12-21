@@ -54,6 +54,10 @@ snapshot are reproduced by building that tag, not this release.
   checks of the combinations that the library rejects.
 - The documentation site, built with Doxygen and Sphinx, and the CMake target `docs` that
   builds it when `FALL_N_BUILD_DOCS` is `ON` and both programs are found.
+- `io::reaction(model, node)`, the internal force assembled at the degrees of freedom of a
+  node, which reads a support reaction without the order of the degrees of freedom of an
+  element. The examples `rc_column_cyclic`, `fe2_column` and `xfem_notched_beam` read their
+  base shear and plate load with it.
 
 ### Changed
 

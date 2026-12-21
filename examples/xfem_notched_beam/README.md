@@ -18,9 +18,9 @@ Units: m, MN, MPa. The summary and the CSV give mm, kN and J.
   shifted Heaviside jump.
 - `solve::DisplacementControl` on four nodes at once and `NonlinearAnalysis` stepped one
   step at a time (`begin_incremental`, `step`, `report`).
-- Results read back from the elements: `gather` and `internal_force` for the load and the
-  stored energy, `crack_records` for the jump at every crack point, `cut_report` for the
-  crack area.
+- Results read back with `io::reaction` for the load on the plate, and from the elements:
+  `gather` and `internal_force` for the stored energy, `crack_records` for the jump at every
+  crack point, `cut_report` for the crack area.
 
 ## Problem
 

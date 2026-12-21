@@ -152,6 +152,9 @@ fall_n_test(io frame_exporter_mixed
 fall_n_test(io point_fields
     LIBS FULL  LABEL unit)
 
+fall_n_test(io query
+    LIBS FULL  LABEL unit)
+
 fall_n_test(elem shell
     LIBS FULL  LABEL unit)
 

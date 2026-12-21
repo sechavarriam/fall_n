@@ -19,7 +19,7 @@ strength at 2 % drift and the stability of the hysteresis.
   `bc::sampled_displacement`.
 - `NonlinearAnalysis` stepped one step at a time (`begin_incremental`, `step`) and its
   `report()`, which tells a converged step from one accepted on a small residual.
-- Results read back with `io::translation` and the internal force of an element.
+- Results read back with `io::translation` and `io::reaction`.
 
 ## Problem
 
@@ -43,8 +43,9 @@ Scott, Park and Priestley (1982), and Menegotto and Pinto (1973) for the steel.
 | Mesh | 4 elements of 4 nodes, 12 sections; small rotations, so no P-Δ effect |
 | Solver | Newton with backtracking line search and a direct LU solve, up to 4 bisection levels per step |
 
-The base shear is the lateral force that the top element needs at the top node to hold the
-prescribed drift. No other lateral force acts, so equilibrium makes it the shear at the base.
+The base shear is the reaction along x at the top node, which holds the prescribed drift,
+read with `io::reaction`. No other lateral force acts, so equilibrium makes it the shear at the
+base.
 
 ## Checks and reference values
 

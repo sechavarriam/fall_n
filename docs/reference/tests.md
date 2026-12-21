@@ -16,7 +16,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-147 tests are `unit`, 5 `integration` and 0 `slow`.
+148 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -146,6 +146,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `io.frame_exporter` | unit, io | `tests/io/frame_exporter.cpp` |
 | `io.frame_exporter_mixed` | unit, io | `tests/io/frame_exporter_mixed.cpp` |
 | `io.point_fields` | unit, io | `tests/io/point_fields.cpp` |
+| `io.query` | unit, io | `tests/io/query.cpp` |
 | `io.reduction` | unit, io | `tests/io/reduction.cpp` |
 | `io.rejects_mixed_outline` | compile, io, api | `tests/io/rejects/mixed_outline.cpp` |
 | `io.rejects_mixed_thickness` | compile, io, api | `tests/io/rejects/mixed_thickness.cpp` |

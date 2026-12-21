@@ -30,8 +30,8 @@ the law of {cite:t}`MenegottoPinto1973_SteelHysteresis`.
 | Mesh | 4 elements of 4 nodes, 12 sections; small rotations, so no P-Δ effect |
 | Solver | Newton with backtracking line search and a direct LU solve, up to 4 bisection levels per step |
 
-The base shear is the lateral force that the top element needs at the top node to hold the
-prescribed drift. No other lateral force acts, so equilibrium makes it the shear at the base.
+The base shear is the reaction along $x$ at the top node, which holds the prescribed drift. No
+other lateral force acts, so equilibrium makes it the shear at the base.
 
 ## Headers and constants
 
@@ -73,9 +73,11 @@ points. Its kinematics are small rotations ({doc}`../explanation/elements`).
 `lateral_protocol` lists the top displacement $u_x$ at the end of every lateral step, from 0 at step
 0 through two cycles at each drift level. It has 257 samples for 256 lateral steps.
 
-`base_shear` takes the top element, gathers its degrees of freedom from the displacement of the
-model, `Model::displacement()`, which holds the prescribed values too, and computes its internal
-force vector. Entry $6 (N - 1)$ is the force along $x$ at its last node, the top node of the column.
+`base_shear` reads the reaction of the top node with `io::reaction`, which assembles the
+internal force of the elements that hold the node at the displacement of the model,
+`Model::displacement()`, prescribed values included. It returns one entry per degree of freedom
+of the node, in the order $u_x, u_y, u_z, \theta_x, \theta_y, \theta_z$, so entry 0 is the force
+along $x$.
 
 ## The PETSc session
 

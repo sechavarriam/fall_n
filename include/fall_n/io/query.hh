@@ -5,18 +5,22 @@
 
 /// \file
 /// Free functions that read nodal values from the state of a model: translation, the
-/// translation of one node; nodal_dof_value, one degree of freedom of a node in a vector; and
-/// the envelopes over all nodes max_translation and max_component. The observers of fall_n::io
-/// and post-processing code call them; they hold no state and change nothing in the model.
+/// translation of one node; reaction, the assembled internal force at one node; nodal_dof_value,
+/// one degree of freedom of a node in a vector; and the envelopes over all nodes max_translation
+/// and max_component. The observers of fall_n::io and post-processing code call them; they hold
+/// no state and commit nothing.
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <span>
+#include <type_traits>
 
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include <fall_n/elem/capabilities.hh>
+#include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
 
 namespace fall_n::io {
@@ -52,6 +56,65 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
 
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(model.displacement(), &values));
     return u;
+}
+
+/// Reaction r of a node in the current state of the model: the internal force f_int assembled
+/// at its degrees of freedom.
+///
+/// The elements evaluate f_int at Model::displacement() and add it into a local vector of the
+/// DM, as the residual of NonlinearAnalysis does; the entries of the node are returned. At a
+/// constrained degree of freedom without a nodal load, r = f_int is the force that the support
+/// exerts on the model; where a load f_ext also acts, the support exerts f_int − f_ext. At a
+/// free degree of freedom of a converged state, f_int equals the applied load. When the
+/// element type lists its degrees of freedom (elem::DofIndexed) only the elements that hold
+/// the node are evaluated, otherwise every element; the sum is the same. Forces that an
+/// analysis adds through a residual hook, such as the penalty ties of embedded bars, are not
+/// included.
+///
+/// Evaluating an element sets the trial state of its material points to the current
+/// displacement, from their committed state; after a converged step this is the trial state
+/// that the analysis left. Nothing is committed.
+///
+/// \tparam ModelType  model type with domain().node(id), dm(), displacement() and elements(),
+///                    whose elements model FiniteElement, as fall_n::Model
+/// \param model    the model; not const because its elements evaluate their internal force
+/// \param node_id  user id of the node, the key of Domain::node(id)
+/// \return one entry per degree of freedom of the node, in the order of Node::dofs(): forces
+///         [F] at translations and moments [F·L] at rotations
+/// \pre the node exists and displacement() is not null, that is, the model is set up
+///      (not checked)
+template <typename ModelType>
+Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
+{
+    const auto dofs = model.domain().node(node_id).dofs();
+    const auto holds_node = [dofs](auto& element) {
+        if constexpr (elem::DofIndexed<std::remove_reference_t<decltype(element)>>) {
+            const auto& element_dofs = element.dofs();
+            // A handle over an element without dofs() lists none; evaluate it.
+            return element_dofs.empty() || std::ranges::any_of(element_dofs, [dofs](PetscInt i) {
+                       return std::ranges::find(dofs, i) != dofs.end();
+                   });
+        } else {
+            return true;
+        }
+    };
+
+    petsc::DMLocalVector f_int{model.dm()};
+    FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
+    for (auto& element : model.elements()) {
+        if (holds_node(element))
+            element.add_internal_force(model.displacement(), f_int);
+    }
+    FALL_N_PETSC_CHECK(VecAssemblyBegin(f_int));
+    FALL_N_PETSC_CHECK(VecAssemblyEnd(f_int));
+
+    const PetscScalar* values = nullptr;
+    FALL_N_PETSC_CHECK(VecGetArrayRead(f_int, &values));
+    Eigen::VectorXd r(static_cast<Eigen::Index>(dofs.size()));
+    for (std::size_t d = 0; d < dofs.size(); ++d)
+        r[static_cast<Eigen::Index>(d)] = values[dofs[d]];
+    FALL_N_PETSC_CHECK(VecRestoreArrayRead(f_int, &values));
+    return r;
 }
 
 /// Value of one degree of freedom of a node in a vector laid out as the local vector of the DM.

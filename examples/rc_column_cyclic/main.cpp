@@ -86,13 +86,11 @@ std::vector<double> lateral_protocol()
     return u;
 }
 
-// Base shear [MN]: the x force of the top element at the top node, which holds the prescribed
-// drift. No other lateral force acts, so it equals the shear at the base.
+// Base shear [MN]: the x reaction at the top node, which holds the prescribed drift. No other
+// lateral force acts, so it equals the shear at the base.
 double base_shear(ColumnModel& model)
 {
-    auto& element = model.elements().back();
-    const Eigen::VectorXd f = element.internal_force(element.gather(model.displacement()));
-    return f[6 * (nodes_per_element - 1)]; // u_x of the last node of the element
+    return io::reaction(model, top)[0];
 }
 
 // Builds and runs the model, writes the CSV and returns true when every check passes. Every

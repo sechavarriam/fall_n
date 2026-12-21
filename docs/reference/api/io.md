@@ -48,11 +48,16 @@ envelope of the nodal translations, and `Progress` prints one line per sample to
 
 ## Queries
 
-`translation`, `nodal_dof_value`, `max_translation` and `max_component` read nodal values from
-the state of a model. They hold no state and change nothing in the model. The observers and
-post-processing code call them.
+`translation`, `reaction`, `nodal_dof_value`, `max_translation` and `max_component` read nodal
+values from the state of a model. They hold no state and commit nothing. `reaction` assembles
+the internal force of the elements that hold the node, so it reads support reactions without
+the order of the degrees of freedom of an element. The observers and post-processing code call
+them.
 
 ```{doxygenfunction} fall_n::io::translation
+```
+
+```{doxygenfunction} fall_n::io::reaction
 ```
 
 ```{doxygenfunction} fall_n::io::nodal_dof_value
