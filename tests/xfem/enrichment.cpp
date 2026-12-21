@@ -701,6 +701,116 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents")
     CHECK((K_nominal.col(6).norm() < 1.0e-10 && fd_nominal.norm() < 1.0e-10));
 }
 
+namespace {
+
+// Displacements of the unit cube under the homogeneous deformation F = I + G, with G of order
+// 0.1, one row of three standard DOFs per node, then the enriched DOFs of the node, if any.
+[[nodiscard]] Eigen::VectorXd stretched_cube(std::size_t dofs_per_node, double enriched)
+{
+    Eigen::Matrix3d G;
+    G << 0.08, 0.03, -0.02, 0.01, -0.05, 0.04, 0.02, 0.01, 0.06;
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(8 * dofs_per_node));
+    for (std::size_t node = 0; node < 8; ++node) {
+        const Eigen::Vector3d X{static_cast<double>(node & 1U),
+                                static_cast<double>((node >> 1U) & 1U),
+                                static_cast<double>((node >> 2U) & 1U)};
+        const auto first = static_cast<Eigen::Index>(node * dofs_per_node);
+        u.segment<3>(first) = G * X;
+        for (std::size_t k = 3; k < dofs_per_node; ++k) {
+            u[first + static_cast<Eigen::Index>(k)] = enriched * static_cast<double>(k - 2);
+        }
+    }
+    return u;
+}
+
+// K_T of an XFEM solid of the formulation Policy on the unit cube with one plane, at u.
+template <typename Policy>
+[[nodiscard]] Eigen::MatrixXd xfem_tangent(const fall_n::xfem::PlaneLevelSet& plane,
+                                           const Eigen::VectorXd& u,
+                                           Eigen::MatrixXd* finite_difference = nullptr)
+{
+    fall_n::Domain<3> domain;
+    make_unit_cube(domain);
+    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    const fall_n::xfem::CohesiveParameters cohesive{.normal_stiffness = 1000.0,
+                                                    .shear_stiffness = 500.0,
+                                                    .tensile_strength = 10.0,
+                                                    .fracture_energy = 0.10,
+                                                    .mode_mixity_weight = 1.0,
+                                                    .contact_stiffness = 2000.0,
+                                                    .residual_shear = 0.10};
+    // A traction on the reference surface, whose frozen tangent is complete.
+    fall_n::xfem::ContinuumOptions options;
+    options.traction = fall_n::xfem::TractionMeasure::nominal;
+
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D, Policy>;
+    std::vector<XFEMElement> elements;
+    elements.emplace_back(&domain.cells().front(), material, plane, cohesive, options);
+    fall_n::Model<XFEMElement> model{domain, std::move(elements)};
+    model.setup();
+    auto& element = model.elements().front();
+    REQUIRE(static_cast<Eigen::Index>(element.dofs().size()) == u.size());
+
+    if (finite_difference != nullptr) {
+        constexpr double h = 1.0e-7;
+        finite_difference->resize(u.size(), u.size());
+        for (Eigen::Index j = 0; j < u.size(); ++j) {
+            Eigen::VectorXd step = Eigen::VectorXd::Zero(u.size());
+            step[j] = h;
+            finite_difference->col(j) =
+                (element.internal_force(u + step) - element.internal_force(u - step)) / (2.0 * h);
+        }
+    }
+    return element.K_T(u);
+}
+
+// K_T of the continuum element of the formulation Policy on the unit cube, at u.
+template <typename Policy>
+[[nodiscard]] Eigen::MatrixXd continuum_tangent(const Eigen::VectorXd& u)
+{
+    fall_n::Domain<3> domain;
+    make_unit_cube(domain);
+    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy> element{&domain.cells().front(),
+                                                                  material};
+    return element.K_T(u);
+}
+
+} // namespace
+
+TEST_CASE("the tangent of a cut total Lagrangian XFEM solid is the derivative of its force")
+{
+    // Homogeneous stretch and shear of order 0.1 and a small elastic jump across the plane
+    // z = 0.5: the bulk tangent needs the initial-stress stiffness, in the standard and in the
+    // enriched columns.
+    const fall_n::xfem::PlaneLevelSet plane{Eigen::Vector3d{0.0, 0.0, 0.5},
+                                            Eigen::Vector3d::UnitZ()};
+    const Eigen::VectorXd u = stretched_cube(6, 1.0e-5);
+    Eigen::MatrixXd K_fd;
+    const Eigen::MatrixXd K = xfem_tangent<fall_n::kin::TotalLagrangian>(plane, u, &K_fd);
+    const double gap = (K - K_fd).norm() / K_fd.norm();
+    MESSAGE("relative gap of the tangent to the finite differences: " << gap);
+    CHECK(gap <= 1.0e-6);
+}
+
+TEST_CASE("an XFEM solid that no plane cuts has the tangent of the continuum element")
+{
+    // The plane z = 2 misses the cube, so the XFEM solid has no enriched DOF.
+    const fall_n::xfem::PlaneLevelSet plane{Eigen::Vector3d{0.0, 0.0, 2.0},
+                                            Eigen::Vector3d::UnitZ()};
+    const Eigen::VectorXd u = stretched_cube(3, 0.0);
+
+    const Eigen::MatrixXd K_tl = xfem_tangent<fall_n::kin::TotalLagrangian>(plane, u);
+    const Eigen::MatrixXd K_tl_plain = continuum_tangent<fall_n::kin::TotalLagrangian>(u);
+    CHECK((K_tl - K_tl_plain).norm() <= 1.0e-12 * K_tl_plain.norm());
+
+    const Eigen::MatrixXd K_ul = xfem_tangent<fall_n::kin::UpdatedLagrangian>(plane, u);
+    const Eigen::MatrixXd K_ul_plain = continuum_tangent<fall_n::kin::UpdatedLagrangian>(u);
+    CHECK((K_ul - K_ul_plain).norm() <= 1.0e-12 * K_ul_plain.norm());
+}
+
 TEST_CASE("crack-crossing rebar bridge")
 {
     fall_n::Domain<3> domain;

@@ -25,6 +25,7 @@
 #include <cstddef>
 #include <span>
 #include <type_traits>
+#include <vector>
 
 namespace fall_n::xfem {
 
@@ -198,6 +199,59 @@ lagrangian_operator(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>
         }
     }
     return B;
+}
+
+/// Initial-stress stiffness K_σ of the columns of a slot provider [BonetWood2008].
+///
+/// With g_j = scale_j ∇N_I the gradient row of the node of column j in the variables of grad,
+/// scaled like the column,
+///     (K_σ)_ab = δ(k_a, k_b) g_aᵀ Σ g_b,
+/// with k the displacement component of a column and Σ the stress matrix. Material gradients
+/// with S give the total Lagrangian K_σ per unit reference volume, spatial gradients with σ the
+/// updated Lagrangian one per unit current volume.
+///
+/// \tparam dim           spatial dimension, 1, 2 or 3
+/// \tparam SlotProvider  callable j ↦ DofSlot for 0 ≤ j < slot_count
+/// \param grad        shape-function gradients, one row per node [1/L]
+/// \param slot_count  number of columns
+/// \param slot_at     slot provider
+/// \param stress      symmetric stress matrix Σ [F/L²]
+/// \return K_σ, slot_count × slot_count [F/L⁴]; a column of component ≥ dim stays zero
+template <std::size_t dim, typename SlotProvider>
+[[nodiscard]] inline Eigen::MatrixXd initial_stress_stiffness(
+    const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+    std::size_t slot_count,
+    SlotProvider&& slot_at,
+    const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& stress)
+{
+    using Gradient = Eigen::Vector<double, static_cast<int>(dim)>;
+    const auto n = static_cast<Eigen::Index>(slot_count);
+    std::vector<Gradient> stressed(slot_count, Gradient::Zero());
+    std::vector<Gradient> gradients(slot_count, Gradient::Zero());
+    std::vector<std::size_t> components(slot_count, dim);
+    for (std::size_t j = 0; j < slot_count; ++j) {
+        const auto slot = slot_at(j);
+        if (slot.component >= dim) {
+            continue;
+        }
+        gradients[j] = slot.scale * grad.row(static_cast<Eigen::Index>(slot.node)).transpose();
+        stressed[j] = stress * gradients[j];
+        components[j] = slot.component;
+    }
+
+    Eigen::MatrixXd K = Eigen::MatrixXd::Zero(n, n);
+    for (std::size_t a = 0; a < slot_count; ++a) {
+        if (components[a] >= dim) {
+            continue;
+        }
+        for (std::size_t b = 0; b < slot_count; ++b) {
+            if (components[b] == components[a]) {
+                K(static_cast<Eigen::Index>(a), static_cast<Eigen::Index>(b)) =
+                    gradients[a].dot(stressed[b]);
+            }
+        }
+    }
+    return K;
 }
 
 /// Deformation gradient F = I + Σ_j u_j scale_j e_k ⊗ ∂N_I/∂X of the enriched field [-].

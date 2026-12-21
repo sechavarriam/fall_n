@@ -221,8 +221,9 @@ commit.
 Its formulation models `xfem::Formulation`, which admits `kin::SmallStrain`,
 `kin::TotalLagrangian`, `kin::UpdatedLagrangian` and the corotational formulation, the four
 whose enriched kinematics the element implements. With the three nonlinear formulations the
-element is experimental. K_T has no K_σ under the total and updated Lagrangian formulations,
-and the frozen cohesive tangent omits the variation of the crack frame.
+element is experimental. K_T includes K_σ under the total and updated Lagrangian formulations,
+in the enriched columns too, and the frozen cohesive tangent omits the variation of the crack
+frame.
 
 ## The truss element
 

@@ -346,6 +346,10 @@ snapshot are reproduced by building that tag, not this release.
   be placed is counted by `xfem::Continuum::dropped_surface_points` and reported once through
   `util::log`. Such points were dropped with their weight and no trace, and the crack area came
   out short.
+- **Changes results.** The tangent of `xfem::Continuum` under `kin::TotalLagrangian` and
+  `kin::UpdatedLagrangian` includes the initial-stress stiffness, in the standard and in the
+  enriched columns, as that of `elem::Continuum` does. Only the iterations change, not the
+  converged solutions.
 - **Changes results.** The force cap of the bounded-slip law of `xfem::RebarBridge`
   (`xfem::evaluate_slip_law`) is a perfectly plastic limit whose history follows the capped
   force, so an unloading leaves the cap along the elastic stiffness. The history kept the slip

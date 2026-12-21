@@ -153,19 +153,20 @@ struct CutCellReport {
 /// [Wells2001_StrongDiscontinuityCohesive], [HillerborgModeerPetersson1976_FictitiousCrack]. The
 /// element integrates
 ///     f   = Σ_g s_g w_g det J_g c_g Bᵀ σ̂_g + Σ_p Σ_q (A_q γ_q) G_qᵀ t_q,
-///     K_T = Σ_g s_g w_g det J_g c_g Bᵀ D̂_g B + K_c,
+///     K_T = Σ_g s_g w_g det J_g c_g (Bᵀ D̂_g B + K_σ,g) + K_c,
 /// where σ̂ and D̂ are the stress and tangent of the material point in the frame of assembly of
 /// the formulation, s_g scales the Gauss weights of a cut cell so that each side gets its
 /// sampled volume, c_g = det F for the updated Lagrangian formulation and 1 otherwise, A_q is
 /// the weight of surface point q, γ_q the area ratio of its traction frame, G_q maps the
-/// enriched DOFs to ⟦u⟧ and K_c is the cohesive tangent of ContinuumOptions::SurfaceTangent.
+/// enriched DOFs to ⟦u⟧, K_σ is the initial-stress stiffness of the total and updated
+/// Lagrangian formulations (detail::initial_stress_stiffness) and K_c is the cohesive tangent of
+/// ContinuumOptions::SurfaceTangent.
 /// The crack surface of a plane is the polygon where it cuts the cell edges, split into
 /// triangles from its centroid with three quadrature points of weight A/3 each. The cohesive
 /// states advance only in commit.
 ///
-/// Experimental with nonlinear kinematics. K_T has no initial-stress stiffness K_σ under the
-/// total and updated Lagrangian formulations, and the frozen cohesive tangent omits the
-/// variation of the crack frame.
+/// Experimental with nonlinear kinematics. The frozen cohesive tangent omits the variation of the
+/// crack frame.
 ///
 /// \tparam Space   continuum constitutive space of the bulk points, with
 ///                          Space::dim = 3 (checked by the constructor at run time)
@@ -1193,14 +1194,22 @@ private:
     /// Element stiffness at u_e with the bulk tangent bulk_tangent(gp, strain) and the cohesive
     /// planes at their stored states [F/L].
     ///
-    /// K = Σ_g s_g w_g det J_g c_g Bᵀ D̂_g B + K_c, with D̂_g the tangent in the frame of
-    /// assembly of the formulation. It has no initial-stress stiffness K_σ.
+    /// K = Σ_g s_g w_g det J_g c_g (Bᵀ D̂_g B + K_σ,g) + K_c, with D̂_g the tangent in the frame
+    /// of assembly of the formulation. With `initial_stress` and a formulation that has a
+    /// geometric stiffness, K_σ,g is detail::initial_stress_stiffness with the stress of the
+    /// material point at its strain in the frame of assembly, from the material gradients
+    /// (S, total Lagrangian) or the spatial gradients (σ, updated Lagrangian); otherwise it is
+    /// zero.
     ///
     /// \tparam BulkTangent  callable (std::size_t gp, const strain_type&) returning the
     ///                      constitutive tangent D of Gauss point gp
+    /// \param u_e             element DOFs in slot order [L]
+    /// \param bulk_tangent    the bulk tangent
+    /// \param initial_stress  whether K_σ enters
     template <typename BulkTangent>
     [[nodiscard]] Eigen::MatrixXd assemble_tangent_(const Eigen::VectorXd& u_e,
-                                                    BulkTangent&& bulk_tangent)
+                                                    BulkTangent&& bulk_tangent,
+                                                    [[maybe_unused]] bool initial_stress)
     {
         ensure_dof_cache_();
         Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()),
@@ -1218,10 +1227,53 @@ private:
             const auto C_hat = kin::assembly_tangent_matrix<KinematicPolicy, dim>(C, kin);
             const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
             K_e += bulk_scales[gp] * w * Jdet * volume_factor * (kin.B.transpose() * C_hat * kin.B);
+            if constexpr (KinematicPolicy::has_geometric_stiffness) {
+                if (initial_stress) {
+                    K_e += bulk_scales[gp] * w * Jdet * volume_factor *
+                           stress_stiffness_(gp, xi, strain, kin);
+                }
+            }
         }
 
         add_cohesive_terms_(u_e, nullptr, &K_e, false);
         return K_e;
+    }
+
+    /// Initial-stress stiffness K_σ of Gauss point gp at natural coordinates xi, with the
+    /// stress of its material point at `strain` in the frame of assembly [F/L⁴].
+    ///
+    /// Material gradients ∂N/∂X with S under the total Lagrangian formulation, spatial
+    /// gradients ∂N/∂x = ∂N/∂X F⁻¹ with σ under the updated Lagrangian one.
+    [[nodiscard]] Eigen::MatrixXd stress_stiffness_(std::size_t gp,
+                                                    const std::array<double, 3>& xi,
+                                                    const strain_type& strain,
+                                                    const kin::Evaluation<dim>& kin)
+    {
+        const auto sigma = material_points_[gp].stress(strain);
+        const Eigen::Vector<double, 6> stress_voigt =
+            kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
+        const auto stress = kin::TotalLagrangian::stress_voigt_to_matrix<dim>(stress_voigt);
+        const auto x = mapped_point_(xi);
+        auto slot_at = [&](std::size_t local_col) {
+            const auto& slot = dof_slots_[local_col];
+            double scale = 1.0;
+            if (slot.enriched && slot.plane < cracks_.size()) {
+                const double h_x =
+                    heaviside(cracks_[slot.plane].signed_distance(x), options_.cut_atol);
+                scale = h_x - slot.node_heaviside;
+            }
+            return xfem::DofSlot{.node = slot.node, .component = slot.component, .scale = scale};
+        };
+        const auto grad_X = physical_gradients_(xi);
+        if constexpr (KinematicPolicy::is_spatial) {
+            const Eigen::Matrix<double, Eigen::Dynamic, 3> grad_x =
+                kin::UpdatedLagrangian::spatial_gradients<dim>(grad_X, kin.F);
+            return detail::initial_stress_stiffness<dim>(grad_x, dof_slots_.size(), slot_at,
+                                                         stress);
+        } else {
+            return detail::initial_stress_stiffness<dim>(grad_X, dof_slots_.size(), slot_at,
+                                                         stress);
+        }
     }
 
     /// Strain object of the constitutive space from a Voigt vector [-].
@@ -1798,15 +1850,19 @@ public:
         return f_e;
     }
 
-    /// Tangent stiffness K_T(u_e) [F/L] with the material tangents at the current strains and
-    /// the cohesive tangent of options_.surface_tangent. It has no initial-stress stiffness K_σ.
+    /// Tangent stiffness K_T(u_e) [F/L] with the material tangents at the current strains, the
+    /// initial-stress stiffness of the total and updated Lagrangian formulations and the
+    /// cohesive tangent of options_.surface_tangent.
     ///
     /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
-        return assemble_tangent_(u_e, [this](std::size_t gp, const strain_type& strain) {
-            return material_points_[gp].tangent(strain);
-        });
+        return assemble_tangent_(
+            u_e,
+            [this](std::size_t gp, const strain_type& strain) {
+                return material_points_[gp].tangent(strain);
+            },
+            true);
     }
 
     /// Stiffness before any history, at u = 0 [F/L]: virgin bulk material and cohesive planes
@@ -1823,9 +1879,10 @@ public:
         } restore{cohesive_states_, std::exchange(cohesive_states_, {})};
         const Eigen::VectorXd u_zero =
             Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
-        return assemble_tangent_(u_zero, [this](std::size_t gp, const strain_type&) {
-            return material_points_[gp].tangent();
-        });
+        return assemble_tangent_(
+            u_zero,
+            [this](std::size_t gp, const strain_type&) { return material_points_[gp].tangent(); },
+            false);
     }
 
     /// Cohesive part of the internal force at u_e [F], in slot order; no state advances.
