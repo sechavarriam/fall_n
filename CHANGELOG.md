@@ -314,6 +314,9 @@ snapshot are reproduced by building that tag, not this release.
   face B that the remap takes away, its rotation and its translation, g (D_B,1 − (L/2) D_B,4)
   by columns. A shift of g D_B,1 alone left the moment of a boundary-reaction local model off
   by g (L²/4) kGA and its shear off by g (L/2) kGA.
+- **Changes results.** With `fe2::DualAnchor::applied_strain`, `fe2::ConjugateLocal::resultants`
+  returns the forces of `response`, the anchor shift included. It returned the resultants before
+  the shift, so the two calls disagreed.
 - **Changes results.** The tangent of the active set of the XFEM cohesive law includes the
   stirrup shear floor that its traction includes.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent

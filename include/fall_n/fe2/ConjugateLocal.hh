@@ -918,6 +918,51 @@ private:
         return shift;
     }
 
+    /// Response of the wrapped model at the station, anchored, with the resultants before the
+    /// station reduction and before the anchor shift.
+    struct StationResponse {
+        /// s_B as the wrapped model returned them.
+        Eigen::Vector<double, 6> face_b_forces{Eigen::Vector<double, 6>::Zero()};
+        /// The same resultants at the station, before the anchor shift.
+        Eigen::Vector<double, 6> station_forces{Eigen::Vector<double, 6>::Zero()};
+        /// What the wrapper hands up.
+        SectionResponse response{};
+    };
+
+    /// The response that response() hands up, without recording it.
+    ///
+    /// \param width   section width [L]
+    /// \param height  section height [L]
+    /// \param h_pert  finite-difference step forwarded to the wrapped model
+    /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
+    [[nodiscard]] StationResponse station_response_(double width, double height, double h_pert)
+    {
+        StationResponse out;
+        out.response = inner_.response(width, height, h_pert);
+        SectionResponse& response = out.response;
+        out.face_b_forces = response.forces;
+        if (midspan_station_()) {
+            const double length = station_span_();
+            response.forces = reduce_resultants(out.face_b_forces, length);
+            response.tangent = reduce_tangent(response.tangent, length);
+            //  The congruence mixes the bending column of each plane with the shear column of
+            //  the same plane (κ_y with γ_z, κ_z with γ_y), so a bending column is as good as
+            //  the worse of the two.
+            response.tangent_column_valid[1] =
+                response.tangent_column_valid[1] && response.tangent_column_valid[4];
+            response.tangent_column_valid[2] =
+                response.tangent_column_valid[2] && response.tangent_column_valid[3];
+            response.column_central[1] = response.column_central[1] && response.column_central[4];
+            response.column_central[2] = response.column_central[2] && response.column_central[3];
+            refresh_spectrum(response);
+        }
+        out.station_forces = response.forces;
+        if (const auto shift = anchor_shift_(response.tangent)) {
+            response.forces += *shift;
+        }
+        return out;
+    }
+
     /// Promotes the secants of the solve that is being committed (Downscaling::dual only).
     ///
     /// The moment M is the recorded trial moment, or the station moment of
@@ -1182,10 +1227,12 @@ public:
         return reduce_tangent(inner_.tangent(width, height, h_pert), station_span_());
     }
 
-    /// Section resultants of the wrapped model at the station: s_B, or Jᵀ s_B at mid-span.
+    /// Section resultants handed up at the station, the forces of response(width, height):
+    /// s_B, or Jᵀ s_B at mid-span, plus the anchor shift of DualAnchor::applied_strain.
     ///
-    /// No anchor shift and nothing is recorded; response() is the call that hands the anchored
-    /// law up.
+    /// Nothing is recorded. With DualAnchor::applied_strain the shift needs the station
+    /// tangent, so the call evaluates the response of the wrapped model with the default
+    /// finite-difference step of response().
     ///
     /// \param width   section width [L]
     /// \param height  section height [L]
@@ -1193,6 +1240,9 @@ public:
     /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
     [[nodiscard]] Eigen::Vector<double, 6> resultants(double width, double height)
     {
+        if (applied_anchor_()) {
+            return station_response_(width, height, 1.0e-6).response.forces;
+        }
         if (!midspan_station_()) {
             return inner_.resultants(width, height);
         }
@@ -1224,35 +1274,15 @@ public:
     /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
     [[nodiscard]] SectionResponse response(double width, double height, double h_pert = 1.0e-6)
     {
-        SectionResponse response = inner_.response(width, height, h_pert);
         if (!midspan_station_() && !applied_anchor_()) {
+            SectionResponse response = inner_.response(width, height, h_pert);
             record_local_forces_(response.forces, response.forces, response.forces);
             return response;
         }
-
-        const Eigen::Vector<double, 6> face_b_forces = response.forces;
-        if (midspan_station_()) {
-            const double length = station_span_();
-            response.forces = reduce_resultants(face_b_forces, length);
-            response.tangent = reduce_tangent(response.tangent, length);
-            //  The congruence mixes the bending column of each plane with the shear column of
-            //  the same plane (κ_y with γ_z, κ_z with γ_y), so a bending column is as good as
-            //  the worse of the two.
-            response.tangent_column_valid[1] =
-                response.tangent_column_valid[1] && response.tangent_column_valid[4];
-            response.tangent_column_valid[2] =
-                response.tangent_column_valid[2] && response.tangent_column_valid[3];
-            response.column_central[1] = response.column_central[1] && response.column_central[4];
-            response.column_central[2] = response.column_central[2] && response.column_central[3];
-            refresh_spectrum(response);
-        }
-        const Eigen::Vector<double, 6> station_forces = response.forces;
-
-        if (const auto shift = anchor_shift_(response.tangent)) {
-            response.forces += *shift;
-        }
-        record_local_forces_(face_b_forces, station_forces, response.forces);
-        return response;
+        auto station = station_response_(width, height, h_pert);
+        record_local_forces_(station.face_b_forces, station.station_forces,
+                             station.response.forces);
+        return std::move(station.response);
     }
 
     // ── Commit / rollback ────────────────────────────────────────────────

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // fe2::ConjugateLocal on a boundary-reaction local model: the anchor shift of the dual operator
-// at face B.
+// at face B and the resultants of the anchored law.
 //
 // The local model is an elastic prism (fe2::ContinuumLocal with an isotropic elastic material of
 // Poisson's ratio zero, 27-node hexahedra) driven by two rigid faces. Its face-B resultants are
@@ -114,11 +114,12 @@ using ConjugatePrism = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;
 struct PrismRun {
     bool converged{false};
     fe2::SectionResponse response{};
+    Vector6 resultants{Vector6::Zero()};
     fe2::WorkSample work{};
 };
 
 // One solve of the prism through the wrapper, in the order of fe2::Analysis: macro faces,
-// macro state, solve, response.
+// macro state, solve, response; then resultants().
 [[nodiscard]] PrismRun run_prism(const fe2::ConjugateOptions& options,
                                  const Vector6& strain,
                                  const fe2::SectionState& state)
@@ -142,6 +143,7 @@ struct PrismRun {
     out.converged = model.solve_step(0.0).converged;
     if (out.converged) {
         out.response = model.response(section_width, section_height);
+        out.resultants = model.resultants(section_width, section_height);
         out.work = model.work();
     }
     return out;
@@ -229,4 +231,24 @@ TEST_CASE("the applied-strain anchor at face B hands up the resultants of the ma
     const Vector6 shift = anchored.response.forces - work.station_forces;
     const Vector6 expected = tangent * face_motion;
     CHECK((shift - expected).norm() <= 1.0e-10 * expected.norm());
+}
+
+TEST_CASE("resultants() of the wrapper equal the forces of response() with the applied-strain "
+          "anchor")
+{
+    const QuietSolvers quiet;
+    const Vector6 strain = shear_bending_strain();
+    const auto kinematic = run_prism(fe2::ConjugateOptions{}, strain, fe2::SectionState{});
+    REQUIRE(kinematic.converged);
+
+    for (const auto station : {fe2::Station::face_b, fe2::Station::midspan}) {
+        INFO("station " << fe2::to_string(station));
+        const auto anchored = run_prism(anchored_options(station), strain,
+                                        macro_state(strain, kinematic.response.forces, 0.5));
+        REQUIRE(anchored.converged);
+        const Vector6& forces = anchored.response.forces;
+        // The anchor moved the resultants, and resultants() carries the same shift.
+        REQUIRE((forces - anchored.work.station_forces).norm() > 1.0e-6 * forces.norm());
+        CHECK((anchored.resultants - forces).norm() <= 1.0e-12 * forces.norm());
+    }
 }
