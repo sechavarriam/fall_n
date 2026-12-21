@@ -4,7 +4,7 @@
 #pragma once
 
 /// \file
-/// xfem::RebarTie, a penalty tie between the nodes of embedded truss bars and the
+/// xfem::EnrichedRebarTie, a penalty tie between the nodes of embedded truss bars and the
 /// shifted-Heaviside field of their host solid, g = u_r − Σ N_I u_I − Σ N_I (H(x_r) − H(x_I)) a_I,
 /// assembled in the global PETSc space. It acts on plane 0 only.
 
@@ -40,7 +40,7 @@ namespace fall_n::xfem {
 /// its variant for a host with a discontinuous field. Unlike rc::RebarTie::add_tangent, its
 /// add_tangent takes no displacement vector. It assembles in the global PETSc space through the
 /// local-to-global map of the DM, which leaves out the constrained components.
-class RebarTie {
+class EnrichedRebarTie {
 public:
     /// Weights of one host node in the gap.
     struct HostWeight {

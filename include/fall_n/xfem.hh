@@ -15,5 +15,5 @@
 #include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/surface.hh>
 #include <fall_n/xfem/Continuum.hh>
+#include <fall_n/xfem/EnrichedRebarTie.hh>
 #include <fall_n/xfem/RebarBridge.hh>
-#include <fall_n/xfem/RebarTie.hh>

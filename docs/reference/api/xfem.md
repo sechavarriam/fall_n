@@ -161,7 +161,7 @@ chosen by `TractionMeasure`. These parts are experimental with nonlinear kinemat
 
 `RebarBridge` is a one-point element that carries a bar force across a crack through the
 enriched jump, with a uniaxial steel law on the strain or a bounded slip law (`SlipParameters`)
-on the slip, and a fixed or corotated axis. `RebarTie` is a penalty tie between the nodes of
+on the slip, and a fixed or corotated axis. `EnrichedRebarTie` is a penalty tie between the nodes of
 embedded truss bars and the enriched field of their host solid. Both act on plane 0 only.
 
 ```{doxygenclass} fall_n::xfem::RebarBridge
@@ -172,6 +172,6 @@ embedded truss bars and the enriched field of their host solid. Both act on plan
 :members:
 ```
 
-```{doxygenclass} fall_n::xfem::RebarTie
+```{doxygenclass} fall_n::xfem::EnrichedRebarTie
 :members:
 ```

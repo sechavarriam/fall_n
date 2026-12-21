@@ -548,7 +548,7 @@ inline void add_stiffness(const std::vector<Tie>& couplings, double alpha, Mat j
 namespace fall_n::rc {
 
 /// Whether the ties of the longitudinal bars include the end nodes of every bar:
-/// RebarTie::setup and xfem::RebarTie::setup_longitudinal_bars read it.
+/// RebarTie::setup and xfem::EnrichedRebarTie::setup_longitudinal_bars read it.
 enum class BarEnds {
     /// The end nodes at z = 0 and z = length stay untied. The default.
     free,

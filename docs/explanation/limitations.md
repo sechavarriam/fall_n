@@ -98,7 +98,7 @@ These parts compile and run, and the release does not claim them as verified
 
 ## XFEM
 
-- **One plane for the bars.** `xfem::RebarTie` and `xfem::RebarBridge` act on the enriched
+- **One plane for the bars.** `xfem::EnrichedRebarTie` and `xfem::RebarBridge` act on the enriched
   degrees of freedom of plane 0 only. In an element with several crack planes a bar is tied
   to, or bridges, the first plane and not the others.
 - **Hexahedral cells.** The sampling of the side volumes of a cut cell of `xfem::Continuum`

@@ -288,7 +288,7 @@ xfem/CrackKinematics.hh,xfem/jump.hh,xfem,public
 xfem/ShiftedHeavisideCohesiveKinematics.hh,xfem/surface.hh,xfem,public
 xfem/ShiftedHeavisideCrackCrossingRebarElement.hh,xfem/RebarBridge.hh,xfem,public
 xfem/ShiftedHeavisideKinematicPolicy.hh,xfem/Formulation.hh,xfem,public
-xfem/ShiftedHeavisideRebarCoupling.hh,xfem/RebarTie.hh,xfem,public
+xfem/ShiftedHeavisideRebarCoupling.hh,xfem/EnrichedRebarTie.hh,xfem,public
 xfem/ShiftedHeavisideSolidElement.hh,xfem/Continuum.hh,xfem,public
 xfem/XFEMDofManager.hh,xfem/DofLayout.hh,xfem,public
 xfem/XFEMEnrichedApproximation.hh,-,-,delete

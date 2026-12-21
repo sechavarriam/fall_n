@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// xfem::RebarTie on a cut host: a bar node in the band of the plane takes the side that the host
+// xfem::EnrichedRebarTie on a cut host: a bar node in the band of the plane takes the side that the host
 // elements give it with their ContinuumOptions::cut_atol, so a field of the host leaves no tie
 // force.
 
@@ -20,7 +20,7 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
-#include <fall_n/xfem/RebarTie.hh>
+#include <fall_n/xfem/EnrichedRebarTie.hh>
 
 namespace {
 
@@ -28,7 +28,7 @@ using SolidModel =
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
 
 // Largest tie force of `tie` at the local displacement u.
-double largest_force(const fall_n::xfem::RebarTie& tie, Vec u, DM dm)
+double largest_force(const fall_n::xfem::EnrichedRebarTie& tie, Vec u, DM dm)
 {
     fall_n::petsc::OwnedVec residual;
     REQUIRE(DMCreateGlobalVector(dm, residual.ptr()) == 0);
@@ -95,7 +95,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     REQUIRE(VecRestoreArray(u.get(), &values) == 0);
 
     constexpr double alpha = 1.0e3;
-    fall_n::xfem::RebarTie tie;
+    fall_n::xfem::EnrichedRebarTie tie;
     tie.setup_longitudinal_bars(box.domain, box.grid, box.embeddings, 1, alpha, plane,
                                 fall_n::rc::BarEnds::free, cut_atol);
     REQUIRE(tie.num_ties() == 1);
@@ -103,7 +103,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
 
     // With the default band the bar is on the negative side, H(x_r) = −1, and the same field
     // pulls on it.
-    fall_n::xfem::RebarTie narrow;
+    fall_n::xfem::EnrichedRebarTie narrow;
     narrow.setup_longitudinal_bars(box.domain, box.grid, box.embeddings, 1, alpha, plane);
     CHECK(largest_force(narrow, u.get(), dm) > 0.1 * alpha * c.norm());
 }
