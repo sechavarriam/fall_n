@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // =============================================================================
-//  bench_kernel.cpp — the algebraic kernel of an element assembly
+//  perf/kernel.cpp — the algebraic kernel of an element assembly
 // =============================================================================
 //
-//  bench_hotpath showed that on a Hex27 cell the geometric block (shape-function
+//  perf/hotpath.cpp shows that on a Hex27 cell the geometric block (shape-function
 //  derivatives, Jacobian, determinant, B) is only about 12 % of a tangent
 //  assembly and the product  K += w |J| B^T C B  is the remaining 88 %, running
 //  at roughly 2 GFLOP/s.  This benchmark asks why and what recovers the gap.
@@ -13,14 +13,15 @@
 //  Variants, all computing the same 81x81 element tangent from 27 integration
 //  points with a 6x6 material tangent:
 //
-//    A  dynamic B (6 x Dynamic), expression  B^T C B          — what runs today
+//    A  dynamic B (6 x Dynamic), expression  B^T C B          — the path of the elements
 //    B  fixed-size B (6 x 81), same expression
 //    C  fixed-size B, temporary CB hoisted, noalias
 //    D  node-block accumulation, exploiting that B has 9 nonzeros
 //       out of 18 per node block and that K is symmetric
 //    E  symmetric rank update on the Cholesky factor of C
 //
-//  Build: cmake --build build-release2 --target fall_n_bench_kernel
+//  Build: cmake --build --preset release --target fall_n_bench_kernel
+//  Run:   build-release/fall_n_bench_kernel [repetitions]
 // =============================================================================
 
 #include <Eigen/Cholesky>

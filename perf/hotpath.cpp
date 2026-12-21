@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // =============================================================================
-//  bench_hotpath.cpp — where the time of a local (sub-model) solve goes
+//  perf/hotpath.cpp — where the time of a local-model solve goes
 // =============================================================================
 //
-//  The multiscale campaigns spend about 89 % of their solver time inside the
-//  local models.  Inside a local model the cost is one assembly of the residual
-//  and one of the tangent per Newton iteration, over every element and every
+//  A two-scale analysis spends most of its solver time inside the local
+//  models.  Inside a local model the cost is one assembly of the residual and
+//  one of the tangent per Newton iteration, over every element and every
 //  integration point.  This benchmark isolates the four ingredients of that
 //  inner loop on a single Hex27 element with 3x3x3 Gauss-Legendre integration,
-//  which is the cell the reduced-column and building campaigns use:
+//  the cell of the reduced-column and building local models:
 //
 //    (1) shape-function derivative evaluation      dH_dx
 //    (2) Jacobian, its determinant and the B matrix (the geometric block)
@@ -22,8 +22,8 @@
 //  every element at every Newton iteration.  The benchmark measures what that
 //  costs and what caching them would save.
 //
-//  Build:  cmake --build build-release2 --target fall_n_bench_hotpath
-//  Run:    build-release2/fall_n_bench_hotpath.exe [repetitions]
+//  Build:  cmake --build --preset release --target fall_n_bench_hotpath
+//  Run:    build-release/fall_n_bench_hotpath [repetitions]
 // =============================================================================
 
 #include "tests/support/library.hh"

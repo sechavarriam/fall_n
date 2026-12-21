@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // =============================================================================
-//  bench_alloc.cpp — heap allocation traffic of the element hot path
+//  perf/alloc.cpp — heap allocation traffic of the element hot path
 // =============================================================================
 //
-//  Axis 2 of the optimisation audit: how much the assembly path allocates per
-//  element, per integration point and per Newton iteration.  Both allocation
-//  routes are intercepted, because they are different routes:
+//  How much the assembly path allocates per element, per integration point and
+//  per Newton iteration.  Both allocation routes are intercepted, because they
+//  are different routes:
 //
 //    * operator new / delete          — std::vector, std::unique_ptr, the
 //                                       type-erased Material<> pimpl
@@ -22,7 +22,8 @@
 //  for each, the maximum absolute difference against the current path.  A zero
 //  difference means the change is bit-for-bit; anything else changes numerics.
 //
-//  Build: cmake --build build-release2 --target fall_n_bench_alloc
+//  Build: cmake --build --preset release --target fall_n_bench_alloc
+//  Run:   build-release/fall_n_bench_alloc [repetitions]
 // =============================================================================
 
 #include "tests/support/library.hh"
