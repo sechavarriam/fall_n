@@ -111,7 +111,7 @@ at the base, where the moment is largest ({doc}`../reference/api/gauss`).
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp
 :start-after: 'domain.build();'
-:end-before: '// Control law, absolute in the pseudo-time p'
+:end-before: '// Newton with backtracking and a direct LU solve'
 :dedent: 4
 ```
 

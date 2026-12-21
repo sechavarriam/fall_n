@@ -120,13 +120,14 @@ A degree of freedom that `DisplacementControl` or a custom law moves must be fix
 before `Model::setup()`, since the law changes values and not the section of the DMPlex.
 `ArcLengthControl` holds the data and the corrector formulas of an arc-length step. It never
 updates its accumulated increment, so as a `Control` it acts as load control. The
-example `rc_column_cyclic` drives a column with a custom law that raises the axial load and then
-follows a lateral displacement protocol:
+example `rc_column_cyclic` raises the axial load of a column under load control in a first run,
+then drives the column from that equilibrium with a custom law that holds the load and follows a
+lateral displacement protocol:
 
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp
-:start-at: // Control law, absolute in the pseudo-time p
-:end-before: std::ofstream csv{"rc_column_cyclic.csv"};
+:start-at: // Second run, from the preloaded equilibrium
+:end-before: for (int step = 1; step <= lateral_steps && converged; ++step) {
 :dedent: 4
 ```
 
