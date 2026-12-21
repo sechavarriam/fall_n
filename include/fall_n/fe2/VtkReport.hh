@@ -28,6 +28,13 @@ struct VtkReport {
     std::string mesh_path{};
     /// Integration-point cloud with the material fields (.vtu); empty at the minimal output level.
     std::string gauss_path{};
+    /// Volume mesh at the current coordinates (.vtu); written only by an XFEM local model when
+    /// the placement asks for both configurations.
+    std::string current_mesh_path{};
+    /// Integration-point cloud at the current coordinates (.vtu); written only by an XFEM local
+    /// model when the placement asks for both configurations, except at the minimal output
+    /// level.
+    std::string current_gauss_path{};
     /// Every crack record of the local model, drawn as small oriented quadrilaterals (.vtu).
     std::string cracks_path{};
     /// The crack records whose opening exceeds the visibility threshold of the snapshot (.vtu).
@@ -44,7 +51,8 @@ struct VtkReport {
     std::string current_tubes_path{};
     /// Number of crack records of the local model at the snapshot, one per cracked point [-].
     std::size_t num_cracks{0};
-    /// Number of visible crack records [-]. No local model sets it, so it stays 0.
+    /// Number of crack records with a crack whose opening exceeds the visibility threshold of
+    /// the snapshot [-]; an XFEM local model sets it, a continuum local model leaves 0.
     std::size_t num_visible{0};
     /// Number of active crack planes of an XFEM local model [-]; 0 for a continuum local model.
     std::size_t num_planes{0};

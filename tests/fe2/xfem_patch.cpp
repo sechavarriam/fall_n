@@ -432,3 +432,46 @@ TEST_CASE("a seed plane on a node level moves to the middle of the next cell")
         CHECK(std::abs(ratio * graded.length_m - level) > 1.0e-6);
     }
 }
+
+TEST_CASE("the VTK report counts the visible cracks and the minimal level writes the mesh only")
+{
+    // single mode: the seed plane is active, and an axial elongation opens it
+    const auto patch = make_patch();
+    fall_n::fe2::XfemPatch adapter;
+    REQUIRE(adapter.initialize(patch));
+    const auto sample = make_sample(1, 0.0, 1.0e-5);
+    REQUIRE(adapter.apply_sample(sample));
+    REQUIRE(adapter.solve_sample(sample).converged);
+    const auto dir = fall_n::test::out_dir("fe2.xfem_patch");
+
+    const auto all = adapter.write_output(dir / "all", 0.0, 1, 0.0);
+    REQUIRE(all.written);
+    REQUIRE(all.num_cracks > 0);
+    CHECK(all.num_visible > 0);
+    CHECK(all.num_visible <= all.num_cracks);
+    // no opening reaches one length unit
+    const auto none = adapter.write_output(dir / "none", 0.0, 2, 1.0);
+    REQUIRE(none.written);
+    CHECK(none.num_visible == 0);
+
+    fall_n::fe2::VtkOptions vtk{};
+    vtk.level = fall_n::io::vtk::OutputLevel::minimal;
+    adapter.set_output(vtk);
+    const auto minimal = adapter.write_output(dir / "minimal", 0.0, 3, 0.0);
+    REQUIRE(minimal.written);
+    CHECK(std::filesystem::exists(minimal.mesh_path));
+    CHECK(minimal.rebar_path.empty());
+    CHECK(minimal.rebar_tubes_path.empty());
+    CHECK(!std::filesystem::exists(dir / "minimal" / "managed_xfem_step_000003_rebar.vtu"));
+    CHECK(!std::filesystem::exists(dir / "minimal" / "managed_xfem_step_000003_rebar_tubes.vtu"));
+
+    // both configurations: the current mesh and points are reported with the current bars
+    vtk.level = fall_n::io::vtk::OutputLevel::full;
+    vtk.placement = fall_n::io::vtk::Placement::both;
+    adapter.set_output(vtk);
+    const auto both = adapter.write_output(dir / "both", 0.0, 4, 0.0);
+    REQUIRE(both.written);
+    CHECK(std::filesystem::exists(both.current_mesh_path));
+    CHECK(std::filesystem::exists(both.current_gauss_path));
+    CHECK(std::filesystem::exists(both.current_rebar_path));
+}

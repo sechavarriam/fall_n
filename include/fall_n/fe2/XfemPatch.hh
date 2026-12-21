@@ -988,15 +988,13 @@ public:
     /// Files are `<site_output_dir>/managed_xfem_step_<step_count, 6 digits>_<kind>.vtu`: the
     /// mesh; the quadrature points, unless the output level is minimal or the volume fields
     /// are off; the crack glyphs, all of them or the visible ones or both per CrackFilter,
-    /// unless the level is minimal; and the observation bars as lines and as tubes, at every
-    /// output level, minimal included. With
-    /// Placement::both a second mesh, quadrature-point and bar set is written in current
-    /// coordinates. With PatchSpec::output.global every point is mapped to the global
-    /// frame, X = output.origin + [output.e_x output.e_y output.e_z] x, and output.offset is
-    /// added to the displacements. The report leaves empty the paths of the files not written.
-    /// It does not list the current-configuration mesh and quadrature-point files of
-    /// Placement::both, and its num_visible stays 0. The second argument, a pseudo-time, is
-    /// ignored.
+    /// unless the level is minimal; and the observation bars as lines and as tubes, unless the
+    /// level is minimal. With Placement::both a second mesh, quadrature-point and bar set is
+    /// written in current coordinates. With PatchSpec::output.global every point is mapped to
+    /// the global frame, X = output.origin + [output.e_x output.e_y output.e_z] x, and
+    /// output.offset is added to the displacements. The report leaves empty the paths of the
+    /// files not written, and counts in num_visible the crack records with a crack whose opening
+    /// exceeds min_opening. The second argument, a pseudo-time, is ignored.
     ///
     /// \param site_output_dir  directory of the site, created when missing
     /// \param step_count       output step number in the file names [-]
@@ -1090,27 +1088,37 @@ public:
                 current_exporter.set_gauss_metadata(
                     patch_.site, patch_.output.global ? patch_.output.element_id : patch_.site,
                     1.0);
-                current_exporter.write_mesh(prefix.string() + "_current_mesh.vtu");
+                snapshot.current_mesh_path = prefix.string() + "_current_mesh.vtu";
+                current_exporter.write_mesh(snapshot.current_mesh_path);
                 if (options_.vtk.level != io::vtk::OutputLevel::minimal &&
                     options_.vtk.volume_fields) {
-                    current_exporter.write_gauss_points(prefix.string() + "_current_gauss.vtu");
+                    snapshot.current_gauss_path = prefix.string() + "_current_gauss.vtu";
+                    current_exporter.write_gauss_points(snapshot.current_gauss_path);
                 }
             } else {
                 snapshot.current_rebar_path.clear();
                 snapshot.current_tubes_path.clear();
             }
 
-            write_bars_(snapshot.rebar_path, options_.vtk.placement == io::vtk::Placement::current,
-                        false);
-            write_bars_(snapshot.rebar_tubes_path,
-                        options_.vtk.placement == io::vtk::Placement::current, true);
-            if (options_.vtk.placement == io::vtk::Placement::both) {
-                write_bars_(snapshot.current_rebar_path, true, false);
-                write_bars_(snapshot.current_tubes_path, true, true);
+            if (options_.vtk.level != io::vtk::OutputLevel::minimal) {
+                write_bars_(snapshot.rebar_path,
+                            options_.vtk.placement == io::vtk::Placement::current, false);
+                write_bars_(snapshot.rebar_tubes_path,
+                            options_.vtk.placement == io::vtk::Placement::current, true);
+                if (options_.vtk.placement == io::vtk::Placement::both) {
+                    write_bars_(snapshot.current_rebar_path, true, false);
+                    write_bars_(snapshot.current_tubes_path, true, true);
+                }
+            } else {
+                snapshot.rebar_path.clear();
+                snapshot.rebar_tubes_path.clear();
+                snapshot.current_rebar_path.clear();
+                snapshot.current_tubes_path.clear();
             }
 
             const auto cracks = collect_crack_records_();
             snapshot.num_cracks = cracks.size();
+            snapshot.num_visible = count_visible_(cracks, min_opening);
             snapshot.num_planes = num_active_planes();
             snapshot.last_plane_id = last_plane_id();
             if (options_.vtk.level != io::vtk::OutputLevel::minimal) {
@@ -1242,6 +1250,30 @@ private:
             records.insert(records.end(), element_records.begin(), element_records.end());
         }
         return records;
+    }
+
+    /// Number of records with a crack that write_cracks_ draws as visible: a nonzero normal and
+    /// max(|opening|, |opening_max|) > min_opening.
+    ///
+    /// \param records      crack records
+    /// \param min_opening  visibility threshold on the opening [L]
+    /// \return the count [-]
+    [[nodiscard]] static std::size_t count_visible_(const std::vector<mat::CrackRecord>& records,
+                                                    double min_opening) noexcept
+    {
+        const auto visible = [min_opening](const Eigen::Vector3d& normal, double opening,
+                                           double opening_max) {
+            return normal.squaredNorm() >= 1.0e-20 &&
+                   std::max(std::abs(opening), std::abs(opening_max)) > min_opening;
+        };
+        return static_cast<std::size_t>(std::ranges::count_if(records, [&](const auto& record) {
+            return (record.num_cracks >= 1 &&
+                    visible(record.normal_1, record.opening_1, record.opening_max_1)) ||
+                   (record.num_cracks >= 2 &&
+                    visible(record.normal_2, record.opening_2, record.opening_max_2)) ||
+                   (record.num_cracks >= 3 &&
+                    visible(record.normal_3, record.opening_3, record.opening_max_3));
+        }));
     }
 
     /// Summary of `records`, accumulated by mat::accumulate.

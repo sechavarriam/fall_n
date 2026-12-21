@@ -454,6 +454,11 @@ snapshot are reproduced by building that tag, not this release.
   the mesh moves to the middle of the next cell, with the levels of the grid. In the snapshot
   the test assumed uniform levels k/nz: on a graded mesh (`bias_power` > 1) a plane on a
   level stayed there, and a plane at r nz integer off the levels moved by 0.5/nz.
+- The VTK snapshot of `fe2::XfemPatch` and `fe2::XfemLocal` writes no observation bars at the
+  minimal output level, which promises the mesh only; its report counts the visible crack
+  records in `num_visible`, which stayed 0, and lists the current-configuration mesh and
+  points of `Placement::both` in the new `VtkReport::current_mesh_path` and
+  `current_gauss_path`.
 
 ### Known limitations
 
