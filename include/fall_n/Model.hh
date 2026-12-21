@@ -272,14 +272,6 @@ private:
     }
 
 public:
-    /// One edit of a prescribed value: node, local degree of freedom and value. No member of
-    /// Model takes it; set_prescribed and queue_prescribed take the three values directly.
-    struct ImposedValueUpdate {
-        std::size_t node_idx;  ///< user id of the node, the key of Domain::node(id)
-        std::size_t local_dof; ///< index of the degree of freedom within the node
-        double value;          ///< prescribed value, [L] for a translation, [rad] for a rotation
-    };
-
     /// The elements, read only; in cell order for the generating constructors.
     const container_type& elements() const noexcept { return elements_; }
     /// The elements; in cell order for the generating constructors.
