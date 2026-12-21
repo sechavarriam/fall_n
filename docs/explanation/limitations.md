@@ -47,6 +47,9 @@ These parts compile and run, and the release does not claim them as verified
   center. For a curved cell it takes the strains in that single frame, so the split into
   axial and transverse components is exact only where the axis is parallel to the first axis
   of the frame ({doc}`elements`).
+- **Mass of the two-node beam.** `elem::Beam` has no `set_lumping`: it always assembles the
+  consistent mass, and `Model::set_lumping` leaves it so. `elem::TimoshenkoBeam` is the beam
+  with row-sum and nodal lumped masses ({doc}`elements`).
 
 ## Materials
 

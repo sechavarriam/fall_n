@@ -537,5 +537,8 @@ snapshot are reproduced by building that tag, not this release.
   continuum space, and a domain with a vector of elements. No guide takes the
   degree-of-freedom hook or a map of materials by physical group, so such a model names its
   type, for example `Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>`.
+- `elem::Beam` has no `set_lumping`: it always assembles the consistent mass, and
+  `Model::set_lumping` leaves it so. `elem::TimoshenkoBeam` is the beam with row-sum and nodal
+  lumped masses.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0
