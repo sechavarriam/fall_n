@@ -303,6 +303,8 @@ public:
         HomogenizedResponse current_response{};
         /// Response returned by response().
         HomogenizedResponse last_response{};
+        /// Strain (ū_z / L, κ_y, κ_z) of the last boundary written on the top face [-, 1/L, 1/L].
+        Eigen::Vector3d written_strain{Eigen::Vector3d::Zero()};
         /// Height of the first crack plane as a ratio z/L [-]; NaN before a build.
         double adjusted_crack_z{std::numeric_limits<double>::quiet_NaN()};
         /// Grading exponent p ≥ 1 of the z levels of the mesh [-].
@@ -398,6 +400,7 @@ public:
         checkpoint.last_step = last_step_;
         checkpoint.current_response = current_response_;
         checkpoint.last_response = last_response_;
+        checkpoint.written_strain = written_strain_;
         checkpoint.adjusted_crack_z = adjusted_crack_z_;
         checkpoint.bias_power = bias_power_;
         checkpoint.bias_end = bias_end_;
@@ -460,6 +463,7 @@ public:
         last_step_ = checkpoint.last_step;
         current_response_ = checkpoint.current_response;
         last_response_ = checkpoint.last_response;
+        written_strain_ = checkpoint.written_strain;
         adjusted_crack_z_ = checkpoint.adjusted_crack_z;
         bias_power_ = checkpoint.bias_power;
         bias_end_ = checkpoint.bias_end;
@@ -549,6 +553,7 @@ public:
         current_response_ = HomogenizedResponse{};
         last_response_ = HomogenizedResponse{};
         last_step_ = PatchReport{};
+        written_strain_.setZero();
         num_initializations_ += 1;
 
         try {
@@ -673,7 +678,8 @@ public:
     /// from imposed_curvature_y_ and imposed_curvature_z_. The axial strain of the patch is
     /// ū_z / L, which equals
     /// sample.axial_strain only when the sample carries ū_z = ε₀ L. The stored samples do not
-    /// change, so the incremental solve uses it for its intermediate boundaries.
+    /// change, so the incremental solve uses it for its intermediate boundaries; the strain
+    /// (ū_z / L, κ_y, κ_z) of the boundary is kept for the observation bars of the VTK output.
     ///
     /// \param sample  sample whose boundary is written
     /// \return false when the model is not built, true otherwise
@@ -683,24 +689,26 @@ public:
             return false;
         }
 
+        // Affine section map in patch axes; prism_strain and the observation bars of the VTK
+        // output use the same map.
+        const double ux = imposed_u_x_(sample);
+        const double uy = options_.prescribe_top_y ? sample.top_translation.y() : 0.0;
+        const double curvature_y = imposed_curvature_y_(sample);
+        const double curvature_z = imposed_curvature_z_(sample);
         for (PetscInt node_id : top_face_nodes_) {
             const auto id = static_cast<std::size_t>(node_id);
             const auto& node = domain_->node(id);
-
-            // Affine section map in patch axes; prism_strain and the observation bars of the
-            // VTK output use the same map.
-            const double x = node.coord(0);
-            const double ux = imposed_u_x_(sample);
-            const double uy = options_.prescribe_top_y ? sample.top_translation.y() : 0.0;
-            const double uz = top_displacement(sample.top_translation.z(), patch_.length_m,
-                                               imposed_curvature_y_(sample),
-                                               imposed_curvature_z_(sample), x, node.coord(1));
+            const double uz =
+                top_displacement(sample.top_translation.z(), patch_.length_m, curvature_y,
+                                 curvature_z, node.coord(0), node.coord(1));
 
             model_->queue_prescribed(id, 0, ux);
             model_->queue_prescribed(id, 1, uy);
             model_->queue_prescribed(id, 2, uz);
         }
         model_->flush_prescribed();
+        written_strain_ =
+            Eigen::Vector3d{sample.top_translation.z() / patch_.length_m, curvature_y, curvature_z};
         return true;
     }
 
@@ -1291,8 +1299,8 @@ private:
     ///
     /// Eight bars run along z at the corners and the mid-sides of the section, their centers
     /// at cover + d/2 from the faces. They are not part of the model: each bar takes the axial
-    /// strain ε = prism_strain(ε₀, κ_y, κ_z, x, y) of the last sample, with the imposed
-    /// curvatures recomputed from the current state, and the stress σ = E_s ε without yield,
+    /// strain ε = prism_strain(ū_z / L, κ_y, κ_z, x, y) of the last boundary written on the top
+    /// face, the strain imposed on the patch, and the stress σ = E_s ε without yield,
     /// so yield_ratio = |σ| / f_y may exceed 1. The displacement of a bar point interpolates
     /// the standard displacements of the corner nodes of its cell trilinearly; the enriched
     /// DOFs are not read, so the bars do not show the crack jump. The bond arrays are written
@@ -1615,11 +1623,8 @@ private:
         for (std::size_t bar = 0; bar < bars.size(); ++bar) {
             const double x = bars[bar].x();
             const double y = bars[bar].y();
-            // In the moment-controlled modes the curvatures are recomputed here with the
-            // stiffness of the current response, which the solve has already updated.
             const double axial_eps =
-                prism_strain(last_boundary_.axial_strain, imposed_curvature_y_(last_boundary_),
-                             imposed_curvature_z_(last_boundary_), x, y);
+                prism_strain(written_strain_[0], written_strain_[1], written_strain_[2], x, y);
             const double axial_sigma = Es * axial_eps;
             for (std::size_t iz = 0; iz + 1 < z_coords.size(); ++iz) {
                 insert_tube_segment(Eigen::Vector3d{x, y, z_coords[iz]},
@@ -2596,6 +2601,8 @@ private:
     HomogenizedResponse current_response_{};
     /// Response returned by response().
     HomogenizedResponse last_response_{};
+    /// Strain (ū_z / L, κ_y, κ_z) of the last boundary written on the top face [-, 1/L, 1/L].
+    Eigen::Vector3d written_strain_{Eigen::Vector3d::Zero()};
     /// Height of the first crack plane as a ratio z/L [-]; NaN before a build.
     double adjusted_crack_z_{std::numeric_limits<double>::quiet_NaN()};
     /// Grading exponent of the z levels, at least 1 [-].

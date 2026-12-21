@@ -8,6 +8,11 @@
 #include <fall_n/Error.hh>
 
 #include <petsc.h>
+#include <vtkCellData.h>
+#include <vtkDataArray.h>
+#include <vtkNew.h>
+#include <vtkUnstructuredGrid.h>
+#include <vtkXMLUnstructuredGridReader.h>
 
 #include "doctest.h"
 #include "paths.hh"
@@ -474,4 +479,36 @@ TEST_CASE("the VTK report counts the visible cracks and the minimal level writes
     CHECK(std::filesystem::exists(both.current_mesh_path));
     CHECK(std::filesystem::exists(both.current_gauss_path));
     CHECK(std::filesystem::exists(both.current_rebar_path));
+}
+
+TEST_CASE("the observation bars carry the strain imposed on the patch")
+{
+    // moment control: the solve updates the secant that sets the curvature from M_y
+    fall_n::fe2::XfemPatchOptions options{};
+    options.downscaling = fall_n::fe2::XfemPatchOptions::PatchDownscaling::bending_dual;
+    auto patch = make_patch();
+    patch.xfem_multiplane_mode = fall_n::fe2::PlaneMode::automatic;
+    fall_n::fe2::XfemPatch adapter{options};
+    REQUIRE(adapter.initialize(patch));
+    auto sample = make_sample(1, 0.0, 0.0);
+    sample.moment_y = 1.0e-4;
+    REQUIRE(adapter.apply_sample(sample));
+    REQUIRE(adapter.solve_sample(sample).converged);
+    const double kappa_imposed = adapter.response().strain_ref(1);
+    REQUIRE(kappa_imposed != 0.0);
+
+    const auto snapshot =
+        adapter.write_output(fall_n::test::out_dir("fe2.xfem_patch") / "bars", 0.0, 1, 0.0);
+    REQUIRE(snapshot.written);
+    vtkNew<vtkXMLUnstructuredGridReader> reader;
+    reader->SetFileName(snapshot.rebar_path.c_str());
+    reader->Update();
+    auto* strain = reader->GetOutput()->GetCellData()->GetArray("axial_strain");
+    REQUIRE(strain != nullptr);
+    REQUIRE(strain->GetNumberOfTuples() > 0);
+
+    // bar 0 lies at x = −(b/2 − cover − d/2)
+    const double x_bar =
+        -(0.5 * patch.width_m - options.overlay.cover - 0.5 * options.overlay.diameter);
+    CHECK(strain->GetTuple1(0) == doctest::Approx(kappa_imposed * x_bar).epsilon(1.0e-10));
 }

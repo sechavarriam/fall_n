@@ -459,6 +459,10 @@ snapshot are reproduced by building that tag, not this release.
   records in `num_visible`, which stayed 0, and lists the current-configuration mesh and
   points of `Placement::both` in the new `VtkReport::current_mesh_path` and
   `current_gauss_path`.
+- The observation bars of the VTK output of `fe2::XfemPatch` carry the strain imposed on the
+  patch, (ū_z / L, κ_y, κ_z) of the last boundary written on the loaded face. In the snapshot
+  the moment-controlled modes recomputed the curvature after the solve with the updated
+  secant, so the bars did not show the imposed curvature.
 
 ### Known limitations
 
