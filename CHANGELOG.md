@@ -335,6 +335,11 @@ snapshot are reproduced by building that tag, not this release.
   be placed is counted by `xfem::Continuum::dropped_surface_points` and reported once through
   `util::log`. Such points were dropped with their weight and no trace, and the crack area came
   out short.
+- **Changes results.** The force cap of the bounded-slip law of `xfem::RebarBridge`
+  (`xfem::evaluate_slip_law`) is a perfectly plastic limit whose history follows the capped
+  force, so an unloading leaves the cap along the elastic stiffness. The history kept the slip
+  of the uncapped return mapping, and the force stayed at the cap through part of the
+  unloading.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent
   only on a `fall_n::DomainError`. The snapshot caught every exception, which hid PETSc and
   usage errors.

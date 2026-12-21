@@ -367,6 +367,46 @@ TEST_CASE("bounded-slip bridge law")
     CHECK(std::abs(plastic.tangent) < 1.0e-14);
 }
 
+TEST_CASE("the force cap of the bounded-slip law leaves a history that unloads from the cap")
+{
+    // Yield at s = 1e-3 with N_y = 1, hardening slope r k0 = 100 after it, and the cap 1.5 met at
+    // s = 6e-3. The loading goes to 1e-2 in committed steps.
+    constexpr double stiffness = 1000.0;
+    constexpr double yield_force = 1.0;
+    constexpr double cap = 1.5;
+    const SlipParameters law{.stiffness = stiffness,
+                             .yield_force = yield_force,
+                             .hardening_ratio = 0.1,
+                             .force_cap = cap};
+    fall_n::xfem::SlipState state;
+    fall_n::xfem::SlipResponse last_step;
+    double slip = 0.0;
+    for (int step = 1; step <= 40; ++step) {
+        slip = 2.5e-4 * step;
+        last_step = evaluate_slip_law(law, state, slip);
+        state = last_step.state;
+    }
+    // The last loading step ends at the cap with a zero tangent.
+    CHECK(std::abs(last_step.force - cap) < 1.0e-12);
+    CHECK(last_step.tangent == 0.0);
+
+    // An unloading leaves the cap along the elastic stiffness.
+    const auto unloaded = evaluate_slip_law(law, state, slip - 1.0e-4);
+    CHECK(std::abs(unloaded.force - (cap - 0.1)) < 1.0e-12);
+    CHECK(unloaded.tangent == stiffness);
+
+    // The hardening surface stopped where it met the cap, so the reverse yield comes at
+    // N = cap − 2 N_y, after an elastic range of 2 N_y.
+    const double reverse_force = cap - 2.0 * yield_force;
+    const double reverse_slip = slip - 2.0 * yield_force / stiffness;
+    const auto before = evaluate_slip_law(law, state, reverse_slip + 1.0e-6);
+    CHECK(std::abs(before.force - (reverse_force + 1.0e-3)) < 1.0e-12);
+    CHECK(before.tangent == stiffness);
+    const auto after = evaluate_slip_law(law, state, reverse_slip - 1.0e-6);
+    CHECK(std::abs(after.force - (reverse_force - 1.0e-4)) < 1.0e-12);
+    CHECK(std::abs(after.tangent - 100.0) < 1.0e-9);
+}
+
 TEST_CASE("shifted Heaviside DOF layout in a model")
 {
     fall_n::Domain<3> domain;

@@ -91,8 +91,12 @@ struct SlipResponse {
 ///  - f ≤ 0 or N_y ≤ 0: N = N_tr and dN/ds = k₀;
 ///  - otherwise Δγ = f/(k₀ + H), s_p += Δγ sign ξ, q += H Δγ sign ξ, N = k₀(s − s_p) and
 ///    dN/ds = k₀H/(k₀ + H) = r k₀.
-/// Then |N| > force_cap gives N = ±force_cap and dN/ds = 0. The cap leaves the plastic state
-/// as the return mapping set it.
+/// Then |N| > force_cap gives N = ±force_cap and dN/ds = 0, a perfectly plastic limit on top of
+/// the hardening, and the history follows the capped force. The excess slip turns plastic,
+/// s_p = s ∓ force_cap/k₀, so an unloading leaves the cap along k₀. The back force stops where
+/// the hardening surface met the cap, q = ±force_cap ∓ N_y, kept between its committed value
+/// and the value of the return mapping, which an increment that reached the cap without
+/// hardening flow leaves at the committed one.
 ///
 /// \param p       parameters of the law
 /// \param state   committed history
@@ -126,6 +130,12 @@ evaluate_slip_law(const SlipParameters& p, const SlipState& state, double slip_m
     if (std::isfinite(p.force_cap) && std::abs(response.force) > p.force_cap) {
         response.force = std::copysign(std::max(p.force_cap, 0.0), response.force);
         response.tangent = 0.0;
+        response.state.plastic_slip = slip_m - response.force / k0;
+        const double cap_direction = response.force >= 0.0 ? 1.0 : -1.0;
+        const double cap_back_force = response.force - cap_direction * fy;
+        response.state.back_force =
+            std::clamp(cap_back_force, std::min(state.back_force, response.state.back_force),
+                       std::max(state.back_force, response.state.back_force));
     }
     return response;
 }
