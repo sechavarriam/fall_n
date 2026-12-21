@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests that integration points, material points and sections expose a consistent point view,
-// and that the point snapshots of a type-erased element place a plane point in three dimensions.
+// Tests that material points and material sections forward the point view of the integration
+// point they are bound to, and the tangent of their law, and that the point snapshots of a
+// type-erased element place a plane point in three dimensions.
 
 #include <array>
 #include <cmath>
@@ -26,6 +27,15 @@
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/StressUpdate.hh>
 
+// Passes when |a - b| <= tol, with both operands in the message.
+#define CHECK_WITHIN(a, b, tol)                                                                    \
+    do {                                                                                           \
+        const double within_a_ = (a);                                                              \
+        const double within_b_ = (b);                                                              \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol));          \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                                           \
+    } while (false)
+
 namespace {
 
 bool approx(double a, double b, double tol = 1.0e-12)
@@ -34,21 +44,6 @@ bool approx(double a, double b, double tol = 1.0e-12)
 }
 
 } // namespace
-
-TEST_CASE("integration point satisfies the point view")
-{
-    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<1>>);
-    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<2>>);
-    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<3>>);
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    gp.set_coord(std::array<double, 3>{1.0, 2.0, 3.0});
-    gp.set_reference_weight(0.5);
-
-    CHECK(gp.coord()[0] == 1.0);
-    CHECK(gp.data() == gp.coord().data());
-    CHECK(approx(gp.reference_weight(), 0.5));
-}
 
 TEST_CASE("material point forwards the coordinate view")
 {
@@ -110,6 +105,48 @@ TEST_CASE("material section forwards the integration point view")
     CHECK(approx(ms.coord(0), 0.75));
     CHECK(approx(ms.weight(), 1.5));
     CHECK(ms.constitutive_cref().section_snapshot().beam.has_value());
+}
+
+TEST_CASE("material section stiffness")
+{
+    // Build a Timoshenko beam section constitutive site through the alias
+    // mat::TimoshenkoMaterial3D.
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{
+        {.E = 200.0e9, .G = 80.0e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
+
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+
+    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
+
+    // The section stiffness matrix should be 6×6
+    auto C = ms.tangent();
+    CHECK(C.rows() == 6);
+    CHECK(C.cols() == 6);
+
+    // Diagonal should be non-zero
+    CHECK(C(0, 0) > 0); // EA
+    CHECK(C(1, 1) > 0); // EI_y
+}
+
+TEST_CASE("material section binds an integration point")
+{
+    fall_n::mat::TimoshenkoMaterial3D mat_instance{
+        {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
+
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+
+    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
+
+    fall_n::geom::IntegrationPoint<3> gp;
+    std::array<double, 3> coord{0.5, 0.0, 0.0};
+    gp.set_coord(coord);
+
+    ms.bind(gp);
+
+    auto c = ms.coord();
+    CHECK_WITHIN(c[0], 0.5, 1e-15);
+    CHECK(ms.data() == gp.data());
+    CHECK_WITHIN(ms.weight(), 0.0, 1e-15);
 }
 
 TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep the 3D Voigt order")

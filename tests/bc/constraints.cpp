@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for node selectors, per-DOF and selector-based constraints, non-zero prescribed
-// values in LinearAnalysis, and ModelState capture.
+// Tests for node selectors, per-DOF and selector-based constraints, and non-zero prescribed
+// values in LinearAnalysis.
 //
-// The constraint, solve and capture cases read the Gmsh mesh tests/data/beam_box.msh
+// The constraint and solve cases read the Gmsh mesh tests/data/beam_box.msh
 // (30 x 6 x 3 Hex8, generated from beam_box.geo); the prescribed-field case builds its own
 // block with mesh::make_box.
 
@@ -30,9 +30,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <initializer_list>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include <petsc.h>
@@ -224,34 +222,6 @@ TEST_CASE("two-dimensional selectors")
     fall_n::bc::BoxSelector<2> box{{0.0, 0.0}, {3.0, 3.0}};
     CHECK(box(n) == true);
     CHECK(box(m) == false);
-}
-
-// =============================================================================
-//  ModelState data structure (no PETSc objects)
-// =============================================================================
-
-TEST_CASE("ModelState data structure")
-{
-    fall_n::ModelState<3> s;
-    CHECK(s.empty());
-    CHECK(!s.has_elements());
-    CHECK(s.num_nodes() == 0);
-    CHECK(s.num_elements() == 0);
-
-    s.nodes.push_back({0, {1.0, 2.0, 3.0}});
-    CHECK(!s.empty());
-    CHECK(s.num_nodes() == 1);
-
-    fall_n::ModelState<3>::PointValues gp;
-    gp.stress = {100.0, 200.0, 300.0, 0.0, 0.0, 0.0};
-    gp.strain = {0.001, 0.002, 0.003, 0.0, 0.0, 0.0};
-    s.elements.push_back({0, {gp}});
-    CHECK(s.has_elements());
-
-    // Copies are independent values.
-    auto s2 = s;
-    REQUIRE(s2.num_nodes() == 1);
-    CHECK(s2.nodes[0].displacement[0] == 1.0);
 }
 
 // =============================================================================
@@ -684,175 +654,6 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     INFO("largest interior error " << worst << " at node " << worst_node << ", field scale "
                                    << u_scale);
     CHECK(worst <= 1.0e-10 * u_scale);
-}
-
-// =============================================================================
-//  ModelState capture
-// =============================================================================
-
-// =============================================================================
-//  A failed linear solve and a repeated solve
-// =============================================================================
-
-namespace {
-
-// Sets PETSc options for the lifetime of the object and clears them after, so
-// the solvers of other test cases keep their defaults.
-struct ScopedPetscOptions {
-    std::vector<std::string> names;
-    ScopedPetscOptions(std::initializer_list<std::pair<const char*, const char*>> options)
-    {
-        for (const auto& [name, value] : options) {
-            PetscOptionsSetValue(nullptr, name, value);
-            names.emplace_back(name);
-        }
-    }
-    ~ScopedPetscOptions()
-    {
-        for (const auto& name : names)
-            PetscOptionsClearValue(nullptr, name.c_str());
-    }
-    ScopedPetscOptions(const ScopedPetscOptions&) = delete;
-    ScopedPetscOptions& operator=(const ScopedPetscOptions&) = delete;
-};
-
-double state_norm(BeamModel& M)
-{
-    PetscReal norm = 0.0;
-    VecNorm(M.displacement(), NORM_INFINITY, &norm);
-    return static_cast<double>(norm);
-}
-
-} // namespace
-
-TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails")
-{
-    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
-                                                                  .height = 0.8,
-                                                                  .length = 1.2,
-                                                                  .num_cells_x = 2,
-                                                                  .num_cells_y = 2,
-                                                                  .num_cells_z = 4});
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
-    BeamModel M{D, mat};
-    M.fix(fall_n::bc::OnPlane{2, 0.0});
-    M.setup();
-    const auto tip = static_cast<std::size_t>(
-        grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
-    M.add_load(tip, 0.0, 0.01, -0.01);
-    REQUIRE(state_norm(M) == 0.0);
-
-    {
-        // One unpreconditioned CG iteration cannot reach the default tolerance.
-        const ScopedPetscOptions capped{
-            {"-ksp_type", "cg"}, {"-pc_type", "none"}, {"-ksp_max_it", "1"}};
-        fall_n::LinearAnalysis solver{M};
-        CHECK_FALSE(solver.solve());
-        CHECK(solver.converged_reason() == KSP_DIVERGED_ITS);
-    }
-    // The partial iterate is not committed.
-    CHECK(state_norm(M) == 0.0);
-
-    fall_n::LinearAnalysis solver{M};
-    CHECK(solver.solve());
-    CHECK(solver.converged_reason() > 0);
-    CHECK(state_norm(M) > 0.0);
-}
-
-TEST_CASE("LinearAnalysis gives the same field when solved twice")
-{
-    auto [D, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
-                                                                  .height = 0.8,
-                                                                  .length = 1.2,
-                                                                  .num_cells_x = 2,
-                                                                  .num_cells_y = 2,
-                                                                  .num_cells_z = 4});
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
-    BeamModel M{D, mat};
-    M.fix(fall_n::bc::OnPlane{2, 0.0});
-    M.setup();
-    const auto tip = static_cast<std::size_t>(
-        grid.node_id(grid.num_nodes_x() - 1, grid.num_nodes_y() - 1, grid.num_nodes_z() - 1));
-    M.add_load(tip, 0.0, 0.01, -0.01);
-
-    fall_n::LinearAnalysis solver{M};
-    REQUIRE(solver.solve());
-    const double first = state_norm(M);
-    // The second solve rebuilds K, U and F after releasing those of the first.
-    REQUIRE(solver.solve());
-    CHECK(state_norm(M) == doctest::Approx(first).epsilon(1e-12));
-    CHECK(first > 0.0);
-}
-
-TEST_CASE("ModelState capture after a linear solve")
-{
-    fall_n::Domain<dim> D;
-    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
-
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
-
-    BeamModel M{D, mat};
-    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = x_fixed});
-    M.setup();
-
-    D.add_plane_faces("Load", 0, x_tip);
-    M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
-
-    fall_n::LinearAnalysis solver{M};
-    solver.solve();
-    M.update_strains();
-
-    auto state = M.snapshot();
-
-    CHECK(!state.empty());
-    CHECK(state.num_nodes() == D.num_nodes());
-    CHECK(state.num_elements() == M.num_elements());
-    CHECK(state.has_elements());
-
-    // Some displacement is non-zero (the beam deflects).
-    bool has_nonzero_disp = false;
-    for (const auto& nd : state.nodes) {
-        for (double d : nd.displacement) {
-            if (std::abs(d) > 1e-12) {
-                has_nonzero_disp = true;
-                break;
-            }
-        }
-        if (has_nonzero_disp)
-            break;
-    }
-    CHECK(has_nonzero_disp);
-
-    // Some stress is non-zero.
-    bool has_stress = false;
-    for (const auto& ed : state.elements) {
-        for (const auto& gp : ed.points) {
-            for (double s : gp.stress) {
-                if (std::abs(s) > 1e-12) {
-                    has_stress = true;
-                    break;
-                }
-            }
-            if (has_stress)
-                break;
-        }
-        if (has_stress)
-            break;
-    }
-    CHECK(has_stress);
-
-    // Node IDs are sequential and match the domain.
-    bool ids_match = true;
-    for (std::size_t i = 0; i < state.nodes.size(); ++i) {
-        if (state.nodes[i].node != D.nodes()[i].id()) {
-            ids_match = false;
-            break;
-        }
-    }
-    CHECK(ids_match);
 }
 
 // =============================================================================

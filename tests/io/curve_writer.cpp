@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests constitutive protocol sampling for three uniaxial materials and the VTK table
-// bundle that io::vtk::CurveWriter writes for them.
+// Tests the VTK table bundle that io::vtk::CurveWriter writes for the curves of three uniaxial
+// materials sampled along strain protocols (mat.sample_curve tests the sampling).
 
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
@@ -106,40 +105,6 @@ std::vector<fall_n::mat::CurveSample> sample_j2_curve()
 }
 
 } // namespace
-
-TEST_CASE("material protocol sampling")
-{
-    const auto steel_curve = sample_menegotto_curve();
-    const auto concrete_curve = kent_park_curve();
-    const auto j2_curve = sample_j2_curve();
-
-    REQUIRE(!steel_curve.empty());
-    REQUIRE(!concrete_curve.empty());
-    REQUIRE(!j2_curve.empty());
-
-    // the cyclic steel curve reaches both signs of stress
-    double steel_min = steel_curve.front().ordinate;
-    double steel_max = steel_curve.front().ordinate;
-    for (const auto& sample : steel_curve) {
-        steel_min = std::min(steel_min, sample.ordinate);
-        steel_max = std::max(steel_max, sample.ordinate);
-    }
-    CHECK(steel_min < 0.0);
-    CHECK(steel_max > 0.0);
-
-    // the concrete curve reaches compression and its maximum is not below zero
-    double concrete_min = concrete_curve.front().ordinate;
-    double concrete_max = concrete_curve.front().ordinate;
-    for (const auto& sample : concrete_curve) {
-        concrete_min = std::min(concrete_min, sample.ordinate);
-        concrete_max = std::max(concrete_max, sample.ordinate);
-    }
-    CHECK(concrete_min < 0.0);
-    CHECK(concrete_max >= -1.0e-6);
-
-    // the hardening J2 backbone ends above where it starts
-    CHECK(j2_curve.back().ordinate > j2_curve.front().ordinate);
-}
 
 TEST_CASE("VTK curve writer round trip")
 {

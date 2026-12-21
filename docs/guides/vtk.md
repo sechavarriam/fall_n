@@ -198,9 +198,9 @@ lists their labels.
 with their times, so that ParaView plays them as a time series. A snapshot may be any VTK XML
 file. `snapshot_filename(step)` gives `<base>_<step>.vtu` with the step padded to six
 digits, `add(time, file)` registers a snapshot and `write()` writes `<base>.pvd` with paths
-relative to its directory (`tests/solve/dynamic_analysis.cpp`).
+relative to its directory (`tests/io/pvd_writer.cpp`).
 
-```{literalinclude} ../../tests/solve/dynamic_analysis.cpp
+```{literalinclude} ../../tests/io/pvd_writer.cpp
 :language: cpp
 :start-after: auto base = (tmp / "simulation").string();
 :end-before: // Check that the .pvd file was created

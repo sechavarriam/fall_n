@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the fe2::LocalKind helpers and the byte serialization round trip of a
-// trivially copyable material state, including rejection of a mismatched type tag.
+// Tests the byte serialization round trip of a trivially copyable material state, including
+// rejection of a mismatched type tag.
 
 #include <array>
 #include <cstdint>
@@ -12,7 +12,6 @@
 #include "doctest.h"
 
 #include <fall_n/mat/serialize.hh>
-#include <fall_n/fe2/LocalKind.hh>
 
 namespace {
 
@@ -29,20 +28,6 @@ static_assert(fall_n::mat::Serializable<DummyMenegottoState>);
 static_assert(fall_n::mat::HasSerializationTag<DummyMenegottoState>);
 
 } // namespace
-
-TEST_CASE("local model kind labels and enrichment predicate")
-{
-    using fall_n::fe2::LocalKind;
-    using fall_n::fe2::to_string;
-    using fall_n::fe2::is_enrichable;
-
-    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::xfem) == "xfem_shifted_heaviside");
-    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::continuum) == "continuum_smeared");
-
-    CHECK(fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::xfem));
-    CHECK(!fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::continuum));
-    CHECK(!fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::external));
-}
 
 TEST_CASE("trivially serializable state round trip")
 {

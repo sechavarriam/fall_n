@@ -115,7 +115,8 @@ The handle offers the same operations for every law.
 - `commit(ε)` accepts a converged strain, and `revert()` discards what was not committed.
 - `tangent()` without a strain is D₀, the tangent of the virgin point. It does not change when
   the point commits. Elements assemble their initial stiffness K_0 from it, so Rayleigh damping
-  built on K_0 does not depend on a preload (test `mat.initial_tangent`).
+  built on K_0 does not depend on a preload (tests `mat.initial_tangent`, `elem.linear_stiffness`,
+  `xfem.linear_stiffness` and `solve.dynamic_analysis`).
 - `set_state(mat::StateRef)` replaces the internal variables with those of another point, and
   `can_set_state()` says whether the instance accepts it (test `mat.state_injection`).
 

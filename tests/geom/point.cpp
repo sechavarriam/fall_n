@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests geom::Point<Dim>: construction, coordinate access, storage and the geom::MutablePoint
-// concept.
+// concept; and that geom::IntegrationPoint models geom::AffinePoint, the point view.
 
 #include <cmath>
 #include <array>
@@ -11,6 +11,7 @@
 #include "doctest.h"
 
 #include <fall_n/geom/Point.hh>
+#include <fall_n/geom/IntegrationPoint.hh>
 
 namespace {
 
@@ -141,4 +142,19 @@ TEST_CASE("data exposes contiguous coordinate storage")
     double* mutable_data = p.data();
     mutable_data[1] = 9.0;
     CHECK(approx(p.coord(1), 9.0));
+}
+
+TEST_CASE("integration point satisfies the point view")
+{
+    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<1>>);
+    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<2>>);
+    static_assert(fall_n::geom::AffinePoint<fall_n::geom::IntegrationPoint<3>>);
+
+    fall_n::geom::IntegrationPoint<3> gp;
+    gp.set_coord(std::array<double, 3>{1.0, 2.0, 3.0});
+    gp.set_reference_weight(0.5);
+
+    CHECK(gp.coord()[0] == 1.0);
+    CHECK(gp.data() == gp.coord().data());
+    CHECK(approx(gp.reference_weight(), 0.5));
 }

@@ -51,6 +51,9 @@
 //
 // References: Park, R. and Paulay, T. (1975), Reinforced Concrete Structures, Wiley;
 // Kent, D. C. and Park, R. (1971), J. Struct. Div. ASCE 97(ST7), for the initial modulus.
+//
+// (c) St-Venant torsion constant of a rectangle, rc::torsion_constant, against the exact
+//     coefficients and against geom::Rectangle, which uses the same formula.
 
 #include "doctest.h"
 
@@ -59,6 +62,8 @@
 
 #include <fall_n/rc/sections.hh>
 #include <fall_n/rc/ColumnSpec.hh>
+#include <fall_n/rc/SectionProperties.hh>
+#include <fall_n/geom/SectionShape.hh>
 
 #include <algorithm>
 #include <array>
@@ -68,6 +73,15 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+// Passes when |a - b| <= tol, with both operands in the message.
+#define CHECK_WITHIN(a, b, tol)                                                                    \
+    do {                                                                                           \
+        const double within_a_ = (a);                                                              \
+        const double within_b_ = (b);                                                              \
+        INFO(#a " = " << within_a_ << ", " #b " = " << within_b_ << ", tol = " << (tol));          \
+        CHECK(std::abs(within_a_ - within_b_) <= (tol));                                           \
+    } while (false)
 
 namespace {
 
@@ -365,4 +379,17 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
         verify("cracked first-yield moment M_y [MN m]", state.moment, hand.moment,
                hand_rtol * hand.moment, "cracked transformed section, Park and Paulay (1975)");
     }
+}
+
+TEST_CASE("rectangular torsion constant follows St-Venant")
+{
+    // Exact St-Venant coefficients in J = beta a b^3, a >= b: 0.1406 for a
+    // square and 0.2287 for a/b = 2 (Timoshenko and Goodier, sec. 109).
+    CHECK_WITHIN(fall_n::rc::torsion_constant(1.0, 1.0), 0.1406, 5e-4);
+    CHECK_WITHIN(fall_n::rc::torsion_constant(1.0, 2.0) / 2.0, 0.2287, 5e-4);
+
+    // The free function and the section class use one formula.
+    fall_n::geom::Rectangle rect(0.3, 0.5);
+    CHECK(fall_n::rc::torsion_constant(0.3, 0.5) == rect.torsion_constant());
+    CHECK(fall_n::rc::torsion_constant(0.5, 0.3) == rect.torsion_constant());
 }

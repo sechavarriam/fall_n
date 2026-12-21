@@ -1,13 +1,29 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the gates that decide when a local site activates XFEM enrichment.
+// Tests the labels of the local model kinds, which kinds can be enriched, and the gates that
+// decide when a local site activates XFEM enrichment.
 
 #include "doctest.h"
 
 #include <fall_n/fe2/Activation.hh>
+#include <fall_n/fe2/LocalKind.hh>
 
 using namespace fall_n;
+
+TEST_CASE("local model kind labels and enrichment predicate")
+{
+    using fall_n::fe2::LocalKind;
+    using fall_n::fe2::to_string;
+    using fall_n::fe2::is_enrichable;
+
+    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::xfem) == "xfem_shifted_heaviside");
+    CHECK(fall_n::fe2::to_string(fall_n::fe2::LocalKind::continuum) == "continuum_smeared");
+
+    CHECK(fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::xfem));
+    CHECK(!fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::continuum));
+    CHECK(!fall_n::fe2::is_enrichable(fall_n::fe2::LocalKind::external));
+}
 
 TEST_CASE("default activation thresholds")
 {

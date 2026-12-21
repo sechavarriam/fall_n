@@ -16,7 +16,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-150 tests are `unit`, 5 `integration` and 0 `slow`.
+159 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -38,6 +38,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `bc.accelerogram_records` | unit, bc, data | `tests/bc/accelerogram_records.cpp` |
 | `bc.constraints` | unit, bc | `tests/bc/constraints.cpp` |
 | `bc.cyclic_displacement` | unit, bc | `tests/bc/cyclic_displacement.cpp` |
+| `bc.pattern` | unit, bc | `tests/bc/pattern.cpp` |
 
 ## consumer
 
@@ -55,6 +56,8 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.big_rotation` | unit, elem | `tests/elem/big_rotation.cpp` |
 | `elem.fiber_beam` | unit, elem | `tests/elem/fiber_beam.cpp` |
 | `elem.frame_builder` | unit, elem | `tests/elem/frame_builder.cpp` |
+| `elem.linear_stiffness` | unit, elem | `tests/elem/linear_stiffness.cpp` |
+| `elem.mass` | unit, elem | `tests/elem/mass.cpp` |
 | `elem.patch` | unit, elem | `tests/elem/patch.cpp` |
 | `elem.plate` | integration, elem | `tests/elem/plate.cpp` |
 | `elem.point_record` | unit, elem | `tests/elem/point_record.cpp` |
@@ -63,6 +66,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.rejects_timoshenko_nodes` | compile, elem, api | `tests/elem/rejects/timoshenko_nodes.cpp` |
 | `elem.rejects_truss_dim` | compile, elem, api | `tests/elem/rejects/truss_dim.cpp` |
 | `elem.rejects_truss_nodes` | compile, elem, api | `tests/elem/rejects/truss_nodes.cpp` |
+| `elem.section_snapshots` | unit, elem | `tests/elem/section_snapshots.cpp` |
 | `elem.shell` | unit, elem | `tests/elem/shell.cpp` |
 | `elem.state_revert` | unit, elem | `tests/elem/state_revert.cpp` |
 | `elem.timoshenko_beam` | unit, elem | `tests/elem/timoshenko_beam.cpp` |
@@ -146,6 +150,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `io.frame_exporter` | unit, io | `tests/io/frame_exporter.cpp` |
 | `io.frame_exporter_mixed` | unit, io | `tests/io/frame_exporter_mixed.cpp` |
 | `io.point_fields` | unit, io | `tests/io/point_fields.cpp` |
+| `io.pvd_writer` | unit, io | `tests/io/pvd_writer.cpp` |
 | `io.query` | unit, io | `tests/io/query.cpp` |
 | `io.reduction` | unit, io | `tests/io/reduction.cpp` |
 | `io.rejects_mixed_outline` | compile, io, api | `tests/io/rejects/mixed_outline.cpp` |
@@ -216,6 +221,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mat.rejects_plasticity_plane` | compile, mat, api | `tests/mat/rejects/plasticity_plane.cpp` |
 | `mat.rejects_radial_return` | compile, mat, api | `tests/mat/rejects/radial_return.cpp` |
 | `mat.rejects_ring_capacity` | compile, mat, api | `tests/mat/rejects/ring_capacity.cpp` |
+| `mat.sample_curve` | unit, mat | `tests/mat/sample_curve.cpp` |
 | `mat.serialize` | unit, mat | `tests/mat/serialize.cpp` |
 | `mat.shear_retention` | unit, mat | `tests/mat/shear_retention.cpp` |
 | `mat.shear_retention_stirrup` | unit, mat | `tests/mat/shear_retention_stirrup.cpp` |
@@ -289,11 +295,13 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.bordered_newton` | unit, solve | `tests/solve/bordered_newton.cpp` |
 | `solve.chained_runs` | unit, solve | `tests/solve/chained_runs.cpp` |
 | `solve.control` | unit, solve | `tests/solve/control.cpp` |
+| `solve.damage_criterion` | unit, solve | `tests/solve/damage_criterion.cpp` |
 | `solve.dynamic_analysis` | unit, solve | `tests/solve/dynamic_analysis.cpp` |
 | `solve.dynamic_response` | unit, solve | `tests/solve/dynamic_response.cpp` |
 | `solve.dynamic_stepping` | unit, solve | `tests/solve/dynamic_stepping.cpp` |
 | `solve.energy_minimizer` | unit, solve | `tests/solve/energy_minimizer.cpp` |
 | `solve.hyperelastic` | unit, solve | `tests/solve/hyperelastic.cpp` |
+| `solve.linear_analysis` | unit, solve | `tests/solve/linear_analysis.cpp` |
 | `solve.mms` | integration, solve | `tests/solve/mms.cpp` |
 | `solve.nonlinear_cube` | integration, solve | `tests/solve/nonlinear_cube.cpp` |
 | `solve.observer` | unit, solve | `tests/solve/observer.cpp` |
@@ -338,4 +346,5 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `xfem.crack_surface` | unit, xfem | `tests/xfem/crack_surface.cpp` |
 | `xfem.enrichment` | unit, xfem | `tests/xfem/enrichment.cpp` |
 | `xfem.kinematics` | unit, xfem | `tests/xfem/kinematics.cpp` |
+| `xfem.linear_stiffness` | unit, xfem | `tests/xfem/linear_stiffness.cpp` |
 | `xfem.rebar_tie` | unit, xfem | `tests/xfem/rebar_tie.cpp` |

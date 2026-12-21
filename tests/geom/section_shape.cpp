@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the section shapes of geom (geom::SectionShape) and elem::MaterialSection.
+// Tests the section shapes of geom (geom::SectionShape): rectangle, circle and a section given
+// by its properties.
 
 #include <cmath>
 #include <numbers>
@@ -11,12 +12,6 @@
 #include "doctest.h"
 
 #include <fall_n/geom/SectionShape.hh>
-#include <fall_n/elem/MaterialSection.hh>
-#include <fall_n/rc/SectionProperties.hh>
-
-// For the MaterialSection tests we need a concrete material
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
 
 // Passes when |a - b| <= tol, the rule the original assertions used.
 #define CHECK_WITHIN(a, b, tol)                                                                    \
@@ -51,19 +46,6 @@ TEST_CASE("rectangular section shear factors")
     fall_n::geom::Rectangle rect(0.3, 0.5);
     CHECK_WITHIN(rect.shear_factor_y(), 5.0 / 6.0, 1e-12);
     CHECK_WITHIN(rect.shear_factor_z(), 5.0 / 6.0, 1e-12);
-}
-
-TEST_CASE("rectangular torsion constant follows St-Venant")
-{
-    // Exact St-Venant coefficients in J = beta a b^3, a >= b: 0.1406 for a
-    // square and 0.2287 for a/b = 2 (Timoshenko and Goodier, sec. 109).
-    CHECK_WITHIN(fall_n::rc::torsion_constant(1.0, 1.0), 0.1406, 5e-4);
-    CHECK_WITHIN(fall_n::rc::torsion_constant(1.0, 2.0) / 2.0, 0.2287, 5e-4);
-
-    // The free function and the section class use one formula.
-    fall_n::geom::Rectangle rect(0.3, 0.5);
-    CHECK(fall_n::rc::torsion_constant(0.3, 0.5) == rect.torsion_constant());
-    CHECK(fall_n::rc::torsion_constant(0.5, 0.3) == rect.torsion_constant());
 }
 
 TEST_CASE("circular section area")
@@ -105,50 +87,4 @@ TEST_CASE("section shapes satisfy the concept")
     CHECK((fall_n::geom::SectionShape<fall_n::geom::Rectangle>));
     CHECK((fall_n::geom::SectionShape<fall_n::geom::Circle>));
     CHECK((fall_n::geom::SectionShape<fall_n::geom::GenericSection>));
-}
-
-// ============================================================================
-//  MaterialSection tests (require PETSc init for Material)
-// ============================================================================
-
-TEST_CASE("material section stiffness")
-{
-    // Build a Timoshenko beam section constitutive site through the alias
-    // mat::TimoshenkoMaterial3D.
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{
-        {.E = 200.0e9, .G = 80.0e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
-
-    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
-
-    // The section stiffness matrix should be 6×6
-    auto C = ms.tangent();
-    CHECK(C.rows() == 6);
-    CHECK(C.cols() == 6);
-
-    // Diagonal should be non-zero
-    CHECK(C(0, 0) > 0); // EA
-    CHECK(C(1, 1) > 0); // EI_y
-}
-
-TEST_CASE("material section binds an integration point")
-{
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{
-        {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
-
-    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    std::array<double, 3> coord{0.5, 0.0, 0.0};
-    gp.set_coord(coord);
-
-    ms.bind(gp);
-
-    auto c = ms.coord();
-    CHECK_WITHIN(c[0], 0.5, 1e-15);
-    CHECK(ms.data() == gp.data());
-    CHECK_WITHIN(ms.weight(), 0.0, 1e-15);
 }

@@ -140,6 +140,9 @@ fall_n_test(optim solver_tuning
 fall_n_test(io curve_writer
     LIBS FULL  LABEL unit)
 
+fall_n_test(mat sample_curve
+    LIBS EIGEN  LABEL unit)
+
 fall_n_test(io reduction
     LIBS FULL  LABEL unit)
 
@@ -165,6 +168,12 @@ fall_n_test(elem frame_builder
     LIBS FULL  LABEL unit)
 
 fall_n_test(bc accelerogram
+    LIBS FULL  LABEL unit)
+
+fall_n_test(elem section_snapshots
+    LIBS FULL  LABEL unit)
+
+fall_n_test(solve damage_criterion
     LIBS FULL  LABEL unit)
 
 fall_n_test(bc accelerogram_parsers
@@ -286,7 +295,7 @@ fall_n_test(fe2 kinematic_variants
     LIBS FULL  LABEL unit)
 
 fall_n_test(geom point
-    LIBS CORE  LABEL unit)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(bc cyclic_displacement
     LIBS NONE  LABEL unit)
@@ -378,6 +387,12 @@ fall_n_test(mat evaluation_routes
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat initial_tangent
+    LIBS FULL  LABEL unit)
+
+fall_n_test(elem linear_stiffness
+    LIBS FULL  LABEL unit)
+
+fall_n_test(xfem linear_stiffness
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat finite_strain_damage
@@ -485,6 +500,15 @@ fall_n_test(mesh serendipity
 fall_n_test(solve dynamic_analysis
     LIBS FULL  LABEL unit)
 
+fall_n_test(bc pattern
+    LIBS CORE  LABEL unit)
+
+fall_n_test(elem mass
+    LIBS FULL  LABEL unit)
+
+fall_n_test(io pvd_writer
+    LIBS CORE  LABEL unit)
+
 fall_n_test(solve nonlinear_cube
     LIBS FULL  LABEL integration)
 
@@ -495,6 +519,9 @@ fall_n_test(solve plastic_cube
     LIBS FULL  LABEL integration)
 
 fall_n_test(bc constraints
+    LIBS FULL  LABEL unit)
+
+fall_n_test(solve linear_analysis
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat serialize

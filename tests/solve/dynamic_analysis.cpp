@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the dynamic analysis pipeline on PETSc TS: time functions and their combinators,
-// boundary and initial conditions, consistent and lumped mass, mass assembly, damped and
-// forced vibration, the PVD time-series writer and damping assemblers. The undamped free
-// vibration is in solve.time_order.
+// Tests fall_n::DynamicAnalysis on PETSc TS: damped free and forced vibration, the damping
+// assemblers and the mass methods they need, and the stiffness-proportional damping of a
+// preloaded model. The undamped free vibration is in solve.time_order.
 //
 // Mesh: single hex8 element, unit cube [0,1]³, 2×2×2 Gauss points.
 // BCs: x=0 face clamped (12 DOFs fixed), x=1 face free (4 nodes).
@@ -12,11 +11,8 @@
 #include <cmath>
 #include <numbers>
 #include <cstring>
-#include <vector>
 #include <array>
-#include <span>
 #include <numeric>
-#include <filesystem>
 #include <cstddef>
 #include <utility>
 
@@ -24,7 +20,6 @@
 #include <Eigen/Dense>
 
 #include "doctest.h"
-#include "paths.hh"
 
 // ── Project headers ───────────────────────────────────────────────────────────
 
@@ -32,16 +27,19 @@
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/bc/Pattern.hh>
 #include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/rc/ColumnSpec.hh>
+#include <fall_n/rc/sections.hh>
 #include <fall_n/solve/Damping.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -71,329 +69,6 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
     D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
                                                    conn.data());
     D.build();
-}
-
-// =============================================================================
-//  TimeFunction factories
-// =============================================================================
-
-TEST_CASE("time function factories")
-{
-    auto f_const = fall_n::bc::constant(3.14);
-    CHECK(std::abs(f_const(0.0) - 3.14) < 1e-12);
-    CHECK(std::abs(f_const(99.0) - 3.14) < 1e-12);
-
-    auto f_ramp = fall_n::bc::linear_ramp(1.0, 3.0, 0.0, 10.0);
-    CHECK(std::abs(f_ramp(0.5) - 0.0) < 1e-12);
-    CHECK(std::abs(f_ramp(2.0) - 5.0) < 1e-12);
-    CHECK(std::abs(f_ramp(5.0) - 10.0) < 1e-12);
-
-    double omega = 2.0 * std::numbers::pi;
-    auto f_harm = fall_n::bc::harmonic(1.0, omega);
-    CHECK(std::abs(f_harm(0.0)) < 1e-12);
-    CHECK(std::abs(f_harm(0.25) - 1.0) < 1e-10);
-
-    auto f_cos = fall_n::bc::cosine(2.0, omega);
-    CHECK(std::abs(f_cos(0.0) - 2.0) < 1e-12);
-
-    auto f_step = fall_n::bc::step(1.0, 0.0, 5.0);
-    CHECK(std::abs(f_step(0.5) - 0.0) < 1e-12);
-    CHECK(std::abs(f_step(1.5) - 5.0) < 1e-12);
-
-    auto f_pulse = fall_n::bc::pulse(1.0, 2.0, 7.0);
-    CHECK(std::abs(f_pulse(0.5)) < 1e-12);
-    CHECK(std::abs(f_pulse(1.5) - 7.0) < 1e-12);
-    CHECK(std::abs(f_pulse(3.0)) < 1e-12);
-
-    auto f_exp = fall_n::bc::exponential_decay(10.0, 1.0);
-    CHECK(std::abs(f_exp(0.0) - 10.0) < 1e-10);
-    CHECK(std::abs(f_exp(1.0) - 10.0 * std::exp(-1.0)) < 1e-10);
-}
-
-// =============================================================================
-//  TimeFunction combinators
-// =============================================================================
-
-TEST_CASE("time function combinators")
-{
-    auto f = fall_n::bc::constant(3.0);
-    auto g = fall_n::bc::constant(4.0);
-
-    fall_n::bc::TimeFunction fg = [f, g](double t) { return f(t) * g(t); };
-    CHECK(std::abs(fg(0.0) - 12.0) < 1e-12);
-
-    fall_n::bc::TimeFunction fpg = [f, g](double t) { return f(t) + g(t); };
-    CHECK(std::abs(fpg(0.0) - 7.0) < 1e-12);
-}
-
-// =============================================================================
-//  Piecewise-linear TimeFunction
-// =============================================================================
-
-TEST_CASE("piecewise-linear time function")
-{
-    std::vector<std::pair<double, double>> data = {
-        {0.0, 0.0}, {1.0, 10.0}, {2.0, 5.0}, {3.0, 15.0}};
-    auto f = fall_n::bc::piecewise_linear(data);
-
-    CHECK(std::abs(f(-1.0) - 0.0) < 1e-12);
-    CHECK(std::abs(f(0.5) - 5.0) < 1e-12);
-    CHECK(std::abs(f(1.5) - 7.5) < 1e-12);
-    CHECK(std::abs(f(2.5) - 10.0) < 1e-12);
-    CHECK(std::abs(f(5.0) - 15.0) < 1e-12);
-}
-
-// =============================================================================
-//  bc::Pattern force evaluation
-// =============================================================================
-
-TEST_CASE("boundary condition force evaluation")
-{
-    // Checks the bc::Pattern data structure only; PETSc assembly is
-    // exercised by the vibration tests.
-
-    fall_n::bc::Pattern<3> bcs;
-
-    fall_n::bc::NodalLoad<3> bc1;
-    bc1.node_id = 5;
-    bc1.components[0] = fall_n::bc::constant(100.0);
-    bc1.components[1] = fall_n::bc::harmonic(50.0, 2.0 * std::numbers::pi);
-    bcs.add_load(std::move(bc1));
-
-    REQUIRE(bcs.loads().size() == 1);
-    auto f = bcs.loads()[0].evaluate(0.0);
-    CHECK(std::abs(f[0] - 100.0) < 1e-12);
-    CHECK(std::abs(f[1]) < 1e-10);
-    CHECK(std::abs(f[2]) < 1e-12);
-
-    auto f_quarter = bcs.loads()[0].evaluate(0.25);
-    CHECK(std::abs(f_quarter[1] - 50.0) < 1e-8);
-}
-
-namespace {
-
-// A node with six degrees of freedom, three translations and three rotations, as a frame or
-// shell node in 3D, with local dof indices 0..5.
-struct SixDofNode {
-    std::array<PetscInt, 6> ids{0, 1, 2, 3, 4, 5};
-    std::size_t num_dofs() const { return 6; }
-    std::span<const PetscInt> dofs() const { return ids; }
-};
-struct SixDofDomain {
-    SixDofNode n;
-    const SixDofNode& node(std::size_t) const { return n; }
-};
-struct SixDofModel {
-    SixDofDomain d;
-    SixDofDomain& domain() { return d; }
-};
-
-} // namespace
-
-TEST_CASE("a nodal load on a node with rotations sets only the translations")
-{
-    Vec f;
-    REQUIRE(VecCreateSeq(PETSC_COMM_SELF, 6, &f) == 0);
-    ISLocalToGlobalMapping map;
-    const PetscInt identity[6] = {0, 1, 2, 3, 4, 5};
-    REQUIRE(ISLocalToGlobalMappingCreate(PETSC_COMM_SELF, 1, 6, identity, PETSC_COPY_VALUES,
-                                         &map) == 0);
-    REQUIRE(VecSetLocalToGlobalMapping(f, map) == 0);
-
-    fall_n::bc::Pattern<3> bcs;
-    fall_n::bc::NodalLoad<3> load;
-    load.node_id = 0;
-    load.components = {fall_n::bc::constant(1.0), fall_n::bc::constant(2.0),
-                       fall_n::bc::constant(3.0)};
-    bcs.add_load(std::move(load));
-    bcs.add_initial_condition({0, {0.1, 0.2, 0.3}, {0.0, 0.0, 0.0}});
-
-    SixDofModel model;
-    bcs.evaluate_forces(0.0, f, model);
-    const PetscScalar* a;
-    REQUIRE(VecGetArrayRead(f, &a) == 0);
-    for (int k = 0; k < 3; ++k)
-        CHECK(a[k] == doctest::Approx(k + 1.0));
-    for (int k = 3; k < 6; ++k)
-        CHECK(a[k] == 0.0);
-    REQUIRE(VecRestoreArrayRead(f, &a) == 0);
-
-    REQUIRE(VecSet(f, 7.0) == 0);
-    Vec v;
-    REQUIRE(VecDuplicate(f, &v) == 0);
-    REQUIRE(VecSet(v, 7.0) == 0);
-    bcs.fill_initial(f, v, model);
-    REQUIRE(VecGetArrayRead(f, &a) == 0);
-    for (int k = 0; k < 3; ++k)
-        CHECK(a[k] == doctest::Approx(0.1 * (k + 1)));
-    for (int k = 3; k < 6; ++k)
-        CHECK(a[k] == 7.0); // rotations keep their values
-    REQUIRE(VecRestoreArrayRead(f, &a) == 0);
-    REQUIRE(VecGetArrayRead(v, &a) == 0);
-    for (int k = 0; k < 3; ++k)
-        CHECK(a[k] == 0.0);
-    for (int k = 3; k < 6; ++k)
-        CHECK(a[k] == 7.0);
-    REQUIRE(VecRestoreArrayRead(v, &a) == 0);
-
-    ISLocalToGlobalMappingDestroy(&map);
-    VecDestroy(&v);
-    VecDestroy(&f);
-}
-
-TEST_CASE("piecewise_linear keeps the input order of points that share a time")
-{
-    // a drop at t = 1: (1, 5) then (1, 2)
-    auto g = fall_n::bc::piecewise_linear({{0.0, 0.0}, {1.0, 5.0}, {1.0, 2.0}, {2.0, 2.0}});
-    CHECK(g(0.5) == doctest::Approx(2.5));
-    CHECK(g(1.5) == doctest::Approx(2.0));
-    // points given out of time order are sorted by time
-    auto h = fall_n::bc::piecewise_linear({{2.0, 4.0}, {0.0, 0.0}});
-    CHECK(h(1.0) == doctest::Approx(2.0));
-}
-
-// =============================================================================
-//  Prescribed BC evaluation
-// =============================================================================
-
-TEST_CASE("prescribed displacement boundary condition")
-{
-    fall_n::bc::Pattern<3> bcs;
-
-    fall_n::bc::Prescribed pbc;
-    pbc.node_id = 3;
-    pbc.dof = 0;
-    pbc.value = fall_n::bc::linear_ramp(0.0, 1.0, 0.0, 0.01);
-
-    bcs.prescribe(std::move(pbc));
-    REQUIRE(bcs.has_prescribed());
-    CHECK(std::abs(bcs.prescribed()[0].value(0.5) - 0.005) < 1e-12);
-}
-
-// =============================================================================
-//  Initial conditions
-// =============================================================================
-
-TEST_CASE("initial conditions")
-{
-    fall_n::bc::Pattern<3> bcs;
-    bcs.add_initial_condition({1, {0.01, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    bcs.add_initial_condition({3, {0.01, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-
-    REQUIRE(bcs.initial_conditions().size() == 2);
-    CHECK(std::abs(bcs.initial_conditions()[0].displacement[0] - 0.01) < 1e-15);
-}
-
-// =============================================================================
-//  Consistent mass matrix for hex8 unit cube
-// =============================================================================
-//
-//  For a unit cube [0,1]³ with ρ=1 and 8-node hex element:
-//  - Total mass = ρ·V = 1·1 = 1
-//  - The consistent mass matrix M_e has the property:
-//    Σ_i Σ_j M_ij = ρ·V (for each DOF direction)
-//  - For ρ=1: Σ_i M_ii = 1 (diagonal sum per direction = total mass)
-
-TEST_CASE("consistent mass matrix of a unit hex8")
-{
-    fall_n::Domain<dim> D;
-    create_unit_cube(D);
-
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
-
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
-    M.setup();
-
-    // Set density
-    M.set_density(rho_density); // ρ = 1.0
-
-    // Get first element, compute mass matrix
-    auto& elem = M.elements()[0];
-    CHECK(std::abs(elem.density() - 1.0) < 1e-15);
-
-    auto M_e = elem.consistent_mass();
-    const auto n = static_cast<Eigen::Index>(3 * 8); // 24 DOFs
-    CHECK((M_e.rows() == n && M_e.cols() == n));
-
-    // Total mass check: for each direction d, the sum of entries in
-    // rows/cols corresponding to direction d should equal ρ·V = 1
-    // Sum ALL entries: this should equal dim * ρ * V = 3
-    double total_sum = M_e.sum();
-    CHECK(std::abs(total_sum - 3.0) < 1e-10);
-
-    // Mass matrix should be symmetric
-    CHECK((M_e - M_e.transpose()).norm() < 1e-12);
-
-    // Mass matrix should be positive semi-definite (all eigenvalues ≥ 0)
-    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(M_e);
-    CHECK(es.eigenvalues().minCoeff() >= -1e-12);
-}
-
-// =============================================================================
-//  Lumped mass vector (row-sum)
-// =============================================================================
-
-TEST_CASE("lumped mass vector")
-{
-    fall_n::Domain<dim> D;
-    create_unit_cube(D);
-
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
-
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
-    M.setup();
-    M.set_density(rho_density);
-
-    auto& elem = M.elements()[0];
-    auto m_lumped = elem.lumped_mass();
-
-    CHECK(m_lumped.size() == 24);
-
-    // Total lumped mass = sum of diagonal = ρ·V per direction × dim
-    double total_lumped = m_lumped.sum();
-    CHECK(std::abs(total_lumped - 3.0) < 1e-10);
-
-    // All entries should be positive (for standard elements)
-    CHECK(m_lumped.minCoeff() > 0.0);
-}
-
-// =============================================================================
-//  Mass matrix assembly in Model
-// =============================================================================
-
-TEST_CASE("mass matrix assembly in the model")
-{
-    fall_n::Domain<dim> D;
-    create_unit_cube(D);
-
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
-
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
-    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
-    M.setup();
-    M.set_density(rho_density);
-
-    // Assemble mass matrix via Model
-    Mat M_global;
-    DMCreateMatrix(M.dm(), &M_global);
-    M.assemble_mass(M_global);
-
-    // Check that matrix is assembled and has non-zero entries
-    PetscInt m, n;
-    MatGetSize(M_global, &m, &n);
-    CHECK((m > 0 && n > 0));
-    CHECK(m == n);
-
-    MatInfo info;
-    MatGetInfo(M_global, MAT_LOCAL, &info);
-    CHECK(info.nz_used > 0);
-
-    MatDestroy(&M_global);
 }
 
 // =============================================================================
@@ -498,38 +173,6 @@ TEST_CASE("forced harmonic vibration")
 }
 
 // =============================================================================
-//  io::vtk::PvdWriter
-// =============================================================================
-
-TEST_CASE("PVD writer")
-{
-    const auto tmp = fall_n::test::out_dir("solve.dynamic_analysis");
-    auto base = (tmp / "simulation").string();
-
-    fall_n::io::vtk::PvdWriter pvd(base);
-
-    auto snap0 = (tmp / "simulation_000000.vtu").string();
-    auto snap42 = (tmp / "simulation_000042.vtu").string();
-    auto snap1 = (tmp / "simulation_000001.vtu").string();
-    auto snap2 = (tmp / "simulation_000002.vtu").string();
-
-    CHECK(pvd.snapshot_filename(0) == snap0);
-    CHECK(pvd.snapshot_filename(42) == snap42);
-
-    pvd.add(0.0, snap0);
-    pvd.add(0.001, snap1);
-    pvd.add(0.002, snap2);
-
-    CHECK(pvd.num_steps() == 3);
-
-    pvd.write();
-
-    // Check that the .pvd file was created
-    bool pvd_exists = std::filesystem::exists(tmp / "simulation.pvd");
-    CHECK(pvd_exists);
-}
-
-// =============================================================================
 //  Concept checks
 // =============================================================================
 
@@ -559,20 +202,96 @@ TEST_CASE("damping assemblers and mass method concepts")
 }
 
 // =============================================================================
-//  Ground motion BC evaluation
+//  Damping matrix of a preloaded model
 // =============================================================================
+//
+//  The elements assemble their linear stiffness from the tangent without a strain, the stiffness
+//  of the virgin point (mat.initial_tangent), so the K₀ of the Rayleigh damping C = α M + β K₀
+//  is a property of the undeformed, unloaded structure and cannot depend on a preload committed
+//  before the analysis starts.
 
-TEST_CASE("ground motion boundary condition")
+namespace {
+
+constexpr double steel_modulus = 200000.0; // MPa
+
+// RC column section of 0.5 m x 0.5 m.
+fall_n::Material<fall_n::mat::Timoshenko3D> rc_column()
 {
-    fall_n::bc::Pattern<3> bcs;
-    fall_n::bc::UniformExcitation gm;
-    gm.axis = 0;                                                          // x-direction
-    gm.acceleration = fall_n::bc::harmonic(9.81, 2.0 * std::numbers::pi); // 1 Hz shaking
+    return fall_n::rc::make_section(
+        fall_n::rc::ColumnSpec{.b = 0.5,
+                               .h = 0.5,
+                               .cover = 0.04,
+                               .bar_diameter = 0.020,
+                               .tie_spacing = 0.10,
+                               .fpc = 35.0,
+                               .nu = 0.20,
+                               .steel = {.E = steel_modulus, .fy = 420.0, .b = 0.01},
+                               .tie_fy = 420.0});
+}
 
-    bcs.add_excitation(std::move(gm));
-    CHECK(bcs.has_excitation());
-    REQUIRE(bcs.excitations().size() == 1);
+void build_line(fall_n::Domain<3>& domain, std::size_t nodes, double length)
+{
+    for (std::size_t i = 0; i < nodes; ++i) {
+        domain.add_node(static_cast<PetscInt>(i), 0.0, 0.0,
+                        length * static_cast<double>(i) / static_cast<double>(nodes - 1));
+    }
+    std::array<PetscInt, 4> conn{0, 1, 2, 3};
+    if (nodes == 2) {
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, conn.data());
+    } else {
+        domain.add_cell<fall_n::mesh::Lagrange<3, 4>>(fall_n::gauss::Legendre<3>{}, 0, conn.data());
+    }
+    domain.build();
+}
 
-    double ag = bcs.excitations()[0].acceleration(0.25);
-    CHECK(std::abs(ag - 9.81) < 1e-8);
+// C = K₀ of a one-element RC column of 3.2 m, after a converged static step with the axial
+// force P at the top when P ≠ 0.
+Eigen::MatrixXd stiffness_damping(double P)
+{
+    fall_n::Domain<3> domain;
+    build_line(domain, 2, 3.2);
+    fall_n::FrameModel::container_type elements;
+    elements.emplace_back(
+        fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
+    fall_n::FrameModel model{domain, std::move(elements)};
+    model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+    model.setup();
+
+    if (P != 0.0) {
+        model.add_load(1, 0.0, 0.0, P, 0.0, 0.0, 0.0);
+        fall_n::NonlinearAnalysis preload{model};
+        REQUIRE(preload.solve_incremental({.count = 4, .max_bisections = 4}));
+    }
+
+    fall_n::DynamicAnalysis dynamics{model};
+    dynamics.set_density(2.4e-3);
+    dynamics.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 1.0});
+    dynamics.setup();
+
+    Mat dense = nullptr;
+    MatConvert(dynamics.damping_matrix(), MATSEQDENSE, MAT_INITIAL_MATRIX, &dense);
+    PetscInt n = 0;
+    MatGetSize(dense, &n, nullptr);
+    Eigen::MatrixXd C(n, n);
+    for (PetscInt i = 0; i < n; ++i) {
+        for (PetscInt j = 0; j < n; ++j) {
+            PetscScalar value = 0.0;
+            MatGetValue(dense, i, j, &value);
+            C(i, j) = value;
+        }
+    }
+    MatDestroy(&dense);
+    return C;
+}
+
+} // namespace
+
+TEST_CASE("the stiffness-proportional damping does not depend on a static preload")
+{
+    const Eigen::MatrixXd virgin = stiffness_damping(0.0);
+    const Eigen::MatrixXd preloaded = stiffness_damping(-1.0);
+    INFO("axial entry of K0: virgin " << virgin(2, 2) << ", after 1 MN of compression "
+                                      << preloaded(2, 2));
+    REQUIRE(virgin.norm() > 0.0);
+    CHECK((preloaded - virgin).norm() == 0.0);
 }

@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness, forces and mass.
+// Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness,
+// forces and mass; the block-diagonal section law of the MITC4 shell and its membrane and
+// bending patch tests.
 
 #include <algorithm>
 #include <array>
@@ -20,6 +22,7 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/shell/Corotational.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
@@ -741,4 +744,276 @@ TEST_CASE(
 {
     check_normal_rotation<DistortedFixture<
         4, fall_n::elem::MITC16<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational>>>();
+}
+
+// ==========================================================================
+//  MITC4 Shell Element Tests
+// ==========================================================================
+
+// Helpers: build a flat Q4 shell in the XY plane (z = 0) for shell tests.
+//
+//  Node ordering follows tensor-product convention (ξ varies fastest):
+//    0 → (0, 0, 0)   = (-1, -1)
+//    1 → (Lx, 0, 0)  = (+1, -1)
+//    2 → (0, Ly, 0)  = (-1, +1)
+//    3 → (Lx, Ly, 0) = (+1, +1)
+
+namespace {
+
+constexpr bool approx(double a, double b, double tol = 1e-12)
+{
+    return std::abs(a - b) <= tol;
+}
+
+struct ShellFixture {
+    static constexpr std::size_t dim = 3;
+
+    fall_n::Node<dim> n0, n1, n2, n3;
+    fall_n::mesh::Lagrange<3, 2, 2> element;
+    fall_n::gauss::Legendre<2, 2> integrator;
+    fall_n::mesh::Cell<dim> geom;
+
+    // Material: E=200, ν=0.3, t=0.1
+    fall_n::mat::MindlinShellMaterial mat_inst{{.E = 200.0, .nu = 0.3, .t = 0.1}};
+    fall_n::Material<fall_n::mat::Shell3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+
+    ShellFixture(double Lx = 1.0, double Ly = 1.0)
+        : n0{0, 0.0, 0.0, 0.0},
+          n1{1, Lx, 0.0, 0.0},
+          n2{2, 0.0, Ly, 0.0},
+          n3{3, Lx, Ly, 0.0},
+          element{std::array<fall_n::Node<dim>*, 4>{&n0, &n1, &n2, &n3}},
+          geom{element, integrator}
+    {
+        geom.set_plex_id(0);
+    }
+
+    auto make_shell() { return fall_n::elem::MITC4<>{&geom, mat}; }
+};
+
+} // namespace
+
+// ──────────────────────────────────────────────────────────────────────────────
+//  Test 1: Verify the constitutive matrix D = blkdiag(A, D_b, S)
+// ──────────────────────────────────────────────────────────────────────────────
+
+TEST_CASE("MITC4 shell constitutive matrix is block diagonal")
+{
+    const double E = 200.0, nu = 0.3, t = 0.1;
+    fall_n::mat::ElasticShellSection sec{{.E = E, .nu = nu, .t = t}};
+
+    auto D = sec.stiffness_matrix();
+
+    const double Dm = E * t / (1.0 - nu * nu);
+    const double Db = E * t * t * t / (12.0 * (1.0 - nu * nu));
+    const double G = E / (2.0 * (1.0 + nu));
+    const double Ds = (5.0 / 6.0) * G * t;
+
+    // Membrane block A (rows/cols 0..2)
+    CHECK(approx(D(0, 0), Dm, 1e-8));
+    CHECK(approx(D(0, 1), Dm * nu, 1e-8));
+    CHECK(approx(D(1, 0), Dm * nu, 1e-8));
+    CHECK(approx(D(1, 1), Dm, 1e-8));
+    CHECK(approx(D(2, 2), Dm * (1 - nu) / 2, 1e-8));
+
+    // Bending block D_b (rows/cols 3..5)
+    CHECK(approx(D(3, 3), Db, 1e-10));
+    CHECK(approx(D(3, 4), Db * nu, 1e-10));
+    CHECK(approx(D(4, 3), Db * nu, 1e-10));
+    CHECK(approx(D(4, 4), Db, 1e-10));
+    CHECK(approx(D(5, 5), Db * (1 - nu) / 2, 1e-10));
+
+    // Transverse shear block S (rows/cols 6..7)
+    CHECK(approx(D(6, 6), Ds, 1e-8));
+    CHECK(approx(D(7, 7), Ds, 1e-8));
+
+    // Off-diagonal blocks must be zero
+    for (int i = 0; i < 3; ++i)
+        for (int j = 3; j < 8; ++j)
+            CHECK(approx(D(i, j), 0.0, 1e-15));
+    for (int i = 3; i < 6; ++i) {
+        for (int j = 0; j < 3; ++j)
+            CHECK(approx(D(i, j), 0.0, 1e-15));
+        for (int j = 6; j < 8; ++j)
+            CHECK(approx(D(i, j), 0.0, 1e-15));
+    }
+    for (int i = 6; i < 8; ++i)
+        for (int j = 0; j < 6; ++j)
+            CHECK(approx(D(i, j), 0.0, 1e-15));
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+//  Test 2: K is 24×24, symmetric, and has rank 18 (6 rigid-body zero modes)
+// ──────────────────────────────────────────────────────────────────────────────
+
+TEST_CASE("MITC4 shell stiffness is symmetric with six rigid-body modes")
+{
+    ShellFixture f(2.0, 2.0);
+    auto shell = f.make_shell();
+    auto K_e = shell.K();
+
+    // Size
+    CHECK(K_e.rows() == 24);
+    CHECK(K_e.cols() == 24);
+
+    // Symmetry: K = Kᵀ
+    double asym = (K_e - K_e.transpose()).norm();
+    CHECK(asym < 1e-10 * K_e.norm());
+
+    // Eigenvalue analysis: expect 6 zero eigenvalues (rigid body modes)
+    // and 18 positive eigenvalues (+ 4 tiny from drilling penalty).
+    Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> eig(K_e);
+    auto evals = eig.eigenvalues();
+
+    // Sort eigenvalues (they are already sorted ascending by Eigen)
+    // Count zeros (relative to the largest eigenvalue)
+    double max_eval = evals(evals.size() - 1);
+    int n_zero = 0;
+    for (int i = 0; i < evals.size(); ++i) {
+        if (std::abs(evals(i)) < 1e-8 * max_eval)
+            ++n_zero;
+    }
+
+    // A flat shell has 6 rigid-body modes:
+    //   3 translations + 3 rotations
+    // The drilling DOF penalty adds small stiffness to θ₃ DOFs,
+    // so we expect exactly 6 zero eigenvalues.
+    CHECK(n_zero == 6);
+
+    // All non-zero eigenvalues must be positive
+    bool all_positive = true;
+    for (int i = n_zero; i < evals.size(); ++i) {
+        if (evals(i) < -1e-12 * max_eval)
+            all_positive = false;
+    }
+    CHECK(all_positive);
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+//  Test 3: Membrane patch test — uniform in-plane stretch ε₁₁ = 1
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//  For a unit square flat shell in the XY plane:
+//  - Apply u₁ = x₁ (i.e. ε₁₁ = 1) to all nodes, all other DOFs = 0.
+//  - Expected: N₁₁ = E·t/(1−ν²)·(ε₁₁ + ν·ε₂₂) = E·t/(1−ν²), N₂₂ = ν·N₁₁
+//  - The internal force should be consistent with K·u.
+//
+//  Since the element is in the XY plane and the local frame coincides with
+//  the global frame, we can directly check K·u.
+
+TEST_CASE("MITC4 shell membrane patch test")
+{
+    const double Lx = 1.0, Ly = 1.0;
+    ShellFixture f(Lx, Ly);
+    auto shell = f.make_shell();
+    auto K_e = shell.K();
+
+    // Displacement vector: u₁ = x (uniform ε₁₁ = 1), all other DOFs zero.
+    // DOF ordering per node: (u, v, w, θx, θy, θz)
+    // Node x-coords: n0=0, n1=Lx, n2=0, n3=Lx
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    u(0 * 6 + 0) = 0.0; // n0: u = x = 0
+    u(1 * 6 + 0) = Lx;  // n1: u = x = Lx
+    u(2 * 6 + 0) = 0.0; // n2: u = x = 0
+    u(3 * 6 + 0) = Lx;  // n3: u = x = Lx
+
+    Eigen::VectorXd f_int = K_e * u;
+
+    // For a flat shell with local = global frame, T = I.
+    // The strain at each GP due to u₁ = x should be:
+    //   ε₁₁ = ∂u₁/∂x₁ = 1, all others = 0
+    //
+    // Section forces: N₁₁ = D(0,0)·ε₁₁ = Dm, N₂₂ = D(1,0)·ε₁₁ = Dm·ν
+    //
+    // Integrated resultant: f_int should be consistent.
+    // For a unit square, the total force in x at the right edge (nodes 1, 3)
+    // should equal N₁₁ · Ly = Dm · 1.0
+    // and the total force in y should relate to N₂₂.
+    //
+    // Check equilibrium: sum of all x-forces = 0 (Newton's third law)
+
+    double sum_fx = 0.0, sum_fy = 0.0, sum_fz = 0.0;
+    for (int nd = 0; nd < 4; ++nd) {
+        sum_fx += f_int(nd * 6 + 0);
+        sum_fy += f_int(nd * 6 + 1);
+        sum_fz += f_int(nd * 6 + 2);
+    }
+
+    // Global force equilibrium
+    CHECK(approx(sum_fx, 0.0, 1e-8));
+    CHECK(approx(sum_fy, 0.0, 1e-8));
+    CHECK(approx(sum_fz, 0.0, 1e-8));
+
+    // Check right-edge x-force = N₁₁·Ly (nodes 1 and 3 each carry half the load)
+    const double E = 200.0, nu = 0.3, t = 0.1;
+    const double Dm = E * t / (1.0 - nu * nu);
+    double fx_right = f_int(1 * 6 + 0) + f_int(3 * 6 + 0);
+    CHECK(approx(fx_right, Dm * Ly, 1e-6));
+
+    // Left-edge x-force should be -N₁₁·Ly
+    double fx_left = f_int(0 * 6 + 0) + f_int(2 * 6 + 0);
+    CHECK(approx(fx_left, -Dm * Ly, 1e-6));
+
+    // No out-of-plane forces (fz) or moments (Mx, My) for pure membrane mode
+    for (int nd = 0; nd < 4; ++nd) {
+        CHECK(approx(f_int(nd * 6 + 2), 0.0, 1e-10)); // w force
+    }
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+//  Test 4: Bending patch test — pure curvature κ₁₁ = 1
+// ──────────────────────────────────────────────────────────────────────────────
+//
+//  For θ₂ = x₁ applied to all nodes (and w = 0):
+//    β₁ = θ₂ = x₁  →  κ₁₁ = ∂β₁/∂x₁ = 1
+//    All other generalized strains = 0 EXCEPT the MITC4 transverse shear:
+//    γ₁₃ = Lx/2 ≠ 0  (because w = 0 and β₁ = x₁ → Kirchhoff not satisfied)
+//
+//  The shear contribution is symmetric (same for left/right edges), so:
+//    My_right - My_left = 2 · D_b · Ly  (pure bending difference)
+//
+//  Also:
+//    - No membrane forces (u₁ = u₂ = 0)
+//    - Sum of fz = 0 (translational equilibrium)
+
+TEST_CASE("MITC4 shell bending patch test")
+{
+    const double Lx = 1.0, Ly = 1.0;
+    ShellFixture f(Lx, Ly);
+    auto shell = f.make_shell();
+    auto K_e = shell.K();
+
+    // θ₂ = x₁ at each node
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    u(0 * 6 + 4) = 0.0; // n0: x=0
+    u(1 * 6 + 4) = Lx;  // n1: x=Lx
+    u(2 * 6 + 4) = 0.0; // n2: x=0
+    u(3 * 6 + 4) = Lx;  // n3: x=Lx
+
+    Eigen::VectorXd f_int = K_e * u;
+
+    // No membrane forces (u₁, u₂ = 0 → ε_membrane = 0)
+    for (int nd = 0; nd < 4; ++nd) {
+        CHECK(approx(f_int(nd * 6 + 0), 0.0, 1e-10)); // fx
+        CHECK(approx(f_int(nd * 6 + 1), 0.0, 1e-10)); // fy
+    }
+
+    // Translational equilibrium in z (sum of w-forces = 0)
+    double sum_fz = 0.0;
+    for (int nd = 0; nd < 4; ++nd)
+        sum_fz += f_int(nd * 6 + 2);
+    CHECK(approx(sum_fz, 0.0, 1e-8));
+
+    // My_right - My_left = 2·Db·Ly
+    // (shear contributions are identical on left and right edges, so cancel)
+    const double E = 200.0, nu = 0.3, t_ = 0.1;
+    const double Db = E * t_ * t_ * t_ / (12.0 * (1.0 - nu * nu));
+
+    double My_right = f_int(1 * 6 + 4) + f_int(3 * 6 + 4);
+    double My_left = f_int(0 * 6 + 4) + f_int(2 * 6 + 4);
+
+    CHECK(approx(My_right - My_left, 2.0 * Db * Ly, 1e-8));
+
+    // Sanity: My_right > 0 (positive bending towards right edge)
+    CHECK(My_right > 0.0);
 }

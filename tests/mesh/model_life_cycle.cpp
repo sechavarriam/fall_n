@@ -5,9 +5,12 @@
 // setup() that runs once, the constrained degrees of freedom that are final after it, the
 // nodal loads and surface tractions added before it, the snapshot that needs it, the analyses
 // that set a model up, the element DOF indices that follow the numbering of setup(), and the
-// integration points that elem::Continuum binds its material points to.
+// integration points that elem::Continuum binds its material points to; and ModelState, the
+// snapshot of a model, as a value and after a linear solve of the Gmsh beam
+// tests/data/beam_box.msh.
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -16,6 +19,7 @@
 
 #include "check.hh"
 #include "doctest.h"
+#include "paths.hh"
 
 #include <fall_n/Domain.hh>
 #include <fall_n/LinearAnalysis.hh>
@@ -29,9 +33,11 @@
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/gauss.hh>
+#include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
+#include <fall_n/mesh/msh/DomainBuilder.hh>
 
 namespace {
 
@@ -481,4 +487,119 @@ TEST_CASE("an analysis sets up a model that its caller did not")
     for (std::size_t i = 0; i < u_nl.size(); ++i) {
         CHECK(u_nl[i] == doctest::Approx(u_ref[i]).epsilon(1e-8));
     }
+}
+
+// =============================================================================
+//  ModelState: the data structure and a snapshot after a linear solve
+// =============================================================================
+
+namespace {
+
+// Gmsh mesh of a beam [0,10] × [0,0.4] × [0,0.8], 30 x 6 x 3 Hex8 (tests/data/beam_box.msh).
+const std::string mesh_file = fall_n::test::data("beam_box.msh").string();
+
+constexpr std::size_t dim = 3;
+
+constexpr double E_mod = 200.0;
+constexpr double nu = 0.3;
+
+constexpr double x_fixed = 0.0;
+constexpr double x_tip = 10.0;
+
+using BeamModel =
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
+
+} // namespace
+
+TEST_CASE("ModelState data structure")
+{
+    fall_n::ModelState<3> s;
+    CHECK(s.empty());
+    CHECK(!s.has_elements());
+    CHECK(s.num_nodes() == 0);
+    CHECK(s.num_elements() == 0);
+
+    s.nodes.push_back({0, {1.0, 2.0, 3.0}});
+    CHECK(!s.empty());
+    CHECK(s.num_nodes() == 1);
+
+    fall_n::ModelState<3>::PointValues gp;
+    gp.stress = {100.0, 200.0, 300.0, 0.0, 0.0, 0.0};
+    gp.strain = {0.001, 0.002, 0.003, 0.0, 0.0, 0.0};
+    s.elements.push_back({0, {gp}});
+    CHECK(s.has_elements());
+
+    // Copies are independent values.
+    auto s2 = s;
+    REQUIRE(s2.num_nodes() == 1);
+    CHECK(s2.nodes[0].displacement[0] == 1.0);
+}
+
+TEST_CASE("ModelState capture after a linear solve")
+{
+    fall_n::Domain<dim> D;
+    fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
+
+    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+
+    BeamModel M{D, mat};
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = x_fixed});
+    M.setup();
+
+    D.add_plane_faces("Load", 0, x_tip);
+    M.apply_surface_traction("Load", 0.0, 0.05, -0.05);
+
+    fall_n::LinearAnalysis solver{M};
+    solver.solve();
+    M.update_strains();
+
+    auto state = M.snapshot();
+
+    CHECK(!state.empty());
+    CHECK(state.num_nodes() == D.num_nodes());
+    CHECK(state.num_elements() == M.num_elements());
+    CHECK(state.has_elements());
+
+    // Some displacement is non-zero (the beam deflects).
+    bool has_nonzero_disp = false;
+    for (const auto& nd : state.nodes) {
+        for (double d : nd.displacement) {
+            if (std::abs(d) > 1e-12) {
+                has_nonzero_disp = true;
+                break;
+            }
+        }
+        if (has_nonzero_disp)
+            break;
+    }
+    CHECK(has_nonzero_disp);
+
+    // Some stress is non-zero.
+    bool has_stress = false;
+    for (const auto& ed : state.elements) {
+        for (const auto& gp : ed.points) {
+            for (double s : gp.stress) {
+                if (std::abs(s) > 1e-12) {
+                    has_stress = true;
+                    break;
+                }
+            }
+            if (has_stress)
+                break;
+        }
+        if (has_stress)
+            break;
+    }
+    CHECK(has_stress);
+
+    // Node IDs are sequential and match the domain.
+    bool ids_match = true;
+    for (std::size_t i = 0; i < state.nodes.size(); ++i) {
+        if (state.nodes[i].node != D.nodes()[i].id()) {
+            ids_match = false;
+            break;
+        }
+    }
+    CHECK(ids_match);
 }
