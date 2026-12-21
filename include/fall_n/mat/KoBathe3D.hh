@@ -288,8 +288,8 @@ public:
     static constexpr std::size_t dim = 3;            ///< Spatial dimension [-].
 
 private:
-    /// The plane-stress law condenses the unsymmetrized central differences of this law
-    /// (central_fd_columns) before it symmetrizes them.
+    /// The plane-stress law condenses the unsymmetrized differences of this law
+    /// (forward_fd_columns, central_fd_columns) before it symmetrizes them.
     friend class KoBathePlaneStress;
 
     using Vec6 = Eigen::Matrix<double, 6, 1>; ///< Voigt vector.
@@ -1221,16 +1221,18 @@ private:
         return estimate;
     }
 
-    /// One-sided finite-difference tangent, symmetrized (Tangent::forward_fd).
+    /// Columns of the one-sided finite-difference tangent, before symmetrization
+    /// (Tangent::forward_fd).
     ///
-    /// Column j is (σ(ε + h·e_j) − σ(ε))/h with h = fd_step(ε_j); the result is ½(D + Dᵀ).
-    /// The convergence flags of the perturbed evaluations are not read.
+    /// Column j is (σ(ε + h·e_j) − σ(ε))/h with h = fd_step(ε_j). The convergence flags of the
+    /// perturbed evaluations are not read. KoBathePlaneStress condenses these columns before it
+    /// symmetrizes.
     ///
     /// \param eps_total ε [-].
     /// \param state     History at the start of the step.
-    /// \return D [F/L²].
+    /// \return D [F/L²], not symmetric in general.
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 forward_fd_tangent(const Vec6& eps_total, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 forward_fd_columns(const Vec6& eps_total, const KoBatheState3D& state) const
     {
         auto base = evaluate_trial_(eps_total, state);
         Mat6 C;
@@ -1241,7 +1243,21 @@ private:
             auto pert = evaluate(eps_pert, state);
             C.col(j) = (pert.stress - base.stress) / h;
         }
-        // Symmetric part, which the global solver expects.
+        return C;
+    }
+
+    /// One-sided finite-difference tangent, symmetrized (Tangent::forward_fd).
+    ///
+    /// ½(D + Dᵀ) of the columns of forward_fd_columns, the symmetric part that the global solver
+    /// expects.
+    ///
+    /// \param eps_total ε [-].
+    /// \param state     History at the start of the step.
+    /// \return D [F/L²].
+    /// \throws fall_n::DomainError when the plastic return at ε did not converge.
+    [[nodiscard]] Mat6 forward_fd_tangent(const Vec6& eps_total, const KoBatheState3D& state) const
+    {
+        const Mat6 C = forward_fd_columns(eps_total, state);
         return 0.5 * (C + C.transpose());
     }
 

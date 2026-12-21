@@ -256,6 +256,12 @@ snapshot are reproduced by building that tag, not this release.
   the symmetrized 3D differences, which departs from it by up to 1.4 % past the peak, where the
   3D derivative is not symmetric. Only this mode changes, not the default secant tangent, and
   only the iterations.
+- **Changes results.** The modes `mat::Tangent::forward_fd` and `central_fallback` of
+  `mat::KoBathePlaneStress` also condense the differences of the 3D stress before they
+  symmetrize them, as `central_fd` does. The snapshot condensed the symmetrized 3D differences,
+  which in the forward mode departs from the symmetric part of the plane-stress derivative by up
+  to 1.4 % past the peak. The fallback mode changes only where it keeps the difference columns,
+  where it now equals `central_fd`. Neither mode is the default, and only the iterations change.
 - **Changes results.** A local Newton solve of a material that reaches its iteration limit
   with a large correction raises `fall_n::DomainError`, so the global solver cuts the step
   instead of accepting the point. The return of the plane Ko–Bathe law uses a bracketed Newton

@@ -48,9 +48,9 @@ static_assert(FieldSource<KoBatheState>);
 /// Ko–Bathe plastic-fracturing concrete law in plane stress.
 ///
 /// Evaluates KoBathe3D at (ε_xx, ε_yy, ε_zz, 0, 0, γ_xy), where ε_zz solves σ_zz = 0, and returns
-/// the in-plane stress and the condensed tangent D_pp − D_pz·D_zp/D_zz. In the mode
-/// Tangent::central_fd, D is the central difference of the 3D stress before symmetrization, and
-/// the condensed tangent is symmetrized. The options default to KoBathe3DOptions::paper(), the
+/// the in-plane stress and the condensed tangent D_pp − D_pz·D_zp/D_zz. In the finite-difference
+/// modes (Tangent::forward_fd, central_fd and central_fallback), D is the difference of the 3D
+/// stress before symmetrization, and the condensed tangent is symmetrized. The options default to KoBathe3DOptions::paper(), the
 /// retention factors of the source. Strains and stresses are Voigt vectors (ε_xx, ε_yy, γ_xy)
 /// and (σ_xx, σ_yy, τ_xy), stresses in MPa. Models mat::DrivenLaw: the const overloads
 /// evaluate against an external state, and commit(strain) advances the state the law owns.
@@ -173,25 +173,32 @@ public:
 
     /// Condensed tangent at a trial strain from an explicit state.
     ///
-    /// In the mode Tangent::central_fd the central differences of the 3D stress are condensed
-    /// before they are symmetrized, so the result is the symmetric part of the derivative of the
-    /// plane stress. Condensing the symmetric part of the 3D differences instead would not be,
-    /// because the 3D derivative is not symmetric while the point flows. When an entry of the
-    /// differences is not finite, the mode condenses the tangent of the 3D trial evaluation.
+    /// In the finite-difference modes (Tangent::forward_fd, central_fd and central_fallback) the
+    /// differences of the 3D stress are condensed before they are symmetrized, so the result
+    /// approximates the symmetric part of the derivative of the plane stress. Condensing the
+    /// symmetric part of the 3D differences instead would not, because the 3D derivative is not
+    /// symmetric while the point flows. When an entry of the central differences is not finite,
+    /// the mode condenses the tangent of the 3D trial evaluation.
     ///
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
     /// \return D_pp − D_pz·D_zp/D_zz [F/L²] in MPa, with D the tangent of the 3D law, and its
-    ///         symmetric part in the mode Tangent::central_fd.
+    ///         symmetric part in the finite-difference modes.
     /// \throws fall_n::DomainError when the plastic return or the condensation did not
     ///         converge.
     [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         const Eigen::Vector3d eps = strain.components();
         const auto strain_3d = solid_strain(eps, normal_strain(eps, alpha));
-        if (solid_.tangent_mode() == Tangent::central_fd) {
+        const Tangent mode = solid_.tangent_mode();
+        if (mode == Tangent::forward_fd) {
+            const tangent_type C =
+                condense(solid_.forward_fd_columns(strain_3d.components(), alpha.solid));
+            return 0.5 * (C + C.transpose());
+        }
+        if (mode == Tangent::central_fd || mode == Tangent::central_fallback) {
             if (const auto D = solid_.central_fd_columns(strain_3d.components(), alpha.solid,
-                                                         /*allow_secant_fallback=*/false)) {
+                                                         mode == Tangent::central_fallback)) {
                 const tangent_type C = condense(*D);
                 return 0.5 * (C + C.transpose());
             }

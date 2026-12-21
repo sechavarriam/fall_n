@@ -31,6 +31,10 @@ constexpr double consistent_tol = 1.0e-7;
 // and h/2, so it carries a truncation error of order h^2 (largest measured 2.0e-8 of |D|).
 constexpr double central_fd_tol = 1.0e-6;
 
+// The forward-difference mode differences the 3D stress at steps h = 1e-4 max(|eps_j|, 1e-5), so
+// it carries a truncation error of order h (largest measured 6.0e-5 of |D|).
+constexpr double forward_fd_tol = 2.0e-4;
+
 [[nodiscard]] Eigen::Matrix3d
 numerical_tangent(fall_n::mat::KoBathePlaneStress model, const Eigen::Vector3d& eps0, double h)
 {
@@ -142,6 +146,62 @@ TEST_CASE("the central-difference tangent is the symmetric part of the plane-str
         CHECK((C - C.transpose()).norm() <= 1.0e-12 * C.norm());
     }
     MESSAGE("central-difference tangent: largest relative error " << worst);
+}
+
+TEST_CASE("the forward-difference tangent is the symmetric part of the plane-stress derivative")
+{
+    // The mode differences the 3D stress one-sidedly, condenses the normal component of that
+    // unsymmetric 3D tangent and takes the symmetric part of the result, as central_fd does.
+    // Condensing the symmetric part of the 3D differences instead departs from the reference by
+    // up to 1.4 % past the peak.
+    double worst = 0.0;
+    for (const GridPoint& p : grid()) {
+        fall_n::mat::KoBathePlaneStress model{p.fc};
+        model.set_tangent_mode(fall_n::mat::Tangent::forward_fd);
+        const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
+
+        fall_n::mat::KoBathePlaneStress consistent{p.fc};
+        consistent.set_tangent_mode(fall_n::mat::Tangent::consistent);
+        const Eigen::Matrix3d D = consistent.tangent(plane_strain(p.eps));
+        const Eigen::Matrix3d reference = 0.5 * (D + D.transpose());
+
+        const double error = relative_frobenius_error(C, reference);
+        worst = std::max(worst, error);
+        INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative error "
+                     << error);
+        CHECK(error <= forward_fd_tol);
+        CHECK((C - C.transpose()).norm() <= 1.0e-12 * C.norm());
+    }
+    MESSAGE("forward-difference tangent: largest relative error " << worst);
+}
+
+TEST_CASE("the fallback tangent condenses the difference columns it keeps before symmetrizing")
+{
+    // central_fallback keeps a central-difference column only when it agrees with the column of
+    // the evaluation's own tangent. Where it keeps all of them, its tangent is the one of
+    // central_fd, since both condense the same 3D columns and then symmetrize. Where it keeps a
+    // column of the evaluation's tangent, the two differ by far more than the truncation error.
+    int all_kept = 0;
+    for (const GridPoint& p : grid()) {
+        fall_n::mat::KoBathePlaneStress fallback{p.fc};
+        fallback.set_tangent_mode(fall_n::mat::Tangent::central_fallback);
+        const Eigen::Matrix3d F = fallback.tangent(plane_strain(p.eps));
+
+        fall_n::mat::KoBathePlaneStress central{p.fc};
+        central.set_tangent_mode(fall_n::mat::Tangent::central_fd);
+        const Eigen::Matrix3d G = central.tangent(plane_strain(p.eps));
+
+        const double gap = relative_frobenius_error(F, G);
+        INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative gap " << gap);
+        CHECK((gap <= 1.0e-14 || gap >= 1.0e-2));
+        CHECK((F - F.transpose()).norm() <= 1.0e-12 * F.norm());
+        if (gap <= 1.0e-14) {
+            ++all_kept;
+        }
+    }
+    MESSAGE("fallback tangent: every difference column kept at " << all_kept << " of "
+                                                                 << grid().size() << " points");
+    CHECK(all_kept > 0);
 }
 
 TEST_CASE("the secant tangent is symmetric and positive definite")
