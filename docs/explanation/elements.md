@@ -433,12 +433,14 @@ every node removes the zero pivot. Its stiffness is fixed at construction from t
 local stiffness of the virgin sections,
 
 $$
-k_\mathrm{drill} = \alpha \max_i \lvert K_{\mathrm{loc},ii} \rvert, \qquad \alpha = 10^{-3},
+k_\mathrm{drill} = \alpha \max_{i \in \{\theta_1, \theta_2\}} \lvert K_{\mathrm{loc},ii} \rvert,
+\qquad \alpha = 10^{-3},
 $$
 
 where α is a constant of the element class, not an option. The same constant spring enters K,
-K_T and the internal force, f(θ₃,I) = k_drill θ₃,I. The maximum runs over translational and
-rotational diagonal entries alike, so k_drill depends on the unit of length. The spring acts on
+K_T and the internal force, f(θ₃,I) = k_drill θ₃,I. The maximum runs over the diagonal entries
+of the in-plane rotations θ₁ and θ₂ of every node, which are in [F·L] like the spring, so
+k_drill scales with the units like a rotational stiffness. The spring acts on
 the component of the nodal rotation about the shell normal, so at a node shared with a beam it
 adds a small rotational restraint about that normal.
 

@@ -278,6 +278,10 @@ snapshot are reproduced by building that tag, not this release.
   not rectangles (two indices of the Jacobian were transposed).
 - **Changes results.** The internal force of the MITC shells includes the drilling penalty
   that their stiffness includes.
+- **Changes results.** The drilling spring of the MITC shells is a fraction of the largest
+  diagonal entry of the in-plane rotations, so it scales with the units like the rotational
+  stiffness it is. The largest diagonal entry of all degrees of freedom mixed translations
+  [F/L] with rotations [F·L], and the spring depended on the unit of length.
 - **Changes results.** The assumed-shear weights of the MITC9 shell are indexed like its tying
   points. Four of six were crossed.
 - **Changes results.** The MITC16 shell ties its transverse shear at the 4-point Gauss

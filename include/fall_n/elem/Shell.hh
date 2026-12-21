@@ -131,9 +131,9 @@ private:
     /// Frame of the last evaluation; equal to R_ref_ for a linear policy.
     Eigen::Matrix3d R_ = Eigen::Matrix3d::Identity();
 
-    /// Ratio α of the drilling stiffness to the largest diagonal entry of the reference local
-    /// stiffness, a small fraction so that the spring removes the zero pivot of θ₃ with little
-    /// effect on the response [-].
+    /// Ratio α of the drilling stiffness to the largest diagonal entry of the in-plane rotations
+    /// θ₁ and θ₂ in the reference local stiffness, a small fraction so that the spring removes
+    /// the zero pivot of θ₃ with little effect on the response [-].
     static constexpr double drill_factor = 1.0e-3;
 
     /// Drilling spring stiffness k_drill, fixed at construction from the reference
@@ -312,8 +312,9 @@ private:
     /// Sets k_drill = α max_i |K_loc,ii| from the elastic local stiffness
     /// K_loc = Σ_g w_g det J_g B_gᵀ D₀ B_g in the reference frame (virgin sections).
     ///
-    /// The maximum runs over translational [F/L] and rotational [F·L] diagonal entries alike,
-    /// so k_drill depends on the unit of length.
+    /// The maximum runs over the in-plane rotations θ₁ and θ₂ of every node, entries in [F·L]
+    /// like the spring on θ₃, so k_drill scales with the units as a rotational stiffness does
+    /// and does not depend on the unit of length.
     void set_drilling_stiffness()
     {
         matrix_type K_loc = matrix_type::Zero();
@@ -331,8 +332,12 @@ private:
         }
 
         double k_ref = 0.0;
-        for (std::size_t i = 0; i < num_dofs; ++i)
-            k_ref = std::max(k_ref, std::abs(K_loc(i, i)));
+        for (std::size_t nd = 0; nd < n_nodes; ++nd) {
+            for (std::size_t rotation = 3; rotation < 5; ++rotation) {
+                const auto idx = nd * ndof + rotation; // θ₁_local, θ₂_local
+                k_ref = std::max(k_ref, std::abs(K_loc(idx, idx)));
+            }
+        }
 
         k_drill_ = drill_factor * k_ref;
     }

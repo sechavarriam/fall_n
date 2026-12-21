@@ -186,6 +186,56 @@ void check_free_stiffness(ShellType& elem, int n_dofs)
 
 } // anonymous namespace
 
+namespace {
+
+// A flat square MITC4 of side `side` and thickness `thickness` in the xy plane, in a consistent
+// system of units with the modulus E (MPa is MN/m² and N/mm²).
+struct SquareMITC4 {
+    fall_n::Node<3> n0;
+    fall_n::Node<3> n1;
+    fall_n::Node<3> n2;
+    fall_n::Node<3> n3;
+    fall_n::mesh::Lagrange<3, 2, 2> element;
+    fall_n::gauss::Legendre<2, 2> integrator;
+    fall_n::mesh::Cell<3> geom;
+    fall_n::mat::MindlinShellMaterial relation;
+    fall_n::Material<fall_n::mat::Shell3D> material;
+
+    SquareMITC4(double side, double thickness)
+        : n0{0, 0.0, 0.0, 0.0},
+          n1{1, side, 0.0, 0.0},
+          n2{2, 0.0, side, 0.0},
+          n3{3, side, side, 0.0},
+          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          geom{element, integrator},
+          relation{{.E = E, .nu = nu, .t = thickness}},
+          material{relation, fall_n::mat::ElasticUpdate{}}
+    {
+        geom.set_plex_id(0);
+    }
+    SquareMITC4(const SquareMITC4&) = delete;
+    SquareMITC4& operator=(const SquareMITC4&) = delete;
+
+    [[nodiscard]] Eigen::MatrixXd stiffness() { return fall_n::elem::MITC4<>{&geom, material}.K(); }
+};
+
+} // anonymous namespace
+
+TEST_CASE("the drilling spring of a shell scales with the units like a rotational stiffness")
+{
+    // The same plate in m and MN, and in mm and N: a stiffness in F/L grows by 1e3 and one in F·L
+    // by 1e9. In the xy plane the local θ₃ is the global θ_z, which only the spring loads.
+    SquareMITC4 metres{1.0, t};
+    SquareMITC4 millimetres{1000.0, 1000.0 * t};
+    const Eigen::MatrixXd K_m = metres.stiffness();
+    const Eigen::MatrixXd K_mm = millimetres.stiffness();
+
+    const auto ratio = [&](Eigen::Index i) { return K_mm(i, i) / K_m(i, i); };
+    CHECK(std::abs(ratio(0) / 1.0e3 - 1.0) <= 1.0e-12); // u_x [F/L]
+    CHECK(std::abs(ratio(3) / 1.0e9 - 1.0) <= 1.0e-12); // θ_x [F·L]
+    CHECK(std::abs(ratio(5) / 1.0e9 - 1.0) <= 1.0e-12); // θ_z, the drilling spring [F·L]
+}
+
 TEST_CASE("MITC9 shell stiffness properties")
 {
     MITC9Fixture fix;
