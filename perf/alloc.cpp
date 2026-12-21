@@ -26,11 +26,28 @@
 //  Run:   build-release/fall_n_bench_alloc [repetitions]
 // =============================================================================
 
-#include "tests/support/library.hh"
+#include <fall_n/Element.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/Evaluation.hh>
+#include <fall_n/kin/Measures.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/gradients.hh>
+#include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/math/Tensor2.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 #include <Eigen/Dense>
 
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <new>

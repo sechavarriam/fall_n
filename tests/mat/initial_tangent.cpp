@@ -25,10 +25,42 @@
 #include <vector>
 
 #include <petsc.h>
+#include <Eigen/Dense>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/elem/Truss.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/beam/Corotational.hh>
+#include <fall_n/kin/shell/Corotational.hh>
+#include <fall_n/mat/BeamStrain.hh>
+#include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/rc/ColumnSpec.hh>
+#include <fall_n/solve/Damping.hh>
+#include <fall_n/xfem/PlaneLevelSet.hh>
+#include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/Continuum.hh>

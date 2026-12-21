@@ -13,7 +13,23 @@
 //
 // Units: m, MN, MPa.
 
-#include "tests/support/library.hh"
+#include <fall_n/Error.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/fe2/Activation.hh>
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/LocalKind.hh>
+#include <fall_n/fe2/LocalVariant.hh>
+#include <fall_n/fe2/PatchSpec.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/fe2/SolveReport.hh>
+#include <fall_n/fe2/XfemPatch.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/box.hh>
+#include <fall_n/solve/Steppable.hh>
 
 #include <fall_n/fe2/ConjugateLocal.hh>
 #include <fall_n/fe2/AffineLocal.hh>

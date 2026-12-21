@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 #include <vector>
 
@@ -14,7 +15,16 @@
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/shell/Corotational.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 namespace {
 

@@ -18,12 +18,13 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/bc/Accelerogram.hh>
 #include "paths.hh"
 #include "skip.hh"
 

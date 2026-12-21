@@ -10,13 +10,18 @@
 #include <cstring>
 #include <vector>
 #include <array>
+#include <algorithm>
+#include <cstddef>
+#include <utility>
 
 #include <petsc.h>
 #include <Eigen/Dense>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/mesh/box.hh>
 
 static constexpr double tol = 1e-10;
 

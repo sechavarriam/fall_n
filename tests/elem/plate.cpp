@@ -32,7 +32,18 @@
 // displacements are fixed on the edges only to remove the in-plane rigid motion. The
 // drilling rotation is held by the element's own penalty spring.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/LinearAnalysis.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/bc/traction.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 #include "doctest.h"
 
@@ -46,6 +57,9 @@
 #include <numbers>
 #include <string>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 namespace {
 

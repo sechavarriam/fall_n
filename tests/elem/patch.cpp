@@ -17,7 +17,29 @@
 // solution. tests/bc/constraints.cpp runs the same kind of check through
 // LinearAnalysis.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/SimplexRule.hh>
+#include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/geom/SerendipityCell.hh>
+#include <fall_n/geom/SimplexCell.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/Serendipity.hh>
+#include <fall_n/mesh/Simplex.hh>
+#include <fall_n/mesh/box.hh>
 #include <fall_n/elem/Truss.hh>
 
 #include "doctest.h"
@@ -30,6 +52,9 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 namespace {
 

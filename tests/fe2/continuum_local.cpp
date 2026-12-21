@@ -6,11 +6,21 @@
 // crack summaries, checkpoints, the Ko-Bathe concrete parameters, and the condensed tangent
 // operator with its finite-difference validation and norm family.
 
-#include "tests/support/library.hh"
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/ContinuumLocalOptions.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/fe2/SolveReport.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/KoBatheParameters.hh>
+#include <fall_n/rc/detail/KoBatheConcrete.hh>
+#include <fall_n/solve/Steppable.hh>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 #include <vector>
 

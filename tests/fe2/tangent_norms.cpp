@@ -3,11 +3,19 @@
 
 // Compares the tangent validation norms by the condensed operators they accept and the projected tangent cost.
 
-#include "tests/support/library.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <limits>
 #include <sstream>
 #include <string_view>

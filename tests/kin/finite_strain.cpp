@@ -35,7 +35,24 @@
 // unit tetrahedra; this file runs them through elem::Continuum, Material<> and the
 // element geometry of a distorted hexahedron.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/Error.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/Measures.hh>
+#include <fall_n/kin/TotalLagrangian.hh>
+#include <fall_n/kin/UpdatedLagrangian.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/solve/Profile.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 
 #include "check.hh"
@@ -45,10 +62,14 @@
 
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <numbers>
 #include <string>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 namespace {
 

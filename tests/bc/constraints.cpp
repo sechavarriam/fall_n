@@ -8,7 +8,16 @@
 // (30 x 6 x 3 Hex8, generated from beam_box.geo); the prescribed-field case builds its own
 // block with mesh::make_box.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/LinearAnalysis.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/msh/DomainBuilder.hh>
 
 #include <fall_n/bc/selector.hh>
 #include <fall_n/Model.hh>
@@ -25,6 +34,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <petsc.h>
 
 namespace {
 

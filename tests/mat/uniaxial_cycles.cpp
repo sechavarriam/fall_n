@@ -8,8 +8,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <ios>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -17,7 +19,18 @@
 #include "doctest.h"
 #include "paths.hh"
 
-#include "tests/support/library.hh"
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/TotalLagrangian.hh>
+#include <fall_n/kin/UpdatedLagrangian.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/StrainStorage.hh>
+#include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/sample_curve.hh>
+#include <fall_n/mat/spaces.hh>
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

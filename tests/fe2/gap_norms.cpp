@@ -5,14 +5,21 @@
 // and dual-energy norms must accept at least as many states as the relative Frobenius norm
 // and must not raise the projected outer-iteration cost.
 
-#include "tests/support/library.hh"
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <limits>
 #include <string_view>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 #include "doctest.h"
 

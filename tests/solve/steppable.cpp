@@ -13,12 +13,37 @@
 #include <type_traits>
 #include <vector>
 #include <array>
+#include <cstddef>
 
 #include <petsc.h>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/LinearAnalysis.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/TotalLagrangian.hh>
+#include <fall_n/kin/UpdatedLagrangian.hh>
+#include <fall_n/kin/beam/Corotational.hh>
+#include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/kin/shell/Corotational.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/solve/ArcLength.hh>
+#include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/Steppable.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 

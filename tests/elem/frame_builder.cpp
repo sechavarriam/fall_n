@@ -7,11 +7,26 @@
 // solves a linear lateral load.
 
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Error.hh>
+#include <fall_n/LinearAnalysis.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/FrameBuilder.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/io/query.hh>
+#include <fall_n/kin/beam/Corotational.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/building.hh>
 
 namespace {
 

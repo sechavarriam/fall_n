@@ -26,12 +26,19 @@
 //  Run:    build-release/fall_n_bench_hotpath [repetitions]
 // =============================================================================
 
-#include "tests/support/library.hh"
+#include <fall_n/Node.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 #include <Eigen/Dense>
 
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <print>
 #include <vector>
 

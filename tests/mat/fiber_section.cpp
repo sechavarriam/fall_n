@@ -8,12 +8,25 @@
 #include <vector>
 #include <array>
 #include <memory>
+#include <algorithm>
+#include <utility>
 
 #include <Eigen/Dense>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/mat/BeamStrain.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/StrainStorage.hh>
+#include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/detail/LinearElastic.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/rc/sections.hh>
 
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/KentPark.hh>

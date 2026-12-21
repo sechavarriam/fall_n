@@ -12,12 +12,29 @@
 #include <memory>
 #include <vector>
 #include <array>
+#include <algorithm>
+#include <cstddef>
 
 #include <petsc.h>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/bc/Pattern.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/check.hh>
+#include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/StepDirector.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 

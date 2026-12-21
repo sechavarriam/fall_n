@@ -8,7 +8,7 @@
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/geom/LagrangeCell.hh>
 
 // Compile-time facts are checked with static_assert; the runtime checks repeat them and
 // cross-check the face tables against the ones hard-coded in Domain.hh.

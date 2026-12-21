@@ -11,6 +11,8 @@
 #include <cstddef>
 #include <array>
 #include <vector>
+#include <algorithm>
+#include <ranges>
 
 #include <Eigen/Dense>
 #include <petsc.h>
@@ -18,7 +20,16 @@
 #include "check.hh"
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Error.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/PointRecord.hh>
+#include <fall_n/elem/capabilities.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/solve/Steppable.hh>
 
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>

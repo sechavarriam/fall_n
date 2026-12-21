@@ -35,7 +35,15 @@
 //   Wahlbin LB (1995) Superconvergence in Galerkin Finite Element Methods, Lecture Notes
 //     in Mathematics 1605, Springer: supercloseness of tensor-product elements on boxes.
 
-#include "tests/support/library.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/box.hh>
 
 #include "doctest.h"
 
@@ -45,9 +53,13 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <ios>
 #include <sstream>
 #include <string>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 namespace {
 

@@ -4,9 +4,12 @@
 // Tests constitutive protocol sampling for three uniaxial materials and the VTK table
 // bundle that io::vtk::CurveWriter writes for them.
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -17,7 +20,16 @@
 #include "doctest.h"
 #include "paths.hh"
 
-#include "tests/support/library.hh"
+#include <fall_n/io/vtk/CurveWriter.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/StrainStorage.hh>
+#include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/sample_curve.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace {
 

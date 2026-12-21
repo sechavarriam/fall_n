@@ -9,10 +9,14 @@
 #include <array>
 #include <cmath>
 #include <concepts>
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <type_traits>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 #include <vtkDataArray.h>
 #include <vtkMultiBlockDataSet.h>
@@ -24,7 +28,18 @@
 #include "doctest.h"
 #include "paths.hh"
 
-#include "tests/support/library.hh"
+#include <fall_n/Element.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/gauss/Lobatto.hh>
+#include <fall_n/io/vtk/FrameExporter.hh>
+#include <fall_n/io/vtk/Outline.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 namespace {
 

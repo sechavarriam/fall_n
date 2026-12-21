@@ -36,6 +36,8 @@
 #include <vector>
 #include <array>
 #include <string>
+#include <algorithm>
+#include <cstddef>
 
 #include <petsc.h>
 
@@ -43,7 +45,20 @@
 
 // ── Project headers ──────────────────────────────────────────────────────────
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/kin/TotalLagrangian.hh>
+#include <fall_n/kin/UpdatedLagrangian.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/msh/DomainBuilder.hh>
 #include <fall_n/mat/Hyperelastic.hh> // SvkElastic, NeoHookeanElastic
 
 // =============================================================================

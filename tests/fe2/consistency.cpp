@@ -22,7 +22,30 @@
 //
 // Units: m, MN, MPa.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/fe2/Analysis.hh>
+#include <fall_n/fe2/BeamBridge.hh>
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/CoupledModel.hh>
+#include <fall_n/fe2/Executor.hh>
+#include <fall_n/fe2/Relaxation.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/box.hh>
+#include <fall_n/solve/Steppable.hh>
 
 #include <algorithm>
 #include <array>
@@ -31,6 +54,7 @@
 #include <functional>
 #include <memory>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>

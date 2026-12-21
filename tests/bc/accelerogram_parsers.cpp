@@ -15,12 +15,14 @@
 #include <filesystem>
 #include <fstream>
 #include <numbers>
+#include <ranges>
 #include <vector>
 
 #include "check.hh"
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Error.hh>
+#include <fall_n/bc/Accelerogram.hh>
 #include "paths.hh"
 #include "records.hh"
 

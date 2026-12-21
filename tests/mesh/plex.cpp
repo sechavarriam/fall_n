@@ -3,11 +3,24 @@
 
 // Tests that a DMPlex built from a mixed beam and shell domain labels its points and lays out DOFs on vertices.
 
+#include <cstddef>
+#include <memory>
+#include <utility>
+
 #include <petsc.h>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 namespace {
 

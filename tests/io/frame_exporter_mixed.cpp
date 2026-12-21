@@ -3,9 +3,15 @@
 
 // Tests the multiblock VTM export of a mixed beam and shell model.
 
+#include <array>
+#include <concepts>
 #include <filesystem>
 #include <string>
+#include <type_traits>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 #include <vtkCompositeDataSet.h>
 #include <vtkDataArray.h>
@@ -21,7 +27,20 @@
 #include "doctest.h"
 #include "paths.hh"
 
-#include "tests/support/library.hh"
+#include <fall_n/Element.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/io/vtk/FrameExporter.hh>
+#include <fall_n/io/vtk/Outline.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 namespace {
 

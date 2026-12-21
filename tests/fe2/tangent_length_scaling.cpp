@@ -9,10 +9,14 @@
 // routes must agree for any span length; the comparison runs at fixed curvature in the
 // elastic range.
 
-#include "tests/support/library.hh"
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <string>
 
 #include <Eigen/Dense>

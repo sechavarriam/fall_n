@@ -3,14 +3,26 @@
 
 // Tests mesh::Cell: embedded topology, integration and quadrature order, copies, and MITC4 shell stiffness.
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <numbers>
 #include <span>
 
+#include <Eigen/Dense>
+
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 namespace {
 

@@ -27,7 +27,32 @@
 // on return mapping and on committed and trial states; the bilinear response of
 // parallel bars follows from the uniaxial J2 law with linear isotropic hardening.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/mat/AssociatedFlow.hh>
+#include <fall_n/mat/BeamStrain.hh>
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/LinearIsotropicHardening.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/ReturnMapping.hh>
+#include <fall_n/mat/StoredEnergy.hh>
+#include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/StrainStorage.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/VonMises.hh>
+#include <fall_n/mat/YieldFunction.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/Steppable.hh>
+#include <fall_n/solve/Steps.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
@@ -50,6 +75,9 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 namespace {
 

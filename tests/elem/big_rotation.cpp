@@ -23,12 +23,26 @@
 // Both corotational elem::Beam variants are checked, the 2D one (mat::Timoshenko2D) and
 // the 3D one (mat::Timoshenko3D), up to the full circle.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/beam/Corotational.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/Steppable.hh>
 
 #include "doctest.h"
 
 #include "record.hh"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -36,6 +50,8 @@
 #include <numbers>
 #include <string>
 #include <vector>
+
+#include <petsc.h>
 
 namespace {
 

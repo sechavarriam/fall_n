@@ -8,13 +8,30 @@
 #include <array>
 #include <span>
 #include <numeric>
+#include <algorithm>
+#include <memory>
+#include <vector>
+
+#include <Eigen/Dense>
+#include <petsc.h>
 
 #include <vtkNew.h>
 #include <vtkTriQuadraticHexahedron.h>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Node.hh>
+#include <fall_n/gauss/ConicalProduct.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/SimplexRule.hh>
+#include <fall_n/gauss/detail/simplex.hh>
+#include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/geom/SimplexCell.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
+#include <fall_n/io/vtk/cells.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/Simplex.hh>
 
 namespace {
 

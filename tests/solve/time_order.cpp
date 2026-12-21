@@ -27,7 +27,19 @@
 //   (1993) 371-375.
 //   T. J. R. Hughes, The Finite Element Method, Dover (2000), sections 9.1-9.3.
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/bc/Pattern.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/check.hh>
 #include <fall_n/DynamicAnalysis.hh>
 
 #include "check.hh"
@@ -36,6 +48,7 @@
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
+#include <petsc.h>
 
 #include <algorithm>
 #include <array>

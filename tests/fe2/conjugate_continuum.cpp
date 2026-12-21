@@ -20,7 +20,11 @@
 //
 // =============================================================================
 
-#include "tests/support/library.hh"
+#include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/solve/Steppable.hh>
 
 #include <fall_n/fe2/ConjugateLocal.hh>
 

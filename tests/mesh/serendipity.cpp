@@ -13,11 +13,26 @@
 #include <numeric>
 #include <span>
 #include <string>
+#include <vector>
+
+#include <petsc.h>
 
 #include "doctest.h"
 #include "paths.hh"
 
-#include "tests/support/library.hh"
+#include <fall_n/Node.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/SimplexRule.hh>
+#include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/geom/SerendipityCell.hh>
+#include <fall_n/geom/SimplexCell.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
+#include <fall_n/io/vtk/cells.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/Serendipity.hh>
+#include <fall_n/mesh/Simplex.hh>
+#include <fall_n/util/Timer.hh>
 
 namespace {
 

@@ -3,14 +3,35 @@
 
 // Tests the element contract (commit and revert of material state) and heterogeneous element containers.
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <utility>
 #include <vector>
 
 #include <petsc.h>
+#include <Eigen/Dense>
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/FiniteElement.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KoBathe3D.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
 
 #include <fall_n/LinearAnalysis.hh>
 

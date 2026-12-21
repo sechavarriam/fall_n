@@ -3,13 +3,28 @@
 
 // Tests the structural reduction policy that reconstructs section and thickness fields of beams and shells.
 
+#include <array>
 #include <cmath>
 #include <utility>
 #include <vector>
 
+#include <Eigen/Dense>
+
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Material.hh>
+#include <fall_n/Node.hh>
+#include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/io/vtk/Reduction.hh>
+#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/rc/sections.hh>
 
 namespace {
 

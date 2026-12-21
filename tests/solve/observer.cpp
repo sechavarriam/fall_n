@@ -14,7 +14,18 @@
 
 #include "doctest.h"
 
-#include "tests/support/library.hh"
+#include <fall_n/Domain.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/gauss/Legendre.hh>
+#include <fall_n/io/NodeRecorder.hh>
+#include <fall_n/io/Progress.hh>
+#include <fall_n/io/query.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/solve/Observer.hh>
 
 namespace {
 
