@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 #include <string>
@@ -264,8 +265,9 @@ private:
     /// with the axial value first and zeros after it, and the internal fields of the law.
     ///
     /// The stress is the law's response at the strain of u_e with the committed internal
-    /// variables. The plastic strain is not copied into the record: a span in the fields
-    /// keeps viewing the state of the law.
+    /// variables. A plastic strain that the law exports is copied into the record, and
+    /// fields.plastic_strain views that copy, so the record does not depend on the state of
+    /// the law.
     [[nodiscard]] std::vector<PointRecord> fields_fixed(const vector_type& u_e) const
     {
         std::vector<PointRecord> records;
@@ -278,6 +280,12 @@ private:
             rec.strain = {state.eps, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.fields = materials_[gp].field_snapshot();
+            if (rec.fields.has_plastic_strain()) {
+                const auto plastic = rec.fields.plastic_strain.value();
+                rec.plastic_strain.assign(plastic.begin(), plastic.end());
+                rec.fields.plastic_strain =
+                    std::span<const double>{rec.plastic_strain.data(), rec.plastic_strain.size()};
+            }
             records.push_back(std::move(rec));
         }
         return records;

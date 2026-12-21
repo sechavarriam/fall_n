@@ -619,6 +619,45 @@ TEST_CASE("commit and revert of the material state")
 }
 
 // =============================================================================
+//  Point records
+// =============================================================================
+
+TEST_CASE("a point record of a yielded bar owns its plastic strain")
+{
+    // Uniaxial J2 plasticity with linear hardening, stretched to three times the yield strain
+    // and committed: ε_p = (E ε − σ_y) / (E + H).
+    constexpr double E = 200000.0;
+    constexpr double yield_stress = 250.0;
+    constexpr double plastic_modulus = 5000.0;
+    constexpr double strain = 3.0 * yield_stress / E;
+    constexpr double plastic_strain = (E * strain - yield_stress) / (E + plastic_modulus);
+
+    TrussTestFixture fix({0, 0, 0}, {1, 0, 0});
+    std::vector<fall_n::elem::PointRecord> records;
+    {
+        fall_n::mat::InelasticMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>> law{
+            {.E = E, .nu = 0.0, .sigma_y = yield_stress, .H = plastic_modulus}};
+        auto truss = fix.make_truss(fall_n::Material<fall_n::mat::Uniaxial>{
+            std::move(law), fall_n::mat::InelasticUpdate{}});
+        Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
+        u[3] = strain;
+        truss.commit(u);
+        records = truss.fields(u);
+    }
+
+    // The bar and its laws are gone; each record keeps the plastic strain and views its copy.
+    REQUIRE(records.size() == 2);
+    for (const auto& record : records) {
+        REQUIRE(record.plastic_strain.size() == 1);
+        REQUIRE(record.fields.has_plastic_strain());
+        CHECK(record.fields.plastic_strain->data() == record.plastic_strain.data());
+        CHECK(std::abs(record.plastic_strain[0] - plastic_strain) <= 1.0e-12 * plastic_strain);
+        CHECK(std::abs((*record.fields.plastic_strain)[0] - plastic_strain) <=
+              1.0e-12 * plastic_strain);
+    }
+}
+
+// =============================================================================
 //  Element wrapping
 // =============================================================================
 

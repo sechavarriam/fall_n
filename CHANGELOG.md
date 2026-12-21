@@ -258,6 +258,9 @@ snapshot are reproduced by building that tag, not this release.
 - `MaterialRef` assignment no longer swaps raw bytes, `MaterialRef::cref()` views the same
   instance instead of a destroyed copy, and a copied Gauss field record views its own plastic
   strain.
+- `elem::Truss::fields` copies the plastic strain of the law into `PointRecord::plastic_strain`
+  and points the view of the record at the copy, as `elem::Continuum` does, so the record of a
+  bar outlives the bar. It viewed the state of the law.
 - `mat::FiberSection` with the Euler–Bernoulli 2D space integrates its bending moment.
 - **Changes results.** Rectangular sections use one torsion constant, that of Roark's
   formulas, everywhere. G·J of square reinforced-concrete sections grows by 14.2 %.
