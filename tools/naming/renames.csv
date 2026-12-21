@@ -6678,3 +6678,5 @@ w15d-names:138,W15d-names,tparam,ModelT,ModelType,file:include/fall_n/mesh/build
 w15d-names:139,W15d-names,local,expected_elements,num_expected,file:tests/mesh/building.cpp,code,LEN 17 > 16,yes
 w15d-names:140,W15d-names,local,all_frame_elements_have_four_nodes,four_nodes,file:tests/mesh/building.cpp,code,LEN and WORDS,yes
 w15d-names:141,W15d-names,local,all_frame_elements_have_three_ips,three_points,file:tests/mesh/building.cpp,code,LEN and WORDS,yes
+r4:19.1,R4-19,member,material_tangent_mode,tangent_mode,class:KoBathe3D,comments,"row 19 (N8, approved 2026-12-21): the query pairs with set_tangent_mode, as fe2::XfemLocal::tangent_mode",yes
+r4:19.2,R4-19,member,material_tangent_mode,tangent_mode,class:CyclicCrackBand3D,comments,"row 19 (N8, approved 2026-12-21): same query as KoBathe3D",yes

@@ -1,0 +1,2 @@
+path,line,old,new
+include/fall_n/mat/KoBathePlaneStress.hh,193,material_tangent_mode,tangent_mode

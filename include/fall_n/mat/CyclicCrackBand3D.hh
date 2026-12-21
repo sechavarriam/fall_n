@@ -948,13 +948,7 @@ public:
     }
 
     /// Tangent that tangent() returns.
-    [[nodiscard]] CrackBandTangent material_tangent_mode() const noexcept { return tangent_mode_; }
-
-    /// Whether tangent() returns a finite-difference tangent, any mode other than secant.
-    [[nodiscard]] bool uses_consistent_tangent() const noexcept
-    {
-        return tangent_mode_ != CrackBandTangent::secant;
-    }
+    [[nodiscard]] CrackBandTangent tangent_mode() const noexcept { return tangent_mode_; }
 
     /// Options as stored, with the ignored fields at their defaults.
     [[nodiscard]] CrackBandOptions options() const noexcept

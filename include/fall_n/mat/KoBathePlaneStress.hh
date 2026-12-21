@@ -190,7 +190,7 @@ public:
     {
         const Eigen::Vector3d eps = strain.components();
         const auto strain_3d = solid_strain(eps, normal_strain(eps, alpha));
-        if (solid_.material_tangent_mode() == Tangent::central_fd) {
+        if (solid_.tangent_mode() == Tangent::central_fd) {
             if (const auto D = solid_.central_fd_columns(strain_3d.components(), alpha.solid,
                                                          /*allow_secant_fallback=*/false)) {
                 const tangent_type C = condense(*D);

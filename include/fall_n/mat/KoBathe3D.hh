@@ -1690,19 +1690,12 @@ public:
     /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept { return params_.nu; }
 
-    /// Whether the selected tangent is not the secant one: the derivative of the stress
-    /// (Tangent::consistent) or a finite-difference estimate (forward_fd, central_fd,
-    /// central_fallback).
-    [[nodiscard]] bool consistent_tangent() const noexcept
-    {
-        return tangent_mode_ != Tangent::secant;
-    }
     /// Selects the tangent that tangent() returns.
     ///
     /// \param mode Tangent mode.
     void set_tangent_mode(Tangent mode) noexcept { tangent_mode_ = mode; }
     /// Selected tangent mode.
-    [[nodiscard]] Tangent material_tangent_mode() const noexcept { return tangent_mode_; }
+    [[nodiscard]] Tangent tangent_mode() const noexcept { return tangent_mode_; }
     /// Law with the given coefficients, crack policy and options, and a virgin state.
     ///
     /// \param params               Coefficients, usually KoBatheParameters({.fc_MPa = …}).
