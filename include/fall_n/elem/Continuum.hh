@@ -106,30 +106,20 @@ private:
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
 
-    // DOF index cache, filled on first use; mutable so that const queries such as
-    // reported_stress can read element displacements.
+    /// Global indices of the displacement DOFs of the element in node order, as dofs() last
+    /// read them from the nodes.
+    std::vector<PetscInt> dof_indices_;
 
-    /// Global indices of the displacement DOFs of the element in node order.
-    mutable std::vector<PetscInt> dof_indices_;
-    /// True when dof_indices_ is filled.
-    mutable bool dofs_cached_{false};
-
-    /// Fills dof_indices_ when it is not filled yet.
-    void ensure_dof_cache() const
-    {
-        if (dofs_cached_)
-            return;
-        collect_dof_indices();
-    }
-
-    /// Fills dof_indices_ with the first ndof DOF indices of every node, in node order.
+    /// The first ndof DOF indices of every node, in node order.
+    ///
+    /// They are read from the nodes at every call, so they follow the numbering of
+    /// Model::setup() whenever the call comes, and concurrent calls share no state.
     ///
     /// \throws fall_n::Error of kind usage when a node has fewer than ndof DOFs
-    void collect_dof_indices() const
+    [[nodiscard]] std::vector<PetscInt> collect_dof_indices() const
     {
-        const auto total = ndof * num_nodes();
-        dof_indices_.clear();
-        dof_indices_.reserve(total);
+        std::vector<PetscInt> indices;
+        indices.reserve(ndof * num_nodes());
         for (std::size_t i = 0; i < num_nodes(); ++i) {
             const auto node_dofs = geometry_->node(i).dofs();
             if (node_dofs.size() < ndof) {
@@ -145,28 +135,24 @@ private:
             // only its own ndof block; enriched kernels add their contribution
             // through their own PETSc mappings.
             for (std::size_t c = 0; c < ndof; ++c) {
-                dof_indices_.push_back(node_dofs[c]);
+                indices.push_back(node_dofs[c]);
             }
         }
-        dofs_cached_ = true;
+        return indices;
     }
-
-    /// Marks dof_indices_ stale so that the next use refills it; no member calls it.
-    void invalidate_dof_cache() noexcept { dofs_cached_ = false; }
 
 public:
     /// Element displacement DOFs u_e [L] read from a local PETSc vector, in node order.
     ///
-    /// The vector is only read. The first call fills the DOF cache, so concurrent first calls
-    /// on one element race; later calls only read.
+    /// The vector and the element are only read, so concurrent calls on one element are safe.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     Eigen::VectorXd gather(Vec u_local) const
     {
-        ensure_dof_cache();
-        const auto n = static_cast<PetscInt>(dof_indices_.size());
+        const auto indices = collect_dof_indices();
+        const auto n = static_cast<PetscInt>(indices.size());
         Eigen::VectorXd u_e(n);
-        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, dof_indices_.data(), u_e.data()));
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, indices.data(), u_e.data()));
         return u_e;
     }
 
@@ -395,9 +381,9 @@ public:
     /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K)
     {
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         auto K_e = K();
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, indices, K_e));
     };
 
     // ========================== Nonlinear element operations ================================
@@ -499,7 +485,7 @@ public:
     /// of internal_force and K_T themselves.
     const std::vector<PetscInt>& dofs()
     {
-        ensure_dof_cache();
+        dof_indices_ = collect_dof_indices();
         return dof_indices_;
     }
 
@@ -552,11 +538,11 @@ public:
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
     {
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         auto M_e = consistent_mass();
         if (M_e.isZero())
             return; // skip if no density
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
     }
 
     // ── Nonlinear element operations (FiniteElement interface) ────────────
@@ -570,9 +556,9 @@ public:
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_e = internal_force(u_e);
 
-        ensure_dof_cache();
-        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
-                                        dof_indices_.data(), f_e.data(), ADD_VALUES));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(indices.size()),
+                                        indices.data(), f_e.data(), ADD_VALUES));
     }
 
     /// Adds K_T(u_e) into J_mat at the DOFs of the element.
@@ -589,8 +575,8 @@ public:
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::MatrixXd K_e = K_T(u_e);
 
-        ensure_dof_cache();
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, indices, K_e));
     }
 
     /// Commits the converged configuration in u_local: at every integration point the material
@@ -658,17 +644,16 @@ public:
 
     // =================================== Solution manipulation =====================================
 
-    /// Element DOFs read from model.displacement() through the DOF cache.
+    /// Element DOFs read from model.displacement() at the DOF indices of the nodes.
     ///
     /// \param model  object whose displacement() returns a PETSc vector in the layout that
     ///               the DOF indices address
     auto dof_values(const auto& model)
     {
-        ensure_dof_cache();
-        std::vector<PetscScalar> u(dof_indices_.size());
-        FALL_N_PETSC_CHECK(VecGetValues(model.displacement(),
-                                        static_cast<PetscInt>(dof_indices_.size()),
-                                        dof_indices_.data(), u.data()));
+        const auto indices = collect_dof_indices();
+        std::vector<PetscScalar> u(indices.size());
+        FALL_N_PETSC_CHECK(VecGetValues(model.displacement(), static_cast<PetscInt>(indices.size()),
+                                        indices.data(), u.data()));
         return u;
     };
 

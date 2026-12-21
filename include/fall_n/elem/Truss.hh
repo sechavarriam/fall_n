@@ -110,10 +110,9 @@ private:
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
 
-    /// Global indices of the translational DOFs of the element in node order.
+    /// Global indices of the translational DOFs of the element in node order, as dofs() last
+    /// read them from the nodes.
     std::vector<PetscInt> dof_indices_{};
-    /// True when dof_indices_ is filled.
-    bool dofs_cached_{false};
 
     /// Checks the cell: present, of topological dimension 1, with NNodes nodes and at least
     /// one integration point.
@@ -158,17 +157,16 @@ private:
         }
     }
 
-    /// Fills dof_indices_, when it is not filled yet, with the first Dim DOF indices of every
-    /// node in node order.
+    /// The first Dim DOF indices of every node, in node order.
+    ///
+    /// They are read from the nodes at every call, so they follow the numbering of
+    /// Model::setup() whenever the call comes, and concurrent calls share no state.
     ///
     /// \throws fall_n::Error of kind usage when a node has fewer than Dim DOFs
-    void ensure_dof_cache()
+    [[nodiscard]] std::vector<PetscInt> collect_dof_indices() const
     {
-        if (dofs_cached_) {
-            return;
-        }
-        dof_indices_.clear();
-        dof_indices_.reserve(num_dofs);
+        std::vector<PetscInt> indices;
+        indices.reserve(num_dofs);
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < Dim) {
@@ -182,10 +180,10 @@ private:
             // the translational block; any bond/slip/enrichment coupling must
             // be assembled by a dedicated coupling policy.
             for (std::size_t c = 0; c < Dim; ++c) {
-                dof_indices_.push_back(node_dofs[c]);
+                indices.push_back(node_dofs[c]);
             }
         }
-        dofs_cached_ = true;
+        return indices;
     }
 
     /// Throws unless the element vector u_e_dyn has num_dofs entries.
@@ -206,12 +204,12 @@ private:
     /// Element displacements u_e [L] read from a local PETSc vector, as a fixed-size vector.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    [[nodiscard]] vector_type gather_fixed(Vec u_local)
+    [[nodiscard]] vector_type gather_fixed(Vec u_local) const
     {
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         vector_type u_e = vector_type::Zero();
-        FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(num_dofs),
-                                        dof_indices_.data(), u_e.data()));
+        FALL_N_PETSC_CHECK(
+            VecGetValues(u_local, static_cast<PetscInt>(num_dofs), indices.data(), u_e.data()));
         return u_e;
     }
 
@@ -382,7 +380,7 @@ public:
     /// Element displacements u_e [L] read from a local PETSc vector, in node order.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
+    [[nodiscard]] Eigen::VectorXd gather(Vec u_local) const
     {
         const auto u_e_fixed = gather_fixed(u_local);
         Eigen::VectorXd u_e(num_dofs);
@@ -404,7 +402,7 @@ public:
     /// \param K  assembled PETSc matrix, not owned
     void add_K(Mat K)
     {
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         matrix_type K_e = matrix_type::Zero();
 
         for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
@@ -413,7 +411,7 @@ public:
             K_e += (area_ * state.dV * E) * (state.B.transpose() * state.B);
         }
 
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
     }
 
     /// Adds the internal force f = Σ_g A σ_g dV_g Bᵀ of the displacements in u_local into
@@ -432,9 +430,9 @@ public:
             f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
         }
 
-        ensure_dof_cache();
-        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(num_dofs),
-                                        dof_indices_.data(), f_e.data(), ADD_VALUES));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(num_dofs), indices.data(),
+                                        f_e.data(), ADD_VALUES));
     }
 
     /// Internal force f = Σ_g A σ_g dV_g Bᵀ for the element displacements u_e_dyn [F].
@@ -474,8 +472,8 @@ public:
             K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
         }
 
-        ensure_dof_cache();
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, dof_indices_, K_e));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
     }
 
     /// Tangent K_T = Σ_g A E_t,g dV_g BᵀB for the element displacements u_e_dyn.
@@ -503,7 +501,7 @@ public:
     /// of internal_force and K_T themselves.
     [[nodiscard]] const std::vector<PetscInt>& dofs()
     {
-        ensure_dof_cache();
+        dof_indices_ = collect_dof_indices();
         return dof_indices_;
     }
 
@@ -557,13 +555,10 @@ public:
     /// One PointRecord per integration point for the displacements in u_local, see
     /// fields_fixed.
     ///
-    /// The member is const for its callers but fills the DOF cache on first use.
-    ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     [[nodiscard]] std::vector<PointRecord> fields(Vec u_local) const
     {
-        auto& self = const_cast<Truss&>(*this);
-        const vector_type u_e = self.gather_fixed(u_local);
+        const vector_type u_e = gather_fixed(u_local);
         return fields_fixed(u_e);
     }
 
@@ -633,9 +628,9 @@ public:
         if (density_ <= 0.0) {
             return;
         }
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         const matrix_type M_e = consistent_mass();
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
     }
 };
 

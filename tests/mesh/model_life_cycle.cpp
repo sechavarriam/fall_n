@@ -4,8 +4,8 @@
 // Tests of the life cycle of fall_n::Model: the built domain its constructors require, the
 // setup() that runs once, the constrained degrees of freedom that are final after it, the
 // nodal loads and surface tractions added before it, the snapshot that needs it, the analyses
-// that set a model up, and the integration points that elem::Continuum binds its material
-// points to.
+// that set a model up, the element DOF indices that follow the numbering of setup(), and the
+// integration points that elem::Continuum binds its material points to.
 
 #include <array>
 #include <cstddef>
@@ -23,8 +23,13 @@
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Shell.hh>
+#include <fall_n/elem/TimoshenkoBeam.hh>
+#include <fall_n/elem/Truss.hh>
 #include <fall_n/gauss.hh>
+#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
 
@@ -101,6 +106,69 @@ std::string changes_constraints(const std::string& call, std::size_t node)
            std::to_string(node) +
            " are constrained, and setup() has already laid them out; fix or prescribe them "
            "before Model::setup(), and after it change only their values (set_prescribed)";
+}
+
+// Two two-node line cells along x with one integration point each, built.
+fall_n::Domain<3> two_lines()
+{
+    fall_n::Domain<3> domain;
+    for (std::size_t i = 0; i < 3; ++i)
+        domain.add_node(i, static_cast<double>(i), 0.0, 0.0);
+    for (PetscInt e = 0; e < 2; ++e) {
+        PetscInt conn[2] = {e, e + 1};
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{},
+                                                      static_cast<std::size_t>(e), conn);
+    }
+    domain.build();
+    return domain;
+}
+
+// One four-node quadrilateral on the unit square of the plane z = 0, built.
+fall_n::Domain<3> one_quad()
+{
+    fall_n::Domain<3> domain;
+    for (std::size_t i = 0; i < 4; ++i)
+        domain.add_node(i, static_cast<double>(i % 2), static_cast<double>(i / 2), 0.0);
+    PetscInt conn[4] = {0, 1, 2, 3};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0, conn);
+    domain.build();
+    return domain;
+}
+
+fall_n::Material<fall_n::mat::Timoshenko3D> beam_section()
+{
+    return fall_n::Material<fall_n::mat::Timoshenko3D>{
+        fall_n::mat::TimoshenkoMaterial3D{{.E = 200.0,
+                                           .G = 80.0,
+                                           .A = 0.01,
+                                           .Iy = 1.0e-5,
+                                           .Iz = 1.0e-5,
+                                           .J = 2.0e-5,
+                                           .ky = 5.0 / 6.0,
+                                           .kz = 5.0 / 6.0}},
+        fall_n::mat::ElasticUpdate{}};
+}
+
+// Queries dofs() of every element before setup(), when the nodes carry their declared DOF
+// count with indices not yet numbered, then checks after setup() that every element lists the
+// indices of the nodes of its cell, element e on cell e.
+template <typename ModelType>
+void check_dofs_follow_setup(ModelType& model, fall_n::Domain<3>& domain)
+{
+    for (auto& element : model.elements())
+        static_cast<void>(element.dofs());
+    model.setup();
+    REQUIRE(model.num_elements() == domain.num_cells());
+    for (std::size_t e = 0; e < model.num_elements(); ++e) {
+        CAPTURE(e);
+        std::vector<PetscInt> expected;
+        const auto& cell = domain.cell(e);
+        for (std::size_t i = 0; i < cell.num_nodes(); ++i)
+            for (const auto idx : cell.node(i).dofs())
+                expected.push_back(idx);
+        const auto& dofs = model.elements()[e].dofs();
+        CHECK(std::vector<PetscInt>(dofs.begin(), dofs.end()) == expected);
+    }
 }
 
 std::string before_setup(const std::string& call)
@@ -313,6 +381,49 @@ TEST_CASE("snapshot needs setup")
     const auto state = model.snapshot();
     CHECK(state.num_nodes() == domain.num_nodes());
     CHECK(state.num_elements() == model.num_elements());
+}
+
+TEST_CASE("the DOF indices of an element follow the numbering of setup")
+{
+    SUBCASE("continuum")
+    {
+        auto [domain, grid] = block();
+        SolidModel model{domain, steel()};
+        check_dofs_follow_setup(model, domain);
+    }
+    SUBCASE("beam")
+    {
+        auto domain = two_lines();
+        fall_n::Model<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>> model{domain,
+                                                                              beam_section()};
+        check_dofs_follow_setup(model, domain);
+    }
+    SUBCASE("Timoshenko beam")
+    {
+        auto domain = two_lines();
+        fall_n::Model<fall_n::elem::TimoshenkoBeam<2>> model{domain, beam_section()};
+        check_dofs_follow_setup(model, domain);
+    }
+    SUBCASE("shell")
+    {
+        auto domain = one_quad();
+        fall_n::Model<fall_n::elem::MITC4<>> model{
+            domain, fall_n::Material<fall_n::mat::Shell3D>{
+                        fall_n::mat::MindlinShellMaterial{{.E = 200.0, .nu = 0.3, .t = 0.1}},
+                        fall_n::mat::ElasticUpdate{}}};
+        check_dofs_follow_setup(model, domain);
+    }
+    SUBCASE("truss")
+    {
+        auto domain = two_lines();
+        const fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{200.0},
+                                                          fall_n::mat::ElasticUpdate{}};
+        std::vector<fall_n::elem::Truss<3>> bars;
+        for (std::size_t e = 0; e < 2; ++e)
+            bars.emplace_back(&domain.cell(e), bar, 0.01);
+        fall_n::Model model{domain, std::move(bars)};
+        check_dofs_follow_setup(model, domain);
+    }
 }
 
 TEST_CASE("fix(node) after a partial prescribe fixes every degree of freedom at zero")

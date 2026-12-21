@@ -494,6 +494,11 @@ snapshot are reproduced by building that tag, not this release.
   elements, `elem::Beam` among them, took the default density without notice.
 - `elem::MaterialPoint::integration_point()` is null before `bind`. In the snapshot the pointer
   had no initializer and held whatever the storage held.
+- `elem::Continuum`, `elem::Beam`, `elem::TimoshenkoBeam`, `elem::Shell` and `elem::Truss`
+  read their DOF indices from the nodes at every call. In the snapshot they kept the indices
+  of their first query, so a query before `Model::setup()` numbered the degrees of freedom
+  (`dofs()`, for example) left the element on the unnumbered indices, and the first `gather`
+  wrote that cache from a const member, a race between concurrent first calls.
 
 ### Known limitations
 

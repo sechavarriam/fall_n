@@ -124,35 +124,23 @@ private:
     /// corotational beam); copied with the element by model checkpoints.
     typename KinematicPolicy::template State<Dim> kinematic_state_{};
 
-    // DOF index cache, mutable so that const queries can read element displacements.
+    /// Global DOF indices of the element in node order, as dofs() last read them from the
+    /// nodes.
+    std::vector<PetscInt> dof_indices_;
 
-    /// Global DOF indices of the element in node order, filled on first use.
-    mutable std::vector<PetscInt> dof_indices_;
-    /// True when dof_indices_ is filled.
-    mutable bool dofs_cached_{false};
-
-    /// Fills dof_indices_ when it is not filled yet.
-    void ensure_dof_cache() const noexcept
+    /// The DOF indices of every node, in node order.
+    ///
+    /// They are read from the nodes at every call, so they follow the numbering of
+    /// Model::setup() whenever the call comes, and concurrent calls share no state.
+    [[nodiscard]] std::vector<PetscInt> collect_dof_indices() const
     {
-        if (dofs_cached_)
-            return;
-        collect_dof_indices();
-    }
-
-    /// Fills dof_indices_ with the DOF indices of every node, in node order.
-    void collect_dof_indices() const noexcept
-    {
-        const auto total = ndof * num_nodes();
-        dof_indices_.clear();
-        dof_indices_.reserve(total);
+        std::vector<PetscInt> indices;
+        indices.reserve(ndof * num_nodes());
         for (std::size_t i = 0; i < num_nodes(); ++i)
             for (const auto idx : geometry_->node(i).dofs())
-                dof_indices_.push_back(idx);
-        dofs_cached_ = true;
+                indices.push_back(idx);
+        return indices;
     }
-
-    /// Marks dof_indices_ stale so that the next use refills it; no member calls it.
-    void invalidate_dof_cache() noexcept { dofs_cached_ = false; }
 
     // ── Element-level computations ──────────────────────────────────────
 
@@ -335,10 +323,10 @@ public:
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     Eigen::VectorXd gather(Vec u_local) const
     {
-        ensure_dof_cache();
-        const auto n = static_cast<PetscInt>(dof_indices_.size());
+        const auto indices = collect_dof_indices();
+        const auto n = static_cast<PetscInt>(indices.size());
         Eigen::VectorXd u_e(n);
-        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, dof_indices_.data(), u_e.data()));
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, indices.data(), u_e.data()));
         return u_e;
     }
 
@@ -562,9 +550,9 @@ public:
     /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K)
     {
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         auto K_e = K();
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, dof_indices_, K_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, indices, K_e));
     }
 
     // ── Element vectors and matrices without PETSc writes ───────────────
@@ -573,7 +561,7 @@ public:
     /// of internal_force and K_T themselves.
     const std::vector<PetscInt>& dofs()
     {
-        ensure_dof_cache();
+        dof_indices_ = collect_dof_indices();
         return dof_indices_;
     }
 
@@ -607,9 +595,9 @@ public:
     void add_internal_force(Vec u_local, Vec f_local)
     {
         const vector_type f = internal_force(gather(u_local));
-        ensure_dof_cache();
-        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
-                                        dof_indices_.data(), f.data(), ADD_VALUES));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(indices.size()),
+                                        indices.data(), f.data(), ADD_VALUES));
     }
 
     /// Adds K_T(u_e) into J_mat at the DOFs of the element.
@@ -619,8 +607,8 @@ public:
     void add_K_T(Vec u_local, Mat J_mat)
     {
         const matrix_type K_e = K_T(gather(u_local));
-        ensure_dof_cache();
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, dof_indices_, K_e));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, indices, K_e));
     }
 
     /// Commits the converged configuration in u_local: every section commits and stores its
@@ -724,11 +712,11 @@ public:
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
     {
-        ensure_dof_cache();
+        const auto indices = collect_dof_indices();
         auto M_e = consistent_mass();
         if (M_e.isZero())
             return;
-        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
     }
 
     // ── Construction ────────────────────────────────────────────────────
