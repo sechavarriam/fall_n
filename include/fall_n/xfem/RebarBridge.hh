@@ -154,6 +154,10 @@ evaluate_slip_law(const SlipParameters& p, const SlipState& state, double slip_m
 /// plus finite-difference columns for the rotation of a corotated axis when
 /// BridgeOptions::axis_tangent is set. Its state commits and reverts as an element state does.
 /// The surrounding XFEM solid and the truss mesh are not modified.
+///
+/// The bridge is never the element type of a Model, so it declares neither space_type nor
+/// ndof. Its caller calls declare_dofs() before the degrees of freedom are numbered, and
+/// add_internal_force(), add_K_T(), commit() and revert() itself.
 class RebarBridge {
 public:
     /// Spatial dimension, 3.
