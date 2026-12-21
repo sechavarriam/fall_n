@@ -488,6 +488,10 @@ snapshot are reproduced by building that tag, not this release.
   vector of the wrong size, as `commit` does; in the snapshot they returned an empty result,
   which an assembly added as nothing. `elem::Continuum::can_set_state` is true only when every
   material point accepts `set_state`; it asked the first point alone.
+- `Model::set_density` and `DynamicAnalysis::set_density` with a density map throw a
+  `fall_n::Error` of kind `usage` when the elements do not name the physical group of their
+  cell (`elem::Grouped`), and `elem::Beam` names it through `group()`. In the snapshot such
+  elements, `elem::Beam` among them, took the default density without notice.
 
 ### Known limitations
 

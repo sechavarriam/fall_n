@@ -3,16 +3,21 @@
 
 // Tests for elem::Beam<Space, Dim>: element length, rotation matrices,
 // stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
-// modes and section access, in 2D and 3D.
+// modes, section access and the density per physical group of a model, in 2D and 3D.
 
 #include <array>
 #include <cmath>
+#include <map>
 #include <numbers>
+#include <string>
 
 #include <Eigen/Dense>
 
+#include "check.hh"
 #include "doctest.h"
 
+#include <fall_n/Domain.hh>
+#include <fall_n/Model.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/Node.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
@@ -595,4 +600,63 @@ TEST_CASE("the consistent mass of a beam on a one-point rule has full rank")
     }
     const Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eigen{block};
     CHECK(eigen.eigenvalues().minCoeff() > 0.1 * m);
+}
+
+// Two beams along x on the cells of the groups "column" and "girder".
+fall_n::Domain<3> two_grouped_beams()
+{
+    fall_n::Domain<3> domain;
+    for (std::size_t i = 0; i < 3; ++i)
+        domain.add_node(i, static_cast<double>(i), 0.0, 0.0);
+    PetscInt first[2] = {0, 1};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{}, 0, first)
+        .set_group("column");
+    PetscInt second[2] = {1, 2};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{}, 1, second)
+        .set_group("girder");
+    domain.build();
+    return domain;
+}
+
+fall_n::Material<fall_n::mat::Timoshenko3D> elastic_section()
+{
+    const fall_n::mat::TimoshenkoMaterial3D law{{.E = 200.0e9,
+                                                 .G = 80.0e9,
+                                                 .A = 0.01,
+                                                 .Iy = 8.33e-6,
+                                                 .Iz = 8.33e-6,
+                                                 .J = 1.41e-5,
+                                                 .ky = 5.0 / 6.0,
+                                                 .kz = 5.0 / 6.0}};
+    return fall_n::Material<fall_n::mat::Timoshenko3D>{law, fall_n::mat::ElasticUpdate{}};
+}
+
+TEST_CASE("a model of beams takes the density of each element from the group of its cell")
+{
+    auto domain = two_grouped_beams();
+    fall_n::Model<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>> model{domain,
+                                                                          elastic_section()};
+    REQUIRE(model.num_elements() == 2);
+    static_assert(fall_n::elem::Grouped<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>);
+    CHECK(model.elements()[0].group() == "column");
+    CHECK(model.elements()[1].has_group());
+
+    model.set_density(std::map<std::string, double>{{"column", 2.0}, {"girder", 3.0}}, 1.0);
+    CHECK(model.elements()[0].density() == 2.0);
+    CHECK(model.elements()[1].density() == 3.0);
+}
+
+TEST_CASE("a density map is a usage error for elements that do not name their group")
+{
+    auto domain = two_grouped_beams();
+    using Element = fall_n::elem::TimoshenkoBeam<2>;
+    static_assert(!fall_n::elem::Grouped<Element>);
+    fall_n::Model<Element> model{domain, elastic_section()};
+
+    CHECK_THROWS_KIND(model.set_density(std::map<std::string, double>{{"column", 2.0}}, 1.0),
+                      fall_n::ErrorKind::usage);
+    // Without groups to name, the map form sets the default everywhere.
+    model.set_density(std::map<std::string, double>{}, 1.5);
+    CHECK(model.elements()[0].density() == 1.5);
+    CHECK(model.elements()[1].density() == 1.5);
 }

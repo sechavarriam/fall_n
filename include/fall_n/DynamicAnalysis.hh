@@ -643,6 +643,8 @@ public:
     /// \param default_density  ρ of the elements whose group is not in the map, or that have
     ///                         no group [M/L³]
     /// \pre called before setup() (not checked)
+    /// \throws fall_n::Error of kind usage when density_map has entries and the elements do not
+    ///         name their group (elem::Grouped)
     void set_density(const std::map<std::string, double>& density_map, double default_density = 0.0)
     {
         model_->set_density(density_map, default_density);

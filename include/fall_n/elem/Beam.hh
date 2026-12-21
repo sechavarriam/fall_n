@@ -15,6 +15,7 @@
 #include <cmath>
 #include <format>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -349,6 +350,11 @@ public:
     constexpr auto num_points() const noexcept -> std::size_t { return geometry_->num_points(); }
     /// DMPlex point id of the cell.
     constexpr auto plex_id() const noexcept { return geometry_->plex_id(); }
+
+    /// Name of the physical group of the cell; empty when it belongs to none.
+    [[nodiscard]] const std::string& group() const noexcept { return geometry_->group(); }
+    /// True when the cell belongs to a physical group.
+    [[nodiscard]] bool has_group() const noexcept { return geometry_->has_group(); }
 
     /// Declares ndof DOFs at every node of the cell, before the model numbers the DOFs.
     constexpr void declare_dofs() noexcept

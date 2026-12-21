@@ -1175,11 +1175,25 @@ public:
     /// Sets the mass density of every element from the physical group of its cell.
     ///
     /// An element whose group is not in the map, or that has no group, gets default_density.
+    /// The element type must name the group of its cell (elem::Grouped) for the map to reach
+    /// it; for one that does not, such as the type-erased handles, a map with entries is a
+    /// usage error, and an empty map sets default_density everywhere.
     ///
     /// \param density_map      group name → ρ [M/L³]
     /// \param default_density  ρ of the other elements [M/L³], 0 by default
+    /// \throws fall_n::Error of kind usage when density_map has entries and element_type does
+    ///         not model elem::Grouped
     void set_density(const std::map<std::string, double>& density_map, double default_density = 0.0)
     {
+        if constexpr (!elem::Grouped<element_type>) {
+            if (!density_map.empty()) {
+                throw Error{
+                    ErrorKind::usage,
+                    "fall_n::Model::set_density: the elements of this model do not name the "
+                    "physical group of their cell (elem::Grouped), so a density map cannot reach "
+                    "them; set the density of each element with its set_density"};
+            }
+        }
         for (auto& element : elements_) {
             double rho = default_density;
             if constexpr (elem::Grouped<element_type>) {

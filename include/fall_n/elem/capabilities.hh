@@ -230,7 +230,8 @@ concept DisplacementSource =
 /// Element that names the physical group of its cell through group().
 ///
 /// Model::set_density reads the density of an element from the group when the element models
-/// it.
+/// it, and refuses a density map for an element type that does not. elem::Continuum,
+/// elem::Truss and elem::Beam model it.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
