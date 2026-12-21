@@ -201,6 +201,9 @@ snapshot are reproduced by building that tag, not this release.
 - `fe2::PatchSpec` loses the fields that nothing read: `boundary_mode` (with
   `fe2::BoundaryMode`), `z_over_l`, `warm_start_required`, `output.section_point` and
   `output.xi`. `fe2::XfemPatch` always imposes the affine section map on the loaded face.
+- `fe2::LocalVariant::Checkpoint` loses `patch` and `transition`. For the continuum
+  alternatives `patch()` and `last_transition()` return a default `fe2::PatchSpec` and
+  `fe2::Transition`, which only a restore could change.
 
 ### Fixed
 

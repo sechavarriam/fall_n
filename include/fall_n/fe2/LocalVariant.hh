@@ -105,8 +105,8 @@ static_assert(util::is_complete(labels(CellKinematics{})));
 /// itself.
 ///
 /// That state is a boundary sample that drive, set_macro_state and solve_step fill for the
-/// alternatives without last_sample(), a PatchSpec and a Transition that stay at their defaults,
-/// and the last response. The sample is a record, not a boundary that any model reads.
+/// alternatives without last_sample(), and the last response. The sample is a record, not a
+/// boundary that any model reads.
 ///
 /// The object is movable and not copyable, like the models it holds.
 class LocalVariant {
@@ -136,11 +136,6 @@ public:
         SectionResponse last_response{};
         /// Boundary sample recorded by the variant.
         SiteSample sample{};
-        /// Patch returned by patch() for an alternative without one (a default PatchSpec).
-        PatchSpec patch{};
-        /// Transition returned by last_transition() for an alternative without one (a default
-        /// Transition).
-        Transition transition{};
         /// last_response holds a response.
         bool has_last_response{false};
         /// sample holds a recorded sample.
@@ -169,12 +164,6 @@ private:
     /// Boundary sample recorded by drive, set_macro_state and solve_step; last_sample() returns
     /// it for the alternatives without last_sample().
     SiteSample sample_{};
-    /// Patch returned by patch() for the alternatives without one; nothing sets it but restore,
-    /// so it stays a default PatchSpec.
-    PatchSpec patch_{};
-    /// Transition returned by last_transition() for the alternatives without one; nothing sets
-    /// it but restore, so it stays a default Transition.
-    Transition transition_{};
     /// The variant has recorded a boundary sample.
     bool has_sample_{false};
 
@@ -408,12 +397,13 @@ public:
     /// Patch of the held model when it has one (XfemLocal), otherwise a default PatchSpec.
     [[nodiscard]] const PatchSpec& patch() const noexcept
     {
+        static const PatchSpec none{};
         return std::visit(
             [&](const auto& model) -> const PatchSpec& {
                 if constexpr (Patched<decltype(model)>) {
                     return model.patch();
                 } else {
-                    return patch_;
+                    return none;
                 }
             },
             model_);
@@ -423,12 +413,13 @@ public:
     /// a default Transition.
     [[nodiscard]] const Transition& last_transition() const noexcept
     {
+        static const Transition none{};
         return std::visit(
             [&](const auto& model) -> const Transition& {
                 if constexpr (TransitionReporting<decltype(model)>) {
                     return model.last_transition();
                 } else {
-                    return transition_;
+                    return none;
                 }
             },
             model_);
@@ -471,8 +462,6 @@ public:
         checkpoint.last_response = last_response_;
         checkpoint.has_last_response = has_last_response_;
         checkpoint.sample = sample_;
-        checkpoint.patch = patch_;
-        checkpoint.transition = transition_;
         checkpoint.has_sample = has_sample_;
         std::visit([&](const auto& model) { checkpoint.local = model.checkpoint(); }, model_);
         return checkpoint;
@@ -490,8 +479,6 @@ public:
         last_response_ = checkpoint.last_response;
         has_last_response_ = checkpoint.has_last_response;
         sample_ = checkpoint.sample;
-        patch_ = checkpoint.patch;
-        transition_ = checkpoint.transition;
         has_sample_ = checkpoint.has_sample;
         std::visit(
             [&](auto& model) {

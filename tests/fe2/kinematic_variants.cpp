@@ -80,7 +80,18 @@ void check_variant(std::string_view label)
 
     const auto checkpoint = local.checkpoint();
     CHECK(std::holds_alternative<typename Local::checkpoint_type>(checkpoint.local));
+
+    // a continuum model has no patch and no sub-step plan
+    CHECK(local.patch().length_m == fe2::PatchSpec{}.length_m);
+    CHECK(local.last_transition().reason == fe2::Transition{}.reason);
 }
+
+// The variant keeps no patch or sub-step plan of its own for the continuum models, so its
+// checkpoint carries none.
+template <typename Checkpoint>
+concept HasPatchState = requires(const Checkpoint& checkpoint) { checkpoint.patch; } ||
+                        requires(const Checkpoint& checkpoint) { checkpoint.transition; };
+static_assert(!HasPatchState<fe2::LocalVariant::checkpoint_type>);
 
 } // namespace
 
