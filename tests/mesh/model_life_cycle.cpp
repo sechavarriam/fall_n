@@ -153,7 +153,7 @@ fall_n::Material<fall_n::mat::Timoshenko3D> beam_section()
 // count with indices not yet numbered, then checks after setup() that every element lists the
 // indices of the nodes of its cell, element e on cell e.
 template <typename ModelType>
-void check_dofs_follow_setup(ModelType& model, fall_n::Domain<3>& domain)
+void check_dof_numbering(ModelType& model, fall_n::Domain<3>& domain)
 {
     for (auto& element : model.elements())
         static_cast<void>(element.dofs());
@@ -389,20 +389,20 @@ TEST_CASE("the DOF indices of an element follow the numbering of setup")
     {
         auto [domain, grid] = block();
         SolidModel model{domain, steel()};
-        check_dofs_follow_setup(model, domain);
+        check_dof_numbering(model, domain);
     }
     SUBCASE("beam")
     {
         auto domain = two_lines();
         fall_n::Model<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>> model{domain,
                                                                               beam_section()};
-        check_dofs_follow_setup(model, domain);
+        check_dof_numbering(model, domain);
     }
     SUBCASE("Timoshenko beam")
     {
         auto domain = two_lines();
         fall_n::Model<fall_n::elem::TimoshenkoBeam<2>> model{domain, beam_section()};
-        check_dofs_follow_setup(model, domain);
+        check_dof_numbering(model, domain);
     }
     SUBCASE("shell")
     {
@@ -411,7 +411,7 @@ TEST_CASE("the DOF indices of an element follow the numbering of setup")
             domain, fall_n::Material<fall_n::mat::Shell3D>{
                         fall_n::mat::MindlinShellMaterial{{.E = 200.0, .nu = 0.3, .t = 0.1}},
                         fall_n::mat::ElasticUpdate{}}};
-        check_dofs_follow_setup(model, domain);
+        check_dof_numbering(model, domain);
     }
     SUBCASE("truss")
     {
@@ -422,7 +422,7 @@ TEST_CASE("the DOF indices of an element follow the numbering of setup")
         for (std::size_t e = 0; e < 2; ++e)
             bars.emplace_back(&domain.cell(e), bar, 0.01);
         fall_n::Model model{domain, std::move(bars)};
-        check_dofs_follow_setup(model, domain);
+        check_dof_numbering(model, domain);
     }
 }
 
