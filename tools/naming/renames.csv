@@ -6709,3 +6709,4 @@ r4:96.6,R4-96,tparam,YieldFn,YieldPolicy,file:include/fall_n/mat/Plasticity.hh,c
 r4:96.7,R4-96,tparam,ReturnAlg,ReturnPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24): models ReturnMapping",yes
 r4:E10.1,R4-E10,function,make_bilinear_law,make_two_line_law,,code,"W17 row E10 (N34, approved 2026-12-21): one name per softening shape; the helper builds the two-line law",yes
 r4:A8.1,R4-A8,type,RebarTie,fall_n::xfem::EnrichedRebarTie,fall_n::xfem,code,"decision A8 (row 118): not interchangeable with rc::RebarTie (N4); header xfem/EnrichedRebarTie.hh",yes
+r4:E10.2,R4-E10b,function,make_two_line_law,two_line_parameters,,code,"W17 row E10: make_two_line_law has four words (WORDS); the test helper takes the noun of what it returns, which the locals two_line_law hold",yes
