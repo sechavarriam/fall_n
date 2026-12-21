@@ -165,6 +165,10 @@ public:
     virtual tangent_type tangent(const fall_n::kin::Measures<Space::dim>& kin) const = 0;
     /// Internal fields of the instance for output. Empty unless a holder overrides it.
     virtual FieldSnapshot field_snapshot() const { return {}; }
+    /// Committed internal variables of the instance, as a reference that set_state accepts;
+    /// empty when the instance keeps none. It refers into the instance, so it stays valid until
+    /// the instance commits or takes another state. Empty unless a holder overrides it.
+    virtual StateRef state() const { return {}; }
     /// Section properties and fiber samples for output. Empty unless a holder overrides it.
     virtual SectionSnapshot section_snapshot() const { return {}; }
 };
@@ -230,6 +234,21 @@ public:
     /// True when set_state can inject into the concrete instance. The default is false.
     virtual bool can_set_state() const noexcept { return false; }
 };
+
+/// Reference to the committed internal variables of an instance, empty when the instance keeps
+/// none (it does not model Stateful).
+///
+/// \tparam MaterialType  instance type
+/// \param material  instance to read; the reference points into it
+template <typename MaterialType>
+[[nodiscard]] StateRef state_ref(const MaterialType& material)
+{
+    if constexpr (Stateful<const MaterialType>) {
+        return StateRef::from(material.state());
+    } else {
+        return {};
+    }
+}
 
 /// Internal fields of an instance for output.
 ///
@@ -508,6 +527,9 @@ public:
     /// Internal fields of the instance, see detail::field_snapshot.
     FieldSnapshot field_snapshot() const override { return detail::field_snapshot(material_); }
 
+    /// Committed internal variables of the instance, see ConstInterface::state.
+    StateRef state() const override { return detail::state_ref(material_); }
+
     /// Section properties of the instance, see detail::section_snapshot.
     SectionSnapshot section_snapshot() const override
     {
@@ -612,6 +634,9 @@ public:
 
     /// Internal fields of the viewed instance, see detail::field_snapshot.
     FieldSnapshot field_snapshot() const override { return detail::field_snapshot(*material_); }
+
+    /// Committed internal variables of the viewed instance, see ConstInterface::state.
+    StateRef state() const override { return detail::state_ref(*material_); }
 
     /// Section properties of the viewed instance, see detail::section_snapshot.
     SectionSnapshot section_snapshot() const override
@@ -745,6 +770,9 @@ public:
 
     /// Internal fields of the viewed instance, see detail::field_snapshot.
     FieldSnapshot field_snapshot() const override { return detail::field_snapshot(*material_); }
+
+    /// Committed internal variables of the viewed instance, see ConstInterface::state.
+    StateRef state() const override { return detail::state_ref(*material_); }
 
     /// Section properties of the viewed instance, see detail::section_snapshot.
     SectionSnapshot section_snapshot() const override
@@ -903,6 +931,8 @@ public:
     }
     /// Internal fields of the instance for output.
     [[nodiscard]] mat::FieldSnapshot field_snapshot() const { return pimpl()->field_snapshot(); }
+    /// Committed internal variables of the instance, see mat::detail::ConstInterface::state.
+    [[nodiscard]] mat::StateRef state() const { return pimpl()->state(); }
     /// Section properties and fiber samples of the instance for output.
     [[nodiscard]] mat::SectionSnapshot section_snapshot() const
     {
@@ -1026,6 +1056,8 @@ public:
     [[nodiscard]] bool can_set_state() const noexcept { return pimpl()->can_set_state(); }
     /// Internal fields of the instance for output.
     [[nodiscard]] mat::FieldSnapshot field_snapshot() const { return pimpl()->field_snapshot(); }
+    /// Committed internal variables of the instance, see mat::detail::ConstInterface::state.
+    [[nodiscard]] mat::StateRef state() const { return pimpl()->state(); }
     /// Section properties and fiber samples of the instance for output.
     [[nodiscard]] mat::SectionSnapshot section_snapshot() const
     {
@@ -1164,6 +1196,8 @@ public:
     [[nodiscard]] bool can_set_state() const noexcept { return holder_->can_set_state(); }
     /// Internal fields of the instance for output.
     [[nodiscard]] mat::FieldSnapshot field_snapshot() const { return holder_->field_snapshot(); }
+    /// Committed internal variables of the instance, see mat::detail::ConstInterface::state.
+    [[nodiscard]] mat::StateRef state() const { return holder_->state(); }
     /// Section properties and fiber samples of the instance for output.
     [[nodiscard]] mat::SectionSnapshot section_snapshot() const
     {

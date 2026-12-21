@@ -306,6 +306,11 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
     mixed.bind_points();
     CHECK(mixed.material_point(0).can_set_state());
     CHECK_FALSE(mixed.can_set_state());
+
+    // The points read their committed state as the reference that set_state takes; the elastic
+    // point keeps none.
+    CHECK(mixed.material_point(0).state());
+    CHECK_FALSE(mixed.material_point(n - 1).state());
 }
 
 // =============================================================================

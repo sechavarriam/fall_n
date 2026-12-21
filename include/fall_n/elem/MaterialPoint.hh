@@ -118,6 +118,11 @@ public:
     /// True when set_state has an injection route for the law of this point.
     [[nodiscard]] bool can_set_state() const noexcept { return material_.can_set_state(); }
 
+    /// Committed internal variables of the law of this point, as a reference that set_state
+    /// accepts; empty when the law keeps none. Valid until the point commits or takes another
+    /// state.
+    [[nodiscard]] fall_n::mat::StateRef state() const { return material_.state(); }
+
     /// Internal fields of the law for output (damage, cracks, plastic strain, ...).
     ///
     /// Spans in the result view the state of the material and are valid while that state

@@ -183,6 +183,40 @@ TEST_CASE("an instance replaces its state through set_state and reverts a trial 
                     cycled.stress(strain(4.0 * ey)).components()));
 }
 
+// Material::state() reads the committed internal variables as the reference that set_state
+// takes, so a state moves between two erased materials without naming its type.
+TEST_CASE("an erased material hands its state to another one")
+{
+    const fall_n::mat::MenegottoPintoParameters steel{.E = 200000.0, .fy = 420.0, .b = 0.01};
+    const auto make = [&] {
+        return fall_n::Material<fall_n::mat::Uniaxial>{
+            fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{steel},
+            fall_n::mat::InelasticUpdate{}};
+    };
+    const double ey = 420.0 / 200000.0;
+    const auto strain = [](double eps) {
+        fall_n::mat::Strain<1> s;
+        s.set_components(eps);
+        return s;
+    };
+
+    auto cycled = make();
+    for (const double eps : {3.0 * ey, -2.0 * ey, 5.0 * ey}) {
+        cycled.commit(strain(eps));
+    }
+    REQUIRE(cycled.state());
+
+    auto fresh = make();
+    fresh.set_state(cycled.state());
+    CHECK(approx_eq(fresh.stress(strain(4.0 * ey)).components(),
+                    cycled.stress(strain(4.0 * ey)).components()));
+
+    // A law without internal variables gives an empty reference.
+    const fall_n::Material<fall_n::mat::Uniaxial> elastic{fall_n::mat::ElasticMaterial1D{200000.0},
+                                                          fall_n::mat::ElasticUpdate{}};
+    CHECK_FALSE(elastic.state());
+}
+
 TEST_CASE("materials satisfy InjectableLaw")
 {
     static_assert(fall_n::mat::InjectableLaw<fall_n::mat::MenegottoPinto>,
