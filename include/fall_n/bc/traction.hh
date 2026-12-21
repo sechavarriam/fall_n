@@ -6,9 +6,8 @@
 /// \file
 /// Consistent nodal forces of a uniform traction on boundary cells: bc::apply_traction adds them
 /// into a PETSc force vector, bc::detail::integrate_traction computes them on one cell as
-/// f_a = ∫_Γ N_a t̄ dA [Hughes2000_FEMlinearStaticDynamic], and mesh::surface_area sums the
-/// measures of a set of cells. Model::apply_surface_traction applies a traction to a named
-/// group of faces through apply_traction.
+/// f_a = ∫_Γ N_a t̄ dA [Hughes2000_FEMlinearStaticDynamic]. Model::apply_surface_traction
+/// applies a traction to a named group of faces through apply_traction.
 
 #include <array>
 #include <cstddef>
@@ -139,25 +138,3 @@ void apply_traction(std::span<fall_n::mesh::Cell<dim>> surface_elements,
 }
 
 } // namespace fall_n::bc
-
-namespace fall_n::mesh {
-
-/// Total measure of a set of cells, Σ_e ∫_Ωe dA = Σ_e Σ_g w_g J_e(ξ_g): the area of surface
-/// cells and the length of line cells.
-///
-/// It checks a surface integration: the faces of one side of a cube of edge L sum to L².
-///
-/// \tparam dim               dimension of the ambient space
-/// \param surface_elements  the cells, such as Domain::faces(name); only read
-/// \return the sum of the measures [L^k], with k the topological dimension of the cells
-template <std::size_t dim>
-double surface_area(std::span<fall_n::mesh::Cell<dim>> surface_elements)
-{
-    double total_area = 0.0;
-    for (auto& surf_geo : surface_elements) {
-        total_area += surf_geo.integrate([](auto /*xi*/) { return 1.0; });
-    }
-    return total_area;
-}
-
-} // namespace fall_n::mesh

@@ -8,6 +8,7 @@
 /// static condensation. It declares nothing itself.
 
 #include <fall_n/math/Embeddable.hh>
+#include <fall_n/math/LagrangeBasis1D.hh>
 #include <fall_n/math/SchurWorkspace.hh>
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/math/SymmetricTensor2.hh>

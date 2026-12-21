@@ -30,7 +30,7 @@
 #include <fall_n/FiniteElement.hh>
 
 #include <fall_n/Material.hh>
-#include <fall_n/geom/LagrangeBasis.hh>
+#include <fall_n/math/LagrangeBasis1D.hh>
 
 namespace fall_n::elem {
 

@@ -9,6 +9,7 @@
 
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/DamageTracker.hh>
 #include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/io/PeakTracker.hh>

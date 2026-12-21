@@ -75,8 +75,8 @@ The functions of `<fall_n/math/stress.hh>` convert between σ, P, S and τ with 
 
 `LagrangeBasis1D` is the one-dimensional Lagrange basis on a given number of nodes, and
 `LagrangeInterpolator1D` interpolates nodal values with it. Both are declared in
-`<fall_n/geom/LagrangeBasis.hh>`, next to their tensor products `geom::LagrangeBasis` and
-`geom::LagrangeInterpolator` ({doc}`geom`).
+`<fall_n/math/LagrangeBasis1D.hh>`. Their tensor products `geom::LagrangeBasis` and
+`geom::LagrangeInterpolator` are in {doc}`geom`.
 
 ```{doxygenclass} fall_n::math::LagrangeBasis1D
 :members:

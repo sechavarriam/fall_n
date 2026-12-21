@@ -18,6 +18,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/mat/CrackRecord.hh>
+#include <fall_n/fe2/CrackSnapshot.hh>
 
 namespace fall_n::fe2 {
 
@@ -27,8 +28,8 @@ namespace fall_n::fe2 {
 /// not a displacement jump.
 ///
 /// \tparam ModelType  model with dm(), prescribed(), domain() (cells(), node(id), num_cells()) and
-///                 elements(), whose point_snapshots(Vec) return the material points in the
-///                 order of the integration points of their cells
+///                    elements(), whose point_snapshots(Vec) return the material points in the
+///                    order of the integration points of their cells
 template <typename ModelType>
 class CrackReport {
     /// Position and displacement of one integration point of a continuum cell.

@@ -10,6 +10,7 @@
 /// (mesh::Lagrange, mesh::Serendipity or mesh::Simplex) with one gauss::Rule
 /// [Cleeland1997_ExternalPolymorphism], [Iglberger2023_DesignPrinciplesCpp]. The map is
 /// isoparametric [Hughes2000_FEMlinearStaticDynamic]; plex ids follow [KnepleyKarpeev2009_DMPlex].
+/// mesh::surface_area sums the measures of a set of cells.
 
 #include <Eigen/Dense>
 
@@ -960,5 +961,23 @@ private:
     /// \param p  owning pointer to the implementation, non-null (make_face checks it)
     explicit Cell(std::unique_ptr<detail::Interface<dim>> p) : pimpl_(std::move(p)) {}
 };
+
+/// Total measure of a set of cells, Σ_e ∫_Ωe dA = Σ_e Σ_g w_g J_e(ξ_g): the area of surface
+/// cells and the length of line cells.
+///
+/// It checks a surface integration: the faces of one side of a cube of edge L sum to L².
+///
+/// \tparam dim               dimension of the ambient space
+/// \param surface_elements  the cells, such as Domain::faces(name); only read
+/// \return the sum of the measures [L^k], with k the topological dimension of the cells
+template <std::size_t dim>
+double surface_area(std::span<Cell<dim>> surface_elements)
+{
+    double total_area = 0.0;
+    for (auto& surf_geo : surface_elements) {
+        total_area += surf_geo.integrate([](auto /*xi*/) { return 1.0; });
+    }
+    return total_area;
+}
 
 } // namespace fall_n::mesh

@@ -43,6 +43,7 @@
 #include <fall_n/mesh/box.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/mat/CrackRecord.hh>
+#include <fall_n/fe2/CrackSnapshot.hh>
 #include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/fe2/PatchSpec.hh>
@@ -355,11 +356,11 @@ public:
     /// through ū_z.
     ///
     /// \param axial_translation_m  ū_z [L]
-    /// \param patch_length_m           L [L]
-    /// \param curvature_y              κ_y [1/L]
-    /// \param curvature_z              κ_z [1/L]
-    /// \param x_prism                  x of the node in the patch frame [L]
-    /// \param y_prism                  y of the node in the patch frame [L]
+    /// \param patch_length_m       L [L]
+    /// \param curvature_y          κ_y [1/L]
+    /// \param curvature_z          κ_z [1/L]
+    /// \param x_prism              x of the node in the patch frame [L]
+    /// \param y_prism              y of the node in the patch frame [L]
     /// \return u_z [L]
     [[nodiscard]] static double top_displacement(double axial_translation_m,
                                                  double patch_length_m,
@@ -524,7 +525,7 @@ public:
     /// the accepted-boundary flag is cleared (the pending one is kept), num_initializations()
     /// grows by one, and every plane not recorded yet gets a plane record.
     ///
-    /// \param patch                         specification of the patch
+    /// \param patch          specification of the patch
     /// \param reset_records  when true, clears the plane records first
     /// \return true when the model is built; false when a dimension or a cell count is not
     ///         positive (the patch is then left unchanged) or when the build throws a
@@ -985,9 +986,9 @@ public:
     /// Placement::both, and its num_visible stays 0. The second argument, a pseudo-time, is
     /// ignored.
     ///
-    /// \param site_output_dir        directory of the site, created when missing
-    /// \param step_count             output step number in the file names [-]
-    /// \param min_opening  opening above which a crack glyph is visible [L]
+    /// \param site_output_dir  directory of the site, created when missing
+    /// \param step_count       output step number in the file names [-]
+    /// \param min_opening      opening above which a crack glyph is visible [L]
     /// \return the report: written = true with status "written"; otherwise written = false
     ///         and the status "managed_xfem_model_not_initialized" or the message of the caught
     ///         exception
@@ -1616,15 +1617,15 @@ private:
     /// which for an XFEM record is the jump ⟦u⟧ across the crack, not the displacement of the
     /// point.
     ///
-    /// \param filename               output file
-    /// \param cracks                 records to write
-    /// \param grid                   grid of the patch, for the glyph size
-    /// \param site_id                site id written to every cell
-    /// \param element_id             macro element id written to every cell, in the
-    ///                               parent_element_id array
-    /// \param min_opening  visibility threshold on the opening [L]
-    /// \param visible_only           when true, the cracks that are not visible are skipped
-    /// \param patch                  patch, for the global placement
+    /// \param filename      output file
+    /// \param cracks        records to write
+    /// \param grid          grid of the patch, for the glyph size
+    /// \param site_id       site id written to every cell
+    /// \param element_id    macro element id written to every cell, in the
+    ///                      parent_element_id array
+    /// \param min_opening   visibility threshold on the opening [L]
+    /// \param visible_only  when true, the cracks that are not visible are skipped
+    /// \param patch         patch, for the global placement
     static void write_cracks_(const std::string& filename,
                               const std::vector<mat::CrackRecord>& cracks,
                               const mesh::BoxGrid& grid,

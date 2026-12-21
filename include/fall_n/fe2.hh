@@ -28,6 +28,7 @@
 #include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/VtkReport.hh>
+#include <fall_n/fe2/CrackSnapshot.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/history/Sample.hh>

@@ -5,8 +5,7 @@
 
 /// \file
 /// Material gradients ∂N/∂X of the shape functions of a cell at one natural point,
-/// kin::material_gradients, the reference gradient every continuum formulation starts from, and
-/// the forward declaration of mesh::Cell that the formulations use
+/// kin::material_gradients, the reference gradient every continuum formulation starts from
 /// [bathe2014_FiniteElementProcedures].
 
 #include <array>
@@ -14,13 +13,7 @@
 
 #include <Eigen/Dense>
 
-namespace fall_n::mesh {
-
-// Forward declaration: the formulations use mesh::Cell only through a pointer.
-template <std::size_t dim>
-class Cell;
-
-} // namespace fall_n::mesh
+#include <fall_n/mesh/forward.hh> // the formulations use mesh::Cell only through a pointer
 
 namespace fall_n::kin {
 

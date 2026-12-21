@@ -6,7 +6,7 @@
 /// \file
 /// Crack records of a local model, for output and for the summary of each step: mat::CrackRecord
 /// holds the cracks at one material point or cohesive surface point, mat::CrackReport aggregates
-/// them over a local model, and fe2::CrackSnapshot carries both. Producers are the smeared-crack
+/// them over a local model; fe2::CrackSnapshot carries both. Producers are the smeared-crack
 /// collector of the continuum local models and the XFEM shifted-Heaviside element. An opening
 /// is a crack strain [-] at a smeared-crack point and a normal displacement jump [L] at a
 /// cohesive surface point.
@@ -122,8 +122,8 @@ struct CrackReport {
 /// its fracture history where the record says that it carries them. A record without cracks
 /// changes nothing.
 ///
-/// \param report Report to extend.
-/// \param record Cracks of the point.
+/// \param report  Report to extend.
+/// \param record  Cracks of the point.
 inline void accumulate(CrackReport& report, const CrackRecord& record)
 {
     if (record.num_cracks <= 0) {
@@ -156,15 +156,3 @@ inline void accumulate(CrackReport& report, const CrackRecord& record)
 }
 
 } // namespace fall_n::mat
-
-namespace fall_n::fe2 {
-
-/// Cracks of one local model of a two-scale (FE²) site at one step.
-struct CrackSnapshot {
-    /// Per-point crack records; empty when the collector does not retain the detail.
-    std::vector<mat::CrackRecord> cracks{};
-    /// Summary over the points of the local model.
-    mat::CrackReport report{};
-};
-
-} // namespace fall_n::fe2

@@ -22,6 +22,7 @@
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/solve/ArcLength.hh>
+#include <fall_n/io/DamageTracker.hh>
 #include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/io/NodeRecorder.hh>
 #include <fall_n/io/PeakTracker.hh>
