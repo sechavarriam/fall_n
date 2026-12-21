@@ -329,6 +329,12 @@ snapshot are reproduced by building that tag, not this release.
   `ConjugateLocal::commit_rule()` reads the rule.
 - **Changes results.** The tangent of the active set of the XFEM cohesive law includes the
   stirrup shear floor that its traction includes.
+- **Changes results.** `xfem::Continuum` places the quadrature points of a crack surface in its
+  cell with tolerances relative to the size of the cell instead of absolute lengths, so a cell
+  far from the origin or in a large unit of length keeps all of them. A point that still cannot
+  be placed is counted by `xfem::Continuum::dropped_surface_points` and reported once through
+  `util::log`. Such points were dropped with their weight and no trace, and the crack area came
+  out short.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent
   only on a `fall_n::DomainError`. The snapshot caught every exception, which hid PETSc and
   usage errors.

@@ -16,7 +16,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-144 tests are `unit`, 5 `integration` and 0 `slow`.
+145 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -327,5 +327,6 @@ No test takes over 60 s, so no test carries the label `slow`.
 
 | Test | Labels | Source |
 |---|---|---|
+| `xfem.crack_surface` | unit, xfem | `tests/xfem/crack_surface.cpp` |
 | `xfem.enrichment` | unit, xfem | `tests/xfem/enrichment.cpp` |
 | `xfem.kinematics` | unit, xfem | `tests/xfem/kinematics.cpp` |

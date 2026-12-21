@@ -446,6 +446,9 @@ fall_n_test(xfem enrichment
 fall_n_test(xfem kinematics
     LIBS EIGEN  LABEL unit)
 
+fall_n_test(xfem crack_surface
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve analysis_director
     LIBS FULL  LABEL unit)
 

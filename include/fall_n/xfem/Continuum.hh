@@ -22,6 +22,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/mat/CrackRecord.hh>
+#include <fall_n/util/log.hh>
 
 #include <Eigen/Dense>
 #include <petsc.h>
@@ -30,6 +31,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -221,6 +223,17 @@ private:
         double weight_area{0.0};
     };
 
+    /// Quadrature of the crack surface of one plane in the cell, with the points that the
+    /// inverse map could not place.
+    struct SurfaceQuadrature {
+        /// Points placed in the cell, in quadrature order.
+        std::vector<SurfacePoint> points{};
+        /// Points left out because natural_coordinates_ found no natural coordinates [-].
+        std::size_t dropped{0};
+        /// Sum of the weights of the points left out [L²].
+        double dropped_area{0.0};
+    };
+
     /// Plane position of a standard DOF slot.
     static constexpr std::size_t no_plane_ = std::numeric_limits<std::size_t>::max();
 
@@ -256,6 +269,9 @@ private:
     /// Mass density ρ [F·T²/L⁴] for dynamics. Zero means that the element has no mass, as in
     /// elem::Continuum.
     double density_{0.0};
+    /// Per plane, 1 once the crack-surface points that the inverse map left out have been
+    /// logged; filled on first use.
+    mutable std::vector<std::uint8_t> dropped_logged_{};
 
     /// True when the active plane at position `plane` cuts the cell.
     ///
@@ -475,24 +491,41 @@ private:
         return {p[0], p[1], p[2]};
     }
 
+    /// Size h of the cell, the diagonal of the box of its node positions [L].
+    [[nodiscard]] double cell_size_() const
+    {
+        Eigen::Vector3d lower = node_position_(0);
+        Eigen::Vector3d upper = lower;
+        for (std::size_t i = 1; i < num_nodes(); ++i) {
+            const Eigen::Vector3d x = node_position_(i);
+            lower = lower.cwiseMin(x);
+            upper = upper.cwiseMax(x);
+        }
+        return (upper - lower).norm();
+    }
+
     /// Natural coordinates ξ of a reference position, by Newton iteration from ξ = 0.
     ///
-    /// At most 12 steps, each clamping ξ to [−1.25, 1.25]³. The iteration stops when
-    /// |x(ξ) − target| < 10⁻¹¹ [L], and after the last step it accepts |x(ξ) − target| < 10⁻⁸
-    /// [L]. Both tolerances are absolute lengths. The start ξ = 0 and the clamp suit the natural
-    /// cube [−1, 1]³ of a hexahedron.
+    /// At most 12 steps, each clamping ξ to [−1.25, 1.25]³. With h the cell size (cell_size_),
+    /// the iteration stops when |x(ξ) − target| < 10⁻¹¹ h, and after the last step it accepts
+    /// |x(ξ) − target| < 10⁻⁸ h, so the tolerances follow the cell and not the unit of length
+    /// or the distance of the cell from the origin. An h that is not positive and finite counts
+    /// as 1. The start ξ = 0 and the clamp suit the natural cube [−1, 1]³ of a hexahedron.
     ///
+    /// \param target  reference position [L]
+    /// \param size    cell size h [L]
     /// \return ξ, or nullopt when the residual stays above the tolerance, the Jacobian is not
     ///         3 × 3 or a Newton step is not finite
     [[nodiscard]] std::optional<std::array<double, 3>>
-    natural_coordinates_(const Eigen::Vector3d& target) const
+    natural_coordinates_(const Eigen::Vector3d& target, double size) const
     {
+        const double scale = (size > 0.0 && std::isfinite(size)) ? size : 1.0;
         std::array<double, 3> xi{0.0, 0.0, 0.0};
         for (int iter = 0; iter < 12; ++iter) {
             const auto mapped = geometry_->position(std::span<const double>{xi.data(), xi.size()});
             const Eigen::Vector3d x{mapped[0], mapped[1], mapped[2]};
             const Eigen::Vector3d residual = x - target;
-            if (residual.norm() < 1.0e-11) {
+            if (residual.norm() < 1.0e-11 * scale) {
                 return xi;
             }
             const auto J = geometry_->jacobian(std::span<const double>{xi.data(), xi.size()});
@@ -511,7 +544,7 @@ private:
 
         const auto mapped = geometry_->position(std::span<const double>{xi.data(), xi.size()});
         const Eigen::Vector3d x{mapped[0], mapped[1], mapped[2]};
-        if ((x - target).norm() < 1.0e-8) {
+        if ((x - target).norm() < 1.0e-8 * scale) {
             return xi;
         }
         return std::nullopt;
@@ -625,7 +658,7 @@ private:
         return edges;
     }
 
-    /// Quadrature points of the crack surface of the plane at position `plane` in the cell.
+    /// Quadrature of the crack surface of the plane at position `plane` in the cell.
     ///
     /// The plane cuts each candidate edge with ends on opposite sides at x_a + t(x_b − x_a),
     /// t = φ_a/(φ_a − φ_b), and every node with |φ| ≤ cut_atol joins the polygon. Points closer
@@ -633,11 +666,11 @@ private:
     /// split into the n triangles (c, p_i, p_{i+1}), and each triangle of area A > min_area gets
     /// the three points of barycentric coordinates (2/3, 1/6, 1/6) and their permutations, with
     /// weight A/3 [Wells2001_StrongDiscontinuityCohesive]. A point whose natural coordinates
-    /// natural_coordinates_ does not find is dropped with its weight.
+    /// natural_coordinates_ does not find is left out and counted with its weight.
     ///
-    /// \return the points, empty when the position is out of range, the plane enriches no
-    ///         node, the cell gives no candidate edge or the polygon has fewer than 3 vertices
-    [[nodiscard]] std::vector<SurfacePoint> crack_surface_points_(std::size_t plane) const
+    /// \return the quadrature; no point when the position is out of range, the plane enriches
+    ///         no node, the cell gives no candidate edge or the polygon has fewer than 3 vertices
+    [[nodiscard]] SurfaceQuadrature surface_quadrature_(std::size_t plane) const
     {
         if (plane >= cracks_.size()) {
             return {};
@@ -708,8 +741,9 @@ private:
             return aa < ab;
         });
 
-        std::vector<SurfacePoint> surface;
-        surface.reserve(3 * polygon.size());
+        SurfaceQuadrature surface;
+        surface.points.reserve(3 * polygon.size());
+        const double size = cell_size_();
         static constexpr std::array<std::array<double, 3>, 3> bary{{
             {2.0 / 3.0, 1.0 / 6.0, 1.0 / 6.0},
             {1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0},
@@ -727,12 +761,40 @@ private:
             }
             for (const auto& b : bary) {
                 const Eigen::Vector3d xq = b[0] * p0 + b[1] * p1 + b[2] * p2;
-                if (auto xi = natural_coordinates_(xq)) {
-                    surface.push_back({*xi, area / 3.0});
+                if (auto xi = natural_coordinates_(xq, size)) {
+                    surface.points.push_back({*xi, area / 3.0});
+                } else {
+                    ++surface.dropped;
+                    surface.dropped_area += area / 3.0;
                 }
             }
         }
         return surface;
+    }
+
+    /// Quadrature points of the crack surface of the plane at position `plane`, those of
+    /// surface_quadrature_.
+    ///
+    /// When the inverse map left points out, the first call for the plane logs a warning with
+    /// their number and weight; dropped_surface_points() counts them.
+    [[nodiscard]] std::vector<SurfacePoint> crack_surface_points_(std::size_t plane) const
+    {
+        auto surface = surface_quadrature_(plane);
+        if (surface.dropped > 0) {
+            if (dropped_logged_.size() != cracks_.size()) {
+                dropped_logged_.assign(cracks_.size(), 0);
+            }
+            if (dropped_logged_[plane] == 0) {
+                dropped_logged_[plane] = 1;
+                util::warning("xfem::Continuum",
+                              "cell {}, plane {}: {} crack-surface points could not be mapped to "
+                              "natural coordinates and carry no cohesive traction, a weight of {} "
+                              "[L²] missing from the crack area",
+                              geometry_->plex_id(), crack_planes_[plane].id, surface.dropped,
+                              surface.dropped_area);
+            }
+        }
+        return std::move(surface.points);
     }
 
     /// Adds the cohesive force and tangent of every plane with a frozen frame, and advances the
@@ -1443,6 +1505,15 @@ public:
     [[nodiscard]] bool has_surface(std::size_t plane) const
     {
         return plane < cracks_.size() && !crack_surface_points_(plane).empty();
+    }
+
+    /// Number of crack-surface quadrature points of the plane at position `plane` that the
+    /// inverse map could not place in the cell, and that the cohesive terms and the crack area
+    /// leave out; 0 for a position out of range. The first evaluation of such a surface also
+    /// logs a warning through util::warning.
+    [[nodiscard]] std::size_t dropped_surface_points(std::size_t plane) const
+    {
+        return surface_quadrature_(plane).dropped;
     }
 
     /// Report on the cut-cell integration of the plane at position `plane`.
