@@ -475,6 +475,11 @@ snapshot are reproduced by building that tag, not this release.
   (−1, ½), from its constructor and from both `build_tangent` overloads, as J2 and the
   hyperelastic laws do. In the snapshot it built D without the check and divided by zero at
   ν = ½.
+- **Changes results.** `Element::point_snapshots`, and the point cloud that
+  `io::vtk::write_point_fields` writes from it, places the integration points of a plane
+  element at z = 0 and puts its shear σ_xy and γ_xy in the last Voigt entry. In the snapshot it
+  read a third coordinate past the end of the two-dimensional point and wrote the shear as
+  σ_zz.
 
 ### Known limitations
 

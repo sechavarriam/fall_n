@@ -1,17 +1,26 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests that integration points, material points and sections expose a consistent point view.
+// Tests that integration points, material points and sections expose a consistent point view,
+// and that the point snapshots of a type-erased element place a plane point in three dimensions.
 
+#include <array>
 #include <cmath>
+
+#include <petsc.h>
 
 #include "doctest.h"
 
+#include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/gauss.hh>
 #include <fall_n/geom/Point.hh>
 #include <fall_n/geom/IntegrationPoint.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/StressUpdate.hh>
 
 namespace {
@@ -79,4 +88,51 @@ TEST_CASE("material section forwards the integration point view")
     CHECK(approx(ms.coord(0), 0.75));
     CHECK(approx(ms.weight(), 1.5));
     CHECK(ms.constitutive_cref().section_snapshot().beam.has_value());
+}
+
+TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep the 3D Voigt order")
+{
+    fall_n::Domain<2> domain;
+    domain.add_node(0, 0.0, 0.0);
+    domain.add_node(1, 2.0, 0.0);
+    domain.add_node(2, 0.0, 1.0);
+    domain.add_node(3, 2.0, 1.0);
+    std::array<PetscInt, 4> conn{0, 1, 2, 3};
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0,
+                                                     conn.data());
+    domain.setup_integration_points();
+
+    using Quad = fall_n::elem::Continuum<fall_n::mat::Plane2D>;
+    Quad quad{&domain.cell(0),
+              fall_n::Material<fall_n::mat::Plane2D>{
+                  fall_n::mat::InelasticMaterial<fall_n::mat::KoBathePlaneStress>{30.0},
+                  fall_n::mat::InelasticUpdate{}}};
+    // A small strain (ε_xx, ε_yy, γ_xy), within the elastic range of the law.
+    fall_n::mat::Strain<3> strain;
+    strain.set_strain(Eigen::Vector3d{1.0e-5, -2.0e-5, 3.0e-5});
+    for (auto& mp : quad.material_points())
+        mp.set_strain(strain);
+    const auto response = quad.material_point(0).stress(strain);
+    const Eigen::Vector3d sigma = response.components();
+    REQUIRE(std::abs(sigma[2]) > 0.0);
+
+    const fall_n::Element handle{quad};
+    const auto snaps = handle.point_snapshots(nullptr);
+    REQUIRE(snaps.size() == 4);
+    const auto& points = domain.cell(0).integration_points();
+    for (std::size_t g = 0; g < snaps.size(); ++g) {
+        CAPTURE(g);
+        CHECK(snaps[g].position[0] == points[g].coord(0));
+        CHECK(snaps[g].position[1] == points[g].coord(1));
+        CHECK(snaps[g].position[2] == 0.0);
+        // (σ_xx, σ_yy, σ_xy) go to the slots 0, 1 and 5 of [xx, yy, zz, yz, xz, xy].
+        CHECK(snaps[g].stress[0] == sigma[0]);
+        CHECK(snaps[g].stress[1] == sigma[1]);
+        CHECK(snaps[g].stress[2] == 0.0);
+        CHECK(snaps[g].stress[5] == sigma[2]);
+        CHECK(snaps[g].strain[0] == 1.0e-5);
+        CHECK(snaps[g].strain[1] == -2.0e-5);
+        CHECK(snaps[g].strain[2] == 0.0);
+        CHECK(snaps[g].strain[5] == 3.0e-5);
+    }
 }

@@ -48,8 +48,9 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 /// - qp_strain_voigt: ε in the same order, with engineering shear [-].
 ///
 /// The field data holds the string "schema" with point_schema_id. Only the first of the
-/// three crack slots of a point is written. The model is not modified. Known limitation:
-/// point_snapshots assumes three-dimensional points.
+/// three crack slots of a point is written. The model is not modified. A point of a plane
+/// element lies in the plane z = 0 and fills the in-plane Voigt entries
+/// (elem::PointSnapshot).
 ///
 /// \tparam ModelType  model type with elements() whose entries have point_snapshots(Vec), and
 ///                 with displacement(), as fall_n::Model

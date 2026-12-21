@@ -38,14 +38,17 @@ namespace fall_n::elem {
 /// Element::point_snapshots returns one per material point, so a model of type-erased
 /// elements reports crack and damage data without typed access to its elements. The copy holds
 /// values only and stays valid when the element changes or is destroyed. A field that the
-/// material does not report keeps the default given here. The fixed sizes assume a
-/// three-dimensional point: six Voigt components and three crack slots.
+/// material does not report keeps the default given here. The sizes are those of a
+/// three-dimensional point, six Voigt components and three crack slots, and a point of a one- or
+/// two-dimensional element fills the entries of its own components.
 struct PointSnapshot {
     /// Position x of the integration point in global coordinates [L], as the cell placed it
-    /// when it set up its integration points; zero when the element exposes no cell.
+    /// when it set up its integration points; the coordinates that the cell does not have, and
+    /// all three when the element exposes no cell, are zero.
     Eigen::Vector3d position{Eigen::Vector3d::Zero()};
-    /// Stress in the Voigt order [σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy] [F/L²]: the first
-    /// min(6, n) components of the n-component stress of the point, the others zero.
+    /// Stress in the Voigt order [σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy] [F/L²]. A
+    /// three-dimensional point fills all six entries, a plane point (σ_xx, σ_yy, σ_xy) the
+    /// entries 0, 1 and 5, and a uniaxial point σ_xx the entry 0; the other entries are zero.
     Eigen::Vector<double, 6> stress{Eigen::Vector<double, 6>::Zero()};
     /// Strain in the Voigt order of stress, with engineering shear [-], filled the same way.
     Eigen::Vector<double, 6> strain{Eigen::Vector<double, 6>::Zero()};
@@ -315,13 +318,13 @@ class Element {
         /// One PointSnapshot per material point of T, in order; empty when T has no
         /// material_points().
         ///
-        /// The position comes from the integration points of T::cell() when T has it. The
-        /// stress is the one T reports through reported_stress when T has it (the updated
-        /// Lagrangian continuum reports σ in the current configuration, from u_local);
-        /// otherwise it is the material response at the stored strain. Strain, damage and
-        /// crack data come from the stored state of the material point. Known limitation: it
-        /// reads three coordinates of every integration point and copies the Voigt components
-        /// in their own order, so it assumes a three-dimensional element (not checked).
+        /// The position comes from the integration points of T::cell() when T has it, one
+        /// coordinate per dimension of the cell. The stress is the one T reports through
+        /// reported_stress when T has it (the updated Lagrangian continuum reports σ in the
+        /// current configuration, from u_local); otherwise it is the material response at the
+        /// stored strain. Strain, damage and crack data come from the stored state of the
+        /// material point. The stress and strain components go to their entries of the
+        /// three-dimensional Voigt order (see PointSnapshot::stress).
         ///
         /// \param u_local  local displacement vector of the DM; read only by elements with
         ///                 reported_stress, and may be null otherwise
@@ -333,14 +336,6 @@ class Element {
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
 
-                // These two flags are set and never read; the position is read in the loop.
-                [[maybe_unused]] bool has_geometry = false;
-                const void* geom_ptr = nullptr;
-                if constexpr (elem::CellBound<const T>) {
-                    geom_ptr = element_.cell();
-                    has_geometry = true;
-                }
-
                 // u_local may be null: only the updated Lagrangian continuum reads it.
                 constexpr bool reports = elem::StressReporting<const T>;
                 Eigen::VectorXd u_e;
@@ -351,32 +346,35 @@ class Element {
                 for (const auto& mp : mps) {
                     elem::PointSnapshot snap;
 
-                    // Position x(ξ_g) stored in the integration point g of the cell.
+                    // Position x(ξ_g) stored in the integration point g of the cell, one
+                    // coordinate per dimension of the cell.
                     if constexpr (elem::CellBound<const T>) {
                         const auto& gpts = element_.cell()->integration_points();
                         if (gp_idx < gpts.size()) {
-                            snap.position =
-                                Eigen::Vector3d{gpts[gp_idx].coord(0), gpts[gp_idx].coord(1),
-                                                gpts[gp_idx].coord(2)};
+                            const auto& x = gpts[gp_idx].coord();
+                            for (std::size_t k = 0; k < x.size() && k < 3; ++k)
+                                snap.position[static_cast<Eigen::Index>(k)] = x[k];
                         }
                     }
 
                     // Stress and strain of the stored material state (the updated
-                    // Lagrangian continuum reports σ, see reported_stress).
-                    const auto& state = mp.strain();
-                    auto put_stress = [&snap](const auto& response) {
-                        const auto& sv = response.components();
-                        for (int i = 0; i < std::min<int>(6, sv.size()); ++i)
-                            snap.stress[i] = sv[i];
+                    // Lagrangian continuum reports σ, see reported_stress), each component
+                    // in its entry of the three-dimensional Voigt order: the plane order
+                    // [xx, yy, xy] puts its shear in entry 5.
+                    const auto put = [](Eigen::Vector<double, 6>& target, const auto& values) {
+                        const auto n = static_cast<Eigen::Index>(values.size());
+                        for (Eigen::Index i = 0; i < n && i < 6; ++i)
+                            target[(n == 3 && i == 2) ? 5 : i] = values[i];
                     };
+                    const auto& state = mp.strain();
                     if constexpr (reports) {
-                        put_stress(element_.reported_stress(gp_idx, u_e));
+                        const auto sigma = element_.reported_stress(gp_idx, u_e);
+                        put(snap.stress, sigma.components());
                     } else {
-                        put_stress(mp.stress(state));
+                        const auto sigma = mp.stress(state);
+                        put(snap.stress, sigma.components());
                     }
-                    const auto& ev = state.components();
-                    for (int i = 0; i < std::min<int>(6, ev.size()); ++i)
-                        snap.strain[i] = ev[i];
+                    put(snap.strain, state.components());
 
                     // Damage and crack data from the internal fields of the material point;
                     // an absent closure flag reads as closed.
