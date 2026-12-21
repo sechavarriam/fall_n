@@ -122,8 +122,8 @@ public:
                     cr.damage = snap.damage;
                     cr.has_damage = snap.has_damage;
                     cr.has_history = snap.has_history;
-                    cr.peak_normal = snap.sigma_o_max;
-                    cr.peak_shear = snap.tau_o_max;
+                    cr.peak_normal = snap.peak_normal;
+                    cr.peak_shear = snap.peak_shear;
 
                     cr.normal_1 = snap.crack_normals[0];
                     cr.opening_1 = snap.crack_openings[0];

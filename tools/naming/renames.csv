@@ -6693,3 +6693,5 @@ r4:31.8,R4-p,local,sieve_point,plex_id,file:include/fall_n/xfem/RebarTie.hh,code
 r4:31.9,R4-31,local,sieve_point,plex_id,file:include/fall_n/petsc/dof.hh,comments,"row 31 (N10, approved 2026-12-21): the DMPlex point, as Node::plex_id; point is the integration-point word",yes
 r4:31.10,R4-31,member,anchor_sieve_pt,anchor_plex_id,class:DofPair,comments,"row 31 (N11, approved 2026-12-21): DMPlex point of the anchor node",yes
 r4:31.11,R4-31,member,slave_sieve_pt,slave_plex_id,class:DofPair,comments,"row 31 (N11, approved 2026-12-21): DMPlex point of the slave node",yes
+r4:49.1,R4-49,member,sigma_o_max,peak_normal,class:PointSnapshot,comments,"row 49, decision D2 of 2026-12-15 (rdy8:188 named the class GaussPointSnapshot, now elem::PointSnapshot)",yes
+r4:49.2,R4-49,member,tau_o_max,peak_shear,class:PointSnapshot,comments,"row 49, decision D2 of 2026-12-15 (rdy8:189 named the class GaussPointSnapshot, now elem::PointSnapshot)",yes

@@ -59,14 +59,14 @@ struct PointSnapshot {
     bool has_damage{false};
     /// Number of smeared cracks at the point, 0 to 3.
     int num_cracks{0};
-    /// True when the material reports the fracturing history invariants sigma_o_max and
-    /// tau_o_max (mat::FieldSnapshot::has_fracture_history).
+    /// True when the material reports the fracturing history invariants peak_normal and
+    /// peak_shear (mat::FieldSnapshot::has_fracture_history).
     bool has_history{false};
     /// First fracturing history invariant [F/L²], mat::FieldSnapshot::peak_normal; its
     /// peak_measure says which invariant it is. 0 when absent.
-    double sigma_o_max{0.0};
+    double peak_normal{0.0};
     /// Second fracturing history invariant [F/L²], mat::FieldSnapshot::peak_shear; 0 when absent.
-    double tau_o_max{0.0};
+    double peak_shear{0.0};
 
     /// Unit normal of each crack, in the frame of the strain components; zero for a crack that
     /// does not exist.
@@ -406,8 +406,8 @@ class Element {
                     snap.has_damage = ifs.has_damage();
                     snap.num_cracks = ifs.num_cracks.value_or(0);
                     snap.has_history = ifs.has_fracture_history();
-                    snap.sigma_o_max = ifs.peak_normal.value_or(0.0);
-                    snap.tau_o_max = ifs.peak_shear.value_or(0.0);
+                    snap.peak_normal = ifs.peak_normal.value_or(0.0);
+                    snap.peak_shear = ifs.peak_shear.value_or(0.0);
 
                     auto to_vec = [](const auto& opt) -> Eigen::Vector3d {
                         if (!opt)
