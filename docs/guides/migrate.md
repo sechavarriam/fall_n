@@ -115,8 +115,8 @@ meets most often:
   `prescribe` change values only, and constraining another degree of freedom throws.
 - **`Model::setup()` once.** A second call does nothing. `LinearAnalysis::solve`,
   `NonlinearAnalysis::setup`, `DynamicAnalysis::setup` and `set_initial_*`, and
-  `solve::ArcLength::setup` call it. A load added before `setup()` is queued, and `setup()`
-  adds the queued loads in the order of the calls.
+  `solve::ArcLength::setup` call it. A nodal load or a surface traction added before `setup()`
+  is queued, and `setup()` adds the queued loads in the order of the calls.
 - **PETSc options.** The options of the user (command line, `PETSC_OPTIONS`, `.petscrc`) apply
   on top of the primary solver profile only, the library never writes the global options
   database, and its inner solvers read the options with the prefixes `local_` and

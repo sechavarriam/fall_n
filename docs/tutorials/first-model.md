@@ -157,9 +157,9 @@ on $x = 0$, $u_y$ on $y = 0$ and $u_z$ on $z = 0$, the symmetry condition of eac
 vectors and the matrix and writes the prescribed values. It runs once, and a later call does
 nothing. After it the set of constrained degrees of freedom is final. `fix` and `prescribe` may then
 change only the values, and a call that would constrain another degree of freedom throws a
-`fall_n::Error`. Constraints therefore come before `setup()`. A nodal load (`Model::add_load`) may
-come before or after it, since `setup()` adds the loads that waited for it in the order of the
-calls. The analyses call `setup()` themselves when the program has not.
+`fall_n::Error`. Constraints therefore come before `setup()`. A nodal load (`Model::add_load`) or a
+surface traction may come before or after it, since `setup()` adds the loads that waited for it in
+the order of the calls. The analyses call `setup()` themselves when the program has not.
 
 The traction needs a group of boundary faces. `Domain::add_plane_faces("loaded", 2, L)` adds to the
 group `loaded` every face of a cell whose nodes all lie on the plane $z = L$.
@@ -170,8 +170,8 @@ $$
 f_a = \int_\Gamma N_a\,\bar{\mathbf t}\,\mathrm dA ,
 $$
 
-with the quadrature rule of each face, and adds them to the load vector of the model. That vector
-exists once `setup()` has run, so the traction comes after it.
+with the quadrature rule of each face, and adds them to the load vector of the model. Here the
+traction comes after `setup()`, so the forces enter the vector at once.
 
 ## The solve
 

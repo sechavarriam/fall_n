@@ -480,6 +480,10 @@ snapshot are reproduced by building that tag, not this release.
   element at z = 0 and puts its shear σ_xy and γ_xy in the last Voigt entry. In the snapshot it
   read a third coordinate past the end of the two-dimensional point and wrote the shear as
   σ_zz.
+- `Model::apply_surface_traction` called before `setup()` waits with the nodal loads, and
+  `setup()` adds it in call order, so `loads()` holds what the same calls after `setup()` give.
+  `Model::snapshot()` throws a `fall_n::Error` of kind `usage` before `setup()`. In the
+  snapshot both read or wrote the vectors that `setup()` creates and crashed.
 
 ### Known limitations
 

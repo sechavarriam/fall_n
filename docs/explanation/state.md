@@ -81,10 +81,11 @@ call that would constrain another degree of freedom throws an `Error` of kind `u
 `set_prescribed` and `queue_prescribed` throw before `setup()` and on a degree of freedom
 without a constraint.
 
-A load added with `add_load` before `setup()` waits in a queue, and `setup()` adds the queued
-loads in the order of the calls. `loads()` then holds the same sum as the same calls made after
-`setup()`. When an element uses the experimental corotational continuum formulation, the first
-call of `setup()` logs one warning.
+A load added with `add_load` or a traction applied with `apply_surface_traction` before
+`setup()` waits in a queue, and `setup()` adds the queued loads in the order of the calls.
+`loads()` then holds the same sum as the same calls made after `setup()`. `snapshot()` throws an
+`Error` of kind `usage` before `setup()`. When an element uses the experimental corotational
+continuum formulation, the first call of `setup()` logs one warning.
 
 ## The commit rule of the analyses
 

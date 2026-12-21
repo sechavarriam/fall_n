@@ -17,6 +17,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
@@ -150,10 +151,11 @@ namespace fall_n {
 /// prescribed values. setup() runs once: a later call does nothing, and the analyses call it
 /// before they first use the model. After it the constrained degrees of freedom are final and
 /// only their values may change: a call that would constrain another one throws
-/// fall_n::Error of kind usage. Loads added before setup() wait for it and enter loads() in call
-/// order, and after it they enter at once. Constrained degrees of freedom are absent from the
-/// global vectors of the DM; the local vectors keep them, and the analyses add prescribed() to the
-/// local displacement before they evaluate the elements [PETScUsersManual2026].
+/// fall_n::Error of kind usage. Nodal loads and surface tractions added before setup() wait for
+/// it and enter loads() in call order, and after it they enter at once. Constrained degrees of
+/// freedom are absent from the global vectors of the DM; the local vectors keep them, and the
+/// analyses add prescribed() to the local displacement before they evaluate the elements
+/// [PETScUsersManual2026].
 ///
 /// Vocabulary, as in namespace bc: fixing sets a degree of freedom to zero, prescribing sets it
 /// to a value, add_load adds a nodal force; loads() and prescribed() hold them. The stiffness
@@ -236,9 +238,20 @@ private:
 
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
-    /// Loads added before setup(), in call order: user id of the node and one component per
-    /// degree of freedom. setup() adds them into loads() and empties the list.
-    std::vector<std::pair<std::size_t, std::vector<PetscScalar>>> queued_loads_{};
+
+    /// A nodal load added before setup().
+    struct QueuedNodalLoad {
+        std::size_t node;               ///< user id of the node
+        std::vector<PetscScalar> force; ///< one component per degree of freedom of the node
+    };
+    /// A surface traction applied before setup().
+    struct QueuedTraction {
+        std::string group;                ///< physical group of the faces
+        std::array<double, dim> traction; ///< the dim components of t̄ in global axes
+    };
+    /// Nodal loads and surface tractions added before setup(), in call order. setup() adds them
+    /// into loads() and empties the list.
+    std::vector<std::variant<QueuedNodalLoad, QueuedTraction>> queued_loads_{};
 
     /// Duplicates src into the empty owner dst (VecDuplicate, then VecCopy); no effect when src
     /// is null.
@@ -692,7 +705,8 @@ private:
 
 public:
     /// Completes the model once its constraints are set: constraints in the section, vectors,
-    /// prescribed values and matrix, then the loads added before it, in call order.
+    /// prescribed values and matrix, then the nodal loads and surface tractions added before
+    /// it, in call order.
     ///
     /// The first call does the work and a later call does nothing. LinearAnalysis,
     /// NonlinearAnalysis, DynamicAnalysis and solve::ArcLength call it before they first use
@@ -715,8 +729,14 @@ public:
         create_matrix();
         is_set_up_ = true;
 
-        for (const auto& [node_idx, force] : queued_loads_) {
-            add_load_now(node_idx, force);
+        for (const auto& queued : queued_loads_) {
+            if (const auto* load = std::get_if<QueuedNodalLoad>(&queued)) {
+                add_load_now(load->node, load->force);
+            } else {
+                const auto& traction = std::get<QueuedTraction>(queued);
+                fall_n::bc::apply_traction<dim>(domain_->faces(traction.group), traction.traction,
+                                                loads_.get());
+            }
         }
         queued_loads_.clear();
     };
@@ -926,8 +946,8 @@ public:
                 throw Error{ErrorKind::usage,
                             "fall_n::Model::add_load: Force components size mismatch."};
 
-            queued_loads_.emplace_back(
-                node_idx, std::vector<PetscScalar>(std::begin(force), std::end(force)));
+            queued_loads_.emplace_back(QueuedNodalLoad{
+                node_idx, std::vector<PetscScalar>(std::begin(force), std::end(force))});
             return;
         }
 
@@ -940,13 +960,15 @@ public:
     /// It calls bc::apply_traction on Domain::faces(group_name), which integrates with the rule
     /// of each face, adds the forces at the translations of its nodes and assembles the vector.
     /// A group that does not exist or has no faces logs a warning (util::Level::warning) and
-    /// adds nothing.
+    /// adds nothing. After setup() the forces enter loads() at once. Before it the traction
+    /// waits with the nodal loads of add_load, and setup() adds it in call order to the faces
+    /// that the group holds then, so loads() holds the sum that the same calls made after
+    /// setup() give.
     ///
     /// \param group_name           physical group of the faces, as in the mesh file ("Load",
     ///                             for example)
     /// \param traction_components  the dim components of t̄ in global axes, [F/L²] on a
     ///                             surface and [F/L] on a line
-    /// \pre setup() has run (not checked)
     void apply_surface_traction(const std::string& group_name, auto... traction_components)
         requires(sizeof...(traction_components) == dim &&
                  (std::is_convertible_v<decltype(traction_components), double> && ...))
@@ -957,7 +979,11 @@ public:
             return;
         }
 
-        std::array<double, dim> traction = {static_cast<double>(traction_components)...};
+        const std::array<double, dim> traction = {static_cast<double>(traction_components)...};
+        if (!is_set_up_) {
+            queued_loads_.emplace_back(QueuedTraction{group_name, traction});
+            return;
+        }
         fall_n::bc::apply_traction<dim>(surf_elems, traction, loads_.get());
     }
 
@@ -969,12 +995,18 @@ public:
     /// the stored strain and a stress: the one the element reports through reported_stress
     /// when it has it (the updated Lagrangian continuum reports σ in the current
     /// configuration), otherwise the material response at the stored strain. The velocities
-    /// stay zero.
+    /// stay zero. Between setup() and the first solve the displacement is zero.
     ///
     /// \return the state; its element list is empty for elements without material points
-    /// \pre a solve has written displacement() (not checked)
+    /// \throws fall_n::Error of kind usage before setup(), which creates displacement()
     [[nodiscard]] ModelState<dim> snapshot() const
     {
+        if (!is_set_up_) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::Model::snapshot: called before setup(), which creates "
+                        "displacement(); call setup() first"};
+        }
+
         ModelState<dim> state;
 
         // Nodal displacements.

@@ -3,8 +3,9 @@
 
 // Tests of the life cycle of fall_n::Model: the built domain its constructors require, the
 // setup() that runs once, the constrained degrees of freedom that are final after it, the
-// loads added before it, the analyses that set a model up, and the integration points that
-// elem::Continuum binds its material points to.
+// nodal loads and surface tractions added before it, the snapshot that needs it, the analyses
+// that set a model up, and the integration points that elem::Continuum binds its material
+// points to.
 
 #include <array>
 #include <cstddef>
@@ -266,6 +267,52 @@ TEST_CASE("loads added before setup enter loads() as the same calls after setup"
     after.add_load(tip, 0.5, 0.0, 0.0);
 
     CHECK(values(before.loads()) == values(after.loads()));
+}
+
+TEST_CASE("a surface traction applied before setup enters loads() as the same call after setup")
+{
+    auto [domain_a, grid] = block();
+    auto [domain_b, grid_b] = block();
+    domain_a.add_plane_faces("top", 2, 2.0);
+    domain_b.add_plane_faces("top", 2, 2.0);
+    const auto tip = tip_node(grid);
+
+    SolidModel before{domain_a, steel()};
+    before.fix(base_plane);
+    before.add_load(tip, 1.0, 2.0, 3.0);
+    before.apply_surface_traction("top", 0.0, 0.5, -1.0);
+    before.add_load(tip, 0.25, 0.0, -1.0);
+    CHECK(before.loads() == nullptr);
+    before.setup();
+
+    SolidModel after{domain_b, steel()};
+    after.fix(base_plane);
+    after.setup();
+    after.add_load(tip, 1.0, 2.0, 3.0);
+    after.apply_surface_traction("top", 0.0, 0.5, -1.0);
+    after.add_load(tip, 0.25, 0.0, -1.0);
+
+    const auto expected = values(after.loads());
+    CHECK(values(before.loads()) == expected);
+    // The nodal loads sum to 5.25 and the traction on the unit top face to 0.5 − 1.0.
+    double total = 0.0;
+    for (const double v : expected)
+        total += v;
+    CHECK(total == doctest::Approx(4.75).epsilon(1e-12));
+}
+
+TEST_CASE("snapshot needs setup")
+{
+    auto [domain, grid] = block();
+    SolidModel model{domain, steel()};
+    CHECK_THROWS_WITH_KIND((void)model.snapshot(),
+                           "fall_n::Model::snapshot: called before setup(), which creates "
+                           "displacement(); call setup() first",
+                           fall_n::ErrorKind::usage);
+    model.setup();
+    const auto state = model.snapshot();
+    CHECK(state.num_nodes() == domain.num_nodes());
+    CHECK(state.num_elements() == model.num_elements());
 }
 
 TEST_CASE("fix(node) after a partial prescribe fixes every degree of freedom at zero")
