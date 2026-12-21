@@ -1,15 +1,28 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the penalty coupling law (linear default, plain and adaptive bond-slip regularizations)
-// and the serendipity basis of the bar-to-host ties.
+// Tests the penalty coupling law (linear default, plain and adaptive bond-slip regularizations),
+// the serendipity basis of the bar-to-host ties, and the tangent of the DOF ties against the
+// derivative of their force when one DOF of a tie is constrained.
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <vector>
+
+#include <petsc.h>
 
 #include "doctest.h"
 
+#include <fall_n/Domain.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mesh/box.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/dof.hh>
 #include <fall_n/rc/BondSlip.hh>
 
 namespace {
@@ -17,6 +30,38 @@ namespace {
 bool within_tol(double a, double b, double tol)
 {
     return std::abs(a - b) <= tol;
+}
+
+using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
+using SolidModel = fall_n::Model<SolidElement>;
+
+// Global index of component c of a node, negative when it is constrained.
+PetscInt global_index(DM dm, const fall_n::Node<3>& node, int c)
+{
+    PetscSection section = nullptr;
+    ISLocalToGlobalMapping ltog = nullptr;
+    REQUIRE(DMGetLocalSection(dm, &section) == 0);
+    REQUIRE(DMGetLocalToGlobalMapping(dm, &ltog) == 0);
+    return fall_n::petsc::global_dof(section, ltog, node.plex_id.value(), c);
+}
+
+// Assembled tie forces at the local displacement u.
+fall_n::petsc::OwnedVec tie_force(const fall_n::rc::DofTie& tie, Vec u, DM dm)
+{
+    fall_n::petsc::OwnedVec residual;
+    REQUIRE(DMCreateGlobalVector(dm, residual.ptr()) == 0);
+    REQUIRE(VecSet(residual.get(), 0.0) == 0);
+    tie.add_internal_force(u, residual.get(), dm);
+    REQUIRE(VecAssemblyBegin(residual.get()) == 0);
+    REQUIRE(VecAssemblyEnd(residual.get()) == 0);
+    return residual;
+}
+
+double entry(Vec v, PetscInt i)
+{
+    PetscScalar value = 0.0;
+    REQUIRE(VecGetValues(v, 1, &i, &value) == 0);
+    return static_cast<double>(value);
 }
 
 } // namespace
@@ -130,4 +175,66 @@ TEST_CASE("the 20-node shape functions of the ties interpolate the nodes and sum
         sum += fall_n::rc::detail::hex20_shape(a, point);
     }
     CHECK(within_tol(sum, 1.0, 1.0e-14));
+}
+
+TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative of its force")
+{
+    // One Hex8 cell with its base z = 0 fixed: the base node is constrained, the top node free.
+    auto [domain, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                                       .height = 1.0,
+                                                                       .length = 1.0,
+                                                                       .num_cells_x = 1,
+                                                                       .num_cells_y = 1,
+                                                                       .num_cells_z = 1});
+    SolidModel model{domain, fall_n::mat::LinearElastic3D{200.0, 0.3}};
+    model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+    model.setup();
+    DM dm = model.dm();
+
+    const auto base = static_cast<std::size_t>(grid.node_id(0, 0, 0));
+    const auto top = static_cast<std::size_t>(grid.node_id(1, 1, 1));
+    REQUIRE(global_index(dm, domain.node(base), 0) < 0);
+    const PetscInt free_dof = global_index(dm, domain.node(top), 0);
+    REQUIRE(free_dof >= 0);
+    const PetscInt free_local = domain.node(top).dofs()[0];
+
+    constexpr double alpha = 1.0e3;
+    constexpr double h = 1.0e-6;
+
+    // The free DOF is the slave of the first tie and the anchor of the second.
+    for (const auto& [anchor, slave] : {std::pair{base, top}, std::pair{top, base}}) {
+        INFO("anchor " << anchor << ", slave " << slave);
+        fall_n::rc::DofTie tie;
+        const std::array<std::size_t, 1> slaves{slave};
+        tie.setup(domain, slaves, anchor, 0, alpha);
+        REQUIRE(tie.num_ties() == 1);
+
+        fall_n::petsc::OwnedVec u;
+        REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
+        REQUIRE(VecSet(u.get(), 0.0) == 0);
+        REQUIRE(VecSetValue(u.get(), free_local, 2.0e-3, INSERT_VALUES) == 0);
+        REQUIRE(VecAssemblyBegin(u.get()) == 0);
+        REQUIRE(VecAssemblyEnd(u.get()) == 0);
+        const auto r0 = tie_force(tie, u.get(), dm);
+        REQUIRE(VecSetValue(u.get(), free_local, 2.0e-3 + h, INSERT_VALUES) == 0);
+        REQUIRE(VecAssemblyBegin(u.get()) == 0);
+        REQUIRE(VecAssemblyEnd(u.get()) == 0);
+        const auto r1 = tie_force(tie, u.get(), dm);
+
+        // The force acts on the free DOF, so its derivative there is α.
+        CHECK(std::abs(entry(r0.get(), free_dof)) > 0.0);
+        const double derivative = (entry(r1.get(), free_dof) - entry(r0.get(), free_dof)) / h;
+        CHECK(derivative == doctest::Approx(alpha).epsilon(1.0e-6));
+
+        fall_n::petsc::OwnedMat jacobian;
+        REQUIRE(DMCreateMatrix(dm, jacobian.ptr()) == 0);
+        REQUIRE(MatSetOption(jacobian.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE) == 0);
+        REQUIRE(MatZeroEntries(jacobian.get()) == 0);
+        tie.add_tangent(u.get(), jacobian.get(), dm);
+        REQUIRE(MatAssemblyBegin(jacobian.get(), MAT_FINAL_ASSEMBLY) == 0);
+        REQUIRE(MatAssemblyEnd(jacobian.get(), MAT_FINAL_ASSEMBLY) == 0);
+        PetscScalar diagonal = 0.0;
+        REQUIRE(MatGetValues(jacobian.get(), 1, &free_dof, 1, &free_dof, &diagonal) == 0);
+        CHECK(static_cast<double>(diagonal) == doctest::Approx(derivative).epsilon(1.0e-6));
+    }
 }

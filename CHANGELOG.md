@@ -321,6 +321,10 @@ snapshot are reproduced by building that tag, not this release.
   that length, which was exact only for spans of unit length.
 - **Changes results.** The condensed section tangent of a local model with bond-slip
   reinforcement uses the tangent of the bond-slip law.
+- **Changes results.** The tangent of an `rc::DofTie` tie whose anchor or slave DOF is
+  constrained adds α on the diagonal of the free DOF, the derivative of the force α g that the
+  tie adds there. The snapshot added no tangent for such a tie. Only the Newton iterations
+  change, not the converged solutions.
 - **Changes results.** The symmetric part and the spectral floor of the section tangent are
   evaluated into new matrices. The snapshot read a matrix while overwriting it.
 - **Changes results.** The floors of the two-way FE² tangent regularization

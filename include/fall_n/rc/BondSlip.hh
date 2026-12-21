@@ -831,9 +831,10 @@ add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec resid
 /// Adds the tangent of DOF ties to a global Jacobian: α at (slave, slave) and (anchor, anchor),
 /// −α at (slave, anchor) and (anchor, slave).
 ///
-/// A tie with either DOF constrained adds nothing, while add_force still adds α g at its free
-/// DOF. The values enter with MatSetValues(ADD_VALUES), so the caller assembles the matrix
-/// afterward.
+/// A constrained DOF, whose global index is negative, has no row or column. A tie with one DOF
+/// constrained therefore adds α on the diagonal of its free DOF only, the derivative of the
+/// force α g that add_force adds there. The values enter with MatSetValues(ADD_VALUES), so the
+/// caller assembles the matrix afterward.
 ///
 /// \param ties      the ties
 /// \param alpha     penalty stiffness α per tie [F/L]
@@ -855,20 +856,23 @@ inline void add_stiffness(const std::vector<DofPair>& ties, double alpha, Mat ja
             petsc::global_dof(local_section, ltog, tie.anchor_sieve_pt, tie.component);
         const PetscInt slave_global =
             petsc::global_dof(local_section, ltog, tie.slave_sieve_pt, tie.component);
-        if (anchor_global < 0 || slave_global < 0) {
-            continue;
-        }
 
         const PetscScalar diag = alpha;
         const PetscScalar offdiag = -alpha;
-        FALL_N_PETSC_CHECK(
-            MatSetValues(jacobian, 1, &slave_global, 1, &slave_global, &diag, ADD_VALUES));
-        FALL_N_PETSC_CHECK(
-            MatSetValues(jacobian, 1, &anchor_global, 1, &anchor_global, &diag, ADD_VALUES));
-        FALL_N_PETSC_CHECK(
-            MatSetValues(jacobian, 1, &slave_global, 1, &anchor_global, &offdiag, ADD_VALUES));
-        FALL_N_PETSC_CHECK(
-            MatSetValues(jacobian, 1, &anchor_global, 1, &slave_global, &offdiag, ADD_VALUES));
+        if (slave_global >= 0) {
+            FALL_N_PETSC_CHECK(
+                MatSetValues(jacobian, 1, &slave_global, 1, &slave_global, &diag, ADD_VALUES));
+        }
+        if (anchor_global >= 0) {
+            FALL_N_PETSC_CHECK(
+                MatSetValues(jacobian, 1, &anchor_global, 1, &anchor_global, &diag, ADD_VALUES));
+        }
+        if (slave_global >= 0 && anchor_global >= 0) {
+            FALL_N_PETSC_CHECK(
+                MatSetValues(jacobian, 1, &slave_global, 1, &anchor_global, &offdiag, ADD_VALUES));
+            FALL_N_PETSC_CHECK(
+                MatSetValues(jacobian, 1, &anchor_global, 1, &slave_global, &offdiag, ADD_VALUES));
+        }
     }
 }
 
