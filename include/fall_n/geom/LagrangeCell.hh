@@ -183,24 +183,6 @@ struct Subentities {
     /// Number of subentities of dimension s, num_subentities(d, s).
     static constexpr std::size_t count = num_subentities(top_dim, sub_dim);
 
-    /// Largest node count among the subentities, the value stored in max_nodes.
-    ///
-    /// When all N_k are equal every subentity of one dimension has the same node count;
-    /// otherwise the count varies. NodeIndices does not use it: its capacity is
-    /// total_nodes.
-    static consteval std::size_t compute_max_nodes()
-    {
-        // The subentity with the most nodes fixes the axes with the smallest N_k and keeps
-        // the largest product on its free axes. All counts are computed and the largest kept.
-        std::size_t max_n = 0;
-        for (std::size_t i = 0; i < count; ++i) {
-            std::size_t nn = num_nodes(i);
-            if (nn > max_n)
-                max_n = nn;
-        }
-        return max_n;
-    }
-
     /// Fixed axes and sides of one subentity, as decode returns them.
     struct FixedAxes {
         /// Fixed axes in increasing order. Entries [0, num_fixed) are used; the rest are 0.
@@ -278,9 +260,6 @@ struct Subentities {
         }
         return product;
     }
-
-    /// Largest number of nodes of any subentity of dimension s.
-    static constexpr std::size_t max_nodes = compute_max_nodes();
 
     /// Flat node indices of one subentity, in an array of fixed capacity total_nodes.
     struct NodeIndices {
