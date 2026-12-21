@@ -261,3 +261,11 @@ TEST_CASE("the default cohesive fracture energy is that of concrete in MN and m"
         2.0 * options.cohesive.fracture_energy / options.cohesive.tensile_strength;
     CHECK(final_opening == doctest::Approx(6.6667e-5).epsilon(1.0e-4));
 }
+
+// The patch imposes the rotation L κ of its loaded face from the curvatures, so a boundary
+// sample has no rotation fields of its own.
+template <typename Sample>
+concept HasRotationFields = requires(const Sample& sample) { sample.rotation_y; } ||
+                            requires(const Sample& sample) { sample.rotation_z; } ||
+                            requires(const Sample& sample) { sample.top_rotation; };
+static_assert(!HasRotationFields<fall_n::fe2::SiteSample>);

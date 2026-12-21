@@ -248,8 +248,7 @@ public:
     /// Passes the end-face kinematics to the held model for the next solve_step.
     ///
     /// Also records in the variant's sample the averages of the two faces for the curvatures
-    /// and the axial strain, and the differences κ_B − κ_A of the curvatures in the rotation
-    /// fields. Those differences are in [1/L], not in [rad].
+    /// and the axial strain.
     ///
     /// \param kin_A  section kinematics at the element end ξ = −1 (face A)
     /// \param kin_B  section kinematics at the element end ξ = +1 (face B)
@@ -258,8 +257,6 @@ public:
         sample_.curvature_y = 0.5 * (kin_A.kappa_y + kin_B.kappa_y);
         sample_.curvature_z = 0.5 * (kin_A.kappa_z + kin_B.kappa_z);
         sample_.axial_strain = 0.5 * (kin_A.eps_0 + kin_B.eps_0);
-        sample_.rotation_y = kin_B.kappa_y - kin_A.kappa_y;
-        sample_.rotation_z = kin_B.kappa_z - kin_A.kappa_z;
         has_sample_ = true;
         std::visit([&](auto& model) { model.drive(kin_A, kin_B); }, model_);
     }
@@ -268,8 +265,7 @@ public:
     ///
     /// Also records in the variant's sample: site = state.site.element_id (the index of the
     /// macro element), z_over_l = (ξ + 1)/2 clamped to [0, 1], the axial strain, the two
-    /// curvatures, the two moments and the shear −V_z along patch x. The rotation fields
-    /// receive the curvatures κ_y, κ_z [1/L] unchanged.
+    /// curvatures, the two moments and the shear −V_z along patch x.
     ///
     /// \param state  macro generalized strain and resultants at the site
     void set_macro_state(const SectionState& state)
@@ -279,8 +275,6 @@ public:
         sample_.axial_strain = state.strain[0];
         sample_.curvature_y = state.strain[1];
         sample_.curvature_z = state.strain[2];
-        sample_.rotation_y = state.strain[1];
-        sample_.rotation_z = state.strain[2];
         sample_.moment_y = state.forces[1];
         sample_.moment_z = state.forces[2];
         sample_.base_shear = -state.forces[4];

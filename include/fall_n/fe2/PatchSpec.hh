@@ -254,13 +254,14 @@ struct PatchSpec {
 /// Boundary sample of a patch: the macro state of its site at one pseudo-time, in the form that
 /// the patch imposes on its loaded face.
 ///
-/// XfemPatch builds the loaded-face displacement from axial_strain, the two curvatures and
-/// top_translation (see XfemPatchOptions::PatchDownscaling for the lateral component); the
-/// rotation fields are recorded and interpolated with the sample but do not enter that
-/// displacement. Units follow the suffixes of the names with the default units of the model
+/// XfemPatch builds the loaded-face displacement from the two curvatures and top_translation
+/// (see XfemPatchOptions::PatchDownscaling for the lateral component); the rotation of the
+/// loaded face is L κ, so the sample carries no rotation of its own. Units follow the suffixes of the names with the default units of the model
 /// (MN, m, MPa), except where a member says otherwise.
 struct SiteSample {
-    /// Index of the site (PatchSpec::site).
+    /// Index of the site (PatchSpec::site). For the continuum alternatives of LocalVariant,
+    /// which have no patch, the variant records the index of the host macro element, the index
+    /// that XfemLocal gives a site by default.
     std::size_t site{0};
     /// Index of the sample in the sequence of samples of the site [-].
     std::size_t index{0};
@@ -276,12 +277,6 @@ struct SiteSample {
     double curvature_y{0.0};
     /// Curvature κ_z of the section, imposed through u_z = L κ_z y [1/L].
     double curvature_z{0.0};
-    /// Rotation of the loaded face about the section y axis relative to the clamped face,
-    /// θ_y = κ_y L [rad]. LocalVariant stores curvatures [1/L] here instead.
-    double rotation_y{0.0};
-    /// Rotation of the loaded face about the section z axis, θ_z = κ_z L [rad]. LocalVariant
-    /// stores curvatures [1/L] here instead.
-    double rotation_z{0.0};
     /// Axial strain ε₀ of the section [-].
     double axial_strain{0.0};
     /// Macro bending moment M_y at the site [F·L].
@@ -301,9 +296,6 @@ struct SiteSample {
     /// Translation of the loaded face relative to the clamped face, patch frame [L]: x and y
     /// lateral, z axial.
     Eigen::Vector3d top_translation{Eigen::Vector3d::Zero()};
-    /// Rotation vector of the loaded face relative to the clamped face, (0, θ_y, θ_z) in the
-    /// patch frame [rad].
-    Eigen::Vector3d top_rotation{Eigen::Vector3d::Zero()};
 };
 
 /// Report of one solve of a patch for one boundary sample.
@@ -386,9 +378,8 @@ concept PatchModel =
 /// Boundary sample of a patch from a macro sample of its site.
 ///
 /// Copies the site, the times, the station, the curvatures and the macro resultants, and sets
-///   tip_drift = drift_mm / 1000, θ_y = κ_y L, θ_z = κ_z L,
-///   top_translation = (tip_drift, 0, ε₀ L), top_rotation = (0, θ_y, θ_z),
-/// with L = max(patch.length_m, 0). The loaded face moves in the patch x direction only and stays
+///   tip_drift = drift_mm / 1000,   top_translation = (tip_drift, 0, ε₀ L),
+/// with L = patch.length_m. The loaded face moves in the patch x direction only and stays
 /// plane. The factor 1/1000 turns millimetres into metres, so the map assumes that the length
 /// unit of the patch is the metre.
 ///
@@ -411,8 +402,6 @@ concept PatchModel =
     out.tip_drift = sample.drift_mm / 1000.0;
     out.curvature_y = sample.curvature_y;
     out.curvature_z = sample.curvature_z;
-    out.rotation_y = sample.curvature_y * std::max(patch.length_m, 0.0);
-    out.rotation_z = sample.curvature_z * std::max(patch.length_m, 0.0);
     out.axial_strain = axial_strain;
     out.moment_y = sample.moment_y;
     out.moment_z = sample.moment_z;
@@ -424,7 +413,6 @@ concept PatchModel =
     // One lateral direction and a plane loaded face. An adapter may read the same generalized
     // fields as an affine map over every boundary node instead.
     out.top_translation = Eigen::Vector3d{out.tip_drift, 0.0, axial_strain * patch.length_m};
-    out.top_rotation = Eigen::Vector3d{0.0, out.rotation_y, out.rotation_z};
     return out;
 }
 

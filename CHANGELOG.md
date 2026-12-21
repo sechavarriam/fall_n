@@ -195,6 +195,9 @@ snapshot are reproduced by building that tag, not this release.
 - `tools/gen_data.py`, which wrote a synthetic accelerogram under the name of a recorded one.
   The ground-motion tests read the synthetic records of `tests/data/records/` or generate
   their signal at run time.
+- `fe2::SiteSample` loses `rotation_y`, `rotation_z` and `top_rotation`, which the patch never
+  imposed (the loaded face rotates by L κ from the curvatures). `fe2::LocalVariant` stored
+  curvatures in them, and in the snapshot the patch interpolated them without reading them.
 
 ### Fixed
 

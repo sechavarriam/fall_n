@@ -667,8 +667,8 @@ public:
     /// Every node (x, y) of the face z = L gets u_x = imposed_u_x_(sample),
     /// u_y = sample.top_translation.y() (0 when XfemPatchOptions::prescribe_top_y is false) and
     /// u_z = top_displacement(sample.top_translation.z(), L, κ_y, κ_z, x, y), with κ_y and κ_z
-    /// from imposed_curvature_y_ and imposed_curvature_z_. The rotation fields of the sample
-    /// are not read, and the axial strain of the patch is ū_z / L, which equals
+    /// from imposed_curvature_y_ and imposed_curvature_z_. The axial strain of the patch is
+    /// ū_z / L, which equals
     /// sample.axial_strain only when the sample carries ū_z = ε₀ L. The stored samples do not
     /// change, so the incremental solve uses it for its intermediate boundaries.
     ///
@@ -2214,15 +2214,12 @@ private:
         target.tip_drift = 0.0;
         target.curvature_y = 0.0;
         target.curvature_z = 0.0;
-        target.rotation_y = 0.0;
-        target.rotation_z = 0.0;
         target.axial_strain = 0.0;
         target.moment_y = 0.0;
         target.moment_z = 0.0;
         target.base_shear = 0.0;
         target.work_increment = 0.0;
         target.top_translation.setZero();
-        target.top_rotation.setZero();
         return target;
     }
 
@@ -2245,8 +2242,6 @@ private:
         out.tip_drift = lerp(a.tip_drift, b.tip_drift);
         out.curvature_y = lerp(a.curvature_y, b.curvature_y);
         out.curvature_z = lerp(a.curvature_z, b.curvature_z);
-        out.rotation_y = lerp(a.rotation_y, b.rotation_y);
-        out.rotation_z = lerp(a.rotation_z, b.rotation_z);
         out.axial_strain = lerp(a.axial_strain, b.axial_strain);
         out.moment_y = lerp(a.moment_y, b.moment_y);
         out.moment_z = lerp(a.moment_z, b.moment_z);
@@ -2255,7 +2250,6 @@ private:
         out.damage_indicator = lerp(a.damage_indicator, b.damage_indicator);
         out.work_increment = lerp(a.work_increment, b.work_increment);
         out.top_translation = (1.0 - q) * a.top_translation + q * b.top_translation;
-        out.top_rotation = (1.0 - q) * a.top_rotation + q * b.top_rotation;
         return out;
     }
 
