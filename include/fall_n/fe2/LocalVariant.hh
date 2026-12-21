@@ -268,7 +268,7 @@ public:
     ///
     /// Also records in the variant's sample: site = state.site.element_id (the index of the
     /// macro element), z_over_l = (ξ + 1)/2 clamped to [0, 1], the axial strain, the two
-    /// curvatures, the two moments and the shear magnitude √(V_y² + V_z²). The rotation fields
+    /// curvatures, the two moments and the shear −V_z along patch x. The rotation fields
     /// receive the curvatures κ_y, κ_z [1/L] unchanged.
     ///
     /// \param state  macro generalized strain and resultants at the site
@@ -283,7 +283,7 @@ public:
         sample_.rotation_z = state.strain[2];
         sample_.moment_y = state.forces[1];
         sample_.moment_z = state.forces[2];
-        sample_.base_shear = std::hypot(state.forces[3], state.forces[4]);
+        sample_.base_shear = -state.forces[4];
         has_sample_ = true;
         std::visit(
             [&](auto& model) {

@@ -288,7 +288,9 @@ struct SiteSample {
     double moment_y{0.0};
     /// Macro bending moment M_z at the site [F·L].
     double moment_z{0.0};
-    /// Magnitude √(V_y² + V_z²) of the macro shear force at the site [F].
+    /// Macro shear force at the site along patch x, signed [F]: −V_z of the beam section, since
+    /// x = −z_beam. Its sign sets the direction of the lateral translation of the shear
+    /// compliance modes (XfemPatchOptions::PatchDownscaling::shear_dual).
     double base_shear{0.0};
     /// Stress of the macro reinforcing steel at the site [F/L²].
     double steel_stress{0.0};
@@ -352,7 +354,7 @@ struct MacroSample {
     double moment_y{0.0};
     /// Macro bending moment M_z [F·L].
     double moment_z{0.0};
-    /// Magnitude of the macro shear force [F].
+    /// Macro shear force along patch x, signed [F] (SiteSample::base_shear).
     double base_shear_mn{0.0};
     /// Stress of the macro reinforcing steel [F/L²].
     double steel_stress_mpa{0.0};

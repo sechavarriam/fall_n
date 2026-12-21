@@ -413,6 +413,11 @@ snapshot are reproduced by building that tag, not this release.
   is 1.0e-4 MN/m (0.10 N/mm), so the linear softening ends at an opening of 0.067 mm. In the
   snapshot it was 0.10 MN/m, a thousand times the fracture energy of concrete, with a final
   opening of 67 mm.
+- **Changes results.** In the shear compliance modes of `fe2::XfemPatch` (`shear_dual` and
+  `resultant_dual`) driven by `fe2::XfemLocal`, the lateral translation of the loaded face
+  follows the sign of the macro shear: `SiteSample::base_shear` holds −V_z, the shear along
+  the patch x axis. In the snapshot it held the magnitude √(V_y² + V_z²), so the translation
+  did not reverse in cyclic loading.
 
 ### Known limitations
 

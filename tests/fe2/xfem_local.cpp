@@ -287,3 +287,28 @@ TEST_CASE("the axial strain of the control moves the loaded face")
     CHECK(fd_response.tangent(0, 0) == doctest::Approx(axial_stiffness).epsilon(1.0e-6));
     CHECK(std::abs(fd_response.tangent(1, 0)) < 1.0e-6 * axial_stiffness * patch.width_m);
 }
+
+TEST_CASE("a reversed macro shear reverses the imposed lateral translation")
+{
+    const auto patch = make_elastic_patch();
+    auto options = make_options();
+    options.downscaling = fall_n::fe2::XfemPatchOptions::PatchDownscaling::shear_dual;
+
+    // shear V_z only: no strain, so the lateral translation of the loaded face is the only load
+    const auto solve_with_shear = [&](double shear_z) {
+        fall_n::fe2::XfemLocal local_model{4, patch, options};
+        fall_n::fe2::SectionState state{};
+        state.forces[4] = shear_z;
+        local_model.set_macro_state(state);
+        const bool converged = local_model.solve_step(0.0).converged;
+        return std::tuple{converged, local_model.last_sample().base_shear,
+                          local_model.last_response().forces[1]};
+    };
+    const auto [converged_plus, shear_plus, moment_plus] = solve_with_shear(0.01);
+    const auto [converged_minus, shear_minus, moment_minus] = solve_with_shear(-0.01);
+    REQUIRE(converged_plus);
+    REQUIRE(converged_minus);
+    CHECK(shear_plus == doctest::Approx(-shear_minus));
+    CHECK(std::abs(moment_plus) > 0.0);
+    CHECK(moment_minus == doctest::Approx(-moment_plus).epsilon(1.0e-8));
+}
