@@ -172,7 +172,9 @@ namespace fall_n {
 /// \tparam Space        constitutive space of the material that the generating constructors copy
 ///                      into the elements (material_type); ElementType::space_type by default
 /// \tparam Ndof         degrees of freedom per node taken by the array overloads of prescribe
-///                      (ndof); ElementType::ndof by default
+///                      (ndof); ElementType::ndof by default. The value parameter is the one
+///                      written in upper case, because the member ndof that it sets takes the
+///                      lower-case name of a count per node.
 template <typename ElementType,
           typename Space = typename ElementType::space_type,
           std::size_t Ndof = ElementType::ndof>
