@@ -69,10 +69,10 @@ private:
     /// Value of one DOF of a DMPlex point in the local array u, 0 when the point lacks it.
     [[nodiscard]] static double displacement_at_(PetscSection section,
                                                  const PetscScalar* u,
-                                                 PetscInt sieve_point,
+                                                 PetscInt plex_id,
                                                  int component) noexcept
     {
-        const PetscInt local = petsc::local_dof(section, sieve_point, component);
+        const PetscInt local = petsc::local_dof(section, plex_id, component);
         return local >= 0 ? static_cast<double>(u[local]) : 0.0;
     }
 

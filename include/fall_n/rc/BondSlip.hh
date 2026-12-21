@@ -142,7 +142,7 @@ host_weights(const Domain<3>& domain, const mesh::BoxGrid& grid, const Embedding
                 const int giy = step * emb.host_elem_iy + i1;
                 const int giz = step * emb.host_elem_iz + i2;
                 const PetscInt node_id = grid.node_id(gix, giy, giz);
-                const PetscInt sieve_point =
+                const PetscInt plex_id =
                     domain.node(static_cast<std::size_t>(node_id)).plex_id.value();
 
                 const double Ni = is_serendipity
@@ -151,7 +151,7 @@ host_weights(const Domain<3>& domain, const mesh::BoxGrid& grid, const Embedding
                                             lagrange_1d(n_per, i1, emb.eta) *
                                             lagrange_1d(n_per, i2, emb.zeta);
                 if (std::abs(Ni) > 1.0e-15) {
-                    weights.emplace_back(sieve_point, Ni);
+                    weights.emplace_back(plex_id, Ni);
                 }
             }
         }
@@ -904,7 +904,7 @@ public:
         component_ = component;
         anchor_node_id_ = anchor_node_id;
 
-        const auto anchor_sieve = domain.node(anchor_node_id).plex_id.value();
+        const auto anchor_id = domain.node(anchor_node_id).plex_id.value();
         ties_.reserve(slave_nodes.size());
         for (const auto node_id : slave_nodes) {
             if (node_id == anchor_node_id) {
@@ -915,7 +915,7 @@ public:
                 continue;
             }
             ties_.push_back(DofPair{
-                .anchor_sieve_pt = anchor_sieve,
+                .anchor_sieve_pt = anchor_id,
                 .slave_sieve_pt = slave.plex_id.value(),
                 .component = component,
             });

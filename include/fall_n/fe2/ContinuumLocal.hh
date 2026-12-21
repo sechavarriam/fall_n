@@ -1784,11 +1784,11 @@ private:
                 const std::size_t idx = b * rpb + iz_sub;
                 const auto& emb = sub_->rebar_embeddings[idx];
 
-                PetscInt rebar_sieve =
+                PetscInt bar_id =
                     domain.node(static_cast<std::size_t>(emb.node)).plex_id.value();
 
                 rc::Tie pc;
-                pc.bar_id = rebar_sieve;
+                pc.bar_id = bar_id;
 
                 for (int i2 = 0; i2 < n_per; ++i2) {
                     for (int i1 = 0; i1 < n_per; ++i1) {
@@ -1798,7 +1798,7 @@ private:
                             int giz = step * emb.host_elem_iz + i2;
 
                             PetscInt hnid = grid.node_id(gix, giy, giz);
-                            PetscInt hsieve =
+                            PetscInt host_id =
                                 domain.node(static_cast<std::size_t>(hnid)).plex_id.value();
 
                             double Ni = shape_value_1d(n_per, i0, emb.xi) *
@@ -1806,7 +1806,7 @@ private:
                                         shape_value_1d(n_per, i2, emb.zeta);
 
                             if (std::abs(Ni) > 1e-15)
-                                pc.weights.emplace_back(hsieve, Ni);
+                                pc.weights.emplace_back(host_id, Ni);
                         }
                     }
                 }

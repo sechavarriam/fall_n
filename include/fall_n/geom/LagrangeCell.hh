@@ -46,18 +46,17 @@ static inline constexpr double spacing(int n)
 ///
 /// ξ_k = −1 + i_k Δ_k with Δ_k = spacing(n_k), so i_k = 0 gives −1 and i_k = n_k − 1 gives +1.
 ///
-/// \tparam dimensions  number of nodes n_k along each axis, one value per axis. These are node
-///                     counts, not spatial dimensions; their number is d.
-/// \param index_ijk    multi-index of the node, 0 ≤ i_k < n_k (assumed, not checked)
+/// \tparam n          number of nodes n_k along each axis, one value per axis; their number is d
+/// \param index_ijk  multi-index of the node, 0 ≤ i_k < n_k (assumed, not checked)
 /// \return the d natural coordinates of the node [-]
-template <std::size_t... dimensions>
-static inline constexpr std::array<double, sizeof...(dimensions)>
-node_xi(std::array<std::size_t, sizeof...(dimensions)> index_ijk)
+template <std::size_t... n>
+static inline constexpr std::array<double, sizeof...(n)>
+node_xi(std::array<std::size_t, sizeof...(n)> index_ijk)
 {
-    constexpr std::size_t dim = sizeof...(dimensions);
+    constexpr std::size_t dim = sizeof...(n);
 
     // Holds the node counts n_k first; the loop replaces each one by ξ_k.
-    std::array<double, dim> coordinates{dimensions...};
+    std::array<double, dim> coordinates{n...};
 
     for (std::size_t position = 0; position < dim; ++position) {
         coordinates[position] = -1 + index_ijk[position] * spacing(coordinates[position]);
@@ -406,9 +405,8 @@ class LagrangeCell {
     /// Natural coordinates of a point of the reference cell as an array, std::array<double, d>.
     using coord_type = std::array<double, dim>;
 
-    /// Tensor-product Lagrange basis on the given node counts per axis.
-    template <std::size_t... num_nodes_in_each_direction>
-    using basis_type = fall_n::geom::LagrangeBasis<num_nodes_in_each_direction...>;
+    /// Tensor-product Lagrange basis on the node counts n_k of the cell.
+    using basis_type = fall_n::geom::LagrangeBasis<n...>;
 
 public:
     /// Natural coordinates ξ̂_I of the nodes, numbered with the first axis fastest (util::unflatten).
@@ -421,7 +419,7 @@ public:
 
     /// Shape functions of the cell: the tensor product of one Lagrange basis per axis, each on
     /// the nodes detail::equispaced_nodes<n_k>(). Shared by every mesh cell of this type.
-    static constexpr basis_type<n...> basis{detail::equispaced_nodes<n>()...};
+    static constexpr basis_type basis{detail::equispaced_nodes<n>()...};
 
     // ── Subentity topology (compile-time) ──────────────────────────────
     /// Tables of the subentities of dimension sub_dim: 0 vertices, 1 edges, 2 faces of a 3D cell.

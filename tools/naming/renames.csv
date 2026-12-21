@@ -6680,3 +6680,13 @@ w15d-names:140,W15d-names,local,all_frame_elements_have_four_nodes,four_nodes,fi
 w15d-names:141,W15d-names,local,all_frame_elements_have_three_ips,three_points,file:tests/mesh/building.cpp,code,LEN and WORDS,yes
 r4:19.1,R4-19,member,material_tangent_mode,tangent_mode,class:KoBathe3D,comments,"row 19 (N8, approved 2026-12-21): the query pairs with set_tangent_mode, as fe2::XfemLocal::tangent_mode",yes
 r4:19.2,R4-19,member,material_tangent_mode,tangent_mode,class:CyclicCrackBand3D,comments,"row 19 (N8, approved 2026-12-21): same query as KoBathe3D",yes
+r4:9.1,R4-p,tparam,dimensions,n,file:include/fall_n/geom/LagrangeCell.hh,code,"row 9 (question 5): node counts per axis, the name lattice_point gives them",yes
+r4:9.2,R4-p,local,num_verts,num_vertices,file:include/fall_n/geom/SimplexCell.hh,code,row 9 (question 5): abbreviation,yes
+r4:31.1,R4-p,local,sieve_id,plex_id,file:include/fall_n/Domain.hh,code,row 31: retired vocabulary sieve; the DMPlex point is plex_id,yes
+r4:31.2,R4-p,local,sieve_point_idx,plex_id,file:include/fall_n/Domain.hh,code,row 31: retired vocabulary sieve,yes
+r4:31.3,R4-p,local,rebar_sieve,bar_id,file:include/fall_n/fe2/ContinuumLocal.hh,code,row 31: the value goes to rc::Tie::bar_id,yes
+r4:31.4,R4-p,local,hsieve,host_id,file:include/fall_n/fe2/ContinuumLocal.hh,code,row 31: retired vocabulary sieve,yes
+r4:31.5,R4-p,local,sieve_point,plex_id,file:include/fall_n/fe2/detail/VtkWriter.hh,code,row 31: retired vocabulary sieve,yes
+r4:31.6,R4-p,local,sieve_point,plex_id,file:include/fall_n/rc/BondSlip.hh,code,row 31: retired vocabulary sieve,yes
+r4:31.7,R4-p,local,anchor_sieve,anchor_id,file:include/fall_n/rc/BondSlip.hh,code,row 31: retired vocabulary sieve,yes
+r4:31.8,R4-p,local,sieve_point,plex_id,file:include/fall_n/xfem/RebarTie.hh,code,row 31: retired vocabulary sieve,yes

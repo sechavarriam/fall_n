@@ -168,12 +168,12 @@ public:
         } else if constexpr (Order == 2) {
             // One closure type for vertices and midpoints: the branch on i is taken when the
             // callable is evaluated.
-            constexpr std::size_t num_verts = D + 1;
+            constexpr std::size_t num_vertices = D + 1;
 
             // Vertices a < b of the edge whose midpoint is node i. Unused for a vertex node.
             std::size_t a = 0, b = 0;
-            if (i >= num_verts) {
-                std::size_t mid_idx = i - num_verts;
+            if (i >= num_vertices) {
+                std::size_t mid_idx = i - num_vertices;
                 std::size_t cnt = 0;
                 for (std::size_t ii = 0; ii <= D; ++ii) {
                     for (std::size_t jj = ii + 1; jj <= D; ++jj) {
@@ -217,11 +217,11 @@ public:
             };
         } else if constexpr (Order == 2) {
             // One closure type for vertices and midpoints, as in shape_function.
-            constexpr std::size_t num_verts = D + 1;
+            constexpr std::size_t num_vertices = D + 1;
 
             std::size_t a = 0, b = 0;
-            if (i >= num_verts) {
-                std::size_t mid_idx = i - num_verts;
+            if (i >= num_vertices) {
+                std::size_t mid_idx = i - num_vertices;
                 std::size_t cnt = 0;
                 for (std::size_t ii = 0; ii <= D; ++ii) {
                     for (std::size_t jj = ii + 1; jj <= D; ++jj) {

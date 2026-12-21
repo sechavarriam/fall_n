@@ -509,8 +509,8 @@ class VtkWriter {
         }
 
         // Bond sample of the node at a DMPlex point; invalid when no tie has that bar node.
-        const auto node_bond_slip_sample = [&](PetscInt sieve_point) -> BondSample {
-            const auto it = bond_samples.find(sieve_point);
+        const auto node_bond_slip_sample = [&](PetscInt plex_id) -> BondSample {
+            const auto it = bond_samples.find(plex_id);
             if (it == bond_samples.end()) {
                 return {};
             }

@@ -250,22 +250,22 @@ private:
         rebuild_group_ids();
 
         for (const auto& cell : cells_) {
-            const auto sieve_id = cell.plex_id();
-            plex.set_label(stratum_label, sieve_id, static_cast<PetscInt>(Stratum::cell));
-            plex.set_label(dim_label, sieve_id, static_cast<PetscInt>(cell.tdim()));
+            const auto plex_id = cell.plex_id();
+            plex.set_label(stratum_label, plex_id, static_cast<PetscInt>(Stratum::cell));
+            plex.set_label(dim_label, plex_id, static_cast<PetscInt>(cell.tdim()));
 
             if (cell.has_group()) {
                 if (const auto group_id = physical_group_ids_.find(cell.group());
                     group_id != physical_group_ids_.end()) {
-                    plex.set_label(group_label, sieve_id, group_id->second);
+                    plex.set_label(group_label, plex_id, group_id->second);
                 }
             }
         }
 
         for (const auto& node : nodes_cache_) {
-            const auto sieve_id = node.plex_id.value();
-            plex.set_label(stratum_label, sieve_id, static_cast<PetscInt>(Stratum::vertex));
-            plex.set_label(dim_label, sieve_id, 0);
+            const auto plex_id = node.plex_id.value();
+            plex.set_label(stratum_label, plex_id, static_cast<PetscInt>(Stratum::vertex));
+            plex.set_label(dim_label, plex_id, 0);
         }
     }
 
@@ -748,17 +748,17 @@ public:
         plex.set_chart(
             PetscInt(num_nodes() + num_cells())); // every cell and every vertex; no edges or faces
 
-        PetscInt sieve_point_idx = 0;
+        PetscInt plex_id = 0;
 
         for (auto& e : cells_) {
-            e.set_plex_id(sieve_point_idx);
-            plex.set_cone_size(sieve_point_idx, e.num_nodes());
-            ++sieve_point_idx;
+            e.set_plex_id(plex_id);
+            plex.set_cone_size(plex_id, e.num_nodes());
+            ++plex_id;
         }
 
         for (auto& n : nodes_cache_) { // the k-th node gets plex id num_cells() + k
-            n.set_plex_id(sieve_point_idx);
-            ++sieve_point_idx;
+            n.set_plex_id(plex_id);
+            ++plex_id;
         }
 
         plex.set_up();
