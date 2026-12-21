@@ -477,11 +477,10 @@ snapshot are reproduced by building that tag, not this release.
   (−1, ½), from its constructor and from both `build_tangent` overloads, as J2 and the
   hyperelastic laws do. In the snapshot it built D without the check and divided by zero at
   ν = ½.
-- **Changes results.** `Element::point_snapshots`, and the point cloud that
-  `io::vtk::write_point_fields` writes from it, places the integration points of a plane
-  element at z = 0 and puts its shear σ_xy and γ_xy in the last Voigt entry. In the snapshot it
-  read a third coordinate past the end of the two-dimensional point and wrote the shear as
-  σ_zz.
+- **Changes results.** `Element::point_snapshots` places the integration points of a plane
+  element at z = 0 and puts their shear σ_xy and γ_xy in the last Voigt entry, and so does the
+  point cloud that `io::vtk::write_point_fields` writes from it. In the snapshot it read a
+  third coordinate past the end of the two-dimensional point and wrote the shear as σ_zz.
 - `Model::apply_surface_traction` called before `setup()` waits with the nodal loads, and
   `setup()` adds it in call order, so `loads()` holds what the same calls after `setup()` give.
   `Model::snapshot()` throws a `fall_n::Error` of kind `usage` before `setup()`. In the
@@ -498,8 +497,8 @@ snapshot are reproduced by building that tag, not this release.
   had no initializer and held whatever the storage held.
 - `elem::Continuum`, `elem::Beam`, `elem::TimoshenkoBeam`, `elem::Shell` and `elem::Truss`
   read their DOF indices from the nodes at every call. In the snapshot they kept the indices
-  of their first query, so a query before `Model::setup()` numbered the degrees of freedom
-  (`dofs()`, for example) left the element on the unnumbered indices, and the first `gather`
+  of their first query, so a query made before `Model::setup()` had numbered the degrees of
+  freedom, `dofs()` for example, left the element on unnumbered indices, and the first `gather`
   wrote that cache from a const member, a race between concurrent first calls.
 - `NonlinearAnalysis` and `DynamicAnalysis` assemble an element held by `fall_n::Element` or
   `elem::StructuralElement` that lacks the local kernel (`gather`, `internal_force`, `K_T`,
