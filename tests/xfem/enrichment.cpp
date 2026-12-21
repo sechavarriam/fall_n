@@ -1405,3 +1405,24 @@ TEST_CASE("an XFEM solid restores only a checkpoint with its number of bulk poin
     CHECK(fine.material_points().size() == 27);
     CHECK_NOTHROW(fine.restore(fine.checkpoint()));
 }
+
+TEST_CASE("the sampled side volumes split the samples that lie on the plane")
+{
+    // The sampling of the side volumes divides the natural cube into 16³ cells and takes their
+    // midpoints. On the unit cube the plane x = 0.53125 passes through the midpoints of the
+    // ninth layer along x, so half of that layer lies on each side, and the sampled volumes are
+    // the exact 0.46875 and 0.53125.
+    fall_n::Domain<3> domain;
+    make_unit_cube(domain);
+    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    const PlaneLevelSet plane{Eigen::Vector3d{0.53125, 0.5, 0.5}, Eigen::Vector3d::UnitX()};
+    fall_n::xfem::Continuum<fall_n::mat::Solid3D> element{&domain.cell(0), material, plane,
+                                                          CohesiveParameters{}};
+
+    const auto report = element.cut_report(0);
+    REQUIRE(report.status == std::string_view{"cut"});
+    CHECK(std::abs(report.reference_volume.positive - 0.46875) <= 1.0e-14);
+    CHECK(std::abs(report.reference_volume.negative - 0.53125) <= 1.0e-14);
+    CHECK(std::abs(report.gauss_volume.positive - 0.46875) <= 1.0e-12);
+}

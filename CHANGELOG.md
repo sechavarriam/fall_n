@@ -374,6 +374,11 @@ snapshot are reproduced by building that tag, not this release.
   force, so an unloading leaves the cap along the elastic stiffness. The history kept the slip
   of the uncapped return mapping, and the force stayed at the cap through part of the
   unloading.
+- **Changes results.** The sampled side volumes of a cut cell of `xfem::Continuum`, which
+  correct its Gauss weights and fill `CutCellReport::reference_volume`, count a sample in the
+  band |φ| ≤ `ContinuumOptions::cut_atol` half to each side, as the Gauss points do. The
+  snapshot counted every sample with φ ≥ 0 on the positive side, so a plane through a layer
+  of samples gave that whole layer to the positive side.
 - `xfem::Continuum::restore` throws a `fall_n::Error` of kind `usage` for a checkpoint with
   another number of bulk material points, such as one of an element with another integration
   rule, and leaves the element as it was. The snapshot kept the bulk points of the element in

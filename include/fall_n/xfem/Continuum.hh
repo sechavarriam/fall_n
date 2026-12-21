@@ -130,7 +130,8 @@ struct CutCellReport {
     /// Volumes of the two sides with the corrected Gauss weights [L³]. A Gauss point in the
     /// band of the plane counts half to each side.
     SideVolume gauss_volume{};
-    /// Volumes of the two sides by midpoint sampling of the reference cell, 16³ points [L³].
+    /// Volumes of the two sides by midpoint sampling of the reference cell, 16³ points [L³]. A
+    /// midpoint in the band of the plane counts half to each side.
     SideVolume reference_volume{};
     /// |gauss_volume.positive − reference_volume.positive| / volume [-].
     double error{0.0};
@@ -1302,8 +1303,10 @@ private:
     /// Volume of one side of a plane inside the cell, by midpoint sampling [L³].
     ///
     /// The natural cube [−1, 1]³ is split into samples_per_axis³ cells, and each midpoint on the
-    /// requested side adds h³ det J. A point with φ ≥ 0 counts as positive, with no band. The
-    /// cube is the natural cell of a hexahedron, so the result is meaningful for hexahedra only.
+    /// requested side adds h³ det J. A midpoint with φ > cut_atol is on the positive side, one
+    /// with φ < −cut_atol on the negative side, and one in the band |φ| ≤ cut_atol adds half to
+    /// each, as the Gauss points do. The cube is the natural cell of a hexahedron, so the result
+    /// is meaningful for hexahedra only.
     ///
     /// \return 0 when the plane position is out of range or samples_per_axis ≤ 0
     [[nodiscard]] double
@@ -1323,8 +1326,12 @@ private:
                                                    -1.0 + (static_cast<double>(k) + 0.5) * h};
                     const auto x = mapped_point_(xi);
                     const double phi = crack.signed_distance(x);
-                    if ((positive_side && phi >= 0.0) || (!positive_side && phi < 0.0)) {
-                        volume += h * h * h *
+                    const double share =
+                        std::abs(phi) <= options_.cut_atol
+                            ? 0.5
+                            : ((positive_side ? phi > 0.0 : phi < 0.0) ? 1.0 : 0.0);
+                    if (share > 0.0) {
+                        volume += share * h * h * h *
                                   geometry_->measure_density(
                                       std::span<const double>{xi.data(), xi.size()});
                     }
