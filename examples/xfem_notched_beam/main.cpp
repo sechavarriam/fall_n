@@ -5,9 +5,9 @@
 // xfem::Continuum under displacement control. The beam rests on line supports at its bottom ends
 // and is pushed down at midspan through the top nodes of the central column of cells, which is
 // left out below the ligament as a notch one cell wide. The plane x = S/2 cuts the ligament cells
-// through their middle and carries the bilinear cohesive law of xfem, a linear rise to f_t and a
-// linear softening to zero at δ_f = 2 G_f / f_t [HillerborgModeerPetersson1976_FictitiousCrack],
-// [Wells2001_StrongDiscontinuityCohesive]. The bulk is linear elastic, the kinematics small strain.
+// through their middle and carries the cohesive law of xfem with linear softening, which rises
+// linearly to f_t and falls linearly to zero at δ_f = 2 G_f / f_t
+// [HillerborgModeerPetersson1976_FictitiousCrack], [Wells2001_StrongDiscontinuityCohesive]. The bulk is linear elastic, the kinematics small strain.
 //
 // Check: at every step the external work W, the trapezoidal sum of the load P over the deflection
 // δ, equals the stored energy U plus the energy Γ dissipated by the cohesive law. Every law is

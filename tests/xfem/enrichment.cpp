@@ -177,7 +177,7 @@ TEST_CASE("a 3D column crack enriches only the nodes of the cut base element")
     CHECK(top_unenriched);
 }
 
-TEST_CASE("bilinear cohesive law")
+TEST_CASE("linear softening cohesive law")
 {
     const fall_n::xfem::CohesiveParameters cohesive{.normal_stiffness = 1000.0,
                                                     .shear_stiffness = 500.0,
@@ -197,7 +197,7 @@ TEST_CASE("bilinear cohesive law")
 
     const auto softening = fall_n::xfem::evaluate_cohesive_law(cohesive, elastic.state, n, 0.015,
                                                                Eigen::Vector3d::Zero());
-    // Cohesive law follows the bilinear softening damage envelope.
+    // Cohesive law follows the linear softening damage envelope.
     CHECK(std::abs(softening.damage - (2.0 / 3.0)) < 1.0e-12);
     // Cohesive softening traction lies on the descending branch.
     CHECK(std::abs(softening.traction.x() - 5.0) < 1.0e-12);
@@ -1212,7 +1212,7 @@ void check_direct_tension(const fall_n::xfem::CohesiveParameters& law,
 // 0.8 G_f / f_t. The exact direct tension solutions are the same as for one
 // line. With K = 10000, f_t = 10 and G_f = 0.10 the envelope has its corners at
 // 0.001, 0.008 and 0.037.
-fall_n::xfem::CohesiveParameters make_bilinear_law()
+fall_n::xfem::CohesiveParameters make_two_line_law()
 {
     return fall_n::xfem::CohesiveParameters{.normal_stiffness = 10000.0,
                                             .shear_stiffness = 5000.0,
@@ -1244,7 +1244,7 @@ TEST_CASE("direct tension boundary value problem with one softening line")
 
 TEST_CASE("two-line softening law")
 {
-    const auto two_line_law = make_bilinear_law();
+    const auto two_line_law = make_two_line_law();
     const auto envelope = fall_n::xfem::cohesive_envelope(two_line_law);
     const Eigen::Vector3d normal = Eigen::Vector3d::UnitZ();
     const Eigen::Vector3d no_slip = Eigen::Vector3d::Zero();
@@ -1322,7 +1322,7 @@ TEST_CASE("two-line softening law")
 
 TEST_CASE("two-line softening under a prescribed opening")
 {
-    const auto two_line_law = make_bilinear_law();
+    const auto two_line_law = make_two_line_law();
 
     check_prescribed_opening(two_line_law, 0.001, 44, 37, Eigen::Vector3d{0.0, 0.0, 0.5},
                              Eigen::Vector3d::UnitZ(),
@@ -1334,7 +1334,7 @@ TEST_CASE("two-line softening under a prescribed opening")
 
 TEST_CASE("direct tension boundary value problem with two softening lines")
 {
-    const auto two_line_law = make_bilinear_law();
+    const auto two_line_law = make_two_line_law();
     const auto envelope = fall_n::xfem::cohesive_envelope(two_line_law);
 
     // Host modulus 100000 / 3 puts the peak at 0.0013, the kink at

@@ -742,7 +742,7 @@ where β_s is the shear retention above and τ_max a cap on the shear traction. 
 written t = (1 − d) K_n κ on the envelope, which peaks at f_t for δ₀ = f_t/K_n.
 `xfem::CohesiveSoftening::linear`, the default, descends to zero at δ_f = 2G_f/f_t.
 `two_line` has a kink at the traction ψ f_t and the separation kink_factor · G_f/f_t, by default
-the bilinear curve of Petersson (1981) with ψ = 1/3 and kink_factor = 0.8. For both shapes the
+the two-line curve of Petersson (1981) with ψ = 1/3 and kink_factor = 0.8. For both shapes the
 area under the whole curve is G_f. `xfem::make_crack_band` sets K_n = sE/h, K_s = sG/h and
 K_c = s_c E/h for a band of width h {cite:p}`BazantOh1983_CrackBandConcrete`.
 

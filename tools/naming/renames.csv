@@ -6707,3 +6707,4 @@ r4:96.4,R4-96,tparam,Hardening,HardeningPolicy,file:include/fall_n/mat/Plasticit
 r4:96.5,R4-96,tparam,Flow,FlowPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24, N19 approved 2026-12-21): models FlowRule",yes
 r4:96.6,R4-96,tparam,YieldFn,YieldPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24): models YieldFunction",yes
 r4:96.7,R4-96,tparam,ReturnAlg,ReturnPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24): models ReturnMapping",yes
+r4:E10.1,R4-E10,function,make_bilinear_law,make_two_line_law,,code,"W17 row E10 (N34, approved 2026-12-21): one name per softening shape; the helper builds the two-line law",yes

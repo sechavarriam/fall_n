@@ -2,7 +2,7 @@
 
 A plain-concrete beam with a central notch is bent in three points under displacement
 control. One cohesive crack plane runs through the ligament above the notch, modeled with
-the XFEM solid `xfem::Continuum` (small strain) and the bilinear cohesive law of `xfem`.
+the XFEM solid `xfem::Continuum` (small strain) and the cohesive law of `xfem` with linear softening.
 The program checks the energy balance of the run at every step: the work of the load
 equals the energy stored in the beam plus the energy dissipated by the cohesive law.
 

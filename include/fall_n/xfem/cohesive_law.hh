@@ -44,7 +44,7 @@ enum class CohesiveSoftening {
     /// [HillerborgModeerPetersson1976_FictitiousCrack].
     linear,
     /// Two lines with a kink at the separation kink_factor · G_f / f_t and the traction
-    /// kink_ratio · f_t. With the default values it is the bilinear softening curve of concrete
+    /// kink_ratio · f_t. With the default values it is the two-line softening curve of concrete
     /// of Petersson (1981), with the kink at f_t / 3 and 0.8 G_f / f_t and full separation at
     /// 3.6 G_f / f_t as δ₀ tends to zero.
     two_line
@@ -52,7 +52,7 @@ enum class CohesiveSoftening {
 
 /// Parameters of the cohesive law, in consistent units (MN and m in the RC models).
 ///
-/// The softening is linear or two-line, and the functions named bilinear accept both shapes.
+/// The softening is linear or two-line (CohesiveSoftening).
 /// validate_cohesive_law checks the parameters at every evaluation.
 struct CohesiveParameters {
     /// K_n, initial normal stiffness [F/L³]. The separation at peak traction is δ₀ = f_t/K_n.
@@ -177,7 +177,7 @@ inline void validate_cohesive_law(const CohesiveParameters& p)
         const double deltaf = 2.0 * p.fracture_energy / p.tensile_strength;
         if (!(delta0 < deltaf)) {
             throw Error{ErrorKind::input,
-                        "fall_n::xfem::validate_cohesive_law: Bilinear cohesive law needs "
+                        "fall_n::xfem::validate_cohesive_law: Linear cohesive softening needs "
                         "delta0 < deltaf. Increase fracture energy or reduce initial "
                         "stiffness/strength."};
         }
