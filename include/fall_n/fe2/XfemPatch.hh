@@ -136,8 +136,8 @@ struct XfemPatchOptions {
     /// Newton iteration.
     bool peak_envelope{false};
     /// When true, solve_sample moves the boundary from the last accepted state to the target in
-    /// transition_steps load steps; when false, it runs one NonlinearAnalysis::solve at the
-    /// boundary written by apply_sample.
+    /// transition_steps load steps; when false, it writes the boundary of the sample and runs
+    /// one NonlinearAnalysis::solve.
     bool incremental{true};
     /// solve::Trace::on makes the nonlinear analysis of each solve log its iterations;
     /// solve::Trace::off by default.
@@ -291,7 +291,7 @@ public:
     struct Checkpoint {
         /// Specification of the patch, with its crack planes at the checkpoint.
         PatchSpec patch{};
-        /// Last sample given to apply_sample.
+        /// Last sample given to apply_sample or solve_sample.
         SiteSample last_boundary{};
         /// Target of the last apply_sample or solve_sample.
         SiteSample pending_boundary{};
@@ -860,7 +860,7 @@ public:
         return domain_ ? domain_->num_cells() : 0;
     }
 
-    /// Last sample given to apply_sample.
+    /// Last sample given to apply_sample or solve_sample.
     [[nodiscard]] const SiteSample& last_sample() const noexcept { return last_boundary_; }
 
     /// Report of the last solve_sample.
@@ -2589,7 +2589,7 @@ private:
     std::vector<PetscInt> top_face_nodes_{};
     /// Activation records of the crack planes.
     std::vector<PlaneRecord> plane_records_{};
-    /// Last sample given to apply_sample.
+    /// Last sample given to apply_sample or solve_sample.
     SiteSample last_boundary_{};
     /// Target of the last apply_sample or solve_sample.
     SiteSample pending_boundary_{};
