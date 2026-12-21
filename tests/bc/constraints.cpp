@@ -227,7 +227,7 @@ TEST_CASE("ModelState data structure")
     CHECK(s.num_nodes() == 0);
     CHECK(s.num_elements() == 0);
 
-    s.nodes.push_back({0, {1.0, 2.0, 3.0}, {0.0, 0.0, 0.0}});
+    s.nodes.push_back({0, {1.0, 2.0, 3.0}});
     CHECK(!s.empty());
     CHECK(s.num_nodes() == 1);
 

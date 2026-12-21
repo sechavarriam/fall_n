@@ -82,7 +82,7 @@ namespace fall_n {
 /// Copy of the solved state of a model without PETSc handles or Eigen types.
 ///
 /// Model::snapshot fills it: the displacement of every node and the stress and strain of
-/// every integration point, in Voigt order. It is a plain value, copyable and movable, and it
+/// every material point, in Voigt order. It is a plain value, copyable and movable, and it
 /// does not depend on the material or kinematic policy of the model, so a ModelState<3> taken
 /// from one model can be read by code that builds another. No member of Model reads it back.
 ///
@@ -99,8 +99,6 @@ struct ModelState {
         std::size_t node{};
         /// The first dim displacement components of the node, its translations [L].
         std::array<double, dim> displacement{};
-        /// Velocity of the node [L/T]; Model::snapshot leaves it zero.
-        std::array<double, dim> velocity{};
     };
 
     /// Values at one integration point.
@@ -120,8 +118,8 @@ struct ModelState {
 
     /// One entry per node, in the order of Domain::nodes().
     std::vector<NodeValues> nodes;
-    /// One entry per element, in the order of Model::elements(); empty when the elements have no
-    /// material points.
+    /// One entry per element with material points, in the order of Model::elements(); empty
+    /// when the elements have none.
     std::vector<ElementValues> elements;
 
     /// True when the state holds neither nodes nor elements.
@@ -994,8 +992,10 @@ public:
     /// freedom. When element_type has material_points() it copies, for every material point,
     /// the stored strain and a stress: the one the element reports through reported_stress
     /// when it has it (the updated Lagrangian continuum reports σ in the current
-    /// configuration), otherwise the material response at the stored strain. The velocities
-    /// stay zero. Between setup() and the first solve the displacement is zero.
+    /// configuration), otherwise the material response at the stored strain. A model of
+    /// fall_n::Element reads the same values through Element::point_snapshots, for every
+    /// element whose held type has material points. Between setup() and the first solve the
+    /// displacement is zero.
     ///
     /// \return the state; its element list is empty for elements without material points
     /// \throws fall_n::Error of kind usage before setup(), which creates displacement()
@@ -1062,6 +1062,30 @@ public:
                     else
                         copy_stress(mp.stress(strain_state));
                     ++gp;
+                    ed.points.push_back(gpd);
+                }
+                state.elements.push_back(std::move(ed));
+            }
+        } else if constexpr (requires(const element_type& element, Vec u) {
+                                 element.point_snapshots(u);
+                             }) {
+            // A type-erased handle gives the same values in the three-dimensional Voigt order,
+            // where a plane point keeps its shear in entry 5.
+            for (std::size_t e = 0; e < elements_.size(); ++e) {
+                const auto snaps = elements_[e].point_snapshots(state_.get());
+                if (snaps.empty())
+                    continue;
+                typename ModelState<dim>::ElementValues ed;
+                ed.element = e;
+                ed.points.reserve(snaps.size());
+                for (const auto& snap : snaps) {
+                    typename ModelState<dim>::PointValues gpd;
+                    for (std::size_t v = 0; v < ModelState<dim>::num_components; ++v) {
+                        const auto entry =
+                            (dim == 2 && v == 2) ? Eigen::Index{5} : static_cast<Eigen::Index>(v);
+                        gpd.strain[v] = snap.strain[entry];
+                        gpd.stress[v] = snap.stress[entry];
+                    }
                     ed.points.push_back(gpd);
                 }
                 state.elements.push_back(std::move(ed));
@@ -1222,9 +1246,10 @@ public:
 
     /// Recomputes the strain of every material point from displacement(), without committing.
     ///
-    /// It calls update_strains(model) on every element that has it (the continuum element).
-    /// The others, the type-erased handles among them, are skipped. The analyses call it after
-    /// a solve and restore() calls it, so that output reads the strains of the current u.
+    /// It calls update_strains(model) on every element that has it: the continuum element, and
+    /// the type-erased handles, which forward the call to the element they hold. The others are
+    /// skipped. The analyses call it after a solve and restore() calls it, so that output reads
+    /// the strains of the current u.
     void update_strains()
     {
         if constexpr (elem::StrainUpdating<element_type, Model>) {

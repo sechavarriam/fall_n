@@ -12,6 +12,8 @@
 
 #include "tests/support/library.hh"
 
+#include <fall_n/LinearAnalysis.hh>
+
 // ── Helper: create unit cube domain ──────────────────────────────────────────
 
 static constexpr std::size_t dim = 3;
@@ -199,6 +201,57 @@ TEST_CASE("a model of Element holds and iterates heterogeneous elements")
             elem.revert();
         }
     }());
+}
+
+// =============================================================================
+//  Strains and snapshot through the handle
+// =============================================================================
+
+TEST_CASE("a model of handles updates the strains and takes the snapshot of the elements")
+{
+    using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D>;
+    const fall_n::Material<fall_n::mat::Solid3D> steel{fall_n::mat::LinearElastic3D{200.0, 0.3}};
+
+    fall_n::Domain<dim> typed_domain;
+    create_unit_cube(typed_domain);
+    fall_n::Model<SolidElement> typed{typed_domain, steel};
+
+    fall_n::Domain<dim> erased_domain;
+    create_unit_cube(erased_domain);
+    std::vector<fall_n::Element> handles;
+    handles.emplace_back(SolidElement{&erased_domain.cell(0), steel});
+    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof> erased{erased_domain,
+                                                                      std::move(handles)};
+
+    // Base z = 0 fixed and one load at the corner (1, 1, 1); the solve recomputes the strains.
+    const auto solve = [](auto& model) {
+        model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+        model.setup();
+        model.add_load(7, 0.0, 0.01, -0.02);
+        fall_n::LinearAnalysis analysis{model};
+        REQUIRE(analysis.solve());
+    };
+    solve(typed);
+    solve(erased);
+
+    const auto expected = typed.snapshot();
+    const auto state = erased.snapshot();
+    REQUIRE(expected.num_elements() == 1);
+    REQUIRE(state.num_elements() == 1);
+    const auto& want = expected.elements[0].points;
+    const auto& got = state.elements[0].points;
+    REQUIRE(got.size() == want.size());
+    double strain_scale = 0.0;
+    for (std::size_t g = 0; g < want.size(); ++g) {
+        for (std::size_t v = 0; v < 6; ++v) {
+            CAPTURE(g);
+            CAPTURE(v);
+            strain_scale = std::max(strain_scale, std::abs(want[g].strain[v]));
+            CHECK(got[g].strain[v] == doctest::Approx(want[g].strain[v]).epsilon(1e-12));
+            CHECK(got[g].stress[v] == doctest::Approx(want[g].stress[v]).epsilon(1e-12));
+        }
+    }
+    CHECK(strain_scale > 0.0);
 }
 
 // =============================================================================

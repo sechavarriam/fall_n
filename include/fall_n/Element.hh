@@ -83,6 +83,19 @@ struct PointSnapshot {
     std::array<bool, 3> crack_closed{true, true, true};
 };
 
+namespace detail {
+
+/// A local displacement vector seen as the model argument of update_strains, so that a handle
+/// forwards the call of Model::update_strains to the element it holds.
+struct DisplacementView {
+    Vec u_local; ///< local displacement vector of the DM, not owned
+
+    /// The local displacement vector u_local.
+    [[nodiscard]] Vec displacement() const noexcept { return u_local; }
+};
+
+} // namespace detail
+
 } // namespace fall_n::elem
 
 namespace fall_n {
@@ -175,6 +188,10 @@ class Element {
         {
             return {};
         }
+
+        /// Recomputes the strain of the material points from the local displacement u_local,
+        /// without committing; no operation by default.
+        virtual void update_strains(Vec /*u_local*/) {}
     };
 
     /// Implementation of Interface for one element type T: holds the element by value and
@@ -421,6 +438,14 @@ class Element {
                 return {};
             }
         }
+
+        /// Forwards to T::update_strains, with u_local as the displacement of the model, when
+        /// T has it; no operation otherwise.
+        void update_strains(Vec u_local) override
+        {
+            if constexpr (elem::StrainUpdating<T, const elem::detail::DisplacementView>)
+                element_.update_strains(elem::detail::DisplacementView{u_local});
+        }
     };
 
     std::unique_ptr<Interface> impl_; ///< the held element in its Holder; null only after a move
@@ -552,6 +577,21 @@ public:
     {
         return impl_->field_snapshots();
     }
+
+    /// Recomputes the strain of the material points of the held element from
+    /// model.displacement(), without committing; no effect on an element without
+    /// update_strains. Model::update_strains calls it.
+    ///
+    /// \tparam ModelType  type whose displacement() returns the local displacement vector of the
+    ///                    DM, as fall_n::Model
+    template <typename ModelType>
+        requires requires(const ModelType& model) {
+            { model.displacement() } -> std::convertible_to<Vec>;
+        }
+    void update_strains(const ModelType& model)
+    {
+        impl_->update_strains(model.displacement());
+    }
 };
 
 } // namespace fall_n
@@ -568,6 +608,7 @@ static_assert(Gathering<Element> && ForceEvaluating<Element> && TangentEvaluatin
 static_assert(Inertial<const Element> && DensitySettable<Element> && MassAssembling<Element>);
 static_assert(LumpingSettable<Element> && LumpingReadable<const Element>);
 static_assert(FieldReporting<const Element>);
+static_assert(StrainUpdating<Element, const detail::DisplacementView>);
 
 /// Whether the element held by handle uses a kinematic formulation that fall_n 0.1 ships as
 /// experimental, Element::experimental. It takes the place of the template experimental,
@@ -669,6 +710,10 @@ class StructuralElement {
 
         /// Snapshot of every material section of the element; empty by default.
         virtual std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const { return {}; }
+
+        /// Recomputes the strain of the material points from the local displacement u_local,
+        /// without committing; no operation by default.
+        virtual void update_strains(Vec /*u_local*/) {}
     };
 
     /// Implementation of Interface for one element type T: holds the element by value and
@@ -805,6 +850,14 @@ class StructuralElement {
                 return {};
             }
         }
+
+        /// Forwards to T::update_strains, with u_local as the displacement of the model, when
+        /// T has it; no operation otherwise.
+        void update_strains(Vec u_local) override
+        {
+            if constexpr (StrainUpdating<T, const detail::DisplacementView>)
+                element_.update_strains(detail::DisplacementView{u_local});
+        }
     };
 
     std::unique_ptr<Interface> impl_; ///< the held element in its Holder; null only after a move
@@ -917,6 +970,21 @@ public:
     [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const
     {
         return impl_->section_snapshots();
+    }
+
+    /// Recomputes the strain of the material points of the held element from
+    /// model.displacement(), without committing; no effect on an element without
+    /// update_strains, such as the frame and shell elements. Model::update_strains calls it.
+    ///
+    /// \tparam ModelType  type whose displacement() returns the local displacement vector of the
+    ///                    DM, as fall_n::Model
+    template <typename ModelType>
+        requires requires(const ModelType& model) {
+            { model.displacement() } -> std::convertible_to<Vec>;
+        }
+    void update_strains(const ModelType& model)
+    {
+        impl_->update_strains(model.displacement());
     }
 
     /// Read-only access to the held element as its concrete type.

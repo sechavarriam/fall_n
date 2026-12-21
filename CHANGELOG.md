@@ -162,6 +162,8 @@ snapshot are reproduced by building that tag, not this release.
 
 ### Removed
 
+- `ModelState::NodeValues::velocity`, which `Model::snapshot()` never filled: a model holds no
+  velocity.
 - `kin::shell::Corotational` as a formulation of the public surface: a shell element that names
   it fails to compile (see Known limitations).
 - The observers `io::ElementRecorder` and `io::EnergyRecorder`. The first recorded the elastic
@@ -505,6 +507,14 @@ snapshot are reproduced by building that tag, not this release.
   handles, and `elem::evaluates_kernel`, tell which elements have it. In the snapshot the
   handles answered the kernel calls of such an element with empty results, and the element
   added no force and no stiffness.
+- **Changes results.** A model of `fall_n::Element` handles recomputes the strains of the
+  material points behind them (`Model::update_strains`, which the analyses and `restore` call),
+  and `Model::snapshot()` reports those points through `Element::point_snapshots`. In the
+  snapshot both skipped the handles, so the stored strains kept their last commit and the
+  state held no material points. Among the outputs that move are the point means of the solve
+  reports of `fe2::ContinuumLocal` (`avg_stress`, `avg_strain`, `max_von_mises`, `E_eff`,
+  `G_eff`), its volume-average comparison operator and the point fields of its local models,
+  read after a solve and before the commit.
 
 ### Known limitations
 

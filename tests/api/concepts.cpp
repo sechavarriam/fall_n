@@ -257,7 +257,8 @@ static_assert(elem::Grouped<SolidElement>);
 static_assert(!elem::Grouped<Bare>);
 static_assert(elem::StrainUpdating<SolidElement, SolidModel>);
 static_assert(
-    !elem::StrainUpdating<fall_n::Element, fall_n::Model<fall_n::Element, mat::Solid3D, 3>>);
+    elem::StrainUpdating<fall_n::Element, fall_n::Model<fall_n::Element, mat::Solid3D, 3>>);
+static_assert(!elem::StrainUpdating<Bare, SolidModel>);
 
 // ── solve: step-size interface and backends ──────────────────────────────────────────────────────
 

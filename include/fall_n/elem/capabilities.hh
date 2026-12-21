@@ -254,7 +254,8 @@ concept Grouped = requires(E& e) { e.group(); };
 /// model of type ModelType through update_strains(model), without committing.
 ///
 /// Model::update_strains calls it on every element when the element type models it.
-/// elem::Continuum models it.
+/// elem::Continuum and the handles model it; a handle forwards the call to the element it
+/// holds.
 ///
 /// \tparam E          element type
 /// \tparam ModelType  model type that holds the displacements
