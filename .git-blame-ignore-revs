@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+# Commits that only reformat, rename or move code. git blame skips them with
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# and GitHub reads this file by itself.
+
+# Format
+# style: format with clang-format 21.1.8 and add SPDX headers
+d56c32c8123fd6f73a0dba573e0aaa5146a0f3ea
+
+# Declarations put into their namespaces
+# refactor(util,petsc,optim): put the B1 declarations into their namespaces
+65ed715c8a5d33a7d27f898cde88366b54b7e838
+# refactor(math,gauss): put the B2 declarations into their namespaces
+c283bc7465af36691d80abcc610dbe3990bbbb72
+# refactor(geom,mesh): put the B3 declarations into their namespaces
+46ade4eb81d5e1321a5ccab3ae17e69c1c020646
+# refactor(bc): put the B4 declarations into their namespaces
+99b58a8c6e4eef944ba072cd844f61c161d40c10
+# refactor(kin): put the B5 declarations into their namespaces
+bef06a68387554aef50ce3426d76e98eaf753af8
+# refactor(mat): put the B6 declarations into their namespaces
+1e4145a3cf419d1873c1633b3acd15387446c46e
+# refactor(rc): put the B7 declarations into their namespaces
+c4f1ba50bc8868b2e07e4cf309babc2e720fa5a1
+# refactor(elem): put the B8 declarations into their namespaces
+cc031674579b345eff51a93068ab0df7827cbb16
+# refactor(xfem): put the B9 declarations into their namespaces
+9c55bbe7cb5c57f8769b42ecbe8b643ab697d220
+# refactor(solve): put the B10 declarations into their namespaces
+cd02eda004fd9e48b5682b24bb080933bf525b68
+# refactor(io): put the B11 declarations into their namespaces
+17fe3696f8019af71ad5eabf128c23c80bc05990
+# refactor(fe2): put the B12 declarations into their namespaces
+3ae63c345bf727ac3450d07949dd7d8c53023794
+
+# Rename batches
+# refactor(util,petsc,optim): rename the B1 entities
+fb9f22d12864f6b11571419afbb125968185302a
+# refactor(math,gauss): rename the B2 entities
+c35faa5d1ec1caae9f1dce7eb1f4c574feafc071
+# refactor(gauss,math): apply the B2 rows the batch missed (B2c)
+d4addd3b4175244faa0a3b557edee1550828b6c2
+# refactor(geom,mesh): rename the B3 entities
+b361b87acc12e86dce3357fccd011b6fe21bb6cb
+# refactor(bc): rename the B4 entities
+71b81daa19b6677a9972df1076c2dbe55efe03b3
+# refactor(kin): rename the B5 entities
+19a430e587b0fb7213970ba9b12e9b9487d9c931
+# refactor(mat): rename the B6 entities
+bd5994814a27378159a7cb25b8f470dd8022f006
+# refactor(mesh): rename the B3c entities
+5757f4274aa40eb37a79b8ea41ea5e9c301d9403
+# refactor(bc): rename the B4c entities
+57463d92ebddde85da13e939b27c043bdea429ad
+# refactor(rc): rename the B7 entities
+25a949c757ee3d67ddd9ad67ee20a870f2a1319d
+# refactor(bc,geom): rename the B3d entities
+d1e59c3b332b704af220e44466d829d0b5f57138
+# refactor(elem): rename the B8 entities
+9fa482368b585a278d681a7341aedb65610be4e3
+# refactor(xfem): rename the B9 entities
+d9a58d51d2d9cbdd4d1f7848a1ce80fa25b1ce85
+# refactor(solve): rename the B10a entities
+348a66ee14931c833c6b2536db821a915ebec5f9
+# refactor(solve): rename the B10b entities
+b16dc3bfae231ca708c5b007d22b1b6328965125
+# refactor(io): rename the B11 entities
+edc26bccce55ac0575add887c068e649f3e5610e
+# refactor(fe2): rename the B12a entities
+a71ccc33ad0104fc14e5a1228f711a0368bf7002
+# refactor(fe2): rename the B12b entities
+c034a17d4a7f866b321c5ea95d6a43b7437ada96
+# refactor: rename private members and locals of the core namespaces to the naming rules
+5692256bf5981af9a53df8e17406e64de44c41cf
+# refactor(mat): rename private members and locals to the naming rules
+66a6e9c1df32d41d3f456713b58c7145d449994c
+# refactor: rename private members and locals of io and xfem to the naming rules
+ce95d9f23f96c55ebce52d2a6808c2e75903695e
+# refactor(fe2): rename private members and locals to the naming rules
+23efd19c54f03f92a63ded7a6cb9d0dc816c107e
+# refactor!: rename the public core names to the naming rules
+f7866cfdbdb609a4d997d2184e5afa81e990b642
+# refactor(mat,rc)!: rename the public mat and rc names to the naming rules
+f70a7331e8c567ac60f6ea7ddf07138437e07ca3
+# refactor(io,xfem)!: rename the public io and xfem names to the naming rules
+78190526b0351f5696f48e0b4057f83e4184def2
+# refactor(fe2)!: rename the public fe2 names to the naming rules
+16e650b740ad3ed3c007d0937231ec56b71d24dd
+# refactor(tests): rename the mat test helpers to the naming rules
+67583328750026b3b87736e725e923d8fd04556e
+# refactor(tests): rename the elem, solve and xfem test helpers to the naming rules
+e8a1ba8f0fe5aadcdec59a233494f726da05143e
+# refactor(tests): rename the remaining test helpers to the naming rules
+c653e603b9d55b784e00c6c047ad1360ee475d01
+# refactor(examples): rename two names of the fiber_section example
+367451514b6c8ae16e46e0cc978e64ee610b12b5
+# refactor!: apply the W15d-names renames
+ea2c4d8865b3604950c7d2041ae16e75b4b52168
+
+# Header moves
+# refactor(util,petsc,optim): move the B1 headers to include/fall_n
+7cd4aa8b5d48f743f245603a494afe73a12fd403
+# refactor(math,gauss): move the B2 headers to include/fall_n
+297719ce3ae1b9c84276eaeed783b8773f971265
+# refactor(geom,mesh): move the B3 headers to include/fall_n
+bf4774210eeaf2339527ca5069971f798edb92d3
+# refactor(bc): move the B4 headers to include/fall_n/bc
+61a73d149fc407f932de9016f5cb5c1fc80321e2
+# refactor(kin): move the two whole B5 headers to include/fall_n/kin
+96113dc2e278897e23096aa7d0b326a88e5efb22
+# refactor(mat): move the mat headers to include/fall_n
+2ea6bbbbe570a611a7de4d4d841de32e149e3fe4
+# refactor(rc): move the B7 headers to include/fall_n/rc
+bf550ece8515cc18cddda1ab6f531fa5f8e703e0
+# refactor(elem): move the B8 headers to include/fall_n and include/fall_n/elem
+fd81567d65c600ea15281b47c9feb56adda6ee2a
+# refactor(xfem): move the B9 headers to include/fall_n/xfem
+975dd36cb3ff3b5b9d53a3850d2374d7017212c6
+# refactor(solve): move the B10 headers to include/fall_n/solve
+b335f8e3242499b95818c8c7ff11c38d7ee43fed
+# refactor(io): move the B11 headers to include/fall_n/io
+2297fa339fc2e83360bf49a2bbb46346e4b5980c
+# refactor(fe2): move the B12 headers to include/fall_n/fe2
+30363a43b33e6ab6af60599a284f92c13f841fa4
+# refactor(fe2): move the promoted headers to include/fall_n/fe2
+a1f4640a8d0a210151efa142f9cc38f3040b3576
+# refactor: move the src headers the library still needs into detail
+89e8c8a585a356a0162b084031519c0e4d3a4a3a
