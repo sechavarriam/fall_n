@@ -25,12 +25,12 @@ jobs:
       # Two commits deep: on a pull request the checkout is the merge commit, whose first
       # parent is the base branch that the whitespace-only proof below compares against.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -123,10 +123,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -189,7 +189,7 @@ jobs:
           apt-get install -y --no-install-recommends git ca-certificates
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install the toolchain and the dependencies
         run: |
@@ -266,7 +266,7 @@ jobs:
 
       - name: Upload the CTest log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ctest-linux-gcc14
           path: build-ci/Testing/Temporary/LastTest.log
@@ -294,7 +294,7 @@ jobs:
           apt-get install -y --no-install-recommends git ca-certificates
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install the toolchain and the dependencies
         run: |
@@ -334,7 +334,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup MSYS2 toolchain
         uses: msys2/setup-msys2@v2
@@ -483,7 +483,7 @@ jobs:
 
       - name: Upload the CTest log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ctest-windows-msys2
           path: build-dev/Testing/Temporary/LastTest.log
