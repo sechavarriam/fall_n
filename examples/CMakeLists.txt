@@ -3,6 +3,7 @@
 
 fall_n_example(cube_linear)
 fall_n_example(cantilever_beam)
+fall_n_example(dynamic_frame)
 fall_n_example(material_point)
 fall_n_example(fiber_section)
 fall_n_example(rc_column_cyclic)
