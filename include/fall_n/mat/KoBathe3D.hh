@@ -190,7 +190,7 @@ struct KoBatheState3D {
     std::array<double, 3> anchor_strain{0.0, 0.0, 0.0};
 
     /// Solution mode of the evaluation that produced the state.
-    KoBatheMode last_branch{KoBatheMode::predictor};
+    KoBatheMode last_branch{KoBatheMode::virgin};
     /// σ_o − σ_id of the trial secant stress, whose sign selected the mode [F/L²] in MPa.
     double last_sigma_o{0.0};
     /// τ_o of the trial secant stress [F/L²] in MPa.

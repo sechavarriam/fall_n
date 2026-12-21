@@ -47,7 +47,7 @@ static_assert(fall_n::util::is_complete(labels(KentParkBranch{})));
 /// stress σ_o less the confinement stress σ_id of the trial.
 enum class KoBatheMode {
     /// The value before any update.
-    predictor,
+    virgin,
     /// Tensile state, σ_o − σ_id ≥ 0.
     tension,
     /// Compression below both octahedral peaks and inside the three surfaces.
@@ -56,14 +56,14 @@ enum class KoBatheMode {
     flow
 };
 
-/// Text of each KoBatheMode written to output files: predictor_only, tension,
+/// Text of each KoBatheMode written to output files: virgin, tension,
 /// compression_unloading and compressive_flow.
 ///
 /// A static assertion checks that the table covers every enumerator.
 [[nodiscard]] constexpr std::array<fall_n::util::Label<KoBatheMode>, 4> labels(KoBatheMode) noexcept
 {
     using enum KoBatheMode;
-    return {{{predictor, "predictor_only"},
+    return {{{virgin, "virgin"},
              {tension, "tension"},
              {unloading, "compression_unloading"},
              {flow, "compressive_flow"}}};

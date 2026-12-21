@@ -222,7 +222,7 @@ enum	mat::KentParkBranch	virgin
 enum	mat::KentParkBranch	compression_envelope
 enum	mat::KentParkBranch	compression_unload_reload
 enum	mat::KentParkBranch	tension
-enum	mat::KoBatheMode	predictor_only
+enum	mat::KoBatheMode	virgin
 enum	mat::KoBatheMode	tension
 enum	mat::KoBatheMode	compression_unloading
 enum	mat::KoBatheMode	compressive_flow

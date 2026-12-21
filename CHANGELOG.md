@@ -141,6 +141,8 @@ snapshot are reproduced by building that tag, not this release.
   `node_<n>_<ux…rz>` instead of `node<n>_dof<d>`.
 - The Kent–Park branch code in `history_state_code` is 0, 1, 2 or 3, with 3 for tension
   instead of 4.
+- The solution mode of `mat::KoBathe3D` before any update is `mat::KoBatheMode::virgin`,
+  written `virgin` instead of `predictor_only`, like `mat::KentParkBranch::virgin`.
 - The library prints nothing by itself. Diagnostics go through `util::log` in the format
   `fall_n <level> [<source>]: <text>`, and the functions that print on purpose take a
   `std::ostream&`, `std::cout` by default. The step traces and the final reports of the
