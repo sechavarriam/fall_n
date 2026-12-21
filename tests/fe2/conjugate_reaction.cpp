@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // fe2::ConjugateLocal on a boundary-reaction local model: the anchor shift of the dual operator
-// at face B and the resultants of the anchored law.
+// at face B and the resultants of the anchored law. On the affine local model: the section size
+// that the wrapper needs when it reads the local moment itself.
 //
 // The local model is an elastic prism (fe2::ContinuumLocal with an isotropic elastic material of
 // Poisson's ratio zero, 27-node hexahedra) driven by two rigid faces. Its face-B resultants are
@@ -15,6 +16,7 @@
 #include "tests/support/library.hh"
 
 #include <fall_n/fe2/ConjugateLocal.hh>
+#include <fall_n/fe2/AffineLocal.hh>
 
 #include <algorithm>
 #include <array>
@@ -187,6 +189,71 @@ macro_state(const Vector6& strain, const Vector6& forces, double moment_fraction
     return std::abs(a - b) / std::max(1.0e-300, std::abs(b));
 }
 
+// ── Affine wrapped model, for the checks that need no continuum ─────────────────────────────
+
+constexpr double affine_stiffness = 4096.0;
+
+[[nodiscard]] Matrix6 affine_section(double bending)
+{
+    Vector6 d;
+    d << 65536.0, bending, 8192.0, 16384.0, 16384.0, 1024.0;
+    return d.asDiagonal();
+}
+
+struct Faces {
+    fe2::SectionKinematics a{};
+    fe2::SectionKinematics b{};
+};
+
+// Pure bending about y of a span of length `span`, face A held; the affine model reads the
+// sampled curvature of the faces.
+[[nodiscard]] Faces bending_faces(double curvature)
+{
+    Faces faces;
+    faces.a.centroid = Eigen::Vector3d::Zero();
+    faces.b.centroid = Eigen::Vector3d{span, 0.0, 0.0};
+    faces.b.theta_local[1] = curvature * span;
+    faces.b.u_local[2] = -0.5 * curvature * span * span;
+    faces.a.kappa_y = curvature;
+    faces.b.kappa_y = curvature;
+    return faces;
+}
+
+[[nodiscard]] fe2::SectionState bending_state(double curvature, double moment)
+{
+    fe2::SectionState state;
+    state.strain = Vector6::Zero();
+    state.strain[1] = curvature;
+    state.forces = Vector6::Zero();
+    state.forces[1] = moment;
+    return state;
+}
+
+using ConjugateAffine = fe2::ConjugateLocal<fe2::AffineLocal>;
+
+[[nodiscard]] fe2::ConjugateOptions incremental_options(int max_solves)
+{
+    fe2::ConjugateOptions options;
+    options.downscaling = fe2::Downscaling::dual;
+    options.form = fe2::DualForm::incremental;
+    options.max_solves = max_solves;
+    options.moment_rtol = 1.0e-12;
+    options.bending_stiffness = affine_stiffness;
+    return options;
+}
+
+// Whether `call` throws a fall_n::Error of kind `kind`.
+template <typename Call>
+[[nodiscard]] bool throws_kind(Call&& call, ErrorKind kind)
+{
+    try {
+        call();
+    } catch (const Error& e) {
+        return e.kind() == kind;
+    }
+    return false;
+}
+
 } // namespace
 
 TEST_CASE("the applied-strain anchor at face B hands up the resultants of the macro faces")
@@ -250,5 +317,45 @@ TEST_CASE("resultants() of the wrapper equal the forces of response() with the a
         // The anchor moved the resultants, and resultants() carries the same shift.
         REQUIRE((forces - anchored.work.station_forces).norm() > 1.0e-6 * forces.norm());
         CHECK((anchored.resultants - forces).norm() <= 1.0e-12 * forces.norm());
+    }
+}
+
+TEST_CASE("the wrapper does not read the local moment with an unset section size")
+{
+    const Matrix6 stiffness = affine_section(affine_stiffness);
+
+    // Inner corrections without a section size: a usage error at construction.
+    auto options = incremental_options(3);
+    const auto build = [&] { ConjugateAffine wrapped{fe2::AffineLocal{0, stiffness}, options}; };
+    CHECK(throws_kind(build, ErrorKind::usage));
+    options.width = 0.30;
+    options.height = 0.30;
+    CHECK_NOTHROW(build());
+
+    // One solve per step needs no size at construction. A commit that has to read the moment
+    // itself, because no response() followed the solve, is a usage error without one, and
+    // leaves the wrapped model uncommitted.
+    options = incremental_options(1);
+    const auto faces = bending_faces(1.0e-3);
+    const auto state = bending_state(1.0e-3, 0.5 * affine_stiffness * 1.0e-3);
+    {
+        ConjugateAffine wrapped{fe2::AffineLocal{0, stiffness}, options};
+        wrapped.set_commit_rule(solve::CommitRule::manual);
+        wrapped.drive(faces.a, faces.b);
+        wrapped.set_macro_state(state);
+        [[maybe_unused]] const auto result = wrapped.solve_step(0.0);
+        CHECK(throws_kind([&] { wrapped.commit(); }, ErrorKind::usage));
+        CHECK(wrapped.inner().num_commits() == 0);
+    }
+    // After a response() the commit reads no size.
+    {
+        ConjugateAffine wrapped{fe2::AffineLocal{0, stiffness}, options};
+        wrapped.set_commit_rule(solve::CommitRule::manual);
+        wrapped.drive(faces.a, faces.b);
+        wrapped.set_macro_state(state);
+        [[maybe_unused]] const auto result = wrapped.solve_step(0.0);
+        [[maybe_unused]] const auto response = wrapped.response(0.30, 0.30);
+        CHECK_NOTHROW(wrapped.commit());
+        CHECK(wrapped.inner().num_commits() == 1);
     }
 }

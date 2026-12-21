@@ -317,6 +317,11 @@ snapshot are reproduced by building that tag, not this release.
 - **Changes results.** With `fe2::DualAnchor::applied_strain`, `fe2::ConjugateLocal::resultants`
   returns the forces of `response`, the anchor shift included. It returned the resultants before
   the shift, so the two calls disagreed.
+- `fe2::ConjugateLocal` no longer passes a section of 0 × 0 to the wrapped model when it reads
+  the local moment itself. Without a positive `ConjugateOptions::width` and `height`, the inner
+  corrections of `fe2::DualForm::incremental` with `max_solves > 1` throw a `fall_n::Error` of
+  kind `usage` at construction, and so does a `commit()` of the dual operator that no
+  `response()` preceded.
 - **Changes results.** The tangent of the active set of the XFEM cohesive law includes the
   stirrup shear floor that its traction includes.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent

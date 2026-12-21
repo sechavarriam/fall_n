@@ -211,9 +211,11 @@ struct ConjugateOptions {
 
     /// Section width [L] passed to the resultants() of the wrapped model when the wrapper asks
     /// for the local moment itself: at a commit not preceded by a response() call, and in the
-    /// inner corrections of DualForm::incremental with max_solves > 1.
+    /// inner corrections of DualForm::incremental with max_solves > 1. Width and height must
+    /// be positive and finite for those reads: the constructor checks them when the inner
+    /// corrections are on, and commit() before it reads the moment.
     double width{0.0};
-    /// Section height [L], used like width.
+    /// Section height [L], used and checked like width.
     double height{0.0};
 };
 
@@ -877,6 +879,13 @@ private:
         dual_.has_trial_moment = true;
     }
 
+    /// Whether ConjugateOptions::width and height are both positive and finite.
+    [[nodiscard]] bool has_section_size_() const noexcept
+    {
+        return options_.width > 0.0 && std::isfinite(options_.width) && options_.height > 0.0 &&
+               std::isfinite(options_.height);
+    }
+
     /// Whether the operator is Downscaling::dual with DualAnchor::applied_strain.
     [[nodiscard]] bool applied_anchor_() const noexcept
     {
@@ -1013,6 +1022,9 @@ public:
     /// \param options  options of the wrapper
     /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
     ///         positive and finite, and in every mode if max_solves < 1
+    /// \throws fall_n::Error of kind usage in DualForm::incremental with max_solves > 1 if width
+    ///         or height is not positive and finite, since the inner corrections read the local
+    ///         moment with them
     explicit ConjugateLocal(Inner inner, options_type options = {})
         : inner_{std::move(inner)}, options_{options}
     {
@@ -1029,6 +1041,12 @@ public:
             throw Error{ErrorKind::input,
                         "fall_n::fe2::ConjugateLocal: incremental_max_solves must "
                         "be at least 1."};
+        }
+        if (incremental_form_() && options_.max_solves > 1 && !has_section_size_()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::fe2::ConjugateLocal: the inner corrections (max_solves > 1) read "
+                        "the local moment at the section size, so ConjugateOptions::width and "
+                        "height must be positive."};
         }
     }
 
@@ -1288,8 +1306,19 @@ public:
     // ── Commit / rollback ────────────────────────────────────────────────
 
     /// Commits the wrapped model and promotes the secants of the last solve (Downscaling::dual).
+    ///
+    /// \throws fall_n::Error of kind usage, before anything is committed, when the secants need
+    ///         the local moment of a solve that no response() followed and ConjugateOptions::width
+    ///         or height is not positive and finite
     void commit()
     {
+        if (dual_mode_() && dual_.has_trial_curvature && !dual_.has_trial_moment &&
+            !has_section_size_()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::fe2::ConjugateLocal::commit: no response() followed the solve, so "
+                        "the wrapper reads the local moment itself, at the section size, and "
+                        "ConjugateOptions::width and height must be positive."};
+        }
         inner_.commit();
         promote_secant_();
     }
