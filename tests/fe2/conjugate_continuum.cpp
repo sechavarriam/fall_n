@@ -25,32 +25,26 @@
 #include <fall_n/fe2/ConjugateLocal.hh>
 
 #include <cmath>
-#include <cstdlib>
-#include <iomanip>
-#include <iostream>
-#include <string>
 #include <utility>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "doctest.h"
+
 using namespace fall_n;
 
 namespace {
 
-int g_pass = 0;
-int g_fail = 0;
-
-void check(bool cond, const std::string& msg)
-{
-    if (cond) {
-        ++g_pass;
-        std::cout << "  [PASS] " << msg << "\n";
-    } else {
-        ++g_fail;
-        std::cout << "  [FAIL] " << msg << "\n";
+// Silences the monitors of the local solvers, which read the options with the prefix local_;
+// PETSc options are global.
+struct QuietSolvers {
+    QuietSolvers()
+    {
+        PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
+        PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
     }
-}
+};
 
 constexpr double segment_length = 0.4;
 constexpr double section_width = 0.20;
@@ -137,28 +131,29 @@ struct LocalRun {
     return out;
 }
 
-void test_dual_continuum()
-{
-    std::cout << "\n== Kinematic and dual on a continuum local model, "
-                 "L = 0.4 m, pure bending ==\n";
-    std::cout << std::setprecision(8);
+} // namespace
 
+TEST_CASE_FIXTURE(
+    QuietSolvers,
+    "kinematic and dual operators on a continuum local model, L = 0.4 m, pure bending")
+{
     // 1. Kinematic.
     const auto kinematic = run_local(fe2::ConjugateOptions{}, 0.0);
-    check(kinematic.converged, "kinematic: the local model converges");
+    CHECK_MESSAGE(kinematic.converged, "kinematic: the local model converges");
     if (!kinematic.converged) {
         return;
     }
     const double m_kin = kinematic.response.forces[1];
     const double v_kin = kinematic.response.forces[4];
     const double secant = m_kin / imposed_curvature;
-    std::cout << "  kinematic: M_y " << m_kin << " MN m, V_z " << v_kin << " MN, secant M / kappa "
-              << secant << " MN m2\n";
-    check(m_kin > 0.0, "kinematic: moment of the sign of the curvature");
-    check(std::abs(v_kin) * segment_length <= 1.0e-3 * std::abs(m_kin),
-          "kinematic: pure bending, V_z L negligible against M_y");
-    check(std::abs(kinematic.applied_curvature - imposed_curvature) <= 1.0e-12 * imposed_curvature,
-          "kinematic: the applied curvature is the chord curvature");
+    MESSAGE("kinematic: M_y " << m_kin << " MN m, V_z " << v_kin << " MN, secant M / kappa "
+                              << secant << " MN m2");
+    CHECK_MESSAGE(m_kin > 0.0, "kinematic: moment of the sign of the curvature");
+    CHECK_MESSAGE(std::abs(v_kin) * segment_length <= 1.0e-3 * std::abs(m_kin),
+                  "kinematic: pure bending, V_z L negligible against M_y");
+    CHECK_MESSAGE(std::abs(kinematic.applied_curvature - imposed_curvature) <=
+                      1.0e-12 * imposed_curvature,
+                  "kinematic: the applied curvature is the chord curvature");
 
     // 2. Consistent dual.
     fe2::ConjugateOptions options;
@@ -168,56 +163,43 @@ void test_dual_continuum()
     options.height = section_height;
 
     const auto dual = run_local(options, m_kin);
-    check(dual.converged, "consistent dual: the local model converges");
+    CHECK_MESSAGE(dual.converged, "consistent dual: the local model converges");
     if (!dual.converged) {
         return;
     }
     const double gap = (dual.response.forces - kinematic.response.forces).norm() /
                        kinematic.response.forces.norm();
-    std::cout << "  consistent dual: M_y " << dual.response.forces[1]
-              << " MN m, relative difference of the resultants " << gap << "\n";
-    check(gap <= 1.0e-6, "consistent dual: the resultants match the kinematic ones");
-    check(std::abs(dual.applied_curvature - imposed_curvature) <= 1.0e-12 * imposed_curvature,
-          "consistent dual: the imposed curvature is the kinematic one");
+    MESSAGE("consistent dual: M_y " << dual.response.forces[1]
+                                    << " MN m, relative difference of the resultants " << gap);
+    CHECK_MESSAGE(gap <= 1.0e-6, "consistent dual: the resultants match the kinematic ones");
+    CHECK_MESSAGE(std::abs(dual.applied_curvature - imposed_curvature) <=
+                      1.0e-12 * imposed_curvature,
+                  "consistent dual: the imposed curvature is the kinematic one");
 
     // 3. Dual with half the moment.
     const auto half = run_local(options, 0.5 * m_kin);
-    check(half.converged, "dual at half the moment: the local model converges");
+    CHECK_MESSAGE(half.converged, "dual at half the moment: the local model converges");
     if (!half.converged) {
         return;
     }
     const double m_half = half.response.forces[1];
     const double v_half = half.response.forces[4];
-    std::cout << "  dual at half the moment: imposed curvature " << half.applied_curvature
-              << " 1/m, M_y " << m_half << " MN m (requested " << 0.5 * m_kin << "), V_z " << v_half
-              << " MN\n";
-    check(std::abs(half.applied_curvature - 0.5 * imposed_curvature) <= 1.0e-12 * imposed_curvature,
-          "dual at half the moment: the imposed curvature is M / D_hat");
-    check(std::abs(m_half - 0.5 * m_kin) <= 1.0e-2 * std::abs(0.5 * m_kin),
-          "dual at half the moment: the local model returns the requested moment");
-    check(std::abs(v_half) * segment_length <= 1.0e-3 * std::abs(m_half),
-          "dual at half the moment: the remap keeps pure bending");
-    check(half.secant_before_commit == secant, "the secant does not change before the commit");
-    std::cout << "  secant: initial " << secant << ", promoted " << half.secant_after_commit
-              << ", after restore " << half.secant_after_restore << "\n";
-    check(std::abs(half.secant_after_commit - secant) <= 1.0e-2 * secant,
-          "on commit, the promoted secant is that of the elastic local model");
-    check(half.secant_after_restore == secant,
-          "restoring the checkpoint brings back the earlier secant");
-}
-
-} // namespace
-
-int main(int argc, char** argv)
-{
-    PetscInitialize(&argc, &argv, nullptr, nullptr);
-    PetscOptionsSetValue(nullptr, "-local_snes_monitor_cancel", "");
-    PetscOptionsSetValue(nullptr, "-local_ksp_monitor_cancel", "");
-
-    test_dual_continuum();
-
-    std::cout << "\n  Summary: " << g_pass << " passed, " << g_fail << " failed\n";
-
-    PetscFinalize();
-    return (g_fail == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+    MESSAGE("dual at half the moment: imposed curvature "
+            << half.applied_curvature << " 1/m, M_y " << m_half << " MN m (requested "
+            << 0.5 * m_kin << "), V_z " << v_half << " MN");
+    CHECK_MESSAGE(std::abs(half.applied_curvature - 0.5 * imposed_curvature) <=
+                      1.0e-12 * imposed_curvature,
+                  "dual at half the moment: the imposed curvature is M / D_hat");
+    CHECK_MESSAGE(std::abs(m_half - 0.5 * m_kin) <= 1.0e-2 * std::abs(0.5 * m_kin),
+                  "dual at half the moment: the local model returns the requested moment");
+    CHECK_MESSAGE(std::abs(v_half) * segment_length <= 1.0e-3 * std::abs(m_half),
+                  "dual at half the moment: the remap keeps pure bending");
+    CHECK_MESSAGE(half.secant_before_commit == secant,
+                  "the secant does not change before the commit");
+    MESSAGE("secant: initial " << secant << ", promoted " << half.secant_after_commit
+                               << ", after restore " << half.secant_after_restore);
+    CHECK_MESSAGE(std::abs(half.secant_after_commit - secant) <= 1.0e-2 * secant,
+                  "on commit, the promoted secant is that of the elastic local model");
+    CHECK_MESSAGE(half.secant_after_restore == secant,
+                  "restoring the checkpoint brings back the earlier secant");
 }

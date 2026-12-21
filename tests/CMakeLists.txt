@@ -264,13 +264,13 @@ fall_n_test(fe2 tangent_length_scaling
 # Downscaling wrapper of the local model. No precompiled header: the first include of the
 # test is the header under test.
 fall_n_test(fe2 conjugate_local
-    LIBS FULL  LABEL unit  LEGACY_MAIN)
+    LIBS FULL  LABEL unit)
 set_target_properties(test_fe2_conjugate_local PROPERTIES
     DISABLE_PRECOMPILE_HEADERS ON)
 
 # The same wrapper on the continuum local model.
 fall_n_test(fe2 conjugate_continuum
-    LIBS FULL  LABEL unit  LEGACY_MAIN)
+    LIBS FULL  LABEL unit)
 
 # The same wrapper on a boundary-reaction local model whose tangent couples bending with shear.
 fall_n_test(fe2 conjugate_reaction
