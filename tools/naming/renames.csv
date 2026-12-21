@@ -1001,8 +1001,8 @@ fe2-local:374,B12b,member,end_of_step,finish_step,class:ConjugateDownscalingLoca
 fe2-local:376,B12b,member,capture_checkpoint,checkpoint,class:ConjugateDownscalingLocalModel,code,,yes
 fe2-local:377,B12b,member,restore_checkpoint,restore,class:ConjugateDownscalingLocalModel,code,,yes
 fe2-local:378,B12b,member,parent_element_id,element_id,class:ConjugateDownscalingLocalModel,code,,yes
-fe2-local:380,B12w,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions,fall_n,code,I4: namespace scope plus alias Options,yes
-fe2-local:380,B12b,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::XfemPatchOptions,fall_n::fe2,code,I4: namespace scope plus alias Options,yes
+fe2-local:380,B12w,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::ReducedRCManagedXfemLocalModelAdapterOptions,fall_n,code,I4: namespace scope; no member alias Options (I4 retired 2026-12-21, N19),yes
+fe2-local:380,B12b,type,ReducedRCManagedXfemLocalModelAdapterOptions,fall_n::fe2::XfemPatchOptions,fall_n::fe2,code,I4: namespace scope; no member alias Options (I4 retired 2026-12-21, N19),yes
 fe2-local:381,B12b,member,HomogenizationMode,PatchHomogenization,class:ReducedRCManagedXfemLocalModelAdapterOptions,code,[R102] hoisted (N20),yes
 fe2-local:382,B12b,enumerator,top_face_reaction,reaction,enum:HomogenizationMode,code,,yes
 fe2-local:382,B12b,enumerator,elastic_section_proxy,elastic_proxy,enum:HomogenizationMode,code,,yes
@@ -3048,8 +3048,8 @@ solve-continuation:233,B10b,member,tau_max,max_factor,class:ShermanMorrisonDefla
 solve-continuation:234,B10b,member,eta,multiplier,class:ShermanMorrisonDeflation,code,value of the deflation operator,yes
 solve-continuation:235,B10aw,concept,ContinuationBackend,fall_n::solve::ContinuationBackend,fall_n,code,"residual, stiffness, control and commit provider [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:235,B10b,concept,ContinuationBackend,fall_n::solve::Backend,fall_n::solve,code,"residual, stiffness, control and commit provider",yes
-solve-continuation:237,B10aw,type,RegularizedNewtonConfig,fall_n::solve::RegularizedNewtonConfig,fall_n,code,two-word leaf; alias RegularizedNewton::Options (I4) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
-solve-continuation:237,B10b,type,RegularizedNewtonConfig,fall_n::solve::RegularizedOptions,fall_n::solve,code,two-word leaf; alias RegularizedNewton::Options (I4),yes
+solve-continuation:237,B10aw,type,RegularizedNewtonConfig,fall_n::solve::RegularizedNewtonConfig,fall_n,code,two-word leaf; no member alias (I4 retired 2026-12-21, N19) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
+solve-continuation:237,B10b,type,RegularizedNewtonConfig,fall_n::solve::RegularizedOptions,fall_n::solve,code,two-word leaf; no member alias (I4 retired 2026-12-21, N19),yes
 solve-continuation:238,B10b,member,max_newton,max_iter,class:RegularizedNewtonConfig,code,vocabulary cap,yes
 solve-continuation:239,B10b,member,tol_abs,atol,class:RegularizedNewtonConfig,code,absolute residual tolerance,yes
 solve-continuation:240,B10b,member,tol_rel,rtol,class:RegularizedNewtonConfig,code,relative to residual at warm start,yes
@@ -3086,8 +3086,8 @@ solve-continuation:269,B10b,member,tangent,K_T,class:NLAnalysisContinuationBacke
 solve-continuation:270,B10b,member,accept,commit,class:NLAnalysisContinuationBackend,code,commits material state (I7); concept member,yes
 solve-continuation:274,B10aw,concept,EnergyContinuationBackend,fall_n::solve::EnergyContinuationBackend,fall_n,code,"Backend plus incremental_energy(u, u_ref) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind]",yes
 solve-continuation:274,B10b,concept,EnergyContinuationBackend,fall_n::solve::EnergyBackend,fall_n::solve,code,"Backend plus incremental_energy(u, u_ref)",yes
-solve-continuation:276,B10aw,type,TaoEnergyConfig,fall_n::solve::TaoEnergyConfig,fall_n,code,alias EnergyMinimizer::Options (I4) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
-solve-continuation:276,B10b,type,TaoEnergyConfig,fall_n::solve::EnergyOptions,fall_n::solve,code,alias EnergyMinimizer::Options (I4),yes
+solve-continuation:276,B10aw,type,TaoEnergyConfig,fall_n::solve::TaoEnergyConfig,fall_n,code,no member alias (I4 retired 2026-12-21, N19) [readiness B10: B10bw merged into B10aw; each wrap alone leaves 61 or 125 declarations of solve behind],yes
+solve-continuation:276,B10b,type,TaoEnergyConfig,fall_n::solve::EnergyOptions,fall_n::solve,code,no member alias (I4 retired 2026-12-21, N19),yes
 solve-continuation:277,B10b,member,tao_type,method,class:TaoEnergyConfig,code,TAO method name; Tao is reserved (N24),yes
 solve-continuation:278,B10b,member,max_it,max_iter,class:TaoEnergyConfig,code,vocabulary cap,yes
 solve-continuation:279,B10b,member,gatol,atol,class:TaoEnergyConfig,code,absolute gradient tolerance; gradient is the residual,yes
@@ -3536,8 +3536,8 @@ util-petsc-optim:124,B1w,type,TopFractionAcceptance,fall_n::optim::TopFractionAc
 util-petsc-optim:124,B1,type,TopFractionAcceptance,fall_n::optim::TopFraction,fall_n::optim,code,was 21 characters; accepts the top fraction,yes
 util-petsc-optim:125,B1,member,count,num_accepted,class:TopFractionAcceptance,code,count accessor (N10),yes
 util-petsc-optim:126,B1w,type,BeliefSpace,fall_n::optim::BeliefSpace,fall_n::algorithms::cultural,code,leaf kept,yes
-util-petsc-optim:130,B1w,type,CulturalConfig,fall_n::optim::CulturalConfig,fall_n::algorithms::cultural,code,plus member alias CulturalAlgorithm::Options (I4),yes
-util-petsc-optim:130,B1,type,CulturalConfig,fall_n::optim::CulturalOptions,fall_n::optim,code,plus member alias CulturalAlgorithm::Options (I4),yes
+util-petsc-optim:130,B1w,type,CulturalConfig,fall_n::optim::CulturalConfig,fall_n::algorithms::cultural,code,no member alias (I4 retired 2026-12-21, N19),yes
+util-petsc-optim:130,B1,type,CulturalConfig,fall_n::optim::CulturalOptions,fall_n::optim,code,no member alias (I4 retired 2026-12-21, N19),yes
 util-petsc-optim:131,B1,member,population_size,num_individuals,class:CulturalConfig,code,count field (N10),yes
 util-petsc-optim:132,B1,member,influence_probability,influence_rate,class:CulturalConfig,code,was 21 characters; probability of belief influence,yes
 util-petsc-optim:133,B1,member,variation_sigma_frac,sigma_fraction,class:CulturalConfig,code,same name as the population models' field,yes
@@ -3644,7 +3644,7 @@ xfem:140,B9w,function,compute_shifted_heaviside_deformation_gradient_from_slot_p
 xfem:140,B9,function,compute_shifted_heaviside_deformation_gradient_from_slot_provider,fall_n::xfem::detail::deformation_gradient,fall_n::xfem::detail,code,rename,yes
 xfem:142,B9w,function,evaluate_shifted_heaviside_kinematics_from_slot_provider,fall_n::xfem::detail::evaluate_shifted_heaviside_kinematics_from_slot_provider,fall_n::xfem,code,"rename; callable slots, used by Continuum",yes
 xfem:142,B9,function,evaluate_shifted_heaviside_kinematics_from_slot_provider,fall_n::xfem::detail::kinematics,fall_n::xfem::detail,code,"rename; callable slots, used by Continuum",yes
-xfem:150,B9,type,ShiftedHeavisideSolidOptions,fall_n::xfem::ContinuumOptions,fall_n::xfem,code,rename (seed); alias Continuum::Options (I4),yes
+xfem:150,B9,type,ShiftedHeavisideSolidOptions,fall_n::xfem::ContinuumOptions,fall_n::xfem,code,rename (seed); no member alias (I4 retired 2026-12-21, N19),yes
 xfem:151,B9,member,cut_tolerance,cut_atol,class:ShiftedHeavisideSolidOptions,code,rename; absolute tolerance on phi,yes
 xfem:152,B9,member,minimum_area_measure,min_area,class:ShiftedHeavisideSolidOptions,code,rename; smallest surface triangle kept,yes
 xfem:153,B9,member,CohesiveSurfaceTangentMode,SurfaceTangent,class:ShiftedHeavisideSolidOptions,code,rename; hoisted to namespace scope,yes
@@ -3701,7 +3701,7 @@ xfem:217,B8,member,get_dof_indices,dofs,class:ShiftedHeavisideSolidElement,code,
 xfem:222,B9,enum,CrackCrossingRebarAxisFrameKind,fall_n::xfem::AxisFrame,fall_n::xfem,code,rename,yes
 xfem:223,B9,enumerator,fixed_global,fixed,enum:CrackCrossingRebarAxisFrameKind,code,rename; corotational_host exceeds 16 characters,yes
 xfem:223+1,B9,enumerator,corotational_host,corotated,enum:CrackCrossingRebarAxisFrameKind,code,"REPLACES xfem:223 (B9, row 2 of 2: corotational_host): unique id; apply.py counts sites per id, so a shared id hides a row with no site. Original note: rename; corotational_host exceeds 16 characters",yes
-xfem:225,B9,type,BoundedSlipBridgeParameters,fall_n::xfem::SlipParameters,fall_n::xfem,code,rename; alias SlipLaw::Parameters (I4),yes
+xfem:225,B9,type,BoundedSlipBridgeParameters,fall_n::xfem::SlipParameters,fall_n::xfem,code,rename; no member alias (I4 retired 2026-12-21, N19),yes
 xfem:226,B9,member,initial_stiffness_mn_per_m,stiffness,class:BoundedSlipBridgeParameters,code,rename; unit suffix leaves (N30),yes
 xfem:227,B9,member,yield_force_mn,yield_force,class:BoundedSlipBridgeParameters,code,"rename; a force, not a stress",yes
 xfem:228,B9,member,force_cap_mn,force_cap,class:BoundedSlipBridgeParameters,code,rename,yes
@@ -3709,7 +3709,7 @@ xfem:230,B9,member,force_mn,force,class:BoundedSlipBridgeResponse,code,rename,ye
 xfem:231,B9,member,tangent_mn_per_m,tangent,class:BoundedSlipBridgeResponse,code,rename,yes
 xfem:232,B9,member,updated_state,state,class:BoundedSlipBridgeResponse,code,rename,yes
 xfem:234,B9,type,ShiftedHeavisideCrackCrossingRebarElement,fall_n::xfem::RebarBridge,fall_n::xfem,code,rename (seed); acts on plane 0 only,yes
-xfem:235,B9,member,Options,BridgeOptions,class:ShiftedHeavisideCrackCrossingRebarElement,code,"rename; hoisted, alias RebarBridge::Options (I4)",yes
+xfem:235,B9,member,Options,BridgeOptions,class:ShiftedHeavisideCrackCrossingRebarElement,code,"rename; hoisted; no member alias (I4 retired 2026-12-21, N19)",yes
 xfem:236,B9,member,minimum_shape_weight,min_shape,class:Options,code,rename,yes
 xfem:237,B9,member,axis_frame_kind,axis_frame,class:Options,code,rename,yes
 xfem:238,B9,member,include_corotational_host_axis_tangent,axis_tangent,class:Options,code,rename; adds FD columns for host rotation,yes
