@@ -26,7 +26,7 @@ the law of {cite:t}`MenegottoPinto1973_SteelHysteresis`.
 | Steel | $E_s = 200\,000$ MPa, $f_y = 420$ MPa, hardening ratio 0.01 |
 | Fibers | 84 concrete fibers and 8 bars per section |
 | Axial load $P$ | $0.10 f'_c A_g = 187.5$ kN, applied in 4 steps and then held |
-| Protocol | two cycles $0 \to +A \to 0 \to -A \to 0$ at drifts of 0.25, 0.5, 1 and 2 % ($A$ = 8, 16, 32 and 64 mm), 8 steps per quarter cycle, 256 lateral steps |
+| Protocol | two cycles $0 \to +A \to -A \to 0$ at drifts of 0.25, 0.5, 1 and 2 % ($A$ = 8, 16, 32 and 64 mm), 16 steps per segment, 384 lateral steps |
 | Mesh | 4 elements of 4 nodes, 12 sections; small rotations, so no P-Δ effect |
 | Solver | Newton with backtracking line search and a direct LU solve, up to 4 bisection levels per step |
 
@@ -49,10 +49,12 @@ protocols of `fall_n/bc/Cyclic.hh` and the column sections of `fall_n/rc/ColumnS
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp
 :start-after: 'namespace {'
-:end-before: '// Top displacement u_x at the end of every lateral step'
+:end-before: '// Top displacement u_x of the protocol at the coordinate q'
 ```
 
-`rc::reference_column` is a `constexpr` object, so its height and section enter constants. The two
+`rc::reference_column` is a `constexpr` object, so its height and section enter constants, and so
+do the amplitudes $A = $ drift $\cdot L$ of the protocol. `fall_n::bc::cyclic_step_count` counts its
+steps: three segments per cycle, two cycles per level and 16 steps per segment give 384. The two
 shears $V_y$ and $V_n$ come from the hand calculations of the README of the example, summarized
 under [The checks](#the-checks) below.
 
@@ -70,8 +72,11 @@ points. Its kinematics are small rotations ({doc}`../explanation/elements`).
 :end-before: '// Builds and runs the model, writes the CSV'
 ```
 
-`lateral_protocol` lists the top displacement $u_x$ at the end of every lateral step, from 0 at step
-0 through two cycles at each drift level. It has 257 samples for 256 lateral steps.
+`lateral_drift` is the protocol `fall_n::bc::cyclic_displacement` with two cycles per level. It
+maps $q \in [0, 1]$ to the top displacement $u_x$: each cycle $0 \to +A \to -A \to 0$ takes three
+segments of equal length in $q$, the middle one twice as fast, so 16 steps per segment move the top
+by $A/16$ on the first and last segments and by $A/8$ from $+A$ to $-A$
+({doc}`../reference/api/bc`).
 
 `base_shear` reads the reaction of the top node with `io::reaction`, which assembles the
 internal force of the elements that hold the node at the displacement of the model,
@@ -144,12 +149,11 @@ $\mathbf r = \mathbf f_{int} - \mathbf f_{ext}$ reads. A law must be absolute in
 that the state it sets depends on $p$ alone and never on earlier calls. The analysis can then retry
 a step from a checkpoint by calling the law again ({doc}`../reference/api/solve`).
 
-The law splits $p$ in two parts. Up to $p_{pre}$ = 4/260 it raises the axial load to $P$ with the
+The law splits $p$ in two parts. Up to $p_{pre}$ = 4/388 it raises the axial load to $P$ with the
 top held at $u_x = 0$. After that the load stays and $q = (p - p_{pre}) / (1 - p_{pre})$ runs from 0
-to 1 over the lateral steps. `fall_n::bc::sampled_displacement(q, history)` interpolates the
-protocol linearly between samples placed at $q_i = i / (n - 1)$, so step $k$ of the analysis, at
-$p = k / 260$, lands on sample $k - 4$. `Model::set_prescribed` writes that value into $u_x$ of the
-top node.
+to 1 over the lateral steps, so step $k$ of the analysis, at $p = k / 388$, takes lateral step
+$k - 4$ of the protocol. `Model::set_prescribed` writes `lateral_drift(q)` into $u_x$ of the top
+node.
 
 ## The analysis
 
@@ -166,7 +170,7 @@ element. Its default solver profile is Newton with a backtracking line search an
 and options of the PETSc options database apply on top of it ({doc}`../guides/solver-options`).
 `set_log(fall_n::solve::Trace::off)` silences the step trace of this analysis.
 
-`begin_incremental` starts the incremental path with $p = 0$ and the step $\Delta p = 1/260$, copies
+`begin_incremental` starts the incremental path with $p = 0$ and the step $\Delta p = 1/388$, copies
 the current external force as the reference load and installs the control law. A sub-increment that
 fails is bisected, here up to 4 levels, before the step fails. Every accepted step commits the
 material state of every element, which is the default commit rule ({doc}`../explanation/solvers`,
@@ -207,14 +211,14 @@ arguments is the tangent of the virgin section. Its entry $(1, 1)$, the one of $
 component order of `fall_n::mat::Timoshenko3D`, is $EI_y = \sum_f E_f A_f z_f^2$. The program
 checks four things, with the reference values of the README of the example.
 
-1. **Initial stiffness.** The secant stiffness $K_{sec}$ of the first lateral step (1 mm, before any
-   fiber cracks) must satisfy $\lvert K_{sec} / (3 EI / L^3) - 1 \rvert \le 0.05$. The README gives
-   $EI = 11.78$ MN·m² and $3 EI / L^3 = 1.0785$ MN/m. The model gives 1.0527 MN/m, a ratio of 0.976.
-   The shear flexibility $L / (k G A)$ of the Timoshenko element, with $k$ the shear correction
-   factor, accounts for −0.5 %, and the tangent of the concrete already compressed by $P$, which
-   lies below $E_c$ on the Kent–Park parabola, for about −1.9 %.
+1. **Initial stiffness.** The secant stiffness $K_{sec}$ of the first lateral step (0.5 mm, before
+   any fiber cracks) must satisfy $\lvert K_{sec} / (3 EI / L^3) - 1 \rvert \le 0.05$. The README
+   gives $EI = 11.78$ MN·m² and $3 EI / L^3 = 1.0785$ MN/m. The model gives 1.0538 MN/m, a ratio of
+   0.977. The shear flexibility $L / (k G A)$ of the Timoshenko element, with $k$ the shear
+   correction factor, accounts for −0.5 %, and the tangent of the concrete already compressed by
+   $P$, which lies below $E_c$ on the Kent–Park parabola, for about −1.8 %.
 2. **Convergence.** Every step must converge, or `run()` returns false before the other checks.
-3. **Strength at 2 % drift.** The base shear at the end of the first quarter of the first 2 % cycle
+3. **Strength at 2 % drift.** The base shear at the end of the first segment of the first 2 % cycle
    must lie in $[V_y, 1.5 V_n]$ with $V_y = M_y / L = 21.7$ kN and $V_n = M_n / L = 25.5$ kN. $M_y$
    comes from strain compatibility with the tension bars at $\varepsilon_y$ and the Kent–Park
    parabola without confinement or tension, which gives $M_y = 69.4$ kN·m. $M_n$ comes from the
@@ -246,9 +250,9 @@ also runs on its own and writes the file to its working directory. The README of
 this output:
 
 ```text
-rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 260 steps
-  initial stiffness 1.0527 MN/m, 3 EI/L^3 = 1.0785 MN/m, ratio 0.976 (5 %)
-  every step converged, 815 Newton iterations
+rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 388 steps
+  initial stiffness 1.0538 MN/m, 3 EI/L^3 = 1.0785 MN/m, ratio 0.977 (5 %)
+  every step converged, 1133 Newton iterations
   shear at the first +2 % peak 24.31 kN, bounds 21.70 and 38.25 kN
   cycle 2 / cycle 1 peak shear, 0.25 to 2 %: [1.000, 1.000, 1.000, 0.980] (15 %)
   hysteresis in rc_column_cyclic.csv
@@ -256,7 +260,7 @@ rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 260 steps
 ```
 
 `rc_column_cyclic.csv` has one row per lateral step, from step 0, the state after the axial load, to
-step 256 (257 rows).
+step 384 (385 rows).
 
 | Column | Meaning | Unit |
 |---|---|---|

@@ -112,3 +112,37 @@ TEST_CASE("known values")
     CHECK(approx(fall_n::bc::cyclic_displacement(p_pos_50, extended), 0.050));
     CHECK(approx(fall_n::bc::cyclic_displacement(p_neg_50, extended), -0.050));
 }
+
+TEST_CASE("several cycles per level repeat each cycle at its level")
+{
+    constexpr std::size_t cycles = 2;
+    const auto twice = [](double p) { return fall_n::bc::cyclic_displacement(p, legacy, cycles); };
+    const int n_seg = fall_n::bc::cyclic_segment_count(legacy.size(), cycles);
+    CHECK(n_seg == 24);
+    CHECK(fall_n::bc::cyclic_step_count(legacy.size(), 8, cycles) == 192);
+    CHECK(fall_n::bc::cyclic_segment_count(legacy.size(), 0) == 12);
+
+    check_endpoints(twice);
+    for (std::size_t k = 0; k < legacy.size(); ++k) {
+        for (std::size_t i = 0; i < cycles; ++i) {
+            const auto first = static_cast<double>(3 * (k * cycles + i));
+            INFO("level " << k << ", cycle " << i);
+            CHECK(approx(twice((first + 1.0) / n_seg), +legacy[k], 1e-12));
+            CHECK(approx(twice((first + 2.0) / n_seg), -legacy[k], 1e-12));
+            CHECK(approx(twice((first + 3.0) / n_seg), 0.0, 1e-12));
+        }
+        // The second cycle of a level traces the first one, three segments later.
+        for (const double f : {0.25, 0.5, 1.4, 2.6}) {
+            const auto first = static_cast<double>(3 * k * cycles);
+            CHECK(approx(twice((first + f) / n_seg), twice((first + 3.0 + f) / n_seg), 1e-12));
+        }
+    }
+
+    // One cycle, given or by default, is the protocol of one cycle per level.
+    for (const double p : {0.0, 0.013, 0.2, 0.5, 0.77, 1.0}) {
+        CHECK(fall_n::bc::cyclic_displacement(p, legacy, 1) ==
+              fall_n::bc::cyclic_displacement(p, legacy));
+        CHECK(fall_n::bc::cyclic_displacement(p, legacy, 0) ==
+              fall_n::bc::cyclic_displacement(p, legacy));
+    }
+}

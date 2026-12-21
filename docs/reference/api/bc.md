@@ -104,8 +104,8 @@ position within a tolerance, `Ids` by user id, and `SelectorAnd`, `SelectorOr` a
 
 ## Cyclic protocols
 
-`cyclic_displacement` is the triangular protocol of a quasi-static cyclic test, one full cycle
-0 → +A_k → −A_k → 0 per amplitude level k, and `sampled_displacement` a history given by
+`cyclic_displacement` is the triangular protocol of a quasi-static cyclic test, one or more full
+cycles 0 → +A_k → −A_k → 0 per amplitude level k, and `sampled_displacement` a history given by
 uniformly spaced samples. Both map the normalized protocol coordinate p ∈ [0, 1] to a
 prescribed displacement. `cyclic_segment_count` and `cyclic_step_count` count the segments and
 steps of the triangular protocol, and `cyclic_amplitudes_20mm`, `cyclic_amplitudes_50mm` and

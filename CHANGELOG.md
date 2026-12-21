@@ -64,6 +64,9 @@ snapshot are reproduced by building that tag, not this release.
 - `mat::KentParkParameters::ft = 0`, concrete without tension: zero stress and the residual
   tangent at every positive strain, also with a softening length or a rounded peak. The
   example `fiber_section` passes it instead of f_t = 10⁻⁶ f'c.
+- A cycle count per amplitude level in `bc::cyclic_displacement`, `bc::cyclic_segment_count`
+  and `bc::cyclic_step_count`, one by default. The example `rc_column_cyclic` drives its two
+  cycles per drift level with it.
 
 ### Changed
 

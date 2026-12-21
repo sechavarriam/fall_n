@@ -15,8 +15,8 @@ strength at 2 % drift and the stability of the hysteresis.
 - Four-node Timoshenko elements, `elem::TimoshenkoBeam<4>`, on `mesh::Lagrange<3, 4>` cells
   with three Gauss–Lobatto sections each (`gauss::Lobatto<3>`), so a section sits at the base.
 - A control law written as a lambda (`solve::make_control`) that first applies the axial load
-  and then drives the top displacement through a protocol sampled with
-  `bc::sampled_displacement`.
+  and then drives the top displacement through the protocol `bc::cyclic_displacement`, with two
+  cycles per drift level.
 - `NonlinearAnalysis` stepped one step at a time (`begin_incremental`, `step`) and its
   `report()`, which tells a converged step from one accepted on a small residual.
 - Results read back with `io::translation` and `io::reaction`.
@@ -39,7 +39,7 @@ Scott, Park and Priestley (1982), and Menegotto and Pinto (1973) for the steel.
 | Steel | E_s = 200 000 MPa, f_y = 420 MPa, hardening ratio b = 0.01 |
 | Fibers | 84 concrete fibers and 8 bars per section |
 | Axial load P | 0.10 f'c A_g = 187.5 kN, applied in 4 steps and then held |
-| Protocol | two cycles 0 → +A → 0 → −A → 0 at drifts 0.25, 0.5, 1 and 2 % (A = 8, 16, 32, 64 mm), 8 steps per quarter cycle, 256 lateral steps |
+| Protocol | `bc::cyclic_displacement`, two cycles 0 → +A → −A → 0 at drifts 0.25, 0.5, 1 and 2 % (A = 8, 16, 32, 64 mm), 16 steps per segment (A/16 from and to 0, A/8 from +A to −A), 384 lateral steps |
 | Mesh | 4 elements of 4 nodes, 12 sections; small rotations, so no P-Δ effect |
 | Solver | Newton with backtracking line search and a direct LU solve, up to 4 bisection levels per step |
 
@@ -51,13 +51,13 @@ base.
 
 The program returns 1 when any of the four checks fails.
 
-**1. Initial stiffness.** The secant stiffness of the first lateral step (1 mm, before any
+**1. Initial stiffness.** The secant stiffness of the first lateral step (0.5 mm, before any
 fiber cracks) must be within 5 % of the cantilever stiffness 3 EI / L³. EI is EI_y = Σ E_f A_f z_f²
 of the elastic section `rc::make_elastic_section`, with the 92 fibers of the nonlinear section,
 E_c for every concrete fiber and E_s for every bar: EI = 11.78 MN·m², so 3 EI / L³ = 1.0785 MN/m.
-The model gives 1.0527 MN/m, a ratio of 0.976. The difference has two known parts: the shear
+The model gives 1.0538 MN/m, a ratio of 0.977. The difference has two known parts: the shear
 flexibility L / (κ G A) of the Timoshenko element (−0.5 %), and the tangent of the concrete
-already compressed by P, which is below E_c on the Kent–Park parabola (about −1.9 %).
+already compressed by P, which is below E_c on the Kent–Park parabola (about −1.8 %).
 
 **2. Convergence.** Every step must end with SNES converged (`report().converged` and not
 `report().by_residual`). The default solver profile has no small-residual acceptance, so no
@@ -104,9 +104,9 @@ directory. It returns 0 when every check passes and 1 otherwise.
 
 Expected output:
 
-    rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 260 steps
-      initial stiffness 1.0527 MN/m, 3 EI/L^3 = 1.0785 MN/m, ratio 0.976 (5 %)
-      every step converged, 815 Newton iterations
+    rc_column_cyclic: L = 3.2 m, P = 187.5 kN, 4 four-node fiber elements, 388 steps
+      initial stiffness 1.0538 MN/m, 3 EI/L^3 = 1.0785 MN/m, ratio 0.977 (5 %)
+      every step converged, 1133 Newton iterations
       shear at the first +2 % peak 24.31 kN, bounds 21.70 and 38.25 kN
       cycle 2 / cycle 1 peak shear, 0.25 to 2 %: [1.000, 1.000, 1.000, 0.980] (15 %)
       hysteresis in rc_column_cyclic.csv
@@ -115,7 +115,7 @@ Expected output:
 ## Output file
 
 `rc_column_cyclic.csv` has one row per lateral step, from step 0, the state after the axial
-load, to step 256 (257 rows).
+load, to step 384 (385 rows).
 
 | Column | Meaning | Unit |
 |---|---|---|
@@ -135,7 +135,7 @@ with matplotlib, for example from the build directory:
 
 ## Runtime
 
-About 2 s on one core (Release build), up to 5 s on a loaded machine.
+About 3 s on one core (Release build), up to 8 s on a loaded machine.
 
 ## References
 

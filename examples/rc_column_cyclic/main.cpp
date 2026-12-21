@@ -49,11 +49,20 @@ constexpr double L = specimen.height; // [m]
 constexpr double P =                  // axial load 0.10 f'c A_g [MN]
     0.10 * specimen.concrete_fpc_mpa * specimen.section_b_m * specimen.section_h_m;
 
-// Protocol: cycles 0 -> +A -> 0 -> -A -> 0 with A = drift L, each quarter in equal steps.
+// Protocol of bc::cyclic_displacement: at each level, cycles 0 -> +A -> -A -> 0 with
+// A = drift L, each of the three segments of a cycle in equal steps.
 constexpr std::array<double, 4> drift_levels{0.0025, 0.005, 0.01, 0.02}; // [-]
+constexpr std::array<double, drift_levels.size()> amplitudes = [] {      // A [m]
+    std::array<double, drift_levels.size()> A{};
+    for (std::size_t k = 0; k < A.size(); ++k)
+        A[k] = drift_levels[k] * L;
+    return A;
+}();
 constexpr std::size_t cycles_per_level = 2;
-constexpr std::size_t steps_per_quarter = 8;
-constexpr std::size_t steps_per_cycle = 4 * steps_per_quarter;
+constexpr int steps_per_segment = 16;
+constexpr std::size_t steps_per_cycle = 3 * steps_per_segment;
+constexpr int lateral_steps =
+    bc::cyclic_step_count(drift_levels.size(), steps_per_segment, cycles_per_level);
 constexpr int preload_steps = 4; // steps that bring the axial load to P
 
 // Shears derived by hand in README.md from the section data and P [MN].
@@ -69,21 +78,10 @@ constexpr std::size_t top = num_elements * (nodes_per_element - 1); // id of the
 using BeamElement = elem::TimoshenkoBeam<nodes_per_element>;
 using ColumnModel = Model<BeamElement>;
 
-// Top displacement u_x at the end of every lateral step, from 0 at step 0 [m].
-std::vector<double> lateral_protocol()
+// Top displacement u_x of the protocol at the coordinate q ∈ [0, 1] [m].
+double lateral_drift(double q)
 {
-    std::vector<double> u{0.0};
-    for (const double drift : drift_levels) {
-        for (std::size_t cycle = 0; cycle < cycles_per_level; ++cycle) {
-            for (const double end : {drift * L, 0.0, -drift * L, 0.0}) {
-                const double start = u.back();
-                for (std::size_t s = 1; s <= steps_per_quarter; ++s) {
-                    u.push_back(start + (end - start) * double(s) / double(steps_per_quarter));
-                }
-            }
-        }
-    }
-    return u;
+    return bc::cyclic_displacement(q, amplitudes, cycles_per_level);
 }
 
 // Base shear [MN]: the x reaction at the top node, which holds the prescribed drift. No other
@@ -127,15 +125,14 @@ bool run()
 
     // Control law, absolute in the pseudo-time p as solve::Control asks: the axial load grows
     // to P over the preload steps with u_x = 0 at the top, then stays while u_x follows the
-    // protocol, one sample per step.
-    const std::vector<double> history = lateral_protocol();
-    const int total_steps = preload_steps + static_cast<int>(history.size()) - 1;
+    // protocol.
+    const int total_steps = preload_steps + lateral_steps;
     const double p_preload = static_cast<double>(preload_steps) / total_steps;
     auto loading = solve::make_control([&](double p, Vec f_full, Vec f_ext, ColumnModel* column) {
         FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
         FALL_N_PETSC_CHECK(VecScale(f_ext, std::min(p / p_preload, 1.0)));
         const double q = std::max(p - p_preload, 0.0) / (1.0 - p_preload);
-        column->set_prescribed(top, 0, bc::sampled_displacement(q, history));
+        column->set_prescribed(top, 0, lateral_drift(q));
     });
 
     // Newton with backtracking and a direct LU solve, the default profile; a step that fails
@@ -147,6 +144,7 @@ bool run()
     std::ofstream csv{"rc_column_cyclic.csv"};
     std::println(csv, "step,drift_pct,top_displacement_mm,base_shear_kN,converged");
     std::vector<double> shear; // base shear after lateral step k, k = 0 after the preload [MN]
+    std::vector<double> drift; // top displacement u_x after lateral step k [m]
     bool converged = true;
     int iterations = 0;
     for (int k = 1; k <= total_steps && converged; ++k) {
@@ -157,8 +155,10 @@ bool run()
         if (k < preload_steps)
             continue;
         // A failed step leaves the last accepted state, so its row gives the target and flag 0.
-        const auto step = static_cast<std::size_t>(k - preload_steps);
-        const double u = converged ? io::translation(model, top)[0] : history[step];
+        const int step = k - preload_steps;
+        const double u = converged ? io::translation(model, top)[0]
+                                   : lateral_drift(static_cast<double>(step) / lateral_steps);
+        drift.push_back(u);
         shear.push_back(converged ? base_shear(model) : 0.0);
         std::println(csv, "{},{:.4f},{:.4f},{:.4f},{:d}", step, 100.0 * u / L, 1.0e3 * u,
                      1.0e3 * shear.back(), converged ? 1 : 0);
@@ -172,11 +172,11 @@ bool run()
 
     // 1. Initial stiffness, with EI_y = sum of E A z^2 over the fibers of the elastic section.
     const double EI = rc::make_elastic_section(section).tangent()(1, 1); // [MN m^2]
-    const double stiffness = shear[1] / history[1];
+    const double stiffness = shear[1] / drift[1];
     const double stiffness_ratio = stiffness / (3.0 * EI / (L * L * L));
-    // 3. Shear at the end of the first quarter of the first 2 % cycle.
+    // 3. Shear at the end of the first segment of the first 2 % cycle.
     const double peak_shear =
-        shear[(drift_levels.size() - 1) * cycles_per_level * steps_per_cycle + steps_per_quarter];
+        shear[(drift_levels.size() - 1) * cycles_per_level * steps_per_cycle + steps_per_segment];
     // 4. Largest |V| of each cycle, then cycle 2 over cycle 1 at each level. Cycle n holds the
     //    steps n steps_per_cycle + 1 to (n + 1) steps_per_cycle.
     std::array<double, drift_levels.size() * cycles_per_level> cycle_peak{};
