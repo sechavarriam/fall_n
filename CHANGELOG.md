@@ -77,6 +77,10 @@ snapshot are reproduced by building that tag, not this release.
   on the tangent of the point and returns the strain, σ_xx and the condensed tangent
   dσ_xx/dε_xx in a `mat::UniaxialReport`. The example `material_point` drives its Ko–Bathe point
   with it.
+- `mat::Instance::set_state(α)` and `mat::Instance::revert()`, and `state()` on `Material`,
+  `MaterialConstRef`, `MaterialRef` and `elem::MaterialPoint`, which returns the committed
+  internal variables as the `mat::StateRef` that `set_state` takes. An instance of a driven law
+  accepts an injected state whether or not the law has a `set_state` of its own.
 
 ### Changed
 
@@ -129,6 +133,35 @@ snapshot are reproduced by building that tag, not this release.
 - The data members of `mesh::Lagrange`, `mesh::Serendipity`, `mesh::Simplex` and
   `mat::StateRef` are private. Their accessors (`id()`, `coords()`, `as<T>()` and the others)
   remain.
+- `mat::Instance::law()` is read-only and `set_state` is the one way to replace the internal
+  variables of an instance. `instance.law().set_state(α)`, which changed nothing that the
+  instance reads, no longer compiles.
+- `mat::KoBathe3DOptions` holds two groups, `crack` and `stabilization`. The second takes the
+  fields of the former `mat::CrackStabilization`, and the threshold angle of multi-directional
+  cracking is the `std::optional` `crack.angle_deg`. `mat::KoBathe3D` and
+  `mat::KoBathePlaneStress` take the whole options, `KoBathe3DOptions::paper()` by default for
+  the plane law, as before.
+- The bases `geom::LagrangeBasis` and `geom::SimplexBasis` evaluate `shape_function(i, ξ)` and
+  `shape_derivative(i, j, ξ)` at a point, as `geom::SerendipityBasis` and the cells do, instead
+  of returning a callable.
+- The linear solver of `solve::bordered::NewtonOptions` is the group `ksp` (`type`, `pc_type`,
+  `rtol`, `atol`, `max_iter`, `reuse_pc`).
+- `fe2::ContinuumLocal` takes the directory of its VTK files from `fe2::VtkOptions::directory`,
+  `"."` by default, instead of a constructor argument.
+- `fe2::RuntimeOptions` holds the seed cache in `seeds`, a `std::optional<fe2::SeedCache>` set
+  by default, and adaptive activation in `activation`, a `std::optional<fe2::ActivationRule>`
+  empty by default whose thresholds are `std::optional` values.
+- `xfem::SurfaceTangent` is declared in `xfem`, no longer inside `xfem::ContinuumOptions`.
+- The template parameters that receive a policy are named after their role:
+  `mat::Instance<LawType, StoragePolicy>`, `KinematicPolicy` of the shell elements and
+  `CriterionPolicy`, `HardeningPolicy`, `FlowPolicy`, `YieldPolicy` and `ReturnPolicy` of
+  `mat::Plasticity`. The Doxygen pages group the policy classes by family.
+- Renamed: `solve::AdaptiveSteps` to `solve::StepSizing` (with `set_step_sizing` and
+  `step_sizing()` of `NonlinearAnalysis`), `xfem::RebarTie` to `xfem::EnrichedRebarTie`, the
+  query `material_tangent_mode()` of `mat::KoBathe3D` and `mat::CyclicCrackBand3D` to
+  `tangent_mode()`, the fields `sigma_o_max` and `tau_o_max` of `elem::PointSnapshot` to
+  `peak_normal` and `peak_shear`, and the DMPlex point of `petsc::local_dof`,
+  `petsc::global_dof` and `rc::DofPair` to `plex_id`, `anchor_plex_id` and `slave_plex_id`.
 
 ### Changed (output)
 
@@ -187,6 +220,13 @@ snapshot are reproduced by building that tag, not this release.
 
 ### Removed
 
+- Members that repeated another one or that nothing used: `mat::Instance::C()` and
+  `shared_relation_handle()`, `mat::KoBathe3D::consistent_tangent()` and
+  `crack_stabilization()`, `mat::CyclicCrackBand3D::uses_consistent_tangent()`,
+  `Model::ImposedValueUpdate`, `solve::PredictorOptions::enabled` (the kind `Predictor::none`
+  is the switch), and `fe2::Analysis::last_converged()` and `local_subproblem_runtime()`.
+- The public `mat::Instance::algorithmic_state()`; `state()` reads the internal variables and
+  `set_state` writes them. The concept `mat::RevertingSite`, which no law modeled.
 - `ModelState::NodeValues::velocity`, which `Model::snapshot()` never filled: a model holds no
   velocity.
 - `kin::shell::Corotational` as a formulation of the public surface: a shell element that names
