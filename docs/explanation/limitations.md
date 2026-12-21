@@ -27,6 +27,13 @@ These parts compile and run, and the release does not claim them as verified
   `mat::Uniaxial` does not compile its internal force. Its interpolation and mass work. A
   one-dimensional model uses the truss element `elem::Truss`.
 
+## Elements
+
+- **Curved Timoshenko beams.** `elem::TimoshenkoBeam` computes its frame once at the element
+  center. For a curved cell it takes the strains in that single frame, so the split into
+  axial and transverse components is exact only where the axis is parallel to the first axis
+  of the frame ({doc}`elements`).
+
 ## Parallel execution and storage
 
 - **One MPI rank.** A model lives on one MPI rank: the DMPlex is not distributed, and

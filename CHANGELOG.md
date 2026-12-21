@@ -515,5 +515,8 @@ snapshot are reproduced by building that tag, not this release.
 - `fe2::XfemLocal` imposes the relative lateral translation of the two element ends on the
   loaded face of the patch (the `tip_drift` mode and `XfemPatchOptions::prescribe_top_y`),
   which is consistent only for a patch as long as the host element.
+- `elem::TimoshenkoBeam` computes its frame once at the element center. For a curved cell it
+  takes the strains in that single frame, so the split into axial and transverse components
+  is exact only where the axis is parallel to the first axis of the frame.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0
