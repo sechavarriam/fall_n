@@ -12,9 +12,10 @@
 // Point: the two routes are compared along load, unload and reversal, with a commit at every
 // strain, for every driven continuum law.
 //
-// Element: one trilinear hexahedron on the unit cube under the displacement u = ε x, which gives
-// the uniform strain ε. The internal forces of a uniform stress σ have a closed form,
-//   f_I = ∫ σ ∇N_I dV = σ s_I / 4,   s_I = 2 x_I − 1 = (±1, ±1, ±1),
+// Element: one trilinear hexahedron on the unit cube, or one bilinear quadrilateral on the unit
+// square, under the displacement u = ε x, which gives the uniform strain ε. The internal forces
+// of a uniform stress σ have a closed form,
+//   f_I = ∫ σ ∇N_I dV = σ s_I / 2^(dim − 1),   s_I = 2 x_I − 1 = (±1, ±1[, ±1]),
 // evaluated here with the stress of a material point driven by the strain route. Two statements
 // do not depend on the law: a solid that has flowed and returns to u = 0 keeps a residual
 // stress, so its nodal forces do not vanish, and a closed displacement cycle takes positive work
@@ -255,59 +256,129 @@ struct CycleResult {
     double reference_work{0.0}; // ∮ σ : dε of the point on the strain route, unit volume
 };
 
-// Nodal forces of the uniform stress sigma on the unit cube, f_I = σ s_I / 4.
-Eigen::VectorXd uniform_stress_forces(const Vector6& sigma)
+// Voigt vector of a symmetric tensor of dimension dim: (xx, yy, xy) or (xx, yy, zz, yz, xz, xy).
+template <std::size_t dim>
+using Voigt = Eigen::Vector<double, static_cast<int>(dim*(dim + 1) / 2)>;
+
+// Corner `node` of the unit square or cube in the node order of mesh::Lagrange, x first: bit k
+// of the index is coordinate k.
+template <std::size_t dim>
+Eigen::Vector<double, static_cast<int>(dim)> corner(int node)
 {
-    Eigen::Matrix3d S;
-    // clang-format off: one matrix row per line
-    S << sigma[0], sigma[5], sigma[4],
-         sigma[5], sigma[1], sigma[3],
-         sigma[4], sigma[3], sigma[2];
-    // clang-format on
-    Eigen::VectorXd f(24);
-    for (int node = 0; node < 8; ++node) {
-        const Eigen::Vector3d s{node % 2 == 0 ? -1.0 : 1.0, (node / 2) % 2 == 0 ? -1.0 : 1.0,
-                                node < 4 ? -1.0 : 1.0};
-        f.segment<3>(3 * node) = 0.25 * S * s;
+    Eigen::Vector<double, static_cast<int>(dim)> x;
+    for (std::size_t k = 0; k < dim; ++k)
+        x[static_cast<Eigen::Index>(k)] = ((node >> k) & 1) != 0 ? 1.0 : 0.0;
+    return x;
+}
+
+// Symmetric tensor of the Voigt vector v; shear_factor is 1 for a stress and 1/2 for a strain
+// with engineering shear.
+template <std::size_t dim>
+Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)> tensor(const Voigt<dim>& v,
+                                                                           double shear_factor)
+{
+    Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)> T;
+    const double f = shear_factor;
+    if constexpr (dim == 2) {
+        // clang-format off: one matrix row per line
+        T << v[0], f * v[2],
+             f * v[2], v[1];
+        // clang-format on
+    } else {
+        // clang-format off: one matrix row per line
+        T << v[0], f * v[5], f * v[4],
+             f * v[5], v[1], f * v[3],
+             f * v[4], f * v[3], v[2];
+        // clang-format on
+    }
+    return T;
+}
+
+// Nodal forces of the uniform stress sigma on the unit square or cube,
+//   f_I = σ s_I / 2^(dim − 1),   s_I = 2 x_I − 1.
+template <std::size_t dim>
+Eigen::VectorXd uniform_stress_forces(const Voigt<dim>& sigma)
+{
+    constexpr int num_nodes = 1 << dim;
+    const auto S = tensor<dim>(sigma, 1.0);
+    Eigen::VectorXd f(static_cast<Eigen::Index>(dim) * num_nodes);
+    for (int node = 0; node < num_nodes; ++node) {
+        const Eigen::Vector<double, static_cast<int>(dim)> s =
+            (2.0 * corner<dim>(node).array() - 1.0).matrix();
+        f.template segment<static_cast<int>(dim)>(static_cast<Eigen::Index>(dim) * node) =
+            S * s / static_cast<double>(num_nodes / 2);
     }
     return f;
 }
 
-// One hexahedron through factors × amplitude × direction, with a commit at every step.
-CycleResult drive_element(const Material<mat::Solid3D>& material,
-                          double amplitude,
-                          const std::vector<double>& factors)
+// Built domain of one bilinear quadrilateral on the unit square or one trilinear hexahedron
+// on the unit cube.
+template <std::size_t dim>
+void build_unit_cell(Domain<dim>& domain)
 {
-    Domain<3> domain;
-    domain.reserve_nodes(8);
-    for (int node = 0; node < 8; ++node) {
-        domain.add_node(node, node % 2 == 0 ? 0.0 : 1.0, (node / 2) % 2 == 0 ? 0.0 : 1.0,
-                        node < 4 ? 0.0 : 1.0);
+    constexpr int num_nodes = 1 << dim;
+    domain.reserve_nodes(num_nodes);
+    for (int node = 0; node < num_nodes; ++node) {
+        const auto x = corner<dim>(node);
+        if constexpr (dim == 2) {
+            domain.add_node(node, x[0], x[1]);
+        } else {
+            domain.add_node(node, x[0], x[1], x[2]);
+        }
     }
-    std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
-    domain.add_cell<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0, conn.data());
+    std::array<PetscInt, num_nodes> conn{};
+    for (int node = 0; node < num_nodes; ++node)
+        conn[static_cast<std::size_t>(node)] = node;
+    if constexpr (dim == 2) {
+        domain.template add_cell<mesh::Lagrange<2, 2, 2>>(gauss::Legendre<2, 2>{}, 0, conn.data());
+    } else {
+        domain.template add_cell<mesh::Lagrange<3, 2, 2, 2>>(gauss::Legendre<2, 2, 2>{}, 0,
+                                                             conn.data());
+    }
     domain.build();
+}
 
-    Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>> model{domain, material};
+// Strain direction of the element cycles, with normal and shear components.
+template <std::size_t dim>
+Voigt<dim> strain_direction()
+{
+    if constexpr (dim == 2) {
+        return Voigt<2>{1.0, -0.3, 0.2};
+    } else {
+        Voigt<3> direction;
+        direction << 1.0, -0.3, -0.3, 0.0, 0.0, 0.2;
+        return direction;
+    }
+}
+
+// One element through factors × amplitude × strain_direction, with a commit at every step.
+template <typename Space>
+CycleResult
+drive_element(const Material<Space>& material, double amplitude, const std::vector<double>& factors)
+{
+    constexpr std::size_t dim = Space::dim;
+    constexpr auto num_dofs = static_cast<Eigen::Index>(dim) * (1 << dim);
+
+    Domain<dim> domain;
+    build_unit_cell(domain);
+
+    Model<elem::Continuum<Space, kin::SmallStrain>> model{domain, material};
     model.setup();
     auto& element = model.elements()[0];
 
-    const Vector6 direction{1.0, -0.3, -0.3, 0.0, 0.0, 0.2};
-    Eigen::Matrix3d strain_direction;
-    // clang-format off: one matrix row per line
-    strain_direction << direction[0], 0.5 * direction[5], 0.0,
-                        0.5 * direction[5], direction[1], 0.0,
-                        0.0, 0.0, direction[2];
-    // clang-format on
+    const Voigt<dim> direction = strain_direction<dim>();
+    const auto strain_tensor = tensor<dim>(direction, 0.5);
 
     Vec u = nullptr;
     VecDuplicate(model.displacement(), &u);
     const auto impose = [&](double factor) {
-        for (std::size_t n = 0; n < 8; ++n) {
-            const auto& node = model.domain().node(n);
-            const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
-            const Eigen::Vector3d value = factor * amplitude * strain_direction * x;
-            for (std::size_t c = 0; c < 3; ++c) {
+        for (const auto& node : model.domain().nodes()) {
+            Eigen::Vector<double, static_cast<int>(dim)> x;
+            for (std::size_t k = 0; k < dim; ++k)
+                x[static_cast<Eigen::Index>(k)] = node.coord(k);
+            const Eigen::Vector<double, static_cast<int>(dim)> value =
+                factor * amplitude * strain_tensor * x;
+            for (std::size_t c = 0; c < dim; ++c) {
                 VecSetValue(u, node.dofs()[c], value[static_cast<Eigen::Index>(c)], INSERT_VALUES);
             }
         }
@@ -317,21 +388,21 @@ CycleResult drive_element(const Material<mat::Solid3D>& material,
     };
 
     CycleResult result;
-    Material<mat::Solid3D> point = material;
-    Eigen::VectorXd previous_u = Eigen::VectorXd::Zero(24);
-    Eigen::VectorXd previous_f = Eigen::VectorXd::Zero(24);
-    Vector6 previous_strain = Vector6::Zero();
-    Vector6 previous_stress = Vector6::Zero();
+    Material<Space> point = material;
+    Eigen::VectorXd previous_u = Eigen::VectorXd::Zero(num_dofs);
+    Eigen::VectorXd previous_f = Eigen::VectorXd::Zero(num_dofs);
+    Voigt<dim> previous_strain = Voigt<dim>::Zero();
+    Voigt<dim> previous_stress = Voigt<dim>::Zero();
     for (const double factor : factors) {
         const Eigen::VectorXd u_e = impose(factor);
-        const Vector6 strain = factor * amplitude * direction;
-        mat::Strain<6> k;
+        const Voigt<dim> strain = factor * amplitude * direction;
+        typename Space::strain_type k;
         k.set_strain(strain);
         const auto sigma = point.stress(k);
-        const Vector6 stress = sigma.components();
+        const Voigt<dim> stress = sigma.components();
         const Eigen::VectorXd f = element.internal_force(u_e);
 
-        const double gap = (f - uniform_stress_forces(stress)).norm();
+        const double gap = (f - uniform_stress_forces<dim>(stress)).norm();
         result.force_gap = std::max(result.force_gap, gap);
         result.force_scale = std::max(result.force_scale, f.norm());
         if (factor == 0.0) {
@@ -352,7 +423,8 @@ CycleResult drive_element(const Material<mat::Solid3D>& material,
     return result;
 }
 
-void check_element(std::string_view name, const Material<mat::Solid3D>& material, double amplitude)
+template <typename Space>
+void check_element(std::string_view name, const Material<Space>& material, double amplitude)
 {
     const CycleResult unloaded = drive_element(material, amplitude, {0.25, 0.5, 0.75, 1.0, 0.0});
     INFO(name << ": |f| at u = 0 " << unloaded.residual_force << " of " << unloaded.force_scale
@@ -386,4 +458,12 @@ TEST_CASE("hexahedron: residual forces after yielding and work of a closed cycle
 TEST_CASE("hexahedron: residual forces after crushing and work of a closed cycle")
 {
     check_element("Ko-Bathe 3D", ko_bathe_solid(), -2.0e-3);
+}
+
+TEST_CASE("quadrilateral: residual forces after crushing and work of a closed cycle")
+{
+    check_element("Ko-Bathe plane stress",
+                  Material<mat::Plane2D>{mat::InelasticMaterial<mat::KoBathePlaneStress>{30.0},
+                                         mat::InelasticUpdate{}},
+                  -2.0e-3);
 }
