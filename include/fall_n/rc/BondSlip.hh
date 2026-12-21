@@ -296,9 +296,9 @@ struct BondSlip {
 ///
 /// Its gap is g = u_slave − u_anchor in that component (tie_gap).
 struct DofPair {
-    PetscInt anchor_sieve_pt{-1}; ///< DMPlex point of the anchor node; −1 until set
-    PetscInt slave_sieve_pt{-1};  ///< DMPlex point of the slave node; −1 until set
-    int component{0};             ///< tied displacement component, 0, 1 or 2 for x, y or z [-]
+    PetscInt anchor_plex_id{-1}; ///< DMPlex point of the anchor node; −1 until set
+    PetscInt slave_plex_id{-1};  ///< DMPlex point of the slave node; −1 until set
+    int component{0};            ///< tied displacement component, 0, 1 or 2 for x, y or z [-]
 };
 
 } // namespace fall_n::rc
@@ -760,8 +760,8 @@ inline double
 tie_gap(const DofPair& tie, PetscSection local_section, const PetscScalar* u_arr) noexcept
 {
     const PetscInt anchor_index =
-        petsc::local_dof(local_section, tie.anchor_sieve_pt, tie.component);
-    const PetscInt slave_index = petsc::local_dof(local_section, tie.slave_sieve_pt, tie.component);
+        petsc::local_dof(local_section, tie.anchor_plex_id, tie.component);
+    const PetscInt slave_index = petsc::local_dof(local_section, tie.slave_plex_id, tie.component);
 
     const double anchor_value = anchor_index >= 0 ? static_cast<double>(u_arr[anchor_index]) : 0.0;
     const double slave_value = slave_index >= 0 ? static_cast<double>(u_arr[slave_index]) : 0.0;
@@ -801,9 +801,9 @@ add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec resid
     for (const auto& tie : ties) {
         const double gap = tie_gap(tie, local_section, u_arr);
         const PetscInt anchor_global =
-            petsc::global_dof(local_section, ltog, tie.anchor_sieve_pt, tie.component);
+            petsc::global_dof(local_section, ltog, tie.anchor_plex_id, tie.component);
         const PetscInt slave_global =
-            petsc::global_dof(local_section, ltog, tie.slave_sieve_pt, tie.component);
+            petsc::global_dof(local_section, ltog, tie.slave_plex_id, tie.component);
 
         if (slave_global >= 0) {
             const PetscScalar value = alpha * gap;
@@ -844,9 +844,9 @@ inline void add_stiffness(const std::vector<DofPair>& ties, double alpha, Mat ja
 
     for (const auto& tie : ties) {
         const PetscInt anchor_global =
-            petsc::global_dof(local_section, ltog, tie.anchor_sieve_pt, tie.component);
+            petsc::global_dof(local_section, ltog, tie.anchor_plex_id, tie.component);
         const PetscInt slave_global =
-            petsc::global_dof(local_section, ltog, tie.slave_sieve_pt, tie.component);
+            petsc::global_dof(local_section, ltog, tie.slave_plex_id, tie.component);
 
         const PetscScalar diag = alpha;
         const PetscScalar offdiag = -alpha;
@@ -915,8 +915,8 @@ public:
                 continue;
             }
             ties_.push_back(DofPair{
-                .anchor_sieve_pt = anchor_id,
-                .slave_sieve_pt = slave.plex_id.value(),
+                .anchor_plex_id = anchor_id,
+                .slave_plex_id = slave.plex_id.value(),
                 .component = component,
             });
         }

@@ -1784,8 +1784,7 @@ private:
                 const std::size_t idx = b * rpb + iz_sub;
                 const auto& emb = sub_->rebar_embeddings[idx];
 
-                PetscInt bar_id =
-                    domain.node(static_cast<std::size_t>(emb.node)).plex_id.value();
+                PetscInt bar_id = domain.node(static_cast<std::size_t>(emb.node)).plex_id.value();
 
                 rc::Tie pc;
                 pc.bar_id = bar_id;
