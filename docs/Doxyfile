@@ -87,7 +87,9 @@ WARN_IF_INCOMPLETE_DOC = NO
 WARN_NO_PARAMDOC       = NO
 WARN_AS_ERROR          = FAIL_ON_WARNINGS
 
-# Include graphs are not part of the reference, and Doxygen 1.9.8 reports any graph over
+# Graphs drawn with Graphviz are not part of the reference. Some Doxygen packages turn
+# HAVE_DOT on by default, and Doxygen 1.9.8 reports any include graph over
 # DOT_GRAPH_MAX_NODES as an error.
+HAVE_DOT               = NO
 INCLUDE_GRAPH          = NO
 INCLUDED_BY_GRAPH      = NO
