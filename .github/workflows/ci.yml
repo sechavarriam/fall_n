@@ -162,6 +162,7 @@ jobs:
       # table and the test registrations.
       - name: Generated pages are up to date
         run: |
+          python tools/test_name_map.py
           python tools/name_map.py --check
           python tools/test_inventory.py --check
 

@@ -9,8 +9,9 @@ tools/naming/applied.txt, and the header map tools/naming/destinations.csv. A na
 batches renamed (first moved into its namespace, then given its final name) appears once, from
 its snapshot spelling to its final one. The page lists the public kinds (types, aliases,
 concepts, enumerations, enumerators, functions, constants and members) and leaves out locals,
-template parameters, renames made in comments only, names that end in a detail namespace, and
-names that no header under include/ spells any more. Members and enumerators keep the class or
+template parameters, names that end in a detail namespace, and names that no header under
+include/ spells any more. A row counts whether its docs column is code (the code only) or
+comments (the comments as well). Members and enumerators keep the class or
 enumeration that owns them.
 
 --check writes nothing: it compares the page with the file in the tree and exits 1 when they
@@ -59,7 +60,8 @@ def batch_order(root: pathlib.Path, rows) -> list[str]:
 def final_names(root: pathlib.Path):
     """Compose the renames of each entity across batches; yield (kind, old, new, owner)."""
     with (root / "tools/naming/renames.csv").open(encoding="utf-8", newline="") as f:
-        rows = [r for r in csv.DictReader(f) if r["kind"] in KINDS and r["docs"] == "code"]
+        rows = [r for r in csv.DictReader(f)
+                if r["kind"] in KINDS and r["docs"] in ("code", "comments")]
     order = {b: i for i, b in enumerate(batch_order(root, rows))}
     rows.sort(key=lambda r: order[r["batch"]])
 
