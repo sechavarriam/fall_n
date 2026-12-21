@@ -112,6 +112,15 @@ struct Materials {
 /// ∂s/∂e their tangent with respect to the chord measures e = q/L of the block
 /// (tangent() states how D is formed).
 ///
+/// Station of the response. The moments of s are taken about the centroid of face B. A
+/// two-node macro element with one section point reads its section at mid-span, where
+/// M_y = M_y,B − V_z L/2 and M_z = M_z,B + V_y L/2 for a span of length L. Under shear the
+/// face-B moments therefore differ from the mid-span ones by V L/2, and the fixed point of a
+/// two-way coupling that hands s and D up unchanged is not that of the macro section.
+/// fe2::ConjugateLocal with Station::midspan hands up s = Jᵀ s_B and D = Jᵀ D_B J at mid-span
+/// (fe2::midspan_transport). This class alone, and ConjugateLocal with its default
+/// Station::face_b, hand up the face-B response.
+///
 /// Units. The defaults assume lengths in m and stresses in MPa, so forces are in MN: f'c and the
 /// Ko–Bathe fits take MPa and band_length_mm converts the grid size to mm. With the default
 /// materials the concrete modulus is the Ko–Bathe initial E = 9K_e·G_e/(3K_e + G_e) of
