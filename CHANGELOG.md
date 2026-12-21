@@ -523,5 +523,10 @@ snapshot are reproduced by building that tag, not this release.
   principal direction of the strain. The two axes of the crack plane carry their own softening
   history and shear retention, so the response depends on the orientation of the global axes
   and not only on the crack normal and the strain.
+- The overload of `Domain::add_cell` with a local node ordering has no caller in the library;
+  the mesh readers permute their node ids instead. `position()` and `coords()` of
+  `mesh::Lagrange`, `mesh::Serendipity` and `mesh::Simplex` ignore that ordering, which
+  `shape()`, `shape_derivative()` and `jacobian()` apply, so a cell added with a non-identity
+  ordering has a position that disagrees with its shape functions and its Jacobian.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0

@@ -27,6 +27,15 @@ These parts compile and run, and the release does not claim them as verified
   `mat::Uniaxial` does not compile its internal force. Its interpolation and mass work. A
   one-dimensional model uses the truss element `elem::Truss`.
 
+## Building a model
+
+- **Cell node ordering.** The overload of `Domain::add_cell` with a local node ordering has no
+  caller in the library, and the mesh readers permute their node ids instead. `position()`
+  and `coords()` of `mesh::Lagrange`, `mesh::Serendipity` and `mesh::Simplex` ignore that
+  ordering, which `shape()`, `shape_derivative()` and `jacobian()` apply. A cell added with a
+  non-identity ordering has a position that disagrees with its shape functions and its
+  Jacobian.
+
 ## Elements
 
 - **Curved Timoshenko beams.** `elem::TimoshenkoBeam` computes its frame once at the element

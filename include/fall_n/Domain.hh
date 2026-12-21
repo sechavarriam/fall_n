@@ -810,6 +810,12 @@ public:
     /// Node i of node_ids sits on reference-cell node local_ordering[i] and uses its shape
     /// function, which lets a reader keep the node order of its file format.
     ///
+    /// Known limitation: nothing in the library calls this overload; the mesh readers permute
+    /// their node ids instead. position() and coords() of mesh::Lagrange, mesh::Serendipity and
+    /// mesh::Simplex ignore the ordering, which shape(), shape_derivative() and jacobian()
+    /// apply, so a cell added with a non-identity local_ordering has a position() that
+    /// disagrees with its shape functions and its Jacobian.
+    ///
     /// \tparam ElementType          concrete cell type
     /// \tparam IntegrationStrategy  quadrature rule type, a model of gauss::Rule
     /// \param integrator      quadrature rule of the cell, forwarded into it
