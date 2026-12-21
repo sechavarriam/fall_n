@@ -102,8 +102,10 @@ public:
     /// Bar b has n = grid.step · grid.num_cells_z + 1 nodes, and embedding b·n + i gives the host
     /// cell (ix, iy, iz) and the natural coordinates ξ of node i. Nodes without DOFs are not
     /// tied, nor, with rc::BarEnds::free, the first and last node of each bar. H(x_r) and
-    /// H(x_I) use the default band 10⁻¹² of heaviside, and a host node counts as enriched when
-    /// is_enriched holds for it. Earlier ties are discarded.
+    /// H(x_I) use the band |φ| ≤ cut_atol of heaviside, which must be the
+    /// ContinuumOptions::cut_atol of the host elements, so that the tie and the host take the
+    /// same side for a point near the plane. A host node counts as enriched when is_enriched
+    /// holds for it. Earlier ties are discarded.
     ///
     /// \param domain          domain with the solid and rebar nodes
     /// \param grid            box grid of the host solid
@@ -113,6 +115,8 @@ public:
     /// \param crack           level set of the plane
     /// \param ends            whether the end nodes of each bar, at z = 0 and z = length, are
     ///                        tied; rc::BarEnds::free, the default, leaves them untied
+    /// \param cut_atol        half-width of the band of the plane [L], 10⁻¹² by default as in
+    ///                        ContinuumOptions
     /// \throws std::out_of_range when `embeddings` has fewer entries than the bars need
     void setup_longitudinal_bars(const Domain<3>& domain,
                                  const mesh::BoxGrid& grid,
@@ -120,7 +124,8 @@ public:
                                  std::size_t num_bars,
                                  double alpha,
                                  const PlaneLevelSet& crack,
-                                 rc::BarEnds ends = rc::BarEnds::free)
+                                 rc::BarEnds ends = rc::BarEnds::free,
+                                 double cut_atol = 1.0e-12)
     {
         alpha_ = alpha;
         entries_.clear();
@@ -147,7 +152,7 @@ public:
                 const std::array<double, 3> xi{embedding.xi, embedding.eta, embedding.zeta};
                 const Eigen::Vector3d rebar_point{rebar_node.coord(0), rebar_node.coord(1),
                                                   rebar_node.coord(2)};
-                const double h_rebar = heaviside(crack.signed_distance(rebar_point));
+                const double h_rebar = heaviside(crack.signed_distance(rebar_point), cut_atol);
 
                 Link entry{.bar_id = rebar_node.plex_id.value()};
                 entry.hosts.reserve(geometry.num_nodes());
@@ -164,8 +169,9 @@ public:
                                                      host_node.coord(2)};
                     const bool enriched = is_enriched(host_node);
                     const double enriched_weight =
-                        enriched ? N * (h_rebar - heaviside(crack.signed_distance(host_point)))
-                                 : 0.0;
+                        enriched
+                            ? N * (h_rebar - heaviside(crack.signed_distance(host_point), cut_atol))
+                            : 0.0;
                     entry.hosts.push_back(HostWeight{.plex_id = host_node.plex_id.value(),
                                                      .standard = N,
                                                      .enriched = enriched_weight});

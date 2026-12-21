@@ -384,6 +384,11 @@ snapshot are reproduced by building that tag, not this release.
   band |φ| ≤ `ContinuumOptions::cut_atol` half to each side, as the Gauss points do. The
   snapshot counted every sample with φ ≥ 0 on the positive side, so a plane through a layer
   of samples gave that whole layer to the positive side.
+- `xfem::RebarTie::setup_longitudinal_bars` takes the half-width `cut_atol` of the band of the
+  plane, 10⁻¹² by default, and gives it to the Heaviside values of the bar and host nodes.
+  Passing the `ContinuumOptions::cut_atol` of the host elements puts a bar node near the plane
+  on the side that the host gives it. The snapshot used the band 10⁻¹² whatever the band of
+  the host.
 - `xfem::Continuum::restore` throws a `fall_n::Error` of kind `usage` for a checkpoint with
   another number of bulk material points, such as one of an element with another integration
   rule, and leaves the element as it was. The snapshot kept the bulk points of the element in

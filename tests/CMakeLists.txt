@@ -452,6 +452,9 @@ fall_n_test(xfem kinematics
 fall_n_test(xfem crack_surface
     LIBS FULL  LABEL unit)
 
+fall_n_test(xfem rebar_tie
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve analysis_director
     LIBS FULL  LABEL unit)
 
