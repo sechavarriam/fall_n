@@ -22,7 +22,6 @@ fall_n::fe2::PatchSpec make_patch()
 {
     fall_n::fe2::PatchSpec patch{};
     patch.site = 2;
-    patch.z_over_l = 0.12;
     patch.length_m = 0.10;
     patch.width_m = 0.20;
     patch.depth_m = 0.20;
@@ -269,3 +268,12 @@ concept HasRotationFields = requires(const Sample& sample) { sample.rotation_y; 
                             requires(const Sample& sample) { sample.rotation_z; } ||
                             requires(const Sample& sample) { sample.top_rotation; };
 static_assert(!HasRotationFields<fall_n::fe2::SiteSample>);
+
+// A patch specification holds only what the patch reads or writes.
+template <typename Spec>
+concept HasUnreadFields = requires(const Spec& spec) { spec.boundary_mode; } ||
+                          requires(const Spec& spec) { spec.z_over_l; } ||
+                          requires(const Spec& spec) { spec.warm_start_required; } ||
+                          requires(const Spec& spec) { spec.output.section_point; } ||
+                          requires(const Spec& spec) { spec.output.xi; };
+static_assert(!HasUnreadFields<fall_n::fe2::PatchSpec>);

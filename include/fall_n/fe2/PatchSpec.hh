@@ -8,7 +8,8 @@
 /// crack-plane options (PatchSpec, PlaneSpec, PlaneMode), the boundary sample that a macro site
 /// hands to a patch (SiteSample, built by make_site_sample from a
 /// MacroSample), the report of one patch solve and of its crack planes
-/// (PatchReport, PlaneRecord), the labels of the enumerations and the patch adapter concept.
+/// (PatchReport, PlaneRecord), the label of the crack-plane policy and the patch adapter
+/// concept.
 
 #include <algorithm>
 #include <array>
@@ -28,19 +29,6 @@
 #include <fall_n/mesh/box.hh>
 
 namespace fall_n::fe2 {
-
-/// How the macro section is meant to drive the boundary of a patch local model.
-///
-/// The face z = 0 of the patch is the clamped (fixed) end and the face z = length the loaded end
-/// that receives the macro state. The value names the intended boundary operator and is recorded
-/// with the patch. XfemPatch does not read it: it always clamps the face z = 0 and imposes the
-/// affine section map of affine_section_dirichlet on the face z = length, with the lateral
-/// component chosen by XfemPatchOptions::PatchDownscaling.
-enum class BoundaryMode {
-    /// Every node of the loaded face takes the plane-section displacement of the macro section
-    /// kinematics u_z = L (ε₀ + κ_y x + κ_z y) as Dirichlet values (L the patch length).
-    affine_section
-};
 
 /// Policy of the crack planes of an XFEM patch [XFEM_Original_Moes1999] [XFEM_Moes2000].
 ///
@@ -121,19 +109,6 @@ struct PlaneRecord {
 
 namespace fall_n::fe2 {
 
-/// Label of a boundary mode, as written to output files.
-///
-/// \param mode  boundary mode
-/// \return the enumerator name; "unknown" for a value outside the enumeration
-[[nodiscard]] constexpr std::string_view to_string(BoundaryMode mode) noexcept
-{
-    switch (mode) {
-    case BoundaryMode::affine_section:
-        return "affine_section_dirichlet";
-    }
-    return "unknown";
-}
-
 /// Label of a crack-plane policy, as written to output files.
 ///
 /// \param mode  crack-plane policy
@@ -163,15 +138,13 @@ namespace fall_n::fe2 {
 ///
 /// The patch frame has x across the width, y across the depth, both from the axis, and z along
 /// the axis from the clamped face (z = 0) to the face that receives the macro state
-/// (z = length_m). Lengths are in the length unit of the model; the defaults assume metres.
+/// (z = length_m). XfemPatch clamps the face z = 0 and imposes the affine section map on the
+/// face z = length_m. Lengths are in the length unit of the model; the defaults assume metres.
 struct PatchSpec {
     /// Index of the site that hosts the patch; it names the output folder and the site_id
     /// column of the outputs. XfemLocal replaces 0 by the index of the host macro element when
     /// neither inferred_crack nor output.global is set.
     std::size_t site{0};
-    /// Position of the site along the macro element, as a fraction of its length [-] in [0, 1];
-    /// recorded, not read by XfemPatch or XfemLocal.
-    double z_over_l{0.0};
     /// Length of the patch along its axis [L], positive.
     double length_m{0.10};
     /// Width of the patch section, along patch x [L], positive.
@@ -220,11 +193,6 @@ struct PatchSpec {
     std::optional<mesh::BiasEnd> graded_end{};
     /// The crack band position was inferred from the macro state, not given by the input.
     bool inferred_crack{false};
-    /// Boundary operator intended for the patch; recorded, not read by XfemPatch.
-    BoundaryMode boundary_mode{BoundaryMode::affine_section};
-    /// The site is expected to start each solve from the last accepted state; recorded, not
-    /// enforced by the patch.
-    bool warm_start_required{true};
     /// Placement of the VTK output of the patch.
     struct Output {
         /// Place the output in the global frame with origin and the axes below; false writes
@@ -244,10 +212,6 @@ struct PatchSpec {
         /// Index of the host macro element, written as parent_element_id with global placement
         /// (without it the site index is written there).
         std::size_t element_id{0};
-        /// Index of the section integration point of the host element, recorded for the output.
-        std::size_t section_point{0};
-        /// Natural coordinate ξ ∈ [−1, 1] of that section point, recorded for the output [-].
-        double xi{0.0};
     } output{}; ///< placement of the VTK output
 };
 

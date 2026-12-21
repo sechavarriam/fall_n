@@ -31,7 +31,6 @@ fall_n::fe2::PatchSpec make_patch()
     patch.crack_z_over_l = 0.25;
     patch.bias_power = 1.4;
     patch.bias_end = fall_n::mesh::BiasEnd::z_min;
-    patch.boundary_mode = fall_n::fe2::BoundaryMode::affine_section;
     return patch;
 }
 

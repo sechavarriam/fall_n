@@ -198,6 +198,9 @@ snapshot are reproduced by building that tag, not this release.
 - `fe2::SiteSample` loses `rotation_y`, `rotation_z` and `top_rotation`, which the patch never
   imposed (the loaded face rotates by L κ from the curvatures). `fe2::LocalVariant` stored
   curvatures in them, and in the snapshot the patch interpolated them without reading them.
+- `fe2::PatchSpec` loses the fields that nothing read: `boundary_mode` (with
+  `fe2::BoundaryMode`), `z_over_l`, `warm_start_required`, `output.section_point` and
+  `output.xi`. `fe2::XfemPatch` always imposes the affine section map on the loaded face.
 
 ### Fixed
 

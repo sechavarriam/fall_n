@@ -260,7 +260,7 @@ inline constexpr std::array<std::string_view, 14> plane_record_columns{
 /// the curvatures depend on XfemPatchOptions::downscaling. The prism axes map to the beam axes
 /// as x = −z_beam and y = y_beam. The response is [N, M_y, M_z] with a diagonal 3 × 3
 /// stiffness (XfemPatchOptions::PatchHomogenization); shear forces and torsion are not
-/// returned. PatchSpec::boundary_mode is not read: the boundary is always this Dirichlet map.
+/// returned. The boundary is always this Dirichlet map.
 ///
 /// The patch carries no reinforcement. The bars of the VTK output are an observation computed
 /// from the imposed section strain, and the homogenized forces are those of the concrete and
