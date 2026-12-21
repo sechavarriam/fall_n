@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the penalty coupling law (linear default, plain and adaptive bond-slip regularizations),
-// the serendipity basis of the bar-to-host ties, and the tangent of the DOF ties against the
-// derivative of their force when one DOF of a tie is constrained.
+// the serendipity basis of the bar-to-host ties, the ties of the bars of a hex20 host, and the
+// tangent of the DOF ties against the derivative of their force when one DOF of a tie is
+// constrained.
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <vector>
 
+#include <Eigen/Dense>
 #include <petsc.h>
 
 #include "doctest.h"
@@ -24,6 +26,7 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/dof.hh>
 #include <fall_n/rc/BondSlip.hh>
+#include <fall_n/rc/reinforced_box.hh>
 
 namespace {
 
@@ -237,4 +240,70 @@ TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative o
         REQUIRE(MatGetValues(jacobian.get(), 1, &free_dof, 1, &free_dof, &diagonal) == 0);
         CHECK(static_cast<double>(diagonal) == doctest::Approx(derivative).epsilon(1.0e-6));
     }
+}
+
+TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
+{
+    // One bar off the grid lines of a 1 × 1 × 2 hex20 box. The face- and body-centre grid
+    // positions of a hex20 grid are nodes without DOFs, as a model of hex20 cells leaves them,
+    // and every bar node gets three DOFs.
+    auto box = fall_n::rc::make_reinforced_box(
+        fall_n::mesh::BoxSpec{.width = 1.0,
+                              .height = 1.0,
+                              .length = 2.0,
+                              .num_cells_x = 1,
+                              .num_cells_y = 1,
+                              .num_cells_z = 2,
+                              .hex = fall_n::mesh::Hex::hex20},
+        fall_n::rc::LongitudinalBars{
+            .bars = {fall_n::rc::Bar{.y = 0.13, .z = -0.21, .area = 1.0e-4, .diameter = 0.01}}});
+    const auto& grid = box.grid;
+    const auto layout = [&grid](fall_n::Domain<3>& domain) {
+        const int nx = grid.num_nodes_x();
+        const int ny = grid.num_nodes_y();
+        for (auto& node : domain.nodes()) {
+            const auto id = static_cast<int>(node.id());
+            const bool host = id < grid.num_nodes();
+            const bool active = !host || grid.is_active(id % nx, (id / nx) % ny, id / (nx * ny));
+            node.set_num_dof(active ? 3 : 0);
+        }
+    };
+    SolidModel model{box.domain, SolidModel::container_type{}, layout};
+    model.setup();
+    DM dm = model.dm();
+
+    constexpr double alpha = 1.0e3;
+    fall_n::rc::RebarTie tie;
+    tie.setup(box.domain, grid, box.embeddings, 1, alpha);
+    // Five nodes along the bar, the two end nodes untied.
+    REQUIRE(tie.num_ties() == 3);
+
+    // Under a field u = c + A x, which the serendipity basis reproduces, every gap is zero, and
+    // so is the tie force.
+    Eigen::Matrix3d A;
+    A << 1.0e-3, -2.0e-4, 5.0e-4, 3.0e-4, 2.0e-3, -1.0e-4, -6.0e-4, 4.0e-4, 1.5e-3;
+    const Eigen::Vector3d c{2.0e-3, -1.0e-3, 4.0e-3};
+    fall_n::petsc::OwnedVec u;
+    REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
+    PetscScalar* values = nullptr;
+    REQUIRE(VecGetArray(u.get(), &values) == 0);
+    for (const auto& node : box.domain.nodes()) {
+        const auto dofs = node.dofs();
+        const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
+        const Eigen::Vector3d value = c + A * x;
+        for (std::size_t d = 0; d < dofs.size(); ++d) {
+            values[dofs[d]] = value[static_cast<Eigen::Index>(d)];
+        }
+    }
+    REQUIRE(VecRestoreArray(u.get(), &values) == 0);
+
+    fall_n::petsc::OwnedVec residual;
+    REQUIRE(DMCreateGlobalVector(dm, residual.ptr()) == 0);
+    REQUIRE(VecSet(residual.get(), 0.0) == 0);
+    tie.add_internal_force(u.get(), residual.get(), dm);
+    REQUIRE(VecAssemblyBegin(residual.get()) == 0);
+    REQUIRE(VecAssemblyEnd(residual.get()) == 0);
+    PetscReal largest = 0.0;
+    REQUIRE(VecNorm(residual.get(), NORM_INFINITY, &largest) == 0);
+    CHECK(largest <= 1.0e-12 * alpha);
 }

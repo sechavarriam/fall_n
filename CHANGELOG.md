@@ -325,6 +325,10 @@ snapshot are reproduced by building that tag, not this release.
   constrained adds α on the diagonal of the free DOF, the derivative of the force α g that the
   tie adds there. The snapshot added no tangent for such a tie. Only the Newton iterations
   change, not the converged solutions.
+- **Changes results.** `rc::RebarTie::setup` takes the cell kind of the host from `grid.hex`
+  and no longer has the parameter `order`. Its default, hex27, tied the bars of a hex20 grid
+  with the triquadratic basis, whose face- and body-centre nodes have no DOFs there, so the
+  ties did not follow a rigid motion of the host.
 - **Changes results.** The symmetric part and the spectral floor of the section tangent are
   evaluated into new matrices. The snapshot read a matrix while overwriting it.
 - **Changes results.** The floors of the two-way FE² tangent regularization

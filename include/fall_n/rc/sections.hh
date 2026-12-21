@@ -22,6 +22,7 @@
 #include <fall_n/rc/SectionProperties.hh>
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <utility>
@@ -299,6 +300,18 @@ struct BeamSpec {
     double kz = 5.0 / 6.0; ///< shear correction factor k_z [-]
 };
 
+} // namespace fall_n::rc
+
+namespace fall_n::rc::detail {
+
+/// Number of fibers of the beam sections: 72 concrete fibers, in four cover patches of 12 and a
+/// core of 24, and the 6 bars of place_bars(const BeamSpec&) [-].
+inline constexpr std::size_t num_beam_fibers = 4 * 12 + 24 + 6;
+
+} // namespace fall_n::rc::detail
+
+namespace fall_n::rc {
+
 /// Longitudinal bar positions (y, z) of the beam section: three bars at the bottom and three
 /// at the top.
 ///
@@ -335,7 +348,7 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
     const double J = torsion_constant(s.b, s.h);
 
     std::vector<mat::Fiber> fibers;
-    fibers.reserve(42);
+    fibers.reserve(detail::num_beam_fibers);
 
     const double y_edge = 0.5 * s.b;
     const double z_edge = 0.5 * s.h;
@@ -409,7 +422,7 @@ inline Material<mat::Timoshenko3D> make_elastic_section(const BeamSpec& s)
     const double J = torsion_constant(s.b, s.h);
 
     std::vector<mat::Fiber> fibers;
-    fibers.reserve(42);
+    fibers.reserve(detail::num_beam_fibers);
 
     const double y_edge = 0.5 * s.b;
     const double z_edge = 0.5 * s.h;

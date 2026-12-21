@@ -114,23 +114,19 @@ inline double lagrange_1d(int n, int i, double t) noexcept
 /// The host cell is (emb.host_elem_ix, emb.host_elem_iy, emb.host_elem_iz) of grid, and the
 /// point has natural coordinates (emb.xi, emb.eta, emb.zeta). grid.step = 1 gives the 8
 /// trilinear nodes. grid.step = 2 gives the 27 triquadratic nodes, or the 20 serendipity nodes
-/// when order is hex20. Nodes with |N_a| ≤ 10⁻¹⁵ are dropped, because they would only add zero
-/// entries to the residual and the Jacobian.
+/// when grid.hex is hex20. Nodes with |N_a| ≤ 10⁻¹⁵ are dropped, because they would only add
+/// zero entries to the residual and the Jacobian.
 ///
 /// \param domain  domain whose nodes give the DMPlex points
-/// \param grid    grid of the box mesh that holds the host cell
+/// \param grid    grid of the box mesh that holds the host cell; grid.hex selects the basis
 /// \param emb     host cell and natural coordinates of the embedded point
-/// \param order   kind of hexahedral cell, which selects the basis when grid.step = 2
 /// \return pairs (DMPlex point of host node a, N_a [-])
-/// \pre order equals grid.hex (not checked); another value selects the wrong basis
-inline std::vector<std::pair<PetscInt, double>> host_weights(const Domain<3>& domain,
-                                                             const mesh::BoxGrid& grid,
-                                                             const Embedding& emb,
-                                                             mesh::Hex order)
+inline std::vector<std::pair<PetscInt, double>>
+host_weights(const Domain<3>& domain, const mesh::BoxGrid& grid, const Embedding& emb)
 {
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
-    const bool is_serendipity = (order == mesh::Hex::hex20);
+    const bool is_serendipity = (grid.hex == mesh::Hex::hex20);
 
     std::vector<std::pair<PetscInt, double>> weights;
     weights.reserve(static_cast<std::size_t>(n_per * n_per * n_per));
@@ -581,8 +577,8 @@ public:
     /// embeddings is ReinforcedBox::embeddings, bar by bar, with step · num_cells_z + 1 nodes
     /// per bar. Nodes without DOFs are skipped. With two-node bar cells on a quadratic grid the
     /// mid-level bar nodes belong to no cell and have none. With three-node bar cells they have
-    /// DOFs and are tied. The call replaces any previous ties and logs their number and α at
-    /// util::Level::info.
+    /// DOFs and are tied. The host shape functions are those of the cells of the grid, grid.hex.
+    /// The call replaces any previous ties and logs their number and α at util::Level::info.
     ///
     /// \param domain          domain built by make_reinforced_box
     /// \param grid            grid of that box mesh
@@ -591,17 +587,14 @@ public:
     /// \param alpha           penalty stiffness α per node [F/L]
     /// \param ends            whether the end nodes of every bar, at z = 0 and z = length, are
     ///                        tied; BarEnds::free, the default, leaves them untied
-    /// \param order           kind of hexahedral cell of the host mesh, grid.hex
     /// \pre embeddings has at least num_bars · (step · num_cells_z + 1) entries (checked)
-    /// \pre order equals grid.hex (not checked)
     /// \throws std::out_of_range if embeddings is shorter
     void setup(const Domain<3>& domain,
                const mesh::BoxGrid& grid,
                const std::vector<Embedding>& embeddings,
                std::size_t num_bars,
                double alpha,
-               BarEnds ends = BarEnds::free,
-               mesh::Hex order = mesh::Hex::hex27)
+               BarEnds ends = BarEnds::free)
     {
         alpha_ = alpha;
         couplings_.clear();
@@ -628,7 +621,7 @@ public:
 
                 couplings_.push_back(Tie{
                     .bar_id = rebar_node.plex_id.value(),
-                    .weights = detail::host_weights(domain, grid, emb, order),
+                    .weights = detail::host_weights(domain, grid, emb),
                 });
             }
         }
@@ -639,20 +632,18 @@ public:
 
     /// Ties arbitrary embedded nodes, such as the nodes in ReinforcedBox::path_embeddings.
     ///
-    /// One tie per entry whose node has DOFs. The call replaces any previous ties and logs
-    /// their number and α at util::Level::info.
+    /// One tie per entry whose node has DOFs, with the host shape functions of the cells of
+    /// the grid, grid.hex. The call replaces any previous ties and logs their number and α at
+    /// util::Level::info.
     ///
     /// \param domain      domain that holds the nodes and their host cells
     /// \param grid        grid of the box mesh of the host cells
     /// \param embeddings  node, host cell and natural coordinates of every embedded node
     /// \param alpha       penalty stiffness α per node [F/L]
-    /// \param order       kind of hexahedral cell of the host mesh, grid.hex
-    /// \pre order equals grid.hex (not checked)
     void setup(const Domain<3>& domain,
                const mesh::BoxGrid& grid,
                const std::vector<Embedding>& embeddings,
-               double alpha,
-               mesh::Hex order = mesh::Hex::hex27)
+               double alpha)
     {
         alpha_ = alpha;
         couplings_.clear();
@@ -666,7 +657,7 @@ public:
 
             couplings_.push_back(Tie{
                 .bar_id = rebar_node.plex_id.value(),
-                .weights = detail::host_weights(domain, grid, emb, order),
+                .weights = detail::host_weights(domain, grid, emb),
             });
         }
 
