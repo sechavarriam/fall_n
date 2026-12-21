@@ -502,5 +502,18 @@ snapshot are reproduced by building that tag, not this release.
   taken from and in the same build: not after a crack-plane activation, which rebuilds the
   patch domain and numbers its degrees of freedom again, and not into another or a new patch.
   Such a restore throws.
+- In the `resultant_dual` mode of `fe2::XfemPatch`, κ_z follows M_z through the elastic
+  stiffness E I_z of the gross section, while κ_y follows M_y through the bounded secant of the
+  last response.
+- In the crack files of the VTK output of `fe2::XfemPatch`, the point array `displacement`
+  holds the jump ⟦u⟧ across the crack, not the displacement of the point, and
+  `crack_opening_max` holds the current opening: the XFEM crack records carry no largest
+  opening.
+- The `.pvd` collections `managed_xfem_cracks` and `managed_xfem_rebar_tubes` of
+  `fe2::XfemLocal` list two to four files at the same time without a part attribute, so a
+  reader shows one of them at each time.
+- `fe2::XfemLocal` imposes the relative lateral translation of the two element ends on the
+  loaded face of the patch (the `tip_drift` mode and `XfemPatchOptions::prescribe_top_y`),
+  which is consistent only for a patch as long as the host element.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0
