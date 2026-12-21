@@ -149,6 +149,9 @@ fall_n_test(io frame_displacement
 fall_n_test(io frame_exporter_mixed
     LIBS FULL  LABEL unit)
 
+fall_n_test(io point_fields
+    LIBS FULL  LABEL unit)
+
 fall_n_test(elem shell
     LIBS FULL  LABEL unit)
 
