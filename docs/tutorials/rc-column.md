@@ -201,9 +201,9 @@ flag 0, since the analysis keeps the last accepted state.
 
 `fall_n::rc::make_elastic_section` builds the elastic counterpart of the section, with the same
 fibers, $E_c$ for every concrete fiber and $E_s$ for every bar. `Material::tangent()` without
-arguments is the tangent of the virgin section, and its entry $(1, 1)$ is
-$EI_y = \sum_f E_f A_f z_f^2$. The program checks four things, with the reference values of the
-README of the example.
+arguments is the tangent of the virgin section. Its entry $(1, 1)$, the one of $\kappa_y$ in the
+component order of `fall_n::mat::Timoshenko3D`, is $EI_y = \sum_f E_f A_f z_f^2$. The program
+checks four things, with the reference values of the README of the example.
 
 1. **Initial stiffness.** The secant stiffness $K_{sec}$ of the first lateral step (1 mm, before any
    fiber cracks) must satisfy $\lvert K_{sec} / (3 EI / L^3) - 1 \rvert \le 0.05$. The README gives

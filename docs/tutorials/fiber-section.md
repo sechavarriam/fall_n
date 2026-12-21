@@ -171,8 +171,9 @@ into the exit code 1 ({doc}`first-model`).
 :dedent: 4
 ```
 
-`section.tangent(SectionStrain{})` is the tangent of the unloaded section, and its entry $(1, 1)$ is
-the flexural stiffness $EI$ of the fibers. The hand value is
+`section.tangent(SectionStrain{})` is the tangent of the unloaded section. Its rows and columns
+follow the order of the components of `SectionStrain`, so its entry $(1, 1)$, the one of
+$\kappa_y$, is the flexural stiffness $EI$ of the fibers. The hand value is
 
 $$
 EI = E_c \frac{b h^3}{12} + E_s \sum_i A_i z_i^2 = 93.75 + 22.17 = 115.92 \text{ MN·m}^2,

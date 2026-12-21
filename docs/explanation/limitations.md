@@ -51,6 +51,12 @@ These parts compile and run, and the release does not claim them as verified
   crack plane carry their own softening history and shear retention, so the response depends
   on the orientation of the global axes and not only on the crack normal and the strain
   ({doc}`materials`).
+- **Section rigidities by index.** `mat::FiberSection` and the type-erased `Material` of a beam
+  space have no named accessor for the section rigidities, unlike
+  `mat::ElasticSection3D::bending_stiffness_y()`. A rigidity is read as an entry of the
+  tangent, for example `tangent()(1, 1)` for EI_y, whose index follows the order of the
+  generalized strains of `mat::BeamStrain`, (ε, κ_y, κ_z, γ_y, γ_z, θ′) in
+  `mat::Timoshenko3D` ({doc}`materials`).
 
 ## Parallel execution and storage
 

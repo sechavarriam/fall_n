@@ -528,5 +528,10 @@ snapshot are reproduced by building that tag, not this release.
   `mesh::Lagrange`, `mesh::Serendipity` and `mesh::Simplex` ignore that ordering, which
   `shape()`, `shape_derivative()` and `jacobian()` apply, so a cell added with a non-identity
   ordering has a position that disagrees with its shape functions and its Jacobian.
+- `mat::FiberSection` and the type-erased `Material` of a beam space have no named accessor
+  for the section rigidities, unlike `mat::ElasticSection3D::bending_stiffness_y()`. A
+  rigidity is read as an entry of the tangent, for example `tangent()(1, 1)` for EI_y, whose
+  index follows the order of the generalized strains of `mat::BeamStrain`,
+  (ε, κ_y, κ_z, γ_y, γ_z, θ′) in `mat::Timoshenko3D`.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0

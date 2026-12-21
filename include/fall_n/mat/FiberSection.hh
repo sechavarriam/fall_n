@@ -354,6 +354,9 @@ public:
 
     /// Section tangent D(e) = ∂s/∂e from the trial tangents of all fibers.
     ///
+    /// Rows and columns follow the component order of strain_type (mat::BeamStrain): in 3D
+    /// (ε, κ_y, κ_z, γ_y, γ_z, θ'), so D(1, 1) = ∂M_y/∂κ_y, and in 2D (ε, κ, γ) or (ε, κ), so
+    /// D(1, 1) = ∂M/∂κ. The section has no named accessor for its rigidities.
     /// Overwrites the SectionReport.
     ///
     /// \param e  section generalized strain
@@ -370,7 +373,8 @@ public:
     /// is the tangent of the law of fiber f at its virgin point.
     ///
     /// mat::initial_tangent reads it, because the section keeps its history in the fibers. The
-    /// committed histories do not enter, and the SectionReport is left alone.
+    /// committed histories do not enter, and the SectionReport is left alone. The components
+    /// are in the order of tangent(e), so D₀(1, 1) = Σ E_f A_f z_f² is EI_y in 3D.
     ///
     /// \return   N × N section tangent at zero strain
     [[nodiscard]] tangent_type initial_tangent() const

@@ -1075,7 +1075,10 @@ public:
 /// mat::Instance also copies its law, so two Materials built on it never share state. A
 /// moved-from Material holds nothing and accepts only assignment or destruction. Here σ and ε
 /// are the generalized stress and strain of Space, α the internal variables and
-/// D = ∂σ/∂ε the tangent.
+/// D = ∂σ/∂ε the tangent. Rows and columns of D follow the component order of
+/// Space::strain_type: the Voigt order for a continuum and the order of mat::BeamStrain for a
+/// beam section, (ε, κ_y, κ_z, γ_y, γ_z, θ') in mat::Timoshenko3D, where tangent()(1, 1) is
+/// ∂M_y/∂κ_y at the virgin point, the bending rigidity EI_y.
 ///
 /// \tparam Space  constitutive space (ContinuumSpace, BeamSpace or ShellSpace)
 template <class Space>
