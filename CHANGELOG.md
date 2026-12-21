@@ -533,5 +533,9 @@ snapshot are reproduced by building that tag, not this release.
   rigidity is read as an entry of the tangent, for example `tangent()(1, 1)` for EI_y, whose
   index follows the order of the generalized strains of `mat::BeamStrain`,
   (ε, κ_y, κ_z, γ_y, γ_z, θ′) in `mat::Timoshenko3D`.
+- Class template argument deduction of `Model` covers a domain with a material or a law of a
+  continuum space, and a domain with a vector of elements. No guide takes the
+  degree-of-freedom hook or a map of materials by physical group, so such a model names its
+  type, for example `Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>`.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0

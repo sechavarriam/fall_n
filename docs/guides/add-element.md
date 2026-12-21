@@ -72,7 +72,8 @@ constructors take a built domain and fill the vector in one of three ways.
   makes.
 - Class template argument deduction gives `Model{domain, material}` the element type
   `elem::Continuum<S, kin::SmallStrain>` for a continuum space S, and `Model{domain, elements}`
-  the type of the elements when it declares `space_type` and `ndof`.
+  the type of the elements when it declares `space_type` and `ndof`. No guide takes the
+  degree-of-freedom hook or a map of materials, so a model built with either names its type.
 
 Each constructor then calls `declare_dofs()` on every element, runs the optional degree-of-freedom
 hook and lays out the PETSc section on the DMPlex {cite:p}`KnepleyKarpeev2009_DMPlex`.

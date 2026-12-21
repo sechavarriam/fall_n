@@ -205,6 +205,7 @@ public:
     static constexpr std::size_t ndof = Ndof;
     /// Callback run on the domain after the elements declared the degrees of freedom of their
     /// nodes and before the section is laid out, so that it can add degrees of freedom of its own.
+    /// No deduction guide takes it, so a model built with a hook names its type.
     using dof_hook_type = std::function<void(fall_n::Domain<dim>&)>;
     /// Copy made by checkpoint() and put back by restore().
     using checkpoint_type = ModelCheckpoint<dim, container_type>;
@@ -1272,10 +1273,13 @@ public:
     /// the cell, and lays out the degrees of freedom as the first constructor does.
     ///
     /// \code
-    /// std::map<std::string, Model::material_type> materials{
+    /// using SolidModel = Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>;
+    /// std::map<std::string, SolidModel::material_type> materials{
     ///     {"Steel", steel}, {"Concrete", concrete}};
-    /// Model model{domain, materials};
+    /// SolidModel model{domain, materials};
     /// \endcode
+    ///
+    /// No deduction guide covers this constructor, so the model type is written out.
     ///
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param material_map     physical group name → material, copied into each element

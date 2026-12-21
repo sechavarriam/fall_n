@@ -35,6 +35,11 @@ These parts compile and run, and the release does not claim them as verified
   ordering, which `shape()`, `shape_derivative()` and `jacobian()` apply. A cell added with a
   non-identity ordering has a position that disagrees with its shape functions and its
   Jacobian.
+- **Deduction of the model type.** Class template argument deduction of `Model` covers a
+  domain with a material or a law of a continuum space, and a domain with a vector of
+  elements. No guide takes the degree-of-freedom hook or a map of materials by physical group,
+  so such a model names its type, for example
+  `Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>`.
 
 ## Elements
 
