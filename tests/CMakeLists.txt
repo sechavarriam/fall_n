@@ -178,6 +178,9 @@ set_property(TEST bc.accelerogram_records APPEND PROPERTY LABELS data)
 fall_n_test(mat kent_park_tension
     LIBS FULL  LABEL unit)
 
+fall_n_test(mat uniaxial_stress
+    LIBS FULL  LABEL unit)
+
 fall_n_test(api instantiation
     LIBS FULL  LABEL unit)
 

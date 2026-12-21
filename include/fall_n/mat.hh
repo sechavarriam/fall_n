@@ -58,3 +58,4 @@
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mat/serialize.hh>
+#include <fall_n/mat/uniaxial_stress.hh>

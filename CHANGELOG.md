@@ -72,6 +72,11 @@ snapshot are reproduced by building that tag, not this release.
   displacement that the model holds, so a run continues a preload from its equilibrium;
   `solve::Start::zero`, the default, keeps u = 0. The example `rc_column_cyclic` applies its
   axial load in a first run and its drift cycles in a second one.
+- `mat::uniaxial_stress`, which loads a 3D material point in uniaxial stress along x: it
+  solves the five other strain components that make their stresses vanish by Newton's method
+  on the tangent of the point and returns the strain, σ_xx and the condensed tangent
+  dσ_xx/dε_xx in a `mat::UniaxialReport`. The example `material_point` drives its Ko–Bathe point
+  with it.
 
 ### Changed
 

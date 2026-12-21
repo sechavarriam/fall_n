@@ -16,9 +16,8 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/uniaxial_stress.hh>
 #include <fall_n/petsc/Session.hh>
-
-#include <Eigen/Dense>
 
 #include <algorithm>
 #include <cmath>
@@ -82,34 +81,19 @@ std::vector<Row> drive(UniaxialPoint& point, const std::vector<double>& path)
     return rows;
 }
 
-// Drives a 3D point in uniaxial stress along x. At each axial strain a bisection finds the
-// equal lateral strains ε_yy = ε_zz at which the lateral stress vanishes (Voigt order xx, yy,
-// zz, yz, xz, xy). The tangent is dσ_xx/dε_xx with the other five stresses held at zero,
-// condensed from the 6×6 tangent.
+// Drives a 3D point in uniaxial stress along x. At each axial strain mat::uniaxial_stress
+// solves the five other strain components (Voigt order xx, yy, zz, yz, xz, xy) that make their
+// stresses vanish, from those of the step before, and returns σ_xx and the tangent dσ_xx/dε_xx
+// with the other five stresses held at zero, condensed from the 6×6 tangent.
 std::vector<Row> drive_uniaxial_stress(SolidPoint& point, const std::vector<double>& path)
 {
     std::vector<Row> rows;
-    double lateral = 0.0;
+    Strain<6> strain{};
     for (const double axial : path) {
-        const auto strain_at = [axial](double e) { return Strain<6>{axial, e, e, 0.0, 0.0, 0.0}; };
-        const auto lateral_stress = [&](double e) { return point.stress(strain_at(e))[1]; };
-        double low = lateral - 1.0e-4, high = lateral + 1.0e-4;
-        for (int k = 0; k < 50 && lateral_stress(low) > 0.0; ++k)
-            low -= 1.0e-3;
-        for (int k = 0; k < 50 && lateral_stress(high) < 0.0; ++k)
-            high += 1.0e-3;
-        for (int k = 0; k < 50; ++k) {
-            const double mid = 0.5 * (low + high);
-            (lateral_stress(mid) > 0.0 ? high : low) = mid;
-        }
-        lateral = 0.5 * (low + high);
-        const auto strain = strain_at(lateral);
-        const Eigen::Matrix<double, 6, 6> D = point.tangent(strain);
-        const Eigen::Vector<double, 5> coupling =
-            D.bottomRightCorner<5, 5>().lu().solve(D.col(0).tail<5>());
-        const double tangent = D(0, 0) - D.block<1, 5>(0, 1).dot(coupling);
-        rows.push_back({axial, point.stress(strain)[0], tangent});
-        point.commit(strain);
+        const auto report = fall_n::mat::uniaxial_stress(point, axial, strain);
+        rows.push_back({axial, report.stress, report.tangent});
+        point.commit(report.strain);
+        strain = report.strain;
     }
     return rows;
 }

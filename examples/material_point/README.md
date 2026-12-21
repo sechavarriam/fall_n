@@ -16,10 +16,11 @@ prescribed strain and then commits that strain. The example shows four points.
 | `kent_park` | Kent–Park concrete, uniaxial | 0 → +3·10⁻⁴ → −2·10⁻³ → +6·10⁻⁴ → −4·10⁻³ → 0, steps of 2.5·10⁻⁵ |
 | `ko_bathe_3d` | Ko–Bathe concrete, 3D | uniaxial compression to −8·10⁻³, steps of 2·10⁻⁵ |
 
-The Ko–Bathe point is a 3D law, so uniaxial stress needs a small driver. At each axial strain
-ε_xx a bisection finds the equal lateral strains ε_yy = ε_zz at which the lateral stress
-vanishes. Its tangent column is dσ_xx/dε_xx with the other five stress components held at zero,
-condensed from the 6×6 consistent tangent (`fall_n::mat::Tangent::consistent`).
+The Ko–Bathe point is a 3D law, so uniaxial stress needs a driver, `fall_n::mat::uniaxial_stress`.
+At each axial strain ε_xx it solves, by Newton's method from the strain of the step before, the
+five other strain components that make their stresses vanish. Its tangent column is
+dσ_xx/dε_xx with the other five stress components held at zero, condensed from the 6×6
+consistent tangent (`fall_n::mat::Tangent::consistent`).
 
 **Seeding.** A law's committed state can be injected into a point. This is the route of the
 history transfer between scales. The program advances a `MenegottoPintoState` along

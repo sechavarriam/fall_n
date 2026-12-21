@@ -409,7 +409,9 @@ smeared cracks, fracturing history, uniaxial concrete history), returned by valu
 point for state injection, and `serialize` and `deserialize` write and read a trivially
 copyable state with a checked header for checkpoints. `CrackRecord` and `CrackReport` collect
 the cracks of a local model. `sample_curve` drives an instance along a prescribed strain path
-and records one `CurveSample` per strain.
+and records one `CurveSample` per strain. `uniaxial_stress` loads a 3D point in uniaxial stress
+at one axial strain: it solves the five other strain components that make their stresses
+vanish and returns the strain, σ_xx and the condensed tangent in a `UniaxialReport`.
 
 ```{doxygenstruct} fall_n::mat::FieldSnapshot
 :members:
@@ -429,4 +431,11 @@ and records one `CurveSample` per strain.
 ```
 
 ```{doxygenfunction} fall_n::mat::sample_curve
+```
+
+```{doxygenfunction} fall_n::mat::uniaxial_stress
+```
+
+```{doxygenstruct} fall_n::mat::UniaxialReport
+:members:
 ```

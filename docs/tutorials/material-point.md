@@ -59,7 +59,8 @@ default crack policy.
 
 The laws live in namespace `mat`, one header each. `fall_n/mat/Strain.hh` holds
 `fall_n::mat::Strain<N>`, the small strain in Voigt notation, with one component for a uniaxial
-point and six for a 3D point.
+point and six for a 3D point, and `fall_n/mat/uniaxial_stress.hh` the driver of a 3D point in
+uniaxial stress.
 
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp
@@ -93,10 +94,12 @@ state.
 :end-before: 'int run()'
 ```
 
-A 3D law needs a small driver to load it in uniaxial stress. At each axial strain $\varepsilon_{xx}$
-the bisection finds the equal lateral strains $\varepsilon_{yy} = \varepsilon_{zz}$ at which the
-lateral stress vanishes, in the Voigt order $(xx, yy, zz, yz, xz, xy)$. The tangent that it records
-is $\mathrm d\sigma_{xx} / \mathrm d\varepsilon_{xx}$ with the other five stresses held at zero,
+A 3D law needs a driver to load it in uniaxial stress, `fall_n::mat::uniaxial_stress`. At each axial
+strain $\varepsilon_{xx}$ it solves the five other strain components, in the Voigt order
+$(xx, yy, zz, yz, xz, xy)$, at which their stresses vanish, by Newton's method on the 5 × 5 block of
+the tangent from the strain of the step before. It evaluates the point and commits nothing, so the
+driver commits the strain it returns. The tangent that it records is
+$\mathrm d\sigma_{xx} / \mathrm d\varepsilon_{xx}$ with the other five stresses held at zero,
 condensed from the 6 × 6 tangent,
 
 $$
