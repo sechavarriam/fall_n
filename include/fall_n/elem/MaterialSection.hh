@@ -52,9 +52,6 @@ class MaterialSection {
     /// Section tangent D = ∂s/∂ε, num_components × num_components.
     using tangent_type = Eigen::Matrix<double, num_components, num_components>;
 
-    /// Spatial dimension of the constitutive space; no member reads it.
-    static constexpr std::size_t material_dim = Space::dim;
-
     /// Identifier of the section, set by set_id; zero by default.
     std::size_t id_{};
 
@@ -247,9 +244,6 @@ public:
     /// Site that takes over material, not bound to an integration point.
     explicit MaterialSection(material_type material) : material_{std::move(material)} {}
 
-    /// Defaulted, and defined as deleted, because fall_n::Material has no default
-    /// constructor: every site is built from a section law.
-    MaterialSection() = default;
     /// Destroys the owned law; the integration point is not touched.
     ~MaterialSection() = default;
 };

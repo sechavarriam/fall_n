@@ -492,6 +492,8 @@ snapshot are reproduced by building that tag, not this release.
   `fall_n::Error` of kind `usage` when the elements do not name the physical group of their
   cell (`elem::Grouped`), and `elem::Beam` names it through `group()`. In the snapshot such
   elements, `elem::Beam` among them, took the default density without notice.
+- `elem::MaterialPoint::integration_point()` is null before `bind`. In the snapshot the pointer
+  had no initializer and held whatever the storage held.
 
 ### Known limitations
 

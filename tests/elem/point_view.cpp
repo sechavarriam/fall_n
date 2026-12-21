@@ -6,6 +6,9 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <new>
+#include <type_traits>
 
 #include <petsc.h>
 
@@ -66,6 +69,25 @@ TEST_CASE("material point forwards the coordinate view")
     CHECK(approx(mp.coord(1), 0.5));
     CHECK(approx(mp.weight(), 2.0));
     CHECK(approx(mp.constitutive_cref().tangent()(0, 0), material.tangent()(0, 0)));
+}
+
+TEST_CASE("a material point is unbound until bind, and both sites need a law")
+{
+    using Policy = fall_n::mat::Solid3D;
+    using Point = fall_n::elem::MaterialPoint<Policy>;
+    const fall_n::Material<Policy> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
+                                            fall_n::mat::ElasticUpdate{}};
+
+    // Storage filled with a nonzero pattern, which a member without an initializer would keep.
+    alignas(Point) std::array<std::byte, sizeof(Point)> storage;
+    storage.fill(std::byte{0xA5});
+    auto* point = ::new (static_cast<void*>(storage.data())) Point{material};
+    CHECK(point->integration_point() == nullptr);
+    point->~Point();
+
+    static_assert(!std::is_default_constructible_v<Point>);
+    static_assert(
+        !std::is_default_constructible_v<fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D>>);
 }
 
 TEST_CASE("material section forwards the integration point view")

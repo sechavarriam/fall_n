@@ -29,9 +29,6 @@ namespace fall_n::elem {
 ///                         mat::Solid3D
 template <class Space>
 class MaterialPoint {
-    /// Unused constant; no member reads it.
-    static constexpr std::size_t counter{0};
-
 private:
     /// Material type held by the point: the owning type-erased material of the
     /// constitutive space.
@@ -41,12 +38,8 @@ private:
     /// Stress that the law returns, the work conjugate of strain_type.
     using stress_type = Space::stress_type;
 
-    /// Identifier of the point. No member sets or reads it, and it is not initialized.
-    std::size_t id_;
-
-    /// Integration point of the cell that this site samples. Non-owning; it has no default
-    /// value, so it is indeterminate until bind.
-    fall_n::geom::IntegrationPoint<Space::dim>* point_;
+    /// Integration point of the cell that this site samples. Non-owning; null until bind.
+    fall_n::geom::IntegrationPoint<Space::dim>* point_{nullptr};
 
     /// Owned material of the site, with its stress update and committed state.
     material_type material_;
@@ -154,12 +147,12 @@ public:
     /// \param p  integration point, not owned; it must outlive this site or the next bind
     void bind(fall_n::geom::IntegrationPoint<dim>& p) { point_ = &p; };
 
-    /// Bound integration point, not owned.
+    /// Bound integration point, not owned; null before bind.
     [[nodiscard]] fall_n::geom::IntegrationPoint<dim>* integration_point() noexcept
     {
         return point_;
     }
-    /// Bound integration point, not owned.
+    /// Bound integration point, not owned; null before bind.
     [[nodiscard]] const fall_n::geom::IntegrationPoint<dim>* integration_point() const noexcept
     {
         return point_;
@@ -178,9 +171,6 @@ public:
     /// Site that takes over material, not bound to an integration point.
     MaterialPoint(material_type&& material) : material_{std::move(material)} {};
 
-    /// Defaulted, and defined as deleted, because fall_n::Material has no default
-    /// constructor: every site is built from a material.
-    MaterialPoint() = default;
     /// Destroys the owned material; the integration point is not touched.
     ~MaterialPoint() = default;
 };
