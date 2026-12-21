@@ -484,24 +484,25 @@ and 35 MPa, a descending branch after the peak, and a biaxial over uniaxial rati
 and 1.40. The tests `mat.ko_bathe`, `mat.ko_bathe_fracture` and `mat.ko_bathe_tangent` cover the
 coefficients, the cracks and the tangents.
 
-**Options and crack policy.** `mat::KoBathe3DOptions` holds the switches.
+**Options and crack regularization.** `mat::KoBathe3DOptions` holds the crack switches in its
+group `crack` and the crack regularization in its group `stabilization`.
 
-- `multi_crack_angle` (false by default, experimental) lets a further crack follow the major
-  principal stress when that direction is at least `crack_angle_deg` (30° by default) away from
-  every crack, the fixed multi-directional cracking of {cite:t}`deBorstNauta1985`.
-- `closure_stiffness` is φ_c, the fraction of the normal stiffness recovered across a closed
-  crack (1 by default, experimental).
-- `viscous_ratchet_beta` is the relaxation factor of the crack-opening ratchet, clamped to
+- `crack.angle_deg` (empty by default, experimental) lets a further crack follow the major
+  principal stress when that direction is at least that angle away from every crack, the fixed
+  multi-directional cracking of {cite:t}`deBorstNauta1985`. Empty keeps cracks 2 and 3
+  orthogonal to the first.
+- `crack.closure_stiffness` is φ_c, the fraction of the normal stiffness recovered across a
+  closed crack (1 by default, experimental).
+- `crack.viscous_ratchet_beta` is the relaxation factor of the crack-opening ratchet, clamped to
   [0, 1], where 1 (the default) is rate independent.
+- `stabilization` holds the residual normal stress η_N in units of f_t, the shear retention η_S,
+  the width δ_c of a smooth closure ramp and a cap on the growth of the crack strain within one
+  step.
 
-`mat::CrackStabilization` holds the crack regularization. Its fields are the residual normal
-stress η_N in units of f_t, the shear retention η_S, the width δ_c of a smooth closure ramp and
-a cap on the growth of the crack strain within one step.
-
-| Preset | η_N | η_S | Closure | Rate cap |
+| Options | η_N | η_S | Closure | Rate cap |
 |---|---|---|---|---|
-| `stabilized_default()`, the default of `KoBathe3D` | 0.20 | 0.50 | smooth, δ_c = 10⁻⁵ | none |
-| `paper()`, the default of `KoBathePlaneStress` | 10⁻⁴ | 0.1 | abrupt switch | none |
+| `KoBathe3DOptions{}`, the default of `KoBathe3D` | 0.20 | 0.50 | smooth, δ_c = 10⁻⁵ | none |
+| `KoBathe3DOptions::paper()`, the default of `KoBathePlaneStress` | 10⁻⁴ | 0.1 | abrupt switch | none |
 
 **Tangent.** `set_tangent_mode` selects the tangent among the values of `mat::Tangent`.
 
@@ -524,10 +525,10 @@ depart from it. A failed condensation throws `fall_n::DomainError`.
 
 Deviations from {cite:t}`Ko-Bathe2026_NewConcreteMaterialModel`, as the header declares them.
 
-- The default crack policy retains more stiffness across open cracks (η_N = 0.20 and
+- The default crack regularization retains more stiffness across open cracks (η_N = 0.20 and
   η_S = 0.50 instead of 10⁻⁴ and 0.1) and replaces the abrupt closure by a ramp. It keeps the
   Newton iterations of the continuum local models of two-scale analysis convergent. The
-  preset `paper()` restores the values of the source.
+  options `KoBathe3DOptions::paper()` restore the values of the source.
 - The source evaluates K_s and G_s at the last converged stress, with K_e and G_e in tension,
   and adds the stress increment to the last stress (Eq. (26)). This law takes K_s and G_s at
   the present stress and keeps them on unloading, also into tension. The stress is then a

@@ -7,9 +7,9 @@
 /// Ko–Bathe plastic-fracturing concrete law in 3D [Ko-Bathe2026_NewConcreteMaterialModel]:
 /// secant fracturing moduli driven by the octahedral stress history, plastic flow on three
 /// surfaces in compression coordinates and up to three smeared cracks, with a crack
-/// regularization for the local models of FE² sites. Provides mat::KoBathe3D, its switches
-/// mat::KoBathe3DOptions, the crack policy mat::CrackStabilization, the tangent
-/// selector mat::Tangent and KoBatheState3D.
+/// regularization for the local models of FE² sites. Provides mat::KoBathe3D, its options
+/// mat::KoBathe3DOptions (crack switches and regularization), the tangent selector
+/// mat::Tangent and KoBatheState3D.
 
 #include <cmath>
 #include <cstddef>
@@ -37,48 +37,13 @@
 // KOBATHE_VISCOUS_RATCHET_BETA from the environment reads them itself and passes
 // KoBathe3DOptions.
 #if defined(KOBATHE_MULTI_CRACK)
-#error "KOBATHE_MULTI_CRACK was removed: set KoBathe3DOptions::multi_crack_angle"
+#error "KOBATHE_MULTI_CRACK was removed: set KoBathe3DOptions::crack.angle_deg"
 #endif
 #if defined(KOBATHE_CRACK_ANGLE_DEG)
-#error "KOBATHE_CRACK_ANGLE_DEG was removed: set KoBathe3DOptions::crack_angle_deg"
+#error "KOBATHE_CRACK_ANGLE_DEG was removed: set KoBathe3DOptions::crack.angle_deg"
 #endif
 
 namespace fall_n::mat {
-
-/// Switches of the 3D Ko–Bathe law, passed to the constructor.
-///
-/// The defaults select the reference response: cracks 2 and 3 orthogonal to the first, full normal
-/// stiffness on crack closure and a rate-independent ratchet. The struct is an aggregate, so a
-/// caller sets only what it changes, for example
-/// `KoBathe3D law{params, stabilization, {.closure_stiffness = 0.6}}`.
-struct KoBathe3DOptions {
-    /// Whether cracks 2 and 3 follow the major principal stress direction. Experimental.
-    ///
-    /// false forms crack 2 orthogonal to crack 1 and crack 3 orthogonal to both, each when the
-    /// stress that the open cracks leave reaches the criterion on its plane. A rotating principal
-    /// direction can still lock spurious tension across the fixed cracks
-    /// [RotsBlaauwendraad1989_CrackModels]. true gives fixed multi-directional cracking with a
-    /// threshold angle (de Borst and Nauta): a further crack takes the major principal stress
-    /// direction when that direction is at least crack_angle_deg away from every
-    /// existing crack normal.
-    bool multi_crack_angle{false};
-
-    /// Threshold angle between the principal direction and every existing crack normal [deg].
-    /// Read only when multi_crack_angle is set.
-    double crack_angle_deg{30.0};
-
-    /// φ_c, fraction of the elastic normal stiffness recovered across a closed crack [-].
-    /// Experimental. Values below 1 damp the stiffness jump at load reversal and leave the closed
-    /// crack softer in compression. The opening branch does not change.
-    double closure_stiffness{1.0};
-
-    /// β, relaxation factor of the crack-opening ratchet (see KoBathe3D::update_cracks) [-].
-    /// The constructor clamps it to [0, 1]; 1 is the rate-independent ratchet.
-    double viscous_ratchet_beta{1.0};
-
-    /// Memberwise equality.
-    [[nodiscard]] bool operator==(const KoBathe3DOptions&) const = default;
-};
 
 /// cos 30°, the cosine of the default crack angle threshold [-].
 ///
@@ -99,48 +64,96 @@ inline constexpr double default_crack_cos = 0x1.bb67ae8584cabp-1;
     return std::cos(deg * 3.14159265358979323846 / 180.0);
 }
 
-/// Crack regularization of the 3D law: retention factors, closure ramp and cap of the damage
-/// rate.
+/// Options of the 3D Ko–Bathe law, passed to the constructor: the crack switches (crack) and
+/// the crack regularization (stabilization).
 ///
-/// [Ko-Bathe2026_NewConcreteMaterialModel] gives the retention factors η_N = 10⁻⁴ and η_S = 0.1
-/// with an abrupt open/closed switch (preset paper()). The default preset stabilized_default()
-/// retains η_N = 0.20 and η_S = 0.50 and ramps the closure smoothly, which keeps the Newton
-/// iterations of the strongly coupled continuum local models of FE² sites robust. A driver
-/// selects the preset without touching the constitutive algorithm.
-///
-/// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the default preset retains more
-/// stiffness across open cracks and replaces the closure switch by the ramp of smooth_closure.
-struct CrackStabilization {
-    /// η_N, residual normal stress across an open crack in units of f_t [-].
-    double eta_N{0.20};
-    /// η_S, fraction of the shear stiffness kept across a fully open crack [-].
-    double eta_S{0.50};
-    /// δ_c, strain that sets the width of the closure ramp of the shear retention [-]. Read when
-    /// smooth_closure is set and δ_c > 10⁻¹².
-    double closure_strain{1.0e-5};
-    /// Whether the open fraction that scales the loss of shear stiffness is
-    /// α = ½(1 + tanh(x/δ_c)), with x the normal stress of the intact concrete over its
-    /// stiffness; otherwise α = 1 for x > 0 and α = 0 below, as in the source.
-    bool smooth_closure{true};
-    /// Largest growth of the ratcheted crack strain ê within one step from the committed state
-    /// [-]; a negative value disables the cap.
+/// The defaults select cracks 2 and 3 orthogonal to the first, full normal stiffness on crack
+/// closure, a rate-independent ratchet and the stabilized regularization; paper() gives the
+/// regularization of the source. The struct is an aggregate, so a caller sets only what it
+/// changes, for example `KoBathe3D law{params, {.crack = {.closure_stiffness = 0.6}}}`.
+struct KoBathe3DOptions {
+    /// Crack directions, closure stiffness and ratchet of the law.
+    struct Crack {
+        /// Threshold angle of fixed multi-directional cracking [deg]. Experimental.
+        ///
+        /// Empty, the default, forms crack 2 orthogonal to crack 1 and crack 3 orthogonal to
+        /// both, each when the stress that the open cracks leave reaches the criterion on its
+        /// plane. A rotating principal direction can still lock spurious tension across the
+        /// fixed cracks [RotsBlaauwendraad1989_CrackModels]. A value gives fixed
+        /// multi-directional cracking with a threshold angle (de Borst and Nauta): a further
+        /// crack takes the major principal stress direction when that direction is at least
+        /// this angle away from every existing crack normal.
+        std::optional<double> angle_deg{};
+
+        /// φ_c, fraction of the elastic normal stiffness recovered across a closed crack [-].
+        /// Experimental. Values below 1 damp the stiffness jump at load reversal and leave the
+        /// closed crack softer in compression. The opening branch does not change.
+        double closure_stiffness{1.0};
+
+        /// β, relaxation factor of the crack-opening ratchet (see KoBathe3D::update_cracks)
+        /// [-]. The constructor clamps it to [0, 1]; 1 is the rate-independent ratchet.
+        double viscous_ratchet_beta{1.0};
+
+        /// Memberwise equality.
+        [[nodiscard]] bool operator==(const Crack&) const = default;
+    };
+
+    /// Crack regularization: retention factors, closure ramp and cap of the damage rate.
     ///
-    /// A delay-damage regularization that does not depend on the time step. When the softening
-    /// envelope would descend further within one step, the excess stays as a Perzyna-type
-    /// overstress above the inviscid envelope [SimoHughes1998_ComputationalInelasticity], which
-    /// keeps the tangent positive definite through localization and lets fine meshes pass the
-    /// snap-through. The response tends to the rate-independent one as the step is refined.
-    double damage_rate_cap{-1.0};
+    /// [Ko-Bathe2026_NewConcreteMaterialModel] gives the retention factors η_N = 10⁻⁴ and
+    /// η_S = 0.1 with an abrupt open/closed switch (KoBathe3DOptions::paper()). The defaults
+    /// retain η_N = 0.20 and η_S = 0.50 and ramp the closure smoothly, which keeps the Newton
+    /// iterations of the strongly coupled continuum local models of FE² sites robust. A driver
+    /// selects the values without touching the constitutive algorithm.
+    ///
+    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the defaults retain more
+    /// stiffness across open cracks and replace the closure switch by the ramp of
+    /// smooth_closure.
+    struct Stabilization {
+        /// η_N, residual normal stress across an open crack in units of f_t [-].
+        double eta_N{0.20};
+        /// η_S, fraction of the shear stiffness kept across a fully open crack [-].
+        double eta_S{0.50};
+        /// δ_c, strain that sets the width of the closure ramp of the shear retention [-]. Read
+        /// when smooth_closure is set and δ_c > 10⁻¹².
+        double closure_strain{1.0e-5};
+        /// Whether the open fraction that scales the loss of shear stiffness is
+        /// α = ½(1 + tanh(x/δ_c)), with x the normal stress of the intact concrete over its
+        /// stiffness; otherwise α = 1 for x > 0 and α = 0 below, as in the source.
+        bool smooth_closure{true};
+        /// Largest growth of the ratcheted crack strain ê within one step from the committed
+        /// state [-]; a negative value disables the cap.
+        ///
+        /// A delay-damage regularization that does not depend on the time step. When the
+        /// softening envelope would descend further within one step, the excess stays as a
+        /// Perzyna-type overstress above the inviscid envelope
+        /// [SimoHughes1998_ComputationalInelasticity], which keeps the tangent positive
+        /// definite through localization and lets fine meshes pass the snap-through. The
+        /// response tends to the rate-independent one as the step is refined.
+        double damage_rate_cap{-1.0};
 
-    /// Default preset: η_N = 0.20, η_S = 0.50, smooth closure with δ_c = 10⁻⁵ and no rate cap.
-    [[nodiscard]] static constexpr CrackStabilization stabilized_default() noexcept { return {}; }
+        /// Memberwise equality.
+        [[nodiscard]] bool operator==(const Stabilization&) const = default;
+    };
 
-    /// Preset of [Ko-Bathe2026_NewConcreteMaterialModel]: η_N = 10⁻⁴, η_S = 0.1, abrupt
-    /// open/closed switch and no rate cap.
-    [[nodiscard]] static constexpr CrackStabilization paper() noexcept
+    /// Crack directions, closure stiffness and ratchet; the defaults above.
+    Crack crack{};
+    /// Crack regularization; η_N = 0.20, η_S = 0.50, smooth closure with δ_c = 10⁻⁵ and no rate
+    /// cap by default.
+    Stabilization stabilization{};
+
+    /// Options with the regularization of [Ko-Bathe2026_NewConcreteMaterialModel]: η_N = 10⁻⁴,
+    /// η_S = 0.1, abrupt open/closed switch and no rate cap, and the default crack switches.
+    [[nodiscard]] static constexpr KoBathe3DOptions paper() noexcept
     {
-        return {KoBatheParameters::eta_N, KoBatheParameters::eta_S, 0.0, false};
+        return {.stabilization = {.eta_N = KoBatheParameters::eta_N,
+                                  .eta_S = KoBatheParameters::eta_S,
+                                  .closure_strain = 0.0,
+                                  .smooth_closure = false}};
     }
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const KoBathe3DOptions&) const = default;
 };
 
 /// History variables of the 3D Ko–Bathe law, mat::KoBathe3D.
@@ -252,16 +265,16 @@ enum class Tangent {
 /// peaks of the stress (KoBatheParameters::fracture_moduli). In compression the elastic strain
 /// returns to three surfaces (plastic_return), which limit the strength and make the response
 /// descend past it. Up to three smeared cracks, orthogonal to each other, add their opening
-/// and slip to the strain (crack_factors) under the policy of CrackStabilization. evaluate
+/// and slip to the strain (crack_factors) under KoBathe3DOptions::stabilization. evaluate
 /// describes the steps and the deviations from the source. Strains and stresses are Voigt vectors
 /// with engineering shears, stresses in MPa. Models mat::DrivenLaw and mat::InjectableLaw.
 ///
 /// With f'c from 21 to 35 MPa the uniaxial compressive strength is within 8 % of f'c and the
 /// strength in equal biaxial compression about 1.35·f'c, above the 1.16·f'c of tests.
 ///
-/// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the default crack policy
-/// (CrackStabilization::stabilized_default) retains more stiffness across open cracks
-/// and ramps the closure.
+/// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the default crack regularization
+/// (KoBathe3DOptions::stabilization) retains more stiffness across open cracks and ramps the
+/// closure.
 class KoBathe3D {
 
 public:
@@ -288,10 +301,9 @@ private:
     /// Coefficients fitted from f'c.
     KoBatheParameters params_;
     /// Crack regularization policy.
-    CrackStabilization crack_stabilization_{};
-    /// Switches, with viscous_ratchet_beta clamped to [0, 1].
+    /// Options, with crack.viscous_ratchet_beta clamped to [0, 1].
     KoBathe3DOptions options_{};
-    /// Cosine of options_.crack_angle_deg [-].
+    /// Cosine of options_.crack.angle_deg, read only when it is set [-].
     double crack_angle_cos_{default_crack_cos};
     /// State that commit(strain) advances; the overloads with an explicit state ignore it.
     KoBatheState3D state_{};
@@ -310,13 +322,14 @@ private:
     static constexpr double sqrt2 = 1.4142135623730951; ///< √2.
     static constexpr double sqrt3 = 1.7320508075688772; ///< √3.
 
-    /// Options with viscous_ratchet_beta clamped to [0, 1], whatever the caller passes.
+    /// Options with crack.viscous_ratchet_beta clamped to [0, 1], whatever the caller passes.
     ///
     /// \param options  Options as given.
     /// \return The options to store.
     [[nodiscard]] static KoBathe3DOptions normalized_options_(KoBathe3DOptions options) noexcept
     {
-        options.viscous_ratchet_beta = std::clamp(options.viscous_ratchet_beta, 0.0, 1.0);
+        options.crack.viscous_ratchet_beta =
+            std::clamp(options.crack.viscous_ratchet_beta, 0.0, 1.0);
         return options;
     }
 
@@ -711,7 +724,7 @@ private:
         const double length = std::max(2.0 * params_.Gf / (anchor * params_.lb) - anchor / modulus,
                                        0.1 * anchor / modulus);
         const double opening = std::max(st.crack_strain_max[ic] - st.anchor_strain[ic], 0.0);
-        const double residual = std::min(crack_stabilization_.eta_N * ft, anchor);
+        const double residual = std::min(options_.stabilization.eta_N * ft, anchor);
         return {std::max(anchor * (1.0 - opening / length), residual),
                 std::min(opening / (0.15 * length), 1.0)};
     }
@@ -743,9 +756,9 @@ private:
     ///  - σ_i > 0, open: σ_n = ω·σ_i with ω = σ_env(ê)/(σ_a + M·(ê − e_a)) ≤ 1. While the
     ///    lateral strains stay those of the formation, σ_n follows σ_env as the crack opens and a
     ///    straight line to zero as it closes.
-    ///  - σ_i ≤ 0, closed: σ_n = φ_c·σ_i with φ_c = KoBathe3DOptions::closure_stiffness.
+    ///  - σ_i ≤ 0, closed: σ_n = φ_c·σ_i with φ_c = KoBathe3DOptions::Crack::closure_stiffness.
     ///  - the shear stiffness keeps 1 − α·damage·(1 − η_S), with α the open fraction of
-    ///    CrackStabilization::smooth_closure at σ_i/M.
+    ///    KoBathe3DOptions::Stabilization::smooth_closure at σ_i/M.
     /// The factors are 1 when the crack forms and σ_n vanishes when it closes, so the stress is
     /// continuous there, except for the shear under an abrupt closure.
     ///
@@ -774,7 +787,7 @@ private:
             if (factors.closed[ic]) {
                 // φ_c < 1 damps the recovery of the stiffness at load reversal, at the cost of a
                 // softer closed crack in compression.
-                factors.normal[ic] = options_.closure_stiffness;
+                factors.normal[ic] = options_.crack.closure_stiffness;
             } else {
                 const double opening =
                     std::max(st.crack_strain_max[ic] - st.anchor_strain[ic], 0.0);
@@ -783,12 +796,14 @@ private:
             }
 
             double alpha = factors.closed[ic] ? 0.0 : 1.0;
-            if (crack_stabilization_.smooth_closure && crack_stabilization_.closure_strain > atol) {
+            if (options_.stabilization.smooth_closure &&
+                options_.stabilization.closure_strain > atol) {
                 alpha =
                     0.5 *
-                    (1.0 + std::tanh(intact / (stiffness * crack_stabilization_.closure_strain)));
+                    (1.0 + std::tanh(intact / (stiffness * options_.stabilization.closure_strain)));
             }
-            factors.shear[ic] = 1.0 - alpha * softening.damage * (1.0 - crack_stabilization_.eta_S);
+            factors.shear[ic] =
+                1.0 - alpha * softening.damage * (1.0 - options_.stabilization.eta_S);
 
             release(D, directions.opening, factors.normal[ic]);
             release(D, directions.slip[0], factors.shear[ic]);
@@ -877,8 +892,8 @@ private:
     ///
     /// e_nn = n·ε^e·n with the engineering shears. With ê_c the committed maximum, the ratchet
     /// target is max(ê_c, e_nn); the viscous ratchet relaxes toward it,
-    /// ê = ê_c + β·(max(ê_c, e_nn) − ê_c) with β = KoBathe3DOptions::viscous_ratchet_beta, and
-    /// with damage_rate_cap > 0, ê ≤ ê_c + cap. secant_response gives the closed flags.
+    /// ê = ê_c + β·(max(ê_c, e_nn) − ê_c) with β = KoBathe3DOptions::Crack::viscous_ratchet_beta,
+    /// and with damage_rate_cap > 0, ê ≤ ê_c + cap. secant_response gives the closed flags.
     ///
     /// \param st                    State whose cracks are updated.
     /// \param eps_elastic           ε^e [-].
@@ -903,7 +918,7 @@ private:
             // rate-independent response. β is a material parameter of the instance, already
             // clamped to [0, 1] by the constructor.
             {
-                const double viscous_beta = options_.viscous_ratchet_beta;
+                const double viscous_beta = options_.crack.viscous_ratchet_beta;
                 if (viscous_beta < 1.0) {
                     e_hat = committed_max_strain[ic] +
                             viscous_beta * (e_hat - committed_max_strain[ic]);
@@ -914,9 +929,9 @@ private:
             // envelope is delayed, which gives the viscous overstress that stabilizes the
             // tangent. The next step starts from the committed ê and keeps advancing, so the
             // dissipated energy is preserved as the steps proceed.
-            if (crack_stabilization_.damage_rate_cap > 0.0) {
+            if (options_.stabilization.damage_rate_cap > 0.0) {
                 e_hat = std::min(e_hat,
-                                 committed_max_strain[ic] + crack_stabilization_.damage_rate_cap);
+                                 committed_max_strain[ic] + options_.stabilization.damage_rate_cap);
             }
             st.crack_strain_max[ic] = e_hat;
         }
@@ -963,7 +978,7 @@ private:
     /// decided. With cracks the stress is therefore taken with the tractions of every open crack
     /// released, σ ← P·σ·P with P = I − n⊗n; a closed crack keeps its tractions. Crack 2 is
     /// normal to the largest normal stress in the plane of crack 1, and crack 3 to both normals.
-    /// KoBathe3DOptions::multi_crack_angle keeps the major principal stress for every crack.
+    /// KoBathe3DOptions::Crack::angle_deg keeps the major principal stress for every crack.
     ///
     /// \param sigma σ at the point, Voigt order [F/L²].
     /// \param st    State with fewer than three cracks.
@@ -971,7 +986,7 @@ private:
     [[nodiscard]] CrackPlane next_crack_plane(const Vec6& sigma, const KoBatheState3D& st) const
     {
         CrackPlane plane{stress_tensor(sigma), Vec3::Zero(), 0.0};
-        if (st.num_cracks == 0 || options_.multi_crack_angle) {
+        if (st.num_cracks == 0 || options_.crack.angle_deg) {
             const Eigen::SelfAdjointEigenSolver<Mat3> solver(plane.stress);
             plane.normal = solver.eigenvectors().col(2).normalized();
             plane.sigma_n = solver.eigenvalues()[2];
@@ -1030,7 +1045,7 @@ private:
                 return false;
             }
         }
-        if (options_.multi_crack_angle) {
+        if (options_.crack.angle_deg) {
             // Fixed multi-directional cracking (de Borst and Nauta): the forming crack takes the
             // actual principal direction, and only when that direction is at least the threshold
             // angle away from every existing crack. Forced orthogonality cannot follow a rotating
@@ -1675,12 +1690,7 @@ public:
 
     /// Coefficients fitted from f'c.
     [[nodiscard]] const KoBatheParameters& parameters() const noexcept { return params_; }
-    /// Crack regularization policy.
-    [[nodiscard]] const CrackStabilization& crack_stabilization() const noexcept
-    {
-        return crack_stabilization_;
-    }
-    /// Options as stored, with viscous_ratchet_beta clamped to [0, 1].
+    /// Options as stored, with crack.viscous_ratchet_beta clamped to [0, 1].
     [[nodiscard]] const KoBathe3DOptions& options() const noexcept { return options_; }
 
     /// f'c, compressive strength [F/L²] in MPa.
@@ -1696,47 +1706,40 @@ public:
     void set_tangent_mode(Tangent mode) noexcept { tangent_mode_ = mode; }
     /// Selected tangent mode.
     [[nodiscard]] Tangent tangent_mode() const noexcept { return tangent_mode_; }
-    /// Law with the given coefficients, crack policy and options, and a virgin state.
+    /// Law with the given coefficients and options, and a virgin state.
     ///
-    /// \param params               Coefficients, usually KoBatheParameters({.fc_MPa = …}).
-    /// \param crack_stabilization  Crack policy; the stabilized preset by default.
-    /// \param options              Switches; viscous_ratchet_beta is clamped to [0, 1].
-    explicit KoBathe3D(
-        KoBatheParameters params,
-        CrackStabilization crack_stabilization = CrackStabilization::stabilized_default(),
-        KoBathe3DOptions options = {})
+    /// \param params   Coefficients, usually KoBatheParameters({.fc_MPa = …}).
+    /// \param options  Crack switches and regularization, the stabilized one by default;
+    ///                 crack.viscous_ratchet_beta is clamped to [0, 1].
+    explicit KoBathe3D(KoBatheParameters params, KoBathe3DOptions options = {})
         : params_(std::move(params)),
-          crack_stabilization_(crack_stabilization),
           options_(normalized_options_(options)),
-          crack_angle_cos_(crack_angle_cos(options_.crack_angle_deg))
+          crack_angle_cos_(options_.crack.angle_deg ? crack_angle_cos(*options_.crack.angle_deg)
+                                                    : default_crack_cos)
     {
     }
 
     /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
-    /// \param fc_MPa               f'c, compressive strength, positive [F/L²] in MPa.
-    /// \param crack_stabilization  Crack policy; the stabilized preset by default.
-    /// \param options              Switches.
-    explicit KoBathe3D(
-        double fc_MPa,
-        CrackStabilization crack_stabilization = CrackStabilization::stabilized_default(),
-        KoBathe3DOptions options = {})
-        : KoBathe3D(KoBatheParameters({.fc_MPa = fc_MPa}), crack_stabilization, options)
+    /// \param fc_MPa   f'c, compressive strength, positive [F/L²] in MPa.
+    /// \param options  Crack switches and regularization, the stabilized one by default.
+    explicit KoBathe3D(double fc_MPa, KoBathe3DOptions options = {})
+        : KoBathe3D(KoBatheParameters({.fc_MPa = fc_MPa}), options)
     {
     }
 
     ~KoBathe3D() = default; ///< Defaulted; the law holds values only.
-    /// Copies the coefficients, the crack policy, the options and the owned state.
+    /// Copies the coefficients, the options and the owned state.
     KoBathe3D(const KoBathe3D&) = default;
-    /// Moves the coefficients, the crack policy, the options and the owned state.
+    /// Moves the coefficients, the options and the owned state.
     KoBathe3D(KoBathe3D&&) noexcept = default;
-    /// Copies the coefficients, the crack policy, the options and the owned state.
+    /// Copies the coefficients, the options and the owned state.
     KoBathe3D& operator=(const KoBathe3D&) = default;
-    /// Moves the coefficients, the crack policy, the options and the owned state.
+    /// Moves the coefficients, the options and the owned state.
     KoBathe3D& operator=(KoBathe3D&&) noexcept = default;
 
-    /// Prints f'c, the elastic constants, t_p with f_t, the crack policy, the crack count and
-    /// the last solution mode of the owned state.
+    /// Prints f'c, the elastic constants, t_p with f_t, the crack regularization, the crack count
+    /// and the last solution mode of the owned state.
     ///
     /// \param os Stream to write to.
     /// \param m  Law to describe.
@@ -1747,10 +1750,10 @@ public:
            << "  Ke = " << m.params_.Ke << " MPa,  Ge = " << m.params_.Ge << " MPa\n"
            << "  E  = " << m.params_.E << " MPa,  ν  = " << m.params_.nu << "\n"
            << "  tp = " << m.params_.tp << "  (ft = " << m.params_.tp * m.params_.fc << " MPa)\n"
-           << "  crack_stab = {eta_N=" << m.crack_stabilization_.eta_N
-           << ", eta_S=" << m.crack_stabilization_.eta_S
-           << ", smooth=" << (m.crack_stabilization_.smooth_closure ? "yes" : "no")
-           << ", delta=" << m.crack_stabilization_.closure_strain << "}\n"
+           << "  crack_stab = {eta_N=" << m.options_.stabilization.eta_N
+           << ", eta_S=" << m.options_.stabilization.eta_S
+           << ", smooth=" << (m.options_.stabilization.smooth_closure ? "yes" : "no")
+           << ", delta=" << m.options_.stabilization.closure_strain << "}\n"
            << "  Cracks: " << m.state_.num_cracks << "\n"
            << "  Last mode: " << KoBathe3D::to_string(m.state_.last_branch)
            << "  (trial sigma_o=" << m.state_.last_sigma_o

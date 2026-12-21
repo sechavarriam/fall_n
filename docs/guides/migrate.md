@@ -136,10 +136,10 @@ meets most often:
 
 | Ko–Bathe switch of the snapshot | Field of `mat::KoBathe3DOptions` |
 |---|---|
-| macro `KOBATHE_MULTI_CRACK` | `multi_crack_angle` |
-| macro `KOBATHE_CRACK_ANGLE_DEG` | `crack_angle_deg` |
-| environment variable `KOBATHE_CLOSURE_STIFF_FRAC` | `closure_stiffness` |
-| environment variable `KOBATHE_VISCOUS_RATCHET_BETA` | `viscous_ratchet_beta` |
+| macro `KOBATHE_MULTI_CRACK` | `crack.angle_deg` (set it to turn the rule on) |
+| macro `KOBATHE_CRACK_ANGLE_DEG` | `crack.angle_deg` |
+| environment variable `KOBATHE_CLOSURE_STIFF_FRAC` | `crack.closure_stiffness` |
+| environment variable `KOBATHE_VISCOUS_RATCHET_BETA` | `crack.viscous_ratchet_beta` |
 
 The section **Removed** lists what has no replacement under another name: the support tables,
 route records and taxonomy of formulations and analyses, four concrete laws, the four-node shell `ShellElement` (use

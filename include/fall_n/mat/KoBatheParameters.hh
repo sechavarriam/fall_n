@@ -120,7 +120,7 @@ struct KoBatheParameters {
     /// tensile ratio is t_p = clamp(0.3·f'c^(−1/3), 0.05, 0.10) unless the spec gives one. A
     /// given ratio is clamped to [0.01, 0.10]: values below 0.05 give a more brittle response
     /// and serve to match the cracking threshold of another model, such as a fiber section with
-    /// a low f_t. Pair them with CrackStabilization::damage_rate_cap.
+    /// a low f_t. Pair them with KoBathe3DOptions::Stabilization::damage_rate_cap.
     ///
     /// \param spec  f'c, the tensile ratio, G_f and l_b, for example {.fc_MPa = 30.0}
     /// \pre spec.fc_MPa > 0 and a given spec.ft_ratio > 0 (not checked)

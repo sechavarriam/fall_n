@@ -518,11 +518,13 @@ bool same_response(const PathResponse& a, const PathResponse& b)
 TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for bit")
 {
     constexpr double fc = 30.0;
-    const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
-    const fall_n::mat::KoBathe3DOptions spelled_out{.multi_crack_angle = false,
-                                                    .crack_angle_deg = 30.0,
-                                                    .closure_stiffness = 1.0,
-                                                    .viscous_ratchet_beta = 1.0};
+    const fall_n::mat::KoBathe3DOptions spelled_out{
+        .crack = {.angle_deg = std::nullopt, .closure_stiffness = 1.0, .viscous_ratchet_beta = 1.0},
+        .stabilization = {.eta_N = 0.20,
+                          .eta_S = 0.50,
+                          .closure_strain = 1.0e-5,
+                          .smooth_closure = true,
+                          .damage_rate_cap = -1.0}};
 
     // the spelled-out values are the defaults
     CHECK(spelled_out == fall_n::mat::KoBathe3DOptions{});
@@ -532,44 +534,39 @@ TEST_CASE("KoBathe3DOptions defaults reproduce the default constructor bit for b
     REQUIRE(reference.final_state.num_cracks >= 1);
 
     // explicit default options through the strength constructor
-    CHECK(same_response(reference, run_path(fall_n::mat::KoBathe3D{
-                                       fc, stabilization, fall_n::mat::KoBathe3DOptions{}})));
+    CHECK(same_response(reference,
+                        run_path(fall_n::mat::KoBathe3D{fc, fall_n::mat::KoBathe3DOptions{}})));
     // spelled-out defaults through the parameters constructor
     CHECK(same_response(
         reference, run_path(fall_n::mat::KoBathe3D{fall_n::mat::KoBatheParameters({.fc_MPa = fc}),
-                                                   stabilization, spelled_out})));
-    // an unused threshold changes nothing while multi-crack stays off
-    CHECK(same_response(
-        reference, run_path(fall_n::mat::KoBathe3D{fc, stabilization, {.crack_angle_deg = 45.0}})));
+                                                   spelled_out})));
 }
 
 TEST_CASE("each KoBathe3DOptions field reaches the 3D law")
 {
     constexpr double fc = 30.0;
-    const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
     const auto reference = run_path(fall_n::mat::KoBathe3D{fc});
     const auto with = [&](fall_n::mat::KoBathe3DOptions options) {
-        return run_path(fall_n::mat::KoBathe3D{fc, stabilization, options});
+        return run_path(fall_n::mat::KoBathe3D{fc, options});
     };
 
     // a softer closed crack changes the unloading branch
-    CHECK_FALSE(same_response(reference, with({.closure_stiffness = 0.5})));
+    CHECK_FALSE(same_response(reference, with({.crack = {.closure_stiffness = 0.5}})));
     // a relaxed ratchet changes the crack history
-    CHECK_FALSE(same_response(reference, with({.viscous_ratchet_beta = 0.5})));
+    CHECK_FALSE(same_response(reference, with({.crack = {.viscous_ratchet_beta = 0.5}})));
     // angular multi-cracking changes the second crack
-    CHECK_FALSE(same_response(reference, with({.multi_crack_angle = true})));
+    CHECK_FALSE(same_response(reference, with({.crack = {.angle_deg = 30.0}})));
 }
 
 TEST_CASE("KoBathe3DOptions keeps the contracts of the removed readers")
 {
-    const auto stabilization = fall_n::mat::CrackStabilization::stabilized_default();
     // the ratchet factor is clamped to [0, 1] like the environment value was
-    CHECK(fall_n::mat::KoBathe3D{30.0, stabilization, {.viscous_ratchet_beta = 1.7}}
+    CHECK(fall_n::mat::KoBathe3D{30.0, {.crack = {.viscous_ratchet_beta = 1.7}}}
               .options()
-              .viscous_ratchet_beta == 1.0);
-    CHECK(fall_n::mat::KoBathe3D{30.0, stabilization, {.viscous_ratchet_beta = -0.3}}
+              .crack.viscous_ratchet_beta == 1.0);
+    CHECK(fall_n::mat::KoBathe3D{30.0, {.crack = {.viscous_ratchet_beta = -0.3}}}
               .options()
-              .viscous_ratchet_beta == 0.0);
+              .crack.viscous_ratchet_beta == 0.0);
     // the default threshold is the folded cos(30 deg) of the former macro
     CHECK(fall_n::mat::crack_angle_cos(30.0) == fall_n::mat::default_crack_cos);
     CHECK(fall_n::mat::default_crack_cos == doctest::Approx(std::sqrt(3.0) / 2.0).epsilon(1e-15));

@@ -697,8 +697,8 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
                                                  .ft_ratio = 0.08,
                                                  .Gf_Nmm = 0.11,
                                                  .lb_mm = 180.0,
-                                                 .stabilization = mat::CrackStabilization::paper()};
-    const auto& paper_stab = paper_like.stabilization;
+                                                 .options = mat::KoBathe3DOptions::paper()};
+    const auto& paper_stab = paper_like.options.stabilization;
     // the concrete can request the paper-reference normal crack retention
     CHECK(std::abs(paper_stab.eta_N - mat::KoBatheParameters::eta_N) < 1.0e-12);
     // the concrete can request the paper-reference shear crack retention

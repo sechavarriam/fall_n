@@ -25,8 +25,8 @@ namespace fall_n::rc::detail {
 /// Ko–Bathe 3D concrete of a continuum local model, as make_concrete builds it.
 ///
 /// fc_MPa, ft_ratio, Gf_Nmm and lb_mm are the fields of mat::KoBatheSpec, in its units (MPa,
-/// N/mm, mm). The fields follow the order of use: the input of the law, then its crack
-/// stabilization, its material tangent and its options.
+/// N/mm, mm). The fields follow the order of use: the input of the law, then its material
+/// tangent and its options.
 struct KoBatheConcrete {
     /// f'c, compressive strength [F/L²] in MPa; 0 by default, which the caller must replace.
     double fc_MPa{0.0};
@@ -37,13 +37,11 @@ struct KoBatheConcrete {
     double Gf_Nmm{0.06};
     /// l_b, crack band length [L] in mm; 100 by default.
     double lb_mm{100.0};
-    /// Crack stabilization of the law; CrackStabilization::stabilized_default() by
-    /// default.
-    mat::CrackStabilization stabilization{mat::CrackStabilization::stabilized_default()};
     /// Material tangent of the law; mat::Tangent::secant by default.
     /// mat::Tangent::central_fallback selects the adaptive numerical tangent.
     mat::Tangent tangent{mat::Tangent::secant};
-    /// Options of the law; mat::KoBathe3DOptions{} by default.
+    /// Options of the law, with its crack regularization; mat::KoBathe3DOptions{}, the
+    /// stabilized one, by default.
     mat::KoBathe3DOptions options{};
 };
 
@@ -66,11 +64,11 @@ inline constexpr mat::MenegottoPintoParameters local_steel{.E = 200000.0, .fy = 
 
 /// Ko–Bathe 3D concrete with the inelastic stress update, at its virgin state.
 ///
-/// \param concrete  parameters, stabilization, tangent and options of the law
+/// \param concrete  parameters, tangent and options of the law
 /// \return the material that every concrete cell copies
 [[nodiscard]] inline Material<mat::Solid3D> make_concrete(const KoBatheConcrete& concrete)
 {
-    mat::KoBathe3D law{parameters(concrete), concrete.stabilization, concrete.options};
+    mat::KoBathe3D law{parameters(concrete), concrete.options};
     law.set_tangent_mode(concrete.tangent);
     mat::InelasticMaterial<mat::KoBathe3D> instance{std::move(law)};
     return Material<mat::Solid3D>{instance, mat::InelasticUpdate{}};

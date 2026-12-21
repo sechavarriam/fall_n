@@ -50,11 +50,10 @@ static_assert(FieldSource<KoBatheState>);
 /// Evaluates KoBathe3D at (ε_xx, ε_yy, ε_zz, 0, 0, γ_xy), where ε_zz solves σ_zz = 0, and returns
 /// the in-plane stress and the condensed tangent D_pp − D_pz·D_zp/D_zz. In the mode
 /// Tangent::central_fd, D is the central difference of the 3D stress before symmetrization, and
-/// the condensed tangent is symmetrized. The crack policy defaults
-/// to the retention factors of the source. Strains and stresses are Voigt vectors
-/// (ε_xx, ε_yy, γ_xy) and (σ_xx, σ_yy, τ_xy), stresses in MPa. Models mat::DrivenLaw: the const
-/// overloads evaluate against an external state, and commit(strain) advances the state the law
-/// owns.
+/// the condensed tangent is symmetrized. The options default to KoBathe3DOptions::paper(), the
+/// retention factors of the source. Strains and stresses are Voigt vectors (ε_xx, ε_yy, γ_xy)
+/// and (σ_xx, σ_yy, τ_xy), stresses in MPa. Models mat::DrivenLaw: the const overloads
+/// evaluate against an external state, and commit(strain) advances the state the law owns.
 class KoBathePlaneStress {
 
 public:
@@ -267,14 +266,14 @@ public:
     /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept { return solid_.poisson_ratio(); }
 
-    /// Law with the given coefficients and crack policy, and a virgin state.
+    /// Law with the given coefficients and options of the 3D law, and a virgin state.
     ///
-    /// \param params              Coefficients, usually KoBatheParameters({.fc_MPa = …}).
-    /// \param crack_stabilization Crack policy; the retention factors of the source by default.
-    explicit KoBathePlaneStress(
-        KoBatheParameters params,
-        CrackStabilization crack_stabilization = CrackStabilization::paper())
-        : solid_(std::move(params), crack_stabilization)
+    /// \param params   Coefficients, usually KoBatheParameters({.fc_MPa = …}).
+    /// \param options  Options of the 3D law that the plane law condenses;
+    ///                 KoBathe3DOptions::paper(), the retention factors of the source, by default.
+    explicit KoBathePlaneStress(KoBatheParameters params,
+                                KoBathe3DOptions options = KoBathe3DOptions::paper())
+        : solid_(std::move(params), options)
     {
     }
 

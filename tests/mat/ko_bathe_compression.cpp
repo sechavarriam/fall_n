@@ -22,7 +22,6 @@
 namespace {
 
 using fall_n::mat::KoBathe3D;
-using fall_n::mat::CrackStabilization;
 using fall_n::mat::Strain;
 using fall_n::mat::Tangent;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
@@ -245,8 +244,8 @@ TEST_CASE("a committed strain returns the committed stress")
 {
     // Up to the part of a surface that the return at a fixed Lode angle leaves, of second order in
     // the step.
-    for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(),
-                               fall_n::mat::CrackStabilization::paper()}) {
+    for (const auto& policy :
+         {fall_n::mat::KoBathe3DOptions{}, fall_n::mat::KoBathe3DOptions::paper()}) {
         const KoBathe3D law{30.0, policy};
         for (const auto& [eps, state] : visited_states(law)) {
             // The stress just committed, seen from the state before, is the one of this state.
@@ -268,10 +267,10 @@ TEST_CASE("the stress is a continuous function of the trial strain")
     // stress over one sample stays below a multiple of the initial stiffness. The preset of the
     // source closes its cracks abruptly, which jumps the shear, so it runs with the closure ramp.
     std::mt19937 generator{20261215};
-    auto source = fall_n::mat::CrackStabilization::paper();
-    source.smooth_closure = true;
-    source.closure_strain = 1.0e-5;
-    for (const auto& policy : {fall_n::mat::CrackStabilization::stabilized_default(), source}) {
+    auto source = fall_n::mat::KoBathe3DOptions::paper();
+    source.stabilization.smooth_closure = true;
+    source.stabilization.closure_strain = 1.0e-5;
+    for (const auto& policy : {fall_n::mat::KoBathe3DOptions{}, source}) {
         const KoBathe3D law{30.0, policy};
         const double stiffness = law.parameters().Ke + 4.0 / 3.0 * law.parameters().Ge;
         double worst = 0.0;
@@ -292,7 +291,7 @@ TEST_CASE("the stress is a continuous function of the trial strain")
                 }
             }
         }
-        INFO("eta_N " << policy.eta_N << ", largest |dσ|/(E_0·|dε|) " << worst);
+        INFO("eta_N " << policy.stabilization.eta_N << ", largest |dσ|/(E_0·|dε|) " << worst);
         CHECK(worst < 10.0);
     }
 }
