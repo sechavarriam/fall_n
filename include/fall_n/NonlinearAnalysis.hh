@@ -84,7 +84,7 @@ namespace fall_n {
 /// (begin_incremental, then step, step_until or step_n; or solve_incremental) advances p from 0
 /// to 1 through a control law that models solve::Control (load control by default) and sets
 /// f_ext and the prescribed values for each p. A sub-increment whose profiles all fail is
-/// bisected up to max_bisections levels; with solve::AdaptiveSteps, a requested step is also cut
+/// bisected up to max_bisections levels; with solve::StepSizing, a requested step is also cut
 /// back; a requested step that still fails is undone as a whole. Continuation kernels outside
 /// SNES (regularized Newton, energy minimization, bordered Newton) reuse the assembly through
 /// apply_control, assemble_residual, assemble_K_T, revert and accept.
@@ -187,7 +187,7 @@ private:
     bool commit_rule_{true};
     bool log_{true}; ///< emit the step trace through util::log
     /// Adaptive increment of the requested steps; empty, the default, for none.
-    std::optional<solve::AdaptiveSteps> step_options_{};
+    std::optional<solve::StepSizing> step_sizing_{};
     double dt0_{0.0};    ///< increment set by begin_incremental, Δp₀ [-]
     int easy_streak_{0}; ///< easy steps in a row
     /// Persistent director of step_until and step_n; empty for none.
@@ -281,11 +281,11 @@ private:
     /// least 1e-12.
     [[nodiscard]] double min_time_step() const noexcept
     {
-        if (!step_options_) {
+        if (!step_sizing_) {
             return 0.0;
         }
-        if (step_options_->min_dt) {
-            return *step_options_->min_dt;
+        if (step_sizing_->min_dt) {
+            return *step_sizing_->min_dt;
         }
         const auto bisection_floor =
             std::ldexp(dt0_ > 0.0 ? dt0_ : dt_, -(std::max(max_bisections_, 0) + 3));
@@ -298,11 +298,11 @@ private:
     /// begin_incremental.
     [[nodiscard]] double max_time_step() const noexcept
     {
-        if (!step_options_) {
+        if (!step_sizing_) {
             return 1.0;
         }
-        if (step_options_->max_dt) {
-            return *step_options_->max_dt;
+        if (step_sizing_->max_dt) {
+            return *step_sizing_->max_dt;
         }
         return dt0_ > 0.0 ? dt0_ : 1.0;
     }
@@ -314,7 +314,7 @@ private:
     /// \pre min_time_step() ≤ max_time_step(), for std::clamp (not checked)
     [[nodiscard]] double clamp_time_step(double value) const noexcept
     {
-        if (!step_options_) {
+        if (!step_sizing_) {
             return value;
         }
         return std::clamp(value, min_time_step(), max_time_step());
@@ -542,10 +542,10 @@ private:
     /// \param used_cutback        the step needed a cutback
     void adapt_time_step(double final_substep_size, bool used_cutback)
     {
-        if (!step_options_) {
+        if (!step_sizing_) {
             return;
         }
-        const solve::AdaptiveSteps& adaptive = *step_options_;
+        const solve::StepSizing& adaptive = *step_sizing_;
 
         const auto n_substeps = std::max(report_.num_substeps, 1);
         const auto mean_iter =
@@ -1638,7 +1638,7 @@ private:
 
         const auto outer_checkpoint = checkpoint();
         double local_increment = outer_target - time_;
-        if (step_options_) {
+        if (step_sizing_) {
             local_increment =
                 std::min(clamp_time_step(std::max(dt_, min_time_step())), local_increment);
         }
@@ -1655,7 +1655,7 @@ private:
                 continue;
             }
 
-            if (!step_options_ || cutbacks_used >= step_options_->max_cuts) {
+            if (!step_sizing_ || cutbacks_used >= step_sizing_->max_cuts) {
                 restore(outer_checkpoint);
                 report_.converged = false;
                 model_->update_strains();
@@ -1663,7 +1663,7 @@ private:
             }
 
             const double next_increment =
-                clamp_time_step(local_increment * step_options_->cut_factor);
+                clamp_time_step(local_increment * step_sizing_->cut_factor);
             if (next_increment >= local_increment - tol || next_increment < min_time_step() - tol) {
                 restore(outer_checkpoint);
                 report_.converged = false;
@@ -1677,7 +1677,7 @@ private:
                   "Requested-step cutback: Δp = {:.6f} → {:.6f}  "
                   "(remaining to target: {:.6f}, cutback {}/{})",
                   local_increment, next_increment, outer_target - time_, cutbacks_used,
-                  step_options_->max_cuts);
+                  step_sizing_->max_cuts);
             local_increment = next_increment;
         }
 
@@ -1894,16 +1894,16 @@ public:
     /// Sets the adaptive increment of the requested steps; std::nullopt switches it off.
     ///
     /// \param options  bounds, factors and thresholds of the increment, for example
-    ///                 solve::AdaptiveSteps{}; empty for none, the default
-    void set_step_options(std::optional<solve::AdaptiveSteps> options)
+    ///                 solve::StepSizing{}; empty for none, the default
+    void set_step_sizing(std::optional<solve::StepSizing> options)
     {
-        step_options_ = std::move(options);
+        step_sizing_ = std::move(options);
     }
 
     /// Adaptive increment of the requested steps; empty when it is off.
-    [[nodiscard]] const std::optional<solve::AdaptiveSteps>& step_options() const noexcept
+    [[nodiscard]] const std::optional<solve::StepSizing>& step_sizing() const noexcept
     {
-        return step_options_;
+        return step_sizing_;
     }
 
     /// Switches the step trace of this analysis on or off.

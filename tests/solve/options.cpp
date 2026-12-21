@@ -25,14 +25,14 @@ TEST_CASE("AdaptiveSteps defaults are the automatic bounds and the cut and growt
 {
     // empty bounds select Δp₀ · 2^−(max_bisections+3) and Δp₀; tests/mat/state.cpp checks
     // that they give the run of the bounds written out
-    CHECK(fall_n::solve::AdaptiveSteps{} == fall_n::solve::AdaptiveSteps{.min_dt = std::nullopt,
-                                                                         .max_dt = std::nullopt,
-                                                                         .cut_factor = 0.5,
-                                                                         .grow_factor = 1.25,
-                                                                         .max_cuts = 8,
-                                                                         .easy_iter = 6,
-                                                                         .hard_iter = 12,
-                                                                         .easy_steps = 2});
+    CHECK(fall_n::solve::StepSizing{} == fall_n::solve::StepSizing{.min_dt = std::nullopt,
+                                                                   .max_dt = std::nullopt,
+                                                                   .cut_factor = 0.5,
+                                                                   .grow_factor = 1.25,
+                                                                   .max_cuts = 8,
+                                                                   .easy_iter = 6,
+                                                                   .hard_iter = 12,
+                                                                   .easy_steps = 2});
 }
 
 TEST_CASE("TimeSpan defaults start from the current time")

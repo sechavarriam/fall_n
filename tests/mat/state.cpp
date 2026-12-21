@@ -625,8 +625,8 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     {
         BarPair cut;
         // the analysis starts without an adaptive increment
-        CHECK_FALSE(cut.solver->step_options().has_value());
-        cut.solver->set_step_options(fall_n::solve::AdaptiveSteps{});
+        CHECK_FALSE(cut.solver->step_sizing().has_value());
+        cut.solver->set_step_sizing(fall_n::solve::StepSizing{});
         const bool solved = cut.solver->solve_incremental({.count = 1, .max_bisections = 0});
         CHECK(solved);
         const auto& report = cut.solver->report();
@@ -642,9 +642,8 @@ TEST_CASE("a load step that fails and is retried gives bitwise the direct path")
     // run bit for bit.
     {
         BarPair bounded;
-        bounded.solver->set_step_options(
-            fall_n::solve::AdaptiveSteps{.min_dt = 0.125, .max_dt = 1.0});
-        REQUIRE(bounded.solver->step_options().has_value());
+        bounded.solver->set_step_sizing(fall_n::solve::StepSizing{.min_dt = 0.125, .max_dt = 1.0});
+        REQUIRE(bounded.solver->step_sizing().has_value());
         const bool solved = bounded.solver->solve_incremental({.count = 1, .max_bisections = 0});
         CHECK(solved);
         CHECK(bounded.solver->report().num_failures == 1);

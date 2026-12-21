@@ -5,7 +5,7 @@
 
 /// \file
 /// Requested steps solve::Steps of an incremental solve of NonlinearAnalysis, the displacement
-/// solve::Start that a run starts from, and solve::AdaptiveSteps, the adaptive increment that
+/// solve::Start that a run starts from, and solve::StepSizing, the adaptive increment that
 /// splits each requested step.
 
 #include <optional>
@@ -38,7 +38,7 @@ struct Steps {
 
 /// Adaptive increment of the incremental path of NonlinearAnalysis.
 ///
-/// The analysis holds it as std::optional<AdaptiveSteps>, empty by default: a requested step is
+/// The analysis holds it as std::optional<StepSizing>, empty by default: a requested step is
 /// then tried whole, with bisection only. When present, a requested step is split into
 /// sub-increments of size Δp, clamped to [min_dt, max_dt]. A sub-increment that fails after
 /// bisection is retried with its size times cut_factor, at most max_cuts times per requested
@@ -49,9 +49,9 @@ struct Steps {
 ///
 /// The fields follow the order of use: the bounds of Δp, the cut and growth factors, the cut
 /// count, then the iteration thresholds and the streak, for example
-/// AdaptiveSteps{.max_dt = 0.05, .max_cuts = 4}. Δp₀ below is the increment of the requested
+/// StepSizing{.max_dt = 0.05, .max_cuts = 4}. Δp₀ below is the increment of the requested
 /// steps, 1 / Steps::count, set by begin_incremental.
-struct AdaptiveSteps {
+struct StepSizing {
     /// Smallest Δp, positive [-]; empty, the default, selects Δp₀ · 2^−(max_bisections+3), three
     /// halvings finer than bisection alone reaches, and at least 1e-12.
     std::optional<double> min_dt{};
@@ -71,7 +71,7 @@ struct AdaptiveSteps {
     int easy_steps{2};
 
     /// Memberwise equality.
-    [[nodiscard]] constexpr bool operator==(const AdaptiveSteps&) const = default;
+    [[nodiscard]] constexpr bool operator==(const StepSizing&) const = default;
 };
 
 } // namespace fall_n::solve
