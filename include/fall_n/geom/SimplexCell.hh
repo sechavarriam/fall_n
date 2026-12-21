@@ -91,6 +91,29 @@ consteval auto simplex_nodes()
     return nodes;
 }
 
+/// Vertices a < b of the edge of a D-simplex whose midpoint is node i, D + 1 ≤ i, in the node
+/// order of simplex_nodes.
+///
+/// \tparam D  dimension of the simplex
+/// \param i   index of a midpoint node, D + 1 ≤ i < num_simplex_nodes(D, 2) (assumed, not
+///            checked)
+/// \return the two vertex indices, a < b
+template <std::size_t D>
+constexpr std::array<std::size_t, 2> simplex_edge(std::size_t i) noexcept
+{
+    const std::size_t mid_idx = i - (D + 1);
+    std::size_t cnt = 0;
+    for (std::size_t a = 0; a <= D; ++a) {
+        for (std::size_t b = a + 1; b <= D; ++b) {
+            if (cnt == mid_idx) {
+                return {a, b};
+            }
+            ++cnt;
+        }
+    }
+    return {0, 0};
+}
+
 } // namespace fall_n::geom::detail
 
 namespace fall_n::geom {
@@ -104,8 +127,7 @@ namespace fall_n::geom {
 /// - degree 2: N_i = λ_i (2λ_i − 1) for vertex i and N_ab = 4 λ_a λ_b for the midpoint of edge
 ///   a–b, a < b, in the node order of detail::simplex_nodes.
 /// They satisfy N_i(ξ̂_j) = δ_ij and Σ_i N_i = 1. shape_function and shape_derivative, the pair
-/// of names that every basis of fall_n::geom uses, return callables that capture only indices,
-/// so the callables may outlive the basis.
+/// of names that every basis of fall_n::geom uses, evaluate at a point.
 ///
 /// \tparam D      dimension of the simplex, 1 ≤ D ≤ 3. SimplexBasis does not check it;
 ///                SimplexCell does, through Point<D>.
@@ -151,99 +173,52 @@ public:
         return (i == j + 1) ? 1.0 : 0.0; // dλ_i/dξ_j = δ_{i,j+1}
     }
 
-    /// Callable that evaluates the shape function N_i(ξ).
+    /// Value N_i(ξ) of shape function i at the point xi.
     ///
-    /// For degree 2 the edge a–b of a midpoint node is decoded once, when the callable is made.
-    /// The callable branches on vertex or midpoint when it is evaluated, so both kinds of node
-    /// share one closure type.
-    ///
-    /// \param i  node index, i < num_nodes (assumed, not checked)
-    /// \return a callable double(const std::array<double, D>& xi) that captures i, a and b by
-    ///         value and gives N_i [-]
-    constexpr auto shape_function(std::size_t i) const noexcept
+    /// \param i   node index, i < num_nodes (assumed, not checked)
+    /// \param xi  natural coordinates ξ of the point [-]
+    /// \return N_i(ξ) [-]
+    constexpr double shape_function(std::size_t i, const std::array<double, D>& xi) const noexcept
     {
         if constexpr (Order == 1) {
             // Linear: N_i = λ_i
-            return [i](const std::array<double, D>& xi) -> double { return barycentric(i, xi); };
-        } else if constexpr (Order == 2) {
-            // One closure type for vertices and midpoints: the branch on i is taken when the
-            // callable is evaluated.
-            constexpr std::size_t num_vertices = D + 1;
-
-            // Vertices a < b of the edge whose midpoint is node i. Unused for a vertex node.
-            std::size_t a = 0, b = 0;
-            if (i >= num_vertices) {
-                std::size_t mid_idx = i - num_vertices;
-                std::size_t cnt = 0;
-                for (std::size_t ii = 0; ii <= D; ++ii) {
-                    for (std::size_t jj = ii + 1; jj <= D; ++jj) {
-                        if (cnt == mid_idx) {
-                            a = ii;
-                            b = jj;
-                        }
-                        ++cnt;
-                    }
-                }
+            return barycentric(i, xi);
+        } else {
+            if (i < D + 1) {
+                const double L = barycentric(i, xi);
+                return L * (2.0 * L - 1.0);
             }
-
-            return [i, a, b](const std::array<double, D>& xi) -> double {
-                constexpr std::size_t nv = D + 1;
-                if (i < nv) {
-                    double L = barycentric(i, xi);
-                    return L * (2.0 * L - 1.0);
-                } else {
-                    return 4.0 * barycentric(a, xi) * barycentric(b, xi);
-                }
-            };
+            const auto [a, b] = detail::simplex_edge<D>(i);
+            return 4.0 * barycentric(a, xi) * barycentric(b, xi);
         }
     }
 
-    /// Callable that evaluates ∂N_i/∂ξ_j, the derivative with respect to natural coordinate j.
+    /// Value of ∂N_i/∂ξ_j, the derivative with respect to natural coordinate j, at the point xi.
     ///
     /// Degree 1: ∂N_i/∂ξ_j = ∂λ_i/∂ξ_j, a constant. Degree 2: (4λ_i − 1) ∂λ_i/∂ξ_j for vertex i
     /// and 4 (∂λ_a/∂ξ_j λ_b + λ_a ∂λ_b/∂ξ_j) for the midpoint of edge a–b. The gradient in physical
     /// coordinates needs the inverse Jacobian of the cell map.
     ///
-    /// \param i  node index, i < num_nodes (assumed, not checked)
-    /// \param j  index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
-    /// \return a callable double(const std::array<double, D>& xi) that captures the indices by
-    ///         value and gives ∂N_i/∂ξ_j [-]
-    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept
+    /// \param i   node index, i < num_nodes (assumed, not checked)
+    /// \param j   index of the natural coordinate, 0 ≤ j < D (assumed, not checked)
+    /// \param xi  natural coordinates ξ of the point [-]
+    /// \return ∂N_i/∂ξ_j [-]
+    constexpr double
+    shape_derivative(std::size_t i,
+                     std::size_t j,
+                     [[maybe_unused]] const std::array<double, D>& xi) const noexcept
     {
         if constexpr (Order == 1) {
             // dN_i/dξ_j = dλ_i/dξ_j
-            return [i, j](const std::array<double, D>& /*xi*/) -> double {
-                return barycentric_derivative(i, j);
-            };
-        } else if constexpr (Order == 2) {
-            // One closure type for vertices and midpoints, as in shape_function.
-            constexpr std::size_t num_vertices = D + 1;
-
-            std::size_t a = 0, b = 0;
-            if (i >= num_vertices) {
-                std::size_t mid_idx = i - num_vertices;
-                std::size_t cnt = 0;
-                for (std::size_t ii = 0; ii <= D; ++ii) {
-                    for (std::size_t jj = ii + 1; jj <= D; ++jj) {
-                        if (cnt == mid_idx) {
-                            a = ii;
-                            b = jj;
-                        }
-                        ++cnt;
-                    }
-                }
+            return barycentric_derivative(i, j);
+        } else {
+            if (i < D + 1) {
+                const double L = barycentric(i, xi);
+                return (4.0 * L - 1.0) * barycentric_derivative(i, j);
             }
-
-            return [i, j, a, b](const std::array<double, D>& xi) -> double {
-                constexpr std::size_t nv = D + 1;
-                if (i < nv) {
-                    double L = barycentric(i, xi);
-                    return (4.0 * L - 1.0) * barycentric_derivative(i, j);
-                } else {
-                    return 4.0 * (barycentric_derivative(a, j) * barycentric(b, xi) +
-                                  barycentric(a, xi) * barycentric_derivative(b, j));
-                }
-            };
+            const auto [a, b] = detail::simplex_edge<D>(i);
+            return 4.0 * (barycentric_derivative(a, j) * barycentric(b, xi) +
+                          barycentric(a, xi) * barycentric_derivative(b, j));
         }
     }
 
@@ -257,7 +232,7 @@ public:
     {
         double val = 0.0;
         for (std::size_t i = 0; i < num_nodes; ++i) {
-            val += F[i] * shape_function(i)(xi);
+            val += F[i] * shape_function(i, xi);
         }
         return val;
     }

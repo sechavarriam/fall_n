@@ -35,9 +35,8 @@ namespace fall_n::geom {
 /// index i is Nᵢ(x) = Πₐ L⁽ᵃ⁾_{iₐ}(xₐ), with the per-axis indices
 /// (i₀, …, i_{d−1}) = fall_n::util::unflatten<Ni...>(i), in which i₀ varies fastest. The
 /// constructor is consteval, so a basis is built in a constant expression, for example as
-/// the static constexpr member of a Lagrangian cell. The callables returned by
-/// shape_function() and shape_derivative() keep a pointer to this basis and must not
-/// outlive it.
+/// the static constexpr member of a Lagrangian cell. shape_function(i, x) and
+/// shape_derivative(i, j, x) evaluate at a point, as every basis and cell of the library does.
 ///
 /// \tparam Ni  number of nodes along each axis, one value per spatial dimension
 template <std::size_t... Ni>
@@ -78,54 +77,47 @@ public:
     /// the `LagrangeBasis1D<Nₐ>` of axis a.
     BasisType axes{};
 
-    /// Callable that evaluates the shape function Nᵢ(x) = Πₐ L⁽ᵃ⁾_{iₐ}(xₐ).
+    /// Value Nᵢ(x) = Πₐ L⁽ᵃ⁾_{iₐ}(xₐ) of the shape function with flat index i at the point x.
     ///
     /// \param i  flat node index, i < N₀ N₁ ⋯ N_{d−1}
-    /// \return   a callable double(const R& x) for a range x with at least d coordinates,
-    ///           read as x[0] … x[d−1]. It keeps a pointer to this basis.
-    constexpr auto shape_function(std::size_t i) const noexcept
+    /// \param x  range with at least d coordinates, read as x[0] … x[d−1]
+    /// \return   Nᵢ(x)
+    constexpr double shape_function(std::size_t i, const std::ranges::range auto& x) const noexcept
     {
-
         if constexpr (dim == 1) {
-            return [this, i](const auto& x) -> double { return axes[i](x[0]); };
+            return axes[i](x[0]);
         } else {
-            auto md_index = fall_n::util::unflatten<Ni...>(i);
-            return [this, md_index](const std::ranges::range auto& x) -> double {
-                return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
-                    return (std::get<I>(axes)[md_index[I]](x[I]) * ...);
-                }(std::make_index_sequence<dim>{});
-            };
+            const auto md_index = fall_n::util::unflatten<Ni...>(i);
+            return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
+                return (std::get<I>(axes)[md_index[I]](x[I]) * ...);
+            }(std::make_index_sequence<dim>{});
         }
-    };
+    }
 
-    /// Callable that evaluates the partial derivative ∂Nᵢ/∂x_j of a shape function.
+    /// Value of the partial derivative ∂Nᵢ/∂x_j of a shape function at the point x.
     ///
     /// ∂Nᵢ/∂x_j = L⁽ʲ⁾′_{i_j}(x_j) Π_{a≠j} L⁽ᵃ⁾_{iₐ}(xₐ), the derivative of the axis-j factor
     /// times the values of the other factors. For d = 1, j is ignored.
     ///
     /// \param i  flat node index, i < N₀ N₁ ⋯ N_{d−1}
     /// \param j  coordinate direction of the derivative, j < d
-    /// \return   a callable double(const R& x) for a range x with at least d coordinates. It
-    ///           keeps a pointer to this basis.
-    constexpr auto shape_derivative(std::size_t i, std::size_t j) const noexcept
+    /// \param x  range with at least d coordinates, read as x[0] … x[d−1]
+    /// \return   ∂Nᵢ/∂x_j at x
+    constexpr double shape_derivative(std::size_t i,
+                                      [[maybe_unused]] std::size_t j,
+                                      const std::ranges::range auto& x) const noexcept
     {
         if constexpr (dim == 1) {
-            return [this, i](const std::ranges::range auto& x) -> double {
-                return axes.derivative(i)(x[0]);
-            };
+            return axes.derivative(i)(x[0]);
         } else {
-            auto md_index = fall_n::util::unflatten<Ni...>(i);
-
-            return [this, md_index, j](const std::ranges::range auto& x) -> double {
-                return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
-                    return (((I != j)
-                                 ? std::invoke(std::get<I>(axes)[md_index[I]], x[I])
-                                 : std::invoke(std::get<I>(axes).derivative(md_index[I]), x[I])) *
-                            ...);
-                }(std::make_index_sequence<dim>{});
-            };
+            const auto md_index = fall_n::util::unflatten<Ni...>(i);
+            return [&]<std::size_t... I>(std::index_sequence<I...>) -> double {
+                return (((I != j) ? std::invoke(std::get<I>(axes)[md_index[I]], x[I])
+                                  : std::invoke(std::get<I>(axes).derivative(md_index[I]), x[I])) *
+                        ...);
+            }(std::make_index_sequence<dim>{});
         }
-    };
+    }
 
     /// Interpolated value Σᵢ Fᵢ Nᵢ(X) of nodal values F at the point X.
     ///

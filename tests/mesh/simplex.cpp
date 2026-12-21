@@ -195,7 +195,7 @@ TEST_CASE("tet4 basis is a partition of unity")
     for (const auto& pt : test_points) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 4; ++i) {
-            sum += basis.shape_function(i)(pt);
+            sum += basis.shape_function(i, pt);
         }
         CHECK(approx(sum, 1.0, 1e-12));
     }
@@ -212,7 +212,7 @@ TEST_CASE("tet10 basis is a partition of unity")
     for (const auto& pt : test_points) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 10; ++i) {
-            sum += basis.shape_function(i)(pt);
+            sum += basis.shape_function(i, pt);
         }
         CHECK(approx(sum, 1.0, 1e-12));
     }
@@ -229,7 +229,7 @@ TEST_CASE("tet4 basis has the Kronecker delta property")
     // N_i(x_j) = δ_ij  at reference node positions
     for (std::size_t i = 0; i < 4; ++i) {
         for (std::size_t j = 0; j < 4; ++j) {
-            double val = basis.shape_function(i)(nodes[j].coord());
+            double val = basis.shape_function(i, nodes[j].coord());
             double expected = (i == j) ? 1.0 : 0.0;
             CHECK(approx(val, expected, 1e-12));
         }
@@ -246,7 +246,7 @@ TEST_CASE("tet10 basis has the Kronecker delta property")
 
     for (std::size_t i = 0; i < 10; ++i) {
         for (std::size_t j = 0; j < 10; ++j) {
-            double val = basis.shape_function(i)(nodes[j].coord());
+            double val = basis.shape_function(i, nodes[j].coord());
             double expected = (i == j) ? 1.0 : 0.0;
             CHECK(approx(val, expected, 1e-10));
         }
@@ -264,7 +264,7 @@ TEST_CASE("tet4 basis derivatives sum to zero")
     for (std::size_t j = 0; j < 3; ++j) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 4; ++i) {
-            sum += basis.shape_derivative(i, j)(pt);
+            sum += basis.shape_derivative(i, j, pt);
         }
         CHECK(approx(sum, 0.0, 1e-12));
     }
@@ -279,7 +279,7 @@ TEST_CASE("tet10 basis derivatives sum to zero")
     for (std::size_t j = 0; j < 3; ++j) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 10; ++i) {
-            sum += basis.shape_derivative(i, j)(pt);
+            sum += basis.shape_derivative(i, j, pt);
         }
         CHECK(approx(sum, 0.0, 1e-10));
     }
@@ -300,7 +300,7 @@ TEST_CASE("tri3 basis is a partition of unity")
     for (const auto& pt : test_points) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 3; ++i)
-            sum += basis.shape_function(i)(pt);
+            sum += basis.shape_function(i, pt);
         CHECK(approx(sum, 1.0, 1e-12));
     }
 }
@@ -315,7 +315,7 @@ TEST_CASE("tri6 basis has the Kronecker delta property")
 
     for (std::size_t i = 0; i < 6; ++i) {
         for (std::size_t j = 0; j < 6; ++j) {
-            double val = basis.shape_function(i)(nodes[j].coord());
+            double val = basis.shape_function(i, nodes[j].coord());
             double expected = (i == j) ? 1.0 : 0.0;
             CHECK(approx(val, expected, 1e-10));
         }

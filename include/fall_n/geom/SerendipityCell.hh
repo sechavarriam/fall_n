@@ -123,9 +123,8 @@ namespace fall_n::geom {
 ///   N_i(ξ) = 2^{−(d−1)} (1 − ξ_a²) ∏_{k≠a} (1 + ξ̂_ik ξ_k).
 /// The corner function equals the multilinear function minus half the mid-edge functions of
 /// the d edges that meet at the corner. The functions satisfy N_i(ξ̂_j) = δ_ij and Σ_i N_i = 1.
-/// All members are static or constexpr; the object holds no state. The pair shape_function and
-/// shape_derivative has the names of LagrangeBasis and SimplexBasis; here both take ξ and return
-/// the value, where those two return a callable.
+/// All members are static or constexpr; the object holds no state. shape_function and
+/// shape_derivative take ξ and return the value, as in LagrangeBasis and SimplexBasis.
 ///
 /// \tparam TopDim  topological dimension d, 1 ≤ d ≤ 3 (models math::Embeddable)
 /// \tparam Order   polynomial degree p, 1 or 2 (checked by the requires clause)

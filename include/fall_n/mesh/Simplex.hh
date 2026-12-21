@@ -200,7 +200,7 @@ public:
     /// \return N_i(ξ) [-]
     constexpr inline double shape(std::size_t i, const NaturalArray& xi) const noexcept
     {
-        return cell_type::basis.shape_function(ordering_[i])(xi);
+        return cell_type::basis.shape_function(ordering_[i], xi);
     }
 
     /// Derivative ∂N_i/∂ξ_j of the shape function of local node i along natural axis j.
@@ -215,7 +215,7 @@ public:
     constexpr inline double
     shape_derivative(std::size_t i, std::size_t j, const NaturalArray& xi) const noexcept
     {
-        return cell_type::basis.shape_derivative(ordering_[i], j)(xi);
+        return cell_type::basis.shape_derivative(ordering_[i], j, xi);
     }
 
     // Coordinates and isoparametric map.

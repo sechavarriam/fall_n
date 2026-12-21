@@ -386,7 +386,7 @@ TEST_CASE("quadratic simplex basis is a partition of unity")
     for (const auto& pt : pts) {
         double sum = 0.0;
         for (std::size_t i = 0; i < 10; ++i) {
-            sum += basis.shape_function(i)(pt);
+            sum += basis.shape_function(i, pt);
         }
         INFO("point (" << pt[0] << ", " << pt[1] << ", " << pt[2] << ")");
         CHECK(approx(sum, 1.0, 1e-12));
