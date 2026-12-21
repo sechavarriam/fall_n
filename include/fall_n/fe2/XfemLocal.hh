@@ -1054,10 +1054,10 @@ private:
 
     /// Boundary sample of a control vector at the pseudo-time `time`.
     ///
-    /// Builds a MacroSample with the site, the times, the station
-    /// z = crack_z_over_l, the curvatures q₁, q₂, the macro moments and the shear −V_z along patch
-    /// x when a macro state is set, and the damage proxy min(1, max(|κ_y|, |κ_z|) / 0.010), a curvature
-    /// ratio that saturates at a fixed reference curvature of 0.010 [1/L]. It converts it with
+    /// Builds a MacroSample with the site, the times, the station z = crack_z_over_l, the
+    /// curvatures q₁, q₂, the macro moments and the shear −V_z along patch x when a macro state
+    /// is set, and the damage proxy min(1, max(|κ_y|, |κ_z|) / 0.010), a curvature ratio that
+    /// saturates at a fixed reference curvature of 0.010 [1/L]. It converts it with
     /// make_site_sample (axial strain q₀, sample index = step count), so the axial component of
     /// top_translation is q₀ L, and then replaces tip_drift and the lateral components of
     /// top_translation by those of the relative translation of the end faces

@@ -159,8 +159,8 @@ struct PatchSpec {
     std::size_t nz{4};
     /// Position of the crack band as a fraction [-] in [0, 1]. XfemPatch places the default crack
     /// plane at z = crack_z_over_l · length_m (moved to the middle of the next cell when it
-    /// falls on a node level of the mesh), and XfemLocal samples the macro section kinematics at the same fraction of the
-    /// macro element.
+    /// falls on a node level of the mesh), and XfemLocal samples the macro section kinematics
+    /// at the same fraction of the macro element.
     double crack_z_over_l{0.40};
     /// Crack planes given by the input; empty lets XfemPatch build one default plane.
     std::vector<PlaneSpec> crack_planes{};
@@ -220,8 +220,9 @@ struct PatchSpec {
 ///
 /// XfemPatch builds the loaded-face displacement from the two curvatures and top_translation
 /// (see XfemPatchOptions::PatchDownscaling for the lateral component); the rotation of the
-/// loaded face is L κ, so the sample carries no rotation of its own. Units follow the suffixes of the names with the default units of the model
-/// (MN, m, MPa), except where a member says otherwise.
+/// loaded face is L κ, so the sample carries no rotation of its own. Units follow the
+/// suffixes of the names with the default units of the model (MN, m, MPa), except where a
+/// member says otherwise.
 struct SiteSample {
     /// Index of the site (PatchSpec::site). For the continuum alternatives of LocalVariant,
     /// which have no patch, the variant records the index of the host macro element, the index
