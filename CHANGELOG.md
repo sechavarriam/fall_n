@@ -61,6 +61,9 @@ snapshot are reproduced by building that tag, not this release.
 - `rc::FaceBars` and `rc::place_bars(const FaceBars&)`: bars spaced evenly along the faces of
   a rectangular section, a given number on each face with the corners counted on both. The
   example `fiber_section` places its eight bars with it.
+- `mat::KentParkParameters::ft = 0`, concrete without tension: zero stress and the residual
+  tangent at every positive strain, also with a softening length or a rounded peak. The
+  example `fiber_section` passes it instead of f_t = 10⁻⁶ f'c.
 
 ### Changed
 

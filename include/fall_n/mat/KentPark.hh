@@ -87,7 +87,9 @@ struct KentParkParameters {
     /// Peak compressive strength f'c > 0 of the unconfined concrete, in MPa [F/L²]; 0 by default,
     /// which the caller must replace.
     double fc{0.0};
-    /// Tensile strength f_t > 0 [F/L²]; empty, the default, selects f_t = 0.10 f'c.
+    /// Tensile strength f_t ≥ 0 [F/L²]; empty, the default, selects f_t = 0.10 f'c. f_t = 0 is
+    /// concrete without tension: σ = 0 with the residual tangent for every ε > 0, and softening
+    /// and transition are not read.
     std::optional<double> ft{};
     /// Volume of transverse reinforcement over volume of the confined core ρ_s ≥ 0 [-]; 0 by
     /// default, which is unconfined concrete.
@@ -134,6 +136,7 @@ struct KentParkParameters {
 /// σ = f_t − E_ts (ε − ε_cr) down to zero at ε_t0, and σ = 0 beyond it. With
 /// KentParkParameters::transition > 0 a parabolic arc rounds the peak (see init_tension): the
 /// tangent is continuous, the largest stress is f_t and the stress still vanishes at ε_t0.
+/// f_t = 0 cuts the tension off: σ = 0 for every ε > 0, as flexural theory assumes.
 ///
 /// Cyclic rules, in the order in which they are tested:
 ///  - ε ≤ ε_min: compression envelope.
@@ -232,6 +235,8 @@ private:
     /// half width is δ = min(ε_t0 (1 − √(ε_cr/ε_t0)), ε_cr/2): the first bound ends the arc at
     /// ε_t0 and the second keeps the first half of the elastic line.
     ///
+    /// With f_t = 0 there is no softening line and no arc, whatever the softening length.
+    ///
     /// \param tension  tension parameters; needs f'c and E_c already set
     void init_tension(const KentParkParameters& tension) noexcept
     {
@@ -245,7 +250,7 @@ private:
         eps_t_start_ = eps_t_crack_;
         eps_t_end_ = eps_t_crack_;
 
-        if (softening_ > 0.0) {
+        if (softening_ > 0.0 && ft_ > 0.0) {
             // The 1e-12 floor keeps E_ts finite for a vanishing softening length.
             const double softening_span = std::max(softening_ * eps_t_crack_, 1.0e-12);
             eps_t_zero_ = eps_t_crack_ + softening_span;
@@ -438,7 +443,7 @@ public:
     /// concrete (ρ_s > 0) takes K = 1 + ρ_s f_yh/f'c, ε_c0 = −0.002 K and E_c = 2 K f'c/|ε_c0|.
     ///
     /// \param parameters  constants of the law
-    /// \pre  f'c > 1000/145 MPa, so that ε_50u is positive, f_t > 0 when given, and s_h > 0 when
+    /// \pre  f'c > 1000/145 MPa, so that ε_50u is positive, f_t ≥ 0 when given, and s_h > 0 when
     ///       ρ_s > 0 (not checked)
     explicit KentPark(const KentParkParameters& parameters) : fc_{parameters.fc}
     {

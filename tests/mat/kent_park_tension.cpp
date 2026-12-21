@@ -192,3 +192,33 @@ TEST_CASE("a closed strain cycle never returns more work than it took")
         }
     }
 }
+
+TEST_CASE("f_t = 0 carries no tension on any branch")
+{
+    const KentPark reference{{.fc = fpc}};
+    const double residual_tangent = 1.0e-6 * 2.0 * fpc / 0.002; // 10⁻⁶ E_c [MPa]
+    for (const double softening : {0.0, 10.0}) {
+        for (const double transition : {0.0, 0.5}) {
+            INFO("softening " << softening << ", transition " << transition);
+            KentPark law{{.fc = fpc, .ft = 0.0, .softening = softening, .transition = transition}};
+            CHECK(law.tensile_strength() == 0.0);
+            CHECK(law.cracking_strain() == 0.0);
+            for (const double eps : {1.0e-13, 1.0e-9, 1.0e-6, 1.0e-4, 1.0e-2}) {
+                INFO("eps = " << eps);
+                CHECK(stress_at(law, eps) == 0.0);
+                CHECK(tangent_at(law, eps) == doctest::Approx(residual_tangent));
+            }
+            // The compression side is that of the default tensile strength.
+            for (const double eps : {-5.0e-4, -2.0e-3, -4.0e-3}) {
+                CHECK(stress_at(law, eps) == stress_at(reference, eps));
+            }
+            // After crushing and a tensile excursion the tension stays zero.
+            commit(law, -3.0e-3);
+            commit(law, 1.0e-3);
+            CHECK(law.state().cracked);
+            for (const double eps : {1.0e-4, 5.0e-4, 1.0e-3, 2.0e-3}) {
+                CHECK(stress_at(law, eps) == 0.0);
+            }
+        }
+    }
+}

@@ -76,9 +76,8 @@ handle of that space.
 concrete, a virgin history and the inelastic update, and `fall_n::rc::make_steel` does the same with
 Menegotto–Pinto steel. The program wraps each call in a lambda because the placement helpers take a
 factory and call it once per fiber, which gives every fiber a material and a history of its own.
-Kent–Park reads an empty tensile strength as $f_t = 0.10 f'_c$ and expects a positive value when one
-is given. A negligible positive $f_t = 10^{-6} f'_c$ therefore stands for a concrete without
-tension.
+Kent–Park reads an empty tensile strength as $f_t = 0.10 f'_c$, and $f_t = 0$ as a concrete without
+tension, whose stress is zero at every positive strain.
 
 `fall_n::rc::add_patch` divides a rectangle into `num_y` × `num_z` equal cells and appends one fiber
 per cell, at its centroid, with the area of the cell. Under bending about $y$ the strain does not

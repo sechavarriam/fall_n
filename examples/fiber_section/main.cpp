@@ -60,9 +60,9 @@ using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;
 // faces z = ±h/2.
 Section make_rc_section()
 {
-    // Concrete without tensile strength, as flexural theory assumes. Kent–Park reads an
-    // empty f_t as 0.10 f'c, so a negligible positive f_t stands for zero.
-    const fall_n::mat::KentParkParameters no_tension{.fc = fpc, .ft = 1.0e-6 * fpc};
+    // Concrete without tensile strength, as flexural theory assumes: Kent–Park reads f_t = 0
+    // as zero stress at every positive strain (an empty f_t would be 0.10 f'c).
+    const fall_n::mat::KentParkParameters no_tension{.fc = fpc, .ft = 0.0};
     const auto concrete = [&] { return fall_n::rc::make_concrete(no_tension); };
     const auto steel = [] { return fall_n::rc::make_steel({.E = Es, .fy = fy, .b = hardening}); };
 

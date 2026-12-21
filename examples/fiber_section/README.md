@@ -42,8 +42,9 @@ helpers.
 
 Concrete follows the Kent–Park law (`rc::make_concrete`) and the bars the
 Menegotto–Pinto law (`rc::make_steel`). The concrete has no tensile strength, as flexural
-theory assumes. `KentParkParameters` reads an empty f_t as f_t = 0.10 f'c and expects a given
-f_t to be positive, so the example passes f_t = 1e-6 f'c, which is zero in practice. With the library default
+theory assumes. `KentParkParameters` reads an empty f_t as f_t = 0.10 f'c and f_t = 0 as
+concrete without tension, with zero stress at every positive strain, so the example passes
+f_t = 0. With the library default
 f_t = 0.10 f'c and its cut-off, each 10 mm row drops its 3 MPa at once when it cracks. After
 yield the moment rises slowly, and those releases show as small drops. There are six before
 the top face reaches 0.002, the largest 0.48 kN·m, at curvatures that move with the row

@@ -206,7 +206,8 @@ inline Material<mat::Uniaxial> make_elastic(double E)
 ///
 /// ρ_s = 0 gives unconfined concrete. ρ_s > 0 raises the strength to K f'c,
 /// K = 1 + ρ_s f_yh/f'c, and the slope of the descending branch depends on
-/// ε_50h = 0.75 ρ_s √(h'/s_h). An empty f_t selects f_t = 0.10 f'c.
+/// ε_50h = 0.75 ρ_s √(h'/s_h). An empty f_t selects f_t = 0.10 f'c, and f_t = 0 gives concrete
+/// without tension.
 ///
 /// \param concrete  constants of the concrete, for example {.fc = 30.0} or
 ///                  {.fc = 30.0, .rho_s = 0.01, .fy_hoop = 420.0, .h_core = 0.25, .s_hoop = 0.1}

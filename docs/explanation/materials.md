@@ -356,7 +356,7 @@ positive in tension, and f'c and f_t are positive inputs. Its constants are
 | Field | Meaning | Default |
 |---|---|---|
 | `fc` | compressive strength f'c of the unconfined concrete, in MPa | 0, must be set |
-| `ft` | tensile strength f_t | 0.10 f'c |
+| `ft` | tensile strength f_t ≥ 0; 0 is concrete without tension | 0.10 f'c |
 | `rho_s` | volume of hoops over volume of the confined core ρ_s | 0, unconfined |
 | `fy_hoop` | yield stress f_yh of the hoops | 0 |
 | `h_core` | width h′ of the confined core | 0 |
@@ -388,8 +388,10 @@ parabola at the origin, which is 1000 f'c for unconfined concrete.
 In tension the stress follows E_c ε up to ε_cr = f_t/E_c, then a softening line to zero at
 ε_t0 = ε_cr (1 + softening), and zero beyond it. With `transition` > 0 a parabolic arc tangent
 to both lines rounds the peak. Its largest stress stays f_t and the stress still vanishes at
-ε_t0. The test `mat.kent_park_tension` checks the rounded peak, the continuity of its tangent
-and the cyclic rules below.
+ε_t0. f_t = 0 cuts the tension off: the stress is zero and the tangent the residual one at every
+positive strain, whatever the softening length and the rounding, as flexural theory assumes.
+The test `mat.kent_park_tension` checks the rounded peak, the continuity of its tangent, the
+cut-off of f_t = 0 and the cyclic rules below.
 
 The cyclic rules are tested in this order.
 
