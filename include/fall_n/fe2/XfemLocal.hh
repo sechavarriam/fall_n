@@ -1314,9 +1314,8 @@ private:
     /// A ledger without samples gets direction down, seeding seed_replay and its source and
     /// target labels. The sample pairs ε̄ = (ε₀, κ_y, κ_z, 0, 0, 0) with the forces of the
     /// response. Its key takes the host element, the section point of the response, the role
-    /// section, site_index = patch.site, and xi = z = z_over_l of the sample with y = 0. The key
-    /// documents xi as ξ ∈ [−1, 1], z as a section coordinate [L] and site_index as a point index
-    /// within the site, so these three entries do not follow its definitions.
+    /// section, site_index = 0 (the one section point of the site), ξ = 2 z/L − 1 of the station
+    /// z/L = z_over_l of the sample, and the section centroid y = z = 0.
     ///
     /// \param sample    boundary sample of the solve
     /// \param response  section response of the solve
@@ -1336,10 +1335,10 @@ private:
         key.site.element_id = parent_element_id_;
         key.site.section_point = response.site.section_point;
         key.role = history::Role::section;
-        key.site_index = patch_.site;
-        key.xi = sample.z_over_l;
+        key.site_index = 0;
+        key.xi = 2.0 * sample.z_over_l - 1.0;
         key.y = 0.0;
-        key.z = sample.z_over_l;
+        key.z = 0.0;
 
         Eigen::VectorXd eta(6);
         eta << sample.axial_strain, sample.curvature_y, sample.curvature_z, 0.0, 0.0, 0.0;

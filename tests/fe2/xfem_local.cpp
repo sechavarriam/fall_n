@@ -360,3 +360,20 @@ TEST_CASE("revert after a plane activation keeps the rebuilt patch")
     CHECK(local_model.num_active_planes() == 1);
     CHECK(local_model.solve_step(0.1).converged);
 }
+
+TEST_CASE("the material-history key names the station of the sample")
+{
+    const auto patch = make_elastic_patch();
+    fall_n::fe2::XfemLocal local_model{4, patch, make_options()};
+    local_model.drive(make_face(0.0, 2.0e-5, 0.0), make_face(0.0, 2.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+
+    REQUIRE(!local_model.trial_history().samples.empty());
+    const auto& key = local_model.trial_history().samples.back().key;
+    CHECK(key.site.element_id == 4);
+    CHECK(key.site_index == 0);
+    // ξ of the station z/L = crack_z_over_l, and the section centroid
+    CHECK(key.xi == doctest::Approx(2.0 * patch.crack_z_over_l - 1.0));
+    CHECK(key.y == 0.0);
+    CHECK(key.z == 0.0);
+}

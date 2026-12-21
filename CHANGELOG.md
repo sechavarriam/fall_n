@@ -443,6 +443,10 @@ snapshot are reproduced by building that tag, not this release.
   snapshot it rebuilt the model with a virgin bulk and crack state, so the displacements and
   cohesive histories of the checkpoint were lost while the flags said initialized and
   accepted.
+- **Changes results.** The material-history key of a section sample of `fe2::XfemLocal`
+  holds ξ = 2 z/L − 1 of the station, the section centroid y = z = 0 and the point index 0.
+  In the snapshot it held z/L in `xi` and in `z` and the site index in `site_index`, against
+  the definitions of `fe2::history::Key`, which a history transfer compares by position.
 
 ### Known limitations
 
