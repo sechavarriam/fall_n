@@ -96,6 +96,15 @@ These parts compile and run, and the release does not claim them as verified
   Timoshenko section strains. It changes the iteration path of two-way FE², and in the
   elastic case not the converged solution ({doc}`two-scales`).
 
+## XFEM
+
+- **One plane for the bars.** `xfem::RebarTie` and `xfem::RebarBridge` act on the enriched
+  degrees of freedom of plane 0 only. In an element with several crack planes a bar is tied
+  to, or bridges, the first plane and not the others.
+- **Hexahedral cells.** The sampling of the side volumes of a cut cell of `xfem::Continuum`
+  and the inverse map that places the quadrature points of its crack surface work in the
+  natural cube [−1, 1]³, so the element supports hexahedral cells only (not checked).
+
 ## Output
 
 - **Yield ratio of the bars.** The yield ratio of the reinforcement in the VTK output of the

@@ -554,6 +554,11 @@ snapshot are reproduced by building that tag, not this release.
   element.
 - `solve::ArcLength` is experimental and has a minimal test.
 - `xfem::Continuum` beyond small strain is experimental.
+- `xfem::RebarTie` and `xfem::RebarBridge` act on the enriched degrees of freedom of plane 0
+  only. In an element with several crack planes a bar is tied to, or bridges, the first plane.
+- `xfem::Continuum` supports hexahedral cells only: the sampling of the side volumes of a cut
+  cell and the inverse map of its crack surface work in the natural cube [−1, 1]³. The cell
+  kind is not checked.
 - A model lives on one MPI rank: the DMPlex is not distributed, and `Domain::build()` throws
   with more than one rank. Distribution is planned for 0.2.
 - `Domain` stores each coordinate twice.
