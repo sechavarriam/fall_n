@@ -13,6 +13,8 @@
 
 #include <cmath>
 #include <filesystem>
+#include <tuple>
+#include <utility>
 
 namespace {
 
@@ -39,6 +41,29 @@ fall_n::fe2::XfemPatchOptions make_options()
     options.downscaling = fall_n::fe2::XfemPatchOptions::PatchDownscaling::kinematic;
     options.transition_steps = 1;
     return options;
+}
+
+// A patch that stays linear elastic: in automatic mode the seed plane is inactive, and with no
+// finish_step call no plane is activated, so no element is cut.
+fall_n::fe2::PatchSpec make_elastic_patch()
+{
+    auto patch = make_patch();
+    patch.xfem_multiplane_mode = fall_n::fe2::PlaneMode::automatic;
+    return patch;
+}
+
+// End-face kinematics with the given section strains and the given translation of the axis.
+fall_n::fe2::SectionKinematics make_face(double eps_0,
+                                         double kappa_y,
+                                         double kappa_z,
+                                         const Eigen::Vector3d& u_local = Eigen::Vector3d::Zero())
+{
+    fall_n::fe2::SectionKinematics face{};
+    face.eps_0 = eps_0;
+    face.kappa_y = kappa_y;
+    face.kappa_z = kappa_z;
+    face.u_local = u_local;
+    return face;
 }
 
 } // namespace
@@ -177,4 +202,38 @@ TEST_CASE("the local model solves, reports a section response and restores check
     local_model.commit();
     CHECK(!local_model.committed_history().samples.empty());
     CHECK(local_model.committed_history().last_committed() != nullptr);
+}
+
+TEST_CASE("revert returns to the committed sample, response, drive and patch state")
+{
+    const auto patch = make_elastic_patch();
+    fall_n::fe2::XfemLocal local_model{4, patch, make_options()};
+
+    // first step, committed by the automatic rule
+    local_model.drive(make_face(0.0, 2.0e-5, 0.0), make_face(0.0, 2.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+    const auto committed = local_model.last_response();
+    REQUIRE(std::abs(committed.forces[1]) > 0.0);
+
+    // second step with another curvature, left as a trial state
+    local_model.set_commit_rule(fall_n::solve::CommitRule::manual);
+    local_model.drive(make_face(0.0, 5.0e-5, 0.0), make_face(0.0, 5.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.1).converged);
+    REQUIRE(std::abs(local_model.last_response().forces[1] - committed.forces[1]) >
+            0.5 * std::abs(committed.forces[1]));
+
+    local_model.revert();
+    CHECK(local_model.last_response().forces == committed.forces);
+    CHECK(local_model.last_sample().curvature_y == doctest::Approx(2.0e-5));
+    CHECK(local_model.trial_history().samples.size() ==
+          local_model.committed_history().samples.size());
+    const auto checkpoint = local_model.checkpoint();
+    REQUIRE(checkpoint.adapter.has_value());
+    CHECK(checkpoint.adapter->accepted_boundary.curvature_y == doctest::Approx(2.0e-5));
+
+    // the next solve, without a new drive, solves the committed state again
+    REQUIRE(local_model.solve_step(0.2).converged);
+    CHECK(local_model.last_sample().curvature_y == doctest::Approx(2.0e-5));
+    CHECK(local_model.last_response().forces[1] ==
+          doctest::Approx(committed.forces[1]).epsilon(1.0e-8));
 }

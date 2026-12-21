@@ -395,6 +395,10 @@ snapshot are reproduced by building that tag, not this release.
 - Fiber section snapshots carry the section modulus E = Σ E_f A_f / Σ A_f and the shear
   factors, which were 0. This fills the VTK array `elastic_stress_xx` of the `surface` and
   `sections` blocks of fiber sections.
+- **Changes results.** `fe2::XfemLocal::revert()` returns to the committed state: the patch
+  takes back its displacements and cohesive histories of the last commit, and the boundary
+  sample, response, material history, crack summary and driving data become those of the
+  commit. In the snapshot it put the current state back onto itself and changed nothing.
 
 ### Known limitations
 

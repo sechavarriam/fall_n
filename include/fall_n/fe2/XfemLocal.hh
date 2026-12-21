@@ -16,6 +16,7 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -260,7 +261,9 @@ namespace fall_n::fe2 {
 /// and the macro shear strains and twist rate do not reach the patch boundary.
 ///
 /// The patch is built at the first solve, with the output settings stored so far, and persists.
-/// The whole state, the patch included, is checkpointed by value. Movable, not copyable.
+/// The whole state, the patch included, is checkpointed by value; the checkpoint of the patch at
+/// the last commit, which revert() puts back, is shared between the model and its checkpoints.
+/// Movable, not copyable.
 class XfemLocal {
 public:
     /// Value copy of the whole state of the local model.
@@ -291,12 +294,26 @@ public:
         history::Ledger committed_history{};
         /// Checkpoint of the patch; empty when the patch was not built.
         std::optional<XfemPatch::checkpoint_type> adapter{};
+        /// End-face kinematics at ξ = −1 at the last commit.
+        SectionKinematics committed_face_a{};
+        /// End-face kinematics at ξ = +1 at the last commit.
+        SectionKinematics committed_face_b{};
+        /// Macro section state at the last commit.
+        SectionState committed_macro{};
+        /// Crack summary at the last commit.
+        mat::CrackReport committed_cracks{};
+        /// Checkpoint of the patch at the last commit, shared with the live model and with the
+        /// other checkpoints taken since that commit; null before the first commit and when the
+        /// patch was not built.
+        std::shared_ptr<const XfemPatch::checkpoint_type> committed_adapter{};
         /// Control vector (ε₀, κ_y, κ_z, 0, 0, 0) of the committed sample.
         Eigen::Vector<double, 6> committed_control{Eigen::Vector<double, 6>::Zero()};
         /// Sub-step plan of the last solve.
         Transition last_transition{};
         /// macro_state holds a state.
         bool has_macro_state{false};
+        /// committed_macro holds a state.
+        bool has_committed_macro{false};
         /// trial_sample holds a sample.
         bool has_trial_sample{false};
         /// committed_sample holds a sample.
@@ -614,31 +631,76 @@ public:
         return response(width, height).forces;
     }
 
-    /// Makes the trial sample, response and material history of the last solve the committed
-    /// ones, with the control vector of the sample. The patch keeps its own accepted boundary.
+    /// Makes the current state the committed state: the trial sample, response, material
+    /// history and crack summary of the last solve, the control vector of the sample, the
+    /// driving data (end-face kinematics and macro state) and a checkpoint of the patch, which
+    /// keeps its displacements and cohesive histories.
     void commit()
     {
         committed_sample_ = trial_sample_;
         committed_response_ = last_response_;
         committed_history_ = trial_history_;
+        committed_cracks_ = last_crack_report_;
         committed_control_ = sample_control_vector_(committed_sample_);
+        committed_face_a_ = kin_A_;
+        committed_face_b_ = kin_B_;
+        committed_macro_ = macro_state_;
+        has_commit_macro_ = has_macro_state_;
+        committed_patch_ =
+            adapter_ ? std::make_shared<const XfemPatch::checkpoint_type>(adapter_->checkpoint())
+                     : nullptr;
         has_commit_sample_ = true;
         has_commit_history_ = has_trial_history_;
         has_commit_control_ = true;
     }
 
-    /// Restores a checkpoint of the current state onto itself. The trial state of the last solve
-    /// stays in place: the call does not return to the committed state that LocalModel asks
-    /// revert() for.
-    void revert() { restore(checkpoint()); }
+    /// Returns to the committed state, as LocalModel asks: the patch takes its checkpoint of
+    /// the last commit back, and the trial sample, response, material history, crack summary
+    /// and driving data become those of the commit, so the next solve_step without a new drive
+    /// solves the committed sample again. Before the first commit they return to their defaults
+    /// and the patch is dropped, to be built again by the next solve. The cached
+    /// finite-difference tangent is dropped; the reports and the sub-step plan of the last
+    /// solve and the step count stay.
+    void revert()
+    {
+        if (committed_patch_) {
+            if (!adapter_) {
+                adapter_.emplace(options_);
+            }
+            adapter_->set_output(options_.vtk);
+            adapter_->restore(*committed_patch_);
+            adapter_->set_plane_activation(PlaneActivation::on_demand);
+            initialized_ = committed_patch_->initialized;
+        } else {
+            adapter_.reset();
+            initialized_ = false;
+        }
+        kin_A_ = committed_face_a_;
+        kin_B_ = committed_face_b_;
+        macro_state_ = committed_macro_;
+        has_macro_state_ = has_commit_macro_;
+        trial_sample_ = committed_sample_;
+        has_trial_sample_ = has_commit_sample_;
+        last_response_ = committed_response_;
+        trial_history_ = committed_history_;
+        has_trial_history_ = has_commit_history_;
+        last_crack_report_ = committed_cracks_;
+        has_cached_fd_ = false;
+    }
 
     /// Closes an accepted macro step: lets the patch activate automatic crack planes from the
     /// strain state of the trial sample (PlaneMode::automatic and hybrid), and advances the step
-    /// count. The time is not used.
+    /// count. An activation rebuilds the patch with its state carried over, and the checkpoint
+    /// of the committed patch is then taken again from the rebuilt one. The time is not used.
     void finish_step(double /*time*/)
     {
         if (adapter_ && has_trial_sample_) {
+            const auto builds = adapter_->num_initializations();
             adapter_->activate_planes(trial_sample_);
+            if (committed_patch_ && adapter_->num_initializations() != builds) {
+                committed_patch_ =
+                    std::make_shared<const XfemPatch::checkpoint_type>(adapter_->checkpoint());
+            }
         }
         ++step_count_;
     }
@@ -667,9 +729,15 @@ public:
             .committed_history = committed_history_,
             .adapter = adapter_ ? std::optional<XfemPatch::checkpoint_type>{adapter_->checkpoint()}
                                 : std::nullopt,
+            .committed_face_a = committed_face_a_,
+            .committed_face_b = committed_face_b_,
+            .committed_macro = committed_macro_,
+            .committed_cracks = committed_cracks_,
+            .committed_adapter = committed_patch_,
             .committed_control = committed_control_,
             .last_transition = last_transition_,
             .has_macro_state = has_macro_state_,
+            .has_committed_macro = has_commit_macro_,
             .has_trial_sample = has_trial_sample_,
             .has_committed_sample = has_commit_sample_,
             .has_trial_history = has_trial_history_,
@@ -703,8 +771,14 @@ public:
         trial_history_ = checkpoint.trial_history;
         committed_history_ = checkpoint.committed_history;
         committed_control_ = checkpoint.committed_control;
+        committed_face_a_ = checkpoint.committed_face_a;
+        committed_face_b_ = checkpoint.committed_face_b;
+        committed_macro_ = checkpoint.committed_macro;
+        committed_cracks_ = checkpoint.committed_cracks;
+        committed_patch_ = checkpoint.committed_adapter;
         last_transition_ = checkpoint.last_transition;
         has_macro_state_ = checkpoint.has_macro_state;
+        has_commit_macro_ = checkpoint.has_committed_macro;
         has_trial_sample_ = checkpoint.has_trial_sample;
         has_commit_sample_ = checkpoint.has_committed_sample;
         has_trial_history_ = checkpoint.has_trial_history;
@@ -1322,6 +1396,13 @@ private:
     SiteSample committed_sample_{};      ///< boundary sample of the last commit
     SectionResponse last_response_{};    ///< section response of the last solve
     SectionResponse committed_response_{}; ///< section response at the last commit
+    SectionKinematics committed_face_a_{}; ///< end-face kinematics at ξ = −1 at the last commit
+    SectionKinematics committed_face_b_{}; ///< end-face kinematics at ξ = +1 at the last commit
+    SectionState committed_macro_{};       ///< macro section state at the last commit
+    bool has_commit_macro_{false};         ///< committed_macro_ holds a state
+    mat::CrackReport committed_cracks_{};  ///< crack summary at the last commit
+    /// Checkpoint of the patch at the last commit; null before the first commit.
+    std::shared_ptr<const XfemPatch::checkpoint_type> committed_patch_{};
     PatchReport last_step_{};              ///< patch report of the last solve
     SolveReport last_result_{};            ///< report of the last solve_step
     mat::CrackReport last_crack_report_{}; ///< crack summary of the last solve
