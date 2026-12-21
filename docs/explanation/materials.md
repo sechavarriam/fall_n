@@ -513,8 +513,11 @@ a cap on the growth of the crack strain within one step.
 
 `fall_n::mat::KoBathePlaneStress` evaluates the 3D law at (ε_xx, ε_yy, ε_zz, 0, 0, γ_xy), where
 ε_zz solves σ_zz = 0 by a bracketed Newton iteration from the committed value. It returns the
-in-plane stress and the condensed tangent D_pp − D_pz D_zp/D_zz of the selected 3D tangent. A
-failed condensation throws `fall_n::DomainError`.
+in-plane stress and the condensed tangent D_pp − D_pz D_zp/D_zz of the selected 3D tangent. In
+the mode `central_fd` it condenses the central differences of the 3D stress before it
+symmetrizes, so the tangent is the symmetric part of the derivative of the plane stress; the
+3D derivative is not symmetric while the point flows, and condensing its symmetric part would
+depart from it. A failed condensation throws `fall_n::DomainError`.
 
 Deviations from {cite:t}`Ko-Bathe2026_NewConcreteMaterialModel`, as the header declares them.
 

@@ -18,6 +18,7 @@
 #include <array>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <string_view>
 
 #include <Eigen/Dense>
@@ -274,6 +275,10 @@ public:
     static constexpr std::size_t dim = 3;            ///< Spatial dimension [-].
 
 private:
+    /// The plane-stress law condenses the unsymmetrized central differences of this law
+    /// (central_fd_columns) before it symmetrizes them.
+    friend class KoBathePlaneStress;
+
     using Vec6 = Eigen::Matrix<double, 6, 1>; ///< Voigt vector.
     using Mat6 = Eigen::Matrix<double, 6, 6>; ///< Voigt matrix.
     using Vec3 = Eigen::Vector3d;             ///< Vector of the physical space.
@@ -1225,24 +1230,24 @@ private:
         return 0.5 * (C + C.transpose());
     }
 
-    /// Central finite-difference tangent at the steps h and h/2, symmetrized
-    /// (Tangent::central_fd and Tangent::central_fallback).
+    /// Columns of the central finite-difference tangent at the steps h and h/2, before
+    /// symmetrization (Tangent::central_fd and Tangent::central_fallback).
     ///
     /// Starts from the tangent of the trial evaluation. Without fallback, column j takes the
     /// h/2 estimate when valid, else the h estimate, else zero. With fallback, it takes the
     /// h/2 estimate only when both estimates are valid, their relative gap is at most the
     /// validation tolerance and the h/2 estimate lies within that tolerance of the evaluation's
-    /// column; otherwise it keeps the evaluation's column. A non-finite result returns the
-    /// evaluation's tangent; otherwise ½(D + Dᵀ).
+    /// column; otherwise it keeps the evaluation's column. KoBathePlaneStress condenses these
+    /// columns before it symmetrizes.
     ///
     /// \param eps_total             ε [-].
     /// \param state                 History at the start of the step.
     /// \param allow_secant_fallback Whether the evaluation's column is kept unless confirmed.
-    /// \return D [F/L²].
+    /// \return D [F/L²], not symmetric in general; nothing when an entry is not finite.
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 central_fd_tangent(const Vec6& eps_total,
-                                          const KoBatheState3D& state,
-                                          bool allow_secant_fallback) const
+    [[nodiscard]] std::optional<Mat6> central_fd_columns(const Vec6& eps_total,
+                                                         const KoBatheState3D& state,
+                                                         bool allow_secant_fallback) const
     {
         const auto secant_eval = evaluate_trial_(eps_total, state);
         const Mat6 secant = secant_tangent(secant_eval, state);
@@ -1286,9 +1291,31 @@ private:
         }
 
         if (!is_finite_mat_(C)) {
-            return secant;
+            return std::nullopt;
         }
-        return 0.5 * (C + C.transpose());
+        return C;
+    }
+
+    /// Central finite-difference tangent at the steps h and h/2, symmetrized
+    /// (Tangent::central_fd and Tangent::central_fallback).
+    ///
+    /// ½(D + Dᵀ) of the columns of central_fd_columns, or the tangent of the trial evaluation
+    /// when an entry of D is not finite.
+    ///
+    /// \param eps_total             ε [-].
+    /// \param state                 History at the start of the step.
+    /// \param allow_secant_fallback Whether the evaluation's column is kept unless confirmed.
+    /// \return D [F/L²].
+    /// \throws fall_n::DomainError when the plastic return at ε did not converge.
+    [[nodiscard]] Mat6 central_fd_tangent(const Vec6& eps_total,
+                                          const KoBatheState3D& state,
+                                          bool allow_secant_fallback) const
+    {
+        const auto C = central_fd_columns(eps_total, state, allow_secant_fallback);
+        if (!C) {
+            return secant_tangent(evaluate_trial_(eps_total, state), state);
+        }
+        return 0.5 * (*C + C->transpose());
     }
 
     /// Text label of a solution mode, as the diagnostics print it.

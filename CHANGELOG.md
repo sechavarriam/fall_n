@@ -225,6 +225,12 @@ snapshot are reproduced by building that tag, not this release.
   Results move by about 1e-8 relative.
 - **Changes results.** The plane Ko–Bathe law returns the secant tangent below its peak. Only
   the iterations change.
+- **Changes results.** In the mode `mat::Tangent::central_fd`, `mat::KoBathePlaneStress`
+  condenses the central differences of the 3D stress before it symmetrizes them, so its
+  tangent is the symmetric part of the derivative of the plane stress. The snapshot condensed
+  the symmetrized 3D differences, which departs from it by up to 1.4 % past the peak, where the
+  3D derivative is not symmetric. Only this mode changes, not the default secant tangent, and
+  only the iterations.
 - **Changes results.** A local Newton solve of a material that reaches its iteration limit
   with a large correction raises `fall_n::DomainError`, so the global solver cuts the step
   instead of accepting the point. The return of the plane Ko–Bathe law uses a bracketed Newton

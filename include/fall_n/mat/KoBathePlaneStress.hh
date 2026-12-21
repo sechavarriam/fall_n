@@ -48,7 +48,9 @@ static_assert(FieldSource<KoBatheState>);
 /// Ko–Bathe plastic-fracturing concrete law in plane stress.
 ///
 /// Evaluates KoBathe3D at (ε_xx, ε_yy, ε_zz, 0, 0, γ_xy), where ε_zz solves σ_zz = 0, and returns
-/// the in-plane stress and the condensed tangent D_pp − D_pz·D_zp/D_zz. The crack policy defaults
+/// the in-plane stress and the condensed tangent D_pp − D_pz·D_zp/D_zz. In the mode
+/// Tangent::central_fd, D is the central difference of the 3D stress before symmetrization, and
+/// the condensed tangent is symmetrized. The crack policy defaults
 /// to the retention factors of the source. Strains and stresses are Voigt vectors
 /// (ε_xx, ε_yy, γ_xy) and (σ_xx, σ_yy, τ_xy), stresses in MPa. Models mat::DrivenLaw: the const
 /// overloads evaluate against an external state, and commit(strain) advances the state the law
@@ -73,6 +75,22 @@ private:
 
     /// Positions of (xx, yy, xy) in the 3D Voigt order (xx, yy, zz, yz, xz, xy).
     static constexpr std::array<int, 3> in_plane{0, 1, 5};
+
+    /// Static condensation of the normal component of a 3D tangent, D_pp − D_pz·D_zp/D_zz.
+    ///
+    /// \param D Tangent of the 3D law [F/L²].
+    /// \return The in-plane tangent [F/L²].
+    [[nodiscard]] static tangent_type condense(const Eigen::Matrix<double, 6, 6>& D)
+    {
+        tangent_type condensed;
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                condensed(i, j) =
+                    D(in_plane[i], in_plane[j]) - D(in_plane[i], 2) * D(2, in_plane[j]) / D(2, 2);
+            }
+        }
+        return condensed;
+    }
 
     /// 3D strain of a plane strain and a normal strain.
     ///
@@ -156,23 +174,30 @@ public:
 
     /// Condensed tangent at a trial strain from an explicit state.
     ///
+    /// In the mode Tangent::central_fd the central differences of the 3D stress are condensed
+    /// before they are symmetrized, so the result is the symmetric part of the derivative of the
+    /// plane stress. Condensing the symmetric part of the 3D differences instead would not be,
+    /// because the 3D derivative is not symmetric while the point flows. When an entry of the
+    /// differences is not finite, the mode condenses the tangent of the 3D trial evaluation.
+    ///
     /// \param strain Total strain ε [-].
     /// \param alpha  History at the start of the step.
-    /// \return D_pp − D_pz·D_zp/D_zz [F/L²] in MPa, with D the tangent of the 3D law.
+    /// \return D_pp − D_pz·D_zp/D_zz [F/L²] in MPa, with D the tangent of the 3D law, and its
+    ///         symmetric part in the mode Tangent::central_fd.
     /// \throws fall_n::DomainError when the plastic return or the condensation did not
     ///         converge.
     [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         const Eigen::Vector3d eps = strain.components();
-        const auto D = solid_.tangent(solid_strain(eps, normal_strain(eps, alpha)), alpha.solid);
-        tangent_type condensed;
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                condensed(i, j) =
-                    D(in_plane[i], in_plane[j]) - D(in_plane[i], 2) * D(2, in_plane[j]) / D(2, 2);
+        const auto strain_3d = solid_strain(eps, normal_strain(eps, alpha));
+        if (solid_.material_tangent_mode() == Tangent::central_fd) {
+            if (const auto D = solid_.central_fd_columns(strain_3d.components(), alpha.solid,
+                                                         /*allow_secant_fallback=*/false)) {
+                const tangent_type C = condense(*D);
+                return 0.5 * (C + C.transpose());
             }
         }
-        return condensed;
+        return condense(solid_.tangent(strain_3d, alpha.solid));
     }
 
     /// Advances an explicit state to an accepted strain.
