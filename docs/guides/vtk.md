@@ -255,8 +255,8 @@ the content.
 | `interval` | `fe2::ContinuumLocal` writes a snapshot every `interval` steps, none for a value ≤ 0 | 1 |
 
 `io::vtk::parse_output_level` reads an `OutputLevel` from the value of a command-line option.
-The files of site s at step n start with `nlsub_<s>_step_<n>`, and four collections
-`nlsub_<s>_{mesh,gauss,cracks,rebar}.pvd` list them. The crack-plane files hold one
+The files of site s at step n start with `local_<s>_step_<n>`, and four collections
+`local_<s>_{mesh,gauss,cracks,rebar}.pvd` list them. The crack-plane files hold one
 quadrilateral per crack with its opening, its normal, the code `crack_state` (`closed`, `open`) and
 the code `crack_source`. The bar files hold the axial stress and strain of each bar cell and
 its bond-slip fields. {doc}`../explanation/two-scales` describes the local models.

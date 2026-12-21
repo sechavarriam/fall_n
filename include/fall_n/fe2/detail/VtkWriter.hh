@@ -40,7 +40,7 @@ namespace fall_n::fe2::detail {
 
 /// VTK writer of the continuum local model of one two-scale site.
 ///
-/// Files of the snapshot of step n, with P = `<output_dir>/nlsub_<site_id>_step_<n>` and n
+/// Files of the snapshot of step n, with P = `<output_dir>/local_<site_id>_step_<n>` and n
 /// zero-padded to six digits:
 /// - `P_mesh.vtu` and, with volume fields, `P_gauss.vtu`: mesh and quadrature-point cloud of
 ///   io::vtk::ModelExporter; with Placement::both also `P_current_mesh.vtu` and
@@ -49,7 +49,7 @@ namespace fall_n::fe2::detail {
 ///   OutputLevel is minimal.
 /// - `P_rebar.vtu` and `P_rebar_tubes.vtu` when the block has bars, unless the OutputLevel is
 ///   minimal.
-/// Collections `<output_dir>/nlsub_<site_id>_{mesh,gauss,cracks,rebar}.pvd` list the snapshots;
+/// Collections `<output_dir>/local_<site_id>_{mesh,gauss,cracks,rebar}.pvd` list the snapshots;
 /// finalize() writes them. The bar collection registers two files at each time, and so does
 /// the crack collection with CrackFilter::both.
 class VtkWriter {
@@ -101,12 +101,12 @@ class VtkWriter {
         Eigen::Vector3d tangent{Eigen::Vector3d::Zero()};
     };
 
-    /// Path prefix `<output_dir>/nlsub_<site_id>_step_<n>` of the files of a snapshot.
+    /// Path prefix `<output_dir>/local_<site_id>_step_<n>` of the files of a snapshot.
     ///
     /// \param step_count  step number n, zero-padded to six digits [-]
     [[nodiscard]] std::string snapshot_prefix_(int step_count) const
     {
-        return std::format("{}/nlsub_{}_step_{:06d}", output_dir_, site_id_, step_count);
+        return std::format("{}/local_{}_step_{:06d}", output_dir_, site_id_, step_count);
     }
 
     /// Writes one quadrilateral per crack of the records, centered at the record position.
@@ -803,10 +803,10 @@ public:
           parent_element_id_{parent_element_id},
           site_id_{site_id == std::numeric_limits<std::size_t>::max() ? parent_element_id : site_id}
     {
-        pvd_mesh_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_mesh");
-        pvd_gauss_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_gauss");
-        pvd_cracks_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_cracks");
-        pvd_rebar_.emplace(output_dir_ + "/nlsub_" + std::to_string(site_id_) + "_rebar");
+        pvd_mesh_.emplace(output_dir_ + "/local_" + std::to_string(site_id_) + "_mesh");
+        pvd_gauss_.emplace(output_dir_ + "/local_" + std::to_string(site_id_) + "_gauss");
+        pvd_cracks_.emplace(output_dir_ + "/local_" + std::to_string(site_id_) + "_cracks");
+        pvd_rebar_.emplace(output_dir_ + "/local_" + std::to_string(site_id_) + "_rebar");
     }
 
     /// Takes the output level, the crack filter, the quadrature-point arrays, the placement and
@@ -901,7 +901,7 @@ public:
     /// \param penalty_alpha      penalty stiffness α of the ties [F/L]
     /// \param penalty_law        bond law of the ties
     /// \pre the writer was built with an output directory (not checked; a default writer
-    ///      writes under `/nlsub_0_step_<n>` and registers nothing)
+    ///      writes under `/local_0_step_<n>` and registers nothing)
     template <typename ModelType>
     void write_snapshot(double time,
                         int step_count,

@@ -148,6 +148,11 @@ snapshot are reproduced by building that tag, not this release.
   the cell volumes are renamed: `sampled_positive_volume`, `sampled_negative_volume` and
   `positive_volume_error` instead of `reference_positive_volume`,
   `reference_negative_volume` and `positive_volume_relative_error`.
+- The VTK files of the local models of `fe2` start with `local_` instead of `nlsub_`:
+  `local_<site>_step_<n>` for the files of a step and
+  `local_<site>_{mesh,gauss,cracks,rebar}.pvd` for the collections.
+- The messages of `fe2::ContinuumLocal` name the `local model` of an element instead of a
+  `SubModel`, and two error messages of `fe2` say local model instead of sub-model.
 - The profile `solve::Profile::newton_gmres_asm` gives its KSP the options prefix `asm_`
   instead of `fall_n_asm_`, so its subdomain options are `-asm_sub_ksp_type`,
   `-asm_sub_pc_type` and the like. The PC holds the subdomain settings under the name

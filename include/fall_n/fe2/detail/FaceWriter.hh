@@ -25,9 +25,9 @@ namespace fall_n::fe2::detail {
 /// (see fe2::displacement_at). The object holds non-owning pointers and is cheap to build for
 /// each call. A failed PETSc call throws petsc::Error.
 ///
-/// \tparam ModelType     model with prescribed() (local Vec of imposed values) and dm()
+/// \tparam ModelType   model with prescribed() (local Vec of imposed values) and dm()
 /// \tparam DomainType  block description with the fields of fe2::LocalDomain: domain, face_a,
-///                    face_b, nodes_a, nodes_b, bc_a and bc_b
+///                     face_b, nodes_a, nodes_b, bc_a and bc_b
 template <typename ModelType, typename DomainType>
 class FaceWriter {
 public:
@@ -64,7 +64,7 @@ private:
         }
         if (sub_->nodes_a.empty() || sub_->nodes_b.empty()) {
             throw Error{ErrorKind::usage, "fall_n::fe2::ContinuumLocal: empty face-node cache. "
-                                          "The sub-model must cache boundary face nodes before "
+                                          "The local model must cache boundary face nodes before "
                                           "kinematics are updated."};
         }
 

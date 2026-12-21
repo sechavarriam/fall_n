@@ -363,7 +363,7 @@ boundary_values(const SectionKinematics& kin,
     if (boundary_node_ids.size() > num_nodes) {
         throw Error{ErrorKind::usage,
                     "fall_n::fe2::boundary_values: boundary-node cache exceeds the "
-                    "domain node count. This indicates an invalid sub-model "
+                    "domain node count. This indicates an invalid local model "
                     "lifetime or a corrupted face-node cache."};
     }
 

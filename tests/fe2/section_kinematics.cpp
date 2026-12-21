@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the kinematic bridge from Timoshenko beam section kinematics to a continuum
-// (hex) sub-model: section displacement, stress and strain fields, projection of global
+// (hex) local model: section displacement, stress and strain fields, projection of global
 // points, and boundary displacements on prismatic meshes, in aligned and rotated frames.
 
 #include <cmath>
@@ -201,10 +201,10 @@ TEST_CASE("boundary displacements map to continuum nodes")
 }
 
 // =============================================================================
-//  Sub-model pipeline: prismatic mesh + boundary BCs
+//  Local-model pipeline: prismatic mesh + boundary BCs
 // =============================================================================
 //
-//  Exercises the composition of a beam block (the deleted build_beam_submodel):
+//  Exercises the composition of a beam block:
 //    BoxSpec::along → make_box → fe2::boundary_values
 //  using manually constructed SectionKinematics (no real beam solve).
 //
@@ -264,7 +264,7 @@ TEST_CASE("BoxSpec::along lays the box on the beam axis")
         fall_n::ErrorKind::input);
 }
 
-TEST_CASE("sub-model pipeline builds the mesh and boundary displacements")
+TEST_CASE("local model pipeline builds the mesh and boundary displacements")
 {
     const double b = 0.3; // section width  (y-direction in beam local)
     const double h = 0.5; // section height (z-direction in beam local)

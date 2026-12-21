@@ -611,15 +611,15 @@ class ContinuumLocal {
     /// Δp falls below Δp₀·2^(−max_bisections). A ramp that stops short keeps its accepted
     /// sub-steps committed.
     ///
-    /// \param imp_prev                  imposed vector at p = 0 [L]
-    /// \param imp_target                imposed vector at p = 1 [L]
-    /// \param initial_step_fraction     first Δp₀ [-], clamped to [10⁻¹², 1]
-    /// \param max_bisections            halvings of Δp₀ allowed (negative counts as 0)
-    /// \param max_substeps              accepted sub-steps allowed (at least 1)
-    /// \param track_good_fraction  true stores each next Δp as the first sub-step of the
-    ///                                  next sub-stepped solve
-    /// \param global_base_fraction      start b of the span in the macro increment [-]
-    /// \param global_span_fraction      width w of the span [-]
+    /// \param imp_prev               imposed vector at p = 0 [L]
+    /// \param imp_target             imposed vector at p = 1 [L]
+    /// \param initial_step_fraction  first Δp₀ [-], clamped to [10⁻¹², 1]
+    /// \param max_bisections         halvings of Δp₀ allowed (negative counts as 0)
+    /// \param max_substeps           accepted sub-steps allowed (at least 1)
+    /// \param track_good_fraction    true stores each next Δp as the first sub-step of the
+    ///                                    next sub-stepped solve
+    /// \param global_base_fraction   start b of the span in the macro increment [-]
+    /// \param global_span_fraction   width w of the span [-]
     /// \return the ramp outcome, with global fractions
     /// \pre the model and the PETSc objects exist (not checked)
     [[nodiscard]] RampResult solve_ramp_adaptive_(Vec imp_prev,
@@ -699,7 +699,7 @@ class ContinuumLocal {
                 }
 
                 util::debug("fe2::ContinuumLocal",
-                            "[SubModel {:2d}] sub-step {:2d}: "
+                            "[local model {:2d}] sub-step {:2d}: "
                             "p={:.1f}→{:.1f}%  SNES={:2d} iters  reason={}  frac={:.3e}",
                             sub_->element_id, stats.total_substeps,
                             (global_target_p - global_step_frac) * 100.0, global_target_p * 100.0,
@@ -721,7 +721,7 @@ class ContinuumLocal {
             stats.failure_cause = classify_failure_(reason);
 
             util::debug("fe2::ContinuumLocal",
-                        "[SubModel {:2d}] BISECT at p={:.1f}%  "
+                        "[local model {:2d}] BISECT at p={:.1f}%  "
                         "SNES diverged (reason={})  frac {:.3e}→{:.3e}",
                         sub_->element_id, global_target_p * 100.0, static_cast<int>(reason),
                         global_step_frac, global_span_fraction * step_frac * 0.5);
@@ -743,18 +743,18 @@ class ContinuumLocal {
 
         if (stats.converged) {
             util::info("fe2::ContinuumLocal",
-                       "[SubModel {}] Adaptive ramp: {} sub-steps, {} bisections "
+                       "[local model {}] Adaptive ramp: {} sub-steps, {} bisections "
                        "to reach target",
                        sub_->element_id, stats.total_substeps, stats.total_bisections);
         } else if (stats.total_substeps > 0) {
             util::warning("fe2::ContinuumLocal",
-                          "[SubModel {}] Adaptive ramp PARTIAL: {} sub-steps reached "
+                          "[local model {}] Adaptive ramp PARTIAL: {} sub-steps reached "
                           "{:.1f}% ({} bisections)",
                           sub_->element_id, stats.total_substeps, progress * 100.0,
                           stats.total_bisections);
         } else {
             util::warning("fe2::ContinuumLocal",
-                          "[SubModel {}] Adaptive ramp FAILED after {} bisections "
+                          "[local model {}] Adaptive ramp FAILED after {} bisections "
                           "(min frac {:.1e})",
                           sub_->element_id, stats.total_bisections, stats.smallest_step);
         }
@@ -807,7 +807,7 @@ class ContinuumLocal {
             FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), rescue_prev));
 
             util::info("fe2::ContinuumLocal",
-                       "[SubModel {}] Tail rescue {}/{} from {:.1f}% "
+                       "[local model {}] Tail rescue {}/{} from {:.1f}% "
                        "(remaining {:.3e}, substeps {}, bisections {})",
                        sub_->element_id, stats.total_rescues, options_.rescue.max_tries,
                        rescue_base * 100.0, rescue_span, rescue_substeps, rescue_cuts);
@@ -1809,19 +1809,19 @@ private:
         const auto& law = options_.bond.law;
         if (law.saturating) {
             util::info("fe2::ContinuumLocal",
-                       "[SubModel {}] Bond-slip coupling: {} interior rebar "
+                       "[local model {}] Bond-slip coupling: {} interior rebar "
                        "nodes, α0 = {:.1e}, αr/α0 = {:.2f}, s_ref = {:.3e} m",
                        sub_->element_id, penalty_couplings_.size(), options_.bond.penalty,
                        law.residual_ratio, law.slip_scale);
             if (law.adaptive) {
                 util::info("fe2::ContinuumLocal",
-                           "[SubModel {}] Adaptive bond-slip: s_ref_max/s_ref = "
+                           "[local model {}] Adaptive bond-slip: s_ref_max/s_ref = "
                            "{:.2f}, αr_floor/α0 = {:.2f}",
                            sub_->element_id, law.max_slip_factor, law.min_residual_ratio);
             }
         } else {
             util::info("fe2::ContinuumLocal",
-                       "[SubModel {}] Penalty coupling: {} interior "
+                       "[local model {}] Penalty coupling: {} interior "
                        "rebar nodes, α = {:.1e}",
                        sub_->element_id, penalty_couplings_.size(), options_.bond.penalty);
         }
@@ -2123,7 +2123,7 @@ private:
 
         if (substep_ == Substep::skip_full) {
             util::debug("fe2::ContinuumLocal",
-                        "[SubModel {}] Skipping full-step SNES; using adaptive "
+                        "[local model {}] Skipping full-step SNES; using adaptive "
                         "sub-stepping",
                         sub_->element_id);
             return substepped_solve();
@@ -2171,7 +2171,7 @@ private:
 
             if (substep_ == Substep::on_failure) {
                 util::info("fe2::ContinuumLocal",
-                           "[SubModel {}] Full-step SNES diverged; retrying with "
+                           "[local model {}] Full-step SNES diverged; retrying with "
                            "adaptive sub-stepping",
                            sub_->element_id);
                 return substepped_solve();
@@ -2182,7 +2182,7 @@ private:
             if (failure_streak_ >= options_.substep.auto_after) {
                 substep_ = Substep::always;
                 util::warning("fe2::ContinuumLocal",
-                              "[SubModel {}] Auto-enabling adaptive sub-stepping "
+                              "[local model {}] Auto-enabling adaptive sub-stepping "
                               "after {} consecutive SNES divergences",
                               sub_->element_id, failure_streak_);
                 return substepped_solve();
