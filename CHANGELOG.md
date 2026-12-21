@@ -450,6 +450,10 @@ snapshot are reproduced by building that tag, not this release.
 - **Changes results.** `fe2::XfemLocal::crack_report()` is the crack summary of the patch. In
   the snapshot, when the patch had no crack, it reported one crack, with the curvature damage
   proxy min(1, max|κ|/0.010) as its damage, whenever that proxy was positive.
+- **Changes results.** A seed crack plane of `fe2::XfemPatch` that falls on a node level of
+  the mesh moves to the middle of the next cell, with the levels of the grid. In the snapshot
+  the test assumed uniform levels k/nz: on a graded mesh (`bias_power` > 1) a plane on a
+  level stayed there, and a plane at r nz integer off the levels moved by 0.5/nz.
 
 ### Known limitations
 

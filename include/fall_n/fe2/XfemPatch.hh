@@ -121,8 +121,8 @@ struct XfemPatchOptions {
     /// 0.40 lies off the node levels of a uniform mesh unless nz is a multiple of 5; a plane on
     /// a level can still be requested through PatchSpec::crack_planes.
     double crack_z{0.40};
-    /// When true, a seed plane that falls on a node level of the mesh is moved by half a cell
-    /// (off_grid_ratio_).
+    /// When true, a seed plane that falls on a node level of the mesh is moved to the middle of
+    /// the next cell (off_grid_ratio_).
     bool crack_off_grid{true};
     /// When true, the top face gets u_y = SiteSample::top_translation.y(); when false, u_y = 0.
     bool prescribe_top_y{true};
@@ -575,7 +575,7 @@ public:
             if (patch_.crack_planes.empty()) {
                 const double seed_ratio =
                     std::isfinite(patch_.crack_z_over_l) ? patch_.crack_z_over_l : options_.crack_z;
-                const double crack_ratio = off_grid_ratio_(seed_ratio, patch_.nz);
+                const double crack_ratio = off_grid_ratio_(seed_ratio);
                 adjusted_crack_z_ = crack_ratio;
                 const double crack_z = crack_ratio * patch_.length_m;
                 // In PlaneMode::automatic the seed plane stays inactive: it fixes the geometry
@@ -2184,39 +2184,39 @@ private:
     /// Seed-plane ratio z/L moved off the node levels of the mesh [-].
     ///
     /// The requested ratio r is clamped to [0, 1]. With XfemPatchOptions::crack_off_grid, an r
-    /// with r nz within 10⁻¹⁰ of an integer moves by half a uniform cell, 0.5/nz, upward when
-    /// it stays below 1 and downward otherwise. The test assumes uniform z levels: on a mesh
-    /// graded by bias_power > 1 the node levels are not at k/nz, and the test neither detects
-    /// them nor moves the plane away from them.
+    /// whose height r L lies within 10⁻¹⁰ L of a node level z_k of the grid moves to the middle
+    /// of the cell above, (z_k + z_{k+1}) / (2L), or of the cell below for the top level. On a
+    /// uniform mesh that is half a cell, 0.5/nz; on a mesh graded by bias_power > 1 the levels
+    /// are the graded ones of the grid.
     ///
     /// \param requested_ratio  requested z/L [-]
-    /// \param nz               number of cells along z [-]
     /// \return the ratio, in [0, 1]
-    [[nodiscard]] double off_grid_ratio_(double requested_ratio, std::size_t nz) const noexcept
+    [[nodiscard]] double off_grid_ratio_(double requested_ratio) const noexcept
     {
-        double ratio = std::clamp(requested_ratio, 0.0, 1.0);
-        if (!options_.crack_off_grid || nz == 0) {
+        const double ratio = std::clamp(requested_ratio, 0.0, 1.0);
+        const double length = patch_.length_m;
+        if (!options_.crack_off_grid || !grid_ || !(length > 0.0)) {
             return ratio;
         }
 
         // A shifted-Heaviside enrichment is poorly conditioned when the discontinuity lies
         // on a node level: the nodes on it see no clean sign split. Only such requests move,
-        // by half a cell, which keeps the crack in the requested region and the enrichment
-        // basis regular.
-        const double scaled = ratio * static_cast<double>(nz);
-        const double nearest = std::round(scaled);
+        // to the middle of a cell, which keeps the crack in the requested region and the
+        // enrichment basis regular.
+        const auto& levels = grid_->z_coordinates;
         constexpr double tol = 1.0e-10;
-        if (std::abs(scaled - nearest) > tol) {
-            return ratio;
+        for (std::size_t k = 0; k < levels.size(); ++k) {
+            if (std::abs(ratio * length - levels[k]) > tol * length) {
+                continue;
+            }
+            if (k + 1 < levels.size()) {
+                return std::clamp(0.5 * (levels[k] + levels[k + 1]) / length, 0.0, 1.0);
+            }
+            if (k > 0) {
+                return std::clamp(0.5 * (levels[k - 1] + levels[k]) / length, 0.0, 1.0);
+            }
         }
-
-        const double half_cell = 0.5 / static_cast<double>(nz);
-        if (ratio + half_cell < 1.0 - tol) {
-            ratio += half_cell;
-        } else if (ratio - half_cell > tol) {
-            ratio -= half_cell;
-        }
-        return std::clamp(ratio, 0.0, 1.0);
+        return ratio;
     }
 
     /// Start of the transition before the first accepted solve: `target` with its kinematics,

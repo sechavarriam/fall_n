@@ -399,3 +399,36 @@ TEST_CASE("a built patch is built again with another mesh and solves")
     REQUIRE(adapter.apply_sample(sample));
     CHECK(adapter.solve_sample(sample).converged);
 }
+
+TEST_CASE("a seed plane on a node level moves to the middle of the next cell")
+{
+    // uniform mesh: half a cell up
+    fall_n::fe2::PatchSpec uniform = make_patch();
+    uniform.nz = 4;
+    uniform.length_m = 0.40;
+    uniform.crack_z_over_l = 0.5;
+    fall_n::fe2::XfemPatch uniform_adapter;
+    REQUIRE(uniform_adapter.initialize(uniform));
+    CHECK(uniform_adapter.adjusted_crack_z() == doctest::Approx(0.625));
+
+    // graded mesh: the node levels are not at k/nz
+    fall_n::fe2::PatchSpec graded = uniform;
+    graded.bias_power = 2.0;
+    graded.bias_end = fall_n::mesh::BiasEnd::z_min;
+    fall_n::fe2::XfemPatch level_source;
+    REQUIRE(level_source.initialize(graded));
+    REQUIRE(level_source.grid() != nullptr);
+    const auto levels = level_source.grid()->z_coordinates;
+    REQUIRE(levels.size() == 5);
+    const double level_ratio = levels[1] / graded.length_m;
+    REQUIRE(std::abs(level_ratio * 4.0 - std::round(level_ratio * 4.0)) > 1.0e-3);
+
+    graded.crack_z_over_l = level_ratio;
+    fall_n::fe2::XfemPatch graded_adapter;
+    REQUIRE(graded_adapter.initialize(graded));
+    const double ratio = graded_adapter.adjusted_crack_z();
+    CHECK(ratio == doctest::Approx(0.5 * (levels[1] + levels[2]) / graded.length_m));
+    for (const double level : levels) {
+        CHECK(std::abs(ratio * graded.length_m - level) > 1.0e-6);
+    }
+}

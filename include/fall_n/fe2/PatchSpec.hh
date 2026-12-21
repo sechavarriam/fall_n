@@ -158,8 +158,8 @@ struct PatchSpec {
     /// Number of hexahedral cells along the axis [-], positive.
     std::size_t nz{4};
     /// Position of the crack band as a fraction [-] in [0, 1]. XfemPatch places the default crack
-    /// plane at z = crack_z_over_l · length_m (moved by half a cell when it falls on a mesh
-    /// plane), and XfemLocal samples the macro section kinematics at the same fraction of the
+    /// plane at z = crack_z_over_l · length_m (moved to the middle of the next cell when it
+    /// falls on a node level of the mesh), and XfemLocal samples the macro section kinematics at the same fraction of the
     /// macro element.
     double crack_z_over_l{0.40};
     /// Crack planes given by the input; empty lets XfemPatch build one default plane.
