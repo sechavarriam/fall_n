@@ -23,7 +23,7 @@
 namespace {
 
 static constexpr std::size_t dim = 3;
-using Policy = fall_n::mat::Solid3D;
+using Space = fall_n::mat::Solid3D;
 
 void create_unit_cube(fall_n::Domain<dim>& domain)
 {
@@ -50,10 +50,9 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     fall_n::Domain<dim> domain;
     create_unit_cube(domain);
 
-    fall_n::Material<Policy> material{fall_n::mat::ElasticMaterial3D{200.0, 0.30},
-                                      fall_n::mat::ElasticUpdate{}};
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> model{domain,
-                                                                                   material};
+    fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0, 0.30},
+                                     fall_n::mat::ElasticUpdate{}};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
 
@@ -114,10 +113,9 @@ TEST_CASE("arc-length bordered adapter evaluates the sphere about its center")
     fall_n::Domain<dim> domain;
     create_unit_cube(domain);
 
-    fall_n::Material<Policy> material{fall_n::mat::ElasticMaterial3D{200.0, 0.30},
-                                      fall_n::mat::ElasticUpdate{}};
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> model{domain,
-                                                                                   material};
+    fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0, 0.30},
+                                     fall_n::mat::ElasticUpdate{}};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
 

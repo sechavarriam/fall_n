@@ -44,10 +44,10 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
     D.build();
 }
 
-using Policy = fall_n::mat::Solid3D;
-using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using TotalModel = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>>;
-using UpdatedModel = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>>;
+using Space = fall_n::mat::Solid3D;
+using ModelType = fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>>;
+using TotalModel = fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::TotalLagrangian>>;
+using UpdatedModel = fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::UpdatedLagrangian>>;
 using LinA = fall_n::LinearAnalysis<ModelType>;
 using NLA = fall_n::NonlinearAnalysis<ModelType>;
 using TotalAnalysis = fall_n::NonlinearAnalysis<TotalModel>;
@@ -56,9 +56,9 @@ using DynA = fall_n::DynamicAnalysis<ModelType>;
 using TotalDynamics = fall_n::DynamicAnalysis<TotalModel>;
 using TotalArcLength = fall_n::solve::ArcLength<TotalModel>;
 
-using SmallContinuum = fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>;
-using TotalContinuum = fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>;
-using UpdatedContinuum = fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>;
+using SmallContinuum = fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>;
+using TotalContinuum = fall_n::elem::Continuum<Space, fall_n::kin::TotalLagrangian>;
+using UpdatedContinuum = fall_n::elem::Continuum<Space, fall_n::kin::UpdatedLagrangian>;
 using CorotationalBeam =
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational>;
 using SmallRotationBeam =
@@ -99,7 +99,7 @@ static_assert(pinned_analysis_v<TotalArcLength>);
 struct NLFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelType> model;
 
     NLFixture()
@@ -119,13 +119,13 @@ struct NLFixture {
 struct DynFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{1000.0, 0.0};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>> model;
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Space>>> model;
 
     DynFixture()
     {
         create_unit_cube(domain);
-        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
+        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Space>>>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(1.0);
@@ -135,7 +135,7 @@ struct DynFixture {
 struct ArcFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<TotalModel> model;
 
     ArcFixture()
@@ -389,7 +389,7 @@ TEST_CASE("nonlinear analysis state snapshot")
 TEST_CASE("dynamic analysis state snapshot")
 {
     DynFixture f;
-    using DynA = fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>;
+    using DynA = fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Space>>>;
     DynA dyn{*f.model};
 
     // Apply a small initial displacement

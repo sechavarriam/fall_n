@@ -43,8 +43,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
     D.build();
 }
 
-using Policy = fall_n::mat::Solid3D;
-using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+using Space = fall_n::mat::Solid3D;
+using ModelType = fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>>;
 using NLA = fall_n::NonlinearAnalysis<ModelType>;
 using DynA = fall_n::DynamicAnalysis<ModelType>;
 
@@ -52,7 +52,7 @@ using DynA = fall_n::DynamicAnalysis<ModelType>;
 struct NLFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<ModelType> model;
 
     NLFixture()
@@ -72,13 +72,13 @@ struct NLFixture {
 struct DynFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{1000.0, 0.0};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>> model;
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Space>>> model;
 
     DynFixture()
     {
         create_unit_cube(domain);
-        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
+        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Space>>>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(1.0);
@@ -190,7 +190,7 @@ TEST_CASE("static preload followed by dynamic excitation")
 
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -401,7 +401,7 @@ TEST_CASE("three-phase pipeline")
     // All three phases share the same domain/model so vectors are compatible.
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);

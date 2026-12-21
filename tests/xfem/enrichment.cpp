@@ -724,8 +724,8 @@ namespace {
     return u;
 }
 
-// K_T of an XFEM solid of the formulation Policy on the unit cube with one plane, at u.
-template <typename Policy>
+// K_T of an XFEM solid of the formulation KinematicPolicy on the unit cube with one plane, at u.
+template <typename KinematicPolicy>
 [[nodiscard]] Eigen::MatrixXd xfem_tangent(const fall_n::xfem::PlaneLevelSet& plane,
                                            const Eigen::VectorXd& u,
                                            Eigen::MatrixXd* finite_difference = nullptr)
@@ -745,7 +745,7 @@ template <typename Policy>
     fall_n::xfem::ContinuumOptions options;
     options.traction = fall_n::xfem::TractionMeasure::nominal;
 
-    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D, Policy>;
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D, KinematicPolicy>;
     std::vector<XFEMElement> elements;
     elements.emplace_back(&domain.cells().front(), material, plane, cohesive, options);
     fall_n::Model<XFEMElement> model{domain, std::move(elements)};
@@ -766,16 +766,16 @@ template <typename Policy>
     return element.K_T(u);
 }
 
-// K_T of the continuum element of the formulation Policy on the unit cube, at u.
-template <typename Policy>
+// K_T of the continuum element of the formulation KinematicPolicy on the unit cube, at u.
+template <typename KinematicPolicy>
 [[nodiscard]] Eigen::MatrixXd continuum_tangent(const Eigen::VectorXd& u)
 {
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
     fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy> element{&domain.cells().front(),
-                                                                  material};
+    fall_n::elem::Continuum<fall_n::mat::Solid3D, KinematicPolicy> element{&domain.cells().front(),
+                                                                           material};
     return element.K_T(u);
 }
 

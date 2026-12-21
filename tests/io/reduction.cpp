@@ -78,9 +78,10 @@ TEST_CASE("beam reconstruction matches section theory")
     u[6] = 0.02;  // ux at node 2 -> axial strain = 0.01
     u[10] = 0.04; // theta_y at node 2 -> curvature_y = 0.02
 
-    using Policy = fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
-    const auto site = Policy::sample(beam, u, 0);
-    const auto field = Policy::section_point(beam, u, site, 0.0, 0.5);
+    using BeamReduction =
+        fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
+    const auto site = BeamReduction::sample(beam, u, 0);
+    const auto field = BeamReduction::section_point(beam, u, site, 0.0, 0.5);
 
     CHECK(site.section.has_beam());
     CHECK(approx(site.strain[0], 0.01));
@@ -119,11 +120,12 @@ TEST_CASE(
     u[10] = 0.04; // curvature about y
     u[11] = 0.05; // curvature about z
 
-    using Policy = fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
-    const auto exact_site = Policy::sample(exact, u, 0);
-    const auto fiber_site = Policy::sample(fiber_beam, u, 0);
-    const auto a = Policy::section_point(exact, u, exact_site, 0.3, -0.4);
-    const auto b = Policy::section_point(fiber_beam, u, fiber_site, 0.3, -0.4);
+    using BeamReduction =
+        fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
+    const auto exact_site = BeamReduction::sample(exact, u, 0);
+    const auto fiber_site = BeamReduction::sample(fiber_beam, u, 0);
+    const auto a = BeamReduction::section_point(exact, u, exact_site, 0.3, -0.4);
+    const auto b = BeamReduction::section_point(fiber_beam, u, fiber_site, 0.3, -0.4);
 
     for (int i = 0; i < 6; ++i) {
         CHECK(approx(exact_site.resultants[i], fiber_site.resultants[i]));
@@ -154,9 +156,10 @@ TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stres
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
     u[7] = 0.03;
-    using Policy = fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
-    const auto site = Policy::sample(beam, u, 0);
-    const auto field = Policy::section_point(beam, u, site, 0.1, 0.1);
+    using BeamReduction =
+        fall_n::io::vtk::Reduction<fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>>;
+    const auto site = BeamReduction::sample(beam, u, 0);
+    const auto field = BeamReduction::section_point(beam, u, site, 0.1, 0.1);
     CHECK(field.stress_xy == 0.0);
     CHECK(field.stress_xz == 0.0);
 }
@@ -176,9 +179,9 @@ TEST_CASE("shell through-thickness reconstruction is linear")
     u[10] = 0.1;
     u[22] = 0.1;
 
-    using Policy = fall_n::io::vtk::Reduction<fall_n::elem::MITC4<>>;
-    const auto top = Policy::thickness_point(shell, u, {0.0, 0.0}, 0.5);
-    const auto bottom = Policy::thickness_point(shell, u, {0.0, 0.0}, -0.5);
+    using ShellReduction = fall_n::io::vtk::Reduction<fall_n::elem::MITC4<>>;
+    const auto top = ShellReduction::thickness_point(shell, u, {0.0, 0.0}, 0.5);
+    const auto bottom = ShellReduction::thickness_point(shell, u, {0.0, 0.0}, -0.5);
 
     CHECK(approx(top.strain_xx, 0.02));
     CHECK(approx(bottom.strain_xx, 0.0));

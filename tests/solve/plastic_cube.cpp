@@ -81,15 +81,15 @@ struct CurveRun {
 // Elastic reference: 20 load steps up to a total load of 1.
 static CurveRun run_elastic_reference()
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
-    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
@@ -112,15 +112,15 @@ static CurveRun run_elastic_reference()
 // J2 plasticity: 20 load steps with up to 4 bisection levels, same load.
 static CurveRun run_j2_incremental()
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
@@ -269,15 +269,15 @@ TEST_CASE("load-displacement table")
 
 TEST_CASE("internal field snapshot exposes the plastic strain")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
@@ -322,15 +322,15 @@ TEST_CASE("internal field snapshot exposes the plastic strain")
 
 TEST_CASE("explicit revert after commit preserves the committed state")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
@@ -368,15 +368,15 @@ TEST_CASE("explicit revert after commit preserves the committed state")
 
 TEST_CASE("loading leaves accumulated plastic strain")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     M.setup();
 
@@ -402,7 +402,7 @@ TEST_CASE("loading leaves accumulated plastic strain")
 
 TEST_CASE("PETSc RAII wrappers are destroyed without abort")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     // All PETSc objects are created and destroyed within this scope.
     {
@@ -410,9 +410,9 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
-        fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+        fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
         M.setup();
         apply_z_traction(M, 1.0);

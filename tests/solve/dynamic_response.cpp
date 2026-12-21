@@ -170,15 +170,15 @@ static ModalFrequency modal_frequency(const Operators& ops, Vec u)
 
 TEST_CASE("free vibration oscillates with the period of its discrete mode")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -250,15 +250,15 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
 
 TEST_CASE("undamped free vibration conserves the amplitude and the energy")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -308,15 +308,15 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy")
 
 TEST_CASE("Rayleigh damping makes the amplitude decay")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -400,15 +400,15 @@ TEST_CASE("damping factories return a damping model except none")
 
 TEST_CASE("ground motion pulse gives a seismic response")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -462,15 +462,15 @@ TEST_CASE("ground motion pulse gives a seismic response")
 
 TEST_CASE("simultaneous x and z ground motion excites both directions")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -522,15 +522,15 @@ TEST_CASE("simultaneous x and z ground motion excites both directions")
 
 TEST_CASE("harmonic nodal forces drive a forced vibration")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -582,7 +582,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration")
 
 TEST_CASE("J2 plasticity under dynamic loading stays bounded")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
@@ -593,9 +593,9 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
     double H = 5.0;
 
     fall_n::mat::J2Material3D j2_site{{.E = E_soft, .nu = nu_soft, .sigma_y = sy, .H = H}};
-    fall_n::Material<Policy> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -632,16 +632,16 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
 
 TEST_CASE("generalized-alpha runs with spectral radius 1 and 0")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     auto run_with_radius = [](double rho_inf) {
         fall_n::Domain<dim> D;
         create_unit_cube(D);
 
         fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-        fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+        fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-        fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+        fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         M.setup();
         M.set_density(rho);

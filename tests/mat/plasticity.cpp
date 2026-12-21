@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the decomposed plasticity architecture mat::Plasticity<Policy, YieldF, Hardening,
+// Tests the decomposed plasticity architecture mat::Plasticity<Space, YieldF, Hardening,
 // Flow>: the building blocks, return mapping and consistent tangent, the J2 aliases, the
 // compile-time customization points, type erasure, the external algorithmic-state path and
 // the generic local nonlinear solver. Pure material-level tests.

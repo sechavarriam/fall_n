@@ -50,19 +50,19 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
     D.build();
 }
 
-using Policy = fall_n::mat::Solid3D;
+using Space = fall_n::mat::Solid3D;
 
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Policy>>> model;
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Space>>> model;
 
     TestFixture()
     {
         create_unit_cube(domain);
-        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Policy>>>(domain, mat);
+        model = std::make_unique<fall_n::Model<fall_n::elem::Continuum<Space>>>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(rho);
@@ -71,7 +71,7 @@ struct TestFixture {
 
 static constexpr double u0 = 0.001;
 
-static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Policy>>>& dyn)
+static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continuum<Space>>>& dyn)
 {
     fall_n::bc::Pattern<dim> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
@@ -149,7 +149,7 @@ TEST_CASE("step_until pauses at a breakpoint time and resumes")
     double t_pause = 0.25 * T_est;
     double t_final = T_est;
 
-    auto dir = fall_n::solve::pause_at<fall_n::Model<fall_n::elem::Continuum<Policy>>>({t_pause});
+    auto dir = fall_n::solve::pause_at<fall_n::Model<fall_n::elem::Continuum<Space>>>({t_pause});
 
     // Pauses at t_pause, before the final target
     auto first = dyn.step_until(t_final, dir);
@@ -172,7 +172,7 @@ TEST_CASE("step_n pauses every n steps")
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    auto dir = fall_n::solve::pause_every<fall_n::Model<fall_n::elem::Continuum<Policy>>>(5);
+    auto dir = fall_n::solve::pause_every<fall_n::Model<fall_n::elem::Continuum<Space>>>(5);
 
     // Pauses after 5 steps
     auto first = dyn.step_n(20, dir);
@@ -198,12 +198,12 @@ TEST_CASE("pause_on pauses on a custom condition")
     double threshold = 0.0008;
     auto dir = fall_n::solve::pause_on(
         [&dyn, threshold](const fall_n::solve::StepEvent&,
-                          [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Policy>>&) {
+                          [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Space>>&) {
             auto u = dyn.nodal_displacement(1);
             return std::abs(u[0]) > threshold;
         });
 
-    fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Policy>>> typed_dir = dir;
+    fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Space>>> typed_dir = dir;
     auto v = dyn.step_until(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::pause);
 
@@ -220,7 +220,7 @@ TEST_CASE("composed directors take the most restrictive verdict")
     double dt = T_est / 50.0;
     dyn.set_time_step(dt);
 
-    using M = fall_n::Model<fall_n::elem::Continuum<Policy>>;
+    using M = fall_n::Model<fall_n::elem::Continuum<Space>>;
 
     // Director 1: pause at T/4
     auto d1 = fall_n::solve::pause_at<M>({0.25 * T_est});
@@ -311,11 +311,11 @@ TEST_CASE("stop_on director returns Stop")
     // Stop once the step number reaches 3
     auto dir = fall_n::solve::stop_on(
         []([[maybe_unused]] const fall_n::solve::StepEvent& ev,
-           [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Policy>>&) {
+           [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Space>>&) {
             return ev.step >= 3;
         });
 
-    fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Policy>>> typed_dir = dir;
+    fall_n::solve::StepDirector<fall_n::Model<fall_n::elem::Continuum<Space>>> typed_dir = dir;
     auto v = dyn.step_until(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::stop);
     CHECK(dyn.num_steps() <= 3);

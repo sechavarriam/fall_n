@@ -62,13 +62,13 @@ TEST_CASE("trial committed state semantics")
 
 TEST_CASE("elastic material commit with the pass-through integrator")
 {
-    using Policy = fall_n::mat::Solid3D;
-    using strain_type = typename Policy::strain_type;
+    using Space = fall_n::mat::Solid3D;
+    using strain_type = typename Space::strain_type;
     using SquareMatrix =
         Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     // Compute tangent at zero strain
     strain_type zero_strain{};
@@ -99,12 +99,12 @@ TEST_CASE("elastic material commit with the pass-through integrator")
 
 TEST_CASE("J2 plasticity commit chain")
 {
-    using Policy = fall_n::mat::Solid3D;
-    using strain_type = typename Policy::strain_type;
+    using Space = fall_n::mat::Solid3D;
+    using strain_type = typename Space::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    fall_n::mat::J2Plasticity<Policy> plasticity{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
+    fall_n::mat::J2Plasticity<Space> plasticity{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
 
     // ── Step 1: apply elastic strain (below yield) ──
     strain_type strain_elastic{};
@@ -139,15 +139,15 @@ TEST_CASE("J2 plasticity commit chain")
 
 TEST_CASE("type-erased material with plasticity commit")
 {
-    using Policy = fall_n::mat::Solid3D;
-    using strain_type = typename Policy::strain_type;
+    using Space = fall_n::mat::Solid3D;
+    using strain_type = typename Space::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
     fall_n::mat::J2Material3D site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
 
     // Type-erase through Material<>
-    fall_n::Material<Policy> mat(std::move(site), fall_n::mat::InelasticUpdate{});
+    fall_n::Material<Space> mat(std::move(site), fall_n::mat::InelasticUpdate{});
 
     // ── Evaluate at elastic strain ──
     strain_type strain_e{};
@@ -198,15 +198,15 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 
 TEST_CASE("SNES single-step solve with commit")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -241,15 +241,15 @@ TEST_CASE("SNES single-step solve with commit")
 
 TEST_CASE("incremental solve commit chain over three steps")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 

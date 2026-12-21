@@ -135,11 +135,11 @@ fall_n::mat::Strain<N> scaled(const fall_n::mat::Strain<N>& s, double factor)
 constexpr char state_test[] = "mat.state";
 
 // Stress components followed by the tangent entries, column by column.
-template <typename Policy>
-std::vector<double> respond(const fall_n::Material<Policy>& material,
-                            const typename Policy::strain_type& strain)
+template <typename Space>
+std::vector<double> respond(const fall_n::Material<Space>& material,
+                            const typename Space::strain_type& strain)
 {
-    constexpr std::size_t n = Policy::strain_type::num_components;
+    constexpr std::size_t n = Space::strain_type::num_components;
     const auto stress = material.stress(strain);
     const auto tangent = material.tangent(strain);
     std::vector<double> out;
@@ -153,17 +153,17 @@ std::vector<double> respond(const fall_n::Material<Policy>& material,
     return out;
 }
 
-template <typename Policy>
+template <typename Space>
 struct LawCase {
     const char* name;
-    fall_n::Material<Policy> material;
-    std::vector<typename Policy::strain_type> history; // committed in order
-    typename Policy::strain_type trial;                // A
-    typename Policy::strain_type other;                // B
+    fall_n::Material<Space> material;
+    std::vector<typename Space::strain_type> history; // committed in order
+    typename Space::strain_type trial;                // A
+    typename Space::strain_type other;                // B
 };
 
-template <typename Policy>
-void check_law(LawCase<Policy> law)
+template <typename Space>
+void check_law(LawCase<Space> law)
 {
     INFO("law: " << std::string{law.name});
     auto& material = law.material;
@@ -184,7 +184,7 @@ void check_law(LawCase<Policy> law)
                     compare(respond(material, law.trial), base));
 
     // A commit changes the state; revert() keeps it; a copy taken before restores it.
-    const fall_n::Material<Policy> saved = material;
+    const fall_n::Material<Space> saved = material;
     material.commit(law.other);
     const auto moved = respond(material, law.trial);
     CHECK_FALSE(compare(moved, base).identical); // otherwise the rollback check is empty

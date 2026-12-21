@@ -229,15 +229,15 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping")
 
 TEST_CASE("SNES solve on PETSC_COMM_WORLD")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -269,15 +269,15 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD")
 
 TEST_CASE("TS solve on PETSC_COMM_WORLD")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);
@@ -311,15 +311,15 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD")
 
 TEST_CASE("consistent mass is assembled through the local-to-global mapping")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
     M.set_density(rho);

@@ -44,8 +44,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
     D.build();
 }
 
-using Policy = fall_n::mat::Solid3D;
-using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+using Space = fall_n::mat::Solid3D;
+using ModelType = fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>>;
 using DynA = fall_n::DynamicAnalysis<ModelType>;
 using NLA = fall_n::NonlinearAnalysis<ModelType>;
 
@@ -57,7 +57,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis")
 {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -112,7 +112,7 @@ TEST_CASE("transition report captures the trigger details")
 {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{100.0, 0.25};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -162,7 +162,7 @@ TEST_CASE("state transfer between two models")
     // Model A: soft elastic (E=100)
     fall_n::Domain<dim> domain_a;
     fall_n::mat::ElasticMaterial3D mat_site_a{100.0, 0.25};
-    fall_n::Material<Policy> mat_a{mat_site_a, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat_a{mat_site_a, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_a);
     auto model_a = std::make_unique<ModelType>(domain_a, mat_a);
@@ -173,7 +173,7 @@ TEST_CASE("state transfer between two models")
     // Model B: stiff elastic (E=500) — same domain topology
     fall_n::Domain<dim> domain_b;
     fall_n::mat::ElasticMaterial3D mat_site_b{500.0, 0.25};
-    fall_n::Material<Policy> mat_b{mat_site_b, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat_b{mat_site_b, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_b);
     auto model_b = std::make_unique<ModelType>(domain_b, mat_b);
@@ -244,7 +244,7 @@ TEST_CASE("analysis director pipeline with a threshold transition")
     // Shared domain and models
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -324,7 +324,7 @@ TEST_CASE("exceedance report identifies the affected nodes")
 {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -396,7 +396,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation")
 {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -477,7 +477,7 @@ TEST_CASE("analysis completes when the threshold is not reached")
 {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -527,7 +527,7 @@ TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
     // one, stiffer, continues from the state and time of the pause.
     const auto make_model = [](fall_n::Domain<dim>& domain, double E) {
         fall_n::mat::ElasticMaterial3D elastic{E, 0.25};
-        fall_n::Material<Policy> material{elastic, fall_n::mat::ElasticUpdate{}};
+        fall_n::Material<Space> material{elastic, fall_n::mat::ElasticUpdate{}};
         create_unit_cube(domain);
         auto model = std::make_unique<ModelType>(domain, material);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

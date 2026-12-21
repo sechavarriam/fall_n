@@ -139,13 +139,13 @@ double first_entry(Mat a)
 // Integrates the free vibration with step dt up to final_time.
 Run integrate(double dt)
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<3> domain;
     build_cube(domain);
     fall_n::mat::ElasticMaterial3D site{young, poisson};
-    fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
-    fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
+    fall_n::Material<Space> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Model<fall_n::elem::Continuum<Space>> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
         if (id != free_node)
             model.fix(id);
@@ -430,13 +430,13 @@ Eigen::VectorXd to_vector(Vec v)
 
 TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
     fall_n::Domain<3> domain;
     build_cube(domain);
     fall_n::mat::ElasticMaterial3D site{modal_young, 0.0};
-    fall_n::Material<Policy> material{site, fall_n::mat::ElasticUpdate{}};
-    fall_n::Model<fall_n::elem::Continuum<Policy>> model{domain, material};
+    fall_n::Material<Space> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::Model<fall_n::elem::Continuum<Space>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
     model.set_density(density);

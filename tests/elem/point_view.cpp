@@ -52,18 +52,18 @@ TEST_CASE("integration point satisfies the point view")
 
 TEST_CASE("material point forwards the coordinate view")
 {
-    using Policy = fall_n::mat::Solid3D;
+    using Space = fall_n::mat::Solid3D;
 
-    fall_n::Material<Policy> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
-                                      fall_n::mat::ElasticUpdate{}};
-    fall_n::elem::MaterialPoint<Policy> mp(material);
+    fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
+                                     fall_n::mat::ElasticUpdate{}};
+    fall_n::elem::MaterialPoint<Space> mp(material);
 
     fall_n::geom::IntegrationPoint<3> gp;
     gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});
     gp.set_reference_weight(2.0);
     mp.bind(gp);
 
-    static_assert(fall_n::geom::AffinePoint<fall_n::elem::MaterialPoint<Policy>>);
+    static_assert(fall_n::geom::AffinePoint<fall_n::elem::MaterialPoint<Space>>);
     CHECK(mp.integration_point() == &gp);
     CHECK(mp.data() == gp.data());
     CHECK(approx(mp.coord(1), 0.5));
@@ -73,10 +73,10 @@ TEST_CASE("material point forwards the coordinate view")
 
 TEST_CASE("a material point is unbound until bind, and both sites need a law")
 {
-    using Policy = fall_n::mat::Solid3D;
-    using Point = fall_n::elem::MaterialPoint<Policy>;
-    const fall_n::Material<Policy> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
-                                            fall_n::mat::ElasticUpdate{}};
+    using Space = fall_n::mat::Solid3D;
+    using Point = fall_n::elem::MaterialPoint<Space>;
+    const fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
+                                           fall_n::mat::ElasticUpdate{}};
 
     // Storage filled with a nonzero pattern, which a member without an initializer would keep.
     alignas(Point) std::array<std::byte, sizeof(Point)> storage;

@@ -279,8 +279,8 @@ void build_hex(fall_n::Domain<3>& D, const Corners& x)
     D.build();
 }
 
-template <typename Policy>
-using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>;
+template <typename KinematicPolicy>
+using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, KinematicPolicy>;
 
 // Element DOF vector of the motion x = F X + c (node-major, three components per node).
 Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, const Vec3& c)
@@ -296,14 +296,14 @@ Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, cons
 
 // Stress the material point returns for the kinematics the element evaluates at point gp:
 // the same calls elem::Continuum::internal_force makes.
-template <typename Policy>
-Voigt point_stress(SolidElement<Policy>& elem, std::size_t gp, const Eigen::VectorXd& u)
+template <typename KinematicPolicy>
+Voigt point_stress(SolidElement<KinematicPolicy>& elem, std::size_t gp, const Eigen::VectorXd& u)
 {
     auto* g = elem.cell();
     const auto ref = g->xi(gp);
     const std::array<double, 3> xi{ref[0], ref[1], ref[2]};
-    const auto kin = Policy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
-    const auto constitutive = fall_n::kin::make_measures<Policy>(kin);
+    const auto kin = KinematicPolicy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
+    const auto constitutive = fall_n::kin::make_measures<KinematicPolicy>(kin);
     const auto stress = elem.material_point(gp).stress(constitutive);
     return stress.components();
 }
@@ -327,9 +327,10 @@ double largest_abs(const Eigen::MatrixXd& a)
 }
 
 // Largest difference to `expected` over all integration points, over max |expected|.
-template <typename Policy>
-double
-worst_point_error(SolidElement<Policy>& elem, const Eigen::VectorXd& u, const Voigt& expected)
+template <typename KinematicPolicy>
+double worst_point_error(SolidElement<KinematicPolicy>& elem,
+                         const Eigen::VectorXd& u,
+                         const Voigt& expected)
 {
     double worst = 0.0;
     for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
@@ -339,8 +340,8 @@ worst_point_error(SolidElement<Policy>& elem, const Eigen::VectorXd& u, const Vo
 }
 
 // Largest stress component over all integration points.
-template <typename Policy>
-double largest_point_stress(SolidElement<Policy>& elem, const Eigen::VectorXd& u)
+template <typename KinematicPolicy>
+double largest_point_stress(SolidElement<KinematicPolicy>& elem, const Eigen::VectorXd& u)
 {
     double largest = 0.0;
     for (std::size_t gp = 0; gp < elem.num_points(); ++gp) {
@@ -456,25 +457,25 @@ struct RigidResult {
     double force = 0.0;  // largest |f_I| / (E * mean face area)
 };
 
-template <typename Policy>
+template <typename KinematicPolicy>
 RigidResult rigid_response(Law law, double degrees)
 {
     const auto material = make_material(law);
     fall_n::Domain<3> D;
     build_hex(D, distorted_corners());
-    SolidElement<Policy> elem{&D.cell(0), material};
+    SolidElement<KinematicPolicy> elem{&D.cell(0), material};
     const Eigen::VectorXd u = nodal_motion(D.cell(0), skew_rotation(degrees), translation);
     constexpr double area = (1.0 * 0.8 + 1.0 * 1.2 + 0.8 * 1.2) / 3.0;
     return {largest_point_stress(elem, u) / modulus,
             largest_abs(elem.internal_force(u)) / (modulus * area)};
 }
 
-template <typename Policy>
+template <typename KinematicPolicy>
 void check_rigid(const char* policy, double degrees)
 {
     RigidResult worst;
     for (const Law law : {Law::svk, Law::neo_hookean}) {
-        const RigidResult r = rigid_response<Policy>(law, degrees);
+        const RigidResult r = rigid_response<KinematicPolicy>(law, degrees);
         keep_largest(worst.stress, r.stress);
         keep_largest(worst.force, r.force);
     }
@@ -538,12 +539,12 @@ struct BlockResult {
 // Solves the block for the motion x = F X + c with the boundary prescribed and compares
 // the model state against the strain and stress of the policy (Green-Lagrange and S for
 // TL, Almansi and sigma for UL).
-template <typename Policy>
+template <typename KinematicPolicy>
 BlockResult solve_block(Law law, const Mat3& F)
 {
-    using ModelType = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>>;
+    using ModelType = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, KinematicPolicy>>;
     using Solver = fall_n::NonlinearAnalysis<ModelType>;
-    constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
+    constexpr bool total = std::same_as<KinematicPolicy, fall_n::kin::TotalLagrangian>;
 
     fall_n::Domain<3> D;
     build_block(D);

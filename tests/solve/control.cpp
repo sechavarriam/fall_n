@@ -40,7 +40,7 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
     D.build();
 }
 
-using Policy = fall_n::mat::Solid3D;
+using Space = fall_n::mat::Solid3D;
 
 // =============================================================================
 //  LoadControl
@@ -52,9 +52,9 @@ TEST_CASE("default load control solves the load steps")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -79,9 +79,9 @@ TEST_CASE("explicit load control solves the load steps")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -109,9 +109,9 @@ TEST_CASE("displacement control on a single dof")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
 
     // Fix left face (x = 0)
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -174,9 +174,9 @@ TEST_CASE("displacement control on several dofs")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
 
     // Fix left face
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -207,9 +207,9 @@ TEST_CASE("a constrained dof removes one PETSc global unknown")
     fall_n::Domain<dim> D_ref;
     create_unit_cube(D_ref);
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M_ref{D_ref, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M_ref{D_ref, mat};
     M_ref.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M_ref.setup();
 
@@ -221,7 +221,7 @@ TEST_CASE("a constrained dof removes one PETSc global unknown")
 
     fall_n::Domain<dim> D_ctrl;
     create_unit_cube(D_ctrl);
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M_ctrl{D_ctrl, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M_ctrl{D_ctrl, mat};
     M_ctrl.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M_ctrl.prescribe(1, 0, 0.0);
     M_ctrl.setup();
@@ -241,9 +241,9 @@ TEST_CASE("batched imposed-value edits are visible after one finalization")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.prescribe(1, 0, 0.0);
     M.prescribe(3, 0, 0.0);
@@ -270,9 +270,9 @@ TEST_CASE("custom control from a lambda")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -334,9 +334,9 @@ TEST_CASE("trial residual and tangent evaluation")
     create_unit_cube(D);
 
     fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Policy> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
 
-    fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>> M{D, mat};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     M.setup();
 
@@ -374,7 +374,7 @@ TEST_CASE("trial residual and tangent evaluation")
 
 TEST_CASE("control schemes satisfy the incremental control concept")
 {
-    using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+    using ModelType = fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>>;
 
     // LoadControl
     static_assert(fall_n::solve::Control<fall_n::solve::LoadControl, ModelType>,
