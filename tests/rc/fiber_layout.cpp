@@ -249,3 +249,43 @@ TEST_CASE("section mesh profiles preserve area and rebar layout")
         }
     }
 }
+
+TEST_CASE("bars by faces are evenly spaced, corners counted once")
+{
+    // Four bars on each face normal to z and three on each face normal to y: the corners, two
+    // more at the bottom and at the top, and one at mid-height of each side.
+    const fall_n::rc::FaceBars layout{.b = 0.30, .h = 0.50, .cover = 0.05, .num_y = 4, .num_z = 3};
+    const auto bars = fall_n::rc::place_bars(layout);
+    const std::vector<std::pair<double, double>> expected{
+        {-0.1, -0.2}, {-0.1 / 3.0, -0.2}, {0.1 / 3.0, -0.2}, {0.1, -0.2}, // bottom
+        {-0.1, 0.2},  {-0.1 / 3.0, 0.2},  {0.1 / 3.0, 0.2},  {0.1, 0.2},  // top
+        {-0.1, 0.0},  {0.1, 0.0},                                         // sides
+    };
+    REQUIRE(bars.size() == expected.size());
+    for (std::size_t i = 0; i < bars.size(); ++i) {
+        INFO("bar " << i);
+        CHECK_WITHIN(bars[i].first, expected[i].first, 1e-15);
+        CHECK_WITHIN(bars[i].second, expected[i].second, 1e-15);
+    }
+
+    // Three bars per face is the eight-bar column layout of ColumnSpec, in another order.
+    auto column = make_spec();
+    column.num_bars = 8;
+    auto by_faces = fall_n::rc::place_bars(fall_n::rc::FaceBars{
+        .b = column.b, .h = column.h, .cover = column.cover, .num_y = 3, .num_z = 3});
+    auto reference = fall_n::rc::place_bars(column);
+    std::ranges::sort(by_faces);
+    std::ranges::sort(reference);
+    REQUIRE(by_faces.size() == reference.size());
+    for (std::size_t i = 0; i < reference.size(); ++i) {
+        CHECK_WITHIN(by_faces[i].first, reference[i].first, 1e-15);
+        CHECK_WITHIN(by_faces[i].second, reference[i].second, 1e-15);
+    }
+
+    // Corner bars only, and a face with fewer than its two corners.
+    CHECK(fall_n::rc::place_bars(fall_n::rc::FaceBars{.b = 0.3, .h = 0.3, .cover = 0.03}).size() ==
+          4);
+    CHECK_THROWS_AS(static_cast<void>(fall_n::rc::place_bars(
+                        fall_n::rc::FaceBars{.b = 0.3, .h = 0.3, .num_y = 1})),
+                    fall_n::Error);
+}

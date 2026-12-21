@@ -4,13 +4,14 @@
 #pragma once
 
 /// \file
-/// Fiber sections of reinforced-concrete members: the patch and bar fiber helpers, the uniaxial
-/// material factories, and the nonlinear and elastic Timoshenko fiber sections rc::make_section
-/// and rc::make_elastic_section of a column (rc::ColumnSpec) and a beam
+/// Fiber sections of reinforced-concrete members: the patch and bar fiber helpers, the bars by
+/// faces rc::FaceBars, the uniaxial material factories, and the Timoshenko fiber sections
+/// rc::make_section and rc::make_elastic_section of a column (rc::ColumnSpec) and a beam
 /// (rc::BeamSpec). Fiber sections after [Spacone1996_FibreBeamColumnModel], concrete after
 /// [KentPark1971_FlexuralMembersConfinedConcrete], steel after
 /// [MenegottoPinto1973_SteelHysteresis].
 
+#include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StressUpdate.hh>
@@ -23,6 +24,8 @@
 
 #include <array>
 #include <cstddef>
+#include <format>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <utility>
@@ -66,6 +69,71 @@ struct BarSet {
     /// Role stored in every fiber; mat::FiberRole::unknown by default.
     mat::FiberRole role{mat::FiberRole::unknown};
 };
+
+/// Longitudinal bars spaced evenly along the four faces of a rectangular section.
+///
+/// The section spans y ∈ [−b/2, b/2] and z ∈ [−h/2, h/2], and the bar centers lie at the
+/// distance cover inside each face, on the lines y = ±y_b and z = ±z_b with y_b = b/2 − cover
+/// and z_b = h/2 − cover. Each face normal to z holds num_y bars and each face normal to y
+/// num_z bars, the four corner bars counted on both faces, so the section has
+/// 2 num_y + 2 (num_z − 2) bars. place_bars(const FaceBars&) places them; for example
+/// {.b = 0.3, .h = 0.5, .cover = 0.04, .num_y = 4, .num_z = 2} gives four bars at the bottom
+/// and four at the top, and {.num_y = 3, .num_z = 3} the eight bars of a column with corner and
+/// mid-side bars.
+struct FaceBars {
+    /// Width along y [L]; 0 by default.
+    double b{0.0};
+    /// Height along z [L]; 0 by default.
+    double h{0.0};
+    /// Distance from each face to the bar centers [L]; 0 by default.
+    double cover{0.0};
+    /// Bars on each face normal to z, the corners included, at least 2 [-]; 2 by default.
+    int num_y{2};
+    /// Bars on each face normal to y, the corners included, at least 2 [-]; 2 by default.
+    int num_z{2};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const FaceBars&) const = default;
+};
+
+/// Positions (y, z) of the bars of a FaceBars layout, evenly spaced along each face.
+///
+/// The bottom face z = −z_b comes first and the top face z = +z_b second, each with num_y bars
+/// from y = −y_b to y = +y_b at y_i = y_b (2i − n + 1)/(n − 1), n = num_y. The bars between
+/// the corners of the faces normal to y follow, the face y = −y_b first, each from bottom to
+/// top at z_j = z_b (2j − m + 1)/(m − 1), m = num_z, j = 1, …, m − 2.
+///
+/// \param s  section and bar counts
+/// \return the 2 num_y + 2 (num_z − 2) positions [L]
+/// \throws fall_n::Error of kind input when num_y or num_z is below 2 (checked)
+/// \pre 0 < cover < min(b, h)/2 (not checked)
+[[nodiscard]] inline std::vector<std::pair<double, double>> place_bars(const FaceBars& s)
+{
+    if (s.num_y < 2 || s.num_z < 2) {
+        throw Error{ErrorKind::input,
+                    std::format("fall_n::rc::place_bars: a face holds at least its two corner "
+                                "bars, got num_y = {} and num_z = {}",
+                                s.num_y, s.num_z)};
+    }
+    const double y_b = 0.5 * s.b - s.cover;
+    const double z_b = 0.5 * s.h - s.cover;
+    // Coordinate k of n evenly spaced from −half to +half.
+    const auto spaced = [](double half, int k, int n) {
+        return half * (static_cast<double>(2 * k - n + 1) / static_cast<double>(n - 1));
+    };
+
+    std::vector<std::pair<double, double>> bars;
+    bars.reserve(static_cast<std::size_t>(2 * s.num_y + 2 * (s.num_z - 2)));
+    for (const double z : {-z_b, z_b}) {
+        for (int i = 0; i < s.num_y; ++i)
+            bars.emplace_back(spaced(y_b, i, s.num_y), z);
+    }
+    for (const double y : {-y_b, y_b}) {
+        for (int j = 1; j + 1 < s.num_z; ++j)
+            bars.emplace_back(y, spaced(z_b, j, s.num_z));
+    }
+    return bars;
+}
 
 /// Appends the fibers of a rectangular patch, one per cell.
 ///

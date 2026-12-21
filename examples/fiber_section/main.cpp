@@ -21,7 +21,6 @@
 #include <fall_n/rc/sections.hh>
 #include <fall_n/petsc/Session.hh>
 
-#include <array>
 #include <cmath>
 #include <exception>
 #include <fstream>
@@ -57,7 +56,8 @@ using SectionStrain = fall_n::mat::Timoshenko3D::strain_type; // (ε₀, κ_y, �
 using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;
 
 // Fiber section: one concrete patch over the whole b x h, split into rows (the strain does
-// not vary across the width under κ_y), and the eight bars on top of it.
+// not vary across the width under κ_y), and the eight bars on top of it, four on each of the
+// faces z = ±h/2.
 Section make_rc_section()
 {
     // Concrete without tensile strength, as flexural theory assumes. Kent–Park reads an
@@ -75,15 +75,8 @@ Section make_rc_section()
                            .role = fall_n::mat::FiberRole::unconfined},
                           concrete);
 
-    const double y_bar = 0.5 * b - cover; // outer bars of a row [m]
-    const std::array<std::pair<double, double>, 8> bars{{{-y_bar, z_bar},
-                                                         {-y_bar / 3, z_bar},
-                                                         {y_bar / 3, z_bar},
-                                                         {y_bar, z_bar},
-                                                         {-y_bar, -z_bar},
-                                                         {-y_bar / 3, -z_bar},
-                                                         {y_bar / 3, -z_bar},
-                                                         {y_bar, -z_bar}}};
+    const auto bars =
+        fall_n::rc::place_bars({.b = b, .h = h, .cover = cover, .num_y = 4, .num_z = 2});
     fall_n::rc::add_bars(
         fibers, {.positions = bars, .area = bar_area, .role = fall_n::mat::FiberRole::steel},
         steel);

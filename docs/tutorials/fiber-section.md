@@ -83,9 +83,11 @@ tension.
 `fall_n::rc::add_patch` divides a rectangle into `num_y` × `num_z` equal cells and appends one fiber
 per cell, at its centroid, with the area of the cell. Under bending about $y$ the strain does not
 vary across the width, so one column of 50 rows, each 10 mm deep, describes the concrete.
-`fall_n::rc::add_bars` appends one fiber per bar position, all with one area and one role. The bars
-sit on top of the patch, which keeps its full area, so a bar enters the section with $n A$ and not
-$(n - 1) A$.
+`fall_n::rc::place_bars` with a `fall_n::rc::FaceBars` spaces bars evenly along the faces of the
+rectangle, at the cover inside each face: four on each face normal to $z$, and with `num_z = 2` only
+the corner bars on the faces normal to $y$. `fall_n::rc::add_bars` appends one fiber per bar
+position, all with one area and one role. The bars sit on top of the patch, which keeps its full
+area, so a bar enters the section with $n A$ and not $(n - 1) A$.
 
 The fibers resolve the axial force and the bending moments. Shear and torsion close elastically,
 with $G$ from the Kent–Park modulus $E_c = 1000 f'_c$ and $\nu = 0.2$, the shear correction factors

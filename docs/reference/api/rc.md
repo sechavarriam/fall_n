@@ -20,10 +20,19 @@ instance `reference_column`, holds a complete column (3.2 m tall, 0.25 m × 0.25
 bars, f'c = 30 MPa, f_y = 420 MPa), and `column_spec` turns it into a `ColumnSpec`. The
 lower-level helpers `make_patches`, `place_fibers`, `place_bars`, `make_fibers`, `add_patch` and
 `add_bars` build the fibers one patch or bar set at a time, and `make_concrete`, `make_steel`
-and `make_elastic` the uniaxial materials.
+and `make_elastic` the uniaxial materials. `FaceBars` spaces a given number of bars evenly along
+each face of a rectangle, and `place_bars` places them, for a section that neither `ColumnSpec`
+nor `BeamSpec` describes.
 
 ```{doxygenstruct} fall_n::rc::ColumnSpec
 :members:
+```
+
+```{doxygenstruct} fall_n::rc::FaceBars
+:members:
+```
+
+```{doxygenfunction} fall_n::rc::place_bars(const FaceBars &s)
 ```
 
 ```{doxygenstruct} fall_n::rc::FiberGrid

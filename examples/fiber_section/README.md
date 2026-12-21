@@ -31,12 +31,13 @@ and Paulay (1975, ch. 6).
 
 The concrete is one patch over the whole b × h, split into 50 rows 10 mm deep
 (`rc::add_patch`). The strain does not vary across the width for bending about y, so
-one fiber per row is enough. The eight bars are added on top of the patch
+one fiber per row is enough. The eight bars, four on each of the faces z = ±h/2, are placed by
+`rc::place_bars` with an `rc::FaceBars` layout and added on top of the patch
 (`rc::add_bars`), and `mat::FiberSection3D` wrapped in a `Material<Timoshenko3D>`
 (`Material{std::move(section)}`, with the inelastic update that a law with state takes) holds
 them, as `rc::make_section` does. The ready-made sections `rc::make_section(ColumnSpec)`
 (8 or 12 bars around the perimeter and a confined core) and `rc::make_section(BeamSpec)`
-(three bars per face) do not build this layout, so the example composes it from the same
+(three bars per face) do not build this section, so the example composes it from the same
 helpers.
 
 Concrete follows the Kent–Park law (`rc::make_concrete`) and the bars the

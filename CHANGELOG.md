@@ -58,6 +58,9 @@ snapshot are reproduced by building that tag, not this release.
   node, which reads a support reaction without the order of the degrees of freedom of an
   element. The examples `rc_column_cyclic`, `fe2_column` and `xfem_notched_beam` read their
   base shear and plate load with it.
+- `rc::FaceBars` and `rc::place_bars(const FaceBars&)`: bars spaced evenly along the faces of
+  a rectangular section, a given number on each face with the corners counted on both. The
+  example `fiber_section` places its eight bars with it.
 
 ### Changed
 
