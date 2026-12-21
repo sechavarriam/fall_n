@@ -240,9 +240,6 @@ fall_n_test(mat state_injection
 fall_n_test(elem truss
     LIBS FULL  LABEL unit)
 
-fall_n_test(fe2 sub_model_rebar
-    LIBS FULL  LABEL unit)
-
 fall_n_test(fe2 continuum_local
     LIBS FULL  LABEL unit)
 
@@ -449,9 +446,6 @@ fall_n_test(solve analysis_director
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat uniaxial_cycles
-    LIBS FULL  LABEL unit)
-
-fall_n_test(fe2 sub_model_solver
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve hyperelastic

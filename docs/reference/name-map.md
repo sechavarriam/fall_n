@@ -673,7 +673,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StructuralModelBuilder` | `fall_n::elem::FrameBuilder` |
 | `StructuralReductionPolicy` | `fall_n::io::vtk::Reduction` |
 | `StructuralVTMExporter` | `fall_n::io::vtk::FrameExporter` |
-| `SubModelSolver` | `fall_n::fe2::SubModelSolver` |
 | `SubModelSolverResult` | `fall_n::fe2::SolveReport` |
 | `SubModelSpec` | `fall_n::fe2::LocalSpec` |
 | `SymmetricTensor2` | `fall_n::math::SymmetricTensor2` |
@@ -3157,7 +3156,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `peak_compressive_strength` | `peak_strength` | `fall_n::mat::KentPark` |
 | `peak_damage` | `peak` | `FiberTrack` |
 | `PeakRecord` | `Peaks` | `fall_n::io::PeakTracker` |
-| `penalty_coupling_config_` | `penalty_` | `fall_n::fe2::SubModelSolver` |
 | `penalty_coupling_law_` | `bond_law_` | `ReactionHomogenizer` |
 | `perform_iterated_two_way_fe2_` | `step_two_way_` | `Analysis` |
 | `perform_macro_only_step_` | `step_uncoupled_` | `Analysis` |

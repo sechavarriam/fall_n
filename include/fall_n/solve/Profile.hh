@@ -347,8 +347,8 @@ inline constexpr std::string_view local_options_prefix{"local_"};
 /// | SNES of the analyses of the local models | fe2 local models (2) | local_options_prefix |
 /// | KSP | LinearAnalysis, solve::ArcLength, solve::bordered::newton | none |
 ///
-/// (1) followed by linear_tuning.prefix. (2) The regularized engine of fe2::ContinuumLocal,
-/// fe2::SubModelSolver and fe2::XfemPatch.
+/// (1) followed by linear_tuning.prefix. (2) The regularized engine of fe2::ContinuumLocal and
+/// fe2::XfemPatch.
 ///
 /// An analysis built with an options prefix (NonlinearAnalysis(model, prefix)) puts it in
 /// front of every prefix of its rows. The options apply on top of the primary profile before

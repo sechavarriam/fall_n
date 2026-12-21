@@ -163,6 +163,10 @@ snapshot are reproduced by building that tag, not this release.
 - The CMake target `fall_n::multiscale_api`. The target is `fall_n::fall_n`.
 - `header_files.hh` and every include path under `src/`.
 - The four-node shell element of the snapshot, `ShellElement`. `elem::MITC4` replaces it.
+- `fe2::SubModelSolver`, with `fe2::PenaltyOptions` and `fe2::PenaltyMode`: a one-shot solve
+  of a local domain under end-face displacements, which rebuilt its model at every call and
+  no coupling analysis used. The persistent local models, such as `fe2::ContinuumLocal`,
+  replace it.
 - The Green–Lagrange option of the truss element, which no path reached. The truss element is
   small-strain.
 - The factories of the trust-region, nonlinear GMRES, quasi-Newton, nonlinear conjugate

@@ -15,6 +15,7 @@
 
 #include <Eigen/Dense>
 
+#include <fall_n/fe2/Coordinator.hh> // LocalDomain
 #include <fall_n/fe2/SolveReport.hh>
 
 namespace fall_n::fe2::detail {

@@ -137,7 +137,7 @@ the settings of the library in the same way. This table follows the calls to
 | ASM subdomain KSP and PC | a profile with `pc_type` ASM | the prefix of the KSP, then `sub_` |
 | KSP of the tangent predictor | `NonlinearAnalysis` | the prefix of the SNES, then `predictor_`, then `linear_tuning.prefix` |
 | SNES of each local model, its KSP and PC | `fe2::ContinuumLocal` | `local_` |
-| SNES of the analyses inside the local models | the regularized engine of `fe2::ContinuumLocal`, `fe2::SubModelSolver`, `fe2::XfemPatch` | `local_` |
+| SNES of the analyses inside the local models | the regularized engine of `fe2::ContinuumLocal`, `fe2::XfemPatch` | `local_` |
 | KSP | `LinearAnalysis`, `solve::ArcLength`, `solve::bordered::newton` | none |
 
 The two prefixes of the library are the constants `solve::local_options_prefix` (`local_`)
