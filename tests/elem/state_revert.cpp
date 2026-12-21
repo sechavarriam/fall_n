@@ -206,16 +206,16 @@ TEST_CASE("a model of Element holds and iterates heterogeneous elements")
 TEST_CASE("Material revert through type erasure")
 {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::strain_type;
+    using strain_type = typename Policy::strain_type;
 
     // Elastic material: revert fully restores the state.
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    StateT zero_strain{};
+    strain_type zero_strain{};
     auto C_0 = mat.tangent(zero_strain);
 
-    StateT strain{};
+    strain_type strain{};
     strain[0] = 0.001;
 
     mat.commit(strain);
@@ -244,15 +244,15 @@ TEST_CASE("Material revert through type erasure")
 TEST_CASE("elastic material revert is a no-op")
 {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::strain_type;
+    using strain_type = typename Policy::strain_type;
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
-    StateT zero{};
+    strain_type zero{};
     auto C_before = mat.tangent(zero);
 
-    StateT strain{};
+    strain_type strain{};
     strain[0] = 0.001;
     mat.commit(strain);
     mat.revert();

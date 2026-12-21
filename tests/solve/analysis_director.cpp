@@ -44,21 +44,21 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 }
 
 using Policy = fall_n::mat::Solid3D;
-using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using NLA = fall_n::NonlinearAnalysis<ModelT>;
-using DynA = fall_n::DynamicAnalysis<ModelT>;
+using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+using NLA = fall_n::NonlinearAnalysis<ModelType>;
+using DynA = fall_n::DynamicAnalysis<ModelType>;
 
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
 struct NLFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<ModelT> model;
+    std::unique_ptr<ModelType> model;
 
     NLFixture()
     {
         create_unit_cube(domain);
-        model = std::make_unique<ModelT>(domain, mat);
+        model = std::make_unique<ModelType>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
 
@@ -193,7 +193,7 @@ TEST_CASE("static preload followed by dynamic excitation")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -404,7 +404,7 @@ TEST_CASE("three-phase pipeline")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);

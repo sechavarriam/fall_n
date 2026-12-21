@@ -58,10 +58,10 @@ struct SmallStrain {
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         constexpr auto N = fall_n::math::voigt_size<dim>();
-        using BMatrixT = Eigen::Matrix<double, static_cast<int>(N), Eigen::Dynamic>;
+        using StrainMatrix = Eigen::Matrix<double, static_cast<int>(N), Eigen::Dynamic>;
 
         const auto num_nodes = static_cast<std::size_t>(grad.rows());
-        BMatrixT B = BMatrixT::Zero(N, static_cast<Eigen::Index>(ndof * num_nodes));
+        StrainMatrix B = StrainMatrix::Zero(N, static_cast<Eigen::Index>(ndof * num_nodes));
 
         std::size_t I, k = 0;
 

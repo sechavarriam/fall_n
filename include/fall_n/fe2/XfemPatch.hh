@@ -354,21 +354,21 @@ public:
     /// curvature over the clamped patch gives to the top face. The axial strain enters only
     /// through ū_z.
     ///
-    /// \param top_axial_translation_m  ū_z [L]
+    /// \param axial_translation_m  ū_z [L]
     /// \param patch_length_m           L [L]
     /// \param curvature_y              κ_y [1/L]
     /// \param curvature_z              κ_z [1/L]
     /// \param x_prism                  x of the node in the patch frame [L]
     /// \param y_prism                  y of the node in the patch frame [L]
     /// \return u_z [L]
-    [[nodiscard]] static double top_displacement(double top_axial_translation_m,
+    [[nodiscard]] static double top_displacement(double axial_translation_m,
                                                  double patch_length_m,
                                                  double curvature_y,
                                                  double curvature_z,
                                                  double x_prism,
                                                  double y_prism) noexcept
     {
-        return top_axial_translation_m +
+        return axial_translation_m +
                patch_length_m * (curvature_y * x_prism + curvature_z * y_prism);
     }
 
@@ -525,18 +525,18 @@ public:
     /// grows by one, and every plane not recorded yet gets a plane record.
     ///
     /// \param patch                         specification of the patch
-    /// \param reset_plane_sequence_records  when true, clears the plane records first
+    /// \param reset_records  when true, clears the plane records first
     /// \return true when the model is built; false when a dimension or a cell count is not
     ///         positive (the patch is then left unchanged) or when the build throws a
     ///         std::exception (the model is then dropped and the reason is logged as a warning)
-    [[nodiscard]] bool initialize(const PatchSpec& patch, bool reset_plane_sequence_records = true)
+    [[nodiscard]] bool initialize(const PatchSpec& patch, bool reset_records = true)
     {
         if (patch.length_m <= 0.0 || patch.width_m <= 0.0 || patch.depth_m <= 0.0 ||
             patch.nx == 0 || patch.ny == 0 || patch.nz == 0) {
             return false;
         }
 
-        if (reset_plane_sequence_records) {
+        if (reset_records) {
             plane_records_.clear();
         }
 
@@ -987,14 +987,14 @@ public:
     ///
     /// \param site_output_dir        directory of the site, created when missing
     /// \param step_count             output step number in the file names [-]
-    /// \param min_abs_crack_opening  opening above which a crack glyph is visible [L]
+    /// \param min_opening  opening above which a crack glyph is visible [L]
     /// \return the report: written = true with status "written"; otherwise written = false
     ///         and the status "managed_xfem_model_not_initialized" or the message of the caught
     ///         exception
     [[nodiscard]] VtkReport write_output(const std::filesystem::path& site_output_dir,
                                          double /*time*/,
                                          int step_count,
-                                         double min_abs_crack_opening = 0.0)
+                                         double min_opening = 0.0)
     {
         VtkReport snapshot{};
         if (!initialized_ || !model_ || !domain_ || !grid_) {
@@ -1110,13 +1110,13 @@ public:
                     options_.vtk.crack_filter == io::vtk::CrackFilter::both;
                 if (write_raw) {
                     write_cracks_(snapshot.cracks_path, cracks, *grid_, patch_.site, element_id,
-                                  min_abs_crack_opening, false, patch_);
+                                  min_opening, false, patch_);
                 } else {
                     snapshot.cracks_path.clear();
                 }
                 if (write_visible) {
                     write_cracks_(snapshot.cracks_visible_path, cracks, *grid_, patch_.site,
-                                  element_id, min_abs_crack_opening, true, patch_);
+                                  element_id, min_opening, true, patch_);
                 } else {
                     snapshot.cracks_visible_path.clear();
                 }
@@ -1606,7 +1606,7 @@ private:
     /// Each crack of a record gives a square of side 0.2 min(dx, dy, dz) of the nominal cell
     /// sizes, centered at the record position and normal to the crack normal, mapped to the
     /// global frame when patch.output.global. A crack is visible when
-    /// max(|opening|, |opening_max|) > min_abs_crack_opening; a crack with a zero normal is
+    /// max(|opening|, |opening_max|) > min_opening; a crack with a zero normal is
     /// skipped. Cell arrays: opening and opening_max (for XFEM records both the current normal
     /// jump [L]), visible flag, normal, opening vector δ_n n, state (1 open, 0 closed), plane
     /// id, sequence, activation step and time, source id, site and parent element ids,
@@ -1622,7 +1622,7 @@ private:
     /// \param site_id                site id written to every cell
     /// \param element_id             macro element id written to every cell, in the
     ///                               parent_element_id array
-    /// \param min_abs_crack_opening  visibility threshold on the opening [L]
+    /// \param min_opening  visibility threshold on the opening [L]
     /// \param visible_only           when true, the cracks that are not visible are skipped
     /// \param patch                  patch, for the global placement
     static void write_cracks_(const std::string& filename,
@@ -1630,7 +1630,7 @@ private:
                               const mesh::BoxGrid& grid,
                               std::size_t site_id,
                               std::size_t element_id,
-                              double min_abs_crack_opening,
+                              double min_opening,
                               bool visible_only,
                               const PatchSpec& patch)
     {
@@ -1735,7 +1735,7 @@ private:
                              int sequence_id, int activation_step, double activation_time,
                              int source_id) {
             const double visible_opening = std::max(std::abs(opening), std::abs(opening_max));
-            const bool visible = visible_opening > min_abs_crack_opening;
+            const bool visible = visible_opening > min_opening;
             if ((visible_only && !visible) || normal_raw.squaredNorm() < 1.0e-20) {
                 return;
             }

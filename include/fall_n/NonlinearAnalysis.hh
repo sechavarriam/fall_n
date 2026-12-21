@@ -1289,7 +1289,7 @@ public:
     ///                           num_substeps (at least 1) and converged are overwritten
     /// \pre the control law was applied at accepted_p (apply_control), so f_ext and the
     ///      prescribed values match the solution (not checked)
-    void accept(Vec accepted_solution, double accepted_p, StepReport diagnostics = {})
+    void accept(Vec accepted_solution, double accepted_p, StepReport report = {})
     {
         setup();
         FALL_N_PETSC_CHECK(VecCopy(accepted_solution, u_.get()));
@@ -1299,12 +1299,12 @@ public:
         }
         time_ = accepted_p;
         ++step_;
-        diagnostics.time_target = accepted_p;
-        diagnostics.last.p_target = accepted_p;
-        diagnostics.num_substeps = std::max(diagnostics.num_substeps, 1);
-        diagnostics.converged = true;
-        report_ = diagnostics;
-        prior_report_ = diagnostics;
+        report.time_target = accepted_p;
+        report.last.p_target = accepted_p;
+        report.num_substeps = std::max(report.num_substeps, 1);
+        report.converged = true;
+        report_ = report;
+        prior_report_ = report;
         model_->update_strains();
         notify_step();
     }
@@ -1360,7 +1360,7 @@ public:
     [[nodiscard]] const std::vector<profile_type>& profiles() const noexcept { return profiles_; }
 
     /// Sets the predictor of the incremental path (solve::PredictorOptions).
-    void set_predictor(predictor_options_type settings) { predictor_ = settings; }
+    void set_predictor(predictor_options_type options) { predictor_ = options; }
 
     /// Predictor settings of the incremental path.
     [[nodiscard]] const predictor_options_type& predictor() const noexcept { return predictor_; }
@@ -1903,9 +1903,9 @@ public:
     ///
     /// \param settings  bounds, factors and thresholds of the increment, for example
     ///                  solve::AdaptiveSteps{}; empty for none, the default
-    void set_step_options(std::optional<solve::AdaptiveSteps> settings)
+    void set_step_options(std::optional<solve::AdaptiveSteps> options)
     {
-        step_options_ = std::move(settings);
+        step_options_ = std::move(options);
     }
 
     /// Adaptive increment of the requested steps; empty when it is off.

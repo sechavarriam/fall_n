@@ -439,16 +439,16 @@ inline void make_trial(Vec current, Vec augmented_step, double alpha, Vec trial)
 ///
 /// KSPSetFromOptions runs last and the KSP has no options prefix, so -ksp_* and -pc_* options of
 /// the database override these settings.
-inline void configure_linear_solver(KSP ksp, Mat augmented, const NewtonOptions& settings)
+inline void configure_linear_solver(KSP ksp, Mat augmented, const NewtonOptions& options)
 {
     FALL_N_PETSC_CHECK(KSPSetOperators(ksp, augmented, augmented));
-    FALL_N_PETSC_CHECK(KSPSetType(ksp, settings.ksp_type.c_str()));
-    FALL_N_PETSC_CHECK(KSPSetTolerances(ksp, settings.ksp_rtol, settings.ksp_atol, PETSC_DEFAULT,
-                                        settings.ksp_max_iterations));
+    FALL_N_PETSC_CHECK(KSPSetType(ksp, options.ksp_type.c_str()));
+    FALL_N_PETSC_CHECK(KSPSetTolerances(ksp, options.ksp_rtol, options.ksp_atol, PETSC_DEFAULT,
+                                        options.ksp_max_iterations));
     PC pc = nullptr;
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
-    FALL_N_PETSC_CHECK(PCSetType(pc, settings.pc_type.c_str()));
-    if (settings.reuse_preconditioner) {
+    FALL_N_PETSC_CHECK(PCSetType(pc, options.pc_type.c_str()));
+    if (options.reuse_preconditioner) {
         FALL_N_PETSC_CHECK(KSPSetReusePreconditioner(ksp, PETSC_TRUE));
     }
     FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp));
@@ -511,21 +511,21 @@ inline void configure_linear_solver(KSP ksp, Mat augmented, const NewtonOptions&
 /// \throws fall_n::petsc::Error when a PETSc call fails
 template <typename Evaluator>
 [[nodiscard]] NewtonReport
-newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
+newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
 {
     NewtonReport result{};
     if (!initial_state.u) {
         return result;
     }
 
-    settings.max_iter = std::max(settings.max_iter, 1);
-    settings.max_cuts = std::max(settings.max_cuts, 0);
-    settings.cut_factor = std::clamp(settings.cut_factor, 0.05, 0.95);
-    settings.min_alpha = std::clamp(settings.min_alpha, 1.0e-12, 1.0);
-    settings.extra_trials = std::max(settings.extra_trials, 0);
-    settings.armijo = std::clamp(settings.armijo, 0.0, 0.5);
-    settings.best_growth = std::max(0.0, settings.best_growth);
-    settings.ksp_max_iterations = std::max(settings.ksp_max_iterations, 1);
+    options.max_iter = std::max(options.max_iter, 1);
+    options.max_cuts = std::max(options.max_cuts, 0);
+    options.cut_factor = std::clamp(options.cut_factor, 0.05, 0.95);
+    options.min_alpha = std::clamp(options.min_alpha, 1.0e-12, 1.0);
+    options.extra_trials = std::max(options.extra_trials, 0);
+    options.armijo = std::clamp(options.armijo, 0.0, 0.5);
+    options.best_growth = std::max(0.0, options.best_growth);
+    options.ksp_max_iterations = std::max(options.ksp_max_iterations, 1);
 
     result.u = detail::clone(initial_state.u);
     result.lambda = initial_state.lambda;
@@ -547,11 +547,11 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
     // Diagonal shift state: mu is the shift applied to the K_T block, raised after a failure
     // and lowered after a full step; escalations counts the raises since the last applied step
     // and bounds the retries at one state.
-    const bool reg_on = settings.start > 0.0;
+    const bool reg_on = options.start > 0.0;
     double mu = 0.0;
     int escalations = 0;
 
-    for (int iter = 0; iter < settings.max_iter; ++iter) {
+    for (int iter = 0; iter < options.max_iter; ++iter) {
         // An iterate outside a material's domain has no evaluation: the solve stops with
         // invalid_input, a failed step for the caller.
         auto evaluated =
@@ -565,7 +565,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
 
         const double residual_norm = detail::norm2(eval.residual.get());
         const double constraint_abs = std::abs(eval.constraint);
-        if (residual_norm <= settings.atol && constraint_abs <= settings.constraint_atol) {
+        if (residual_norm <= options.atol && constraint_abs <= options.constraint_atol) {
             result.status = NewtonStatus::converged;
             result.num_iter = iter;
             result.residual_norm = residual_norm;
@@ -580,9 +580,9 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
         if (reg_on) {
             FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag_vec.get()));
             const double diagn = detail::norm2(diag_vec.get());
-            mu_max = settings.cap * std::max(diagn, 1.0e-30);
+            mu_max = options.cap * std::max(diagn, 1.0e-30);
             if (mu <= 0.0) {
-                mu = settings.start * std::max(diagn, 1.0e-30);
+                mu = options.start * std::max(diagn, 1.0e-30);
             }
             mu = std::min(mu, mu_max);
             if (mu > 0.0) {
@@ -596,7 +596,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
         detail::assemble_matrix(eval, augmented.get());
         detail::assemble_rhs(eval, rhs.get());
 
-        detail::configure_linear_solver(ksp.get(), augmented.get(), settings);
+        detail::configure_linear_solver(ksp.get(), augmented.get(), options);
         FALL_N_PETSC_CHECK(KSPSolve(ksp.get(), rhs.get(), step.get()));
         KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
         PetscInt ksp_iterations = 0;
@@ -608,8 +608,8 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
         if (ksp_reason < 0) {
             // The bordered solve failed: with the shift on and room below its cap, raise mu
             // and repeat the iteration at the same state.
-            if (reg_on && mu < mu_max && escalations < settings.max_raises) {
-                mu = std::min(mu * settings.grow, mu_max);
+            if (reg_on && mu < mu_max && escalations < options.max_raises) {
+                mu = std::min(mu * options.grow, mu_max);
                 ++escalations;
                 continue;
             }
@@ -624,19 +624,19 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
         const double correction_norm = detail::step_norm(step.get(), n);
 
         double alpha = 1.0;
-        if (settings.line_search_enabled) {
+        if (options.line_search_enabled) {
             // Armijo test on the selected merit. The top block gives K_T du + dr/dlambda dlambda
             // = -r and the border row dc/du^T du + dc/dlambda dlambda = -c, so for ||r||^2 and
             // for ||r||^2 + c^2 the slope along the step is -2 m(0). A trial length a is
             // accepted when m(a) <= (1 - 2 armijo a) m(0). Under the diagonal shift, -2 m(0) is
             // the slope of the linear model of the shifted system.
-            const double merit_0 = detail::merit(eval, settings.merit);
+            const double merit_0 = detail::merit(eval, options.merit);
             bool accepted = false;
             bool best_valid = false;
             double best_alpha = alpha;
             double best_merit = std::numeric_limits<double>::infinity();
             const auto try_alpha = [&](double trial_alpha) {
-                if (!std::isfinite(trial_alpha) || trial_alpha < settings.min_alpha ||
+                if (!std::isfinite(trial_alpha) || trial_alpha < options.min_alpha ||
                     trial_alpha > 1.0) {
                     return false;
                 }
@@ -651,31 +651,31 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
                     return false;
                 }
 
-                const double trial_merit = detail::merit(*trial_eval, settings.merit);
+                const double trial_merit = detail::merit(*trial_eval, options.merit);
                 if (std::isfinite(trial_merit) && (!best_valid || trial_merit < best_merit)) {
                     best_valid = true;
                     best_alpha = trial_alpha;
                     best_merit = trial_merit;
                 }
-                const double target = (1.0 - 2.0 * settings.armijo * trial_alpha) * merit_0;
+                const double target = (1.0 - 2.0 * options.armijo * trial_alpha) * merit_0;
                 if (trial_merit <= target) {
                     alpha = trial_alpha;
                     return true;
                 }
                 return false;
             };
-            for (int cutback = 0; cutback <= settings.max_cuts; ++cutback) {
+            for (int cutback = 0; cutback <= options.max_cuts; ++cutback) {
                 if (try_alpha(alpha)) {
                     accepted = true;
                     break;
                 }
-                alpha *= settings.cut_factor;
-                if (alpha < settings.min_alpha) {
+                alpha *= options.cut_factor;
+                if (alpha < options.min_alpha) {
                     break;
                 }
             }
-            if (!accepted && settings.extra_trials > 0) {
-                const int samples = settings.extra_trials;
+            if (!accepted && options.extra_trials > 0) {
+                const int samples = options.extra_trials;
                 for (int i = samples; i >= 1; --i) {
                     const double trial_alpha =
                         static_cast<double>(i) / static_cast<double>(samples + 1);
@@ -685,8 +685,8 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
                     }
                 }
             }
-            if (!accepted && settings.accept_best && best_valid) {
-                const double allowed = (1.0 + settings.best_growth) * merit_0;
+            if (!accepted && options.accept_best && best_valid) {
+                const double allowed = (1.0 + options.best_growth) * merit_0;
                 if (best_merit <= allowed) {
                     alpha = best_alpha;
                     accepted = true;
@@ -695,8 +695,8 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
             if (!accepted) {
                 // No trial passed: with the shift on and room below its cap, raise mu and
                 // repeat the iteration at the same state without a step.
-                if (reg_on && mu < mu_max && escalations < settings.max_raises) {
-                    mu = std::min(mu * settings.grow, mu_max);
+                if (reg_on && mu < mu_max && escalations < options.max_raises) {
+                    mu = std::min(mu * options.grow, mu_max);
                     ++escalations;
                     continue;
                 }
@@ -715,9 +715,9 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
         // reset the count of raises.
         if (reg_on) {
             if (alpha >= 0.999) {
-                mu = std::max(0.0, mu * settings.drop);
+                mu = std::max(0.0, mu * options.drop);
             } else {
-                mu = std::min(mu * settings.grow, mu_max);
+                mu = std::min(mu * options.grow, mu_max);
             }
             escalations = 0;
         }
@@ -733,8 +733,8 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
         result.correction = correction_norm;
 
         // Step test: a vanishing step near the tolerances ends the loop.
-        if (correction_norm <= settings.step_atol && residual_norm <= 10.0 * settings.atol &&
-            constraint_abs <= 10.0 * settings.constraint_atol) {
+        if (correction_norm <= options.step_atol && residual_norm <= 10.0 * options.atol &&
+            constraint_abs <= 10.0 * options.constraint_atol) {
             result.status = NewtonStatus::converged;
             return result;
         }
@@ -746,8 +746,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions settings = {})
     if (final_eval && detail::is_valid(*final_eval, n)) {
         result.residual_norm = detail::norm2(final_eval->residual.get());
         result.constraint = std::abs(final_eval->constraint);
-        if (result.residual_norm <= settings.atol &&
-            result.constraint <= settings.constraint_atol) {
+        if (result.residual_norm <= options.atol && result.constraint <= options.constraint_atol) {
             result.status = NewtonStatus::converged;
             return result;
         }

@@ -19,8 +19,6 @@
 
 static_assert(std::same_as<fall_n::mat::Solid3D, fall_n::mat::ContinuumSpace<6>>);
 static_assert(std::same_as<fall_n::mat::Timoshenko3D, fall_n::mat::BeamSpace<6, 3>>);
-static_assert(std::same_as<fall_n::ConstitutiveHandle<fall_n::mat::Solid3D>,
-                           fall_n::Material<fall_n::mat::Solid3D>>);
 static_assert(std::same_as<fall_n::mat::ElasticMaterial<fall_n::mat::LinearElastic3D>,
                            fall_n::mat::ElasticMaterial3D>);
 static_assert(std::same_as<fall_n::mat::LastStrain<fall_n::mat::Strain<6>>,

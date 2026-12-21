@@ -425,11 +425,11 @@ namespace fall_n::mat::detail {
 /// evaluates d(κ), and whose state_type has the members kappa and damage.
 ///
 /// \tparam Relation  candidate law type
-template <typename Relation>
-concept DamageLaw = DrivenDeformationLaw<Relation> &&
-                    requires(const Relation& relation,
-                             const typename Relation::state_type& alpha,
-                             const fall_n::kin::Measures<Relation::space_type::dim>& kin) {
+template <typename LawType>
+concept DamageLaw = DrivenDeformationLaw<LawType> &&
+                    requires(const LawType& relation,
+                             const typename LawType::state_type& alpha,
+                             const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
                         { relation.driver()(kin) } -> std::convertible_to<double>;
                         { relation.evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
                         { alpha.kappa } -> std::convertible_to<double>;
@@ -463,12 +463,12 @@ struct DamageProblem {
 
     /// Data of one update: kinₙ₊₁, the committed state (κₙ, dₙ) and the trial values of
     /// detail::DamageTrial.
-    template <typename Relation>
-    using context_type = ProblemContext<Relation, detail::DamageTrial>;
+    template <typename LawType>
+    using context_type = ProblemContext<LawType, detail::DamageTrial>;
 
     /// Result of one update: stress, tangent, updated state and whether d grew (mat::Response).
-    template <typename Relation>
-    using result_type = Response<Relation>;
+    template <typename LawType>
+    using result_type = Response<LawType>;
 
     /// Context of an update: stores kin and alpha and computes Yₙ₊₁, κₙ₊₁ = max(κₙ, Yₙ₊₁) and
     /// d(κₙ₊₁).
@@ -477,14 +477,14 @@ struct DamageProblem {
     /// \param kin       kinematic state kinₙ₊₁ of the point
     /// \param alpha     committed state (κₙ, dₙ)
     /// \return          the context
-    template <typename Relation>
-        requires detail::DamageLaw<Relation>
-    [[nodiscard]] auto make_context(const Relation& relation,
-                                    const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-                                    const typename Relation::state_type& alpha) const
-        -> context_type<Relation>
+    template <typename LawType>
+        requires detail::DamageLaw<LawType>
+    [[nodiscard]] auto make_context(const LawType& relation,
+                                    const fall_n::kin::Measures<LawType::space_type::dim>& kin,
+                                    const typename LawType::state_type& alpha) const
+        -> context_type<LawType>
     {
-        context_type<Relation> context{};
+        context_type<LawType> context{};
         context.measures = kin;
         context.committed_state = alpha;
         context.trial_state.driving_force = relation.driver()(kin);
@@ -496,9 +496,9 @@ struct DamageProblem {
     }
 
     /// Starting point x₀ = (κₙ₊₁, d(κₙ₊₁)) from the context, which is already the solution.
-    template <typename Relation>
-    [[nodiscard]] unknown_type initial_guess(const Relation&,
-                                             const context_type<Relation>& context) const
+    template <typename LawType>
+    [[nodiscard]] unknown_type initial_guess(const LawType&,
+                                             const context_type<LawType>& context) const
     {
         unknown_type guess = unknown_type::Zero();
         guess(0) = context.trial_state.target_kappa;
@@ -512,9 +512,9 @@ struct DamageProblem {
     /// \param context   context of the update
     /// \param unknown   iterate x = (κ, d)
     /// \return          R(x)
-    template <typename Relation>
-    [[nodiscard]] residual_type residual(const Relation& relation,
-                                         const context_type<Relation>& context,
+    template <typename LawType>
+    [[nodiscard]] residual_type residual(const LawType& relation,
+                                         const context_type<LawType>& context,
                                          const unknown_type& unknown) const
     {
         residual_type residual = residual_type::Zero();
@@ -531,13 +531,13 @@ struct DamageProblem {
     /// \param relation  damage law; its evolution() gives d(κ) and, if smooth, d′(κ)
     /// \param unknown   iterate x = (κ, d)
     /// \return          ∂R/∂x
-    template <typename Relation>
-    [[nodiscard]] jacobian_type jacobian(const Relation& relation,
-                                         const context_type<Relation>&,
+    template <typename LawType>
+    [[nodiscard]] jacobian_type jacobian(const LawType& relation,
+                                         const context_type<LawType>&,
                                          const unknown_type& unknown) const
     {
         jacobian_type jacobian = jacobian_type::Identity();
-        if constexpr (SmoothEvolution<typename Relation::evolution_type>) {
+        if constexpr (SmoothEvolution<typename LawType::evolution_type>) {
             jacobian(1, 0) = -relation.evolution().damage_derivative(unknown(0));
         } else {
             const double h = 1.0e-8 * std::max(1.0, std::abs(unknown(0)));
@@ -569,10 +569,10 @@ struct DamageProblem {
 
     /// True when the trial damage d(κₙ₊₁) exceeds dₙ by more than 10⁻¹⁴, a round-off margin on
     /// d ∈ [0, 1]; the local solve runs only then.
-    template <typename Relation>
-        requires detail::DamageLaw<Relation>
-    [[nodiscard]] bool is_inelastic([[maybe_unused]] const Relation& relation,
-                                    const context_type<Relation>& context) const
+    template <typename LawType>
+        requires detail::DamageLaw<LawType>
+    [[nodiscard]] bool is_inelastic([[maybe_unused]] const LawType& relation,
+                                    const context_type<LawType>& context) const
     {
         return context.trial_state.target_damage > context.committed_state.damage + 1.0e-14;
     }
@@ -582,10 +582,10 @@ struct DamageProblem {
     ///
     /// κ can grow while d does not (below κ₀, or with d saturated), so the returned state holds
     /// κₙ₊₁ = max(κₙ, Yₙ₊₁) and not κₙ.
-    template <typename Relation>
-        requires detail::DamageLaw<Relation>
-    [[nodiscard]] result_type<Relation> elastic_result(const Relation& relation,
-                                                       const context_type<Relation>& context) const
+    template <typename LawType>
+        requires detail::DamageLaw<LawType>
+    [[nodiscard]] result_type<LawType> elastic_result(const LawType& relation,
+                                                      const context_type<LawType>& context) const
     {
         return finalize(relation, context, initial_guess(relation, context));
     }
@@ -600,11 +600,11 @@ struct DamageProblem {
     /// \param context   context of the update
     /// \param unknown   solution x of the local solver
     /// \return          stress, tangent, updated state and the inelastic flag
-    template <typename Relation>
-        requires detail::DamageLaw<Relation>
-    [[nodiscard]] result_type<Relation> finalize(const Relation& relation,
-                                                 const context_type<Relation>& context,
-                                                 const unknown_type& unknown) const
+    template <typename LawType>
+        requires detail::DamageLaw<LawType>
+    [[nodiscard]] result_type<LawType> finalize(const LawType& relation,
+                                                const context_type<LawType>& context,
+                                                const unknown_type& unknown) const
     {
         auto alpha_next = context.committed_state;
         alpha_next.kappa = std::max(context.committed_state.kappa, unknown(0));

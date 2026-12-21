@@ -133,9 +133,9 @@ struct Errors {
 
 Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
 {
-    using ModelT =
+    using ModelType =
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::mesh::BoxSpec spec{.width = 1.0,
                                .height = 1.0,
@@ -153,7 +153,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
 
     fall_n::mat::ElasticMaterial3D site{modulus, poisson};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
 
     // The builder places the faces exactly at 0 and 1.
     constexpr double face_tol = 1.0e-12;
@@ -174,7 +174,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
     REQUIRE(!interior.empty());
     model.setup();
 
-    SolverT solver{model};
+    Solver solver{model};
     REQUIRE(solver.solve());
 
     std::vector<Vec3> uh(D.num_nodes(), Vec3::Zero());

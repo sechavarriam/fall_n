@@ -199,15 +199,15 @@ struct DenseReport {
 ///         test its norms belong to the iterate before the last update
 template <typename Evaluator>
 [[nodiscard]] DenseReport
-dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions settings = {})
+dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions options = {})
 {
     DenseReport result;
     result.state = std::move(initial_state);
-    settings.max_iter = std::max(settings.max_iter, 1);
-    settings.max_cuts = std::max(settings.max_cuts, 0);
-    settings.cut_factor = std::clamp(settings.cut_factor, 0.05, 0.95);
-    settings.min_alpha = std::clamp(settings.min_alpha, 1.0e-12, 1.0);
-    settings.armijo = std::clamp(settings.armijo, 0.0, 0.5);
+    options.max_iter = std::max(options.max_iter, 1);
+    options.max_cuts = std::max(options.max_cuts, 0);
+    options.cut_factor = std::clamp(options.cut_factor, 0.05, 0.95);
+    options.min_alpha = std::clamp(options.min_alpha, 1.0e-12, 1.0);
+    options.armijo = std::clamp(options.armijo, 0.0, 0.5);
 
     const auto n = result.state.u.size();
     if (n <= 0) {
@@ -215,7 +215,7 @@ dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions setti
         return result;
     }
 
-    for (int iter = 0; iter < settings.max_iter; ++iter) {
+    for (int iter = 0; iter < options.max_iter; ++iter) {
         auto eval = evaluator(result.state);
         if (!is_valid(eval, n)) {
             result.status = NewtonStatus::invalid_input;
@@ -224,7 +224,7 @@ dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions setti
 
         const double residual_norm = eval.residual.norm();
         const double constraint_abs = std::abs(eval.constraint);
-        if (residual_norm <= settings.atol && constraint_abs <= settings.constraint_atol) {
+        if (residual_norm <= options.atol && constraint_abs <= options.constraint_atol) {
             result.status = NewtonStatus::converged;
             result.num_iter = iter;
             result.residual_norm = residual_norm;
@@ -259,27 +259,27 @@ dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions setti
         const double correction_norm = std::hypot(du.norm(), std::abs(dlambda));
 
         double alpha = 1.0;
-        if (settings.line_search_enabled) {
+        if (options.line_search_enabled) {
             // Armijo test on m = ||r||^2 + c^2 with the slope -2 m(0) of the full bordered
             // step; a trial length a is accepted when m(a) <= (1 - 2 armijo a) m(0).
             const double merit_0 = merit(eval);
             bool accepted = false;
-            for (int cutback = 0; cutback <= settings.max_cuts; ++cutback) {
+            for (int cutback = 0; cutback <= options.max_cuts; ++cutback) {
                 DenseState trial = result.state;
                 trial.u += alpha * du;
                 trial.lambda += alpha * dlambda;
                 const auto trial_eval = evaluator(trial);
                 if (is_valid(trial_eval, n)) {
                     const double trial_merit = merit(trial_eval);
-                    const double target = (1.0 - 2.0 * settings.armijo * alpha) * merit_0;
+                    const double target = (1.0 - 2.0 * options.armijo * alpha) * merit_0;
                     if (trial_merit <= target) {
                         accepted = true;
                         break;
                     }
                 }
 
-                alpha *= settings.cut_factor;
-                if (alpha < settings.min_alpha) {
+                alpha *= options.cut_factor;
+                if (alpha < options.min_alpha) {
                     break;
                 }
             }
@@ -308,8 +308,8 @@ dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions setti
         result.correction = correction_norm;
 
         // Step test: a vanishing step near the tolerances ends the loop.
-        if (correction_norm <= settings.step_atol && residual_norm <= 10.0 * settings.atol &&
-            constraint_abs <= 10.0 * settings.constraint_atol) {
+        if (correction_norm <= options.step_atol && residual_norm <= 10.0 * options.atol &&
+            constraint_abs <= 10.0 * options.constraint_atol) {
             result.status = NewtonStatus::converged;
             return result;
         }
@@ -319,8 +319,7 @@ dense_newton(DenseState initial_state, Evaluator&& evaluator, DenseOptions setti
     if (is_valid(eval, result.state.u.size())) {
         result.residual_norm = eval.residual.norm();
         result.constraint = std::abs(eval.constraint);
-        if (result.residual_norm <= settings.atol &&
-            result.constraint <= settings.constraint_atol) {
+        if (result.residual_norm <= options.atol && result.constraint <= options.constraint_atol) {
             result.status = NewtonStatus::converged;
             return result;
         }

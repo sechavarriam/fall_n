@@ -219,8 +219,8 @@ inline void jacobi_eigenpairs(std::vector<double>& a,
 ///         evaluating the objective.
 /// \note An exception from the objective reaches the caller and ends the run without
 ///       a record.
-template <SearchSpace Space, Objective Objective, class Rng = std::mt19937_64>
-[[nodiscard]] CmaEsResult cma_es(const Space& space, CmaEsOptions cfg, Objective&& objective)
+template <SearchSpace Space, Objective Function, class Rng = std::mt19937_64>
+[[nodiscard]] CmaEsResult cma_es(const Space& space, CmaEsOptions cfg, Function&& objective)
 {
     const std::size_t n = space.num_traits();
     CmaEsResult result;

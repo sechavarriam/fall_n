@@ -62,15 +62,16 @@ struct Corotational {
     template <std::size_t dim>
     static fall_n::math::Tensor2<dim> extract_rotation(const fall_n::math::Tensor2<dim>& F)
     {
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
+        using SquareMatrix = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
 
         if constexpr (dim == 1) {
             return fall_n::math::Tensor2<dim>::identity();
         } else {
-            Eigen::JacobiSVD<MatrixT> svd(F.matrix(), Eigen::ComputeFullU | Eigen::ComputeFullV);
-            MatrixT U = svd.matrixU();
-            const MatrixT V = svd.matrixV();
-            MatrixT R = U * V.transpose();
+            Eigen::JacobiSVD<SquareMatrix> svd(F.matrix(),
+                                               Eigen::ComputeFullU | Eigen::ComputeFullV);
+            SquareMatrix U = svd.matrixU();
+            const SquareMatrix V = svd.matrixV();
+            SquareMatrix R = U * V.transpose();
 
             // Keep R proper: negate the left singular vector of the smallest
             // singular value (the last one, as JacobiSVD sorts them in
@@ -97,9 +98,10 @@ struct Corotational {
     static fall_n::math::SymmetricTensor2<dim> corotated_strain(const fall_n::math::Tensor2<dim>& F,
                                                                 const fall_n::math::Tensor2<dim>& R)
     {
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
-        const MatrixT stretch = (R.matrix().transpose() * F.matrix()).eval();
-        const MatrixT e_hat = (0.5 * (stretch + stretch.transpose()) - MatrixT::Identity()).eval();
+        using SquareMatrix = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
+        const SquareMatrix stretch = (R.matrix().transpose() * F.matrix()).eval();
+        const SquareMatrix e_hat =
+            (0.5 * (stretch + stretch.transpose()) - SquareMatrix::Identity()).eval();
         return fall_n::math::SymmetricTensor2<dim>{fall_n::math::Tensor2<dim>{e_hat}};
     }
 
@@ -242,12 +244,12 @@ struct Corotational {
     stress_rotation(const fall_n::math::Tensor2<dim>& R)
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(NV), static_cast<int>(NV)>;
-        using VectorT = Eigen::Vector<double, static_cast<int>(NV)>;
+        using SquareMatrix = Eigen::Matrix<double, static_cast<int>(NV), static_cast<int>(NV)>;
+        using VoigtVector = Eigen::Vector<double, static_cast<int>(NV)>;
 
-        MatrixT T = MatrixT::Zero();
+        SquareMatrix T = SquareMatrix::Zero();
         for (std::size_t j = 0; j < NV; ++j) {
-            VectorT basis = VectorT::Zero();
+            VoigtVector basis = VoigtVector::Zero();
             basis(static_cast<Eigen::Index>(j)) = 1.0;
             T.col(static_cast<Eigen::Index>(j)) = rotate_stress<dim>(basis, R);
         }
@@ -268,12 +270,12 @@ struct Corotational {
     strain_rotation(const fall_n::math::Tensor2<dim>& R)
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
-        using MatrixT = Eigen::Matrix<double, static_cast<int>(NV), static_cast<int>(NV)>;
-        using VectorT = Eigen::Vector<double, static_cast<int>(NV)>;
+        using SquareMatrix = Eigen::Matrix<double, static_cast<int>(NV), static_cast<int>(NV)>;
+        using VoigtVector = Eigen::Vector<double, static_cast<int>(NV)>;
 
-        MatrixT T = MatrixT::Zero();
+        SquareMatrix T = SquareMatrix::Zero();
         for (std::size_t j = 0; j < NV; ++j) {
-            VectorT basis = VectorT::Zero();
+            VoigtVector basis = VoigtVector::Zero();
             basis(static_cast<Eigen::Index>(j)) = 1.0;
             T.col(static_cast<Eigen::Index>(j)) = corotate_strain<dim>(basis, R);
         }

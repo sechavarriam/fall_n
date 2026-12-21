@@ -526,14 +526,16 @@ TEST_CASE("damping assemblers and mass method concepts")
     CHECK(!static_cast<bool>(da_none));
 
     // elem::Continuum has mass methods (compile-time check)
-    using ElemT = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
-    static_assert(requires(ElemT e) { e.set_density(1.0); }, "ContinuumElement has set_density");
-    static_assert(requires(ElemT e) { e.density(); }, "ContinuumElement has density()");
+    using ElementType = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
     static_assert(
-        requires(ElemT e) { e.consistent_mass(); },
+        requires(ElementType e) { e.set_density(1.0); }, "ContinuumElement has set_density");
+    static_assert(requires(ElementType e) { e.density(); }, "ContinuumElement has density()");
+    static_assert(
+        requires(ElementType e) { e.consistent_mass(); },
         "ContinuumElement has compute_consistent_mass_matrix");
     static_assert(
-        requires(ElemT e) { e.lumped_mass(); }, "ContinuumElement has compute_lumped_mass_vector");
+        requires(ElementType e) { e.lumped_mass(); },
+        "ContinuumElement has compute_lumped_mass_vector");
 
     // The static_asserts above are the checks; reaching here means they compiled.
     CHECK(true);

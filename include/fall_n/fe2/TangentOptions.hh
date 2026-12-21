@@ -93,11 +93,11 @@ struct TangentOptions {
 /// \param settings  step rule (h_rel, min_h, max_h)
 /// \return h, in the units of x
 /// \pre settings.min_h > 0, for a positive step (not checked)
-[[nodiscard]] inline double select_fd_step(double value, const FdTangentOptions& settings) noexcept
+[[nodiscard]] inline double select_fd_step(double value, const FdTangentOptions& options) noexcept
 {
     const double scale = std::max(1.0, std::abs(value));
-    const double h = std::max(settings.min_h, settings.h_rel * scale);
-    return std::min(std::max(h, settings.min_h), std::max(settings.min_h, settings.max_h));
+    const double h = std::max(options.min_h, options.h_rel * scale);
+    return std::min(std::max(h, options.min_h), std::max(options.min_h, options.max_h));
 }
 
 /// Finite-difference step of every component of a control vector: h_i = select_fd_step(x_i).
@@ -107,11 +107,11 @@ struct TangentOptions {
 /// \return the six steps, each in the units of its component
 /// \pre settings.min_h > 0, for positive steps (not checked)
 [[nodiscard]] inline std::array<double, 6> select_fd_step(const Eigen::Vector<double, 6>& control,
-                                                          const FdTangentOptions& settings) noexcept
+                                                          const FdTangentOptions& options) noexcept
 {
     std::array<double, 6> out{};
     for (int i = 0; i < 6; ++i) {
-        out[static_cast<std::size_t>(i)] = select_fd_step(control[i], settings);
+        out[static_cast<std::size_t>(i)] = select_fd_step(control[i], options);
     }
     return out;
 }
@@ -175,18 +175,18 @@ struct TangentOptions {
 /// \param norm       label recorded in check.norm; it does not change the gaps
 inline void check_tangent(SectionResponse& response,
                           const Eigen::Matrix<double, 6, 6>& reference,
-                          const FdTangentOptions& settings,
+                          const FdTangentOptions& options,
                           Norm norm = Norm::state_weighted)
 {
     response.check.status = CheckStatus::accepted;
     response.check.norm = norm;
-    response.check.rtol = settings.check_rtol;
-    response.check.column_rtol = settings.column_rtol;
+    response.check.rtol = options.check_rtol;
+    response.check.column_rtol = options.column_rtol;
     response.check.relative_gap = relative_gap(response.tangent, reference);
     response.check.max_column_gap =
         max_column_gap(response.tangent, reference, &response.check.column_gaps);
-    if (response.check.relative_gap > settings.check_rtol ||
-        response.check.max_column_gap > settings.column_rtol) {
+    if (response.check.relative_gap > options.check_rtol ||
+        response.check.max_column_gap > options.column_rtol) {
         response.check.status = CheckStatus::rejected;
     }
 }

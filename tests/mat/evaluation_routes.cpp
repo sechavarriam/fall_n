@@ -205,7 +205,7 @@ TEST_CASE("both evaluation routes read the committed history: finite-strain dama
                                         mat::InelasticUpdate{}},
                  path);
     check_routes("Saint Venant-Kirchhoff damage",
-                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::SVKDamageRelation<3>>{
+                 Material<mat::Solid3D>{mat::InelasticMaterial<mat::SvkDamage<3>>{
                                             mat::SaintVenantKirchhoff<3>::from_E_nu(200.0, 0.3)},
                                         mat::InelasticUpdate{}},
                  path);

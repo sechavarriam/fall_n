@@ -374,20 +374,21 @@ TEST_CASE("trial residual and tangent evaluation")
 
 TEST_CASE("control schemes satisfy the incremental control concept")
 {
-    using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+    using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
 
     // LoadControl
-    static_assert(fall_n::solve::Control<fall_n::solve::LoadControl, ModelT>,
+    static_assert(fall_n::solve::Control<fall_n::solve::LoadControl, ModelType>,
                   "LoadControl must satisfy Control");
 
     // DisplacementControl
-    static_assert(fall_n::solve::Control<fall_n::solve::DisplacementControl, ModelT>,
+    static_assert(fall_n::solve::Control<fall_n::solve::DisplacementControl, ModelType>,
                   "DisplacementControl must satisfy Control");
 
     // CustomControl with lambda
     auto lam = [](double, Vec, Vec, auto*) {};
     using CC = fall_n::solve::CustomControl<decltype(lam)>;
-    static_assert(fall_n::solve::Control<CC, ModelT>, "CustomControl<lambda> must satisfy Control");
+    static_assert(fall_n::solve::Control<CC, ModelType>,
+                  "CustomControl<lambda> must satisfy Control");
 
     // One runtime marker per static_assert above.
     CHECK(true);

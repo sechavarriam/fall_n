@@ -112,12 +112,12 @@ template <typename StrainType, std::size_t dim>
 /// returns the stress measure kin.stress_measure asks for.
 ///
 /// \tparam Relation  law type
-template <typename Relation>
+template <typename LawType>
 concept DeformationLaw =
-    Law<Relation> &&
-    requires(const Relation r, const fall_n::kin::Measures<Relation::space_type::dim>& kin) {
-        { r.stress(kin) } -> std::same_as<typename Relation::stress_type>;
-        { r.tangent(kin) } -> std::same_as<typename Relation::tangent_type>;
+    Law<LawType> &&
+    requires(const LawType r, const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
+        { r.stress(kin) } -> std::same_as<typename LawType::stress_type>;
+        { r.tangent(kin) } -> std::same_as<typename LawType::tangent_type>;
     };
 
 /// A driven law that also evaluates and commits the carrier of a continuum point.
@@ -126,15 +126,15 @@ concept DeformationLaw =
 /// and commit(α, kin) advances α in place for the converged carrier kin.
 ///
 /// \tparam Relation  law type
-template <typename Relation>
+template <typename LawType>
 concept DrivenDeformationLaw =
-    DeformationLaw<Relation> && DrivenLaw<Relation> &&
-    requires(const Relation r,
-             typename Relation::state_type& alpha,
-             const typename Relation::state_type& calpha,
-             const fall_n::kin::Measures<Relation::space_type::dim>& kin) {
-        { r.stress(kin, calpha) } -> std::same_as<typename Relation::stress_type>;
-        { r.tangent(kin, calpha) } -> std::same_as<typename Relation::tangent_type>;
+    DeformationLaw<LawType> && DrivenLaw<LawType> &&
+    requires(const LawType r,
+             typename LawType::state_type& alpha,
+             const typename LawType::state_type& calpha,
+             const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
+        { r.stress(kin, calpha) } -> std::same_as<typename LawType::stress_type>;
+        { r.tangent(kin, calpha) } -> std::same_as<typename LawType::tangent_type>;
         { r.commit(alpha, kin) };
     };
 

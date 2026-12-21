@@ -258,24 +258,24 @@ TEST_CASE("affine local model checkpoint restores the response state")
 
 TEST_CASE("multiscale analysis runs with the affine local model")
 {
-    using BridgeT = AffineBridge;
-    using ModelT = fall_n::fe2::CoupledModel<BridgeT, fall_n::fe2::AffineLocal>;
-    using AnalysisT = fall_n::fe2::Analysis<HarnessSolver, BridgeT, fall_n::fe2::AffineLocal>;
+    using Bridge = AffineBridge;
+    using ModelType = fall_n::fe2::CoupledModel<Bridge, fall_n::fe2::AffineLocal>;
+    using AnalysisType = fall_n::fe2::Analysis<HarnessSolver, Bridge, fall_n::fe2::AffineLocal>;
 
     HarnessSolver solver;
     const Eigen::Matrix<double, 6, 6> tangent =
         (Eigen::Vector<double, 6>() << 100.0, 90.0, 80.0, 70.0, 60.0, 50.0).finished().asDiagonal();
     const auto bias = (Eigen::Vector<double, 6>() << 0.5, 0.4, 0.3, 0.2, 0.1, 0.0).finished();
 
-    ModelT model{BridgeT{&solver, tangent, bias, 1}};
+    ModelType model{Bridge{&solver, tangent, bias, 1}};
     model.add(fall_n::fe2::Site{.element_id = 0, .section_point = 0, .xi = 0.0},
               fall_n::fe2::AffineLocal{0, tangent, bias});
 
-    AnalysisT analysis(solver, std::move(model),
-                       {.coupling = fe2::Coupling::lagged,
-                        .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
-                        .relaxation = fe2::NoRelaxation{},
-                        .start_step = 1});
+    AnalysisType analysis(solver, std::move(model),
+                          {.coupling = fe2::Coupling::lagged,
+                           .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
+                           .relaxation = fe2::NoRelaxation{},
+                           .start_step = 1});
 
     const bool ok = analysis.step();
     const auto expected_strain = generalized_vector(1.0);
@@ -313,11 +313,11 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
     };
 
     const auto run = [&]<typename Executor>(Executor executor) {
-        using ModelT = fall_n::fe2::CoupledModel<AffineBridge, fall_n::fe2::AffineLocal>;
-        using AnalysisT =
+        using ModelType = fall_n::fe2::CoupledModel<AffineBridge, fall_n::fe2::AffineLocal>;
+        using AnalysisType =
             fall_n::fe2::Analysis<HarnessSolver, AffineBridge, fall_n::fe2::AffineLocal, Executor>;
         HarnessSolver solver;
-        ModelT model{AffineBridge{&solver, macro_tangent, bias, num_sites}};
+        ModelType model{AffineBridge{&solver, macro_tangent, bias, num_sites}};
         for (std::size_t s = 0; s < num_sites; ++s) {
             model.add(
                 fall_n::fe2::Site{.element_id = 0,
@@ -325,12 +325,12 @@ TEST_CASE("OpenMP executor reproduces the serial coupled steps on thread-safe lo
                                   .xi = -1.0 + 2.0 * static_cast<double>(s) / (num_sites - 1)},
                 fall_n::fe2::AffineLocal{0, local_tangent(s), bias});
         }
-        AnalysisT analysis(solver, std::move(model),
-                           {.coupling = fe2::Coupling::lagged,
-                            .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
-                            .relaxation = fe2::NoRelaxation{},
-                            .start_step = 1},
-                           std::move(executor));
+        AnalysisType analysis(solver, std::move(model),
+                              {.coupling = fe2::Coupling::lagged,
+                               .rtol = {.force = 1.0e-12, .tangent = 1.0e-12},
+                               .relaxation = fe2::NoRelaxation{},
+                               .start_step = 1},
+                              std::move(executor));
 
         std::vector<Eigen::Vector<double, 6>> forces;
         std::vector<Eigen::Matrix<double, 6, 6>> tangents;

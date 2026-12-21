@@ -801,7 +801,7 @@ template <typename Local>
                                      std::vector<Local>* final_models = nullptr)
 {
     using ModelType = fe2::CoupledModel<BendingBridge, Local>;
-    using AnalysisT = fe2::Analysis<HarnessSolver, BendingBridge, Local>;
+    using AnalysisType = fe2::Analysis<HarnessSolver, BendingBridge, Local>;
 
     HarnessSolver solver;
     ModelType model{BendingBridge{&solver, macro_stiffness}};
@@ -811,16 +811,16 @@ template <typename Local>
     // close, the step advances through the hybrid window, with no bound on
     // the number of hybrid steps, and the local models evolve and commit
     // under the final macro state.
-    AnalysisT analysis(solver, std::move(model),
-                       {.coupling = fe2::Coupling::two_way,
-                        .max_iter = 3,
-                        .rtol = {.force = 0.03, .tangent = 0.03},
-                        .relaxation = fe2::NoRelaxation{},
-                        .start_step = 1,
-                        .section = {.width = section_width, .height = section_height},
-                        .recovery = {.mode = fe2::Regime::hybrid,
-                                     .max_hybrid_steps = std::nullopt,
-                                     .evolve_locals = true}});
+    AnalysisType analysis(solver, std::move(model),
+                          {.coupling = fe2::Coupling::two_way,
+                           .max_iter = 3,
+                           .rtol = {.force = 0.03, .tangent = 0.03},
+                           .relaxation = fe2::NoRelaxation{},
+                           .start_step = 1,
+                           .section = {.width = section_width, .height = section_height},
+                           .recovery = {.mode = fe2::Regime::hybrid,
+                                        .max_hybrid_steps = std::nullopt,
+                                        .evolve_locals = true}});
 
     LoopResult out;
     out.all_steps_ok = analysis.initialize();

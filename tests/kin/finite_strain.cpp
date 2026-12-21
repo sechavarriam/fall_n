@@ -36,7 +36,7 @@
 // element geometry of a distorted hexahedron.
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 
 #include "check.hh"
 #include "doctest.h"
@@ -94,11 +94,11 @@ const char* law_source(Law law)
 fall_n::Material<fall_n::mat::Solid3D> make_material(Law law)
 {
     if (law == Law::svk) {
-        fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> site{
+        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> site{
             fall_n::mat::SaintVenantKirchhoff<3>{lambda, mu}};
         return fall_n::Material<fall_n::mat::Solid3D>{site, fall_n::mat::ElasticUpdate{}};
     }
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> site{
+    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> site{
         fall_n::mat::NeoHookean<3>{lambda, mu}};
     return fall_n::Material<fall_n::mat::Solid3D>{site, fall_n::mat::ElasticUpdate{}};
 }
@@ -541,13 +541,13 @@ struct BlockResult {
 template <typename Policy>
 BlockResult solve_block(Law law, const Mat3& F)
 {
-    using ModelT = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelT>;
+    using ModelType = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, Policy>>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
     constexpr bool total = std::same_as<Policy, fall_n::kin::TotalLagrangian>;
 
     fall_n::Domain<3> D;
     build_block(D);
-    ModelT model{D, make_material(law)};
+    ModelType model{D, make_material(law)};
     const auto motion = [&F](const Vec3& X) -> Vec3 {
         return (F - Mat3::Identity()) * X + translation;
     };
@@ -559,7 +559,7 @@ BlockResult solve_block(Law law, const Mat3& F)
         model.prescribe(node.id(), {u[0], u[1], u[2]});
     }
     model.setup();
-    SolverT solver{model};
+    Solver solver{model};
     // The default profile stops at a relative residual of 1e-8, which leaves the centre
     // node about 1e-10 off for this motion. Newton converges quadratically here, so a
     // tighter residual costs one more iteration and leaves only rounding; nodal forces are

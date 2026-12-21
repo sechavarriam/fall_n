@@ -60,9 +60,9 @@ struct BeamFixture {
 struct MockBeamModel {
     using element_type = BeamElement;
 
-    std::vector<BeamElement> elements_{};
+    std::vector<BeamElement> items{};
 
-    const auto& elements() const noexcept { return elements_; }
+    const auto& elements() const noexcept { return items; }
     Vec displacement() const noexcept { return nullptr; }
 };
 
@@ -91,9 +91,9 @@ struct ShellFixture {
 struct MockShellModel {
     using element_type = ShellElement;
 
-    std::vector<ShellElement> elements_{};
+    std::vector<ShellElement> items{};
 
-    const auto& elements() const noexcept { return elements_; }
+    const auto& elements() const noexcept { return items; }
     Vec displacement() const noexcept { return nullptr; }
 };
 
@@ -117,7 +117,7 @@ TEST_CASE("beam structural multiblock writer contract")
 {
     BeamFixture fixture;
     MockBeamModel model;
-    model.elements_.push_back(fixture.make_element());
+    model.items.push_back(fixture.make_element());
 
     Eigen::Vector<double, 12> u_loc = Eigen::Vector<double, 12>::Zero();
     u_loc[6] = 0.02;
@@ -192,7 +192,7 @@ TEST_CASE("shell structural multiblock writer contract")
 {
     ShellFixture fixture;
     MockShellModel model;
-    model.elements_.push_back(fixture.make_element());
+    model.items.push_back(fixture.make_element());
 
     Eigen::Vector<double, 24> u_loc = Eigen::Vector<double, 24>::Zero();
     u_loc[6] = 0.01;

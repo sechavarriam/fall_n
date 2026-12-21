@@ -670,20 +670,20 @@ namespace fall_n::fe2::detail {
 /// \param local_site_index              index of the site in the coupled model [-]
 /// \param macro_state                   macro strain and resultants of the site
 /// \param response                      response of the site after relaxation and corrections
-/// \param previous_force_residual_rel   force residual of the previous iteration [-]
-/// \param adaptive_relaxation_applied   the site adaptive relaxation acted
-/// \param adaptive_relaxation_attempts  its blend attempts [-]
-/// \param adaptive_relaxation_alpha     its kept blend weight [-]
+/// \param prior_force   force residual of the previous iteration [-]
+/// \param adaptive_applied   the site adaptive relaxation acted
+/// \param adaptive_cuts  its blend attempts [-]
+/// \param adaptive_alpha     its kept blend weight [-]
 /// \param relaxation_omega              relaxation factor ω applied to the site [-]
 inline void append_record(CouplingReport& report,
                           int iteration,
                           std::size_t local_site_index,
                           const SectionState& macro_state,
                           const SectionResponse& response,
-                          double previous_force_residual_rel = 0.0,
-                          bool adaptive_relaxation_applied = false,
-                          int adaptive_relaxation_attempts = 0,
-                          double adaptive_relaxation_alpha = 1.0,
+                          double prior_force = 0.0,
+                          bool adaptive_applied = false,
+                          int adaptive_cuts = 0,
+                          double adaptive_alpha = 1.0,
                           double relaxation_omega = 0.0)
 {
     const Residuals residual = local_site_index < report.residuals.size()
@@ -702,11 +702,11 @@ inline void append_record(CouplingReport& report,
                                         .residual = residual,
                                         .spectrum = response.spectrum,
                                         .change = response.change,
-                                        .adaptive = {.applied = adaptive_relaxation_applied,
-                                                     .num_cuts = adaptive_relaxation_attempts,
-                                                     .alpha = adaptive_relaxation_alpha},
+                                        .adaptive = {.applied = adaptive_applied,
+                                                     .num_cuts = adaptive_cuts,
+                                                     .alpha = adaptive_alpha},
                                         .omega = relaxation_omega,
-                                        .prior_force = previous_force_residual_rel,
+                                        .prior_force = prior_force,
                                         .macro_strain = macro_state.strain,
                                         .macro_forces = macro_state.forces,
                                         .strain_ref = response.strain_ref,

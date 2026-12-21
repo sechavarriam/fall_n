@@ -22,7 +22,7 @@
 
 namespace fall_n::mat {
 
-/// Interface of a hyperelastic stored-energy model, the template argument of HyperelasticRelation.
+/// Interface of a hyperelastic stored-energy model, the template argument of Hyperelastic.
 ///
 /// A model m of type M has a static member M::dimension = dim and evaluates, for a Green–Lagrange
 /// strain E given as a SymmetricTensor2<dim> in tensor Voigt form (shear entries E_ij, no
@@ -76,9 +76,9 @@ class SaintVenantKirchhoff {
     double mu_{0.0};  ///< shear modulus μ, the second Lamé parameter [F/L²]
 
 public:
-    /// Spatial dimension dim, read by StoredEnergy and HyperelasticRelation.
+    /// Spatial dimension dim, read by StoredEnergy and Hyperelastic.
     static constexpr std::size_t dimension = dim;
-    /// True: ℂ does not depend on E, so HyperelasticRelation offers tangent() without argument.
+    /// True: ℂ does not depend on E, so Hyperelastic offers tangent() without argument.
     static constexpr bool has_constant_tangent = true;
 
     /// Model with the Lamé parameters λ and μ.
@@ -195,9 +195,9 @@ class NeoHookean {
     double mu_{0.0};  ///< shear modulus μ, the second Lamé parameter [F/L²]
 
 public:
-    /// Spatial dimension dim, read by StoredEnergy and HyperelasticRelation.
+    /// Spatial dimension dim, read by StoredEnergy and Hyperelastic.
     static constexpr std::size_t dimension = dim;
-    /// False: ℂ depends on E, so HyperelasticRelation offers no tangent() without argument.
+    /// False: ℂ depends on E, so Hyperelastic offers no tangent() without argument.
     static constexpr bool has_constant_tangent = false;
 
     /// Model with the Lamé parameters λ and μ.
@@ -281,8 +281,8 @@ public:
         double alpha = mu_ - lam_ * lnJ;
 
         constexpr std::size_t N = fall_n::math::voigt_size<dim>();
-        using VoigtMatT = Eigen::Matrix<double, static_cast<int>(N), static_cast<int>(N)>;
-        VoigtMatT CC;
+        using VoigtMatrix = Eigen::Matrix<double, static_cast<int>(N), static_cast<int>(N)>;
+        VoigtMatrix CC;
 
         for (std::size_t A = 0; A < N; ++A) {
             auto [i, j] = fall_n::math::SymmetricTensor2<dim>::tensor_indices(A);

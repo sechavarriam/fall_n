@@ -38,7 +38,7 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>

@@ -64,8 +64,8 @@ struct InclinedFixture {
 
 struct SingleBeamModel {
     using element_type = fall_n::elem::StructuralElement;
-    std::vector<fall_n::elem::StructuralElement> elements_{};
-    const auto& elements() const noexcept { return elements_; }
+    std::vector<fall_n::elem::StructuralElement> items{};
+    const auto& elements() const noexcept { return items; }
     Vec displacement() const noexcept { return nullptr; }
 };
 
@@ -126,17 +126,17 @@ void export_state(const SingleBeamModel& model,
     // The dispatcher instantiates the accessor for every supported element
     // type; only BeamN4 is present in the model.
     exporter.write(path.string(), [&](const auto& element) {
-        using ElementT = std::remove_cvref_t<decltype(element)>;
-        if constexpr (std::same_as<ElementT, BeamN4>) {
+        using ElementType = std::remove_cvref_t<decltype(element)>;
+        if constexpr (std::same_as<ElementType, BeamN4>) {
             return u_loc;
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<2>>) {
+        } else if constexpr (std::same_as<ElementType, fall_n::elem::TimoshenkoBeam<2>>) {
             return Eigen::Vector<double, 12>::Zero().eval();
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<3>>) {
+        } else if constexpr (std::same_as<ElementType, fall_n::elem::TimoshenkoBeam<3>>) {
             return Eigen::Vector<double, 18>::Zero().eval();
-        } else if constexpr (fall_n::io::vtk::detail::is_beam<ElementT>::value) {
+        } else if constexpr (fall_n::io::vtk::detail::is_beam<ElementType>::value) {
             return Eigen::Vector<double, 12>::Zero().eval();
         } else {
-            constexpr int N = ElementT::num_dofs;
+            constexpr int N = ElementType::num_dofs;
             return Eigen::Vector<double, N>::Zero().eval();
         }
     });
@@ -148,7 +148,7 @@ TEST_CASE("beam surface and sections carry the displacement of the beam")
 {
     InclinedFixture fx;
     SingleBeamModel model;
-    model.elements_.emplace_back(fx.make_element());
+    model.items.emplace_back(fx.make_element());
     const auto beam = fx.make_element();
 
     const std::array<Eigen::Vector3d, 4> nodes{

@@ -4,12 +4,12 @@
 #pragma once
 
 /// \file
-/// Constitutive law of a hyperelastic material: mat::HyperelasticRelation<Model> puts a
+/// Constitutive law of a hyperelastic material: mat::Hyperelastic<Model> puts a
 /// mat::StoredEnergy model behind the law interface of fall_n::mat, reading the engineering Voigt
 /// strain of an element or a kin::Measures and returning S, or the Cauchy stress σ obtained by
 /// the Piola push-forward, with the matching tangent [BonetWood2008]. Also provides the Voigt
-/// conversions mat::to_tensor and mat::to_stress and the aliases mat::SVKRelation and
-/// mat::NeoHookeanRelation.
+/// conversions mat::to_tensor and mat::to_stress and the aliases mat::SvkElastic and
+/// mat::NeoHookeanElastic.
 
 #include <cstddef>
 #include <concepts>
@@ -88,7 +88,7 @@ to_stress(const fall_n::math::SymmetricTensor2<dim>& S) noexcept
 ///
 /// \tparam Model  stored-energy model, models mat::StoredEnergy
 template <StoredEnergy Model>
-class HyperelasticRelation {
+class Hyperelastic {
 
 public:
     /// Spatial dimension, Model::dimension.
@@ -209,18 +209,17 @@ public:
     /// \param args   arguments forwarded to the constructor of Model
     template <typename... Args>
         requires std::constructible_from<Model, Args...>
-    explicit constexpr HyperelasticRelation(Args&&... args)
-        : potential_{std::forward<Args>(args)...}
+    explicit constexpr Hyperelastic(Args&&... args) : potential_{std::forward<Args>(args)...}
     {
     }
 
     /// Law with a copy of the model m, for instance SaintVenantKirchhoff<3>::from_E_nu(E, ν).
-    explicit constexpr HyperelasticRelation(const Model& m) : potential_{m} {}
+    explicit constexpr Hyperelastic(const Model& m) : potential_{m} {}
     /// Law that takes the model m by move.
-    explicit constexpr HyperelasticRelation(Model&& m) : potential_{std::move(m)} {}
+    explicit constexpr Hyperelastic(Model&& m) : potential_{std::move(m)} {}
 
     /// Law with a value-initialized model (λ = μ = 0 for the models of StoredEnergy.hh).
-    constexpr HyperelasticRelation() noexcept = default;
+    constexpr Hyperelastic() noexcept = default;
 
 private:
     Model potential_{}; ///< stored-energy model, the only data of the law
@@ -228,23 +227,23 @@ private:
 
 /// Hyperelastic law of the Saint Venant–Kirchhoff model, a mat::LinearLaw.
 template <std::size_t dim>
-using SVKRelation = HyperelasticRelation<SaintVenantKirchhoff<dim>>;
+using SvkElastic = Hyperelastic<SaintVenantKirchhoff<dim>>;
 
 /// Hyperelastic law of the compressible neo-Hookean model.
 template <std::size_t dim>
-using NeoHookeanRelation = HyperelasticRelation<NeoHookean<dim>>;
+using NeoHookeanElastic = Hyperelastic<NeoHookean<dim>>;
 
 // The tangent of SaintVenantKirchhoff is constant, so its law is also a LinearLaw.
-static_assert(Law<SVKRelation<1>>);
-static_assert(Law<SVKRelation<2>>);
-static_assert(Law<SVKRelation<3>>);
-static_assert(LinearLaw<SVKRelation<1>>);
-static_assert(LinearLaw<SVKRelation<2>>);
-static_assert(LinearLaw<SVKRelation<3>>);
+static_assert(Law<SvkElastic<1>>);
+static_assert(Law<SvkElastic<2>>);
+static_assert(Law<SvkElastic<3>>);
+static_assert(LinearLaw<SvkElastic<1>>);
+static_assert(LinearLaw<SvkElastic<2>>);
+static_assert(LinearLaw<SvkElastic<3>>);
 
 // The tangent of NeoHookean depends on E, so its law is a Law only.
-static_assert(Law<NeoHookeanRelation<1>>);
-static_assert(Law<NeoHookeanRelation<2>>);
-static_assert(Law<NeoHookeanRelation<3>>);
+static_assert(Law<NeoHookeanElastic<1>>);
+static_assert(Law<NeoHookeanElastic<2>>);
+static_assert(Law<NeoHookeanElastic<3>>);
 
 } // namespace fall_n::mat

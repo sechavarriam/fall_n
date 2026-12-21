@@ -31,14 +31,14 @@ namespace fall_n::mat {
 /// \tparam A         the algorithm
 /// \tparam Relation  relation with vector_type, state_type and response_type, such as
 ///                   mat::Plasticity
-template <typename A, typename Relation>
+template <typename A, typename LawType>
 concept ReturnMapping = requires(const A& algorithm,
-                                 const Relation& relation,
-                                 const typename Relation::vector_type& total_strain,
-                                 const typename Relation::state_type& alpha) {
+                                 const LawType& relation,
+                                 const typename LawType::vector_type& total_strain,
+                                 const typename LawType::state_type& alpha) {
     {
         algorithm.integrate(relation, total_strain, alpha)
-    } -> std::same_as<typename Relation::response_type>;
+    } -> std::same_as<typename LawType::response_type>;
 };
 
 /// An algorithm that also offers integrate_committed(relation, ε, α), on a const algorithm,
@@ -50,11 +50,11 @@ concept ReturnMapping = requires(const A& algorithm,
 ///
 /// \tparam A         the algorithm
 /// \tparam Relation  relation with vector_type and state_type, such as mat::Plasticity
-template <typename A, typename Relation>
+template <typename A, typename LawType>
 concept TolerantReturn = requires(const A& algorithm,
-                                  const Relation& relation,
-                                  const typename Relation::vector_type& total_strain,
-                                  const typename Relation::state_type& alpha) {
+                                  const LawType& relation,
+                                  const typename LawType::vector_type& total_strain,
+                                  const typename LawType::state_type& alpha) {
     algorithm.integrate_committed(relation, total_strain, alpha);
 };
 
@@ -74,12 +74,12 @@ struct RadialReturn {
     /// \param total_strain  total strain ε, engineering Voigt [-]
     /// \param alpha         committed state α (not modified)
     /// \return stress, tangent, updated state and plastic flag
-    template <typename Relation>
-        requires LinearHardening<typename Relation::hardening_type>
-    [[nodiscard]] auto integrate(const Relation& relation,
-                                 const typename Relation::vector_type& total_strain,
-                                 const typename Relation::state_type& alpha) const ->
-        typename Relation::response_type
+    template <typename LawType>
+        requires LinearHardening<typename LawType::hardening_type>
+    [[nodiscard]] auto integrate(const LawType& relation,
+                                 const typename LawType::vector_type& total_strain,
+                                 const typename LawType::state_type& alpha) const ->
+        typename LawType::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
@@ -93,7 +93,7 @@ struct RadialReturn {
         const double delta_gamma = relation.consistency_increment(f_trial, H_mod);
         const auto n_hat = relation.flow_direction(eff);
 
-        typename Relation::response_type out{};
+        typename LawType::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
         out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
@@ -128,18 +128,18 @@ struct ProblemReturn {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution (see local_solve_acceptable), so the global solver shortens the step
     ///         instead of using the iterate
-    template <typename Relation>
+    template <typename LawType>
         requires PointProblem<ProblemPolicy,
-                              Relation,
-                              typename ProblemPolicy::template context_type<Relation>> &&
+                              LawType,
+                              typename ProblemPolicy::template context_type<LawType>> &&
                  ProblemSolver<SolverPolicy,
                                ProblemPolicy,
-                               Relation,
-                               typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate(const Relation& relation,
-                                 const typename Relation::vector_type& total_strain,
-                                 const typename Relation::state_type& alpha) const ->
-        typename Relation::response_type
+                               LawType,
+                               typename ProblemPolicy::template context_type<LawType>>
+    [[nodiscard]] auto integrate(const LawType& relation,
+                                 const typename LawType::vector_type& total_strain,
+                                 const typename LawType::state_type& alpha) const ->
+        typename LawType::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
     }
@@ -152,18 +152,18 @@ struct ProblemReturn {
     /// \param relation      the plasticity relation
     /// \param total_strain  converged total strain ε, engineering Voigt [-]
     /// \param alpha         committed state α (not modified)
-    template <typename Relation>
+    template <typename LawType>
         requires PointProblem<ProblemPolicy,
-                              Relation,
-                              typename ProblemPolicy::template context_type<Relation>> &&
+                              LawType,
+                              typename ProblemPolicy::template context_type<LawType>> &&
                  ProblemSolver<SolverPolicy,
                                ProblemPolicy,
-                               Relation,
-                               typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate_committed(const Relation& relation,
-                                           const typename Relation::vector_type& total_strain,
-                                           const typename Relation::state_type& alpha) const ->
-        typename Relation::response_type
+                               LawType,
+                               typename ProblemPolicy::template context_type<LawType>>
+    [[nodiscard]] auto integrate_committed(const LawType& relation,
+                                           const typename LawType::vector_type& total_strain,
+                                           const typename LawType::state_type& alpha) const ->
+        typename LawType::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/false);
     }
@@ -171,11 +171,11 @@ struct ProblemReturn {
 private:
     /// Body of integrate and integrate_committed; report_failure selects whether an
     /// unacceptable local solve throws fall_n::DomainError.
-    template <typename Relation>
-    [[nodiscard]] auto integrate_(const Relation& relation,
-                                  const typename Relation::vector_type& total_strain,
-                                  const typename Relation::state_type& alpha,
-                                  bool report_failure) const -> typename Relation::response_type
+    template <typename LawType>
+    [[nodiscard]] auto integrate_(const LawType& relation,
+                                  const typename LawType::vector_type& total_strain,
+                                  const typename LawType::state_type& alpha,
+                                  bool report_failure) const -> typename LawType::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
@@ -186,8 +186,8 @@ private:
         }
 
         const auto n_hat = relation.flow_direction(eff);
-        typename ProblemPolicy::template context_type<Relation> context{trial, eff, alpha, n_hat,
-                                                                        f_trial};
+        typename ProblemPolicy::template context_type<LawType> context{trial, eff, alpha, n_hat,
+                                                                       f_trial};
 
         const auto solve_result = solver.solve(problem, relation, context);
         if (report_failure && !local_solve_acceptable(solve_result)) {
@@ -197,7 +197,7 @@ private:
         const auto alpha_next = relation.evolve_state(alpha, delta_gamma, n_hat);
         const double H_mod = relation.hardening_modulus(alpha_next);
 
-        typename Relation::response_type out{};
+        typename LawType::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
         out.state = alpha_next;
@@ -233,11 +233,11 @@ struct NewtonReturn {
     ///
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution
-    template <typename Relation>
-    [[nodiscard]] auto integrate(const Relation& relation,
-                                 const typename Relation::vector_type& total_strain,
-                                 const typename Relation::state_type& alpha) const ->
-        typename Relation::response_type
+    template <typename LawType>
+    [[nodiscard]] auto integrate(const LawType& relation,
+                                 const typename LawType::vector_type& total_strain,
+                                 const typename LawType::state_type& alpha) const ->
+        typename LawType::response_type
     {
         return ProblemReturn<problem_type, solver_type>{problem, solver}.integrate(
             relation, total_strain, alpha);
@@ -245,11 +245,11 @@ struct NewtonReturn {
 
     /// Return map of an accepted state; see ProblemReturn::integrate_committed. Never throws
     /// for a local solve that stops early.
-    template <typename Relation>
-    [[nodiscard]] auto integrate_committed(const Relation& relation,
-                                           const typename Relation::vector_type& total_strain,
-                                           const typename Relation::state_type& alpha) const ->
-        typename Relation::response_type
+    template <typename LawType>
+    [[nodiscard]] auto integrate_committed(const LawType& relation,
+                                           const typename LawType::vector_type& total_strain,
+                                           const typename LawType::state_type& alpha) const ->
+        typename LawType::response_type
     {
         return ProblemReturn<problem_type, solver_type>{problem, solver}.integrate_committed(
             relation, total_strain, alpha);

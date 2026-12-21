@@ -136,8 +136,8 @@ struct Deflection {
 template <typename ElementType, std::size_t P>
 Deflection solve_plate(int cells, double t)
 {
-    using ModelT = fall_n::Model<ElementType>;
-    using SolverT = fall_n::LinearAnalysis<ModelT>;
+    using ModelType = fall_n::Model<ElementType>;
+    using Solver = fall_n::LinearAnalysis<ModelType>;
     using Conn = std::array<PetscInt, (P + 1) * (P + 1)>;
 
     REQUIRE(cells % 2 == 0); // a node at the centre
@@ -172,7 +172,7 @@ Deflection solve_plate(int cells, double t)
 
     fall_n::mat::MindlinShellMaterial section{{.E = young, .nu = poisson, .t = t}};
     fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
 
     // Hard simple support: w and the slope along the edge vanish. The rotations act through
     // beta = theta x e3, so theta_x carries the slope along an edge x = const and theta_y
@@ -217,7 +217,7 @@ Deflection solve_plate(int cells, double t)
     }
     CHECK_NEAR(total, pressure * side * side, 1.0e-12);
 
-    SolverT solver{model};
+    Solver solver{model};
     REQUIRE(solver.solve());
 
     std::vector<double> w(static_cast<std::size_t>(count * count));
@@ -328,7 +328,7 @@ TEST_CASE("Navier series reproduces the tabulated deflection coefficient of a sq
 // add up to q times its area.
 TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
 {
-    using ModelT = fall_n::Model<fall_n::elem::MITC4<>>;
+    using ModelType = fall_n::Model<fall_n::elem::MITC4<>>;
     constexpr int cells = 2;
     constexpr int count = cells + 1;
     constexpr auto ref = fall_n::geom::LagrangeCell<2, 2>::reference_nodes;
@@ -356,7 +356,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     D.build();
     fall_n::mat::MindlinShellMaterial section{{.E = young, .nu = poisson, .t = thick}};
     fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
-    ModelT model{D, material};
+    ModelType model{D, material};
     model.setup();
     REQUIRE(D.node(0).dofs().size() == 6);
 

@@ -1570,10 +1570,10 @@ public:
     /// \param origin           position x₀ of the local origin in the export frame [L]
     /// \param local_to_global  rotation Q whose columns are the local axes in the export
     ///                         frame [-]; orthogonality is not checked
-    void set_transform(const Eigen::Vector3d& origin, const Eigen::Matrix3d& local_to_global)
+    void set_transform(const Eigen::Vector3d& origin, const Eigen::Matrix3d& rotation)
     {
         transform_origin_ = origin;
-        transform_basis_ = local_to_global;
+        transform_basis_ = rotation;
         has_transform_ = true;
     }
 

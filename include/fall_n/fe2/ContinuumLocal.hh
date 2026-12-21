@@ -616,7 +616,7 @@ class ContinuumLocal {
     /// \param initial_step_fraction     first Δp₀ [-], clamped to [10⁻¹², 1]
     /// \param max_bisections            halvings of Δp₀ allowed (negative counts as 0)
     /// \param max_substeps              accepted sub-steps allowed (at least 1)
-    /// \param track_last_good_fraction  true stores each next Δp as the first sub-step of the
+    /// \param track_good_fraction  true stores each next Δp as the first sub-step of the
     ///                                  next sub-stepped solve
     /// \param global_base_fraction      start b of the span in the macro increment [-]
     /// \param global_span_fraction      width w of the span [-]
@@ -627,7 +627,7 @@ class ContinuumLocal {
                                                   double initial_step_fraction,
                                                   int max_bisections,
                                                   int max_substeps,
-                                                  bool track_last_good_fraction,
+                                                  bool track_good_fraction,
                                                   double global_base_fraction = 0.0,
                                                   double global_span_fraction = 1.0)
     {
@@ -689,7 +689,7 @@ class ContinuumLocal {
                     next_step_frac *= options_.substep.cut_factor;
                 }
                 next_step_frac = std::clamp(next_step_frac, 1.0e-12, 1.0);
-                if (track_last_good_fraction) {
+                if (track_good_fraction) {
                     last_good_frac_ = next_step_frac;
                 }
 
@@ -778,12 +778,12 @@ class ContinuumLocal {
                                                  double initial_step_fraction,
                                                  int max_bisections,
                                                  int max_substeps,
-                                                 bool track_last_good_fraction,
+                                                 bool track_good_fraction,
                                                  double global_base_fraction = 0.0,
                                                  double global_span_fraction = 1.0)
     {
         auto stats = solve_ramp_adaptive_(imp_prev, imp_target, initial_step_fraction,
-                                          max_bisections, max_substeps, track_last_good_fraction,
+                                          max_bisections, max_substeps, track_good_fraction,
                                           global_base_fraction, global_span_fraction);
 
         const double segment_end = global_base_fraction + global_span_fraction;
@@ -814,7 +814,7 @@ class ContinuumLocal {
 
             auto rescue_stats = solve_ramp_adaptive_(
                 rescue_prev, imp_target, options_.rescue.first_fraction, rescue_cuts,
-                rescue_substeps, track_last_good_fraction, rescue_base, rescue_span);
+                rescue_substeps, track_good_fraction, rescue_base, rescue_span);
             FALL_N_PETSC_CHECK(VecDestroy(&rescue_prev));
 
             stats.last_reason = rescue_stats.last_reason;

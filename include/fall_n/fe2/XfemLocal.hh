@@ -163,15 +163,15 @@ namespace fall_n::fe2 {
 /// \param base_transition_steps      sub-steps of the fixed plan [-]
 /// \param base_max_bisections        bisections of the fixed plan [-]
 /// \param delta_control          increment Δq of the control vector since the last commit
-/// \param previous_local_iterations  iterations of the previous patch solve [-]
-/// \param previous_local_failed      the previous patch solve failed
+/// \param prior_num_iter  iterations of the previous patch solve [-]
+/// \param prior_failed      the previous patch solve failed
 /// \return the plan, its severity and the rule that set it
 [[nodiscard]] inline Transition transition_control(const TransitionOptions& policy,
                                                    int base_transition_steps,
                                                    int base_max_bisections,
                                                    const Eigen::Vector<double, 6>& delta_control,
-                                                   int previous_local_iterations,
-                                                   bool previous_local_failed)
+                                                   int prior_num_iter,
+                                                   bool prior_failed)
 {
     const int base_steps = std::max(1, base_transition_steps);
     const int base_bis = std::max(0, base_max_bisections);
@@ -195,15 +195,14 @@ namespace fall_n::fe2 {
     control.num_steps = nominal_steps;
     control.max_cuts = nominal_bis;
 
-    if (previous_local_failed) {
+    if (prior_failed) {
         control.num_steps = max_steps;
         control.max_cuts = max_bis;
         control.reason = "previous_local_failure";
         return control;
     }
 
-    const bool solver_pressure =
-        policy.hard_iter > 0 && previous_local_iterations >= policy.hard_iter;
+    const bool solver_pressure = policy.hard_iter > 0 && prior_num_iter >= policy.hard_iter;
     const double warning = std::max(0.0, policy.warn_severity);
     const double critical = std::max(warning + 1.0e-12, policy.max_severity);
 
@@ -227,7 +226,7 @@ namespace fall_n::fe2 {
         return control;
     }
 
-    if (control.severity < 0.25 && previous_local_iterations <= 3) {
+    if (control.severity < 0.25 && prior_num_iter <= 3) {
         control.num_steps = min_steps;
         control.max_cuts = min_bis;
         control.reason = "low_increment_fast_path";
@@ -848,11 +847,10 @@ public:
     ///
     /// \param time                   time written in the VTK series [T or -]
     /// \param step_count             index that names the files [-]
-    /// \param min_abs_crack_opening  a crack record is visible when its opening exceeds this
+    /// \param min_opening  a crack record is visible when its opening exceeds this
     ///                               value [L]
     /// \return the report of the snapshot
-    [[nodiscard]] VtkReport
-    write_output(double time, int step_count, double min_abs_crack_opening = 0.0)
+    [[nodiscard]] VtkReport write_output(double time, int step_count, double min_opening = 0.0)
     {
         VtkReport snapshot{};
         if (!output_configured_) {
@@ -864,7 +862,7 @@ public:
             return snapshot;
         }
 
-        snapshot = adapter_->write_output(vtk_output_dir_, time, step_count, min_abs_crack_opening);
+        snapshot = adapter_->write_output(vtk_output_dir_, time, step_count, min_opening);
         if (snapshot.written) {
             if (pvd_mesh_) {
                 pvd_mesh_->add(time, snapshot.mesh_path);

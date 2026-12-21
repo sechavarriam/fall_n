@@ -289,10 +289,10 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(const SectionKinematics& kin,
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
 
     // Build the beam generalized strain vector for the FiberSection
-    using StrainT = typename mat::FiberSection<Space>::strain_type;
-    StrainT beam_strain{};
+    using strain_type = typename mat::FiberSection<Space>::strain_type;
+    strain_type beam_strain{};
 
-    if constexpr (StrainT::num_components == 6) {
+    if constexpr (strain_type::num_components == 6) {
         // mat::Timoshenko3D: [ε₀, κ_y, κ_z, γ_y, γ_z, twist]
         beam_strain[0] = kin.eps_0;
         beam_strain[1] = kin.kappa_y;
@@ -300,7 +300,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(const SectionKinematics& kin,
         beam_strain[3] = kin.gamma_y;
         beam_strain[4] = kin.gamma_z;
         beam_strain[5] = kin.twist;
-    } else if constexpr (StrainT::num_components == 3) {
+    } else if constexpr (strain_type::num_components == 3) {
         // mat::Timoshenko2D: [ε₀, κ, γ]
         beam_strain[0] = kin.eps_0;
         beam_strain[1] = kin.kappa_y;

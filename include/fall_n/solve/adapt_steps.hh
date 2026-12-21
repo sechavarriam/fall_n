@@ -174,18 +174,18 @@ struct Normalization {
 
 /// Record with the normalized increments and ‖Δq‖ between two samples; the other fields are 0.
 [[nodiscard]] inline AdaptiveRecord
-make_record(const Observables& before, const Observables& after, const AdaptiveOptions& settings)
+make_record(const Observables& before, const Observables& after, const AdaptiveOptions& options)
 {
     AdaptiveRecord record{};
     record.scaled.control =
         scaled_delta(after.control - before.control,
-                     {.scale = settings.scales.control, .weight = settings.weights.control});
+                     {.scale = options.scales.control, .weight = options.weights.control});
     record.scaled.reaction =
         scaled_delta(after.reaction - before.reaction,
-                     {.scale = settings.scales.reaction, .weight = settings.weights.reaction});
+                     {.scale = options.scales.reaction, .weight = options.weights.reaction});
     record.scaled.internal =
         scaled_delta(after.internal - before.internal,
-                     {.scale = settings.scales.internal, .weight = settings.weights.internal});
+                     {.scale = options.scales.internal, .weight = options.weights.internal});
 
     record.norm = std::sqrt(record.scaled.control * record.scaled.control +
                             record.scaled.reaction * record.scaled.reaction +
@@ -244,10 +244,8 @@ void try_set_step(Solver& solver, double increment)
 /// \pre time_end, target_norm and min_dt are finite and positive, and max_dt ≥ min_dt (checked)
 template <typename Solver, typename Sampler, typename Callback>
     requires Checkpointable<Solver>
-[[nodiscard]] AdaptiveResult adapt_steps(Solver& solver,
-                                         Sampler&& sampler,
-                                         AdaptiveOptions settings,
-                                         Callback&& on_accepted_step)
+[[nodiscard]] AdaptiveResult
+adapt_steps(Solver& solver, Sampler&& sampler, AdaptiveOptions options, Callback&& on_accepted_step)
 {
     AdaptiveResult result{};
 
@@ -257,33 +255,33 @@ template <typename Solver, typename Sampler, typename Callback>
         return result;
     };
 
-    if (!(std::isfinite(settings.time_end) && settings.time_end > 0.0) ||
-        !(std::isfinite(settings.target_norm) && settings.target_norm > 0.0) ||
-        !(std::isfinite(settings.min_dt) && settings.min_dt > 0.0) ||
-        !(std::isfinite(settings.max_dt) && settings.max_dt >= settings.min_dt)) {
+    if (!(std::isfinite(options.time_end) && options.time_end > 0.0) ||
+        !(std::isfinite(options.target_norm) && options.target_norm > 0.0) ||
+        !(std::isfinite(options.min_dt) && options.min_dt > 0.0) ||
+        !(std::isfinite(options.max_dt) && options.max_dt >= options.min_dt)) {
         return invalid();
     }
 
-    settings.dt = std::clamp(settings.dt, settings.min_dt, settings.max_dt);
-    settings.cut_factor = std::clamp(settings.cut_factor, 0.05, 0.95);
-    settings.grow_factor = std::max(settings.grow_factor, 1.0);
-    settings.reject_ratio = std::max(settings.reject_ratio, 1.0);
-    settings.grow_ratio = std::clamp(settings.grow_ratio, 0.0, 1.0);
-    settings.max_cuts = std::max(settings.max_cuts, 0);
-    settings.max_steps = std::max(settings.max_steps, 1);
+    options.dt = std::clamp(options.dt, options.min_dt, options.max_dt);
+    options.cut_factor = std::clamp(options.cut_factor, 0.05, 0.95);
+    options.grow_factor = std::max(options.grow_factor, 1.0);
+    options.reject_ratio = std::max(options.reject_ratio, 1.0);
+    options.grow_ratio = std::clamp(options.grow_ratio, 0.0, 1.0);
+    options.max_cuts = std::max(options.max_cuts, 0);
+    options.max_steps = std::max(options.max_steps, 1);
     // Absolute tolerance on pseudo-time comparisons, near the round-off of values of order 1.
     constexpr double p_tol = 1.0e-14;
-    std::ranges::sort(settings.breakpoints);
-    settings.breakpoints.erase(std::ranges::unique(settings.breakpoints).begin(),
-                               settings.breakpoints.end());
+    std::ranges::sort(options.breakpoints);
+    options.breakpoints.erase(std::ranges::unique(options.breakpoints).begin(),
+                              options.breakpoints.end());
 
     // First breakpoint strictly after p_start and before p_trial, or p_trial itself.
     auto clamp_to_next_guard_point = [&](double p_start, double p_trial) {
-        const auto next_guard = std::ranges::upper_bound(settings.breakpoints, p_start + p_tol);
-        if (next_guard != settings.breakpoints.end() && *next_guard < p_trial - p_tol) {
+        const auto next_guard = std::ranges::upper_bound(options.breakpoints, p_start + p_tol);
+        if (next_guard != options.breakpoints.end() && *next_guard < p_trial - p_tol) {
             return *next_guard;
         }
-        if (next_guard != settings.breakpoints.end() && std::abs(*next_guard - p_trial) <= p_tol) {
+        if (next_guard != options.breakpoints.end() && std::abs(*next_guard - p_trial) <= p_tol) {
             return *next_guard;
         }
         return p_trial;
@@ -291,28 +289,28 @@ template <typename Solver, typename Sampler, typename Callback>
 
     auto&& observe = sampler;
     auto previous = observe();
-    double increment = settings.dt;
+    double increment = options.dt;
     int step = 0;
     double arc_sum = 0.0;
 
-    while (solver.time() < settings.time_end - p_tol && step < settings.max_steps) {
+    while (solver.time() < options.time_end - p_tol && step < options.max_steps) {
         const double p_start = solver.time();
         const auto checkpoint = solver.checkpoint();
         int cutbacks = 0;
         bool accepted = false;
 
         while (!accepted) {
-            const double trial_increment = std::min(increment, settings.time_end - p_start);
+            const double trial_increment = std::min(increment, options.time_end - p_start);
             const double p_target = clamp_to_next_guard_point(
-                p_start, std::min(p_start + trial_increment, settings.time_end));
+                p_start, std::min(p_start + trial_increment, options.time_end));
             const double actual_increment = p_target - p_start;
 
-            detail::try_set_step(solver, std::max(actual_increment, settings.min_dt));
+            detail::try_set_step(solver, std::max(actual_increment, options.min_dt));
 
             const auto verdict = solver.step_until(p_target);
             if (verdict == StepVerdict::proceed && solver.time() >= p_target - p_tol) {
                 auto current = observe();
-                auto record = detail::make_record(previous, current, settings);
+                auto record = detail::make_record(previous, current, options);
                 record.step = step + 1;
                 record.time_start = p_start;
                 record.time_target = p_target;
@@ -322,8 +320,8 @@ template <typename Solver, typename Sampler, typename Callback>
 
                 // Redo a step whose observables moved too far, unless it is already at min_dt.
                 const bool arc_too_large =
-                    record.norm > settings.target_norm * settings.reject_ratio &&
-                    actual_increment > settings.min_dt * (1.0 + p_tol);
+                    record.norm > options.target_norm * options.reject_ratio &&
+                    actual_increment > options.min_dt * (1.0 + p_tol);
 
                 if (arc_too_large) {
                     solver.restore(checkpoint);
@@ -332,7 +330,7 @@ template <typename Solver, typename Sampler, typename Callback>
                     ++cutbacks;
                     record.norm_rejected = true;
                     result.records.push_back(record);
-                    if (cutbacks > settings.max_cuts) {
+                    if (cutbacks > options.max_cuts) {
                         result.status = AdaptiveStatus::stopped;
                         result.time = solver.time();
                         result.mean_norm = result.num_accepted > 0
@@ -340,7 +338,7 @@ template <typename Solver, typename Sampler, typename Callback>
                                                : 0.0;
                         return result;
                     }
-                    increment = std::max(actual_increment * settings.cut_factor, settings.min_dt);
+                    increment = std::max(actual_increment * options.cut_factor, options.min_dt);
                     continue;
                 }
 
@@ -353,13 +351,13 @@ template <typename Solver, typename Sampler, typename Callback>
                 arc_sum += record.norm;
                 previous = current;
 
-                if (record.norm < settings.target_norm * settings.grow_ratio) {
+                if (record.norm < options.target_norm * options.grow_ratio) {
                     increment =
-                        std::min(std::max(actual_increment, settings.min_dt) * settings.grow_factor,
-                                 settings.max_dt);
+                        std::min(std::max(actual_increment, options.min_dt) * options.grow_factor,
+                                 options.max_dt);
                 } else {
                     increment =
-                        std::min(std::max(actual_increment, settings.min_dt), settings.max_dt);
+                        std::min(std::max(actual_increment, options.min_dt), options.max_dt);
                 }
                 accepted = true;
                 continue;
@@ -370,7 +368,7 @@ template <typename Solver, typename Sampler, typename Callback>
             ++result.num_failed;
             ++result.num_cuts;
             ++cutbacks;
-            if (cutbacks > settings.max_cuts || increment <= settings.min_dt * (1.0 + p_tol)) {
+            if (cutbacks > options.max_cuts || increment <= options.min_dt * (1.0 + p_tol)) {
                 result.status = AdaptiveStatus::stopped;
                 result.time = solver.time();
                 result.mean_norm = result.num_accepted > 0
@@ -379,15 +377,15 @@ template <typename Solver, typename Sampler, typename Callback>
                 return result;
             }
 
-            increment = std::max(increment * settings.cut_factor, settings.min_dt);
+            increment = std::max(increment * options.cut_factor, options.min_dt);
         }
     }
 
     result.time = solver.time();
     result.mean_norm =
         result.num_accepted > 0 ? arc_sum / static_cast<double>(result.num_accepted) : 0.0;
-    result.status = result.time >= settings.time_end - p_tol ? AdaptiveStatus::completed
-                                                             : AdaptiveStatus::stopped;
+    result.status = result.time >= options.time_end - p_tol ? AdaptiveStatus::completed
+                                                            : AdaptiveStatus::stopped;
     return result;
 }
 
@@ -401,11 +399,10 @@ template <typename Solver, typename Sampler, typename Callback>
 /// \return the result of the four-argument overload
 template <typename Solver, typename Sampler>
     requires Checkpointable<Solver>
-[[nodiscard]] AdaptiveResult
-adapt_steps(Solver& solver, Sampler&& sampler, AdaptiveOptions settings)
+[[nodiscard]] AdaptiveResult adapt_steps(Solver& solver, Sampler&& sampler, AdaptiveOptions options)
 {
     auto noop = [](const AdaptiveRecord&) {};
-    return adapt_steps(solver, std::forward<Sampler>(sampler), settings, noop);
+    return adapt_steps(solver, std::forward<Sampler>(sampler), options, noop);
 }
 
 } // namespace fall_n::solve

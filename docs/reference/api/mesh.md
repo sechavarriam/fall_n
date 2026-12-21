@@ -91,7 +91,7 @@ levels cluster, and `BoxFace` names its faces. The axis helpers `split_axis`, `b
 `refine_axis`, `check_axis` and `find_interval` build and query the levels of one axis.
 `make_building` builds a frame building from a `BuildingSpec`: column and beam line cells of
 kind `FrameCell`, optional slab quadrilaterals and an optional plan cutout for L-shaped and
-setback plans. `apply_building_self_weight` adds the self-weight of the members as lumped
+setback plans. `add_self_weight` adds the self-weight of the members as lumped
 nodal loads.
 
 ```{doxygenfunction} fall_n::mesh::make_box
@@ -125,7 +125,7 @@ nodal loads.
 ```{doxygenenum} fall_n::mesh::FrameCell
 ```
 
-```{doxygenfunction} fall_n::mesh::apply_building_self_weight
+```{doxygenfunction} fall_n::mesh::add_self_weight
 ```
 
 ```{doxygenstruct} fall_n::mesh::SelfWeightSpec

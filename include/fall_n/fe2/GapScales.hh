@@ -102,17 +102,17 @@ struct VectorGap {
 /// \param norm                         norm of the gap
 /// \param width                        width b of the section [L]
 /// \param height                       height h of the section [L]
-/// \param reference_generalized_state  reference strain q = [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′]
+/// \param reference_state  reference strain q = [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′]
 ///                                     [-, 1/L]
-/// \param reference_generalized_force  reference resultants Q = [N, M_y, M_z, V_y, V_z, T]
+/// \param reference_force  reference resultants Q = [N, M_y, M_z, V_y, V_z, T]
 ///                                     [F, F·L]; read only by Norm::dual_energy
 /// \return the weights
-[[nodiscard]] inline GapScales make_scales(
-    Norm norm,
-    double width,
-    double height,
-    const Eigen::Vector<double, 6>& reference_generalized_state = Eigen::Vector<double, 6>::Zero(),
-    const Eigen::Vector<double, 6>& reference_generalized_force = Eigen::Vector<double, 6>::Zero())
+[[nodiscard]] inline GapScales
+make_scales(Norm norm,
+            double width,
+            double height,
+            const Eigen::Vector<double, 6>& reference_state = Eigen::Vector<double, 6>::Zero(),
+            const Eigen::Vector<double, 6>& reference_force = Eigen::Vector<double, 6>::Zero())
 {
     GapScales scales;
     scales.norm = norm;
@@ -145,12 +145,12 @@ struct VectorGap {
     }};
 
     const std::array<double, 6> scaled_state{{
-        std::abs(reference_generalized_state[0]),
-        scales.radius_y * std::abs(reference_generalized_state[1]),
-        scales.radius_z * std::abs(reference_generalized_state[2]),
-        std::abs(reference_generalized_state[3]),
-        std::abs(reference_generalized_state[4]),
-        scales.radius_t * std::abs(reference_generalized_state[5]),
+        std::abs(reference_state[0]),
+        scales.radius_y * std::abs(reference_state[1]),
+        scales.radius_z * std::abs(reference_state[2]),
+        std::abs(reference_state[3]),
+        std::abs(reference_state[4]),
+        scales.radius_t * std::abs(reference_state[5]),
     }};
     const double max_scaled_state =
         std::max({1.0e-6, scaled_state[0], scaled_state[1], scaled_state[2], scaled_state[3],
@@ -174,12 +174,12 @@ struct VectorGap {
 
     if (norm == Norm::dual_energy) {
         const std::array<double, 6> force_state{{
-            std::abs(reference_generalized_force[0]),
-            std::abs(reference_generalized_force[1]),
-            std::abs(reference_generalized_force[2]),
-            std::abs(reference_generalized_force[3]),
-            std::abs(reference_generalized_force[4]),
-            std::abs(reference_generalized_force[5]),
+            std::abs(reference_force[0]),
+            std::abs(reference_force[1]),
+            std::abs(reference_force[2]),
+            std::abs(reference_force[3]),
+            std::abs(reference_force[4]),
+            std::abs(reference_force[5]),
         }};
         const double max_force_state =
             std::max({1.0e-6, force_state[0], force_state[1], force_state[2], force_state[3],

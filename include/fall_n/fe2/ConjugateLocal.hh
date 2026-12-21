@@ -318,10 +318,10 @@ remap_faces(const SectionKinematics& kin_A, const SectionKinematics& kin_B, doub
 /// \param settings   EI_e (bending_stiffness), secant_floor and secant_ceiling
 /// \return D̂ [F·L²]
 [[nodiscard]] inline double
-bounded_secant(double curvature, double moment, const ConjugateOptions& settings) noexcept
+bounded_secant(double curvature, double moment, const ConjugateOptions& options) noexcept
 {
     constexpr double eps = 1.0e-14;
-    const double elastic = settings.bending_stiffness;
+    const double elastic = options.bending_stiffness;
     double candidate = elastic;
     if (std::abs(curvature) > eps && std::isfinite(moment)) {
         candidate = std::abs(moment / curvature);
@@ -329,8 +329,8 @@ bounded_secant(double curvature, double moment, const ConjugateOptions& settings
     if (!std::isfinite(candidate)) {
         candidate = elastic;
     }
-    const double floor = std::max(1.0e-10, settings.secant_floor * elastic);
-    const double ceiling = std::max(floor, settings.secant_ceiling * elastic);
+    const double floor = std::max(1.0e-10, options.secant_floor * elastic);
+    const double ceiling = std::max(floor, options.secant_ceiling * elastic);
     return std::clamp(candidate, floor, ceiling);
 }
 
@@ -350,12 +350,12 @@ bounded_secant(double curvature, double moment, const ConjugateOptions& settings
 [[nodiscard]] inline double bounded_increment(double curvature_increment,
                                               double moment_increment,
                                               double previous,
-                                              const ConjugateOptions& settings) noexcept
+                                              const ConjugateOptions& options) noexcept
 {
     constexpr double eps = 1.0e-14;
-    const double elastic = settings.bending_stiffness;
-    const double floor = std::max(1.0e-10, settings.secant_floor * elastic);
-    const double ceiling = std::max(floor, settings.secant_ceiling * elastic);
+    const double elastic = options.bending_stiffness;
+    const double floor = std::max(1.0e-10, options.secant_floor * elastic);
+    const double ceiling = std::max(floor, options.secant_ceiling * elastic);
     const double fallback = std::clamp(
         (previous > 0.0 && std::isfinite(previous)) ? previous : elastic, floor, ceiling);
     if (!(std::abs(curvature_increment) > eps) || !std::isfinite(curvature_increment) ||
@@ -929,8 +929,8 @@ public:
     /// \param settings  options of the wrapper
     /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
     ///         positive and finite, and in every mode if max_solves < 1
-    explicit ConjugateLocal(Inner inner, options_type settings = {})
-        : inner_{std::move(inner)}, options_{settings}
+    explicit ConjugateLocal(Inner inner, options_type options = {})
+        : inner_{std::move(inner)}, options_{options}
     {
         if (dual_mode_() &&
             !(options_.bending_stiffness > 0.0 && std::isfinite(options_.bending_stiffness))) {
@@ -1050,9 +1050,9 @@ public:
     /// \param settings    options, moved to the wrapped model
     template <typename Options>
         requires FdTangentSettable<Inner, Options>
-    void set_fd_tangent(Options settings)
+    void set_fd_tangent(Options options)
     {
-        inner_.set_fd_tangent(std::move(settings));
+        inner_.set_fd_tangent(std::move(options));
     }
 
     /// Whether the wrapped model is driven by interior element-layer kinematics

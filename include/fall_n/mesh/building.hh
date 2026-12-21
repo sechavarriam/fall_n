@@ -8,7 +8,7 @@
 /// mesh::make_building of a Domain<3> with column and beam line cells and optional slab
 /// quadrilaterals, its grid description mesh::BuildingGrid with an optional plan cutout for
 /// L-shaped and setback plans, the line-cell kind FrameCell, and the nodal self-weight loads
-/// mesh::SelfWeightSpec and mesh::apply_building_self_weight.
+/// mesh::SelfWeightSpec and mesh::add_self_weight.
 
 #include <cstddef>
 #include <string>
@@ -113,7 +113,7 @@ struct BuildingGrid {
     bool has_cutout() const noexcept { return cutout_x_start < cutout_x_end; }
 
     /// Number of grid positions on one level, num_axes_x · num_axes_y [-].
-    int num_plan_nodes() const noexcept { return num_axes_x * num_axes_y; }
+    int num_level_nodes() const noexcept { return num_axes_x * num_axes_y; }
     /// Number of levels, ground included: num_stories + 1 [-].
     int num_levels() const noexcept { return num_stories + 1; }
 
@@ -122,7 +122,7 @@ struct BuildingGrid {
     int num_nodes() const noexcept
     {
         if (!has_cutout())
-            return num_levels() * num_plan_nodes();
+            return num_levels() * num_level_nodes();
         int c = 0;
         for (int level = 0; level < num_levels(); ++level)
             for (int iy = 0; iy < num_axes_y; ++iy)
@@ -254,7 +254,7 @@ struct BuildingSpec {
 /// Columns and beams are line cells of the kind spec.frame, with end nodes a and b: a is the
 /// lower end of a column and the end with the lower axis index of a beam. A line4 member gets
 /// two interior nodes at a + (b − a)/3 and a + 2(b − a)/3, with ids from
-/// num_levels() · num_plan_nodes() upward in member order, and its node order is a, the two
+/// num_levels() · num_level_nodes() upward in member order, and its node order is a, the two
 /// interior nodes, b. Finally Domain::build.
 ///
 /// \param spec  the building; read only
@@ -408,7 +408,7 @@ inline std::pair<Domain<3>, BuildingGrid> make_building(const BuildingSpec& spec
     return {std::move(domain), std::move(grid)};
 }
 
-/// Input of apply_building_self_weight: mass density, gravity and the member sizes.
+/// Input of add_self_weight: mass density, gravity and the member sizes.
 ///
 /// The units must be consistent with the model; the examples are in MN, m and s, where a
 /// density of 2.4e-3 MN·s²/m⁴ is 2400 kg/m³.
@@ -433,7 +433,7 @@ struct SelfWeightSpec {
 /// (empty slab_group). The interior nodes of line4 members get no load. Each call applies six
 /// components (0, 0, −w, 0, 0, 0): three forces and three moments.
 ///
-/// \tparam ModelT  type with a member add_load(id, fx, fy, fz, mx, my, mz) that adds a nodal
+/// \tparam ModelType  type with a member add_load(id, fx, fy, fz, mx, my, mz) that adds a nodal
 ///                 force; Model adds the values to its nodal force vector
 /// \param model    model built on the domain of make_building; modified
 /// \param grid     the grid returned with that domain; read only
@@ -442,8 +442,8 @@ struct SelfWeightSpec {
 ///      checked)
 /// \throws whatever add_load throws; Model throws fall_n::Error of kind usage when a loaded node
 ///         does not have six degrees of freedom
-template <typename ModelT>
-void apply_building_self_weight(ModelT& model, const BuildingGrid& grid, const SelfWeightSpec& sw)
+template <typename ModelType>
+void add_self_weight(ModelType& model, const BuildingGrid& grid, const SelfWeightSpec& sw)
 {
     const int nx = grid.num_axes_x;
     const int ny = grid.num_axes_y;

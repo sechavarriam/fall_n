@@ -5,7 +5,7 @@
 
 /// \file
 /// Lagrange polynomial bases on given nodes and interpolators built on them.
-/// fall_n::math::LagrangeBasis1D is the one-dimensional basis on nPoints nodes.
+/// fall_n::math::LagrangeBasis1D is the one-dimensional basis on n nodes.
 /// fall_n::geom::LagrangeBasis is its tensor product on a grid of N₀ × N₁ × … nodes and
 /// gives the reference shape functions of Lagrangian cells. fall_n::math::LagrangeInterpolator1D
 /// and fall_n::geom::LagrangeInterpolator interpolate nodal values with these bases.
@@ -28,44 +28,44 @@
 
 namespace fall_n::math {
 
-/// One-dimensional Lagrange basis on nPoints nodes [Hughes2000_FEMlinearStaticDynamic].
+/// One-dimensional Lagrange basis on n nodes [Hughes2000_FEMlinearStaticDynamic].
 ///
-/// Basis function i is the polynomial of degree nPoints − 1
+/// Basis function i is the polynomial of degree n − 1
 /// Lᵢ(x) = Π_{j≠i} (x − xⱼ) / (xᵢ − xⱼ), so Lᵢ(xⱼ) = δᵢⱼ and Σᵢ Lᵢ(x) = 1.
 /// operator[] and derivative() return callables that capture this basis by pointer, so a
 /// callable must not outlive the basis it came from. All members are constexpr.
 /// elem::TimoshenkoBeam uses it for the reduced transverse-shear interpolation, and
 /// fall_n::geom::LagrangeBasis uses one per axis.
 ///
-/// \tparam nPoints  number of nodes, which is also the number of basis functions
+/// \tparam n  number of nodes, which is also the number of basis functions
 /// \pre             the nodes are pairwise distinct (assumed, not checked). Equal nodes make
 ///                  the evaluation divide by zero.
-template <std::size_t nPoints>
+template <std::size_t n>
 class LagrangeBasis1D {
 
-    /// Node coordinates x₀ … x_{nPoints−1}, in the units of the evaluation coordinate x. All
+    /// Node coordinates x₀ … x_{n−1}, in the units of the evaluation coordinate x. All
     /// zero after default construction.
-    std::array<double, nPoints> nodes_{};
+    std::array<double, n> nodes_{};
 
 public:
-    /// Number of nodes, nPoints, equal to the number of basis functions.
-    constexpr std::size_t num_nodes() const noexcept { return nPoints; };
+    /// Number of nodes, n, equal to the number of basis functions.
+    constexpr std::size_t num_nodes() const noexcept { return n; };
     /// Coordinate xᵢ of node i.
     ///
-    /// \param i  node index, i < nPoints (assumed, not checked)
+    /// \param i  node index, i < n (assumed, not checked)
     constexpr double node(std::size_t i) const noexcept { return nodes_[i]; };
-    /// Coordinates of all nodes, x₀ … x_{nPoints−1}.
-    constexpr const std::array<double, nPoints>& nodes() const noexcept { return nodes_; };
+    /// Coordinates of all nodes, x₀ … x_{n−1}.
+    constexpr const std::array<double, n>& nodes() const noexcept { return nodes_; };
 
     /// Callable that evaluates the basis function Lᵢ(x) = Π_{j≠i} (x − xⱼ) / (xᵢ − xⱼ).
     ///
-    /// \param i  index of the basis function, i < nPoints (assumed, not checked)
+    /// \param i  index of the basis function, i < n (assumed, not checked)
     /// \return   a callable double(const double& x). It keeps a pointer to this basis.
     constexpr auto operator[](std::size_t i) const noexcept
     {
         return [this, i](const double& x) {
             double L_i = 1.0;
-            for (std::size_t j = 0; j < nPoints; ++j) {
+            for (std::size_t j = 0; j < n; ++j) {
                 if (j != i)
                     L_i *= (x - nodes_[j]) / (nodes_[i] - nodes_[j]);
             }
@@ -77,7 +77,7 @@ public:
     ///
     /// dLᵢ/dx = Σ_{j≠i} Π_{k≠i,j} (x − x_k) / Π_{k≠i} (xᵢ − x_k), evaluated term by term.
     ///
-    /// \param i  index of the basis function, i < nPoints (assumed, not checked)
+    /// \param i  index of the basis function, i < n (assumed, not checked)
     /// \return   a callable double(const double& x), in 1/(units of x). It keeps a pointer to
     ///           this basis.
     constexpr auto derivative(std::size_t i) const noexcept
@@ -89,9 +89,9 @@ public:
             double num{1.0};
             double den{1.0};
 
-            for (j = 0; j < nPoints; ++j) {
+            for (j = 0; j < n; ++j) {
                 if (j != i) {
-                    for (k = 0; k < nPoints; ++k) {
+                    for (k = 0; k < n; ++k) {
                         if (k != i) {
                             den *= (nodes_[i] - nodes_[k]);
                             if (k != j) {
@@ -110,9 +110,8 @@ public:
 
     /// Basis on the given node coordinates.
     ///
-    /// \param xCoordinates  node coordinates x₀ … x_{nPoints−1}, pairwise distinct
-    constexpr LagrangeBasis1D(const std::array<double, nPoints>& xCoordinates) noexcept
-        : nodes_{xCoordinates} {};
+    /// \param coords  node coordinates x₀ … x_{n−1}, pairwise distinct
+    constexpr LagrangeBasis1D(const std::array<double, n>& coords) noexcept : nodes_{coords} {};
     /// Basis with every node at 0, a placeholder that is replaced by assignment before use.
     constexpr LagrangeBasis1D() noexcept = default;
     /// Destructor, usable in constant expressions.
@@ -123,14 +122,14 @@ public:
 
 namespace fall_n::math {
 
-/// One-dimensional Lagrange interpolant p(x) = Σᵢ fᵢ Lᵢ(x) of values fᵢ at nPoints nodes.
+/// One-dimensional Lagrange interpolant p(x) = Σᵢ fᵢ Lᵢ(x) of values fᵢ at n nodes.
 ///
-/// \tparam nPoints  number of nodes and nodal values
-template <std::size_t nPoints>
+/// \tparam n  number of nodes and nodal values
+template <std::size_t n>
 class LagrangeInterpolator1D {
 
-    using array_type = std::array<double, nPoints>;
-    using Basis = fall_n::math::LagrangeBasis1D<nPoints>;
+    using array_type = std::array<double, n>;
+    using Basis = fall_n::math::LagrangeBasis1D<n>;
 
     Basis L{};            ///< Lagrange basis on the interpolation nodes
     array_type values_{}; ///< nodal values fᵢ, in the order of the nodes
@@ -142,7 +141,7 @@ public:
     constexpr double operator()(double x) const noexcept
     {
         double value{0.0};
-        for (std::size_t i = 0; i < nPoints; ++i)
+        for (std::size_t i = 0; i < n; ++i)
             value += values_[i] * L[i](x);
         return value;
     };
@@ -153,7 +152,7 @@ public:
     constexpr double derivative(const double x) const noexcept
     {
         double value{0.0};
-        for (std::size_t i = 0; i < nPoints; ++i)
+        for (std::size_t i = 0; i < n; ++i)
             value += values_[i] * std::invoke(L.derivative(i), x);
 
         return value;
@@ -161,18 +160,17 @@ public:
 
     /// Interpolant through the points (xᵢ, yᵢ).
     ///
-    /// \param xPoints_  node coordinates xᵢ, pairwise distinct
-    /// \param yValues_  nodal values yᵢ
-    constexpr LagrangeInterpolator1D(const array_type& xPoints_,
-                                     const array_type& yValues_) noexcept
-        : L{std::forward<const array_type&>(xPoints_)}, values_{yValues_} {};
+    /// \param coords  node coordinates xᵢ, pairwise distinct
+    /// \param values  nodal values yᵢ
+    constexpr LagrangeInterpolator1D(const array_type& coords, const array_type& values) noexcept
+        : L{std::forward<const array_type&>(coords)}, values_{values} {};
 
     /// Interpolant of the nodal values yᵢ on a given basis.
     ///
     /// \param basis_    Lagrange basis on the nodes, copied
-    /// \param yValues_  nodal values yᵢ
-    constexpr LagrangeInterpolator1D(const Basis& basis_, const array_type& yValues_) noexcept
-        : L{basis_}, values_{yValues_} {};
+    /// \param values  nodal values yᵢ
+    constexpr LagrangeInterpolator1D(const Basis& basis_, const array_type& values) noexcept
+        : L{basis_}, values_{values} {};
 
     /// Destructor, usable in constant expressions.
     constexpr ~LagrangeInterpolator1D() {};
@@ -344,9 +342,9 @@ public:
 
     /// Basis on the given node coordinates of each axis, built at compile time (consteval).
     ///
-    /// \param xCoordinates  one array per axis a with its Nₐ node coordinates, pairwise distinct
-    consteval LagrangeBasis(const array_type<Ni>&... xCoordinates) noexcept
-        : nodes{xCoordinates...}, axes{Basis<Ni>{xCoordinates}...} {};
+    /// \param coords  one array per axis a with its Nₐ node coordinates, pairwise distinct
+    consteval LagrangeBasis(const array_type<Ni>&... coords) noexcept
+        : nodes{coords...}, axes{Basis<Ni>{coords}...} {};
 
     /// Destructor, usable in constant expressions.
     constexpr ~LagrangeBasis() = default;

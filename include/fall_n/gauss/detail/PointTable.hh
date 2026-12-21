@@ -36,18 +36,18 @@ namespace fall_n::gauss {
 
 /// Default weight storage of detail::PointTable, one double per point.
 ///
-/// \tparam nPoints  number of points
-template <std::size_t nPoints>
-using WeightStorage = std::array<double, nPoints>;
+/// \tparam n  number of points
+template <std::size_t n>
+using WeightStorage = std::array<double, n>;
 
 /// Default point storage of detail::PointTable, one double per point.
 ///
 /// It suits one-dimensional rules. detail::CellRule replaces it with an array of coordinate
 /// arrays.
 ///
-/// \tparam nPoints  number of points
-template <std::size_t nPoints>
-using PointStorage = std::array<double, nPoints>;
+/// \tparam n  number of points
+template <std::size_t n>
+using PointStorage = std::array<double, n>;
 
 } // namespace fall_n::gauss
 
@@ -59,20 +59,18 @@ namespace fall_n::gauss::detail {
 /// consteval constructor of detail::CellRule does. The sum runs over the points in storage
 /// order and includes no element Jacobian.
 ///
-/// \tparam nPoints  number of points, at least 1 (assumed, not checked)
-/// \tparam P        point container indexed by point; PointStorage<nPoints> unless
+/// \tparam n  number of points, at least 1 (assumed, not checked)
+/// \tparam P        point container indexed by point; PointStorage<n> unless
 ///                  given
-/// \tparam W        weight container indexed by point; WeightStorage<nPoints> unless
+/// \tparam W        weight container indexed by point; WeightStorage<n> unless
 ///                  given
-template <std::size_t nPoints,
-          typename P = PointStorage<nPoints>,
-          typename W = WeightStorage<nPoints>>
+template <std::size_t n, typename P = PointStorage<n>, typename W = WeightStorage<n>>
 class PointTable {
 public:
     P points;  ///< Points x_i, in the order the derived rule fills them.
     W weights; ///< Weights w_i, one per point, in the order of points.
 
-    /// Weighted sum Σ_i w_i f(x_i) over all nPoints points.
+    /// Weighted sum Σ_i w_i f(x_i) over all n points.
     ///
     /// The type of the sum depends on the return type R of f:
     /// - double: std::inner_product accumulates the terms from 0.0;
@@ -105,11 +103,11 @@ public:
                 Eigen::Matrix<double, Value::RowsAtCompileTime, Value::ColsAtCompileTime>;
             return [&]<std::size_t... I>(std::index_sequence<I...>) -> MatrixType {
                 return ((function2eval(points[I]) * weights[I]) + ...);
-            }(std::make_index_sequence<nPoints>{});
+            }(std::make_index_sequence<n>{});
         } else //default
         {
             Value result = function2eval(points[0]) * weights[0];
-            for (std::size_t i = 1; i < nPoints; ++i) {
+            for (std::size_t i = 1; i < n; ++i) {
                 result += function2eval(points[i]) * weights[i];
             }
             return result;

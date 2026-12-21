@@ -983,14 +983,13 @@ private:
     ///
     /// \param time              macro time or control parameter of the solve [T or -]
     /// \param responses         resized to one response per site, in site order
-    /// \param failed_submodels  set to the number of hard failures (is_hard_failure_) [-]
-    void
-    solve_locals_once_(double time, std::vector<SectionResponse>& responses, int& failed_submodels)
+    /// \param num_failed  set to the number of hard failures (is_hard_failure_) [-]
+    void solve_locals_once_(double time, std::vector<SectionResponse>& responses, int& num_failed)
     {
         local_runtime_.resize(model_.num_sites());
         local_runtime_.reset_records();
         responses.resize(model_.num_sites());
-        failed_submodels = 0;
+        num_failed = 0;
         last_report_.num_failed = 0;
         last_report_.failure_messages.assign(model_.num_sites(), {});
 
@@ -1054,7 +1053,7 @@ private:
             count_response_(last_report_, response);
         }
         sync_runtime_();
-        failed_submodels = last_report_.num_failed;
+        num_failed = last_report_.num_failed;
     }
 
     /// Macro step without local solves, for the steps before AnalysisOptions::start_step and for

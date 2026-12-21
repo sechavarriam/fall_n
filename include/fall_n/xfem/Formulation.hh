@@ -91,10 +91,10 @@ strain_operator(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim
     -> Eigen::Matrix<double, static_cast<int>(math::voigt_size<dim>()), Eigen::Dynamic>
 {
     constexpr auto NV = math::voigt_size<dim>();
-    using BMatrixT = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
+    using StrainMatrix = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
-    BMatrixT B =
-        BMatrixT::Zero(static_cast<Eigen::Index>(NV), static_cast<Eigen::Index>(slot_count));
+    StrainMatrix B =
+        StrainMatrix::Zero(static_cast<Eigen::Index>(NV), static_cast<Eigen::Index>(slot_count));
 
     for (std::size_t local_col = 0; local_col < slot_count; ++local_col) {
         const auto slot = slot_at(local_col);
@@ -160,10 +160,10 @@ lagrangian_operator(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>
     -> Eigen::Matrix<double, static_cast<int>(math::voigt_size<dim>()), Eigen::Dynamic>
 {
     constexpr auto NV = math::voigt_size<dim>();
-    using BMatrixT = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
+    using StrainMatrix = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
-    BMatrixT B =
-        BMatrixT::Zero(static_cast<Eigen::Index>(NV), static_cast<Eigen::Index>(slot_count));
+    StrainMatrix B =
+        StrainMatrix::Zero(static_cast<Eigen::Index>(NV), static_cast<Eigen::Index>(slot_count));
     const auto& F_mat = F.matrix();
 
     for (std::size_t local_col = 0; local_col < slot_count; ++local_col) {
@@ -214,8 +214,8 @@ deformation_gradient(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int
                      SlotProvider&& slot_at,
                      const Eigen::VectorXd& u_e)
 {
-    using MatrixT = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
-    MatrixT F = MatrixT::Identity();
+    using SquareMatrix = Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>;
+    SquareMatrix F = SquareMatrix::Identity();
 
     for (std::size_t local_col = 0; local_col < slot_count; ++local_col) {
         const auto slot = slot_at(local_col);

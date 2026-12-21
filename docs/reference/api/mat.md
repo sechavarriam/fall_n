@@ -310,10 +310,10 @@ rules of OpenSees Steel02 {cite:p}`Mazzoni2006_OpenSeesManual`.
 
 A `StoredEnergy` model gives W(E), S = ∂W/∂E and ℂ = ∂²W/∂E² in the Green–Lagrange strain E:
 `SaintVenantKirchhoff` and the compressible `NeoHookean` {cite:p}`BonetWood2008,Holzapfel2000`.
-`HyperelasticRelation` puts such a model behind the law interface, with the aliases
-`SVKRelation` and `NeoHookeanRelation`. `FiniteStrainDamage` degrades S by g(d), with d driven
+`Hyperelastic` puts such a model behind the law interface, with the aliases
+`SvkElastic` and `NeoHookeanElastic`. `FiniteStrainDamage` degrades S by g(d), with d driven
 by the history of a strain-based driving force {cite:p}`JirasekBazant2002_InelasticAnalysis`,
-with the aliases `NeoHookeanDamage` and `SVKDamageRelation`. The concepts `DeformationLaw` and
+with the aliases `NeoHookeanDamage` and `SvkDamage`. The concepts `DeformationLaw` and
 `DrivenDeformationLaw` describe laws that read a `kin::Measures` directly, and `make_strain`
 builds a law's strain object from one.
 
@@ -326,7 +326,7 @@ builds a law's strain object from one.
 ```{doxygenclass} fall_n::mat::NeoHookean
 ```
 
-```{doxygenclass} fall_n::mat::HyperelasticRelation
+```{doxygenclass} fall_n::mat::Hyperelastic
 ```
 
 ```{doxygenclass} fall_n::mat::FiniteStrainDamage

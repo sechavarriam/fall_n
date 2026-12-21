@@ -141,8 +141,8 @@ struct BuildReport {
 class Coordinator {
 
     std::vector<BeamEnds> critical_elements_; ///< registered end kinematics, in add order
-    /// Built domains; sub_models_[i] belongs to critical_elements_[i] after build.
-    std::vector<LocalDomain> sub_models_;
+    /// Built domains; domains_[i] belongs to critical_elements_[i] after build.
+    std::vector<LocalDomain> domains_;
     bool built_{false}; ///< true after build and until the next add or clear
 
 public:
@@ -165,7 +165,7 @@ public:
     void clear()
     {
         critical_elements_.clear();
-        sub_models_.clear();
+        domains_.clear();
         built_ = false;
     }
 
@@ -203,8 +203,8 @@ public:
     void build(const LocalSpec& spec)
     {
         const std::size_t n = critical_elements_.size();
-        sub_models_.clear();
-        sub_models_.reserve(n);
+        domains_.clear();
+        domains_.reserve(n);
 
         // Boxes and bars, on the calling thread.
         for (const auto& ek : critical_elements_) {
@@ -247,7 +247,7 @@ public:
                 sub.grid = std::move(grid);
             }
 
-            sub_models_.push_back(std::move(sub));
+            domains_.push_back(std::move(sub));
         }
 
         // Boundary displacements, one domain per iteration. Each iteration reads its own
@@ -258,7 +258,7 @@ public:
 #endif
         for (std::size_t i = 0; i < n; ++i) {
             const auto& ek = critical_elements_[i];
-            auto& sub = sub_models_[i];
+            auto& sub = domains_[i];
 
             // Face nodes of the host grid, fixed for the life of the domain.
             sub.cache_faces();
@@ -284,10 +284,10 @@ public:
     }
 
     /// Domains of the last build, in registration order; they do not reflect beams added since.
-    [[nodiscard]] const std::vector<LocalDomain>& domains() const noexcept { return sub_models_; }
+    [[nodiscard]] const std::vector<LocalDomain>& domains() const noexcept { return domains_; }
 
     /// Domains of the last build, mutable, so that their Domain<3> can be handed to a Model.
-    [[nodiscard]] std::vector<LocalDomain>& domains() noexcept { return sub_models_; }
+    [[nodiscard]] std::vector<LocalDomain>& domains() noexcept { return domains_; }
 
     /// True after build and until the next add or clear.
     [[nodiscard]] bool is_built() const noexcept { return built_; }
@@ -303,12 +303,12 @@ public:
     {
         BuildReport r;
         r.num_critical = critical_elements_.size();
-        r.num_domains = sub_models_.size();
+        r.num_domains = domains_.size();
 
         double sum_u = 0.0;
         std::size_t count_u = 0;
 
-        for (const auto& sub : sub_models_) {
+        for (const auto& sub : domains_) {
             r.num_nodes += sub.grid.num_nodes();
             r.num_elements += sub.grid.num_cells();
 

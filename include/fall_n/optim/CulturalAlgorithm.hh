@@ -122,11 +122,11 @@ public:
     ///      weak ordering that the ranking sort needs.
     /// \note An exception from the objective reaches the caller and ends the run
     ///       without a record.
-    template <Objective Objective,
+    template <Objective Function,
               class Rng = std::mt19937_64,
               class PopModel = EvolutionaryProgramming>
         requires PopulationModel<PopModel, Space, Rng>
-    [[nodiscard]] Result maximize(Objective&& objective, PopModel pop_model = {})
+    [[nodiscard]] Result maximize(Function&& objective, PopModel pop_model = {})
     {
         const std::size_t pop_size = (cfg_.num_individuals < 2) ? 2 : cfg_.num_individuals;
 

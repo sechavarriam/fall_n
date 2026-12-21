@@ -58,19 +58,19 @@ struct SiteIndicators {
 /// \param th     thresholds of the gate
 /// \return true when the kind is enrichable and the step, damage and strain reach their
 ///         thresholds
-[[nodiscard]] constexpr bool can_enrich(const SiteIndicators& probe,
+[[nodiscard]] constexpr bool can_enrich(const SiteIndicators& indicators,
                                         const EnrichmentOptions& th = EnrichmentOptions{}) noexcept
 {
-    if (!is_enrichable(probe.kind)) {
+    if (!is_enrichable(indicators.kind)) {
         return false;
     }
-    if (probe.macro_step < th.first_step) {
+    if (indicators.macro_step < th.first_step) {
         return false;
     }
-    if (probe.damage < th.min_damage) {
+    if (indicators.damage < th.min_damage) {
         return false;
     }
-    if (probe.principal_strain < th.min_strain) {
+    if (indicators.principal_strain < th.min_strain) {
         return false;
     }
     return true;
@@ -97,19 +97,19 @@ enum class Activation {
 /// \param th     thresholds of the gate
 /// \return Activation::activated, or the reason of the rejection
 [[nodiscard]] constexpr Activation
-check_activation(const SiteIndicators& probe,
+check_activation(const SiteIndicators& indicators,
                  const EnrichmentOptions& th = EnrichmentOptions{}) noexcept
 {
-    if (!is_enrichable(probe.kind)) {
+    if (!is_enrichable(indicators.kind)) {
         return Activation::unsupported;
     }
-    if (probe.macro_step < th.first_step) {
+    if (indicators.macro_step < th.first_step) {
         return Activation::early_step;
     }
-    if (probe.damage < th.min_damage) {
+    if (indicators.damage < th.min_damage) {
         return Activation::low_damage;
     }
-    if (probe.principal_strain < th.min_strain) {
+    if (indicators.principal_strain < th.min_strain) {
         return Activation::low_strain;
     }
     return Activation::activated;

@@ -167,6 +167,8 @@ snapshot are reproduced by building that tag, not this release.
   of a local domain under end-face displacements, which rebuilt its model at every call and
   no coupling analysis used. The persistent local models, such as `fe2::ContinuumLocal`,
   replace it.
+- The aliases `ConstitutiveHandle` of `Material` and `mat::ConstitutiveSite` of
+  `mat::Instance`. Programs name `Material` and `mat::Instance`.
 - The Green–Lagrange option of the truss element, which no path reached. The truss element is
   small-strain.
 - The factories of the trust-region, nonlinear GMRES, quasi-Newton, nonlinear conjugate

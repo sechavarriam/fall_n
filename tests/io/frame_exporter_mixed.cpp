@@ -80,9 +80,9 @@ struct ShellFixture {
 struct MockMixedModel {
     using element_type = fall_n::elem::StructuralElement;
 
-    std::vector<fall_n::elem::StructuralElement> elements_{};
+    std::vector<fall_n::elem::StructuralElement> items{};
 
-    const auto& elements() const noexcept { return elements_; }
+    const auto& elements() const noexcept { return items; }
     Vec displacement() const noexcept { return nullptr; }
 };
 
@@ -108,8 +108,8 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
     ShellFixture shell_fixture;
 
     MockMixedModel model;
-    model.elements_.emplace_back(beam_fixture.make_element());
-    model.elements_.emplace_back(shell_fixture.make_element());
+    model.items.emplace_back(beam_fixture.make_element());
+    model.items.emplace_back(shell_fixture.make_element());
 
     Eigen::Vector<double, 12> beam_u = Eigen::Vector<double, 12>::Zero();
     beam_u[6] = 0.02;
@@ -127,20 +127,20 @@ TEST_CASE("structural multiblock writer emits the axis, surface, section and mat
                                             fall_n::io::vtk::ThicknessSamples<5>{});
 
     exporter.write(output_path.string(), [&](const auto& element) {
-        using ElementT = std::remove_cvref_t<decltype(element)>;
-        if constexpr (std::same_as<ElementT, BeamElement>) {
+        using ElementType = std::remove_cvref_t<decltype(element)>;
+        if constexpr (std::same_as<ElementType, BeamElement>) {
             return beam_u;
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<2>>) {
+        } else if constexpr (std::same_as<ElementType, fall_n::elem::TimoshenkoBeam<2>>) {
             return Eigen::Vector<double, 12>::Zero();
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<3>>) {
+        } else if constexpr (std::same_as<ElementType, fall_n::elem::TimoshenkoBeam<3>>) {
             return Eigen::Vector<double, 18>::Zero();
-        } else if constexpr (std::same_as<ElementT, fall_n::elem::TimoshenkoBeam<4>>) {
+        } else if constexpr (std::same_as<ElementType, fall_n::elem::TimoshenkoBeam<4>>) {
             return Eigen::Vector<double, 24>::Zero();
-        } else if constexpr (fall_n::io::vtk::detail::is_beam<ElementT>::value) {
+        } else if constexpr (fall_n::io::vtk::detail::is_beam<ElementType>::value) {
             return Eigen::Vector<double, 12>::Zero();
         } else {
             // Generic shell branch: use correct DOF count for each element type
-            constexpr int N = ElementT::num_dofs;
+            constexpr int N = ElementType::num_dofs;
             Eigen::Vector<double, N> u = Eigen::Vector<double, N>::Zero();
             if constexpr (N == 24) {
                 u[6] = 0.01;

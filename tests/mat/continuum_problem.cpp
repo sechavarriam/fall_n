@@ -172,19 +172,19 @@ struct ToyProblem {
     using residual_type = Eigen::Vector2d;
     using jacobian_type = Eigen::Matrix2d;
 
-    template <typename Relation>
-    using context_type = ProblemContext<Relation, Eigen::Vector2d>;
+    template <typename LawType>
+    using context_type = ProblemContext<LawType, Eigen::Vector2d>;
 
-    template <typename Relation>
-    using result_type = Response<Relation>;
+    template <typename LawType>
+    using result_type = Response<LawType>;
 
-    template <typename Relation>
-    [[nodiscard]] context_type<Relation>
-    make_context(const Relation&,
-                 const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-                 const typename Relation::state_type& alpha) const
+    template <typename LawType>
+    [[nodiscard]] context_type<LawType>
+    make_context(const LawType&,
+                 const fall_n::kin::Measures<LawType::space_type::dim>& kin,
+                 const typename LawType::state_type& alpha) const
     {
-        context_type<Relation> context{};
+        context_type<LawType> context{};
         context.measures = kin;
         context.committed_state = alpha;
         context.trial_state << 0.5 * kin.green_lagrange.voigt_engineering()(0),
@@ -192,24 +192,24 @@ struct ToyProblem {
         return context;
     }
 
-    template <typename Relation>
-    [[nodiscard]] unknown_type initial_guess(const Relation&,
-                                             const context_type<Relation>& context) const
+    template <typename LawType>
+    [[nodiscard]] unknown_type initial_guess(const LawType&,
+                                             const context_type<LawType>& context) const
     {
         return context.committed_state.q;
     }
 
-    template <typename Relation>
-    [[nodiscard]] residual_type residual(const Relation&,
-                                         const context_type<Relation>& context,
+    template <typename LawType>
+    [[nodiscard]] residual_type residual(const LawType&,
+                                         const context_type<LawType>& context,
                                          const unknown_type& unknown) const
     {
         return unknown - context.trial_state;
     }
 
-    template <typename Relation>
+    template <typename LawType>
     [[nodiscard]] jacobian_type
-    jacobian(const Relation&, const context_type<Relation>&, const unknown_type&) const
+    jacobian(const LawType&, const context_type<LawType>&, const unknown_type&) const
     {
         return jacobian_type::Identity();
     }
@@ -219,25 +219,25 @@ struct ToyProblem {
         return residual.norm();
     }
 
-    template <typename Relation>
-    [[nodiscard]] bool is_inelastic(const Relation&, const context_type<Relation>& context) const
+    template <typename LawType>
+    [[nodiscard]] bool is_inelastic(const LawType&, const context_type<LawType>& context) const
     {
         return context.measures.is_finite_strain() && context.trial_state.norm() > 1e-14;
     }
 
-    template <typename Relation>
-    [[nodiscard]] result_type<Relation> elastic_result(const Relation& relation,
-                                                       const context_type<Relation>& context) const
+    template <typename LawType>
+    [[nodiscard]] result_type<LawType> elastic_result(const LawType& relation,
+                                                      const context_type<LawType>& context) const
     {
         return {relation.stress(context.measures, context.committed_state),
                 relation.tangent(context.measures, context.committed_state),
                 context.committed_state, false};
     }
 
-    template <typename Relation>
-    [[nodiscard]] result_type<Relation> finalize(const Relation& relation,
-                                                 const context_type<Relation>& context,
-                                                 const unknown_type& unknown) const
+    template <typename LawType>
+    [[nodiscard]] result_type<LawType> finalize(const LawType& relation,
+                                                const context_type<LawType>& context,
+                                                const unknown_type& unknown) const
     {
         auto alpha_next = context.committed_state;
         alpha_next.q = unknown;
@@ -249,14 +249,14 @@ struct ToyProblem {
 static_assert(ContinuumProblem<ToyProblem, ToyLaw>);
 
 struct SingleStepSolver {
-    template <typename Problem, typename Relation, typename Context>
+    template <typename Problem, typename LawType, typename Context>
     [[nodiscard]] auto
-    solve(const Problem& problem, const Relation& relation, const Context& context) const
+    solve(const Problem& problem, const LawType& relation, const Context& context) const
         -> PointReport<typename Problem::unknown_type>
     {
-        using UnknownT = typename Problem::unknown_type;
+        using Unknown = typename Problem::unknown_type;
 
-        UnknownT unknown = problem.initial_guess(relation, context);
+        Unknown unknown = problem.initial_guess(relation, context);
         const auto residual = problem.residual(relation, context, unknown);
         const auto jacobian = problem.jacobian(relation, context, unknown);
         const auto delta = DirectSolver{}.solve(jacobian, residual);
@@ -270,19 +270,19 @@ struct SingleStepSolver {
     }
 };
 
-template <typename Problem, typename Relation>
+template <typename Problem, typename LawType>
 concept SingleStepSolvable = ProblemSolver<SingleStepSolver,
                                            Problem,
-                                           Relation,
-                                           typename Problem::template context_type<Relation>>;
+                                           LawType,
+                                           typename Problem::template context_type<LawType>>;
 
 static_assert(SingleStepSolvable<ToyProblem, ToyLaw>);
 
 struct TrackingSolver {
     bool* called{nullptr};
 
-    template <typename Problem, typename Relation, typename Context>
-    [[nodiscard]] auto solve(const Problem&, const Relation&, const Context&) const
+    template <typename Problem, typename LawType, typename Context>
+    [[nodiscard]] auto solve(const Problem&, const LawType&, const Context&) const
         -> PointReport<typename Problem::unknown_type>
     {
         if (called != nullptr) {
@@ -318,13 +318,13 @@ using ToyNewtonIntegrator = ProblemUpdate<ToyProblem, Newton<12>>;
 
 TEST_CASE("Newton local solver integrates the finite-strain toy problem")
 {
-    using AlgorithmT = ProblemIntegrator<ToyProblem, Newton<12>>;
+    using Algorithm = ProblemIntegrator<ToyProblem, Newton<12>>;
 
     ToyLaw relation{};
     const auto kin = finite_kinematics();
     ToyState alpha{};
 
-    const auto result = AlgorithmT{}.integrate(relation, kin, alpha);
+    const auto result = Algorithm{}.integrate(relation, kin, alpha);
 
     const Eigen::Vector2d expected_state{0.5 * kin.green_lagrange.voigt_engineering()(0),
                                          0.25 * (kin.detF - 1.0)};
@@ -339,15 +339,15 @@ TEST_CASE("Newton local solver integrates the finite-strain toy problem")
 
 TEST_CASE("direct single-step solver matches Newton")
 {
-    using NewtonAlgorithmT = ProblemIntegrator<ToyProblem, Newton<12>>;
-    using DirectAlgorithmT = ProblemIntegrator<ToyProblem, SingleStepSolver>;
+    using NewtonAlgorithm = ProblemIntegrator<ToyProblem, Newton<12>>;
+    using DirectAlgorithm = ProblemIntegrator<ToyProblem, SingleStepSolver>;
 
     ToyLaw relation{};
     const auto kin = finite_kinematics();
     ToyState alpha{};
 
-    const auto newton_result = NewtonAlgorithmT{}.integrate(relation, kin, alpha);
-    const auto direct_result = DirectAlgorithmT{}.integrate(relation, kin, alpha);
+    const auto newton_result = NewtonAlgorithm{}.integrate(relation, kin, alpha);
+    const auto direct_result = DirectAlgorithm{}.integrate(relation, kin, alpha);
 
     CHECK(max_abs_diff(newton_result.state.q, direct_result.state.q) < 1e-12);
     CHECK(max_abs_diff(newton_result.stress.components(), direct_result.stress.components()) <
@@ -357,7 +357,7 @@ TEST_CASE("direct single-step solver matches Newton")
 
 TEST_CASE("elastic step skips the local solver")
 {
-    using AlgorithmT = ProblemIntegrator<ToyProblem, TrackingSolver>;
+    using Algorithm = ProblemIntegrator<ToyProblem, TrackingSolver>;
 
     ToyLaw relation{};
     ToyState alpha{};
@@ -369,7 +369,7 @@ TEST_CASE("elastic step skips the local solver")
     const auto kin = fall_n::kin::make_measures<fall_n::kin::SmallStrain>(gp);
 
     bool solver_called = false;
-    AlgorithmT algorithm{ToyProblem{}, TrackingSolver{&solver_called}};
+    Algorithm algorithm{ToyProblem{}, TrackingSolver{&solver_called}};
 
     const auto result = algorithm.integrate(relation, kin, alpha);
 

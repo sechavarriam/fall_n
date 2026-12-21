@@ -45,14 +45,14 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 }
 
 using Policy = fall_n::mat::Solid3D;
-using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
 using TotalModel = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::TotalLagrangian>>;
 using UpdatedModel = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::UpdatedLagrangian>>;
-using LinA = fall_n::LinearAnalysis<ModelT>;
-using NLA = fall_n::NonlinearAnalysis<ModelT>;
+using LinA = fall_n::LinearAnalysis<ModelType>;
+using NLA = fall_n::NonlinearAnalysis<ModelType>;
 using TotalAnalysis = fall_n::NonlinearAnalysis<TotalModel>;
 using UpdatedAnalysis = fall_n::NonlinearAnalysis<UpdatedModel>;
-using DynA = fall_n::DynamicAnalysis<ModelT>;
+using DynA = fall_n::DynamicAnalysis<ModelType>;
 using TotalDynamics = fall_n::DynamicAnalysis<TotalModel>;
 using TotalArcLength = fall_n::solve::ArcLength<TotalModel>;
 
@@ -100,12 +100,12 @@ struct NLFixture {
     fall_n::Domain<dim> domain;
     fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
-    std::unique_ptr<ModelT> model;
+    std::unique_ptr<ModelType> model;
 
     NLFixture()
     {
         create_unit_cube(domain);
-        model = std::make_unique<ModelT>(domain, mat);
+        model = std::make_unique<ModelType>(domain, mat);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
 
@@ -245,7 +245,7 @@ TEST_CASE("nonlinear analysis pauses at requested times")
     nl.begin_incremental({.count = 10}); // dp = 0.1
 
     // Pause at p = 0.3 and p = 0.7
-    auto dir = fall_n::solve::pause_at<ModelT>({0.3, 0.7});
+    auto dir = fall_n::solve::pause_at<ModelType>({0.3, 0.7});
 
     auto verdict = nl.step_until(1.0, dir);
     CHECK(verdict == fall_n::solve::StepVerdict::pause);
@@ -274,8 +274,9 @@ TEST_CASE("nonlinear analysis pauses on a custom condition")
     nl.begin_incremental({.count = 10}); // dp = 0.1
 
     // Pause when step count reaches 4
-    auto dir = fall_n::solve::pause_on([](const fall_n::solve::StepEvent& ev,
-                                          [[maybe_unused]] const ModelT&) { return ev.step >= 4; });
+    auto dir =
+        fall_n::solve::pause_on([](const fall_n::solve::StepEvent& ev,
+                                   [[maybe_unused]] const ModelType&) { return ev.step >= 4; });
 
     auto verdict = nl.step_until(1.0, dir);
     CHECK(verdict == fall_n::solve::StepVerdict::pause);

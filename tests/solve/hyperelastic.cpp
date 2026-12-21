@@ -3,7 +3,7 @@
 
 // End-to-end SNES tests of hyperelastic continuum models through Material<> type erasure.
 //
-// Pipeline: Domain → Model → elem::Continuum → kinematic formulation → HyperelasticRelation
+// Pipeline: Domain → Model → elem::Continuum → kinematic formulation → Hyperelastic
 // → Material<> → NonlinearAnalysis (SNES) → solution.
 //
 // Mesh: single hex8 element, unit cube [0,1]³.
@@ -22,7 +22,7 @@
 // ── Project headers ───────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh> // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/Hyperelastic.hh> // SvkElastic, NeoHookeanElastic
 
 namespace {
 
@@ -168,7 +168,7 @@ TEST_CASE("small strain SVK through type erasure matches linear elasticity")
     create_unit_cube(D);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
@@ -195,7 +195,7 @@ TEST_CASE("total Lagrangian SVK is close to small strain for a small load")
     create_unit_cube(D);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -226,7 +226,7 @@ TEST_CASE("total Lagrangian Neo-Hookean is close to small strain for a small loa
     create_unit_cube(D);
 
     auto nh_model = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
+    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> nh_inst{nh_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -257,7 +257,7 @@ TEST_CASE("total Lagrangian SVK converges under incremental loading")
     create_unit_cube(D);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> svk_inst{svk_model};
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> svk_inst{svk_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{svk_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -284,7 +284,7 @@ TEST_CASE("total Lagrangian Neo-Hookean converges under incremental loading")
     create_unit_cube(D);
 
     auto nh_model = fall_n::mat::NeoHookean<3>::from_E_nu(E_modulus, nu_poisson);
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> nh_inst{nh_model};
+    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> nh_inst{nh_model};
     fall_n::Material<fall_n::mat::Solid3D> mat{nh_inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -315,7 +315,7 @@ TEST_CASE("two identical runs give identical solutions")
         fall_n::Domain<dim> D;
         create_unit_cube(D);
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-        fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
@@ -334,7 +334,7 @@ TEST_CASE("two identical runs give identical solutions")
         fall_n::Domain<dim> D;
         create_unit_cube(D);
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_modulus, nu_poisson);
-        fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>

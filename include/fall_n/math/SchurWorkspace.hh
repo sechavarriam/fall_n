@@ -167,8 +167,8 @@ struct SparseSchurResult {
 /// \tparam Sparse        Eigen sparse matrix type accepted by Eigen::SparseLU
 /// \param K_ff_input            free-free block K_ff, n_f × n_f
 /// \param K_cf_input            condensed-free block K_cf, n_c × n_f
-/// \param K_fc_times_transfer   K_fc T, n_f × m
-/// \param K_cc_times_transfer   K_cc T, n_c × m
+/// \param K_fc_T   K_fc T, n_f × m
+/// \param K_cc_T   K_cc T, n_c × m
 /// \param residual_tolerance    largest accepted relative residual of the solve [-]
 /// \param workspace             optional workspace that keeps the solver and pattern between
 ///                              calls, not owned. With nullptr a local workspace is used and
@@ -180,8 +180,8 @@ struct SparseSchurResult {
 template <typename Sparse = Eigen::SparseMatrix<double>>
 inline auto apply_condensed_operator(const Sparse& K_ff_input,
                                      const Sparse& K_cf_input,
-                                     const Eigen::Ref<const Eigen::MatrixXd>& K_fc_times_transfer,
-                                     const Eigen::Ref<const Eigen::MatrixXd>& K_cc_times_transfer,
+                                     const Eigen::Ref<const Eigen::MatrixXd>& K_fc_T,
+                                     const Eigen::Ref<const Eigen::MatrixXd>& K_cc_T,
                                      double residual_tolerance = 1.0e-8,
                                      SchurWorkspace<Sparse>* workspace = nullptr)
     -> SparseSchurResult<Sparse>
@@ -189,13 +189,12 @@ inline auto apply_condensed_operator(const Sparse& K_ff_input,
     SparseSchurResult<Sparse> result;
 
     if (K_ff_input.rows() != K_ff_input.cols() || K_cf_input.cols() != K_ff_input.rows() ||
-        K_fc_times_transfer.rows() != K_ff_input.rows() ||
-        K_cf_input.rows() != K_cc_times_transfer.rows() ||
-        K_fc_times_transfer.cols() != K_cc_times_transfer.cols()) {
+        K_fc_T.rows() != K_ff_input.rows() || K_cf_input.rows() != K_cc_T.rows() ||
+        K_fc_T.cols() != K_cc_T.cols()) {
         return result;
     }
 
-    result.S_T = K_cc_times_transfer;
+    result.S_T = K_cc_T;
     if (K_ff_input.rows() == 0) {
         result.status = SchurStatus::success;
         return result;
@@ -229,14 +228,14 @@ inline auto apply_condensed_operator(const Sparse& K_ff_input,
         return result;
     }
 
-    const Eigen::MatrixXd free_response = active_workspace.solver().solve(K_fc_times_transfer);
+    const Eigen::MatrixXd free_response = active_workspace.solver().solve(K_fc_T);
     if (active_workspace.solver().info() != Eigen::Success || !free_response.allFinite()) {
         result.status = SchurStatus::solve_failed;
         return result;
     }
 
-    result.solve_residual = ((*K_ff_ptr) * free_response - K_fc_times_transfer).norm() /
-                            std::max(1.0, K_fc_times_transfer.norm());
+    result.solve_residual =
+        ((*K_ff_ptr) * free_response - K_fc_T).norm() / std::max(1.0, K_fc_T.norm());
     if (!std::isfinite(result.solve_residual) || result.solve_residual > residual_tolerance) {
         result.status = SchurStatus::large_residual;
         return result;

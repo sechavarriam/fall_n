@@ -125,13 +125,13 @@ Eigen::MatrixXd grad_q4_unit(double xi, double eta)
 //  and unit Jacobian determinant).
 
 template <std::size_t dim>
-using GradT = Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>;
+using GradientMatrix = Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>;
 
 /// Compute f_int and K_total at a single Gauss point.
 ///
 /// Returns {f_int, K_total, W, E, S, F}.
 template <std::size_t dim, typename Model>
-auto compute_gp(const GradT<dim>& grad,
+auto compute_gp(const GradientMatrix<dim>& grad,
                 std::size_t ndof,
                 const Eigen::VectorXd& u_e,
                 const Model& model)
@@ -169,7 +169,7 @@ auto compute_gp(const GradT<dim>& grad,
 
 /// Compute f_int only (for finite-difference tangent).
 template <std::size_t dim, typename Model>
-Eigen::VectorXd compute_fint(const GradT<dim>& grad,
+Eigen::VectorXd compute_fint(const GradientMatrix<dim>& grad,
                              std::size_t ndof,
                              const Eigen::VectorXd& u_e,
                              const Model& model)
@@ -180,7 +180,7 @@ Eigen::VectorXd compute_fint(const GradT<dim>& grad,
 
 /// Compute W only (for energy tests).
 template <std::size_t dim, typename Model>
-double compute_energy(const GradT<dim>& grad,
+double compute_energy(const GradientMatrix<dim>& grad,
                       std::size_t ndof,
                       const Eigen::VectorXd& u_e,
                       const Model& model)
@@ -192,7 +192,7 @@ double compute_energy(const GradT<dim>& grad,
 
 /// Numerical tangent via central finite differences on f_int.
 template <std::size_t dim, typename Model>
-Eigen::MatrixXd numerical_tangent(const GradT<dim>& grad,
+Eigen::MatrixXd numerical_tangent(const GradientMatrix<dim>& grad,
                                   std::size_t ndof,
                                   const Eigen::VectorXd& u_e,
                                   const Model& model,
@@ -216,7 +216,7 @@ Eigen::MatrixXd numerical_tangent(const GradT<dim>& grad,
 
 /// Numerical dW/du via central differences (energy gradient).
 template <std::size_t dim, typename Model>
-Eigen::VectorXd numerical_gradient(const GradT<dim>& grad,
+Eigen::VectorXd numerical_gradient(const GradientMatrix<dim>& grad,
                                    std::size_t ndof,
                                    const Eigen::VectorXd& u_e,
                                    const Model& model,

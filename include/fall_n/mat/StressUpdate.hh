@@ -122,11 +122,11 @@ namespace detail {
 
 /// Law type of an instance, without cv and reference.
 template <typename MaterialType>
-using RelationType = std::remove_cvref_t<decltype(std::declval<const MaterialType&>().law())>;
+using MaterialLaw = std::remove_cvref_t<decltype(std::declval<const MaterialType&>().law())>;
 
 /// kin::Measures<dim>, the carrier of a continuum point. MaterialType does not enter.
 template <typename MaterialType, std::size_t dim>
-using ContinuumKinematicsT = fall_n::kin::Measures<dim>;
+using ContinuumMeasures = fall_n::kin::Measures<dim>;
 
 /// Stress of the law of an instance at x, a strain or a kin::Measures. Nothing changes.
 ///
@@ -144,7 +144,7 @@ template <typename MaterialType, typename Argument>
 [[nodiscard]] inline auto law_stress(const MaterialType& site, const Argument& x) ->
     typename MaterialType::stress_type
 {
-    if constexpr (DrivenLaw<RelationType<MaterialType>>) {
+    if constexpr (DrivenLaw<MaterialLaw<MaterialType>>) {
         return site.law().stress(x, site.state());
     } else {
         return site.law().stress(x);
@@ -162,7 +162,7 @@ template <typename MaterialType, typename Argument>
 [[nodiscard]] inline auto law_tangent(const MaterialType& site, const Argument& x) ->
     typename MaterialType::tangent_type
 {
-    if constexpr (DrivenLaw<RelationType<MaterialType>>) {
+    if constexpr (DrivenLaw<MaterialLaw<MaterialType>>) {
         return site.law().tangent(x, site.state());
     } else {
         return site.law().tangent(x);
@@ -178,26 +178,26 @@ template <typename MaterialType, typename Argument>
 ///
 /// \tparam Relation  law type
 /// \tparam dim  spatial dimension of the carrier
-template <typename Relation, std::size_t dim>
+template <typename LawType, std::size_t dim>
 [[nodiscard]] consteval bool reads_measures()
 {
     using measures_type = fall_n::kin::Measures<dim>;
-    constexpr bool plain = requires(const Relation& law, const measures_type& kin) {
+    constexpr bool plain = requires(const LawType& law, const measures_type& kin) {
         law.stress(kin);
-    } || requires(const Relation& law, const measures_type& kin) { law.tangent(kin); };
+    } || requires(const LawType& law, const measures_type& kin) { law.tangent(kin); };
 
-    if constexpr (DrivenLaw<Relation>) {
-        using state_type = typename Relation::state_type;
-        constexpr bool some = plain || requires(Relation& law, const measures_type& kin) {
+    if constexpr (DrivenLaw<LawType>) {
+        using state_type = typename LawType::state_type;
+        constexpr bool some = plain || requires(LawType& law, const measures_type& kin) {
             law.commit(kin);
-        } || requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
+        } || requires(const LawType& law, const measures_type& kin, const state_type& alpha) {
             law.stress(kin, alpha);
-        } || requires(const Relation& law, const measures_type& kin, const state_type& alpha) {
+        } || requires(const LawType& law, const measures_type& kin, const state_type& alpha) {
             law.tangent(kin, alpha);
-        } || requires(const Relation& law, const measures_type& kin, state_type& alpha) {
+        } || requires(const LawType& law, const measures_type& kin, state_type& alpha) {
             law.commit(alpha, kin);
         };
-        constexpr bool all = requires(const Relation& law, const measures_type& kin,
+        constexpr bool all = requires(const LawType& law, const measures_type& kin,
                                       state_type& alpha, const state_type& committed) {
             law.stress(kin, committed);
             law.tangent(kin, committed);
@@ -208,7 +208,7 @@ template <typename Relation, std::size_t dim>
                       "tangent(kin, alpha) and commit(alpha, kin).");
         return all;
     } else {
-        constexpr bool all = requires(const Relation& law, const measures_type& kin) {
+        constexpr bool all = requires(const LawType& law, const measures_type& kin) {
             law.stress(kin);
             law.tangent(kin);
         };
@@ -228,10 +228,10 @@ template <typename Relation, std::size_t dim>
 /// \return  the stress σ
 template <typename MaterialType, std::size_t dim>
 [[nodiscard]] inline auto continuum_stress(const MaterialType& site,
-                                           const ContinuumKinematicsT<MaterialType, dim>& kin) ->
+                                           const ContinuumMeasures<MaterialType, dim>& kin) ->
     typename MaterialType::stress_type
 {
-    if constexpr (reads_measures<RelationType<MaterialType>, dim>()) {
+    if constexpr (reads_measures<MaterialLaw<MaterialType>, dim>()) {
         return law_stress(site, kin);
     } else {
         return law_stress(site, make_strain<typename MaterialType::strain_type>(kin));
@@ -247,10 +247,10 @@ template <typename MaterialType, std::size_t dim>
 /// \return  the tangent D
 template <typename MaterialType, std::size_t dim>
 [[nodiscard]] inline auto continuum_tangent(const MaterialType& site,
-                                            const ContinuumKinematicsT<MaterialType, dim>& kin) ->
+                                            const ContinuumMeasures<MaterialType, dim>& kin) ->
     typename MaterialType::tangent_type
 {
-    if constexpr (reads_measures<RelationType<MaterialType>, dim>()) {
+    if constexpr (reads_measures<MaterialLaw<MaterialType>, dim>()) {
         return law_tangent(site, kin);
     } else {
         return law_tangent(site, make_strain<typename MaterialType::strain_type>(kin));
@@ -268,7 +268,7 @@ template <typename MaterialType, std::size_t dim>
 template <typename MaterialType>
 inline void commit_law(MaterialType& site, const typename MaterialType::strain_type& k)
 {
-    if constexpr (DrivenLaw<RelationType<MaterialType>>) {
+    if constexpr (DrivenLaw<MaterialLaw<MaterialType>>) {
         site.law().commit(site.algorithmic_state(), k);
     } else if constexpr (Committing<decltype(site.law()), decltype(k)>) {
         site.law().commit(k);
@@ -289,9 +289,9 @@ inline void commit_law(MaterialType& site, const typename MaterialType::strain_t
 /// \param site  instance whose α and stored strain advance
 /// \param kin  converged kinematic carrier
 template <typename MaterialType, std::size_t dim>
-inline void commit_continuum(MaterialType& site, const ContinuumKinematicsT<MaterialType, dim>& kin)
+inline void commit_continuum(MaterialType& site, const ContinuumMeasures<MaterialType, dim>& kin)
 {
-    using law_type = RelationType<MaterialType>;
+    using law_type = MaterialLaw<MaterialType>;
     const auto k = make_strain<typename MaterialType::strain_type>(kin);
 
     if constexpr (DrivenLaw<law_type>) {

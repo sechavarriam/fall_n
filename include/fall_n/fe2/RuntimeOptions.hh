@@ -360,9 +360,9 @@ public:
     /// Replaces the settings; erases every seed when seed reuse is off, else applies the budget.
     ///
     /// \param settings  settings to apply
-    void set_options(RuntimeOptions settings)
+    void set_options(RuntimeOptions options)
     {
-        options_ = settings;
+        options_ = options;
         if (!options_.reuse_seeds) {
             for (std::size_t i = 0; i < cache_.size(); ++i) {
                 erase_cached_seed_(i);

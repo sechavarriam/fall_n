@@ -877,10 +877,10 @@ private:
     ///
     /// \param st                         State whose cracks are updated.
     /// \param eps_elastic                ε^e [-].
-    /// \param committed_crack_strain_max ê_c of each crack [-].
+    /// \param committed_max_strain ê_c of each crack [-].
     void update_cracks(KoBatheState3D& st,
                        const Vec6& eps_elastic,
-                       const std::array<double, 3>& committed_crack_strain_max) const
+                       const std::array<double, 3>& committed_max_strain) const
     {
         for (int ic = 0; ic < st.num_cracks; ++ic) {
             const Vec3& n = st.crack_normals[ic];
@@ -889,7 +889,7 @@ private:
                                 eps_elastic[4] * n[0] * n[2] + eps_elastic[5] * n[0] * n[1];
 
             st.crack_strain[ic] = e_nn;
-            double e_hat = std::max(committed_crack_strain_max[ic], e_nn);
+            double e_hat = std::max(committed_max_strain[ic], e_nn);
             // Duvaut–Lions relaxation of the ratchet [SimoHughes1998_ComputationalInelasticity]:
             // instead of jumping to the trial maximum, ê relaxes toward it by the factor
             // β = 1 − exp(−Δp/τ_v) per step, with β = 1 the rate-independent ratchet. The
@@ -900,8 +900,8 @@ private:
             {
                 const double viscous_beta = options_.viscous_ratchet_beta;
                 if (viscous_beta < 1.0) {
-                    e_hat = committed_crack_strain_max[ic] +
-                            viscous_beta * (e_hat - committed_crack_strain_max[ic]);
+                    e_hat = committed_max_strain[ic] +
+                            viscous_beta * (e_hat - committed_max_strain[ic]);
                 }
             }
             // Delay damage: cap the advance of the ratchet per step. The excess is not lost
@@ -910,8 +910,8 @@ private:
             // tangent. The next step starts from the committed ê and keeps advancing, so the
             // dissipated energy is preserved as the steps proceed.
             if (crack_stabilization_.damage_rate_cap > 0.0) {
-                e_hat = std::min(e_hat, committed_crack_strain_max[ic] +
-                                            crack_stabilization_.damage_rate_cap);
+                e_hat = std::min(e_hat,
+                                 committed_max_strain[ic] + crack_stabilization_.damage_rate_cap);
             }
             st.crack_strain_max[ic] = e_hat;
         }

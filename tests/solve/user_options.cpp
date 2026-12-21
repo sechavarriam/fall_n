@@ -11,7 +11,7 @@
 
 #include "tests/support/library.hh"
 
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 
 #include "doctest.h"
 
@@ -90,7 +90,7 @@ using CubeModel =
 // iterations.
 struct Cube {
     fall_n::Domain<3> domain;
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> relation{
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> relation{
         fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(200.0, 0.3)};
     fall_n::Material<fall_n::mat::Solid3D> material{relation, fall_n::mat::ElasticUpdate{}};
     std::unique_ptr<CubeModel> model;

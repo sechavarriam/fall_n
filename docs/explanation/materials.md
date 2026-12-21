@@ -258,9 +258,9 @@ stress.
 
 ## Hyperelasticity
 
-`fall_n::mat::HyperelasticRelation<Model>` puts a stored-energy function W(E) of the
+`fall_n::mat::Hyperelastic<Model>` puts a stored-energy function W(E) of the
 Green–Lagrange strain E behind the law interface, with S = ∂W/∂E and ℂ = ∂²W/∂E²
-{cite:p}`BonetWood2008,Holzapfel2000`. `mat::SVKRelation<dim>` and `mat::NeoHookeanRelation<dim>`
+{cite:p}`BonetWood2008,Holzapfel2000`. `mat::SvkElastic<dim>` and `mat::NeoHookeanElastic<dim>`
 name the two models of the release.
 
 `mat::SaintVenantKirchhoff<dim>` is Hooke's law written in E and S,
@@ -301,7 +301,7 @@ is the exact derivative in the mixed Voigt form (tests `mat.hyperelastic` and `m
 
 `fall_n::mat::FiniteStrainDamage<Model, Driver, Evolution>` degrades the second Piola–Kirchhoff
 stress of a hyperelastic model by a scalar damage {cite:p}`JirasekBazant2002_InelasticAnalysis`.
-`mat::NeoHookeanDamage<dim>` and `mat::SVKDamageRelation<dim>` use the default driver
+`mat::NeoHookeanDamage<dim>` and `mat::SvkDamage<dim>` use the default driver
 `mat::PositiveStrainNorm` and the default evolution `mat::ExponentialDamage`. For the state
 α = (κ, d) of one point,
 
@@ -777,7 +777,7 @@ gets the same α, so α is a stiffness per node [F/L], not per unit bar length. 
 | `mat::ElasticSection3D`, `mat::ElasticSection2D` | `Timoshenko3D`, `Timoshenko2D` | linear | constant | {cite:p}`Timoshenko1921` |
 | `mat::ElasticShellSection` | `Shell3D` | linear | constant | {cite:p}`Oñate2013_StructuralFEM2` |
 | `mat::J2Plasticity` | `Solid3D`, `Uniaxial` | driven | consistent (algorithmic) | {cite:p}`SimoHughes1998_ComputationalInelasticity` |
-| `mat::SVKRelation`, `mat::NeoHookeanRelation` | continuum | no internal variables | exact | {cite:p}`BonetWood2008` |
+| `mat::SvkElastic`, `mat::NeoHookeanElastic` | continuum | no internal variables | exact | {cite:p}`BonetWood2008` |
 | `mat::FiniteStrainDamage` | continuum | driven | consistent | {cite:p}`JirasekBazant2002_InelasticAnalysis` |
 | `mat::KentPark` | `Uniaxial` | driven | exact on smooth branches | {cite:p}`KentPark1971_FlexuralMembersConfinedConcrete` |
 | `mat::MenegottoPinto` | `Uniaxial` | driven, injectable | exact | {cite:p}`MenegottoPinto1973_SteelHysteresis` |

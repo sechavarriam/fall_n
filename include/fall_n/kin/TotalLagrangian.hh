@@ -134,13 +134,13 @@ struct TotalLagrangian {
         -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
     {
         constexpr auto NV = fall_n::math::voigt_size<dim>();
-        using BMatrixT = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
+        using StrainMatrix = Eigen::Matrix<double, static_cast<int>(NV), Eigen::Dynamic>;
 
         const auto& F_mat = F.matrix();
         const auto num_nodes = static_cast<std::size_t>(grad.rows());
         const auto n_dof = static_cast<Eigen::Index>(ndof * num_nodes);
 
-        BMatrixT B_NL = BMatrixT::Zero(NV, n_dof);
+        StrainMatrix B_NL = StrainMatrix::Zero(NV, n_dof);
 
         if constexpr (dim == 1) {
             for (std::size_t I = 0; I < num_nodes; ++I) {

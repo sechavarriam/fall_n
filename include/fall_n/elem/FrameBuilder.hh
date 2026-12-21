@@ -40,25 +40,25 @@ namespace fall_n::elem {
 /// \endcode
 ///
 /// \tparam FrameElement   frame element, a model of FiniteElement constructible from
-///                      (mesh::Cell<3>*, Material<FrameMatPol>); by default the two-node
+///                      (mesh::Cell<3>*, Material<FrameSpace>); by default the two-node
 ///                      Timoshenko beam elem::Beam with corotational kinematics
 /// \tparam ShellElement   shell element, a model of FiniteElement constructible from
-///                      (mesh::Cell<3>*, Material<ShellMatPol>); by default elem::MITC4, the
+///                      (mesh::Cell<3>*, Material<ShellSpace>); by default elem::MITC4, the
 ///                      four-node Mindlin–Reissner shell with small rotations
-/// \tparam FrameMatPol  constitutive space of the frame materials, mat::Timoshenko3D by
+/// \tparam FrameSpace  constitutive space of the frame materials, mat::Timoshenko3D by
 ///                      default; it must be the one that FrameElement takes
-/// \tparam ShellMatPol  constitutive space of the shell materials, mat::Shell3D by default; it
+/// \tparam ShellSpace  constitutive space of the shell materials, mat::Shell3D by default; it
 ///                      must be the one that ShellElement takes
 template <typename FrameElement = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
           typename ShellElement = MITC4<mat::Shell3D>,
-          typename FrameMatPol = mat::Timoshenko3D,
-          typename ShellMatPol = mat::Shell3D>
+          typename FrameSpace = mat::Timoshenko3D,
+          typename ShellSpace = mat::Shell3D>
 class FrameBuilder {
 public:
     /// Material registered for a frame group.
-    using frame_material_type = Material<FrameMatPol>;
+    using frame_material_type = Material<FrameSpace>;
     /// Material registered for a shell group.
-    using shell_material_type = Material<ShellMatPol>;
+    using shell_material_type = Material<ShellSpace>;
     /// Container that build_elements returns, a std::vector of StructuralElement, the
     /// container_type of FrameModel.
     using container_type = std::vector<StructuralElement>;

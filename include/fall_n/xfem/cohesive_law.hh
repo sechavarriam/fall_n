@@ -279,7 +279,7 @@ inline void validate_cohesive_law(const CohesiveParameters& p)
 /// \param characteristic_length        h, band width [L]
 /// \param penalty_scale                s, factor of the normal and shear stiffness [-]
 /// \param mode_mixity_weight           β [-]
-/// \param compression_stiffness_scale  s_c, factor of the contact stiffness [-]
+/// \param compression_scale  s_c, factor of the contact stiffness [-]
 /// \param residual_shear_fraction      floor of the retained shear ratio [-]
 [[nodiscard]] inline CohesiveParameters make_crack_band(double elastic_modulus,
                                                         double shear_modulus,
@@ -288,7 +288,7 @@ inline void validate_cohesive_law(const CohesiveParameters& p)
                                                         double characteristic_length,
                                                         double penalty_scale = 1.0,
                                                         double mode_mixity_weight = 1.0,
-                                                        double compression_stiffness_scale = 1.0,
+                                                        double compression_scale = 1.0,
                                                         double residual_shear_fraction = 0.0)
 {
     const double length = std::max(characteristic_length, 1.0e-12);
@@ -298,8 +298,7 @@ inline void validate_cohesive_law(const CohesiveParameters& p)
         .tensile_strength = tensile_strength,
         .fracture_energy = fracture_energy,
         .mode_mixity_weight = mode_mixity_weight,
-        .contact_stiffness =
-            std::max(compression_stiffness_scale * elastic_modulus / length, 1.0e-12),
+        .contact_stiffness = std::max(compression_scale * elastic_modulus / length, 1.0e-12),
         .residual_shear = residual_shear_fraction,
     };
 }

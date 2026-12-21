@@ -65,11 +65,11 @@ struct OffsetYieldFunction {
 };
 
 struct HalfStepReturn {
-    template <typename Relation>
-    [[nodiscard]] auto integrate(const Relation& relation,
-                                 const typename Relation::vector_type& total_strain,
-                                 const typename Relation::state_type& alpha) const ->
-        typename Relation::response_type
+    template <typename LawType>
+    [[nodiscard]] auto integrate(const LawType& relation,
+                                 const typename LawType::vector_type& total_strain,
+                                 const typename LawType::state_type& alpha) const ->
+        typename LawType::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
         auto eff = relation.effective_trial(trial, alpha);
@@ -83,7 +83,7 @@ struct HalfStepReturn {
         const double delta_gamma = 0.5 * relation.consistency_increment(f_trial, H_mod);
         const auto n_hat = relation.flow_direction(eff);
 
-        typename Relation::response_type out{};
+        typename LawType::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
         out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
@@ -94,12 +94,12 @@ struct HalfStepReturn {
 
 template <int OffsetMilliUnits>
 struct OffsetResidual {
-    template <typename Relation>
-    [[nodiscard]] double value(const Relation& relation,
-                               const typename Relation::trial_type& trial,
-                               const typename Relation::state_type& alpha,
+    template <typename LawType>
+    [[nodiscard]] double value(const LawType& relation,
+                               const typename LawType::trial_type& trial,
+                               const typename LawType::state_type& alpha,
                                double delta_gamma,
-                               const typename Relation::vector_type& flow_direction) const
+                               const typename LawType::vector_type& flow_direction) const
     {
         return fall_n::mat::YieldResidual{}.value(relation, trial, alpha, delta_gamma,
                                                   flow_direction) -
@@ -110,9 +110,9 @@ struct OffsetResidual {
 struct DummyLaw {};
 
 struct HalfStepControl {
-    template <typename Problem, typename Relation, typename Context>
+    template <typename Problem, typename LawType, typename Context>
     [[nodiscard]] auto compute(const Problem&,
-                               const Relation&,
+                               const LawType&,
                                const Context&,
                                const typename Problem::unknown_type&,
                                const typename Problem::unknown_type& delta_unknown,
@@ -594,20 +594,20 @@ TEST_CASE("plasticity building blocks satisfy their concepts")
     static_assert(fall_n::mat::FlowRule<fall_n::mat::AssociatedFlow, 3, fall_n::mat::VonMises>);
     static_assert(fall_n::mat::FlowRule<fall_n::mat::AssociatedFlow, 1, fall_n::mat::VonMises>);
 
-    using J2_3D =
+    using J2Solid =
         fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
                                 fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    static_assert(fall_n::mat::Law<J2_3D>);
-    static_assert(fall_n::mat::InelasticLaw<J2_3D>);
-    static_assert(fall_n::mat::ReturnMapping<fall_n::mat::RadialReturn, J2_3D>);
-    static_assert(fall_n::mat::ConsistencyResidual<fall_n::mat::YieldResidual, J2_3D>);
+    static_assert(fall_n::mat::Law<J2Solid>);
+    static_assert(fall_n::mat::InelasticLaw<J2Solid>);
+    static_assert(fall_n::mat::ReturnMapping<fall_n::mat::RadialReturn, J2Solid>);
+    static_assert(fall_n::mat::ConsistencyResidual<fall_n::mat::YieldResidual, J2Solid>);
     static_assert(fall_n::mat::ConsistencyJacobian<fall_n::mat::AnalyticJacobian,
-                                                   fall_n::mat::YieldResidual, J2_3D>);
+                                                   fall_n::mat::YieldResidual, J2Solid>);
     static_assert(fall_n::mat::ConsistencyJacobian<fall_n::mat::FdJacobian<>,
-                                                   fall_n::mat::YieldResidual, J2_3D>);
+                                                   fall_n::mat::YieldResidual, J2Solid>);
     static_assert(
-        fall_n::mat::PointProblem<fall_n::mat::ConsistencyProblem<>, J2_3D,
-                                  fall_n::mat::ConsistencyProblem<>::context_type<J2_3D>>);
+        fall_n::mat::PointProblem<fall_n::mat::ConsistencyProblem<>, J2Solid,
+                                  fall_n::mat::ConsistencyProblem<>::context_type<J2Solid>>);
     static_assert(fall_n::mat::PointProblem<AffineProblem, DummyLaw, AffineProblem::context_type>);
     static_assert(fall_n::mat::ProblemSolver<fall_n::mat::Newton<>, AffineProblem, DummyLaw,
                                              AffineProblem::context_type>);
@@ -620,11 +620,11 @@ TEST_CASE("plasticity building blocks satisfy their concepts")
     static_assert(fall_n::mat::StepControl<HalfStepControl, AffineProblem, DummyLaw,
                                            AffineProblem::context_type>);
 
-    using J2_1D =
+    using J2Uniaxial =
         fall_n::mat::Plasticity<fall_n::mat::Uniaxial, fall_n::mat::VonMises,
                                 fall_n::mat::LinearIsotropicHardening, fall_n::mat::AssociatedFlow>;
-    static_assert(fall_n::mat::Law<J2_1D>);
-    static_assert(fall_n::mat::InelasticLaw<J2_1D>);
+    static_assert(fall_n::mat::Law<J2Uniaxial>);
+    static_assert(fall_n::mat::InelasticLaw<J2Uniaxial>);
 }
 
 TEST_CASE("Newton consistency algorithms match the standard radial return")
@@ -827,7 +827,7 @@ namespace {
 
 // Scalar return map: stress = trial − Δγ, internal variable α + Δγ, yield
 // at 1. The consistency equation is the local problem's own residual.
-struct ScalarReturnRelation {
+struct ScalarReturnLaw {
     using vector_type = double;
     using trial_type = double;
     using state_type = double;
@@ -857,7 +857,7 @@ struct ScalarReturnRelation {
     [[nodiscard]] double consistent_tangent(double, double, double, double) const { return 0.0; }
 };
 
-template <typename Relation>
+template <typename LawType>
 struct ScalarReturnContext {
     double trial{0.0};
     double effective_trial{0.0};
@@ -872,21 +872,21 @@ struct CubicProblem {
     using residual_type = double;
     using jacobian_type = double;
 
-    template <typename Relation>
-    using context_type = ScalarReturnContext<Relation>;
+    template <typename LawType>
+    using context_type = ScalarReturnContext<LawType>;
 
-    template <typename Relation>
-    [[nodiscard]] double initial_guess(const Relation&, const context_type<Relation>&) const
+    template <typename LawType>
+    [[nodiscard]] double initial_guess(const LawType&, const context_type<LawType>&) const
     {
         return 10.0;
     }
-    template <typename Relation>
-    [[nodiscard]] double residual(const Relation&, const context_type<Relation>&, double x) const
+    template <typename LawType>
+    [[nodiscard]] double residual(const LawType&, const context_type<LawType>&, double x) const
     {
         return x * x * x - 8.0;
     }
-    template <typename Relation>
-    [[nodiscard]] double jacobian(const Relation&, const context_type<Relation>&, double x) const
+    template <typename LawType>
+    [[nodiscard]] double jacobian(const LawType&, const context_type<LawType>&, double x) const
     {
         return 3.0 * x * x;
     }
@@ -901,21 +901,21 @@ struct RoundoffProblem {
     using residual_type = double;
     using jacobian_type = double;
 
-    template <typename Relation>
-    using context_type = ScalarReturnContext<Relation>;
+    template <typename LawType>
+    using context_type = ScalarReturnContext<LawType>;
 
-    template <typename Relation>
-    [[nodiscard]] double initial_guess(const Relation&, const context_type<Relation>&) const
+    template <typename LawType>
+    [[nodiscard]] double initial_guess(const LawType&, const context_type<LawType>&) const
     {
         return 10.0;
     }
-    template <typename Relation>
-    [[nodiscard]] double residual(const Relation&, const context_type<Relation>&, double x) const
+    template <typename LawType>
+    [[nodiscard]] double residual(const LawType&, const context_type<LawType>&, double x) const
     {
         return 1.0e6 * (x - 2.0) + 1.0e-6;
     }
-    template <typename Relation>
-    [[nodiscard]] double jacobian(const Relation&, const context_type<Relation>&, double) const
+    template <typename LawType>
+    [[nodiscard]] double jacobian(const LawType&, const context_type<LawType>&, double) const
     {
         return 1.0e6;
     }
@@ -926,9 +926,9 @@ struct RoundoffProblem {
 
 TEST_CASE("a local Newton stopped at its cap is reported instead of accepted")
 {
-    const ScalarReturnRelation relation{};
+    const ScalarReturnLaw relation{};
     const CubicProblem problem{};
-    const CubicProblem::context_type<ScalarReturnRelation> context{};
+    const CubicProblem::context_type<ScalarReturnLaw> context{};
 
     // Two Newton steps from 10 leave x = 4.5 with a correction of 1.4.
     const auto stopped = fall_n::mat::Newton<2>{}.solve(problem, relation, context);
@@ -945,7 +945,7 @@ TEST_CASE("a local Newton stopped at its cap is reported instead of accepted")
     CHECK_THROWS_AS((void)CappedReturn{}.integrate(relation, 3.0, 0.0), fall_n::DomainError);
 
     // ...and the return map of an accepted state (commit) keeps the iterate.
-    ScalarReturnRelation::response_type committed{};
+    ScalarReturnLaw::response_type committed{};
     CHECK_NOTHROW(committed = CappedReturn{}.integrate_committed(relation, 3.0, 0.0));
     CHECK(committed.state == doctest::Approx(stopped.solution));
 
@@ -958,9 +958,9 @@ TEST_CASE("a local Newton stopped at its cap is reported instead of accepted")
 
 TEST_CASE("a local Newton that stalls on round-off is accepted")
 {
-    const ScalarReturnRelation relation{};
+    const ScalarReturnLaw relation{};
     const RoundoffProblem problem{};
-    const RoundoffProblem::context_type<ScalarReturnRelation> context{};
+    const RoundoffProblem::context_type<ScalarReturnLaw> context{};
 
     const auto result = fall_n::mat::Newton<20>{}.solve(problem, relation, context);
 
@@ -1315,12 +1315,12 @@ namespace {
 struct RecordingResidual {
     double* smallest{nullptr};
 
-    template <typename Relation>
-    [[nodiscard]] double value(const Relation& relation,
-                               const typename Relation::trial_type& trial,
-                               const typename Relation::state_type& alpha,
+    template <typename LawType>
+    [[nodiscard]] double value(const LawType& relation,
+                               const typename LawType::trial_type& trial,
+                               const typename LawType::state_type& alpha,
                                double delta_gamma,
-                               const typename Relation::vector_type& flow_direction) const
+                               const typename LawType::vector_type& flow_direction) const
     {
         *smallest = std::min(*smallest, delta_gamma);
         return fall_n::mat::YieldResidual{}.value(relation, trial, alpha, delta_gamma,

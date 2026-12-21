@@ -24,14 +24,14 @@ namespace fall_n::mat {
 ///
 /// \tparam Relation  relation with trial_type, state_type and vector_type, such as
 ///                   mat::Plasticity
-template <typename Relation>
+template <typename LawType>
 struct ConsistencyContext {
     /// Trial-state type of the relation.
-    using trial_type = typename Relation::trial_type;
+    using trial_type = typename LawType::trial_type;
     /// Internal-variable type of the relation.
-    using state_type = typename Relation::state_type;
+    using state_type = typename LawType::state_type;
     /// Voigt vector type of the relation.
-    using vector_type = typename Relation::vector_type;
+    using vector_type = typename LawType::vector_type;
 
     /// Elastic trial state σ_trial = Dᵉ (ε − εᵖ), without back-stress shift.
     trial_type trial{};
@@ -71,17 +71,17 @@ struct ConsistencyProblem {
     [[no_unique_address]] JacobianPolicy jacobian_{};
 
     /// Context type for a relation, ConsistencyContext<Relation>.
-    template <typename Relation>
-    using context_type = ConsistencyContext<Relation>;
+    template <typename LawType>
+    using context_type = ConsistencyContext<LawType>;
 
     /// Initial guess Δγ₀ = f_trial / consistency_modulus(H(α)) [-].
     ///
     /// It is the closed-form radial-return multiplier, the root itself for linear hardening.
-    template <typename Relation>
-        requires ConsistencyResidual<ResidualPolicy, Relation> &&
-                 ConsistencyJacobian<JacobianPolicy, ResidualPolicy, Relation>
-    [[nodiscard]] double initial_guess(const Relation& relation,
-                                       const context_type<Relation>& context) const
+    template <typename LawType>
+        requires ConsistencyResidual<ResidualPolicy, LawType> &&
+                 ConsistencyJacobian<JacobianPolicy, ResidualPolicy, LawType>
+    [[nodiscard]] double initial_guess(const LawType& relation,
+                                       const context_type<LawType>& context) const
     {
         return relation.consistency_increment(context.trial_overstress,
                                               relation.hardening_modulus(context.alpha));
@@ -95,9 +95,9 @@ struct ConsistencyProblem {
     ///
     /// \param relation  relation that provides yield_stress
     /// \param context   context of the return map
-    template <typename Relation>
-    [[nodiscard]] double residual_scale(const Relation& relation,
-                                        const context_type<Relation>& context) const
+    template <typename LawType>
+    [[nodiscard]] double residual_scale(const LawType& relation,
+                                        const context_type<LawType>& context) const
     {
         return std::max(static_cast<double>(relation.yield_stress(context.alpha)),
                         context.trial_overstress);
@@ -110,10 +110,10 @@ struct ConsistencyProblem {
     }
 
     /// r(Δγ) from the residual policy at the context's trial state, α and n̂ [F/L²].
-    template <typename Relation>
-        requires ConsistencyResidual<ResidualPolicy, Relation>
-    [[nodiscard]] double residual(const Relation& relation,
-                                  const context_type<Relation>& context,
+    template <typename LawType>
+        requires ConsistencyResidual<ResidualPolicy, LawType>
+    [[nodiscard]] double residual(const LawType& relation,
+                                  const context_type<LawType>& context,
                                   double delta_gamma) const
     {
         return residual_.value(relation, context.trial, context.alpha, delta_gamma,
@@ -121,10 +121,10 @@ struct ConsistencyProblem {
     }
 
     /// dr/dΔγ from the Jacobian policy at the context's trial state, α and n̂ [F/L²].
-    template <typename Relation>
-        requires ConsistencyJacobian<JacobianPolicy, ResidualPolicy, Relation>
-    [[nodiscard]] double jacobian(const Relation& relation,
-                                  const context_type<Relation>& context,
+    template <typename LawType>
+        requires ConsistencyJacobian<JacobianPolicy, ResidualPolicy, LawType>
+    [[nodiscard]] double jacobian(const LawType& relation,
+                                  const context_type<LawType>& context,
                                   double delta_gamma) const
     {
         return jacobian_.value(relation, residual_, context.trial, context.alpha, delta_gamma,

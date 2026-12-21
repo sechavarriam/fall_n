@@ -28,11 +28,9 @@ namespace fall_n::mat {
 /// \tparam Problem   the local problem, with unknown_type
 /// \tparam Relation  the constitutive relation passed to the problem
 /// \tparam Context  the context of the solve
-template <typename Solver, typename Problem, typename Relation, typename Context>
-concept ProblemSolver = requires(const Solver& solver,
-                                 const Problem& problem,
-                                 const Relation& relation,
-                                 const Context& context) {
+template <typename Solver, typename Problem, typename LawType, typename Context>
+concept ProblemSolver = requires(
+    const Solver& solver, const Problem& problem, const LawType& relation, const Context& context) {
     typename Problem::unknown_type;
 
     requires std::same_as<
@@ -193,15 +191,15 @@ struct Newton {
     /// \param context   data fixed during the solve
     /// \return the iterate, convergence flag, corrections applied and residual norm, plus the
     ///         stall data when the iteration ends without convergence
-    template <typename Problem, typename Relation, typename Context>
-        requires PointProblem<Problem, Relation, Context> &&
+    template <typename Problem, typename LawType, typename Context>
+        requires PointProblem<Problem, LawType, Context> &&
                  LinearSolver<LinearPolicy,
                               typename Problem::unknown_type,
                               typename Problem::jacobian_type,
                               typename Problem::residual_type> &&
-                 StepControl<ControlPolicy, Problem, Relation, Context>
+                 StepControl<ControlPolicy, Problem, LawType, Context>
     [[nodiscard]] auto
-    solve(const Problem& problem, const Relation& relation, const Context& context) const
+    solve(const Problem& problem, const LawType& relation, const Context& context) const
         -> PointReport<typename Problem::unknown_type>
     {
         using Unknown = typename Problem::unknown_type;

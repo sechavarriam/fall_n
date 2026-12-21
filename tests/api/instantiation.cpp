@@ -78,36 +78,36 @@ template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::Me
 // its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the beam
 // recovery that the frame exporter does not use), so a name a rename leaves stale in them fails
 // here and not at the first user.
-using FrameModelT = fall_n::FrameModel;
-using SolidModelT = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+using FrameModel = fall_n::FrameModel;
+using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 using TotalSolidModel =
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>;
-template class fall_n::LinearAnalysis<SolidModelT>;
-template class fall_n::NonlinearAnalysis<SolidModelT>;
-template class fall_n::DynamicAnalysis<SolidModelT>;
+template class fall_n::LinearAnalysis<SolidModel>;
+template class fall_n::NonlinearAnalysis<SolidModel>;
+template class fall_n::DynamicAnalysis<SolidModel>;
 template class fall_n::solve::ArcLength<TotalSolidModel>;
-template class fall_n::io::Progress<FrameModelT>;
-template class fall_n::io::NodeRecorder<FrameModelT>;
-template class fall_n::io::PeakTracker<FrameModelT>;
-template class fall_n::io::FiberRecorder<FrameModelT>;
-template class fall_n::io::DamageTracker<FrameModelT>;
+template class fall_n::io::Progress<FrameModel>;
+template class fall_n::io::NodeRecorder<FrameModel>;
+template class fall_n::io::PeakTracker<FrameModel>;
+template class fall_n::io::FiberRecorder<FrameModel>;
+template class fall_n::io::DamageTracker<FrameModel>;
 template struct fall_n::io::vtk::Reduction<fall_n::elem::TimoshenkoBeam<2>>;
 
 // FE² local models, the beam bridge and the two-scale analysis on a frame model. Members of
 // the conjugate local model forward to the protocol of the wrapped model, and nothing else
 // instantiates them.
-using FrameBeamT =
+using FrameBeam =
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-using FrameSolverT = fall_n::NonlinearAnalysis<FrameModelT>;
-using ContinuumLocalT = fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
+using FrameSolver = fall_n::NonlinearAnalysis<FrameModel>;
+using ContinuumLocal = fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 template class fall_n::fe2::ConjugateLocal<fall_n::fe2::AffineLocal>;
-template class fall_n::fe2::ConjugateLocal<ContinuumLocalT>;
-template class fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>;
-template class fall_n::fe2::BeamBridge<fall_n::Model<FrameBeamT>, FrameBeamT>;
-template class fall_n::fe2::Analysis<FrameSolverT,
-                                     fall_n::fe2::BeamBridge<FrameModelT, FrameBeamT>,
-                                     ContinuumLocalT,
+template class fall_n::fe2::ConjugateLocal<ContinuumLocal>;
+template class fall_n::fe2::BeamBridge<FrameModel, FrameBeam>;
+template class fall_n::fe2::BeamBridge<fall_n::Model<FrameBeam>, FrameBeam>;
+template class fall_n::fe2::Analysis<FrameSolver,
+                                     fall_n::fe2::BeamBridge<FrameModel, FrameBeam>,
+                                     ContinuumLocal,
                                      fall_n::fe2::SerialExecutor>;
 
 namespace {

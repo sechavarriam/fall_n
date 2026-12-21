@@ -6539,138 +6539,142 @@ w13b-tests:435,W13b-tests-4,function,test_8_gmsh_tl_j2_incremental,total_j2_step
 w13b-tests:436,W13b-tests-4,function,test_9_elastic_vs_plastic,elastic_plastic,,code,"LEN, WORDS",yes
 w13b-examples:1,W13b-examples,function,first_yield_moment_by_hand,hand_yield_moment,,code,"LEN (26 > 24) and WORDS (5); the first-yield moment computed by hand, held in yield_hand",yes
 w13b-examples:2,W13b-examples,local,previous_bar_strain,prior_bar_strain,file:examples/fiber_section/main.cpp,code,LEN (19 > 16); prior_ is the closed vocabulary for a previous value,yes
-w15d-names:1,W15d-names,function,make_newton_backtracking,fall_n::solve::Profile::newton_backtracking,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name and the N7 example; label unchanged,no
-w15d-names:2,W15d-names,function,make_newton_basic,fall_n::solve::Profile::newton_basic,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name; label unchanged,no
-w15d-names:3,W15d-names,function,make_newton_l2,fall_n::solve::Profile::newton_l2,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name; label unchanged,no
-w15d-names:4,W15d-names,function,make_newton_asm,fall_n::solve::Profile::newton_gmres_asm,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name: Krylov method and preconditioner; label stays newton_l2_gmres_asm,no
-w15d-names:5,W15d-names,function,default_profiles,fall_n::solve::Profile::defaults,fall_n,comments,[member] static member returning the default list (Profile::newton_backtracking() alone); PLACE; the B10a name,no
-w15d-names:6,W15d-names,function,write_profile,fall_n::solve::Profile::write,fall_n,comments,[member] const member overloads write(KSP) and write(SNES); N7 drops the type word and N8 makes the generic verb a member; write stays the verb of a profile and apply that of the options database (detail::apply_user_options); PLACE,no
-w15d-names:7,W15d-names,function,has_factorization,fall_n::solve::Profile::has_factorization,fall_n,comments,[member] const predicate on pc_type (N9); PLACE,no
-w15d-names:8,W15d-names,function,acceptance_limit,fall_n::solve::Profile::residual_limit,fall_n,comments,[member] const accessor; the B10a name; Acceptance::residual_limit holds the value it returns; PLACE,no
-w15d-names:9,W15d-names,function,assess_attempt,fall_n::solve::Profile::assess,fall_n,comments,"[member] const member assess(reason, function_norm) returning solve::Acceptance; the B10a name; PLACE",no
-w15d-names:10,W15d-names,type,StepReport,fall_n::solve::StepReport,fall_n,comments,[hoist] nested in NonlinearAnalysis<ModelType> and uses none of its parameters (N20); moves to the new header solve/StepReport.hh; the one outside use is tests/solve/bordered_adapter.cpp (decltype(analysis)::StepReport),no
-w15d-names:11,W15d-names,type,Attempt,fall_n::solve::StepReport::Attempt,fall_n,comments,"[hoist] nested in NonlinearAnalysis<ModelType> and uses none of its parameters (N20); stays nested in solve::StepReport, its only user (field last), so it does not repeat fe2::Attempt (N4)",no
-w15d-names:12,W15d-names,type,HyperelasticRelation,fall_n::mat::Hyperelastic,fall_n::mat,comments,"VOCAB Relation (B2: Law); stored-energy model behind the law interface, like FiniteStrainDamage<Model>; the header mat/HyperelasticRelation.hh becomes mat/Hyperelastic.hh (N21)",no
-w15d-names:13,W15d-names,alias,SVKRelation,fall_n::mat::SvkElastic,fall_n::mat,comments,VOCAB Relation; Hyperelastic<SaintVenantKirchhoff<dim>>; the acronym written as a word; pairs with SvkDamage,no
-w15d-names:14,W15d-names,alias,NeoHookeanRelation,fall_n::mat::NeoHookeanElastic,fall_n::mat,comments,VOCAB Relation; Hyperelastic<NeoHookean<dim>>; pairs with NeoHookeanDamage,no
-w15d-names:15,W15d-names,alias,SVKDamageRelation,fall_n::mat::SvkDamage,fall_n::mat,comments,VOCAB Relation; FiniteStrainDamage<SaintVenantKirchhoff<dim>>; parallel to NeoHookeanDamage,no
-w15d-names:16,W15d-names,alias,ConstitutiveHandle,fall_n::Material,fall_n,comments,"[delete] VOCAB; alias of Material<Space> of the second generation, deleted (B5, I8: no compatibility aliases); its uses in tests/elem/point_view.cpp and tests/geom/section_shape.cpp become Material; the static_assert of tests/mat/type_erasure.cpp that compares the two goes; clash checked: Material is the template it aliases",no
-w15d-names:17,W15d-names,alias,ConstitutiveSite,fall_n::mat::Instance,fall_n::mat,comments,"[delete] VOCAB; alias of Instance<R, StatePolicy> of the second generation, deleted (B5, I8); no user; clash checked: Instance is the template it aliases",no
-w15d-names:18,W15d-names,type,SubModelSolver,fall_n::fe2::LocalSolver,fall_n::fe2,comments,VOCAB SubModel (B2: local); one-shot nonlinear solve of a prismatic local domain; plan A5 lists SubModelSolver among the approved removals: the author chooses rename or removal,no
-w15d-names:19,W15d-names,tparam,FrameMatPol,FrameSpace,file:include/fall_n/elem/FrameBuilder.hh,comments,"D24: only selects the constitutive space of the frame materials (Material<FrameSpace>); two such parameters, so each carries its role",no
-w15d-names:20,W15d-names,tparam,ShellMatPol,ShellSpace,file:include/fall_n/elem/FrameBuilder.hh,comments,D24: only selects the constitutive space of the shell materials (Material<ShellSpace>),no
-w15d-names:21,W15d-names,tparam,Objective,Function,file:include/fall_n/optim/cma_es.hh,code,N17: named like its concept optim::Objective; the positions file keeps the concept token; rename the \tparam line by hand,no
-w15d-names:22,W15d-names,tparam,Objective,Function,file:include/fall_n/optim/CulturalAlgorithm.hh,code,N17: named like its concept optim::Objective; the positions file keeps the concept token; rename the \tparam line by hand,no
-w15d-names:23,W15d-names,tparam,Backend,Physics,file:include/fall_n/solve/RegularizedNewton.hh,code,"N17: named like its concept solve::Backend, whose documentation calls it the physics; the positions file keeps the three concept tokens; rename the \tparam line by hand",no
-w15d-names:24,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ConsistencyProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:25,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ConsistencyResidual.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:26,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ContinuumProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:27,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/DamageProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:28,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/DeformationLaw.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:29,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/Instance.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:30,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/Newton.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:31,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/PointProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:32,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ReturnMapping.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:33,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/StepControl.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:34,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/StressUpdate.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:35,W15d-names,tparam,Relation,LawType,file:tests/mat/continuum_problem.cpp,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:36,W15d-names,tparam,Relation,LawType,file:tests/mat/finite_strain_damage.cpp,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:37,W15d-names,tparam,Relation,LawType,file:tests/mat/plasticity.cpp,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",no
-w15d-names:38,W15d-names,alias,RelationType,fall_n::mat::detail::MaterialLaw,fall_n::mat::detail,comments,"VOCAB Relation; law type of an instance, without cv and reference",no
-w15d-names:39,W15d-names,alias,ContinuumKinematicsT,fall_n::mat::detail::ContinuumMeasures,fall_n::mat::detail,comments,"N3 T suffix; kin::Measures<dim>, the carrier of a continuum point",no
-w15d-names:40,W15d-names,member,sub_models_,domains_,class:Coordinator,comments,VOCAB submodel (B2: local); the local domains that domains() returns,no
-w15d-names:41,W15d-names,local,RelT,LawType,file:include/fall_n/Material.hh,comments,N3 T suffix; law type of material_,no
-w15d-names:42,W15d-names,local,ModelT,Local,file:include/fall_n/fe2/LocalVariant.hh,code,N3 T suffix; type of the visited local model,no
-w15d-names:43,W15d-names,local,CheckpointT,LocalCheckpoint,file:include/fall_n/fe2/LocalVariant.hh,comments,"N3 T suffix; Checkpoint is the nested type of LocalVariant, which the alias would hide",no
-w15d-names:44,W15d-names,local,StrainT,strain_type,file:include/fall_n/fe2/SectionKinematics.hh,comments,N3 T suffix; mirrors FiberSection<Space>::strain_type,no
-w15d-names:45,W15d-names,local,ElementT,ElementType,file:include/fall_n/io/vtk/FrameExporter.hh,comments,N3 T suffix; type of the visited element,no
-w15d-names:46,W15d-names,local,ConcreteElementT,ElementType,file:include/fall_n/io/vtk/FrameExporter.hh,comments,"N3 T suffix; type of the visited element, as ElementT",no
-w15d-names:47,W15d-names,local,MatrixT,SquareMatrix,file:include/fall_n/kin/Corotational.hh,comments,N3 T suffix; dim x dim and Voigt-size square matrices; the alias of math/strain.hh,no
-w15d-names:48,W15d-names,local,VectorT,VoigtVector,file:include/fall_n/kin/Corotational.hh,comments,N3 T suffix; Vector is reserved (N24),no
-w15d-names:49,W15d-names,local,BMatrixT,StrainMatrix,file:include/fall_n/kin/SmallStrain.hh,comments,N3 T suffix; strain-displacement matrix B,no
-w15d-names:50,W15d-names,local,BMatrixT,StrainMatrix,file:include/fall_n/kin/TotalLagrangian.hh,comments,N3 T suffix; strain-displacement matrix B,no
-w15d-names:51,W15d-names,local,BMatrixT,StrainMatrix,file:include/fall_n/xfem/Formulation.hh,comments,N3 T suffix; strain-displacement matrix B,no
-w15d-names:52,W15d-names,local,MatrixT,SquareMatrix,file:include/fall_n/xfem/Formulation.hh,comments,N3 T suffix; dim x dim matrix of F,no
-w15d-names:53,W15d-names,local,VoigtMatT,VoigtMatrix,file:include/fall_n/mat/StoredEnergy.hh,comments,N3 T suffix; Voigt-size tangent CC,no
-w15d-names:54,W15d-names,tparam,nPoints,n,file:include/fall_n/gauss/detail/PointTable.hh,comments,CASE camelCase value parameter (N17: lower case); number of points,no
-w15d-names:55,W15d-names,tparam,nPoints,n,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase value parameter (N17: lower case); number of points,no
-w15d-names:56,W15d-names,local,xCoordinates,coords,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase parameter; node coordinates (also the pack of geom::LagrangeBasis),no
-w15d-names:57,W15d-names,local,xPoints_,coords,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase parameter; node coordinates,no
-w15d-names:58,W15d-names,local,yValues_,values,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase parameter; nodal values,no
-w15d-names:59,W15d-names,local,diagnostics,report,file:include/fall_n/NonlinearAnalysis.hh,code,"VOCAB diagnostics (Report); parameter of accept, a StepReport",no
-w15d-names:60,W15d-names,local,settings,options,file:include/fall_n/NonlinearAnalysis.hh,code,"VOCAB settings (Options); parameters of set_predictor and of the increment setter; the prose of the file says settings, so rename the \param lines by hand",no
-w15d-names:61,W15d-names,local,probe,indicators,file:include/fall_n/fe2/Activation.hh,code,FORBIDDEN probe; the SiteIndicators of the site,no
-w15d-names:62,W15d-names,local,failed_submodels,num_failed,file:include/fall_n/fe2/Analysis.hh,comments,VOCAB submodel; number of hard failures (N10),no
-w15d-names:63,W15d-names,local,settings,options,file:include/fall_n/fe2/ConjugateLocal.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:64,W15d-names,local,settings,options,file:include/fall_n/fe2/LocalVariant.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:65,W15d-names,local,settings,options,file:include/fall_n/fe2/RuntimeOptions.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:66,W15d-names,local,settings,options,file:include/fall_n/fe2/TangentOptions.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:67,W15d-names,local,settings,options,file:include/fall_n/solve/adapt_steps.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:68,W15d-names,local,settings,options,file:include/fall_n/solve/bordered/detail/dense.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:69,W15d-names,local,settings,options,file:include/fall_n/solve/bordered/linearize.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:70,W15d-names,local,settings,options,file:include/fall_n/solve/bordered/newton.hh,code,VOCAB settings (Options); an Options parameter,no
-w15d-names:71,W15d-names,local,config,options,file:include/fall_n/fe2/SolveReport.hh,code,VOCAB config (Options); a PenaltyOptions,no
-w15d-names:72,W15d-names,local,track_last_good_fraction,track_good_fraction,file:include/fall_n/fe2/ContinuumLocal.hh,comments,WORDS 4 > 3,no
-w15d-names:73,W15d-names,local,reference_generalized_state,reference_state,file:include/fall_n/fe2/GapScales.hh,comments,LEN 27 > 24,no
-w15d-names:74,W15d-names,local,reference_generalized_force,reference_force,file:include/fall_n/fe2/GapScales.hh,comments,LEN 27 > 24,no
-w15d-names:75,W15d-names,local,reference_generalized_force,reference_force,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,comments,LEN 27 > 24; as in GapScales,no
-w15d-names:76,W15d-names,local,previous_force_residual_rel,prior_force,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN and WORDS; prior_x (B2); fills SiteRecord::prior_force,no
-w15d-names:77,W15d-names,local,adaptive_relaxation_applied,adaptive_applied,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN 27 > 24; fills SiteRecord::adaptive.applied,no
-w15d-names:78,W15d-names,local,adaptive_relaxation_attempts,adaptive_cuts,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN 28 > 24; fills SiteRecord::adaptive.num_cuts,no
-w15d-names:79,W15d-names,local,adaptive_relaxation_alpha,adaptive_alpha,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN 25 > 24; fills SiteRecord::adaptive.alpha,no
-w15d-names:80,W15d-names,local,previous_local_iterations,prior_num_iter,file:include/fall_n/fe2/XfemLocal.hh,comments,LEN 25 > 24; prior_x and num_iter (B2),no
-w15d-names:81,W15d-names,local,previous_local_failed,prior_failed,file:include/fall_n/fe2/XfemLocal.hh,comments,pair of previous_local_iterations; prior_x (B2),no
-w15d-names:82,W15d-names,local,min_abs_crack_opening,min_opening,file:include/fall_n/fe2/XfemLocal.hh,comments,WORDS 4 > 3,no
-w15d-names:83,W15d-names,local,min_abs_crack_opening,min_opening,file:include/fall_n/fe2/XfemPatch.hh,comments,WORDS 4 > 3,no
-w15d-names:84,W15d-names,local,top_axial_translation_m,axial_translation_m,file:include/fall_n/fe2/XfemPatch.hh,comments,WORDS 4 > 3,no
-w15d-names:85,W15d-names,local,reset_plane_sequence_records,reset_records,file:include/fall_n/fe2/XfemPatch.hh,comments,LEN 28 > 24 and WORDS 4 > 3,no
-w15d-names:86,W15d-names,local,local_to_global,rotation,file:include/fall_n/io/vtk/ModelExporter.hh,code,PHRASE; the rotation Q whose columns are the local axes,no
-w15d-names:87,W15d-names,local,local_to_global,mapping,file:include/fall_n/petsc/dof.hh,code,PHRASE; the ISLocalToGlobalMapping,no
-w15d-names:88,W15d-names,local,committed_crack_strain_max,committed_max_strain,file:include/fall_n/mat/KoBathe3D.hh,comments,LEN 26 > 24 and WORDS; max_strain (B2),no
-w15d-names:89,W15d-names,local,K_fc_times_transfer,K_fc_T,file:include/fall_n/math/SchurWorkspace.hh,comments,WORDS; K_fc T in the notation of the result S_T,no
-w15d-names:90,W15d-names,local,K_cc_times_transfer,K_cc_T,file:include/fall_n/math/SchurWorkspace.hh,comments,WORDS; K_cc T in the notation of the result S_T,no
-w15d-names:91,W15d-names,local,new_cap,capacity,file:include/fall_n/mesh/DofStorage.hh,comments,FORBIDDEN new; the capacity of the new array,no
-w15d-names:92,W15d-names,local,compression_stiffness_scale,compression_scale,file:include/fall_n/xfem/cohesive_law.hh,comments,"LEN 27 > 24; s_c, factor of the contact stiffness",no
-w15d-names:93,W15d-names,local,FrameModelT,FrameModel,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,no
-w15d-names:94,W15d-names,local,SolidModelT,SolidModel,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,no
-w15d-names:95,W15d-names,local,FrameBeamT,FrameBeam,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,no
-w15d-names:96,W15d-names,local,FrameSolverT,FrameSolver,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,no
-w15d-names:97,W15d-names,local,ContinuumLocalT,ContinuumLocal,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,no
-w15d-names:98,W15d-names,local,SolverT,Solver,file:tests/elem/patch.cpp,comments,N3 T suffix,no
-w15d-names:99,W15d-names,local,ModelT,ModelType,file:tests/elem/plate.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:100,W15d-names,local,SolverT,Solver,file:tests/elem/plate.cpp,comments,N3 T suffix,no
-w15d-names:101,W15d-names,local,StateT,strain_type,file:tests/elem/state_revert.cpp,comments,N3 T suffix; mirrors Policy::strain_type,no
-w15d-names:102,W15d-names,local,BridgeT,Bridge,file:tests/fe2/affine_local.cpp,comments,N3 T suffix,no
-w15d-names:103,W15d-names,local,ModelT,ModelType,file:tests/fe2/affine_local.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:104,W15d-names,local,AnalysisT,AnalysisType,file:tests/fe2/affine_local.cpp,comments,N3 T suffix,no
-w15d-names:105,W15d-names,local,AnalysisT,AnalysisType,file:tests/fe2/conjugate_local.cpp,comments,N3 T suffix,no
-w15d-names:106,W15d-names,local,ElementT,ElementType,file:tests/io/frame_displacement.cpp,comments,N3 T suffix; root noun (N17),no
-w15d-names:107,W15d-names,local,ElementT,ElementType,file:tests/io/frame_exporter_mixed.cpp,comments,N3 T suffix; root noun (N17),no
-w15d-names:108,W15d-names,local,ModelT,ModelType,file:tests/kin/finite_strain.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:109,W15d-names,local,SolverT,Solver,file:tests/kin/finite_strain.cpp,comments,N3 T suffix,no
-w15d-names:110,W15d-names,local,GradT,GradientMatrix,file:tests/kin/total_lagrangian.cpp,comments,"N3 T suffix; dN/dX, n x dim",no
-w15d-names:111,W15d-names,local,StateT,strain_type,file:tests/mat/commit_chain.cpp,comments,N3 T suffix; mirrors Policy::strain_type,no
-w15d-names:112,W15d-names,local,MatrixT,SquareMatrix,file:tests/mat/commit_chain.cpp,comments,N3 T suffix,no
-w15d-names:113,W15d-names,local,UnknownT,Unknown,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,no
-w15d-names:114,W15d-names,local,AlgorithmT,Algorithm,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,no
-w15d-names:115,W15d-names,local,NewtonAlgorithmT,NewtonAlgorithm,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,no
-w15d-names:116,W15d-names,local,DirectAlgorithmT,DirectAlgorithm,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,no
-w15d-names:117,W15d-names,local,UnknownT,Unknown,file:tests/mat/finite_strain_damage.cpp,comments,N3 T suffix,no
-w15d-names:118,W15d-names,local,DamageRelation,Damage3D,file:tests/mat/finite_strain_damage.cpp,comments,VOCAB Relation; NeoHookeanDamage<3>; DamageLaw is a concept of mat::detail,no
-w15d-names:119,W15d-names,local,J2_3D,J2Solid,file:tests/mat/plasticity.cpp,comments,CASE local alias; Plasticity over Solid3D,no
-w15d-names:120,W15d-names,local,J2_1D,J2Uniaxial,file:tests/mat/plasticity.cpp,comments,CASE local alias; Plasticity over Uniaxial,no
-w15d-names:121,W15d-names,local,ScalarReturnRelation,ScalarReturnLaw,file:tests/mat/plasticity.cpp,comments,VOCAB Relation; test double of a law with a scalar return map,no
-w15d-names:122,W15d-names,local,ModelT,ModelType,file:tests/solve/analysis_director.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:123,W15d-names,local,ModelT,ModelType,file:tests/solve/control.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:124,W15d-names,local,ElemT,ElementType,file:tests/solve/dynamic_analysis.cpp,comments,N3 T suffix and ABBREV Elem,no
-w15d-names:125,W15d-names,local,ModelT,ModelType,file:tests/solve/mms.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:126,W15d-names,local,SolverT,Solver,file:tests/solve/mms.cpp,comments,N3 T suffix,no
-w15d-names:127,W15d-names,local,ModelT,ModelType,file:tests/solve/steppable.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:128,W15d-names,local,ModelT,ModelType,file:tests/solve/trigger.cpp,code,N3 T suffix; root noun (N17),no
-w15d-names:129,W15d-names,member,nodes_,nodes,class:MockContinuum,code,N12 public field of a test double; designated initializers use it,no
-w15d-names:130,W15d-names,member,gps_,points,class:MockContinuum,code,N12 public field of a test double; num_points() returns it,no
-w15d-names:131,W15d-names,member,id_,id,class:MockContinuum,code,N12 public field of a test double; plex_id() returns it,no
-w15d-names:132,W15d-names,member,elements_,items,class:SingleBeamModel,code,N12 public field of a test model that the test fills; elements() returns it,no
-w15d-names:133,W15d-names,member,elements_,items,class:MockBeamModel,code,N12 public field of a test model that the test fills; elements() returns it,no
-w15d-names:134,W15d-names,member,elements_,items,class:MockShellModel,code,N12 public field of a test model that the test fills; elements() returns it,no
-w15d-names:135,W15d-names,member,elements_,items,class:MockMixedModel,code,N12 public field of a test model that the test fills; elements() returns it,no
+w15d-names:1,W15d-names,function,make_newton_backtracking,fall_n::solve::Profile::newton_backtracking,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name and the N7 example; label unchanged,yes
+w15d-names:2,W15d-names,function,make_newton_basic,fall_n::solve::Profile::newton_basic,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name; label unchanged,yes
+w15d-names:3,W15d-names,function,make_newton_l2,fall_n::solve::Profile::newton_l2,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name; label unchanged,yes
+w15d-names:4,W15d-names,function,make_newton_asm,fall_n::solve::Profile::newton_gmres_asm,fall_n,comments,[member] static named constructor of solve::Profile (N7); PLACE: declared in fall_n by solve/Profile.hh; the B10a name: Krylov method and preconditioner; label stays newton_l2_gmres_asm,yes
+w15d-names:5,W15d-names,function,default_profiles,fall_n::solve::Profile::defaults,fall_n,comments,[member] static member returning the default list (Profile::newton_backtracking() alone); PLACE; the B10a name,yes
+w15d-names:6,W15d-names,function,write_profile,fall_n::solve::Profile::write,fall_n,comments,[member] const member overloads write(KSP) and write(SNES); N7 drops the type word and N8 makes the generic verb a member; write stays the verb of a profile and apply that of the options database (detail::apply_user_options); PLACE,yes
+w15d-names:7,W15d-names,function,has_factorization,fall_n::solve::Profile::has_factorization,fall_n,comments,[member] const predicate on pc_type (N9); PLACE,yes
+w15d-names:8,W15d-names,function,acceptance_limit,fall_n::solve::Profile::residual_limit,fall_n,comments,[member] const accessor; the B10a name; Acceptance::residual_limit holds the value it returns; PLACE,yes
+w15d-names:9,W15d-names,function,assess_attempt,fall_n::solve::Profile::assess,fall_n,comments,"[member] const member assess(reason, function_norm) returning solve::Acceptance; the B10a name; PLACE",yes
+w15d-names:10,W15d-names,type,StepReport,fall_n::solve::StepReport,fall_n,comments,[hoist] nested in NonlinearAnalysis<ModelType> and uses none of its parameters (N20); moves to the new header solve/StepReport.hh; the one outside use is tests/solve/bordered_adapter.cpp (decltype(analysis)::StepReport),yes
+w15d-names:11,W15d-names,type,Attempt,fall_n::solve::StepReport::Attempt,fall_n,comments,"[hoist] nested in NonlinearAnalysis<ModelType> and uses none of its parameters (N20); stays nested in solve::StepReport, its only user (field last), so it does not repeat fe2::Attempt (N4)",yes
+w15d-names:12,W15d-names,type,HyperelasticRelation,fall_n::mat::Hyperelastic,fall_n::mat,comments,"VOCAB Relation (B2: Law); stored-energy model behind the law interface, like FiniteStrainDamage<Model>; the header mat/HyperelasticRelation.hh becomes mat/Hyperelastic.hh (N21)",yes
+w15d-names:13,W15d-names,alias,SVKRelation,fall_n::mat::SvkElastic,fall_n::mat,comments,VOCAB Relation; Hyperelastic<SaintVenantKirchhoff<dim>>; the acronym written as a word; pairs with SvkDamage,yes
+w15d-names:14,W15d-names,alias,NeoHookeanRelation,fall_n::mat::NeoHookeanElastic,fall_n::mat,comments,VOCAB Relation; Hyperelastic<NeoHookean<dim>>; pairs with NeoHookeanDamage,yes
+w15d-names:15,W15d-names,alias,SVKDamageRelation,fall_n::mat::SvkDamage,fall_n::mat,comments,VOCAB Relation; FiniteStrainDamage<SaintVenantKirchhoff<dim>>; parallel to NeoHookeanDamage,yes
+w15d-names:16,W15d-names,alias,ConstitutiveHandle,fall_n::Material,fall_n,comments,"[delete] VOCAB; alias of Material<Space> of the second generation, deleted (B5, I8: no compatibility aliases); its uses in tests/elem/point_view.cpp and tests/geom/section_shape.cpp become Material; the static_assert of tests/mat/type_erasure.cpp that compares the two goes; clash checked: Material is the template it aliases",yes
+w15d-names:17,W15d-names,alias,ConstitutiveSite,fall_n::mat::Instance,fall_n::mat,comments,"[delete] VOCAB; alias of Instance<R, StatePolicy> of the second generation, deleted (B5, I8); no user; clash checked: Instance is the template it aliases",yes
+w15d-names:19,W15d-names,tparam,FrameMatPol,FrameSpace,file:include/fall_n/elem/FrameBuilder.hh,comments,"D24: only selects the constitutive space of the frame materials (Material<FrameSpace>); two such parameters, so each carries its role",yes
+w15d-names:20,W15d-names,tparam,ShellMatPol,ShellSpace,file:include/fall_n/elem/FrameBuilder.hh,comments,D24: only selects the constitutive space of the shell materials (Material<ShellSpace>),yes
+w15d-names:21,W15d-names,tparam,Objective,Function,file:include/fall_n/optim/cma_es.hh,code,N17: named like its concept optim::Objective; the positions file keeps the concept token; rename the \tparam line by hand,yes
+w15d-names:22,W15d-names,tparam,Objective,Function,file:include/fall_n/optim/CulturalAlgorithm.hh,code,N17: named like its concept optim::Objective; the positions file keeps the concept token; rename the \tparam line by hand,yes
+w15d-names:23,W15d-names,tparam,Backend,Physics,file:include/fall_n/solve/RegularizedNewton.hh,code,"N17: named like its concept solve::Backend, whose documentation calls it the physics; the positions file keeps the three concept tokens; rename the \tparam line by hand",yes
+w15d-names:24,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ConsistencyProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:25,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ConsistencyResidual.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:26,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ContinuumProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:27,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/DamageProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:28,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/DeformationLaw.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:29,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/Instance.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:30,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/Newton.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:31,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/PointProblem.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:32,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/ReturnMapping.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:33,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/StepControl.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:34,W15d-names,tparam,Relation,LawType,file:include/fall_n/mat/StressUpdate.hh,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:35,W15d-names,tparam,Relation,LawType,file:tests/mat/continuum_problem.cpp,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:36,W15d-names,tparam,Relation,LawType,file:tests/mat/finite_strain_damage.cpp,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:37,W15d-names,tparam,Relation,LawType,file:tests/mat/plasticity.cpp,code,"VOCAB Relation (B2: Law); Law would equal the concept mat::Law (N17), so <Noun>Type",yes
+w15d-names:38,W15d-names,alias,RelationType,fall_n::mat::detail::MaterialLaw,fall_n::mat::detail,comments,"VOCAB Relation; law type of an instance, without cv and reference",yes
+w15d-names:39,W15d-names,alias,ContinuumKinematicsT,fall_n::mat::detail::ContinuumMeasures,fall_n::mat::detail,comments,"N3 T suffix; kin::Measures<dim>, the carrier of a continuum point",yes
+w15d-names:40,W15d-names,member,sub_models_,domains_,class:Coordinator,comments,VOCAB submodel (B2: local); the local domains that domains() returns,yes
+w15d-names:41,W15d-names,local,RelT,LawType,file:include/fall_n/Material.hh,comments,N3 T suffix; law type of material_,yes
+w15d-names:42,W15d-names,local,ModelT,Local,file:include/fall_n/fe2/LocalVariant.hh,code,N3 T suffix; type of the visited local model,yes
+w15d-names:43,W15d-names,local,CheckpointT,LocalCheckpoint,file:include/fall_n/fe2/LocalVariant.hh,comments,"N3 T suffix; Checkpoint is the nested type of LocalVariant, which the alias would hide",yes
+w15d-names:44,W15d-names,local,StrainT,strain_type,file:include/fall_n/fe2/SectionKinematics.hh,comments,N3 T suffix; mirrors FiberSection<Space>::strain_type,yes
+w15d-names:45,W15d-names,local,ElementT,ElementType,file:include/fall_n/io/vtk/FrameExporter.hh,comments,N3 T suffix; type of the visited element,yes
+w15d-names:46,W15d-names,local,ConcreteElementT,ElementType,file:include/fall_n/io/vtk/FrameExporter.hh,comments,"N3 T suffix; type of the visited element, as ElementT",yes
+w15d-names:47,W15d-names,local,MatrixT,SquareMatrix,file:include/fall_n/kin/Corotational.hh,comments,N3 T suffix; dim x dim and Voigt-size square matrices; the alias of math/strain.hh,yes
+w15d-names:48,W15d-names,local,VectorT,VoigtVector,file:include/fall_n/kin/Corotational.hh,comments,N3 T suffix; Vector is reserved (N24),yes
+w15d-names:49,W15d-names,local,BMatrixT,StrainMatrix,file:include/fall_n/kin/SmallStrain.hh,comments,N3 T suffix; strain-displacement matrix B,yes
+w15d-names:50,W15d-names,local,BMatrixT,StrainMatrix,file:include/fall_n/kin/TotalLagrangian.hh,comments,N3 T suffix; strain-displacement matrix B,yes
+w15d-names:51,W15d-names,local,BMatrixT,StrainMatrix,file:include/fall_n/xfem/Formulation.hh,comments,N3 T suffix; strain-displacement matrix B,yes
+w15d-names:52,W15d-names,local,MatrixT,SquareMatrix,file:include/fall_n/xfem/Formulation.hh,comments,N3 T suffix; dim x dim matrix of F,yes
+w15d-names:53,W15d-names,local,VoigtMatT,VoigtMatrix,file:include/fall_n/mat/StoredEnergy.hh,comments,N3 T suffix; Voigt-size tangent CC,yes
+w15d-names:54,W15d-names,tparam,nPoints,n,file:include/fall_n/gauss/detail/PointTable.hh,comments,CASE camelCase value parameter (N17: lower case); number of points,yes
+w15d-names:55,W15d-names,tparam,nPoints,n,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase value parameter (N17: lower case); number of points,yes
+w15d-names:56,W15d-names,local,xCoordinates,coords,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase parameter; node coordinates (also the pack of geom::LagrangeBasis),yes
+w15d-names:57,W15d-names,local,xPoints_,coords,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase parameter; node coordinates,yes
+w15d-names:58,W15d-names,local,yValues_,values,file:include/fall_n/geom/LagrangeBasis.hh,comments,CASE camelCase parameter; nodal values,yes
+w15d-names:59,W15d-names,local,diagnostics,report,file:include/fall_n/NonlinearAnalysis.hh,code,"VOCAB diagnostics (Report); parameter of accept, a StepReport",yes
+w15d-names:60,W15d-names,local,settings,options,file:include/fall_n/NonlinearAnalysis.hh,code,"VOCAB settings (Options); parameters of set_predictor and of the increment setter; the prose of the file says settings, so rename the \param lines by hand",yes
+w15d-names:61,W15d-names,local,probe,indicators,file:include/fall_n/fe2/Activation.hh,code,FORBIDDEN probe; the SiteIndicators of the site,yes
+w15d-names:62,W15d-names,local,failed_submodels,num_failed,file:include/fall_n/fe2/Analysis.hh,comments,VOCAB submodel; number of hard failures (N10),yes
+w15d-names:63,W15d-names,local,settings,options,file:include/fall_n/fe2/ConjugateLocal.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:64,W15d-names,local,settings,options,file:include/fall_n/fe2/LocalVariant.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:65,W15d-names,local,settings,options,file:include/fall_n/fe2/RuntimeOptions.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:66,W15d-names,local,settings,options,file:include/fall_n/fe2/TangentOptions.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:67,W15d-names,local,settings,options,file:include/fall_n/solve/adapt_steps.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:68,W15d-names,local,settings,options,file:include/fall_n/solve/bordered/detail/dense.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:69,W15d-names,local,settings,options,file:include/fall_n/solve/bordered/linearize.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:70,W15d-names,local,settings,options,file:include/fall_n/solve/bordered/newton.hh,code,VOCAB settings (Options); an Options parameter,yes
+w15d-names:72,W15d-names,local,track_last_good_fraction,track_good_fraction,file:include/fall_n/fe2/ContinuumLocal.hh,comments,WORDS 4 > 3,yes
+w15d-names:73,W15d-names,local,reference_generalized_state,reference_state,file:include/fall_n/fe2/GapScales.hh,comments,LEN 27 > 24,yes
+w15d-names:74,W15d-names,local,reference_generalized_force,reference_force,file:include/fall_n/fe2/GapScales.hh,comments,LEN 27 > 24,yes
+w15d-names:75,W15d-names,local,reference_generalized_force,reference_force,file:include/fall_n/fe2/detail/ReactionHomogenizer.hh,comments,LEN 27 > 24; as in GapScales,yes
+w15d-names:76,W15d-names,local,previous_force_residual_rel,prior_force,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN and WORDS; prior_x (B2); fills SiteRecord::prior_force,yes
+w15d-names:77,W15d-names,local,adaptive_relaxation_applied,adaptive_applied,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN 27 > 24; fills SiteRecord::adaptive.applied,yes
+w15d-names:78,W15d-names,local,adaptive_relaxation_attempts,adaptive_cuts,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN 28 > 24; fills SiteRecord::adaptive.num_cuts,yes
+w15d-names:79,W15d-names,local,adaptive_relaxation_alpha,adaptive_alpha,file:include/fall_n/fe2/SectionResponse.hh,comments,LEN 25 > 24; fills SiteRecord::adaptive.alpha,yes
+w15d-names:80,W15d-names,local,previous_local_iterations,prior_num_iter,file:include/fall_n/fe2/XfemLocal.hh,comments,LEN 25 > 24; prior_x and num_iter (B2),yes
+w15d-names:81,W15d-names,local,previous_local_failed,prior_failed,file:include/fall_n/fe2/XfemLocal.hh,comments,pair of previous_local_iterations; prior_x (B2),yes
+w15d-names:82,W15d-names,local,min_abs_crack_opening,min_opening,file:include/fall_n/fe2/XfemLocal.hh,comments,WORDS 4 > 3,yes
+w15d-names:83,W15d-names,local,min_abs_crack_opening,min_opening,file:include/fall_n/fe2/XfemPatch.hh,comments,WORDS 4 > 3,yes
+w15d-names:84,W15d-names,local,top_axial_translation_m,axial_translation_m,file:include/fall_n/fe2/XfemPatch.hh,comments,WORDS 4 > 3,yes
+w15d-names:85,W15d-names,local,reset_plane_sequence_records,reset_records,file:include/fall_n/fe2/XfemPatch.hh,comments,LEN 28 > 24 and WORDS 4 > 3,yes
+w15d-names:86,W15d-names,local,local_to_global,rotation,file:include/fall_n/io/vtk/ModelExporter.hh,code,PHRASE; the rotation Q whose columns are the local axes,yes
+w15d-names:87,W15d-names,local,local_to_global,mapping,file:include/fall_n/petsc/dof.hh,code,PHRASE; the ISLocalToGlobalMapping,yes
+w15d-names:88,W15d-names,local,committed_crack_strain_max,committed_max_strain,file:include/fall_n/mat/KoBathe3D.hh,comments,LEN 26 > 24 and WORDS; max_strain (B2),yes
+w15d-names:89,W15d-names,local,K_fc_times_transfer,K_fc_T,file:include/fall_n/math/SchurWorkspace.hh,comments,WORDS; K_fc T in the notation of the result S_T,yes
+w15d-names:90,W15d-names,local,K_cc_times_transfer,K_cc_T,file:include/fall_n/math/SchurWorkspace.hh,comments,WORDS; K_cc T in the notation of the result S_T,yes
+w15d-names:91,W15d-names,local,new_cap,capacity,file:include/fall_n/mesh/DofStorage.hh,comments,FORBIDDEN new; the capacity of the new array,yes
+w15d-names:92,W15d-names,local,compression_stiffness_scale,compression_scale,file:include/fall_n/xfem/cohesive_law.hh,comments,"LEN 27 > 24; s_c, factor of the contact stiffness",yes
+w15d-names:93,W15d-names,local,FrameModelT,FrameModel,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,yes
+w15d-names:94,W15d-names,local,SolidModelT,SolidModel,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,yes
+w15d-names:95,W15d-names,local,FrameBeamT,FrameBeam,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,yes
+w15d-names:96,W15d-names,local,FrameSolverT,FrameSolver,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,yes
+w15d-names:97,W15d-names,local,ContinuumLocalT,ContinuumLocal,file:tests/api/instantiation.cpp,comments,N3 T suffix; as in tests/api/concepts.cpp,yes
+w15d-names:98,W15d-names,local,SolverT,Solver,file:tests/elem/patch.cpp,comments,N3 T suffix,yes
+w15d-names:99,W15d-names,local,ModelT,ModelType,file:tests/elem/plate.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:100,W15d-names,local,SolverT,Solver,file:tests/elem/plate.cpp,comments,N3 T suffix,yes
+w15d-names:101,W15d-names,local,StateT,strain_type,file:tests/elem/state_revert.cpp,comments,N3 T suffix; mirrors Policy::strain_type,yes
+w15d-names:102,W15d-names,local,BridgeT,Bridge,file:tests/fe2/affine_local.cpp,comments,N3 T suffix,yes
+w15d-names:103,W15d-names,local,ModelT,ModelType,file:tests/fe2/affine_local.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:104,W15d-names,local,AnalysisT,AnalysisType,file:tests/fe2/affine_local.cpp,comments,N3 T suffix,yes
+w15d-names:105,W15d-names,local,AnalysisT,AnalysisType,file:tests/fe2/conjugate_local.cpp,comments,N3 T suffix,yes
+w15d-names:106,W15d-names,local,ElementT,ElementType,file:tests/io/frame_displacement.cpp,comments,N3 T suffix; root noun (N17),yes
+w15d-names:107,W15d-names,local,ElementT,ElementType,file:tests/io/frame_exporter_mixed.cpp,comments,N3 T suffix; root noun (N17),yes
+w15d-names:108,W15d-names,local,ModelT,ModelType,file:tests/kin/finite_strain.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:109,W15d-names,local,SolverT,Solver,file:tests/kin/finite_strain.cpp,comments,N3 T suffix,yes
+w15d-names:110,W15d-names,local,GradT,GradientMatrix,file:tests/kin/total_lagrangian.cpp,comments,"N3 T suffix; dN/dX, n x dim",yes
+w15d-names:111,W15d-names,local,StateT,strain_type,file:tests/mat/commit_chain.cpp,comments,N3 T suffix; mirrors Policy::strain_type,yes
+w15d-names:112,W15d-names,local,MatrixT,SquareMatrix,file:tests/mat/commit_chain.cpp,comments,N3 T suffix,yes
+w15d-names:113,W15d-names,local,UnknownT,Unknown,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,yes
+w15d-names:114,W15d-names,local,AlgorithmT,Algorithm,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,yes
+w15d-names:115,W15d-names,local,NewtonAlgorithmT,NewtonAlgorithm,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,yes
+w15d-names:116,W15d-names,local,DirectAlgorithmT,DirectAlgorithm,file:tests/mat/continuum_problem.cpp,comments,N3 T suffix,yes
+w15d-names:117,W15d-names,local,UnknownT,Unknown,file:tests/mat/finite_strain_damage.cpp,comments,N3 T suffix,yes
+w15d-names:118,W15d-names,local,DamageRelation,Damage3D,file:tests/mat/finite_strain_damage.cpp,comments,VOCAB Relation; NeoHookeanDamage<3>; DamageLaw is a concept of mat::detail,yes
+w15d-names:119,W15d-names,local,J2_3D,J2Solid,file:tests/mat/plasticity.cpp,comments,CASE local alias; Plasticity over Solid3D,yes
+w15d-names:120,W15d-names,local,J2_1D,J2Uniaxial,file:tests/mat/plasticity.cpp,comments,CASE local alias; Plasticity over Uniaxial,yes
+w15d-names:121,W15d-names,local,ScalarReturnRelation,ScalarReturnLaw,file:tests/mat/plasticity.cpp,comments,VOCAB Relation; test double of a law with a scalar return map,yes
+w15d-names:122,W15d-names,local,ModelT,ModelType,file:tests/solve/analysis_director.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:123,W15d-names,local,ModelT,ModelType,file:tests/solve/control.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:124,W15d-names,local,ElemT,ElementType,file:tests/solve/dynamic_analysis.cpp,comments,N3 T suffix and ABBREV Elem,yes
+w15d-names:125,W15d-names,local,ModelT,ModelType,file:tests/solve/mms.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:126,W15d-names,local,SolverT,Solver,file:tests/solve/mms.cpp,comments,N3 T suffix,yes
+w15d-names:127,W15d-names,local,ModelT,ModelType,file:tests/solve/steppable.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:128,W15d-names,local,ModelT,ModelType,file:tests/solve/trigger.cpp,code,N3 T suffix; root noun (N17),yes
+w15d-names:129,W15d-names,member,nodes_,nodes,class:MockContinuum,code,N12 public field of a test double; designated initializers use it,yes
+w15d-names:130,W15d-names,member,gps_,points,class:MockContinuum,code,N12 public field of a test double; num_points() returns it,yes
+w15d-names:131,W15d-names,member,id_,id,class:MockContinuum,code,N12 public field of a test double; plex_id() returns it,yes
+w15d-names:132,W15d-names,member,elements_,items,class:SingleBeamModel,code,N12 public field of a test model that the test fills; elements() returns it,yes
+w15d-names:133,W15d-names,member,elements_,items,class:MockBeamModel,code,N12 public field of a test model that the test fills; elements() returns it,yes
+w15d-names:134,W15d-names,member,elements_,items,class:MockShellModel,code,N12 public field of a test model that the test fills; elements() returns it,yes
+w15d-names:135,W15d-names,member,elements_,items,class:MockMixedModel,code,N12 public field of a test model that the test fills; elements() returns it,yes
+w15d-names:136,W15d-names,member,num_plan_nodes,num_level_nodes,class:BuildingGrid,comments,"FORBIDDEN plan; grid positions on one level, next to num_levels(); found after approval: check.py skipped mesh/building.hh (the /build filter)",yes
+w15d-names:137,W15d-names,function,apply_building_self_weight,fall_n::mesh::add_self_weight,fall_n::mesh,comments,LEN 26 > 24 and WORDS; adds nodal loads through add_load; found after approval: check.py skipped mesh/building.hh,yes
+w15d-names:138,W15d-names,tparam,ModelT,ModelType,file:include/fall_n/mesh/building.hh,comments,N17 T suffix; root noun Model,yes
+w15d-names:139,W15d-names,local,expected_elements,num_expected,file:tests/mesh/building.cpp,code,LEN 17 > 16,yes
+w15d-names:140,W15d-names,local,all_frame_elements_have_four_nodes,four_nodes,file:tests/mesh/building.cpp,code,LEN and WORDS,yes
+w15d-names:141,W15d-names,local,all_frame_elements_have_three_ips,three_points,file:tests/mesh/building.cpp,code,LEN and WORDS,yes

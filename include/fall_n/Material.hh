@@ -504,9 +504,9 @@ public:
         if constexpr (StateSettable<MaterialType>) {
             material_.set_state(state.as<typename MaterialType::state_type>());
         } else if constexpr (LawStateSettable<MaterialType>) {
-            using RelT = std::remove_cvref_t<decltype(material_.law())>;
-            const auto& s = state.as<typename RelT::state_type>();
-            if constexpr (DrivenLaw<RelT>) {
+            using LawType = std::remove_cvref_t<decltype(material_.law())>;
+            const auto& s = state.as<typename LawType::state_type>();
+            if constexpr (DrivenLaw<LawType>) {
                 material_.algorithmic_state() = s;
             } else {
                 material_.law().set_state(s);
@@ -750,9 +750,9 @@ public:
         if constexpr (StateSettable<MT>) {
             material_->set_state(state.as<typename MT::state_type>());
         } else if constexpr (LawStateSettable<MT>) {
-            using RelT = std::remove_cvref_t<decltype(material_->law())>;
-            const auto& s = state.as<typename RelT::state_type>();
-            if constexpr (DrivenLaw<RelT>) {
+            using LawType = std::remove_cvref_t<decltype(material_->law())>;
+            const auto& s = state.as<typename LawType::state_type>();
+            if constexpr (DrivenLaw<LawType>) {
                 material_->algorithmic_state() = s;
             } else {
                 material_->law().set_state(s);
@@ -1240,9 +1240,5 @@ MaterialRef<Space>::MaterialRef(Material<Space>& other)
 {
     other.holder_->clone_ref(storage());
 }
-
-/// Alias of Material<ConstitutiveSpace>.
-template <class ConstitutiveSpace>
-using ConstitutiveHandle = Material<ConstitutiveSpace>;
 
 } // namespace fall_n

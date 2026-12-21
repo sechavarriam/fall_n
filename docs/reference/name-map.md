@@ -88,7 +88,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `src/continuum/FiniteStrainDamageRelation.hh` | `<fall_n/mat/FiniteStrainDamage.hh>` |
 | `src/continuum/FormulationScopeAudit.hh` | removed |
 | `src/continuum/HyperelasticModel.hh` | `<fall_n/mat/StoredEnergy.hh>` |
-| `src/continuum/HyperelasticRelation.hh` | `<fall_n/mat/HyperelasticRelation.hh>` |
+| `src/continuum/HyperelasticRelation.hh` | `<fall_n/mat/Hyperelastic.hh>` |
 | `src/continuum/KinematicPolicy.hh` | removed |
 | `src/continuum/StrainMeasures.hh` | merged into `<fall_n/math/strain.hh>` |
 | `src/continuum/StressMeasures.hh` | merged into `<fall_n/math/stress.hh>` |
@@ -445,7 +445,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `GroundMotionRecord` | `fall_n::bc::Accelerogram` |
 | `HistoryKnowledge` | `fall_n::optim::HistoryKnowledge` |
 | `HomogenizedTangentFiniteDifferenceSettings` | `fall_n::fe2::FdTangentOptions` |
-| `HyperelasticRelation` | `fall_n::mat::HyperelasticRelation` |
 | `IncrementPredictorSettings` | `fall_n::solve::PredictorOptions` |
 | `Individual` | `fall_n::optim::Individual` |
 | `InlineDoFs` | `fall_n::mesh::InlineDofs` |
@@ -718,8 +717,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `BodyPoint` | `fall_n::kin::BodyPoint` |
 | `CircularHistoryState` | `fall_n::mat::CircularHistoryState` |
 | `CommittedState` | `fall_n::mat::LastStrain` |
-| `ConstitutiveHandle` | `fall_n::ConstitutiveHandle` |
-| `ConstitutiveSite` | `fall_n::mat::ConstitutiveSite` |
 | `CorotatedPlacement` | `fall_n::kin::CorotatedPlacement` |
 | `CorotatedPoint` | `fall_n::kin::CorotatedPoint` |
 | `CurrentPlacement` | `fall_n::kin::CurrentPlacement` |
@@ -745,7 +742,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `MITC4Shell` | `fall_n::elem::MITC4` |
 | `MITC9Shell` | `fall_n::elem::MITC9` |
 | `NeoHookeanDamageRelation` | `fall_n::mat::NeoHookeanDamage` |
-| `NeoHookeanRelation` | `fall_n::mat::NeoHookeanRelation` |
 | `OwnedKSP` | `fall_n::petsc::OwnedKSP` |
 | `OwnedMat` | `fall_n::petsc::OwnedMat` |
 | `OwnedSection` | `fall_n::petsc::OwnedSection` |
@@ -761,8 +757,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ShellElem` | `ShellElement` |
 | `StepDirector` | `fall_n::solve::StepDirector` |
 | `StrainScale` | `fall_n::fe2::StrainScale` |
-| `SVKDamageRelation` | `fall_n::mat::SVKDamageRelation` |
-| `SVKRelation` | `fall_n::mat::SVKRelation` |
 | `TangentMatrix` | `fall_n::mat::TangentMatrix` |
 | `ThreeDimensionalMaterial` | `fall_n::mat::Solid3D` |
 | `TimeFunction` | `fall_n::bc::TimeFunction` |
@@ -1177,7 +1171,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `add_matrix` | `fall_n::petsc::add_matrix` |
 | `add_schema` | `fall_n::io::vtk::add_schema` |
 | `almansi` | `fall_n::math::almansi` |
-| `apply_building_self_weight` | `fall_n::mesh::apply_building_self_weight` |
 | `apply_condensed_operator` | `fall_n::math::apply_condensed_operator` |
 | `apply_driving_state` | `fall_n::fe2::apply_driving_state` |
 | `apply_linear_solver_profile` | `fall_n::solve::Profile::apply` |
@@ -1357,6 +1350,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `rectangular_torsion_constant` | `fall_n::rc::torsion_constant` |
 | `reduce_resultants_to_midspan` | `fall_n::fe2::reduce_resultants` |
 | `reduce_tangent_to_midspan` | `fall_n::fe2::reduce_tangent` |
+| `reference_generalized_state` | `reference_state` |
 | `reference_section_stiffness` | `reference_stiffness` |
 | `refresh_section_operator_diagnostics` | `fall_n::fe2::refresh_spectrum` |
 | `register_analysis_stages` | `fall_n::util::register_analysis_stages` |
@@ -1855,7 +1849,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_response` | `stress` | `fall_n::mat::FiberSection` |
 | `compute_response` | `stress` | `fall_n::mat::FiniteStrainDamage` |
 | `compute_response` | `stress` | `fall_n::mat::FixedCrackBand3D` |
-| `compute_response` | `stress` | `fall_n::mat::HyperelasticRelation` |
 | `compute_response` | `stress` | `fall_n::mat::Instance` |
 | `compute_response` | `stress` | `fall_n::mat::KentPark` |
 | `compute_response` | `stress` | `fall_n::mat::KoBathePlaneStress` |
@@ -1909,7 +1902,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ConjugateT` | `stress_type` | `fall_n::mat::FiberSection` |
 | `ConjugateT` | `stress_type` | `fall_n::mat::FiniteStrainDamage` |
 | `ConjugateT` | `stress_type` | `fall_n::mat::FixedCrackBand3D` |
-| `ConjugateT` | `stress_type` | `fall_n::mat::HyperelasticRelation` |
 | `ConjugateT` | `stress_type` | `fall_n::mat::Instance` |
 | `ConjugateT` | `stress_type` | `fall_n::mat::KentPark` |
 | `ConjugateT` | `stress_type` | `fall_n::mat::KoBathe3D` |
@@ -2647,7 +2639,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `KinematicT` | `strain_type` | `fall_n::mat::FiberSection` |
 | `KinematicT` | `strain_type` | `fall_n::mat::FiniteStrainDamage` |
 | `KinematicT` | `strain_type` | `fall_n::mat::FixedCrackBand3D` |
-| `KinematicT` | `strain_type` | `fall_n::mat::HyperelasticRelation` |
 | `KinematicT` | `strain_type` | `fall_n::mat::Instance` |
 | `KinematicT` | `strain_type` | `fall_n::mat::KentPark` |
 | `KinematicT` | `strain_type` | `fall_n::mat::KoBathe3D` |
@@ -2843,7 +2834,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::FiberSection` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::FiniteStrainDamage` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::FixedCrackBand3D` |
-| `MaterialPolicyT` | `space_type` | `fall_n::mat::HyperelasticRelation` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::KentPark` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::KoBathe3D` |
 | `MaterialPolicyT` | `space_type` | `fall_n::mat::KoBathePlaneStress` |
@@ -2937,9 +2927,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `mode` | `coupling` | `fall_n::fe2::CouplingReport` |
 | `Model` | `Holder` | `fall_n::elem::StructuralElement` |
 | `model` | `potential` | `fall_n::mat::FiniteStrainDamage` |
-| `model` | `potential` | `fall_n::mat::HyperelasticRelation` |
 | `model_` | `potential_` | `fall_n::mat::FiniteStrainDamage` |
-| `model_` | `potential_` | `fall_n::mat::HyperelasticRelation` |
 | `model_checkpoint` | `model` | `ReducedRCManagedXfemLocalModelAdapter::checkpoint_type` |
 | `ModelCheckpointT` | `MixedCheckpoint` | `ContinuumLocal` |
 | `ModelT` | `model_type` | `Analysis` |
@@ -2959,7 +2947,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `N` | `num_components` | `fall_n::kin::Evaluation` |
 | `N` | `num_components` | `fall_n::mat::FiberSection` |
 | `N` | `num_components` | `fall_n::mat::FiniteStrainDamage` |
-| `N` | `num_components` | `fall_n::mat::HyperelasticRelation` |
 | `N` | `num_components` | `fall_n::mat::KentPark` |
 | `N` | `num_components` | `fall_n::mat::KoBathe3D` |
 | `N` | `num_components` | `fall_n::mat::KoBathePlaneStress` |
@@ -3713,7 +3700,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StateVariableT` | `strain_type` | `fall_n::mat::ContinuumSpace` |
 | `StateVariableT` | `strain_type` | `fall_n::mat::CyclicCrackBand3D` |
 | `StateVariableT` | `strain_type` | `fall_n::mat::FixedCrackBand3D` |
-| `StateVariableT` | `strain_type` | `fall_n::mat::HyperelasticRelation` |
 | `StateVariableT` | `strain_type` | `fall_n::mat::Instance` |
 | `StateVariableT` | `strain_type` | `fall_n::mat::LinearElastic3D` |
 | `StateVariableT` | `strain_type` | `fall_n::mat::ShellSpace` |
@@ -3757,7 +3743,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StrainT` | `strain_type` | `fall_n::mat::ContinuumSpace` |
 | `StrainT` | `strain_type` | `fall_n::mat::CyclicCrackBand3D` |
 | `StrainT` | `strain_type` | `fall_n::mat::FixedCrackBand3D` |
-| `StrainT` | `strain_type` | `fall_n::mat::HyperelasticRelation` |
 | `StrainT` | `strain_type` | `fall_n::mat::LinearElastic3D` |
 | `StrainT` | `strain_type` | `fall_n::mat::ShellSpace` |
 | `StrainT` | `strain_type` | `fall_n::mat::detail::LinearElastic` |
@@ -3775,7 +3760,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StressT` | `stress_type` | `fall_n::mat::ContinuumSpace` |
 | `StressT` | `stress_type` | `fall_n::mat::CyclicCrackBand3D` |
 | `StressT` | `stress_type` | `fall_n::mat::FixedCrackBand3D` |
-| `StressT` | `stress_type` | `fall_n::mat::HyperelasticRelation` |
 | `StressT` | `stress_type` | `fall_n::mat::LinearElastic3D` |
 | `StressT` | `stress_type` | `fall_n::mat::ShellSpace` |
 | `StressT` | `stress_type` | `fall_n::mat::detail::ConstInterface` |
@@ -3855,7 +3839,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `TangentT` | `tangent_type` | `fall_n::mat::FiberSection` |
 | `TangentT` | `tangent_type` | `fall_n::mat::FiniteStrainDamage` |
 | `TangentT` | `tangent_type` | `fall_n::mat::FixedCrackBand3D` |
-| `TangentT` | `tangent_type` | `fall_n::mat::HyperelasticRelation` |
 | `TangentT` | `tangent_type` | `fall_n::mat::Instance` |
 | `TangentT` | `tangent_type` | `fall_n::mat::KentPark` |
 | `TangentT` | `tangent_type` | `fall_n::mat::KoBathe3D` |

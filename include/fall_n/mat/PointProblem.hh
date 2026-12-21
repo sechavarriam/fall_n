@@ -30,9 +30,9 @@ namespace fall_n::mat {
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
 /// \tparam Context  the context type of the solve
-template <typename Problem, typename Relation, typename Context>
+template <typename Problem, typename LawType, typename Context>
 concept PointProblem = requires(const Problem& problem,
-                                const Relation& relation,
+                                const LawType& relation,
                                 const Context& context,
                                 const typename Problem::unknown_type& unknown,
                                 const typename Problem::residual_type& residual) {
@@ -59,9 +59,9 @@ concept PointProblem = requires(const Problem& problem,
 /// \tparam Problem   the local problem
 /// \tparam Relation  the constitutive relation the problem evaluates
 /// \tparam Context  the context type of the solve
-template <typename Problem, typename Relation, typename Context>
+template <typename Problem, typename LawType, typename Context>
 concept ScaledProblem =
-    requires(const Problem& problem, const Relation& relation, const Context& context) {
+    requires(const Problem& problem, const LawType& relation, const Context& context) {
         problem.residual_scale(relation, context);
     };
 
@@ -104,11 +104,11 @@ inline void advance(Unknown& unknown, const Unknown& delta_unknown)
 
 /// Value of problem.residual_scale(relation, context) when the problem declares it, in the
 /// residual's units; 0 otherwise, which leaves the solver with its absolute tolerance.
-template <typename Problem, typename Relation, typename Context>
+template <typename Problem, typename LawType, typename Context>
 [[nodiscard]] inline double
-residual_scale(const Problem& problem, const Relation& relation, const Context& context)
+residual_scale(const Problem& problem, const LawType& relation, const Context& context)
 {
-    if constexpr (ScaledProblem<Problem, Relation, Context>) {
+    if constexpr (ScaledProblem<Problem, LawType, Context>) {
         return problem.residual_scale(relation, context);
     } else {
         return 0.0;

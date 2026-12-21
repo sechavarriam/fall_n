@@ -372,7 +372,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh)
 {
     using ModelType =
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::mat::ElasticMaterial3D site{E, nu};
     fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
@@ -397,7 +397,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh)
     REQUIRE(!interior.empty());
     model.setup();
 
-    SolverT solver{model};
+    Solver solver{model};
     REQUIRE(solver.solve());
 
     Worst nodal;
@@ -457,7 +457,7 @@ template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s)
 {
     using ModelType = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
     const std::size_t ne = (s.size() - 1) / (NN - 1);
@@ -506,7 +506,7 @@ void run_truss_patch(const std::vector<double>& s)
     REQUIRE(last >= 2);
     model.setup();
 
-    SolverT solver{model};
+    Solver solver{model};
     REQUIRE(solver.solve());
 
     Worst nodal;
@@ -608,7 +608,7 @@ template <typename ElementType, std::size_t N, typename Integrator>
 void run_beam_patch(const BeamField& field)
 {
     using ModelType = fall_n::Model<ElementType>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     const Vec3 t = line_axis();
     fall_n::Domain<3> D;
@@ -640,7 +640,7 @@ void run_beam_patch(const BeamField& field)
     }
     model.setup();
 
-    SolverT solver{model};
+    Solver solver{model};
     REQUIRE(solver.solve());
 
     Worst u_err;
@@ -881,7 +881,7 @@ template <typename ElementType, std::size_t P>
 void run_shell_patch(const Plate& plate, const ShellField& field)
 {
     using ModelType = fall_n::Model<ElementType>;
-    using SolverT = fall_n::NonlinearAnalysis<ModelType>;
+    using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     fall_n::Domain<3> D;
     const PlateNodes mesh = build_plate_mesh<P>(D, plate);
@@ -907,7 +907,7 @@ void run_shell_patch(const Plate& plate, const ShellField& field)
     REQUIRE(!interior.empty());
     model.setup();
 
-    SolverT solver{model};
+    Solver solver{model};
     REQUIRE(solver.solve());
 
     Worst u_err;

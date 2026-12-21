@@ -460,12 +460,12 @@ template <typename ModelType, typename OutlineType, typename ThicknessType>
 class FrameExporterBase {
     /// Element type of the model.
     using element_type = typename ModelType::element_type;
-    /// Point-field recovery for ElementT.
+    /// Point-field recovery for ElementType.
     using ReductionPolicy = Reduction<element_type>;
 
-    /// True when ElementT is a supported beam type.
+    /// True when ElementType is a supported beam type.
     static constexpr bool is_beam_model = is_beam<element_type>::value;
-    /// True when ElementT is a supported shell type.
+    /// True when ElementType is a supported shell type.
     static constexpr bool is_shell_model = is_shell<element_type>::value;
 
     const ModelType* model_;          ///< exported model; not owned
@@ -541,7 +541,7 @@ public:
     /// displacement arrays of the elements that provide global_displacement still read the
     /// selected displacement vector when it is not null.
     ///
-    /// \tparam StateAccessor  callable const ElementT& → Reduction<ElementT>::dofs_type
+    /// \tparam StateAccessor  callable const ElementType& → Reduction<ElementType>::dofs_type
     /// \param filename  path of the .vtm index
     /// \param accessor  local DOFs u_loc of each element [L, rad]
     /// \throws fall_n::Error of kind io when the index file cannot be opened
@@ -1585,10 +1585,10 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
 
         for (const auto& wrapped : model_->elements()) {
             detail::dispatch(wrapped, [&](const auto& element) {
-                using ElementT = std::remove_cvref_t<decltype(element)>;
+                using ElementType = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                if constexpr (detail::is_beam<ElementT>::value) {
+                if constexpr (detail::is_beam<ElementType>::value) {
                     std::vector<vtkIdType> ids;
                     ids.reserve(element.num_points() + 2);
 
@@ -1754,10 +1754,10 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
 
         for (const auto& wrapped : model_->elements()) {
             detail::dispatch(wrapped, [&](const auto& element) {
-                using ElementT = std::remove_cvref_t<decltype(element)>;
+                using ElementType = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                if constexpr (detail::is_beam<ElementT>::value) {
+                if constexpr (detail::is_beam<ElementType>::value) {
                     auto first_snapshot = element.sections().empty()
                                               ? mat::SectionSnapshot{}
                                               : element.sections().front().snapshot();
@@ -1825,8 +1825,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     for (const double zeta : {-0.5, 0.5}) {
                         std::vector<vtkIdType> ids(grid.points.size());
                         for (std::size_t i = 0; i < grid.points.size(); ++i) {
-                            auto field = Reduction<ElementT>::thickness_point(element, u_loc,
-                                                                              grid.points[i], zeta);
+                            auto field = Reduction<ElementType>::thickness_point(
+                                element, u_loc, grid.points[i], zeta);
 
                             // The total global displacement replaces the one from the local
                             // DOFs, which lacks the rigid motion of a corotational shell.
@@ -1915,10 +1915,10 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
 
         for (const auto& wrapped : model_->elements()) {
             detail::dispatch(wrapped, [&](const auto& element) {
-                using ElementT = std::remove_cvref_t<decltype(element)>;
+                using ElementType = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
-                if constexpr (detail::is_beam<ElementT>::value) {
+                if constexpr (detail::is_beam<ElementType>::value) {
                     auto first_snapshot = element.sections().empty()
                                               ? mat::SectionSnapshot{}
                                               : element.sections().front().snapshot();
@@ -1966,10 +1966,10 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         std::vector<vtkIdType> ids;
                         ids.reserve(ThicknessType::num_offsets());
-                        const auto site = Reduction<ElementT>::sample(element, u_loc, gp);
+                        const auto site = Reduction<ElementType>::sample(element, u_loc, gp);
 
                         for (std::size_t k = 0; k < ThicknessType::num_offsets(); ++k) {
-                            const auto field = Reduction<ElementT>::sample_thickness(
+                            const auto field = Reduction<ElementType>::sample_thickness(
                                 element, u_loc, site, thickness_profile_.offset(k));
                             const vtkIdType id = points->InsertNextPoint(
                                 field.reference_position[0], field.reference_position[1],
@@ -2056,11 +2056,11 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
 
         for (const auto& wrapped : model_->elements()) {
             detail::dispatch(wrapped, [&](const auto& element) {
-                using ElementT = std::remove_cvref_t<decltype(element)>;
+                using ElementType = std::remove_cvref_t<decltype(element)>;
                 const auto u_loc = accessor(element);
 
                 for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                    const auto sample = Reduction<ElementT>::sample(element, u_loc, gp);
+                    const auto sample = Reduction<ElementType>::sample(element, u_loc, gp);
                     const vtkIdType id = points->InsertNextPoint(sample.reference_position[0],
                                                                  sample.reference_position[1],
                                                                  sample.reference_position[2]);
@@ -2068,7 +2068,7 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     verts->InsertCellPoint(id);
                     detail::push(displacement, sample.displacement);
 
-                    if constexpr (detail::is_beam<ElementT>::value) {
+                    if constexpr (detail::is_beam<ElementType>::value) {
                         push_code(family, StructuralFamily::beam);
                         detail::push(axial_strain, sample.strain[0]);
                         detail::push(curvature_y, sample.strain[1]);
@@ -2212,13 +2212,13 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
         std::size_t elem_counter = 0;
         for (const auto& wrapped : model_->elements()) {
             detail::dispatch(wrapped, [&](const auto& element) {
-                using ElementT = std::remove_cvref_t<decltype(element)>;
-                if constexpr (!detail::is_beam<ElementT>::value) {
+                using ElementType = std::remove_cvref_t<decltype(element)>;
+                if constexpr (!detail::is_beam<ElementType>::value) {
                     return;
                 } else {
                     const auto u_loc = accessor(element);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
-                        const auto site = Reduction<ElementT>::sample(element, u_loc, gp);
+                        const auto site = Reduction<ElementType>::sample(element, u_loc, gp);
                         if (!site.section.has_fibers())
                             continue;
 
@@ -2339,8 +2339,8 @@ public:
     void write(const std::string& filename) const
     {
         const auto accessor = [&](const auto& concrete_element) {
-            using ConcreteElementT = std::remove_cvref_t<decltype(concrete_element)>;
-            using ReductionPolicy = Reduction<ConcreteElementT>;
+            using ElementType = std::remove_cvref_t<decltype(concrete_element)>;
+            using ReductionPolicy = Reduction<ElementType>;
             return ReductionPolicy::local_state(concrete_element, displacement_);
         };
         write(filename, accessor);

@@ -294,13 +294,12 @@ private:
     /// Row and column weights of the check (make_scales) for the configured norm, the section
     /// size and a reference state: the relative face DOFs per unit length and the resultants of
     /// the base state.
-    [[nodiscard]] GapScales
-    validation_scales_(const Eigen::Vector<double, 6>& q_ref = Eigen::Vector<double, 6>::Zero(),
-                       const Eigen::Vector<double, 6>& reference_generalized_force =
-                           Eigen::Vector<double, 6>::Zero()) const
+    [[nodiscard]] GapScales validation_scales_(
+        const Eigen::Vector<double, 6>& q_ref = Eigen::Vector<double, 6>::Zero(),
+        const Eigen::Vector<double, 6>& reference_force = Eigen::Vector<double, 6>::Zero()) const
     {
         return make_scales(check_norm_, validation_width_(), validation_height_(), q_ref,
-                           reference_generalized_force);
+                           reference_force);
     }
 
     /// Returns the block to the base state after a perturbed solve.

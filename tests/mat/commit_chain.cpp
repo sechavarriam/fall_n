@@ -13,7 +13,7 @@
 #include "doctest.h"
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -63,27 +63,28 @@ TEST_CASE("trial committed state semantics")
 TEST_CASE("elastic material commit with the pass-through integrator")
 {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::strain_type;
-    using MatrixT = Eigen::Matrix<double, StateT::num_components, StateT::num_components>;
+    using strain_type = typename Policy::strain_type;
+    using SquareMatrix =
+        Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
     fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
     fall_n::Material<Policy> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
 
     // Compute tangent at zero strain
-    StateT zero_strain{};
-    MatrixT C0 = mat.tangent(zero_strain);
+    strain_type zero_strain{};
+    SquareMatrix C0 = mat.tangent(zero_strain);
 
     // Compute tangent at nonzero strain
-    StateT strain1{};
+    strain_type strain1{};
     strain1[0] = 0.001; // uniaxial e_xx
-    MatrixT C1 = mat.tangent(strain1);
+    SquareMatrix C1 = mat.tangent(strain1);
 
     // Tangent should be identical (path-independent)
     CHECK((C0 - C1).norm() < 1e-12);
 
     // Commit and verify tangent unchanged
     mat.commit(strain1);
-    MatrixT C2 = mat.tangent(zero_strain);
+    SquareMatrix C2 = mat.tangent(zero_strain);
     CHECK((C0 - C2).norm() < 1e-12);
 
     // Positive strain gives positive stress
@@ -99,14 +100,14 @@ TEST_CASE("elastic material commit with the pass-through integrator")
 TEST_CASE("J2 plasticity commit chain")
 {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::strain_type;
+    using strain_type = typename Policy::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
     fall_n::mat::J2Plasticity<Policy> plasticity{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
 
     // ── Step 1: apply elastic strain (below yield) ──
-    StateT strain_elastic{};
+    strain_type strain_elastic{};
     strain_elastic[0] = 0.0005; // small uniaxial strain
 
     auto sigma_e = plasticity.stress(strain_elastic);
@@ -119,7 +120,7 @@ TEST_CASE("J2 plasticity commit chain")
     CHECK(std::abs(eps_p_before) < 1e-14);
 
     // ── Step 3: apply large strain (beyond yield) ──
-    StateT strain_plastic{};
+    strain_type strain_plastic{};
     strain_plastic[0] = 0.01; // large uniaxial strain -> yielding
 
     (void)plasticity.stress(strain_plastic);
@@ -139,7 +140,7 @@ TEST_CASE("J2 plasticity commit chain")
 TEST_CASE("type-erased material with plasticity commit")
 {
     using Policy = fall_n::mat::Solid3D;
-    using StateT = typename Policy::strain_type;
+    using strain_type = typename Policy::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
@@ -149,13 +150,13 @@ TEST_CASE("type-erased material with plasticity commit")
     fall_n::Material<Policy> mat(std::move(site), fall_n::mat::InelasticUpdate{});
 
     // ── Evaluate at elastic strain ──
-    StateT strain_e{};
+    strain_type strain_e{};
     strain_e[0] = 0.0005;
     auto sigma_e = mat.stress(strain_e);
     CHECK(sigma_e[0] > 0.0);
 
     // ── Evaluate at plastic strain (side-effect free) ──
-    StateT strain_p{};
+    strain_type strain_p{};
     strain_p[0] = 0.01;
     (void)mat.stress(strain_p);
 

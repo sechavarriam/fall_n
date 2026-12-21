@@ -327,7 +327,7 @@ struct ContinuationReport {
 /// \tparam Reg      shift schedule; models solve::ShiftSchedule, LevenbergMarquardt by default
 /// \tparam Defl     deflation; models solve::Deflation, NoDeflation by default, with which every
 ///                  deflation branch is discarded at compile time
-template <Backend Backend, ShiftSchedule Reg = LevenbergMarquardt, Deflation Defl = NoDeflation>
+template <Backend Physics, ShiftSchedule Reg = LevenbergMarquardt, Deflation Defl = NoDeflation>
 class RegularizedNewton {
 public:
     /// Allocates the work vectors and K_T through the backend and creates the LU solver; the
@@ -337,7 +337,7 @@ public:
     /// \param reg      shift schedule
     /// \param defl     deflation operator
     /// \throws petsc::Error when a PETSc call fails
-    explicit RegularizedNewton(Backend backend,
+    explicit RegularizedNewton(Physics backend,
                                RegularizedOptions cfg = {},
                                Reg reg = {},
                                Defl defl = {})
@@ -562,7 +562,7 @@ private:
                     bool accept_step = residual_accept(rnew);
                     // Energy line search (see RegularizedOptions::energy_search), compiled only
                     //  for an EnergyBackend.
-                    if constexpr (EnergyBackend<Backend>) {
+                    if constexpr (EnergyBackend<Physics>) {
                         if (cfg_.energy_search && accept_step) {
                             double alpha = 1.0;
                             double e = backend_.incremental_energy(ut_.get(), u_.get());
@@ -648,7 +648,7 @@ public:
         return last_converged_ ? u_.get() : u_hold_.get();
     }
     /// The backend the solver drives.
-    [[nodiscard]] Backend& backend() noexcept { return backend_; }
+    [[nodiscard]] Physics& backend() noexcept { return backend_; }
 
     // Branch selection and retry. A driver detects a spurious step, restores a checkpoint and
     //  retries with the spurious root registered. Registered roots act only when Defl is
@@ -733,7 +733,7 @@ private:
         return static_cast<double>(n);
     }
 
-    Backend backend_;        ///< physics, owned
+    Physics backend_;        ///< physics, owned
     RegularizedOptions cfg_; ///< options
     Reg reg_;                ///< shift schedule
     Defl defl_;              ///< deflation operator

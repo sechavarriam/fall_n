@@ -26,15 +26,15 @@ namespace fall_n::mat {
 /// \tparam Relation     the law, with space_type::dim and state_type
 /// \tparam Trial  problem-defined trial quantities; std::monostate when unused
 /// \tparam Auxiliary   other problem-defined data; std::monostate when unused
-template <typename Relation, typename Trial = std::monostate, typename Auxiliary = std::monostate>
+template <typename LawType, typename Trial = std::monostate, typename Auxiliary = std::monostate>
 struct ProblemContext {
     /// Spatial dimension of the law's constitutive space.
-    static constexpr std::size_t dim = Relation::space_type::dim;
+    static constexpr std::size_t dim = LawType::space_type::dim;
 
     /// Kinematic carrier kin::Measures<dim>.
     using measures_type = fall_n::kin::Measures<dim>;
     /// Internal-variable type of the law.
-    using state_type = typename Relation::state_type;
+    using state_type = typename LawType::state_type;
     /// Trial-quantity type, Trial.
     using trial_type = Trial;
     /// Auxiliary-data type, Auxiliary.
@@ -53,14 +53,14 @@ struct ProblemContext {
 /// Result of a continuum local update.
 ///
 /// \tparam Relation  the law, with stress_type, tangent_type and state_type
-template <typename Relation>
+template <typename LawType>
 struct Response {
     /// Stress type of the law.
-    using stress_type = typename Relation::stress_type;
+    using stress_type = typename LawType::stress_type;
     /// Tangent type of the law.
-    using tangent_type = typename Relation::tangent_type;
+    using tangent_type = typename LawType::tangent_type;
     /// Internal-variable type of the law.
-    using state_type = typename Relation::state_type;
+    using state_type = typename LawType::state_type;
 
     /// Stress in the measure the law returns [F/L²].
     stress_type stress{};
@@ -84,38 +84,38 @@ struct Response {
 ///
 /// \tparam Problem   the local problem
 /// \tparam Relation  the continuum law
-template <typename Problem, typename Relation>
+template <typename Problem, typename LawType>
 concept ContinuumProblem =
-    DrivenDeformationLaw<Relation> &&
+    DrivenDeformationLaw<LawType> &&
     requires {
         typename Problem::unknown_type;
         typename Problem::residual_type;
         typename Problem::jacobian_type;
-        typename Problem::template context_type<Relation>;
-        typename Problem::template result_type<Relation>;
-    } && PointProblem<Problem, Relation, typename Problem::template context_type<Relation>> &&
-    requires(const typename Problem::template context_type<Relation>& context) {
+        typename Problem::template context_type<LawType>;
+        typename Problem::template result_type<LawType>;
+    } && PointProblem<Problem, LawType, typename Problem::template context_type<LawType>> &&
+    requires(const typename Problem::template context_type<LawType>& context) {
         requires std::same_as<std::remove_cvref_t<decltype(context.measures)>,
-                              fall_n::kin::Measures<Relation::space_type::dim>>;
+                              fall_n::kin::Measures<LawType::space_type::dim>>;
         requires std::same_as<std::remove_cvref_t<decltype(context.committed_state)>,
-                              typename Relation::state_type>;
+                              typename LawType::state_type>;
     } &&
     requires(const Problem& problem,
-             const Relation& relation,
-             const typename Problem::template context_type<Relation>& context,
+             const LawType& relation,
+             const typename Problem::template context_type<LawType>& context,
              const typename Problem::unknown_type& unknown,
-             const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-             const typename Relation::state_type& alpha) {
+             const fall_n::kin::Measures<LawType::space_type::dim>& kin,
+             const typename LawType::state_type& alpha) {
         {
             problem.make_context(relation, kin, alpha)
-        } -> std::same_as<typename Problem::template context_type<Relation>>;
+        } -> std::same_as<typename Problem::template context_type<LawType>>;
         { problem.is_inelastic(relation, context) } -> std::convertible_to<bool>;
         {
             problem.elastic_result(relation, context)
-        } -> std::same_as<typename Problem::template result_type<Relation>>;
+        } -> std::same_as<typename Problem::template result_type<LawType>>;
         {
             problem.finalize(relation, context, unknown)
-        } -> std::same_as<typename Problem::template result_type<Relation>>;
+        } -> std::same_as<typename Problem::template result_type<LawType>>;
     };
 
 /// Local update of a continuum law: an elastic result, or the solve of a ContinuumProblem.
@@ -140,16 +140,16 @@ struct ProblemIntegrator {
     /// \throws fall_n::DomainError  when the local solve ends without an acceptable
     ///         solution (see local_solve_acceptable), so the global solver shortens the step
     ///         instead of using the iterate
-    template <typename Relation>
-        requires ContinuumProblem<ProblemPolicy, Relation> &&
+    template <typename LawType>
+        requires ContinuumProblem<ProblemPolicy, LawType> &&
                  ProblemSolver<SolverPolicy,
                                ProblemPolicy,
-                               Relation,
-                               typename ProblemPolicy::template context_type<Relation>>
-    [[nodiscard]] auto integrate(const Relation& relation,
-                                 const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-                                 const typename Relation::state_type& alpha) const ->
-        typename ProblemPolicy::template result_type<Relation>
+                               LawType,
+                               typename ProblemPolicy::template context_type<LawType>>
+    [[nodiscard]] auto integrate(const LawType& relation,
+                                 const fall_n::kin::Measures<LawType::space_type::dim>& kin,
+                                 const typename LawType::state_type& alpha) const ->
+        typename ProblemPolicy::template result_type<LawType>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/true);
     }
@@ -162,17 +162,17 @@ struct ProblemIntegrator {
     /// \param relation  the continuum law
     /// \param kin       converged kinematics of the point
     /// \param alpha     committed state (not modified)
-    template <typename Relation>
-        requires ContinuumProblem<ProblemPolicy, Relation> &&
+    template <typename LawType>
+        requires ContinuumProblem<ProblemPolicy, LawType> &&
                  ProblemSolver<SolverPolicy,
                                ProblemPolicy,
-                               Relation,
-                               typename ProblemPolicy::template context_type<Relation>>
+                               LawType,
+                               typename ProblemPolicy::template context_type<LawType>>
     [[nodiscard]] auto
-    integrate_committed(const Relation& relation,
-                        const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-                        const typename Relation::state_type& alpha) const ->
-        typename ProblemPolicy::template result_type<Relation>
+    integrate_committed(const LawType& relation,
+                        const fall_n::kin::Measures<LawType::space_type::dim>& kin,
+                        const typename LawType::state_type& alpha) const ->
+        typename ProblemPolicy::template result_type<LawType>
     {
         return integrate_(relation, kin, alpha, /*report_failure=*/false);
     }
@@ -180,12 +180,12 @@ struct ProblemIntegrator {
 private:
     /// Body of integrate and integrate_committed; report_failure selects whether an
     /// unacceptable local solve throws fall_n::DomainError.
-    template <typename Relation>
-    [[nodiscard]] auto integrate_(const Relation& relation,
-                                  const fall_n::kin::Measures<Relation::space_type::dim>& kin,
-                                  const typename Relation::state_type& alpha,
+    template <typename LawType>
+    [[nodiscard]] auto integrate_(const LawType& relation,
+                                  const fall_n::kin::Measures<LawType::space_type::dim>& kin,
+                                  const typename LawType::state_type& alpha,
                                   bool report_failure) const ->
-        typename ProblemPolicy::template result_type<Relation>
+        typename ProblemPolicy::template result_type<LawType>
     {
         const auto context = problem.make_context(relation, kin, alpha);
         if (!problem.is_inelastic(relation, context)) {

@@ -40,8 +40,8 @@ TEST_CASE("rectangular baseline building")
     CHECK(!grid.has_cutout());
 
     // Domain element count = columns + beams + slabs
-    std::size_t expected_elements = 36 + 51 + 18;
-    CHECK(domain.num_cells() == expected_elements);
+    std::size_t num_expected = 36 + 51 + 18;
+    CHECK(domain.num_cells() == num_expected);
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -280,15 +280,13 @@ TEST_CASE("Timoshenko N=4 frame domain with Lobatto stations")
     // The domain owns two interior nodes per frame element.
     CHECK(domain.num_nodes() == static_cast<std::size_t>(grid.num_nodes()) + 2U * frame_elements);
 
-    bool all_frame_elements_have_four_nodes = true;
-    bool all_frame_elements_have_three_ips = true;
+    bool four_nodes = true;
+    bool three_points = true;
     for (const auto& elem : domain.cells()) {
-        all_frame_elements_have_four_nodes =
-            all_frame_elements_have_four_nodes && elem.num_nodes() == 4;
-        all_frame_elements_have_three_ips =
-            all_frame_elements_have_three_ips && elem.num_points() == 3;
+        four_nodes = four_nodes && elem.num_nodes() == 4;
+        three_points = three_points && elem.num_points() == 3;
     }
-    CHECK(all_frame_elements_have_four_nodes);
+    CHECK(four_nodes);
     // Each frame geometry uses three Lobatto stations.
-    CHECK(all_frame_elements_have_three_ips);
+    CHECK(three_points);
 }

@@ -53,7 +53,7 @@ inline PetscInt local_dof(PetscSection local_section, PetscInt sieve_point, int 
 /// \return The global index; −1 when local_dof gives −1 or the map cannot be applied (a PETSc
 ///         call fails), and a negative value when the component is constrained.
 inline PetscInt global_dof(PetscSection local_section,
-                           ISLocalToGlobalMapping local_to_global,
+                           ISLocalToGlobalMapping mapping,
                            PetscInt sieve_point,
                            int component) noexcept
 {
@@ -63,8 +63,7 @@ inline PetscInt global_dof(PetscSection local_section,
     }
 
     PetscInt global_index = -1;
-    if (ISLocalToGlobalMappingApply(local_to_global, 1, &local_index, &global_index) !=
-        PETSC_SUCCESS) {
+    if (ISLocalToGlobalMappingApply(mapping, 1, &local_index, &global_index) != PETSC_SUCCESS) {
         return -1;
     }
     return global_index;

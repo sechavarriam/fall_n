@@ -306,12 +306,12 @@ public:
     /// continuum alternatives have no such member and ignore the call.
     ///
     /// \param settings  step rule and tolerances of the finite-difference tangent
-    void set_fd_tangent(FdTangentOptions settings) noexcept
+    void set_fd_tangent(FdTangentOptions options) noexcept
     {
         std::visit(
             [&](auto& model) {
                 if constexpr (FdTangentSettable<decltype(model)>) {
-                    model.set_fd_tangent(settings);
+                    model.set_fd_tangent(options);
                 }
             },
             model_);
@@ -501,9 +501,9 @@ public:
         has_sample_ = checkpoint.has_sample;
         std::visit(
             [&](auto& model) {
-                using ModelT = std::remove_cvref_t<decltype(model)>;
-                using CheckpointT = typename ModelT::checkpoint_type;
-                if (const auto* cp = std::get_if<CheckpointT>(&checkpoint.local)) {
+                using Local = std::remove_cvref_t<decltype(model)>;
+                using LocalCheckpoint = typename Local::checkpoint_type;
+                if (const auto* cp = std::get_if<LocalCheckpoint>(&checkpoint.local)) {
                     model.restore(*cp);
                 }
             },

@@ -7,7 +7,7 @@
 /// Finite-strain isotropic damage law mat::FiniteStrainDamage: the second Piola–Kirchhoff stress
 /// of a mat::StoredEnergy model degraded by g(d), S = g(d) S₀(E), with d driven by the history of
 /// a strain-based driving force Y, and its consistent tangent; the aliases mat::NeoHookeanDamage
-/// and mat::SVKDamageRelation [JirasekBazant2002_InelasticAnalysis] [BonetWood2008]
+/// and mat::SvkDamage [JirasekBazant2002_InelasticAnalysis] [BonetWood2008]
 /// [SimoTaylor1985_ConsistentTangent].
 
 #include <algorithm>
@@ -23,7 +23,7 @@
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/math/stress.hh>
 #include <fall_n/Error.hh>
 
@@ -45,7 +45,7 @@ namespace fall_n::mat {
 /// returns the same response. The overloads without α read the state stored in the law, and
 /// commit without α advances that state.
 ///
-/// Through a kin::Measures the law follows kin.stress_measure as HyperelasticRelation does: for
+/// Through a kin::Measures the law follows kin.stress_measure as Hyperelastic does: for
 /// StressMeasure::second_piola it returns S and ∂S/∂E; otherwise it returns the Cauchy stress
 /// σ = (det F)⁻¹ F S Fᵀ = (det F)⁻¹ φ_*(S), the Piola push-forward of S, and the spatial tangent
 /// 𝕔 = (det F)⁻¹ φ_*(∂S/∂E), the push-forward of the material tangent [BonetWood2008]. The
@@ -421,7 +421,7 @@ using NeoHookeanDamage = FiniteStrainDamage<NeoHookean<dim>>;
 /// Damage law over the Saint Venant–Kirchhoff model, with PositiveStrainNorm and
 /// ExponentialDamage.
 template <std::size_t dim>
-using SVKDamageRelation = FiniteStrainDamage<SaintVenantKirchhoff<dim>>;
+using SvkDamage = FiniteStrainDamage<SaintVenantKirchhoff<dim>>;
 
 // NeoHookeanDamage<3> models every law concept, and DamageProblem can update it.
 static_assert(Law<NeoHookeanDamage<3>>);

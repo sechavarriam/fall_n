@@ -197,20 +197,20 @@ class SmallDofs {
         return reinterpret_cast<const PetscInt*>(inline_buf_);
     }
 
-    /// Moves the indices to a new heap array of new_cap entries and frees the one it replaces.
+    /// Moves the indices to a new heap array of capacity entries and frees the one it replaces.
     ///
-    /// \param new_cap  new capacity [-]
-    /// \pre new_cap ≥ size() (not checked)
+    /// \param capacity  new capacity [-]
+    /// \pre capacity ≥ size() (not checked)
     /// \throws std::bad_alloc if the allocation fails
-    void reallocate(std::size_t new_cap)
+    void reallocate(std::size_t capacity)
     {
-        auto* buffer = new PetscInt[new_cap];
+        auto* buffer = new PetscInt[capacity];
         if (size_ > 0)
             std::copy_n(data(), size_, buffer);
         if (!is_inline())
             delete[] heap_;
         heap_ = buffer;
-        capacity_ = new_cap;
+        capacity_ = capacity;
     }
 
 public:

@@ -62,10 +62,10 @@ namespace detail {
 /// \param settings  relative step and floor
 /// \return h_fd = max(|h|·max(1, |p|, h), |min_h|) [-]
 /// \throws fall_n::Error of kind input when h_fd is not finite or not positive
-[[nodiscard]] inline double choose_h(double p, FdOptions settings)
+[[nodiscard]] inline double choose_h(double p, FdOptions options)
 {
-    const double scale = std::max({1.0, std::abs(p), settings.h});
-    const double h = std::max(std::abs(settings.h) * scale, std::abs(settings.min_h));
+    const double scale = std::max({1.0, std::abs(p), options.h});
+    const double h = std::max(std::abs(options.h) * scale, std::abs(options.min_h));
     if (!std::isfinite(h) || h <= 0.0) {
         throw Error{ErrorKind::input,
                     "fall_n::solve::bordered::estimate_column: Invalid finite-difference control "
@@ -99,17 +99,17 @@ namespace detail {
 /// \throws fall_n::Error of kind input from choose_h; exceptions of the residual assembly propagate
 template <typename Analysis>
 [[nodiscard]] petsc::OwnedVec
-estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, FdOptions settings)
+estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, FdOptions options)
 {
-    const double h = choose_h(p, settings);
+    const double h = choose_h(p, options);
     auto column = analysis.make_vector();
 
     // Effective order: order decides, except that order 2 with central false
     // selects the forward difference.
-    int order = settings.order;
+    int order = options.order;
     if (order != 1 && order != 2 && order != 4)
         order = 2;
-    if (order == 2 && !settings.central)
+    if (order == 2 && !options.central)
         order = 1;
 
     auto eval_at = [&](double pp, Vec out) {
@@ -184,7 +184,7 @@ template <typename Analysis>
 [[nodiscard]] System linearize(Analysis& analysis,
                                const State& state,
                                double target_control_parameter,
-                               FdOptions settings = {})
+                               FdOptions options = {})
 {
     System eval;
     eval.residual = analysis.make_vector();
@@ -196,7 +196,7 @@ template <typename Analysis>
     analysis.assemble_residual(state.u, eval.residual.get());
     analysis.assemble_K_T(state.u, eval.K_T.get());
     eval.dr_dlambda =
-        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, settings);
+        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, options);
 
     // c(lambda) = lambda - target_control_parameter, independent of u.
     FALL_N_PETSC_CHECK(VecSet(eval.dc_du.get(), 0.0));
@@ -242,7 +242,7 @@ template <typename Analysis>
 ///         for a state outside a material's domain, which newton treats as a failed evaluation
 template <typename Analysis>
 [[nodiscard]] System
-linearize(Analysis& analysis, const State& state, const ArcSphere& sphere, FdOptions settings = {})
+linearize(Analysis& analysis, const State& state, const ArcSphere& sphere, FdOptions options = {})
 {
     System eval;
     eval.residual = analysis.make_vector();
@@ -264,7 +264,7 @@ linearize(Analysis& analysis, const State& state, const ArcSphere& sphere, FdOpt
         FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(), mu));
     }
     eval.dr_dlambda =
-        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, settings);
+        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, options);
 
     // u - u0 is stored in dc_du, used for the constraint value, then scaled by 2.
     FALL_N_PETSC_CHECK(VecWAXPY(eval.dc_du.get(), -1.0, sphere.center.u, state.u));

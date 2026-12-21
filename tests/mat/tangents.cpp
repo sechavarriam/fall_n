@@ -47,7 +47,7 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 
 namespace {
 
@@ -420,7 +420,7 @@ TEST_CASE("Mindlin shell section tangent is exact")
 
 TEST_CASE("Saint Venant-Kirchhoff tangent is exact")
 {
-    using Law = fall_n::mat::SVKRelation<3>;
+    using Law = fall_n::mat::SvkElastic<3>;
     constexpr double E = 200.0;
     constexpr double nu = 0.3;
     const Law law{E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)), E / (2.0 * (1.0 + nu))};
@@ -433,7 +433,7 @@ TEST_CASE("Saint Venant-Kirchhoff tangent is exact")
 
 TEST_CASE("compressible neo-Hookean tangent is exact")
 {
-    using Law = fall_n::mat::NeoHookeanRelation<3>;
+    using Law = fall_n::mat::NeoHookeanElastic<3>;
     constexpr double E = 200.0;
     constexpr double nu = 0.3;
     const Law law{E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu)), E / (2.0 * (1.0 + nu))};

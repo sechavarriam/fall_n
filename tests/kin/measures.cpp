@@ -20,7 +20,7 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/HyperelasticRelation.hh>
+#include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
@@ -141,14 +141,14 @@ TEST_CASE("constitutive kinematics for updated Lagrangian")
 
 TEST_CASE("hyperelastic relations through the direct continuum interface")
 {
-    static_assert(DeformationLaw<fall_n::mat::SVKRelation<3>>);
-    static_assert(DeformationLaw<fall_n::mat::NeoHookeanRelation<3>>);
+    static_assert(DeformationLaw<SvkElastic<3>>);
+    static_assert(DeformationLaw<NeoHookeanElastic<3>>);
 
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 
-    fall_n::mat::SVKRelation<3> svk{svk_model};
-    fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
+    SvkElastic<3> svk{svk_model};
+    NeoHookeanElastic<3> nh{nh_model};
 
     fall_n::math::Tensor2<3> F;
     F(0, 0) = 1.08;
@@ -192,8 +192,8 @@ TEST_CASE("hyperelastic relations through the direct spatial interface")
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 
-    fall_n::mat::SVKRelation<3> svk{svk_model};
-    fall_n::mat::NeoHookeanRelation<3> nh{nh_model};
+    SvkElastic<3> svk{svk_model};
+    NeoHookeanElastic<3> nh{nh_model};
 
     fall_n::math::Tensor2<3> F;
     F(0, 0) = 1.06;
@@ -236,7 +236,7 @@ TEST_CASE("hyperelastic relations through the direct spatial interface")
 TEST_CASE("erased material continuum overload")
 {
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    Instance<fall_n::mat::SVKRelation<3>> site{svk_model};
+    Instance<SvkElastic<3>> site{svk_model};
     fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;
@@ -270,7 +270,7 @@ TEST_CASE("erased material continuum overload")
 TEST_CASE("erased material spatial overload")
 {
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
-    Instance<fall_n::mat::NeoHookeanRelation<3>> site{nh_model};
+    Instance<NeoHookeanElastic<3>> site{nh_model};
     fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
 
     fall_n::math::Tensor2<3> F;

@@ -45,9 +45,9 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 }
 
 using Policy = fall_n::mat::Solid3D;
-using ModelT = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
-using DynA = fall_n::DynamicAnalysis<ModelT>;
-using NLA = fall_n::NonlinearAnalysis<ModelT>;
+using ModelType = fall_n::Model<fall_n::elem::Continuum<Policy, fall_n::kin::SmallStrain>>;
+using DynA = fall_n::DynamicAnalysis<ModelType>;
+using NLA = fall_n::NonlinearAnalysis<ModelType>;
 
 // =============================================================================
 //  Displacement threshold director pauses dynamic analysis
@@ -60,7 +60,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -91,7 +91,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis")
 
     // Create threshold director: pause when max |u| > 0.001
     const double threshold = 0.001;
-    auto [director, report] = fall_n::solve::pause_on_displacement<ModelT>(threshold);
+    auto [director, report] = fall_n::solve::pause_on_displacement<ModelType>(threshold);
 
     // Run up to 100 steps (enough to exceed threshold)
     auto verdict = dyn.step_n(100, director);
@@ -115,7 +115,7 @@ TEST_CASE("transition report captures the trigger details")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -140,7 +140,7 @@ TEST_CASE("transition report captures the trigger details")
     });
 
     const double threshold = 0.002;
-    auto [director, report] = fall_n::solve::pause_on_displacement<ModelT>(threshold);
+    auto [director, report] = fall_n::solve::pause_on_displacement<ModelType>(threshold);
 
     dyn.step_n(200, director);
 
@@ -165,7 +165,7 @@ TEST_CASE("state transfer between two models")
     fall_n::Material<Policy> mat_a{mat_site_a, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_a);
-    auto model_a = std::make_unique<ModelT>(domain_a, mat_a);
+    auto model_a = std::make_unique<ModelType>(domain_a, mat_a);
     model_a->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model_a->setup();
     model_a->set_density(1.0);
@@ -176,7 +176,7 @@ TEST_CASE("state transfer between two models")
     fall_n::Material<Policy> mat_b{mat_site_b, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain_b);
-    auto model_b = std::make_unique<ModelT>(domain_b, mat_b);
+    auto model_b = std::make_unique<ModelType>(domain_b, mat_b);
     model_b->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model_b->setup();
     model_b->set_density(1.0);
@@ -247,7 +247,7 @@ TEST_CASE("analysis director pipeline with a threshold transition")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -282,7 +282,7 @@ TEST_CASE("analysis director pipeline with a threshold transition")
             DMRestoreLocalVector(dm, &f_local);
         });
 
-        auto [dir, rpt] = fall_n::solve::pause_on_displacement<ModelT>(threshold);
+        auto [dir, rpt] = fall_n::solve::pause_on_displacement<ModelType>(threshold);
         transition = rpt;
 
         auto verdict = dyn_a.step_n(200, dir);
@@ -327,7 +327,7 @@ TEST_CASE("exceedance report identifies the affected nodes")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -399,7 +399,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -431,7 +431,7 @@ TEST_CASE("three-phase pipeline of preload, elastic dynamics and continuation")
             dyn_elastic.set_initial_displacement(prev.displacement);
         dyn_elastic.set_time_step(0.01);
 
-        auto [dir, rpt] = fall_n::solve::pause_on_displacement<ModelT>(0.005);
+        auto [dir, rpt] = fall_n::solve::pause_on_displacement<ModelType>(0.005);
         trig_report = rpt;
 
         auto verdict = dyn_elastic.step_n(50, dir);
@@ -480,7 +480,7 @@ TEST_CASE("analysis completes when the threshold is not reached")
     fall_n::Material<Policy> mat{mat_site, fall_n::mat::ElasticUpdate{}};
 
     create_unit_cube(domain);
-    auto model = std::make_unique<ModelT>(domain, mat);
+    auto model = std::make_unique<ModelType>(domain, mat);
     model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model->setup();
     model->set_density(1.0);
@@ -506,7 +506,7 @@ TEST_CASE("analysis completes when the threshold is not reached")
 
     // Very high threshold — should never trigger
     const double high_threshold = 100.0;
-    auto [director, report] = fall_n::solve::pause_on_displacement<ModelT>(high_threshold);
+    auto [director, report] = fall_n::solve::pause_on_displacement<ModelType>(high_threshold);
 
     // Run exactly 10 steps — should complete without pause
     auto verdict = dyn.step_n(10, director);
@@ -529,13 +529,13 @@ TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
         fall_n::mat::ElasticMaterial3D elastic{E, 0.25};
         fall_n::Material<Policy> material{elastic, fall_n::mat::ElasticUpdate{}};
         create_unit_cube(domain);
-        auto model = std::make_unique<ModelT>(domain, material);
+        auto model = std::make_unique<ModelType>(domain, material);
         model->fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
         model->setup();
         model->set_density(1.0);
         return model;
     };
-    const auto constant_load = [](ModelT& model, fall_n::Domain<dim>& domain) {
+    const auto constant_load = [](ModelType& model, fall_n::Domain<dim>& domain) {
         return [&model, &domain](double /*t*/, Vec f_ext) {
             DM dm = model.dm();
             Vec f_local;
@@ -566,7 +566,7 @@ TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
     fine.set_time_step(dt);
     fine.set_force_function(constant_load(*model_b, domain_b));
 
-    auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelT>(u_lim);
+    auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelType>(u_lim);
     CHECK(coarse.step_until(t_end, director) == fall_n::solve::StepVerdict::pause);
     REQUIRE(trigger->fired);
     REQUIRE(trigger->time < t_end);

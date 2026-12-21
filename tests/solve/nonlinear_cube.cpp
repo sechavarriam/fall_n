@@ -44,7 +44,7 @@
 // ── Project headers ──────────────────────────────────────────────────────────
 
 #include "tests/support/library.hh"
-#include <fall_n/mat/HyperelasticRelation.hh> // SVKRelation, NeoHookeanRelation
+#include <fall_n/mat/Hyperelastic.hh> // SvkElastic, NeoHookeanElastic
 
 // =============================================================================
 //  Constants
@@ -289,7 +289,7 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -327,7 +327,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
+    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -369,7 +369,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
@@ -390,7 +390,7 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
@@ -429,7 +429,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
+        fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
@@ -450,7 +450,7 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
+        fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
         fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
@@ -489,7 +489,7 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -529,7 +529,7 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanRelation<3>> inst{nh};
+    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
@@ -637,7 +637,7 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::SVKRelation<3>> inst{svk};
+    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
     fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{

@@ -37,8 +37,8 @@ vertex. The model keeps the constraints, not the node.
 with value semantics {cite:p}`Cleeland1997_ExternalPolymorphism,Iglberger2023_DesignPrinciplesCpp`.
 Built from a law alone (`Material{law}`), it deduces its constitutive space and picks the update
 by the tier of the law. Copies are deep, so two materials never share state. `MaterialRef` and
-`MaterialConstRef` view an instance and an update owned elsewhere. `ConstitutiveHandle` is an
-alias of `Material`. The laws, instances and updates are in {doc}`mat`.
+`MaterialConstRef` view an instance and an update owned elsewhere. The laws, instances and
+updates are in {doc}`mat`.
 
 ```{doxygenclass} fall_n::Material
 :members:
@@ -50,9 +50,6 @@ alias of `Material`. The laws, instances and updates are in {doc}`mat`.
 
 ```{doxygenclass} fall_n::MaterialConstRef
 :members:
-```
-
-```{doxygentypedef} fall_n::ConstitutiveHandle
 ```
 
 ## Elements
@@ -105,7 +102,7 @@ PETSc handles.
 K u = f with a PETSc KSP, by default a direct LU factorization. `NonlinearAnalysis` solves
 R(u) = f_int(u) − f_ext = 0 with a PETSc SNES, in one step or in increments of a control
 parameter p ∈ [0, 1], with bisection, adaptive increments, predictors and a list of solver
-profiles, and records each step in a `StepReport` {cite:p}`Crisfield1991_NLFEA_Vol1`.
+profiles, and records each step in a `solve::StepReport` {cite:p}`Crisfield1991_NLFEA_Vol1`.
 `DynamicAnalysis` integrates M ü + C u̇ + f_int(u) = f_ext(t) with the second-order interface of
 PETSc TS, by default the generalized-α method (TSALPHA2), with viscous damping, uniform base
 excitations, observers and step directors {cite:p}`Hughes2000_FEMlinearStaticDynamic`. Each

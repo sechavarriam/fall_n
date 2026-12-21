@@ -704,7 +704,7 @@ TEST_CASE("a model declared without initializer has zero parameters")
     static_assert(defaults_are_zero<SaintVenantKirchhoff<3>>());
     static_assert(defaults_are_zero<NeoHookean<3>>());
 
-    const HyperelasticRelation<NeoHookean<3>> relation;
+    const Hyperelastic<NeoHookean<3>> relation;
     CHECK(relation.potential().lam() == 0.0);
     CHECK(relation.potential().mu() == 0.0);
 }
