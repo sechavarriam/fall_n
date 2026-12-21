@@ -47,6 +47,8 @@ template <typename F>
 concept UnitSlopeYield = requires { requires F::has_unit_slopes; };
 
 /// Yield function in equivalent-stress form, f = q(trial) − σ_y(state).
+///
+/// \ingroup plasticity_policies
 struct EquivalentYield {
     /// True: ∂f/∂q = 1 and ∂f/∂σ_y = −1 (UnitSlopeYield).
     static constexpr bool has_unit_slopes = true;

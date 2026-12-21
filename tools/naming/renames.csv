@@ -6700,3 +6700,10 @@ r4:A9.1,R4-A9,type,AdaptiveSteps,fall_n::solve::StepSizing,fall_n::solve,comment
 r4:A9.2,R4-A9,member,set_step_options,set_step_sizing,class:NonlinearAnalysis,comments,decision A9 (row 119): follows solve::StepSizing,yes
 r4:A9.3,R4-A9,member,step_options,step_sizing,class:NonlinearAnalysis,comments,decision A9 (row 119): follows solve::StepSizing,yes
 r4:A9.4,R4-A9,member,step_options_,step_sizing_,class:NonlinearAnalysis,code,decision A9 (row 119): private member of the accessor,yes
+r4:96.1,R4-96,tparam,StatePolicy,StoragePolicy,file:include/fall_n/mat/Instance.hh,comments,row 96 (D24): the parameter receives the strain storage policy,yes
+r4:96.2,R4-96,tparam,KinPolicy,KinematicPolicy,file:include/fall_n/elem/Shell.hh,comments,row 96 (D24): kinematic policy; abbreviation,yes
+r4:96.3,R4-96,tparam,YieldF,CriterionPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24, N19 approved 2026-12-21): models YieldCriterion",yes
+r4:96.4,R4-96,tparam,Hardening,HardeningPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24, N19 approved 2026-12-21): models HardeningLaw",yes
+r4:96.5,R4-96,tparam,Flow,FlowPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24, N19 approved 2026-12-21): models FlowRule",yes
+r4:96.6,R4-96,tparam,YieldFn,YieldPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24): models YieldFunction",yes
+r4:96.7,R4-96,tparam,ReturnAlg,ReturnPolicy,file:include/fall_n/mat/Plasticity.hh,code,"row 96 (D24): models ReturnMapping",yes

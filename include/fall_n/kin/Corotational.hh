@@ -42,6 +42,8 @@ namespace detail {
 /// Deviation from [Crisfield1997_Vol2]: the tangent freezes R, so it has no ∂R/∂u term and no
 /// K_σ. Known limitation: the formulation is not verified; its public name is the warning
 /// alias kin::Corotational.
+///
+/// \ingroup kinematic_policies
 struct Corotational {
     /// False: R and ε̂ depend on u_e through F.
     static constexpr bool is_linear = false;

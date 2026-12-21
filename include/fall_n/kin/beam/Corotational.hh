@@ -47,6 +47,8 @@ namespace fall_n::kin::beam {
 /// entries of the internal force are spatial nodal moments, conjugate to spatial spins, and the
 /// tangent is the derivative of that force with respect to the additive DOFs; it is not symmetric
 /// in general.
+///
+/// \ingroup kinematic_policies
 struct Corotational {
 
     /// The local DOFs are nonlinear in the global DOFs; the global tangent needs the local force.

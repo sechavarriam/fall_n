@@ -786,27 +786,27 @@ public:
 
 /// Four-node bilinear flat shell with the MITC4 assumed transverse shear.
 ///
-/// \tparam Space  section constitutive space (default mat::Shell3D)
-/// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
+/// \tparam Space            section constitutive space (default mat::Shell3D)
+/// \tparam KinematicPolicy  shell formulation (default kin::shell::SmallRotation)
 template <typename Space = fall_n::mat::Shell3D,
-          typename KinPolicy = fall_n::kin::shell::SmallRotation>
-using MITC4 = Shell<4, Space, fall_n::kin::shell::MITC4Shear, KinPolicy>;
+          typename KinematicPolicy = fall_n::kin::shell::SmallRotation>
+using MITC4 = Shell<4, Space, fall_n::kin::shell::MITC4Shear, KinematicPolicy>;
 
 /// Nine-node biquadratic flat shell with the MITC9 assumed transverse shear.
 ///
-/// \tparam Space  section constitutive space (default mat::Shell3D)
-/// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
+/// \tparam Space            section constitutive space (default mat::Shell3D)
+/// \tparam KinematicPolicy  shell formulation (default kin::shell::SmallRotation)
 template <typename Space = fall_n::mat::Shell3D,
-          typename KinPolicy = fall_n::kin::shell::SmallRotation>
-using MITC9 = Shell<9, Space, fall_n::kin::shell::MITC9Shear, KinPolicy>;
+          typename KinematicPolicy = fall_n::kin::shell::SmallRotation>
+using MITC9 = Shell<9, Space, fall_n::kin::shell::MITC9Shear, KinematicPolicy>;
 
 /// Sixteen-node bicubic flat shell with the MITC16 assumed transverse shear.
 ///
-/// \tparam Space  section constitutive space (default mat::Shell3D)
-/// \tparam KinPolicy    shell formulation (default kin::shell::SmallRotation)
+/// \tparam Space            section constitutive space (default mat::Shell3D)
+/// \tparam KinematicPolicy  shell formulation (default kin::shell::SmallRotation)
 template <typename Space = fall_n::mat::Shell3D,
-          typename KinPolicy = fall_n::kin::shell::SmallRotation>
-using MITC16 = Shell<16, Space, fall_n::kin::shell::MITC16Shear, KinPolicy>;
+          typename KinematicPolicy = fall_n::kin::shell::SmallRotation>
+using MITC16 = Shell<16, Space, fall_n::kin::shell::MITC16Shear, KinematicPolicy>;
 
 // =============================================================================
 //  FiniteElement checks: the three aliases with their defaults, and MITC4 with the

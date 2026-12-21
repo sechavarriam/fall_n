@@ -22,6 +22,8 @@ namespace fall_n::kin::beam {
 /// The local DOFs are u_local = T u, with T the block-diagonal rotation of the reference frame,
 /// and the global force and tangent are Tᵀ f_local and Tᵀ K_local T. Rigid rotations are not
 /// filtered, so the formulation holds for small rotations only. It keeps no history.
+///
+/// \ingroup kinematic_policies
 struct SmallRotation {
 
     /// The local DOFs are linear in the global DOFs; the global tangent needs no internal force.

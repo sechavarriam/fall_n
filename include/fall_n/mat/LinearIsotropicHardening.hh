@@ -27,6 +27,8 @@ struct IsotropicHardeningState {
 ///
 /// H = 0 gives perfect plasticity. H < 0 gives softening, whose solution depends on the mesh
 /// unless the model is regularized; neither sign is checked.
+///
+/// \ingroup plasticity_policies
 class LinearIsotropicHardening {
 public:
     /// Hardening state, the equivalent plastic strain ε̄ᵖ.

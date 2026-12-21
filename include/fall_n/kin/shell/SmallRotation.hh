@@ -20,6 +20,8 @@ namespace fall_n::kin::shell {
 /// The local DOFs are the global DOFs rotated into the reference frame, u_loc = T·u, with no
 /// removal of rigid-body motion, and no geometric stiffness enters the tangent. The formulation
 /// holds for small displacements and small rotations. It is the default of elem::Shell.
+///
+/// \ingroup kinematic_policies
 struct SmallRotation {
 
     /// True: the frame is fixed and the local DOFs are T·u.

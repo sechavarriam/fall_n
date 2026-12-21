@@ -7,6 +7,19 @@
 /// Umbrella header of fall_n::mat, constitutive spaces, laws, instances, stress updates and
 /// fiber sections. It declares nothing itself.
 
+/// \defgroup storage_policies Storage policies
+/// Strain storages that a mat::Instance takes as its StoragePolicy.
+
+/// \defgroup update_policies Stress-update policies
+/// Stress updates that a fall_n::Material applies to its instance.
+
+/// \defgroup return_policies Return-mapping policies
+/// Algorithms that mat::Plasticity takes as its ReturnPolicy.
+
+/// \defgroup plasticity_policies Plasticity policies
+/// Yield criteria, hardening laws, flow rules and yield functions that mat::Plasticity
+/// takes as its CriterionPolicy, HardeningPolicy, FlowPolicy and YieldPolicy.
+
 #include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/YieldCriterion.hh>

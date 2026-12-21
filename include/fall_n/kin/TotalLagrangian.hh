@@ -34,6 +34,8 @@ namespace fall_n::kin {
 /// displacement gradient and Ŝ = diag(S, …, S) holds one copy of S per displacement component
 /// [bathe2014_FiniteElementProcedures], [BonetWood2008]. All integrals use the reference volume dV,
 /// and the material receives E and returns S and D.
+///
+/// \ingroup kinematic_policies
 struct TotalLagrangian {
 
     /// False: B(F) and E depend on u_e.

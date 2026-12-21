@@ -66,12 +66,13 @@ namespace fall_n::mat {
 /// a yield function of another form needs its own corrector and tangent, which the parts of
 /// Plasticity do not provide.
 ///
-/// \tparam YieldF   the yield criterion
-/// \tparam Flow     the flow rule
-/// \tparam YieldFn  the yield function
-template <typename YieldF, typename Flow, typename YieldFn>
-concept VonMisesComposition = std::derived_from<YieldF, VonMises> &&
-                              std::derived_from<Flow, AssociatedFlow> && UnitSlopeYield<YieldFn>;
+/// \tparam CriterionPolicy  the yield criterion
+/// \tparam FlowPolicy       the flow rule
+/// \tparam YieldPolicy      the yield function
+template <typename CriterionPolicy, typename FlowPolicy, typename YieldPolicy>
+concept VonMisesComposition =
+    std::derived_from<CriterionPolicy, VonMises> && std::derived_from<FlowPolicy, AssociatedFlow> &&
+    UnitSlopeYield<YieldPolicy>;
 
 /// Constants of a Plasticity law with a two-constant hardening law, such as
 /// LinearIsotropicHardening.
@@ -103,9 +104,10 @@ struct PlasticityParameters {
 /// changes a state, so trial evaluations during a global iteration leave the committed state
 /// intact.
 ///
-/// The parts are template arguments: YieldF gives the equivalent stress q and the normal of the
-/// surface, Hardening the yield stress σ_y(α) and its modulus H, Flow the unit flow direction n̂,
-/// YieldFn the overstress f, and ReturnAlg the algorithm that solves the consistency condition.
+/// The parts are template arguments that inject behavior (policies): CriterionPolicy gives the
+/// equivalent stress q and the normal of the surface, HardeningPolicy the yield stress σ_y(α)
+/// and its modulus H, FlowPolicy the unit flow direction n̂, YieldPolicy the overstress f, and
+/// ReturnPolicy the algorithm that solves the consistency condition.
 /// The law itself holds the isotropic elasticity and the members a return algorithm calls:
 /// elastic_predictor, yield_value, flow_direction, corrected_stress, evolve_state and
 /// consistent_tangent.
@@ -128,27 +130,32 @@ struct PlasticityParameters {
 /// The J₂ composition in three dimensions models Law, InelasticLaw and DrivenLaw (checked by
 /// the static assertions at the end of this file).
 ///
-/// \tparam Space  ContinuumSpace<6> (Solid3D) or ContinuumSpace<1> (Uniaxial)
-///                         (checked by a static_assert)
-/// \tparam YieldF          models YieldCriterion for num_components components: VonMises
-/// \tparam Hardening       models HardeningLaw, e.g. LinearIsotropicHardening
-/// \tparam Flow            models FlowRule for num_components and YieldF: AssociatedFlow
-/// \tparam YieldFn         models YieldFunction for num_components, YieldF and Hardening, and
-///                         UnitSlopeYield; EquivalentYield (f = q − σ_y) by default
-/// \tparam ReturnAlg       models ReturnMapping for this law (checked where stress, tangent or
-///                         commit is instantiated); RadialReturn by default, which needs a
-///                         LinearHardening
+/// \tparam Space            ContinuumSpace<6> (Solid3D) or ContinuumSpace<1> (Uniaxial)
+///                          (checked by a static_assert)
+/// \tparam CriterionPolicy  models YieldCriterion for num_components components: VonMises
+/// \tparam HardeningPolicy  models HardeningLaw, e.g. LinearIsotropicHardening
+/// \tparam FlowPolicy       models FlowRule for num_components and CriterionPolicy:
+///                          AssociatedFlow
+/// \tparam YieldPolicy      models YieldFunction for num_components, CriterionPolicy and
+///                          HardeningPolicy, and UnitSlopeYield; EquivalentYield
+///                          (f = q − σ_y) by default
+/// \tparam ReturnPolicy     models ReturnMapping for this law (checked where stress, tangent
+///                          or commit is instantiated); RadialReturn by default, which needs
+///                          a LinearHardening
 template <class Space,
-          typename YieldF,
-          typename Hardening,
-          typename Flow = AssociatedFlow,
-          typename YieldFn = EquivalentYield,
-          typename ReturnAlg = RadialReturn>
-    requires YieldCriterion<YieldF, Space::strain_type::num_components> &&
-             HardeningLaw<Hardening> &&
-             FlowRule<Flow, Space::strain_type::num_components, YieldF> &&
-             YieldFunction<YieldFn, Space::strain_type::num_components, YieldF, Hardening> &&
-             VonMisesComposition<YieldF, Flow, YieldFn>
+          typename CriterionPolicy,
+          typename HardeningPolicy,
+          typename FlowPolicy = AssociatedFlow,
+          typename YieldPolicy = EquivalentYield,
+          typename ReturnPolicy = RadialReturn>
+    requires YieldCriterion<CriterionPolicy, Space::strain_type::num_components> &&
+             HardeningLaw<HardeningPolicy> &&
+             FlowRule<FlowPolicy, Space::strain_type::num_components, CriterionPolicy> &&
+             YieldFunction<YieldPolicy,
+                           Space::strain_type::num_components,
+                           CriterionPolicy,
+                           HardeningPolicy> &&
+             VonMisesComposition<CriterionPolicy, FlowPolicy, YieldPolicy>
 class Plasticity {
 
     static_assert(Space::strain_type::num_components == 6 ||
@@ -171,9 +178,9 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
 
     /// Hardening law, the template argument; RadialReturn requires it to model LinearHardening.
-    using hardening_type = Hardening;
-    /// State type of the hardening law, Hardening::state_type.
-    using hardening_state_type = typename Hardening::state_type;
+    using hardening_type = HardeningPolicy;
+    /// State type of the hardening law, HardeningPolicy::state_type.
+    using hardening_state_type = typename HardeningPolicy::state_type;
     /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
     using state_type = PlasticState<strain_type::num_components, hardening_state_type>;
     /// Constants of the law with a two-constant hardening law.
@@ -220,15 +227,15 @@ private:
     tangent_type De_ = tangent_type::Zero();
 
     /// Yield criterion (equivalent stress and normal).
-    [[no_unique_address]] YieldF criterion_{};
+    [[no_unique_address]] CriterionPolicy criterion_{};
     /// Hardening law (yield stress, modulus, evolution of its state).
-    Hardening hardening_{};
+    HardeningPolicy hardening_{};
     /// Flow rule (unit flow direction).
-    [[no_unique_address]] Flow flow_{};
+    [[no_unique_address]] FlowPolicy flow_{};
     /// Yield function (overstress f from criterion and hardening).
-    [[no_unique_address]] YieldFn yield_{};
+    [[no_unique_address]] YieldPolicy yield_{};
     /// Return algorithm that solves the consistency condition.
-    [[no_unique_address]] ReturnAlg return_{};
+    [[no_unique_address]] ReturnPolicy return_{};
 
     /// State the law owns, read by the overloads without α and changed only by commit(ε).
     state_type alpha_{};
@@ -399,8 +406,8 @@ public:
     /// Trial state seen by the criterion: the deviator shifted by the back stress, s − β.
     ///
     /// When the hardening state models detail::HasBackstress, deviatoric and deviatoric_norm are
-    /// replaced by those of s − β, so the surface translates without changing YieldF; stress and
-    /// hydrostatic stay. Otherwise the trial is returned unchanged.
+    /// replaced by those of s − β, so the surface translates without changing CriterionPolicy;
+    /// stress and hydrostatic stay. Otherwise the trial is returned unchanged.
     ///
     /// \param trial  trial state from elastic_predictor or make_trial
     /// \param alpha  state that holds β
@@ -417,7 +424,7 @@ public:
     }
 
 public:
-    /// Overstress f of YieldFn at a trial state and a state α [F/L²]; f ≤ 0 is admissible.
+    /// Overstress f of YieldPolicy at a trial state and a state α [F/L²]; f ≤ 0 is admissible.
     ///
     /// \param trial  effective trial state (see effective_trial)
     /// \param alpha  state whose hardening part gives σ_y
@@ -432,7 +439,8 @@ public:
         return hardening_.modulus(alpha.hardening);
     }
 
-    /// Unit flow direction n̂ of Flow at an effective trial state, tensor Voigt components [-].
+    /// Unit flow direction n̂ of FlowPolicy at an effective trial state, in tensor Voigt
+    /// components [-].
     [[nodiscard]] vector_type flow_direction(const trial_type& trial) const
     {
         return flow_.direction(criterion_, trial);
@@ -560,15 +568,15 @@ public:
     }
 
 private:
-    /// Return map of a trial state through ReturnAlg::integrate.
+    /// Return map of a trial state through ReturnPolicy::integrate.
     ///
-    /// \throws fall_n::DomainError  when ReturnAlg reports an unacceptable local solve
+    /// \throws fall_n::DomainError  when ReturnPolicy reports an unacceptable local solve
     ///         (ProblemReturn and NewtonReturn do)
     [[nodiscard]] response_type integrate(const vector_type& total_strain,
                                           const state_type& alpha) const
     {
-        static_assert(ReturnMapping<ReturnAlg, Plasticity>,
-                      "ReturnAlg cannot integrate this law. RadialReturn, the default, is the "
+        static_assert(ReturnMapping<ReturnPolicy, Plasticity>,
+                      "ReturnPolicy cannot integrate this law. RadialReturn, the default, is the "
                       "closed form of linear hardening; for a hardening law whose modulus "
                       "varies pass NewtonReturn<> as the return algorithm.");
         return return_.integrate(*this, total_strain, alpha);
@@ -582,7 +590,7 @@ private:
     [[nodiscard]] response_type committed_return(const vector_type& total_strain,
                                                  const state_type& alpha) const
     {
-        if constexpr (TolerantReturn<ReturnAlg, Plasticity>) {
+        if constexpr (TolerantReturn<ReturnPolicy, Plasticity>) {
             return return_.integrate_committed(*this, total_strain, alpha);
         } else {
             return return_.integrate(*this, total_strain, alpha);
@@ -594,7 +602,7 @@ public:
     ///
     /// \param strain  total strain ε, engineering Voigt [-]
     /// \param alpha   committed state (not modified)
-    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
     [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
     {
         stress_type stress;
@@ -606,7 +614,7 @@ public:
     ///
     /// \param strain  total strain ε, engineering Voigt [-]
     /// \param alpha   committed state (not modified)
-    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
     [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         return integrate(kinematic_components(strain), alpha).tangent;
@@ -614,7 +622,7 @@ public:
 
     /// Replaces α by the state of the return map at strain ε from α.
     ///
-    /// Uses integrate_committed when ReturnAlg offers it, so the commit of an accepted step
+    /// Uses integrate_committed when ReturnPolicy offers it, so the commit of an accepted step
     /// does not throw for a local solve that stops early.
     ///
     /// \param alpha   committed state, overwritten with the updated one
@@ -626,7 +634,7 @@ public:
 
     /// Stress σ of the return map at strain ε from the state the law owns [F/L²].
     ///
-    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
     [[nodiscard]] stress_type stress(const strain_type& strain) const
     {
         const auto strain_vec = kinematic_components(strain);
@@ -638,7 +646,7 @@ public:
 
     /// Consistent tangent D at strain ε from the state the law owns [F/L²].
     ///
-    /// \throws fall_n::DomainError  when ReturnAlg rejects the local solve
+    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
     [[nodiscard]] tangent_type tangent(const strain_type& strain) const
     {
         const auto strain_vec = kinematic_components(strain);
@@ -652,15 +660,15 @@ public:
     [[nodiscard]] const state_type& state() const { return alpha_; }
 
     /// Yield criterion part.
-    [[nodiscard]] const YieldF& yield_criterion() const noexcept { return criterion_; }
+    [[nodiscard]] const CriterionPolicy& yield_criterion() const noexcept { return criterion_; }
     /// Hardening law part.
-    [[nodiscard]] const Hardening& hardening() const noexcept { return hardening_; }
+    [[nodiscard]] const HardeningPolicy& hardening() const noexcept { return hardening_; }
     /// Flow rule part.
-    [[nodiscard]] const Flow& flow() const noexcept { return flow_; }
+    [[nodiscard]] const FlowPolicy& flow() const noexcept { return flow_; }
     /// Yield function part.
-    [[nodiscard]] const YieldFn& yield() const noexcept { return yield_; }
+    [[nodiscard]] const YieldPolicy& yield() const noexcept { return yield_; }
     /// Return algorithm part.
-    [[nodiscard]] const ReturnAlg& return_mapping() const noexcept { return return_; }
+    [[nodiscard]] const ReturnPolicy& return_mapping() const noexcept { return return_; }
 
     /// Young's modulus E [F/L²].
     [[nodiscard]] double young_modulus() const noexcept { return E_; }
@@ -712,11 +720,11 @@ public:
     ///         3G + H > 0 (E + H > 0 in uniaxial stress) at the virgin state
     constexpr Plasticity(double E,
                          double nu,
-                         Hardening hardening,
-                         YieldF yield = YieldF{},
-                         Flow flow = Flow{},
-                         YieldFn yield_function = YieldFn{},
-                         ReturnAlg return_algorithm = ReturnAlg{})
+                         HardeningPolicy hardening,
+                         CriterionPolicy yield = CriterionPolicy{},
+                         FlowPolicy flow = FlowPolicy{},
+                         YieldPolicy yield_function = YieldPolicy{},
+                         ReturnPolicy return_algorithm = ReturnPolicy{})
         : E_{E},
           nu_{nu},
           G_{E / (2.0 * (1.0 + nu))},
@@ -750,18 +758,20 @@ public:
         build_elastic_tangent();
     }
 
-    /// Law from its constants, with Hardening{σ_y0, H} and default-constructed parts, for
+    /// Law from its constants, with HardeningPolicy{σ_y0, H} and default-constructed parts, for
     /// example J2Plasticity<Solid3D>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0}}.
     ///
-    /// Available when Hardening is constructible from two doubles, as LinearIsotropicHardening
-    /// is, and YieldF and Flow are default-constructible.
+    /// Available when HardeningPolicy is constructible from two doubles, as
+    /// LinearIsotropicHardening is, and CriterionPolicy and FlowPolicy are
+    /// default-constructible.
     ///
     /// \param parameters  E, ν, σ_y0 and H
     /// \throws fall_n::Error of kind input as the constructor from the parts does
     constexpr explicit Plasticity(const PlasticityParameters& parameters)
-        requires std::constructible_from<Hardening, double, double> &&
-                 std::default_initializable<YieldF> && std::default_initializable<Flow>
-        : Plasticity(parameters.E, parameters.nu, Hardening{parameters.sigma_y, parameters.H})
+        requires std::constructible_from<HardeningPolicy, double, double> &&
+                 std::default_initializable<CriterionPolicy> &&
+                 std::default_initializable<FlowPolicy>
+        : Plasticity(parameters.E, parameters.nu, HardeningPolicy{parameters.sigma_y, parameters.H})
     {
     }
 

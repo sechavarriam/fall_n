@@ -9,6 +9,14 @@
 /// kin::Corotational with the point carrier kin::Measures, the beam formulations of kin::beam,
 /// and the shell formulations and MITC transverse shear interpolations of kin::shell.
 
+/// \defgroup kinematic_policies Kinematic policies
+/// Formulations that an element takes as its KinematicPolicy: the continuum formulations of
+/// kin and the beam and shell formulations of kin::beam and kin::shell.
+
+/// \defgroup shear_policies Transverse shear policies
+/// MITC interpolations of the transverse shear strain that a shell element takes as its
+/// MITCPolicy.
+
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/kin/Formulation.hh>
 #include <fall_n/kin/Evaluation.hh>

@@ -66,6 +66,8 @@ concept TolerantReturn = requires(const A& algorithm,
 /// [SimoHughes1998_ComputationalInelasticity]. The multiplier is the root of the consistency
 /// condition only where f is linear in Δγ, so the algorithm accepts a relation whose hardening
 /// models LinearHardening. NewtonReturn integrates any other hardening law. Never throws.
+///
+/// \ingroup return_policies
 struct RadialReturn {
     /// Return map at total strain ε from the committed state α.
     ///
@@ -113,6 +115,8 @@ struct RadialReturn {
 ///                        context must be aggregate-initializable from the five values above.
 ///                        ConsistencyProblem<> by default
 /// \tparam SolverPolicy   models ProblemSolver for ProblemPolicy; Newton<> by default
+///
+/// \ingroup return_policies
 template <typename ProblemPolicy = ConsistencyProblem<>, typename SolverPolicy = Newton<>>
 struct ProblemReturn {
     /// Local problem, the consistency equation and its policies.
@@ -215,6 +219,8 @@ private:
 /// \tparam ResidualPolicy  models ConsistencyResidual; YieldResidual by default
 /// \tparam JacobianPolicy  models ConsistencyJacobian; AnalyticJacobian by default
 /// \tparam MaxIterations    Newton iteration cap, > 0 (checked at compile time by Newton)
+///
+/// \ingroup return_policies
 template <typename ResidualPolicy = YieldResidual,
           typename JacobianPolicy = AnalyticJacobian,
           int MaxIterations = 20>

@@ -41,6 +41,8 @@ namespace detail {
 /// geometric stiffness, which follows from the variation of the frame and of the projector that
 /// removes the rigid motion. tension_stiffness takes its place. The nodal rotations are
 /// corrected only for the rotation of the frame about its normal.
+///
+/// \ingroup kinematic_policies
 struct Corotational {
 
     /// False: the element rebuilds the frame and removes the rigid motion at every evaluation.

@@ -37,6 +37,8 @@ namespace fall_n::kin {
 /// to ∂δu_a/∂x_j [BonetWood2008], [Belytschko2014_NonlinearFEM]. The element runs the reference
 /// quadrature and multiplies each integrand by det F, as is_spatial requests. The point strain is
 /// e = ½(I − b⁻¹), and the material returns σ and 𝕔.
+///
+/// \ingroup kinematic_policies
 struct UpdatedLagrangian {
     /// False: B_x and e depend on u_e.
     static constexpr bool is_linear = false;

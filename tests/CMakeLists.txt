@@ -633,7 +633,7 @@ fall_n_compile_pass(solve ok)
 fall_n_compile_fail(mat plasticity_plane
     MATCH "static assertion failed: Plasticity supports the three-dimensional space")
 fall_n_compile_fail(mat radial_return
-    MATCH "static assertion failed: ReturnAlg cannot integrate this law")
+    MATCH "static assertion failed: ReturnPolicy cannot integrate this law")
 fall_n_compile_fail(mat ring_capacity
     MATCH "static assertion failed: RingBuffer requires Capacity > 0")
 fall_n_compile_fail(mat initial_tangent

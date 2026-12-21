@@ -30,6 +30,8 @@ namespace fall_n::kin {
 /// [bathe2014_FiniteElementProcedures]. Reference and current configurations are identified, so
 /// F = I and det F = 1, and σ is the stress of the linearized theory. elem::Continuum uses this
 /// formulation when none is given.
+///
+/// \ingroup kinematic_policies
 struct SmallStrain {
 
     /// True: B₀ does not depend on u_e and the strain is linear in u_e.

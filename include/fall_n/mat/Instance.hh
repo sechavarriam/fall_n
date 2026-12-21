@@ -97,12 +97,12 @@ struct ParametersOf<LawType> {
 /// algorithmic_state() for a DrivenLaw. Here σ and ε are the generalized stress and strain of
 /// the law's space and D = ∂σ/∂ε the tangent.
 ///
-/// \tparam LawType      law modeling mat::Law
-/// \tparam StatePolicy  storage of the strain, a template modeling StrainStorage for
-///                      LawType::strain_type. LastStrain (the default), HistoryState,
-///                      StrainRing<n>::store_type or TrialStrain
-template <Law LawType, template <typename> class StatePolicy = LastStrain>
-    requires StrainStorage<StatePolicy, typename LawType::strain_type>
+/// \tparam LawType        law modeling mat::Law
+/// \tparam StoragePolicy  storage of the strain, a template modeling StrainStorage for
+///                        LawType::strain_type. LastStrain (the default), HistoryState,
+///                        StrainRing<n>::store_type or TrialStrain
+template <Law LawType, template <typename> class StoragePolicy = LastStrain>
+    requires StrainStorage<StoragePolicy, typename LawType::strain_type>
 class Instance : private detail::StateHolder<LawType> {
 
 public:
@@ -116,8 +116,8 @@ public:
     using stress_type = typename LawType::stress_type;
     /// Tangent matrix D = ∂σ/∂ε of the law.
     using tangent_type = typename LawType::tangent_type;
-    /// Container of the stored strain, ConstitutiveState<StatePolicy, strain_type>.
-    using storage_type = detail::ConstitutiveState<StatePolicy, strain_type>;
+    /// Container of the stored strain, ConstitutiveState<StoragePolicy, strain_type>.
+    using storage_type = detail::ConstitutiveState<StoragePolicy, strain_type>;
     /// Base that holds α for a driven law. Empty for any other law.
     using state_holder_type = detail::StateHolder<LawType>;
 

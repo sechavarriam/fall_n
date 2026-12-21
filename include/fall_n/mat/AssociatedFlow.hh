@@ -19,6 +19,8 @@ namespace fall_n::mat {
 /// a symmetric consistent tangent [SimoHughes1998_ComputationalInelasticity]. The rule has no
 /// state and stores no reference to the criterion, which mat::Plasticity passes at each call.
 /// FlowRule<AssociatedFlow, N, Y> is checked in Plasticity.hh, where the criterion is known.
+///
+/// \ingroup plasticity_policies
 struct AssociatedFlow {
 
     /// Unit flow direction n̂ = yield.gradient(trial), tensor Voigt components [-].

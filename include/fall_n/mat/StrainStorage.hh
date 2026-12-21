@@ -94,6 +94,8 @@ namespace fall_n::mat {
 /// first push it holds S{}, the zero strain.
 ///
 /// \tparam S  stored value type
+///
+/// \ingroup storage_policies
 template <typename S>
 class LastStrain {
     /// The last pushed value. S{} before the first push.
@@ -313,6 +315,8 @@ namespace fall_n::mat {
 ///
 /// \tparam S  stored value type
 /// \tparam Buffer  backend modeling detail::HistoryBuffer, detail::VectorBuffer<S> by default
+///
+/// \ingroup storage_policies
 template <typename S, typename Buffer = detail::VectorBuffer<S>>
     requires detail::HistoryBuffer<Buffer, S>
 class StrainHistory {
@@ -375,6 +379,8 @@ using CircularHistoryState = StrainHistory<S, detail::RingBuffer<S, Capacity>>;
 /// expect.
 ///
 /// \tparam Capacity  number of kept values
+///
+/// \ingroup storage_policies
 template <std::size_t Capacity>
 struct StrainRing {
     /// CircularHistoryState<S, Capacity>.
@@ -390,6 +396,8 @@ struct StrainRing {
 /// stays pending only after a direct push through storage().
 ///
 /// \tparam S  stored value type
+///
+/// \ingroup storage_policies
 template <typename S>
 class TrialStrain {
     /// Last committed value. S{} at first.

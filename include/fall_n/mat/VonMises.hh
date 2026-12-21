@@ -24,6 +24,8 @@ namespace fall_n::mat {
 /// ‖s‖² = s₁² + s₂² + s₃² + 2(s₄² + s₅² + s₆²) for N = 6 and σ itself as the deviator for
 /// N = 1. For N = 3 the criterion is only as meaningful as the norm its caller stores; no
 /// relation of the library fills a three-component trial.
+///
+/// \ingroup plasticity_policies
 struct VonMises {
 
     /// Equivalent stress q = √(3/2)‖s‖ [F/L²]; |σ| for N = 1, read from deviatoric[0].

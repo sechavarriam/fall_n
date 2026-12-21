@@ -36,6 +36,8 @@ namespace fall_n::kin::shell {
 /// which elem::Shell takes from the displacement interpolation, and they work with the
 /// three-dimensional geometry of a curved shell, where this element projects the tangents on the
 /// plane of the single frame R (see MITC4Shear).
+///
+/// \ingroup shear_policies
 struct MITC9Shear {
 
     /// Number of element nodes.

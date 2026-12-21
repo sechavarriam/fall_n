@@ -35,6 +35,8 @@ namespace fall_n::kin::shell {
 /// vectors of a degenerated three-dimensional shell. Here the element is flat in the plane of
 /// the frame R, so the tangents ∂x/∂ξ_a enter through their projection on e₁ and e₂ and the
 /// rotations are the local θ₁, θ₂.
+///
+/// \ingroup shear_policies
 struct MITC4Shear {
 
     /// Number of element nodes, in tensor-product order (−1,−1), (+1,−1), (−1,+1), (+1,+1).

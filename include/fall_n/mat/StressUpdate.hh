@@ -316,6 +316,8 @@ inline void commit_continuum(MaterialType& site, const ContinuumMeasures<Materia
 /// stress and tangent call the law, with the stored α when the law is driven. commit leaves the
 /// instance unchanged, so neither α nor the stored strain moves and strain() keeps the value of
 /// the last set_strain. revert does nothing. Meant for laws without internal variables.
+///
+/// \ingroup update_policies
 struct ElasticUpdate {
 
     /// Stress σ(k) of the law at strain k.
@@ -390,6 +392,8 @@ struct ElasticUpdate {
 /// stress and tangent call the law, with the stored α when the law is driven. commit advances α
 /// through the law and stores the strain (detail::commit_law). revert asks the law to restore α
 /// when it offers revert(α) and drops a pending trial strain.
+///
+/// \ingroup update_policies
 struct InelasticUpdate {
 
     /// Stress σ(k) of the law at strain k with the committed α.
@@ -478,6 +482,8 @@ struct InelasticUpdate {
 /// \tparam ProblemPolicy  local problem (unknowns, residual, Jacobian and the map back to σ, D
 ///                        and α)
 /// \tparam SolverPolicy  nonlinear solver of the local problem, Newton<> by default
+///
+/// \ingroup update_policies
 template <typename ProblemPolicy, typename SolverPolicy = Newton<>>
 struct ProblemUpdate {
     /// The local problem.
