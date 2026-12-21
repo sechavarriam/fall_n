@@ -51,11 +51,11 @@ struct SiteIndicators {
 
 /// Whether the site passes every test of the activation gate.
 ///
-/// Equivalent to check_activation(probe, th) == Activation::activated. Each comparison is
+/// Equivalent to check_activation(indicators, th) == Activation::activated. Each comparison is
 /// inclusive (≥).
 ///
-/// \param probe  state of the site
-/// \param th     thresholds of the gate
+/// \param indicators  state of the site
+/// \param th          thresholds of the gate
 /// \return true when the kind is enrichable and the step, damage and strain reach their
 ///         thresholds
 [[nodiscard]] constexpr bool can_enrich(const SiteIndicators& indicators,
@@ -93,8 +93,8 @@ enum class Activation {
 /// The tests run in the order kind, macro step, damage, principal strain, and the first that
 /// fails names the outcome.
 ///
-/// \param probe  state of the site
-/// \param th     thresholds of the gate
+/// \param indicators  state of the site
+/// \param th          thresholds of the gate
 /// \return Activation::activated, or the reason of the rejection
 [[nodiscard]] constexpr Activation
 check_activation(const SiteIndicators& indicators,

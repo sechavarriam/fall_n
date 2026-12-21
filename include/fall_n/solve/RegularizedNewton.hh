@@ -259,7 +259,7 @@ struct RegularizedOptions {
     bool secant{false};
     /// Bound on |s|, so that a small gap p_k − p_{k−1} cannot blow up the guess [-].
     double secant_cap{4.0};
-    /// Energy line search, active only when the Backend also has incremental_energy(u, u_ref)
+    /// Energy line search, active only when the Physics also has incremental_energy(u, u_ref)
     /// (solve::EnergyBackend) and ignored otherwise. With K_T + μI positive definite the shifted
     /// direction descends the incremental potential Π, R = ∇Π, so a full step that raises Π
     /// jumps a barrier into another basin. After an iteration passes the residual test, its
@@ -316,14 +316,14 @@ struct ContinuationReport {
 /// When a step is committed. The iteration stops when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol ‖R₀‖₂
 /// (converged), after more than max_stall iterations without progress, or when the budget is
 /// spent. A step that stopped for a stall or the budget is still reported converged when its
-/// final ‖R‖₂ ≤ accept_atol, and advance commits through Backend::commit exactly the steps
+/// final ‖R‖₂ ≤ accept_atol, and advance commits through Physics::commit exactly the steps
 /// reported converged. With the defaults (atol 1e-6, accept_atol 1e-5) a step whose residual stalls
 /// between the two bounds becomes committed history, and the report does not tell it apart
 /// from a step that met the tolerance (known limitation). Every other step is rolled back.
 ///
 /// The linear solver is a direct LU (KSPPREONLY with PCLU) on the communicator of the backend's
 /// vectors; the PETSc options database is not read.
-/// \tparam Backend  physics; models solve::Backend
+/// \tparam Physics  physics; models solve::Backend
 /// \tparam Reg      shift schedule; models solve::ShiftSchedule, LevenbergMarquardt by default
 /// \tparam Defl     deflation; models solve::Deflation, NoDeflation by default, with which every
 ///                  deflation branch is discarded at compile time
@@ -367,7 +367,7 @@ public:
     /// Advances the path to the control parameter p, warm-started from the current solution.
     ///
     /// A step reported converged (see the class description) is committed through
-    /// Backend::commit and shifts the secant history. Any other step commits nothing: the
+    /// Physics::commit and shifts the secant history. Any other step commits nothing: the
     /// secant history and solution() stay as before the call, the backend's control stays at
     /// p until the next apply_control, and last_iterate() gives the rejected iterate, so the
     /// caller can cut the step and retry. A fall_n::DomainError from the assembly fails the

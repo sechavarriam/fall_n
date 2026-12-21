@@ -112,7 +112,7 @@ average_section(const SolveReport& result, const LocalDomain& sub, double width,
     hs.width = width;
     hs.height = height;
 
-    // Rotation matrix from sub-model's end-A kinematics
+    // Rotation matrix from the local model's end-A kinematics
     const Eigen::Matrix3d& R = sub.face_a.R;
 
     // Project global average stress to beam local frame

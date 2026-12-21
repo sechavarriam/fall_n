@@ -159,12 +159,12 @@ namespace fall_n::fe2 {
 ///    the reference increments after an easy solve needs no extra sub-steps;
 /// 5. otherwise the nominal plan.
 ///
-/// \param policy                     adaptive policy
-/// \param base_transition_steps      sub-steps of the fixed plan [-]
-/// \param base_max_bisections        bisections of the fixed plan [-]
+/// \param policy                 adaptive policy
+/// \param base_transition_steps  sub-steps of the fixed plan [-]
+/// \param base_max_bisections    bisections of the fixed plan [-]
 /// \param delta_control          increment Δq of the control vector since the last commit
-/// \param prior_num_iter  iterations of the previous patch solve [-]
-/// \param prior_failed      the previous patch solve failed
+/// \param prior_num_iter         iterations of the previous patch solve [-]
+/// \param prior_failed           the previous patch solve failed
 /// \return the plan, its severity and the rule that set it
 [[nodiscard]] inline Transition transition_control(const TransitionOptions& policy,
                                                    int base_transition_steps,
@@ -845,8 +845,8 @@ public:
     /// "managed_xfem_vtk_output_not_configured"; when the patch cannot be built it is
     /// "managed_xfem_model_not_initialized". The step count does not change.
     ///
-    /// \param time                   time written in the VTK series [T or -]
-    /// \param step_count             index that names the files [-]
+    /// \param time         time written in the VTK series [T or -]
+    /// \param step_count   index that names the files [-]
     /// \param min_opening  a crack record is visible when its opening exceeds this
     ///                               value [L]
     /// \return the report of the snapshot

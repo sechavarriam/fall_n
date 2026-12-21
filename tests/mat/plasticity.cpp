@@ -500,10 +500,10 @@ TEST_CASE("plasticity relation through Material type erasure")
     double state_diff = (sigma_committed.components() - sigma_fresh_val.components()).norm();
     CHECK(state_diff > 1e-10);
 
-    // Deep clone:  mat::Instance uses shared_ptr<Relation> (flyweight).
+    // Deep clone:  mat::Instance uses shared_ptr<LawType> (flyweight).
     // For inelastic materials, the relation carries mutable α, so clones
     // share internal state by design.  True independence requires separate
-    // mat::Instance construction (each with its own Relation copy).
+    // mat::Instance construction (each with its own law copy).
     //
     // Here we verify that TWO independently-constructed instances wrapped
     // in type-erasure evolve independently after divergent commits.

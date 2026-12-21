@@ -57,7 +57,7 @@ that no tool checks is enforced in review.
 |---|---|---|---|
 | N1 | A namespace comes from the closed list, in lower case, at most 6 letters. | `kin::beam` | the closed list and the subnamespaces [N1]; under `tests/` also `fall_n::test` and `fall_n_test` |
 | N2 | A final name does not repeat its namespace. No namespace declares a name equal to a root noun (`Model`, `Element`, `FiniteElement`, `Material`, `Node`, `Domain`). | `io::vtk::ModelExporter` | types, enumerations, concepts and aliases only: a root noun declared in a namespace, and a first word equal to the innermost namespace of the list [N2] |
-| N3 | Types are `UpperCamel` nouns of one to three whole words, at most 20 characters, 21 to 24 only with a registered reason, never more than 24. A qualified name should stay within 32. | `mat::KoBathe3D` | case [CASE], length [LEN] and [LEN?], at most three words [WORDS]; whole words and the qualified length are not checked |
+| N3 | Types are `UpperCamel` nouns of one to three whole words, at most 20 characters, 21 to 24 only with a registered reason, never more than 24. A qualified name should stay within 32. | `mat::KoBathe3D` | case [CASE], length [LEN] and [LEN?], at most three words [WORDS], and a `T` suffix after a lower-case letter on a type, alias or local alias [N3]; an alias in a function body or a block is `UpperCamel` or ends in `_type` [CASE]; whole words and the qualified length are not checked |
 | N4 | The same final name in two namespaces only for interchangeable things. | `elem::Continuum`, `xfem::Continuum` | not checked |
 | N5 | A type-erased wrapper over an open set takes the noun of the role. A closed `std::variant` takes the role plus `Variant`. | `Element`, `fe2::LocalVariant` | not checked |
 | N6 | A concept is a role noun or adjective, without `Concept`, `Like`, `Policy` or `T`. Concepts of laws end in `Law`. A concept never takes the name of a member alias or of a parameter role of its namespace. | `mat::InelasticLaw`, `kin::Formulation` | the four suffixes [N6]; the rest is not checked |
@@ -66,12 +66,12 @@ that no tool checks is enforced in review.
 | N9 | Accessors are nouns without `get_`. Mutators are `set_x`. Predicates are `is_`, `has_`, `can_`. | `model.domain()` | `get_` [N9] |
 | N10 | Counts are `num_x` in every function and public field, `n_x` only in locals. `ndof` per node, `num_dofs()` in total. | `rule.num_points()` | not checked |
 | N11 | Public fields are `snake_case`, at most 20 characters. Three or more fields with one prefix become a substructure. | `report.last.ksp_type` | case [CASE] and length [LEN]; the prefix rule is not checked |
-| N12 | Private data members end in an underscore. Private functions do not. | `domain_` | the scanner does not read access specifiers: a member that ends in `_` is checked as private (length 20, up to 24 with a reason, `snake_case`), any other as public |
+| N12 | Private data members end in an underscore. Private functions do not. | `domain_` | a public data member, by its access label or the class key, that ends in `_` [N12]; a private member that ends in `_` is checked with the limits of a private data member, and a member without `_` with those of a public field; a private member without `_` is not reported |
 | N13 | Locals of numerical kernels use the symbol of the notation table, at most 6 characters, one symbol per quantity. | `K_e`, `B`, `detJ`, `w`, `eps`, `sigma` | a local, field or function that reads as a symbol (`NUMERIC_SYMBOL`) or is listed in `NOTATION_SYMBOLS` takes no case rule; the choice of symbol is not checked |
-| N14 | Orchestration locals are words, at most 16 characters. In examples, tests, documents and public parameters they never equal a namespace. | `material`, not `mat` | length [LEN] and case [CASE]; the clash with a namespace is not checked |
+| N14 | Orchestration locals are words, at most 16 characters. In examples, tests, documents and public parameters they never equal a namespace. | `material`, not `mat` | length [LEN] and case [CASE]; a camelCase function parameter [CASE], and a parameter named like its type when the type is written unqualified [N14]; the clash with a namespace is not checked |
 | N15 | `constexpr` constants are `snake_case`, without a `k` prefix or capitals. | `max_cell_nodes` | `kName` and `ALL_CAPS` [N15], unless the name is a notation symbol |
 | N16 | An enumeration type is the singular noun of the choice. Enumerators are `snake_case`, one or two words, at most 16 characters. | `fe2::Coupling::two_way` | type case and length; enumerator case [CASE], length [LEN] and at most three words [WORDS] |
-| N17 | A type template parameter is one role word in `UpperCamel`; `<Noun>Type` when the role is a root noun. A parameter that receives a policy is `<Role>Policy`. `Space` is a parameter that only selects a constitutive space, and `Profile` or `Options` names only a bundle of settings. Value parameters are lower case. A parameter never equals a type or concept of its namespace. | `Space`, `Kinematics`, `MITCPolicy`, `ElementType`, `dim`, `ndof` | a `T` suffix after a lower-case letter, and `MaterialPolicy`, `BeamPolicy` or `ShellPolicy` where `Space` is meant [N17]; length 20 [LEN]; case and the rest are not checked |
+| N17 | A type template parameter is one role word in `UpperCamel`; `<Noun>Type` when the role is a root noun. A parameter that receives a policy is `<Role>Policy`. `Space` is a parameter that only selects a constitutive space, and `Profile` or `Options` names only a bundle of settings. Value parameters are lower case. A parameter never equals a type or concept of its namespace. | `Space`, `Kinematics`, `MITCPolicy`, `ElementType`, `dim`, `ndof` | a `T` suffix after a lower-case letter, `MaterialPolicy`, `BeamPolicy` or `ShellPolicy` where `Space` is meant, and a parameter named like its concept [N17]; a camelCase value parameter [CASE]; length 20 [LEN]; the rest is not checked |
 | N18 | Template parameters without a default come first, then `Space`, `Kinematics`, sizes and `Storage`. | `elem::TimoshenkoBeam<n, Space>` | not checked |
 | N19 | Member aliases end in `_type`. Nested classes are `UpperCamel`. | `space_type`, `Model::Checkpoint` | `_type` or `UpperCamel`, no `T` suffix [N19]; `type` alone is the trait idiom and passes |
 | N20 | A type nested in a template that does not use its parameters moves to the namespace. | `solve::StepReport` | not checked |
@@ -90,7 +90,11 @@ that no tool checks is enforced in review.
 | N33 | Stiffness operators carry their symbol, `K`, `K_T`, `K_0`, also in members and functions. Constitutive and section tangents are `tangent` (D). | `add_K_T`, `assemble_K_T` | `K`, `K_T`, `K_0`, `K_e` and `K_sig` count as one word inside a `snake_case` name |
 
 Besides the rules, `check.py` reports [GLOBAL] for a type, enumeration, concept, alias or
-variable that a header under `include/` declares outside namespace `fall_n`.
+variable that a header under `include/` declares outside namespace `fall_n`, and [PLACE] for
+a namespace entity that a header under `include/fall_n/<ns>/` declares outside `fall_n::<ns>`,
+its `detail` namespace and the closed subnamespaces below it. A qualified definition, such as
+`void Profile::write(KSP) const` or the specialization `struct util::Labels<E>`,
+declares nothing new.
 
 ### Length limits
 
@@ -99,10 +103,10 @@ entry in `exceptions.toml` ([LEN?]); a name over the hard limit always fails ([L
 
 | Kind | Soft | Hard |
 |---|---|---|
-| type, concept, alias, enumeration | 20 | 24 |
+| type, concept, alias, local alias, enumeration | 20 | 24 |
 | member alias | 20 | 24 |
 | private data member | 20 | 24 |
-| function, constant | 24 | 24 |
+| function, constant, function parameter | 24 | 24 |
 | public field, template parameter | 20 | 20 |
 | enumerator, local variable | 16 | 16 |
 
@@ -134,7 +138,11 @@ No identifier contains, as one of its words:
 - the retired words of the vocabulary below that `check.py` lists: `settings` and `config`
   (use `Options`), `outcome`, `assessment` and `summary` (use `Result`), `diagnostics` (use
   `Report`), `subscale`, `submodel` and `evolver` (use `local`), `upscaling` (use
-  `homogenization`) [VOCAB].
+  `homogenization`) [VOCAB]. `subscale`, `submodel` and `upscal` are found inside a word as
+  well (`SubModelSolver`, `sub_models_`, `upscaled`), `Relation` in the name of a type, alias,
+  concept or template parameter (use `Law`), and `ConstitutiveSite` and `ConstitutiveHandle`
+  (use `Instance` and `Material`). Inside a string literal, `check.py` reports the retired
+  prefix `nlsub_` (use `local_`).
 
 `phase` names only the phases of an analysis (`solve::AnalysisDirector`) and `stage` only
 the logging stages of PETSc; this is not checked.
@@ -341,6 +349,10 @@ py -3.12 tools/naming/check.py --paths include tests examples [--strict] [--csv 
 - Vendored files are not read. [GLOBAL] and [N22] apply under `include/` only; tests and
   examples are user code.
 - An explicit instantiation and a specialization of a `std` template declare no name.
+- The scanner reads the access labels and the class key of each class, the aliases of a
+  function body or a block, the type and value template parameters, the parameters of
+  functions, and the string literals for the retired prefixes. Files under a build directory
+  (`build*`, `_deps`) are not read.
 
 ### `tools/naming/exceptions.toml`
 

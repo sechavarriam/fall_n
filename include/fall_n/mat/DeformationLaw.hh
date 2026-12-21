@@ -111,7 +111,7 @@ template <typename StrainType, std::size_t dim>
 /// stress(kin) and tangent(kin) exist on a const law. The law reads the strain kin names and
 /// returns the stress measure kin.stress_measure asks for.
 ///
-/// \tparam Relation  law type
+/// \tparam LawType  law type
 template <typename LawType>
 concept DeformationLaw =
     Law<LawType> &&
@@ -125,7 +125,7 @@ concept DeformationLaw =
 /// stress(kin, α) and tangent(kin, α) read the committed internal variables α on a const law,
 /// and commit(α, kin) advances α in place for the converged carrier kin.
 ///
-/// \tparam Relation  law type
+/// \tparam LawType  law type
 template <typename LawType>
 concept DrivenDeformationLaw =
     DeformationLaw<LawType> && DrivenLaw<LawType> &&

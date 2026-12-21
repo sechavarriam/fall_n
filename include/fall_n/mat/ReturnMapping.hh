@@ -28,9 +28,9 @@ namespace fall_n::mat {
 /// dispatch. An algorithm may also offer integrate_committed, which mat::Plasticity uses to
 /// commit.
 ///
-/// \tparam A         the algorithm
-/// \tparam Relation  relation with vector_type, state_type and response_type, such as
-///                   mat::Plasticity
+/// \tparam A        the algorithm
+/// \tparam LawType  law with vector_type, state_type and response_type, such as
+///                  mat::Plasticity
 template <typename A, typename LawType>
 concept ReturnMapping = requires(const A& algorithm,
                                  const LawType& relation,
@@ -48,8 +48,8 @@ concept ReturnMapping = requires(const A& algorithm,
 /// mat::Plasticity commits through it when the algorithm models it, and through integrate
 /// otherwise. ProblemReturn and NewtonReturn model it, RadialReturn does not.
 ///
-/// \tparam A         the algorithm
-/// \tparam Relation  relation with vector_type and state_type, such as mat::Plasticity
+/// \tparam A        the algorithm
+/// \tparam LawType  law with vector_type and state_type, such as mat::Plasticity
 template <typename A, typename LawType>
 concept TolerantReturn = requires(const A& algorithm,
                                   const LawType& relation,
@@ -69,7 +69,7 @@ concept TolerantReturn = requires(const A& algorithm,
 struct RadialReturn {
     /// Return map at total strain ε from the committed state α.
     ///
-    /// \tparam Relation    relation whose hardening_type models LinearHardening
+    /// \tparam LawType     law whose hardening_type models LinearHardening
     /// \param relation      the plasticity relation
     /// \param total_strain  total strain ε, engineering Voigt [-]
     /// \param alpha         committed state α (not modified)

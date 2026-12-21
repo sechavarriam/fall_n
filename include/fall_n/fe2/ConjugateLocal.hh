@@ -315,7 +315,7 @@ remap_faces(const SectionKinematics& kin_A, const SectionKinematics& kin_B, doub
 ///
 /// \param curvature  κ [1/L]
 /// \param moment     M [F·L]
-/// \param settings   EI_e (bending_stiffness), secant_floor and secant_ceiling
+/// \param options    EI_e (bending_stiffness), secant_floor and secant_ceiling
 /// \return D̂ [F·L²]
 [[nodiscard]] inline double
 bounded_secant(double curvature, double moment, const ConjugateOptions& options) noexcept
@@ -345,7 +345,7 @@ bounded_secant(double curvature, double moment, const ConjugateOptions& options)
 /// \param curvature_increment  Δκ [1/L]
 /// \param moment_increment     ΔM [F·L]
 /// \param previous             incremental stiffness in force [F·L²]; 0 if there is none
-/// \param settings             EI_e (bending_stiffness), secant_floor and secant_ceiling
+/// \param options              EI_e (bending_stiffness), secant_floor and secant_ceiling
 /// \return D_Δ [F·L²]
 [[nodiscard]] inline double bounded_increment(double curvature_increment,
                                               double moment_increment,
@@ -925,8 +925,8 @@ public:
     ///
     /// In Downscaling::dual both secants start at EI_e clamped to the bounds.
     ///
-    /// \param inner     local model to wrap, moved into the wrapper
-    /// \param settings  options of the wrapper
+    /// \param inner    local model to wrap, moved into the wrapper
+    /// \param options  options of the wrapper
     /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
     ///         positive and finite, and in every mode if max_solves < 1
     explicit ConjugateLocal(Inner inner, options_type options = {})
@@ -1047,7 +1047,7 @@ public:
     ///
     /// \tparam Options  options type accepted by the wrapped model's set_fd_tangent
     ///                    (FdTangentOptions in the library's local models)
-    /// \param settings    options, moved to the wrapped model
+    /// \param options     options, moved to the wrapped model
     template <typename Options>
         requires FdTangentSettable<Inner, Options>
     void set_fd_tangent(Options options)

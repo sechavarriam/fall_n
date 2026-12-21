@@ -89,10 +89,10 @@ struct TangentOptions {
 /// step relative for |x| > 1 and absolute below. The 1 is taken in the units of x, so for a
 /// curvature or a twist rate the switch point depends on the unit of length.
 ///
-/// \param value     control x ([-] or [1/L])
-/// \param settings  step rule (h_rel, min_h, max_h)
+/// \param value    control x ([-] or [1/L])
+/// \param options  step rule (h_rel, min_h, max_h)
 /// \return h, in the units of x
-/// \pre settings.min_h > 0, for a positive step (not checked)
+/// \pre options.min_h > 0, for a positive step (not checked)
 [[nodiscard]] inline double select_fd_step(double value, const FdTangentOptions& options) noexcept
 {
     const double scale = std::max(1.0, std::abs(value));
@@ -102,10 +102,10 @@ struct TangentOptions {
 
 /// Finite-difference step of every component of a control vector: h_i = select_fd_step(x_i).
 ///
-/// \param control   control vector x, ordered [ε, κ_y, κ_z, γ_y, γ_z, φ'] ([-] or [1/L])
-/// \param settings  step rule (h_rel, min_h, max_h)
+/// \param control  control vector x, ordered [ε, κ_y, κ_z, γ_y, γ_z, φ'] ([-] or [1/L])
+/// \param options  step rule (h_rel, min_h, max_h)
 /// \return the six steps, each in the units of its component
-/// \pre settings.min_h > 0, for positive steps (not checked)
+/// \pre options.min_h > 0, for positive steps (not checked)
 [[nodiscard]] inline std::array<double, 6> select_fd_step(const Eigen::Vector<double, 6>& control,
                                                           const FdTangentOptions& options) noexcept
 {
@@ -171,7 +171,7 @@ struct TangentOptions {
 ///
 /// \param response   section response whose tangent D is checked; its check fields are written
 /// \param reference  reference tangent D_ref, in the units of D
-/// \param settings   tolerances check_rtol and column_rtol
+/// \param options    tolerances check_rtol and column_rtol
 /// \param norm       label recorded in check.norm; it does not change the gaps
 inline void check_tangent(SectionResponse& response,
                           const Eigen::Matrix<double, 6, 6>& reference,

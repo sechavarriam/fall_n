@@ -112,7 +112,7 @@ public:
     /// with `CulturalOptions::sigma_fraction`, also for a model passed explicitly. A model
     /// of any other type is used as passed.
     ///
-    /// \tparam Objective Callable type that models `Objective`.
+    /// \tparam Function Callable type that models `Objective`.
     /// \tparam Rng       Random engine constructible from a `std::uint64_t` seed.
     /// \tparam PopModel  Population model that models `PopulationModel<PopModel, Space, Rng>`.
     /// \param  objective Fitness to maximize, called once per evaluation with clamped traits.

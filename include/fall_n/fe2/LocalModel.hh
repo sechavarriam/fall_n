@@ -5,7 +5,7 @@
 
 /// \file
 /// Compile-time protocol of the local models of the FE² coupling: generic concepts for a
-/// subscale model that is solved step by step, checkpointed, observed, driven by some state and
+/// local model that is solved step by step, checkpointed, observed, driven by some state and
 /// asked for some effective operator; their section specialization LocalModel (end-face
 /// kinematics in, a SectionResponse out) with the adapters apply_driving_state and
 /// effective_operator [FeyelChaboche2000_FE2]; and the optional capabilities of a local model
@@ -20,7 +20,7 @@
 
 namespace fall_n::fe2 {
 
-/// A subscale model that solves its local problem for the current driving state.
+/// A local model that solves its local problem for the current driving state.
 ///
 /// t.solve_step(time) solves at the macro pseudo-time `time`; the result type is free, and the
 /// coupling analysis reads a member `converged` when the result has one.
@@ -29,7 +29,7 @@ concept StepSolvable = requires(T& t, double pseudo_time) {
     { t.solve_step(pseudo_time) };
 };
 
-/// A subscale model with a committed state, a trial state and value checkpoints.
+/// A local model with a committed state, a trial state and value checkpoints.
 ///
 /// - commit(): makes the current state (the trial state when there is one) the committed state;
 ///   the coupling analysis calls it when it accepts a step.
@@ -54,28 +54,28 @@ concept Transactional =
         { t.restore(checkpoint) } -> std::same_as<void>;
     };
 
-/// A subscale model that names its host: t.element_id() is the index of the macro element that
+/// A local model that names its host: t.element_id() is the index of the macro element that
 /// hosts its site.
 template <typename T>
 concept Hosted = requires(const T& t) {
     { t.element_id() } -> std::convertible_to<std::size_t>;
 };
 
-/// A subscale model that accepts driving data of type Drive through
+/// A local model that accepts driving data of type Drive through
 /// t.apply_driving_state(state), to be used by the next solve_step.
 template <typename T, typename Drive>
 concept Driven = requires(T& t, const Drive& driving_state) {
     { t.apply_driving_state(driving_state) };
 };
 
-/// A subscale model that returns its effective operator for a request of type Request, through
+/// A local model that returns its effective operator for a request of type Request, through
 /// t.effective_operator(request).
 template <typename T, typename Request, typename Operator>
 concept OperatorProvider = requires(T& t, const Request& request) {
     { t.effective_operator(request) } -> std::convertible_to<Operator>;
 };
 
-/// Generic subscale model whose effective operator is returned for a request of type Request.
+/// Generic local model whose effective operator is returned for a request of type Request.
 template <typename T, typename Drive, typename Request, typename Operator>
 concept GenericLocal = StepSolvable<T> && Transactional<T> && Hosted<T> && Driven<T, Drive> &&
                        OperatorProvider<T, Request, Operator>;
@@ -141,7 +141,7 @@ concept ResponseProvider = requires(T& t, const SectionRequest& request) {
     } -> std::convertible_to<SectionResponse>;
 };
 
-/// Local model of the FE² coupling: the section specialization of the generic subscale model.
+/// Local model of the FE² coupling: the section specialization of the generic local model.
 ///
 /// The driving data are the kinematics of the two end faces of a beam element (SectionDrive),
 /// the effective operator is the homogenized section law (SectionResponse), and the local solve

@@ -58,8 +58,8 @@ namespace detail {
 
 /// Finite-difference step for the control parameter p.
 ///
-/// \param p         control parameter about which the column is taken [-]
-/// \param settings  relative step and floor
+/// \param p        control parameter about which the column is taken [-]
+/// \param options  relative step and floor
 /// \return h_fd = max(|h|·max(1, |p|, h), |min_h|) [-]
 /// \throws fall_n::Error of kind input when h_fd is not finite or not positive
 [[nodiscard]] inline double choose_h(double p, FdOptions options)
@@ -93,7 +93,7 @@ namespace detail {
 /// \param unknowns       free unknowns u, borrowed and unchanged
 /// \param residual_at_p  r(u, p), read by order 1 only [F]
 /// \param p              control parameter [-]
-/// \param settings       step and stencil order
+/// \param options        step and stencil order
 /// \return owned vector ∂r/∂λ [F]
 /// \pre the control law accepts p − 2h (not checked)
 /// \throws fall_n::Error of kind input from choose_h; exceptions of the residual assembly propagate
@@ -173,7 +173,7 @@ estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, F
 ///                                  is reverted and its control is changed
 /// \param state                     point (u, λ); u is borrowed
 /// \param target_control_parameter  control parameter λ_target that the constraint imposes [-]
-/// \param settings                  finite-difference options of ∂r/∂λ
+/// \param options                   finite-difference options of ∂r/∂λ
 /// \return the owned blocks of the bordered system at the state
 /// \pre begin_incremental has run on the analysis (checked: apply_control throws
 ///      fall_n::Error of kind usage otherwise)
@@ -230,7 +230,7 @@ template <typename Analysis>
 /// \param state     point (u, λ); u is borrowed
 /// \param sphere    center (u₀, λ₀), radius Δs and load weight ψ of the constraint, and the shift
 ///                  of K_T; u₀ is borrowed
-/// \param settings  finite-difference options of ∂r/∂λ
+/// \param options   finite-difference options of ∂r/∂λ
 /// \return the owned blocks of the bordered system at the state
 /// \pre sphere.center.u is a vector of the analysis (not checked)
 /// \pre (u, λ) differs from (u₀, λ₀) (not checked): at the center the border row vanishes and

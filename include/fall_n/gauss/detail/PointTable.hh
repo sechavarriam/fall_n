@@ -60,10 +60,10 @@ namespace fall_n::gauss::detail {
 /// order and includes no element Jacobian.
 ///
 /// \tparam n  number of points, at least 1 (assumed, not checked)
-/// \tparam P        point container indexed by point; PointStorage<n> unless
-///                  given
-/// \tparam W        weight container indexed by point; WeightStorage<n> unless
-///                  given
+/// \tparam P  point container indexed by point; PointStorage<n> unless
+///            given
+/// \tparam W  weight container indexed by point; WeightStorage<n> unless
+///            given
 template <std::size_t n, typename P = PointStorage<n>, typename W = WeightStorage<n>>
 class PointTable {
 public:

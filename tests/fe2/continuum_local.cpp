@@ -348,7 +348,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
         INFO("case: " << load_case.name);
         const auto solved = solve_case(load_case.u_B, load_case.theta_b, W, H, 1.0e-6);
 
-        // sub-model converges for the pure load case
+        // local model converges for the pure load case
         CHECK(solved.result.converged);
         // homogenized response is available
         CHECK(solved.response.status != fe2::ResponseStatus::solve_failed);
@@ -399,7 +399,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "mode-specific homogenized responses")
         } else if (load_case.dominant_force == 3 || load_case.dominant_force == 4) {
             // By equilibrium the imposed shear carries its coupled bending
             // moment M = Q (L/2), with Q/M ~ 2 set by the statics of the
-            // sub-model (not by the material). Dominance is required over the
+            // local model (not by the material). Dominance is required over the
             // other components, as in bending.
             const int coupled_moment = (load_case.dominant_force == 3) ? 2 : 1;
             double other = 0.0;
@@ -654,7 +654,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "uninitialized checkpoint resets the persistent 
     CHECK(restored.status == fe2::ResponseStatus::not_ready);
 
     const auto rerun = ev.solve_step(0.0);
-    // after restoring the virgin checkpoint the sub-model can be rebuilt and solved again
+    // after restoring the virgin checkpoint the local model can be rebuilt and solved again
     CHECK(rerun.converged);
     // restoring a pre-build checkpoint re-enters the first-solve path
     CHECK((rerun.route == fe2::SolveRoute::first_ramp ||

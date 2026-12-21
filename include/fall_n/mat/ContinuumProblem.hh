@@ -23,9 +23,9 @@ namespace fall_n::mat {
 
 /// Data of one continuum local update held fixed during the solve.
 ///
-/// \tparam Relation     the law, with space_type::dim and state_type
-/// \tparam Trial  problem-defined trial quantities; std::monostate when unused
-/// \tparam Auxiliary   other problem-defined data; std::monostate when unused
+/// \tparam LawType    the law, with space_type::dim and state_type
+/// \tparam Trial      problem-defined trial quantities; std::monostate when unused
+/// \tparam Auxiliary  other problem-defined data; std::monostate when unused
 template <typename LawType, typename Trial = std::monostate, typename Auxiliary = std::monostate>
 struct ProblemContext {
     /// Spatial dimension of the law's constitutive space.
@@ -52,7 +52,7 @@ struct ProblemContext {
 
 /// Result of a continuum local update.
 ///
-/// \tparam Relation  the law, with stress_type, tangent_type and state_type
+/// \tparam LawType  the law, with stress_type, tangent_type and state_type
 template <typename LawType>
 struct Response {
     /// Stress type of the law.
@@ -74,16 +74,16 @@ struct Response {
 
 /// A local problem of a continuum law that reads kin::Measures.
 ///
-/// Relation models DrivenDeformationLaw. The problem models PointProblem with
-/// context_type<Relation>, whose members measures and committed_state are a kin::Measures of
-/// the law's dimension and the law's state_type. It also declares result_type<Relation> and
+/// LawType models DrivenDeformationLaw. The problem models PointProblem with
+/// context_type<LawType>, whose members measures and committed_state are a kin::Measures of
+/// the law's dimension and the law's state_type. It also declares result_type<LawType> and
 /// provides make_context(relation, kin, α), which builds the context from the kinematics and
 /// the committed state; is_inelastic(relation, context), true when the trial state leaves the
 /// elastic domain; elastic_result(relation, context), the result of an elastic update; and
 /// finalize(relation, context, x), the result built from the solved unknown.
 ///
-/// \tparam Problem   the local problem
-/// \tparam Relation  the continuum law
+/// \tparam Problem  the local problem
+/// \tparam LawType  the continuum law
 template <typename Problem, typename LawType>
 concept ContinuumProblem =
     DrivenDeformationLaw<LawType> &&

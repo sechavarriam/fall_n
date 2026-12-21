@@ -21,9 +21,9 @@ namespace fall_n::mat {
 /// for the trial state, the committed state α and the flow direction n̂ held fixed during the
 /// solve. The return map seeks Δγ ≥ 0 with r(Δγ) = 0.
 ///
-/// \tparam R         the residual policy
-/// \tparam Relation  a relation with trial_type, state_type and vector_type, such as
-///                   mat::Plasticity
+/// \tparam R        the residual policy
+/// \tparam LawType  a law with trial_type, state_type and vector_type, such as
+///                  mat::Plasticity
 template <typename R, typename LawType>
 concept ConsistencyResidual = requires(const R& residual,
                                        const LawType& relation,
@@ -43,7 +43,7 @@ concept ConsistencyResidual = requires(const R& residual,
 ///
 /// \tparam J         the Jacobian policy
 /// \tparam Residual  the residual policy it differentiates
-/// \tparam Relation  as in ConsistencyResidual
+/// \tparam LawType   as in ConsistencyResidual
 template <typename J, typename Residual, typename LawType>
 concept ConsistencyJacobian = requires(const J& jacobian,
                                        const Residual& residual,

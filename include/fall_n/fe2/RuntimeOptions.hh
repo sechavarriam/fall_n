@@ -359,7 +359,7 @@ public:
 
     /// Replaces the settings; erases every seed when seed reuse is off, else applies the budget.
     ///
-    /// \param settings  settings to apply
+    /// \param options  options to apply
     void set_options(RuntimeOptions options)
     {
         options_ = options;

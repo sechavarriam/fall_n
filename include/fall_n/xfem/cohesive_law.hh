@@ -272,15 +272,15 @@ inline void validate_cohesive_law(const CohesiveParameters& p)
 /// h = max(characteristic_length, 10⁻¹²) [BazantOh1983_CrackBandConcrete]. The other members
 /// keep their defaults (linear softening, secant tangent, no shear cap).
 ///
-/// \param elastic_modulus              E [F/L²]
-/// \param shear_modulus                G [F/L²]
-/// \param tensile_strength             f_t [F/L²]
-/// \param fracture_energy              G_f [F/L]
-/// \param characteristic_length        h, band width [L]
-/// \param penalty_scale                s, factor of the normal and shear stiffness [-]
-/// \param mode_mixity_weight           β [-]
-/// \param compression_scale  s_c, factor of the contact stiffness [-]
-/// \param residual_shear_fraction      floor of the retained shear ratio [-]
+/// \param elastic_modulus          E [F/L²]
+/// \param shear_modulus            G [F/L²]
+/// \param tensile_strength         f_t [F/L²]
+/// \param fracture_energy          G_f [F/L]
+/// \param characteristic_length    h, band width [L]
+/// \param penalty_scale            s, factor of the normal and shear stiffness [-]
+/// \param mode_mixity_weight       β [-]
+/// \param compression_scale        s_c, factor of the contact stiffness [-]
+/// \param residual_shear_fraction  floor of the retained shear ratio [-]
 [[nodiscard]] inline CohesiveParameters make_crack_band(double elastic_modulus,
                                                         double shear_modulus,
                                                         double tensile_strength,

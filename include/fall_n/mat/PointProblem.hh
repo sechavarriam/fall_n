@@ -27,8 +27,8 @@ namespace fall_n::mat {
 /// each update (see detail::project), and residual_scale(relation, context), the size of r in its
 /// own units, against which the solver judges convergence (see detail::residual_scale).
 ///
-/// \tparam Problem   the local problem
-/// \tparam Relation  the constitutive relation the problem evaluates
+/// \tparam Problem  the local problem
+/// \tparam LawType  the law the problem evaluates
 /// \tparam Context  the context type of the solve
 template <typename Problem, typename LawType, typename Context>
 concept PointProblem = requires(const Problem& problem,
@@ -56,8 +56,8 @@ concept PointProblem = requires(const Problem& problem,
 /// The solvers judge convergence against max(atol, rtol·scale) (detail::residual_scale); a
 /// problem without the member leaves them with their absolute tolerance.
 ///
-/// \tparam Problem   the local problem
-/// \tparam Relation  the constitutive relation the problem evaluates
+/// \tparam Problem  the local problem
+/// \tparam LawType  the law the problem evaluates
 /// \tparam Context  the context type of the solve
 template <typename Problem, typename LawType, typename Context>
 concept ScaledProblem =

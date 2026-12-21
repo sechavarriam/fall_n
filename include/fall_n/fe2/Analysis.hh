@@ -981,8 +981,8 @@ private:
     /// The seed restore updates a counter shared by all sites of the local runtime without
     /// synchronization, so with seed reuse on this pass is not safe under a concurrent executor.
     ///
-    /// \param time              macro time or control parameter of the solve [T or -]
-    /// \param responses         resized to one response per site, in site order
+    /// \param time        macro time or control parameter of the solve [T or -]
+    /// \param responses   resized to one response per site, in site order
     /// \param num_failed  set to the number of hard failures (is_hard_failure_) [-]
     void solve_locals_once_(double time, std::vector<SectionResponse>& responses, int& num_failed)
     {

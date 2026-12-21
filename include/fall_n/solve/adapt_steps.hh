@@ -236,7 +236,7 @@ void try_set_step(Solver& solver, double increment)
 ///                          or redone attempt
 /// \param sampler           reads the observables; called once at the start and after every
 ///                          completed attempt
-/// \param settings          pseudo-time range, increment bounds and thresholds, clamped as
+/// \param options           pseudo-time range, increment bounds and thresholds, clamped as
 ///                          stated on their members
 /// \param on_accepted_step  called with the record of every accepted step, before the next step
 /// \return the result; status invalid, with the solver untouched, when the options fail their
@@ -395,7 +395,7 @@ adapt_steps(Solver& solver, Sampler&& sampler, AdaptiveOptions options, Callback
 /// \tparam Sampler callable with no arguments that returns Observables
 /// \param solver    solver to advance
 /// \param sampler   reads the observables
-/// \param settings  pseudo-time range, increment bounds and thresholds
+/// \param options   pseudo-time range, increment bounds and thresholds
 /// \return the result of the four-argument overload
 template <typename Solver, typename Sampler>
     requires Checkpointable<Solver>

@@ -665,16 +665,16 @@ namespace fall_n::fe2::detail {
 ///
 /// The residuals come from report.residuals; an index beyond it reads zeros.
 ///
-/// \param report                        report that receives the record
-/// \param iteration                     staggered iteration, counted from 1 [-]
-/// \param local_site_index              index of the site in the coupled model [-]
-/// \param macro_state                   macro strain and resultants of the site
-/// \param response                      response of the site after relaxation and corrections
-/// \param prior_force   force residual of the previous iteration [-]
-/// \param adaptive_applied   the site adaptive relaxation acted
-/// \param adaptive_cuts  its blend attempts [-]
-/// \param adaptive_alpha     its kept blend weight [-]
-/// \param relaxation_omega              relaxation factor ω applied to the site [-]
+/// \param report            report that receives the record
+/// \param iteration         staggered iteration, counted from 1 [-]
+/// \param local_site_index  index of the site in the coupled model [-]
+/// \param macro_state       macro strain and resultants of the site
+/// \param response          response of the site after relaxation and corrections
+/// \param prior_force       force residual of the previous iteration [-]
+/// \param adaptive_applied  the site adaptive relaxation acted
+/// \param adaptive_cuts     its blend attempts [-]
+/// \param adaptive_alpha    its kept blend weight [-]
+/// \param relaxation_omega  relaxation factor ω applied to the site [-]
 inline void append_record(CouplingReport& report,
                           int iteration,
                           std::size_t local_site_index,
@@ -986,7 +986,7 @@ static_assert(util::is_complete(labels(Regularizer{})));
     return util::to_string(mode);
 }
 
-/// Section response returned by an upscaling producer outside the coupling analysis.
+/// Section response returned by a homogenization producer outside the coupling analysis.
 ///
 /// A plain-data record with dynamic sizes: n resultant components, an n × n tangent ordered like
 /// the resultants, and the strain at which they were sampled. The tangent is whatever the producer

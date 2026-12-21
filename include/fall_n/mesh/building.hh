@@ -433,11 +433,11 @@ struct SelfWeightSpec {
 /// (empty slab_group). The interior nodes of line4 members get no load. Each call applies six
 /// components (0, 0, −w, 0, 0, 0): three forces and three moments.
 ///
-/// \tparam ModelType  type with a member add_load(id, fx, fy, fz, mx, my, mz) that adds a nodal
-///                 force; Model adds the values to its nodal force vector
-/// \param model    model built on the domain of make_building; modified
-/// \param grid     the grid returned with that domain; read only
-/// \param sw       density, gravity and member sizes; read only
+/// \tparam ModelType  type with a member add_load(id, fx, fy, fz, mx, my, mz) that adds a
+///                    nodal force; Model adds the values to its nodal force vector
+/// \param model      model built on the domain of make_building; modified
+/// \param grid       the grid returned with that domain; read only
+/// \param sw         density, gravity and member sizes; read only
 /// \pre the axes of grid are strictly increasing, so that L, L_x and L_y are positive (not
 ///      checked)
 /// \throws whatever add_load throws; Model throws fall_n::Error of kind usage when a loaded node

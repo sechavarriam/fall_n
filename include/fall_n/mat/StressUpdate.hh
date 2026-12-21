@@ -176,8 +176,8 @@ template <typename MaterialType, typename Argument>
 /// commit(α, kin) together (checked at compile time). With an overload missing, the point would
 /// ignore the carrier in one of the three operations, or read another α than the committed one.
 ///
-/// \tparam Relation  law type
-/// \tparam dim  spatial dimension of the carrier
+/// \tparam LawType  law type
+/// \tparam dim      spatial dimension of the carrier
 template <typename LawType, std::size_t dim>
 [[nodiscard]] consteval bool reads_measures()
 {

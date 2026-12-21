@@ -6,7 +6,7 @@
 /// \file
 /// fe2::BeamBridge, the macro side of a two-scale (FE²) coupling on a beam model: it reads the
 /// section kinematics that drive the local models (downscaling) and injects their homogenized
-/// section law into the beam sections (upscaling). Generalized strains in the convention of
+/// section law into the beam sections (homogenization). Generalized strains in the convention of
 /// fe2::SectionKinematics, Timoshenko kinematics [Timoshenko1921], FE² [FeyelChaboche2000_FE2].
 
 #include <array>
@@ -28,7 +28,7 @@ namespace fall_n::fe2 {
 /// Bridge between a macro beam model and the local models of its sites.
 ///
 /// Downscaling reads, for an element, the section states of its two ends (extract_ends), of
-/// any stations (extract_profile) or of one section point (extract). Upscaling injects the
+/// any stations (extract_profile) or of one section point (extract). Homogenization injects the
 /// affine section law of a SectionResponse,
 ///   s(e) = forces + tangent (e − strain_ref),
 /// into the section of the site, where it replaces the law of that section until clear. Each
@@ -43,14 +43,14 @@ namespace fall_n::fe2 {
 /// fe2::BeamBridge<FrameModel, elem::Beam<mat::Timoshenko3D, 3>> frame_bridge{frame};
 /// \endcode
 ///
-/// \tparam ModelType   model with elements() and displacement() (Vec of the model DOFs):
-///                       a Model of Beam, built from (domain, material) like any
-///                       other model, or a model of type-erased elements with as<T>(), such
-///                       as FrameModel
-/// \tparam Beam  beam element that models BeamInterpolable and provides num_points(),
-///                       xi(gp), local_dofs(Vec), point_resultants, override_tangent,
-///                       override_forces and clear_overrides; ModelType::element_type by
-///                       default, which fits a model that stores its beams by value
+/// \tparam ModelType  model with elements() and displacement() (Vec of the model DOFs):
+///                      a Model of Beam, built from (domain, material) like any
+///                      other model, or a model of type-erased elements with as<T>(), such
+///                      as FrameModel
+/// \tparam Beam       beam element that models BeamInterpolable and provides num_points(),
+///                            xi(gp), local_dofs(Vec), point_resultants, override_tangent,
+///                            override_forces and clear_overrides; ModelType::element_type by
+///                            default, which fits a model that stores its beams by value
 template <typename ModelType, typename Beam = typename ModelType::element_type>
 class BeamBridge {
     /// Macro model; not owned, never null.

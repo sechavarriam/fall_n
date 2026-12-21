@@ -57,12 +57,12 @@ namespace fall_n::fe2::detail {
 /// (finalize_tangent_). The object is a light view: it owns none of the pointers and PETSc
 /// handles it holds, and ContinuumLocal builds one per request.
 ///
-/// \tparam ModelType     assembled local model: dm(), displacement() and prescribed() (local PETSc
-///                    vectors), elements() with gather, K_T, dofs, add_internal_force, revert,
-///                    and is_constrained(node, dof)
+/// \tparam ModelType   assembled local model: dm(), displacement() and prescribed() (local PETSc
+///                     vectors), elements() with gather, K_T, dofs, add_internal_force, revert,
+///                     and is_constrained(node, dof)
 /// \tparam DomainType  local domain (LocalDomain): face_a and face_b (SectionKinematics), the
-///                    face-B node list nodes_b and imposed values bc_b, domain, and grid with
-///                    width and height
+///                     face-B node list nodes_b and imposed values bc_b, domain, and grid with
+///                     width and height
 template <typename ModelType, typename DomainType>
 class ReactionHomogenizer {
 public:

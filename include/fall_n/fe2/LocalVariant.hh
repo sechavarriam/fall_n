@@ -305,7 +305,7 @@ public:
     /// Sets the finite-difference options of the held model when it has them (XfemLocal); the
     /// continuum alternatives have no such member and ignore the call.
     ///
-    /// \param settings  step rule and tolerances of the finite-difference tangent
+    /// \param options  step rule and tolerances of the finite-difference tangent
     void set_fd_tangent(FdTangentOptions options) noexcept
     {
         std::visit(

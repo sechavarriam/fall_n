@@ -99,9 +99,9 @@ struct VectorGap {
 /// arm of κ_y is h/2 and that of κ_z is b/2, while in a block placed by mesh::BoxSpec::along the
 /// fiber strain z κ_y varies across the width b (see fe2::SectionKinematics).
 ///
-/// \param norm                         norm of the gap
-/// \param width                        width b of the section [L]
-/// \param height                       height h of the section [L]
+/// \param norm             norm of the gap
+/// \param width            width b of the section [L]
+/// \param height           height h of the section [L]
 /// \param reference_state  reference strain q = [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′]
 ///                                     [-, 1/L]
 /// \param reference_force  reference resultants Q = [N, M_y, M_z, V_y, V_z, T]

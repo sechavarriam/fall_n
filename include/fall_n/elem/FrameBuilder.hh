@@ -39,16 +39,16 @@ namespace fall_n::elem {
 /// // A FrameModel takes the elements through its constructor for pre-built elements.
 /// \endcode
 ///
-/// \tparam FrameElement   frame element, a model of FiniteElement constructible from
-///                      (mesh::Cell<3>*, Material<FrameSpace>); by default the two-node
-///                      Timoshenko beam elem::Beam with corotational kinematics
-/// \tparam ShellElement   shell element, a model of FiniteElement constructible from
-///                      (mesh::Cell<3>*, Material<ShellSpace>); by default elem::MITC4, the
-///                      four-node Mindlin–Reissner shell with small rotations
-/// \tparam FrameSpace  constitutive space of the frame materials, mat::Timoshenko3D by
-///                      default; it must be the one that FrameElement takes
-/// \tparam ShellSpace  constitutive space of the shell materials, mat::Shell3D by default; it
-///                      must be the one that ShellElement takes
+/// \tparam FrameElement  frame element, a model of FiniteElement constructible from
+///                       (mesh::Cell<3>*, Material<FrameSpace>); by default the two-node
+///                       Timoshenko beam elem::Beam with corotational kinematics
+/// \tparam ShellElement  shell element, a model of FiniteElement constructible from
+///                       (mesh::Cell<3>*, Material<ShellSpace>); by default elem::MITC4, the
+///                       four-node Mindlin–Reissner shell with small rotations
+/// \tparam FrameSpace    constitutive space of the frame materials, mat::Timoshenko3D by
+///                        default; it must be the one that FrameElement takes
+/// \tparam ShellSpace    constitutive space of the shell materials, mat::Shell3D by default; it
+///                        must be the one that ShellElement takes
 template <typename FrameElement = Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>,
           typename ShellElement = MITC4<mat::Shell3D>,
           typename FrameSpace = mat::Timoshenko3D,

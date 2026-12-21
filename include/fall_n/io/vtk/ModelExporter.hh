@@ -490,8 +490,8 @@ bool patch_recover(std::span<const detail::PatchSample<dim>> observations,
 /// flat buffers rely on that layout.
 ///
 /// \tparam ModelType  a Model: it provides element_type, dim, domain(), elements() and
-///                 displacement(); its elements provide material_points() with cell(),
-///                 num_nodes() and num_points(), or the type-erased fields(u)
+///                    displacement(); its elements provide material_points() with cell(),
+///                    num_nodes() and num_points(), or the type-erased fields(u)
 template <typename ModelType>
 class ModelExporter {
 public:
@@ -1567,9 +1567,9 @@ public:
     /// Typical use is a local model written in the global frame of a larger model. The
     /// mapping applies to points built after this call and to displacements set after it.
     ///
-    /// \param origin           position x₀ of the local origin in the export frame [L]
-    /// \param local_to_global  rotation Q whose columns are the local axes in the export
-    ///                         frame [-]; orthogonality is not checked
+    /// \param origin    position x₀ of the local origin in the export frame [L]
+    /// \param rotation  rotation Q whose columns are the local axes in the export
+    ///                  frame [-]; orthogonality is not checked
     void set_transform(const Eigen::Vector3d& origin, const Eigen::Matrix3d& rotation)
     {
         transform_origin_ = origin;

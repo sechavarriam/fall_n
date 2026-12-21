@@ -307,7 +307,7 @@ private:
 
     /// Options with viscous_ratchet_beta clamped to [0, 1], whatever the caller passes.
     ///
-    /// \param options Options as given.
+    /// \param options  Options as given.
     /// \return The options to store.
     [[nodiscard]] static KoBathe3DOptions normalized_options_(KoBathe3DOptions options) noexcept
     {
@@ -477,9 +477,9 @@ private:
     /// t₁ = n × r/|n × r| with r = e_x, or r = e_y when |n_x| ≥ 0.9 so that r is not nearly
     /// parallel to n, and t₂ = n × t₁.
     ///
-    /// \param n  Unit normal [-].
-    /// \param t1 Receives t₁ [-].
-    /// \param t2 Receives t₂ [-].
+    /// \param n   Unit normal [-].
+    /// \param t1  Receives t₁ [-].
+    /// \param t2  Receives t₂ [-].
     /// \pre |n| = 1 (not checked).
     static void build_orthonormal_basis(const Vec3& n, Vec3& t1, Vec3& t2)
     {
@@ -875,9 +875,9 @@ private:
     /// ê = ê_c + β·(max(ê_c, e_nn) − ê_c) with β = KoBathe3DOptions::viscous_ratchet_beta, and
     /// with damage_rate_cap > 0, ê ≤ ê_c + cap. secant_response gives the closed flags.
     ///
-    /// \param st                         State whose cracks are updated.
-    /// \param eps_elastic                ε^e [-].
-    /// \param committed_max_strain ê_c of each crack [-].
+    /// \param st                    State whose cracks are updated.
+    /// \param eps_elastic           ε^e [-].
+    /// \param committed_max_strain  ê_c of each crack [-].
     void update_cracks(KoBatheState3D& st,
                        const Vec6& eps_elastic,
                        const std::array<double, 3>& committed_max_strain) const
@@ -1678,9 +1678,9 @@ public:
     [[nodiscard]] Tangent material_tangent_mode() const noexcept { return tangent_mode_; }
     /// Law with the given coefficients, crack policy and options, and a virgin state.
     ///
-    /// \param params              Coefficients, usually KoBatheParameters({.fc_MPa = …}).
-    /// \param crack_stabilization Crack policy; the stabilized preset by default.
-    /// \param options             Switches; viscous_ratchet_beta is clamped to [0, 1].
+    /// \param params               Coefficients, usually KoBatheParameters({.fc_MPa = …}).
+    /// \param crack_stabilization  Crack policy; the stabilized preset by default.
+    /// \param options              Switches; viscous_ratchet_beta is clamped to [0, 1].
     explicit KoBathe3D(
         KoBatheParameters params,
         CrackStabilization crack_stabilization = CrackStabilization::stabilized_default(),
@@ -1694,9 +1694,9 @@ public:
 
     /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
-    /// \param fc_MPa              f'c, compressive strength, positive [F/L²] in MPa.
-    /// \param crack_stabilization Crack policy; the stabilized preset by default.
-    /// \param options             Switches.
+    /// \param fc_MPa               f'c, compressive strength, positive [F/L²] in MPa.
+    /// \param crack_stabilization  Crack policy; the stabilized preset by default.
+    /// \param options              Switches.
     explicit KoBathe3D(
         double fc_MPa,
         CrackStabilization crack_stabilization = CrackStabilization::stabilized_default(),

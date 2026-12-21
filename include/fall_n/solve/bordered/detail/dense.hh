@@ -194,7 +194,7 @@ struct DenseReport {
 ///                    exceptions it throws propagate
 /// \param initial_state  starting point (u₀, λ₀), moved into the report
 /// \param evaluator      returns r, K_T, ∂r/∂λ, c, ∂c/∂u and ∂c/∂λ at a state
-/// \param settings       limits and tolerances, clamped as stated on their members
+/// \param options        limits and tolerances, clamped as stated on their members
 /// \return the report; its state is the last accepted point, and on convergence by the step
 ///         test its norms belong to the iterate before the last update
 template <typename Evaluator>

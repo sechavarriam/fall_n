@@ -84,12 +84,12 @@ namespace detail {
 ///
 /// θ = (a_qq − a_pp)/(2·a_pq), t = sign(θ)/(|θ| + √(θ² + 1)), c = 1/√(t² + 1), s = t·c
 ///
-/// \param a    Symmetric n × n matrix in row-major storage. Overwritten with the rotated
-///             matrix, which is close to diagonal on return.
-/// \param n    Order of the matrix [-].
-/// \param eval Receives the n eigenvalues, unsorted.
-/// \param evec Receives the eigenvectors as the columns of an n × n row-major matrix.
-///             Column i belongs to `eval[i]`.
+/// \param a     Symmetric n × n matrix in row-major storage. Overwritten with the rotated
+///              matrix, which is close to diagonal on return.
+/// \param n     Order of the matrix [-].
+/// \param eval  Receives the n eigenvalues, unsorted.
+/// \param evec  Receives the eigenvectors as the columns of an n × n row-major matrix.
+///              Column i belongs to `eval[i]`.
 /// \pre `a.size() == n·n` and `a` is symmetric. Assumed, not checked.
 inline void jacobi_eigenpairs(std::vector<double>& a,
                               std::size_t n,
@@ -210,7 +210,7 @@ inline void jacobi_eigenpairs(std::vector<double>& a,
 /// σ ← σ·exp((c_σ/d_σ)(‖p_σ‖/χ_n − 1)), clamped to [1e−14, 1e6]
 ///
 /// \tparam Space     Type that models `SearchSpace`. Its bounds define the normalization.
-/// \tparam Objective Callable type that models `Objective`.
+/// \tparam Function Callable type that models `Objective`.
 /// \tparam Rng       Random engine constructible from a `std::uint64_t` seed.
 /// \param  space     Search space of the traits.
 /// \param  cfg       Options of the run.

@@ -450,10 +450,10 @@ BeamPoint reconstruct_beam_point(const ElementType& element,
 /// For a shell model the fibers block is empty_block(). Unlike the mixed-model exporter, it
 /// does not check the array sizes before writing.
 ///
-/// \tparam ModelType             model whose element_type is one beam or shell type that
-///                            Reduction supports (checked at compile time)
-/// \tparam OutlineType       outline of the beam sections, a model of Outline (checked at
-///                            compile time)
+/// \tparam ModelType      model whose element_type is one beam or shell type that
+///                        Reduction supports (checked at compile time)
+/// \tparam OutlineType    outline of the beam sections, a model of Outline (checked at
+///                         compile time)
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelType, typename OutlineType, typename ThicknessType>
@@ -1479,8 +1479,8 @@ void dispatch(const elem::StructuralElement& element, F&& visitor)
 /// holds only the arrays of that family. The specialization for models of
 /// elem::StructuralElement writes every array in every block.
 ///
-/// \tparam ModelType             model whose element_type is one type that Reduction supports
-/// \tparam OutlineType       outline of the beam sections, a model of Outline
+/// \tparam ModelType      model whose element_type is one type that Reduction supports
+/// \tparam OutlineType    outline of the beam sections, a model of Outline
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets()
 template <typename ModelType,
@@ -1517,9 +1517,9 @@ public:
 /// measures. The fibers block is detail::empty_block() when no element has fibers. write()
 /// checks that every point array has one tuple per point before writing.
 ///
-/// \tparam ModelType             model whose element_type is elem::StructuralElement
-/// \tparam OutlineType       outline of the beam sections, a model of Outline (checked at
-///                            compile time)
+/// \tparam ModelType      model whose element_type is elem::StructuralElement
+/// \tparam OutlineType    outline of the beam sections, a model of Outline (checked at
+///                         compile time)
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelType, typename OutlineType, typename ThicknessType>

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests fe2::Coordinator, which turns beam section kinematics into continuum
-// sub-models: single and multiple elements, report statistics, clear and rebuild,
+// local models: single and multiple elements, report statistics, clear and rebuild,
 // zero and mixed displacement states, rotated elements, repeated parent elements and
 // longitudinal mesh bias. Section kinematics are built by hand, without a beam solve.
 
@@ -115,7 +115,7 @@ TEST_CASE("multi-element downscaling")
     CHECK(coord.domains()[0].element_id == 0);
     CHECK(coord.domains()[1].element_id == 1);
 
-    // Each sub-model: (3+1)*(3+1)*(6+1) = 4*4*7 = 112 nodes
+    // Each local model: (3+1)*(3+1)*(6+1) = 4*4*7 = 112 nodes
     CHECK(coord.domains()[0].grid.num_nodes() == 4 * 4 * 7);
     CHECK(coord.domains()[1].grid.num_nodes() == 4 * 4 * 7);
 }
@@ -226,7 +226,7 @@ TEST_CASE("mixed deformed and undeformed elements")
     fall_n::fe2::LocalSpec spec{0.3, 0.5, 2, 2, 3};
     coord.build(spec);
 
-    // Sub-model 0 BCs: all zero
+    // Local model 0 BCs: all zero
     double max_0 = 0.0;
     for (const auto& [id, u] : coord.domains()[0].bc_a)
         max_0 = std::max(max_0, u.norm());
@@ -234,13 +234,13 @@ TEST_CASE("mixed deformed and undeformed elements")
         max_0 = std::max(max_0, u.norm());
     CHECK(max_0 < tol);
 
-    // Sub-model 1 BCs: non-zero at end B
+    // Local model 1 BCs: non-zero at end B
     double max_1B = 0.0;
     for (const auto& [id, u] : coord.domains()[1].bc_b)
         max_1B = std::max(max_1B, u.norm());
     CHECK(max_1B > tol);
 
-    // Sub-model 1 end A: zero (kin_A has zero displacement)
+    // Local model 1 end A: zero (face_a has zero displacement)
     double max_1A = 0.0;
     for (const auto& [id, u] : coord.domains()[1].bc_a)
         max_1A = std::max(max_1A, u.norm());
@@ -344,7 +344,7 @@ TEST_CASE("repeated parent elements keep distinct local site ids")
     fall_n::fe2::LocalSpec spec{0.3, 0.3, 1, 1, 2};
     coord.build(spec);
 
-    // two sub-models for one parent element, each with its own site id and z/L
+    // two local models for one parent element, each with its own site id and z/L
     REQUIRE(coord.domains().size() == 2);
     CHECK(coord.domains()[0].element_id == 42);
     CHECK(coord.domains()[1].element_id == 42);

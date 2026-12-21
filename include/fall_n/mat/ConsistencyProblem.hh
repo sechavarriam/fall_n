@@ -22,8 +22,8 @@ namespace fall_n::mat {
 /// ProblemReturn fills it in the order trial, effective_trial, alpha, flow_direction,
 /// trial_overstress.
 ///
-/// \tparam Relation  relation with trial_type, state_type and vector_type, such as
-///                   mat::Plasticity
+/// \tparam LawType  law with trial_type, state_type and vector_type, such as
+///                  mat::Plasticity
 template <typename LawType>
 struct ConsistencyContext {
     /// Trial-state type of the relation.
@@ -70,7 +70,7 @@ struct ConsistencyProblem {
     /// Policy that evaluates dr/dΔγ.
     [[no_unique_address]] JacobianPolicy jacobian_{};
 
-    /// Context type for a relation, ConsistencyContext<Relation>.
+    /// Context type for a law, ConsistencyContext<LawType>.
     template <typename LawType>
     using context_type = ConsistencyContext<LawType>;
 

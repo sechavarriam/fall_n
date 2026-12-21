@@ -506,7 +506,7 @@ inline void configure_linear_solver(KSP ksp, Mat augmented, const NewtonOptions&
 ///                    other exceptions propagate
 /// \param initial_state  starting point (u₀, λ₀); u₀ is borrowed, copied and never modified
 /// \param evaluator      returns r, K_T, ∂r/∂λ, c, ∂c/∂u and ∂c/∂λ at a state
-/// \param settings       limits, tolerances, solver and shift, clamped as stated on their members
+/// \param options        limits, tolerances, solver and shift, clamped as stated on their members
 /// \return the report with an owned copy of the final unknowns
 /// \throws fall_n::petsc::Error when a PETSc call fails
 template <typename Evaluator>

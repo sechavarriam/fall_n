@@ -24,9 +24,9 @@ namespace fall_n::mat {
 /// A solver for local problems: solver.solve(problem, relation, context) returns a result
 /// whose member solution has the problem's unknown_type.
 ///
-/// \tparam Solver    the solver
-/// \tparam Problem   the local problem, with unknown_type
-/// \tparam Relation  the constitutive relation passed to the problem
+/// \tparam Solver   the solver
+/// \tparam Problem  the local problem, with unknown_type
+/// \tparam LawType  the law passed to the problem
 /// \tparam Context  the context of the solve
 template <typename Solver, typename Problem, typename LawType, typename Context>
 concept ProblemSolver = requires(

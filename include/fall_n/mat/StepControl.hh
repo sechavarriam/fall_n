@@ -20,9 +20,9 @@ namespace fall_n::mat {
 /// problem's unknown_type. The solver adds it to x and then projects x through the problem. A
 /// zero step says that the policy found no acceptable one, and the solver stops at x.
 ///
-/// \tparam Policy    the step-control policy
-/// \tparam Problem   the local problem (PointProblem)
-/// \tparam Relation  the constitutive relation passed to the problem
+/// \tparam Policy   the step-control policy
+/// \tparam Problem  the local problem (PointProblem)
+/// \tparam LawType  the law passed to the problem
 /// \tparam Context  the context of the solve
 template <typename Policy, typename Problem, typename LawType, typename Context>
 concept StepControl = requires(const Policy& policy,

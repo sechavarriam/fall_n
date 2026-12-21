@@ -424,7 +424,7 @@ namespace fall_n::mat::detail {
 /// A mat::DrivenDeformationLaw whose driver() evaluates Y for a kin::Measures, whose evolution()
 /// evaluates d(κ), and whose state_type has the members kappa and damage.
 ///
-/// \tparam Relation  candidate law type
+/// \tparam LawType  candidate law type
 template <typename LawType>
 concept DamageLaw = DrivenDeformationLaw<LawType> &&
                     requires(const LawType& relation,
