@@ -84,15 +84,18 @@ struct NewtonOptions {
     bool accept_best{false};
     double best_growth{0.0}; ///< allowed relative growth of that trial, at least 0 [-]
 
-    std::string ksp_type{KSPPREONLY}; ///< KSP type of the bordered solve
-    std::string pc_type{PCLU};        ///< preconditioner type; with preonly, LU is a direct solve
-    double ksp_rtol{1.0e-12};         ///< relative tolerance of an iterative KSP [-]
-    double ksp_atol{1.0e-14};         ///< absolute tolerance of an iterative KSP
-    int ksp_max_iterations{1000};     ///< iteration cap of an iterative KSP, at least 1
-    /// Keep the preconditioner of the first solve of a call for every later solve. With the
-    /// preonly and LU pair, later steps then use the first factorization (a chord iteration),
-    /// not the bordered matrix of their own iterate.
-    bool reuse_preconditioner{false};
+    /// Linear solver of the bordered system, a KSP with its preconditioner.
+    struct Linear {
+        std::string type{KSPPREONLY}; ///< KSP type of the bordered solve
+        std::string pc_type{PCLU};    ///< preconditioner type; with preonly, LU is a direct solve
+        double rtol{1.0e-12};         ///< relative tolerance of an iterative KSP [-]
+        double atol{1.0e-14};         ///< absolute tolerance of an iterative KSP
+        int max_iter{1000};           ///< iteration cap of an iterative KSP, at least 1
+        /// Keep the preconditioner of the first solve of a call for every later solve. With the
+        /// preonly and LU pair, later steps then use the first factorization (a chord
+        /// iteration), not the bordered matrix of their own iterate.
+        bool reuse_pc{false};
+    } ksp{}; ///< linear solver of the bordered system; one direct LU solve by default
 
     /// Initial diagonal shift μ as a fraction of ‖diag K_T‖₂ [-]; 0 turns the shift off.
     ///
@@ -442,13 +445,13 @@ inline void make_trial(Vec current, Vec augmented_step, double alpha, Vec trial)
 inline void configure_linear_solver(KSP ksp, Mat augmented, const NewtonOptions& options)
 {
     FALL_N_PETSC_CHECK(KSPSetOperators(ksp, augmented, augmented));
-    FALL_N_PETSC_CHECK(KSPSetType(ksp, options.ksp_type.c_str()));
-    FALL_N_PETSC_CHECK(KSPSetTolerances(ksp, options.ksp_rtol, options.ksp_atol, PETSC_DEFAULT,
-                                        options.ksp_max_iterations));
+    FALL_N_PETSC_CHECK(KSPSetType(ksp, options.ksp.type.c_str()));
+    FALL_N_PETSC_CHECK(KSPSetTolerances(ksp, options.ksp.rtol, options.ksp.atol, PETSC_DEFAULT,
+                                        options.ksp.max_iter));
     PC pc = nullptr;
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
-    FALL_N_PETSC_CHECK(PCSetType(pc, options.pc_type.c_str()));
-    if (options.reuse_preconditioner) {
+    FALL_N_PETSC_CHECK(PCSetType(pc, options.ksp.pc_type.c_str()));
+    if (options.ksp.reuse_pc) {
         FALL_N_PETSC_CHECK(KSPSetReusePreconditioner(ksp, PETSC_TRUE));
     }
     FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp));
@@ -525,7 +528,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
     options.extra_trials = std::max(options.extra_trials, 0);
     options.armijo = std::clamp(options.armijo, 0.0, 0.5);
     options.best_growth = std::max(0.0, options.best_growth);
-    options.ksp_max_iterations = std::max(options.ksp_max_iterations, 1);
+    options.ksp.max_iter = std::max(options.ksp.max_iter, 1);
 
     result.u = detail::clone(initial_state.u);
     result.lambda = initial_state.lambda;
