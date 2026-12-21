@@ -733,6 +733,37 @@ def check_qualifier():
 
 
 
+# A row for the template parameters of one file renames the declaration of a parameter pack,
+# `std::size_t... dims`, as well as its uses (`sizeof...(dims)`, `dims...`).
+PACK = {
+    "src/lattice.hh": """#pragma once
+#include <array>
+#include <cstddef>
+template <std::size_t... dims>
+std::array<double, sizeof...(dims)> lattice() { return {double(dims)...}; }
+""",
+    "tools/naming/renames.csv": """id,batch,kind,old,new,scope,docs,note,approved
+p1,P,tparam,dims,n,file:src/lattice.hh,code,pack,yes
+""",
+}
+
+
+def check_pack():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        for rel, text in PACK.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8", newline="\n")
+        p = run(root, "P")
+        text = (root / "src/lattice.hh").read_text(encoding="utf-8")
+        want = ["template <std::size_t... n>", "sizeof...(n)", "double(n)..."]
+        missing = [w for w in want if w not in text]
+        if p.returncode != 0 or missing or "dims" in text:
+            print(f"batch P: missing {missing}\n{p.stdout}{text}")
+            return 1
+    return 0
+
+
 def run(root, batch, write=True):
     cmd = [sys.executable, str(HERE / "apply.py"), "--root", str(root), "--batch", batch]
     if write:
@@ -777,6 +808,7 @@ def main():
     failures += check_shadow()
     failures += check_member_same()
     failures += check_qualifier()
+    failures += check_pack()
     print("ok" if not failures else f"{failures} failures")
     return 1 if failures else 0
 
