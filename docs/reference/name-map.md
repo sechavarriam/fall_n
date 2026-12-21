@@ -309,7 +309,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `src/xfem/ShiftedHeavisideCohesiveKinematics.hh` | `<fall_n/xfem/surface.hh>` |
 | `src/xfem/ShiftedHeavisideCrackCrossingRebarElement.hh` | `<fall_n/xfem/RebarBridge.hh>` |
 | `src/xfem/ShiftedHeavisideKinematicPolicy.hh` | `<fall_n/xfem/Formulation.hh>` |
-| `src/xfem/ShiftedHeavisideRebarCoupling.hh` | `<fall_n/xfem/RebarTie.hh>` |
+| `src/xfem/ShiftedHeavisideRebarCoupling.hh` | `<fall_n/xfem/EnrichedRebarTie.hh>` |
 | `src/xfem/ShiftedHeavisideSolidElement.hh` | `<fall_n/xfem/Continuum.hh>` |
 | `src/xfem/XFEMDofManager.hh` | `<fall_n/xfem/DofLayout.hh>` |
 | `src/xfem/XFEMEnrichedApproximation.hh` | removed |
@@ -319,6 +319,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 
 | Snapshot name | Release name |
 |---|---|
+| `AdaptiveSteps` | `fall_n::solve::StepSizing` |
 | `AffineSectionSubscaleModel` | `fall_n::fe2::AffineLocal` |
 | `AffineSectionSubscaleSolveResult` | `fall_n::fe2::AffineReport` |
 | `AitkenRelaxation` | `fall_n::fe2::Aitken` |
@@ -476,7 +477,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `KentParkState` | `fall_n::mat::KentPark::State` |
 | `KentParkState` | `fall_n::mat::KentParkState` |
 | `KinematicFormulationTraits` | `fall_n::kin::FormulationTraits` |
-| `KoBathe3DCrackStabilization` | `fall_n::mat::CrackStabilization` |
 | `KoBathe3DOptions` | `fall_n::mat::KoBathe3DOptions` |
 | `KoBatheConcrete` | `fall_n::mat::KoBathePlaneStress` |
 | `KoBatheConcrete3D` | `fall_n::mat::KoBathe3D` |
@@ -664,7 +664,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ShiftedHeavisideDofLayout` | `fall_n::xfem::DofLayout` |
 | `ShiftedHeavisideEnrichment` | `fall_n::xfem::Enrichment` |
 | `ShiftedHeavisideKinematicSlot` | `fall_n::xfem::DofSlot` |
-| `ShiftedHeavisideRebarCoupling` | `fall_n::xfem::RebarTie` |
+| `ShiftedHeavisideRebarCoupling` | `fall_n::xfem::EnrichedRebarTie` |
 | `ShiftedHeavisideSolidElement` | `fall_n::xfem::Continuum` |
 | `ShiftedHeavisideSolidOptions` | `fall_n::xfem::ContinuumOptions` |
 | `SimplexBasis` | `fall_n::geom::SimplexBasis` |
@@ -1144,6 +1144,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `Pause` | `pause` | `fall_n::solve::StepVerdict` |
 | `PolynomialPatchRecovery` | `patch_recovery` | `fall_n::io::vtk::Projection` |
 | `positive_nodal_lumped` | `nodal` | `fall_n::elem::Lumping` |
+| `predictor` | `virgin` | `KoBatheMode` |
 | `PredictorOnly` | `predictor` | `fall_n::mat::KoBatheMode` |
 | `PreferLinearizedCondensation` | `condensed` | `fall_n::fe2::TangentMode` |
 | `Publication` | `padded` | `fall_n::io::vtk::OutputLevel` |
@@ -1633,10 +1634,10 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `add_timestep` | `add` | `fall_n::io::vtk::PvdWriter` |
 | `add_to_global_residual` | `add_internal_force` | `fall_n::rc::DofTie` |
 | `add_to_global_residual` | `add_internal_force` | `fall_n::rc::RebarTie` |
-| `add_to_global_residual` | `add_internal_force` | `fall_n::xfem::RebarTie` |
+| `add_to_global_residual` | `add_internal_force` | `fall_n::xfem::EnrichedRebarTie` |
 | `add_to_jacobian` | `add_tangent` | `fall_n::rc::DofTie` |
 | `add_to_jacobian` | `add_tangent` | `fall_n::rc::RebarTie` |
-| `add_to_jacobian` | `add_tangent` | `fall_n::xfem::RebarTie` |
+| `add_to_jacobian` | `add_tangent` | `fall_n::xfem::EnrichedRebarTie` |
 | `add_to_residual` | `add_ghosted_force` | `fall_n::rc::RebarTie` |
 | `adjusted_crack_z_ratio_for_mesh_` | `off_grid_ratio_` | `XfemPatch` |
 | `advance_requested_step_` | `advance` | `fall_n::NonlinearAnalysis` |
@@ -1655,6 +1656,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `all_tracks` | `tracks` | `fall_n::io::FiberRecorder` |
 | `almansi_strain` | `almansi` | `fall_n::kin::Measures` |
 | `analysis_step` | `num_steps` | `fall_n::fe2::Analysis` |
+| `anchor_sieve_pt` | `anchor_plex_id` | `DofPair` |
 | `any_activation_trigger_enabled_` | `has_trigger_` | `Runtime` |
 | `append_penalty_coupling_triplets_` | `append_tie_triplets_` | `ReactionHomogenizer` |
 | `append_plane_sequence_record_` | `record_plane_` | `XfemPatch` |
@@ -1826,7 +1828,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `clone_vec_` | `clone` | `fall_n::Model` |
 | `closure_reference_strain_multiplier` | `closure_scale` | `fall_n::mat::ShearRetention` |
 | `closure_stiffness_fraction` | `closure_stiffness` | `fall_n::mat::KoBathe3DOptions` |
-| `closure_transition_strain` | `closure_strain` | `fall_n::mat::CrackStabilization` |
 | `cohesive_finite_difference_surface_tangent_` | `fd_tangent_` | `Continuum` |
 | `cohesive_frozen_surface_tangent_` | `frozen_tangent_` | `Continuum` |
 | `cohesive_internal_force_vector_` | `cohesive_force_` | `Continuum` |
@@ -2111,7 +2112,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `coupling_regime` | `regime` | `fall_n::fe2::CouplingReport` |
 | `crack` | `level_set` | `fall_n::xfem::Enrichment` |
 | `crack_angle_threshold_cos_` | `crack_angle_cos_` | `KoBathe3D` |
-| `crack_angle_threshold_deg` | `crack_angle_deg` | `fall_n::mat::KoBathe3DOptions` |
 | `crack_closure_factor_derivative` | `crack_closure_slope` | `CyclicCrackBand3D` |
 | `crack_eps_form` | `anchor_strain` | `fall_n::mat::KoBatheState3D` |
 | `crack_filter_mode` | `crack_filter` | `fall_n::fe2::detail::VtkWriter` |
@@ -2185,13 +2185,11 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `damage_scalar_available` | `has_damage` | `CrackReport` |
 | `damage_scalar_available` | `has_damage` | `fall_n::elem::PointSnapshot` |
 | `damage_scalar_available` | `has_damage` | `fall_n::mat::CrackRecord` |
-| `damage_strain_rate_cap` | `damage_rate_cap` | `fall_n::mat::CrackStabilization` |
 | `damage_threshold` | `min_damage` | `fall_n::fe2::EnrichmentOptions` |
 | `DamageEvolutionPolicyT` | `evolution_type` | `fall_n::mat::FiniteStrainDamage` |
 | `damping_assembler_` | `damping_` | `fall_n::DynamicAnalysis` |
 | `de_vree_equivalent_strain` | `de_vree_strain` | `CyclicCrackBand3D` |
 | `de_vree_k_ratio_` | `de_vree_k_` | `CyclicCrackBand3D` |
-| `deactivation_metric_threshold` | `deactivation_level` | `RuntimeOptions` |
 | `default_local_length_scale_mm` | `band_length_mm` | `fall_n::fe2::ContinuumLocal` |
 | `default_site` | `find_site` | `fall_n::fe2::BeamBridge` |
 | `delta0` | `delta_0` | `fall_n::xfem::CohesiveEnvelope` |
@@ -2329,7 +2327,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `entityDim` | `entity_dim` | `fall_n::mesh::msh::detail::NodeBlock` |
 | `entityTag` | `entity_tag` | `fall_n::mesh::msh::detail::ElementBlock` |
 | `entityTag` | `entity_tag` | `fall_n::mesh::msh::detail::NodeBlock` |
-| `Entry` | `Link` | `fall_n::xfem::RebarTie` |
+| `Entry` | `Link` | `fall_n::xfem::EnrichedRebarTie` |
 | `eps_max` | `eps_p_max` | `fall_n::mat::MenegottoPintoState` |
 | `eps_ref` | `strain_ref` | `fall_n::fe2::HomogenizedResponse` |
 | `eps_t_transition_end_` | `eps_t_end_` | `fall_n::mat::KentPark` |
@@ -2616,15 +2614,14 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `imposed_solution` | `prescribed` | `fall_n::ModelCheckpoint` |
 | `imposed_top_translation_m` | `top_translation` | `fall_n::fe2::SiteSample` |
 | `ImposedValueList` | `NodeValues` | `fall_n::fe2::detail::FaceWriter` |
-| `inactive_response_kind` | `skipped_response` | `RuntimeOptions` |
 | `inactive_sites` | `num_inactive` | `fall_n::fe2::RuntimeReport` |
 | `include_corotational_host_axis_tangent` | `axis_tangent` | `Options` |
 | `includes_left_endpoint` | `has_left_end` | `fall_n::gauss::FamilyTraits` |
 | `includes_right_endpoint` | `has_right_end` | `fall_n::gauss::FamilyTraits` |
 | `includes_surface_measure_derivative` | `has_derivative` | `AreaMapDerivative` |
 | `increment` | `dt` | `fall_n::solve::AdaptiveRecord` |
-| `increment_adaptation` | `step_options` | `fall_n::NonlinearAnalysis` |
-| `increment_adaptation_` | `step_options_` | `fall_n::NonlinearAnalysis` |
+| `increment_adaptation` | `step_sizing` | `fall_n::NonlinearAnalysis` |
+| `increment_adaptation_` | `step_sizing_` | `fall_n::NonlinearAnalysis` |
 | `increment_predictor` | `predictor` | `fall_n::NonlinearAnalysis` |
 | `increment_predictor_` | `predictor_` | `fall_n::NonlinearAnalysis` |
 | `increment_severity` | `severity` | `fall_n::fe2::Transition` |
@@ -2791,7 +2788,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `kappa_z` | `kz` | `fall_n::rc::ColumnSpec` |
 | `kappa_z` | `kz` | `fall_n::rc::ReferenceColumn` |
 | `Kconf_` | `K_` | `KentPark` |
-| `keep_active_once_triggered` | `keep_active` | `RuntimeOptions` |
 | `kent_park_z_slope` | `z_slope` | `fall_n::mat::CyclicCrackBand3D` |
 | `kent_park_z_slope` | `z_slope` | `fall_n::mat::FixedCrackBand3D` |
 | `kent_park_z_slope_` | `Z_` | `CyclicCrackBand3D` |
@@ -3027,6 +3023,8 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `material_role` | `role` | `fall_n::solve::FiberDemand` |
 | `material_site` | `sample` | `fall_n::io::vtk::Reduction` |
 | `material_tangent_` | `tangent_at` | `fall_n::mat::KoBathe3D` |
+| `material_tangent_mode` | `tangent_mode` | `CyclicCrackBand3D` |
+| `material_tangent_mode` | `tangent_mode` | `KoBathe3D` |
 | `material_tangent_mode_` | `tangent_mode_` | `KoBathe3D` |
 | `MaterialPointT` | `point_type` | `fall_n::elem::Continuum` |
 | `MaterialPointT` | `point_type` | `fall_n::xfem::Continuum` |
@@ -3072,7 +3070,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `max_backtracking_attempts` | `max_cuts` | `fall_n::fe2::AdaptiveRelaxation` |
 | `max_bisections` | `max_cuts` | `fall_n::fe2::Transition` |
 | `max_bisections` | `max_cuts` | `fall_n::fe2::TransitionOptions` |
-| `max_cached_seed_states` | `max_seeds` | `RuntimeOptions` |
 | `max_cached_seed_states` | `capacity` | `fall_n::fe2::RuntimeReport` |
 | `max_column_gap` | `max_gap` | `fall_n::fe2::MatrixGap` |
 | `max_component_gap` | `max_gap` | `fall_n::fe2::VectorGap` |
@@ -3241,7 +3238,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `num_boundary_points` | `num_points` | `fall_n::io::vtk::RectangleOutline` |
 | `num_bounding_entities` | `num_bounds` | `fall_n::mesh::msh::detail::BoundedEntity` |
 | `num_couplings` | `num_ties` | `fall_n::rc::RebarTie` |
-| `num_couplings` | `num_ties` | `fall_n::xfem::RebarTie` |
+| `num_couplings` | `num_ties` | `fall_n::xfem::EnrichedRebarTie` |
 | `num_cracked_gps` | `num_cracked_points` | `fall_n::mat::CrackReport` |
 | `num_dof` | `num_dofs` | `fall_n::Node` |
 | `num_elements` | `num_cells` | `fall_n::Domain` |
@@ -3345,7 +3342,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `p_prev` | `prior_time` | `State` |
 | `p_start` | `time_start` | `fall_n::solve::AdaptiveRecord` |
 | `p_target` | `time_target` | `fall_n::solve::AdaptiveRecord` |
-| `paper_reference` | `paper` | `fall_n::mat::CrackStabilization` |
 | `parent_coordinate` | `xi` | `fall_n::mesh::AxisLocation` |
 | `parent_element_id` | `element_id` | `fall_n::fe2::AffineLocal` |
 | `parent_element_id` | `element_id` | `fall_n::fe2::ConjugateLocal` |
@@ -3428,7 +3424,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `predictor_linear_ksp_` | `ksp_pred_` | `fall_n::NonlinearAnalysis` |
 | `predictor_linear_rhs_` | `r_pred_` | `fall_n::NonlinearAnalysis` |
 | `predictor_linear_step_` | `du_lin_` | `fall_n::NonlinearAnalysis` |
-| `prefer_active_seed_retention` | `keep_active_seeds` | `RuntimeOptions` |
 | `prescribed_evaluator_` | `prescribed_function_` | `fall_n::DynamicAnalysis` |
 | `PrescribedDOF` | `Target` | `fall_n::solve::DisplacementControl` |
 | `previous_committed_curvature` | `prior_curvature` | `DualState` |
@@ -3568,7 +3563,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `restore_nodal_component_state_` | `restore_dofs_` | `XfemPatch` |
 | `restore_previous_injection_` | `restore_injection_` | `Analysis` |
 | `restore_restart_bundle` | `restore` | `fall_n::fe2::Analysis` |
-| `restore_seed_before_solve` | `restore_seeds` | `RuntimeOptions` |
 | `restore_seed_before_solve` | `restore_seed` | `fall_n::fe2::detail::Runtime` |
 | `restore_state` | `restore` | `fall_n::solve::RegularizedNewton` |
 | `restore_tangent_baseline_state_` | `restore_baseline_` | `ReactionHomogenizer` |
@@ -3730,7 +3724,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_homogenized_tangent_at_gp` | `override_tangent` | `fall_n::elem::Beam` |
 | `set_homogenized_tangent_at_gp` | `override_tangent` | `fall_n::elem::TimoshenkoBeam` |
 | `set_imposed_value_unassembled` | `queue_prescribed` | `fall_n::Model` |
-| `set_increment_adaptation` | `set_step_options` | `fall_n::NonlinearAnalysis` |
+| `set_increment_adaptation` | `set_step_sizing` | `fall_n::NonlinearAnalysis` |
 | `set_increment_predictor` | `set_predictor` | `fall_n::NonlinearAnalysis` |
 | `set_increment_size` | `set_time_step` | `fall_n::NonlinearAnalysis` |
 | `set_incremental_logging` | `set_log` | `fall_n::NonlinearAnalysis` |
@@ -3865,6 +3859,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `sig_committed` | `sigma_committed` | `fall_n::mat::MenegottoPintoState` |
 | `sig_r` | `sigma_r` | `fall_n::mat::MenegottoPintoState` |
 | `sigma0_frac` | `sigma_fraction` | `fall_n::optim::CmaEsOptions` |
+| `sigma_o_max` | `peak_normal` | `PointSnapshot` |
 | `sigma_o_max` | `peak_normal` | `fall_n::elem::PointSnapshot` |
 | `sigma_o_max` | `peak_normal` | `fall_n::mat::CrackRecord` |
 | `sigma_o_max` | `max_principal` | `fall_n::mat::CyclicCrackBandState` |
@@ -3891,6 +3886,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `size` | `num_observers` | `fall_n::solve::ObserverList` |
 | `skipped_by_activation` | `num_skipped` | `fall_n::fe2::RuntimeReport` |
 | `skipped_by_activation` | `num_skipped` | `fall_n::fe2::SiteCounters` |
+| `slave_sieve_pt` | `slave_plex_id` | `DofPair` |
 | `slip_reference_m` | `slip_scale` | `fall_n::rc::BondScales` |
 | `slip_reference_m` | `slip_scale` | `fall_n::rc::BondSlip` |
 | `small_residual_acceptance` | `acceptance` | `fall_n::solve::Profile` |
@@ -3901,7 +3897,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `snes_type_override` | `snes_type` | `fall_n::solve::Profile` |
 | `softening_kink_opening_factor` | `kink_factor` | `fall_n::xfem::CohesiveParameters` |
 | `softening_kink_stress_ratio` | `kink_ratio` | `fall_n::xfem::CohesiveParameters` |
-| `softening_law` | `softening` | `fall_n::mat::CrackStabilization` |
 | `softening_multiplier` | `softening` | `fall_n::mat::KentParkParameters` |
 | `softening_shape` | `softening` | `fall_n::xfem::CohesiveParameters` |
 | `softening_slope` | `z_slope` | `fall_n::mat::KentPark` |
@@ -4130,6 +4125,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `target_label` | `target` | `fall_n::fe2::history::Ledger` |
 | `target_p` | `time_end` | `fall_n::solve::AdaptiveOptions` |
 | `tau_max` | `max_factor` | `fall_n::solve::PowerDeflation` |
+| `tau_o_max` | `peak_shear` | `PointSnapshot` |
 | `tau_o_max` | `peak_shear` | `fall_n::elem::PointSnapshot` |
 | `tau_o_max` | `peak_shear` | `fall_n::mat::CrackRecord` |
 | `tau_o_max` | `max_shear` | `fall_n::mat::CyclicCrackBandState` |

@@ -80,8 +80,8 @@ The incremental path advances a control parameter p from 0 to 1 in requested ste
 `solve::Steps{.count, .max_bisections}`. A control law sets the external force and the
 prescribed values for each p, and SNES solves R(u) = 0 from the previous accepted u. A
 sub-increment whose profiles all fail is undone and split at its midpoint, recursively, up to
-`max_bisections` levels (4 by default). With a `solve::AdaptiveSteps` set by
-`set_step_options`, a requested step is split into sub-increments of a size Δp that grows by
+`max_bisections` levels (4 by default). With a `solve::StepSizing` set by
+`set_step_sizing`, a requested step is split into sub-increments of a size Δp that grows by
 `grow_factor` after easy steps and shrinks by `cut_factor` after a failure, at most `max_cuts`
 times per requested step. A requested step that still fails is undone as a whole, and the run
 stops. {doc}`state` describes the rollback.
@@ -261,7 +261,7 @@ Levenberg–Marquardt lands.
 
 ### Adaptive steps along a prescribed path
 
-Besides `solve::AdaptiveSteps` of `NonlinearAnalysis`, `solve::adapt_steps` redoes a step with a
+Besides `solve::StepSizing` of `NonlinearAnalysis`, `solve::adapt_steps` redoes a step with a
 shorter increment of p when a weighted, scaled norm of the increments of three observables
 that the caller samples (a control quantity, a reaction and an internal quantity) exceeds its
 target. It works on any engine that models `solve::Checkpointable`. It is not an arc-length

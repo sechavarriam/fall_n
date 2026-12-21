@@ -117,7 +117,7 @@ The incremental path of `NonlinearAnalysis` (`begin_incremental`, then `step`, `
    the trial state and the control law return to the start of the sub-increment. With
    bisection levels left (`solve::Steps::max_bisections`), the interval is split at its
    midpoint and each half is advanced with one level less.
-4. With a `solve::AdaptiveSteps`, a sub-increment that still fails is retried with its size
+4. With a `solve::StepSizing`, a sub-increment that still fails is retried with its size
    times `cut_factor`, at most `max_cuts` times per requested step and never below the
    smallest increment.
 5. A requested step that still fails is undone as a whole by `restore()` of the checkpoint
