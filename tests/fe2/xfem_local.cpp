@@ -5,6 +5,7 @@
 // boundary translation, section response, finite-difference tangent and checkpoints.
 
 #include <fall_n/fe2/XfemLocal.hh>
+#include <fall_n/geom/SectionShape.hh>
 
 #include <petsc.h>
 
@@ -390,4 +391,20 @@ TEST_CASE("an uncracked patch reports no crack")
     CHECK(report.num_cracks == 0);
     CHECK(report.num_cracked_points == 0);
     CHECK(!report.has_damage);
+}
+
+TEST_CASE("the torsion entry of the completed tangent is G J of the rectangle")
+{
+    const auto patch = make_elastic_patch();
+    const auto options = make_options();
+    fall_n::fe2::XfemLocal local_model{4, patch, options};
+    local_model.drive(make_face(0.0, 2.0e-5, 0.0), make_face(0.0, 2.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+
+    const double b = 0.30;
+    const double h = 0.50;
+    const double shear_modulus = options.elastic_modulus / (2.0 * (1.0 + options.nu));
+    const auto response = local_model.response(b, h);
+    CHECK(response.tangent(5, 5) ==
+          doctest::Approx(shear_modulus * fall_n::geom::Rectangle{b, h}.torsion_constant()));
 }

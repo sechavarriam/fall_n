@@ -30,6 +30,7 @@
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/XfemPatch.hh>
+#include <fall_n/geom/SectionShape.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/util/log.hh>
 
@@ -442,7 +443,8 @@ public:
     ///    options.max_cuts and the iterations and failure of the previous solve.
     /// 4. Imposes the sample (a failure gives FailureCause::function_domain) and solves. When the
     ///    solve fails, options.incremental is set and max_rescues > 0, it restores the state of
-    ///    the start of the call and retries with more sub-steps (TransitionOptions::rescue_growth).
+    ///    the start of the call and retries with more sub-steps (TransitionOptions::rescue_growth);
+    ///    the plan of a retry keeps the severity of the control increment of the call.
     /// 5. Fills the report: FailureCause::newton_diverged on failure, the iterations and residual
     ///    of the patch, and max_displacement = the largest component of the imposed top
     ///    translation, not of the patch solution [L].
@@ -513,6 +515,7 @@ public:
                 last_transition_.max_cuts = max_bisections;
                 last_transition_.adaptive = true;
                 last_transition_.reason = std::format("failure_rescue_{}", rescue);
+                last_transition_.severity = prior_transition.severity;
                 adapter_->set_transition(last_transition_.num_steps, last_transition_.max_cuts);
                 if (!adapter_->apply_sample(trial_sample_)) {
                     step.converged = false;
@@ -1345,9 +1348,9 @@ private:
     /// With E and ν of the patch concrete, G = E / (2(1 + ν)), A = b h, I_y = h b³/12,
     /// I_z = b h³/12 and the shear factor κ_s = 5/6 of a rectangle: the diagonal entries (0, 0),
     /// (1, 1), (2, 2) keep a nonzero value and otherwise take E A, E I_y, E I_z, while (3, 3) and
-    /// (4, 4) are set to κ_s G A and (5, 5) to G (I_y + I_z) whatever they held. Off-diagonal
-    /// entries are not touched. Deviation from the torsion of a rectangle: the polar moment
-    /// I_y + I_z stands in for the Saint-Venant torsion constant, which is smaller.
+    /// (4, 4) are set to κ_s G A and (5, 5) to G J whatever they held, with J the St-Venant
+    /// torsion constant of the rectangle (geom::Rectangle). Off-diagonal entries are not
+    /// touched.
     ///
     /// \param response  response whose tangent is completed
     /// \param width     section width b [L]
@@ -1366,7 +1369,7 @@ private:
         response.tangent(2, 2) = response.tangent(2, 2) != 0.0 ? response.tangent(2, 2) : E * Iz;
         response.tangent(3, 3) = kappa_s * G * area;
         response.tangent(4, 4) = kappa_s * G * area;
-        response.tangent(5, 5) = G * (Iy + Iz);
+        response.tangent(5, 5) = G * geom::Rectangle{width, height}.torsion_constant();
         refresh_spectrum(response);
     }
 

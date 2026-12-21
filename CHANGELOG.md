@@ -466,6 +466,11 @@ snapshot are reproduced by building that tag, not this release.
   patch, (ū_z / L, κ_y, κ_z) of the last boundary written on the loaded face. In the snapshot
   the moment-controlled modes recomputed the curvature after the solve with the updated
   secant, so the bars did not show the imposed curvature.
+- **Changes results.** The torsion entry of the section tangent of `fe2::XfemLocal` is G J,
+  with J the St-Venant torsion constant of the rectangle that the other rectangular sections
+  use (`geom::Rectangle`), instead of G (I_y + I_z). A retried patch solve reports the
+  severity of its own control increment; in the snapshot it reported that of the previous
+  step.
 
 ### Known limitations
 
