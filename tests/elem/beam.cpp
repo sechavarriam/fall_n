@@ -208,7 +208,7 @@ TEST_CASE("number of integration points")
     CHECK(beam.num_points() == 2);
 }
 
-TEST_CASE("sieve id")
+TEST_CASE("plex id")
 {
     Beam2DFixture f(0.0, 0.0, 1.0, 0.0);
     auto beam = f.make_beam();

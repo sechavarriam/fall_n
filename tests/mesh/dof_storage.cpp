@@ -282,7 +282,7 @@ TEST_CASE("node sets dof indices from a range")
     CHECK(n.dofs()[2] == 12);
 }
 
-TEST_CASE("node sieve id")
+TEST_CASE("node plex id")
 {
     fall_n::Node<3> n{0, 0.0, 0.0, 0.0};
     CHECK(!n.plex_id.has_value());

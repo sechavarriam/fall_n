@@ -21,7 +21,7 @@ TEST_CASE("Steps defaults are one step with four bisection levels")
     CHECK(fall_n::solve::Steps{.count = 20}.max_bisections == 4);
 }
 
-TEST_CASE("AdaptiveSteps defaults are the automatic bounds and the cut and growth rules")
+TEST_CASE("StepSizing defaults are the automatic bounds and the cut and growth rules")
 {
     // empty bounds select Δp₀ · 2^−(max_bisections+3) and Δp₀; tests/mat/state.cpp checks
     // that they give the run of the bounds written out
