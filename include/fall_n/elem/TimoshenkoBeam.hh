@@ -504,7 +504,7 @@ public:
     /// \pre u_e.size() == 6N (checked by assert in debug builds)
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) const
     {
-        assert(u_e.size() == num_dofs && "compute_tangent_stiffness_matrix: u_e size mismatch");
+        assert(u_e.size() == num_dofs && "elem::TimoshenkoBeam::K_T: u_e size mismatch");
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
