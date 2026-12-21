@@ -99,16 +99,18 @@ struct Transition {
 
 namespace fall_n::fe2::detail {
 
-/// Replaces the lateral drift and the top translation of a boundary sample by a relative
-/// translation of the loaded face.
+/// Replaces the lateral drift and the lateral components of the top translation of a boundary
+/// sample by those of a relative translation of the loaded face.
 ///
-/// Sets tip_drift to its x component and top_translation to the whole vector. A translation
-/// with a non-finite component leaves the sample unchanged.
+/// Sets tip_drift and top_translation.x() to its x component and top_translation.y() to its y
+/// component. The axial component top_translation.z() stays. A translation with a non-finite
+/// component leaves the sample unchanged.
 ///
-/// \param boundary                  boundary sample to change
+/// \param boundary     boundary sample to change
 /// \param translation  translation of the loaded face relative to the clamped face,
-///                                  patch frame [L]
-inline void set_top_translation(SiteSample& boundary, const Eigen::Vector3d& translation) noexcept
+///                     patch frame [L]
+inline void set_lateral_translation(SiteSample& boundary,
+                                    const Eigen::Vector3d& translation) noexcept
 {
     if (!translation.allFinite()) {
         return;
@@ -116,7 +118,6 @@ inline void set_top_translation(SiteSample& boundary, const Eigen::Vector3d& tra
     boundary.tip_drift = translation.x();
     boundary.top_translation.x() = translation.x();
     boundary.top_translation.y() = translation.y();
-    boundary.top_translation.z() = translation.z();
 }
 
 } // namespace fall_n::fe2::detail
@@ -247,8 +248,9 @@ namespace fall_n::fe2 {
 /// Each solve_step reduces the macro state to one boundary sample. The control vector
 /// q = (ε₀, κ_y, κ_z, γ_y, γ_z, φ′) is the macro section strain of set_macro_state when there is
 /// one, otherwise the end-face strains interpolated at the fraction crack_z_over_l of the element
-/// (face A at 0, face B at 1). The loaded face of the patch receives κ_y, κ_z and the
-/// translation u_B − u_A of the two end sections, whose axial component takes the place of ε₀ L.
+/// (face A at 0, face B at 1). The loaded face of the patch receives the axial translation ε₀ L,
+/// the curvatures κ_y, κ_z and the lateral components of the translation u_B − u_A of the two
+/// end sections.
 /// The patch solves its cohesive XFEM problem with the sub-step plan of transition_control (and
 /// up to max_rescues retries), and the reaction of the loaded face gives N, M_y, M_z with a
 /// diagonal secant tangent (with the default PatchHomogenization::reaction of XfemPatchOptions).
@@ -344,7 +346,7 @@ public:
     /// \param options            materials, boundary map, solve and VTK options of the patch
     /// \param transitions        policy of the sub-step plan of every patch solve
     /// \pre patch.length_m is the length of the host element, because the loaded face receives
-    ///      the relative translation of the two element ends (not checked)
+    ///      the lateral relative translation of the two element ends (not checked)
     XfemLocal(std::size_t parent_element_id,
               PatchSpec patch,
               XfemPatchOptions options = {},
@@ -1048,7 +1050,7 @@ private:
         if (has_macro_state_ && macro_state_.strain.allFinite()) {
             // In the two-way coupling the macro section strain is the state that the response
             // is injected at, so the finite-difference tangent is centred there. The end faces
-            // still give the top translation of the sample.
+            // still give the lateral translation of the sample.
             control = macro_state_.strain;
         }
         return control;
@@ -1060,11 +1062,10 @@ private:
     /// z = crack_z_over_l, the curvatures q₁, q₂, the macro moments and shear magnitude when a
     /// macro state is set, and the damage proxy min(1, max(|κ_y|, |κ_z|) / 0.010), a curvature
     /// ratio that saturates at a fixed reference curvature of 0.010 [1/L]. It converts it with
-    /// make_site_sample (axial strain q₀, sample index = step count)
-    /// and then replaces tip_drift and top_translation by the relative translation of the end
-    /// faces (relative_translation_). The axial component of top_translation is
-    /// therefore u_B − u_A along the patch axis, not ε₀ L, and the shear and twist components of
-    /// the control are not used.
+    /// make_site_sample (axial strain q₀, sample index = step count), so the axial component of
+    /// top_translation is q₀ L, and then replaces tip_drift and the lateral components of
+    /// top_translation by those of the relative translation of the end faces
+    /// (relative_translation_). The shear and twist components of the control are not used.
     ///
     /// \param time     pseudo-time of the sample [T or -]
     /// \param control  control vector q
@@ -1094,7 +1095,7 @@ private:
         }
         auto boundary =
             make_site_sample(sample, patch_, static_cast<std::size_t>(step_count_), axial_strain);
-        detail::set_top_translation(boundary, translation);
+        detail::set_lateral_translation(boundary, translation);
         return boundary;
     }
 
@@ -1202,9 +1203,7 @@ private:
     ///   D_{:,j} = (s(q₀ + h_j u_j) − s₀) / h_j, or (s(q₀ + h_j u_j) − s(q₀ − h_j u_j)) / (2h_j)
     /// with FdScheme::central when the minus solve converges. A failed plus solve leaves the
     /// column zero and counts a failed perturbation. The state of the call is restored at the
-    /// end. The column of ε₀ comes out zero whenever the end-face translation is finite, because
-    /// make_control_sample_ sets the axial translation of the loaded face from it and not
-    /// from ε₀. check_tangent then compares the tangent of `base` with the finite-difference
+    /// end. check_tangent then compares the tangent of `base` with the finite-difference
     /// tangent under the tolerances of the options, and the verdict goes to the check fields of
     /// the result.
     ///

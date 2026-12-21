@@ -403,6 +403,12 @@ snapshot are reproduced by building that tag, not this release.
   tangent compares the diagonal secant of the patch with the differences. In the snapshot it
   compared the finite-difference tangent with itself, so its gaps were zero and its verdict
   always accepted.
+- **Changes results.** The loaded face of the patch of `fe2::XfemLocal` moves along the patch
+  axis by ε₀ L, the axial strain of the control times the patch length, so the axial strain of
+  the patch is the strain of its response and the finite-difference tangent has an axial
+  column. In the snapshot the face took the relative axial translation of the two element
+  ends: a perturbation of ε₀ did not move it, the axial column was zero and the completion
+  put E·A in its place.
 
 ### Known limitations
 

@@ -125,15 +125,17 @@ TEST_CASE("adaptive transition control picks steps and bisections from the deman
     CHECK(pressure.reason == "previous_solver_pressure");
 }
 
-TEST_CASE("macro relative top translation replaces the imposed translation")
+TEST_CASE("macro relative translation replaces the lateral imposed translation")
 {
     fall_n::fe2::SiteSample boundary{};
     boundary.top_translation = Eigen::Vector3d{0.0, 0.0, 99.0};
-    fall_n::fe2::detail::set_top_translation(boundary, Eigen::Vector3d{1.2e-6, -4.0e-7, 7.0e-7});
+    fall_n::fe2::detail::set_lateral_translation(boundary,
+                                                 Eigen::Vector3d{1.2e-6, -4.0e-7, 7.0e-7});
     CHECK(std::abs(boundary.tip_drift - 1.2e-6) < 1.0e-14);
     CHECK(std::abs(boundary.top_translation.x() - 1.2e-6) < 1.0e-14);
     CHECK(std::abs(boundary.top_translation.y() + 4.0e-7) < 1.0e-14);
-    CHECK(std::abs(boundary.top_translation.z() - 7.0e-7) < 1.0e-14);
+    // the axial translation stays ε₀ L
+    CHECK(boundary.top_translation.z() == 99.0);
 }
 
 TEST_CASE("the local model solves, reports a section response and restores checkpoints")
@@ -257,4 +259,31 @@ TEST_CASE("the finite-difference check compares the patch tangent with the diffe
     CHECK(response.check.relative_gap > 0.0);
     CHECK(response.check.max_column_gap > 0.0);
     CHECK(response.check.status == fall_n::fe2::CheckStatus::rejected);
+}
+
+TEST_CASE("the axial strain of the control moves the loaded face")
+{
+    // Without Poisson's ratio the clamped faces do not restrain the axial strain, so the patch
+    // carries N = E A ε₀ exactly.
+    const auto patch = make_elastic_patch();
+    auto options = make_options();
+    options.nu = 0.0;
+    const double axial_stiffness = options.elastic_modulus * patch.width_m * patch.depth_m;
+
+    fall_n::fe2::XfemLocal local_model{4, patch, options};
+    local_model.drive(make_face(1.0e-5, 0.0, 0.0), make_face(1.0e-5, 0.0, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+    const auto condensed = local_model.response(patch.width_m, patch.depth_m);
+    CHECK(condensed.forces[0] == doctest::Approx(axial_stiffness * 1.0e-5).epsilon(1.0e-6));
+
+    // The completion would put E·(2b)·h on a null axial column; only the differences of the
+    // patch give E·b·h.
+    fall_n::fe2::FdTangentOptions fd_options{};
+    fd_options.scheme = fall_n::fe2::FdScheme::forward;
+    local_model.set_fd_tangent(fd_options);
+    local_model.set_tangent_mode(fall_n::fe2::TangentMode::fd_only);
+    const auto fd_response = local_model.response(2.0 * patch.width_m, patch.depth_m);
+    CHECK(fd_response.tangent_column_valid[0]);
+    CHECK(fd_response.tangent(0, 0) == doctest::Approx(axial_stiffness).epsilon(1.0e-6));
+    CHECK(std::abs(fd_response.tangent(1, 0)) < 1.0e-6 * axial_stiffness * patch.width_m);
 }
