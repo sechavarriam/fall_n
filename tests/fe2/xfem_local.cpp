@@ -237,3 +237,24 @@ TEST_CASE("revert returns to the committed sample, response, drive and patch sta
     CHECK(local_model.last_response().forces[1] ==
           doctest::Approx(committed.forces[1]).epsilon(1.0e-8));
 }
+
+TEST_CASE("the finite-difference check compares the patch tangent with the differences")
+{
+    const auto patch = make_elastic_patch();
+    fall_n::fe2::XfemLocal local_model{4, patch, make_options()};
+    local_model.drive(make_face(0.0, 2.0e-5, 0.0), make_face(0.0, 2.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+
+    // The diagonal secant of the patch and the differences of its forces never agree to 1e-12,
+    // so a check with that tolerance must reject the secant.
+    fall_n::fe2::FdTangentOptions strict{};
+    strict.scheme = fall_n::fe2::FdScheme::forward;
+    strict.check_rtol = 1.0e-12;
+    strict.column_rtol = 1.0e-12;
+    local_model.set_fd_tangent(strict);
+    local_model.set_tangent_mode(fall_n::fe2::TangentMode::fd_only);
+    const auto response = local_model.response(patch.width_m, patch.depth_m);
+    CHECK(response.check.relative_gap > 0.0);
+    CHECK(response.check.max_column_gap > 0.0);
+    CHECK(response.check.status == fall_n::fe2::CheckStatus::rejected);
+}

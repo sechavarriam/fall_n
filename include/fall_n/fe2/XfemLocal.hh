@@ -554,8 +554,9 @@ public:
     ///
     /// Starts from the response of the last solve (rebuilt from the patch when it is not ready).
     /// In TangentMode::fd_only the tangent becomes the finite-difference tangent at the current
-    /// control. In TangentMode::checked the diagonal secant is compared with that tangent
-    /// (check_tangent) and replaced by it when the check rejects it. A finite-difference tangent
+    /// control, and the check fields hold the comparison of the diagonal secant with it. In
+    /// TangentMode::checked the diagonal secant is compared with that tangent (check_tangent)
+    /// and replaced by it when the check rejects it. A finite-difference tangent
     /// is reused while the step count is the same and the control has moved by at most
     /// FdTangentOptions::reuse_rtol. complete_tangent_ then fills the zero axial and
     /// bending diagonal entries and sets the shear and torsion diagonal to elastic values.
@@ -588,10 +589,7 @@ public:
                 response.tangent = fd.tangent;
                 response.scheme = TangentScheme::adaptive_fd;
                 response.condensation.status = CondensationStatus::forced_fd;
-                response.check.status = fd.check.status;
-                response.check.relative_gap = fd.check.relative_gap;
-                response.check.max_column_gap = fd.check.max_column_gap;
-                response.check.column_gaps = fd.check.column_gaps;
+                response.check = fd.check;
             } else {
                 check_tangent(response, fd.tangent, raised_fd_options_(h_pert));
                 if (response.check.status == CheckStatus::rejected) {
@@ -1206,13 +1204,15 @@ private:
     /// column zero and counts a failed perturbation. The state of the call is restored at the
     /// end. The column of ε₀ comes out zero whenever the end-face translation is finite, because
     /// make_control_sample_ sets the axial translation of the loaded face from it and not
-    /// from ε₀. The check that follows compares the tangent with itself, so its gaps are zero and
-    /// its verdict is accepted.
+    /// from ε₀. check_tangent then compares the tangent of `base` with the finite-difference
+    /// tangent under the tolerances of the options, and the verdict goes to the check fields of
+    /// the result.
     ///
-    /// \param base    response at q₀, whose forces are s₀
+    /// \param base    response at q₀, whose forces are s₀ and whose tangent is checked
     /// \param q0      control vector q₀
     /// \param h_pert  smallest step, as in raised_fd_options_
-    /// \return base with the finite-difference tangent, its steps and the column flags
+    /// \return base with the finite-difference tangent, its steps, the column flags and the
+    ///         verdict of the check of the tangent of base
     [[nodiscard]] SectionResponse
     fd_response_(const SectionResponse& base, const Eigen::Vector<double, 6>& q0, double h_pert)
     {
@@ -1221,7 +1221,6 @@ private:
         fd.scheme = TangentScheme::adaptive_fd;
         fd.requested = tangent_mode_;
         fd.condensation.status = CondensationStatus::forced_fd;
-        fd.check.status = CheckStatus::accepted;
 
         const auto fd_options = raised_fd_options_(h_pert);
         const auto perturbations = select_fd_step(q0, fd_options);
@@ -1267,7 +1266,9 @@ private:
         }
 
         restore(base_checkpoint);
-        check_tangent(fd, fd.tangent, fd_options);
+        auto checked = base;
+        check_tangent(checked, fd.tangent, fd_options);
+        fd.check = checked.check;
         refresh_spectrum(fd);
         return fd;
     }

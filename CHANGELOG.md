@@ -399,6 +399,10 @@ snapshot are reproduced by building that tag, not this release.
   takes back its displacements and cohesive histories of the last commit, and the boundary
   sample, response, material history, crack summary and driving data become those of the
   commit. In the snapshot it put the current state back onto itself and changed nothing.
+- **Changes results.** The check that `fe2::XfemLocal` reports with its finite-difference
+  tangent compares the diagonal secant of the patch with the differences. In the snapshot it
+  compared the finite-difference tangent with itself, so its gaps were zero and its verdict
+  always accepted.
 
 ### Known limitations
 
