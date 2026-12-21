@@ -105,7 +105,7 @@ fall_n_test(solve mms
     LIBS FULL  LABEL integration)
 
 fall_n_test(elem plate
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL integration)
 
 fall_n_test(kin beam_corotational
     LIBS EIGEN  LABEL unit)
@@ -461,7 +461,7 @@ fall_n_test(util timer
     LIBS FULL  LABEL unit)
 
 fall_n_test(petsc comm_world
-    LIBS FULL  LABEL integration)
+    LIBS FULL  LABEL unit)
 
 fall_n_test(mesh serendipity
     LIBS FULL  LABEL unit)

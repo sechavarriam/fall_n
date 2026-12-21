@@ -113,7 +113,18 @@ def render(root: pathlib.Path) -> str:
         "ctest --test-dir <build> -L unit             # one label",
         "ctest --test-dir <build> -R \"^mat\\.\"         # one namespace",
         "```",
+        "",
     ]
+    levels = {level: sum(level in labels for _, labels, _ in rows)
+              for level in ("unit", "integration", "slow")}
+    out += [
+        "The cost label is the time a test takes on its own in a Release build: `unit` under",
+        "3 s, `integration` from 3 to 60 s and `slow` over 60 s.",
+        f"{levels['unit']} tests are `unit`, {levels['integration']} `integration` and "
+        f"{levels['slow']} `slow`.",
+    ]
+    if levels["slow"] == 0:
+        out.append("No test takes over 60 s, so no test carries the label `slow`.")
     for group in sorted(groups):
         out += ["", f"## {group}", "", "| Test | Labels | Source |", "|---|---|---|"]
         for name, labels, source in groups[group]:

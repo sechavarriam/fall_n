@@ -14,6 +14,11 @@ ctest --test-dir <build> -L unit             # one label
 ctest --test-dir <build> -R "^mat\."         # one namespace
 ```
 
+The cost label is the time a test takes on its own in a Release build: `unit` under
+3 s, `integration` from 3 to 60 s and `slow` over 60 s.
+145 tests are `unit`, 5 `integration` and 0 `slow`.
+No test takes over 60 s, so no test carries the label `slow`.
+
 ## api
 
 | Test | Labels | Source |
@@ -51,7 +56,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 | `elem.fiber_beam` | unit, elem | `tests/elem/fiber_beam.cpp` |
 | `elem.frame_builder` | unit, elem | `tests/elem/frame_builder.cpp` |
 | `elem.patch` | unit, elem | `tests/elem/patch.cpp` |
-| `elem.plate` | unit, elem | `tests/elem/plate.cpp` |
+| `elem.plate` | integration, elem | `tests/elem/plate.cpp` |
 | `elem.point_record` | unit, elem | `tests/elem/point_record.cpp` |
 | `elem.point_view` | unit, elem | `tests/elem/point_view.cpp` |
 | `elem.rejects_ok` | compile, elem, api | `tests/elem/rejects/ok.cpp` |
@@ -252,7 +257,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 | Test | Labels | Source |
 |---|---|---|
-| `petsc.comm_world` | integration, petsc | `tests/petsc/comm_world.cpp` |
+| `petsc.comm_world` | unit, petsc | `tests/petsc/comm_world.cpp` |
 | `petsc.element_matrix` | unit, petsc | `tests/petsc/element_matrix.cpp` |
 | `petsc.guard` | unit, petsc | `tests/petsc/guard.cpp` |
 | `petsc.session` | unit, petsc | `tests/petsc/session.cpp` |
