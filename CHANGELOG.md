@@ -433,6 +433,11 @@ snapshot are reproduced by building that tag, not this release.
   becomes the pending boundary until a solve converges. In the snapshot, once any sample had
   been applied, the solve went to the sample of the last `apply_sample` while the response
   and the report were built from `sample`.
+- `fe2::XfemPatch::restore`, and through it `fe2::XfemLocal::restore`, throw a
+  `fall_n::Error` of kind `unsupported` for a checkpoint of another build of the patch model,
+  such as one taken before a crack-plane activation, and leave the patch as it was. In the
+  snapshot such a restore copied elements that pointed into the destroyed domain and vectors
+  of the former numbering (a PETSc size error and a crash).
 
 ### Known limitations
 
@@ -460,5 +465,8 @@ snapshot are reproduced by building that tag, not this release.
   by a fixed 420. It is a yield ratio only for f_y = 420 MPa with stresses in MPa.
 - `elem::Continuum` with the uniaxial space `mat::Uniaxial` does not compile its internal
   force. Its interpolation and mass work. A one-dimensional model uses the truss element.
+- A checkpoint of `fe2::XfemPatch` or `fe2::XfemLocal` taken before a crack-plane activation
+  cannot be restored after it: the activation rebuilds the patch domain and numbers its
+  degrees of freedom again, and the restore throws.
 
 [0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0

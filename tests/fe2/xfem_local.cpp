@@ -339,3 +339,24 @@ TEST_CASE("the boundary of the patch does not depend on the VTK placement")
     CHECK(placed.norm() > 0.0);
     CHECK((placed - unplaced).norm() <= 1.0e-12 * placed.norm());
 }
+
+TEST_CASE("revert after a plane activation keeps the rebuilt patch")
+{
+    auto patch = make_elastic_patch();
+    patch.automatic_planes.max_count = 1;
+    patch.automatic_planes.onset_multiplier = 0.0;
+    patch.automatic_planes.min_angle_deg = 5.0;
+    patch.automatic_planes.min_spacing_factor = 0.0;
+    fall_n::fe2::XfemLocal local_model{4, patch, make_options()};
+    local_model.drive(make_face(0.0, 2.0e-5, 0.0), make_face(0.0, 2.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+
+    // the accepted step activates a plane and rebuilds the patch
+    local_model.finish_step(0.0);
+    REQUIRE(local_model.num_active_planes() == 1);
+
+    // the committed patch is the rebuilt one, so revert puts it back
+    local_model.revert();
+    CHECK(local_model.num_active_planes() == 1);
+    CHECK(local_model.solve_step(0.1).converged);
+}

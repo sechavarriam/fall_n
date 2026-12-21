@@ -12,9 +12,11 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -325,6 +327,9 @@ public:
         /// the model was built. Its elements point into the domain that was live at the
         /// checkpoint.
         std::optional<model_type::checkpoint_type> model{};
+        /// Identifier of the build of the model whose state `model` holds, unique in the
+        /// process; 0 without a model part.
+        std::uint64_t build{0};
     };
 
     /// Checkpoint type of the patch, the name under which XfemLocal stores it.
@@ -405,30 +410,38 @@ public:
         checkpoint.initialized = initialized_;
         if (initialized_ && model_) {
             checkpoint.model = model_->checkpoint();
+            checkpoint.build = build_;
         }
         return checkpoint;
     }
 
     /// Puts a checkpoint back.
     ///
-    /// With a built model and a model part in the checkpoint, the model state is copied back
-    /// (deep restore). Without a built model, the model is rebuilt from the checkpoint patch
-    /// and the accepted (else pending) boundary of the checkpoint is written, with a virgin
-    /// bulk and crack state: the displacements and cohesive histories of the checkpoint are
-    /// lost, because its element copies point into a domain that this patch does not hold. A
-    /// checkpoint without a model part rebuilds the model when it was built and drops the
-    /// model otherwise. The samples, reports, responses, mesh data, plane records and flags of
-    /// the checkpoint are then copied; the options and the VTK settings stay.
+    /// With a built model and a model part of the same build in the checkpoint, the model state
+    /// is copied back (deep restore). Without a built model, the model is rebuilt from the
+    /// checkpoint patch and the accepted (else pending) boundary of the checkpoint is written,
+    /// with a virgin bulk and crack state: the displacements and cohesive histories of the
+    /// checkpoint are lost, because its element copies point into a domain that this patch does
+    /// not hold. A checkpoint without a model part rebuilds the model when it was built and
+    /// drops the model otherwise. The samples, reports, responses, mesh data, plane records and
+    /// flags of the checkpoint are then copied; the options and the VTK settings stay.
     ///
     /// \param checkpoint  copy taken by checkpoint()
-    /// \pre for a deep restore, the live domain is the one of the checkpoint (not checked): a
-    ///      plane activation after the checkpoint rebuilds the domain, and the element copies
-    ///      of the checkpoint then point into the destroyed one, while patch_ takes the plane
-    ///      list of the checkpoint and the live model keeps the later one
+    /// \throws fall_n::Error of kind unsupported, with the patch unchanged, when this patch has
+    ///         a built model and the checkpoint holds the state of another build: one taken
+    ///         before a crack-plane activation, which rebuilds the domain and numbers the DOFs
+    ///         again, or one taken from another patch
     void restore(const checkpoint_type& checkpoint)
     {
+        const bool has_model = initialized_ && model_ != nullptr;
+        if (checkpoint.model.has_value() && has_model && checkpoint.build != build_) {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::fe2::XfemPatch::restore: the checkpoint holds the state of "
+                        "another build of the patch model (taken before a crack-plane "
+                        "activation, or from another patch), which cannot be put back"};
+        }
         const bool can_deep_restore =
-            checkpoint.initialized && checkpoint.model.has_value() && initialized_ && model_;
+            checkpoint.initialized && checkpoint.model.has_value() && has_model;
         if (can_deep_restore) {
             model_->restore(*checkpoint.model);
         } else if (checkpoint.initialized && checkpoint.model.has_value()) {
@@ -451,6 +464,7 @@ public:
                 domain_.reset();
                 grid_.reset();
                 top_face_nodes_.clear();
+                build_ = 0;
             }
         }
 
@@ -629,6 +643,7 @@ public:
 
             model_->setup();
             initialized_ = true;
+            build_ = next_build_();
             has_accepted_ = false;
             record_planes_();
             return true;
@@ -640,6 +655,7 @@ public:
             domain_.reset();
             grid_.reset();
             top_face_nodes_.clear();
+            build_ = 0;
             adjusted_crack_z_ = std::numeric_limits<double>::quiet_NaN();
             util::warning("fe2::XfemPatch", "the patch model was not built: {}", e.what());
             return false;
@@ -1148,6 +1164,13 @@ public:
     }
 
 private:
+    /// Next build identifier, unique in the process; the first is 1.
+    [[nodiscard]] static std::uint64_t next_build_() noexcept
+    {
+        static std::atomic<std::uint64_t> last{0};
+        return ++last;
+    }
+
     /// Writes the column names of a CSV header, separated by commas, and a newline.
     ///
     /// \param out      stream of the file
@@ -2564,6 +2587,9 @@ private:
     mesh::BiasEnd refined_end_{mesh::BiasEnd::z_min};
     /// Number of model builds [-].
     std::size_t num_initializations_{0};
+    /// Identifier of the build of the live model, unique in the process; 0 without a model. A
+    /// restore keeps it, since the domain stays.
+    std::uint64_t build_{0};
     /// Whether a target is set and not reached yet: set by apply_sample and solve_sample,
     /// cleared by a converged solve.
     bool has_pending_{false};

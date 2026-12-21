@@ -315,3 +315,44 @@ TEST_CASE("solve_sample solves the sample it is given")
     CHECK(moved.response().resultants(1) ==
           doctest::Approx(direct.response().resultants(1)).epsilon(1.0e-8));
 }
+
+TEST_CASE("a checkpoint taken before a plane activation is refused")
+{
+    fall_n::fe2::PatchSpec auto_patch = make_patch();
+    auto_patch.nz = 3;
+    auto_patch.length_m = 0.30;
+    auto_patch.xfem_multiplane_mode = fall_n::fe2::PlaneMode::automatic;
+    auto_patch.automatic_planes.max_count = 1;
+    auto_patch.automatic_planes.onset_multiplier = 0.0;
+    auto_patch.automatic_planes.min_angle_deg = 5.0;
+    auto_patch.automatic_planes.min_spacing_factor = 0.0;
+
+    fall_n::fe2::XfemPatch adapter;
+    REQUIRE(adapter.initialize(auto_patch));
+    const auto sample = make_sample(12, 0.0, 1.0e-4);
+    REQUIRE(adapter.apply_sample(sample));
+    const auto before = adapter.checkpoint();
+    REQUIRE(adapter.solve_sample(sample).converged);
+    REQUIRE(adapter.num_active_planes() == 1);
+
+    // The activation rebuilt the domain and renumbered the DOFs, so the model part of the
+    // checkpoint cannot be put back.
+    bool refused = false;
+    try {
+        adapter.restore(before);
+    } catch (const fall_n::Error& error) {
+        refused = error.kind() == fall_n::ErrorKind::unsupported;
+    }
+    CHECK(refused);
+
+    // the patch is left as it was and goes on solving
+    CHECK(adapter.num_active_planes() == 1);
+    const auto next = make_sample(13, 0.0, 1.05e-4);
+    REQUIRE(adapter.apply_sample(next));
+    CHECK(adapter.solve_sample(next).converged);
+
+    // a checkpoint of the rebuilt model is put back
+    const auto after = adapter.checkpoint();
+    adapter.restore(after);
+    CHECK(adapter.num_active_planes() == 1);
+}

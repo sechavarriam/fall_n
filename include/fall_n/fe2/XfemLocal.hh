@@ -756,8 +756,24 @@ public:
     /// the outcome discarded, so the material history before that sample is not recovered.
     ///
     /// \param checkpoint  checkpoint taken by checkpoint()
+    /// \throws fall_n::Error of kind unsupported, before any member changes, when the patch
+    ///         refuses its checkpoint (XfemPatch::restore): a checkpoint taken before a
+    ///         crack-plane activation of finish_step, or from another local model
     void restore(const checkpoint_type& checkpoint)
     {
+        if (checkpoint.adapter.has_value()) {
+            if (!adapter_) {
+                adapter_.emplace(options_);
+            }
+            adapter_->set_output(options_.vtk);
+            adapter_->set_plane_activation(PlaneActivation::on_demand);
+            adapter_->restore(*checkpoint.adapter);
+            adapter_->set_plane_activation(PlaneActivation::on_demand);
+            initialized_ = checkpoint.adapter->initialized;
+        } else {
+            adapter_.reset();
+            initialized_ = false;
+        }
         kin_A_ = checkpoint.face_a;
         kin_B_ = checkpoint.face_b;
         macro_state_ = checkpoint.macro_state;
@@ -786,19 +802,6 @@ public:
         has_commit_control_ = checkpoint.has_commit_control;
         commit_rule_ = checkpoint.commit_rule;
         step_count_ = checkpoint.num_steps;
-        if (checkpoint.adapter.has_value()) {
-            if (!adapter_) {
-                adapter_.emplace(options_);
-            }
-            adapter_->set_output(options_.vtk);
-            adapter_->set_plane_activation(PlaneActivation::on_demand);
-            adapter_->restore(*checkpoint.adapter);
-            adapter_->set_plane_activation(PlaneActivation::on_demand);
-            initialized_ = checkpoint.adapter->initialized;
-        } else {
-            adapter_.reset();
-            initialized_ = false;
-        }
         has_cached_fd_ = false;
         if (!checkpoint.adapter.has_value() && (has_trial_sample_ || has_commit_sample_) &&
             ensure_initialized_()) {
