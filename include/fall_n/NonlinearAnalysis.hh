@@ -458,7 +458,7 @@ private:
     {
         FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
 
-        if (!predictor_.enabled || predictor_.kind == predictor_type::none) {
+        if (predictor_.kind == predictor_type::none) {
             return false;
         }
 

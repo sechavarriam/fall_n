@@ -258,7 +258,7 @@ TEST_CASE("the tangent predictor reads the options with the prefix predictor_")
     const ScopedOptions options{{"-predictor_ksp_type", "preonly"}};
     Cube cube{1.0};
     fall_n::NonlinearAnalysis nl{*cube.model};
-    nl.set_predictor({.enabled = true, .kind = fall_n::solve::Predictor::tangent});
+    nl.set_predictor({.kind = fall_n::solve::Predictor::tangent});
     REQUIRE(nl.solve_incremental({.count = 2}));
     CHECK(option_used("-predictor_ksp_type"));
 }

@@ -231,10 +231,9 @@ enum class Predictor {
 
 /// Settings of the incremental predictor of NonlinearAnalysis.
 ///
-/// The default (enabled false) gives no prediction.
+/// The default (kind Predictor::none) gives no prediction.
 struct PredictorOptions {
-    bool enabled{false};             ///< master switch; false means no prediction whatever kind
-    Predictor kind{Predictor::none}; ///< predictor used when enabled
+    Predictor kind{Predictor::none}; ///< predictor of each attempt; none for no prediction
     double max_scale{1.5};           ///< upper bound of the secant scale s [-]
     /// Upper bound of ‖u_pred − u_n‖ / ‖u_n − u_prior‖ [-]. That ratio equals s, so this is
     /// a second upper bound of s.
