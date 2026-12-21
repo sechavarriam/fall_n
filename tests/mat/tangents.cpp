@@ -25,11 +25,13 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <limits>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/mat/Instance.hh>
@@ -386,6 +388,25 @@ TEST_CASE("isotropic linear elastic tangent is exact")
         {"triaxial with shear", voigt6(1.0e-4, -2.0e-4, 3.0e-4, 1.0e-4, -5.0e-5, 2.0e-4)},
         {"pure shear", voigt6(0.0, 0.0, 0.0, 4.0e-4, 0.0, 0.0)}};
     check_stateless_exact(law, points, relative_step * 1.0e-3, 30.0);
+}
+
+TEST_CASE("isotropic linear elastic law rejects a Poisson ratio outside (-1, 1/2)")
+{
+    using Law = fall_n::mat::LinearElastic3D;
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    for (const double nu : {0.5, 0.7, -1.0, -1.5, nan}) {
+        INFO("nu " << nu);
+        CHECK_THROWS_KIND((Law{30000.0, nu}), fall_n::ErrorKind::input);
+
+        Law law{30000.0, 0.2};
+        CHECK_THROWS_KIND(law.build_tangent(30000.0, nu), fall_n::ErrorKind::input);
+
+        law.set_v(nu);
+        CHECK_THROWS_KIND(law.build_tangent(), fall_n::ErrorKind::input);
+    }
+    CHECK_NOTHROW((Law{30000.0, 0.499}));
+    CHECK_NOTHROW((Law{30000.0, -0.999}));
+    CHECK_NOTHROW(Law{});
 }
 
 TEST_CASE("Timoshenko 3D beam section tangent is exact")

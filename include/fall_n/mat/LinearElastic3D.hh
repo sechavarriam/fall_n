@@ -13,6 +13,7 @@
 #include <ostream>
 
 #include <fall_n/mat/detail/LinearElastic.hh>
+#include <fall_n/mat/detail/poisson_ratio.hh>
 
 namespace fall_n::mat {
 
@@ -23,8 +24,8 @@ namespace fall_n::mat {
 /// λ = Eν/((1 + ν)(1 − 2ν)) and μ = G = E/(2(1 + ν)), D is the 3 × 3 block with λ + 2μ on the
 /// diagonal and λ off it, followed by μ on the three shear diagonal entries, that is
 /// σ = λ tr(ε) I + 2μ ε [Hughes2000_FEMlinearStaticDynamic]. D is positive definite for E > 0 and
-/// −1 < ν < ½. set_E() and set_v() change a parameter without rebuilding D, so build_tangent()
-/// must follow them.
+/// −1 < ν < ½, and every member that fills D rejects a ν outside that range. set_E() and set_v()
+/// change a parameter without rebuilding D, so build_tangent() must follow them.
 class LinearElastic3D : public detail::LinearElastic<Solid3D> {
 
 public:
@@ -73,9 +74,10 @@ public:
     /// normal block and (c11() − c12())/2 = μ on the shear diagonal. The other entries keep their
     /// value, which is zero because nothing else writes D.
     ///
-    /// \pre  −1 < ν < ½ (not checked); ν = ½ divides by zero
+    /// \throws fall_n::Error of kind input unless −1 < ν < ½; D is then unchanged
     constexpr void build_tangent()
     {
+        detail::require_poisson_ratio("fall_n::mat::LinearElastic3D", nu_);
         D_(0, 0) = c11();
         D_(1, 1) = c11();
         D_(2, 2) = c11();
@@ -94,9 +96,10 @@ public:
     ///
     /// \param young_modulus  Young's modulus E [F/L²]
     /// \param poisson_ratio  Poisson's ratio ν [-]
-    /// \pre   −1 < ν < ½ (not checked)
+    /// \throws fall_n::Error of kind input unless −1 < ν < ½; the law is then unchanged
     constexpr void build_tangent(double young_modulus, double poisson_ratio)
     {
+        detail::require_poisson_ratio("fall_n::mat::LinearElastic3D", poisson_ratio);
         E_ = young_modulus;
         nu_ = poisson_ratio;
         build_tangent();
@@ -114,7 +117,7 @@ public:
     ///
     /// \param young_modulus  Young's modulus E [F/L²]
     /// \param poisson_ratio  Poisson's ratio ν [-]
-    /// \pre   −1 < ν < ½ (not checked)
+    /// \throws fall_n::Error of kind input unless −1 < ν < ½
     constexpr LinearElastic3D(double young_modulus, double poisson_ratio)
         : E_{young_modulus}, nu_{poisson_ratio}
     {

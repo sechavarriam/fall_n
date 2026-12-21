@@ -471,6 +471,10 @@ snapshot are reproduced by building that tag, not this release.
   use (`geom::Rectangle`), instead of G (I_y + I_z). A retried patch solve reports the
   severity of its own control increment; in the snapshot it reported that of the previous
   step.
+- `mat::LinearElastic3D` throws a `fall_n::Error` of kind `input` for a Poisson's ratio outside
+  (−1, ½), from its constructor and from both `build_tangent` overloads, as J2 and the
+  hyperelastic laws do. In the snapshot it built D without the check and divided by zero at
+  ν = ½.
 
 ### Known limitations
 
