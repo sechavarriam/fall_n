@@ -10,6 +10,7 @@
 /// [bathe2014_FiniteElementProcedures], [BonetWood2008]; with consistent and row-sum masses
 /// and the PointRecord export of its integration points.
 
+#include <algorithm>
 #include <memory>
 #include <array>
 #include <format>
@@ -647,13 +648,12 @@ public:
         }
     }
 
-    /// True when the first material point accepts set_state; false without material points.
-    /// The answer stands for the element when all its points share one law.
+    /// True when the element has material points and every one accepts set_state.
     [[nodiscard]] bool can_set_state() const noexcept
     {
-        if (material_points_.empty())
-            return false;
-        return material_points_.front().can_set_state();
+        return !material_points_.empty() &&
+               std::ranges::all_of(material_points_,
+                                   [](const point_type& mp) { return mp.can_set_state(); });
     }
 
     // =================================== Solution manipulation =====================================

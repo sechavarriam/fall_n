@@ -14,6 +14,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include "tests/support/library.hh"
@@ -552,6 +553,27 @@ TEST_CASE("quadratic truss local tangent under nonuniform strain")
 
     CHECK(residual.cwiseAbs().maxCoeff() < 1.0e-10);
     CHECK(max_column_error < 1.0e-6);
+}
+
+// =============================================================================
+//  Element vectors of the wrong size
+// =============================================================================
+
+TEST_CASE("internal_force, K_T and commit reject an element vector of the wrong size")
+{
+    TrussTestFixture fix({0, 0, 0}, {1, 0, 0});
+    auto truss = fix.make_truss(make_elastic_steel());
+
+    for (const Eigen::Index size : {Eigen::Index{0}, Eigen::Index{5}, Eigen::Index{7}}) {
+        CAPTURE(size);
+        const Eigen::VectorXd u = Eigen::VectorXd::Zero(size);
+        CHECK_THROWS_KIND(truss.internal_force(u), fall_n::ErrorKind::usage);
+        CHECK_THROWS_KIND(truss.K_T(u), fall_n::ErrorKind::usage);
+        CHECK_THROWS_KIND(truss.commit(u), fall_n::ErrorKind::usage);
+    }
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
+    CHECK(truss.internal_force(u).size() == 6);
+    CHECK(truss.K_T(u).rows() == 6);
 }
 
 // =============================================================================

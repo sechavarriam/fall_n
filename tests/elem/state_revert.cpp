@@ -202,6 +202,39 @@ TEST_CASE("a model of Element holds and iterates heterogeneous elements")
 }
 
 // =============================================================================
+//  State injection of a continuum element
+// =============================================================================
+
+TEST_CASE("a continuum element accepts set_state only when every material point does")
+{
+    fall_n::Domain<dim> D;
+    create_unit_cube(D);
+    using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D>;
+
+    const fall_n::Material<fall_n::mat::Solid3D> injectable{
+        fall_n::mat::InelasticMaterial<fall_n::mat::KoBathe3D>{30.0},
+        fall_n::mat::InelasticUpdate{}};
+    const fall_n::Material<fall_n::mat::Solid3D> elastic{fall_n::mat::LinearElastic3D{200.0, 0.3}};
+    REQUIRE(injectable.can_set_state());
+    REQUIRE_FALSE(elastic.can_set_state());
+
+    const SolidElement uniform{&D.cell(0), injectable};
+    CHECK(uniform.can_set_state());
+
+    SolidElement without_points{&D.cell(0)};
+    CHECK_FALSE(without_points.can_set_state());
+
+    // The first point accepts the state and the last one does not.
+    const std::size_t n = D.cell(0).num_points();
+    SolidElement mixed{&D.cell(0)};
+    for (std::size_t g = 0; g < n; ++g)
+        mixed.material_points().emplace_back(g + 1 < n ? injectable : elastic);
+    mixed.bind_points();
+    CHECK(mixed.material_point(0).can_set_state());
+    CHECK_FALSE(mixed.can_set_state());
+}
+
+// =============================================================================
 //  Material<> revert through type erasure
 // =============================================================================
 

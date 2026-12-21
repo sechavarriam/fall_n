@@ -484,6 +484,10 @@ snapshot are reproduced by building that tag, not this release.
   `setup()` adds it in call order, so `loads()` holds what the same calls after `setup()` give.
   `Model::snapshot()` throws a `fall_n::Error` of kind `usage` before `setup()`. In the
   snapshot both read or wrote the vectors that `setup()` creates and crashed.
+- `elem::Truss::internal_force` and `K_T` throw a `fall_n::Error` of kind `usage` for an element
+  vector of the wrong size, as `commit` does; in the snapshot they returned an empty result,
+  which an assembly added as nothing. `elem::Continuum::can_set_state` is true only when every
+  material point accepts `set_state`; it asked the first point alone.
 
 ### Known limitations
 

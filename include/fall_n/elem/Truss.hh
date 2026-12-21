@@ -12,7 +12,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <string>
@@ -184,6 +186,21 @@ private:
             }
         }
         dofs_cached_ = true;
+    }
+
+    /// Throws unless the element vector u_e_dyn has num_dofs entries.
+    ///
+    /// \param call     name of the member that received the vector, for the message
+    /// \param u_e_dyn  element vector
+    /// \throws fall_n::Error of kind usage when the size differs from num_dofs
+    static void require_element_size(std::string_view call, const Eigen::VectorXd& u_e_dyn)
+    {
+        if (u_e_dyn.size() != num_dofs_int) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::elem::Truss::{}: requires an element vector with the "
+                                    "exact truss DOF count.",
+                                    call)};
+        }
     }
 
     /// Element displacements u_e [L] read from a local PETSc vector, as a fixed-size vector.
@@ -422,12 +439,11 @@ public:
 
     /// Internal force f = Σ_g A σ_g dV_g Bᵀ for the element displacements u_e_dyn [F].
     ///
-    /// \return  f, or an empty vector when u_e_dyn does not have num_dofs entries
+    /// \return  f, with num_dofs entries
+    /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
     [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e_dyn)
     {
-        if (u_e_dyn.size() != num_dofs_int) {
-            return {};
-        }
+        require_element_size("internal_force", u_e_dyn);
 
         const vector_type u_e = u_e_dyn;
         vector_type f_e = vector_type::Zero();
@@ -464,12 +480,11 @@ public:
 
     /// Tangent K_T = Σ_g A E_t,g dV_g BᵀB for the element displacements u_e_dyn.
     ///
-    /// \return  K_T, or an empty matrix when u_e_dyn does not have num_dofs entries
+    /// \return  K_T, num_dofs × num_dofs
+    /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
     [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e_dyn)
     {
-        if (u_e_dyn.size() != num_dofs_int) {
-            return {};
-        }
+        require_element_size("K_T", u_e_dyn);
 
         const vector_type u_e = u_e_dyn;
         matrix_type K_e = matrix_type::Zero();
@@ -506,12 +521,7 @@ public:
     /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries
     void commit(const Eigen::VectorXd& u_e_dyn)
     {
-        if (u_e_dyn.size() != num_dofs_int) {
-            throw Error{
-                ErrorKind::usage,
-                "fall_n::elem::Truss::commit: requires an element vector with the exact truss DOF "
-                "count."};
-        }
+        require_element_size("commit", u_e_dyn);
         const vector_type u_e = u_e_dyn;
         commit_fixed(u_e);
     }
