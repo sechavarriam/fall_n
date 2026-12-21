@@ -5,10 +5,12 @@
 
 #include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/fe2/XfemPatch.hh>
+#include <fall_n/Error.hh>
 
 #include <petsc.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <cmath>
 #include <filesystem>
@@ -187,7 +189,8 @@ TEST_CASE("hybrid mode activates an automatic plane after an accepted step")
     sample.time = 0.20;
     sample.physical_time = 0.20;
     sample.z_over_l = hybrid_patch.crack_z_over_l;
-    sample.top_translation = Eigen::Vector3d{0.0, 0.0, 1.0e-4};
+    // below the cohesive strength of the prescribed plane
+    sample.top_translation = Eigen::Vector3d{0.0, 0.0, 1.0e-5};
 
     const bool boundary_ok = initialized && adapter.apply_sample(sample);
     const auto step = boundary_ok ? adapter.solve_sample(sample) : fall_n::fe2::PatchReport{};
@@ -246,4 +249,15 @@ TEST_CASE("automatic mode stays solvable after the first activation")
     // Solve once more on the model rebuilt around the activated automatic plane.
     const auto second = step_at(13, 0.21, 1.05e-4);
     CHECK(second.converged);
+}
+
+TEST_CASE("the default cohesive fracture energy is that of concrete in MN and m")
+{
+    const fall_n::fe2::XfemPatchOptions options{};
+    // 0.10 N/mm = 1.0e-4 MN/m
+    CHECK(options.cohesive.fracture_energy == doctest::Approx(1.0e-4));
+    // linear softening ends at δ_f = 2 G_f / f_t, about 0.067 mm
+    const double final_opening =
+        2.0 * options.cohesive.fracture_energy / options.cohesive.tensile_strength;
+    CHECK(final_opening == doctest::Approx(6.6667e-5).epsilon(1.0e-4));
 }

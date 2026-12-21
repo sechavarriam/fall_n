@@ -101,15 +101,16 @@ struct XfemPatchOptions {
     /// ν, Poisson's ratio of the bulk concrete [-].
     double nu{0.20};
     /// Cohesive law of the crack planes: K_n = 10⁶ and K_s = 5·10⁵ [F/L³], f_t = 3 [F/L²],
-    /// G_f = 0.10 [F/L], K_c = 2·10⁶ [F/L³] for a closing opening, a retained shear ratio
-    /// floored at 0.10 and β = 1 by default. f_t also sets the onset strain f_t / E of automatic
-    /// crack planes. With linear softening the traction vanishes at δ_f = 2 G_f / f_t, about
-    /// 67 mm with the default values. The other members keep the defaults of
-    /// xfem::CohesiveParameters.
+    /// G_f = 1.0·10⁻⁴ [F/L], K_c = 2·10⁶ [F/L³] for a closing opening, a retained shear ratio
+    /// floored at 0.10 and β = 1 by default. In MN and m, G_f is 0.10 N/mm, of the order of the
+    /// fracture energy of normal-strength concrete [BazantOh1983_CrackBandConcrete]. f_t also
+    /// sets the onset strain f_t / E of automatic crack planes. With linear softening the
+    /// traction vanishes at δ_f = 2 G_f / f_t, about 0.067 mm with the default values. The other
+    /// members keep the defaults of xfem::CohesiveParameters.
     xfem::CohesiveParameters cohesive{.normal_stiffness = 1.0e6,
                                       .shear_stiffness = 5.0e5,
                                       .tensile_strength = 3.0,
-                                      .fracture_energy = 0.10,
+                                      .fracture_energy = 1.0e-4,
                                       .mode_mixity_weight = 1.0,
                                       .contact_stiffness = 2.0e6,
                                       .residual_shear = 0.10};

@@ -409,6 +409,10 @@ snapshot are reproduced by building that tag, not this release.
   column. In the snapshot the face took the relative axial translation of the two element
   ends: a perturbation of ε₀ did not move it, the axial column was zero and the completion
   put E·A in its place.
+- **Changes results.** The default cohesive fracture energy of `fe2::XfemPatch`, in MN and m,
+  is 1.0e-4 MN/m (0.10 N/mm), so the linear softening ends at an opening of 0.067 mm. In the
+  snapshot it was 0.10 MN/m, a thousand times the fracture energy of concrete, with a final
+  opening of 67 mm.
 
 ### Known limitations
 
