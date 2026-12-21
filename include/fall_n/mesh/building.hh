@@ -186,12 +186,15 @@ struct BuildingGrid {
 namespace fall_n::mesh {
 
 /// Kind of line cell that make_building uses for every column and beam (BuildingSpec::frame).
-///
-/// line2 is mesh::Lagrange<3, 2> with gauss::Legendre<2>: two end nodes and two Gauss–Legendre
-/// points. line4 is mesh::Lagrange<3, 4> with gauss::Lobatto<3>: the end nodes plus two
-/// interior nodes at the thirds of the member, and three Gauss–Lobatto points, the two ends and
-/// the midpoint, for four-node Timoshenko beam elements.
-enum class FrameCell { line2, line4 };
+enum class FrameCell {
+    /// mesh::Lagrange<3, 2> with gauss::Legendre<2>: two end nodes and two Gauss–Legendre
+    /// points.
+    line2,
+    /// mesh::Lagrange<3, 4> with gauss::Lobatto<3>: the end nodes plus two interior nodes at
+    /// the thirds of the member, and three Gauss–Lobatto points, the two ends and the midpoint,
+    /// for four-node Timoshenko beam elements.
+    line4,
+};
 
 } // namespace fall_n::mesh
 
