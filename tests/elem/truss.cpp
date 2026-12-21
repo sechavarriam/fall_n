@@ -6,6 +6,8 @@
 // state, Element wrapping and the consistent mass matrix.
 
 #include <cmath>
+#include <utility>
+#include <cstddef>
 #include <array>
 #include <vector>
 
@@ -737,4 +739,77 @@ TEST_CASE("consistent mass matrix")
 
     MatDestroy(&M);
     PetscSectionDestroy(&section);
+}
+
+// =============================================================================
+//  Mass matrix on a reduced rule
+// =============================================================================
+
+namespace {
+
+// A straight bar of NNodes nodes along x in a cell that carries the rule Rule.
+template <std::size_t NNodes, typename Rule>
+struct FreeBar {
+    std::array<fall_n::Node<3>, NNodes> nodes;
+    fall_n::mesh::Lagrange<3, NNodes> element;
+    Rule integrator;
+    fall_n::mesh::Cell<3> geom;
+
+    explicit FreeBar(double length)
+        : nodes{make_nodes(length)}, element{node_pointers()}, geom{element, integrator}
+    {
+        geom.set_plex_id(0);
+    }
+    FreeBar(const FreeBar&) = delete;
+    FreeBar& operator=(const FreeBar&) = delete;
+
+    [[nodiscard]] static std::array<fall_n::Node<3>, NNodes> make_nodes(double length)
+    {
+        return [&]<std::size_t... I>(std::index_sequence<I...>) {
+            return std::array<fall_n::Node<3>, NNodes>{fall_n::Node<3>{
+                I, length * static_cast<double>(I) / static_cast<double>(NNodes - 1), 0.0, 0.0}...};
+        }(std::make_index_sequence<NNodes>{});
+    }
+
+    [[nodiscard]] std::array<fall_n::Node<3>*, NNodes> node_pointers()
+    {
+        std::array<fall_n::Node<3>*, NNodes> pointers{};
+        for (std::size_t i = 0; i < NNodes; ++i) {
+            pointers[i] = &nodes[i];
+        }
+        return pointers;
+    }
+
+    [[nodiscard]] Eigen::MatrixXd mass(double density, double area)
+    {
+        fall_n::elem::Truss<3, NNodes> bar{&geom, make_elastic_steel(), area};
+        bar.set_density(density);
+        return bar.consistent_mass();
+    }
+};
+
+} // namespace
+
+TEST_CASE("the consistent mass of a bar on a reduced rule is the full-rule mass")
+{
+    constexpr double length = 2.0;
+    constexpr double area = 1.0e-4;
+    constexpr double density = 7850.0;
+
+    // Two nodes on one point, three nodes on two points: fewer points than nodes.
+    FreeBar<2, fall_n::gauss::Legendre<1>> linear_short{length};
+    FreeBar<2, fall_n::gauss::Legendre<2>> linear_full{length};
+    FreeBar<3, fall_n::gauss::Legendre<2>> quadratic_short{length};
+    FreeBar<3, fall_n::gauss::Legendre<3>> quadratic_full{length};
+
+    const Eigen::MatrixXd M2 = linear_short.mass(density, area);
+    const Eigen::MatrixXd M2_full = linear_full.mass(density, area);
+    const Eigen::MatrixXd M3 = quadratic_short.mass(density, area);
+    const Eigen::MatrixXd M3_full = quadratic_full.mass(density, area);
+
+    CHECK((M2 - M2_full).norm() <= 1.0e-14 * M2_full.norm());
+    CHECK((M3 - M3_full).norm() <= 1.0e-14 * M3_full.norm());
+    // Full rank: every eigenvalue positive.
+    CHECK(Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd>{M2}.eigenvalues().minCoeff() > 0.0);
+    CHECK(Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd>{M3}.eigenvalues().minCoeff() > 0.0);
 }

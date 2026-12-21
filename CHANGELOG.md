@@ -278,6 +278,10 @@ snapshot are reproduced by building that tag, not this release.
   not rectangles (two indices of the Jacobian were transposed).
 - **Changes results.** The internal force of the MITC shells includes the drilling penalty
   that their stiffness includes.
+- The consistent mass of `elem::Beam` and of `elem::Truss` uses a Gauss–Legendre rule that
+  integrates NᵀN exactly when the rule of the cell has fewer points than that, so a reduced
+  stiffness rule no longer gives a singular mass. **Changes results** only for such a cell.
+  `elem::Truss::consistent_mass()` returns the mass of the bar.
 - **Changes results.** The drilling spring of the MITC shells is a fraction of the largest
   diagonal entry of the in-plane rotations, so it scales with the units like the rotational
   stiffness it is. The largest diagonal entry of all degrees of freedom mixed translations

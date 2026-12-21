@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cmath>
 #include <format>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -24,6 +25,7 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
+#include <fall_n/gauss/Legendre.hh>
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/geom/SectionShape.hh>
 #include <fall_n/FiniteElement.hh>
@@ -654,9 +656,10 @@ public:
     ///     M = Tᵀ (Σ_g ρ A w_g det J_g N_gᵀ N_g) T,   T = blkdiag(R₀, R₀, ...),
     /// where N_g interpolates the nodal translations at ξ_g and A is the area that the first
     /// section reports. The rotational DOFs carry no inertia. The result is zero when ρ ≤ 0 or
-    /// the section reports no area. The sum uses the rule of the cell, which integrates NᵀN
-    /// exactly only with two or more points; a one-point rule gives ρ A L₀/4 for every pair of
-    /// nodes in each direction, a singular matrix.
+    /// the section reports no area. NᵀN is quadratic in ξ: the sum uses the rule of the cell
+    /// when it has two or more points, and the two-point Gauss–Legendre rule otherwise, so a
+    /// one-point stiffness rule still gives the full-rank mass ρ A L₀/6 [2 1; 1 2] per
+    /// direction.
     matrix_type consistent_mass() const
     {
         matrix_type M_e = matrix_type::Zero();
@@ -669,12 +672,15 @@ public:
         if (A <= 0.0)
             return M_e;
 
-        const auto ngp = geometry_->num_points();
+        using MassRule = fall_n::gauss::Legendre<2>;
+        const bool cell_rule = geometry_->num_points() >= MassRule::num_points;
+        const auto ngp = cell_rule ? geometry_->num_points() : MassRule::num_points;
 
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            auto xi_view = geometry_->xi(gp);
+            const auto xi_view =
+                cell_rule ? std::span<const double>{geometry_->xi(gp)} : MassRule::xi(gp);
             const double xi = xi_view[0];
-            const double w = geometry_->weight(gp);
+            const double w = cell_rule ? geometry_->weight(gp) : MassRule::weight(gp);
             const double dm = geometry_->measure_density(xi_view);
 
             const double n1 = N1(xi);

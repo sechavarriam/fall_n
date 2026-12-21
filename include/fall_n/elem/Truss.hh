@@ -25,6 +25,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/mesh/Cell.hh>
+#include <fall_n/gauss/Legendre.hh>
 
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
@@ -577,25 +578,27 @@ public:
     /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
-    /// Adds the consistent mass M_IJ = ρ A Σ_g w_g ‖J(ξ_g)‖ N_I N_J I into M; nothing when
-    /// ρ ≤ 0.
+    /// Consistent mass M_IJ = ρ A Σ_g w_g ‖J(ξ_g)‖ N_I N_J I of the element [F·T²/L]; zero
+    /// when ρ ≤ 0.
     ///
-    /// The sum uses the rule of the cell; a Gauss–Legendre rule integrates N_I N_J of a
-    /// straight bar exactly with NNodes or more points, and fewer points give a singular
-    /// matrix.
-    ///
-    /// \param M  assembled PETSc mass matrix, not owned
-    void add_mass(Mat M)
+    /// A Gauss–Legendre rule integrates N_I N_J of a straight bar exactly with NNodes or more
+    /// points: the sum uses the rule of the cell when it has that many, and the NNodes-point
+    /// Gauss–Legendre rule otherwise, so a reduced stiffness rule still gives a full-rank mass.
+    [[nodiscard]] matrix_type consistent_mass() const
     {
-        if (density_ <= 0.0) {
-            return;
-        }
-        ensure_dof_cache();
-
         matrix_type M_e = matrix_type::Zero();
-        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
-            const auto xi = geometry_->xi(gp);
-            const double weight_measure = geometry_->weight(gp) * geometry_->measure_density(xi);
+        if (density_ <= 0.0) {
+            return M_e;
+        }
+
+        using MassRule = fall_n::gauss::Legendre<NNodes>;
+        const bool cell_rule = geometry_->num_points() >= MassRule::num_points;
+        const auto point_count = cell_rule ? geometry_->num_points() : MassRule::num_points;
+        for (std::size_t gp = 0; gp < point_count; ++gp) {
+            const auto xi =
+                cell_rule ? std::span<const double>{geometry_->xi(gp)} : MassRule::xi(gp);
+            const double weight = cell_rule ? geometry_->weight(gp) : MassRule::weight(gp);
+            const double weight_measure = weight * geometry_->measure_density(xi);
             for (std::size_t a = 0; a < num_nodes_; ++a) {
                 const double Na = geometry_->shape(a, xi);
                 for (std::size_t b = 0; b < num_nodes_; ++b) {
@@ -609,7 +612,19 @@ public:
                 }
             }
         }
+        return M_e;
+    }
 
+    /// Adds consistent_mass() into M; nothing when ρ ≤ 0.
+    ///
+    /// \param M  assembled PETSc mass matrix, not owned
+    void add_mass(Mat M)
+    {
+        if (density_ <= 0.0) {
+            return;
+        }
+        ensure_dof_cache();
+        const matrix_type M_e = consistent_mass();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, dof_indices_, M_e));
     }
 };

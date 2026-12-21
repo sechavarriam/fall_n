@@ -5,6 +5,7 @@
 // stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
 // modes and section access, in 2D and 3D.
 
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -548,4 +549,50 @@ TEST_CASE("section access")
     CHECK_WITHIN(C(1, 1), 10.0, 1e-10);
     CHECK_WITHIN(C(2, 2), 50.0, 1e-10);
     CHECK_WITHIN(C(0, 1), 0.0, 1e-10);
+}
+
+TEST_CASE("the consistent mass of a beam on a one-point rule has full rank")
+{
+    // A straight 3D beam of length 2 whose cell carries one integration point; the stiffness
+    // is underintegrated on purpose, the mass must not be.
+    constexpr double length = 2.0;
+    constexpr double area = 0.01;
+    constexpr double density = 7.85;
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, length, 0.0, 0.0};
+    fall_n::mesh::Lagrange<3, 2> element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::gauss::Legendre<1> integrator;
+    fall_n::mesh::Cell<3> geom{element, integrator};
+    geom.set_plex_id(0);
+    fall_n::mat::TimoshenkoMaterial3D law{{.E = 200.0,
+                                           .G = 80.0,
+                                           .A = area,
+                                           .Iy = 8.33e-6,
+                                           .Iz = 8.33e-6,
+                                           .J = 1.41e-5,
+                                           .ky = 5.0 / 6.0,
+                                           .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{law, fall_n::mat::ElasticUpdate{}};
+    fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> beam{&geom, material};
+    REQUIRE(beam.num_points() == 1);
+    beam.set_density(density);
+
+    // Translations of the two nodes: ρ A L / 6 [2 1; 1 2] in each direction, nothing across.
+    const auto M = beam.consistent_mass();
+    const double m = density * area * length / 6.0;
+    for (int c = 0; c < 3; ++c) {
+        CHECK_WITHIN(M(c, c), 2.0 * m, 1e-14);
+        CHECK_WITHIN(M(6 + c, 6 + c), 2.0 * m, 1e-14);
+        CHECK_WITHIN(M(c, 6 + c), m, 1e-14);
+        CHECK_WITHIN(M(c, (c + 1) % 3), 0.0, 1e-14);
+    }
+    const std::array<int, 6> translations{0, 1, 2, 6, 7, 8};
+    Eigen::Matrix<double, 6, 6> block;
+    for (int i = 0; i < 6; ++i) {
+        for (int j = 0; j < 6; ++j) {
+            block(i, j) = M(translations[i], translations[j]);
+        }
+    }
+    const Eigen::SelfAdjointEigenSolver<Eigen::Matrix<double, 6, 6>> eigen{block};
+    CHECK(eigen.eigenvalues().minCoeff() > 0.1 * m);
 }

@@ -487,9 +487,10 @@ more. The other elements assemble the consistent mass and ignore the choice.
 | `elem::TimoshenkoBeam` | the form of `set_lumping`, consistent by default |
 | `elem::Shell` | consistent, with the thickness t of the first section |
 
-The rotational DOFs of beams and shells carry no inertia. The consistent mass of `elem::Beam`
-uses the rule of its cell, so a one-point rule gives ρ A L₀/4 for every pair of nodes in each
-direction, a singular matrix.
+The rotational DOFs of beams and shells carry no inertia. The consistent masses of `elem::Beam`
+and `elem::Truss` use the rule of the cell when it has as many points as N_I N_J needs on a
+straight element (two for the beam, the number of nodes for the bar), and the Gauss–Legendre
+rule with that many points otherwise, so a reduced stiffness rule still gives a full-rank mass.
 
 ## Which formulation each element accepts
 
