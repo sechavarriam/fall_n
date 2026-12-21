@@ -641,6 +641,16 @@ snapshot are reproduced by building that tag, not this release.
   `mesh::Lagrange`, `mesh::Serendipity` and `mesh::Simplex` ignore that ordering, which
   `shape()`, `shape_derivative()` and `jacobian()` apply, so a cell added with a non-identity
   ordering has a position that disagrees with its shape functions and its Jacobian.
+- **State verbs.** `mat::Instance`, `Material` and `elem::MaterialPoint` offer `commit`,
+  `revert`, `state` and `set_state`. The rest of the verbs waits for 0.2. No law has
+  `revert(α)`, so a revert drops only a pending trial strain, and `DynamicAnalysis` has no
+  `revert`. `elem::MaterialSection` has neither `state()` nor `set_state`, and a law that keeps
+  its internal variables inside itself without a `set_state` of its own, such as
+  `mat::FiberSection`, accepts no injected state. The elements other than `xfem::Continuum` have
+  no checkpoint, and `fe2::Analysis` and `fe2::XfemPatch` do not expose `commit` and `revert`.
+  Two names carry a verb with another meaning: `mat::FiberSection::state()` returns the
+  `mat::SectionReport` that `mat::InelasticLaw` asks for, and `mat::commit_protocol_step`
+  commits one step of a strain path.
 - `mat::FiberSection` and the type-erased `Material` of a beam space have no named accessor
   for the section rigidities, unlike `mat::ElasticSection3D::bending_stiffness_y()`. A
   rigidity is read as an entry of the tangent, for example `tangent()(1, 1)` for EI_y, whose
