@@ -277,15 +277,15 @@ checks that it continues the branch of the macro fiber.
 
 ## Activation of local models
 
-Not every site needs its local solve at every step. With
-`fe2::RuntimeOptions::adaptive_activation` the runtime computes for each site a metric from the
-norm of the macro strain, its change since the last accepted state, the norm of the macro
-section forces and the degradation of the last accepted response, each over its threshold.
-The site is solved when the metric reaches 1. By default a site that has been activated stays
-active. A site that is not solved receives its last accepted response, moved to the current
-macro state, by default, or a response with zero forces and a zero tangent while it has none
-or when `RuntimeOptions::skipped_response` asks for it. The runtime also keeps a seed checkpoint of
-the last accepted state of every site. The test `fe2.runtime` checks that adaptive activation
+Not every site needs its local solve at every step. With an `fe2::ActivationRule` in
+`fe2::RuntimeOptions::activation` the runtime computes for each site a metric from the norm of
+the macro strain, its change since the last accepted state, the norm of the macro section forces
+and the degradation of the last accepted response, each over its threshold. The site is solved
+when the metric reaches 1. By default a site that has been activated stays active. A site that
+is not solved receives its last accepted response, moved to the current macro state, by default,
+or a response with zero forces and a zero tangent while it has none or when
+`ActivationRule::skipped` asks for it. With the `fe2::SeedCache` of `RuntimeOptions::seeds`, on by
+default, the runtime also keeps a seed checkpoint of the last accepted state of every site. The test `fe2.runtime` checks that adaptive activation
 skips low-demand sites and that seed reuse restores the last accepted local checkpoint.
 
 A separate gate decides whether a site may switch to an XFEM local model. `fe2::can_enrich`

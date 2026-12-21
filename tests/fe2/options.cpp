@@ -104,15 +104,16 @@ TEST_CASE("the option groups default to the values the analysis used")
     CHECK(fe2::RuntimeOptions{} ==
           fe2::RuntimeOptions{
               .timing = true,
-              .reuse_seeds = true,
-              .restore_seeds = true,
-              .max_seeds = 0,
-              .adaptive_activation = false,
-              .keep_active = true,
-              .deactivation_level = 0.75,
-              .keep_active_seeds = true,
-              .skipped_response = fe2::InactiveResponse::last_accepted,
-              .triggers = {.strain = 0.0, .increment = 0.0, .force = 0.0, .degradation = 0.0}});
+              .seeds =
+                  fe2::SeedCache{.restore = true, .capacity = std::nullopt, .prefer_active = true},
+              .activation = std::nullopt});
+    CHECK(fe2::ActivationRule{} ==
+          fe2::ActivationRule{.release_below = std::nullopt,
+                              .skipped = fe2::InactiveResponse::last_accepted,
+                              .triggers = {.strain = std::nullopt,
+                                           .increment = std::nullopt,
+                                           .force = std::nullopt,
+                                           .degradation = std::nullopt}});
 }
 
 TEST_CASE("AnalysisOptions defaults are a two-way coupling of four iterations without safeguards")

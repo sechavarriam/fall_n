@@ -35,56 +35,70 @@ enum class InactiveResponse {
     last_accepted
 };
 
-/// Settings of the local-model runtime.
-///
-/// Adaptive activation computes for every site the metric
-/// m = max(‖ε̄‖ / t_ε, ‖ε̄ − ε̄_acc‖ / (t_Δ max(1, ‖ε̄_acc‖)), ‖s_M‖ / t_s, d / t_d)
-/// over the triggers with a positive threshold, from the macro strain ε̄ and resultants s_M of the
-/// site, the strain ε̄_acc of its last accepted state and the degradation d of its last accepted
-/// response (detail::degradation). Norms are Euclidean over the six components, whose units
-/// differ; a norm that is not finite counts as infinite. The site is solved when m ≥ 1.
-struct RuntimeOptions {
-    /// Records the solve time of every site.
-    bool timing{true};
-    /// Keeps a checkpoint (seed) of the last accepted state of every site; turning it off erases
-    /// the cached seeds.
-    bool reuse_seeds{true};
+/// Cache of the seeds of the sites: checkpoints of the last accepted local state of every site,
+/// kept for later solves.
+struct SeedCache {
     /// Restores the seed of a site before its solve in a single local pass (one-way, lagged and
-    /// hybrid steps), so Newton starts from the last accepted state.
-    bool restore_seeds{true};
-    /// Largest number of cached seeds; 0 sets no limit [-]. Large multiscale runs should set it
-    /// to the number of active sites whose local state fits in memory beside the macro solve.
-    std::size_t max_seeds{0};
+    /// hybrid steps), so Newton starts from the last accepted state. True by default.
+    bool restore{true};
+    /// Largest number of cached seeds [-]; empty, the default, sets no limit. Large multiscale
+    /// runs should set it to the number of active sites whose local state fits in memory beside
+    /// the macro solve.
+    std::optional<std::size_t> capacity{};
+    /// When the cache is over capacity, evicts the seeds of inactive sites first. True by
+    /// default.
+    bool prefer_active{true};
 
-    /// Solves only the sites whose activation metric reaches 1.
-    bool adaptive_activation{false};
-    /// A site that has been activated stays active.
-    bool keep_active{true};
-    /// Hysteresis when keep_active is false: an active site stays active while its
-    /// metric is at least this value, clamped to [0, 1] [-].
-    double deactivation_level{0.75};
-    /// When the seed cache is over budget, evicts the seeds of inactive sites first.
-    bool keep_active_seeds{true};
-    /// Response returned for a site that is not solved.
-    InactiveResponse skipped_response{InactiveResponse::last_accepted};
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const SeedCache&) const = default;
+};
 
-    /// Thresholds of the activation metric. A threshold ≤ 0 disables its trigger. With adaptive
-    /// activation on and every trigger disabled, the runtime solves every site.
+/// Adaptive activation, which skips the local solve of the sites whose activation metric stays
+/// below 1.
+///
+/// The runtime computes for every site the metric
+/// m = max(‖ε̄‖ / t_ε, ‖ε̄ − ε̄_acc‖ / (t_Δ max(1, ‖ε̄_acc‖)), ‖s_M‖ / t_s, d / t_d)
+/// over the triggers that are set, from the macro strain ε̄ and resultants s_M of the site, the
+/// strain ε̄_acc of its last accepted state and the degradation d of its last accepted response
+/// (detail::degradation). Norms are Euclidean over the six components, whose units differ; a norm
+/// that is not finite counts as infinite. The site is solved when m ≥ 1.
+struct ActivationRule {
+    /// Hysteresis level [-]: an active site stays active while its metric is at least this value,
+    /// clamped to [0, 1]. Empty, the default, keeps an activated site active.
+    std::optional<double> release_below{};
+    /// Response returned for a site that is not solved; the last accepted one by default.
+    InactiveResponse skipped{InactiveResponse::last_accepted};
+
+    /// Thresholds of the activation metric. A trigger that is empty, or not positive, is off.
+    /// With every trigger off the runtime solves every site.
     struct Triggers {
         /// Threshold t_ε on the norm of the macro generalized strain.
-        double strain{0.0};
+        std::optional<double> strain{};
         /// Threshold t_Δ on the strain change since the last accepted state, relative to
         /// max(1, ‖ε̄_acc‖) [-]; inactive until the site has an accepted state.
-        double increment{0.0};
+        std::optional<double> increment{};
         /// Threshold t_s on the norm of the macro section resultants.
-        double force{0.0};
+        std::optional<double> force{};
         /// Threshold t_d on the degradation of the last accepted response [-]; inactive until
         /// the site has an accepted response.
-        double degradation{0.0};
+        std::optional<double> degradation{};
 
         /// Memberwise equality.
         [[nodiscard]] bool operator==(const Triggers&) const = default;
     } triggers{}; ///< thresholds of the activation metric
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const ActivationRule&) const = default;
+};
+
+/// Settings of the local-model runtime: profiling, the seed cache and adaptive activation.
+struct RuntimeOptions {
+    /// Records the solve time of every site. True by default.
+    bool timing{true};
+    /// Seed cache; on by default. Empty turns seed reuse off and erases the cached seeds.
+    std::optional<SeedCache> seeds{SeedCache{}};
+    /// Adaptive activation; empty, the default, solves every site at every step.
+    std::optional<ActivationRule> activation{};
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const RuntimeOptions&) const = default;
@@ -162,7 +176,7 @@ namespace fall_n::fe2::detail {
 ///
 /// Sites are addressed by index; the calls that take an index beyond the current size grow the
 /// tables, except restore_seed and inactive_response. Seed eviction under the budget picks,
-/// among the sites with a seed, an inactive site first when keep_active_seeds is set,
+/// among the sites with a seed, an inactive site first when SeedCache::prefer_active is set,
 /// then the lowest activation metric, then the least recently saved or restored seed.
 /// Known limitation: restore_seed and save_accepted update a shared counter of seed use, so
 /// concurrent calls for different sites are not safe.
@@ -200,11 +214,21 @@ private:
     std::size_t cached_seed_count_{0};    ///< number of cached seeds [-]
     std::size_t seed_touch_epoch_{0};     ///< seed-use counter, raised by each save or restore
 
-    /// Some activation threshold is positive.
+    /// A threshold that is set and positive.
+    [[nodiscard]] static bool is_on_(const std::optional<double>& threshold) noexcept
+    {
+        return threshold.has_value() && *threshold > 0.0;
+    }
+
+    /// Adaptive activation is set and some activation threshold is on.
     [[nodiscard]] bool has_trigger_() const noexcept
     {
-        return options_.triggers.strain > 0.0 || options_.triggers.increment > 0.0 ||
-               options_.triggers.force > 0.0 || options_.triggers.degradation > 0.0;
+        if (!options_.activation) {
+            return false;
+        }
+        const auto& triggers = options_.activation->triggers;
+        return is_on_(triggers.strain) || is_on_(triggers.increment) || is_on_(triggers.force) ||
+               is_on_(triggers.degradation);
     }
 
     /// Activation metric m of site i under macro_state (RuntimeOptions); 0 with no trigger.
@@ -212,24 +236,27 @@ private:
     {
         const auto& site = cache_.at(i);
         double metric = 0.0;
+        if (!options_.activation) {
+            return metric;
+        }
+        const auto& triggers = options_.activation->triggers;
 
-        if (options_.triggers.strain > 0.0) {
-            metric = std::max(metric, safe_norm(macro_state.strain) / options_.triggers.strain);
+        if (is_on_(triggers.strain)) {
+            metric = std::max(metric, safe_norm(macro_state.strain) / *triggers.strain);
         }
 
-        if (options_.triggers.force > 0.0) {
-            metric = std::max(metric, safe_norm(macro_state.forces) / options_.triggers.force);
+        if (is_on_(triggers.force)) {
+            metric = std::max(metric, safe_norm(macro_state.forces) / *triggers.force);
         }
 
-        if (options_.triggers.increment > 0.0 && site.has_accepted_strain) {
+        if (is_on_(triggers.increment) && site.has_accepted_strain) {
             const double denom = std::max(1.0, safe_norm(site.accepted_strain));
             metric = std::max(metric, safe_norm(macro_state.strain - site.accepted_strain) /
-                                          (options_.triggers.increment * denom));
+                                          (*triggers.increment * denom));
         }
 
-        if (options_.triggers.degradation > 0.0 && site.has_response) {
-            metric = std::max(metric,
-                              degradation(site.accepted_response) / options_.triggers.degradation);
+        if (is_on_(triggers.degradation) && site.has_response) {
+            metric = std::max(metric, degradation(site.accepted_response) / *triggers.degradation);
         }
 
         return metric;
@@ -284,7 +311,7 @@ private:
 
             const bool i_inactive = !cache_[i].active;
             const bool c_inactive = !cache_[candidate].active;
-            if (options_.keep_active_seeds && i_inactive != c_inactive) {
+            if (options_.seeds && options_.seeds->prefer_active && i_inactive != c_inactive) {
                 if (i_inactive) {
                     candidate = i;
                 }
@@ -308,15 +335,15 @@ private:
         return candidate;
     }
 
-    /// Evicts seeds until the cache holds at most max_seeds; no limit when it is 0.
+    /// Evicts seeds until the cache holds at most SeedCache::capacity; no limit when it is empty.
     void enforce_budget_()
     {
-        if (options_.max_seeds == 0) {
+        if (!options_.seeds || !options_.seeds->capacity) {
             sync_seed_flags_();
             return;
         }
 
-        while (cached_seed_count_ > options_.max_seeds) {
+        while (cached_seed_count_ > *options_.seeds->capacity) {
             const auto victim = pick_victim_();
             if (victim >= cache_.size()) {
                 break;
@@ -363,7 +390,7 @@ public:
     void set_options(RuntimeOptions options)
     {
         options_ = options;
-        if (!options_.reuse_seeds) {
+        if (!options_.seeds) {
             for (std::size_t i = 0; i < cache_.size(); ++i) {
                 erase_cached_seed_(i);
             }
@@ -381,9 +408,9 @@ public:
 
     /// Decides whether site i is solved under macro_state and records the decision.
     ///
-    /// Without adaptive activation, or with every trigger disabled, every site is solved with
-    /// metric 1. Otherwise an active site stays active when keep_active is set or
-    /// its metric is at least the clamped deactivation threshold, and any site becomes active
+    /// Without adaptive activation, or with every trigger off, every site is solved with
+    /// metric 1. Otherwise an active site stays active without ActivationRule::release_below or
+    /// while its metric is at least that level clamped to [0, 1], and any site becomes active
     /// when its metric reaches 1. A skipped site counts in num_skipped.
     ///
     /// \param i            index of the site [-]; the tables grow to include it
@@ -397,7 +424,7 @@ public:
         auto& site = cache_[i];
         auto& record = records_[i];
 
-        if (!options_.adaptive_activation || !has_trigger_()) {
+        if (!has_trigger_()) {
             site.active = true;
             record.active = true;
             record.activation = 1.0;
@@ -407,12 +434,13 @@ public:
         const double metric = activation_metric_(i, macro_state);
         record.activation = metric;
 
-        if (options_.keep_active && site.active) {
+        const auto& release_below = options_.activation->release_below;
+        if (!release_below && site.active) {
             record.active = true;
             return true;
         }
 
-        if (site.active && metric >= std::clamp(options_.deactivation_level, 0.0, 1.0)) {
+        if (site.active && release_below && metric >= std::clamp(*release_below, 0.0, 1.0)) {
             record.active = true;
             return true;
         }
@@ -445,8 +473,10 @@ public:
     inactive_response(std::size_t i, Site site, const SectionState& macro_state) const
     {
         SectionResponse response{};
+        const InactiveResponse skipped =
+            options_.activation ? options_.activation->skipped : InactiveResponse::last_accepted;
         const bool can_reuse = i < cache_.size() && cache_[i].has_response &&
-                               options_.skipped_response == InactiveResponse::last_accepted;
+                               skipped == InactiveResponse::last_accepted;
 
         if (can_reuse) {
             response = cache_[i].accepted_response;
@@ -474,7 +504,7 @@ public:
     /// \return true when a seed was restored
     bool restore_seed(std::size_t i, Local& model)
     {
-        if (!options_.reuse_seeds || !options_.restore_seeds || i >= cache_.size() ||
+        if (!options_.seeds || !options_.seeds->restore || i >= cache_.size() ||
             !cache_[i].accepted_checkpoint.has_value()) {
             return false;
         }
@@ -534,7 +564,7 @@ public:
         site.has_accepted_strain = true;
         site.active = site.active || records_[i].active;
 
-        if (options_.reuse_seeds) {
+        if (options_.seeds) {
             const bool was_empty = !site.accepted_checkpoint.has_value();
             site.accepted_checkpoint = model.checkpoint();
             site.seed_epoch = ++seed_touch_epoch_;
@@ -554,9 +584,9 @@ public:
     {
         RuntimeReport out;
         out.num_sites = records_.size();
-        out.capacity = options_.max_seeds;
-        out.adaptive_activation = options_.adaptive_activation;
-        out.reuse_seeds = options_.reuse_seeds;
+        out.capacity = options_.seeds ? options_.seeds->capacity.value_or(0) : 0;
+        out.adaptive_activation = options_.activation.has_value();
+        out.reuse_seeds = options_.seeds.has_value();
         out.num_seeds = cached_seed_count_;
         for (const auto& record : records_) {
             out.num_active += record.active ? 1 : 0;

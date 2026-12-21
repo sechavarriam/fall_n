@@ -440,11 +440,11 @@ struct RuntimeReport {
     int num_saves{0};
     /// Seeds cached at the time of the report [-].
     std::size_t num_seeds{0};
-    /// RuntimeOptions::max_seeds; 0 for no limit [-].
+    /// SeedCache::capacity of RuntimeOptions::seeds; 0 for no limit [-].
     std::size_t capacity{0};
-    /// RuntimeOptions::adaptive_activation.
+    /// Whether RuntimeOptions::activation is set.
     bool adaptive_activation{false};
-    /// RuntimeOptions::reuse_seeds.
+    /// Whether RuntimeOptions::seeds is set.
     bool reuse_seeds{false};
     /// Sum of the per-site solve times [s].
     double total_seconds{0.0};

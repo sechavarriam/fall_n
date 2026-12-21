@@ -257,7 +257,7 @@ TEST_CASE("adaptive activation skips low-demand sites")
         {.coupling = fe2::Coupling::lagged,
          .relaxation = fe2::NoRelaxation{},
          .start_step = 1,
-         .runtime = {.adaptive_activation = true, .triggers = {.strain = 0.50}}});
+         .runtime = {.activation = fall_n::fe2::ActivationRule{.triggers = {.strain = 0.50}}}});
 
     const bool ok = analysis.step();
 
@@ -284,7 +284,7 @@ TEST_CASE("seed reuse restores the last accepted local checkpoint")
                              {.coupling = fe2::Coupling::lagged,
                               .relaxation = fe2::NoRelaxation{},
                               .start_step = 1,
-                              .runtime = {.reuse_seeds = true, .restore_seeds = true}});
+                              .runtime = {.seeds = fall_n::fe2::SeedCache{.restore = true}}});
 
     // The first step saves one accepted local checkpoint.
     CHECK(analysis.step());
@@ -302,8 +302,8 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
 {
     fall_n::fe2::detail::Runtime<RuntimeLocalModel> runtime;
     runtime.resize(3);
-    runtime.set_options(
-        fall_n::fe2::RuntimeOptions{.reuse_seeds = true, .restore_seeds = true, .max_seeds = 2});
+    runtime.set_options(fall_n::fe2::RuntimeOptions{
+        .seeds = fall_n::fe2::SeedCache{.restore = true, .capacity = 2}});
 
     std::array<RuntimeLocalModel, 3> locals{};
     for (std::size_t i = 0; i < locals.size(); ++i) {
@@ -342,10 +342,9 @@ TEST_CASE("adaptive activation uses deactivation hysteresis")
 {
     fall_n::fe2::detail::Runtime<RuntimeLocalModel> runtime;
     runtime.resize(1);
-    runtime.set_options(fall_n::fe2::RuntimeOptions{.adaptive_activation = true,
-                                                    .keep_active = false,
-                                                    .deactivation_level = 0.40,
-                                                    .triggers = {.strain = 1.0}});
+    runtime.set_options(fall_n::fe2::RuntimeOptions{
+        .activation =
+            fall_n::fe2::ActivationRule{.release_below = 0.40, .triggers = {.strain = 1.0}}});
 
     // Activates above the upper gate.
     fall_n::fe2::SectionState macro_state;
