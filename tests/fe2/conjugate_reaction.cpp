@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// fe2::ConjugateLocal on a boundary-reaction local model: the anchor shift of the dual operator
-// at face B and the resultants of the anchored law. On the affine local model: the section size
-// that the wrapper needs when it reads the local moment itself.
+// fe2::ConjugateLocal: the anchor shift of the dual operator at face B and the resultants of the
+// anchored law on a boundary-reaction local model, the section size that the wrapper needs when
+// it reads the local moment itself, and the commit rule in its checkpoint.
 //
 // The local model is an elastic prism (fe2::ContinuumLocal with an isotropic elastic material of
 // Poisson's ratio zero, 27-node hexahedra) driven by two rigid faces. Its face-B resultants are
@@ -358,4 +358,53 @@ TEST_CASE("the wrapper does not read the local moment with an unset section size
         CHECK_NOTHROW(wrapped.commit());
         CHECK(wrapped.inner().num_commits() == 1);
     }
+}
+
+TEST_CASE("the commit rule of the wrapper is part of its checkpoint")
+{
+    // An affine wrapped model of half the reference stiffness: the first solve misses the
+    // moment, and the inner corrections restore the wrapped model and apply the commit rule of
+    // the wrapper to it again.
+    auto options = incremental_options(4);
+    options.width = 0.30;
+    options.height = 0.30;
+    ConjugateAffine wrapped{fe2::AffineLocal{0, affine_section(0.5 * affine_stiffness)}, options};
+
+    wrapped.set_commit_rule(solve::CommitRule::manual);
+    const auto checkpoint = wrapped.checkpoint();
+    wrapped.set_commit_rule(solve::CommitRule::automatic);
+    wrapped.restore(checkpoint);
+    CHECK(wrapped.commit_rule() == solve::CommitRule::manual);
+
+    const auto faces = bending_faces(1.0e-3);
+    wrapped.drive(faces.a, faces.b);
+    wrapped.set_macro_state(bending_state(1.0e-3, affine_stiffness * 1.0e-3));
+    [[maybe_unused]] const auto result = wrapped.solve_step(0.0);
+    REQUIRE(wrapped.work().num_solves > 1);
+    // The restored rule is manual, so no solve committed the wrapped model.
+    CHECK(wrapped.inner().num_commits() == 0);
+
+    // A wrapped model whose checkpoint leaves its commit rule out takes the rule of the
+    // wrapper's checkpoint on restore.
+    const QuietSolvers quiet;
+    const Vector6 strain = shear_bending_strain();
+    fe2::Coordinator coordinator;
+    coordinator.add(prism_ends(strain));
+    coordinator.build(fe2::LocalSpec{.width = section_width,
+                                     .height = section_height,
+                                     .nx = 2,
+                                     .ny = 2,
+                                     .nz = 4,
+                                     .hex_order = mesh::Hex::hex27});
+    ConjugatePrism prism{make_prism(coordinator.domains()[0])};
+    const auto ends = prism_ends(strain);
+    prism.drive(ends.face_a, ends.face_b);
+    REQUIRE(prism.solve_step(0.0).converged);
+
+    prism.set_commit_rule(solve::CommitRule::manual);
+    const auto prism_checkpoint = prism.checkpoint();
+    prism.set_commit_rule(solve::CommitRule::automatic);
+    prism.restore(prism_checkpoint);
+    CHECK(prism.commit_rule() == solve::CommitRule::manual);
+    CHECK(prism.inner().commit_rule() == solve::CommitRule::manual);
 }

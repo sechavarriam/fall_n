@@ -322,6 +322,11 @@ snapshot are reproduced by building that tag, not this release.
   corrections of `fe2::DualForm::incremental` with `max_solves > 1` throw a `fall_n::Error` of
   kind `usage` at construction, and so does a `commit()` of the dual operator that no
   `response()` preceded.
+- The checkpoint of `fe2::ConjugateLocal` holds its commit rule, and `restore` sets that rule on
+  the wrapper and on the wrapped model when it differs from the rule in force. The inner
+  corrections of `fe2::DualForm::incremental` applied a stale rule to the wrapped model after
+  such a restore. **Changes results** only after a restore that changes the commit rule.
+  `ConjugateLocal::commit_rule()` reads the rule.
 - **Changes results.** The tangent of the active set of the XFEM cohesive law includes the
   stirrup shear floor that its traction includes.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent

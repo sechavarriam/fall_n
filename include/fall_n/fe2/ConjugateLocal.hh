@@ -560,13 +560,15 @@ struct DualState {
 /// With Downscaling::kinematic the wrapped model receives exactly the calls it would receive
 /// without the wrapper, with the same arguments and in the same order, and at Station::face_b
 /// its response goes up untouched (shut-off property); the wrapper only records what went
-/// through it (work()). With Downscaling::dual the macro moment M_y is controlled: before each
-/// solve the wrapper infers a curvature from M_y (DualForm), moves face B to it (remap_faces)
-/// and drives the wrapped model with the remapped faces, face A staying where the macro scale
-/// put it. The secants live in the checkpoint and are updated when the trial state is
-/// committed (commit). The station reduction and the anchor shift read the wrapped model as a
-/// boundary-reaction model (Station): face-B resultants and a tangent with respect to the
-/// face-B DOFs per unit length e_B, as fe2::ContinuumLocal returns them.
+/// through it (work()). The one added call is the set_commit_rule() of a restore whose
+/// checkpoint holds another commit rule than the one in force. With Downscaling::dual the
+/// macro moment M_y is controlled: before each solve the wrapper infers a curvature from M_y
+/// (DualForm), moves face B to it (remap_faces) and drives the wrapped model with the remapped
+/// faces, face A staying where the macro scale put it. The secants live in the checkpoint and
+/// are updated when the trial state is committed (commit). The station reduction and the
+/// anchor shift read the wrapped model as a boundary-reaction model (Station): face-B
+/// resultants and a tangent with respect to the face-B DOFs per unit length e_B, as
+/// fe2::ContinuumLocal returns them.
 ///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
 /// Every optional member is constrained on the wrapped type having it, so the analysis compiles
@@ -582,12 +584,15 @@ public:
     /// Options of the wrapper.
     using options_type = ConjugateOptions;
 
-    /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual bookkeeping and
-    /// the last work sample. The driving inputs (kinematics, macro state, hold) are not in it.
+    /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual bookkeeping, the
+    /// last work sample and the commit rule. The driving inputs (kinematics, macro state, hold)
+    /// are not in it.
     struct Checkpoint {
         typename Inner::checkpoint_type inner{}; ///< checkpoint of the wrapped model
         DualState dual{};                        ///< secants and accepted states of the dual map
         WorkSample work{};                       ///< what went through the last solve
+        /// Commit rule of the wrapper, applied to the wrapped model on restore.
+        solve::CommitRule commit_rule{solve::CommitRule::automatic};
     };
 
     /// Checkpoint type that the LocalModel concept requires.
@@ -1005,8 +1010,8 @@ private:
         dual_.has_trial_moment = false;
     }
 
-    /// Last rule handed to set_commit_rule(), applied again to the wrapped model after the
-    /// inner corrections restore it.
+    /// Last rule handed to set_commit_rule(), or the one restore() brought back; applied again
+    /// to the wrapped model after the inner corrections restore it. Part of the checkpoint.
     solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
     /// Hold of the dual operator (hold, release); a driving input, like the kinematics, and not
@@ -1347,21 +1352,31 @@ public:
         inner_.set_commit_rule(rule);
     }
 
-    /// Captures the wrapped model's checkpoint, the dual bookkeeping and the last work sample.
+    /// Last rule handed to set_commit_rule(), or the one a restore brought back.
+    [[nodiscard]] solve::CommitRule commit_rule() const noexcept { return commit_rule_; }
+
+    /// Captures the wrapped model's checkpoint, the dual bookkeeping, the last work sample and
+    /// the commit rule.
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        return checkpoint_type{inner_.checkpoint(), dual_, work_};
+        return checkpoint_type{inner_.checkpoint(), dual_, work_, commit_rule_};
     }
 
     /// Restores a checkpoint of checkpoint().
     ///
-    /// The macro kinematics and the macro state are invalidated, so the next solve needs
-    /// drive() and set_macro_state() again. The span length and the hold are kept.
+    /// When the commit rule of the checkpoint differs from the rule in force, it becomes the
+    /// rule of the wrapper and is set on the wrapped model too, whose own checkpoint may leave
+    /// its rule out. The macro kinematics and the macro state are invalidated, so the next
+    /// solve needs drive() and set_macro_state() again. The span length and the hold are kept.
     ///
     /// \param checkpoint  state to restore
     void restore(const checkpoint_type& checkpoint)
     {
         inner_.restore(checkpoint.inner);
+        if (checkpoint.commit_rule != commit_rule_) {
+            commit_rule_ = checkpoint.commit_rule;
+            inner_.set_commit_rule(commit_rule_);
+        }
         dual_ = checkpoint.dual;
         work_ = checkpoint.work;
         has_macro_faces_ = false;
