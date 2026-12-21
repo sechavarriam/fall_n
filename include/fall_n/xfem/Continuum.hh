@@ -32,6 +32,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -1489,8 +1490,9 @@ public:
     /// \param crack_planes  plane descriptors, at least one
     /// \param cohesive      parameters of the cohesive law, shared by every plane
     /// \param options       tolerances and tangent choices
-    /// \throws fall_n::Error of kind usage when geometry is null or crack_planes is empty, and
-    ///         of kind unsupported when Space::dim ≠ 3
+    /// \throws fall_n::Error of kind usage when geometry is null, when crack_planes is empty or
+    ///         when the cell has not placed its integration points (bind_points), and of kind
+    ///         unsupported when Space::dim ≠ 3
     Continuum(mesh::Cell<dim>* geometry,
               material_type material,
               std::vector<CrackPlane> crack_planes,
@@ -1784,12 +1786,27 @@ public:
         return records;
     }
 
-    /// Binds every bulk material point to its integration point of the cell.
+    /// Binds bulk material point g to integration point g of the cell, for every g; the
+    /// constructors and restore call it.
+    ///
+    /// \throws fall_n::Error of kind usage when the element has more material points than the cell
+    ///         has integration points, as before the cell places them (Domain::build or
+    ///         Domain::setup_integration_points)
     void bind_points()
     {
+        auto& points = geometry_->integration_points();
+        if (material_points_.size() > points.size()) {
+            throw Error{
+                ErrorKind::usage,
+                std::format(
+                    "fall_n::xfem::Continuum::bind_points: the cell has {} integration points for {} "
+                    "material points; place them first with Domain::build() or "
+                    "Domain::setup_integration_points()",
+                    points.size(), material_points_.size())};
+        }
         std::size_t count = 0;
         for (auto& point : material_points_) {
-            point.bind(geometry_->integration_points()[count++]);
+            point.bind(points[count++]);
         }
     }
 

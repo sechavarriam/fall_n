@@ -391,8 +391,9 @@ snapshot are reproduced by building that tag, not this release.
   degree of freedom after `setup()` throws, instead of being recorded and ignored by the
   solution. `set_prescribed` and `queue_prescribed` throw before `setup()` and on a degree of
   freedom without a constraint, instead of reading out of bounds or writing to a free degree.
-- A `Model` built on a domain that is not built, and a continuum element whose cell has no
-  integration point, throw instead of reading out of bounds.
+- A `Model` built on a domain that is not built, and a continuum element (`elem::Continuum` or
+  `xfem::Continuum`) whose cell has no integration point, throw instead of reading out of
+  bounds.
 - The MSH reader rejects missing mandatory sections, unsupported cell types and malformed
   numbers.
 - `override_tangent`, `override_forces`, `clear_overrides` and `has_override` of `elem::Beam`

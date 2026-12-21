@@ -25,6 +25,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <array>
@@ -1341,4 +1342,33 @@ TEST_CASE("direct tension boundary value problem with two softening lines")
     // step 0.0001.
     check_direct_tension(two_line_law, 100000.0 / 3.0, 0.0407, 407, envelope.delta_f,
                          "two softening lines");
+}
+
+TEST_CASE("an XFEM solid needs the integration points of its cell")
+{
+    fall_n::Domain<3> domain;
+    domain.reserve_nodes(8);
+    for (std::size_t id = 0; id < 8; ++id) {
+        domain.add_node(id, static_cast<double>(id % 2), static_cast<double>((id / 2) % 2),
+                        static_cast<double>(id / 4));
+    }
+    std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        conn.data());
+    domain.bind_points();
+
+    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
+
+    CHECK_THROWS_WITH_KIND(
+        (XFEMElement{&domain.cell(0), material, mid_height, CohesiveParameters{}}),
+        "fall_n::xfem::Continuum::bind_points: the cell has 0 integration points for 8 material "
+        "points; place them first with Domain::build() or Domain::setup_integration_points()",
+        fall_n::ErrorKind::usage);
+
+    domain.setup_integration_points();
+    XFEMElement element{&domain.cell(0), material, mid_height, CohesiveParameters{}};
+    CHECK(element.material_points().size() == 8);
 }
