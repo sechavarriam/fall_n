@@ -291,7 +291,7 @@ public:
         PatchSpec patch{};
         /// Last sample given to apply_sample.
         SiteSample last_boundary{};
-        /// Target of the next solve.
+        /// Target of the last apply_sample or solve_sample.
         SiteSample pending_boundary{};
         /// Boundary of the last converged solve.
         SiteSample accepted_boundary{};
@@ -313,7 +313,7 @@ public:
         std::size_t num_initializations{0};
         /// Activation records of the crack planes.
         std::vector<PlaneRecord> plane_records{};
-        /// Whether apply_sample has set a pending boundary.
+        /// Whether a target is set and not reached yet.
         bool has_pending_boundary{false};
         /// Whether a solve has converged since the last build.
         bool has_accepted{false};
@@ -701,26 +701,27 @@ public:
         return true;
     }
 
-    /// Solves the patch for its pending boundary and builds the section response.
+    /// Solves the patch for `sample` and builds the section response.
     ///
-    /// With XfemPatchOptions::incremental, the boundary moves linearly from the accepted
-    /// boundary (before the first acceptance, the target with its kinematics zeroed) to the
-    /// target in transition_steps load steps with up to max_cuts bisection levels each, without
-    /// external load; otherwise one nonlinear solve runs at the boundary already written. The
-    /// target is the pending boundary, the sample of the last apply_sample, and `sample` only
-    /// when no sample was ever applied. A converged solve makes the target the accepted
-    /// boundary. The response (XfemPatchOptions::PatchHomogenization) is built from `sample`,
-    /// whether the solve converged or not, and becomes sample_response(), and response()
-    /// unless the peak envelope keeps an earlier one. After a converged solve with automatic
-    /// activation during the solve enabled, one plane activation is tried.
+    /// `sample` becomes the last and the pending boundary, as with apply_sample, which is
+    /// therefore optional before the call. With XfemPatchOptions::incremental, the boundary
+    /// moves linearly from the accepted boundary (before the first acceptance, the target with
+    /// its kinematics zeroed) to `sample` in transition_steps load steps with up to max_cuts
+    /// bisection levels each, without external load; otherwise the boundary of `sample` is
+    /// written and one nonlinear solve runs. A converged solve makes `sample` the accepted
+    /// boundary and clears the pending one. The response
+    /// (XfemPatchOptions::PatchHomogenization) is built from `sample`, whether the solve
+    /// converged or not, and becomes sample_response(), and response() unless the peak envelope
+    /// keeps an earlier one. After a converged solve with automatic activation during the solve
+    /// enabled, one plane activation is tried.
     ///
-    /// \param sample  macro sample of the step; its work increment (0 when not finite), its
-    ///                damage indicator clamped to [0, 1] and its |steel stress| go to the report
+    /// \param sample  macro sample of the step, the target of the solve; its work increment (0
+    ///                when not finite), its damage indicator clamped to [0, 1] and its |steel
+    ///                stress| go to the report
     /// \return the report: convergence, hard_failure = not converged, iterations, final
     ///         residual norm, wall time [s] and a label: "converged", "petsc_snes_failed",
     ///         "managed_xfem_exception" when the solve throws (the responses are then kept) or
     ///         "managed_xfem_model_not_initialized"
-    /// \pre apply_sample(sample) was called for this step (not checked)
     [[nodiscard]] PatchReport solve_sample(const SiteSample& sample)
     {
         PatchReport step{};
@@ -731,13 +732,19 @@ public:
             return step;
         }
 
+        last_boundary_ = sample;
+        pending_boundary_ = sample;
+        has_pending_ = true;
         const auto t0 = std::chrono::steady_clock::now();
         try {
+            if (!options_.incremental) {
+                (void)write_boundary(sample);
+            }
             analysis_type analysis{*model_, solve::local_options_prefix};
             analysis.set_log(options_.trace);
             bool ok = false;
             if (options_.incremental) {
-                const auto target = has_pending_ ? pending_boundary_ : sample;
+                const auto& target = sample;
                 const auto start =
                     has_accepted_ ? accepted_boundary_ : zero_boundary_anchor_(target);
                 const int steps = std::max(1, options_.transition_steps);
@@ -778,8 +785,9 @@ public:
 
             last_step_ = step;
             if (ok) {
-                accepted_boundary_ = has_pending_ ? pending_boundary_ : sample;
+                accepted_boundary_ = sample;
                 has_accepted_ = true;
+                has_pending_ = false;
             }
             auto response =
                 options_.homogenization == XfemPatchOptions::PatchHomogenization::reaction
@@ -2536,7 +2544,7 @@ private:
     std::vector<PlaneRecord> plane_records_{};
     /// Last sample given to apply_sample.
     SiteSample last_boundary_{};
-    /// Target of the next solve, set by apply_sample.
+    /// Target of the last apply_sample or solve_sample.
     SiteSample pending_boundary_{};
     /// Boundary of the last converged solve, start of the next transition.
     SiteSample accepted_boundary_{};
@@ -2556,7 +2564,8 @@ private:
     mesh::BiasEnd refined_end_{mesh::BiasEnd::z_min};
     /// Number of model builds [-].
     std::size_t num_initializations_{0};
-    /// Whether apply_sample has set a pending boundary; it stays set after the solve.
+    /// Whether a target is set and not reached yet: set by apply_sample and solve_sample,
+    /// cleared by a converged solve.
     bool has_pending_{false};
     /// Whether a solve has converged since the last build, or before a rebuild after a plane
     /// activation.

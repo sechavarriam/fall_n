@@ -31,6 +31,18 @@ fall_n::fe2::PatchSpec make_patch()
     return patch;
 }
 
+// Sample of the patch with a curvature κ_y and an axial translation of the loaded face.
+fall_n::fe2::SiteSample make_sample(std::size_t index, double curvature_y, double axial_translation)
+{
+    fall_n::fe2::SiteSample sample{};
+    sample.index = index;
+    sample.time = 0.01 * static_cast<double>(index);
+    sample.physical_time = sample.time;
+    sample.curvature_y = curvature_y;
+    sample.top_translation = Eigen::Vector3d{0.0, 0.0, axial_translation};
+    return sample;
+}
+
 } // namespace
 
 TEST_CASE("prism axes preserve the beam-section curvature signs")
@@ -277,3 +289,29 @@ concept HasUnreadFields = requires(const Spec& spec) { spec.boundary_mode; } ||
                           requires(const Spec& spec) { spec.output.section_point; } ||
                           requires(const Spec& spec) { spec.output.xi; };
 static_assert(!HasUnreadFields<fall_n::fe2::PatchSpec>);
+
+TEST_CASE("solve_sample solves the sample it is given")
+{
+    auto patch = make_patch();
+    patch.xfem_multiplane_mode = fall_n::fe2::PlaneMode::automatic;
+
+    // a patch solved at one sample, then asked for another one without apply_sample
+    fall_n::fe2::XfemPatch moved;
+    REQUIRE(moved.initialize(patch));
+    const auto first = make_sample(1, 1.0e-5, 0.0);
+    REQUIRE(moved.apply_sample(first));
+    REQUIRE(moved.solve_sample(first).converged);
+    const auto second = make_sample(2, 3.0e-5, 0.0);
+    REQUIRE(moved.solve_sample(second).converged);
+
+    // a patch solved at the second sample directly
+    fall_n::fe2::XfemPatch direct;
+    REQUIRE(direct.initialize(patch));
+    REQUIRE(direct.apply_sample(second));
+    REQUIRE(direct.solve_sample(second).converged);
+
+    CHECK(moved.last_sample().curvature_y == second.curvature_y);
+    CHECK(moved.response().strain_ref(1) == doctest::Approx(3.0e-5));
+    CHECK(moved.response().resultants(1) ==
+          doctest::Approx(direct.response().resultants(1)).epsilon(1.0e-8));
+}

@@ -429,6 +429,10 @@ snapshot are reproduced by building that tag, not this release.
   whatever the VTK placement. In the snapshot the mechanical boundary read the output flag
   `PatchSpec::output.global`: it used the axes of the VTK placement when the flag was set and
   the global axes otherwise.
+- **Changes results.** `fe2::XfemPatch::solve_sample(sample)` solves for `sample`, which
+  becomes the pending boundary until a solve converges. In the snapshot, once any sample had
+  been applied, the solve went to the sample of the last `apply_sample` while the response
+  and the report were built from `sample`.
 
 ### Known limitations
 
