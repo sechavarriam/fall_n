@@ -447,8 +447,7 @@ public:
     ///    of the patch, and max_displacement = the largest component of the imposed top
     ///    translation, not of the patch solution [L].
     /// 6. Keeps the section response of the patch, appends the sample to the trial material
-    ///    history, and takes the crack summary of the patch. When the patch reports no crack, the
-    ///    summary counts one crack whenever the curvature damage proxy of the sample is positive.
+    ///    history, and takes the crack summary of the patch.
     /// 7. Commits the trial state when converged and the commit rule is automatic.
     ///
     /// The route is SolveRoute::first_single before the first commit and SolveRoute::full_step
@@ -534,16 +533,7 @@ public:
         last_response_ = make_response_(adapter_->response());
         trial_history_ = make_trial_history_(trial_sample_, last_response_);
         has_trial_history_ = true;
-        const auto crack_state = adapter_->cracks();
-        if (crack_state.report.num_cracks > 0 || crack_state.report.has_history) {
-            last_crack_report_ = crack_state.report;
-        } else {
-            last_crack_report_.num_cracked_points = step.macro_damage > 0.0 ? 1 : 0;
-            last_crack_report_.num_cracks = step.macro_damage > 0.0 ? 1 : 0;
-            last_crack_report_.has_damage = true;
-            last_crack_report_.max_damage_scalar = step.macro_damage;
-            last_crack_report_.max_opening = 0.0;
-        }
+        last_crack_report_ = adapter_->cracks().report;
 
         if (result.converged && commit_rule_ == solve::CommitRule::automatic) {
             commit();
@@ -818,8 +808,7 @@ public:
     /// Finished macro steps (finish_step calls) [-].
     [[nodiscard]] int num_steps() const noexcept { return step_count_; }
 
-    /// Crack summary of the last solve (see solve_step for the summary built when the patch
-    /// reports no crack).
+    /// Crack summary of the patch at the last solve.
     [[nodiscard]] mat::CrackReport crack_report() const noexcept { return last_crack_report_; }
 
     /// Crack-plane sequence of the patch; empty before the patch is built.

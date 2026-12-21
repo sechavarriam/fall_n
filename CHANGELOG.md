@@ -447,6 +447,9 @@ snapshot are reproduced by building that tag, not this release.
   holds ξ = 2 z/L − 1 of the station, the section centroid y = z = 0 and the point index 0.
   In the snapshot it held z/L in `xi` and in `z` and the site index in `site_index`, against
   the definitions of `fe2::history::Key`, which a history transfer compares by position.
+- **Changes results.** `fe2::XfemLocal::crack_report()` is the crack summary of the patch. In
+  the snapshot, when the patch had no crack, it reported one crack, with the curvature damage
+  proxy min(1, max|κ|/0.010) as its damage, whenever that proxy was positive.
 
 ### Known limitations
 

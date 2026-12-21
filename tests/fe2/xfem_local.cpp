@@ -377,3 +377,17 @@ TEST_CASE("the material-history key names the station of the sample")
     CHECK(key.y == 0.0);
     CHECK(key.z == 0.0);
 }
+
+TEST_CASE("an uncracked patch reports no crack")
+{
+    const auto patch = make_elastic_patch();
+    fall_n::fe2::XfemLocal local_model{4, patch, make_options()};
+    local_model.drive(make_face(0.0, 2.0e-5, 0.0), make_face(0.0, 2.0e-5, 0.0));
+    REQUIRE(local_model.solve_step(0.0).converged);
+    REQUIRE(local_model.num_active_planes() == 0);
+
+    const auto report = local_model.crack_report();
+    CHECK(report.num_cracks == 0);
+    CHECK(report.num_cracked_points == 0);
+    CHECK(!report.has_damage);
+}
