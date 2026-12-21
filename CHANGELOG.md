@@ -309,6 +309,11 @@ snapshot are reproduced by building that tag, not this release.
 - **Changes results.** The spectral floor counts as zero every eigenvalue of the scaled
   symmetric part below 64 ε times its scale and raises it to the floor whatever its sign. The
   snapshot raised an exact zero or not depending on the rounding of the eigenvalue solver.
+- **Changes results.** With `fe2::DualAnchor::applied_strain` at `fe2::Station::face_b`,
+  `fe2::ConjugateLocal` shifts the resultants by the face-B tangent times the whole motion of
+  face B that the remap takes away, its rotation and its translation, g (D_B,1 − (L/2) D_B,4)
+  by columns. A shift of g D_B,1 alone left the moment of a boundary-reaction local model off
+  by g (L²/4) kGA and its shear off by g (L/2) kGA.
 - **Changes results.** The tangent of the active set of the XFEM cohesive law includes the
   stirrup shear floor that its traction includes.
 - The finite-difference cohesive tangent of `xfem::Continuum` falls back to the frozen tangent

@@ -260,6 +260,10 @@ set_target_properties(test_fe2_conjugate_local PROPERTIES
 fall_n_test(fe2 conjugate_continuum
     LIBS FULL  LABEL unit  LEGACY_MAIN)
 
+# The same wrapper on a boundary-reaction local model whose tangent couples bending with shear.
+fall_n_test(fe2 conjugate_reaction
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 gap_norms
     LIBS FULL  LABEL unit)
 

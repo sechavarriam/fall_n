@@ -1917,15 +1917,19 @@ void test_anchor_loop()
     // the stiffness. Without the anchor the dual operator closes the gate by
     // construction from the second step on. With the anchor the gate sees
     // the curvature gap and gives the residual of the kinematic operator.
+    // The local model is the elastic span with the face-B tangent, which
+    // couples bending with shear as a boundary-reaction model does, so the
+    // shift must carry the shear term of the moved face B.
     const Mat6 macro_stiffness = section_stiffness(elastic_stiffness);
     const Mat6 local_stiffness = section_stiffness(0.5 * elastic_stiffness);
 
-    const auto kinematic =
-        run_two_way(WrappedAffine{fe2::AffineLocal{0, local_stiffness}}, macro_stiffness, 3);
+    ElasticSegmentModel inner;
+    inner.stiffness = local_stiffness;
+    inner.face_b_tangent = true;
+    const auto kinematic = run_two_way(WrappedSegment{inner}, macro_stiffness, 3);
     auto options = dual_options(elastic_stiffness);
     options.anchor = fe2::DualAnchor::applied_strain;
-    const auto anchored = run_two_way(WrappedAffine{fe2::AffineLocal{0, local_stiffness}, options},
-                                      macro_stiffness, 3);
+    const auto anchored = run_two_way(WrappedSegment{inner, options}, macro_stiffness, 3);
 
     double worst = 0.0;
     for (std::size_t i = 0; i < anchored.regimes.size(); ++i) {

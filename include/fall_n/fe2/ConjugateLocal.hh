@@ -16,6 +16,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -143,14 +144,15 @@ enum class DualAnchor {
     /// the macro curvature, the force gate of the loop closes by construction, and the
     /// curvature gap between the scales is never fed back.
     macro_strain,
-    /// The resultants are shifted with the local tangent from the strain applied to the local
-    /// model to the macro strain, s_ref = s_loc + D (e_macro − e_applied); the two strains
-    /// differ in κ_y only. The loop then injects s(e) = s_loc + D (e − e_applied), the
-    /// linearization of the local response about the state it was solved at, with no change
-    /// to the loop. The fixed point of the two-way iteration becomes M_macro = M_loc with equal
-    /// curvatures, the fixed point of the kinematic operator, and the force gate measures
-    /// D (e_macro − e_applied) + (s_loc − s_macro). The dual map always controls the unshifted
-    /// local moment. ConjugateLocal::response states the shift that the code applies.
+    /// The resultants are shifted with the local tangent from the faces applied to the local
+    /// model to the macro faces, s_ref = s_loc + D (e_macro − e_applied), with both strains in
+    /// the variables of the station tangent D; the mid-span strains differ in κ_y only. The
+    /// loop then injects s(e) = s_loc + D (e − e_applied), the linearization of the local
+    /// response about the state it was solved at, with no change to the loop. The fixed point
+    /// of the two-way iteration becomes M_macro = M_loc with equal curvatures, the fixed point
+    /// of the kinematic operator, and the force gate measures D (e_macro − e_applied) +
+    /// (s_loc − s_macro). The dual map always controls the unshifted local moment.
+    /// ConjugateLocal::response states the shift at each station.
     applied_strain
 };
 
@@ -560,7 +562,9 @@ struct DualState {
 /// solve the wrapper infers a curvature from M_y (DualForm), moves face B to it (remap_faces)
 /// and drives the wrapped model with the remapped faces, face A staying where the macro scale
 /// put it. The secants live in the checkpoint and are updated when the trial state is
-/// committed (commit).
+/// committed (commit). The station reduction and the anchor shift read the wrapped model as a
+/// boundary-reaction model (Station): face-B resultants and a tangent with respect to the
+/// face-B DOFs per unit length e_B, as fe2::ContinuumLocal returns them.
 ///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
 /// Every optional member is constrained on the wrapped type having it, so the analysis compiles
@@ -879,6 +883,41 @@ private:
         return dual_mode_() && options_.anchor == DualAnchor::applied_strain;
     }
 
+    /// Anchor shift D (e_macro − e_applied) of DualAnchor::applied_strain, with the station
+    /// tangent D and g = κ_kin − κ_app of the last recorded faces [F, F·L].
+    ///
+    /// The remap moves face B by Δq_B = [0, d, 0, 0, −L d/2, 0] with d = −L g (remap_faces), so
+    /// the face-B DOFs per unit length differ by e_B,macro − e_B,applied = g [0, 1, 0, 0, −L/2, 0]
+    /// and the mid-span strains by g in κ_y only (midspan_transport). The shift is therefore
+    ///
+    ///     g (D_{:,1} − (L/2) D_{:,4})   at Station::face_b,      g D_{:,1}   at Station::midspan,
+    ///
+    /// (zero-based column indices), with L the chord length of the recorded faces.
+    ///
+    /// \param tangent  station tangent D
+    /// \return the shift to add to the station resultants; nullopt without
+    ///         DualAnchor::applied_strain, without recorded faces, when g is zero or not finite,
+    ///         or when the shift is not finite
+    [[nodiscard]] std::optional<Eigen::Vector<double, 6>>
+    anchor_shift_(const Eigen::Matrix<double, 6, 6>& tangent) const
+    {
+        if (!applied_anchor_() || !work_.has_faces) {
+            return std::nullopt;
+        }
+        const double gap = work_.kinematic_curvature - work_.applied_curvature;
+        if (gap == 0.0 || !std::isfinite(gap)) {
+            return std::nullopt;
+        }
+        Eigen::Vector<double, 6> shift = gap * tangent.col(1);
+        if (!midspan_station_()) {
+            shift -= (0.5 * work_.length * gap) * tangent.col(4);
+        }
+        if (!shift.allFinite()) {
+            return std::nullopt;
+        }
+        return shift;
+    }
+
     /// Promotes the secants of the solve that is being committed (Downscaling::dual only).
     ///
     /// The moment M is the recorded trial moment, or the station moment of
@@ -1166,16 +1205,17 @@ public:
     /// it reduces the forces and the tangent (s = Jᵀ s_B, D = Jᵀ D_B J), marks a bending column
     /// valid (or central) only when the shear column of the same plane is too (κ_y with γ_z,
     /// κ_z with γ_y), and refreshes the spectral diagnostics (refresh_spectrum). With
-    /// DualAnchor::applied_strain and recorded faces it then adds the anchor shift
+    /// DualAnchor::applied_strain and recorded faces it then adds the first-order shift
+    /// D (e_macro − e_applied) from the faces the wrapped model was solved at to the macro
+    /// faces, with g = κ_kin − κ_app:
     ///
-    ///     s ← s + g D_{:,1},      g = κ_kin − κ_app,
+    ///     s ← s + g (D_B,{:,1} − (L/2) D_B,{:,4})   at Station::face_b,
+    ///     s ← s + g D_{:,1}                          at Station::midspan,
     ///
-    /// when g is nonzero and finite and the κ_y column D_{:,1} is finite (zero-based column
-    /// index). At Station::midspan the remap changes only κ_y of the mid-span strain, so this is
-    /// the full first-order shift D (e_macro − e_applied). At Station::face_b the tangent is
-    /// D_B with respect to e_B, in which the remap also moves u_z,B / L by −(L/2)(κ_app − κ_kin);
-    /// the full shift would be g (D_B,{:,1} − (L/2) D_B,{:,4}), and the code omits the shear
-    /// term −(L/2) g D_B,{:,4}. strain_ref is not changed.
+    /// (zero-based column indices, L the chord length of the faces). At face B the tangent is
+    /// D_B with respect to e_B, in which the remap moves θ_y,B / L by −g and u_z,B / L by
+    /// (L/2) g; at mid-span it changes only κ_y. The shift is not added when g is zero or not
+    /// finite, or when it is not finite. strain_ref is not changed.
     ///
     /// \param width   section width [L]
     /// \param height  section height [L]
@@ -1208,14 +1248,8 @@ public:
         }
         const Eigen::Vector<double, 6> station_forces = response.forces;
 
-        //  Anchor at the strain the local model was solved at: the κ_y column of the station
-        //  tangent times the curvature gap between the scales. Complete at mid-span; at face B
-        //  the shear term −(L/2) g D_B,{:,4} of the moved u_z,B is not added.
-        if (applied_anchor_() && work_.has_faces) {
-            const double gap = work_.kinematic_curvature - work_.applied_curvature;
-            if (gap != 0.0 && std::isfinite(gap) && response.tangent.col(1).allFinite()) {
-                response.forces += gap * response.tangent.col(1);
-            }
+        if (const auto shift = anchor_shift_(response.tangent)) {
+            response.forces += *shift;
         }
         record_local_forces_(face_b_forces, station_forces, response.forces);
         return response;
