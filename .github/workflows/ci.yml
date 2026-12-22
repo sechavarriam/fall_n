@@ -99,13 +99,13 @@ jobs:
           python tools/lint/petsc_checks.py
 
       - name: Naming rules (report)
-        run: python tools/naming/check.py --paths include tests examples bench --strict
+        run: python tools/naming/check.py --paths include tests examples bench perf --strict
 
       # Any finding fails the job; the vendored tests/support/doctest.h is not read.
       - name: Comment rules (strict)
         run: |
           python tools/lint/test_comments.py
-          python tools/lint/comments.py --paths include tests examples bench --strict
+          python tools/lint/comments.py --paths include tests examples bench perf --strict
 
       - name: No tracked hidden directory other than .github
         run: |
@@ -234,6 +234,13 @@ jobs:
           cmake --build build-ci --parallel 4 \
             --target fall_n_bench_patch fall_n_bench_mms fall_n_bench_plate
           ctest --test-dir build-ci -L "^bench$" --output-on-failure
+
+      # The performance probes of perf/ (docs/reference/cmake.md) are only built: they print
+      # timings, which a shared runner does not measure reliably.
+      - name: Build the performance probes
+        run: >-
+          cmake --build build-ci --parallel 4
+          --target fall_n_perf_hotpath fall_n_perf_alloc fall_n_perf_kernel
 
       # tests/consumer is a project outside the tree: it installs fall_n into the build tree
       # and uses it through find_package(fall_n 0.1).

@@ -20,8 +20,8 @@
 //       out of 18 per node block and that K is symmetric
 //    E  symmetric rank update on the Cholesky factor of C
 //
-//  Build: cmake --build --preset release --target fall_n_bench_kernel
-//  Run:   build-release/fall_n_bench_kernel [repetitions]
+//  Build: cmake --build --preset release --target fall_n_perf_kernel
+//  Run:   build-release/fall_n_perf_kernel [repetitions]
 // =============================================================================
 
 #include <Eigen/Cholesky>
@@ -36,13 +36,13 @@
 namespace {
 
 using Clock = std::chrono::steady_clock;
-constexpr int NN = 27;       // nodes per cell
-constexpr int NDOF = 3 * NN; // 81
-constexpr int NGP = 27;      // integration points
+constexpr int num_nodes = 27;           // nodes per cell
+constexpr int num_dofs = 3 * num_nodes; // 81
+constexpr int num_points = 27;          // integration points
 
 using Bdyn = Eigen::Matrix<double, 6, Eigen::Dynamic>;
-using Bfix = Eigen::Matrix<double, 6, NDOF>;
-using Kfix = Eigen::Matrix<double, NDOF, NDOF>;
+using Bfix = Eigen::Matrix<double, 6, num_dofs>;
+using Kfix = Eigen::Matrix<double, num_dofs, num_dofs>;
 using C6 = Eigen::Matrix<double, 6, 6>;
 
 template <typename F>
@@ -61,7 +61,7 @@ void fill_B(Eigen::Ref<Eigen::Matrix<double, 6, Eigen::Dynamic>> B,
             const std::vector<std::array<double, 3>>& grad)
 {
     B.setZero();
-    for (int I = 0; I < NN; ++I) {
+    for (int I = 0; I < num_nodes; ++I) {
         const double gx = grad[static_cast<std::size_t>(I)][0];
         const double gy = grad[static_cast<std::size_t>(I)][1];
         const double gz = grad[static_cast<std::size_t>(I)][2];
@@ -87,19 +87,19 @@ int main(int argc, char** argv)
     std::mt19937 rng{42};
     std::uniform_real_distribution<double> dis{-10.0, 10.0};
 
-    std::vector<std::vector<std::array<double, 3>>> grads(NGP);
-    std::vector<double> wJ(NGP);
-    for (int gp = 0; gp < NGP; ++gp) {
-        grads[static_cast<std::size_t>(gp)].resize(NN);
-        for (int I = 0; I < NN; ++I)
+    std::vector<std::vector<std::array<double, 3>>> grads(num_points);
+    std::vector<double> wJ(num_points);
+    for (int gp = 0; gp < num_points; ++gp) {
+        grads[static_cast<std::size_t>(gp)].resize(num_nodes);
+        for (int I = 0; I < num_nodes; ++I)
             grads[static_cast<std::size_t>(gp)][static_cast<std::size_t>(I)] = {dis(rng), dis(rng),
                                                                                 dis(rng)};
         wJ[static_cast<std::size_t>(gp)] = 1.0e-6 * (1.0 + 0.01 * gp);
     }
 
-    std::vector<Bdyn> Bd(NGP, Bdyn(6, NDOF));
-    std::vector<Bfix> Bf(NGP);
-    for (int gp = 0; gp < NGP; ++gp) {
+    std::vector<Bdyn> Bd(num_points, Bdyn(6, num_dofs));
+    std::vector<Bfix> Bf(num_points);
+    for (int gp = 0; gp < num_points; ++gp) {
         fill_B(Bd[static_cast<std::size_t>(gp)], grads[static_cast<std::size_t>(gp)]);
         Bf[static_cast<std::size_t>(gp)] = Bd[static_cast<std::size_t>(gp)];
     }
@@ -122,10 +122,10 @@ int main(int argc, char** argv)
     double sink = 0.0;
 
     // ── A: dynamic B, plain expression (today's path) ───────────────────────
-    Eigen::MatrixXd Ka(NDOF, NDOF);
+    Eigen::MatrixXd Ka(num_dofs, num_dofs);
     const double tA = time_it(reps, [&] {
         Ka.setZero();
-        for (int gp = 0; gp < NGP; ++gp)
+        for (int gp = 0; gp < num_points; ++gp)
             Ka += wJ[static_cast<std::size_t>(gp)] * (Bd[static_cast<std::size_t>(gp)].transpose() *
                                                       C * Bd[static_cast<std::size_t>(gp)]);
         sink += Ka(0, 0);
@@ -135,7 +135,7 @@ int main(int argc, char** argv)
     Kfix Kb;
     const double tB = time_it(reps, [&] {
         Kb.setZero();
-        for (int gp = 0; gp < NGP; ++gp)
+        for (int gp = 0; gp < num_points; ++gp)
             Kb += wJ[static_cast<std::size_t>(gp)] * (Bf[static_cast<std::size_t>(gp)].transpose() *
                                                       C * Bf[static_cast<std::size_t>(gp)]);
         sink += Kb(0, 0);
@@ -146,7 +146,7 @@ int main(int argc, char** argv)
     Bfix CB;
     const double tC = time_it(reps, [&] {
         Kc.setZero();
-        for (int gp = 0; gp < NGP; ++gp) {
+        for (int gp = 0; gp < num_points; ++gp) {
             CB.noalias() = C * Bf[static_cast<std::size_t>(gp)];
             Kc.noalias() += wJ[static_cast<std::size_t>(gp)] *
                             (Bf[static_cast<std::size_t>(gp)].transpose() * CB);
@@ -158,12 +158,12 @@ int main(int argc, char** argv)
     Kfix Kd;
     const double tD = time_it(reps, [&] {
         Kd.setZero();
-        for (int gp = 0; gp < NGP; ++gp) {
+        for (int gp = 0; gp < num_points; ++gp) {
             const auto& g = grads[static_cast<std::size_t>(gp)];
             const double w = wJ[static_cast<std::size_t>(gp)];
             //  CB_I = C * B_I  (6x3), built from the nine nonzeros of B_I
-            std::array<Eigen::Matrix<double, 6, 3>, NN> CB_blocks;
-            for (int I = 0; I < NN; ++I) {
+            std::array<Eigen::Matrix<double, 6, 3>, num_nodes> CB_blocks;
+            for (int I = 0; I < num_nodes; ++I) {
                 const double gx = g[static_cast<std::size_t>(I)][0];
                 const double gy = g[static_cast<std::size_t>(I)][1];
                 const double gz = g[static_cast<std::size_t>(I)][2];
@@ -174,11 +174,11 @@ int main(int argc, char** argv)
                     M(r, 2) = C(r, 2) * gz + C(r, 3) * gy + C(r, 4) * gx;
                 }
             }
-            for (int I = 0; I < NN; ++I) {
+            for (int I = 0; I < num_nodes; ++I) {
                 const double gx = g[static_cast<std::size_t>(I)][0];
                 const double gy = g[static_cast<std::size_t>(I)][1];
                 const double gz = g[static_cast<std::size_t>(I)][2];
-                for (int J = I; J < NN; ++J) {
+                for (int J = I; J < num_nodes; ++J) {
                     const auto& M = CB_blocks[static_cast<std::size_t>(J)];
                     Eigen::Matrix<double, 3, 3> blk;
                     for (int c = 0; c < 3; ++c) {
@@ -191,8 +191,8 @@ int main(int argc, char** argv)
             }
         }
         //  mirror the lower triangle
-        for (int I = 0; I < NN; ++I)
-            for (int J = I + 1; J < NN; ++J)
+        for (int I = 0; I < num_nodes; ++I)
+            for (int J = I + 1; J < num_nodes; ++J)
                 Kd.block<3, 3>(3 * J, 3 * I) = Kd.block<3, 3>(3 * I, 3 * J).transpose();
         sink += Kd(0, 0);
     });
@@ -202,7 +202,7 @@ int main(int argc, char** argv)
     Bfix LB;
     const double tE = time_it(reps, [&] {
         Ke.setZero();
-        for (int gp = 0; gp < NGP; ++gp) {
+        for (int gp = 0; gp < num_points; ++gp) {
             LB.noalias() = L.transpose() * Bf[static_cast<std::size_t>(gp)];
             Ke.selfadjointView<Eigen::Lower>().rankUpdate(LB.transpose(),
                                                           wJ[static_cast<std::size_t>(gp)]);
@@ -219,9 +219,10 @@ int main(int argc, char** argv)
 
     const double us = 1.0e6 / static_cast<double>(reps);
     //  flops of the dense form: per gp, 6*6*81 (C*B) + 81*6*81 (B^T (CB))
-    const double flops = static_cast<double>(NGP) * (6.0 * 6 * NDOF + 1.0 * NDOF * 6 * NDOF);
-    std::println("element tangent, {} integration points, {} dof, dense flops {:.0f}", NGP, NDOF,
-                 flops);
+    const double flops =
+        static_cast<double>(num_points) * (6.0 * 6 * num_dofs + 1.0 * num_dofs * 6 * num_dofs);
+    std::println("element tangent, {} integration points, {} dof, dense flops {:.0f}", num_points,
+                 num_dofs, flops);
     std::println("");
     std::println("  variant                                    us     GFLOP/s   rel.err");
     std::println("  A dynamic B, B^T C B (today)         {:9.2f}  {:9.2f}   {:.1e}", tA * us,

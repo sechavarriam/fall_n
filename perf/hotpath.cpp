@@ -22,8 +22,8 @@
 //  every element at every Newton iteration.  The benchmark measures what that
 //  costs and what caching them would save.
 //
-//  Build:  cmake --build --preset release --target fall_n_bench_hotpath
-//  Run:    build-release/fall_n_bench_hotpath [repetitions]
+//  Build:  cmake --build --preset release --target fall_n_perf_hotpath
+//  Run:    build-release/fall_n_perf_hotpath [repetitions]
 // =============================================================================
 
 #include <fall_n/Node.hh>
@@ -67,8 +67,8 @@ int main(int argc, char** argv)
 
     // ── One Hex27 cell of the size the local models use (about 60 mm) ───────
     constexpr std::size_t DIM = 3;
-    using ElementT = mesh::Lagrange<3, 3, 3, 3>;
-    using IntegratorT = gauss::Legendre<3, 3, 3>;
+    using Hex27 = mesh::Lagrange<3, 3, 3, 3>;
+    using Quadrature = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 0.06;
     std::vector<Node<DIM>> nodes;
@@ -84,11 +84,11 @@ int main(int argc, char** argv)
         }
     }
 
-    ElementT cell{};
+    Hex27 cell{};
     for (std::size_t n = 0; n < 27; ++n) {
         cell.bind_node(n, &nodes[n]);
     }
-    mesh::Cell<DIM> geo{ElementT{cell}, IntegratorT{}};
+    mesh::Cell<DIM> geo{Hex27{cell}, Quadrature{}};
 
     const std::size_t ngp = geo.num_points();
     const std::size_t nn = geo.num_nodes();

@@ -55,7 +55,7 @@ configuration, and `ci-linux` runs the unit and integration tests of the Linux l
 | `test_<ns>_<topic>` | the test `tests/<ns>/<topic>.cpp`, with the test `<ns>.<topic>` |
 | `test_<ns>_rejects_<case>` | the compile check `tests/<ns>/rejects/<case>.cpp`, an object library outside `all`; its test `<ns>.rejects_<case>` builds it |
 | `fall_n_unit_tests`, `fall_n_integration_tests`, `fall_n_slow_tests`, `fall_n_all_tests` | build exactly the test executables that `ctest -L <label>` runs |
-| `fall_n_bench_hotpath`, `fall_n_bench_alloc`, `fall_n_bench_kernel` | the performance probes of `perf/` |
+| `fall_n_perf_hotpath`, `fall_n_perf_alloc`, `fall_n_perf_kernel` | the performance probes of `perf/`, which print timings and are not tests |
 | `all_verify_interface_header_sets` | with `CMAKE_VERIFY_INTERFACE_HEADER_SETS=ON` (the `ci-linux` preset), compiles every published header on its own |
 
 `cmake --install` installs the headers and the package files `fall_nConfig.cmake` and

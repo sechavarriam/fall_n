@@ -190,3 +190,9 @@ name = "predictor_options_type"
 kind = "member_alias"
 rule = "LEN?"
 reason = "The two words of solve::PredictorOptions plus _type (22 characters), as the W13b table proposes."
+
+[[exception]]
+kind = "function"
+rule = "CASE"
+path = "perf/alloc.cpp"
+reason = "Symbols that the linker option --wrap=<symbol> requires: __wrap_<symbol> receives the calls to malloc, free, calloc and realloc, and __real_<symbol> reaches the C library."

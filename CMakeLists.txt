@@ -26,7 +26,8 @@ include(FallNDependencies)
 include(FallNLibrary)
 # Installation of the headers, the exported target and the package files.
 include(FallNInstall)
-# Library tiers and helpers of the targets that do not link fall_n::fall_n yet.
+# Include roots of the tests and the performance probes, which do not link fall_n::fall_n,
+# and the precompiled header of the tests.
 include(FallNLegacy)
 # fall_n_example() and fall_n_bench().
 include(FallNTargets)

@@ -73,7 +73,7 @@ The continuous integration runs these lanes on every pull request and every push
 |---|---|---|
 | lint | format, licensing, metadata, include layers, umbrella headers, no direct print, naming and comment rules | yes |
 | API reference | Doxygen over `include/`, failing on any undocumented public entity | yes |
-| Linux, GCC 14, PETSc 3.22 | Debian 13, unit and integration tests, tests on several MPI ranks, examples, the installed package, compile checks, every header compiled on its own | yes |
+| Linux, GCC 14, PETSc 3.22 | Debian 13, unit and integration tests, tests on several MPI ranks, examples, the reference benchmarks, the build of the performance probes, the installed package, compile checks, every header compiled on its own | yes |
 | Windows, MSYS2 UCRT64 | the packages of MSYS2 with the `dev` preset (assertions live, warnings as errors), unit and integration tests, tests on several MPI ranks, the installed package | yes |
 | Linux, Clang, Debug | Clang with the assertions of libstdc++, unit tests | no |
 

@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
-# Library tiers and helpers of the targets that do not link fall_n::fall_n yet: the tests
-# and the performance probes. Each of them keeps the compile and link lines it had. This
-# file goes away when they link fall_n::fall_n.
+# Include roots of the targets that do not link fall_n::fall_n, and the precompiled header of
+# the tests. Those targets are the test programs, which link their dependencies by the
+# library tier of cmake/FallNTesting.cmake, and the performance probes, which name theirs in
+# perf/CMakeLists.txt. The compile checks and the programs of examples/ and bench/ link
+# fall_n::fall_n. This file goes away when the tests and the probes link it too.
 
-# The published include root, for these targets too, once headers move into it.
+# The published include root, for these targets too.
 if(IS_DIRECTORY "${PROJECT_SOURCE_DIR}/include")
   include_directories("${PROJECT_SOURCE_DIR}/include")
 endif()

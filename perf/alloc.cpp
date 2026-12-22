@@ -22,8 +22,8 @@
 //  for each, the maximum absolute difference against the current path.  A zero
 //  difference means the change is bit-for-bit; anything else changes numerics.
 //
-//  Build: cmake --build --preset release --target fall_n_bench_alloc
-//  Run:   build-release/fall_n_bench_alloc [repetitions]
+//  Build: cmake --build --preset release --target fall_n_perf_alloc
+//  Run:   build-release/fall_n_perf_alloc [repetitions]
 // =============================================================================
 
 #include <fall_n/Element.hh>
@@ -65,10 +65,10 @@ extern "C" void* __real_realloc(void*, std::size_t);
 
 namespace {
 struct AllocStats {
-    std::size_t new_count{0};
-    std::size_t new_bytes{0};
-    std::size_t mal_count{0};
-    std::size_t mal_bytes{0};
+    std::size_t operator_calls{0};
+    std::size_t operator_bytes{0};
+    std::size_t malloc_calls{0};
+    std::size_t malloc_bytes{0};
     std::size_t frees{0};
     bool on{false};
 };
@@ -78,8 +78,8 @@ AllocStats g_stats;
 extern "C" void* __wrap_malloc(std::size_t n)
 {
     if (g_stats.on) {
-        ++g_stats.mal_count;
-        g_stats.mal_bytes += n;
+        ++g_stats.malloc_calls;
+        g_stats.malloc_bytes += n;
     }
     return __real_malloc(n);
 }
@@ -92,16 +92,16 @@ extern "C" void __wrap_free(void* p)
 extern "C" void* __wrap_calloc(std::size_t a, std::size_t b)
 {
     if (g_stats.on) {
-        ++g_stats.mal_count;
-        g_stats.mal_bytes += a * b;
+        ++g_stats.malloc_calls;
+        g_stats.malloc_bytes += a * b;
     }
     return __real_calloc(a, b);
 }
 extern "C" void* __wrap_realloc(void* p, std::size_t n)
 {
     if (g_stats.on) {
-        ++g_stats.mal_count;
-        g_stats.mal_bytes += n;
+        ++g_stats.malloc_calls;
+        g_stats.malloc_bytes += n;
     }
     return __real_realloc(p, n);
 }
@@ -109,8 +109,8 @@ extern "C" void* __wrap_realloc(void* p, std::size_t n)
 void* operator new(std::size_t n)
 {
     if (g_stats.on) {
-        ++g_stats.new_count;
-        g_stats.new_bytes += n;
+        ++g_stats.operator_calls;
+        g_stats.operator_bytes += n;
     }
     void* p = __real_malloc(n ? n : 1);
     if (!p)
@@ -158,10 +158,10 @@ struct Snap {
 Snap report(const char* label)
 {
     g_stats.on = false;
-    const std::size_t c = g_stats.new_count + g_stats.mal_count;
-    const std::size_t b = g_stats.new_bytes + g_stats.mal_bytes;
+    const std::size_t c = g_stats.operator_calls + g_stats.malloc_calls;
+    const std::size_t b = g_stats.operator_bytes + g_stats.malloc_bytes;
     std::println("  {:<46} {:6} allocs ({:4} new + {:4} malloc), {:9} bytes", label, c,
-                 g_stats.new_count, g_stats.mal_count, b);
+                 g_stats.operator_calls, g_stats.malloc_calls, b);
     return {c, b};
 }
 
@@ -172,8 +172,8 @@ int main(int argc, char** argv)
     const int reps = argc > 1 ? std::atoi(argv[1]) : 1000;
 
     constexpr std::size_t DIM = 3;
-    using ElementT = mesh::Lagrange<3, 3, 3, 3>;
-    using IntegratorT = gauss::Legendre<3, 3, 3>;
+    using Hex27 = mesh::Lagrange<3, 3, 3, 3>;
+    using Quadrature = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 60.0; // mm — the local models work in mm/MPa
     std::vector<Node<DIM>> nodes;
@@ -186,10 +186,10 @@ int main(int argc, char** argv)
                                                                0.5 * h * static_cast<double>(j),
                                                                0.5 * h * static_cast<double>(k)});
 
-    ElementT cell{};
+    Hex27 cell{};
     for (std::size_t n = 0; n < 27; ++n)
         cell.bind_node(n, &nodes[n]);
-    mesh::Cell<DIM> geo{ElementT{cell}, IntegratorT{}};
+    mesh::Cell<DIM> geo{Hex27{cell}, Quadrature{}};
     geo.setup_integration_points(0);
 
     const std::size_t ngp = geo.num_points();
@@ -204,8 +204,8 @@ int main(int argc, char** argv)
             {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.06, .band_width = 60.0}}},
         mat::InelasticUpdate{}};
 
-    using ContElem = elem::Continuum<mat::Solid3D, kin::SmallStrain>;
-    ContElem elem{&geo, material};
+    using SolidElement = elem::Continuum<mat::Solid3D, kin::SmallStrain>;
+    SolidElement elem{&geo, material};
 
     Eigen::VectorXd u_e(static_cast<Eigen::Index>(ndof));
     for (Eigen::Index i = 0; i < u_e.size(); ++i)
@@ -262,7 +262,7 @@ int main(int argc, char** argv)
 
     reset();
     {
-        ContElem copy = elem;
+        SolidElement copy = elem;
         if (copy.num_nodes() == 12345)
             std::println("");
     }
