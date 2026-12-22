@@ -54,9 +54,10 @@ and it must equal $U_n + \Gamma_n$, both computed from the converged state alone
   the crack.
 - $\Gamma = \sum_q A_q\,\Gamma(\kappa_q)$ is the energy that the law has dissipated, with $A_q$ the
   crack area of point $q$ and $\kappa_q$ the largest effective opening
-  $\sqrt{\langle\delta_n\rangle^2 + \lvert\boldsymbol\delta_t\rvert^2}$ that the point has reached at
-  the converged steps. Per unit area, a point has dissipated the work of the envelope up to $\kappa$
-  less the energy $\kappa\,t(\kappa)/2$ that an unloading along the secant returns. With
+  $\sqrt{\langle\delta_n\rangle^2 + \lvert\boldsymbol\delta_t\rvert^2}$ that the point has reached.
+  Per unit area, a point has dissipated the work of the envelope up to $\kappa$ less the energy
+  $\kappa\,t(\kappa)/2$ that an unloading along the secant returns, which
+  `fall_n::xfem::cohesive_dissipation` computes. With
   $t(\kappa) = f_t (\delta_f - \kappa)/(\delta_f - \delta_0)$ on the softening branch this is
 
   $$
@@ -97,7 +98,7 @@ names the model type, a model of enriched solids.
 ```{literalinclude} ../../examples/xfem_notched_beam/main.cpp
 :language: cpp
 :start-at: '// Id of the grid node (i, j, k)'
-:end-before: '// Γ(κ), the energy dissipated per unit area'
+:end-before: '// Converged state of one step'
 ```
 
 `build_beam` adds a grid of nodes, two layers through the thickness, and one Hex8 cell
@@ -106,16 +107,15 @@ the cells of the central column below the ligament, which leaves the notch open.
 cell go in the tensor order of the cell, $x$ fastest, then $y$, then $z$, which the bits of the
 corner index `c` give.
 
-## The dissipated energy and the samples
+## The samples
 
 ```{literalinclude} ../../examples/xfem_notched_beam/main.cpp
 :language: cpp
-:start-at: '// Γ(κ), the energy dissipated per unit area'
+:start-at: '// Converged state of one step'
 :end-before: '// Reads the converged state.'
 ```
 
-`dissipated_per_area` is $\Gamma(\kappa)$ of the previous section, clamped to $[0, G_f]$. A
-`Sample` holds what the program reads from each converged step.
+A `Sample` holds what the program reads from each converged step.
 
 ```{literalinclude} ../../examples/xfem_notched_beam/main.cpp
 :language: cpp
@@ -132,12 +132,11 @@ the model, enriched degrees of freedom included, and `internal_force` returns th
 of the element for it, bulk and cohesive traction together, so each element adds
 $\tfrac12 \mathbf u_e^{\mathsf T} \mathbf f_e$ to $U$. `is_cut` tells whether the crack plane cuts
 the cell. For a cut cell, `crack_records` returns one `fall_n::mat::CrackRecord` per point of its
-crack surface, with the jump $[\![\mathbf u]\!]$ as `displacement`, the normal opening
-$\delta_n$ as `opening_1` and the normal of the plane as `normal_1`. The program splits the jump
-into the opening and the slip $\boldsymbol\delta_t = [\![\mathbf u]\!] - \delta_n \mathbf n$, raises
-the history $\kappa_q$ of the point to its effective opening, with the mode-mixity weight 1, and
-adds $\Gamma(\kappa_q)$ times the crack area of the point to $\Gamma$. The vector `kappa` keeps the
-histories across steps, one entry per crack point in the order of the elements.
+crack surface. Its `area` is the crack area $A_q$ that the point stands for, and its
+`max_separation` is the history $\kappa_q$, the largest effective opening that the point has
+reached, the current jump included. `fall_n::xfem::cohesive_dissipation(law, kappa)` returns
+$\Gamma(\kappa)$ of the previous section for the law of the program, zero below $\delta_0$ and
+$G_f$ beyond $\delta_f$, so each point adds $A_q\,\Gamma(\kappa_q)$ to $\Gamma$.
 
 ## The PETSc session
 

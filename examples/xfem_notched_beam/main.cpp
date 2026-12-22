@@ -13,7 +13,7 @@
 // δ, equals the stored energy U plus the energy Γ dissipated by the cohesive law. Every law is
 // secant-elastic at its history, so U = ½ uᵀ f_int(u). A crack point whose effective opening has
 // reached κ has dissipated the work of the envelope up to κ less the energy κ t(κ) / 2 that an
-// unloading along the secant returns, per unit area
+// unloading along the secant returns, per unit area (xfem::cohesive_dissipation)
 //
 //     Γ(κ) = G_f (κ − δ0) / (δ_f − δ0),  clamped to [0, G_f],  with δ0 = f_t / K_n.
 //
@@ -101,14 +101,6 @@ void build_beam(Domain<3>& domain)
     domain.build();
 }
 
-// Γ(κ), the energy dissipated per unit area by a crack point with the history κ [MN/m].
-double dissipated_per_area(double kappa)
-{
-    constexpr double delta_0 = tensile_strength / crack_stiffness;
-    constexpr double delta_f = 2.0 * fracture_energy / tensile_strength;
-    return fracture_energy * std::clamp((kappa - delta_0) / (delta_f - delta_0), 0.0, 1.0);
-}
-
 // Converged state of one step: deflection δ [m], load P of the plate [MN], energies U and Γ [MJ].
 struct Sample {
     double delta{0.0};
@@ -117,18 +109,17 @@ struct Sample {
     double dissipated{0.0};
 };
 
-// Reads the converged state. The load P is the downward reaction of the plate nodes. kappa
-// holds κ of every crack point, cell after cell, and each point first raises it to its
-// effective opening √(⟨δ_n⟩² + |δ_t|²) (mode mixity weight 1).
+// Reads the converged state. The load P is the downward reaction of the plate nodes. Each crack
+// point adds its area times the energy Γ(κ) that the law has dissipated per unit area at its
+// history κ, the largest effective opening √(⟨δ_n⟩² + |δ_t|²) it has reached.
 Sample measure(BeamModel& model,
                const std::vector<solve::DisplacementControl::Target>& plate,
-               std::vector<double>& kappa)
+               const xfem::CohesiveParameters& law)
 {
     Sample state{.delta = -io::translation(model, plate.front().node)[1]};
     for (const auto& target : plate) {
         state.load -= io::reaction(model, target.node)[1];
     }
-    std::size_t q = 0;
     for (auto& element : model.elements()) {
         const Eigen::VectorXd u_e = element.gather(model.displacement());
         const Eigen::VectorXd f_e = element.internal_force(u_e);
@@ -136,15 +127,8 @@ Sample measure(BeamModel& model,
         if (!element.is_cut()) {
             continue;
         }
-        // The plane cuts the cell in a rectangle, which the element splits from its center into
-        // four triangles of equal area with three points each: every point carries area / 12.
-        const auto points = element.crack_records(model.displacement());
-        const double weight = element.cut_report(0).area / double(points.size());
-        for (const auto& point : points) {
-            const Eigen::Vector3d slip = point.displacement - point.opening_1 * point.normal_1;
-            kappa.resize(std::max(kappa.size(), q + 1), 0.0);
-            kappa[q] = std::max(kappa[q], std::hypot(std::max(point.opening_1, 0.0), slip.norm()));
-            state.dissipated += weight * dissipated_per_area(kappa[q++]);
+        for (const auto& point : element.crack_records(model.displacement())) {
+            state.dissipated += point.area * xfem::cohesive_dissipation(law, point.max_separation);
         }
     }
     return state;
@@ -200,13 +184,12 @@ bool run()
     analysis.set_log(solve::Trace::off);
     analysis.begin_incremental({.count = int(num_steps), .max_bisections = 4},
                                solve::DisplacementControl{plate});
-    std::vector<double> kappa;
     std::vector<Sample> samples{Sample{}};
     int iterations = 0;
     while (samples.size() <= num_steps && analysis.step() && analysis.report().converged &&
            !analysis.report().by_residual) {
         iterations += analysis.report().num_iter;
-        samples.push_back(measure(model, plate, kappa));
+        samples.push_back(measure(model, plate, law));
     }
     const std::size_t steps = samples.size() - 1;
 

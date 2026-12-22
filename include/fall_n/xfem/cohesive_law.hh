@@ -266,6 +266,55 @@ inline void validate_cohesive_law(const CohesiveParameters& p)
     return delta0 * branch_constant / (kappa * kappa);
 }
 
+/// Energy per unit area that the envelope has dissipated at a point with the history κ [F/L].
+///
+///     Γ(κ) = ∫₀^κ t(s) ds − ½ κ t(κ),
+/// the work of the envelope t up to κ less the energy that an unloading along the secant to
+/// the origin returns. Γ = 0 for κ ≤ δ₀ and Γ = G_f for κ ≥ δ_f. For linear softening
+///     Γ = G_f (κ − δ₀) / (δ_f − δ₀),
+/// and for two_line Γ = ½ (f_t κ − t δ₀) on the first branch and
+/// ½ (f_t δ₀ + (1 + ψ) f_t (δ_k − δ₀) + ψ f_t (κ − δ_k) − t δ_k) on the second
+/// [HillerborgModeerPetersson1976_FictitiousCrack].
+///
+/// It is the energy that the law has dissipated in an opening in mode I. In mixed mode it is
+/// that energy when the shear follows the same damage, that is K_s = β² K_n with the default
+/// shear_retention, residual_shear = 0 and no shear_cap; otherwise it is the part of the normal
+/// envelope alone.
+///
+/// \param p      parameters of the law
+/// \param kappa  κ, the largest effective separation reached [L]
+/// \throws fall_n::Error of kind input for invalid parameters (validate_cohesive_law)
+[[nodiscard]] inline double cohesive_dissipation(const CohesiveParameters& p, double kappa)
+{
+    validate_cohesive_law(p);
+
+    const auto envelope = cohesive_envelope(p);
+    const double delta0 = envelope.delta_0;
+    const double deltaf = envelope.delta_f;
+    if (kappa <= delta0) {
+        return 0.0;
+    }
+    if (kappa >= deltaf) {
+        return p.fracture_energy;
+    }
+    if (p.softening == CohesiveSoftening::linear) {
+        return p.fracture_energy * ((kappa - delta0) / (deltaf - delta0));
+    }
+
+    // Two lines: the envelope traction t on the branch of κ, then the work of the envelope up
+    // to κ, triangle and trapezoids, less ½ κ t.
+    const double ft = p.tensile_strength;
+    const double psi = envelope.kink_ratio;
+    const double delta_kink = envelope.delta_k;
+    if (kappa <= delta_kink) {
+        const double t = ft * (1.0 - (1.0 - psi) * (kappa - delta0) / (delta_kink - delta0));
+        return 0.5 * (ft * kappa - t * delta0);
+    }
+    const double t = psi * ft * (deltaf - kappa) / (deltaf - delta_kink);
+    return 0.5 * (ft * delta0 + (1.0 + psi) * ft * (delta_kink - delta0) +
+                  psi * ft * (kappa - delta_kink) - t * delta_kink);
+}
+
 /// Cohesive parameters whose initial stiffness is that of a band of width h of the bulk material.
 ///
 /// K_n = s E/h, K_s = s G/h and K_c = s_c E/h, each floored at 10⁻¹², with

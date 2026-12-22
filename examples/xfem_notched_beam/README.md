@@ -19,8 +19,9 @@ Units: m, MN, MPa. The summary and the CSV give mm, kN and J.
 - `solve::DisplacementControl` on four nodes at once and `NonlinearAnalysis` stepped one
   step at a time (`begin_incremental`, `step`, `report`).
 - Results read back with `io::reaction` for the load on the plate, and from the elements:
-  `gather` and `internal_force` for the stored energy, `crack_records` for the jump at every
-  crack point, `cut_report` for the crack area.
+  `gather` and `internal_force` for the stored energy, `crack_records` for the area and the
+  history of every crack point, `cut_report` for the crack area, and
+  `xfem::cohesive_dissipation` for the energy that the law has dissipated.
 
 ## Problem
 
@@ -58,14 +59,12 @@ and it must equal U_n + Γ_n, both computed from the converged state alone:
   elastic, and the cohesive law is secant-elastic at its history (a damaged spring in
   tension, a penalty spring in contact), so ½ uᵀ f_int is the elastic energy of the bulk
   plus that of the crack.
-- Γ = Σ_q A_q Γ(κ_q) is the energy dissipated by the law. κ_q is the largest effective
-  opening √(⟨δ_n⟩² + |δ_t|²) that crack point q has reached at the converged steps, from the
-  jump that `crack_records` gives. A_q is the area of the point: the plane cuts each ligament
-  cell in a rectangle, which the element splits from its center into four triangles of
-  equal area with three points each, so A_q is the cut area of the cell over 12. Per unit
-  area the law has dissipated the work of its envelope up to κ less the energy κ t(κ) / 2
-  that an unloading along the secant returns. With t(κ) = f_t (δ_f − κ) / (δ_f − δ0) on the
-  softening branch this is
+- Γ = Σ_q A_q Γ(κ_q) is the energy dissipated by the law. A_q is the crack area of point q
+  and κ_q the largest effective opening √(⟨δ_n⟩² + |δ_t|²) that it has reached, the fields
+  `area` and `max_separation` of its record from `crack_records`. Per unit area the law has
+  dissipated the work of its envelope up to κ less the energy κ t(κ) / 2 that an unloading
+  along the secant returns, which `xfem::cohesive_dissipation` gives. With
+  t(κ) = f_t (δ_f − κ) / (δ_f − δ0) on the softening branch this is
 
       Γ(κ) = f_t δ0 / 2 + ∫_δ0^κ t ds − κ t(κ) / 2 = G_f (κ − δ0) / (δ_f − δ0),
 

@@ -87,6 +87,11 @@ snapshot are reproduced by building that tag, not this release.
   `MaterialConstRef`, `MaterialRef` and `elem::MaterialPoint`, which returns the committed
   internal variables as the `mat::StateRef` that `set_state` takes. An instance of a driven law
   accepts an injected state whether or not the law has a `set_state` of its own.
+- `mat::CrackRecord::area` and `mat::CrackRecord::max_separation`: the crack area that an XFEM
+  surface point stands for and its history κ' = max(κ, δ_eff), filled by
+  `xfem::Continuum::crack_records`. `xfem::cohesive_dissipation(p, kappa)` gives the energy per
+  unit area that the cohesive envelope has dissipated at the history κ. The example
+  `xfem_notched_beam` sums its dissipated energy with them.
 
 ### Changed
 

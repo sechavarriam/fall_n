@@ -1532,3 +1532,151 @@ TEST_CASE("crack records read the cohesive states without creating them")
     CHECK(first.reference_volume.positive == again.reference_volume.positive);
     CHECK(first.reference_volume.negative == again.reference_volume.negative);
 }
+
+TEST_CASE("crack records carry the area and the history of their points")
+{
+    fall_n::Domain<3> domain;
+    make_unit_cube(domain);
+    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    const CohesiveParameters cohesive{.normal_stiffness = 1000.0,
+                                      .shear_stiffness = 500.0,
+                                      .tensile_strength = 10.0,
+                                      .fracture_energy = 0.10,
+                                      .mode_mixity_weight = 1.0,
+                                      .contact_stiffness = 2000.0};
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
+
+    SUBCASE("the areas of an oblique cut differ and add up to the crack area")
+    {
+        // The cut is a pentagon, which the element splits from its centroid into triangles of
+        // different areas, so the mean area of the records is not the area of each one.
+        const PlaneLevelSet oblique{Eigen::Vector3d{0.4, 0.5, 0.5}, Eigen::Vector3d{1.0, 1.0, 2.0}};
+        std::vector<XFEMElement> elements;
+        elements.emplace_back(&domain.cell(0), material, oblique, cohesive);
+        fall_n::Model<XFEMElement> model{domain, std::move(elements)};
+        model.setup();
+        const auto& element = model.elements().front();
+
+        const auto records = element.crack_records(model.displacement());
+        REQUIRE(!records.empty());
+        double sum = 0.0;
+        double smallest = records.front().area;
+        double largest = records.front().area;
+        for (const auto& record : records) {
+            sum += record.area;
+            smallest = std::min(smallest, record.area);
+            largest = std::max(largest, record.area);
+        }
+        CHECK(sum == element.cut_report(0).area);
+        CHECK(smallest > 0.0);
+        CHECK(largest - smallest > 1.0e-3 * largest);
+    }
+
+    SUBCASE("max_separation is the committed history after a solve")
+    {
+        const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
+        std::vector<XFEMElement> elements;
+        elements.emplace_back(&domain.cell(0), material, mid_height, cohesive);
+        fall_n::Model<XFEMElement> model{domain, std::move(elements)};
+        for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
+            model.fix(node);
+        }
+        std::vector<fall_n::solve::DisplacementControl::Target> controls;
+        for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {
+            model.prescribe(node, 0, 0.0);
+            model.prescribe(node, 1, 0.0);
+            model.prescribe(node, 2, 0.0);
+            controls.push_back({node, 2, 1.0e-4});
+        }
+        model.setup();
+        fall_n::NonlinearAnalysis analysis{model};
+        REQUIRE(
+            analysis.solve_incremental({.count = 2, .max_bisections = 2},
+                                       fall_n::solve::DisplacementControl{std::move(controls)}));
+
+        const auto& element = model.elements().front();
+        const auto records = element.crack_records(model.displacement());
+        const auto states = element.checkpoint().cohesive;
+        REQUIRE(states.size() == 1);
+        REQUIRE(states.front().size() == records.size());
+        for (std::size_t q = 0; q < records.size(); ++q) {
+            CHECK(records[q].max_separation > 0.0);
+            CHECK(records[q].max_separation == states.front()[q].max_separation);
+            // The opening is below δ₀ = f_t / K_n, so the law has dissipated nothing yet.
+            CHECK(fall_n::xfem::cohesive_dissipation(cohesive, records[q].max_separation) == 0.0);
+        }
+    }
+}
+
+namespace {
+
+// Γ(κ) = ∫₀^κ t − ½ κ t(κ) by the trapezoidal rule, with the corners of the envelope among
+// the abscissas, so that the rule integrates each straight piece of t exactly.
+double integrated_dissipation(const CohesiveParameters& law, double kappa)
+{
+    const auto envelope = fall_n::xfem::cohesive_envelope(law);
+    const auto traction = [&](double s) {
+        return (1.0 - fall_n::xfem::cohesive_damage(law, s)) * law.normal_stiffness * s;
+    };
+    std::vector<double> corners{0.0};
+    for (const double corner : {envelope.delta_0, envelope.delta_k, envelope.delta_f}) {
+        if (corner < kappa && corner > corners.back()) {
+            corners.push_back(corner);
+        }
+    }
+    corners.push_back(kappa);
+    double work = 0.0;
+    for (std::size_t i = 1; i < corners.size(); ++i) {
+        work +=
+            0.5 * (traction(corners[i - 1]) + traction(corners[i])) * (corners[i] - corners[i - 1]);
+    }
+    return work - 0.5 * kappa * traction(kappa);
+}
+
+} // namespace
+
+TEST_CASE("cohesive_dissipation is the work of the envelope less the secant energy")
+{
+    const CohesiveParameters linear{.normal_stiffness = 1000.0,
+                                    .shear_stiffness = 500.0,
+                                    .tensile_strength = 10.0,
+                                    .fracture_energy = 0.10,
+                                    .mode_mixity_weight = 1.0,
+                                    .contact_stiffness = 2000.0};
+    const auto two_line = two_line_parameters();
+
+    for (const auto& law : {linear, two_line}) {
+        const auto envelope = fall_n::xfem::cohesive_envelope(law);
+        const double G_f = law.fracture_energy;
+        INFO("delta_0 = " << envelope.delta_0 << ", delta_f = " << envelope.delta_f);
+        CHECK(fall_n::xfem::cohesive_dissipation(law, 0.0) == 0.0);
+        CHECK(fall_n::xfem::cohesive_dissipation(law, envelope.delta_0) == 0.0);
+        CHECK(fall_n::xfem::cohesive_dissipation(law, envelope.delta_f) == G_f);
+        CHECK(fall_n::xfem::cohesive_dissipation(law, 2.0 * envelope.delta_f) == G_f);
+
+        double prior = 0.0;
+        for (int k = 1; k < 40; ++k) {
+            const double kappa = envelope.delta_0 + (envelope.delta_f - envelope.delta_0) *
+                                                        static_cast<double>(k) / 40.0;
+            const double gamma = fall_n::xfem::cohesive_dissipation(law, kappa);
+            INFO("kappa = " << kappa);
+            CHECK(std::abs(gamma - integrated_dissipation(law, kappa)) <= 1.0e-12 * G_f);
+            CHECK(gamma >= prior);
+            prior = gamma;
+        }
+    }
+
+    // Linear softening: the closed form G_f (κ − δ₀) / (δ_f − δ₀).
+    CHECK(std::abs(fall_n::xfem::cohesive_dissipation(linear, 0.015) - 0.05) <= 1.0e-15);
+
+    // Two lines: continuous at the kink.
+    const double kink = fall_n::xfem::cohesive_envelope(two_line).delta_k;
+    CHECK(std::abs(fall_n::xfem::cohesive_dissipation(two_line, kink * (1.0 + 1.0e-12)) -
+                   fall_n::xfem::cohesive_dissipation(two_line, kink)) <= 1.0e-12 * 0.10);
+
+    auto invalid = linear;
+    invalid.fracture_energy = -1.0;
+    CHECK_THROWS_KIND((void)fall_n::xfem::cohesive_dissipation(invalid, 0.01),
+                      fall_n::ErrorKind::input);
+}

@@ -87,6 +87,14 @@ struct CrackRecord {
     /// octahedral shear stress reached). At an XFEM point it is the magnitude of the current
     /// tangential cohesive traction.
     double peak_shear{0.0};
+    /// Area of the crack surface that the point stands for [L²]: at an XFEM point its
+    /// quadrature weight on the reference surface, a third of the area of its triangle; 0 at a
+    /// smeared-crack point.
+    double area{0.0};
+    /// Largest effective separation κ' = max(κ, δ_eff) at an XFEM point, the current jump
+    /// included [L], the history from which the cohesive law takes its damage
+    /// (xfem::CohesiveCrackState::max_separation); 0 at a smeared-crack point.
+    double max_separation{0.0};
 };
 
 /// Summary of the cracks of a local model at one step, aggregated over its points.

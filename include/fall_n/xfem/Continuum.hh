@@ -1730,10 +1730,11 @@ public:
     /// Each record has the reference position of the point, the jump ⟦u⟧ as `displacement`, the
     /// plane id, sequence, activation data and source_id, num_cracks = 1, the normal of the
     /// traction frame, the opening δ_n, `opening_max_1` = |δ_n| (the current value, not the
-    /// largest reached), closed_1 = (δ_n ≤ 0), the damage of the law at the current jump, and
-    /// peak_normal = t · n and peak_shear = |t − (t · n) n| of the current traction. A point
-    /// reads its stored state, or the virgin state κ = 0 when the cohesive terms have not been
-    /// evaluated yet; no state is created or advanced.
+    /// largest reached), closed_1 = (δ_n ≤ 0), the damage of the law at the current jump,
+    /// peak_normal = t · n and peak_shear = |t − (t · n) n| of the current traction, `area`, the
+    /// quadrature weight A_q of the point, and `max_separation` = κ' = max(κ, δ_eff), the history
+    /// that gives the damage. A point reads its stored state, or the virgin state κ = 0 when the
+    /// cohesive terms have not been evaluated yet; no state is created or advanced.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \return the records, empty when no node is enriched
@@ -1822,6 +1823,8 @@ public:
                 record.peak_normal = response.traction.dot(traction_measure.normal);
                 record.peak_shear =
                     (response.traction - record.peak_normal * traction_measure.normal).norm();
+                record.area = sp.weight_area;
+                record.max_separation = response.state.max_separation;
                 records.push_back(record);
             }
         }
