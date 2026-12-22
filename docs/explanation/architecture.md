@@ -280,6 +280,10 @@ not an error. The analyses return it in their reports (`solve::StepReport`,
 `DomainError` when it has no response for a trial strain, and the solvers catch that type to
 shorten the step, as {doc}`state` describes. The test `util.error` checks the hierarchy.
 
+No header ends the process or reads its environment. `tools/lint/no_process_calls.py` rejects
+`std::exit`, `std::abort` and their relatives under `include/` in the continuous integration,
+and also `getenv`, `setenv` and `_putenv`.
+
 ## Decision records
 
 The records in {doc}`../adr/index` state each decision with its context. Record 0015 adopts

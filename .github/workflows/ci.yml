@@ -91,6 +91,13 @@ jobs:
       - name: No direct print in the library
         run: python tools/lint/no_direct_print.py
 
+      # The program decides what to read from the environment and when to stop: include/ takes
+      # its settings through options types and reports a failure with an exception.
+      - name: No environment access and no process exit in the library
+        run: |
+          python tools/lint/test_no_process_calls.py
+          python tools/lint/no_process_calls.py
+
       # A test program with its own main() must report a failure through more than assert(),
       # which the Release builds of the Linux lane remove.
       - name: Test programs do not rely on assert() alone
