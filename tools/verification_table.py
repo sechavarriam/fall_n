@@ -24,6 +24,13 @@ the test computed from the unrounded values.
 records give, for example when a test changed what it records. Every test of TESTS must have
 written its file.
 
+A record whose id is not in TESTS stops the script, with or without --check, which names the
+file and says what to do. A build directory that is used again keeps the files of a test that
+was renamed or deleted, or that stopped recording; those files are to be deleted. The script
+does not skip them because a new test that is not in TESTS yet, or that writes a wrong id,
+leaves the same trace, and its results would then be missing from the page without a word. It
+does not delete them either, because only the reader knows which of the two it is.
+
 Usage
   py -3.12 tools/verification_table.py --build build [--check]
 """
@@ -36,6 +43,9 @@ import math
 import pathlib
 import re
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import test_inventory  # noqa: E402
 
 PAGE = pathlib.PurePosixPath("docs/reference/verification-results.md")
 # The tests that write verification records, the ones listed in docs/explanation/verification.md.
@@ -132,6 +142,26 @@ def read_records(build: pathlib.Path) -> dict[str, list[dict]]:
     return records
 
 
+def stray_records(records: dict[str, list[dict]], build: str, root: pathlib.Path) -> list[str]:
+    """One line per file whose id is not in TESTS: what it is and what to do with it."""
+    strays = sorted(set(records) - set(TESTS))
+    if not strays:
+        return []
+    registered = {name for name, _, _ in test_inventory.inventory(root)}
+    lines = []
+    for test in strays:
+        path = (pathlib.PurePath(build) / "verification" / f"{test}.jsonl").as_posix()
+        if test in registered:
+            lines.append(f"{path}: the test {test} is not in TESTS of tools/verification_table.py."
+                         f" Add it there if it writes records; if it no longer does, delete the"
+                         f" file")
+        else:
+            lines.append(f"{path}: no registered test is called {test}. Delete the file if an"
+                         f" older build left it; if a test wrote it now, give its records the"
+                         f" name of the test")
+    return lines
+
+
 def page(records: dict[str, list[dict]]) -> str:
     out = [HEADER]
     for test in sorted(records):
@@ -156,10 +186,13 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
     records = read_records(pathlib.Path(args.build))
+    problems = stray_records(records, args.build, pathlib.Path(args.root))
     missing = [t for t in TESTS if t not in records]
     if missing:
-        print("no verification records of " + ", ".join(missing) +
-              f" in {args.build}/verification; run those tests first")
+        problems.append("no verification records of " + ", ".join(missing) +
+                        f" in {args.build}/verification; run those tests first")
+    if problems:
+        print("\n".join(problems))
         return 1
     text = page(records)
     target = pathlib.Path(args.root) / PAGE
