@@ -117,6 +117,9 @@ jobs:
           python tools/lint/test_branch_concepts.py
           python tools/lint/branch_concepts.py
 
+      - name: Self-test of the array-bounds annotation
+        run: python tools/ci/test_annotate_array_bounds.py
+
       # The type chains of the examples, the documentation listings and tests/support stay
       # within the budget of docs/dev/style.md.
       - name: Type chains that users write
@@ -473,36 +476,10 @@ jobs:
       # GCC 15 and newer report -Warray-bounds without stopping the build
       # (cmake/FallNOptions.cmake). The count goes to an annotation, which can be read without
       # the job log, so that the exemption can go once the count is zero. The annotation also
-      # lists, at most 15, the distinct places of the warnings with their counts: the location
-      # of the warning when it lies in include/fall_n/, else the innermost include/fall_n/ frame
-      # of its "inlined from" chain.
+      # lists the distinct places of the warnings, each with the text of its first warning.
       - name: Count the array-bounds warnings
         if: always()
-        run: |
-          log=build-dev/build.log
-          count="$(grep -c -e '-Warray-bounds' "$log" 2>/dev/null || true)"
-          msg="${count:-0} warnings"
-          if [ "${count:-0}" -gt 0 ]; then
-            locations="$(awk '
-              /: (warning|error|note): / {
-                if ($0 ~ /-Warray-bounds/) {
-                  loc = ""
-                  if (match($0, /include\/fall_n\/[^: ]+:[0-9]+/)) loc = substr($0, RSTART, RLENGTH)
-                  else if (match(frame, /include\/fall_n\/[^: ]+:[0-9]+/)) loc = substr(frame, RSTART, RLENGTH)
-                  if (loc == "") loc = "no fall_n frame"
-                  seen[loc]++
-                }
-                frame = ""
-                next
-              }
-              frame == "" && /inlined from .* at .*include\/fall_n\// { frame = $0 }
-              END { for (loc in seen) printf "%d %s\n", seen[loc], loc }
-            ' "$log" | sort -k1,1nr -k2 | head -n 15)"
-            encoded="$(printf '%s\n' "$locations" | sed -e 's/%/%25/g' -e 's/\r//g' \
-              | awk '{printf "%s%%0A", $0}')"
-            msg="${msg}%0A${encoded%\%0A}"
-          fi
-          echo "::notice title=array-bounds::${msg}"
+        run: sh tools/ci/annotate_array_bounds.sh build-dev/build.log
 
       - name: Preflight DLL check
         run: |
