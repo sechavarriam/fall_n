@@ -21,6 +21,7 @@
 #include <span>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <fall_n/Node.hh>
@@ -148,7 +149,13 @@ public:
     /// \param i  local node index, i < num_nodes (assumed, not checked)
     /// \pre   node i is bound (not checked; an unbound node dereferences a null pointer)
     /// \return a reference to the bound point [L], which the cell does not own
-    const geom::Point<dim>& node_point(std::size_t i) const noexcept { return *points_[i]; };
+    const geom::Point<dim>& node_point(std::size_t i) const noexcept
+    {
+        // The precondition, stated to the optimizer (see shape()).
+        if (i >= num_nodes)
+            std::unreachable();
+        return *points_[i];
+    };
     /// Analysis Node bound to local node i by bind_node, the node whose id is node_id(i).
     ///
     /// The member is const and returns a mutable reference because the cell only refers to the
@@ -195,6 +202,12 @@ public:
     /// \return N_i(ξ) [-]
     constexpr inline double shape(std::size_t i, const NaturalArray& xi) const noexcept
     {
+        // The precondition, stated to the optimizer. An element that holds a mesh::Cell loops
+        // to its own number of nodes, which the compiler cannot relate to num_nodes where it
+        // inlines this type behind the virtual call. GCC 16 reports -Warray-bounds here when it
+        // is not stated.
+        if (i >= num_nodes)
+            std::unreachable();
         return cell_type::basis.shape_function(ordering_[i], xi);
     };
 

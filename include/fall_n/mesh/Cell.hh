@@ -230,6 +230,12 @@ class Holder : public Interface<ElementType::dim> {
     /// \param xi  natural coordinates ξ [-], at least topological_dim entries (not checked)
     constexpr NaturalArray to_natural(LocalCoordView xi) const noexcept
     {
+        // The precondition, stated to the optimizer. An element passes a point with the
+        // coordinates of its own cell type, which the compiler cannot relate to topological_dim
+        // where it inlines this holder behind the virtual call. GCC 16 reports -Warray-bounds
+        // on the read when it is not stated.
+        if (xi.size() < topological_dim)
+            std::unreachable();
         NaturalArray xi_p{};
         for (std::size_t k = 0; k < topological_dim; ++k)
             xi_p[k] = xi[k];

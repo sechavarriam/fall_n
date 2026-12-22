@@ -651,7 +651,9 @@ snapshot are reproduced by building that tag, not this release.
   preconditions to the optimizer with `std::unreachable()`; the values they return do not
   change. In the snapshot GCC 15 reported `-Warray-bounds` at -O3 in every program that
   evaluates the shape derivatives of a Lagrange cell or of the three-node serendipity line, on
-  code paths that only an index out of range reaches.
+  code paths that only an index out of range reaches. `mesh::Lagrange::shape`,
+  `mesh::Lagrange::node_point`, the points that `mesh::Cell` passes to its cell type and the
+  finite-difference tangent of `mat::KoBathe3D` state theirs where GCC 16 reports the warning.
 
 ### Known limitations
 

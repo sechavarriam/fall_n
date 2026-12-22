@@ -20,6 +20,7 @@
 #include <limits>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
@@ -1195,12 +1196,16 @@ private:
     ///
     /// \param eps_total ε [-].
     /// \param state     History at the start of the step.
-    /// \param component Index j of the perturbed component, 0 to 5.
+    /// \param component Index j of the perturbed component, 0 to 5 (assumed, not checked).
     /// \param h         Step [-].
     /// \return The column and its validity.
     [[nodiscard]] FdColumn
     fd_column(const Vec6& eps_total, const KoBatheState3D& state, int component, double h) const
     {
+        // The precondition, stated to the optimizer. The only caller loops over 0 to 5, and
+        // GCC 16 reports -Warray-bounds at the perturbed component when it is not stated.
+        if (component < 0 || component >= 6)
+            std::unreachable();
         Vec6 eps_plus = eps_total;
         Vec6 eps_minus = eps_total;
         eps_plus[component] += h;
