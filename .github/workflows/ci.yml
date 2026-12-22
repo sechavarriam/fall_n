@@ -424,11 +424,22 @@ jobs:
         run: cmake --preset dev
 
       # fall_n_<label>_tests are the aggregate targets of the test helpers, so the build
-      # covers exactly the executables that `ctest -L <label>` runs.
+      # covers exactly the executables that `ctest -L <label>` runs. The output also goes to
+      # build-dev/build.log for the count of the next step.
       - name: Build the unit and integration tests
-        run: >-
-          cmake --build --preset dev --parallel "$(nproc)"
-          --target fall_n_unit_tests fall_n_integration_tests
+        run: |
+          set -o pipefail
+          cmake --build --preset dev --parallel "$(nproc)" \
+            --target fall_n_unit_tests fall_n_integration_tests 2>&1 | tee build-dev/build.log
+
+      # GCC 15 and newer report -Warray-bounds without stopping the build
+      # (cmake/FallNOptions.cmake). The count goes to an annotation, which can be read without
+      # the job log, so that the exemption can go once the count is zero.
+      - name: Count the array-bounds warnings
+        if: always()
+        run: |
+          count="$(grep -c -e '-Warray-bounds' build-dev/build.log 2>/dev/null || true)"
+          echo "::notice title=array-bounds::${count:-0} warnings"
 
       - name: Preflight DLL check
         run: |
