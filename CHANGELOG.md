@@ -683,9 +683,11 @@ snapshot are reproduced by building that tag, not this release.
   stiffness E I_z of the gross section, while κ_y follows M_y through the bounded secant of the
   last response.
 - In the crack files of the VTK output of `fe2::XfemPatch`, the point array `displacement`
-  holds the jump ⟦u⟧ across the crack, not the displacement of the point, and
-  `crack_opening_max` holds the current opening: the XFEM crack records carry no largest
-  opening.
+  holds the jump ⟦u⟧ across the crack, plus the offset of the global placement, not the
+  displacement of the point. `crack_opening_max` holds the magnitude of the current normal
+  opening, because the XFEM crack records carry no largest normal opening
+  (`mat::CrackRecord::max_separation` is the largest effective separation of the cohesive
+  law).
 - The `.pvd` collections `managed_xfem_cracks` and `managed_xfem_rebar_tubes` of
   `fe2::XfemLocal` list two to four files at the same time without a part attribute, so a
   reader shows one of them at each time.

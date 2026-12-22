@@ -105,6 +105,18 @@ These parts compile and run, and the release does not claim them as verified
   span length). It is not the derivative of the section forces with respect to the
   Timoshenko section strains. It changes the iteration path of two-way FE², and in the
   elastic case not the converged solution ({doc}`two-scales`).
+- **Checkpoints of the XFEM local model.** A checkpoint of `fe2::XfemPatch` or
+  `fe2::XfemLocal` is restored only into the patch it was taken from and in the same build. A
+  crack-plane activation rebuilds the patch domain and numbers its degrees of freedom again,
+  so restoring a checkpoint taken before an activation throws, and so does restoring a
+  checkpoint into another or a new patch.
+- **Moment control of the XFEM patch.** In the `resultant_dual` mode of `fe2::XfemPatch`, κ_z
+  follows M_z through the elastic stiffness E I_z of the gross section, while κ_y follows M_y
+  through the bounded secant of the last response.
+- **Lateral translation of the XFEM patch.** `fe2::XfemLocal` imposes the relative lateral
+  translation of the two element ends on the loaded face of the patch (the `tip_drift` mode
+  and `XfemPatchOptions::prescribe_top_y`). This is consistent only for a patch as long as the
+  host element.
 
 ## XFEM
 
@@ -120,3 +132,12 @@ These parts compile and run, and the release does not claim them as verified
 - **Yield ratio of the bars.** The yield ratio of the reinforcement in the VTK output of the
   continuum local models divides |σ| by a fixed 420. It is a yield ratio only for
   f_y = 420 MPa with stresses in MPa ({doc}`../reference/units`).
+- **Crack files of the XFEM patch.** In the crack files of the VTK output of
+  `fe2::XfemPatch`, the point array `displacement` holds the jump ⟦u⟧ across the crack, plus
+  the offset of the global placement, not the displacement of the point. `crack_opening_max`
+  holds the magnitude of the current normal opening, because the XFEM crack records carry no
+  largest normal opening (`mat::CrackRecord::max_separation` is the largest effective
+  separation of the cohesive law).
+- **Collections of the XFEM local model.** The `.pvd` collections `managed_xfem_cracks` and
+  `managed_xfem_rebar_tubes` of `fe2::XfemLocal` list two to four files at the same time
+  without a part attribute, so a reader shows one of them at each time.
