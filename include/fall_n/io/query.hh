@@ -126,7 +126,11 @@ Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
 /// \param vec       vector indexed by the local indices of the DM, such as
 ///                  Model::displacement(); borrowed
 /// \param node_id   user id of the node, the key of Domain::node(id)
-/// \param dof       local index of the degree of freedom in the node, numbered as NodalComponent
+/// \param dof       local index of the degree of freedom in the node. io::NodalComponent
+///                  numbers it for a node of a frame, a shell or a solid: translations 0 to
+///                  2, rotations 3 to 5. On a node that xfem::Continuum enriches the indices
+///                  from 3 on are the components of the enriched vectors, three per crack
+///                  plane (xfem::enriched_component), and not rotations
 /// \return the entry: [L] or [rad] for a displacement vector; 0 when the node has no degree of
 ///         freedom with index dof
 /// \pre the node exists, and vec has the layout of the local vector of the DM with the entry
