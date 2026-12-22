@@ -305,3 +305,6 @@ error stream.
 :language: cpp
 ```
 :::
+
+{doc}`The FE² column tutorial <fe2-column>` gives a reinforced-concrete column a local model with
+concrete that cracks and embedded bars.

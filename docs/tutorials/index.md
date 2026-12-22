@@ -16,6 +16,7 @@ when the check fails.
 | {doc}`solver-tuning` | `examples/solver_tuner` | the regularized Newton solver driven step by step, with its options tuned by the cultural algorithm |
 | {doc}`cohesive-crack` | `examples/xfem_notched_beam` | enriched elements with a cohesive crack plane, displacement control and an energy balance |
 | {doc}`two-scales` | `examples/fe2_cantilever` | a two-scale analysis, one-way and two-way |
+| {doc}`fe2-column` | `examples/fe2_column` | a two-scale column whose local model has cracking concrete and embedded bars |
 
 {doc}`../guides/install` gives the toolchain. The examples build with
 `-DFALL_N_BUILD_EXAMPLES=ON`; each one has the target `fall_n_example_<name>` and the CTest
@@ -34,4 +35,5 @@ dynamic-frame
 solver-tuning
 cohesive-crack
 two-scales
+fe2-column
 ```
