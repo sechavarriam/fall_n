@@ -6,7 +6,8 @@
 // member. A rename of a member then fails here at compile time instead of switching a branch
 // off. Non-template models assert their concepts at the end of their own headers; this file
 // covers the templates at typical instantiations, and mocks where the library has no
-// model.
+// model. tools/lint/branch_concepts.py checks that every such concept has its negative case
+// here and a positive one here or in a header.
 
 #include <array>
 
@@ -34,11 +35,17 @@
 #include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/fe2/XfemLocal.hh>
 #include <fall_n/mat/ConsistencyProblem.hh>
+#include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/LinearIsotropicHardening.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Newton.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/PointProblem.hh>
 #include <fall_n/mat/ReturnMapping.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -72,6 +79,25 @@ struct ResidualOnly {
     double residual_norm{0.0};
 };
 
+/// Hardening state with a back stress.
+struct ShiftedState {
+    Eigen::Vector<double, 6> backstress{Eigen::Vector<double, 6>::Zero()};
+};
+
+/// Damage driver without the gradient of its driving force.
+struct RoughDriver {
+    double operator()(const fall_n::kin::Measures<3>&) const { return 0.0; }
+};
+static_assert(mat::DamageDriver<RoughDriver, 3>);
+
+/// Damage evolution without its derivatives.
+struct RoughEvolution {
+    double threshold() const { return 0.0; }
+    double damage(double) const { return 0.0; }
+    double degradation(double) const { return 1.0; }
+};
+static_assert(mat::DamageEvolution<RoughEvolution>);
+
 using SolidElement = elem::Continuum<mat::Solid3D>;
 using Truss3 = elem::Truss<3, 2>;
 using Beam3 = elem::Beam<mat::Timoshenko3D, 3>;
@@ -83,6 +109,8 @@ using Section3 = mat::Instance<mat::ElasticSection3D>;
 using Steel = mat::Instance<mat::MenegottoPinto>;
 using Fibers = mat::FiberSection<mat::Timoshenko3D>;
 using J2 = mat::J2Plasticity<mat::Solid3D>;
+using Damage = mat::NeoHookeanDamage<3>;
+using DamageContext = mat::DamageProblem::context_type<Damage>;
 
 using FrameBeam = elem::Beam<mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 using FrameSolver = fall_n::NonlinearAnalysis<fall_n::FrameModel>;
@@ -103,12 +131,24 @@ static_assert(mesh::Parametric<mesh::Serendipity<3, 3, 2>>);
 static_assert(!mesh::Parametric<Bare>);
 static_assert(mesh::Faceted<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(!mesh::Faceted<Bare>);
+static_assert(mesh::detail::SerendipityFamily<mesh::Serendipity<3, 3, 2>>);
+static_assert(!mesh::detail::SerendipityFamily<mesh::Lagrange<3, 2, 2, 2>>);
+static_assert(mesh::detail::SimplexFamily<mesh::Simplex<3, 2, 1>>);
+static_assert(!mesh::detail::SimplexFamily<mesh::Lagrange<3, 2, 2, 2>>);
 
 // ── mat: laws and instances ──────────────────────────────────────────────────────────────────────
 
 static_assert(mat::Stateful<const mat::MenegottoPinto>);
 static_assert(mat::Stateful<const Steel>);
 static_assert(!mat::Stateful<const mat::LinearElastic3D>);
+
+// A fiber section keeps the history of its fibers inside itself.
+static_assert(mat::DrivenLaw<J2>);
+static_assert(!mat::DrivenLaw<Fibers>);
+static_assert(mat::detail::StateSettable<Steel>);
+static_assert(!mat::detail::StateSettable<Solid>);
+static_assert(mat::FieldSource<J2::state_type>);
+static_assert(!mat::FieldSource<Bare>);
 
 static_assert(mat::Committing<mat::MenegottoPinto, mat::MenegottoPinto::strain_type>);
 static_assert(mat::Committing<Steel, Steel::strain_type>);
@@ -187,6 +227,22 @@ static_assert(mat::ScaledProblem<mat::ConsistencyProblem<>, J2, mat::Consistency
 static_assert(!mat::ScaledProblem<mat::DamageProblem, J2, mat::ConsistencyContext<J2>>);
 static_assert(mat::ProjectedProblem<mat::ConsistencyProblem<>, double>);
 static_assert(!mat::ProjectedProblem<mat::ConsistencyProblem<>, Eigen::Vector2d>);
+
+static_assert(mat::ContinuumProblem<mat::DamageProblem, Damage>);
+static_assert(!mat::ContinuumProblem<mat::ConsistencyProblem<>, J2>);
+static_assert(mat::ProblemSolver<mat::Newton<>, mat::DamageProblem, Damage, DamageContext>);
+static_assert(!mat::ProblemSolver<Bare, mat::DamageProblem, Damage, DamageContext>);
+static_assert(mat::detail::Scalar<const double&>);
+static_assert(!mat::detail::Scalar<Eigen::Vector2d>);
+
+// The damage term of the tangent needs the derivatives of the driver and of the evolution.
+static_assert(mat::SmoothDamageDriver<mat::PositiveStrainNorm<3>, 3>);
+static_assert(!mat::SmoothDamageDriver<RoughDriver, 3>);
+static_assert(mat::SmoothEvolution<mat::ExponentialDamage>);
+static_assert(!mat::SmoothEvolution<RoughEvolution>);
+
+static_assert(mat::detail::HasBackstress<ShiftedState>);
+static_assert(!mat::detail::HasBackstress<mat::IsotropicHardeningState>);
 
 static_assert(mat::TolerantReturn<mat::NewtonReturn<>, J2>);
 static_assert(!mat::TolerantReturn<mat::RadialReturn, J2>);
