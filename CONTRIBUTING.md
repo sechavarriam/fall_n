@@ -42,7 +42,8 @@ that `ctest -L <label>` runs.
 Every test lives in `tests/<ns>/<topic>.cpp` and is registered with
 `fall_n_test(<ns> <topic>)` in `tests/CMakeLists.txt`, which gives it the
 CTest name `<ns>.<topic>`, a cost label (`unit`, `integration`, `slow`) and
-the label of its namespace. A change to a solver,
+the label of its namespace. No test of 0.1.0 takes over 60 s, so `slow` is
+empty. A change to a solver,
 an element or a material must keep `ctest -L unit` green and should add
 a test that pins the property it introduces. A PASSED line must be backed
 by a live assertion; do not write `check(true, ...)`.

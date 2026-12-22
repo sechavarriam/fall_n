@@ -237,8 +237,10 @@ Some parts of the release are experimental or have only minimal tests. The
 ## Running the checks
 
 The tests carry a cost label and the label of their namespace. A `unit` test takes under 3 s
-on its own in a Release build, an `integration` test 3 to 60 s, and a `slow` test longer. The
-compile checks carry `compile`, the examples `example` and the reference benchmarks `bench`.
+on its own in a Release build, an `integration` test 3 to 60 s, and a `slow` test longer. No
+test of 0.1.0 takes longer than 60 s, so the label `slow` and the target `fall_n_slow_tests`
+are empty. The compile checks carry `compile`, the examples `example` and the reference
+benchmarks `bench`.
 The test `mesh.rank_guard_two_ranks` carries `mpi`, and the consumer project of
 `tests/consumer` carries `consumer`. The aggregate targets `fall_n_unit_tests`,
 `fall_n_integration_tests` and `fall_n_slow_tests` build the executables of their label.
@@ -263,5 +265,14 @@ cmake --build build
 ctest --test-dir build -L "^example$" --output-on-failure
 ctest --test-dir build -L "^bench$" --output-on-failure
 ```
+
+Each test checks its own references, and the continuous integration runs the tests and the
+examples on every change. It does not compare the outputs of a change with those of the
+commit before it. The maintainers make that comparison before a change lands. They run the
+tests and the examples on both commits and compare the two output trees with
+`tools/golden/compare.py`, which masks only the fields that `tools/golden/volatile.json` lists,
+each with its reason. A change that moves a number is declared in the changelog as
+**Changes results**. A weekly lane of the continuous integration that builds the base and the
+tip and compares their outputs is planned for 0.2.
 
 `CONTRIBUTING.md` gives the same steps for Windows and the rules for adding a test.

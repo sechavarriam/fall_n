@@ -77,6 +77,11 @@ The continuous integration runs these lanes on every pull request and every push
 | Windows, MSYS2 UCRT64 | the packages of MSYS2 with the `dev` preset (assertions live, warnings as errors), unit and integration tests, tests on several MPI ranks, the installed package | yes |
 | Linux, Clang, Debug | Clang with the assertions of libstdc++, unit tests | yes |
 
+No lane compares the outputs of a change with those of the commit before it. The maintainers
+make that comparison before a change lands ({doc}`verification`), and a weekly lane that does
+it is planned for 0.2. No test of 0.1.0 takes longer than 60 s, so no lane runs the label
+`slow`.
+
 The Linux lane builds against PETSc 3.22, the oldest version that fall_n supports, and the
 Windows lane takes the version that MSYS2 ships. A separate scheduled workflow runs the unit and integration tests
 under the address and undefined-behavior sanitizers every night and a coverage report every

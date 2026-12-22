@@ -105,9 +105,9 @@ other options, their defaults and the targets are listed in {doc}`../reference/c
 ## Tests
 
 `ctest` selects tests by label. The cost labels are `unit` (under 3 s), `integration` (3 to
-60 s) and `slow` (over 60 s). The aggregate targets `fall_n_unit_tests`,
-`fall_n_integration_tests`, `fall_n_slow_tests` and `fall_n_all_tests` build exactly the
-executables that each label runs.
+60 s) and `slow` (over 60 s), which no test of 0.1.0 carries. The aggregate targets
+`fall_n_unit_tests`, `fall_n_integration_tests`, `fall_n_slow_tests` and `fall_n_all_tests`
+build exactly the executables that each label runs.
 
 ```bash
 ctest --test-dir build-release -L unit --output-on-failure
