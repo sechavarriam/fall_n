@@ -171,9 +171,11 @@ jobs:
         run: python tools/check_citations.py
 
       # docs/reference/name-map.md and docs/reference/tests.md are generated from the renaming
-      # table and the test registrations.
+      # table and the test registrations. The page of verification results needs a build; the
+      # Linux job checks it, and this step runs the self-test of its generator.
       - name: Generated pages are up to date
         run: |
+          python tools/test_verification_table.py
           python tools/test_name_map.py
           python tools/name_map.py --check
           python tools/test_inventory.py --check
@@ -207,7 +209,7 @@ jobs:
       - name: Install the toolchain and the dependencies
         run: |
           apt-get install -y --no-install-recommends \
-            gcc-14 g++-14 cmake ninja-build pkg-config make \
+            gcc-14 g++-14 cmake ninja-build pkg-config make python3 \
             libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
 
       # Release with NDEBUG (FALL_N_ASSERTS=OFF): a test that only checks through
@@ -222,6 +224,11 @@ jobs:
 
       - name: Run the unit and integration tests
         run: ctest --preset ci-linux
+
+      # The verification tests have written their records under build-ci/verification;
+      # docs/reference/verification-results.md must be the page that they give.
+      - name: The page of verification results equals the records
+        run: python3 tools/verification_table.py --build build-ci --check
 
       # Tests that need several MPI ranks (label mpi), such as the single-rank guard of Domain.
       - name: Run the tests on several MPI ranks

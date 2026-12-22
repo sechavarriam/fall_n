@@ -27,13 +27,16 @@ a computed quantity with a reference under a tolerance. The tolerance is a named
 to a comment that justifies its size, usually by the rounding of the computation it bounds.
 The tolerances on this page are those constants.
 
-Some tests also write every checked quantity as one JSON object per line in
-`verification/<id>.jsonl`, under the working directory of the test, which is the top of the
-build tree. They are `elem.big_rotation`, `elem.plate`, `gauss.exactness`,
-`kin.beam_corotational`, `kin.finite_strain`, `mat.state`, `rc.section`, `solve.mms` and
-`solve.time_order`. Each object holds the quantity, the
-observed value, the reference, the tolerance and the source of the reference. These files
-record what the last run measured.
+The tests of the table below that compare numbers also write every checked quantity as one
+JSON object per line in `verification/<id>.jsonl`, under the working directory of the test,
+which is the top of the build tree. They are `elem.big_rotation`, `elem.patch`, `elem.plate`,
+`fe2.consistency`, `gauss.exactness`, `kin.beam_corotational`, `kin.finite_strain`,
+`mat.menegotto_pinto`, `mat.state`, `mat.tangents`, `rc.section`, `solve.mms` and
+`solve.time_order`. Each object holds the quantity, the observed value, the reference, the
+tolerance and the source of the reference. `tools/verification_table.py` gathers these files
+into the page {doc}`../reference/verification-results`, whose values are rounded so that it is
+the same on every platform, and the Linux job of the continuous integration checks after its
+tests that the committed page equals the records of its run.
 
 ## Code verification
 

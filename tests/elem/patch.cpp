@@ -43,12 +43,15 @@
 #include <fall_n/elem/Truss.hh>
 
 #include "doctest.h"
+#include "record.hh"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <map>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -105,11 +108,17 @@ struct Worst {
     }
 };
 
+// Checks the largest error against its limit and writes the verification record, whose
+// quantity names the test case (the element family and the field) and what was measured.
 void check_worst(const Worst& w, double limit, const char* what)
 {
     INFO(what << ": largest error " << w.err << " at item " << w.item << ", point " << w.point
               << ", component " << w.comp << "; limit " << limit);
     CHECK(w.err <= limit);
+    const std::string quantity = std::format(
+        "{}: {}, largest error", doctest::getContextOptions()->currentTest->m_name, what);
+    fall_n::test::record({"elem.patch", quantity, w.err, 0.0, limit,
+                          "the prescribed field, which lies in the discrete space"});
 }
 
 // All DOF values of one node in the converged state vector.

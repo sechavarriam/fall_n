@@ -54,6 +54,7 @@
 #include <functional>
 #include <memory>
 #include <numbers>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -61,6 +62,7 @@
 #include <petsc.h>
 
 #include "doctest.h"
+#include "record.hh"
 
 using namespace fall_n;
 
@@ -366,6 +368,24 @@ void check_tip(const std::array<double, 6>& actual,
     }
 }
 
+// Writes the verification record of one quantity of this test.
+void verify(std::string_view quantity,
+            double observed,
+            double reference,
+            double tol,
+            std::string_view source)
+{
+    fall_n::test::record({"fe2.consistency", quantity, observed, reference, tol, source});
+}
+
+// Writes the record of a value checked against the bounds [lower, upper]: the reference is
+// their midpoint and the tolerance half their width, so the record passes when the check does.
+void verify_bounds(
+    std::string_view quantity, double value, double lower, double upper, std::string_view source)
+{
+    verify(quantity, value, 0.5 * (lower + upper), 0.5 * (upper - lower), source);
+}
+
 } // namespace
 
 // ── 1. Section stiffness of the local model ─────────────────────────────────
@@ -413,6 +433,22 @@ TEST_CASE("an elastic local prism returns EA, EI_y and EI_z as its section stiff
         }
     }
 
+    constexpr std::string_view exact = "exact for uniform stretch and pure bending";
+    verify("EA of the prism over E A", section_tangent(0, 0) / k[0], 1.0, tolerance, exact);
+    verify("EI_y of the prism over E I_y", section_tangent(1, 1) / k[1], 1.0, tolerance, exact);
+    verify("EI_z of the prism over E I_z", section_tangent(2, 2) / k[2], 1.0, tolerance, exact);
+    double coupling = 0.0;
+    double force_gap = 0.0;
+    for (int i = 0; i < 6; ++i) {
+        for (int j = i + 1; j < 6; ++j) {
+            coupling = std::max(coupling, std::abs(section_tangent(i, j)) / std::sqrt(k[i] * k[j]));
+        }
+        force_gap = std::max(force_gap, std::abs(response.forces[i] - expected_forces[i]) /
+                                            force_tolerance(k, strain, i) * tolerance);
+    }
+    verify("largest coupling term over sqrt(k_i k_j)", coupling, 0.0, tolerance, exact);
+    verify("largest section force error over its energy scale", force_gap, 0.0, tolerance, exact);
+
     MESSAGE("chord-coordinate diagonal: D(1,1) = " << tangent(1, 1) << " for EI_y = " << k[1]
                                                    << ", D(2,2) = " << tangent(2, 2)
                                                    << " for EI_z = " << k[2]);
@@ -453,6 +489,11 @@ TEST_CASE("the shear and torsion terms of an elastic local prism lie within thei
                               << implied_shear);
         CHECK(value >= lower_shear(ei) * (1.0 - tolerance));
         CHECK(value <= upper_shear(ei) * (1.0 + tolerance));
+        verify_bounds(index == 3 ? "shear term along y, within its energy bounds"
+                                 : "shear term along z, within its energy bounds",
+                      value, lower_shear(ei) * (1.0 - tolerance),
+                      upper_shear(ei) * (1.0 + tolerance),
+                      "1 / (L^2 / (12 EI) + 1 / (k G A)) to (12 EI / L^2) n^2 / (n^2 - 1)");
     }
 
     // Torsion with warping restrained at both faces. Lower bound G J from the
@@ -462,6 +503,9 @@ TEST_CASE("the shear and torsion terms of an elastic local prism lie within thei
                              << G * section.polar << "]");
     CHECK(torsion >= G * section.torsion * (1.0 - tolerance));
     CHECK(torsion <= G * section.polar * (1.0 + tolerance));
+    verify_bounds("torsion term, within its energy bounds", torsion,
+                  G * section.torsion * (1.0 - tolerance), G * section.polar * (1.0 + tolerance),
+                  "G J to G I_p");
 }
 
 // ── 2. Elastic two-scale cantilever ─────────────────────────────────────────
@@ -545,6 +589,8 @@ TEST_CASE(
     const Vector6 local_forces = analysis.responses()[0].forces;
     const Vector6 expected_forces = k.cwiseProduct(exact_strain);
     const Vector6 macro_strain = MacroBridge{model}.extract(analysis.model().site(0)).strain;
+    double force_gap = 0.0;
+    double strain_gap = 0.0;
     for (int i = 0; i < 6; ++i) {
         INFO("component " << i << ": local force " << local_forces[i] << " against "
                           << expected_forces[i] << ", macro strain " << macro_strain[i]
@@ -552,7 +598,16 @@ TEST_CASE(
         CHECK(std::abs(local_forces[i] - expected_forces[i]) <=
               force_tolerance(k, exact_strain, i));
         CHECK(std::abs(macro_strain[i] - exact_strain[i]) <= strain_tolerance(k, exact_strain, i));
+        force_gap = std::max(force_gap, std::abs(local_forces[i] - expected_forces[i]) /
+                                            force_tolerance(k, exact_strain, i) * tolerance);
+        strain_gap = std::max(strain_gap, std::abs(macro_strain[i] - exact_strain[i]) /
+                                              strain_tolerance(k, exact_strain, i) * tolerance);
     }
+    constexpr std::string_view beam = "the single-scale beam";
+    verify("two-way cantilever, largest local force error over its energy scale", force_gap, 0.0,
+           tolerance, beam);
+    verify("two-way cantilever, largest macro strain error over its energy scale", strain_gap, 0.0,
+           tolerance, beam);
 
     const auto tip = node_dofs(model, static_cast<std::size_t>(beam_elements));
     check_tip(tip, reference_tip, "two-scale against single-scale beam");
@@ -643,12 +698,16 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     const double macro_work = length * s2.forces.dot(chord_increment);
     INFO("work over the general increment: macro " << macro_work << ", local " << micro_work);
     CHECK(std::abs(macro_work - micro_work) <= tolerance * std::abs(micro_work));
+    verify("Hill-Mandel, macro work over the volume integral of sigma : d eps",
+           macro_work / micro_work, 1.0, tolerance, "equal");
 
     // The tangent stores the same energy as the local model for that increment.
     const double micro_energy = increment_energy(weights, s1.gauss, s2.gauss);
     const double macro_energy = length * chord_increment.dot(s2.tangent * chord_increment);
     INFO("energy of the increment: tangent " << macro_energy << ", local " << micro_energy);
     CHECK(std::abs(macro_energy - micro_energy) <= tolerance * micro_energy);
+    verify("energy stored by the tangent over that of the local model", macro_energy / micro_energy,
+           1.0, tolerance, "equal");
 
     // In section strains the work misses (L^2 / 2) (V_y dkappa_z - V_z dkappa_y):
     // the face-B moment is paired with the mean curvature of the prism.
@@ -671,4 +730,6 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     INFO("work over the increment without shear: section " << section_work_23 << ", local "
                                                            << micro_work_23);
     CHECK(std::abs(section_work_23 - micro_work_23) <= tolerance * std::abs(micro_work_23));
+    verify("work in section strains over the local work, increment without face shear",
+           section_work_23 / micro_work_23, 1.0, tolerance, "equal");
 }

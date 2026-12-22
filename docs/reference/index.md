@@ -10,6 +10,7 @@ glossary
 formats
 cmake
 tests
+verification-results
 benchmarks
 name-map
 bibliography

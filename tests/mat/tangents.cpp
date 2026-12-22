@@ -24,8 +24,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <initializer_list>
 #include <limits>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -33,6 +36,7 @@
 
 #include "check.hh"
 #include "doctest.h"
+#include "record.hh"
 
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
@@ -144,6 +148,15 @@ template <typename D>
     return solver.eigenvalues().minCoeff() > 0.0;
 }
 
+// Writes the verification record of a gap checked against tol. The quantity names the test
+// case, which names the law, and then what was measured.
+void record_gap(std::string_view what, double gap, double tol, std::string_view source)
+{
+    const std::string quantity =
+        std::format("{}: {}", doctest::getContextOptions()->currentTest->m_name, what);
+    fall_n::test::record({"mat.tangents", quantity, gap, 0.0, tol, source});
+}
+
 // ---------------------------------------------------------------------------
 //  Uniaxial laws
 // ---------------------------------------------------------------------------
@@ -187,6 +200,8 @@ void check_uniaxial_exact(const Law& law,
         const double gap = relative_gap(C, fd, floor);
         INFO(probe.name << ": tangent " << C << ", difference " << fd << ", relative gap " << gap);
         CHECK(gap <= exact_tolerance);
+        record_gap(std::format("{}, relative gap", probe.name), gap, exact_tolerance,
+                   "central difference of the stress");
     }
 }
 
@@ -219,6 +234,8 @@ void check_stateless_exact(const Law& law,
         const double gap = relative_gap(C, C_fd, floor);
         INFO(point.name << ": relative gap " << gap);
         CHECK(gap <= exact_tolerance);
+        record_gap(std::format("{}, relative gap", point.name), gap, exact_tolerance,
+                   "central difference of the stress");
     }
 }
 
@@ -274,6 +291,8 @@ void check_exact(const Law& law,
         const double gap = relative_gap(C, C_fd, floor);
         INFO(probe.name << ": relative gap " << gap);
         CHECK(gap <= tolerance);
+        record_gap(std::format("{}, relative gap", probe.name), gap, tolerance,
+                   "central difference of the stress");
     }
 }
 
@@ -289,10 +308,15 @@ void check_secant(const Law& law, const std::vector<StrainPath<Law>>& probes)
         const auto C = law.tangent(k, alpha);
         const auto s = law.stress(k, alpha);
         const VecN<dof<Law>> sigma = s.components();
+        const double secant_gap = relative_gap(C * probe.trial, sigma, 1.0e-12);
         INFO(probe.name);
         CHECK(asymmetry(C) <= symmetry_tolerance);
         CHECK(positive_definite(C));
-        CHECK(relative_gap(C * probe.trial, sigma, 1.0e-12) <= 1.0e-10);
+        CHECK(secant_gap <= 1.0e-10);
+        record_gap(std::format("{}, asymmetry", probe.name), asymmetry(C), symmetry_tolerance,
+                   "a symmetric secant");
+        record_gap(std::format("{}, relative gap of D eps to sigma", probe.name), secant_gap,
+                   1.0e-10, "the stress of the law");
     }
 }
 
@@ -375,8 +399,11 @@ TEST_CASE("uniaxial linear elastic tangent is exact")
         const double fd = (law.stress(strain1(eps + h)).components() -
                            law.stress(strain1(eps - h)).components()) /
                           (2.0 * h);
+        const double gap = relative_gap(C, fd, 1.0e-3 * E);
         INFO("strain " << eps);
-        CHECK(relative_gap(C, fd, 1.0e-3 * E) <= exact_tolerance);
+        CHECK(gap <= exact_tolerance);
+        record_gap(std::format("strain {}, relative gap", eps), gap, exact_tolerance,
+                   "central difference of the stress");
     }
 }
 
@@ -525,6 +552,8 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
         INFO(probe.name << ": tangent " << C << ", difference " << fd);
         CHECK(C == doctest::Approx(1.0e-6 * Ec).epsilon(1.0e-12));
         CHECK(std::abs(fd) <= 1.0e-9 * Ec);
+        record_gap(std::format("{}, tangent over 1e-6 Ec minus 1", probe.name),
+                   C / (1.0e-6 * Ec) - 1.0, 1.0e-12, "1e-6 Ec on a constant-stress branch");
     }
 }
 
@@ -662,6 +691,8 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
     CHECK(asymmetry(C_flow) <= symmetry_tolerance);
     CHECK(positive_definite(C_flow));
+    record_gap("secant at a flowing point, asymmetry", asymmetry(C_flow), symmetry_tolerance,
+               "a symmetric secant");
 
     // Cracked point: the tangent is the secant of the elastic strain, stress = C (strain - plastic
     // strain), while the crack does not open further.
@@ -676,8 +707,12 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     const auto s = model.stress(k, cracked);
     const VecN<6> sigma = s.components();
     const VecN<6> elastic_strain = trial - stepped.eps_plastic;
+    const double secant_gap = relative_gap(C * elastic_strain, sigma, 1.0e-12);
     CHECK(asymmetry(C) <= symmetry_tolerance);
-    CHECK(relative_gap(C * elastic_strain, sigma, 1.0e-12) <= 1.0e-10);
+    CHECK(secant_gap <= 1.0e-10);
+    record_gap("cracked point, asymmetry", asymmetry(C), symmetry_tolerance, "a symmetric secant");
+    record_gap("cracked point, relative gap of D eps_e to sigma", secant_gap, 1.0e-10,
+               "the stress of the law");
 }
 
 TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
@@ -743,6 +778,8 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
         const double gap = relative_gap(C, C_fd, 30.0);
         INFO(probe.name << ": relative gap " << gap);
         CHECK(gap <= exact_tolerance);
+        record_gap(std::format("{}, relative gap", probe.name), gap, exact_tolerance,
+                   "central difference of the stepped stress");
     }
 }
 
@@ -784,5 +821,7 @@ TEST_CASE("fiber section tangent is exact")
         const double gap = relative_gap(D, D_fd, 1.0);
         INFO(probe.name << ": relative gap " << gap);
         CHECK(gap <= exact_tolerance);
+        record_gap(std::format("{}, relative gap", probe.name), gap, exact_tolerance,
+                   "central difference of the stress");
     }
 }

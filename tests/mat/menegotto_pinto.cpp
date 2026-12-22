@@ -8,11 +8,15 @@
 // law of Filippou, Popov and Bertero (1983) from its equations, without isotropic
 // hardening. OpenSees Steel02 implements the same law.
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
+#include <string>
 #include <vector>
 
 #include "doctest.h"
+#include "record.hh"
 
 #include <fall_n/mat/MenegottoPinto.hh>
 
@@ -83,6 +87,9 @@ TEST_CASE("Menegotto-Pinto steel matches the reference law along a cyclic path")
     for (const auto& [step, expected] : reference) {
         INFO("step " << step);
         CHECK(sigma[step] == doctest::Approx(expected).epsilon(1e-10));
+        fall_n::test::record({"mat.menegotto_pinto", std::format("stress at step {} [MPa]", step),
+                              sigma[step], expected, 1e-10 * (1.0 + std::abs(expected)),
+                              "tests/data/menegotto_reference.py"});
     }
 }
 
@@ -95,8 +102,16 @@ TEST_CASE("Menegotto-Pinto stress scales with the yield stress at a fixed path i
     const auto half = stresses(Es, 0.5 * fy);
     REQUIRE(full.size() == half.size());
 
+    double largest = 0.0;
     for (std::size_t k = 0; k < full.size(); ++k) {
         INFO("step " << k);
         CHECK(half[k] == doctest::Approx(0.5 * full[k]).epsilon(1e-12));
+        // The gap that doctest::Approx bounds: relative to 1 + |sigma| in MPa.
+        const double scale = 1.0 + std::max(std::abs(half[k]), std::abs(0.5 * full[k]));
+        largest = std::max(largest, std::abs(half[k] - 0.5 * full[k]) / scale);
     }
+    fall_n::test::record(
+        {"mat.menegotto_pinto",
+         "stress with f_y halved against half the stress, largest gap over 1 + |sigma|", largest,
+         0.0, 1e-12, "exact (the excursion is a strain ratio)"});
 }
