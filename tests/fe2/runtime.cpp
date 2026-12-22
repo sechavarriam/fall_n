@@ -2,11 +2,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the local subproblem runtime of the multiscale analysis: adaptive activation,
-// seed-state reuse, the seed-cache budget, hysteresis and cost accounting.
+// seed-state reuse, the seed-cache budget, hysteresis, cost accounting and the local passes
+// under a concurrent executor.
 
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
+#include <cstddef>
+#include <memory>
 #include <optional>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -15,6 +22,7 @@
 
 #include <fall_n/fe2/Analysis.hh>
 #include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/fe2/Executor.hh>
 
 namespace {
 
@@ -230,6 +238,62 @@ struct RuntimeLocalModel {
     [[nodiscard]] std::size_t element_id() const { return parent_id; }
 };
 
+} // namespace
+
+// The local model makes no PETSc call and its instances share nothing.
+template <>
+inline constexpr bool fall_n::fe2::thread_safe_local<RuntimeLocalModel> = true;
+
+namespace {
+
+/// Executor that visits the sites from the last to the first: an order that threads may
+/// produce, without their chance.
+struct ReverseExecutor {
+    template <typename Fn>
+    void for_each(std::size_t count, Fn&& fn) const
+    {
+        for (std::size_t i = count; i-- > 0;) {
+            fn(i);
+        }
+    }
+};
+
+/// Number of threads inside a bridge, now and at most.
+struct Occupancy {
+    std::atomic<int> now{0};
+    std::atomic<int> most{0};
+};
+
+/// Bridge that counts the threads that read it at the same time.
+struct CountingBridge : RuntimeBridge {
+    std::shared_ptr<Occupancy> occupancy{std::make_shared<Occupancy>()};
+
+    using RuntimeBridge::RuntimeBridge;
+
+    /// Stays inside the bridge long enough for another thread to come in.
+    void linger() const
+    {
+        const int inside = ++occupancy->now;
+        int most = occupancy->most.load();
+        while (inside > most && !occupancy->most.compare_exchange_weak(most, inside)) {
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        --occupancy->now;
+    }
+
+    [[nodiscard]] fe2::BeamEnds extract_ends(std::size_t element_id) const
+    {
+        linger();
+        return RuntimeBridge::extract_ends(element_id);
+    }
+
+    [[nodiscard]] fe2::SectionState extract(const fe2::Site& site) const
+    {
+        linger();
+        return RuntimeBridge::extract(site);
+    }
+};
+
 using RuntimeModel = fe2::CoupledModel<RuntimeBridge, RuntimeLocalModel>;
 using RuntimeAnalysis = fe2::Analysis<RuntimeSolver, RuntimeBridge, RuntimeLocalModel>;
 
@@ -241,6 +305,33 @@ using RuntimeAnalysis = fe2::Analysis<RuntimeSolver, RuntimeBridge, RuntimeLocal
                   RuntimeLocalModel{.parent_id = i});
     }
     return model;
+}
+
+/// Runtime with one cached seed per site, saved in the order of the sites.
+[[nodiscard]] fe2::detail::Runtime<RuntimeLocalModel> make_seeded_runtime(std::size_t site_count)
+{
+    fe2::detail::Runtime<RuntimeLocalModel> runtime;
+    runtime.resize(site_count);
+    for (std::size_t i = 0; i < site_count; ++i) {
+        fe2::SectionState macro_state;
+        macro_state.site.section_point = i;
+        runtime.save_accepted(i, RuntimeLocalModel{.parent_id = i}, fe2::SectionResponse{},
+                              macro_state);
+    }
+    return runtime;
+}
+
+/// Sites that hold a seed, in increasing order.
+[[nodiscard]] std::vector<std::size_t>
+seeded_sites(const fe2::detail::Runtime<RuntimeLocalModel>& runtime)
+{
+    std::vector<std::size_t> sites;
+    for (const auto& record : runtime.counters()) {
+        if (record.has_seed) {
+            sites.push_back(record.site_index);
+        }
+    }
+    return sites;
 }
 
 } // namespace
@@ -336,6 +427,107 @@ TEST_CASE("seed cache budget evicts the oldest inactive seed")
     CHECK(!runtime.restore_seed(0, restored0));
     CHECK(runtime.restore_seed(1, restored1));
     CHECK(runtime.restore_seed(2, restored2));
+}
+
+// The even sites are restored in one pass, so they are more recent than the odd ones and the
+// budget drops the odd sites first and then the lowest even ones, whatever the order in which
+// the executor called restore_seed.
+TEST_CASE("the eviction order does not depend on the schedule of the restores")
+{
+    constexpr std::size_t num_sites = 64;
+    const auto evict_after_restores = [](const auto& executor) {
+        auto runtime = make_seeded_runtime(num_sites);
+        std::vector<RuntimeLocalModel> locals(num_sites);
+        executor.for_each(num_sites, [&](std::size_t i) {
+            if (i % 2 == 0) {
+                runtime.restore_seed(i, locals[i]);
+            }
+        });
+        runtime.set_options({.seeds = fe2::SeedCache{.capacity = 8}});
+        CHECK(runtime.report().num_restores == num_sites / 2);
+        CHECK(runtime.report().num_evictions == num_sites - 8);
+        return seeded_sites(runtime);
+    };
+
+    const std::vector<std::size_t> expected{48, 50, 52, 54, 56, 58, 60, 62};
+    CHECK(evict_after_restores(fe2::SerialExecutor{}) == expected);
+    CHECK(evict_after_restores(ReverseExecutor{}) == expected);
+    CHECK(evict_after_restores(fe2::OpenMPExecutor{4}) == expected);
+}
+
+TEST_CASE("a restore of an earlier pass is older than one of a later pass")
+{
+    auto runtime = make_seeded_runtime(2);
+    RuntimeLocalModel local;
+    CHECK(runtime.restore_seed(1, local));
+    runtime.reset_records();
+    CHECK(runtime.restore_seed(0, local));
+    runtime.set_options({.seeds = fe2::SeedCache{.capacity = 1}});
+    CHECK(seeded_sites(runtime) == std::vector<std::size_t>{0});
+}
+
+// Eight sites share five seeds, so every step restores seeds and evicts others while it saves
+// the accepted states. The responses and the counters of the runtime are those of the serial
+// run for every executor.
+TEST_CASE("a concurrent pass with a seed budget reproduces the serial one")
+{
+    constexpr std::size_t num_sites = 8;
+    const auto run = [](auto executor) {
+        RuntimeSolver solver;
+        fe2::Analysis<RuntimeSolver, RuntimeBridge, RuntimeLocalModel, decltype(executor)> analysis(
+            solver, make_runtime_model(solver, num_sites),
+            {.coupling = fe2::Coupling::lagged,
+             .relaxation = fe2::NoRelaxation{},
+             .start_step = 1,
+             .runtime = {.seeds = fe2::SeedCache{.capacity = 5}}},
+            executor);
+
+        std::vector<int> trace;
+        for (int step = 0; step < 4; ++step) {
+            REQUIRE(analysis.step());
+            for (std::size_t i = 0; i < num_sites; ++i) {
+                const auto& injected = analysis.model().bridge().injected[i];
+                REQUIRE(injected.has_value());
+                trace.push_back(static_cast<int>(injected->forces[0]));
+                // A site without a seed keeps this mark in the count of its next solve.
+                analysis.model().locals()[i].solve_calls = 1000;
+            }
+            const auto& runtime = analysis.report().runtime;
+            trace.push_back(runtime.num_restores);
+            trace.push_back(runtime.num_evictions);
+            trace.push_back(static_cast<int>(runtime.num_seeds));
+        }
+        return trace;
+    };
+
+    const auto serial = run(fe2::SerialExecutor{});
+    // The last step restored the five seeds of the step before it.
+    CHECK(serial[serial.size() - 3] == 5);
+    CHECK(run(ReverseExecutor{}) == serial);
+    CHECK(run(fe2::OpenMPExecutor{4}) == serial);
+}
+
+TEST_CASE("a concurrent pass reads the bridge one thread at a time")
+{
+    constexpr std::size_t num_sites = 8;
+    for (const auto coupling : {fe2::Coupling::lagged, fe2::Coupling::two_way}) {
+        RuntimeSolver solver;
+        fe2::CoupledModel<CountingBridge, RuntimeLocalModel> model{
+            CountingBridge{&solver, num_sites}};
+        for (std::size_t i = 0; i < num_sites; ++i) {
+            model.add(fe2::Site{.element_id = i, .section_point = i, .xi = 0.0},
+                      RuntimeLocalModel{.parent_id = i});
+        }
+        const auto occupancy = model.bridge().occupancy;
+
+        fe2::Analysis<RuntimeSolver, CountingBridge, RuntimeLocalModel, fe2::OpenMPExecutor>
+            analysis(solver, std::move(model),
+                     {.coupling = coupling, .relaxation = fe2::NoRelaxation{}, .start_step = 1},
+                     fe2::OpenMPExecutor{4});
+        (void)analysis.step();
+        CHECK(analysis.report().runtime.num_solves >= static_cast<int>(num_sites));
+        CHECK(occupancy->most.load() == 1);
+    }
 }
 
 TEST_CASE("adaptive activation uses deactivation hysteresis")

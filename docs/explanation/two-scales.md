@@ -270,7 +270,9 @@ race inside it. `fe2::Analysis` therefore rejects `OpenMPExecutor` at compile ti
 trait `fe2::thread_safe_local` is true for its local model type. `fe2::AffineLocal` declares
 it, and the local models that build PETSc objects keep it false. The compile check
 `fe2.openmp_local` covers the rejection, and the test `fe2.affine_local` checks that the OpenMP
-executor reproduces the serial coupled steps. Every local model runs on the process that holds
+executor reproduces the serial coupled steps. One thread at a time reads the macro model, so
+only the local models run concurrently. The seed cache evicts the same seeds as in a serial
+run, which the test `fe2.runtime` checks. Every local model runs on the process that holds
 the macro model, and a model lives on one MPI rank ({doc}`limitations`).
 
 ## History transfer

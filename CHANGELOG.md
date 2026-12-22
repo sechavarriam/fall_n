@@ -525,6 +525,10 @@ snapshot are reproduced by building that tag, not this release.
   `NonlinearAnalysis` and the continuum local model of `fe2` among others.
 - `fe2::Analysis` accepts `OpenMPExecutor` only for local models declared thread safe
   (`fe2::thread_safe_local`). Local models that build PETSc objects raced on PETSc.
+- A local pass of `fe2::Analysis` under `OpenMPExecutor` has no data race of its own. The
+  restore of a seed no longer advances a counter shared by the sites, and one thread at a time
+  reads the macro model, whose sections store their last evaluation. The seeds that
+  `fe2::SeedCache::capacity` evicts are those of the serial run.
 - The crack report fills `max_current_opening`, the largest current opening, which was 0, and
   keeps it apart from the largest opening reached. The continuum and XFEM use one criterion.
 - The structural VTK exporter writes the displacement of the surface and section blocks of

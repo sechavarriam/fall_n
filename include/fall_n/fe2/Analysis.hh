@@ -19,6 +19,7 @@
 #include <exception>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <optional>
 #include <string_view>
@@ -130,7 +131,8 @@ enum class Seed {
 /// Threads: the local solves of one pass run through ExecutionPolicy. OpenMPExecutor is rejected at
 /// compile time unless thread_safe_local<Local> is true, because PETSc is not thread safe;
 /// local models that build PETSc objects run with SerialExecutor. Another executor type is not
-/// checked.
+/// checked. One thread at a time reads the bridge, whose macro model may call PETSc, so only the
+/// local models run concurrently. The responses do not depend on the number of threads.
 ///
 /// Failed macro steps: the cutback, backtracking and fallback branches react to a macro step
 /// that returns false. DynamicAnalysis throws petsc::Error from a failed step instead while
@@ -892,6 +894,20 @@ private:
         }
     }
 
+    /// Macro state of a site, read from the bridge by one thread at a time.
+    ///
+    /// The site loops may run on several threads, and a bridge need not allow concurrent reads:
+    /// BeamBridge reads a PETSc vector and evaluates sections that store their last evaluation.
+    ///
+    /// \param site_index     index of the site [-]
+    /// \param bridge_access  mutex of the site loop, held during the read
+    /// \return macro strain and resultants of the site
+    [[nodiscard]] SectionState extract_site_(std::size_t site_index, std::mutex& bridge_access)
+    {
+        const std::scoped_lock lock{bridge_access};
+        return model_.bridge().extract(model_.site(site_index));
+    }
+
     /// Drives a local model with the kinematics of the macro beam of its site.
     ///
     /// By default the local model receives the two end sections of the beam
@@ -901,23 +917,29 @@ private:
     /// impose interior section planes of the local domain. Both capabilities are detected at
     /// compile time; without them only the two end sections are passed.
     ///
-    /// \param local_model  local model of the site
-    /// \param site_index   index of the site [-]
-    void drive_local_(Local& local_model, std::size_t site_index)
+    /// \param local_model    local model of the site
+    /// \param site_index     index of the site [-]
+    /// \param bridge_access  mutex of the site loop, held while the bridge is read (see
+    ///                       extract_site_) and free while the local model takes the kinematics
+    void drive_local_(Local& local_model, std::size_t site_index, std::mutex& bridge_access)
     {
         const auto element_id = model_.site(site_index).element_id;
 
         if constexpr (LayerDriven<Local> && ProfileBridge<Bridge>) {
             if (local_model.has_layers()) {
                 const auto stations = local_model.stations();
+                std::unique_lock lock{bridge_access};
                 const auto kins =
                     model_.bridge().extract_profile(element_id, std::span<const double>{stations});
+                lock.unlock();
                 local_model.drive_profile(std::span<const SectionKinematics>{kins});
                 return;
             }
         }
 
+        std::unique_lock lock{bridge_access};
         const auto ek = model_.bridge().extract_ends(element_id);
+        lock.unlock();
         local_model.drive(ek.face_a, ek.face_b);
     }
 
@@ -978,8 +1000,8 @@ private:
     /// caller. The report counts of failures and regularizations are reset and recounted from
     /// these responses.
     ///
-    /// The seed restore updates a counter shared by all sites of the local runtime without
-    /// synchronization, so with seed reuse on this pass is not safe under a concurrent executor.
+    /// Under a concurrent executor each call writes only the response, the failure message, the
+    /// local model and the runtime entries of its site, and the calls read the bridge in turns.
     ///
     /// \param time        macro time or control parameter of the solve [T or -]
     /// \param responses   resized to one response per site, in site order
@@ -993,12 +1015,13 @@ private:
         last_report_.num_failed = 0;
         last_report_.failure_messages.assign(model_.num_sites(), {});
 
+        std::mutex bridge_access;
         executor_.for_each(model_.num_sites(), [&](std::size_t i) {
             auto response = SectionResponse{};
             response.site = model_.site(i);
             try {
                 auto& local_model = model_.locals()[i];
-                const auto macro_state = model_.bridge().extract(model_.site(i));
+                const auto macro_state = extract_site_(i, bridge_access);
                 if (!local_runtime_.should_solve(i, macro_state)) {
                     responses[i] = local_runtime_.inactive_response(i, model_.site(i), macro_state);
                     return;
@@ -1008,7 +1031,7 @@ private:
                 local_model.set_commit_rule(solve::CommitRule::automatic);
                 configure_tangent_(local_model);
 
-                drive_local_(local_model, i);
+                drive_local_(local_model, i, bridge_access);
                 if constexpr (MacroAware<Local>) {
                     local_model.set_macro_state(macro_state);
                 }
@@ -1585,11 +1608,13 @@ private:
             success_baseline = active_predictor;
 
             const auto micro_t0 = std::chrono::steady_clock::now();
+            const double macro_time = macro_solver_->time();
+            std::mutex bridge_access;
             executor_.for_each(model_.num_sites(), [&](std::size_t i) {
                 current[i] = SectionResponse{};
                 current[i].site = model_.site(i);
                 try {
-                    const auto macro_state = model_.bridge().extract(model_.site(i));
+                    const auto macro_state = extract_site_(i, bridge_access);
                     if (!local_runtime_.should_solve(i, macro_state)) {
                         current[i] =
                             local_runtime_.inactive_response(i, model_.site(i), macro_state);
@@ -1600,13 +1625,13 @@ private:
                     local_model.restore(local_saves[i]);
                     configure_tangent_(local_model);
 
-                    drive_local_(local_model, i);
+                    drive_local_(local_model, i, bridge_access);
                     if constexpr (MacroAware<Local>) {
                         local_model.set_macro_state(macro_state);
                     }
 
                     const auto solve_t0 = std::chrono::steady_clock::now();
-                    auto result = local_model.solve_step(macro_solver_->time());
+                    auto result = local_model.solve_step(macro_time);
                     const auto solve_t1 = std::chrono::steady_clock::now();
                     current[i] = local_model.response(options_.section.width,
                                                       options_.section.height, options_.tangent.h);

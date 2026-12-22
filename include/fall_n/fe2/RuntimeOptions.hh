@@ -177,9 +177,13 @@ namespace fall_n::fe2::detail {
 /// Sites are addressed by index; the calls that take an index beyond the current size grow the
 /// tables, except restore_seed and inactive_response. Seed eviction under the budget picks,
 /// among the sites with a seed, an inactive site first when SeedCache::prefer_active is set,
-/// then the lowest activation metric, then the least recently saved or restored seed.
-/// Known limitation: restore_seed and save_accepted update a shared counter of seed use, so
-/// concurrent calls for different sites are not safe.
+/// then the lowest activation metric, then the least recently saved or restored seed. The
+/// restores between two calls of reset_records(), save_accepted() or set_options(), such as
+/// those of one local pass, count in the order of the sites, whatever the order of the calls.
+///
+/// Threads: should_solve, inactive_response, restore_seed and record_solve_attempt may run
+/// concurrently for different sites below the size set by resize(), because each writes only
+/// the entries of its site. Every other call needs the runtime for itself.
 ///
 /// \tparam Local  local model type that provides checkpoint_type, checkpoint() and
 ///                      restore(const checkpoint_type&) (Transactional)
@@ -198,8 +202,10 @@ private:
         SectionResponse accepted_response{};
         /// Macro generalized strain ε̄_acc of the last accepted state.
         Eigen::Vector<double, 6> accepted_strain{Eigen::Vector<double, 6>::Zero()};
-        /// Value of the seed-use counter at the last save or restore of the seed [-].
+        /// Value of the seed-use counter at the last save or counted restore of the seed [-].
         std::size_t seed_epoch{0};
+        /// The seed was restored and count_restores_ has not given it its seed_epoch yet.
+        bool restore_pending{false};
         /// accepted_response holds a response.
         bool has_response{false};
         /// accepted_strain holds a strain.
@@ -213,6 +219,20 @@ private:
     std::vector<SiteCounters> records_{}; ///< counters, one entry per site
     std::size_t cached_seed_count_{0};    ///< number of cached seeds [-]
     std::size_t seed_touch_epoch_{0};     ///< seed-use counter, raised by each save or restore
+
+    /// Counts the pending restores in the seed-use counter, in the order of the sites.
+    ///
+    /// restore_seed runs concurrently for different sites, so it only marks its own site. The
+    /// order of the counter, which decides an eviction, then does not depend on the threads.
+    void count_restores_()
+    {
+        for (auto& site : cache_) {
+            if (site.restore_pending) {
+                site.seed_epoch = ++seed_touch_epoch_;
+                site.restore_pending = false;
+            }
+        }
+    }
 
     /// A threshold that is set and positive.
     [[nodiscard]] static bool is_on_(const std::optional<double>& threshold) noexcept
@@ -287,6 +307,7 @@ private:
         }
         cache_[i].accepted_checkpoint.reset();
         cache_[i].seed_epoch = 0;
+        cache_[i].restore_pending = false;
         if (cached_seed_count_ > 0) {
             --cached_seed_count_;
         }
@@ -373,6 +394,7 @@ public:
     /// Zeroes the counters of every site; keeps the activation state and the seeds.
     void reset_records()
     {
+        count_restores_();
         for (std::size_t i = 0; i < records_.size(); ++i) {
             const bool active = records_[i].active;
             const bool has_cached_seed =
@@ -389,6 +411,7 @@ public:
     /// \param options  options to apply
     void set_options(RuntimeOptions options)
     {
+        count_restores_();
         options_ = options;
         if (!options_.seeds) {
             for (std::size_t i = 0; i < cache_.size(); ++i) {
@@ -510,7 +533,7 @@ public:
         }
 
         model.restore(*cache_[i].accepted_checkpoint);
-        cache_[i].seed_epoch = ++seed_touch_epoch_;
+        cache_[i].restore_pending = true;
         records_[i].has_seed = true;
         ++records_[i].num_restores;
         return true;
@@ -555,6 +578,7 @@ public:
         if (i >= cache_.size()) {
             resize(i + 1);
         }
+        count_restores_();
         auto& site = cache_[i];
         site.accepted_response = response;
         site.accepted_response.site = macro_state.site;
