@@ -444,17 +444,23 @@ jobs:
               throw "MS-MPI runtime (msmpi.dll) was not found and winget.exe is unavailable to install Microsoft.msmpi."
             }
 
-            winget install --exact --id Microsoft.msmpi `
-              --accept-package-agreements `
-              --accept-source-agreements `
-              --silent `
-              --disable-interactivity
-
-            $installedDll = Find-ExistingMsmpiDll -Directories $msmpiDirs
+            # The download of winget fails now and then, so it gets three attempts.
+            for ($attempt = 1; $attempt -le 3 -and -not $installedDll; $attempt++) {
+              if ($attempt -gt 1) {
+                Start-Sleep -Seconds 30
+              }
+              winget install --exact --id Microsoft.msmpi `
+                --accept-package-agreements `
+                --accept-source-agreements `
+                --silent `
+                --disable-interactivity
+              Write-Host "winget attempt ${attempt}: exit code $LASTEXITCODE"
+              $installedDll = Find-ExistingMsmpiDll -Directories $msmpiDirs
+            }
           }
 
           if (-not $installedDll) {
-            throw "MS-MPI runtime installation completed, but msmpi.dll was not found in System32 or 'C:\Program Files\Microsoft MPI\Bin'."
+            throw "MS-MPI runtime was not installed: msmpi.dll was not found in System32 or 'C:\Program Files\Microsoft MPI\Bin'."
           }
 
           $installedDir = Split-Path -Parent $installedDll

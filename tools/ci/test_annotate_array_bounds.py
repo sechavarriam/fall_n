@@ -42,10 +42,13 @@ def warning(place: str, *frames: str, text: str = TEXT) -> str:
     return f"{head}{place}:7: warning: {text}\n{place}:7: note: at offset 48\n"
 
 
-def test_a_log_without_warnings_or_no_log_gives_zero():
+def test_a_log_without_warnings_gives_zero():
     assert annotate("[1/1] Linking CXX executable a.exe\n") == "0 warnings"
     assert annotate("") == "0 warnings"
-    assert annotate(None) == "0 warnings"
+
+
+def test_a_job_that_stops_before_the_build_does_not_report_zero():
+    assert annotate(None) == "no build log"
 
 
 def test_the_place_is_the_innermost_library_frame():

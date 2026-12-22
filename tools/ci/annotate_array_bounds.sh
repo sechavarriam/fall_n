@@ -14,6 +14,10 @@
 #
 # Usage: tools/ci/annotate_array_bounds.sh <build-log>
 log="$1"
+if [ ! -f "$log" ]; then
+  echo "::notice title=array-bounds::no build log"
+  exit 0
+fi
 count="$(grep -c -e '-Warray-bounds' "$log" 2>/dev/null || true)"
 count="${count:-0}"
 if [ "$count" -eq 0 ]; then
