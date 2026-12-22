@@ -381,6 +381,24 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
     }
 }
 
+TEST_CASE("RC column section: a tension ratio of zero leaves the concrete without tension")
+{
+    // Below the cracking strain of f_t = 0.10 f'c the concrete of the default ratio would carry
+    // E_c A_c ε. With f_t = 0 only the eight bars carry the axial tension, elastic at this
+    // strain, far below yield.
+    auto spec = column_spec(fall_n::rc::FiberGrid::coarse());
+    spec.tension.ft_ratio = 0.0;
+    const double strain = 1.0e-5;
+    const auto section = fall_n::rc::make_section(spec);
+    const auto response = section.stress(section_strain(strain, 0.0, 0.0));
+    const double axial = response.components()[0];
+    CHECK_WITHIN(axial, steel_modulus * 8.0 * bar_area * strain,
+                 1.0e-9 * steel_modulus * 8.0 * bar_area * strain);
+
+    spec.tension.ft_ratio = -0.05;
+    CHECK_THROWS_KIND((void)fall_n::rc::make_section(spec), fall_n::ErrorKind::input);
+}
+
 TEST_CASE("rectangular torsion constant follows St-Venant")
 {
     // Exact St-Venant coefficients in J = beta a b^3, a >= b: 0.1406 for a

@@ -177,6 +177,10 @@ snapshot are reproduced by building that tag, not this release.
   reads the stored cohesive states and creates none, a point without a state reading the virgin
   history κ = 0, `gather` reads the DOF indices from the nodes at every call, and `cut_report`
   computes the sampled side volumes of a plane once.
+- **Changes results.** In `rc::make_section`, `rc::ConcreteTension::ft_ratio = 0` gives concrete
+  without tension (f_t = 0 to `mat::KentParkParameters`), and a negative ratio throws a
+  `fall_n::Error` of kind `input`. In the snapshot a ratio of 0 or less selected the Kent–Park
+  default f_t = 0.10 f'c; only programs that passed such a ratio compute other numbers.
 
 ### Changed (output)
 

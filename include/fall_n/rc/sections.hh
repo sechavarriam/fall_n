@@ -275,7 +275,8 @@ template <typename UnconfinedFactory, typename ConfinedFactory, typename SteelFa
 ///
 /// The fibers are those of make_fibers: four cover patches of unconfined Kent–Park concrete, a
 /// core of confined Kent–Park concrete, and s.num_bars Menegotto–Pinto bars. Both concretes take
-/// the tension branch s.tension, with f_t = s.tension.ft_ratio · f'c. The core takes ρ_s = s.rho_s,
+/// the tension branch s.tension, with f_t = s.tension.ft_ratio · f'c; a ratio of 0 gives concrete
+/// without tension (mat::KentParkParameters::ft). The core takes ρ_s = s.rho_s,
 /// f_yh = s.tie_fy, s_h = s.tie_spacing and h' = 2 min(b/2 − cover, h/2 − cover), the shorter
 /// core side measured between bar centers. Shear and torsion are elastic, with
 /// G = E_c/(2 (1 + ν)), E_c = kent_park_modulus(f'c), the shear factors s.ky and s.kz, and
@@ -283,19 +284,25 @@ template <typename UnconfinedFactory, typename ConfinedFactory, typename SteelFa
 ///
 /// \param s  column section, stresses in MPa
 /// \return the section law with the inelastic update, with virgin fiber histories
-/// \throws fall_n::Error of kind input if a count of s.grid is not positive, and of kind
-///         unsupported if s.num_bars is neither 8 nor 12
+/// \throws fall_n::Error of kind input if s.tension.ft_ratio is negative or not a number, or a
+///         count of s.grid is not positive, and of kind unsupported if s.num_bars is neither 8
+///         nor 12
 inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
 {
+    if (!(s.tension.ft_ratio >= 0.0)) {
+        throw Error{ErrorKind::input,
+                    std::format("fall_n::rc::make_section: the tension ratio f_t/f'c must be 0 or "
+                                "positive, got {}",
+                                s.tension.ft_ratio)};
+    }
     const double Ec = kent_park_modulus(s.fpc);
     const double Gc = mat::shear_modulus(Ec, s.nu);
     const double J = torsion_constant(s.b, s.h);
     const double y_core = 0.5 * s.b - s.cover;
     const double z_core = 0.5 * s.h - s.cover;
-    const double ft = s.tension.ft_ratio * s.fpc;
     const mat::KentParkParameters cover{
         .fc = s.fpc,
-        .ft = ft > 0.0 ? std::optional<double>{ft} : std::nullopt,
+        .ft = s.tension.ft_ratio * s.fpc,
         .softening = s.tension.softening,
         .residual_tangent = s.tension.residual_tangent,
         .transition = s.tension.transition,

@@ -81,8 +81,9 @@ struct FiberGrid {
 /// Tension branch of the concrete of a column section, with the names of
 /// mat::KentParkParameters.
 struct ConcreteTension {
-    /// Tensile strength over compressive strength f_t/f'c [-]. A product f_t ≤ 0 selects
-    /// f_t = 0.10 f'c in make_section.
+    /// Tensile strength over compressive strength f_t/f'c [-], ≥ 0. make_section passes
+    /// f_t = ft_ratio · f'c to mat::KentParkParameters::ft, so 0 gives concrete without tension,
+    /// and rejects a negative ratio.
     double ft_ratio = 0.10;
     double softening = 0.0; ///< tension softening span in cracking strains [-]
     /// Zero-stress tension tangent over E_c [-].
