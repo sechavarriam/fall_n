@@ -202,9 +202,18 @@ reference values.
 | `rc_column_cyclic` | Convergence of every step | SNES converged, not accepted on a small residual | every step |
 | `rc_column_cyclic` | Base shear at the first +2 % drift peak | Between $V_y = M_y/L$ (first yield, by hand) and $1.5 V_n$ (stress block of {cite:t}`ACI318_2019`) | bounds |
 | `rc_column_cyclic` | Largest base shear of the second cycle against the first, at each drift | Equal | 15 % |
+| `dynamic_frame` | Period of the sway mode of a portal frame of two-node Timoshenko beams in undamped free vibration | $2\pi\sqrt{m/k}$ with the stiffness $k = 24EI/(h^3(1+\Phi))$ of two fixed-guided Timoshenko columns | relative $10^{-3}$ |
+| `dynamic_frame` | Logarithmic decrement of the same frame with Rayleigh damping | $2\pi\zeta/\sqrt{1-\zeta^2}$ | relative $5 \times 10^{-4}$ |
+| `solver_tuner` | Iterations of `solve::RegularizedNewton` with the options that the cultural algorithm finds, on a Saint Venant–Kirchhoff cube stretched to λ = 2.5 by a dead load | The default options with their cheapest number of equal steps from 1 to 6 | fewer |
+| `solver_tuner` | Every nodal displacement at the end of each path | The uniform stretch $u_z = (\lambda - 1) z$, $u_x = u_y = 0$ {cite:p}`BonetWood2008` | $10^{-4}$ of $(\lambda - 1) a$ |
+| `solver_tuner` | Best traits and best-fitness history of a second search with the same seed | Those of the first search | bit for bit |
+| `xfem_notched_beam` | Energy balance of a notched beam with one cohesive crack plane (`xfem::Continuum`) at every step | External work $W$ (trapezoidal sum) = stored energy $U$ + energy $\Gamma$ dissipated by the cohesive law | trapezoidal error bound of $W$ plus $10^{-9} W$ |
+| `xfem_notched_beam` | Convergence of every step | Newton converged, not accepted on a small residual | every step |
 | `fe2_cantilever` | EA, EI_y and EI_z homogenized from the local prisms | E A, E I_y, E I_z | 1 %, 2 %, 2 % |
 | `fe2_cantilever` | N, M_y and M_z of each local model against the macro section forces | Equilibrium | 1 % |
 | `fe2_cantilever` | Tip deflections of the two-way run | $PL^3/(3EI) + PL/(\kappa G A)$ | 2 % |
+| `fe2_column` | Base shear of a two-way FE² column before the first crack of its local model | A single-scale run with the homogenized tangent D_P at the base | $f\delta + 10^{-3} + 10^{-3}$, derived in the README of the example |
+| `fe2_column` | Stop reason of every two-way step | `converged`: force residual ≤ $10^{-3}$, tangent residual ≤ $10^{-2}$ | every step |
 
 ## What the release does not verify
 
