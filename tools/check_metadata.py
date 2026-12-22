@@ -19,9 +19,9 @@ CITATION.cff is the source. The other files must agree with it or with CMakeList
            and the SPDX-License-Identifier of CMakeLists.txt, docs/conf.py and
            cmake/version.hh.in.
 
-Until the release is tagged the metadata files may carry the version with the suffix -rc
-(0.1.0-rc for 0.1.0), the same in the three. --release, for the tagged commit, requires the
-plain version.
+Until the release is tagged the metadata files may carry the version with a release
+candidate suffix, -rc or -rc.N with N = 1, 2, ... (0.1.0-rc.1 for the first candidate of
+0.1.0), the same in the three. --release, for the tagged commit, requires the plain version.
 
 Exit code 0 when everything agrees, 1 otherwise.
 
@@ -38,7 +38,8 @@ import pathlib
 import re
 import sys
 
-PRERELEASE = "-rc"
+# The suffix of a release candidate: -rc, or -rc.N with N a positive integer.
+PRERELEASE = re.compile(r"-rc(?:\.[1-9][0-9]*)?")
 LICENSE_TITLES = {"MPL-2.0": "Mozilla Public License Version 2.0"}
 
 
@@ -116,7 +117,7 @@ def main(argv=None) -> int:
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[1]))
     ap.add_argument("--header", help="a generated fall_n/version.hh to check")
     ap.add_argument("--release", action="store_true",
-                    help="require the plain version, without the -rc suffix")
+                    help="require the plain version, without the -rc or -rc.N suffix")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(errors="backslashreplace")
     root = pathlib.Path(args.root)
@@ -142,12 +143,18 @@ def main(argv=None) -> int:
     major, minor, patch = m.groups()
     version = f"{major}.{minor}.{patch}"
     print(f"      version of the project: {version}")
-    allowed = {version} if args.release else {version, version + PRERELEASE}
+    expected = repr(version) if args.release else f"{version!r} or {version}-rc[.N]"
+
+    def allowed(value) -> bool:
+        if not isinstance(value, str) or not value.startswith(version):
+            return False
+        suffix = value[len(version):]
+        return suffix == "" or (not args.release and PRERELEASE.fullmatch(suffix) is not None)
+
     meta_versions = {"CITATION.cff": cff.get("version"), "codemeta.json": codemeta.get("version"),
                      ".zenodo.json": zenodo.get("version")}
     for name, value in meta_versions.items():
-        r.check(value in allowed, f"{name} version",
-                f"{value!r}, expected one of {sorted(allowed)}")
+        r.check(allowed(value), f"{name} version", f"{value!r}, expected {expected}")
     r.check(len(set(meta_versions.values())) == 1, "the three metadata files carry one version",
             ", ".join(f"{k} {v!r}" for k, v in meta_versions.items()))
     r.check(conf.get("release") == version, "docs/conf.py release",

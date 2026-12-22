@@ -19,10 +19,11 @@ these files, `CMakeLists.txt`, `docs/conf.py`, `LICENSE` and the version header,
 lint job runs it on every change.
 
 None of the three files holds a DOI. Cite the repository URL together with the version you
-used. Before a release is tagged the metadata files may carry its version with the suffix
-`-rc`. In a program the version comes from `fall_n::version()` or from the macros
-`FALL_N_VERSION_MAJOR`, `FALL_N_VERSION_MINOR` and `FALL_N_VERSION_PATCH` of
-`<fall_n/version.hh>`, which CMake generates from the version of the project.
+used. Before a release is tagged the metadata files may carry its version with the suffix of
+a release candidate, `-rc.1` for the first. In a program the version comes from
+`fall_n::version()` or from the macros `FALL_N_VERSION_MAJOR`, `FALL_N_VERSION_MINOR` and
+`FALL_N_VERSION_PATCH` of `<fall_n/version.hh>`, which CMake generates from the version of the
+project.
 
 ## The methods
 

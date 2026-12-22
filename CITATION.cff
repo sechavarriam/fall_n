@@ -33,7 +33,7 @@ authors:
 license: MPL-2.0
 repository-code: "https://github.com/sechavarriam/fall_n"
 url: "https://github.com/sechavarriam/fall_n"
-version: "0.1.0-rc"          # [author] replace with the semantic version of the tagged release
+version: "0.1.0-rc.1"        # [author] replace with the semantic version of the tagged release
 date-released: "2026-09-29"  # [author] replace with the date of the tagged release
 keywords:
   - finite element method
