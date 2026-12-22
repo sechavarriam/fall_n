@@ -477,9 +477,9 @@ jobs:
             --target fall_n_unit_tests fall_n_integration_tests 2>&1 | tee build-dev/build.log
 
       # GCC 15 and newer report -Warray-bounds without stopping the build
-      # (cmake/FallNOptions.cmake). The count goes to an annotation, which can be read without
-      # the job log, so that the exemption can go once the count is zero. The annotation also
-      # lists the distinct places of the warnings, each with the text of its first warning.
+      # (cmake/FallNOptions.cmake gives the reason). The count goes to an annotation, which can
+      # be read without the job log, with the distinct places of the warnings and the text of
+      # the first one of each. A place in a kernel of include/fall_n/ deserves a look.
       - name: Count the array-bounds warnings
         if: always()
         run: sh tools/ci/annotate_array_bounds.sh build-dev/build.log

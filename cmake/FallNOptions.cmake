@@ -51,9 +51,11 @@ else()
   # kin::Corotational is experimental (known limitation) and warns at every use through
   # [[deprecated]]. The warning stays visible and never stops a build with FALL_N_WERROR.
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-error=deprecated-declarations")
-  # GCC 15 emits false-positive array-bounds diagnostics on std::array and
-  # maybe-uninitialized diagnostics on Eigen temporaries at -O3. Both stay visible but
-  # are not fatal, so a configure with FALL_N_WERROR=ON still builds on that compiler.
+  # GCC 15 and newer emit false-positive array-bounds and maybe-uninitialized diagnostics
+  # at -O3. The array-bounds ones left with GCC 16 are on virtual calls inlined for a type
+  # that the object does not have and on vectorized loops over Eigen temporaries. The
+  # sanitizer lane runs the same code without an access out of range. Both diagnostics stay
+  # visible but are not fatal, so a configure with FALL_N_WERROR=ON still builds.
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
      AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
     set(CMAKE_CXX_FLAGS
