@@ -109,8 +109,10 @@ private:
     ///
     /// Newton with the tangent D_zz from the committed ε_zz, inside a bracket of the root: a step
     /// that leaves the bracket, or a slope that is not positive, is replaced by the midpoint, and
-    /// the bracket opens from the committed value while σ_zz keeps its sign. σ_zz grows with ε_zz
-    /// up to f_t, above its root, so the root nearest to the committed value is the one found.
+    /// the bracket opens from the committed value while σ_zz keeps its sign, by half the cracking
+    /// strain at a time. σ_zz grows with ε_zz up to f_t, above its root, so the root nearest to
+    /// the committed value is the one found. A root on the cracked branch, far from the committed
+    /// value, takes a few hundred evaluations to bracket.
     ///
     /// \param eps   Strain (ε_xx, ε_yy, γ_xy) [-].
     /// \param state History at the start of the step.
@@ -119,7 +121,7 @@ private:
     ///         refuses a trial state.
     [[nodiscard]] double normal_strain(const Eigen::Vector3d& eps, const KoBatheState& state) const
     {
-        constexpr int max_iter = 100;
+        constexpr int max_iter = 400;
         constexpr double unset = 1.0e30;
         const double atol = 1.0e-10 * solid_.compressive_strength();
         const double widest =

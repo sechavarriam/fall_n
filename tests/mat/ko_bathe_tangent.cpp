@@ -181,6 +181,9 @@ TEST_CASE("the fallback tangent condenses the difference columns it keeps before
     // the evaluation's own tangent. Where it keeps all of them, its tangent is the one of
     // central_fd, since both condense the same 3D columns and then symmetrize. Where it keeps a
     // column of the evaluation's tangent, the two differ by far more than the truncation error.
+    // The two laws look for the normal strain with different slopes, so where the search ends by
+    // bisection they stop one representable number apart and the tangents agree to 10⁻⁹ and not
+    // to the last bit.
     int all_kept = 0;
     for (const GridPoint& p : grid()) {
         fall_n::mat::KoBathePlaneStress fallback{p.fc};
@@ -193,9 +196,9 @@ TEST_CASE("the fallback tangent condenses the difference columns it keeps before
 
         const double gap = relative_frobenius_error(F, G);
         INFO("fc = " << p.fc << " MPa, strain " << p.eps.transpose() << ", relative gap " << gap);
-        CHECK((gap <= 1.0e-14 || gap >= 1.0e-2));
+        CHECK((gap <= 1.0e-9 || gap >= 1.0e-2));
         CHECK((F - F.transpose()).norm() <= 1.0e-12 * F.norm());
-        if (gap <= 1.0e-14) {
+        if (gap <= 1.0e-9) {
             ++all_kept;
         }
     }

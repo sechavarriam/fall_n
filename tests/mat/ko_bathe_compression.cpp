@@ -296,6 +296,71 @@ TEST_CASE("the stress is a continuous function of the trial strain")
     }
 }
 
+TEST_CASE("the stress is continuous where the confinement of the failure curves starts")
+{
+    // Compression along z with a lateral strain and a shear in proportion, committed in steps of
+    // 10⁻⁴. In the step in which the hydrostatic plastic strain passes 0.45/K_e the trial strain
+    // crosses the start of the fits of the source for the shape of fp₂
+    // [Ko-Bathe2026_NewConcreteMaterialModel, Eq. (C.1)], whose slope is unbounded there. Over
+    // 1/4000 of that step the stress stays below a multiple of the initial stiffness. With the
+    // shape taken at the hydrostatic plastic strain that the same evaluation returns it moved 100
+    // to 300 times that stiffness. Each path runs from a virgin point and from a point with a
+    // closed crack normal to x, whose return repeats and must settle.
+    const KoBathe3D law{37.3};
+    const double stiffness = law.parameters().Ke + 4.0 / 3.0 * law.parameters().Ge;
+    const double onset = 0.45 / law.parameters().Ke;
+    struct Path {
+        double lateral, shear;
+    };
+    for (const Path path : {Path{0.04, 0.7}, Path{0.0, 0.0}, Path{-0.2, 0.3}}) {
+        for (const bool cracked : {false, true}) {
+            Vec6 direction;
+            direction << path.lateral, path.lateral, -1.0, -path.shear, -0.5 * path.shear, 0.0;
+            constexpr double step = 1.0e-4;
+            constexpr int n = 4000;
+            fall_n::mat::KoBatheState3D state{};
+            if (cracked) {
+                // Tension along x past the end of the band and back to zero.
+                const double opened =
+                    1.5 * 2.0 * law.parameters().Gf /
+                    (law.parameters().tension_softening().ft * law.parameters().lb);
+                for (int i = 1; i <= 100; ++i) {
+                    Vec6 eps = Vec6::Zero();
+                    eps[0] = opened * (i <= 50 ? i : 100 - i) / 50.0;
+                    law.commit(state, solid_strain(eps));
+                }
+                REQUIRE(state.num_cracks == 1);
+            }
+            bool crossed = false;
+            for (int i = 1; i <= 80 && !crossed; ++i) {
+                const Vec6 from = (i - 1) * step * direction;
+                const Vec6 to = i * step * direction;
+                fall_n::mat::KoBatheState3D next = state;
+                law.commit(next, solid_strain(to));
+                if (next.ep1 >= onset) {
+                    crossed = true;
+                    REQUIRE(state.ep1 < onset);
+                    double worst = 0.0;
+                    Vec6 previous = stress_at(law, from, state);
+                    for (int k = 1; k <= n; ++k) {
+                        const Vec6 sigma = stress_at(
+                            law, from + (static_cast<double>(k) / n) * (to - from), state);
+                        worst = std::max(worst, (sigma - previous).norm());
+                        previous = sigma;
+                    }
+                    const double elastic = stiffness * (to - from).norm() / n;
+                    INFO("lateral " << path.lateral << ", shear " << path.shear << ", cracked "
+                                    << cracked << ", step " << i << ", largest |dσ|/(E_0·|dε|) "
+                                    << worst / elastic);
+                    CHECK(worst < 3.0 * elastic);
+                }
+                state = next;
+            }
+            CHECK(crossed);
+        }
+    }
+}
+
 TEST_CASE("closed strain cycles take work")
 {
     std::mt19937 generator{7};

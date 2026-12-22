@@ -335,6 +335,13 @@ snapshot are reproduced by building that tag, not this release.
   with more of them, among them the strain of an accepted state: the local model of `fe2`, the
   VTK export and `Model::snapshot` then raised `fall_n::DomainError` on a converged step. A
   strain that settled within 50 repetitions keeps its result bit for bit.
+- **Changes results.** The plastic return of the Ko–Bathe laws keeps the flow that a step
+  gathers before the hydrostatic plastic strain reaches the onset of the confinement of the
+  uniaxial or the biaxial failure curve. The fits of the source start at the onset with an
+  unbounded slope, and the stress of a trial strain jumped by several MPa where a point
+  crossed it, so that the Newton iteration of a model alternated between the two sides. A
+  step that does not cross an onset keeps its result. The plane-stress law takes up to 400
+  evaluations, before 100, to find its normal strain.
 - **Changes results.** Kent–Park concrete in tension unloads and reloads an open crack along
   the chord to the origin, carries no stress while the crack is open, and keeps f_t at the
   rounded peak.

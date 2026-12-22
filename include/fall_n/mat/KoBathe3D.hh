@@ -549,6 +549,30 @@ private:
         return {m2, c2, m3, c3};
     }
 
+    /// ê_p1 at which the confinement starts to shape fp₂, 0.45/K_e, and fp₃, 2.17/K_e [-]
+    /// (failure_coefficients).
+    struct ConfinementOnset {
+        double curve2, curve3;
+    };
+
+    /// Onsets of the confinement of fp₂ and fp₃.
+    [[nodiscard]] ConfinementOnset confinement_onset() const noexcept
+    {
+        return {0.45 / params_.Ke, 2.17 / params_.Ke};
+    }
+
+    /// Part of the growth of ê_p1 in a step that precedes an onset: (onset − start)/(end − start)
+    /// when the step crosses it, 0 when it does not.
+    ///
+    /// \param start ê_p1 of the state that starts the step [-].
+    /// \param end   ê_p1 that the evaluation returns [-].
+    /// \param onset ê_p1 of the onset [-].
+    /// \return The share, in [0, 1) [-].
+    [[nodiscard]] static double preceding_share(double start, double end, double onset) noexcept
+    {
+        return start < onset && end > onset ? (onset - start) / (end - start) : 0.0;
+    }
+
     /// Hydrostatic failure curve f'c·fp₁(ê_p1) = f'c·cp1·(1 + ê_p1/a)^(−s)·ê_p1
     /// [Ko-Bathe2026_NewConcreteMaterialModel, Eq. (15d)].
     ///
@@ -1095,10 +1119,29 @@ private:
     /// exceeds one of them by a second-order amount, which the next step returns. The return lives
     /// in strains and does not depend on the moduli.
     ///
-    /// \param eps Trial elastic strain of the intact concrete, Voigt order [-].
-    /// \param st  State that supplies ê_p1, ê_p2, ê_p3.
+    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: in a step in which ê_p1 passes
+    /// the onset of the confinement of fp₂ or fp₃, the multiplier of that surface is at least
+    /// the one that the step gathers before the onset. With w the share of the step that
+    /// precedes the onset (preceding_share) and F_j⁰ the curve as it is at the start of the
+    /// step, the coordinate reaches e_j⁰ = F_j⁰(ê_pj) + w·(e_j − F_j⁰(ê_pj)) at the onset, on a
+    /// straight path that starts on the surface, and the bound is the multiplier of e_j⁰ on
+    /// F_j⁰. The fits of Eq. (C.1) start at the onset with the powers 0.25 and 0.315, whose
+    /// slope is unbounded there: 10⁻⁹ of ê_p1 past the onset doubles the peak of fp₂. A return
+    /// on the curve of the returned ê_p1 alone drops the flow that the step had gathered
+    /// before the onset, and the stress of a trial strain jumped by several MPa where ê_p1
+    /// crossed it, which every compressed point does once. The bound keeps that flow, so the
+    /// stress is continuous at the crossing, and it leaves the return unchanged in a step that
+    /// does not cross an onset. Where the return of a cracked point repeats (evaluate), every
+    /// repetition measures the bound from the state that starts the step: the multiplier of
+    /// the earlier repetitions is added to the coordinate and taken from the bound, so the
+    /// repetitions settle on it.
+    ///
+    /// \param eps  Trial elastic strain of the intact concrete, Voigt order [-].
+    /// \param st   State that supplies ê_p1, ê_p2, ê_p3 at the start of the return.
+    /// \param step State that starts the step; `st` itself in the first return of a step.
     /// \return The returned strain, the effective plastic strains and the flags.
-    [[nodiscard]] PlasticReturn plastic_return(const Vec6& eps, const KoBatheState3D& st) const
+    [[nodiscard]] PlasticReturn
+    plastic_return(const Vec6& eps, const KoBatheState3D& st, const KoBatheState3D& step) const
     {
         constexpr double sq23 = 0.816496580927726; // √(2/3)
         const auto pd = principal_strains_3d(eps);
@@ -1121,14 +1164,48 @@ private:
                            trial.e1, out.ep1, [this](double ep) { return fc_fp1(ep); },
                            [this](double ep) { return dfp1_dep(ep); });
         const auto curve = failure_coefficients(out.ep1);
-        const double e2 =
-            trial.e2 - flow(
-                           trial.e2, out.ep2, [&](double ep) { return fc_fp2(ep, curve); },
-                           [&](double ep) { return dfp2_dep(ep, curve); });
-        const double e3 =
-            trial.e3 - flow(
-                           trial.e3, out.ep3, [&](double ep) { return fc_fp3(ep, curve); },
-                           [&](double ep) { return dfp3_dep(ep, curve); });
+        double dlam2 = flow(
+            trial.e2, out.ep2, [&](double ep) { return fc_fp2(ep, curve); },
+            [&](double ep) { return dfp2_dep(ep, curve); });
+        double dlam3 = flow(
+            trial.e3, out.ep3, [&](double ep) { return fc_fp3(ep, curve); },
+            [&](double ep) { return dfp3_dep(ep, curve); });
+
+        // Flow gathered before the onset of the confinement of a curve, on the curve of the
+        // start of the step.
+        const auto onset = confinement_onset();
+        const double share2 = preceding_share(step.ep1, out.ep1, onset.curve2);
+        const double share3 = preceding_share(step.ep1, out.ep1, onset.curve3);
+        if (share2 > 0.0 || share3 > 0.0) {
+            const auto start = failure_coefficients(step.ep1);
+            const auto keep = [&](double share, double e, double ep_step, double ep_before,
+                                  double& ep, double& dlam, auto&& F, auto&& dF) {
+                // Multiplier of the earlier returns of the step, which the coordinate has lost.
+                const double taken = (ep_before - ep_step) / sq23;
+                const double carried = F(ep_step);
+                const double reached = share * (e + taken - carried);
+                if (share <= 0.0 || reached <= atol) {
+                    return;
+                }
+                const auto multiplier = surface_multiplier(carried + reached, ep_step, F, dF, atol);
+                out.converged = out.converged && multiplier.converged;
+                if (multiplier.dlam - taken > dlam + atol) {
+                    dlam = multiplier.dlam - taken;
+                    ep = ep_before + sq23 * dlam;
+                    out.active = true;
+                }
+            };
+            keep(
+                share2, trial.e2, step.ep2, st.ep2, out.ep2, dlam2,
+                [&](double ep) { return fc_fp2(ep, start); },
+                [&](double ep) { return dfp2_dep(ep, start); });
+            keep(
+                share3, trial.e3, step.ep3, st.ep3, out.ep3, dlam3,
+                [&](double ep) { return fc_fp3(ep, start); },
+                [&](double ep) { return dfp3_dep(ep, start); });
+        }
+        const double e2 = trial.e2 - dlam2;
+        const double e3 = trial.e3 - dlam3;
         if (!out.active) {
             return out;
         }
@@ -1443,7 +1520,7 @@ private:
         bool settled = false;
         for (int k = 0; k < max_returns && !settled; ++k) {
             const Vec6 intact = st.num_cracks == 0 ? eps_elastic : intact_strain(r);
-            const auto plastic = plastic_return(intact, st);
+            const auto plastic = plastic_return(intact, st, state);
             converged = converged && plastic.converged;
             if (!plastic.active) {
                 settled = true;
@@ -1504,8 +1581,11 @@ private:
     ///
     /// Each flowing surface keeps the fraction ρ_j = q·F_j'/(1 + q·F_j') of a change of its
     /// coordinate, q = √(2/3), F_j = f'c·fp_j, and ê_p1 moves the other two through the shape of
-    /// their curves, whose derivative is a central difference. With m the mean strain,
-    /// ε' the deviator and t the scale of plastic_return,
+    /// their curves, whose derivative is a central difference. A surface whose multiplier is the
+    /// flow that precedes the onset of its confinement (plastic_return) keeps 1 − w·(1 − ρ_j),
+    /// with w the share of the step before the onset and ρ_j on the curve of the start of the
+    /// step, and ê_p1 moves it through w. With m the mean strain, ε' the deviator and t the
+    /// scale of plastic_return,
     ///   ∂ε^e/∂ε = t·I + ((ρ_1 − t)/3)·1⊗1 + ε'⊗∂t/∂ε.
     ///
     /// \param eps    Trial elastic strain, Voigt order [-].
@@ -1551,10 +1631,42 @@ private:
             return Surface{e - (ep_after - ep_before) / q, kept(slope),
                            dF_dep1 / (1.0 + q * slope)};
         };
-        const auto s2 = surface(trial.e2, before.ep2, after.ep2, dfp2_dep(after.ep2, curve),
-                                (fc_fp2(after.ep2, upper) - fc_fp2(after.ep2, lower)) / width);
-        const auto s3 = surface(trial.e3, before.ep3, after.ep3, dfp3_dep(after.ep3, curve),
-                                (fc_fp3(after.ep3, upper) - fc_fp3(after.ep3, lower)) / width);
+        auto s2 = surface(trial.e2, before.ep2, after.ep2, dfp2_dep(after.ep2, curve),
+                          (fc_fp2(after.ep2, upper) - fc_fp2(after.ep2, lower)) / width);
+        auto s3 = surface(trial.e3, before.ep3, after.ep3, dfp3_dep(after.ep3, curve),
+                          (fc_fp3(after.ep3, upper) - fc_fp3(after.ep3, lower)) / width);
+
+        // A surface whose multiplier is the flow that precedes the onset of its confinement.
+        const auto onset = confinement_onset();
+        const double share2 = preceding_share(before.ep1, after.ep1, onset.curve2);
+        const double share3 = preceding_share(before.ep1, after.ep1, onset.curve3);
+        if (share2 > 0.0 || share3 > 0.0) {
+            const auto start = failure_coefficients(before.ep1);
+            const auto preceding = [&](Surface& s, double share, double e, double ep_before,
+                                       double ep_after, auto&& F, auto&& dF) {
+                const double carried = F(ep_before);
+                if (share <= 0.0 || !(ep_after > ep_before) || share * (e - carried) <= atol) {
+                    return;
+                }
+                const double dlam =
+                    surface_multiplier(carried + share * (e - carried), ep_before, F, dF, atol)
+                        .dlam;
+                if (std::abs(ep_before + q * dlam - ep_after) > 1.0e-9 * ep_after) {
+                    return; // the multiplier of the curve of the returned ê_p1 is the larger one
+                }
+                const double released = 1.0 - kept(dF(ep_after));
+                s.d_own = 1.0 - share * released;
+                s.d_ep1 = released * (e - carried) * share / (after.ep1 - before.ep1);
+            };
+            preceding(
+                s2, share2, trial.e2, before.ep2, after.ep2,
+                [&](double ep) { return fc_fp2(ep, start); },
+                [&](double ep) { return dfp2_dep(ep, start); });
+            preceding(
+                s3, share3, trial.e3, before.ep3, after.ep3,
+                [&](double ep) { return fc_fp3(ep, start); },
+                [&](double ep) { return dfp3_dep(ep, start); });
+        }
         const double t = (s2.value * trial.e2 + s3.value * trial.e3) / radius2;
 
         // Gradients of e2 and e3: A:dε with A = Σ a_i v_i⊗v_i, on engineering shears.
