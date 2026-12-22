@@ -118,10 +118,20 @@ profile sets. Everything else survives from the attempts before it, such as moni
 viewers, the parameters of the line search and the settings of the method and of the PC that
 no field of the profile covers.
 
-The library never writes the global options database. The subdomain settings of an ASM
-profile go to the subdomain solvers directly when `PCSetUp` creates them, and the test
+The library writes the global options database in one place, the subdomain settings of an
+ASM profile with PETSc 3.24 or later. The first `PCSetUp` of the PC as PCASM creates the
+subdomain solvers, and before they read their options a hook of the PC writes each setting
+that is not empty as `-<prefix>sub_ksp_type`, `-<prefix>sub_pc_type` or
+`-<prefix>sub_pc_factor_mat_solver_type`, where `<prefix>` is the options prefix of the PC.
+When the options of the user apply on top of the profile (the primary), an option that the
+user has set is left as it is. A second hook runs once the subdomain solvers have read their
+options and puts back the value each option held before, or removes it. If the setup fails
+between the two hooks, the options are put back when the PC is destroyed or receives another
+profile. Later setups write nothing until the PC receives another profile. Before PETSc 3.24
+the settings go to the subdomain solvers directly and the database is not written. The test
 `solve.user_options` checks that the database holds the same entries before and after such a
-solve.
+solve. Two solvers set up at the same time on different threads could see each other's staged
+options ({doc}`../explanation/limitations`).
 
 ## Options prefixes
 

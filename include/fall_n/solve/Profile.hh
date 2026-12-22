@@ -336,10 +336,11 @@ struct Acceptance {
 /// an option given on the command line, in PETSC_OPTIONS or in a .petscrc file wins over the
 /// primary. The later profiles are the fallbacks, written without the options on top: a
 /// fallback resets what it writes and keeps what it leaves alone (NonlinearAnalysis lists
-/// both). The library never writes the global options database; the ASM subdomain settings
-/// go to the subdomain solvers directly (write). Before PETSc 3.24 the
-/// subdomain solvers read the user's options with their prefix on top of those settings for
-/// every profile, fallbacks included.
+/// both). The library writes the global options database only for the ASM subdomain
+/// settings (write): from PETSc 3.24 on it stages them there during the setup that creates the
+/// subdomain solvers and restores the database afterwards, and before 3.24 they go to the
+/// subdomain solvers directly. Before PETSc 3.24 the subdomain solvers read the user's options
+/// with their prefix on top of those settings for every profile, fallbacks included.
 ///
 /// Options prefixes. The solvers that the user drives read the options without a prefix of
 /// their own. The solvers that the library creates for its own use read only the options

@@ -118,8 +118,10 @@ snapshot are reproduced by building that tag, not this release.
   the initial conditions. After `setup()`, `fix` and `prescribe` change values only.
 - The PETSc options of the user (command line, `PETSC_OPTIONS`, `.petscrc`) apply on top of
   the primary solver profile of `NonlinearAnalysis` and `DynamicAnalysis`. Fallback profiles
-  are written without them. The library no longer writes the global options database, and the
-  inner solvers carry prefixes: `local_` for local models and `predictor_` for the tangent
+  are written without them. The library no longer writes the global options database, except
+  that with PETSc 3.24 or later it stages the ASM subdomain settings of a profile there during
+  the setup that creates the subdomain solvers and restores the database afterwards. The inner
+  solvers carry prefixes: `local_` for local models and `predictor_` for the tangent
   predictor.
 - `NonlinearAnalysis` and `DynamicAnalysis` share one step-size interface, `time_step()` and
   `set_time_step()`. A two-way FE² step over `DynamicAnalysis` cuts the macro step when a
@@ -729,6 +731,10 @@ snapshot are reproduced by building that tag, not this release.
 - `elem::Beam` has no `set_lumping`: it always assembles the consistent mass, and
   `Model::set_lumping` leaves it so. `elem::TimoshenkoBeam` is the beam with row-sum and nodal
   lumped masses.
+- With PETSc 3.24 or later, the first setup of an ASM preconditioner whose profile has
+  subdomain settings writes them to the global options database and restores the database
+  once the subdomain solvers have read them. Two solvers set up at the same time on different
+  threads could see each other's staged options.
 - `solve::LevenbergMarquardt::start`, the shift μ₀ at the start of every step of
   `solve::RegularizedNewton`, is absolute, in the units of the stiffness, while
   `RegularizedOptions::shift_cap` is relative to ‖diag K_T‖₂. The default 10⁻² does not scale

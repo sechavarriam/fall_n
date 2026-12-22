@@ -84,6 +84,11 @@ These parts compile and run, and the release does not claim them as verified
   10⁻² does not scale with the model and, for a structural model in N–mm or MN–m, the shift
   can stay negligible against K_T until the stall rule stops the step. Choose `start` from the
   stiffness of the model ({doc}`../guides/solver-options`).
+- **ASM settings in the options database.** With PETSc 3.24 or later, the first setup of an
+  ASM preconditioner whose profile has subdomain settings writes them to the global options
+  database and restores the database once the subdomain solvers have read them
+  ({doc}`../guides/solver-options`). Two solvers set up at the same time on different threads
+  could see each other's staged options.
 
 ## Parallel execution and storage
 

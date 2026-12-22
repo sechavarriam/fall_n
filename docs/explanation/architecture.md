@@ -233,7 +233,9 @@ solvers in one process, the macro solver and one local solver per two-scale site
 so it carries the settings in values instead ({doc}`../adr/0007-local-solver-configuration`).
 A `solve::Profile` holds the SNES method and line search, the tolerances, the KSP and PC
 and their tuning, and the analysis writes it into its own SNES before each attempt. The
-library never writes the global options database. The options of the user (command line,
+library writes the global options database only for the ASM subdomain settings of a profile
+with PETSc 3.24 or later, during the setup that creates the subdomain solvers, and restores it
+afterwards. The options of the user (command line,
 `PETSC_OPTIONS`, `.petscrc`) apply on top of the first profile of a list, and the solvers
 that the library creates for its own use read only the options with their prefix.
 {doc}`../guides/solver-options` lists the prefixes and the rules, and {doc}`solvers`

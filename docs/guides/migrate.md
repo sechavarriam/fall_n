@@ -118,10 +118,11 @@ meets most often:
   `solve::ArcLength::setup` call it. A nodal load or a surface traction added before `setup()`
   is queued, and `setup()` adds the queued loads in the order of the calls.
 - **PETSc options.** The options of the user (command line, `PETSC_OPTIONS`, `.petscrc`) apply
-  on top of the primary solver profile only, the library never writes the global options
-  database, and its inner solvers read the options with the prefixes `local_` and
-  `predictor_`. `solver_config` is gone. {doc}`solver-options` gives the rules and the
-  prefixes.
+  on top of the primary solver profile only, and the inner solvers read the options with the
+  prefixes `local_` and `predictor_`. The library writes the global options database only for
+  the ASM subdomain settings of a profile, during one setup with PETSc 3.24 or later, and
+  restores it afterwards. `solver_config` is gone. {doc}`solver-options` gives the rules and
+  the prefixes.
 - **Ko–Bathe options.** `mat::KoBathe3D` reads its numerical switches from
   `mat::KoBathe3DOptions`. The library reads no environment variable, and a build that defines
   one of the two macros stops with an error that names the field to set.

@@ -3,9 +3,9 @@
 
 // Precedence of the PETSc options of the user over the solver profiles: an option in the
 // options database wins over the primary profile of NonlinearAnalysis and DynamicAnalysis,
-// a fallback profile runs with its own settings, the ASM subdomain settings of a profile stay
-// out of the global options database, and the local models of FE² read only the options with
-// the prefix local_.
+// a fallback profile runs with its own settings, the ASM subdomain settings of a profile leave
+// the global options database as it was before the solve, and the local models of FE² read
+// only the options with the prefix local_.
 //
 // Every case sets its options through ScopedOptions, which clears them when the case ends.
 
