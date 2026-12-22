@@ -289,12 +289,10 @@ jobs:
           path: build-ci/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
 
-  # Clang with libstdc++ 14, in Debug with the assertions of the standard library. The lane
-  # does not fail the workflow until its first green run (continue-on-error).
+  # Clang with libstdc++ 14, in Debug with the assertions of the standard library.
   linux-clang:
     name: Linux, Clang, Debug
     runs-on: ubuntu-24.04
-    continue-on-error: true
     container:
       image: debian:trixie
       options: --shm-size=2g
