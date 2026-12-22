@@ -50,6 +50,12 @@ snapshot are reproduced by building that tag, not this release.
   come from one table per enumeration.
 - Programs in `examples/` that build a model in code, check the result against a reference
   and write a CSV file.
+- Reference benchmarks in `bench/`: the solid patch test of MacNeal and Harder, a
+  manufactured solution of 3D elasticity with the observed orders of Hex8, Hex20 and Hex27,
+  and the simply supported plate of MITC4 and MITC9 against the Navier series. Each program
+  prints its table, writes a CSV file and compares it with the `reference.csv` of its
+  directory; with `FALL_N_BUILD_BENCH` and `BUILD_TESTING` on, CTest runs it as
+  `bench.<name>` with the label `bench`.
 - A CTest suite labeled by cost (`unit`, `integration`, `slow`) and by namespace, and compile
   checks of the combinations that the library rejects.
 - The documentation site, built with Doxygen and Sphinx, and the CMake target `docs` that

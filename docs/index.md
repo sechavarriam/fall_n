@@ -39,7 +39,7 @@ elements, citation, and porting from the snapshot names.
 :link-type: doc
 
 The API by namespace, notation, units, glossary, file formats, CMake options, the tests, the
-name map, the bibliography and the changelog.
+reference benchmarks, the name map, the bibliography and the changelog.
 :::
 
 :::{grid-item-card} Explanation

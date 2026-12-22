@@ -13,7 +13,7 @@ gives the commands, and {doc}`../guides/cmake` the use of the installed package.
 | `BUILD_TESTING` | `ON` | the CTest suite under `tests/` (the standard option of CTest) |
 | `FALL_N_BUILD_EXAMPLES` | `ON` when fall_n is the top-level project | the programs of `examples/` and their tests `example.<name>` |
 | `FALL_N_BUILD_PERF` | `ON` when fall_n is the top-level project | the performance probes of `perf/` |
-| `FALL_N_BUILD_BENCH` | `ON` when fall_n is the top-level project | the programs of a `bench/` directory, which the release does not have |
+| `FALL_N_BUILD_BENCH` | `ON` when fall_n is the top-level project | the reference benchmarks of `bench/` and their tests `bench.<name>` ({doc}`benchmarks`) |
 | `FALL_N_BUILD_DOCS` | `OFF` | adds the target `docs`, which runs Doxygen and `sphinx-build -W` and writes the site to `<build>/docs/html`, when both programs are found; otherwise the configure step warns (see {doc}`../guides/install`) |
 | `FALL_N_WERROR` | `OFF` | compiler warnings become errors (`-Werror`, `/WX` with MSVC) |
 | `FALL_N_ASSERTS` | `OFF` | removes `-DNDEBUG` from the Release and RelWithDebInfo flags, so that `assert()` stays live |
@@ -51,6 +51,7 @@ configuration, and `ci-linux` runs the unit and integration tests of the Linux l
 |---|---|
 | `fall_n::fall_n` | the library: an interface target with the header set of `include/fall_n/` and the generated `fall_n/version.hh`, C++23, and the usage requirements `MPI::MPI_CXX`, `PkgConfig::PETSC`, `Eigen3::Eigen`, the VTK libraries and OpenMP when found. On Windows with GCC it adds `stdc++exp`, `-Wa,-mbig-obj` and two VTK definitions |
 | `fall_n_example_<name>` | the program `examples/<name>/main.cpp`, with the test `example.<name>` |
+| `fall_n_bench_patch`, `fall_n_bench_mms`, `fall_n_bench_plate` | the reference benchmarks `bench/<name>/main.cpp`, with the tests `bench.<name>` |
 | `test_<ns>_<topic>` | the test `tests/<ns>/<topic>.cpp`, with the test `<ns>.<topic>` |
 | `test_<ns>_rejects_<case>` | the compile check `tests/<ns>/rejects/<case>.cpp`, an object library outside `all`; its test `<ns>.rejects_<case>` builds it |
 | `fall_n_unit_tests`, `fall_n_integration_tests`, `fall_n_slow_tests`, `fall_n_all_tests` | build exactly the test executables that `ctest -L <label>` runs |
@@ -74,6 +75,9 @@ configuration, and `ci-linux` runs the unit and integration tests of the Linux l
   the expected diagnostic. `fall_n_compile_pass(<ns> <case>)` registers the positive control
   of a family. Both carry the labels `compile`, `<ns>` and `api`.
 - `fall_n_example(<name>)` registers an example with the label `example`.
+- `fall_n_bench(<name>)` builds `bench/<name>/main.cpp` as `fall_n_bench_<name>` and registers
+  the test `bench.<name>` with the label `bench`, which runs the program with the path of
+  `bench/<name>/reference.csv` as its argument.
 
 The levels follow the time a test takes on its own in a Release build: `unit` under 3 s,
 `integration` from 3 to 60 s, `slow` over 60 s. Other labels: `mpi` for the tests on several

@@ -14,7 +14,9 @@ The guide separates three activities.
 
 Most tests of the release are code verification. A few measure the discretization error of a
 fixed problem under refinement, which is solution verification of that problem. None is
-validation. The {doc}`../reference/tests` lists every test. This page explains what the checks
+validation. The {doc}`../reference/tests` lists every test, and the
+{doc}`../reference/benchmarks` present the patch test, the manufactured solution and the plate
+as programs that print their tables against the references. This page explains what the checks
 mean and gives the references and tolerances of the main ones.
 
 ## How a check is written
@@ -236,10 +238,10 @@ Some parts of the release are experimental or have only minimal tests. The
 
 The tests carry a cost label and the label of their namespace. A `unit` test takes under 3 s
 on its own in a Release build, an `integration` test 3 to 60 s, and a `slow` test longer. The
-compile checks carry `compile` and the examples `example`. The test `mesh.rank_guard_two_ranks`
-carries `mpi`, and the consumer project of `tests/consumer` carries `consumer`. The aggregate
-targets `fall_n_unit_tests`, `fall_n_integration_tests` and `fall_n_slow_tests` build the
-executables of their label.
+compile checks carry `compile`, the examples `example` and the reference benchmarks `bench`.
+The test `mesh.rank_guard_two_ranks` carries `mpi`, and the consumer project of
+`tests/consumer` carries `consumer`. The aggregate targets `fall_n_unit_tests`,
+`fall_n_integration_tests` and `fall_n_slow_tests` build the executables of their label.
 
 On Linux, with the presets of `CMakePresets.json`:
 
@@ -251,13 +253,15 @@ ctest --test-dir build -L "^(unit|integration)$" --output-on-failure
 ```
 
 The test presets are `unit`, `fast` (unit and integration) and `all`. The compile checks build
-their own sources. The examples are the targets `fall_n_example_<name>`, which exist when
-fall_n is the top-level project and which the default build target includes:
+their own sources. The examples are the targets `fall_n_example_<name>` and the benchmarks
+the targets `fall_n_bench_<name>`, which exist when fall_n is the top-level project and which
+the default build target includes:
 
 ```bash
 ctest --test-dir build -L "^compile$" --output-on-failure --parallel 4
 cmake --build build
 ctest --test-dir build -L "^example$" --output-on-failure
+ctest --test-dir build -L "^bench$" --output-on-failure
 ```
 
 `CONTRIBUTING.md` gives the same steps for Windows and the rules for adding a test.
