@@ -80,21 +80,24 @@ static_assert(fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Solid3D
 static_assert(fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Plane2D>>);
 
 // 4. Every element declares its constitutive space and its DOFs per node.
-template <typename E, typename Space, std::size_t ndof>
-constexpr bool declares = std::same_as<typename E::space_type, Space> && E::ndof == ndof;
+template <typename E, typename Space>
+constexpr bool declares(std::size_t ndof)
+{
+    return std::same_as<typename E::space_type, Space> && E::ndof == ndof;
+}
 
-static_assert(declares<fall_n::elem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D, 3>);
-static_assert(declares<fall_n::elem::Continuum<fall_n::mat::Plane2D>, fall_n::mat::Plane2D, 2>);
-static_assert(declares<fall_n::elem::Truss<3>, fall_n::mat::Uniaxial, 3>);
-static_assert(declares<fall_n::elem::Truss<2, 3>, fall_n::mat::Uniaxial, 2>);
+static_assert(declares<fall_n::elem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D>(3));
+static_assert(declares<fall_n::elem::Continuum<fall_n::mat::Plane2D>, fall_n::mat::Plane2D>(2));
+static_assert(declares<fall_n::elem::Truss<3>, fall_n::mat::Uniaxial>(3));
+static_assert(declares<fall_n::elem::Truss<2, 3>, fall_n::mat::Uniaxial>(2));
 static_assert(
-    declares<fall_n::elem::Beam<fall_n::mat::Timoshenko3D>, fall_n::mat::Timoshenko3D, 6>);
+    declares<fall_n::elem::Beam<fall_n::mat::Timoshenko3D>, fall_n::mat::Timoshenko3D>(6));
 static_assert(
-    declares<fall_n::elem::Beam<fall_n::mat::Timoshenko2D>, fall_n::mat::Timoshenko2D, 3>);
-static_assert(declares<fall_n::elem::TimoshenkoBeam<3>, fall_n::mat::Timoshenko3D, 6>);
-static_assert(declares<fall_n::elem::MITC4<>, fall_n::mat::Shell3D, 6>);
-static_assert(declares<fall_n::elem::MITC9<>, fall_n::mat::Shell3D, 6>);
-static_assert(declares<fall_n::xfem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D, 3>);
+    declares<fall_n::elem::Beam<fall_n::mat::Timoshenko2D>, fall_n::mat::Timoshenko2D>(3));
+static_assert(declares<fall_n::elem::TimoshenkoBeam<3>, fall_n::mat::Timoshenko3D>(6));
+static_assert(declares<fall_n::elem::MITC4<>, fall_n::mat::Shell3D>(6));
+static_assert(declares<fall_n::elem::MITC9<>, fall_n::mat::Shell3D>(6));
+static_assert(declares<fall_n::xfem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D>(3));
 
 // 5. Model takes its space and DOF count from the element, and its dimension from the space or
 //    from the element when the element declares it (the truss, whose law is uniaxial). A model

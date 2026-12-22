@@ -103,6 +103,13 @@ jobs:
           python tools/lint/test_petsc_checks.py
           python tools/lint/petsc_checks.py
 
+      # The type chains of the examples, the documentation listings and tests/support stay
+      # within the budget of docs/dev/style.md.
+      - name: Type chains that users write
+        run: |
+          python tools/lint/test_type_chains.py
+          python tools/lint/type_chains.py
+
       - name: Naming rules (report)
         run: python tools/naming/check.py --paths include tests examples bench perf --strict
 

@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-License-Identifier: MPL-2.0
+
+# Registered exceptions to the budget of the type chains (docs/dev/style.md), read by
+# tools/lint/type_chains.py. An entry matches a finding when its rule and its text (the
+# written type as the check prints it) are equal and its path glob matches the file. Every
+# entry needs a reason. An entry that matches nothing fails the check.
+
+[[exception]]
+path = "examples/solver_tuner/main.cpp"
+rule = "ARGS"
+text = "optim::CulturalAlgorithm<optim::BoxSpace, optim::NormativeKnowledge, optim::SituationalKnowledge>"
+reason = "The knowledge sources of the belief space are a variadic list of default-constructible types that no argument carries, so the space and the two sources are named."
+
+[[exception]]
+path = "examples/xfem_notched_beam/main.cpp"
+rule = "ARGS"
+text = "add_cell<mesh::Lagrange<3, 2, 2, 2>>"
+reason = "A hand-built Hex8 cell names the dimension and the nodes per direction of mesh::Lagrange, which no argument of add_cell carries; the example removes the cells of the notch, which the box meshers of mesh do not do."
+
+[[exception]]
+path = "examples/xfem_notched_beam/main.cpp"
+rule = "ARGS"
+text = "gauss::Legendre<2, 2, 2>"
+reason = "The 2 x 2 x 2 Gauss-Legendre rule of the same hand-built Hex8 cell, one count of points per direction."
+
+[[exception]]
+path = "tests/elem/patch.cpp"
+rule = "ARGS"
+text = "fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>"
+reason = "The type-erased fall_n::Element declares neither its space nor its DOF count, so a model of such handles names both, as docs/guides/add-element.md teaches with this listing."

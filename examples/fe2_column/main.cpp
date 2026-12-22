@@ -45,6 +45,7 @@
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/CoupledModel.hh>
+#include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
@@ -78,7 +79,6 @@ using BeamElement = elem::Beam<mat::Timoshenko3D, 3>;
 using ColumnModel = Model<BeamElement>;
 using Block = fe2::ContinuumLocal<>;          // Ko-Bathe concrete and bars, small strains
 using SiteModel = fe2::ConjugateLocal<Block>; // the block, read at the section point
-using Matrix6 = Eigen::Matrix<double, 6, 6>;
 
 // Nodes 0 to 8 on the z axis, one two-node cell with one Gauss point per element.
 void build_column(Domain<3>& domain)
@@ -134,7 +134,7 @@ struct Step {
 
 // Runs the two-scale model and returns its steps and D_P, with fewer steps when one fails. Every
 // PETSc object lives in this function, so it is gone before the PETSc session ends.
-std::pair<std::vector<Step>, Matrix6> run_two_scale(const rc::ColumnSpec& section)
+std::pair<std::vector<Step>, fe2::SectionTangent> run_two_scale(const rc::ColumnSpec& section)
 {
     // Every element gets the elastic fiber section; in every coupled step the analysis replaces
     // the one of the base element by the law of its local model.
@@ -179,7 +179,7 @@ std::pair<std::vector<Step>, Matrix6> run_two_scale(const rc::ColumnSpec& sectio
                             .rtol = {.force = force_tolerance, .tangent = 1.0e-2},
                             .section = {.width = b, .height = h}}};
     std::vector<Step> steps;
-    Matrix6 tangent = Matrix6::Zero();
+    fe2::SectionTangent tangent = fe2::SectionTangent::Zero();
     if (!analysis.initialize())
         return {steps, tangent};
 
@@ -209,7 +209,7 @@ std::pair<std::vector<Step>, Matrix6> run_two_scale(const rc::ColumnSpec& sectio
 
 // Base shear [MN] after every step of the same column whose base element has the elastic section
 // D and whose other elements keep the elastic fiber section.
-std::vector<double> run_reference(const rc::ColumnSpec& section, const Matrix6& D)
+std::vector<double> run_reference(const rc::ColumnSpec& section, const fe2::SectionTangent& D)
 {
     Domain<3> domain;
     build_column(domain);

@@ -152,8 +152,8 @@ TEST_CASE("type-erased state injection through Material")
 TEST_CASE("an instance replaces its state through set_state and reverts a trial strain")
 {
     using Steel = fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::TrialStrain>;
-    static_assert(std::is_const_v<std::remove_reference_t<decltype(std::declval<Steel&>().law())>>,
-                  "Instance::law() is read-only");
+    using LawRef = decltype(std::declval<Steel&>().law());
+    static_assert(std::is_const_v<std::remove_reference_t<LawRef>>, "Instance::law() is read-only");
 
     const fall_n::mat::MenegottoPintoParameters steel{.E = 200000.0, .fy = 420.0, .b = 0.01};
     const double ey = 420.0 / 200000.0;

@@ -345,7 +345,8 @@ py -3.12 tools/naming/check.py --paths include tests examples [--strict] [--csv 
 
 - Without `--strict` it prints a summary by rule, kind and module and exits 0. With
   `--strict` it exits 1 on any finding that `exceptions.toml` does not excuse, and on any
-  exception that matches nothing. CI runs it on `include`, `tests` and `examples`.
+  exception that matches nothing. CI runs it on `include`, `tests`, `examples`, `bench` and
+  `perf`.
 - Vendored files are not read. [GLOBAL] and [N22] apply under `include/` only; tests and
   examples are user code.
 - An explicit instantiation and a specialization of a `std` template declare no name.
@@ -385,11 +386,30 @@ py -3.12 tools/naming/check_layers.py --strict
 
 It exits 1 on an upward include or a cycle between namespaces.
 
+### `tools/lint/type_chains.py`
+
+```
+py -3.12 tools/lint/type_chains.py
+```
+
+It checks the budget of the type chains that a user writes or copies. In the C++ files of
+`examples/` and `tests/support/`, the C++ code blocks of the pages under `docs/` and the
+regions of `tests/` that those pages show, a written template argument list holds at most two
+arguments, written argument lists nest at most two levels, and a written type, a qualified
+name with its template arguments, is at most 100 characters. A chain stays within the budget
+through deduction, an alias or `auto`. A case that needs more is listed in
+`tools/lint/type_chains.toml` with its reason, as `exceptions.toml` does for names, and an
+entry that matches nothing fails the check. It exits 1 on any finding, and CI runs it after
+its self-test `tools/lint/test_type_chains.py`.
+
+The budget applies to the written form. `tools/naming/type_names.cpp`, the test
+`tools.type_names`, prints the demangled full names of six composite types and their lengths.
+Those names are the record of the composite types before and after the renaming of this
+release, not a budget.
+
 ### Criteria without a checker
 
-The type chains of examples, documentation listings and `tests/support` write at most two
-template arguments, nest at most two levels and do not repeat arguments that the compiler
-deduces. `tools/naming/type_names.cpp` prints the full names of six composite types and
-their lengths; it sets no budget. Collisions of final names between namespaces (N4) and the
-interface shape of functions (no `bool` parameter, no run of more than two arithmetic
-parameters of the same type, `[[nodiscard]]` on results) are reviewed by hand.
+Type chains do not repeat arguments that the compiler deduces. Collisions of final names
+between namespaces (N4) and the interface shape of functions (no `bool` parameter, no run of
+more than two arithmetic parameters of the same type, `[[nodiscard]]` on results) are
+reviewed by hand.

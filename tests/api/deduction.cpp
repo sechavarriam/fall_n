@@ -57,8 +57,8 @@ template <typename L>
 using MaterialOf = decltype(fall_n::Material{std::declval<L>()});
 
 static_assert(std::same_as<MaterialOf<mat::LinearElastic3D>, fall_n::Material<mat::Solid3D>>);
-static_assert(
-    std::same_as<MaterialOf<mat::J2Plasticity<mat::Solid3D>>, fall_n::Material<mat::Solid3D>>);
+using J2Solid = mat::J2Plasticity<mat::Solid3D>;
+static_assert(std::same_as<MaterialOf<J2Solid>, fall_n::Material<mat::Solid3D>>);
 static_assert(std::same_as<MaterialOf<mat::KoBathe3D>, fall_n::Material<mat::Solid3D>>);
 static_assert(std::same_as<MaterialOf<mat::MenegottoPinto>, fall_n::Material<mat::Uniaxial>>);
 static_assert(std::same_as<MaterialOf<mat::KentPark>, fall_n::Material<mat::Uniaxial>>);
