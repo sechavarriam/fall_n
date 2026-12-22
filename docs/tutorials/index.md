@@ -12,6 +12,7 @@ when the check fails.
 | {doc}`material-point` | `examples/material_point` | material points driven through strain histories, without elements |
 | {doc}`fiber-section` | `examples/fiber_section` | a reinforced-concrete fiber section and its moment–curvature response |
 | {doc}`rc-column` | `examples/rc_column_cyclic` | fiber-section beams, a control law and a nonlinear analysis stepped one step at a time |
+| {doc}`cohesive-crack` | `examples/xfem_notched_beam` | enriched elements with a cohesive crack plane, displacement control and an energy balance |
 | {doc}`two-scales` | `examples/fe2_cantilever` | a two-scale analysis, one-way and two-way |
 
 {doc}`../guides/install` gives the toolchain. The examples build with
@@ -27,5 +28,6 @@ frame
 material-point
 fiber-section
 rc-column
+cohesive-crack
 two-scales
 ```
