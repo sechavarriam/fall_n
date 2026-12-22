@@ -25,6 +25,7 @@ using fall_n::mat::KoBathe3D;
 using fall_n::mat::KoBatheParameters;
 using fall_n::mat::KoBathePlaneStress;
 using fall_n::mat::Strain;
+using fall_n::mat::Stress;
 
 constexpr double fc = 30.0; // MPa
 
@@ -337,4 +338,30 @@ TEST_CASE("a second crack of the 3D law opens across the largest tension left")
     REQUIRE(law.state().num_cracks == 2);
     CHECK(std::abs(law.state().crack_normals[1][1]) == doctest::Approx(1.0).epsilon(1.0e-10));
     CHECK(carried == doctest::Approx(band.ft).epsilon(0.02));
+}
+
+TEST_CASE("the return of a cracked point settles however slowly it contracts")
+{
+    // Three steps that the law accepts. At the last one the repeated return contracts by about
+    // 0.7 per pass and needs more than 50 passes from the state that it leaves, so a short limit
+    // refuses the accepted strain and every later query of that point.
+    const std::vector<Eigen::Vector<double, 6>> path{
+        {-0.0017151973254071744, -0.0015282430670564766, -0.0019562607385291493,
+         0.00073718721417053606, 0.0024435531460098186, -0.0017070918682067534},
+        {-0.00033058839918950322, -0.002752832795710221, -0.0017476555085303206,
+         0.00254780244069965, 0.0047802366073487175, -0.00079217517075448},
+        {0.0010876151905934376, -0.0030164423570521745, -0.0018609473443010115,
+         0.0034905077435688548, 0.0063998109907870207, -0.00050382463677158006}};
+    KoBathe3D law{fc};
+    Strain<6> strain;
+    for (const auto& eps : path) {
+        strain.set_components(eps);
+        CAPTURE(eps.transpose());
+        CHECK_NOTHROW(static_cast<void>(law.stress(strain)));
+        law.commit(strain);
+        Stress<6> accepted;
+        CHECK_NOTHROW(accepted = law.stress(strain));
+        CHECK(accepted.components().allFinite());
+    }
+    CHECK(law.state().num_cracks == 1);
 }

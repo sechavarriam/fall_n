@@ -330,6 +330,11 @@ snapshot are reproduced by building that tag, not this release.
   with a large correction raises `fall_n::DomainError`, so the global solver cuts the step
   instead of accepting the point. The return of the plane Ko–Bathe law uses a bracketed Newton
   method that also converges on softening branches steeper than the elastic line.
+- **Changes results.** The plastic return of a cracked point of the Ko–Bathe laws repeats until
+  it settles. It stopped after 50 repetitions, which refused strains that the return reaches
+  with more of them, among them the strain of an accepted state: the local model of `fe2`, the
+  VTK export and `Model::snapshot` then raised `fall_n::DomainError` on a converged step. A
+  strain that settled within 50 repetitions keeps its result bit for bit.
 - **Changes results.** Kent–Park concrete in tension unloads and reloads an open crack along
   the chord to the origin, carries no stress while the crack is open, and keeps f_t at the
   rounded peak.

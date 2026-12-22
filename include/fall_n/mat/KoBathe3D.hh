@@ -1402,7 +1402,9 @@ private:
     ///  2. The strain of the intact concrete returns to the three surfaces (plastic_return), the
     ///     plastic strain takes the difference and the stress follows from the returned ε^e. With
     ///     cracks the return repeats until it moves the strain by less than atol, because the
-    ///     strain of the intact concrete then depends on the stress.
+    ///     strain of the intact concrete then depends on the stress. The repetitions contract
+    ///     linearly, at a rate that approaches 1 where the open cracks leave the concrete little
+    ///     stiffness, so their limit only stops a return that does not settle.
     ///  3. That stress decides the next crack (forms_crack), with fewer than three cracks, and the
     ///     stress is evaluated again with it. A crack formed here lives in the returned state
     ///     only; commit keeps it.
@@ -1435,7 +1437,7 @@ private:
         const bool compression = st.last_sigma_o < -atol;
 
         // Step 2: plastic return.
-        constexpr int max_returns = 50;
+        constexpr int max_returns = 10000;
         bool flow = false;
         bool converged = true;
         bool settled = false;
