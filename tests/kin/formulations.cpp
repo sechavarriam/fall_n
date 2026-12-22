@@ -1090,3 +1090,47 @@ TEST_CASE("Corotational tangent action matches the rotated stress increment in 3
 
     CHECK((C_global * delta_eps_global - delta_sigma).cwiseAbs().maxCoeff() < 1e-12);
 }
+
+TEST_CASE("kinematic policy traits and the deformation gradient")
+{
+    CHECK(fall_n::kin::SmallStrain::is_linear);
+    CHECK(!fall_n::kin::SmallStrain::has_geometric_stiffness);
+
+    CHECK(!fall_n::kin::TotalLagrangian::is_linear);
+    CHECK(fall_n::kin::TotalLagrangian::has_geometric_stiffness);
+
+    CHECK(!fall_n::kin::UpdatedLagrangian::is_linear);
+    CHECK(fall_n::kin::UpdatedLagrangian::has_geometric_stiffness);
+
+    // Deformation gradient of a 2D quad at zero displacement is the identity
+    using namespace Eigen;
+    constexpr int dim = 2;
+    constexpr int num_nodes = 4;
+
+    // 4-node bilinear, gradients at center of unit square [num_nodes × dim]
+    Matrix<double, Dynamic, dim> dN_dX(num_nodes, dim);
+    // clang-format off: one matrix row per line
+    dN_dX << -0.25, -0.25,   // node 0
+              0.25, -0.25,   // node 1
+              0.25,  0.25,   // node 2
+             -0.25,  0.25;   // node 3
+    // clang-format on
+
+    // Zero displacement → F = I  (flat vector: [u0x, u0y, u1x, u1y, ...])
+    VectorXd u_e = VectorXd::Zero(num_nodes * dim);
+
+    auto F = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(dN_dX, u_e);
+
+    double F_err = (F.matrix() - Matrix<double, dim, dim>::Identity()).norm();
+    CHECK(F_err < 1.0e-14);
+
+    // Small displacement → F ≈ I + grad(u)
+    u_e(2) = 0.01; // node 1, x-displacement
+    u_e(5) = 0.02; // node 2, y-displacement
+
+    auto F2 = fall_n::kin::TotalLagrangian::deformation_gradient<dim>(dN_dX, u_e);
+
+    INFO("F(0,0) = " << F2.matrix()(0, 0) << ", F(1,1) = " << F2.matrix()(1, 1));
+    CHECK(std::abs(F2.matrix()(0, 0) - 1.0) < 0.03);
+    CHECK(std::abs(F2.matrix()(1, 1) - 1.0) < 0.03);
+}
