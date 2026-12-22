@@ -33,7 +33,7 @@ authors:
 license: MPL-2.0
 repository-code: "https://github.com/sechavarriam/fall_n"
 url: "https://github.com/sechavarriam/fall_n"
-version: "0.1.0-rc.1"
+version: "0.1.0-rc.2"
 date-released: "2026-12-22"
 keywords:
   - finite element method
