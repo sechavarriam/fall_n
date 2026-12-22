@@ -17,6 +17,8 @@ path = [
     ".zenodo.json",
     "docs/**",
     "examples/**/README.md",
+    "bench/**/README.md",
+    "bench/**/reference.csv",
     "tests/**/README.md",
     "tests/*.geo",
     "tests/*.msh",
