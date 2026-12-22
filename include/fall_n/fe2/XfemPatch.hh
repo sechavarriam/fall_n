@@ -1926,7 +1926,7 @@ private:
     /// inactive plane cuts no element (xfem::Continuum::is_cut_ rejects it), so it
     /// enriches no node. Yet every enriched node receives 3 + 3P DOFs for the total plane
     /// count P (xfem::Continuum::declare_dofs), while only the planes that enrich the node are
-    /// assembled (xfem::Continuum::collect_dof_indices_). An inactive plane kept past the first
+    /// assembled (xfem::Continuum::read_dof_indices_). An inactive plane kept past the first
     /// activation would leave a block of 3 DOFs per enriched node that no element touches,
     /// with zero rows and columns in the Jacobian, and every later local solve would fail.
     [[nodiscard]] static std::vector<PlaneSpec>

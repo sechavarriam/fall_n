@@ -262,14 +262,17 @@ private:
     /// Committed cohesive state per plane and surface point, created at first use.
     std::vector<std::vector<CohesiveCrackState>> cohesive_states_{};
 
-    /// Column descriptors node by node: the 3 standard slots, then 3 per enriching plane.
+    /// Column descriptors node by node: the 3 standard slots, then 3 per enriching plane. The
+    /// constructor fills them; they do not depend on the numbering of the DOFs.
     std::vector<DofSlot> dof_slots_{};
     /// Local PETSc indices of the columns, in slot order.
     std::vector<PetscInt> dof_indices_{};
-    /// True when dof_slots_ and dof_indices_ are filled.
+    /// True when dof_indices_ is filled.
     bool dofs_cached_{false};
     /// Weight scales of every Gauss point per plane, filled on first use.
     mutable std::vector<std::vector<double>> plane_scales_cache_{};
+    /// Sampled volumes of the two sides of each plane (sampled_volume_), filled on first use.
+    mutable std::vector<std::optional<CutCellReport::SideVolume>> side_volumes_cache_{};
     /// Weight scales s_g of the Gauss points, the product over the planes.
     mutable std::vector<double> bulk_scales_cache_{};
     /// True when bulk_scales_cache_ is filled.
@@ -367,20 +370,43 @@ private:
                enrichment_mask_[plane][node] != 0;
     }
 
-    /// Fills dof_slots_ and dof_indices_ node by node.
+    /// Column descriptors node by node, from the enrichment mask.
     ///
-    /// Each node gives its 3 displacement DOFs, then, for each plane p that enriches it, the
-    /// DOFs 3(1 + p) to 3(1 + p) + 2 with the nodal value H_p(x_I).
+    /// Each node gives its 3 displacement slots, then, for each plane p that enriches it, the
+    /// slots of the DOFs 3(1 + p) to 3(1 + p) + 2 with the nodal value H_p(x_I).
+    [[nodiscard]] std::vector<DofSlot> make_dof_slots_() const
+    {
+        std::vector<DofSlot> slots;
+        slots.reserve(num_nodes() * (1 + cracks_.size()) * dim);
+        for (std::size_t node = 0; node < num_nodes(); ++node) {
+            for (std::size_t c = 0; c < dim; ++c) {
+                slots.push_back({node, c, false, no_plane_, 0.0});
+            }
+            if (!is_enriched_(node)) {
+                continue;
+            }
+            for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
+                if (!is_enriched_(plane, node)) {
+                    continue;
+                }
+                const double h_node = heaviside(
+                    cracks_[plane].signed_distance(node_position_(node)), options_.cut_atol);
+                for (std::size_t c = 0; c < dim; ++c) {
+                    slots.push_back({node, c, true, plane, h_node});
+                }
+            }
+        }
+        return slots;
+    }
+
+    /// Local PETSc indices of the columns in slot order, read from the nodes at every call.
     ///
     /// \throws fall_n::Error of kind usage when a node has fewer than 3 DOFs, or an enriched node
     ///         fewer than 3(1 + number of planes)
-    void collect_dof_indices_()
+    [[nodiscard]] std::vector<PetscInt> read_dof_indices_() const
     {
-        dof_slots_.clear();
-        dof_indices_.clear();
-        dof_slots_.reserve(num_nodes() * (1 + cracks_.size()) * dim);
-        dof_indices_.reserve(num_nodes() * (1 + cracks_.size()) * dim);
-
+        std::vector<PetscInt> indices;
+        indices.reserve(dof_slots_.size());
         for (std::size_t node = 0; node < num_nodes(); ++node) {
             const auto node_dofs = geometry_->node(node).dofs();
             if (node_dofs.size() < dim) {
@@ -390,8 +416,7 @@ private:
                     "DOFs."};
             }
             for (std::size_t c = 0; c < dim; ++c) {
-                dof_slots_.push_back({node, c, false, no_plane_, 0.0});
-                dof_indices_.push_back(node_dofs[c]);
+                indices.push_back(node_dofs[c]);
             }
             if (!is_enriched_(node)) {
                 continue;
@@ -405,22 +430,20 @@ private:
                 if (!is_enriched_(plane, node)) {
                     continue;
                 }
-                const double h_node = heaviside(
-                    cracks_[plane].signed_distance(node_position_(node)), options_.cut_atol);
                 for (std::size_t c = 0; c < dim; ++c) {
-                    dof_slots_.push_back({node, c, true, plane, h_node});
-                    dof_indices_.push_back(node_dofs[enriched_component<dim>(plane, c)]);
+                    indices.push_back(node_dofs[enriched_component<dim>(plane, c)]);
                 }
             }
         }
-        dofs_cached_ = true;
+        return indices;
     }
 
-    /// Fills the DOF cache when it is not filled yet.
+    /// Fills dof_indices_ from the nodes when it is not filled yet.
     void ensure_dof_cache_()
     {
         if (!dofs_cached_) {
-            collect_dof_indices_();
+            dof_indices_ = read_dof_indices_();
+            dofs_cached_ = true;
         }
     }
 
@@ -1329,6 +1352,24 @@ private:
         return volume;
     }
 
+    /// Volumes of the two sides of the plane at position `plane` by midpoint sampling [L³],
+    /// those of sampled_volume_, computed once per plane; 0 for a position out of range.
+    [[nodiscard]] CutCellReport::SideVolume sampled_volumes_(std::size_t plane) const
+    {
+        if (side_volumes_cache_.size() != cracks_.size()) {
+            side_volumes_cache_.assign(cracks_.size(), std::nullopt);
+        }
+        if (plane >= side_volumes_cache_.size()) {
+            return {};
+        }
+        auto& cached = side_volumes_cache_[plane];
+        if (!cached) {
+            cached = CutCellReport::SideVolume{.positive = sampled_volume_(plane, true),
+                                               .negative = sampled_volume_(plane, false)};
+        }
+        return *cached;
+    }
+
     /// Gauss weight scales of one plane, cached per plane [-].
     ///
     /// A Gauss point on the positive side gets V⁺_ref/V⁺_gauss, one on the negative side
@@ -1376,8 +1417,9 @@ private:
             }
         }
 
-        const double sampled_positive = sampled_volume_(plane, true);
-        const double sampled_negative = sampled_volume_(plane, false);
+        const auto sampled = sampled_volumes_(plane);
+        const double sampled_positive = sampled.positive;
+        const double sampled_negative = sampled.negative;
         const double scale = std::max(1.0e-14, 1.0e-10 * (sampled_positive + sampled_negative));
         if (raw_positive <= scale || raw_negative <= scale) {
             if (plane < plane_scales_cache_.size()) {
@@ -1522,6 +1564,7 @@ public:
         }
         initialize_points_(std::move(material));
         initialize_mask_();
+        dof_slots_ = make_dof_slots_();
     }
 
     /// Bulk material points, one per Gauss point in rule order.
@@ -1613,8 +1656,7 @@ public:
             }
         }
 
-        report.reference_volume.positive = sampled_volume_(plane, true);
-        report.reference_volume.negative = sampled_volume_(plane, false);
+        report.reference_volume = sampled_volumes_(plane);
         const double denom = std::max(1.0e-14, report.volume);
         report.error =
             std::abs(report.gauss_volume.positive - report.reference_volume.positive) / denom;
@@ -1689,22 +1731,19 @@ public:
     /// plane id, sequence, activation data and source_id, num_cracks = 1, the normal of the
     /// traction frame, the opening δ_n, `opening_max_1` = |δ_n| (the current value, not the
     /// largest reached), closed_1 = (δ_n ≤ 0), the damage of the law at the current jump, and
-    /// peak_normal = t · n and peak_shear = |t − (t · n) n| of the current traction. The states
-    /// do not advance, though they are created at first use.
+    /// peak_normal = t · n and peak_shear = |t − (t · n) n| of the current traction. A point
+    /// reads its stored state, or the virgin state κ = 0 when the cohesive terms have not been
+    /// evaluated yet; no state is created or advanced.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \return the records, empty when no node is enriched
-    [[nodiscard]] std::vector<mat::CrackRecord> crack_records(Vec u_local)
+    [[nodiscard]] std::vector<mat::CrackRecord> crack_records(Vec u_local) const
     {
         std::vector<mat::CrackRecord> records;
         if (!has_enrichment_()) {
             return records;
         }
 
-        ensure_dof_cache_();
-        if (cohesive_states_.size() != cracks_.size()) {
-            cohesive_states_.resize(cracks_.size());
-        }
         const auto u_e = gather(u_local);
 
         for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
@@ -1712,10 +1751,9 @@ public:
             if (surface.empty()) {
                 continue;
             }
-            auto& cohesive_state = cohesive_states_[plane];
-            if (cohesive_state.size() != surface.size()) {
-                cohesive_state.assign(surface.size(), {});
-            }
+            // The states of the plane, when the cohesive terms have created them.
+            const bool has_states =
+                plane < cohesive_states_.size() && cohesive_states_[plane].size() == surface.size();
             records.reserve(records.size() + surface.size());
 
             for (std::size_t qp = 0; qp < surface.size(); ++qp) {
@@ -1759,9 +1797,10 @@ public:
                     map_area<KinematicPolicy>(cracks_[plane].normal, kinematics_(sp.xi, u_e));
                 const auto traction_measure = select_frame(options_.traction, area_map);
                 const auto split = split_jump(traction_measure.normal, jump);
-                const auto response =
-                    evaluate_cohesive_law(cohesive_, cohesive_state[qp], traction_measure.normal,
-                                          split.opening, split.slip);
+                const CohesiveCrackState state =
+                    has_states ? cohesive_states_[plane][qp] : CohesiveCrackState{};
+                const auto response = evaluate_cohesive_law(
+                    cohesive_, state, traction_measure.normal, split.opening, split.slip);
 
                 mat::CrackRecord record{};
                 record.position = mapped_point_(sp.xi);
@@ -1830,13 +1869,16 @@ public:
 
     /// Element DOFs u_e read from a local PETSc vector, in slot order [L].
     ///
+    /// The DOF indices are read from the nodes at every call, so they follow the numbering of
+    /// Model::setup() whenever the call comes, and concurrent calls share no state.
+    ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
-    [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
+    [[nodiscard]] Eigen::VectorXd gather(Vec u_local) const
     {
-        ensure_dof_cache_();
-        Eigen::VectorXd u_e(dof_indices_.size());
-        FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()),
-                                        dof_indices_.data(), u_e.data()));
+        const auto indices = read_dof_indices_();
+        Eigen::VectorXd u_e(static_cast<Eigen::Index>(indices.size()));
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(indices.size()),
+                                        indices.data(), u_e.data()));
         return u_e;
     }
 

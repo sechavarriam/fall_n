@@ -28,6 +28,7 @@
 #include "check.hh"
 #include "doctest.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -1465,4 +1466,69 @@ TEST_CASE("the step of the finite-difference cohesive tangent follows the scale 
     const Eigen::MatrixXd K_frozen = cohesive_tangent(fall_n::xfem::SurfaceTangent::frozen);
     REQUIRE(K_frozen.norm() > 0.0);
     CHECK((K_fd - K_frozen).norm() <= 1.0e-6 * K_frozen.norm());
+}
+
+TEST_CASE("crack records read the cohesive states without creating them")
+{
+    fall_n::Domain<3> domain;
+    make_unit_cube(domain);
+    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
+    const CohesiveParameters cohesive{.normal_stiffness = 1000.0,
+                                      .shear_stiffness = 500.0,
+                                      .tensile_strength = 10.0,
+                                      .fracture_energy = 0.10,
+                                      .mode_mixity_weight = 1.0,
+                                      .contact_stiffness = 2000.0};
+
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
+    std::vector<XFEMElement> elements;
+    elements.emplace_back(&domain.cell(0), material, mid_height, cohesive);
+    fall_n::Model<XFEMElement> model{domain, std::move(elements)};
+    for (std::size_t node : {0ul, 1ul, 2ul, 3ul}) {
+        model.fix(node);
+    }
+    std::vector<fall_n::solve::DisplacementControl::Target> controls;
+    for (std::size_t node : {4ul, 5ul, 6ul, 7ul}) {
+        model.prescribe(node, 0, 0.0);
+        model.prescribe(node, 1, 0.0);
+        model.prescribe(node, 2, 0.0);
+        controls.push_back({node, 2, 1.0e-4});
+    }
+    model.setup();
+
+    // Before any evaluation of the cohesive terms the records read the virgin state, and the
+    // element keeps no state.
+    const XFEMElement& element = model.elements().front();
+    const auto virgin = element.crack_records(model.displacement());
+    REQUIRE(virgin.size() == 12);
+    for (const auto& record : virgin) {
+        CHECK(record.damage == 0.0);
+    }
+    const auto before = element.checkpoint().cohesive;
+    CHECK(std::ranges::all_of(before, [](const auto& states) { return states.empty(); }));
+
+    // After a solve the records of the const element are those of the mutable one, at the
+    // committed states.
+    fall_n::NonlinearAnalysis analysis{model};
+    REQUIRE(analysis.solve_incremental({.count = 2, .max_bisections = 2},
+                                       fall_n::solve::DisplacementControl{std::move(controls)}));
+    const auto from_const = element.crack_records(model.displacement());
+    const auto from_mutable = model.elements().front().crack_records(model.displacement());
+    REQUIRE(from_const.size() == from_mutable.size());
+    for (std::size_t q = 0; q < from_const.size(); ++q) {
+        CHECK(from_const[q].displacement == from_mutable[q].displacement);
+        CHECK(from_const[q].damage == from_mutable[q].damage);
+        CHECK(from_const[q].peak_normal == from_mutable[q].peak_normal);
+    }
+    const auto after = element.checkpoint().cohesive;
+    REQUIRE(after.size() == 1);
+    CHECK(after.front().size() == from_const.size());
+
+    // The sampled volumes are computed once and reported alike by every call.
+    const auto first = element.cut_report(0);
+    const auto again = element.cut_report(0);
+    CHECK(first.reference_volume.positive == again.reference_volume.positive);
+    CHECK(first.reference_volume.negative == again.reference_volume.negative);
 }

@@ -168,6 +168,10 @@ snapshot are reproduced by building that tag, not this release.
   `tangent_mode()`, the fields `sigma_o_max` and `tau_o_max` of `elem::PointSnapshot` to
   `peak_normal` and `peak_shear`, and the DMPlex point of `petsc::local_dof`,
   `petsc::global_dof` and `rc::DofPair` to `plex_id`, `anchor_plex_id` and `slave_plex_id`.
+- `xfem::Continuum::crack_records` and `xfem::Continuum::gather` are `const`. `crack_records`
+  reads the stored cohesive states and creates none, a point without a state reading the virgin
+  history κ = 0, `gather` reads the DOF indices from the nodes at every call, and `cut_report`
+  computes the sampled side volumes of a plane once.
 
 ### Changed (output)
 
