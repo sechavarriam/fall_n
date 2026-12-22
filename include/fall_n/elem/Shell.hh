@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cmath>
+#include <format>
 #include <utility>
 #include <vector>
 #include <concepts>
@@ -19,6 +20,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -157,6 +159,20 @@ private:
             for (const auto idx : geometry_->node(i).dofs())
                 indices.push_back(idx);
         return indices;
+    }
+
+    /// Throws unless the cell is a surface with NNodes nodes. The element evaluates the shape
+    /// functions 0 to NNodes − 1 at two natural coordinates, and the cell checks neither.
+    ///
+    /// \throws fall_n::Error of kind usage when the cell is another one
+    void check_cell() const
+    {
+        if (geometry_->tdim() != 2 || geometry_->num_nodes() != NNodes) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::elem::Shell: requires a surface cell with {} nodes; "
+                                    "the cell has topological dimension {} and {} nodes",
+                                    NNodes, geometry_->tdim(), geometry_->num_nodes())};
+        }
     }
 
     // ========================= Local frame ===================================
@@ -702,8 +718,10 @@ public:
     /// \param geometry          cell of the element with NNodes nodes, not owned; it must
     ///                          outlive the element
     /// \param section_material  section law copied into every section
+    /// \throws fall_n::Error of kind usage when the cell is not a surface with NNodes nodes
     Shell(fall_n::mesh::Cell<dim>* geometry, material_type section_material) : geometry_{geometry}
     {
+        check_cell();
         const auto ngp = geometry_->num_points();
         if (geometry_->integration_points().size() != ngp) {
             geometry_->setup_integration_points(0);

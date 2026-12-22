@@ -512,6 +512,23 @@ TEST_CASE("N=2 element rejects a quadrature with the wrong point count")
 //  Rank: K has rank 6N - 6
 // ============================================================================
 
+// The rules have the N − 1 points that the element asks for, so only the cell is wrong.
+TEST_CASE("the element rejects a cell that is not a line with N nodes")
+{
+    BeamN2Fixture line{0.0, 0.0, 0.0, 1.0, 0.0, 0.0};
+    fall_n::mesh::Cell<3> two_nodes{line.element, fall_n::gauss::Legendre<2>{}};
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::TimoshenkoBeam<3>{&two_nodes, line.mat}),
+                      fall_n::ErrorKind::usage);
+
+    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::Node<3> n3{3, 1.0, 1.0, 0.0};
+    fall_n::mesh::Cell<3> surface{fall_n::mesh::Lagrange<3, 2, 2>{std::array<fall_n::Node<3>*, 4>{
+                                      &line.n0, &line.n1, &n2, &n3}},
+                                  fall_n::gauss::Legendre<3, 1>{}};
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::TimoshenkoBeam<4>{&surface, line.mat}),
+                      fall_n::ErrorKind::usage);
+}
+
 TEST_CASE("N=3 stiffness rank")
 {
     BeamN3Fixture f(5.0);

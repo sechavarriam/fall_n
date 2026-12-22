@@ -3,7 +3,8 @@
 
 // Tests for elem::Beam<Space, Dim>: element length, rotation matrices,
 // stiffness symmetry, analytical 2D Timoshenko entries, rotation invariance, rigid body
-// modes, section access and the density per physical group of a model, in 2D and 3D.
+// modes, section access, the cells the element rejects and the density per physical group of a
+// model, in 2D and 3D.
 
 #include <array>
 #include <cmath>
@@ -554,6 +555,28 @@ TEST_CASE("section access")
     CHECK_WITHIN(C(1, 1), 10.0, 1e-10);
     CHECK_WITHIN(C(2, 2), 50.0, 1e-10);
     CHECK_WITHIN(C(0, 1), 0.0, 1e-10);
+}
+
+TEST_CASE("a beam rejects a cell that is not a line with two nodes")
+{
+    fall_n::mat::TimoshenkoMaterial2D law{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
+    fall_n::Material<fall_n::mat::Timoshenko2D> material{law, fall_n::mat::ElasticUpdate{}};
+    using Beam2 = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>;
+
+    fall_n::Node<2> n0{0, 0.0, 0.0};
+    fall_n::Node<2> n1{1, 1.0, 0.0};
+    fall_n::Node<2> n2{2, 0.0, 1.0};
+    fall_n::Node<2> n3{3, 1.0, 1.0};
+    fall_n::mesh::Cell<2> quadratic_line{
+        fall_n::mesh::Lagrange<2, 3>{std::array<fall_n::Node<2>*, 3>{&n0, &n1, &n3}},
+        fall_n::gauss::Legendre<2>{}};
+    fall_n::mesh::Cell<2> surface{
+        fall_n::mesh::Lagrange<2, 2, 2>{std::array<fall_n::Node<2>*, 4>{&n0, &n1, &n2, &n3}},
+        fall_n::gauss::Legendre<2, 2>{}};
+
+    CHECK_THROWS_KIND(static_cast<void>(Beam2{&quadratic_line, material}),
+                      fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(static_cast<void>(Beam2{&surface, material}), fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("the consistent mass of a beam on a one-point rule has full rank")

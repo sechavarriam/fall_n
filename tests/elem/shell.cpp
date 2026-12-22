@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests for the MITC4, MITC9 and MITC16 shells and their corotational variants: stiffness,
-// forces and mass; the block-diagonal section law of the MITC4 shell and its membrane and
-// bending patch tests.
+// forces and mass; the cells a shell rejects; the block-diagonal section law of the MITC4 shell
+// and its membrane and bending patch tests.
 
 #include <algorithm>
 #include <array>
@@ -15,12 +15,14 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/Material.hh>
 #include <fall_n/Node.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/SimplexRule.hh>
 #include <fall_n/kin/shell/Corotational.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/Instance.hh>
@@ -28,6 +30,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/Simplex.hh>
 
 namespace {
 
@@ -247,6 +250,25 @@ TEST_CASE("the drilling spring of a shell scales with the units like a rotationa
     CHECK(std::abs(ratio(0) / 1.0e3 - 1.0) <= 1.0e-12); // u_x [F/L]
     CHECK(std::abs(ratio(3) / 1.0e9 - 1.0) <= 1.0e-12); // θ_x [F·L]
     CHECK(std::abs(ratio(5) / 1.0e9 - 1.0) <= 1.0e-12); // θ_z, the drilling spring [F·L]
+}
+
+TEST_CASE("a shell rejects a cell that is not a surface with its number of nodes")
+{
+    MITC4Fixture four;
+    MITC9Fixture nine;
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::MITC9<>{&four.geom, four.material}),
+                      fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::MITC4<>{&nine.geom, nine.material}),
+                      fall_n::ErrorKind::usage);
+
+    // Four nodes, but a solid.
+    fall_n::Node<3> apex{4, 0.0, 0.0, 1.0};
+    fall_n::mesh::Cell<3> tetrahedron{
+        fall_n::mesh::Simplex<3, 3, 1>{
+            std::array<fall_n::Node<3>*, 4>{&four.n0, &four.n1, &four.n2, &apex}},
+        fall_n::gauss::SimplexRule<3, 1>{}};
+    CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::MITC4<>{&tetrahedron, four.material}),
+                      fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("MITC9 shell stiffness properties")

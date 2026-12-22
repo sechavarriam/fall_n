@@ -517,6 +517,9 @@ snapshot are reproduced by building that tag, not this release.
   and `elem::TimoshenkoBeam` throw a `fall_n::Error` of kind `usage` for a section index past
   the end of the element. They threw `std::out_of_range`, and the `noexcept` members
   `clear_overrides` of both elements and `has_override` of `elem::Beam` ended the program.
+- `elem::Beam`, `elem::TimoshenkoBeam` and `elem::Shell` check the topological dimension and the
+  number of nodes of their cell when they are built and throw a `fall_n::Error` of kind `usage`
+  for a cell that does not fit, as `elem::Truss` does. They read past the nodes of the cell.
 - An exception thrown inside a PETSc callback is reported to PETSc as an error instead of
   crossing C code. Every PETSc return code of the library is checked in every build type,
   except in destructors and move assignments, which discard it, and in `petsc::local_dof`,

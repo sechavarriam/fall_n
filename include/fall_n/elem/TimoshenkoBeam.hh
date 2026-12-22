@@ -258,6 +258,20 @@ private:
         return B;
     }
 
+    /// Throws unless the cell is a line with N nodes. The element evaluates the shape functions
+    /// 0 to N − 1 at one natural coordinate, and the cell checks neither.
+    ///
+    /// \throws fall_n::Error of kind usage when the cell is another one
+    void check_cell() const
+    {
+        if (geometry_->tdim() != 1 || geometry_->num_nodes() != N) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::elem::TimoshenkoBeam: requires a line cell with {} "
+                                    "nodes; the cell has topological dimension {} and {} nodes",
+                                    N, geometry_->tdim(), geometry_->num_nodes())};
+        }
+    }
+
     /// Throws unless gp is a station of the element.
     ///
     /// \param where  member that received gp, named in the message
@@ -756,10 +770,12 @@ public:
     ///
     /// \param geometry          cell of the element, not owned; it must outlive the element
     /// \param section_material  section law copied into every section
-    /// \throws fall_n::Error of kind usage when the rule of the cell does not have N − 1 points
+    /// \throws fall_n::Error of kind usage when the cell is not a line with N nodes, or its rule
+    ///         does not have N − 1 points
     TimoshenkoBeam(fall_n::mesh::Cell<dim>* geometry, material_type section_material)
         : geometry_{geometry}
     {
+        check_cell();
         if (geometry_->num_points() != n_gp) {
             throw Error{ErrorKind::usage,
                         "fall_n::elem::TimoshenkoBeam: geometry quadrature must use exactly N-1 "
