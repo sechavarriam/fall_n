@@ -22,8 +22,8 @@ The site has four parts.
 :link: tutorials/index
 :link-type: doc
 
-Six complete programs from `examples/`, from an elastic block to a two-scale cantilever,
-each checked against a reference.
+Ten complete programs from `examples/`, from an elastic block to a two-scale
+reinforced-concrete column, each checked against a reference.
 :::
 
 :::{grid-item-card} Guides
