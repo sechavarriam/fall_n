@@ -226,6 +226,15 @@ jobs:
           cmake --build build-ci --parallel 4 --target $examples
           ctest --test-dir build-ci -L "^example$" --output-on-failure
 
+      # The reference benchmarks of bench/ (docs/reference/benchmarks.md): each program compares
+      # its table with the reference.csv of its directory. The three build in about a minute
+      # and run in about ten seconds.
+      - name: Build and run the reference benchmarks
+        run: |
+          cmake --build build-ci --parallel 4 \
+            --target fall_n_bench_patch fall_n_bench_mms fall_n_bench_plate
+          ctest --test-dir build-ci -L "^bench$" --output-on-failure
+
       # tests/consumer is a project outside the tree: it installs fall_n into the build tree
       # and uses it through find_package(fall_n 0.1).
       - name: Install the package and build a project that uses it
