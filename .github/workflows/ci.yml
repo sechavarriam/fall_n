@@ -458,12 +458,37 @@ jobs:
 
       # GCC 15 and newer report -Warray-bounds without stopping the build
       # (cmake/FallNOptions.cmake). The count goes to an annotation, which can be read without
-      # the job log, so that the exemption can go once the count is zero.
+      # the job log, so that the exemption can go once the count is zero. The annotation also
+      # lists, at most 15, the distinct places of the warnings with their counts: the location
+      # of the warning when it lies in include/fall_n/, else the innermost include/fall_n/ frame
+      # of its "inlined from" chain.
       - name: Count the array-bounds warnings
         if: always()
         run: |
-          count="$(grep -c -e '-Warray-bounds' build-dev/build.log 2>/dev/null || true)"
-          echo "::notice title=array-bounds::${count:-0} warnings"
+          log=build-dev/build.log
+          count="$(grep -c -e '-Warray-bounds' "$log" 2>/dev/null || true)"
+          msg="${count:-0} warnings"
+          if [ "${count:-0}" -gt 0 ]; then
+            locations="$(awk '
+              /: (warning|error|note): / {
+                if ($0 ~ /-Warray-bounds/) {
+                  loc = ""
+                  if (match($0, /include\/fall_n\/[^: ]+:[0-9]+/)) loc = substr($0, RSTART, RLENGTH)
+                  else if (match(frame, /include\/fall_n\/[^: ]+:[0-9]+/)) loc = substr(frame, RSTART, RLENGTH)
+                  if (loc == "") loc = "no fall_n frame"
+                  seen[loc]++
+                }
+                frame = ""
+                next
+              }
+              frame == "" && /inlined from .* at .*include\/fall_n\// { frame = $0 }
+              END { for (loc in seen) printf "%d %s\n", seen[loc], loc }
+            ' "$log" | sort -k1,1nr -k2 | head -n 15)"
+            encoded="$(printf '%s\n' "$locations" | sed -e 's/%/%25/g' -e 's/\r//g' \
+              | awk '{printf "%s%%0A", $0}')"
+            msg="${msg}%0A${encoded%\%0A}"
+          fi
+          echo "::notice title=array-bounds::${msg}"
 
       - name: Preflight DLL check
         run: |
