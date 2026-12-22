@@ -4,45 +4,21 @@
 #pragma once
 
 /// \file
-/// Node selectors of namespace fall_n::bc: the concept NodeSelector, the geometric predicates
-/// OnPlane, BoxSelector and SphereSelector, the id list Ids, and the combinators
-/// SelectorAnd, SelectorOr and SelectorNot with their builders select_both, select_or and
-/// select_not. Model::fix and Model::prescribe take any of them, or any other callable from
-/// a node to bool, and constrain the nodes it selects.
+/// Node selectors of namespace fall_n::bc: the geometric predicates OnPlane, BoxSelector and
+/// SphereSelector, the id list Ids, and the combinators SelectorAnd, SelectorOr and
+/// SelectorNot with their builders select_both, select_or and select_not. Model::fix and
+/// Model::prescribe take any of them, or any other callable from a node to bool, and
+/// constrain the nodes it selects.
 
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <concepts>
 #include <vector>
 #include <algorithm>
 #include <initializer_list>
 #include <utility>
 
 namespace fall_n::bc {
-
-/// Callable that tells whether a node is selected: s(n) converts to bool for a const S and a
-/// const NodeType.
-///
-/// The selectors of this file model it for every node type with coord(i), and Ids for every
-/// node type with id(). Lambdas and std::function objects model it too. Selectors are small
-/// value types passed as template arguments, so a call involves no virtual dispatch.
-/// Model::fix and Model::prescribe take a selector by forwarding reference and constrain it
-/// with std::predicate on a non-const selector, not with this concept.
-///
-/// \code
-/// model.prescribe(fall_n::bc::OnPlane{.axis = 0, .at = 0.0}, 0);    // u_x on x = 0
-/// model.fix([](const auto& n) { return n.coord(2) > 5.0; });          // nodes with z > 5
-/// model.fix(fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0},
-///                                  fall_n::bc::OnPlane{1, 0.0}));     // the z axis
-/// \endcode
-///
-/// \tparam S      the selector type
-/// \tparam NodeType  the node type, such as fall_n::Node<dim>
-template <typename S, typename NodeType>
-concept NodeSelector = requires(const S& s, const NodeType& n) {
-    { s(n) } -> std::convertible_to<bool>;
-};
 
 /// Selects the nodes on the coordinate plane x_axis = at: |x_axis − at| < atol.
 ///
@@ -161,7 +137,7 @@ struct Ids {
 /// Selects the nodes that both a and b select: a(n) && b(n), with b not called when a(n) is
 /// false.
 ///
-/// \tparam A, B  selector types, models of NodeSelector for the node type at hand
+/// \tparam A, B  selector types, callable on a node with a result that converts to bool
 template <typename A, typename B>
 struct SelectorAnd {
     A a; ///< first selector, held by value
@@ -177,7 +153,7 @@ struct SelectorAnd {
 
 /// Selects the nodes that a or b selects: a(n) || b(n), with b not called when a(n) is true.
 ///
-/// \tparam A, B  selector types, models of NodeSelector for the node type at hand
+/// \tparam A, B  selector types, callable on a node with a result that converts to bool
 template <typename A, typename B>
 struct SelectorOr {
     A a; ///< first selector, held by value
@@ -193,7 +169,7 @@ struct SelectorOr {
 
 /// Selects the nodes that s does not select: !s(n).
 ///
-/// \tparam S  selector type, a model of NodeSelector for the node type at hand
+/// \tparam S  selector type, callable on a node with a result that converts to bool
 template <typename S>
 struct SelectorNot {
     S s; ///< the negated selector, held by value
@@ -207,6 +183,11 @@ struct SelectorNot {
 };
 
 /// Selector of the nodes that both a and b select.
+///
+/// \code
+/// model.fix(fall_n::bc::select_both(fall_n::bc::OnPlane{0, 0.0},
+///                                  fall_n::bc::OnPlane{1, 0.0}));     // the z axis
+/// \endcode
 ///
 /// \param a, b  the selectors; moved into the result
 /// \return SelectorAnd<A, B>{a, b}

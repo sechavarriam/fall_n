@@ -248,6 +248,9 @@ snapshot are reproduced by building that tag, not this release.
   is the switch), and `fe2::Analysis::last_converged()` and `local_subproblem_runtime()`.
 - The public `mat::Instance::algorithmic_state()`; `state()` reads the internal variables and
   `set_state` writes them. The concept `mat::RevertingSite`, which no law modeled.
+- The concepts `bc::NodeSelector` and `mat::MemoryPolicyFor`, which constrained nothing.
+  `Model::fix` and `Model::prescribe` check a selector with `std::predicate`, and
+  `mat::MemoryPolicyFor` was another name of `mat::StrainStorage`.
 - `ModelState::NodeValues::velocity`, which `Model::snapshot()` never filled: a model holds no
   velocity.
 - `kin::shell::Corotational` as a formulation of the public surface: a shell element that names

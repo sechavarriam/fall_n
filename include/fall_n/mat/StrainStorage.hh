@@ -39,10 +39,6 @@ concept StrainStorage = requires(Policy<S> p, const Policy<S> cp, const S& lv, S
     p.push(std::move(rv));
 };
 
-/// Alias of StrainStorage.
-template <template <typename> class Policy, typename S>
-concept MemoryPolicyFor = StrainStorage<Policy, S>;
-
 /// Storage that keeps a pushed value as a trial and makes it the committed one through
 /// commit().
 ///

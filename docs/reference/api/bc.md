@@ -74,9 +74,6 @@ and constrain the nodes it selects. `OnPlane`, `BoxSelector` and `SphereSelector
 position within a tolerance, `Ids` by user id, and `SelectorAnd`, `SelectorOr` and
 `SelectorNot`, built by `select_both`, `select_or` and `select_not`, combine selectors.
 
-```{doxygenconcept} fall_n::bc::NodeSelector
-```
-
 ```{doxygenstruct} fall_n::bc::OnPlane
 :members:
 ```

@@ -853,8 +853,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `LocalNonlinearSolverPolicy` | `fall_n::mat::ProblemSolver` |
 | `LocalStepControlPolicy` | `fall_n::mat::StepControl` |
 | `LocalTangent` | `fall_n::elem::TangentEvaluating` |
-| `MemoryPolicyFor` | `fall_n::mat::MemoryPolicyFor` |
-| `NodeSelector` | `fall_n::bc::NodeSelector` |
 | `ObjectiveFunction` | `fall_n::optim::Objective` |
 | `ObservableSubscaleModel` | `fall_n::fe2::Hosted` |
 | `PointT` | `fall_n::geom::MutablePoint` |

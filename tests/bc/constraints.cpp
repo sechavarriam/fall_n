@@ -90,7 +90,7 @@ std::size_t first_fixed_node(const fall_n::Domain<dim>& D)
 } // namespace
 
 // =============================================================================
-//  NodeSelector (no mesh required)
+//  Node selectors (no mesh required)
 // =============================================================================
 
 TEST_CASE("plane selector")
