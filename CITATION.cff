@@ -1,6 +1,6 @@
 # Citation metadata for fall_n (Citation File Format 1.2.0).
-# Lines marked [author] are placeholders to be set when the semantic
-# version tag and the archived release exist.
+# version and date-released are those of the last tag. codemeta.json repeats both and
+# .zenodo.json the version; tools/check_metadata.py checks that the versions agree.
 cff-version: 1.2.0
 message: "If you use fall_n in your work, please cite it using the metadata in this file."
 type: software
@@ -33,8 +33,8 @@ authors:
 license: MPL-2.0
 repository-code: "https://github.com/sechavarriam/fall_n"
 url: "https://github.com/sechavarriam/fall_n"
-version: "0.1.0-rc.1"        # [author] replace with the semantic version of the tagged release
-date-released: "2026-09-29"  # [author] replace with the date of the tagged release
+version: "0.1.0-rc.1"
+date-released: "2026-12-22"
 keywords:
   - finite element method
   - nonlinear structural analysis
