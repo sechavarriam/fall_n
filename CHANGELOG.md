@@ -625,6 +625,11 @@ snapshot are reproduced by building that tag, not this release.
   reports of `fe2::ContinuumLocal` (`avg_stress`, `avg_strain`, `max_von_mises`, `E_eff`,
   `G_eff`), its volume-average comparison operator and the point fields of its local models,
   read after a solve and before the commit.
+- `math::LagrangeBasis1D` and `geom::SerendipityBasis::shape_derivative` state their index
+  preconditions to the optimizer with `std::unreachable()`; the values they return do not
+  change. In the snapshot GCC 15 reported `-Warray-bounds` at -O3 in every program that
+  evaluates the shape derivatives of a Lagrange cell or of the three-node serendipity line, on
+  code paths that only an index out of range reaches.
 
 ### Known limitations
 

@@ -12,6 +12,7 @@
 
 #include <array>
 #include <cstddef>
+#include <utility>
 
 #include <fall_n/geom/Point.hh>
 #include <fall_n/math/Embeddable.hh>
@@ -333,6 +334,10 @@ public:
     constexpr double
     shape_derivative(std::size_t i, std::size_t deriv_dir, const xi_type& xi) const noexcept
     {
+        // The precondition, stated to the optimizer. Without it GCC reports -Warray-bounds in
+        // edge_derivative for d = 1, on the path with deriv_dir ≠ axis, that is deriv_dir ≥ d.
+        if (i >= num_nodes || deriv_dir >= TopDim)
+            std::unreachable();
         const auto r = reference_nodes_[i].coord();
 
         if constexpr (Order == 1) {

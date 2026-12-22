@@ -51,6 +51,10 @@ public:
     constexpr auto operator[](std::size_t i) const noexcept
     {
         return [this, i](const double& x) {
+            // The precondition i < n, stated to the optimizer. Without it GCC reports
+            // -Warray-bounds on the paths with i ≥ n, on which every test j ≠ i holds.
+            if (i >= n)
+                std::unreachable();
             double L_i = 1.0;
             for (std::size_t j = 0; j < n; ++j) {
                 if (j != i)
@@ -70,6 +74,9 @@ public:
     constexpr auto derivative(std::size_t i) const noexcept
     {
         return [this, i](const double& x) -> double {
+            // The precondition i < n, stated to the optimizer (see operator[]).
+            if (i >= n)
+                std::unreachable();
             std::size_t j, k;
 
             double dL_i{0.0};
