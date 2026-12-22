@@ -74,6 +74,19 @@ D = Jᵀ D_B J. With `fe2::Downscaling::dual` it controls the macro bending mome
 curvature that it imposes. `fe2::LocalVariant` holds one of the continuum and XFEM models,
 chosen at run time.
 
+The tolerances of the local solves (`fe2::NewtonLimits`) have to suit the material tangent. The
+concrete that the constructor of `fe2::ContinuumLocal` with f'c builds uses the secant tangent of
+Ko–Bathe (`mat::Tangent::secant`), and with it the local Newton iterations converge only linearly
+once a point cracks. In `examples/fe2_column` the local solves pass with `rtol` = 10⁻³ and
+`max_iter` = 100. With `rtol` = 10⁻⁶ or 10⁻⁸ the cracking steps, at 0.225 to 0.25 % drift,
+exhaust their sub-steps, and a cap of 50 iterations fails at 0.25 % drift. In the same example
+`fe2::LocalEngine::regularized` fails at an earlier step than the SNES driver, and a block with
+four cells along its axis (`LocalSpec::nz` = 4) fails at the first crack. Another material
+tangent needs the constructor that takes `fe2::Materials`, with a `mat::KoBathe3D` whose
+`set_tangent_mode` selected it. `mat::Tangent::consistent` returns the secant at a cracked point,
+so in the cracking steps it converges as the secant does. Only the finite-difference tangents
+differ there, and they have not been measured in that example.
+
 ## Downscaling
 
 The local prism of `fe2::ContinuumLocal` has two end faces, face A at the start of the

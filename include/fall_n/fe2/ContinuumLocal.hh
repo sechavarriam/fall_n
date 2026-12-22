@@ -1284,7 +1284,7 @@ public:
         make_bc_applicator_().update_kinematics(kins.front(), kins.back());
     }
 
-    /// Sets the route that forms D, TangentEvaluating::mode of the options (TangentSelectable).
+    /// Sets the route that forms D, LocalTangent::mode of the options (TangentSelectable).
     ///
     /// \param mode  condensed (the default; finite differences when the condensation fails),
     ///              checked (condensed, replaced by finite differences when they disagree) or
@@ -1571,7 +1571,7 @@ public:
     /// no_reference.
     ///
     /// Every route then records ‖D − Dᵀ‖, symmetrizes D ← ½(D + Dᵀ) and applies the correction
-    /// of TangentEvaluating::correction. D inherits the material tangent the elements assemble; the
+    /// of LocalTangent::correction. D inherits the material tangent the elements assemble; the
     /// default Ko–Bathe concrete gives the secant one. Entries pairing N or V with an axial or
     /// shear chord strain are [F], those pairing a moment with a rotation measure [F·L²], and the
     /// mixed ones [F·L].

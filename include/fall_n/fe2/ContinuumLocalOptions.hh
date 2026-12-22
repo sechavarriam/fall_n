@@ -5,7 +5,7 @@
 
 /// \file
 /// Options of fe2::ContinuumLocal: fe2::ContinuumLocalOptions and its groups (NewtonLimits,
-/// SubstepOptions, RescueOptions, TangentEvaluating, BondOptions and the shared VtkOptions), the
+/// SubstepOptions, RescueOptions, LocalTangent, BondOptions and the shared VtkOptions), the
 /// driver LocalEngine, the sub-step rule Substep and the interior constraint Interior.
 /// detail::normalize brings out-of-range values into range as the local model applies them.
 
@@ -68,6 +68,11 @@ enum class Interior {
 /// its default step-size test. The SNES driver receives the values when the model is built; the
 /// regularized driver reads them again at every restart. The fields follow the order of
 /// solve::RegularizedOptions.
+///
+/// The Ko–Bathe concrete that ContinuumLocal builds from f'c has the secant material tangent,
+/// with which a local solve converges only linearly once a point cracks. The example
+/// fe2_column solves its cracking steps with rtol = 10⁻³ and max_iter = 100; with rtol = 10⁻⁶
+/// or 10⁻⁸ those steps exhaust their sub-steps, and with max_iter = 50 one of them fails.
 struct NewtonLimits {
     /// Iteration cap of a solve [-]; 50 by default. A solve that reaches it without converging
     /// fails.
@@ -234,7 +239,7 @@ struct ContinuumLocalOptions {
     /// reason) at util::Level::info under the source "fe2::ContinuumLocal"; it changes no
     /// result. solve::Trace::off by default.
     solve::Trace trace{solve::Trace::off};
-    /// Route, check and correction of the section tangent D; TangentEvaluating{} by default.
+    /// Route, check and correction of the section tangent D; LocalTangent{} by default.
     LocalTangent tangent{};
     /// Forces of response(): Homogenization::reaction (the face_b reactions, consistent with D)
     /// by default, or Homogenization::volume_average (average_resultants, flagged not

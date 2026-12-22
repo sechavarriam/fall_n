@@ -1037,7 +1037,7 @@ public:
     /// Homogenizer of one block in its current state.
     ///
     /// \param links    model, domain, vectors, solver, ties and helpers of the block
-    /// \param tangent  route, check and correction of the tangent (TangentEvaluating)
+    /// \param tangent  route, check and correction of the tangent (LocalTangent)
     /// \param section  section width and height for the gap weights of the check [L], 0 for the
     ///                 grid width and height; its step h is not read, the tangent calls take it
     ReactionHomogenizer(const Links& links,
