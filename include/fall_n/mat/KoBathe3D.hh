@@ -115,12 +115,13 @@ struct KoBathe3DOptions {
         double eta_N{0.20};
         /// η_S, fraction of the shear stiffness kept across a fully open crack [-].
         double eta_S{0.50};
-        /// δ_c, strain that sets the width of the closure ramp of the shear retention [-]. Read
+        /// δ_c, least width of the closure ramp of the shear retention, as a strain [-]. Read
         /// when smooth_closure is set and δ_c > 10⁻¹².
         double closure_strain{1.0e-5};
-        /// Whether the open fraction that scales the loss of shear stiffness is
-        /// α = ½(1 + tanh(x/δ_c)), with x the normal stress of the intact concrete over its
-        /// stiffness; otherwise α = 1 for x > 0 and α = 0 below, as in the source.
+        /// Whether the open fraction α that scales the loss of shear stiffness follows the
+        /// opening of the crack: the contact traction of its plane over the one at its largest
+        /// opening, between 0 and 1 (KoBathe3D::crack_factors). Otherwise α = 1 for an open
+        /// crack and α = 0 for a closed one, as in the source.
         bool smooth_closure{true};
         /// Largest growth of the ratcheted crack strain ê within one step from the committed
         /// state [-]; a negative value disables the cap.
@@ -659,9 +660,13 @@ private:
     }
 
     /// Stiffness factors of the cracks of a point.
+    ///
+    /// A factor f is the part that a crack direction keeps of the traction it would carry without
+    /// its own crack strain: the crack is a spring of stiffness k·f/(1 − f) in series with the
+    /// concrete, with k the stiffness of the concrete in that direction.
     struct CrackFactors {
-        std::array<double, 3> normal{1.0, 1.0, 1.0}; ///< σ_n over that of the intact concrete [-].
-        std::array<double, 3> shear{1.0, 1.0, 1.0};  ///< Shear stiffness over the intact one [-].
+        std::array<double, 3> normal{1.0, 1.0, 1.0};     ///< Factor of the opening [-].
+        std::array<double, 3> shear{1.0, 1.0, 1.0};      ///< Factor of the two slips [-].
         std::array<bool, 3> closed{false, false, false}; ///< Whether the crack is compressed.
     };
 
@@ -702,23 +707,6 @@ private:
         return {strain(n), {strain(t1), strain(t2)}};
     }
 
-    /// Adds to a matrix the compliance that leaves a fraction of one traction.
-    ///
-    /// With m a crack direction, the strain c·m with c = (1 − f)·(m·D·ε)/(m·D·m) relaxes the
-    /// traction m·σ to the fraction f of its intact value, hence
-    /// D ← D − (1 − f)·(D·m)⊗(D·m)/(m·D·m), symmetric and positive semidefinite.
-    ///
-    /// \param D        Matrix to reduce [F/L²].
-    /// \param m        Crack direction [-].
-    /// \param fraction f ∈ [0, 1] [-].
-    static void release(Mat6& D, const Vec6& m, double fraction)
-    {
-        if (fraction < 1.0) {
-            const Vec6 traction = D * m;
-            D -= (1.0 - fraction) / m.dot(traction) * traction * traction.transpose();
-        }
-    }
-
     /// Softening of one crack: the normal stress left at a crack strain and the damage that
     /// grades its shear stiffness.
     struct CrackSoftening {
@@ -754,85 +742,252 @@ private:
                 std::min(opening / (0.15 * length), 1.0)};
     }
 
-    /// Reduces a matrix by the factors of each crack.
+    /// Largest number of crack directions of a point: three openings and six slips.
+    static constexpr int max_crack_directions = 9;
+    /// Columns over the crack directions of a point, without heap storage.
+    using CrackColumns = Eigen::Matrix<double, 6, Eigen::Dynamic, 0, 6, max_crack_directions>;
+    /// Square matrix over the crack directions of a point, without heap storage.
+    using CrackSquare = Eigen::Matrix<double,
+                                      Eigen::Dynamic,
+                                      Eigen::Dynamic,
+                                      0,
+                                      max_crack_directions,
+                                      max_crack_directions>;
+
+    /// Crack directions of a point that carry a crack strain, with the system of those strains.
+    struct CrackSystem {
+        CrackColumns tractions{6, 0};           ///< D·d of each direction [F/L²].
+        CrackSquare matrix{0, 0};               ///< K + NᵀDN, with K the springs [F/L²].
+        std::array<int, 3> opening{-1, -1, -1}; ///< Column of the opening of each crack, or −1.
+        int count{0};                           ///< Number of directions.
+    };
+
+    /// System of the crack strains of a point.
+    ///
+    /// Every direction d with a factor f < 1 adds a strain x·d to the strain of the concrete
+    /// and carries the traction κ·x, κ = (d·D·d)·f/(1 − f)
+    /// [RotsBlaauwendraad1989_CrackModels]. With N those directions and K = diag(κ), the
+    /// strains solve (K + NᵀDN)·x = NᵀD·ε. A factor of zero keeps 10⁻¹² of the stiffness, so
+    /// that two cracks that release the same shear leave a regular matrix.
+    ///
+    /// \param D       Matrix before the cracks [F/L²].
+    /// \param st      State that supplies the normals.
+    /// \param factors Factors of the cracks.
+    /// \return The tractions D·N, the matrix K + NᵀDN and the column of each opening.
+    [[nodiscard]] static CrackSystem
+    crack_system(const Mat6& D, const KoBatheState3D& st, const CrackFactors& factors)
+    {
+        CrackSystem system;
+        CrackColumns directions(6, max_crack_directions);
+        CrackColumns tractions(6, max_crack_directions);
+        std::array<double, max_crack_directions> spring{};
+        const auto add = [&](const Vec6& d, double factor) {
+            if (!(factor < 1.0)) {
+                return -1;
+            }
+            const Vec6 traction = D * d;
+            directions.col(system.count) = d;
+            tractions.col(system.count) = traction;
+            spring[static_cast<std::size_t>(system.count)] =
+                d.dot(traction) * std::max(factor, 1.0e-12) / (1.0 - factor);
+            return system.count++;
+        };
+        for (int ic = 0; ic < st.num_cracks; ++ic) {
+            const auto crack = crack_directions(st, ic);
+            const auto i = static_cast<std::size_t>(ic);
+            system.opening[i] = add(crack.opening, factors.normal[i]);
+            add(crack.slip[0], factors.shear[i]);
+            add(crack.slip[1], factors.shear[i]);
+        }
+        system.tractions = tractions.leftCols(system.count);
+        system.matrix = directions.leftCols(system.count).transpose() * system.tractions;
+        for (int k = 0; k < system.count; ++k) {
+            system.matrix(k, k) += spring[static_cast<std::size_t>(k)];
+        }
+        return system;
+    }
+
+    /// Reduces a matrix by the crack strains of a point.
+    ///
+    /// With the system of crack_system, σ = D·(ε − N·x) gives
+    ///   D_c = D − (D·N)·(K + NᵀDN)⁻¹·(D·N)ᵀ,
+    /// symmetric and positive semidefinite. All the cracks enter at once, so the matrix does
+    /// not depend on the order in which they formed.
     ///
     /// \param D       Matrix before the cracks [F/L²].
     /// \param st      State that supplies the normals.
     /// \param factors Factors of the cracks.
     /// \return The cracked matrix [F/L²].
     [[nodiscard]] static Mat6
-    cracked_matrix(Mat6 D, const KoBatheState3D& st, const CrackFactors& factors)
+    cracked_matrix(const Mat6& D, const KoBatheState3D& st, const CrackFactors& factors)
     {
-        for (int ic = 0; ic < st.num_cracks; ++ic) {
-            const auto directions = crack_directions(st, ic);
-            release(D, directions.opening, factors.normal[ic]);
-            release(D, directions.slip[0], factors.shear[ic]);
-            release(D, directions.slip[1], factors.shear[ic]);
+        const CrackSystem system = crack_system(D, st, factors);
+        if (system.count == 0) {
+            return D;
         }
-        return D;
+        Mat6 cracked = D;
+        cracked.noalias() -=
+            system.tractions * system.matrix.ldlt().solve(system.tractions.transpose());
+        return cracked;
+    }
+
+    /// Contact tractions of the cracks of a point and which of them are closed.
+    struct CrackContact {
+        std::array<double, 3> traction{}; ///< p of each plane [F/L²].
+        std::array<bool, 3> closed{};     ///< Whether p ≤ 0.
+    };
+
+    /// Solves which cracks of a point are open.
+    ///
+    /// The contact traction p_i of a crack is the normal traction that its plane carries
+    /// without its own opening, with the strains of the other cracks as they are. The crack is
+    /// open, with the factor ω_i, where p_i > 0, and closed, with the factor φ_c, where
+    /// p_i ≤ 0. The opening of a crack moves the contact tractions of the others through the
+    /// lateral contraction of the concrete, so the set of open cracks solves a linear
+    /// complementarity problem. Its matrix is symmetric and positive definite, hence the set
+    /// is unique and the stress a continuous function of the strain. The search starts from the
+    /// set that the tractions of the uncracked concrete give, follows the signs of p up to
+    /// once per crack and, if they do not settle, tries every set.
+    ///
+    /// \param D     Secant matrix before the cracks [F/L²].
+    /// \param eps   ε^e [-].
+    /// \param st    State that supplies the normals.
+    /// \param open  ω of each crack [-].
+    /// \param shear Factor of the slips of each crack [-].
+    /// \return The contact tractions and the closed cracks.
+    [[nodiscard]] CrackContact crack_contact(const Mat6& D,
+                                             const Vec6& eps,
+                                             const KoBatheState3D& st,
+                                             const std::array<double, 3>& open,
+                                             const std::array<double, 3>& shear) const
+    {
+        const int n = st.num_cracks;
+        const Vec6 intact = D * eps;
+        std::array<Vec6, 3> opening;
+        CrackContact contact;
+        for (int ic = 0; ic < n; ++ic) {
+            const auto i = static_cast<std::size_t>(ic);
+            opening[i] = crack_directions(st, ic).opening;
+            contact.traction[i] = opening[i].dot(intact);
+            contact.closed[i] = contact.traction[i] <= 0.0;
+        }
+        const int num_sets = 1 << n;
+        for (int attempt = 0; attempt <= n + num_sets; ++attempt) {
+            if (attempt > n) {
+                const int set = attempt - n - 1;
+                for (int ic = 0; ic < n; ++ic) {
+                    contact.closed[static_cast<std::size_t>(ic)] = ((set >> ic) & 1) != 0;
+                }
+            }
+            CrackFactors factors;
+            factors.shear = shear;
+            for (int ic = 0; ic < n; ++ic) {
+                const auto i = static_cast<std::size_t>(ic);
+                factors.normal[i] = contact.closed[i] ? options_.crack.closure_stiffness : open[i];
+            }
+            const CrackSystem system = crack_system(D, st, factors);
+            Eigen::Matrix<double, Eigen::Dynamic, 1, 0, max_crack_directions, 1> strains(
+                system.count);
+            Vec6 stress = intact;
+            if (system.count > 0) {
+                strains = system.matrix.ldlt().solve(system.tractions.transpose() * eps);
+                stress.noalias() -= system.tractions * strains;
+            }
+            bool settled = true;
+            for (int ic = 0; ic < n; ++ic) {
+                const auto i = static_cast<std::size_t>(ic);
+                // With a crack strain x of its own, p = (d·D·d + κ)·x. Without one, p = n·σ·n.
+                const int column = system.opening[i];
+                contact.traction[i] = column >= 0 ? system.matrix(column, column) * strains[column]
+                                                  : opening[i].dot(stress);
+                settled = settled && contact.closed[i] == (contact.traction[i] <= 0.0);
+            }
+            if (settled) {
+                break;
+            }
+            if (attempt < n) {
+                for (int ic = 0; ic < n; ++ic) {
+                    const auto i = static_cast<std::size_t>(ic);
+                    contact.closed[i] = contact.traction[i] <= 0.0;
+                }
+            }
+        }
+        return contact;
     }
 
     /// Factors of the cracks of a state at an elastic strain.
     ///
-    /// Each crack adds to the strain of the intact concrete an opening and a slip of its own
-    /// [RotsBlaauwendraad1989_CrackModels], which leave a fraction of the tractions that the
-    /// concrete would carry without it. With σ_i the intact normal stress, after the cracks before
-    /// it, and M its stiffness:
-    ///  - σ_i > 0, open: σ_n = ω·σ_i with ω = σ_env(ê)/(σ_a + M·(ê − e_a)) ≤ 1. While the
-    ///    lateral strains stay those of the formation, σ_n follows σ_env as the crack opens and a
-    ///    straight line to zero as it closes.
-    ///  - σ_i ≤ 0, closed: σ_n = φ_c·σ_i with φ_c = KoBathe3DOptions::Crack::closure_stiffness.
-    ///  - the shear stiffness keeps 1 − α·damage·(1 − η_S), with α the open fraction of
-    ///    KoBathe3DOptions::Stabilization::smooth_closure at σ_i/M.
-    /// The factors are 1 when the crack forms and σ_n vanishes when it closes, so the stress is
-    /// continuous there, except for the shear under an abrupt closure.
+    /// Each crack adds to the strain of the concrete an opening and two slips of its own
+    /// [RotsBlaauwendraad1989_CrackModels], which act as springs in series with it
+    /// (crack_system). With p the contact traction of the plane (crack_contact), M its
+    /// stiffness and p_ref = σ_a + M·(ê − e_a) the contact traction at the largest opening:
+    ///  - p > 0, open: the opening keeps ω = σ_env(ê)/p_ref ≤ 1. For a single crack σ_n = ω·p:
+    ///    while the lateral strains stay those of the formation, σ_n follows σ_env as the crack
+    ///    opens and a straight line to zero as it closes.
+    ///  - p ≤ 0, closed: the opening keeps φ_c = KoBathe3DOptions::Crack::closure_stiffness.
+    ///  - the slips keep 1 − α·damage·(1 − η_S), with α the open fraction of the crack. With
+    ///    KoBathe3DOptions::Stabilization::smooth_closure it is p/p_ref between 0 and 1, the
+    ///    present opening over the largest one, with p_ref not below M·δ_c. Without it α is 1
+    ///    for p > 0 and 0 below, as in the source.
+    /// The factors are 1 when the crack forms, σ_n vanishes when it closes and α falls to zero
+    /// with the opening, so the stress is continuous through the formation and the closure of
+    /// every crack, except for the shear under the abrupt closure of the source.
     ///
     /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the source sets the normal
     /// stiffness of the crack frame to η_N·λ_a or −C_TS and removes its couplings with the other
     /// normal components (Eqs. (21) and (23)), which jumps the stresses when the crack forms or
     /// closes under lateral stress and leaves the cracked concrete as stiff along the crack as if
-    /// it were confined across it. Here a fully open crack leaves the plane-stress stiffness.
+    /// it were confined across it. Here a fully open crack leaves the plane-stress stiffness,
+    /// and a crack is closed by the traction that the other cracks leave on its plane.
     ///
     /// \param D   Secant matrix before the cracks [F/L²].
     /// \param eps ε^e [-].
     /// \param st  State with its cracks updated at ε^e.
     /// \return The factors.
     [[nodiscard]] CrackFactors
-    crack_factors(Mat6 D, const Vec6& eps, const KoBatheState3D& st) const
+    crack_factors(const Mat6& D, const Vec6& eps, const KoBatheState3D& st) const
     {
         CrackFactors factors;
-        for (int ic = 0; ic < st.num_cracks; ++ic) {
-            const auto directions = crack_directions(st, ic);
-            const Vec6 traction = D * directions.opening;
-            const double stiffness = directions.opening.dot(traction);
-            const double intact = traction.dot(eps);
+        const int n = st.num_cracks;
+        if (n == 0) {
+            return factors;
+        }
+        const auto& stabilization = options_.stabilization;
+        std::array<double, 3> open{1.0, 1.0, 1.0};
+        std::array<double, 3> damage{};
+        std::array<double, 3> reference{};
+        for (int ic = 0; ic < n; ++ic) {
+            const auto i = static_cast<std::size_t>(ic);
+            const Vec6 direction = crack_directions(st, ic).opening;
+            const double stiffness = direction.dot(D * direction);
             const auto softening = crack_softening(st, ic);
-
-            factors.closed[ic] = intact <= 0.0;
-            if (factors.closed[ic]) {
-                // φ_c < 1 damps the recovery of the stiffness at load reversal, at the cost of a
-                // softer closed crack in compression.
-                factors.normal[ic] = options_.crack.closure_stiffness;
-            } else {
-                const double opening =
-                    std::max(st.crack_strain_max[ic] - st.anchor_strain[ic], 0.0);
-                factors.normal[ic] =
-                    std::min(softening.stress / (st.anchor_stress[ic] + stiffness * opening), 1.0);
+            const double opening = std::max(st.crack_strain_max[i] - st.anchor_strain[i], 0.0);
+            reference[i] = st.anchor_stress[i] + stiffness * opening;
+            open[i] = std::min(softening.stress / reference[i], 1.0);
+            damage[i] = softening.damage;
+            if (stabilization.smooth_closure && stabilization.closure_strain > atol) {
+                reference[i] = std::max(reference[i], stiffness * stabilization.closure_strain);
             }
+        }
 
-            double alpha = factors.closed[ic] ? 0.0 : 1.0;
-            if (options_.stabilization.smooth_closure &&
-                options_.stabilization.closure_strain > atol) {
-                alpha =
-                    0.5 *
-                    (1.0 + std::tanh(intact / (stiffness * options_.stabilization.closure_strain)));
-            }
-            factors.shear[ic] =
-                1.0 - alpha * softening.damage * (1.0 - options_.stabilization.eta_S);
-
-            release(D, directions.opening, factors.normal[ic]);
-            release(D, directions.slip[0], factors.shear[ic]);
-            release(D, directions.slip[1], factors.shear[ic]);
+        // The openings alone decide which cracks are open, and how far, for the slips.
+        CrackContact contact = crack_contact(D, eps, st, open, factors.shear);
+        for (int ic = 0; ic < n; ++ic) {
+            const auto i = static_cast<std::size_t>(ic);
+            const double alpha = stabilization.smooth_closure
+                                     ? std::clamp(contact.traction[i] / reference[i], 0.0, 1.0)
+                                     : (contact.closed[i] ? 0.0 : 1.0);
+            factors.shear[i] = 1.0 - alpha * damage[i] * (1.0 - stabilization.eta_S);
+        }
+        // The slips of oblique cracks move the contact tractions; those of orthogonal cracks
+        // do not.
+        if (options_.crack.angle_deg) {
+            contact = crack_contact(D, eps, st, open, factors.shear);
+        }
+        for (int ic = 0; ic < n; ++ic) {
+            const auto i = static_cast<std::size_t>(ic);
+            factors.closed[i] = contact.closed[i];
+            factors.normal[i] = contact.closed[i] ? options_.crack.closure_stiffness : open[i];
         }
         return factors;
     }
@@ -1085,8 +1240,7 @@ private:
         const int ic = st.num_cracks;
         st.crack_normals[ic] = plane.normal;
         const Vec6 opening = crack_directions(st, ic).opening;
-        const Mat6 matrix =
-            cracked_matrix(isotropic_3d_tangent(r.moduli.Ks, r.moduli.Gs), st, r.cracks);
+        const Mat6 matrix = isotropic_3d_tangent(r.moduli.Ks, r.moduli.Gs);
         const double overshoot = std::max(plane.sigma_n - ft, 0.0);
         const Vec3& n = plane.normal;
         const double eps_n = eps_elastic[0] * n[0] * n[0] + eps_elastic[1] * n[1] * n[1] +

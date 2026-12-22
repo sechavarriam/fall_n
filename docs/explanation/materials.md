@@ -464,6 +464,14 @@ is solved by Newton's method inside the bracket [0, e_j] of its root. A step tha
 bracket, or a slope that is not negative (a softening branch steeper than −1/√(2/3)), is
 replaced by bisection. The Lode angle keeps its trial value.
 
+The shape of fp₂ and fp₃ depends on ê_p1 through the fits of Eq. (C.1), which start at
+ê_p1 = 0.45/K_e and 2.17/K_e with the powers 0.25 and 0.315. Their slope is unbounded at the
+start: 10⁻⁹ of ê_p1 past it doubles the peak of fp₂. In a step that crosses one of those two
+values the law keeps the flow that the step gathers before the crossing, a deviation from the
+source. Without it the stress of a trial strain jumps by several MPa at the crossing, which
+every compressed point passes once, and the Newton iteration of a model alternates between the
+two sides.
+
 **Cracks.** After the return, the integrated stress decides the next crack, up to three
 cracks orthogonal to each other. The crack envelope is
 g = τ_o − 0.944 f'c (t_p − σ_o/f'c)^0.724/w (Eq. (16)), with w the elliptic function of the
@@ -473,8 +481,17 @@ and slip to the strain {cite:p}`RotsBlaauwendraad1989_CrackModels`. The stress a
 crack descends along the tension band of Eqs. (22) and (23), from f_t at ε_TP = f_t/(K_e + 4G_e/3)
 to zero at ε_TU = 2G_f/(f_t l_b), so that the band dissipates G_f/l_b per unit volume
 {cite:p}`BazantOh1983_CrackBandConcrete`. Where l_b is too large for the band to exist, f_t is
-lowered to √(2G_f (K_e + 4G_e/3)/l_b). A closed crack carries φ_c times the normal stress of the
-intact concrete. The shear stiffness keeps 1 − α · damage · (1 − η_S), with α the open fraction.
+lowered to √(2G_f (K_e + 4G_e/3)/l_b). The opening and the two slips of every crack act as
+springs in series with the concrete, and the crack strains of a point are solved together, so
+the stress does not depend on the order in which its cracks formed. A crack is open or closed
+by its contact traction, the normal traction that its plane carries without its own opening and
+with the strains of the other cracks: the opening of one crack compresses the planes of the
+others through the lateral contraction of the concrete. The set of open cracks is the solution
+of a linear complementarity problem with a symmetric positive definite matrix, which makes it
+unique and the stress continuous where a crack closes. A closed crack keeps φ_c of its contact
+traction. The shear stiffness keeps 1 − α · damage · (1 − η_S), with α the open fraction of the
+crack: its contact traction over the one at its largest opening, between 0 and 1, so the shear
+across a crack rises along its whole closure.
 The continuum local models of two-scale analysis set l_b from the largest side of their cells.
 
 The header states that with f'c from 21 to 35 MPa the uniaxial compressive strength is within
@@ -496,12 +513,12 @@ group `crack` and the crack regularization in its group `stabilization`.
 - `crack.viscous_ratchet_beta` is the relaxation factor of the crack-opening ratchet, clamped to
   [0, 1], where 1 (the default) is rate independent.
 - `stabilization` holds the residual normal stress η_N in units of f_t, the shear retention η_S,
-  the width δ_c of a smooth closure ramp and a cap on the growth of the crack strain within one
-  step.
+  the switch of the closure ramp that makes the shear follow the opening, with its least width
+  δ_c, and a cap on the growth of the crack strain within one step.
 
 | Options | η_N | η_S | Closure | Rate cap |
 |---|---|---|---|---|
-| `KoBathe3DOptions{}`, the default of `KoBathe3D` | 0.20 | 0.50 | smooth, δ_c = 10⁻⁵ | none |
+| `KoBathe3DOptions{}`, the default of `KoBathe3D` | 0.20 | 0.50 | follows the opening, δ_c = 10⁻⁵ | none |
 | `KoBathe3DOptions::paper()`, the default of `KoBathePlaneStress` | 10⁻⁴ | 0.1 | abrupt switch | none |
 
 **Tangent.** `set_tangent_mode` selects the tangent among the values of `mat::Tangent`.

@@ -342,6 +342,14 @@ snapshot are reproduced by building that tag, not this release.
   crossed it, so that the Newton iteration of a model alternated between the two sides. A
   step that does not cross an onset keeps its result. The plane-stress law takes up to 400
   evaluations, before 100, to find its normal strain.
+- **Changes results.** The cracks of a point of the Ko–Bathe laws are solved together. A crack
+  is open or closed by the traction that the other cracks leave on its plane, where before
+  each crack was released after the ones that formed earlier and by the traction of the
+  concrete without it. The stress no longer depends on the order of the cracks, which moved
+  it by up to f_t, and no longer jumps where one crack of several closes. The shear across a
+  crack follows its opening along the whole closure instead of rising within a strain window
+  of 4·10⁻⁵ around it; `stabilization.closure_strain` is now the least width of that ramp. A
+  point with one crack keeps its normal response.
 - **Changes results.** Kent–Park concrete in tension unloads and reloads an open crack along
   the chord to the origin, carries no stress while the crack is open, and keeps f_t at the
   rounded peak.

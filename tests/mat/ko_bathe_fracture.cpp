@@ -15,8 +15,10 @@
 
 #include "doctest.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -338,6 +340,135 @@ TEST_CASE("a second crack of the 3D law opens across the largest tension left")
     REQUIRE(law.state().num_cracks == 2);
     CHECK(std::abs(law.state().crack_normals[1][1]) == doctest::Approx(1.0).epsilon(1.0e-10));
     CHECK(carried == doctest::Approx(band.ft).epsilon(0.02));
+}
+
+namespace {
+
+// A point with two orthogonal cracks: the first one normal to x, opened a little, and the second
+// one normal to z, opened far, with some shear across both.
+struct TwoCracks {
+    KoBathe3D law{fc};
+    Eigen::Matrix3d eps = Eigen::Matrix3d::Zero();
+
+    TwoCracks()
+    {
+        const Band band{law.parameters()};
+        for (int i = 1; i <= 100; ++i) {
+            eps(0, 0) = band.eps_tu * i / 100.0;
+            law.commit(solid_strain(eps));
+        }
+        for (int i = 1; i <= 100; ++i) {
+            eps(2, 2) = 3.0 * band.eps_tu * i / 100.0;
+            law.commit(solid_strain(eps));
+        }
+        for (int i = 1; i <= 20; ++i) {
+            eps(0, 1) = eps(1, 0) = 2.0e-4 * i / 20.0;
+            eps(0, 2) = eps(2, 0) = 1.5e-4 * i / 20.0;
+            law.commit(solid_strain(eps));
+        }
+    }
+};
+
+} // namespace
+
+TEST_CASE("the stress is continuous where one crack of a point with two closes")
+{
+    // The strain along x sweeps the first crack through its closure while the second one stays
+    // wide open. The opening of the second crack compresses the plane of the first one through
+    // the lateral contraction of the concrete, so the first crack closes while the concrete
+    // without cracks would still pull on its plane. A law that opens each crack by that pull,
+    // one crack after the other, jumps there.
+    TwoCracks point;
+    REQUIRE(point.law.state().num_cracks == 2);
+    const auto& par = point.law.parameters();
+    const double stiffness = par.Ke + 4.0 / 3.0 * par.Ge;
+    constexpr int n = 4000;
+    const double from = point.eps(0, 0);
+    const double to = -2.0e-4;
+    double worst = 0.0;
+    Eigen::Matrix3d eps = point.eps;
+    Eigen::Matrix3d previous = solid_stress(point.law, eps);
+    for (int k = 1; k <= n; ++k) {
+        eps(0, 0) = from + (to - from) * k / n;
+        const Eigen::Matrix3d sigma = solid_stress(point.law, eps);
+        worst = std::max(worst, (sigma - previous).norm());
+        previous = sigma;
+    }
+    const double elastic = stiffness * std::abs(to - from) / n;
+    INFO("largest |dσ|/(E_0·|dε|) " << worst / elastic);
+    CHECK(worst < 2.0 * elastic);
+}
+
+TEST_CASE("the cracks of a point do not depend on the order in which they formed")
+{
+    // The same two cracks with their places exchanged in the state give the same stress.
+    TwoCracks point;
+    auto state = point.law.state();
+    REQUIRE(state.num_cracks == 2);
+    auto exchanged = state;
+    std::swap(exchanged.crack_normals[0], exchanged.crack_normals[1]);
+    std::swap(exchanged.crack_strain[0], exchanged.crack_strain[1]);
+    std::swap(exchanged.crack_strain_max[0], exchanged.crack_strain_max[1]);
+    std::swap(exchanged.crack_closed[0], exchanged.crack_closed[1]);
+    std::swap(exchanged.anchor_stress[0], exchanged.anchor_stress[1]);
+    std::swap(exchanged.anchor_strain[0], exchanged.anchor_strain[1]);
+    const Band band{point.law.parameters()};
+    double worst = 0.0;
+    for (int k = 0; k <= 200; ++k) {
+        Eigen::Matrix3d eps = point.eps;
+        eps(0, 0) += (-2.0e-4 - point.eps(0, 0)) * k / 200.0;
+        eps(2, 2) *= 1.0 - 0.004 * k;
+        const auto strain = solid_strain(eps);
+        const auto first = point.law.stress(strain, state);
+        const auto second = point.law.stress(strain, exchanged);
+        worst = std::max(worst, (first.components() - second.components()).norm());
+    }
+    INFO("largest difference/f_t " << worst / band.ft);
+    CHECK(worst < 1.0e-9 * band.ft);
+}
+
+TEST_CASE("the shear across a crack follows its opening as it closes")
+{
+    // One crack normal to x, opened to twice ε_TU and then sheared. As the normal strain comes
+    // back, the shear stress rises with the closure, over the whole way and not in a window
+    // around it: over 1/4000 of the way the stress stays below a multiple of the initial
+    // stiffness, and once closed the crack carries the shear that further compression leaves.
+    KoBathe3D law{fc};
+    const Band band{law.parameters()};
+    const auto& par = law.parameters();
+    const double stiffness = par.Ke + 4.0 / 3.0 * par.Ge;
+    Eigen::Matrix3d eps = Eigen::Matrix3d::Zero();
+    for (int i = 1; i <= 200; ++i) {
+        eps(0, 0) = 2.0 * band.eps_tu * i / 200.0;
+        law.commit(solid_strain(eps));
+    }
+    constexpr double gamma = 1.0e-3;
+    for (int i = 1; i <= 50; ++i) {
+        eps(0, 1) = eps(1, 0) = 0.5 * gamma * i / 50.0;
+        law.commit(solid_strain(eps));
+    }
+    REQUIRE(law.state().num_cracks == 1);
+    const double open = solid_stress(law, eps)(0, 1);
+    constexpr int n = 4000;
+    const double from = eps(0, 0);
+    const double to = -1.0e-4;
+    double worst = 0.0;
+    Eigen::Matrix3d previous = solid_stress(law, eps);
+    for (int k = 1; k <= n; ++k) {
+        eps(0, 0) = from + (to - from) * k / n;
+        const Eigen::Matrix3d sigma = solid_stress(law, eps);
+        worst = std::max(worst, (sigma - previous).norm());
+        previous = sigma;
+    }
+    const double elastic = stiffness * std::abs(to - from) / n;
+    const double closed = previous(0, 1);
+    eps(0, 0) = 2.0 * to;
+    const double compressed = solid_stress(law, eps)(0, 1);
+    INFO("shear open " << open << " MPa, closed " << closed << " MPa, compressed " << compressed
+                       << " MPa, largest |dσ|/(E_0·|dε|) " << worst / elastic);
+    CHECK(open < 0.75 * closed);
+    CHECK(closed == doctest::Approx(compressed).epsilon(0.02));
+    CHECK(worst < 2.0 * elastic);
 }
 
 TEST_CASE("the return of a cracked point settles however slowly it contracts")
