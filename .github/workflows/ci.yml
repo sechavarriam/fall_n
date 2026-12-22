@@ -120,6 +120,9 @@ jobs:
       - name: Self-test of the array-bounds annotation
         run: python tools/ci/test_annotate_array_bounds.py
 
+      - name: Self-test of the golden comparison
+        run: python tools/golden/test_compare.py
+
       # The type chains of the examples, the documentation listings and tests/support stay
       # within the budget of docs/dev/style.md.
       - name: Type chains that users write

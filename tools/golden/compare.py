@@ -11,6 +11,10 @@ after the declared volatile fields are masked. Masks are listed by explicit name
 volatile.json, each with its reason; nothing is masked by a loose pattern such as "time",
 because dynamic analyses write physical time.
 
+Each file that differs gives its first difference and how many lines, cells, entries or
+values differ in it. The two deviations cover CSV, JSON and VTK values, not numbers inside
+text.
+
 Exit status: 0 when the trees match, 1 when they differ, 2 on usage errors.
 """
 from __future__ import annotations
@@ -18,6 +22,7 @@ from __future__ import annotations
 import argparse
 import base64
 import csv
+import difflib
 import io
 import json
 import math
@@ -70,15 +75,26 @@ def mask_text(text: str, patterns: list[re.Pattern[str]]) -> str:
     return text
 
 
+def count_changed(la: list[str], lb: list[str]) -> int:
+    """Number of lines that differ. A replaced line counts once, and so does each line that
+    only one side has."""
+    if len(la) == len(lb):
+        return sum(x != y for x, y in zip(la, lb))
+    blocks = difflib.SequenceMatcher(None, la, lb).get_opcodes()
+    return sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in blocks if tag != "equal")
+
+
 def compare_lines(rel: str, a: str, b: str, patterns, rep: Report) -> None:
     la = mask_text(a, patterns).splitlines()
     lb = mask_text(b, patterns).splitlines()
+    if la == lb:
+        return
+    total = f"({count_changed(la, lb)} lines differ)"
     for i, (x, y) in enumerate(zip(la, lb), 1):
         if x != y:
-            rep.differ(f"{rel}:{i}", f"{x[:120]!r} != {y[:120]!r}")
+            rep.differ(f"{rel}:{i}", f"{x[:120]!r} != {y[:120]!r} {total}")
             return
-    if len(la) != len(lb):
-        rep.differ(rel, f"line count {len(la)} != {len(lb)}")
+    rep.differ(rel, f"line count {len(la)} != {len(lb)} {total}")
 
 
 def compare_csv(rel: str, a: str, b: str, masks: dict, rep: Report) -> None:
@@ -95,10 +111,12 @@ def compare_csv(rel: str, a: str, b: str, masks: dict, rep: Report) -> None:
     if len(ra) != len(rb):
         rep.differ(rel, f"row count {len(ra)} != {len(rb)}")
     first = None
+    changed = 0
     for r, (x, y) in enumerate(zip(ra[1:], rb[1:]), 2):
         for c, (u, v) in enumerate(zip(x, y)):
             if c in skip or u == v:
                 continue
+            changed += 1
             fu, fv = as_float(u), as_float(v)
             if fu is not None and fv is not None:
                 rep.numeric(fu, fv)
@@ -107,7 +125,7 @@ def compare_csv(rel: str, a: str, b: str, masks: dict, rep: Report) -> None:
         if len(x) != len(y) and first is None:
             first = f"row {r}: {len(x)} cells != {len(y)}"
     if first:
-        rep.differ(rel, first)
+        rep.differ(rel, f"{first} ({changed} cells differ)")
 
 
 def walk_json(path: str, x, y, keys: set[str], rep: Report, out: list[str]) -> None:
