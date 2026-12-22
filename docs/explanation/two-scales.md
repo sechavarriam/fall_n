@@ -150,8 +150,9 @@ fixed point over whole macro steps, not by a local solve inside every macro Newt
 
 A two-way step stores checkpoints of the macro solver and of every local model, fixes the
 target of the step and runs iterations k = 0, 1, … up to `AnalysisOptions::max_iter` (4 by
-default, at least 2). The predictor P of iteration 0 is the last accepted feedback, and that of
-iteration k > 0 is the iterate of iteration k − 1. One iteration
+default, and a cap below 2 is raised to 2). The step ends at its first accepted iterate, which
+can be that of iteration 0. The predictor P of iteration 0 is the last accepted feedback, and
+that of iteration k > 0 is the iterate of iteration k − 1. One iteration
 
 1. solves the macro step from its checkpoint with P injected, with the macro cutback and the
    backtracking of P when they are on and the solve fails;

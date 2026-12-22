@@ -267,8 +267,9 @@ struct Recovery {
 struct AnalysisOptions {
     /// Coupling mode of the coupled steps; Coupling::two_way by default.
     Coupling coupling{Coupling::two_way};
-    /// Largest number of staggered iterations of a two-way step [-]; 4 by default. The two-way
-    /// mode runs at least 2.
+    /// Largest number of staggered iterations of a two-way step [-]; 4 by default, and a value
+    /// below 2 is raised to 2. A step ends at its first accepted iterate, which can be that of
+    /// its first iteration.
     int max_iter{4};
     /// Acceptance test of a two-way iterate; Tolerances{} (0.05 on every residual) by default.
     Tolerances rtol{};

@@ -1330,8 +1330,9 @@ private:
     /// Otherwise it stores checkpoints of the macro solver and of every local model (manual
     /// commit rule), reads the increment Δ₀ = time_step() when the macro solver has it, fixes
     /// the target t₁ = t₀ + Δ₀ (t₁ = t₀ without a positive Δ₀), turns the trial mode of the
-    /// macro solver on and runs iterations k = 0, 1, … up to max(2, AnalysisOptions::max_iter).
-    /// The predictor P of iteration 0 is the last accepted feedback (none for the first step
+    /// macro solver on and runs iterations k = 0, 1, … up to max(2, AnalysisOptions::max_iter),
+    /// stopping at the first accepted iterate, also that of iteration 0. The predictor P of
+    /// iteration 0 is the last accepted feedback (none for the first step
     /// unless initialize seeded it); that of iteration k > 0 is the iterate R of iteration
     /// k − 1. One iteration:
     /// 1. Predictor filter (filter_predictor_).
@@ -1799,10 +1800,6 @@ private:
             if (last_report_.num_failed == 0 && detail::is_converged(options_.rtol, last_report_)) {
                 accepted = true;
                 break;
-            }
-
-            if (iter == 0) {
-                continue;
             }
         }
 
