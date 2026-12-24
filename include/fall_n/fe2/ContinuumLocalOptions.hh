@@ -6,7 +6,8 @@
 /// \file
 /// Options of fe2::ContinuumLocal: fe2::ContinuumLocalOptions and its groups (NewtonLimits,
 /// SubstepOptions, RescueOptions, LocalTangent, BondOptions and the shared VtkOptions), the
-/// driver LocalEngine, the sub-step rule Substep and the interior constraint Interior.
+/// driver LocalEngine, the sub-step rule Substep, the interior constraint Interior and the
+/// transverse restraint of the end faces FaceRestraint.
 /// detail::normalize brings out-of-range values into range as the local model applies them.
 
 #include <algorithm>
@@ -60,6 +61,31 @@ enum class Interior {
     /// Every element level also carries the plane-section values of the macro section sampled
     /// at its station (drive_profile); the quadratic mid-levels stay free.
     layers
+};
+
+/// Transverse restraint of the concrete nodes of the two end faces of the continuum block.
+///
+/// The axial component of every face node always takes the plane-section value of its macro
+/// section, so both faces stay plane. Along a rigid section axis every node also takes its
+/// transverse component, and the face cannot change its shape along that axis. Along a released
+/// axis the transverse component is prescribed only on the centroidal line where that
+/// coordinate vanishes (u_y on the line y = 0, u_z on the line z = 0, in the section axes of the
+/// face): those lines hold the mean translation and the twist of the face and carry its shear,
+/// and every other node moves freely along the axis, so the face does not restrain the lateral
+/// expansion of the block there. The end nodes of the bars keep their three components.
+///
+/// A released axis needs the section axes of both faces along the global axes and a face node
+/// on its centroidal line; Interior::layers needs FaceRestraint::rigid.
+enum class FaceRestraint {
+    /// Rigid along both transverse axes: every face node takes its three components and each
+    /// face moves as a rigid plane (the default).
+    rigid,
+    /// Rigid along the section axis y and released along z.
+    rigid_y,
+    /// Rigid along the section axis z and released along y.
+    rigid_z,
+    /// Released along both transverse axes: the face stays plane and its nodes move within it.
+    plane
 };
 
 /// Iteration cap and residual tolerances of one local solve, for both drivers.
@@ -220,6 +246,9 @@ struct ContinuumLocalOptions {
     /// Dirichlet constraint of the interior; Interior::faces by default. Read when the model is
     /// built: Interior::layers needs drive_profile before the first solve_step.
     Interior interior{Interior::faces};
+    /// Transverse restraint of the concrete nodes of the end faces; FaceRestraint::rigid by
+    /// default. Read when the model is built.
+    FaceRestraint restraint{FaceRestraint::rigid};
     /// Ties of the bars; a linear penalty of 10⁶ by default.
     BondOptions bond{};
     /// Iteration cap and tolerances of every local solve; 50, 10⁻⁶ and 10⁻² by default.

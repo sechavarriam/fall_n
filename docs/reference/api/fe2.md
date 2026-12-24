@@ -131,7 +131,7 @@ Besides the members listed below, `ContinuumLocalOptions::first`, a `solve::Step
 increments of the first step (15 increments and 6 bisections by default).
 
 ```{doxygenstruct} fall_n::fe2::ContinuumLocalOptions
-:members: interior, bond, newton, engine, substep, rescue, trace, tangent, forces, min_opening, vtk
+:members: interior, restraint, bond, newton, engine, substep, rescue, trace, tangent, forces, min_opening, vtk
 ```
 
 ```{doxygenstruct} fall_n::fe2::LocalSpec

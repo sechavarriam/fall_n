@@ -95,6 +95,14 @@ displacement of a rigid plane section that moves with the macro section kinemati
 end. The interior of the prism is free. An option clamps every element level of the prism to
 the macro section sampled there as well, which removes free interior modes and makes D stiffer.
 
+A rigid face holds the lateral expansion of the concrete next to it, and a short prism between
+two rigid faces is confined over much of its length. `fe2::FaceRestraint` releases the
+transverse components of the concrete face nodes along one section axis or along both. The
+axial components still follow the macro section, so the face stays plane, and each released
+component stays prescribed on the centroidal line where its coordinate vanishes, which holds
+the translation and the twist of the face and carries its shear. The section forces and the
+tangent are then those of the components left prescribed.
+
 ## Homogenization
 
 The section forces are the reactions of face B in the frame of the beam, with the moments

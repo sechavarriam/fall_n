@@ -285,6 +285,10 @@ fall_n_test(fe2 conjugate_continuum
 fall_n_test(fe2 conjugate_reaction
     LIBS FULL  LABEL unit)
 
+# Transverse restraint of the end faces of the continuum local model.
+fall_n_test(fe2 face_restraint
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 gap_norms
     LIBS FULL  LABEL unit)
 

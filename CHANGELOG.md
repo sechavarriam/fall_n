@@ -38,6 +38,10 @@ snapshot are reproduced by building that tag, not this release.
 - `Model::commit(u)` and `Model::revert()`, which commit or revert the state of every element.
 - `fe2::ConjugateLocal`, a local model that wraps another one and passes it either the macro
   face kinematics or a curvature inferred from the macro bending moment.
+- `fe2::FaceRestraint`, the field `restraint` of `fe2::ContinuumLocalOptions`: the end faces of
+  the continuum block stay plane and are rigid along both transverse section axes (the
+  default), along one of them or along none, so that a face need not restrain the lateral
+  expansion of the block.
 - `rc::aci_modulus`, `rc::nsr10_modulus` with `rc::Aggregate`, and `rc::bar_modulus_MPa`: the
   elastic modulus of concrete after ACI 318-19 and NSR-10 and that of reinforcing bars, next
   to `rc::kent_park_modulus`.

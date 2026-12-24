@@ -106,6 +106,7 @@ TEST_CASE("ContinuumLocalOptions defaults to the values the local model used")
 {
     const fe2::ContinuumLocalOptions options{};
     CHECK(options.interior == fe2::Interior::faces);
+    CHECK(options.restraint == fe2::FaceRestraint::rigid);
     CHECK(options.bond == fe2::BondOptions{});
     CHECK(options.newton == fe2::NewtonLimits{});
     CHECK(options.engine == fe2::LocalEngine::snes);

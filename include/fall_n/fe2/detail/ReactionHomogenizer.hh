@@ -1074,9 +1074,11 @@ public:
     ///     F = Σ_n f_n,      M = Σ_n (X_n − c_B) × f_n,
     ///
     /// with X_n the reference coordinates and c_B the reference centroid of face B (small-
-    /// displacement lever arms). With F' = R F and M' = R M in the face frame,
-    /// s_B = [F'_x, M'_y, M'_z, F'_y, F'_z, M'_x]. The forces of the rebar–host ties are not
-    /// added.
+    /// displacement lever arms), and f_n the internal force of the constrained components of
+    /// node n: a component that the model leaves free is in equilibrium and carries no
+    /// reaction, so s_B = Tᵀ f over the same DOFs as the transfer T of build_transfer_. With
+    /// F' = R F and M' = R M in the face frame, s_B = [F'_x, M'_y, M'_z, F'_y, F'_z, M'_x]. The
+    /// forces of the rebar–host ties are not added.
     ///
     /// \return s_B = [N, M_y, M_z, V_y, V_z, M_x] ([F], [F·L]); zero when the model, the domain or
     ///         the solution vector is missing
@@ -1121,7 +1123,12 @@ public:
             PetscInt off;
             FALL_N_PETSC_CHECK(PetscSectionGetOffset(sec, plex_pt, &off));
 
-            const Eigen::Vector3d f_g{f_arr[off], f_arr[off + 1], f_arr[off + 2]};
+            Eigen::Vector3d f_g{f_arr[off], f_arr[off + 1], f_arr[off + 2]};
+            for (std::size_t d = 0; d < 3; ++d) {
+                if (!model_->is_constrained(nid, d)) {
+                    f_g[static_cast<Eigen::Index>(d)] = 0.0;
+                }
+            }
 
             const auto& nd = sub_->domain.node(nid);
             const Eigen::Vector3d pos{nd.coord(0), nd.coord(1), nd.coord(2)};

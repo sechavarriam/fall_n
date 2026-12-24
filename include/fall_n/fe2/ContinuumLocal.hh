@@ -96,9 +96,13 @@ struct Materials {
 /// calls solve_step once per staggered iteration, reads response(), and calls finish_step once
 /// the macro step is accepted.
 ///
-/// Boundary conditions. face_a, at z_min, and face_b, at z_max, carry full Dirichlet values: every
-/// node of a face, bar end nodes included, takes the plane-section displacement of its
-/// SectionKinematics (boundary_values). The interior is free unless the layers mode
+/// Boundary conditions. face_a, at z_min, and face_b, at z_max, carry Dirichlet values: by
+/// default every node of a face, bar end nodes included, takes the plane-section displacement of
+/// its SectionKinematics (boundary_values), so each face is a rigid plane. FaceRestraint releases
+/// the transverse components of the concrete nodes along one or both section axes, away from
+/// the centroidal lines, so that the faces stay plane without restraining the lateral expansion
+/// of the block; the forces and D are then those of the components left prescribed. The
+/// interior is free unless the layers mode
 /// (Interior::layers) also clamps every element level to the macro section sampled there;
 /// that removes the free interior modes where the fixed-crack law admits several equilibria and
 /// makes D stiffer, because condensation and perturbations keep those planes at their values.
@@ -274,6 +278,143 @@ class ContinuumLocal {
             applicator.set_layers(&interior_layer_bcs_);
         }
         return applicator;
+    }
+
+    /// Dirichlet values of a face: pairs (node id, u [L] in global components).
+    using NodeValues = std::vector<std::pair<std::size_t, Eigen::Vector3d>>;
+
+    /// Rejects options that the model cannot combine.
+    ///
+    /// \param options  options about to be adopted
+    /// \throws fall_n::Error of kind unsupported for Interior::layers with a FaceRestraint other
+    ///         than rigid: the interior planes of the layers mode are rigid
+    static void check_options_(const ContinuumLocalOptions& options)
+    {
+        if (options.interior == Interior::layers && options.restraint != FaceRestraint::rigid) {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::fe2::ContinuumLocal: Interior::layers clamps rigid interior "
+                        "planes and needs FaceRestraint::rigid."};
+        }
+    }
+
+    /// Section axis (0 axial, 1 y, 2 z) that each global component is aligned with at a face.
+    ///
+    /// \param face  kinematics of the face; column g of its R is the global unit vector g in
+    ///              section components
+    /// \return the section axis of the global components 0, 1 and 2
+    /// \throws fall_n::Error of kind unsupported when a column of R is not a signed unit vector
+    ///         to 10⁻⁹: the transverse components of a face can be released only along global
+    ///         axes
+    [[nodiscard]] static std::array<std::size_t, 3> section_axes_(const SectionKinematics& face)
+    {
+        std::array<std::size_t, 3> axes{};
+        for (Eigen::Index g = 0; g < 3; ++g) {
+            Eigen::Index axis = 0;
+            const double largest = face.R.col(g).cwiseAbs().maxCoeff(&axis);
+            if (!(std::abs(largest - 1.0) <= 1.0e-9)) {
+                throw Error{ErrorKind::unsupported,
+                            "fall_n::fe2::ContinuumLocal: a FaceRestraint other than rigid needs "
+                            "the section axes of both faces along the global axes."};
+            }
+            axes[static_cast<std::size_t>(g)] = static_cast<std::size_t>(axis);
+        }
+        return axes;
+    }
+
+    /// Components of the nodes of a face that stay prescribed under the face restraint.
+    ///
+    /// Entry k belongs to node k of `values` and holds one flag per global component. The axial
+    /// component is always prescribed. A transverse component along a released section axis is
+    /// prescribed only where the coordinate of the node along that axis vanishes, to 10⁻⁹ of the
+    /// largest transverse offset of the concrete nodes of the face. The bar end nodes, listed
+    /// after the concrete nodes, keep their three components.
+    ///
+    /// \param values  Dirichlet values of the face, concrete nodes first
+    /// \param face    kinematics of the face
+    /// \return one mask per node; empty with FaceRestraint::rigid, where every component is
+    ///         prescribed
+    /// \throws fall_n::Error of kind unsupported as section_axes_, and when a released axis has
+    ///         no concrete node on its centroidal line, which would leave the face free to
+    ///         translate along it
+    [[nodiscard]] std::vector<std::array<bool, 3>> face_masks_(const NodeValues& values,
+                                                               const SectionKinematics& face) const
+    {
+        if (options_.restraint == FaceRestraint::rigid) {
+            return {};
+        }
+        const auto axes = section_axes_(face);
+        const std::array<bool, 3> released{false,
+                                           options_.restraint == FaceRestraint::rigid_z ||
+                                               options_.restraint == FaceRestraint::plane,
+                                           options_.restraint == FaceRestraint::rigid_y ||
+                                               options_.restraint == FaceRestraint::plane};
+
+        const std::size_t num_bars = (sub_->has_rebar() && !sub_->rebar_embeddings.empty())
+                                         ? sub_->rebar_diameters.size()
+                                         : std::size_t{0};
+        const std::size_t num_concrete =
+            values.size() >= num_bars ? values.size() - num_bars : values.size();
+
+        std::vector<Eigen::Vector3d> offsets;
+        offsets.reserve(num_concrete);
+        double extent = 0.0;
+        for (std::size_t k = 0; k < num_concrete; ++k) {
+            const auto& node = sub_->domain.node(values[k].first);
+            const Eigen::Vector3d position{node.coord(0), node.coord(1), node.coord(2)};
+            offsets.push_back(face.R * (position - face.centroid));
+            extent = std::max({extent, std::abs(offsets.back()[1]), std::abs(offsets.back()[2])});
+        }
+        const double tolerance = 1.0e-9 * extent;
+
+        std::vector<std::array<bool, 3>> masks(values.size(),
+                                               std::array<bool, 3>{true, true, true});
+        std::array<std::size_t, 3> num_on_line{};
+        for (std::size_t k = 0; k < num_concrete; ++k) {
+            for (std::size_t g = 0; g < 3; ++g) {
+                const std::size_t axis = axes[g];
+                if (!released[axis]) {
+                    continue;
+                }
+                const bool on_line =
+                    std::abs(offsets[k][static_cast<Eigen::Index>(axis)]) <= tolerance;
+                masks[k][g] = on_line;
+                if (on_line) {
+                    ++num_on_line[axis];
+                }
+            }
+        }
+        for (std::size_t axis = 1; axis < 3; ++axis) {
+            if (released[axis] && num_on_line[axis] == 0) {
+                throw Error{ErrorKind::unsupported,
+                            "fall_n::fe2::ContinuumLocal: a released face axis needs a concrete "
+                            "face node on its centroidal line (an even number of linear cells, or "
+                            "quadratic cells, across that axis)."};
+            }
+        }
+        return masks;
+    }
+
+    /// Prescribes the Dirichlet values of a face on the model; call it before Model::setup.
+    ///
+    /// \param values  Dirichlet values of the face
+    /// \param masks   prescribed components per node (face_masks_); empty prescribes the three
+    ///                components of every node
+    void prescribe_face_(const NodeValues& values, const std::vector<std::array<bool, 3>>& masks)
+    {
+        if (masks.empty()) {
+            for (const auto& [nid, u] : values) {
+                model_->prescribe(nid, {u[0], u[1], u[2]});
+            }
+            return;
+        }
+        for (std::size_t k = 0; k < values.size(); ++k) {
+            const auto& [nid, u] = values[k];
+            for (std::size_t g = 0; g < 3; ++g) {
+                if (masks[k][g]) {
+                    model_->prescribe(nid, g, u[static_cast<Eigen::Index>(g)]);
+                }
+            }
+        }
     }
 
     /// Caches the node ids of every element level once (grid index iz = step·k, k = 0..nz).
@@ -976,6 +1117,7 @@ class ContinuumLocal {
     /// sub-step fraction, caches the layer nodes in layers mode and configures the writer.
     void adopt_options_(const ContinuumLocalOptions& options)
     {
+        check_options_(options);
         options_ = detail::normalize(options);
         substep_ = options_.substep.when;
         last_good_frac_ = options_.substep.first_fraction;
@@ -1016,6 +1158,8 @@ public:
     /// \param fc_MPa   f'c, concrete compressive strength [F/L²] in MPa
     /// \param options  options, brought into range by detail::normalize; options.vtk.directory
     ///                 is the directory of the VTK files
+    /// \throws fall_n::Error of kind unsupported for Interior::layers with a FaceRestraint other
+    ///         than rigid
     ContinuumLocal(LocalDomain& sub, double fc_MPa, const ContinuumLocalOptions& options = {})
         : sub_{&sub},
           materials_{.concrete = rc::detail::make_concrete(
@@ -1031,6 +1175,8 @@ public:
     /// \param materials  prototypes of the concrete of every cell and the steel of every bar
     /// \param options    options, brought into range by detail::normalize; options.vtk.directory
     ///                   is the directory of the VTK files
+    /// \throws fall_n::Error of kind unsupported for Interior::layers with a FaceRestraint other
+    ///         than rigid
     ContinuumLocal(LocalDomain& sub, Materials materials, const ContinuumLocalOptions& options = {})
         : sub_{&sub},
           materials_{std::move(materials)},
@@ -1052,11 +1198,14 @@ public:
     /// next sub-stepped solve from SubstepOptions::first_fraction, only when that field changes.
     /// A change of driver drops the regularized driver, which is rebuilt when needed. The SNES
     /// driver keeps the tolerances and the tie law it received when the model was built, and the
-    /// constrained DOFs of Interior::layers are fixed then too.
+    /// constrained DOFs of Interior::layers and of FaceRestraint are fixed then too.
     ///
     /// \param options  new options
+    /// \throws fall_n::Error of kind unsupported, before anything changes, for Interior::layers
+    ///         with a FaceRestraint other than rigid
     void set_options(const ContinuumLocalOptions& options)
     {
+        check_options_(options);
         const ContinuumLocalOptions next = detail::normalize(options);
         if (next.substep.when != options_.substep.when) {
             substep_ = next.substep.when;
@@ -1385,15 +1534,22 @@ public:
     ///
     /// Stores kin_A as face_a and kin_B as face_b and rebuilds their Dirichlet lists: every face
     /// node takes the plane-section displacement of its section at its position
-    /// (boundary_values). The imposed vector is written by the next solve_step; in layers mode the
+    /// (boundary_values), of which the model keeps the components that FaceRestraint leaves
+    /// prescribed. The imposed vector is written by the next solve_step; in layers mode the
     /// interior planes keep their values (drive_profile updates them).
     ///
     /// \param kin_A  kinematics of face_a, the z_min end
     /// \param kin_B  kinematics of face_b, the z_max end
     /// \throws fall_n::Error of kind usage when the face node lists are empty or do not match the
     ///         domain
+    /// \throws fall_n::Error of kind unsupported, before anything changes, with a FaceRestraint
+    ///         other than rigid when the section axes of a face are not along the global axes
     void drive(const SectionKinematics& kin_A, const SectionKinematics& kin_B)
     {
+        if (options_.restraint != FaceRestraint::rigid) {
+            (void)section_axes_(kin_A);
+            (void)section_axes_(kin_B);
+        }
         make_bc_applicator_().update_kinematics(kin_A, kin_B);
     }
 
@@ -1423,6 +1579,9 @@ public:
     ///         rescues, reached fraction, failure data, averages and crack counts
     /// \throws fall_n::Error of kind usage from the first call when the layers mode is on and
     ///         drive_profile was never called
+    /// \throws fall_n::Error of kind unsupported from the first call, with a FaceRestraint other
+    ///         than rigid, when the section axes of a face are not along the global axes or a
+    ///         released axis has no concrete face node on its centroidal line
     /// \throws petsc::Error when a PETSc call fails
     SolveReport solve_step(double /*time*/)
     {
@@ -1591,8 +1750,9 @@ public:
     ///
     /// The element internal forces are assembled at the current solution, and the forces f_n on
     /// the face_b Dirichlet nodes are reduced to the face_b centroid x_b and rotated into the
-    /// beam frame: F = R_b Σ f_n and M = R_b Σ (x_n − x_b) × f_n. They come from the solved
-    /// field, not from stored integration-point state.
+    /// beam frame: F = R_b Σ f_n and M = R_b Σ (x_n − x_b) × f_n. Only the prescribed components
+    /// of a node count: a component that FaceRestraint leaves free carries no reaction. They
+    /// come from the solved field, not from stored integration-point state.
     ///
     /// \param width   not used by the reaction operator [L]
     /// \param height  not used by the reaction operator [L]
@@ -1908,8 +2068,9 @@ private:
     /// Builds the model and loads it from zero to the imposed values: the first solve_step.
     ///
     /// Every concrete cell gets a copy of the concrete prototype and every bar cell (2- or 3-node
-    /// truss) a copy of the steel prototype and its bar area; the face values, and in layers mode
-    /// the interior plane values, are prescribed before setup. Then the ties, the SNES and the
+    /// truss) a copy of the steel prototype and its bar area; the face values that FaceRestraint
+    /// leaves prescribed, and in layers mode the interior plane values, are prescribed before
+    /// setup. Then the ties, the SNES and the
     /// optional state transfer, and the first ramp from a zero imposed vector to the target:
     /// adaptive (solve_rescued_ramp_) when sub-stepping is on or bisections are allowed,
     /// otherwise N fixed increments that stop at the first failure, which rolls back the material
@@ -1919,8 +2080,13 @@ private:
     /// \return report with route first_ramp
     /// \throws fall_n::Error of kind usage when the layers mode is on with more than one element
     ///         layer and no interior planes were given
+    /// \throws fall_n::Error of kind unsupported, before the model is built, as face_masks_
     SolveReport first_solve()
     {
+        // 0. Components of the face nodes that stay prescribed; checked before anything is built.
+        const auto masks_a = face_masks_(sub_->bc_a, sub_->face_a);
+        const auto masks_b = face_masks_(sub_->bc_b, sub_->face_b);
+
         // 1. Materials, copies of the prototypes.
         Material<Policy> mat = materials_.concrete;
 
@@ -1961,10 +2127,8 @@ private:
         model_ = std::make_unique<MixedModel>(sub_->domain, std::move(elems));
 
         // 2. Dirichlet values; prescribe must precede setup.
-        for (const auto& [nid, u] : sub_->bc_a)
-            model_->prescribe(nid, {u[0], u[1], u[2]});
-        for (const auto& [nid, u] : sub_->bc_b)
-            model_->prescribe(nid, {u[0], u[1], u[2]});
+        prescribe_face_(sub_->bc_a, masks_a);
+        prescribe_face_(sub_->bc_b, masks_b);
 
         //  Layers mode: the interior element levels are Dirichlet planes too; drive_profile must
         //  have filled their lists.
