@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-161 tests are `unit`, 5 `integration` and 0 `slow`.
+162 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -116,6 +116,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `fe2.homogenized_response` | unit, fe2 | `tests/fe2/homogenized_response.cpp` |
 | `fe2.kinematic_variants` | unit, fe2 | `tests/fe2/kinematic_variants.cpp` |
 | `fe2.local_options` | unit, fe2 | `tests/fe2/local_options.cpp` |
+| `fe2.mixed_downscaling` | unit, fe2 | `tests/fe2/mixed_downscaling.cpp` |
 | `fe2.options` | unit, fe2 | `tests/fe2/options.cpp` |
 | `fe2.rejects_ok` | compile, fe2, api | `tests/fe2/rejects/ok.cpp` |
 | `fe2.rejects_openmp_local` | compile, fe2, api | `tests/fe2/rejects/openmp_local.cpp` |

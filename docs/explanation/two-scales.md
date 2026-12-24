@@ -71,7 +71,9 @@ steps and every solve starts from the last solution. Its kinematic formulation i
 argument, small strain by default. `fe2::ConjugateLocal` with `fe2::Station::midspan` carries
 the forces and the tangent of face B to the mid-span section of a two-node span, s = Jᵀ s_B and
 D = Jᵀ D_B J. With `fe2::Downscaling::dual` it controls the macro bending moment and infers the
-curvature that it imposes. `fe2::LocalVariant` holds one of the continuum and XFEM models,
+curvature that it imposes. With `fe2::Downscaling::mixed` it controls the macro axial force and
+shear forces through the translations of face B and leaves the rotations of the faces as the
+macro sections give them. `fe2::LocalVariant` holds one of the continuum and XFEM models,
 chosen at run time.
 
 The tolerances of the local solves (`fe2::NewtonLimits`) have to suit the material tangent. The
@@ -106,6 +108,16 @@ tangent are then those of the components left prescribed.
 `fe2::BeamBridge::set_span` places the prism on the part of an element between two stations,
 given as a `fe2::BlockSpan`, instead of on the whole element. A prism at the end section of an
 element with several section points then has the length that the user chooses.
+
+The kinematic transfer imposes the axial and shear deformation of the beam on the prism along
+with its rotations. `fe2::Downscaling::mixed` of `fe2::ConjugateLocal` imposes the rotations
+only: after each solve it compares the axial force and the two shear forces of face B with
+those of the macro section and moves the three translations of face B, each by a secant on
+its own force, until they agree within `fe2::MixedOptions::force_rtol`. The translation found
+is the start of the next step. A correction whose solve does not converge is undone and
+counted, and the step keeps the last converged state with the defect it has. The response of
+this operator belongs to the translated faces, so it is meant for one-way coupling, where the
+response is recorded and not injected.
 
 ## Homogenization
 

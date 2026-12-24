@@ -289,6 +289,10 @@ fall_n_test(fe2 conjugate_reaction
 fall_n_test(fe2 face_restraint
     LIBS FULL  LABEL unit)
 
+# Force-controlled translations of face B in the downscaling wrapper.
+fall_n_test(fe2 mixed_downscaling
+    LIBS FULL  LABEL unit)
+
 # Part of a beam element that a local block takes.
 fall_n_test(fe2 bridge_span
     LIBS FULL  LABEL unit)

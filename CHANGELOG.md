@@ -38,6 +38,9 @@ snapshot are reproduced by building that tag, not this release.
 - `Model::commit(u)` and `Model::revert()`, which commit or revert the state of every element.
 - `fe2::ConjugateLocal`, a local model that wraps another one and passes it either the macro
   face kinematics or a curvature inferred from the macro bending moment.
+- `fe2::Downscaling::mixed` of `fe2::ConjugateLocal`, with `fe2::MixedOptions`: the macro axial
+  force and shear forces are controlled through the translations of face B, whose rotations
+  stay the macro ones. It is meant for one-way coupling.
 - `fe2::FaceRestraint`, the field `restraint` of `fe2::ContinuumLocalOptions`: the end faces of
   the continuum block stay plane and are rigid along both transverse section axes (the
   default), along one of them or along none, so that a face need not restrain the lateral

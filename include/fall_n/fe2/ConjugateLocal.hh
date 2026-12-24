@@ -5,10 +5,12 @@
 
 /// \file
 /// fall_n::fe2::ConjugateLocal, a local model that wraps another fe2::LocalModel and chooses how
-/// the macro section state reaches it: the macro face kinematics as they are (kinematic) or a
-/// curvature inferred from the macro bending moment through a bounded secant (dual), with the
-/// resultants and the tangent read at face B or reduced to mid-span. Also the face remap, the
-/// secant bounds, the mid-span reduction and the sectional-work bookkeeping that it uses
+/// the macro section state reaches it: the macro face kinematics as they are (kinematic), a
+/// curvature inferred from the macro bending moment through a bounded secant (dual), or the
+/// macro rotations with the translations of face B moved until the axial force and the shear
+/// forces of the block equal the macro ones (mixed), with the resultants and the tangent read
+/// at face B or reduced to mid-span. Also the face remap, the face offset, the secant bounds,
+/// the mid-span reduction and the sectional-work bookkeeping that it uses
 /// [FeyelChaboche2000_FE2] [Timoshenko1921].
 
 #include <algorithm>
@@ -41,21 +43,26 @@ enum class Downscaling {
     kinematic,
     /// The macro bending moment M_y is controlled: the wrapper infers a curvature from it
     /// (DualForm) and moves face B to that curvature before the solve (remap_faces).
-    dual
+    dual,
+    /// The macro axial force N and shear forces V_y and V_z are controlled, and the rotations
+    /// of the faces stay the macro ones: the wrapper moves the three translations of face B
+    /// (offset_faces) and repeats the solve until the face-B forces of the wrapped model equal
+    /// the macro ones (MixedOptions).
+    mixed
 };
 
 /// Label table of Downscaling, found by argument-dependent lookup; an output schema.
-[[nodiscard]] constexpr std::array<util::Label<Downscaling>, 2> labels(Downscaling) noexcept
+[[nodiscard]] constexpr std::array<util::Label<Downscaling>, 3> labels(Downscaling) noexcept
 {
     using enum Downscaling;
-    return {{{kinematic, "kinematic"}, {dual, "dual"}}};
+    return {{{kinematic, "kinematic"}, {dual, "dual"}, {mixed, "mixed"}}};
 }
 static_assert(util::is_complete(labels(Downscaling{})));
 
 /// Label of a Downscaling value from labels(Downscaling).
 ///
 /// \param op  operator
-/// \return "kinematic" or "dual"; "unknown" for a value outside the enumeration
+/// \return "kinematic", "dual" or "mixed"; "unknown" for a value outside the enumeration
 [[nodiscard]] constexpr std::string_view to_string(Downscaling op) noexcept
 {
     return util::to_string(op);
@@ -173,7 +180,44 @@ static_assert(util::is_complete(labels(DualAnchor{})));
     return util::to_string(anchor);
 }
 
-/// Options of ConjugateLocal: transfer operator, anchor, station, dual form and secant bounds.
+/// Controls of Downscaling::mixed, the force-controlled translations of face B.
+///
+/// Each of the translations u_x, u_y and u_z of face B is corrected by a secant on its own
+/// force (N, V_y and V_z of the face-B resultants of the wrapped model). The fields follow the
+/// order of use: the reference stiffnesses, the cap of solves, the test, the bounds of the
+/// secants and the bounds of the moves.
+struct MixedOptions {
+    /// Elastic axial stiffness EA of the section [F]. EA / L, with L the span between the
+    /// faces, is the secant of u_x until one is measured and the reference of its bounds. Must
+    /// be positive and finite in Downscaling::mixed (checked by the constructor).
+    double axial_stiffness{0.0};
+    /// Elastic shear stiffness GA_s of the section [F], used for u_y and u_z as
+    /// axial_stiffness is for u_x and checked like it.
+    double shear_stiffness{0.0};
+    /// Local solves allowed per solve_step(), the first one included [-]; 13 by default. With
+    /// 1 the translations are never corrected. Must be at least 1 in Downscaling::mixed
+    /// (checked by the constructor).
+    int max_solves{13};
+    /// The corrections stop when each of N, V_y and V_z of the wrapped model is within
+    /// force_rtol · F of its macro value, with F the largest |N|, |V_y| or |V_z| handed down
+    /// so far [-]; 10⁻² by default.
+    double force_rtol{1.0e-2};
+    /// A measured secant is admitted when its magnitude is above secant_floor times its
+    /// reference stiffness [-]; 2·10⁻³ by default.
+    double secant_floor{2.0e-3};
+    /// A measured secant is admitted when its magnitude is below secant_ceiling times its
+    /// reference stiffness [-]; 20 by default.
+    double secant_ceiling{20.0};
+    /// Largest move of a translation in one correction while its secant has not been
+    /// measured, as a fraction of the span L [-]; 1.6·10⁻⁴ by default.
+    double max_first_move{1.6e-4};
+    /// Largest move of a translation in one correction once its secant has been measured, as
+    /// a fraction of the span L [-]; 1.6·10⁻³ by default.
+    double max_move{1.6e-3};
+};
+
+/// Options of ConjugateLocal: transfer operator, anchor, station, dual form, secant bounds and
+/// the controls of the mixed operator.
 struct ConjugateOptions {
     /// Transfer operator; Downscaling::kinematic passes the macro kinematics through.
     Downscaling downscaling{Downscaling::kinematic};
@@ -210,13 +254,18 @@ struct ConjugateOptions {
     double secant_ceiling{25.0};
 
     /// Section width [L] passed to the resultants() of the wrapped model when the wrapper asks
-    /// for the local moment itself: at a commit not preceded by a response() call, and in the
-    /// inner corrections of DualForm::incremental with max_solves > 1. Width and height must
-    /// be positive and finite for those reads: the constructor checks them when the inner
-    /// corrections are on, and commit() before it reads the moment.
+    /// for the local resultants itself: at a commit not preceded by a response() call, in the
+    /// inner corrections of DualForm::incremental with max_solves > 1, and after every solve of
+    /// Downscaling::mixed. Width and height must be positive and finite for those reads: the
+    /// constructor checks them when the inner corrections are on and in Downscaling::mixed,
+    /// and commit() before it reads the moment.
     double width{0.0};
     /// Section height [L], used and checked like width.
     double height{0.0};
+
+    /// Downscaling::mixed: reference stiffnesses, cap of solves, test and bounds of the
+    /// corrections of the translations of face B.
+    MixedOptions mixed{};
 };
 
 // =============================================================================
@@ -308,6 +357,52 @@ remap_faces(const SectionKinematics& kin_A, const SectionKinematics& kin_B, doub
     out.applied_curvature = (out.face_b.theta_local[1] - out.face_a.theta_local[1]) / length;
     out.rotation_shift = d;
     out.remapped = true;
+    return out;
+}
+
+/// Faces produced by offset_faces.
+struct FaceOffset {
+    /// Face A after the offset: section plane as received, sampled ε₀, γ_y and γ_z shifted.
+    SectionKinematics face_a{};
+    /// Face B after the offset: translated, sampled ε₀, γ_y and γ_z shifted.
+    SectionKinematics face_b{};
+    /// Chord length L = |c_B − c_A| between the face centroids [L], as computed; when it is
+    /// not positive or not finite the faces are those received.
+    double length{0.0};
+};
+
+/// Translates face B by `offset`, with its rotations and the section plane of face A unchanged.
+///
+/// With L = |c_B − c_A| the translation of face B changes the chord strains of the span by
+/// offset / L, so the sampled generalized strains carried by both faces are shifted by it (ε₀
+/// by o_x / L, γ_y by o_y / L and γ_z by o_z / L), and models that read them see the same
+/// offset as models that read the section planes. A length that is not positive or not finite,
+/// or an offset that is not finite, returns both faces bit for bit.
+///
+/// \param kin_A   macro face A
+/// \param kin_B   macro face B
+/// \param offset  translation [o_x, o_y, o_z] added to face B, local components [L]
+/// \return the faces and the chord length
+[[nodiscard]] inline FaceOffset offset_faces(const SectionKinematics& kin_A,
+                                             const SectionKinematics& kin_B,
+                                             const Eigen::Vector3d& offset)
+{
+    FaceOffset out;
+    out.face_a = kin_A;
+    out.face_b = kin_B;
+
+    const double length = (kin_B.centroid - kin_A.centroid).norm();
+    out.length = length;
+    if (!(length > 0.0) || !std::isfinite(length) || !offset.allFinite()) {
+        return out;
+    }
+
+    out.face_b.u_local += offset;
+    for (SectionKinematics* face : {&out.face_a, &out.face_b}) {
+        face->eps_0 += offset[0] / length;
+        face->gamma_y += offset[1] / length;
+        face->gamma_z += offset[2] / length;
+    }
     return out;
 }
 
@@ -471,10 +566,18 @@ struct WorkSample {
     /// anchor shift of ConjugateLocal::response.
     Eigen::Vector<double, 6> returned_forces{Eigen::Vector<double, 6>::Zero()};
     /// Local solves spent by the last solve_step(); more than one only in the inner
-    /// corrections of DualForm::incremental.
+    /// corrections of DualForm::incremental and of Downscaling::mixed.
     int num_solves{0};
     /// Moment defect M_loc − M_macro seen by the last correction test [F·L]; 0 if none ran.
     double moment_defect{0.0};
+    /// Defect [N, V_y, V_z] of the local forces against the macro ones at the last test of
+    /// Downscaling::mixed [F]; 0 if none ran. It belongs to the state that the solve_step()
+    /// left, also when a correction was undone.
+    Eigen::Vector3d force_defect{Eigen::Vector3d::Zero()};
+    /// Corrections of Downscaling::mixed undone by the last solve_step() because their solve
+    /// did not converge [-]: 0 or 1, since an undone correction ends the corrections of the
+    /// step.
+    int num_undone{0};
 };
 
 /// State a work recorder keeps per coupling site between two accepted steps.
@@ -550,6 +653,32 @@ struct DualState {
     double moment_scale{0.0};        ///< largest |M_macro| handed down so far [F·L]
 };
 
+/// Translation of face B found by the mixed map, with the secants that found it.
+struct FaceTranslation {
+    /// [u_x, u_y, u_z] added to the macro translation of face B, local components [L].
+    Eigen::Vector3d offset{Eigen::Vector3d::Zero()};
+    /// Secants ΔN/Δu_x, ΔV_y/Δu_y and ΔV_z/Δu_z of the last corrections [F/L]; an entry is
+    /// read only where `measured` is set.
+    Eigen::Vector3d stiffness{Eigen::Vector3d::Zero()};
+    /// Whether the secant of each translation has been measured and admitted.
+    std::array<bool, 3> measured{};
+};
+
+/// Bookkeeping of the mixed map.
+///
+/// Part of the checkpoint: a staggered iteration that restores the step-start checkpoint
+/// solves again from the translation of the last accepted step.
+struct MixedState {
+    /// Translation in force: the next solve starts from it and its corrections move it.
+    FaceTranslation trial{};
+    /// Translation of the last commit; revert() brings it back.
+    FaceTranslation committed{};
+    /// Largest |N|, |V_y| or |V_z| of the macro states handed down so far [F].
+    double force_scale{0.0};
+    /// Corrections undone so far because their solve did not converge [-].
+    int num_undone{0};
+};
+
 // =============================================================================
 //  ConjugateLocal
 // =============================================================================
@@ -570,6 +699,23 @@ struct DualState {
 /// resultants and a tangent with respect to the face-B DOFs per unit length e_B, as
 /// fe2::ContinuumLocal returns them.
 ///
+/// With Downscaling::mixed the macro forces N, V_y and V_z are controlled and the rotations
+/// of the faces stay the macro ones. Every solve drives the wrapped model with face B
+/// translated by an offset (offset_faces) that starts from the one of the last solve. After
+/// each solve the wrapper reads the face-B forces of the wrapped model and, while one of them
+/// is off its macro value by more than the tolerance and solves remain, moves each such
+/// translation by its defect over its secant and solves again from the state just reached
+/// (solve_step). A correction whose solve does not converge is undone: the wrapped model
+/// returns to the state of the last converged solve of the step, which stays the result of
+/// the step with its defect, and the event is counted (num_undone). The offset and its secants
+/// live in the checkpoint, become the accepted ones
+/// on commit and return to them on revert. The response handed up is that of the wrapped
+/// model at the translated faces: N, V_y and V_z equal the macro ones within the tolerance,
+/// the moments are those of the block, and the tangent is the one of the wrapped model with
+/// respect to all six face DOFs. No anchor shift is applied, so the law handed up belongs to
+/// a strain that differs from the macro one by offset / L in ε₀, γ_y and γ_z; the operator is
+/// meant for one-way coupling, where the response is recorded and not injected.
+///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
 /// Every optional member is constrained on the wrapped type having it, so the analysis compiles
 /// the same branches as with the bare model. The exception is set_macro_state(), which the
@@ -584,12 +730,13 @@ public:
     /// Options of the wrapper.
     using options_type = ConjugateOptions;
 
-    /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual bookkeeping, the
-    /// last work sample and the commit rule. The driving inputs (kinematics, macro state, hold)
-    /// are not in it.
+    /// Checkpoint of the wrapper: the wrapped model's checkpoint plus the dual and mixed
+    /// bookkeeping, the last work sample and the commit rule. The driving inputs (kinematics,
+    /// macro state, hold) are not in it.
     struct Checkpoint {
         typename Inner::checkpoint_type inner{}; ///< checkpoint of the wrapped model
         DualState dual{};                        ///< secants and accepted states of the dual map
+        MixedState mixed{};                      ///< translations and secants of the mixed map
         WorkSample work{};                       ///< what went through the last solve
         /// Commit rule of the wrapper, applied to the wrapped model on restore.
         solve::CommitRule commit_rule{solve::CommitRule::automatic};
@@ -618,6 +765,8 @@ private:
 
     /// Dual bookkeeping (checkpointed).
     DualState dual_{};
+    /// Bookkeeping of the mixed map (checkpointed).
+    MixedState mixed_{};
     /// Record of the last solve (checkpointed).
     WorkSample work_{};
 
@@ -625,6 +774,12 @@ private:
     [[nodiscard]] bool dual_mode_() const noexcept
     {
         return options_.downscaling == Downscaling::dual;
+    }
+
+    /// Whether the operator is Downscaling::mixed.
+    [[nodiscard]] bool mixed_mode_() const noexcept
+    {
+        return options_.downscaling == Downscaling::mixed;
     }
 
     /// Whether the station is Station::midspan.
@@ -688,8 +843,12 @@ private:
     /// κ = κ_c + (M − M_c) / D_Δ in DualForm::incremental, κ = M / D̂ in
     /// DualForm::total_secant. A moment that is not finite, or a total secant that is not
     /// positive and finite, keeps the chord curvature of the macro faces (kinematic fallback).
-    /// \throws fall_n::Error of kind usage in the unheld dual operator when drive() or
-    ///         set_macro_state() has not been called since the last restore
+    /// In Downscaling::mixed it updates the force scale with the finite macro N, V_y and V_z
+    /// and drives the wrapped model with face B translated by the offset in force
+    /// (impose_offset_).
+    /// \throws fall_n::Error of kind usage in the unheld dual operator and in the mixed operator
+    ///         when drive() or set_macro_state() has not been called since the last restore, and
+    ///         in the mixed operator when the centroids of the macro faces coincide
     void begin_solve_()
     {
         ++work_.solve_serial;
@@ -699,12 +858,36 @@ private:
         work_.secant_stiffness = dual_.secant_stiffness;
         work_.num_solves = 1;
         work_.moment_defect = 0.0;
+        work_.force_defect.setZero();
+        work_.num_undone = 0;
         if (has_macro_state_) {
             work_.macro_strain = macro_state_.strain;
             work_.macro_forces = macro_state_.forces;
         }
         dual_.has_trial_curvature = false;
         dual_.has_trial_moment = false;
+
+        if (mixed_mode_()) {
+            if (!has_macro_faces_ || !has_macro_state_) {
+                throw Error{ErrorKind::usage,
+                            "fall_n::fe2::ConjugateLocal: the mixed operator needs drive() and "
+                            "set_macro_state() before every solve_step()."};
+            }
+            const double length = (macro_face_b_.centroid - macro_face_a_.centroid).norm();
+            if (!(length > 0.0) || !std::isfinite(length)) {
+                throw Error{ErrorKind::usage,
+                            "fall_n::fe2::ConjugateLocal: the mixed operator needs macro faces "
+                            "with distinct centroids."};
+            }
+            for (const Eigen::Index component : controlled_forces_) {
+                const double force = macro_state_.forces[component];
+                if (std::isfinite(force)) {
+                    mixed_.force_scale = std::max(mixed_.force_scale, std::abs(force));
+                }
+            }
+            impose_offset_();
+            return;
+        }
 
         if (!dual_mode_()) {
             if (has_macro_faces_) {
@@ -868,6 +1051,151 @@ private:
         return result;
     }
 
+    /// Entries of the resultants [N, M_y, M_z, V_y, V_z, M_x] that Downscaling::mixed controls:
+    /// N, V_y and V_z, conjugate to the translations u_x, u_y and u_z of face B.
+    static constexpr std::array<Eigen::Index, 3> controlled_forces_{0, 3, 4};
+
+    /// Drives the wrapped model with face B translated by the offset in force and records the
+    /// faces; the chord curvature is the macro one.
+    void impose_offset_()
+    {
+        const auto faces = offset_faces(macro_face_a_, macro_face_b_, mixed_.trial.offset);
+        inner_.drive(faces.face_a, faces.face_b);
+        const double curvature =
+            faces.length > 0.0
+                ? (faces.face_b.theta_local[1] - faces.face_a.theta_local[1]) / faces.length
+                : 0.0;
+        record_faces_(faces.face_a, faces.face_b, faces.length, curvature, curvature);
+        work_.has_local_forces = false;
+    }
+
+    /// Downscaling::mixed: solves, then corrects the translations of face B and solves again
+    /// until the controlled forces of the wrapped model equal the macro ones.
+    ///
+    /// After each converged solve it reads f = [N, V_y, V_z] from resultants(width, height) of
+    /// the wrapped model, at face B, and the defect δ = f − f_macro, kept in work(). It stops
+    /// when δ is not finite, when every |δ_i| is within force_rtol · max(force_scale, 10⁻³⁰⁰),
+    /// or when MixedOptions::max_solves solves were spent. Otherwise, for each translation u_i:
+    ///
+    ///  - when the last correction moved it by more than 10⁻⁹ L, the secant k_i = Δf_i / Δu_i
+    ///    replaces the one in force if its magnitude lies between secant_floor and
+    ///    secant_ceiling times the reference EA / L (u_x) or GA_s / L (u_y, u_z);
+    ///  - when |δ_i| is above the tolerance, u_i moves by −δ_i / k_i, bounded in magnitude by
+    ///    max_move · L, or by max_first_move · L while k_i is still the reference.
+    ///
+    /// The wrapped model is then driven with the new translation and solved again from the
+    /// state it has just reached, without returning to the start of the step: a correction is
+    /// a small further move of one face, and the first solve of a model that builds itself
+    /// there cannot be repeated from a checkpoint taken before the model existed. With
+    /// solve::CommitRule::manual and solves that the wrapped model does not sub-step, nothing
+    /// is committed between the corrections and the material sees only the last state;
+    /// otherwise each correction is committed as the wrapped model commits any solve.
+    ///
+    /// The first solve of the step decides whether the step converges: when its result exposes
+    /// `converged` and it is false, that result goes up and nothing is corrected. A
+    /// correction that does not converge does not fail the step. The wrapper takes a
+    /// checkpoint of the wrapped model before each correction, and when the solve of the
+    /// correction does not converge it restores that checkpoint, re-applies the commit rule,
+    /// puts back the translation and the secants that the correction started from, and ends
+    /// the corrections of the step. The result of the step is then the last converged one,
+    /// with its defect in work(), and num_undone counts the event in work() and in the
+    /// checkpointed state. The next step corrects from the translation put back.
+    ///
+    /// \param time  pseudo-time of the step
+    /// \return the result of the last converged solve of the wrapped model, or that of the
+    ///         first solve when it did not converge
+    auto solve_balanced_(double time)
+    {
+        auto result = inner_.solve_step(time);
+        work_.num_solves = 1;
+
+        const MixedOptions& control = options_.mixed;
+        const double length = work_.length;
+        const Eigen::Vector3d reference{control.axial_stiffness / length,
+                                        control.shear_stiffness / length,
+                                        control.shear_stiffness / length};
+        Eigen::Vector3d target;
+        for (std::size_t i = 0; i < 3; ++i) {
+            target[static_cast<Eigen::Index>(i)] = macro_state_.forces[controlled_forces_[i]];
+        }
+        const double tolerance = control.force_rtol * std::max(mixed_.force_scale, 1.0e-300);
+
+        FaceTranslation& shift = mixed_.trial;
+        Eigen::Vector3d prior_offset = shift.offset;
+        Eigen::Vector3d prior_force = Eigen::Vector3d::Zero();
+        bool has_prior = false;
+
+        for (int solve = 1;; ++solve) {
+            if constexpr (mat::ConvergenceReport<decltype(result)>) {
+                if (!result.converged) {
+                    break;
+                }
+            }
+            const Eigen::Vector<double, 6> resultants =
+                inner_.resultants(options_.width, options_.height);
+            Eigen::Vector3d force;
+            for (std::size_t i = 0; i < 3; ++i) {
+                force[static_cast<Eigen::Index>(i)] = resultants[controlled_forces_[i]];
+            }
+            const Eigen::Vector3d defect = force - target;
+            work_.force_defect = defect;
+            if (!defect.allFinite() || defect.cwiseAbs().maxCoeff() <= tolerance ||
+                solve >= control.max_solves) {
+                break;
+            }
+
+            for (Eigen::Index i = 0; i < 3; ++i) {
+                const double moved = shift.offset[i] - prior_offset[i];
+                if (!has_prior || !(std::abs(moved) > 1.0e-9 * length)) {
+                    continue;
+                }
+                const double secant = (force[i] - prior_force[i]) / moved;
+                const double bound = std::abs(reference[i]);
+                if (std::isfinite(secant) && std::abs(secant) > control.secant_floor * bound &&
+                    std::abs(secant) < control.secant_ceiling * bound) {
+                    shift.stiffness[i] = secant;
+                    shift.measured[static_cast<std::size_t>(i)] = true;
+                }
+            }
+            prior_offset = shift.offset;
+            prior_force = force;
+            has_prior = true;
+
+            //  State to return to if the solve of this correction does not converge.
+            const FaceTranslation converged_shift = shift;
+            const auto converged_state = inner_.checkpoint();
+
+            for (Eigen::Index i = 0; i < 3; ++i) {
+                if (std::abs(defect[i]) <= tolerance) {
+                    continue;
+                }
+                const bool measured = shift.measured[static_cast<std::size_t>(i)];
+                const double stiffness = measured ? shift.stiffness[i] : reference[i];
+                const double cap = (measured ? control.max_move : control.max_first_move) * length;
+                shift.offset[i] += std::clamp(-defect[i] / stiffness, -cap, cap);
+            }
+            impose_offset_();
+            auto corrected = inner_.solve_step(time);
+            ++work_.num_solves;
+
+            bool undone = false;
+            if constexpr (mat::ConvergenceReport<decltype(corrected)>) {
+                undone = !corrected.converged;
+            }
+            if (undone) {
+                inner_.restore(converged_state);
+                inner_.set_commit_rule(commit_rule_);
+                shift = converged_shift;
+                impose_offset_();
+                ++work_.num_undone;
+                ++mixed_.num_undone;
+                break;
+            }
+            result = std::move(corrected);
+        }
+        return result;
+    }
+
     /// Records the resultants of a response() and takes the station moment as the trial moment.
     /// `face_b_forces` is what the wrapped model returned, `station_forces` the same resultants
     /// at the station and `returned_forces` what the wrapper hands up. The dual map controls
@@ -1026,13 +1354,35 @@ public:
     /// \param inner    local model to wrap, moved into the wrapper
     /// \param options  options of the wrapper
     /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
-    ///         positive and finite, and in every mode if max_solves < 1
-    /// \throws fall_n::Error of kind usage in DualForm::incremental with max_solves > 1 if width
-    ///         or height is not positive and finite, since the inner corrections read the local
-    ///         moment with them
+    ///         positive and finite, in every mode if max_solves < 1, and in Downscaling::mixed if
+    ///         MixedOptions::axial_stiffness or shear_stiffness is not positive and finite or
+    ///         MixedOptions::max_solves < 1
+    /// \throws fall_n::Error of kind usage in DualForm::incremental with max_solves > 1 and in
+    ///         Downscaling::mixed if width or height is not positive and finite, since the
+    ///         corrections read the local resultants with them
     explicit ConjugateLocal(Inner inner, options_type options = {})
         : inner_{std::move(inner)}, options_{options}
     {
+        if (mixed_mode_()) {
+            const auto positive = [](double value) { return value > 0.0 && std::isfinite(value); };
+            if (!positive(options_.mixed.axial_stiffness) ||
+                !positive(options_.mixed.shear_stiffness)) {
+                throw Error{ErrorKind::input,
+                            "fall_n::fe2::ConjugateLocal: the mixed operator needs positive "
+                            "elastic axial and shear stiffnesses (MixedOptions)."};
+            }
+            if (options_.mixed.max_solves < 1) {
+                throw Error{ErrorKind::input,
+                            "fall_n::fe2::ConjugateLocal: MixedOptions::max_solves must be at "
+                            "least 1."};
+            }
+            if (!has_section_size_()) {
+                throw Error{ErrorKind::usage,
+                            "fall_n::fe2::ConjugateLocal: the mixed operator reads the local "
+                            "forces at the section size, so ConjugateOptions::width and height "
+                            "must be positive."};
+            }
+        }
         if (dual_mode_() &&
             !(options_.bending_stiffness > 0.0 && std::isfinite(options_.bending_stiffness))) {
             throw Error{ErrorKind::input, "fall_n::fe2::ConjugateLocal: the dual operator needs a "
@@ -1088,6 +1438,18 @@ public:
     /// Record of the last solve: faces, macro state, resultants and curvatures.
     [[nodiscard]] const WorkSample& work() const noexcept { return work_; }
 
+    /// Translation [u_x, u_y, u_z] that Downscaling::mixed adds to face B, local components
+    /// [L]: the one the next solve starts from. Zero in the other operators.
+    [[nodiscard]] const Eigen::Vector3d& face_offset() const noexcept
+    {
+        return mixed_.trial.offset;
+    }
+
+    /// Corrections of Downscaling::mixed undone so far because their solve did not converge
+    /// [-]; part of the checkpoint. work().num_undone holds those of the last solve_step(),
+    /// and work().force_defect the defect that such a step is left with.
+    [[nodiscard]] int num_undone() const noexcept { return mixed_.num_undone; }
+
     /// Holds the dual operator.
     ///
     /// While held, the dual operator hands the macro kinematics through, like the kinematic
@@ -1095,13 +1457,13 @@ public:
     /// the dual map starts from the state of the kinematic operator when the hold is released.
     /// A driver uses it for a one-way warm-up on the kinematic path before the first coupled
     /// step. A driving input: it is not part of the checkpoint, and it has no effect in
-    /// Downscaling::kinematic.
+    /// Downscaling::kinematic and Downscaling::mixed.
     void hold() noexcept { dual_hold_ = true; }
 
     /// Releases the dual operator held by hold(); the dual map starts from the accepted state.
     void release() noexcept { dual_hold_ = false; }
 
-    /// Whether the dual operator is held (always false in Downscaling::kinematic).
+    /// Whether the dual operator is held (always false in the other operators).
     [[nodiscard]] bool is_held() const noexcept { return dual_mode_() && dual_hold_; }
 
     // ── Driving state ────────────────────────────────────────────────────
@@ -1109,7 +1471,8 @@ public:
     /// Sets the macro faces of the next solve and forwards them unchanged to the wrapped model.
     ///
     /// Stores the span length |c_B − c_A| when it is positive and finite. In the unheld dual
-    /// operator, solve_step() drives the wrapped model again with face B remapped.
+    /// operator, solve_step() drives the wrapped model again with face B remapped, and in the
+    /// mixed operator with face B translated.
     ///
     /// \param kin_A  macro face A
     /// \param kin_B  macro face B
@@ -1123,7 +1486,8 @@ public:
     }
 
     /// Sets the macro section state of the next solve; s_macro[1] is the moment M_y that the
-    /// dual map controls. Forwarded to the wrapped model when it accepts one.
+    /// dual map controls, and s_macro[0], s_macro[3] and s_macro[4] the forces N, V_y and V_z
+    /// that the mixed map controls. Forwarded to the wrapped model when it accepts one.
     ///
     /// \param state  macro generalized strain and resultants at the coupling site
     void set_macro_state(const SectionState& state)
@@ -1185,8 +1549,8 @@ public:
     /// distance as the span length, when there are at least two.
     ///
     /// \param kins  section kinematics from face A to face B
-    /// \throws fall_n::Error of kind unsupported in Downscaling::dual or at Station::midspan, both
-    ///         defined for the two-face transfer only
+    /// \throws fall_n::Error of kind unsupported in Downscaling::dual, in Downscaling::mixed or
+    ///         at Station::midspan, all defined for the two-face transfer only
     void drive_profile(std::span<const SectionKinematics> kins)
         requires requires(Inner& m) { m.drive_profile(kins); }
     {
@@ -1194,6 +1558,12 @@ public:
             throw Error{ErrorKind::unsupported,
                         "fall_n::fe2::ConjugateLocal::drive_profile: the dual operator is defined "
                         "for the two-face transfer only, not for interior "
+                        "element-layer kinematics."};
+        }
+        if (mixed_mode_()) {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::fe2::ConjugateLocal::drive_profile: the mixed operator is "
+                        "defined for the two-face transfer only, not for interior "
                         "element-layer kinematics."};
         }
         if (midspan_station_()) {
@@ -1215,19 +1585,25 @@ public:
 
     /// Solves the wrapped model for the current macro state.
     ///
-    /// Runs the pre-solve work of the operator (the face remap in the unheld dual operator),
-    /// then one solve of the wrapped model, or the inner corrections of DualForm::incremental
-    /// when max_solves > 1 and the operator is not held.
+    /// Runs the pre-solve work of the operator (the face remap in the unheld dual operator, the
+    /// face offset in the mixed one), then one solve of the wrapped model, or the inner
+    /// corrections of DualForm::incremental when max_solves > 1 and the operator is not held,
+    /// or the corrections of Downscaling::mixed (up to MixedOptions::max_solves solves).
     ///
     /// \param time  pseudo-time of the step
-    /// \return the result of the (last) solve of the wrapped model
-    /// \throws fall_n::Error of kind usage in the unheld dual operator without drive() and
-    ///         set_macro_state() since the last restore
+    /// \return the result of the (last) solve of the wrapped model; in Downscaling::mixed that
+    ///         of the last converged solve, since a correction that does not converge is undone
+    /// \throws fall_n::Error of kind usage in the unheld dual operator and in the mixed operator
+    ///         without drive() and set_macro_state() since the last restore, and in the mixed
+    ///         operator when the centroids of the macro faces coincide
     decltype(auto) solve_step(double time)
     {
         begin_solve_();
         if (incremental_form_() && !dual_hold_ && options_.max_solves > 1) {
             return solve_corrected_(time);
+        }
+        if (mixed_mode_()) {
+            return solve_balanced_(time);
         }
         return inner_.solve_step(time);
     }
@@ -1310,7 +1686,8 @@ public:
 
     // ── Commit / rollback ────────────────────────────────────────────────
 
-    /// Commits the wrapped model and promotes the secants of the last solve (Downscaling::dual).
+    /// Commits the wrapped model and promotes the secants of the last solve (Downscaling::dual)
+    /// or the translation of face B and its secants (Downscaling::mixed).
     ///
     /// \throws fall_n::Error of kind usage, before anything is committed, when the secants need
     ///         the local moment of a solve that no response() followed and ConjugateOptions::width
@@ -1326,15 +1703,18 @@ public:
         }
         inner_.commit();
         promote_secant_();
+        mixed_.committed = mixed_.trial;
     }
 
     /// Reverts the wrapped model and drops the trial of the last solve; the secants in force
-    /// are kept.
+    /// are kept, and in Downscaling::mixed the translation of face B and its secants return to
+    /// those of the last commit.
     void revert()
     {
         inner_.revert();
         dual_.has_trial_curvature = false;
         dual_.has_trial_moment = false;
+        mixed_.trial = mixed_.committed;
     }
 
     /// Forwards the end of the step to the wrapped model.
@@ -1355,11 +1735,11 @@ public:
     /// Last rule handed to set_commit_rule(), or the one a restore brought back.
     [[nodiscard]] solve::CommitRule commit_rule() const noexcept { return commit_rule_; }
 
-    /// Captures the wrapped model's checkpoint, the dual bookkeeping, the last work sample and
-    /// the commit rule.
+    /// Captures the wrapped model's checkpoint, the dual and mixed bookkeeping, the last work
+    /// sample and the commit rule.
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        return checkpoint_type{inner_.checkpoint(), dual_, work_, commit_rule_};
+        return checkpoint_type{inner_.checkpoint(), dual_, mixed_, work_, commit_rule_};
     }
 
     /// Restores a checkpoint of checkpoint().
@@ -1378,6 +1758,7 @@ public:
             inner_.set_commit_rule(commit_rule_);
         }
         dual_ = checkpoint.dual;
+        mixed_ = checkpoint.mixed;
         work_ = checkpoint.work;
         has_macro_faces_ = false;
         has_macro_state_ = false;

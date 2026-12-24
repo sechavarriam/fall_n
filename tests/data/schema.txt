@@ -86,6 +86,7 @@ enum	fe2::Coupling	lagged_feedback
 enum	fe2::Coupling	iterated_two_way
 enum	fe2::Downscaling	kinematic
 enum	fe2::Downscaling	dual
+enum	fe2::Downscaling	mixed
 enum	fe2::DualAnchor	macro
 enum	fe2::DualAnchor	applied
 enum	fe2::DualForm	total_secant
