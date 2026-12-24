@@ -103,6 +103,10 @@ component stays prescribed on the centroidal line where its coordinate vanishes,
 the translation and the twist of the face and carries its shear. The section forces and the
 tangent are then those of the components left prescribed.
 
+`fe2::BeamBridge::set_span` places the prism on the part of an element between two stations,
+given as a `fe2::BlockSpan`, instead of on the whole element. A prism at the end section of an
+element with several section points then has the length that the user chooses.
+
 ## Homogenization
 
 The section forces are the reactions of face B in the frame of the beam, with the moments

@@ -6,8 +6,9 @@
 /// \file
 /// fe2::BeamBridge, the macro side of a two-scale (FE²) coupling on a beam model: it reads the
 /// section kinematics that drive the local models (downscaling) and injects their homogenized
-/// section law into the beam sections (homogenization). Generalized strains in the convention of
-/// fe2::SectionKinematics, Timoshenko kinematics [Timoshenko1921], FE² [FeyelChaboche2000_FE2].
+/// section law into the beam sections (homogenization); fe2::BlockSpan is the part of an element
+/// that a local block takes. Generalized strains in the convention of fe2::SectionKinematics,
+/// Timoshenko kinematics [Timoshenko1921], FE² [FeyelChaboche2000_FE2].
 
 #include <array>
 #include <concepts>
@@ -25,9 +26,25 @@
 
 namespace fall_n::fe2 {
 
+/// Part of a beam element that a local block takes, as the stations of its two faces.
+///
+/// The default is the whole element. A shorter span places the block on the part of the element
+/// between the two stations, for instance on the end section of an element with several
+/// section points.
+struct BlockSpan {
+    /// Station ξ of face A [-], in [−1, 1); −1, the first end of the element, by default.
+    double xi_a{-1.0};
+    /// Station ξ of face B [-], in (xi_a, 1]; +1, the second end of the element, by default.
+    double xi_b{+1.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] constexpr bool operator==(const BlockSpan&) const = default;
+};
+
 /// Bridge between a macro beam model and the local models of its sites.
 ///
-/// Downscaling reads, for an element, the section states of its two ends (extract_ends), of
+/// Downscaling reads, for an element, the section states of the two faces of its block
+/// (extract_ends, at the ends of the element unless set_span gave another span), of
 /// any stations (extract_profile) or of one section point (extract). Homogenization injects the
 /// affine section law of a SectionResponse,
 ///   s(e) = forces + tangent (e − strain_ref),
@@ -55,6 +72,8 @@ template <typename ModelType, typename Beam = typename ModelType::element_type>
 class BeamBridge {
     /// Macro model; not owned, never null.
     ModelType* model_{nullptr};
+    /// Stations of the faces that extract_ends samples; the ends of the element by default.
+    BlockSpan span_{};
 
     /// Element element_id of the model as a Beam: the element itself when the model
     /// stores Beam, its downcast through as<Beam>() otherwise.
@@ -86,6 +105,23 @@ public:
 
     /// Macro model of the bridge.
     [[nodiscard]] ModelType& model() const noexcept { return *model_; }
+
+    /// Sets the part of every element that extract_ends samples.
+    ///
+    /// \param span  stations of the two faces
+    /// \throws fall_n::Error of kind input unless −1 ≤ xi_a < xi_b ≤ 1
+    void set_span(BlockSpan span)
+    {
+        if (!(span.xi_a >= -1.0 && span.xi_a < span.xi_b && span.xi_b <= 1.0)) {
+            throw Error{ErrorKind::input,
+                        "fall_n::fe2::BeamBridge::set_span: the stations must satisfy "
+                        "-1 <= xi_a < xi_b <= 1."};
+        }
+        span_ = span;
+    }
+
+    /// Part of every element that extract_ends samples.
+    [[nodiscard]] BlockSpan span() const noexcept { return span_; }
 
     /// Coupling site at the section point of an element nearest to a station.
     ///
@@ -120,15 +156,17 @@ public:
         return site;
     }
 
-    /// Section states of the two ends of an element at the current macro displacement.
+    /// Section states of the two faces of the block of an element at the current macro
+    /// displacement.
     ///
-    /// face_a is the state at ξ = −1 and face_b at ξ = +1 (sample_section); point_a and point_b
-    /// are the reference positions of the ends [L]; up is the local y axis in global components,
-    /// row 1 of R, the reference direction with which mesh::BoxSpec::along places the block.
+    /// face_a is the state at the station span().xi_a and face_b at span().xi_b
+    /// (sample_section), ξ = −1 and ξ = +1 by default; point_a and point_b are the reference
+    /// positions of those stations [L]; up is the local y axis in global components, row 1 of R,
+    /// the reference direction with which mesh::BoxSpec::along places the block.
     /// local_site_index and z_over_l keep their defaults.
     ///
     /// \param element_id  index of the beam element
-    /// \return the end states of the element
+    /// \return the states of the two faces
     /// \throws fall_n::Error of kind usage as beam_at
     [[nodiscard]] BeamEnds extract_ends(std::size_t element_id) const
     {
@@ -137,10 +175,10 @@ public:
 
         BeamEnds ek;
         ek.element_id = element_id;
-        ek.face_a = sample_section(beam, u_loc, -1.0);
-        ek.face_b = sample_section(beam, u_loc, +1.0);
-        ek.point_a = beam.geometry().position(std::array{-1.0});
-        ek.point_b = beam.geometry().position(std::array{+1.0});
+        ek.face_a = sample_section(beam, u_loc, span_.xi_a);
+        ek.face_b = sample_section(beam, u_loc, span_.xi_b);
+        ek.point_a = beam.geometry().position(std::array{span_.xi_a});
+        ek.point_b = beam.geometry().position(std::array{span_.xi_b});
 
         const auto up = beam.rotation().transpose().col(1);
         ek.up = {up[0], up[1], up[2]};

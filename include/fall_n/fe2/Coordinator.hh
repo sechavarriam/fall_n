@@ -38,8 +38,10 @@ struct BeamEnds {
     /// set. The coordinator copies it to LocalDomain and does not read it.
     double z_over_l{std::numeric_limits<double>::quiet_NaN()};
 
-    SectionKinematics face_a; ///< kinematics of end section A, at ξ = −1 of the beam
-    SectionKinematics face_b; ///< kinematics of end section B, at ξ = +1 of the beam
+    /// Kinematics of end section A, at ξ = −1 of the beam unless the bridge has another span.
+    SectionKinematics face_a;
+    /// Kinematics of end section B, at ξ = +1 of the beam unless the bridge has another span.
+    SectionKinematics face_b;
 
     std::array<double, 3> point_a{}; ///< global position of the centroid of end A [L]
     std::array<double, 3> point_b{}; ///< global position of the centroid of end B [L]
