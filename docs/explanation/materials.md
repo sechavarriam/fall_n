@@ -472,6 +472,32 @@ source. Without it the stress of a trial strain jumps by several MPa at the cros
 every compressed point passes once, and the Newton iteration of a model alternates between the
 two sides.
 
+At a cracked point the strain of the concrete between the cracks depends on the stress, so the
+plastic strain of the step m is found together with the crack strains. With ε_i that strain,
+w = ε_i + m the same strain without the flow of the step and Π(w) the plastic part of the
+return of w from the state that starts the step,
+
+$$
+m = \Pi\bigl(w(m)\bigr),\qquad w(m) = \varepsilon_i(\varepsilon - \varepsilon^p_c - m) + m .
+$$
+
+The multipliers of the step are then those of one return from that state, and a step that flows
+leaves the point on its surfaces, as the consistency conditions Δλ_j ≥ 0, f_j ≤ 0, Δλ_j f_j = 0
+ask {cite:p}`SimoHughes1998_ComputationalInelasticity`. The law closes the gap m − Π(w(m)) by
+substitution while that halves it, and then by Newton's method with a Jacobian by forward
+differences and the step regularized as in the Levenberg–Marquardt method
+{cite:p}`Levenberg1944_LeastSquares,Marquardt1963_Algorithm`: open cracks that keep little shear
+take the strain that the flow releases and leave the Jacobian close to singular. Where the
+solve from m = 0 stalls, which a large step does, the trial strain is applied in 4, 16 and then
+64 equal parts, each started from the plastic strain of the one before
+{cite:p}`Deuflhard2011_NewtonMethods`. It is a deviation from the source, which returns once
+per step with the cracks of the last iteration.
+A return that repeats on the excess of each pass and keeps every multiplier leaves the flow of
+a pass that a later one relieves, as a crack that opens or closes does; the point ends inside
+its surfaces and the stress depends on the order of the passes. The law repeats the return in
+that way only where the solve finds no solution, which a trial strain far from the state of the
+step can be.
+
 **Cracks.** After the return, the integrated stress decides the next crack, up to three
 cracks orthogonal to each other. The crack envelope is
 g = τ_o − 0.944 f'c (t_p − σ_o/f'c)^0.724/w (Eq. (16)), with w the elliptic function of the

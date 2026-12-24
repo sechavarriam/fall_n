@@ -344,6 +344,16 @@ snapshot are reproduced by building that tag, not this release.
   with more of them, among them the strain of an accepted state: the local model of `fe2`, the
   VTK export and `Model::snapshot` then raised `fall_n::DomainError` on a converged step. A
   strain that settled within 50 repetitions keeps its result bit for bit.
+- **Changes results.** The plastic strain of a step of a cracked point of the Ko–Bathe laws is
+  solved together with its cracks. The return repeated on the excess that each pass left and
+  kept the multiplier of every pass, so the flow of a pass stayed when a later one relieved the
+  concrete between the cracks, as a crack that opens or closes does. The point then ended
+  inside its surfaces, with more plastic strain than one return from the state that starts the
+  step gives, and the stress depended on the order of the passes. The multipliers are now
+  those of one return from that state: a step that flows leaves the point on its surfaces, and
+  a continuation of the step keeps flowing. A point without cracks keeps its result bit for
+  bit. Where the solve finds no solution, which a trial strain far from the state of the step
+  can be, the return repeats as before.
 - **Changes results.** The plastic return of the Ko–Bathe laws keeps the flow that a step
   gathers before the hydrostatic plastic strain reaches the onset of the confinement of the
   uniaxial or the biaxial failure curve. The fits of the source start at the onset with an

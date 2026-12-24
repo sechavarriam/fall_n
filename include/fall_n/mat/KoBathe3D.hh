@@ -1626,16 +1626,202 @@ private:
         Vec6 eps_trial;            ///< ε^e before the plastic return [-].
     };
 
+    /// One pass of the return of a cracked point at a plastic strain of the step.
+    struct ReturnPass {
+        Vec6 target;       ///< Π(w(m)), the plastic strain of the step that the pass returns [-].
+        Vec6 eps_elastic;  ///< ε^tr − m, Voigt order [-].
+        KoBatheState3D st; ///< State with its cracks updated at that strain.
+        SecantResponse response; ///< Cracked secant response at that strain.
+        PlasticReturn plastic;   ///< Return of w from the hardening of the step start.
+    };
+
+    /// Evaluates one pass of the return of a cracked point.
+    ///
+    /// With ε^tr the trial elastic strain and m the plastic strain of the step, the concrete
+    /// between the cracks carries the strain ε_i(ε^tr − m) (intact_strain), and w = ε_i + m is that
+    /// strain as it would be without the flow of the step. The pass returns w to the three
+    /// surfaces from the hardening of the step start (plastic_return) and takes the plastic part,
+    /// Π(w) = w − ε_r(w).
+    ///
+    /// \param trial ε^tr, Voigt order [-].
+    /// \param state History at the start of the step.
+    /// \param m     Plastic strain of the step, Voigt order [-].
+    /// \return The pass.
+    [[nodiscard]] ReturnPass
+    return_pass(const Vec6& trial, const KoBatheState3D& state, const Vec6& m) const
+    {
+        ReturnPass pass{Vec6::Zero(), trial - m, state, {}, {}};
+        update_cracks(pass.st, pass.eps_elastic, state.crack_strain_max);
+        pass.response = secant_response(pass.eps_elastic, pass.st, state);
+        const Vec6 intact = intact_strain(pass.response) + m;
+        pass.plastic = plastic_return(intact, state, state);
+        if (pass.plastic.active) {
+            pass.target = intact - pass.plastic.eps_elastic;
+        }
+        return pass;
+    }
+
+    /// Closes the gap g(m) = m − Π(w(m)) of the return of a cracked point from a plastic strain.
+    ///
+    /// Three kinds of step, each tried where the one before does not lower |g|:
+    ///  - substitution m ← Π(w(m)), kept while it halves |g|. Its factor is that of ∂Π/∂w times
+    ///    the share of a strain that the cracks take, below one for a hardening surface and stiff
+    ///    cracks;
+    ///  - Newton with the Jacobian J of g by forward differences, the step solved from
+    ///    (JᵀJ + μ·s·I)·δ = −Jᵀg with s = tr(JᵀJ)/6 and μ = 0, 10⁻⁶, 10⁻⁴, 10⁻², 1, 10²
+    ///    [Levenberg1944_LeastSquares; Marquardt1963_Algorithm]: open cracks that keep little
+    ///    shear take the strain that the flow releases and leave J close to singular;
+    ///  - the substitution damped by ½, ¼, … down to 2⁻⁹.
+    /// A step is taken when it lowers |g| by the factor 1 − 10⁻⁴ times its share. The gap is
+    /// closed at |g| ≤ atol. A gap that four solves do not halve, or 60 solves, end the attempt.
+    ///
+    /// \param trial ε^tr, Voigt order [-].
+    /// \param state History at the start of the step.
+    /// \param m     Plastic strain of the step [-]; the start on entry, the last iterate on exit.
+    /// \param pass  Pass at `m` on entry and on exit.
+    /// \param h     Step of the forward differences [-].
+    /// \return Whether the gap closed.
+    [[nodiscard]] bool close_return(
+        const Vec6& trial, const KoBatheState3D& state, Vec6& m, ReturnPass& pass, double h) const
+    {
+        Vec6 gap = m - pass.target;
+        double size = gap.norm();
+        constexpr int max_solves = 60;
+        std::array<double, 4> recent{size, size, size, size}; // |g| four solves back
+
+        // Moves to a plastic strain that lowers the gap enough for the share of the step taken.
+        const auto take = [&](const Vec6& m_try, double share) {
+            ReturnPass tried = return_pass(trial, state, m_try);
+            const Vec6 gap_try = m_try - tried.target;
+            const double size_try = gap_try.norm();
+            if (!(size_try < (1.0 - 1.0e-4 * std::min(share, 1.0)) * size)) {
+                return false;
+            }
+            m = m_try;
+            pass = std::move(tried);
+            gap = gap_try;
+            size = size_try;
+            return true;
+        };
+
+        for (int k = 0; k < max_solves && size > atol; ++k) {
+            const auto slot = static_cast<std::size_t>(k % 4);
+            if (k >= 4 && size > 0.5 * recent[slot]) {
+                return false;
+            }
+            recent[slot] = size;
+
+            // Substitution.
+            {
+                const Vec6 m_next = pass.target;
+                ReturnPass next = return_pass(trial, state, m_next);
+                const Vec6 gap_next = m_next - next.target;
+                const double size_next = gap_next.norm();
+                if (size_next <= 0.5 * size) {
+                    m = m_next;
+                    pass = std::move(next);
+                    gap = gap_next;
+                    size = size_next;
+                    continue;
+                }
+            }
+
+            // Newton, regularized where the Jacobian is close to singular.
+            Mat6 jacobian;
+            for (int c = 0; c < 6; ++c) {
+                Vec6 shifted = m;
+                shifted[c] += h;
+                jacobian.col(c) = ((shifted - return_pass(trial, state, shifted).target) - gap) / h;
+            }
+            const Mat6 normal = jacobian.transpose() * jacobian;
+            const Vec6 slope = jacobian.transpose() * gap;
+            const double scale = normal.trace() / 6.0;
+            bool taken = false;
+            for (const double mu : {0.0, 1.0e-6, 1.0e-4, 1.0e-2, 1.0, 1.0e2}) {
+                Mat6 damped = normal;
+                damped.diagonal().array() += mu * scale;
+                const Eigen::LDLT<Mat6> ldlt(damped);
+                if (ldlt.info() != Eigen::Success) {
+                    continue;
+                }
+                const Vec6 step = ldlt.solve(-slope);
+                if (is_finite_vec_(step) && take(m + step, 1.0)) {
+                    taken = true;
+                    break;
+                }
+            }
+
+            // Damped substitution.
+            for (double share = 0.5; !taken && share > 1.0e-3; share *= 0.5) {
+                taken = take(m + share * (pass.target - m), share);
+            }
+            if (!taken) {
+                return false;
+            }
+        }
+        return size <= atol;
+    }
+
+    /// Plastic strain of the step of a cracked point.
+    ///
+    /// The strain of the concrete between the cracks depends on the stress, so the plastic strain
+    /// of the step m and the crack strains are found together. With ε^tr = ε − ε^p_c, m solves
+    ///   m = Π(w(m)),  w(m) = ε_i(ε^tr − m) + m,
+    /// with the terms of return_pass: at the solution the returned strain is the intact strain,
+    /// and the multipliers are those of one return from the state that starts the step, as the
+    /// consistency conditions Δλ_j ≥ 0, f_j ≤ 0, Δλ_j·f_j = 0 ask
+    /// [SimoHughes1998_ComputationalInelasticity]. close_return solves it from m = 0. Where that
+    /// stalls, which a large step does, ε^tr is applied in 4, then 16, then 64 equal parts and
+    /// each part starts from the plastic strain of the one before: the parts are problems of the
+    /// same form, the first without flow, whose solutions lead to that of the step
+    /// [Deuflhard2011_NewtonMethods]. The difference step is 10⁻⁷·(|ε^tr| + 10⁻⁶), about the
+    /// square root of the rounding of g.
+    ///
+    /// Deviation from [Ko-Bathe2026_NewConcreteMaterialModel]: the source returns the stress of a
+    /// point once per step, with the cracks of the last iteration (Table 1). Here the return and
+    /// the cracks of the step are solved together, so the stress does not depend on the order in
+    /// which they are evaluated.
+    ///
+    /// \param eps_total ε, total strain, Voigt order [-].
+    /// \param state     History at the start of the step, with at least one crack.
+    /// \return The pass at the solution, or nothing where no solution was found.
+    [[nodiscard]] std::optional<ReturnPass> cracked_return(const Vec6& eps_total,
+                                                           const KoBatheState3D& state) const
+    {
+        const Vec6 trial = eps_total - state.eps_plastic;
+        const double h = 1.0e-7 * (trial.norm() + 1.0e-6);
+        Vec6 m = Vec6::Zero();
+        ReturnPass pass = return_pass(trial, state, m);
+        if (close_return(trial, state, m, pass, h)) {
+            return pass;
+        }
+        for (const int parts : {4, 16, 64}) {
+            m.setZero();
+            bool reached = true;
+            for (int k = 1; k <= parts && reached; ++k) {
+                const Vec6 part = (static_cast<double>(k) / parts) * trial;
+                pass = return_pass(part, state, m);
+                reached = close_return(part, state, m, pass, h);
+            }
+            if (reached) {
+                return pass;
+            }
+        }
+        return std::nullopt;
+    }
+
     /// Full evaluation of the 3D law at a total strain from a given state.
     ///
     /// The solution process of [Ko-Bathe2026_NewConcreteMaterialModel, Table 1] in total form:
     ///  1. Trial ε^e = ε − ε^p and its cracked secant stress (secant_response).
     ///  2. The strain of the intact concrete returns to the three surfaces (plastic_return), the
     ///     plastic strain takes the difference and the stress follows from the returned ε^e. With
-    ///     cracks the return repeats until it moves the strain by less than atol, because the
-    ///     strain of the intact concrete then depends on the stress. The repetitions contract
-    ///     linearly, at a rate that approaches 1 where the open cracks leave the concrete little
-    ///     stiffness, so their limit only stops a return that does not settle.
+    ///     cracks the strain of the intact concrete depends on the stress, and the plastic strain
+    ///     of the step is solved with the cracks (cracked_return). Where that finds no solution
+    ///     the return repeats, every pass on the excess that the pass before left, until it moves
+    ///     the strain by less than atol; those repetitions contract linearly, at a rate that
+    ///     approaches 1 where the open cracks leave the concrete little stiffness, so their limit
+    ///     only stops a return that does not settle.
     ///  3. That stress decides the next crack (forms_crack), with fewer than three cracks, and the
     ///     stress is evaluated again with it. A crack formed here lives in the returned state
     ///     only; commit keeps it.
@@ -1667,11 +1853,29 @@ private:
         st.last_tau_o = r.tau_o;
         const bool compression = st.last_sigma_o < -atol;
 
-        // Step 2: plastic return.
+        // Step 2: plastic return. A cracked point solves the plastic strain of the step
+        // (cracked_return); a point without cracks returns once.
         constexpr int max_returns = 10000;
         bool flow = false;
         bool converged = true;
         bool settled = false;
+        if (st.num_cracks > 0) {
+            if (const auto solved = cracked_return(eps_total, state)) {
+                flow = solved->plastic.active;
+                converged = solved->plastic.converged;
+                eps_elastic = solved->eps_elastic;
+                st.ep1 = solved->plastic.ep1;
+                st.ep2 = solved->plastic.ep2;
+                st.ep3 = solved->plastic.ep3;
+                st.crack_strain = solved->st.crack_strain;
+                st.crack_strain_max = solved->st.crack_strain_max;
+                r = solved->response;
+                settled = true;
+            }
+        }
+        // Without cracks one return settles. With cracks this loop runs only where cracked_return
+        // found no solution: every pass returns the excess that the pass before left and keeps
+        // its multiplier.
         for (int k = 0; k < max_returns && !settled; ++k) {
             const Vec6 intact = st.num_cracks == 0 ? eps_elastic : intact_strain(r);
             const auto plastic = plastic_return(intact, st, state);

@@ -496,3 +496,40 @@ TEST_CASE("the return of a cracked point settles however slowly it contracts")
     }
     CHECK(law.state().num_cracks == 1);
 }
+
+TEST_CASE("a cracked point that flows keeps flowing as its step continues")
+{
+    // Compression with lateral expansion and shear. The second step opens a crack and the third
+    // flows on the bulk surface with that crack open. The fourth continues the third by 5 % along
+    // its direction. The multipliers of a step are those of one return from the state that starts
+    // it, so the third step leaves the point on the surface and the continuation flows in
+    // proportion. A return that adds up the multipliers of its passes keeps the flow of a pass
+    // that a later one relieves: the point ends inside the surface and the continuation does not
+    // flow.
+    const std::vector<Eigen::Vector<double, 6>> path{{5.0e-4, 5.0e-4, -2.0e-3, 0.0, 1.0e-3, 0.0},
+                                                     {7.1e-4, 5.3e-4, -2.24e-3, 0.0, 1.18e-3, 0.0},
+                                                     {7.8e-4, 5.4e-4, -2.32e-3, 0.0, 1.24e-3, 0.0}};
+    KoBathe3D law{fc};
+    Strain<6> strain;
+    strain.set_components(path[0]);
+    law.commit(strain);
+    strain.set_components(path[1]);
+    law.commit(strain);
+    REQUIRE(law.state().num_cracks == 1);
+    const double before = law.state().ep1;
+    strain.set_components(path[2]);
+    law.commit(strain);
+    const double after = law.state().ep1;
+    REQUIRE(after > before);
+
+    constexpr double share = 0.05;
+    const Eigen::Vector<double, 6> continued = path[2] + share * (path[2] - path[1]);
+    strain.set_components(continued);
+    law.commit(strain);
+    const double grown = (law.state().ep1 - after) / (after - before);
+    INFO("growth of ep1 in the continuation over that of the step "
+         << grown << ", share of the step " << share);
+    CHECK(law.state().num_cracks == 1);
+    CHECK(grown > 0.6 * share);
+    CHECK(grown < 1.4 * share);
+}
