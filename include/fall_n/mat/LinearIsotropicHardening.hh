@@ -21,6 +21,9 @@ namespace fall_n::mat {
 struct IsotropicHardeningState {
     /// Accumulated equivalent plastic strain ε̄ᵖ ≥ 0 [-].
     double eps_bar_p = 0.0;
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const IsotropicHardeningState&) const = default;
 };
 
 /// Linear isotropic hardening σ_y(ε̄ᵖ) = σ_y0 + H ε̄ᵖ, a bilinear uniaxial backbone.

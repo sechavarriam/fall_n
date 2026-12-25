@@ -23,6 +23,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 
 #include <fall_n/mat/YieldCriterion.hh>
@@ -183,6 +184,8 @@ public:
     using hardening_state_type = typename HardeningPolicy::state_type;
     /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
     using state_type = PlasticState<strain_type::num_components, hardening_state_type>;
+    /// Internal variables of the law: the plastic strain and the hardening state.
+    using variables_type = state_type;
     /// Constants of the law with a two-constant hardening law.
     using parameters_type = PlasticityParameters;
 
@@ -206,6 +209,9 @@ public:
         state_type state{};
         /// True when the trial state violated the yield condition and was corrected.
         bool plastic{false};
+        /// False when the return algorithm did not accept its local solve. The other members
+        /// then hold its last iterate.
+        bool accepted{true};
     };
 
     /// Return-map result type the ReturnMapping concept requires (Response).
@@ -598,6 +604,29 @@ private:
     }
 
 public:
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// One return map gives the stress, the tangent and the variables after the increment, which
+    /// are those that commit writes.
+    ///
+    /// \param in   strain ε, engineering Voigt [-], and committed state α
+    /// \param out  stress σ [F/L²], state after the increment and, when requested, the consistent
+    ///             tangent [F/L²]
+    /// \return  LawStatus::no_solution when ReturnPolicy does not accept its local solve; the
+    ///          outputs then hold its last iterate
+    /// \throws fall_n::DomainError  when a ReturnPolicy without a tolerant form rejects its solve
+    LawStatus respond(const LawInput<Plasticity>& in, LawOutput<Plasticity>& out) const
+    {
+        const response_type result =
+            committed_return(kinematic_components(in.strain), in.variables);
+        assign_conjugate(out.stress, result.stress);
+        out.variables = result.state;
+        if (out.tangent != nullptr) {
+            *out.tangent = result.tangent;
+        }
+        return result.accepted ? LawStatus::solved : LawStatus::no_solution;
+    }
+
     /// Stress σ of the return map at strain ε from the committed state α [F/L²].
     ///
     /// \param strain  total strain ε, engineering Voigt [-]
@@ -858,5 +887,8 @@ static_assert(fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
               "J2Plasticity<3D> must satisfy InelasticLaw");
 
 static_assert(DrivenLaw<J2Plasticity<Solid3D>>, "J2Plasticity<3D> must satisfy DrivenLaw");
+
+static_assert(ConstitutiveLaw<J2Plasticity<Solid3D>> && ConstitutiveLaw<J2Plasticity<Uniaxial>>,
+              "J2Plasticity must satisfy ConstitutiveLaw");
 
 } // namespace fall_n::mat

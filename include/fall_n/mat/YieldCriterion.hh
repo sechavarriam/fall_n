@@ -69,6 +69,11 @@ struct PlasticState {
         return hardening.eps_bar_p;
     }
 
+    /// Memberwise equality, for a hardening state that compares.
+    [[nodiscard]] bool operator==(const PlasticState&) const
+        requires std::equality_comparable<HardeningState>
+    = default;
+
     /// Virgin state: zero plastic strain and the default hardening state.
     PlasticState() = default;
     /// Destroys the state.

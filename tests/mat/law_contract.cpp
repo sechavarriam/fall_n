@@ -24,6 +24,7 @@
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/check_law.hh>
 
 namespace {
@@ -255,4 +256,17 @@ TEST_CASE("the hyperelastic laws keep the contract through the strain and throug
     const auto measures = measures_path(0.05, 200);
     CHECK(count_differences(svk, measures) == 0);
     CHECK(count_differences(neo, measures) == 0);
+}
+
+TEST_CASE("J2 plasticity keeps the contract with both return algorithms")
+{
+    const mat::PlasticityParameters steel{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 2000.0};
+    using Radial3D = mat::J2Plasticity<mat::Solid3D>;
+    using Radial1D = mat::J2Plasticity<mat::Uniaxial>;
+    using Newton3D =
+        mat::Plasticity<mat::Solid3D, mat::VonMises, mat::LinearIsotropicHardening,
+                        mat::AssociatedFlow, mat::EquivalentYield, mat::NewtonReturn<>>;
+    check_contract(Radial3D{steel}, law_path<Radial3D>(-0.004, 0.004, 400));
+    check_contract(Radial1D{steel}, law_path<Radial1D>(-0.01, 0.01, 400));
+    check_contract(Newton3D{steel}, law_path<Newton3D>(-0.004, 0.004, 400));
 }

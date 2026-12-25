@@ -206,6 +206,9 @@ private:
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
         out.state = alpha_next;
         out.plastic = true;
+        if constexpr (requires { out.accepted; }) {
+            out.accepted = local_solve_acceptable(solve_result);
+        }
         return out;
     }
 };
