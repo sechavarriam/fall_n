@@ -35,8 +35,6 @@
 #include <fall_n/mat/State.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
-#include <fall_n/mat/StateStorage.hh>
-#include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/ConsistencyResidual.hh>
 #include <fall_n/mat/PointProblem.hh>
@@ -77,6 +75,9 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/PointBlock.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>

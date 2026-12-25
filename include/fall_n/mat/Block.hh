@@ -4,20 +4,19 @@
 #pragma once
 
 /// \file
-/// mat::Block, the material points of one host with the type of their law erased. It serves the
-/// containers that mix laws, and as a prototype it makes the points of each host of a model. The
-/// erasure is external polymorphism [Cleeland1997_ExternalPolymorphism] with value semantics
-/// [Iglberger2023_DesignPrinciplesCpp], one object per block and not one per point.
+/// mat::Block, the material points of one host with the type of their law erased, for the hosts
+/// and containers that mix laws. mat::MaterialPoint is a block of a single point, whose verbs take
+/// no index. The erasure is external polymorphism [Cleeland1997_ExternalPolymorphism] with value
+/// semantics [Iglberger2023_DesignPrinciplesCpp], one object per block and not one per point.
 
 #include <concepts>
 #include <cstddef>
 #include <memory>
-#include <type_traits>
 #include <utility>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
-#include <fall_n/mat/PointBlock.hh>
 
 namespace fall_n::mat {
 
@@ -66,8 +65,6 @@ public:
 
     virtual ~BlockInterface() = default;
     [[nodiscard]] virtual std::unique_ptr<BlockInterface> clone() const = 0;
-    [[nodiscard]] virtual std::unique_ptr<BlockInterface> create(std::size_t num_points,
-                                                                 AnyRef host) const = 0;
     [[nodiscard]] virtual std::size_t num_points() const = 0;
     virtual LawStatus respond(std::size_t i,
                               const LawCause<Space>& k,
@@ -90,8 +87,8 @@ protected:
     BlockInterface& operator=(const BlockInterface&) = default;
 };
 
-/// A set of points and the callable create(num_points, host) that makes virgin sets like it.
-template <ConstitutiveSpace Space, MaterialPoints<Space> Points, class Factory>
+/// A set of points behind BlockInterface.
+template <ConstitutiveSpace Space, MaterialPoints<Space> Points>
 class BlockHolder final : public BlockInterface<Space> {
     using Base = BlockInterface<Space>;
 
@@ -100,18 +97,11 @@ public:
     using typename Base::stress_type;
     using typename Base::tangent_type;
 
-    BlockHolder(Points points, Factory factory)
-        : points_{std::move(points)}, factory_{std::move(factory)}
-    {
-    }
+    explicit BlockHolder(Points points) : points_{std::move(points)} {}
 
     [[nodiscard]] std::unique_ptr<Base> clone() const override
     {
         return std::make_unique<BlockHolder>(*this);
-    }
-    [[nodiscard]] std::unique_ptr<Base> create(std::size_t num_points, AnyRef host) const override
-    {
-        return std::make_unique<BlockHolder>(factory_(points_, num_points, host), factory_);
     }
     [[nodiscard]] std::size_t num_points() const override { return points_.num_points(); }
     LawStatus respond(std::size_t i,
@@ -152,20 +142,15 @@ public:
 
 private:
     Points points_;
-    Factory factory_;
 };
 
 } // namespace detail
 
 /// The material points of one host, whatever their law.
 ///
-/// It has the verbs of PointBlock, with one indirect call per verb. Its internal variables cross
+/// It has the verbs of PointBlock, with one indirect call per verb. The internal variables cross
 /// the boundary as an AnyRef, which checks their type. A copy is deep in the points and shares
 /// the immutable law.
-///
-/// A block is also a prototype: create(n, host) makes n virgin points of the same law for another
-/// host. When the law reads a host context, the source given with the law computes it for each
-/// point from what the host shows of itself.
 ///
 /// \tparam Space  constitutive space of the points
 template <ConstitutiveSpace Space>
@@ -180,56 +165,13 @@ public:
     /// Tangent D.
     using tangent_type = SpaceTangent<Space>;
 
-    /// One virgin point of a law that reads nothing from its host.
-    ///
-    /// \param law  the law, copied into the block and never changed afterwards
-    template <class LawType>
-        requires(!std::same_as<LawType, Block> && ConstitutiveLaw<LawType> &&
-                 std::same_as<HostContextOf<LawType>, Absent>)
-    explicit Block(LawType law) : Block{PointBlock<LawType>{std::move(law), 1}}
-    {
-    }
-
-    /// One virgin point of a law, with the source of its host context.
-    ///
-    /// The point has the neutral context of the law, because it has no host yet. The source is
-    /// asked when create makes the points of a host.
-    ///
-    /// \param law     the law, copied into the block and never changed afterwards
-    /// \param source  source(at) gives the host context of the HostPoint at
-    template <class LawType, HostContextSource<LawType> Source>
-        requires(!std::same_as<LawType, Block>)
-    Block(const LawType& law, Source source)
-        : Block{PointBlock<LawType>{law, 1,
-                                    [&law](const HostPoint&) { return neutral_host_context(law); }},
-                std::move(source)}
-    {
-    }
-
-    /// Typed points of a law that reads nothing from its host, for a storage chosen by hand.
+    /// Holds a set of points, such as a PointBlock.
     ///
     /// \param points  points to hold
-    template <class LawType, template <class> class StoragePolicy>
-        requires std::same_as<HostContextOf<LawType>, Absent>
-    explicit Block(PointBlock<LawType, StoragePolicy> points)
-        : Block{std::move(points),
-                [](const auto& like, std::size_t n, AnyRef) { return like.create(n); }, 0}
-    {
-    }
-
-    /// Typed points with the source of their host context.
-    ///
-    /// \param points  points to hold
-    /// \param source  source(at) gives the host context of the HostPoint at
-    template <class LawType,
-              template <class> class StoragePolicy,
-              HostContextSource<LawType> Source>
-    Block(PointBlock<LawType, StoragePolicy> points, Source source)
-        : Block{std::move(points),
-                [source = std::move(source)](const auto& like, std::size_t n, AnyRef host) {
-                    return like.create(n, source, host);
-                },
-                0}
+    template <class Points>
+        requires(!std::same_as<Points, Block> && MaterialPoints<Points, Space>)
+    explicit Block(Points points)
+        : holder_{std::make_unique<detail::BlockHolder<Space, Points>>(std::move(points))}
     {
     }
 
@@ -248,25 +190,6 @@ public:
     Block& operator=(Block&&) noexcept = default;
     /// Destroys the points.
     ~Block() = default;
-
-    /// Virgin points of the same law for a host.
-    ///
-    /// \param num_points  number of points
-    /// \param host        host of the points, read during the call only
-    /// \throws fall_n::Error of kind usage when the source of the context expects another host
-    template <class HostType>
-    [[nodiscard]] Block create(std::size_t num_points, const HostType& host) const
-    {
-        return Block{holder_->create(num_points, AnyRef::from(host))};
-    }
-
-    /// Virgin points of the same law without a host, for a law that reads nothing from it.
-    ///
-    /// \param num_points  number of points
-    [[nodiscard]] Block create(std::size_t num_points) const
-    {
-        return Block{holder_->create(num_points, AnyRef{})};
-    }
 
     /// Number of points.
     [[nodiscard]] std::size_t num_points() const { return holder_->num_points(); }
@@ -328,25 +251,95 @@ public:
     void set_variables(std::size_t i, AnyRef alpha) { holder_->set_variables(i, alpha); }
 
 private:
-    using Interface = detail::BlockInterface<Space>;
-
-    /// Holds points with the callable that makes others like them. The int tells this
-    /// constructor from the one that takes a source.
-    template <MaterialPoints<Space> Points, class Factory>
-    Block(Points points, Factory factory, int)
-        : holder_{std::make_unique<detail::BlockHolder<Space, Points, Factory>>(std::move(points),
-                                                                                std::move(factory))}
-    {
-    }
-
-    explicit Block(std::unique_ptr<Interface> holder) : holder_{std::move(holder)} {}
-
-    std::unique_ptr<Interface> holder_;
+    std::unique_ptr<detail::BlockInterface<Space>> holder_;
 };
 
-/// The space of a block is the one of its law or of its points.
-template <class First, class... Rest>
-    requires requires { typename First::space_type; }
-Block(First, Rest...) -> Block<typename First::space_type>;
+/// One material point with its state, whatever its law.
+///
+/// It has the verbs of a Block without the index. A copy is a point with a history of its own.
+///
+/// \tparam Space  constitutive space of the point
+template <ConstitutiveSpace Space>
+class MaterialPoint {
+public:
+    /// Constitutive space of the point.
+    using space_type = Space;
+    /// Strain K.
+    using strain_type = typename Space::strain_type;
+    /// Stress T.
+    using stress_type = typename Space::stress_type;
+    /// Tangent D.
+    using tangent_type = SpaceTangent<Space>;
+
+    /// Takes a block of one point.
+    ///
+    /// \param points  the block
+    /// \throws fall_n::Error of kind usage when it does not have exactly one point
+    explicit MaterialPoint(Block<Space> points) : points_{std::move(points)}
+    {
+        if (points_.num_points() != 1) {
+            throw Error{ErrorKind::usage, "fall_n::mat::MaterialPoint: needs a block of one point"};
+        }
+    }
+
+    /// Evaluates a trial at k. See PointBlock::respond.
+    LawStatus
+    respond(const LawCause<Space>& k, stress_type& stress, tangent_type* tangent = nullptr)
+    {
+        return points_.respond(0, k, stress, tangent);
+    }
+
+    /// Writes the tangent at k. See PointBlock::linearize.
+    LawStatus linearize(const LawCause<Space>& k, tangent_type& tangent)
+    {
+        return points_.linearize(0, k, tangent);
+    }
+
+    /// Accepts the converged kinematics k. See PointBlock::commit.
+    LawStatus commit(const LawCause<Space>& k) { return points_.commit(0, k); }
+
+    /// Discards the trial. It does not undo a commit.
+    void revert() { points_.revert(); }
+
+    /// Stress at k from the committed α. Nothing changes.
+    ///
+    /// \throws fall_n::DomainError when the law has no solution at k
+    [[nodiscard]] stress_type stress(const LawCause<Space>& k) const
+    {
+        return points_.stress(0, k);
+    }
+
+    /// Tangent at k from the committed α. Nothing changes.
+    ///
+    /// \throws fall_n::DomainError when the law has no solution at k
+    [[nodiscard]] tangent_type tangent(const LawCause<Space>& k) const
+    {
+        return points_.tangent(0, k);
+    }
+
+    /// Strain of the last commit or set_strain.
+    [[nodiscard]] strain_type strain() const { return points_.strain(0); }
+
+    /// Stores the strain that strain() reports. α and the trial do not change.
+    void set_strain(const strain_type& k) { points_.set_strain(0, k); }
+
+    /// Committed internal variables α, empty for a law without memory.
+    ///
+    /// The reference is valid until the point commits or takes other variables.
+    [[nodiscard]] AnyRef variables() const { return points_.variables(0); }
+
+    /// Replaces the committed α and discards the trial.
+    ///
+    /// \throws fall_n::Error of kind usage when alpha is not of the type of the law
+    void set_variables(AnyRef alpha) { points_.set_variables(0, alpha); }
+
+private:
+    Block<Space> points_;
+};
+
+/// The space of a block is the one of its points.
+template <class Points>
+    requires requires { typename Points::space_type; }
+Block(Points) -> Block<typename Points::space_type>;
 
 } // namespace fall_n::mat

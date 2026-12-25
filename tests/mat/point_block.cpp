@@ -20,6 +20,7 @@
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointBlock.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/State.hh>
 #include <fall_n/mat/StateStorage.hh>
 #include <fall_n/mat/spaces.hh>
@@ -198,8 +199,9 @@ static_assert(!std::constructible_from<mat::PointBlock<Softening>, Softening, st
 static_assert(mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Uniaxial>);
 static_assert(mat::MaterialPoints<mat::PointBlock<CarrierLaw>, mat::Solid3D>);
 static_assert(!mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Solid3D>);
-static_assert(std::constructible_from<mat::Block<mat::Uniaxial>, Bilinear>);
-static_assert(!std::constructible_from<mat::Block<mat::Uniaxial>, Softening>);
+static_assert(std::constructible_from<mat::Prototype<mat::Uniaxial>, Bilinear>);
+// A law that reads a context is no material without the source of it.
+static_assert(!std::constructible_from<mat::Prototype<mat::Uniaxial>, Softening>);
 
 /// A host that knows its size, and one that does not.
 struct Brick {
@@ -457,75 +459,87 @@ TEST_CASE("points of one law evaluated from several threads give the serial resu
     }
 }
 
-TEST_CASE("a block without the type of its law gives the bits of the typed one")
+TEST_CASE("a point without the type of its law gives the bits of the typed one")
 {
     Bilinear law;
     mat::PointBlock typed{law, 1};
-    mat::Block block{law};
-    std::vector<mat::Block<mat::Uniaxial>> mixed;
-    mixed.push_back(block);
-    mixed.emplace_back(mat::make_law<mat::Uniaxial>(
-        [](const auto& in, auto& out) { out.stress.set_components(3.0 * in.strain[0]); }));
-    mixed.emplace_back(mat::PointBlock<Bilinear, mat::OneSlot>{law, 1});
+    const mat::Prototype steel{law};
+    const auto compact = mat::Prototype<mat::Uniaxial>::with_storage<mat::OneSlot>(law);
+    std::vector<mat::MaterialPoint<mat::Uniaxial>> points{steel.point(), compact.point()};
     for (const double eps : path) {
         Stress1 a;
         Tangent1 A;
-        Tangent1 L;
         (void)typed.respond(0, strain(eps), a, &A);
-        for (const std::size_t m : {0U, 2U}) {
+        for (auto& point : points) {
             Stress1 b;
             Tangent1 B;
-            (void)mixed[m].respond(0, strain(eps), b, &B);
-            (void)mixed[m].linearize(0, strain(eps), L);
-            (void)mixed[m].commit(0, strain(eps));
+            Tangent1 L;
+            (void)point.respond(strain(eps), b, &B);
+            (void)point.linearize(strain(eps), L);
+            (void)point.commit(strain(eps));
             CHECK(a[0] == b[0]);
             CHECK(A(0, 0) == B(0, 0));
             CHECK(A(0, 0) == L(0, 0));
         }
         (void)typed.commit(0, strain(eps));
-        CHECK(mixed[0].variables(0).as<PlasticVariables>() == typed.variables(0));
-        CHECK(mixed[2].variables(0).as<PlasticVariables>() == typed.variables(0));
-        CHECK(mixed[0].stress(0, strain(eps))[0] == typed.stress(0, strain(eps))[0]);
+        CHECK(points[0].variables().as<PlasticVariables>() == typed.variables(0));
+        CHECK(points[1].variables().as<PlasticVariables>() == typed.variables(0));
+        CHECK(points[0].stress(strain(eps))[0] == typed.stress(0, strain(eps))[0]);
+        CHECK(points[0].strain()[0] == eps);
     }
-    CHECK(mixed[1].stress(0, strain(2.0))[0] == 6.0);
-    CHECK(!mixed[1].variables(0));
-    // The block that was copied from is still virgin, and a copy is a history of its own.
-    CHECK(block.variables(0).as<PlasticVariables>() == PlasticVariables{});
-    const auto saved = mixed[0];
-    (void)mixed[0].commit(0, strain(0.5));
-    mixed[0] = saved;
-    CHECK(mixed[0].variables(0).as<PlasticVariables>() == typed.variables(0));
+    // The material has no state: a new point of it is virgin.
+    CHECK(steel.point().variables().as<PlasticVariables>() == PlasticVariables{});
+    CHECK(steel.initial_tangent()(0, 0) == law.E);
+
+    // A copy of a point is a history of its own.
+    const auto saved = points[0];
+    (void)points[0].commit(strain(0.5));
+    points[0] = saved;
+    CHECK(points[0].variables().as<PlasticVariables>() == typed.variables(0));
 
     const Joint other;
-    CHECK_THROWS_AS(mixed[0].set_variables(0, mat::AnyRef::from(other)), Error);
-    CHECK_THROWS_AS(mixed[0].set_variables(0, mat::AnyRef{}), Error);
+    CHECK_THROWS_AS(points[0].set_variables(mat::AnyRef::from(other)), Error);
+    CHECK_THROWS_AS(points[0].set_variables(mat::AnyRef{}), Error);
     const PlasticVariables alpha{.eps_p = 0.1, .alpha = 0.2};
-    mixed[0].set_variables(0, mat::AnyRef::from(alpha));
-    CHECK(mixed[0].variables(0).as<PlasticVariables>() == alpha);
+    points[0].set_variables(mat::AnyRef::from(alpha));
+    CHECK(points[0].variables().as<PlasticVariables>() == alpha);
 }
 
-TEST_CASE("a prototype makes the points of each host with the context of that host")
+TEST_CASE("materials with different laws serve the points of one container")
 {
-    const mat::Block prototype{Softening{}, [](const mat::HostPoint& at) {
-                                   return BandLength{at.host<Brick>().height *
-                                                     static_cast<double>(1 + at.index())};
-                               }};
+    std::vector<mat::Prototype<mat::Uniaxial>> materials;
+    materials.emplace_back(Bilinear{});
+    materials.emplace_back(mat::make_law<mat::Uniaxial>(
+        [](const auto& in, auto& out) { out.stress.set_components(3.0 * in.strain[0]); }));
+    const Joint host;
+    std::vector<mat::Block<mat::Uniaxial>> blocks;
+    for (const auto& material : materials) {
+        blocks.push_back(material.points(4, host));
+    }
+    CHECK(blocks[0].num_points() == 4);
+    CHECK(blocks[1].stress(3, strain(2.0))[0] == 6.0);
+    CHECK(!blocks[1].variables(0));
+    CHECK_THROWS_AS((void)mat::MaterialPoint{blocks[0]}, Error);
+}
+
+TEST_CASE("a material makes the points of each host with the context of that host")
+{
+    const mat::Prototype concrete{Softening{}, [](const mat::HostPoint& at) {
+                                      return BandLength{at.host<Brick>().height *
+                                                        static_cast<double>(1 + at.index())};
+                                  }};
     // Without a host the point has the neutral context of the law, a length of one.
     mat::PointBlock unit{Softening{}, 1, [](const mat::HostPoint&) { return BandLength{1.0}; }};
-    CHECK(prototype.stress(0, strain(0.05))[0] == unit.stress(0, strain(0.05))[0]);
+    CHECK(concrete.point().stress(strain(0.05))[0] == unit.stress(0, strain(0.05))[0]);
 
-    const Brick brick{.height = 2.0};
-    const auto points = prototype.create(2, brick);
+    const auto points = concrete.points(2, Brick{.height = 2.0});
     CHECK(points.num_points() == 2);
     unit.set_host_context(0, {2.0});
     CHECK(points.stress(0, strain(0.02))[0] == unit.stress(0, strain(0.02))[0]);
     unit.set_host_context(0, {4.0});
     CHECK(points.stress(1, strain(0.02))[0] == unit.stress(0, strain(0.02))[0]);
-    // Points made for a host are a prototype as well.
-    CHECK(points.create(1, Brick{.height = 4.0}).stress(0, strain(0.02))[0] ==
-          unit.stress(0, strain(0.02))[0]);
 
-    CHECK_THROWS_AS((void)prototype.create(1, Joint{}), Error);
-    CHECK_THROWS_AS((void)prototype.create(1), Error);
-    CHECK(mat::Block{Bilinear{}}.create(3, Joint{}).num_points() == 3);
+    // The source expects a brick.
+    CHECK_THROWS_AS((void)concrete.points(1, Joint{}), Error);
+    CHECK(mat::Prototype{Bilinear{}}.points(3, Joint{}).num_points() == 3);
 }
