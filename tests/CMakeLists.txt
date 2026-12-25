@@ -539,6 +539,9 @@ fall_n_test(solve linear_analysis
 fall_n_test(mat point_block
     LIBS EIGEN  LABEL unit)
 
+fall_n_test(mat law_checks
+    LIBS EIGEN  LABEL unit)
+
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
 

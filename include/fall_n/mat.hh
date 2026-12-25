@@ -80,6 +80,7 @@
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/check_law.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mat/serialize.hh>
