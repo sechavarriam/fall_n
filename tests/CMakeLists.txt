@@ -548,6 +548,9 @@ fall_n_test(mat law_contract
 fall_n_test(mat section_points
     LIBS EIGEN  LABEL unit)
 
+fall_n_test(mat field_sink
+    LIBS EIGEN  LABEL unit)
+
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
 

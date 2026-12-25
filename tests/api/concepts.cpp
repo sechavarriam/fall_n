@@ -37,6 +37,7 @@
 #include <fall_n/mat/ConsistencyProblem.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiberSection.hh>
@@ -159,6 +160,8 @@ static_assert(mat::LinearizableLaw<LinearizedSpring>);
 static_assert(!mat::LinearizableLaw<Bare>);
 static_assert(mat::DemandPoints<mat::Block<mat::Uniaxial>>);
 static_assert(!mat::DemandPoints<Bare>);
+static_assert(mat::FieldWriter<mat::FieldSnapshot>);
+static_assert(!mat::FieldWriter<double>);
 static_assert(mat::DrivenLaw<J2>);
 static_assert(!mat::DrivenLaw<Fibers>);
 static_assert(mat::detail::StateSettable<Steel>);

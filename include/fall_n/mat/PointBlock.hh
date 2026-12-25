@@ -17,6 +17,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 
@@ -230,6 +231,12 @@ public:
             return AnyRef::from(variables(i));
         }
     }
+
+    /// Writes the fields that the committed α of point i exports. See mat::write_fields.
+    ///
+    /// \param i    point
+    /// \param out  sink that receives the fields
+    void fields(std::size_t i, FieldSink& out) const { write_fields(variables(i), out); }
 
     /// Replaces the committed α of point i and discards its trial. strain(i) does not change.
     ///

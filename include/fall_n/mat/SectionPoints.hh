@@ -339,6 +339,20 @@ public:
                     "fall_n::mat::SectionPoints: set the variables of each fiber instead"};
     }
 
+    /// A section exports no field of its own: its fields are those of its fibers.
+    void fields(std::size_t, FieldSink&) const noexcept {}
+
+    /// Writes the fields that fiber f of section i exports.
+    ///
+    /// \param i    section
+    /// \param f    fiber, in the order of the layout
+    /// \param out  sink that receives the fields
+    void fiber_fields(std::size_t i, std::size_t f, FieldSink& out) const
+    {
+        const auto [block, slot] = locate(i, f);
+        blocks_[block].fields(slot, out);
+    }
+
     /// Internal variables of fiber f of section i.
     [[nodiscard]] AnyRef fiber_variables(std::size_t i, std::size_t f) const
     {

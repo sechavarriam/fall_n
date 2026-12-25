@@ -17,6 +17,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointCriterion.hh>
 
@@ -38,7 +39,8 @@ concept MaterialPoints = ConstitutiveSpace<Space> && std::copy_constructible<Poi
                                   typename Space::stress_type& stress,
                                   SpaceTangent<Space>& tangent,
                                   const typename Space::strain_type& strain,
-                                  AnyRef variables) {
+                                  AnyRef variables,
+                                  FieldSink& sink) {
                              { stored.num_points() } -> std::convertible_to<std::size_t>;
                              { points.respond(i, k, stress, &tangent) } -> std::same_as<LawStatus>;
                              { points.linearize(i, k, tangent) } -> std::same_as<LawStatus>;
@@ -53,6 +55,7 @@ concept MaterialPoints = ConstitutiveSpace<Space> && std::copy_constructible<Poi
                              points.set_strain(i, strain);
                              { stored.variables_ref(i) } -> std::same_as<AnyRef>;
                              points.set_variables(i, variables);
+                             stored.fields(i, sink);
                          };
 
 namespace detail {
@@ -91,6 +94,7 @@ public:
     [[nodiscard]] virtual AnyRef variables(std::size_t i) const = 0;
     virtual void set_variables(std::size_t i, AnyRef alpha) = 0;
     [[nodiscard]] virtual double demand(std::size_t i) const = 0;
+    virtual void fields(std::size_t i, FieldSink& out) const = 0;
 
 protected:
     BlockInterface() = default;
@@ -188,6 +192,7 @@ public:
             return 0.0;
         }
     }
+    void fields(std::size_t i, FieldSink& out) const override { points_.fields(i, out); }
 
 private:
     Points points_;
@@ -339,6 +344,12 @@ public:
     /// It is the largest one when the material has several, and 0 when it has none.
     [[nodiscard]] double demand(std::size_t i) const { return holder_->demand(i); }
 
+    /// Writes the fields that point i exports, those of its committed variables.
+    ///
+    /// \param i    point
+    /// \param out  sink that receives the fields
+    void fields(std::size_t i, FieldSink& out) const { holder_->fields(i, out); }
+
 private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;
 };
@@ -424,6 +435,11 @@ public:
 
     /// Demand of the criteria of the material at the last commit, 1 at the limit and 0 without any.
     [[nodiscard]] double demand() const { return points_.demand(0); }
+
+    /// Writes the fields that the point exports, those of its committed variables.
+    ///
+    /// \param out  sink that receives the fields
+    void fields(FieldSink& out) const { points_.fields(0, out); }
 
 private:
     Block<Space> points_;

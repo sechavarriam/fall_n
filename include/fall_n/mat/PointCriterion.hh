@@ -16,6 +16,7 @@
 #include <vector>
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 
@@ -232,6 +233,16 @@ public:
     {
         records_[i].has_stress = false;
         points_.set_variables(i, alpha);
+    }
+
+    /// Writes the fields of point i and, when the variables of the criterion export any, theirs.
+    ///
+    /// \param i    point
+    /// \param out  sink that receives the fields
+    void fields(std::size_t i, FieldSink& out) const
+    {
+        points_.fields(i, out);
+        write_fields(records_[i].variables, out);
     }
 
     /// Largest demand at the last commit of point i, over this criterion and those below it.

@@ -34,6 +34,7 @@
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/State.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 #include <fall_n/mat/PointCriterion.hh>
