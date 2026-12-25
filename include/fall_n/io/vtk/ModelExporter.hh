@@ -1858,7 +1858,7 @@ public:
 
             // ── Material points of every model element ───────────────────
             for (const auto& element : model_->elements()) {
-                const auto& mat_points = element.material_points();
+                const auto& mat_points = elem::hosted_points(element, model_->displacement());
                 // As in Model::snapshot: an element with reported_stress gives the stress
                 // that pairs with its stored strain (σ for the updated Lagrangian continuum).
                 constexpr bool reports = elem::StressReporting<const element_type>;

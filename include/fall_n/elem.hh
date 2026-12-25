@@ -9,6 +9,7 @@
 
 #include <fall_n/elem/MaterialSection.hh>
 #include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/HostedPoint.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Continuum.hh>

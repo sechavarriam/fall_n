@@ -295,22 +295,23 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
     const SolidElement uniform{&D.cell(0), injectable};
     CHECK(uniform.can_set_state());
 
-    SolidElement without_points{&D.cell(0)};
-    CHECK_FALSE(without_points.can_set_state());
-
     // The first point accepts the state and the last one does not.
     const std::size_t n = D.cell(0).num_points();
-    SolidElement mixed{&D.cell(0)};
+    std::vector<fall_n::Material<fall_n::mat::Solid3D>> per_point;
     for (std::size_t g = 0; g < n; ++g)
-        mixed.material_points().emplace_back(g + 1 < n ? injectable : elastic);
-    mixed.bind_points();
-    CHECK(mixed.material_point(0).can_set_state());
+        per_point.push_back(g + 1 < n ? injectable : elastic);
+    const SolidElement mixed{&D.cell(0), std::move(per_point)};
+    CHECK(mixed.points().takes_variables(0));
+    CHECK_FALSE(mixed.points().takes_variables(n - 1));
     CHECK_FALSE(mixed.can_set_state());
 
     // The points read their committed state as the reference that set_state takes; the elastic
     // point keeps none.
-    CHECK(mixed.material_point(0).state());
-    CHECK_FALSE(mixed.material_point(n - 1).state());
+    CHECK(mixed.points().variables_ref(0));
+    CHECK_FALSE(mixed.points().variables_ref(n - 1));
+
+    // One material per integration point, no more and no fewer.
+    CHECK_THROWS_AS((SolidElement{&D.cell(0), std::vector{injectable}}), fall_n::Error);
 }
 
 // =============================================================================

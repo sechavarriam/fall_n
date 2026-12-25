@@ -179,15 +179,44 @@ concept LumpingReadable = requires(E& e) { e.lumping(); };
 template <typename E>
 concept FieldReporting = requires(E& e, Vec u_local) { e.fields(u_local); };
 
-/// Element that exposes its material points, mat::Material instances, through
-/// material_points().
-///
-/// fall_n::Element builds its field and point snapshots from them, Model::snapshot copies
-/// their strain and stress, and the VTK model exporter projects their fields.
+/// Element whose material points are read at a displacement: material_points(u_local) gives
+/// a range of views with the strain of each point at that displacement, and points() the
+/// set that keeps their internal variables. Such an element keeps no strain in its points.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept MaterialPointed = requires(E& e) { e.material_points(); };
+concept DisplacementPointed = requires(E& e, Vec u_local) {
+    e.material_points(u_local);
+    e.points();
+};
+
+/// Element that exposes its material points, through material_points() when the points keep
+/// their strain or through material_points(u_local) when they are read at a displacement.
+///
+/// fall_n::Element builds its field and point snapshots from them, Model::snapshot copies
+/// their strain and stress, and the VTK model exporter projects their fields. A reader asks
+/// for them through hosted_points.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept MaterialPointed = requires(E& e) { e.material_points(); } || DisplacementPointed<E>;
+
+/// The material points of an element for a reader that has the displacement of the model:
+/// those at that displacement when the element reads them so, and its own ones otherwise.
+///
+/// \param element  the element
+/// \param u_local  local displacement vector of the model
+/// \return  a range of points with size(), in the order of the quadrature rule
+template <typename E>
+    requires MaterialPointed<const E>
+[[nodiscard]] decltype(auto) hosted_points(const E& element, [[maybe_unused]] Vec u_local)
+{
+    if constexpr (DisplacementPointed<const E>) {
+        return element.material_points(u_local);
+    } else {
+        return element.material_points();
+    }
+}
 
 /// Element bound to a mesh cell, returned as a pointer through cell().
 ///

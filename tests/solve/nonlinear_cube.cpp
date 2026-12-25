@@ -254,7 +254,7 @@ TEST_CASE("Gauss point strains and stresses of the reference case")
     int n_gp = 0;
 
     for (const auto& elem : M.elements()) {
-        for (const auto& mp : elem.material_points()) {
+        for (const auto& mp : elem.material_points(M.displacement())) {
             const auto& state = mp.strain();
             sum_e33 += state[2];
             sum_g23 += state[3];

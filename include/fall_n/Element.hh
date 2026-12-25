@@ -24,6 +24,7 @@
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <typeinfo>
 #include <array>
@@ -321,11 +322,19 @@ class Element {
         }
 
         /// The mat::FieldSnapshot of every material point of T, in order; empty when T has no
-        /// material_points(). It reads the stored state and recomputes no stress, so the
-        /// diagnostics of the last constitutive evaluation of the Newton iteration are kept.
+        /// material points. It reads the committed variables and recomputes no stress, so
+        /// it needs no displacement.
         std::vector<fall_n::mat::FieldSnapshot> field_snapshots() const override
         {
-            if constexpr (elem::MaterialPointed<const T>) {
+            if constexpr (elem::DisplacementPointed<const T>) {
+                std::vector<fall_n::mat::FieldSnapshot> out;
+                const auto& points = element_.points();
+                out.reserve(points.num_points());
+                for (std::size_t i = 0; i < points.num_points(); ++i) {
+                    out.push_back(fall_n::mat::detail::point_named_fields(points, i));
+                }
+                return out;
+            } else if constexpr (elem::MaterialPointed<const T>) {
                 std::vector<fall_n::mat::FieldSnapshot> out;
                 const auto& mps = element_.material_points();
                 out.reserve(mps.size());
@@ -339,27 +348,28 @@ class Element {
         }
 
         /// One PointSnapshot per material point of T, in order; empty when T has no
-        /// material_points().
+        /// material points.
         ///
         /// The position comes from the integration points of T::cell() when T has it, one
         /// coordinate per dimension of the cell. The stress is the one T reports through
         /// reported_stress when T has it (the updated Lagrangian continuum reports σ in the
         /// current configuration, from u_local); otherwise it is the material response at the
-        /// stored strain. Strain, damage and crack data come from the stored state of the
-        /// material point. The stress and strain components go to their entries of the
+        /// strain of the point. The strain is the one of the point at u_local when T reads its
+        /// points at a displacement, and the one that the point keeps otherwise. Damage and
+        /// crack data come from the committed variables of the material point. The stress and strain components go to their entries of the
         /// three-dimensional Voigt order (see PointSnapshot::stress).
         ///
-        /// \param u_local  local displacement vector of the DM; read only by elements with
-        ///                 reported_stress, and may be null otherwise
+        /// \param u_local  local displacement vector of the DM; it may be null only for an
+        ///                 element whose points keep their strain and that has no
+        ///                 reported_stress
         std::vector<elem::PointSnapshot>
         point_snapshots([[maybe_unused]] Vec u_local) const override
         {
             if constexpr (elem::MaterialPointed<const T>) {
                 std::vector<elem::PointSnapshot> out;
-                const auto& mps = element_.material_points();
+                const auto& mps = elem::hosted_points(element_, u_local);
                 out.reserve(mps.size());
 
-                // u_local may be null: only the updated Lagrangian continuum reads it.
                 constexpr bool reports = elem::StressReporting<const T>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)

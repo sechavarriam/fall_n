@@ -306,8 +306,7 @@ TEST_CASE("internal field snapshot exposes the plastic strain")
 
     if (!elements.empty()) {
         auto& elem = elements[0];
-        auto& mp = elem.material_point(0);
-        auto snap = mp.snapshot();
+        auto snap = elem.points().named_fields(0);
 
         CHECK(snap.has_eps_bar_p());
 
@@ -360,7 +359,7 @@ TEST_CASE("explicit revert after commit preserves the committed state")
 
     // ── Internal state before revert ──
     auto& elem0 = M.elements()[0];
-    auto snap_before = elem0.material_point(0).snapshot();
+    auto snap_before = elem0.points().named_fields(0);
     double eps_p_before = snap_before.has_eps_bar_p() ? *snap_before.eps_bar_p : 0.0;
 
     // ── Explicit revert of every element ──
@@ -368,7 +367,7 @@ TEST_CASE("explicit revert after commit preserves the committed state")
 
     // Revert restores the committed state, which the solver has already
     // committed, so nothing changes (idempotent).
-    auto snap_after = elem0.material_point(0).snapshot();
+    auto snap_after = elem0.points().named_fields(0);
     double eps_p_after = snap_after.has_eps_bar_p() ? *snap_after.eps_bar_p : 0.0;
 
     INFO("eps_p_before = " << eps_p_before << ", eps_p_after = " << eps_p_after);
@@ -403,7 +402,7 @@ TEST_CASE("loading leaves accumulated plastic strain")
     // The model is not unloaded. Material state lives in the elements and is
     // committed after solve_incremental, so the internal snapshot shows the
     // plastic strain that would remain as residual deformation.
-    auto snap = M.elements()[0].material_point(0).snapshot();
+    auto snap = M.elements()[0].points().named_fields(0);
     double eps_bar_p = snap.has_eps_bar_p() ? *snap.eps_bar_p : 0.0;
     INFO("eps_bar_p = " << eps_bar_p);
     CHECK(eps_bar_p > 0.0);

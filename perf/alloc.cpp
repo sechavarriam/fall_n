@@ -246,7 +246,7 @@ int main(int argc, char** argv)
     }
     {
         reset();
-        auto ct = elem.material_point(0).tangent();
+        auto ct = elem.points().initial_tangent(0);
         report("material tangent call, one Gauss point");
         if (ct(0, 0) == 12345.0)
             std::println("");
@@ -352,7 +352,7 @@ int main(int argc, char** argv)
         kin.F = math::Tensor2<DIM>::identity();
         kin.detF = 1.0;
         auto ckin = kin::make_measures<kin::SmallStrain>(kin);
-        return elem.material_point(gp).tangent(ckin);
+        return elem.points().tangent(gp, ckin);
     };
 
     // (B) fixed-size B, expression exactly as the element writes it today

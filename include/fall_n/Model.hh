@@ -1025,7 +1025,7 @@ public:
             for (std::size_t e = 0; e < elements_.size(); ++e) {
                 typename ModelState<dim>::ElementValues ed;
                 ed.element = e;
-                const auto& mps = elements_[e].material_points();
+                const auto& mps = elem::hosted_points(elements_[e], state_.get());
                 ed.points.reserve(mps.size());
                 // Elements that know their reported stress (the updated Lagrangian
                 // continuum reports σ from the current configuration) read it from the

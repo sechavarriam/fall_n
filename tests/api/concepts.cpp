@@ -301,6 +301,8 @@ static_assert(elem::FieldReporting<const SolidElement>);
 static_assert(!elem::FieldReporting<const Bare>);
 static_assert(elem::MaterialPointed<const SolidElement>);
 static_assert(!elem::MaterialPointed<const fall_n::Element>);
+static_assert(elem::DisplacementPointed<const SolidElement>);
+static_assert(!elem::DisplacementPointed<const fall_n::Element>);
 static_assert(elem::CellBound<const SolidElement>);
 static_assert(!elem::CellBound<const fall_n::Element>);
 static_assert(

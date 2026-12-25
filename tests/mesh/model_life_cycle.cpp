@@ -214,14 +214,14 @@ TEST_CASE("a continuum element needs the integration points of its cell")
     domain.bind_points();
 
     CHECK_THROWS_WITH_KIND((SolidElement{&domain.cell(0), steel()}),
-                           "fall_n::elem::Continuum::bind_points: the cell has 0 integration "
+                           "fall_n::elem::Continuum: the cell has 0 integration "
                            "points for 8 material points; place them first with Domain::build() "
                            "or Domain::setup_integration_points()",
                            fall_n::ErrorKind::usage);
 
     domain.setup_integration_points();
     SolidElement element{&domain.cell(0), steel()};
-    CHECK(element.material_points().size() == 8);
+    CHECK(element.points().num_points() == 8);
 }
 
 TEST_CASE("setup runs once")

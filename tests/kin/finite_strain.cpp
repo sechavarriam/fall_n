@@ -325,7 +325,7 @@ Voigt point_stress(SolidElement<KinematicPolicy>& elem, std::size_t gp, const Ei
     const std::array<double, 3> xi{ref[0], ref[1], ref[2]};
     const auto kin = KinematicPolicy::template evaluate<3>(g, g->num_nodes(), 3, xi, u);
     const auto constitutive = fall_n::kin::make_measures<KinematicPolicy>(kin);
-    const auto stress = elem.material_point(gp).stress(constitutive);
+    const auto stress = elem.points().stress(gp, constitutive);
     return stress.components();
 }
 

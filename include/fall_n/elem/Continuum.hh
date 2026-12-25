@@ -32,8 +32,12 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 
+#include <fall_n/elem/HostedPoint.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/mat/Block.hh>
+#include <fall_n/mat/LawMaterial.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/PointRecord.hh>
@@ -43,8 +47,8 @@ namespace fall_n::elem {
 /// Isoparametric continuum element of a dim-dimensional solid; models FiniteElement.
 ///
 /// The cell gives the shape functions N_I(ξ), the Jacobian J and its quadrature rule; every
-/// node carries the dim displacement DOFs, and every integration point carries one
-/// MaterialPoint. At the integration points the kinematic policy evaluates the deformation
+/// node carries the dim displacement DOFs, and every integration point has one material
+/// point in the points of the element. At the integration points the kinematic policy evaluates the deformation
 /// and its strain–displacement matrix B_g (B for small strain, B(F) for total Lagrangian, B_x
 /// for updated Lagrangian, B_R for corotational), and the element integrates
 ///     f   = Σ_g w_g det J_g c_g B_gᵀ σ̂_g,
@@ -59,7 +63,13 @@ namespace fall_n::elem {
 ///                          dimension and the number of displacement DOFs per node
 /// \tparam KinematicPolicy  continuum formulation that models kin::Formulation in Space::dim
 ///                          dimensions (default kin::SmallStrain)
-template <typename Space, typename KinematicPolicy = fall_n::kin::SmallStrain>
+/// \tparam PointsType       type of the material points of the element, a model of
+///                          mat::MaterialPoints. The default, mat::Block<Space>, has the law
+///                          erased, so elements of any material have one type. A typed set,
+///                          such as mat::PointBlock of a law, evaluates the law in line
+template <typename Space,
+          typename KinematicPolicy = fall_n::kin::SmallStrain,
+          fall_n::mat::MaterialPoints<Space> PointsType = fall_n::mat::Block<Space>>
     requires fall_n::kin::Formulation<KinematicPolicy, Space::dim>
 class Continuum {
     // ========================= Types and Static Constant Definitions =================================
@@ -71,13 +81,15 @@ public:
     static constexpr std::size_t ndof = Space::dim;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
+    /// Material points of the element, PointsType.
+    using points_type = PointsType;
+    /// View of one material point at a displacement of the element.
+    using point_type = HostedPoint<PointsType>;
 
 private:
-    /// Strain that the material points store, in Voigt notation with engineering shear.
+    /// Strain of a material point, in Voigt notation with engineering shear.
     using strain_type = typename Space::strain_type;
 
-    /// Constitutive site of one integration point.
-    using point_type = MaterialPoint<Space>;
     /// Owning type-erased material of the constitutive space.
     using material_type = fall_n::Material<Space>;
     /// Natural coordinates ξ of a point of the reference cell [-].
@@ -100,8 +112,49 @@ private:
 
     /// Cell of the element: nodes, DOFs, shape functions and quadrature rule. Non-owning.
     fall_n::mesh::Cell<dim>* geometry_;
-    /// One material point per integration point of the cell, in rule order.
-    std::vector<point_type> material_points_{};
+    /// The material points, one per integration point of the cell in rule order. They keep the
+    /// internal variables of the law and no strain: the strain of a point is the kinematics of
+    /// the displacement of the element.
+    PointsType points_;
+
+    /// Turns a response without solution into the domain error that shortens the load step.
+    static void require_solution(fall_n::mat::LawStatus status)
+    {
+        if (status == fall_n::mat::LawStatus::no_solution) {
+            throw DomainError{"fall_n::elem::Continuum: the law of a material point has no "
+                              "solution at the strain of this iteration"};
+        }
+    }
+
+    /// Number of integration points of a cell that has placed them.
+    ///
+    /// \throws fall_n::Error of kind usage when the cell has fewer placed than its rule has
+    [[nodiscard]] static std::size_t placed_points(const fall_n::mesh::Cell<dim>* geometry)
+    {
+        const std::size_t n = geometry->num_points();
+        if (geometry->integration_points().size() < n) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::elem::Continuum: the cell has {} integration points for {} "
+                            "material points; place them first with Domain::build() or "
+                            "Domain::setup_integration_points()",
+                            geometry->integration_points().size(), n)};
+        }
+        return n;
+    }
+
+    /// The points of a cell from one material per integration point.
+    [[nodiscard]] static fall_n::mat::Block<Space> mixed(const fall_n::mesh::Cell<dim>* geometry,
+                                                         std::vector<material_type> per_point)
+    {
+        if (per_point.size() != placed_points(geometry)) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::elem::Continuum: {} materials for the {} integration "
+                                    "points of the cell",
+                                    per_point.size(), geometry->num_points())};
+        }
+        return fall_n::mixed_points<Space>(std::move(per_point));
+    }
 
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
@@ -158,18 +211,52 @@ public:
 
 private:
 public:
-    /// Material points, one per integration point in rule order.
-    constexpr const auto& material_points() const noexcept { return material_points_; };
-    /// Material points, one per integration point in rule order.
-    constexpr auto& material_points() noexcept { return material_points_; };
+    /// The material points of the element, one per integration point in rule order.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
+    /// The material points of the element, to drive them outside the element.
+    [[nodiscard]] PointsType& points() noexcept { return points_; }
 
-    /// Material point of integration point i. \pre i < num_points() (not checked).
-    constexpr const auto& material_point(std::size_t i) const noexcept
+    /// Strain of the formulation at integration point gp for the element displacements u_e.
+    ///
+    /// \param gp   integration point index, 0-based; gp < num_points() (not checked)
+    /// \param u_e  displacements of the nodes of the element, in its order
+    [[nodiscard]] strain_type strain_at(std::size_t gp, const Eigen::VectorXd& u_e) const
     {
-        return material_points_[i];
-    };
-    /// Material point of integration point i. \pre i < num_points() (not checked).
-    constexpr auto& material_point(std::size_t i) noexcept { return material_points_[i]; };
+        const auto ref_pt = geometry_->xi(gp);
+        coord_type Xi{};
+        for (std::size_t k = 0; k < dim; ++k)
+            Xi[k] = ref_pt[k];
+        const auto kin =
+            KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
+        return fall_n::mat::make_strain<strain_type>(
+            fall_n::kin::make_measures<KinematicPolicy>(kin));
+    }
+
+    /// View of the material point of integration point i at the element displacements u_e.
+    ///
+    /// \param i    integration point index, 0-based; i < num_points() (not checked)
+    /// \param u_e  displacements of the nodes of the element, in its order
+    [[nodiscard]] point_type material_point(std::size_t i, const Eigen::VectorXd& u_e) const
+    {
+        return point_type{points_, i, geometry_->integration_points()[i], strain_at(i, u_e)};
+    }
+
+    /// The material points at the element displacements u_e, as a range of views in rule order.
+    ///
+    /// \param u_e  displacements of the nodes of the element, in its order
+    [[nodiscard]] HostedPoints<Continuum> material_points(Eigen::VectorXd u_e) const
+    {
+        return HostedPoints<Continuum>{*this, std::move(u_e)};
+    }
+
+    /// The material points at the displacement u_local of the model.
+    ///
+    /// \param u_local  local displacement vector, with the ghost values of the element nodes
+    /// \throws fall_n::Error of kind usage when u_local is null
+    [[nodiscard]] HostedPoints<Continuum> material_points(Vec u_local) const
+    {
+        return HostedPoints<Continuum>{*this, reported_stress_input(u_local)};
+    }
 
     /// Cell of the element, not owned.
     constexpr auto cell() const noexcept { return geometry_; };
@@ -186,54 +273,51 @@ public:
 
     /// Stress reported at integration point `gp` for the element displacements `u_e`.
     ///
-    /// The reported stress pairs with the stored strain in the same description: (ε, σ) for
-    /// small strain, (E, S) for the total Lagrangian policy, and the corotated (ε, σ) for the
-    /// corotational policy, all from the law at the stored strain. The updated Lagrangian
-    /// policy stores the Almansi strain e, which the law does not take as its argument, so the
-    /// stress is the Cauchy stress σ = (det F)⁻¹ F S Fᵀ at the current configuration, the stress
-    /// the element assembles with [BonetWood2008]. `u_e` is read only by that
-    /// policy (see needs_displacement); the others accept an empty vector.
+    /// The reported stress pairs with the strain of the formulation at u_e in the same
+    /// description: (ε, σ) for small strain, (E, S) for the total Lagrangian policy, and the
+    /// corotated (ε, σ) for the corotational policy, all from the law at that strain. The
+    /// updated Lagrangian policy has the Almansi strain e, which the law does not take as its
+    /// argument, so the stress is the Cauchy stress σ = (det F)⁻¹ F S Fᵀ at the current
+    /// configuration, the stress the element assembles with [BonetWood2008].
+    ///
+    /// \param gp   integration point index, 0-based; gp < num_points() (not checked)
+    /// \param u_e  displacements of the nodes of the element, in its order
+    /// \throws fall_n::DomainError when the law has no solution there
     [[nodiscard]] auto reported_stress(std::size_t gp, const Eigen::VectorXd& u_e) const
     {
-        const auto& mp = material_points_[gp];
+        const auto ref_pt = geometry_->xi(gp);
+        coord_type Xi{};
+        for (std::size_t k = 0; k < dim; ++k)
+            Xi[k] = ref_pt[k];
+        const auto kin =
+            KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
+        const auto measures = fall_n::kin::make_measures<KinematicPolicy>(kin);
         if constexpr (std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>) {
-            const auto ref_pt = geometry_->xi(gp);
-            coord_type Xi{};
-            for (std::size_t k = 0; k < dim; ++k)
-                Xi[k] = ref_pt[k];
-            const auto kin =
-                KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
-            return mp.stress(fall_n::kin::make_measures<KinematicPolicy>(kin));
+            return points_.stress(gp, measures);
         } else {
-            return mp.stress(mp.strain());
+            return points_.stress(gp, fall_n::mat::make_strain<strain_type>(measures));
         }
     }
 
-    /// True when reported_stress reads the element displacements, that is, under the
-    /// updated Lagrangian policy. Callers extract `u_e` only in that case, so a query
-    /// made without a displacement vector stays valid for the other policies.
-    static constexpr bool needs_displacement =
-        std::same_as<KinematicPolicy, fall_n::kin::UpdatedLagrangian>;
+    /// True: the strain and the reported stress of a point come from the element
+    /// displacements under every policy, because the points keep no strain.
+    static constexpr bool needs_displacement = true;
 
-    /// Element displacements for reported_stress: extracted from `u_local` when the policy
-    /// reads them, empty otherwise.
+    /// Element displacements for reported_stress and for the material points, read from
+    /// `u_local`.
     ///
-    /// \throws fall_n::Error of kind usage when the policy needs them and `u_local` is null
+    /// \param u_local  local displacement vector, with the ghost values of the element nodes
+    /// \throws fall_n::Error of kind usage when `u_local` is null
     [[nodiscard]] Eigen::VectorXd reported_stress_input(Vec u_local) const
     {
-        if constexpr (needs_displacement) {
-            if (u_local == nullptr)
-                throw Error{
-                    ErrorKind::usage,
-                    "fall_n::elem::Continuum::reported_stress_input: the updated Lagrangian stress "
-                    "needs the displacement vector"};
-            return gather(u_local);
-        } else {
-            return {};
-        }
+        if (u_local == nullptr)
+            throw Error{ErrorKind::usage,
+                        "fall_n::elem::Continuum::reported_stress_input: the strain and the "
+                        "stress of a material point need the displacement vector"};
+        return gather(u_local);
     }
 
-    /// One PointRecord per integration point, in rule order: the stored strain, the
+    /// One PointRecord per integration point, in rule order: the strain at u_local, the
     /// reported_stress and the internal fields of the material point.
     ///
     /// The plastic strain is copied into the record and fields.plastic_strain views that copy,
@@ -244,19 +328,18 @@ public:
     std::vector<PointRecord> fields(Vec u_local) const
     {
         std::vector<PointRecord> records;
-        records.reserve(material_points_.size());
+        records.reserve(num_points());
         const Eigen::VectorXd u_e = reported_stress_input(u_local);
-        for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
-            const auto& mp = material_points_[gp];
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
             PointRecord rec;
 
-            const auto& state = mp.strain();
+            const strain_type state = strain_at(gp, u_e);
             rec.strain.assign(state.data(), state.data() + num_components);
 
             auto sigma = reported_stress(gp, u_e);
             rec.stress.assign(sigma.data(), sigma.data() + num_components);
 
-            auto snap = mp.snapshot();
+            auto snap = fall_n::mat::detail::point_named_fields(points_, gp);
 
             // Deep copy of the plastic strain, so the record is self-contained.
             if (snap.has_plastic_strain()) {
@@ -281,30 +364,6 @@ public:
 
     /// Number of integration points of the cell's rule.
     constexpr inline auto num_points() const noexcept { return geometry_->num_points(); };
-
-    /// Binds material point g to integration point g of the cell, for every g; the constructor
-    /// with a material calls it.
-    ///
-    /// \throws fall_n::Error of kind usage when the element has more material points than the cell
-    ///         has integration points, as before the cell places them (Domain::build or
-    ///         Domain::setup_integration_points)
-    constexpr inline auto bind_points()
-    {
-        auto& points = geometry_->integration_points();
-        if (material_points_.size() > points.size()) {
-            throw Error{
-                ErrorKind::usage,
-                std::format(
-                    "fall_n::elem::Continuum::bind_points: the cell has {} integration points for {} "
-                    "material points; place them first with Domain::build() or "
-                    "Domain::setup_integration_points()",
-                    points.size(), material_points_.size())};
-        }
-        std::size_t count{0};
-        for (auto& point : material_points_) {
-            point.bind(points[count++]);
-        }
-    };
 
     /// Number of nodes of the cell.
     constexpr auto num_nodes() const noexcept { return geometry_->num_nodes(); };
@@ -352,7 +411,7 @@ public:
     inline Eigen::MatrixXd BtDB(std::size_t gp, const coord_type& X)
     {
         auto B_x = B(X);
-        return B_x.transpose() * material_points_[gp].tangent() * B_x;
+        return B_x.transpose() * fall_n::mat::detail::point_initial_tangent(points_, gp) * B_x;
     };
 
     /// Linear element stiffness K = Σ_g w_g det J_g B₀ᵀ D₀ B₀, with the tangent D₀ of the
@@ -413,7 +472,8 @@ public:
             auto kin =
                 KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
             auto constitutive_kin = fall_n::kin::make_measures<KinematicPolicy>(kin);
-            auto sigma = material_points_[gp].stress(constitutive_kin);
+            typename Space::stress_type sigma;
+            require_solution(points_.respond(gp, constitutive_kin, sigma));
             auto sigma_assembly =
                 fall_n::kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
             const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
@@ -443,7 +503,15 @@ public:
             auto kin =
                 KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
             auto constitutive_kin = fall_n::kin::make_measures<KinematicPolicy>(kin);
-            auto C_t = material_points_[gp].tangent(constitutive_kin);
+            // With the initial-stress stiffness the stress is needed too, so one evaluation
+            // gives both. Without it the tangent comes from the trial of the residual.
+            typename Space::stress_type sigma;
+            fall_n::mat::SpaceTangent<Space> C_t;
+            if constexpr (KinematicPolicy::has_geometric_stiffness) {
+                require_solution(points_.respond(gp, constitutive_kin, sigma, &C_t));
+            } else {
+                require_solution(points_.linearize(gp, constitutive_kin, C_t));
+            }
             auto C_frame = fall_n::kin::assembly_tangent_matrix<KinematicPolicy, dim>(C_t, kin);
             const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
 
@@ -453,7 +521,6 @@ public:
 
             // Initial-stress stiffness K_σ of the nonlinear policies.
             if constexpr (KinematicPolicy::has_geometric_stiffness) {
-                auto sigma = material_points_[gp].stress(constitutive_kin);
 
                 constexpr auto NV = fall_n::math::voigt_size<dim>();
                 Eigen::Vector<double, static_cast<int>(NV)> S_voigt;
@@ -580,8 +647,10 @@ public:
     }
 
     /// Commits the converged configuration in u_local: at every integration point the material
-    /// commits at the kinematic measures of the policy, and the point stores the strain of the
-    /// formulation (ε, E, e or the corotated ε).
+    /// commits at the kinematic measures of the policy. A point whose last trial was at those
+    /// measures keeps that trial without evaluating its law again. The points keep no strain:
+    /// the strain of the formulation (ε, E, e or the corotated ε) is read with a displacement,
+    /// through material_points(u_local).
     void commit(Vec u_local)
     {
         Eigen::VectorXd u_e = gather(u_local);
@@ -596,20 +665,13 @@ public:
             auto kin =
                 KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
             auto constitutive_kin = fall_n::kin::make_measures<KinematicPolicy>(kin);
-            material_points_[gp].commit(constitutive_kin);
-            auto strain = fall_n::mat::make_strain<strain_type>(constitutive_kin);
-            material_points_[gp].set_strain(std::move(strain));
+            (void)points_.commit(gp, constitutive_kin);
         }
     }
 
-    /// Restores the last committed state of every material point, after a failed iteration or
-    /// before a step is subdivided.
-    void revert()
-    {
-        for (auto& mp : material_points_) {
-            mp.revert();
-        }
-    }
+    /// Discards the trial of every material point, after a failed iteration or before a step
+    /// is subdivided. It does not undo a commit.
+    void revert() { points_.revert(); }
 
     /// Replaces the internal variables of the material point at integration point gp, for the
     /// transfer of state between scales (FE²).
@@ -619,7 +681,7 @@ public:
     /// \throws fall_n::Error of kind unsupported when the law has no injection route
     void set_state(std::size_t gp, fall_n::mat::StateRef state)
     {
-        material_points_[gp].set_state(state);
+        points_.set_variables(gp, state);
     }
 
     /// Replaces the internal variables of every material point g with states[g].
@@ -629,17 +691,21 @@ public:
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
     void set_state(const std::vector<fall_n::mat::StateRef>& states)
     {
-        for (std::size_t gp = 0; gp < material_points_.size(); ++gp) {
-            material_points_[gp].set_state(states[gp]);
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
+            points_.set_variables(gp, states[gp]);
         }
     }
 
     /// True when the element has material points and every one accepts set_state.
-    [[nodiscard]] bool can_set_state() const noexcept
+    [[nodiscard]] bool can_set_state() const
     {
-        return !material_points_.empty() &&
-               std::ranges::all_of(material_points_,
-                                   [](const point_type& mp) { return mp.can_set_state(); });
+        const std::size_t n = points_.num_points();
+        for (std::size_t gp = 0; gp < n; ++gp) {
+            if (!fall_n::mat::detail::point_takes_variables(points_, gp)) {
+                return false;
+            }
+        }
+        return n > 0;
     }
 
     // =================================== Solution manipulation =====================================
@@ -679,56 +745,36 @@ public:
         return e_h;
     };
 
-    /// Stores in every material point the strain of the formulation for the displacement of
-    /// model, without a stress update or a commit.
-    ///
-    /// \param model  object whose displacement() returns a PETSc vector in the layout that
-    ///               the DOF indices address
-    void update_strains(const auto& model)
-    {
-        // Element DOFs read once, as commit reads them.
-        Eigen::VectorXd u_e = gather(model.displacement());
-
-        for (std::size_t gp = 0; gp < num_points(); ++gp) {
-            auto ref_pt = geometry_->xi(gp);
-            coord_type Xi{};
-            for (std::size_t k = 0; k < dim; ++k)
-                Xi[k] = ref_pt[k];
-
-            auto kin =
-                KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof, Xi, u_e);
-            auto constitutive_kin = fall_n::kin::make_measures<KinematicPolicy>(kin);
-            auto strain = fall_n::mat::make_strain<strain_type>(constitutive_kin);
-            material_points_[gp].set_strain(std::move(strain));
-        }
-    };
-
     // ================================= Constructors and Destructor =================================
 
     /// An element needs a cell.
     Continuum() = delete;
-    /// Element without material points. The caller adds them through material_points() and
-    /// binds them with bind_points() before the element is used.
+    /// Element whose points are those of a material, one per integration point of the cell.
     ///
+    /// \tparam MaterialType  a mat::TypedMaterial that makes points of PointsType: a Material
+    ///                       for the default points, or a mat::LawMaterial for typed ones
     /// \param geometry  cell of the element, not owned; it must outlive the element
-    Continuum(fall_n::mesh::Cell<dim>* geometry) : geometry_{geometry} {};
-
-    /// Element with one copy of material per integration point, bound to the integration
-    /// points of the cell.
-    ///
-    /// \param geometry  cell of the element, not owned; it must outlive the element
-    /// \param material  material copied into every material point
+    /// \param material  material of the element; the host of its points is the cell
     /// \throws fall_n::Error of kind usage when the cell has not placed its integration points
-    ///         (bind_points)
-    Continuum(fall_n::mesh::Cell<dim>* geometry, material_type material) : geometry_{geometry}
+    template <fall_n::mat::TypedMaterial MaterialType>
+        requires std::same_as<fall_n::mat::PointsOf<MaterialType>, PointsType>
+    Continuum(fall_n::mesh::Cell<dim>* geometry, const MaterialType& material)
+        : geometry_{geometry},
+          points_{material.points(placed_points(geometry), fall_n::mat::AnyRef::from(*geometry))}
     {
-        const auto n_gp = geometry_->num_points();
-        material_points_.reserve(n_gp);
-        for (std::size_t i = 0; i < n_gp; ++i) {
-            material_points_.emplace_back(point_type{material});
-        }
-        bind_points();
-    };
+    }
+
+    /// Element whose points are of different materials, one Material per integration point.
+    ///
+    /// \param geometry   cell of the element, not owned; it must outlive the element
+    /// \param per_point  the material of each integration point, in rule order
+    /// \throws fall_n::Error of kind usage when the cell has not placed its integration points
+    ///         or the list does not have one material per point
+    Continuum(fall_n::mesh::Cell<dim>* geometry, std::vector<material_type> per_point)
+        requires std::same_as<PointsType, fall_n::mat::Block<Space>>
+        : geometry_{geometry}, points_{mixed(geometry, std::move(per_point))}
+    {
+    }
 
     /// Destroys the material points; the cell is not touched.
     ~Continuum() = default;
