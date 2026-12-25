@@ -35,6 +35,7 @@
 #include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/fe2/XfemLocal.hh>
 #include <fall_n/mat/ConsistencyProblem.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiberSection.hh>
@@ -73,6 +74,16 @@ namespace solve = fall_n::solve;
 struct Bare {};
 
 // ── Mocks for capabilities that no library type offers ───────────────────────────────────────────
+
+/// A law that gives the tangent of a solved trial.
+struct LinearizedSpring {
+    using space_type = mat::Uniaxial;
+    mat::LawStatus respond(const mat::LawInput<LinearizedSpring>&,
+                           mat::LawOutput<LinearizedSpring>&) const;
+    void linearize(const mat::LawInput<LinearizedSpring>&,
+                   const mat::LawTrial<LinearizedSpring>&,
+                   mat::SpaceTangent<mat::Uniaxial>&) const;
+};
 
 /// Local solve result with a residual norm only.
 struct ResidualOnly {
@@ -143,6 +154,8 @@ static_assert(mat::Stateful<const Steel>);
 static_assert(!mat::Stateful<const mat::LinearElastic3D>);
 
 // A fiber section keeps the history of its fibers inside itself.
+static_assert(mat::LinearizableLaw<LinearizedSpring>);
+static_assert(!mat::LinearizableLaw<Bare>);
 static_assert(mat::DrivenLaw<J2>);
 static_assert(!mat::DrivenLaw<Fibers>);
 static_assert(mat::detail::StateSettable<Steel>);

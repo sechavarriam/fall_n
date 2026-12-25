@@ -536,6 +536,9 @@ fall_n_test(bc constraints
 fall_n_test(solve linear_analysis
     LIBS FULL  LABEL unit)
 
+fall_n_test(mat point_block
+    LIBS EIGEN  LABEL unit)
+
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
 

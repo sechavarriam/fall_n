@@ -1,0 +1,442 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
+// Tests the contract of a constitutive law and the points that evaluate it: what each concept
+// accepts and rejects, the trial and commit discipline of PointBlock under both storages, the
+// context that a law reads from its host, laws built from a lambda and laws that wrap another.
+// Doubles are compared with ==, because every route has to give the same bits.
+
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <thread>
+#include <type_traits>
+#include <vector>
+
+#include "doctest.h"
+
+#include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/PointBlock.hh>
+#include <fall_n/mat/State.hh>
+#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/spaces.hh>
+
+namespace {
+
+using namespace fall_n;
+using mat::LawStatus;
+using Strain1 = mat::Strain<1>;
+using Stress1 = mat::Stress<1>;
+using Tangent1 = mat::SpaceTangent<mat::Uniaxial>;
+
+/// Internal variables of Bilinear: plastic strain and its accumulated value.
+struct PlasticVariables {
+    double eps_p{0.0};
+    double alpha{0.0};
+    bool operator==(const PlasticVariables&) const = default;
+};
+
+/// Which branch a trial of Bilinear took.
+struct PlasticBranch {
+    bool plastic{false};
+};
+
+/// Uniaxial plasticity with linear isotropic hardening. It counts its evaluations outside itself.
+struct Bilinear {
+    using space_type = mat::Uniaxial;
+    using variables_type = PlasticVariables;
+    using trial_data_type = PlasticBranch;
+
+    double E{200.0};
+    double fy{1.0};
+    double H{10.0};
+    std::shared_ptr<int> num_responses{std::make_shared<int>(0)};
+
+    LawStatus respond(const mat::LawInput<Bilinear>& in, mat::LawOutput<Bilinear>& out) const
+    {
+        ++*num_responses;
+        const double sigma_trial = E * (in.strain[0] - in.variables.eps_p);
+        const double f = std::abs(sigma_trial) - (fy + H * in.variables.alpha);
+        out.variables = in.variables;
+        out.trial_data.plastic = f > 0.0;
+        const double dgamma = f > 0.0 ? f / (E + H) : 0.0;
+        out.variables.eps_p += std::copysign(dgamma, sigma_trial);
+        out.variables.alpha += dgamma;
+        out.stress.set_components(sigma_trial - std::copysign(E * dgamma, sigma_trial));
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = f > 0.0 ? E * H / (E + H) : E;
+        }
+        return LawStatus::solved;
+    }
+
+    void linearize(const mat::LawInput<Bilinear>&,
+                   const mat::LawTrial<Bilinear>& trial,
+                   Tangent1& tangent) const
+    {
+        tangent(0, 0) = trial.trial_data.plastic ? E * H / (E + H) : E;
+    }
+};
+
+/// Length that a softening law reads from its host.
+struct BandLength {
+    double value{0.0};
+    bool operator==(const BandLength&) const = default;
+};
+
+/// Linear softening whose slope follows the energy G_f and the length of the host.
+struct Softening {
+    using space_type = mat::Uniaxial;
+    using host_context_type = BandLength;
+
+    double E{100.0};
+    double ft{1.0};
+    double Gf{0.05};
+
+    LawStatus respond(const mat::LawInput<Softening>& in, mat::LawOutput<Softening>& out) const
+    {
+        const double eps = in.strain[0];
+        const double eps_t = ft / E;
+        const double eps_u = 2.0 * Gf / (ft * in.host_context.value);
+        const bool elastic = eps <= eps_t;
+        const double slope = -ft / (eps_u - eps_t);
+        out.stress.set_components(elastic ? E * eps : std::max(0.0, ft + slope * (eps - eps_t)));
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = elastic ? E : slope;
+        }
+        return eps_u > eps_t ? LawStatus::solved : LawStatus::no_solution;
+    }
+
+    [[nodiscard]] BandLength neutral_host_context() const { return {1.0}; }
+};
+
+/// Replaces the tangent of a law by a forward difference. Its other parts are those of the law.
+template <mat::ConstitutiveLaw InnerLaw>
+struct Differenced {
+    using space_type = typename InnerLaw::space_type;
+    using variables_type = mat::VariablesOf<InnerLaw>;
+    using trial_data_type = mat::TrialDataOf<InnerLaw>;
+
+    InnerLaw law;
+    double h{1.0e-8};
+
+    LawStatus respond(const mat::LawInput<Differenced>& in, mat::LawOutput<Differenced>& out) const
+    {
+        const mat::LawInput<InnerLaw> inner_in{in};
+        mat::LawOutput<InnerLaw> inner_out{out};
+        inner_out.tangent = nullptr;
+        const LawStatus status = law.respond(inner_in, inner_out);
+        if (out.tangent != nullptr) {
+            Strain1 k;
+            k.set_components(in.strain[0] + h);
+            const mat::LawCause<InnerLaw> moved{k};
+            variables_type variables{};
+            trial_data_type trial_data{};
+            Stress1 stress;
+            mat::LawOutput<InnerLaw> moved_out{stress, variables, trial_data, nullptr};
+            (void)law.respond({moved, in.variables, mat::Absent{}}, moved_out);
+            (*out.tangent)(0, 0) = (stress[0] - out.stress[0]) / h;
+        }
+        return status;
+    }
+};
+
+/// Reads the carrier when it has one and the strain otherwise.
+struct CarrierLaw {
+    using space_type = mat::Solid3D;
+    using measures_type = kin::Measures<3>;
+    using variables_type = PlasticVariables;
+
+    LawStatus respond(const mat::LawInput<CarrierLaw>& in, mat::LawOutput<CarrierLaw>& out) const
+    {
+        const double scale = in.measures != nullptr ? in.measures->detF : 1.0;
+        out.stress.set_components(scale * in.strain.vector());
+        out.variables = {.eps_p = scale, .alpha = in.variables.alpha + 1.0};
+        if (out.tangent != nullptr) {
+            out.tangent->setIdentity();
+            *out.tangent *= scale;
+        }
+        return LawStatus::solved;
+    }
+};
+
+struct NoRespond {
+    using space_type = mat::Uniaxial;
+};
+struct MutatingLaw {
+    using space_type = mat::Uniaxial;
+    LawStatus respond(const mat::LawInput<MutatingLaw>&, mat::LawOutput<MutatingLaw>&);
+};
+struct NoNeutralContext {
+    using space_type = mat::Uniaxial;
+    using host_context_type = BandLength;
+    LawStatus respond(const mat::LawInput<NoNeutralContext>&,
+                      mat::LawOutput<NoNeutralContext>&) const;
+};
+
+static_assert(mat::ConstitutiveSpace<mat::Uniaxial> && mat::ConstitutiveSpace<mat::Solid3D>);
+static_assert(mat::ConstitutiveSpace<mat::Timoshenko3D> && mat::ConstitutiveSpace<mat::Shell3D>);
+static_assert(!mat::ConstitutiveSpace<double>);
+static_assert(mat::ConstitutiveLaw<Bilinear> && mat::LinearizableLaw<Bilinear>);
+static_assert(mat::ConstitutiveLaw<Softening> && !mat::LinearizableLaw<Softening>);
+static_assert(mat::ConstitutiveLaw<Differenced<Bilinear>> && mat::ConstitutiveLaw<CarrierLaw>);
+static_assert(!mat::ConstitutiveLaw<NoRespond>);
+static_assert(!mat::ConstitutiveLaw<MutatingLaw>);
+static_assert(!mat::ConstitutiveLaw<NoNeutralContext>);
+static_assert(std::same_as<mat::MemoryOf<Bilinear>, mat::Markov>);
+static_assert(std::same_as<mat::MemoryOf<Softening>, mat::Memoryless>);
+static_assert(std::same_as<mat::DefaultStorage<Softening>, mat::NoSlots<Softening>>);
+static_assert(mat::StateStorage<mat::TwoSlots<Bilinear>, Bilinear>);
+static_assert(mat::StateStorage<mat::OneSlot<Bilinear>, Bilinear>);
+static_assert(mat::StateStorage<mat::NoSlots<Softening>, Softening>);
+static_assert(!mat::StateStorage<PlasticVariables, Bilinear>);
+// A law that needs a context has no points without a source of it.
+static_assert(!std::constructible_from<mat::PointBlock<Softening>, Softening, std::size_t>);
+
+Strain1 strain(double eps)
+{
+    Strain1 k;
+    k.set_components(eps);
+    return k;
+}
+
+/// Strain path that yields in both directions, with a repeated value and a return to zero.
+const std::vector<double> path{0.0, 0.004, 0.012, 0.012, 0.002, -0.015, -0.015, 0.0, 0.03, 0.01};
+
+} // namespace
+
+TEST_CASE("a commit gives the same state whatever was evaluated before it")
+{
+    Bilinear law;
+    mat::PointBlock direct{law, 1};
+    mat::PointBlock wandering{law, 1};
+    mat::PointBlock<Bilinear, mat::OneSlot> single{law, 1};
+    for (const double eps : path) {
+        Stress1 stress;
+        // The trial is the accepted strain: the commit takes it.
+        (void)direct.respond(0, strain(eps), stress);
+        const int before = *law.num_responses;
+        CHECK(direct.commit(0, strain(eps)) == LawStatus::solved);
+        CHECK(*law.num_responses == before);
+        // The last trial is another strain: the commit evaluates.
+        (void)wandering.respond(0, strain(eps), stress);
+        (void)wandering.respond(0, strain(-3.0 * eps + 0.001), stress);
+        (void)wandering.commit(0, strain(eps));
+        // Nothing was evaluated.
+        (void)single.commit(0, strain(eps));
+        CHECK(direct.variables(0) == wandering.variables(0));
+        CHECK(direct.variables(0) == single.variables(0));
+        CHECK(direct.strain(0)[0] == eps);
+    }
+    CHECK(direct.variables(0).alpha > 0.0);
+}
+
+TEST_CASE("a discarded trial and a const evaluation leave no trace")
+{
+    Bilinear law;
+    mat::PointBlock points{law, 2};
+    (void)points.commit(0, strain(0.012));
+    const auto committed = points.variables(0);
+    Stress1 a1;
+    Stress1 b;
+    Stress1 a2;
+    (void)points.respond(0, strain(0.02), a1);
+    (void)points.respond(0, strain(-0.05), b);
+    (void)points.respond(0, strain(0.02), a2);
+    CHECK(a1[0] == a2[0]);
+    CHECK(points.variables(0) == committed);
+    CHECK(points.strain(0)[0] == 0.012);
+
+    // A const evaluation between the trial and its commit does not spoil the trial.
+    (void)points.stress(0, strain(0.7));
+    (void)points.initial_tangent();
+    const int before = *law.num_responses;
+    (void)points.commit(0, strain(0.02));
+    CHECK(*law.num_responses == before);
+
+    // After revert the same strain is evaluated again and gives the same state.
+    auto copy = points;
+    Stress1 s;
+    (void)points.respond(0, strain(0.04), s);
+    points.revert();
+    const int reverted = *law.num_responses;
+    (void)points.commit(0, strain(0.04));
+    CHECK(*law.num_responses == reverted + 1);
+    (void)copy.commit(0, strain(0.04));
+    CHECK(points.variables(0) == copy.variables(0));
+    // The other point of the block saw none of it.
+    CHECK(points.variables(1) == PlasticVariables{});
+}
+
+TEST_CASE("a repeated commit is a step from the present state")
+{
+    Bilinear law;
+    mat::PointBlock points{law, 1};
+    mat::PointBlock<Bilinear, mat::OneSlot> single{law, 1};
+    Stress1 s;
+    (void)points.respond(0, strain(0.012), s);
+    (void)points.commit(0, strain(0.012));
+    (void)single.commit(0, strain(0.012));
+    // The slot that the commit left behind holds the virgin state. Taking it for a trial of the
+    // same strain would undo the commit, so the law has to run.
+    const int before = *law.num_responses;
+    (void)points.commit(0, strain(0.012));
+    CHECK(*law.num_responses == before + 1);
+    (void)single.commit(0, strain(0.012));
+    CHECK(points.variables(0) == single.variables(0));
+    CHECK(points.variables(0).alpha > 0.0);
+}
+
+TEST_CASE("linearize gives the tangent of respond without evaluating again")
+{
+    Bilinear law;
+    mat::PointBlock points{law, 1};
+    for (const double eps : path) {
+        Stress1 s;
+        Tangent1 with_response;
+        Tangent1 linearized;
+        (void)points.respond(0, strain(eps), s, &with_response);
+        const int before = *law.num_responses;
+        CHECK(points.linearize(0, strain(eps), linearized) == LawStatus::solved);
+        CHECK(*law.num_responses == before);
+        CHECK(linearized(0, 0) == with_response(0, 0));
+        // At another strain it has to evaluate.
+        (void)points.linearize(0, strain(eps + 0.001), linearized);
+        CHECK(*law.num_responses == before + 1);
+        (void)points.commit(0, strain(eps));
+    }
+    CHECK(points.initial_tangent()(0, 0) == law.E);
+}
+
+TEST_CASE("a copy is an independent point and restores any number of commits")
+{
+    mat::PointBlock points{Bilinear{}, 1};
+    (void)points.commit(0, strain(0.012));
+    const auto saved = points;
+    (void)points.commit(0, strain(-0.02));
+    (void)points.commit(0, strain(0.03));
+    const auto first = points.variables(0);
+    CHECK(saved.strain(0)[0] == 0.012);
+    points = saved;
+    CHECK(points.variables(0) == saved.variables(0));
+    (void)points.commit(0, strain(-0.02));
+    (void)points.commit(0, strain(0.03));
+    CHECK(points.variables(0) == first);
+
+    points.set_variables(0, {.eps_p = 0.5, .alpha = 0.25});
+    CHECK(points.variables(0).eps_p == 0.5);
+    CHECK(points.strain(0)[0] == 0.03);
+    CHECK(points.state(0).variables == points.variables(0));
+}
+
+TEST_CASE("one law serves points whose host gives different contexts")
+{
+    const std::vector<BandLength> lengths{{1.0}, {4.0}};
+    mat::PointBlock points{Softening{}, 2, [&](std::size_t i) { return lengths[i]; }};
+    const double eps_t = 0.01;
+    for (std::size_t i = 0; i < 2; ++i) {
+        // Area under the curve times the length is the energy that the law was given.
+        const double eps_u = 2.0 * 0.05 / lengths[i].value;
+        CHECK(points.stress(i, strain(eps_t))[0] == doctest::Approx(1.0));
+        CHECK(points.stress(i, strain(eps_u))[0] == doctest::Approx(0.0).epsilon(1e-12));
+        CHECK(0.5 * eps_u * lengths[i].value == doctest::Approx(0.05));
+    }
+    CHECK(points.initial_tangent()(0, 0) == 100.0);
+    // A length that asks for snap-back has no solution.
+    points.set_host_context(1, {1000.0});
+    CHECK_THROWS_AS((void)points.stress(1, strain(0.02)), DomainError);
+    Stress1 s;
+    CHECK(points.respond(1, strain(0.02), s) == LawStatus::no_solution);
+}
+
+TEST_CASE("a law can be a lambda, with and without memory")
+{
+    const auto elastic = mat::make_law<mat::Uniaxial>([](const auto& in, auto& out) {
+        out.stress.set_components(3.0 * in.strain[0]);
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = 3.0;
+        }
+    });
+    mat::PointBlock spring{elastic, 1};
+    CHECK(spring.stress(0, strain(2.0))[0] == 6.0);
+
+    const auto counter =
+        mat::make_law<mat::Uniaxial, PlasticVariables>([](const auto& in, auto& out) {
+            out.variables = in.variables;
+            out.variables.alpha += 1.0;
+            out.stress.set_components(out.variables.alpha);
+        });
+    mat::PointBlock counting{counter, 1};
+    (void)counting.commit(0, strain(0.0));
+    (void)counting.commit(0, strain(0.0));
+    CHECK(counting.variables(0).alpha == 2.0);
+}
+
+TEST_CASE("a law that wraps another gives its response")
+{
+    mat::PointBlock wrapped{Differenced<Bilinear>{Bilinear{}}, 1};
+    mat::PointBlock plain{Bilinear{}, 1};
+    for (const double eps : path) {
+        Stress1 a;
+        Stress1 b;
+        Tangent1 D;
+        (void)wrapped.respond(0, strain(eps), a, &D);
+        (void)plain.respond(0, strain(eps), b);
+        CHECK(a[0] == b[0]);
+        (void)wrapped.commit(0, strain(eps));
+        (void)plain.commit(0, strain(eps));
+        CHECK(wrapped.variables(0) == plain.variables(0));
+    }
+    CHECK(wrapped.tangent(0, strain(0.5))(0, 0) ==
+          doctest::Approx(200.0 * 10.0 / 210.0).epsilon(1e-6));
+}
+
+TEST_CASE("a law that reads the kinematic carrier is evaluated again at the commit")
+{
+    mat::PointBlock points{CarrierLaw{}, 1};
+    kin::Measures<3> kinematics;
+    kinematics.strain(0) = 0.01;
+    kinematics.detF = 1.5;
+    mat::Stress<6> s;
+    (void)points.respond(0, kinematics, s);
+    CHECK(s[0] == 1.5 * 0.01);
+    // The same strain with another deformation gradient is another evaluation.
+    kinematics.detF = 2.0;
+    (void)points.commit(0, kinematics);
+    CHECK(points.variables(0).eps_p == 2.0);
+    CHECK(points.variables(0).alpha == 1.0);
+    CHECK(points.strain(0)[0] == 0.01);
+    // Evaluated at a strain alone, the law sees no carrier.
+    CHECK(points.stress(0, points.strain(0))[0] == 0.01);
+}
+
+TEST_CASE("points of one law evaluated from several threads give the serial result")
+{
+    constexpr std::size_t num_points = 64;
+    const auto law = mat::make_law<mat::Uniaxial, PlasticVariables>([](const auto& in, auto& out) {
+        out.variables = {.eps_p = std::sin(in.strain[0]) + in.variables.eps_p,
+                         .alpha = in.variables.alpha + in.strain[0]};
+        out.stress.set_components(std::exp(out.variables.eps_p));
+    });
+    mat::PointBlock serial{law, num_points};
+    mat::PointBlock parallel{law, num_points};
+    const auto run = [](auto& points, std::size_t first, std::size_t last) {
+        for (std::size_t i = first; i < last; ++i) {
+            for (int step = 0; step < 50; ++step) {
+                const Strain1 k = strain(0.01 * step + 0.001 * static_cast<double>(i));
+                Stress1 s;
+                (void)points.respond(i, k, s);
+                (void)points.commit(i, k);
+            }
+        }
+    };
+    run(serial, 0, num_points);
+    {
+        std::vector<std::jthread> workers;
+        for (std::size_t w = 0; w < 4; ++w) {
+            workers.emplace_back([&, w] { run(parallel, 16 * w, 16 * (w + 1)); });
+        }
+    }
+    for (std::size_t i = 0; i < num_points; ++i) {
+        CHECK(serial.variables(i) == parallel.variables(i));
+    }
+}

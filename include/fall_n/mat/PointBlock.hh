@@ -1,0 +1,262 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
+#pragma once
+
+/// \file
+/// mat::PointBlock, the material points of one law inside one host: the integration points of an
+/// element, or the fibers of one material in a section. The points share one immutable law and
+/// each keeps its strain, its internal variables and what the law reads from the host. The type
+/// of the law is known, so its response can be inlined in the loop of the host.
+
+#include <concepts>
+#include <cstddef>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include <fall_n/Error.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/StateStorage.hh>
+
+namespace fall_n::mat {
+
+/// Gives the host context of each point: source(i) returns HostContextOf<LawType>.
+///
+/// \tparam Source   callable type
+/// \tparam LawType  law that reads the context
+template <class Source, class LawType>
+concept HostContextSource =
+    ConstitutiveLaw<LawType> && requires(const Source& source, std::size_t i) {
+        { source(i) } -> std::convertible_to<HostContextOf<LawType>>;
+    };
+
+/// The material points of one law inside one host.
+///
+/// respond, linearize, commit and revert follow a load step: a trial evaluation starts from the
+/// committed α and changes neither α nor strain(i), commit accepts a converged strain, and revert
+/// discards what was not committed. They act on one point and leave the others alone, so distinct
+/// points can be evaluated from distinct threads.
+///
+/// The const members never touch a trial. stress, tangent and initial_tangent evaluate the law on
+/// the stack, so reading an output between two iterations does not change the analysis.
+///
+/// A copy of a block is a set of independent points with the same law object. Assigning a copy
+/// back restores the points, however many commits happened in between.
+///
+/// \tparam LawType        law of the points
+/// \tparam StoragePolicy  storage of α per point, a template modeling StateStorage
+template <class LawType, template <class> class StoragePolicy = DefaultStorage>
+    requires ConstitutiveLaw<LawType> && StateStorage<StoragePolicy<LawType>, LawType>
+class PointBlock {
+public:
+    /// The law.
+    using law_type = LawType;
+    /// Storage of α of one point.
+    using storage_type = StoragePolicy<LawType>;
+    /// Constitutive space of the law.
+    using space_type = typename LawType::space_type;
+    /// Strain K.
+    using strain_type = typename space_type::strain_type;
+    /// Stress T.
+    using stress_type = typename space_type::stress_type;
+    /// Tangent D.
+    using tangent_type = SpaceTangent<space_type>;
+    /// Internal variables α.
+    using variables_type = VariablesOf<LawType>;
+    /// What the law reads from the host.
+    using host_context_type = HostContextOf<LawType>;
+    /// State s = (K, α).
+    using state_type = StateOf<LawType>;
+
+    /// n virgin points of a law that reads nothing from its host.
+    ///
+    /// \param law         the law, copied into the block and never changed afterwards
+    /// \param num_points  number of points
+    PointBlock(LawType law, std::size_t num_points)
+        requires std::same_as<host_context_type, Absent>
+        : law_{std::make_shared<const LawType>(std::move(law))}, points_(num_points)
+    {
+    }
+
+    /// n virgin points whose context comes from a source, asked once per point.
+    ///
+    /// \param law         the law, copied into the block and never changed afterwards
+    /// \param num_points  number of points
+    /// \param source      source(i) gives the host context of point i
+    template <HostContextSource<LawType> Source>
+    PointBlock(LawType law, std::size_t num_points, const Source& source)
+        : law_{std::make_shared<const LawType>(std::move(law))}, points_(num_points)
+    {
+        for (std::size_t i = 0; i < num_points; ++i) {
+            points_[i].context = source(i);
+        }
+    }
+
+    /// Number of points.
+    [[nodiscard]] std::size_t num_points() const noexcept { return points_.size(); }
+
+    /// The law that the points share.
+    [[nodiscard]] const LawType& law() const noexcept { return *law_; }
+
+    /// Evaluates a trial at point i.
+    ///
+    /// \param i        point
+    /// \param k        strain, or the kinematic carrier of a continuum point
+    /// \param stress   stress to write
+    /// \param tangent  tangent to write, or null
+    LawStatus respond(std::size_t i,
+                      const LawCause<LawType>& k,
+                      stress_type& stress,
+                      tangent_type* tangent = nullptr)
+    {
+        Point& point = points_[i];
+        return point.storage.respond(*law_, k, point.context, stress, tangent);
+    }
+
+    /// Writes the tangent at k, reusing the trial of point i when the storage kept the one of k.
+    ///
+    /// \param i        point
+    /// \param k        strain, or the kinematic carrier of a continuum point
+    /// \param tangent  tangent to write
+    LawStatus linearize(std::size_t i, const LawCause<LawType>& k, tangent_type& tangent)
+    {
+        Point& point = points_[i];
+        return point.storage.linearize(*law_, k, point.context, tangent);
+    }
+
+    /// Accepts the converged kinematics k at point i. strain(i) becomes the strain of k.
+    ///
+    /// \param i  point
+    /// \param k  strain, or the kinematic carrier of a continuum point
+    /// \return  LawStatus::no_solution when the law kept its last iterate
+    LawStatus commit(std::size_t i, const LawCause<LawType>& k)
+    {
+        Point& point = points_[i];
+        const LawStatus status = point.storage.commit(*law_, k, point.context);
+        point.strain = k.strain;
+        return status;
+    }
+
+    /// Discards the trial of every point. It does not undo a commit.
+    void revert() noexcept
+    {
+        for (Point& point : points_) {
+            point.storage.revert();
+        }
+    }
+
+    /// Stress at k from the committed α of point i. Nothing changes.
+    ///
+    /// \param i  point
+    /// \param k  strain, or the kinematic carrier of a continuum point
+    /// \throws fall_n::DomainError when the law has no solution at k
+    [[nodiscard]] stress_type stress(std::size_t i, const LawCause<LawType>& k) const
+    {
+        stress_type stress{};
+        evaluate(k, points_[i].storage.variables(), points_[i].context, stress, nullptr);
+        return stress;
+    }
+
+    /// Tangent at k from the committed α of point i. Nothing changes.
+    ///
+    /// \param i  point
+    /// \param k  strain, or the kinematic carrier of a continuum point
+    /// \throws fall_n::DomainError when the law has no solution at k
+    [[nodiscard]] tangent_type tangent(std::size_t i, const LawCause<LawType>& k) const
+    {
+        stress_type stress{};
+        tangent_type tangent = tangent_type::Zero();
+        evaluate(k, points_[i].storage.variables(), points_[i].context, stress, &tangent);
+        return tangent;
+    }
+
+    /// Tangent D₀ of the virgin material at zero strain, whatever the history of the points.
+    ///
+    /// \throws fall_n::DomainError when the law has no solution there
+    [[nodiscard]] tangent_type initial_tangent() const
+    {
+        stress_type stress{};
+        tangent_type tangent = tangent_type::Zero();
+        evaluate(strain_type{}, variables_type{}, neutral_host_context(*law_), stress, &tangent);
+        return tangent;
+    }
+
+    /// Strain of the last commit or set_strain of point i.
+    [[nodiscard]] const strain_type& strain(std::size_t i) const noexcept
+    {
+        return points_[i].strain;
+    }
+
+    /// Stores the strain that strain(i) reports. α and the trial do not change.
+    ///
+    /// \param i  point
+    /// \param k  strain
+    void set_strain(std::size_t i, const strain_type& k) { points_[i].strain = k; }
+
+    /// Committed internal variables α of point i.
+    [[nodiscard]] decltype(auto) variables(std::size_t i) const noexcept
+    {
+        return points_[i].storage.variables();
+    }
+
+    /// Replaces the committed α of point i and discards its trial. strain(i) does not change.
+    ///
+    /// \param i      point
+    /// \param alpha  internal variables
+    void set_variables(std::size_t i, const variables_type& alpha)
+    {
+        points_[i].storage.set_variables(alpha);
+    }
+
+    /// State s = (K, α) of point i, by value.
+    [[nodiscard]] state_type state(std::size_t i) const
+    {
+        if constexpr (std::same_as<variables_type, Absent>) {
+            return {.strain = strain(i)};
+        } else {
+            return {.strain = strain(i), .variables = variables(i)};
+        }
+    }
+
+    /// Context that the host gave to point i.
+    [[nodiscard]] const host_context_type& host_context(std::size_t i) const noexcept
+    {
+        return points_[i].context;
+    }
+
+    /// Replaces the host context of point i. A trial made with another context is not reused.
+    ///
+    /// \param i        point
+    /// \param context  host context
+    void set_host_context(std::size_t i, const host_context_type& context)
+    {
+        points_[i].context = context;
+    }
+
+private:
+    struct Point {
+        strain_type strain{};
+        [[no_unique_address]] host_context_type context{};
+        [[no_unique_address]] storage_type storage{};
+    };
+
+    void evaluate(const LawCause<LawType>& k,
+                  const variables_type& committed,
+                  const host_context_type& context,
+                  stress_type& stress,
+                  tangent_type* tangent) const
+    {
+        variables_type trial{};
+        TrialDataOf<LawType> trial_data{};
+        LawOutput<LawType> out{stress, trial, trial_data, tangent};
+        if (law_->respond(LawInput<LawType>{k, committed, context}, out) != LawStatus::solved) {
+            throw DomainError{"fall_n::mat::PointBlock: the law has no solution at this strain."};
+        }
+    }
+
+    std::shared_ptr<const LawType> law_;
+    std::vector<Point> points_;
+};
+
+} // namespace fall_n::mat

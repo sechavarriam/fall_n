@@ -128,12 +128,12 @@ struct FieldSnapshot {
 ///
 /// Such a state declares fields(state, snapshot) next to its definition and writes the members
 /// it owns; the function field_snapshot of Material.hh finds it by argument-dependent lookup.
-/// Each such state asserts FieldSource<State> in its own header, so a renamed member is a
+/// Each such state asserts FieldSource in its own header, so a renamed member is a
 /// compile error instead of a field that silently disappears from the export.
 ///
-/// \tparam State  constitutive state type.
-template <class State>
-concept FieldSource = requires(const State& s, FieldSnapshot& out) { fields(s, out); };
+/// \tparam Variables  internal variables of a law.
+template <class Variables>
+concept FieldSource = requires(const Variables& s, FieldSnapshot& out) { fields(s, out); };
 
 /// Stores in out a view of the plastic strain eps_p in Voigt notation.
 ///
@@ -153,13 +153,13 @@ void set_plastic_strain(FieldSnapshot& out, const Components& eps_p)
 /// Normals of a plane law (two components) are written as (x, y, 0) for the glyph export. The
 /// third crack is written only when the state holds three normals.
 ///
-/// \tparam State  state with num_cracks (int) and the arrays crack_normals (Eigen vectors of
+/// \tparam Variables  internal variables with num_cracks (int) and the arrays crack_normals (Eigen vectors of
 ///                two or three components), crack_strain, crack_strain_max and crack_closed.
 /// \param out  snapshot to fill.
 /// \param s    constitutive state.
 /// \pre s.num_cracks does not exceed the length of the crack arrays (not checked).
-template <class State>
-void set_cracks(FieldSnapshot& out, const State& s)
+template <class Variables>
+void set_cracks(FieldSnapshot& out, const Variables& s)
 {
     out.num_cracks = s.num_cracks;
     using Normal = std::remove_cvref_t<decltype(s.crack_normals[0])>;

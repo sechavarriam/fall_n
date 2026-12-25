@@ -10,6 +10,10 @@
 /// \defgroup storage_policies Storage policies
 /// Strain storages that a mat::Instance takes as its StoragePolicy.
 
+/// \defgroup state_storages State storages
+/// Storages of the internal variables of a point that a mat::PointBlock takes as its
+/// StoragePolicy.
+
 /// \defgroup update_policies Stress-update policies
 /// Stress updates that a fall_n::Material applies to its instance.
 
@@ -31,6 +35,8 @@
 #include <fall_n/mat/ConsistencyProblem.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/State.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/LinearSolver.hh>
 #include <fall_n/mat/StepControl.hh>
 #include <fall_n/mat/Newton.hh>
@@ -67,6 +73,8 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>

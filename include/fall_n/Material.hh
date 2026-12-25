@@ -264,8 +264,8 @@ FieldSnapshot field_snapshot(const MaterialType& material)
     FieldSnapshot snap;
 
     if constexpr (Stateful<const MaterialType>) {
-        using State = std::remove_cvref_t<decltype(material.state())>;
-        if constexpr (FieldSource<State>) {
+        using Variables = std::remove_cvref_t<decltype(material.state())>;
+        if constexpr (FieldSource<Variables>) {
             fields(material.state(), snap);
         }
     }
