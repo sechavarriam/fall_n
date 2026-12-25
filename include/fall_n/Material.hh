@@ -17,12 +17,17 @@
 #include <cstddef>
 #include <memory>
 #include <new>
+#include <optional>
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
+#include <vector>
 
 #include <fall_n/Error.hh>
+#include <fall_n/mat/Block.hh>
 #include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
+#include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/StressUpdate.hh>
@@ -42,59 +47,10 @@ class MaterialRef;
 
 namespace mat {
 
-/// Non-owning, type-checked reference to one internal-variable object, for state injection.
-///
-/// Holds the address of a constitutive state and the std::type_info of its type. as<T>() returns
-/// the object only when T is exactly that type. StateRef neither owns nor copies the state, so
-/// the referred object must outlive every use of the reference. Build one with
-/// StateRef::from(state) and read it with as<T>().
-struct StateRef {
-private:
-    /// Address of the referred state. Null for an empty reference.
-    const void* data_ = nullptr;
-    /// Type of the referred state. Null for an empty reference.
-    const std::type_info* type_ = nullptr;
-
-public:
-    /// Empty reference. data_ and type_ are null and operator bool is false.
-    constexpr StateRef() noexcept = default;
-    /// Reference to the object at d, whose type t describes.
-    ///
-    /// \param d  address of the state, not owned. May be null
-    /// \param t  type of the object at d, not owned
-    /// \pre  t describes the type of the object at d (not checked)
-    constexpr StateRef(const void* d, const std::type_info* t) noexcept : data_{d}, type_{t} {}
-
-    /// Reference to value, tagged with typeid(T).
-    ///
-    /// \tparam T  type of the internal-variable object, normally a law's state_type
-    /// \param value  state to refer to, not owned
-    /// \return  a reference to value
-    /// \pre  value outlives the returned reference (not checked)
-    template <typename T>
-    static StateRef from(const T& value) noexcept
-    {
-        return StateRef{&value, &typeid(T)};
-    }
-
-    /// The referred state as a T.
-    ///
-    /// \tparam T  the exact type the reference was built from. No conversion or base class is
-    ///            accepted
-    /// \return  the referred object
-    /// \throws fall_n::Error of kind usage when the reference is empty or refers to another type
-    template <typename T>
-    [[nodiscard]] const T& as() const
-    {
-        if (!type_ || *type_ != typeid(T))
-            throw Error{ErrorKind::usage,
-                        "fall_n::mat::StateRef::as: type mismatch in state injection"};
-        return *static_cast<const T*>(data_);
-    }
-
-    /// True when the reference points to a state.
-    [[nodiscard]] constexpr explicit operator bool() const noexcept { return data_ != nullptr; }
-};
+/// Reference to the internal variables of a law without their type, which Material::state()
+/// returns and Material::set_state takes. It is mat::AnyRef: from(value) makes one, as<T>()
+/// reads it and throws an Error of kind usage when the object is of another type.
+using StateRef = AnyRef;
 
 } // namespace mat
 
@@ -172,6 +128,15 @@ public:
     virtual StateRef state() const { return {}; }
     /// Section properties and fiber samples for output. Empty unless a holder overrides it.
     virtual SectionSnapshot section_snapshot() const { return {}; }
+
+    /// Points of the state-based core with the law and the internal variables of this one, or
+    /// nothing when the material is not hosted on that core.
+    ///
+    /// \param num_points  number of points
+    virtual std::optional<Block<Space>> core_points(std::size_t /*num_points*/) const
+    {
+        return std::nullopt;
+    }
 };
 
 /// True when the instance M accepts the internal variables of its law through
@@ -538,6 +503,21 @@ public:
     }
 
     /// Deep copy of the instance and the update. Copying a mat::Instance also copies its law.
+    std::optional<Block<space_type>>
+    core_points([[maybe_unused]] std::size_t num_points) const override
+    {
+        if constexpr (requires { material_.points().create(num_points); }) {
+            auto points = material_.points().create(num_points);
+            if constexpr (Stateful<const MaterialType>) {
+                for (std::size_t i = 0; i < num_points; ++i) {
+                    points.set_variables(i, material_.state());
+                }
+            }
+            return Block<space_type>{std::move(points)};
+        } else {
+            return std::nullopt;
+        }
+    }
     std::unique_ptr<Interface<space_type>> clone_owned() const override
     {
         return std::make_unique<Holder>(*this);
@@ -1233,6 +1213,16 @@ public:
     /// Mutable view of the owned instance and update, valid while *this keeps its holder.
     [[nodiscard]] MaterialRef<Space> ref() { return MaterialRef<Space>(*this); }
 
+    /// The points of a host made of this material, each with the internal variables that this
+    /// one has now. With it a Material models mat::TypedMaterial.
+    ///
+    /// A law hosted on the state-based core gives one block that shares the law. Any other
+    /// material gives one copy of itself per point, evaluated as this one is.
+    ///
+    /// \param num_points  number of points
+    /// \param host        host of the points; a Material reads nothing from it
+    [[nodiscard]] mat::Block<Space> points(std::size_t num_points, mat::AnyRef host = {}) const;
+
     /// Destroys the holder, the instance and the update.
     ~Material() = default;
     /// Takes other's holder. other is left empty.
@@ -1243,6 +1233,141 @@ public:
     friend class MaterialConstRef<Space>;
     friend class MaterialRef<Space>;
 };
+
+namespace mat::detail {
+
+/// Points of a host that are one Material each, for a material outside the state-based core.
+///
+/// Every verb goes to the handle of its point, which evaluates from its committed variables and
+/// keeps no trial, so a commit evaluates the law again.
+///
+/// \tparam Space  constitutive space of the points
+template <class Space>
+class HandlePoints {
+public:
+    /// Constitutive space of the points.
+    using space_type = Space;
+    /// Strain K.
+    using strain_type = typename Space::strain_type;
+    /// Stress T.
+    using stress_type = typename Space::stress_type;
+    /// Tangent D.
+    using tangent_type = SpaceTangent<Space>;
+
+    /// Copies of a material, one per point.
+    ///
+    /// \param like        material that each point copies, with its internal variables
+    /// \param num_points  number of points
+    HandlePoints(const Material<Space>& like, std::size_t num_points)
+        : like_{like}, points_(num_points, like)
+    {
+    }
+
+    /// Number of points.
+    [[nodiscard]] std::size_t num_points() const noexcept { return points_.size(); }
+
+    /// Stress and, when requested, tangent of point i at k from its committed variables.
+    ///
+    /// \throws fall_n::DomainError when the material has no solution at k
+    LawStatus respond(std::size_t i,
+                      const LawCause<Space>& k,
+                      stress_type& stress,
+                      tangent_type* tangent = nullptr)
+    {
+        stress = this->stress(i, k);
+        if (tangent != nullptr) {
+            *tangent = this->tangent(i, k);
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent of point i at k from its committed variables.
+    LawStatus linearize(std::size_t i, const LawCause<Space>& k, tangent_type& tangent)
+    {
+        tangent = this->tangent(i, k);
+        return LawStatus::solved;
+    }
+
+    /// Accepts the converged kinematics k of point i.
+    LawStatus commit(std::size_t i, const LawCause<Space>& k)
+    {
+        if (const auto* measures = carrier(k)) {
+            points_[i].commit(*measures);
+        } else {
+            points_[i].commit(k.strain);
+        }
+        return LawStatus::solved;
+    }
+
+    /// Discards what the points did not commit.
+    void revert()
+    {
+        for (auto& point : points_) {
+            point.revert();
+        }
+    }
+
+    /// Stress of point i at k from its committed variables. Nothing changes.
+    [[nodiscard]] stress_type stress(std::size_t i, const LawCause<Space>& k) const
+    {
+        if (const auto* measures = carrier(k)) {
+            return points_[i].stress(*measures);
+        }
+        return points_[i].stress(k.strain);
+    }
+
+    /// Tangent of point i at k from its committed variables. Nothing changes.
+    [[nodiscard]] tangent_type tangent(std::size_t i, const LawCause<Space>& k) const
+    {
+        if (const auto* measures = carrier(k)) {
+            return points_[i].tangent(*measures);
+        }
+        return points_[i].tangent(k.strain);
+    }
+
+    /// Tangent D₀ of the virgin material.
+    [[nodiscard]] tangent_type initial_tangent() const { return like_.tangent(); }
+
+    /// Committed internal variables of point i, empty when the material shows none.
+    [[nodiscard]] AnyRef variables_ref(std::size_t i) const { return points_[i].state(); }
+
+    /// Replaces the committed internal variables of point i.
+    ///
+    /// \throws fall_n::Error when alpha is of another type or the material takes no variables
+    void set_variables(std::size_t i, AnyRef alpha) { points_[i].set_state(alpha); }
+
+    /// Writes the fields that point i exports, those of its named record.
+    void fields(std::size_t i, FieldSink& out) const
+    {
+        fall_n::mat::fields(points_[i].field_snapshot(), out);
+    }
+
+private:
+    /// The kinematic measures of a cause, or null when it is a strain alone.
+    [[nodiscard]] static const fall_n::kin::Measures<Space::dim>*
+    carrier([[maybe_unused]] const LawCause<Space>& k) noexcept
+    {
+        if constexpr (Space::is_continuum) {
+            return k.measures;
+        } else {
+            return nullptr;
+        }
+    }
+
+    Material<Space> like_;
+    std::vector<Material<Space>> points_;
+};
+
+} // namespace mat::detail
+
+template <class Space>
+mat::Block<Space> Material<Space>::points(std::size_t num_points, mat::AnyRef) const
+{
+    if (auto core = holder_->core_points(num_points)) {
+        return std::move(*core);
+    }
+    return mat::Block<Space>{mat::detail::HandlePoints<Space>{*this, num_points}};
+}
 
 /// Deduces the constitutive space of a Material built from a law: Material<L::space_type>.
 ///

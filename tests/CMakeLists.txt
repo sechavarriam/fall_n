@@ -551,6 +551,9 @@ fall_n_test(mat section_points
 fall_n_test(mat field_sink
     LIBS EIGEN  LABEL unit)
 
+fall_n_test(mat material_points
+    LIBS EIGEN  LABEL unit)
+
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
 
