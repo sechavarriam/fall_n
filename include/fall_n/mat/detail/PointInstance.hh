@@ -28,8 +28,9 @@ concept PointHosted =
 
 /// One point of a law on the state-based core, read as an instance.
 ///
-/// The point keeps the strain that strain() reports, the committed internal variables of the
-/// law and its trial. state() and set_state exist for a law with internal variables.
+/// The block keeps the committed internal variables of the law and its trial. The instance
+/// keeps the strain that strain() reports, because a point on its own has no host to give it.
+/// state() and set_state exist for a law with internal variables.
 ///
 /// \tparam LawType  the law
 template <PointHosted LawType>
@@ -59,12 +60,12 @@ public:
     }
 
     /// Strain of the last commit or set_strain.
-    [[nodiscard]] const strain_type& strain() const noexcept { return points_.strain(0); }
+    [[nodiscard]] const strain_type& strain() const noexcept { return strain_; }
 
     /// Stores the strain that strain() reports. The internal variables do not change.
     ///
     /// \param k  strain to store
-    void set_strain(const strain_type& k) { points_.set_strain(0, k); }
+    void set_strain(const strain_type& k) { strain_ = k; }
 
     /// Committed internal variables α of the point.
     [[nodiscard]] const VariablesOf<LawType>& state() const noexcept
@@ -89,6 +90,7 @@ public:
 
 private:
     PointBlock<LawType> points_;
+    strain_type strain_{};
 };
 
 /// Stress update of a PointInstance: the verbs of its block.
@@ -126,6 +128,7 @@ struct PointUpdate {
                 const typename PointInstance<LawType>::strain_type& k) const
     {
         (void)site.points().commit(0, k);
+        site.set_strain(k);
     }
 
     /// Discards the trial of the point. It does not undo a commit.
@@ -165,7 +168,9 @@ struct PointUpdate {
     void commit(PointInstance<LawType>& site,
                 const fall_n::kin::Measures<PointInstance<LawType>::space_type::dim>& kin) const
     {
-        (void)site.points().commit(0, kin);
+        const LawCause<typename PointInstance<LawType>::space_type> cause{kin};
+        (void)site.points().commit(0, cause);
+        site.set_strain(cause.strain);
     }
 };
 

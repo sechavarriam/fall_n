@@ -179,6 +179,29 @@ struct NoNeutralContext {
                       mat::LawOutput<NoNeutralContext>&) const;
 };
 
+/// Linear spring, a law without internal variables or host context.
+struct Spring {
+    using space_type = mat::Uniaxial;
+
+    LawStatus respond(const mat::LawInput<Spring>& in, mat::LawOutput<Spring>& out) const
+    {
+        out.stress.set_components(200.0 * in.strain[0]);
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = 200.0;
+        }
+        return LawStatus::solved;
+    }
+};
+
+// The points of a host do not show a strain: the host gives it.
+template <class Points>
+concept StrainByIndex = requires(const Points& points) { points.strain(0); };
+template <class Point>
+concept OwnStrain = requires(const Point& point) { point.strain(); };
+static_assert(!StrainByIndex<mat::PointBlock<Bilinear>>);
+static_assert(!StrainByIndex<mat::Block<mat::Uniaxial>>);
+static_assert(OwnStrain<mat::MaterialPoint<mat::Uniaxial>>);
+
 static_assert(mat::ConstitutiveSpace<mat::Uniaxial> && mat::ConstitutiveSpace<mat::Solid3D>);
 static_assert(mat::ConstitutiveSpace<mat::Timoshenko3D> && mat::ConstitutiveSpace<mat::Shell3D>);
 static_assert(!mat::ConstitutiveSpace<double>);
@@ -300,7 +323,6 @@ TEST_CASE("a commit gives the same state whatever was evaluated before it")
         (void)single.commit(0, strain(eps));
         CHECK(direct.variables(0) == wandering.variables(0));
         CHECK(direct.variables(0) == single.variables(0));
-        CHECK(direct.strain(0)[0] == eps);
     }
     CHECK(direct.variables(0).alpha > 0.0);
 }
@@ -319,7 +341,6 @@ TEST_CASE("a discarded trial and a const evaluation leave no trace")
     (void)points.respond(0, strain(0.02), a2);
     CHECK(a1[0] == a2[0]);
     CHECK(points.variables(0) == committed);
-    CHECK(points.strain(0)[0] == 0.012);
 
     // A const evaluation between the trial and its commit does not spoil the trial.
     (void)points.stress(0, strain(0.7));
@@ -390,7 +411,6 @@ TEST_CASE("a copy is an independent point and restores any number of commits")
     (void)points.commit(0, strain(-0.02));
     (void)points.commit(0, strain(0.03));
     const auto first = points.variables(0);
-    CHECK(saved.strain(0)[0] == 0.012);
     points = saved;
     CHECK(points.variables(0) == saved.variables(0));
     (void)points.commit(0, strain(-0.02));
@@ -399,8 +419,45 @@ TEST_CASE("a copy is an independent point and restores any number of commits")
 
     points.set_variables(0, {.eps_p = 0.5, .alpha = 0.25});
     CHECK(points.variables(0).eps_p == 0.5);
-    CHECK(points.strain(0)[0] == 0.03);
-    CHECK(points.state(0).variables == points.variables(0));
+    // The state of a point is the pair of the strain that its host gives and its variables.
+    const auto state = points.state(0, strain(0.03));
+    CHECK(state.strain[0] == 0.03);
+    CHECK(state.variables == points.variables(0));
+}
+
+TEST_CASE("the points of a host keep no strain, and a point on its own keeps it")
+{
+    // Nothing per point for a law without variables or context, and only the context otherwise.
+    static_assert(mat::PointBlock<Spring>::bytes_per_point() == 0);
+    static_assert(mat::PointBlock<Softening>::bytes_per_point() == sizeof(BandLength));
+    // A point with memory takes what its storage takes and nothing else.
+    static_assert(mat::PointBlock<Bilinear>::bytes_per_point() == sizeof(mat::TwoSlots<Bilinear>));
+    static_assert(mat::PointBlock<Bilinear, mat::OneSlot>::bytes_per_point() ==
+                  sizeof(PlasticVariables));
+    static_assert(sizeof(mat::PointBlock<Spring>) <= 4 * sizeof(void*));
+
+    mat::PointBlock springs{Spring{}, 1000};
+    CHECK(springs.num_points() == 1000);
+    Stress1 s;
+    (void)springs.respond(999, strain(0.01), s);
+    (void)springs.commit(999, strain(0.01));
+    CHECK(s[0] == 2.0);
+    CHECK(springs.stress(0, strain(0.02))[0] == 4.0);
+    springs.revert();
+
+    // A point on its own has no host, so it keeps the strain of its last commit or set_strain.
+    auto point = mat::Prototype{Spring{}}.point();
+    CHECK(point.strain()[0] == 0.0);
+    (void)point.respond(strain(0.3), s);
+    CHECK(point.strain()[0] == 0.0);
+    (void)point.commit(strain(0.02));
+    CHECK(point.strain()[0] == 0.02);
+    point.revert();
+    CHECK(point.strain()[0] == 0.02);
+    const auto copy = point;
+    point.set_strain(strain(0.5));
+    CHECK(point.strain()[0] == 0.5);
+    CHECK(copy.strain()[0] == 0.02);
 }
 
 TEST_CASE("one law serves points whose host gives different contexts")
@@ -480,9 +537,9 @@ TEST_CASE("a law that reads the kinematic carrier is evaluated again at the comm
     (void)points.commit(0, kinematics);
     CHECK(points.variables(0).eps_p == 2.0);
     CHECK(points.variables(0).alpha == 1.0);
-    CHECK(points.strain(0)[0] == 0.01);
     // Evaluated at a strain alone, the law sees no carrier.
-    CHECK(points.stress(0, points.strain(0))[0] == 0.01);
+    const auto alone = mat::LawCause<mat::Solid3D>{kinematics}.strain;
+    CHECK(points.stress(0, alone)[0] == 0.01);
 }
 
 TEST_CASE("points of one law evaluated from several threads give the serial result")

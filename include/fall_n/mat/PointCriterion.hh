@@ -219,12 +219,6 @@ public:
     /// Tangent D₀ of the virgin material at zero strain.
     [[nodiscard]] tangent_type initial_tangent() const { return points_.initial_tangent(); }
 
-    /// Strain of the last commit or set_strain of point i.
-    [[nodiscard]] strain_type strain(std::size_t i) const { return points_.strain(i); }
-
-    /// Stores the strain that strain(i) reports.
-    void set_strain(std::size_t i, const strain_type& k) { points_.set_strain(i, k); }
-
     /// Internal variables of the law at point i.
     [[nodiscard]] AnyRef variables_ref(std::size_t i) const { return points_.variables_ref(i); }
 

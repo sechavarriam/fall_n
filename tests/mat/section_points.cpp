@@ -233,8 +233,6 @@ TEST_CASE("the sections of a host are independent and restore as values")
     auto sections = layout.points(3, mat::AnyRef{});
     const auto e = plane_strain(-1.0e-3, 0.05);
     (void)sections.commit(1, e);
-    CHECK(sections.strain(1)[1] == 0.05);
-    CHECK(sections.strain(0)[1] == 0.0);
     const auto virgin = layout.points(1, mat::AnyRef{});
     CHECK(same(sections.stress(0, e), virgin.stress(0, e)));
     CHECK(same(sections.stress(2, e), virgin.stress(0, e)));

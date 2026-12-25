@@ -182,7 +182,7 @@ public:
                   std::size_t num_stations,
                   AnyRef host)
         : data_{std::move(data)},
-          strains_(num_stations),
+          num_stations_{num_stations},
           eps_(data_->fibers.size()),
           sigma_(data_->fibers.size()),
           Et_(data_->fibers.size())
@@ -196,7 +196,7 @@ public:
     }
 
     /// Number of sections.
-    [[nodiscard]] std::size_t num_points() const noexcept { return strains_.size(); }
+    [[nodiscard]] std::size_t num_points() const noexcept { return num_stations_; }
 
     /// Number of fibers of each section.
     [[nodiscard]] std::size_t num_fibers() const noexcept { return data_->fibers.size(); }
@@ -264,7 +264,6 @@ public:
             status =
                 worst(status, blocks_[g].commit(first, std::span{eps_}.subspan(offset, count)));
         }
-        strains_[i] = k.strain;
         return status;
     }
 
@@ -320,12 +319,6 @@ public:
         add_closure_tangent(D);
         return D;
     }
-
-    /// Generalized strain of the last commit or set_strain of section i.
-    [[nodiscard]] const strain_type& strain(std::size_t i) const noexcept { return strains_[i]; }
-
-    /// Stores the generalized strain that strain(i) reports. The fibers do not change.
-    void set_strain(std::size_t i, const strain_type& k) { strains_[i] = k; }
 
     /// Empty: the internal variables of a section are those of its fibers.
     [[nodiscard]] AnyRef variables_ref(std::size_t) const noexcept { return {}; }
@@ -452,7 +445,7 @@ private:
 
     std::shared_ptr<const detail::SectionData<Space>> data_;
     std::vector<Block<Uniaxial>> blocks_;
-    std::vector<strain_type> strains_;
+    std::size_t num_stations_{0};
     // Work values of the fibers of one section, ordered by group. Every verb writes them first.
     std::vector<Strain<1>> eps_;
     std::vector<Stress<1>> sigma_;

@@ -12,6 +12,7 @@
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -35,10 +36,59 @@ concept HostContextSource =
         { source(at) } -> std::convertible_to<HostContextOf<LawType>>;
     };
 
+namespace detail {
+
+/// The points of a block, one after another.
+template <class Point, bool keeps_nothing>
+class PointArray {
+public:
+    PointArray() = default;
+    explicit PointArray(std::size_t num_points) : points_(num_points) {}
+
+    [[nodiscard]] std::size_t size() const noexcept { return points_.size(); }
+    [[nodiscard]] Point& operator[](std::size_t i) noexcept { return points_[i]; }
+    [[nodiscard]] const Point& operator[](std::size_t i) const noexcept { return points_[i]; }
+
+private:
+    std::vector<Point> points_;
+};
+
+/// The host context that a point keeps: nothing for a law that reads none.
+template <class Context>
+struct KeptContext {
+    Context kept{};
+
+    [[nodiscard]] const Context& context() const noexcept { return kept; }
+    void set_context(const Context& value) { kept = value; }
+};
+template <>
+struct KeptContext<Absent> {
+    [[nodiscard]] static const Absent& context() noexcept { return absent; }
+    static void set_context(const Absent&) noexcept {}
+};
+
+/// Points that keep nothing: only their number is kept, and every index gives the same point.
+template <class Point>
+class PointArray<Point, true> {
+public:
+    PointArray() = default;
+    explicit PointArray(std::size_t num_points) noexcept : size_{num_points} {}
+
+    [[nodiscard]] std::size_t size() const noexcept { return size_; }
+    [[nodiscard]] Point& operator[](std::size_t) noexcept { return point_; }
+    [[nodiscard]] const Point& operator[](std::size_t) const noexcept { return point_; }
+
+private:
+    std::size_t size_{0};
+    [[no_unique_address]] Point point_{};
+};
+
+} // namespace detail
+
 /// The material points of one law inside one host.
 ///
 /// respond, linearize, commit and revert follow a load step: a trial evaluation starts from the
-/// committed α and changes neither α nor strain(i), commit accepts a converged strain, and revert
+/// committed α and does not change it, commit accepts a converged strain, and revert
 /// discards what was not committed. They act on one point and leave the others alone, so distinct
 /// points can be evaluated from distinct threads.
 ///
@@ -47,6 +97,11 @@ concept HostContextSource =
 ///
 /// A copy of a block is a set of independent points with the same law object. Assigning a copy
 /// back restores the points, however many commits happened in between.
+///
+/// A point keeps the internal variables of its law, a trial and the context of its host. It does
+/// not keep its strain: the strain of a point is the kinematics of its host, which is who gives
+/// it. The points of a law without internal variables or host context keep nothing, and a block
+/// of them takes no memory per point.
 ///
 /// \tparam LawType        law of the points
 /// \tparam StoragePolicy  storage of α per point, a template modeling StateStorage
@@ -118,6 +173,13 @@ public:
     /// Number of points.
     [[nodiscard]] std::size_t num_points() const noexcept { return points_.size(); }
 
+    /// Bytes that the block keeps for each point: 0 for a law without internal variables or host
+    /// context.
+    [[nodiscard]] static constexpr std::size_t bytes_per_point() noexcept
+    {
+        return keeps_nothing ? 0 : sizeof(Point);
+    }
+
     /// The law that the points share.
     [[nodiscard]] const LawType& law() const noexcept { return *law_; }
 
@@ -133,7 +195,7 @@ public:
                       tangent_type* tangent = nullptr)
     {
         Point& point = points_[i];
-        return point.storage.respond(*law_, k, point.context, stress, tangent);
+        return point.storage.respond(*law_, k, point.context(), stress, tangent);
     }
 
     /// Writes the tangent at k, reusing the trial of point i when the storage kept the one of k.
@@ -144,7 +206,7 @@ public:
     LawStatus linearize(std::size_t i, const LawCause<space_type>& k, tangent_type& tangent)
     {
         Point& point = points_[i];
-        return point.storage.linearize(*law_, k, point.context, tangent);
+        return point.storage.linearize(*law_, k, point.context(), tangent);
     }
 
     /// Accepts the converged kinematics k at point i. strain(i) becomes the strain of k.
@@ -155,16 +217,14 @@ public:
     LawStatus commit(std::size_t i, const LawCause<space_type>& k)
     {
         Point& point = points_[i];
-        const LawStatus status = point.storage.commit(*law_, k, point.context);
-        point.strain = k.strain;
-        return status;
+        return point.storage.commit(*law_, k, point.context());
     }
 
     /// Discards the trial of every point. It does not undo a commit.
     void revert() noexcept
     {
-        for (Point& point : points_) {
-            point.storage.revert();
+        for (std::size_t i = 0; i < points_.size(); ++i) {
+            points_[i].storage.revert();
         }
     }
 
@@ -176,7 +236,7 @@ public:
     [[nodiscard]] stress_type stress(std::size_t i, const LawCause<space_type>& k) const
     {
         stress_type stress{};
-        evaluate(k, points_[i].storage.variables(), points_[i].context, stress, nullptr);
+        evaluate(k, points_[i].storage.variables(), points_[i].context(), stress, nullptr);
         return stress;
     }
 
@@ -189,7 +249,7 @@ public:
     {
         stress_type stress{};
         tangent_type tangent = tangent_type::Zero();
-        evaluate(k, points_[i].storage.variables(), points_[i].context, stress, &tangent);
+        evaluate(k, points_[i].storage.variables(), points_[i].context(), stress, &tangent);
         return tangent;
     }
 
@@ -203,18 +263,6 @@ public:
         evaluate(strain_type{}, variables_type{}, neutral_host_context(*law_), stress, &tangent);
         return tangent;
     }
-
-    /// Strain of the last commit or set_strain of point i.
-    [[nodiscard]] const strain_type& strain(std::size_t i) const noexcept
-    {
-        return points_[i].strain;
-    }
-
-    /// Stores the strain that strain(i) reports. α and the trial do not change.
-    ///
-    /// \param i  point
-    /// \param k  strain
-    void set_strain(std::size_t i, const strain_type& k) { points_[i].strain = k; }
 
     /// Committed internal variables α of point i.
     [[nodiscard]] const variables_type& variables(std::size_t i) const noexcept
@@ -257,20 +305,23 @@ public:
         set_variables(i, alpha.as<variables_type>());
     }
 
-    /// State s = (K, α) of point i, by value.
-    [[nodiscard]] state_type state(std::size_t i) const
+    /// State s = (K, α) of point i at the strain that its host gives, by value.
+    ///
+    /// \param i  point
+    /// \param k  strain of the point, from the kinematics of the host
+    [[nodiscard]] state_type state(std::size_t i, const strain_type& k) const
     {
         if constexpr (std::same_as<variables_type, Absent>) {
-            return {.strain = strain(i)};
+            return {.strain = k};
         } else {
-            return {.strain = strain(i), .variables = variables(i)};
+            return {.strain = k, .variables = variables(i)};
         }
     }
 
     /// Context that the host gave to point i.
     [[nodiscard]] const host_context_type& host_context(std::size_t i) const noexcept
     {
-        return points_[i].context;
+        return points_[i].context();
     }
 
     /// Replaces the host context of point i. A trial made with another context is not reused.
@@ -279,7 +330,7 @@ public:
     /// \param context  host context
     void set_host_context(std::size_t i, const host_context_type& context)
     {
-        points_[i].context = context;
+        points_[i].set_context(context);
     }
 
 private:
@@ -296,15 +347,17 @@ private:
         : PointBlock{std::move(law), num_points}
     {
         for (std::size_t i = 0; i < num_points; ++i) {
-            points_[i].context = source(HostPoint{host, i});
+            points_[i].set_context(source(HostPoint{host, i}));
         }
     }
 
-    struct Point {
-        strain_type strain{};
-        [[no_unique_address]] host_context_type context{};
+    // The context is a base so that a point without one adds no member of the type Absent: the
+    // storage has one of its own, and two of them could not share an address.
+    struct Point : detail::KeptContext<host_context_type> {
         [[no_unique_address]] storage_type storage{};
     };
+    static constexpr bool keeps_nothing =
+        std::is_empty_v<host_context_type> && std::is_empty_v<storage_type>;
 
     void evaluate(const LawCause<space_type>& k,
                   const variables_type& committed,
@@ -321,7 +374,7 @@ private:
     }
 
     std::shared_ptr<const LawType> law_;
-    std::vector<Point> points_;
+    detail::PointArray<Point, keeps_nothing> points_;
 };
 
 } // namespace fall_n::mat

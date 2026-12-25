@@ -38,7 +38,6 @@ concept MaterialPoints = ConstitutiveSpace<Space> && std::copy_constructible<Poi
                                   const LawCause<Space>& k,
                                   typename Space::stress_type& stress,
                                   SpaceTangent<Space>& tangent,
-                                  const typename Space::strain_type& strain,
                                   AnyRef variables,
                                   FieldSink& sink) {
                              { stored.num_points() } -> std::convertible_to<std::size_t>;
@@ -49,10 +48,6 @@ concept MaterialPoints = ConstitutiveSpace<Space> && std::copy_constructible<Poi
                              { stored.stress(i, k) } -> std::same_as<typename Space::stress_type>;
                              { stored.tangent(i, k) } -> std::same_as<SpaceTangent<Space>>;
                              { stored.initial_tangent() } -> std::same_as<SpaceTangent<Space>>;
-                             {
-                                 stored.strain(i)
-                             } -> std::convertible_to<typename Space::strain_type>;
-                             points.set_strain(i, strain);
                              { stored.variables_ref(i) } -> std::same_as<AnyRef>;
                              points.set_variables(i, variables);
                              stored.fields(i, sink);
@@ -89,8 +84,6 @@ public:
     [[nodiscard]] virtual stress_type stress(std::size_t i, const LawCause<Space>& k) const = 0;
     [[nodiscard]] virtual tangent_type tangent(std::size_t i, const LawCause<Space>& k) const = 0;
     [[nodiscard]] virtual tangent_type initial_tangent() const = 0;
-    [[nodiscard]] virtual strain_type strain(std::size_t i) const = 0;
-    virtual void set_strain(std::size_t i, const strain_type& k) = 0;
     [[nodiscard]] virtual AnyRef variables(std::size_t i) const = 0;
     virtual void set_variables(std::size_t i, AnyRef alpha) = 0;
     [[nodiscard]] virtual double demand(std::size_t i) const = 0;
@@ -177,8 +170,6 @@ public:
     {
         return points_.initial_tangent();
     }
-    [[nodiscard]] strain_type strain(std::size_t i) const override { return points_.strain(i); }
-    void set_strain(std::size_t i, const strain_type& k) override { points_.set_strain(i, k); }
     [[nodiscard]] AnyRef variables(std::size_t i) const override
     {
         return points_.variables_ref(i);
@@ -323,12 +314,6 @@ public:
     /// Tangent D₀ of the virgin material at zero strain.
     [[nodiscard]] tangent_type initial_tangent() const { return holder_->initial_tangent(); }
 
-    /// Strain of the last commit or set_strain of point i.
-    [[nodiscard]] strain_type strain(std::size_t i) const { return holder_->strain(i); }
-
-    /// Stores the strain that strain(i) reports. α and the trial do not change.
-    void set_strain(std::size_t i, const strain_type& k) { holder_->set_strain(i, k); }
-
     /// Committed internal variables α of point i, empty for a law without memory.
     ///
     /// The reference is valid until the point commits or takes other variables.
@@ -354,9 +339,11 @@ private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;
 };
 
-/// One material point with its state, whatever its law.
+/// One material point on its own, with its state s = (K, α), whatever its law.
 ///
 /// It has the verbs of a Block without the index. A copy is a point with a history of its own.
+/// The points of a host do not keep their strain, because the host gives it. A point on its own
+/// has no host, so it keeps the strain of its last commit or set_strain.
 ///
 /// \tparam Space  constitutive space of the point
 template <ConstitutiveSpace Space>
@@ -395,8 +382,13 @@ public:
         return points_.linearize(0, k, tangent);
     }
 
-    /// Accepts the converged kinematics k. See PointBlock::commit.
-    LawStatus commit(const LawCause<Space>& k) { return points_.commit(0, k); }
+    /// Accepts the converged kinematics k and keeps its strain. See PointBlock::commit.
+    LawStatus commit(const LawCause<Space>& k)
+    {
+        const LawStatus status = points_.commit(0, k);
+        strain_ = k.strain;
+        return status;
+    }
 
     /// Discards the trial. It does not undo a commit.
     void revert() { points_.revert(); }
@@ -418,10 +410,10 @@ public:
     }
 
     /// Strain of the last commit or set_strain.
-    [[nodiscard]] strain_type strain() const { return points_.strain(0); }
+    [[nodiscard]] const strain_type& strain() const noexcept { return strain_; }
 
     /// Stores the strain that strain() reports. α and the trial do not change.
-    void set_strain(const strain_type& k) { points_.set_strain(0, k); }
+    void set_strain(const strain_type& k) { strain_ = k; }
 
     /// Committed internal variables α, empty for a law without memory.
     ///
@@ -443,6 +435,7 @@ public:
 
 private:
     Block<Space> points_;
+    strain_type strain_{};
 };
 
 /// The space of a block is the one of its points.
