@@ -118,13 +118,17 @@ public:
                       tangent_type* tangent)
     {
         has_trial_ = false;
+        evaluated_ = false;
         LawOutput<LawType> out{stress, slots_[1 - committed_], trial_data_, tangent};
         const LawStatus status =
             law.respond(LawInput<LawType>{k, slots_[committed_], context}, out);
-        if (status == LawStatus::solved && detail::strain_identifies<LawType>(k)) {
-            strain_ = k.strain;
-            context_ = context;
-            has_trial_ = true;
+        if (status == LawStatus::solved) {
+            evaluated_ = true;
+            if (detail::strain_identifies<LawType>(k)) {
+                strain_ = k.strain;
+                context_ = context;
+                has_trial_ = true;
+            }
         }
         return status;
     }
@@ -166,11 +170,32 @@ public:
         }
         committed_ = 1 - committed_;
         has_trial_ = false;
+        evaluated_ = false;
         return status;
     }
 
+    /// Whether the trial slot holds the solved response of the last respond, and no commit,
+    /// revert or set_variables came after it.
+    [[nodiscard]] bool evaluated() const noexcept { return evaluated_; }
+
+    /// Accepts the response of the last respond as the committed state, without evaluating the
+    /// law. The host calls it when it commits at the kinematics of its last evaluation, which
+    /// it identifies itself.
+    ///
+    /// \pre evaluated()
+    void promote() noexcept
+    {
+        committed_ = 1 - committed_;
+        has_trial_ = false;
+        evaluated_ = false;
+    }
+
     /// Discards the trial.
-    void revert() noexcept { has_trial_ = false; }
+    void revert() noexcept
+    {
+        has_trial_ = false;
+        evaluated_ = false;
+    }
 
     /// Replaces the committed α_n and discards the trial.
     ///
@@ -179,6 +204,7 @@ public:
     {
         slots_[committed_] = alpha;
         has_trial_ = false;
+        evaluated_ = false;
     }
 
     /// Whether the kept trial was evaluated at the strain of k, bit for bit, with this context.
@@ -199,6 +225,7 @@ private:
     [[no_unique_address]] host_context_type context_{};
     unsigned char committed_{0};
     bool has_trial_{false};
+    bool evaluated_{false};
 };
 
 /// The committed α only. A commit evaluates the law again.
@@ -365,6 +392,12 @@ public:
 
     /// Does nothing: no trial is kept.
     static void revert() noexcept {}
+
+    /// True: a law without memory has nothing to evaluate before a commit.
+    [[nodiscard]] static constexpr bool evaluated() noexcept { return true; }
+
+    /// Does nothing: there is no trial to accept.
+    static void promote() noexcept {}
 
     /// Does nothing: there is no α to replace.
     static void set_variables(const Absent&) noexcept {}

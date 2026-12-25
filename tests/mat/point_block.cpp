@@ -460,6 +460,76 @@ TEST_CASE("the points of a host keep no strain, and a point on its own keeps it"
     CHECK(copy.strain()[0] == 0.02);
 }
 
+TEST_CASE("a host accepts the trials of its points without evaluating the law again")
+{
+    Bilinear law;
+    mat::PointBlock points{law, 3};
+    mat::PointBlock reference{law, 3};
+    Stress1 s;
+
+    // No trial yet, and then a trial in some points only: nothing is accepted.
+    CHECK(!points.promote());
+    (void)points.respond(0, strain(0.02), s);
+    (void)points.respond(1, strain(-0.01), s);
+    CHECK(!points.promote());
+    CHECK(points.variables(0) == PlasticVariables{});
+
+    // Every point evaluated: the trials become the committed variables, with no evaluation.
+    (void)points.respond(2, strain(0.03), s);
+    const int before = *law.num_responses;
+    CHECK(points.promote());
+    CHECK(*law.num_responses == before);
+    (void)reference.commit(0, strain(0.02));
+    (void)reference.commit(1, strain(-0.01));
+    (void)reference.commit(2, strain(0.03));
+    for (std::size_t i = 0; i < 3; ++i) {
+        CHECK(points.variables(i) == reference.variables(i));
+    }
+
+    // Accepted trials are spent, and a revert or new variables discard the pending ones.
+    CHECK(!points.promote());
+    for (std::size_t i = 0; i < 3; ++i) {
+        (void)points.respond(i, strain(0.04), s);
+    }
+    points.revert();
+    CHECK(!points.promote());
+    for (std::size_t i = 0; i < 3; ++i) {
+        (void)points.respond(i, strain(0.04), s);
+    }
+    points.set_variables(1, PlasticVariables{});
+    CHECK(!points.promote());
+
+    // It also serves a law that reads the kinematic carrier, whose trial a strain does not
+    // identify: the host knows that it evaluated every point at the kinematics it commits.
+    mat::PointBlock carried{CarrierLaw{}, 1};
+    kin::Measures<3> kinematics;
+    kinematics.strain(0) = 0.01;
+    kinematics.detF = 2.0;
+    mat::Stress<6> t6;
+    (void)carried.respond(0, kinematics, t6);
+    CHECK(carried.promote());
+    CHECK(carried.variables(0).eps_p == 2.0);
+
+    // Without memory there is nothing to accept, and a storage without a trial cannot.
+    mat::PointBlock springs{Spring{}, 4};
+    CHECK(springs.promote());
+    CHECK(!mat::PointBlock<Spring>::has_memory());
+    CHECK(mat::PointBlock<Bilinear>::has_memory());
+    mat::PointBlock<Bilinear, mat::OneSlot> compact{law, 1};
+    (void)compact.respond(0, strain(0.02), s);
+    CHECK(!compact.promote());
+
+    // The same through the points without the type of their law.
+    auto erased = mat::Prototype{law}.points(2);
+    CHECK(erased.has_memory());
+    CHECK(!erased.promote());
+    (void)erased.respond(0, strain(0.02), s);
+    (void)erased.respond(1, strain(0.02), s);
+    CHECK(erased.promote());
+    CHECK(erased.variables_ref(1).as<PlasticVariables>() == reference.variables(0));
+    CHECK(!mat::Prototype{Spring{}}.points(2).has_memory());
+}
+
 TEST_CASE("one law serves points whose host gives different contexts")
 {
     const std::vector<BandLength> lengths{{1.0}, {4.0}};

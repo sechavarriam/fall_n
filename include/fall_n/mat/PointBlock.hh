@@ -280,6 +280,42 @@ public:
         }
     }
 
+    /// Whether the points keep internal variables, so that a commit changes them.
+    [[nodiscard]] static constexpr bool has_memory() noexcept
+    {
+        return !std::same_as<variables_type, Absent>;
+    }
+
+    /// Accepts the last trial of every point as its committed state without evaluating the
+    /// law, when every point has the solved response of a respond that nothing discarded.
+    ///
+    /// A host calls it when it commits at the kinematics of its last evaluation of all the
+    /// points, which the host identifies, for example by its displacements. It serves also a
+    /// law that reads the kinematic carrier, whose trial the strain alone does not identify.
+    ///
+    /// \return  whether the trials were accepted; when false no point changed
+    [[nodiscard]] bool promote() noexcept
+    {
+        if constexpr (keeps_nothing) {
+            return true;
+        } else if constexpr (requires(storage_type& storage) {
+                                 { storage.evaluated() } -> std::convertible_to<bool>;
+                                 storage.promote();
+                             }) {
+            for (std::size_t i = 0; i < points_.size(); ++i) {
+                if (!points_[i].storage.evaluated()) {
+                    return false;
+                }
+            }
+            for (std::size_t i = 0; i < points_.size(); ++i) {
+                points_[i].storage.promote();
+            }
+            return true;
+        } else {
+            return false;
+        }
+    }
+
     /// Tangent D₀ of the virgin material, the same for every point of the block.
     [[nodiscard]] tangent_type initial_tangent(std::size_t) const { return initial_tangent(); }
 

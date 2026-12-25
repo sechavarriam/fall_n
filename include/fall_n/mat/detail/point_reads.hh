@@ -50,4 +50,30 @@ template <class Points>
     }
 }
 
+/// Whether the points keep internal variables, so that a commit changes them. A set that
+/// does not say is taken to keep some.
+template <class Points>
+[[nodiscard]] bool points_have_memory([[maybe_unused]] const Points& points)
+{
+    if constexpr (requires { points.has_memory(); }) {
+        return points.has_memory();
+    } else {
+        return true;
+    }
+}
+
+/// Accepts the last trial of every point without evaluating a law, when the set can do it
+/// and every point has one. A set that cannot leaves its points as they were.
+///
+/// \return  whether the trials were accepted
+template <class Points>
+[[nodiscard]] bool promote_points([[maybe_unused]] Points& points)
+{
+    if constexpr (requires { points.promote(); }) {
+        return points.promote();
+    } else {
+        return false;
+    }
+}
+
 } // namespace fall_n::mat::detail

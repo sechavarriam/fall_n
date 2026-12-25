@@ -21,6 +21,7 @@
 #include <format>
 #include <print>
 #include <concepts>
+#include <cstring>
 #include <string>
 #endif
 
@@ -116,6 +117,29 @@ private:
     /// internal variables of the law and no strain: the strain of a point is the kinematics of
     /// the displacement of the element.
     PointsType points_;
+    /// Element displacements of the last residual or tangent, the key that tells a commit
+    /// whether the trials of the points are those of the displacement it accepts. Kept only
+    /// for points with internal variables.
+    Eigen::VectorXd trial_u_{};
+    /// Whether trial_u_ is the displacement of the trial that every point holds.
+    bool has_trial_u_{false};
+
+    /// Remembers the displacement that the points were just evaluated at.
+    void keep_trial(const Eigen::VectorXd& u_e)
+    {
+        if (fall_n::mat::detail::points_have_memory(points_)) {
+            trial_u_ = u_e;
+            has_trial_u_ = true;
+        }
+    }
+
+    /// Whether u_e has the bits of the displacement of the trial that the points hold.
+    [[nodiscard]] bool is_trial(const Eigen::VectorXd& u_e) const noexcept
+    {
+        return has_trial_u_ && u_e.size() == trial_u_.size() &&
+               std::memcmp(u_e.data(), trial_u_.data(),
+                           static_cast<std::size_t>(u_e.size()) * sizeof(double)) == 0;
+    }
 
     /// Turns a response without solution into the domain error that shortens the load step.
     static void require_solution(fall_n::mat::LawStatus status)
@@ -213,8 +237,14 @@ private:
 public:
     /// The material points of the element, one per integration point in rule order.
     [[nodiscard]] const PointsType& points() const noexcept { return points_; }
-    /// The material points of the element, to drive them outside the element.
-    [[nodiscard]] PointsType& points() noexcept { return points_; }
+    /// The material points of the element, to drive them outside the element. After this
+    /// call a commit does not take their trials for those of the last evaluation of the
+    /// element.
+    [[nodiscard]] PointsType& points() noexcept
+    {
+        has_trial_u_ = false;
+        return points_;
+    }
 
     /// Strain of the formulation at integration point gp for the element displacements u_e.
     ///
@@ -459,6 +489,8 @@ public:
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
         Eigen::VectorXd f_e = Eigen::VectorXd::Zero(dim * num_nodes());
+        // Until every point is evaluated at u_e, the points hold no trial of one displacement.
+        has_trial_u_ = false;
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             auto ref_pt = geometry_->xi(gp);
@@ -479,6 +511,7 @@ public:
             const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
             f_e += w * Jdet * volume_factor * (kin.B.transpose() * sigma_assembly);
         }
+        keep_trial(u_e);
         return f_e;
     }
 
@@ -490,6 +523,7 @@ public:
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
         Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(dim * num_nodes(), dim * num_nodes());
+        has_trial_u_ = false;
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             auto ref_pt = geometry_->xi(gp);
@@ -545,6 +579,7 @@ public:
                 K_e += w * Jdet * volume_factor * K_sigma;
             }
         }
+        keep_trial(u_e);
         return K_e;
     }
 
@@ -647,13 +682,26 @@ public:
     }
 
     /// Commits the converged configuration in u_local: at every integration point the material
-    /// commits at the kinematic measures of the policy. A point whose last trial was at those
-    /// measures keeps that trial without evaluating its law again. The points keep no strain:
+    /// commits at the kinematic measures of the policy. When u_local has the bits of the
+    /// displacement of the last residual or tangent, every point accepts the trial it holds
+    /// and the element computes no kinematics. Otherwise each point commits at its measures,
+    /// and one whose last trial was at them keeps it without evaluating its law again. The points keep no strain:
     /// the strain of the formulation (ε, E, e or the corotated ε) is read with a displacement,
     /// through material_points(u_local).
     void commit(Vec u_local)
     {
+        // Points without internal variables have nothing to accept.
+        if (!fall_n::mat::detail::points_have_memory(points_)) {
+            return;
+        }
         Eigen::VectorXd u_e = gather(u_local);
+
+        // The displacement of the last residual or tangent: every point holds its trial.
+        const bool at_trial = is_trial(u_e);
+        has_trial_u_ = false;
+        if (at_trial && fall_n::mat::detail::promote_points(points_)) {
+            return;
+        }
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             auto ref_pt = geometry_->xi(gp);
@@ -671,7 +719,11 @@ public:
 
     /// Discards the trial of every material point, after a failed iteration or before a step
     /// is subdivided. It does not undo a commit.
-    void revert() { points_.revert(); }
+    void revert()
+    {
+        has_trial_u_ = false;
+        points_.revert();
+    }
 
     /// Replaces the internal variables of the material point at integration point gp, for the
     /// transfer of state between scales (FE²).
@@ -681,6 +733,7 @@ public:
     /// \throws fall_n::Error of kind unsupported when the law has no injection route
     void set_state(std::size_t gp, fall_n::mat::StateRef state)
     {
+        has_trial_u_ = false;
         points_.set_variables(gp, state);
     }
 
@@ -691,6 +744,7 @@ public:
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
     void set_state(const std::vector<fall_n::mat::StateRef>& states)
     {
+        has_trial_u_ = false;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             points_.set_variables(gp, states[gp]);
         }

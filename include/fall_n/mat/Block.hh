@@ -92,6 +92,8 @@ public:
     [[nodiscard]] virtual tangent_type initial_tangent(std::size_t i) const = 0;
     [[nodiscard]] virtual FieldSnapshot named_fields(std::size_t i) const = 0;
     [[nodiscard]] virtual bool takes_variables(std::size_t i) const = 0;
+    [[nodiscard]] virtual bool has_memory() const = 0;
+    [[nodiscard]] virtual bool promote() = 0;
 
 protected:
     BlockInterface() = default;
@@ -200,6 +202,8 @@ public:
     {
         return point_takes_variables(points_, i);
     }
+    [[nodiscard]] bool has_memory() const override { return points_have_memory(points_); }
+    [[nodiscard]] bool promote() override { return promote_points(points_); }
 
 private:
     Points points_;
@@ -367,6 +371,15 @@ public:
 
     /// Whether point i takes internal variables through set_variables.
     [[nodiscard]] bool takes_variables(std::size_t i) const { return holder_->takes_variables(i); }
+
+    /// Whether the points keep internal variables, so that a commit changes them.
+    [[nodiscard]] bool has_memory() const { return holder_->has_memory(); }
+
+    /// Accepts the last trial of every point without evaluating a law, when the points can do
+    /// it and every one has a solved trial that nothing discarded. See PointBlock::promote.
+    ///
+    /// \return  whether the trials were accepted; when false no point changed
+    [[nodiscard]] bool promote() { return holder_->promote(); }
 
 private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;
