@@ -19,6 +19,7 @@
 
 #include <Eigen/Dense>
 
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/branches.hh>
@@ -56,6 +57,9 @@ struct KentParkState {
     double eps_t_max{0.0};
     /// Tension envelope stress at ε_t,max [F/L²]; zero once the envelope has softened to zero.
     double sigma_t_max{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const KentParkState&) const = default;
 };
 
 /// Writes the branch and the history points of a KentParkState into an output snapshot.
@@ -166,6 +170,10 @@ public:
     using tangent_type = Eigen::Matrix<double, 1, 1>;
     /// Committed history of one material point.
     using state_type = KentParkState;
+    /// Internal variables of the law, its history.
+    using variables_type = KentParkState;
+    /// Tangent of a trial [F/L²], which linearize returns.
+    using trial_data_type = double;
     /// Constants of the law.
     using parameters_type = KentParkParameters;
 
@@ -468,6 +476,36 @@ public:
     KentPark& operator=(const KentPark&) = default;     ///< Copies parameters and state.
     KentPark& operator=(KentPark&&) noexcept = default; ///< Moves parameters and state.
 
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// \param in   strain ε and committed history
+    /// \param out  stress σ [F/L²], history after the increment and tangent D [F/L²]
+    /// \return  LawStatus::solved, because the response is explicit
+    LawStatus respond(const LawInput<KentPark>& in, LawOutput<KentPark>& out) const
+    {
+        const double eps = in.strain.components();
+        const Response response = evaluate(eps, in.variables);
+        out.stress.set_components(response.sigma);
+        out.variables = in.variables;
+        advance(out.variables, eps, response.sigma);
+        out.trial_data = response.tangent;
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = response.tangent;
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent of a trial that respond evaluated.
+    ///
+    /// \param trial    the trial
+    /// \param tangent  D = dσ/dε [F/L²]
+    void linearize(const LawInput<KentPark>&,
+                   const LawTrial<KentPark>& trial,
+                   SpaceTangent<Uniaxial>& tangent) const
+    {
+        tangent(0, 0) = trial.trial_data;
+    }
+
     /// Stress at a trial strain from a committed state, which is not changed.
     ///
     /// \param strain  trial strain ε [-]
@@ -581,5 +619,7 @@ static_assert(Law<KentPark>, "KentPark must satisfy Law");
 static_assert(InelasticLaw<KentPark>, "KentPark must satisfy InelasticLaw");
 
 static_assert(DrivenLaw<KentPark>, "KentPark must satisfy DrivenLaw");
+
+static_assert(LinearizableLaw<KentPark>, "KentPark must satisfy LinearizableLaw");
 
 } // namespace fall_n::mat

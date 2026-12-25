@@ -18,6 +18,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 
 namespace fall_n::mat {
@@ -64,6 +65,9 @@ struct MenegottoPintoState {
 
     /// True once a committed |σ| has reached the effective yield stress f_y,eff.
     bool yielded{false};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const MenegottoPintoState&) const = default;
 };
 
 /// Constants of the uniaxial steel law MenegottoPinto.
@@ -138,6 +142,10 @@ public:
     using tangent_type = Eigen::Matrix<double, 1, 1>;
     /// Committed history of one material point.
     using state_type = MenegottoPintoState;
+    /// Internal variables of the law, its history.
+    using variables_type = MenegottoPintoState;
+    /// Tangent of a trial [F/L²], which linearize returns.
+    using trial_data_type = double;
     /// Constants of the law.
     using parameters_type = MenegottoPintoParameters;
 
@@ -339,6 +347,36 @@ private:
     }
 
 public:
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// \param in   strain ε and committed history
+    /// \param out  stress σ [F/L²], history after the increment and tangent D [F/L²]
+    /// \return  LawStatus::solved, because the response is explicit
+    LawStatus respond(const LawInput<MenegottoPinto>& in, LawOutput<MenegottoPinto>& out) const
+    {
+        const double eps = in.strain.components();
+        const Response response = evaluate(eps, in.variables);
+        out.stress.set_components(response.sigma);
+        out.variables = in.variables;
+        advance(out.variables, eps, response.sigma);
+        out.trial_data = response.tangent;
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = response.tangent;
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent of a trial that respond evaluated.
+    ///
+    /// \param trial    the trial
+    /// \param tangent  D = dσ/dε [F/L²]
+    void linearize(const LawInput<MenegottoPinto>&,
+                   const LawTrial<MenegottoPinto>& trial,
+                   SpaceTangent<Uniaxial>& tangent) const
+    {
+        tangent(0, 0) = trial.trial_data;
+    }
+
     /// Stress at a trial strain from a committed state, which is not changed.
     ///
     /// \param strain  trial strain ε [-]
@@ -483,5 +521,7 @@ static_assert(InelasticLaw<MenegottoPinto>, "MenegottoPinto must satisfy Inelast
 static_assert(DrivenLaw<MenegottoPinto>, "MenegottoPinto must satisfy DrivenLaw");
 
 static_assert(InjectableLaw<MenegottoPinto>, "MenegottoPinto must satisfy InjectableLaw");
+
+static_assert(LinearizableLaw<MenegottoPinto>, "MenegottoPinto must satisfy LinearizableLaw");
 
 } // namespace fall_n::mat

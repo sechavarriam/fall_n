@@ -73,8 +73,9 @@ enum class LawRule : unsigned char {
 
 /// What check_law compares the tangent with.
 struct LawCheckOptions {
-    /// Largest relative difference between the tangent and the central difference, in the
-    /// Frobenius norm. Empty for a law whose tangent is not a derivative, such as a secant one.
+    /// Largest difference between the tangent and the central difference, in the Frobenius norm and
+    /// relative to the larger of the tangent and D₀. Empty for a law whose tangent is not a
+    /// derivative, such as a secant one.
     std::optional<double> tangent_rtol{1.0e-5};
     /// Strain step of the differences [-].
     double h{1.0e-7};
@@ -251,6 +252,8 @@ private:
         const Response r = evaluate(Strain{}, Variables{});
         if (r.status != LawStatus::solved || !is_finite(r)) {
             add(LawRule::virgin, "no finite response at zero strain");
+        } else {
+            virgin_norm_ = r.tangent.norm();
         }
     }
 
@@ -342,8 +345,11 @@ private:
         }
         ++report_.num_tangents;
         const Tangent difference = r.tangent - 0.5 * (forward + backward);
-        const double reference = std::max(scale, r.tangent.norm());
-        if (difference.norm() > *options_.tangent_rtol * reference) {
+        const double reference = std::max({scale, r.tangent.norm(), virgin_norm_});
+        // Where the curvature of the stress jumps, the central difference is off by as much as the
+        // one-sided ones disagree.
+        const double allowed = *options_.tangent_rtol * reference + (forward - backward).norm();
+        if (difference.norm() > allowed) {
             Eigen::Index row = 0;
             Eigen::Index col = 0;
             difference.cwiseAbs().maxCoeff(&row, &col);
@@ -423,6 +429,7 @@ private:
     HostContext context_;
     LawReport report_{};
     std::size_t step_{0};
+    double virgin_norm_{0.0};
 };
 
 } // namespace detail
