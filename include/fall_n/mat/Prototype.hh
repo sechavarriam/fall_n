@@ -4,9 +4,10 @@
 #pragma once
 
 /// \file
-/// mat::Prototype, a material: the response of a law with, when the law needs one, the source of
-/// what it reads from the hosts of its points. It has no state. The points that it makes have
-/// one, so two bodies made of the same prototype share the law and not the history.
+/// mat::Prototype, a material with the type of its points erased: the response of a law with,
+/// when the law needs one, the source of what it reads from the hosts of its points, or any other
+/// mat::TypedMaterial. It has no state. The points that it makes have one, so two bodies made of
+/// the same prototype share the law and not the history.
 
 #include <concepts>
 #include <cstddef>
@@ -16,22 +17,11 @@
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/PointCriterion.hh>
 
 namespace fall_n::mat {
-
-/// A material made of others, such as a fiber section.
-///
-/// points(n, host) makes n virgin points of its space for a host.
-///
-/// \tparam Composite  composite type
-template <class Composite>
-concept CompositeMaterial =
-    requires { typename Composite::space_type; } && std::copy_constructible<Composite> &&
-    requires(const Composite& composite, std::size_t n, AnyRef host) {
-        { composite.points(n, host) } -> MaterialPoints<typename Composite::space_type>;
-    };
 
 namespace detail {
 
@@ -41,114 +31,33 @@ class PrototypeInterface {
 public:
     virtual ~PrototypeInterface() = default;
     [[nodiscard]] virtual Block<Space> points(std::size_t num_points, AnyRef host) const = 0;
-    [[nodiscard]] virtual Block<Space> point() const = 0;
+    [[nodiscard]] virtual Block<Space> points(std::size_t num_points) const = 0;
     [[nodiscard]] virtual SpaceTangent<Space> initial_tangent() const = 0;
 };
 
-/// A law whose points need nothing from their host. The law is that of a block without points.
-template <class LawType, template <class> class StoragePolicy>
-class LawPrototype final : public PrototypeInterface<typename LawType::space_type> {
-    using Space = typename LawType::space_type;
+/// A typed material behind the interface.
+template <TypedMaterial MaterialType>
+class TypedPrototype final : public PrototypeInterface<typename MaterialType::space_type> {
+    using Space = typename MaterialType::space_type;
 
 public:
-    explicit LawPrototype(LawType law) : like_{std::move(law), 0} {}
-
-    [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef) const override
-    {
-        return Block<Space>{like_.create(num_points)};
-    }
-    [[nodiscard]] Block<Space> point() const override { return Block<Space>{like_.create(1)}; }
-    [[nodiscard]] SpaceTangent<Space> initial_tangent() const override
-    {
-        return like_.initial_tangent();
-    }
-
-private:
-    PointBlock<LawType, StoragePolicy> like_;
-};
-
-/// A law with the source of its host context.
-template <class LawType, template <class> class StoragePolicy, HostContextSource<LawType> Source>
-class HostedPrototype final : public PrototypeInterface<typename LawType::space_type> {
-    using Space = typename LawType::space_type;
-
-public:
-    HostedPrototype(LawType law, Source source)
-        : like_{std::move(law), 0, source}, source_{std::move(source)}
-    {
-    }
+    explicit TypedPrototype(MaterialType material) : material_{std::move(material)} {}
 
     [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef host) const override
     {
-        return Block<Space>{like_.create(num_points, source_, host)};
+        return Block<Space>{material_.points(num_points, host)};
     }
-    [[nodiscard]] Block<Space> point() const override
+    [[nodiscard]] Block<Space> points(std::size_t num_points) const override
     {
-        const auto neutral = [this](const HostPoint&) { return neutral_host_context(like_.law()); };
-        return Block<Space>{like_.create(1, neutral, AnyRef{})};
+        return Block<Space>{hostless_points(material_, num_points)};
     }
     [[nodiscard]] SpaceTangent<Space> initial_tangent() const override
     {
-        return like_.initial_tangent();
+        return virgin_tangent(material_);
     }
 
 private:
-    PointBlock<LawType, StoragePolicy> like_;
-    Source source_;
-};
-
-/// A material made of others.
-template <CompositeMaterial Composite>
-class CompositePrototype final : public PrototypeInterface<typename Composite::space_type> {
-    using Space = typename Composite::space_type;
-
-public:
-    explicit CompositePrototype(Composite composite) : composite_{std::move(composite)} {}
-
-    [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef host) const override
-    {
-        return Block<Space>{composite_.points(num_points, host)};
-    }
-    [[nodiscard]] Block<Space> point() const override { return points(1, AnyRef{}); }
-    [[nodiscard]] SpaceTangent<Space> initial_tangent() const override
-    {
-        return composite_.points(0, AnyRef{}).initial_tangent();
-    }
-
-private:
-    Composite composite_;
-};
-
-/// Another prototype whose points carry a criterion.
-template <PointCriterion Criterion>
-class CriterionPrototype final : public PrototypeInterface<typename Criterion::space_type> {
-    using Space = typename Criterion::space_type;
-    using Interface = PrototypeInterface<Space>;
-
-public:
-    CriterionPrototype(std::shared_ptr<const Interface> material, Criterion criterion)
-        : material_{std::move(material)}, criterion_{std::move(criterion)}
-    {
-    }
-
-    [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef host) const override
-    {
-        return follow(material_->points(num_points, host));
-    }
-    [[nodiscard]] Block<Space> point() const override { return follow(material_->point()); }
-    [[nodiscard]] SpaceTangent<Space> initial_tangent() const override
-    {
-        return material_->initial_tangent();
-    }
-
-private:
-    [[nodiscard]] Block<Space> follow(Block<Space> points) const
-    {
-        return Block<Space>{CriterionPoints{std::move(points), criterion_}};
-    }
-
-    std::shared_ptr<const Interface> material_;
-    Criterion criterion_;
+    MaterialType material_;
 };
 
 } // namespace detail
@@ -178,7 +87,7 @@ public:
     template <class LawType>
         requires(!std::same_as<LawType, Prototype> && ConstitutiveLaw<LawType> &&
                  std::same_as<HostContextOf<LawType>, Absent>)
-    explicit Prototype(LawType law) : Prototype{with_storage<DefaultStorage>(std::move(law))}
+    explicit Prototype(LawType law) : Prototype{LawMaterial<LawType>{std::move(law)}}
     {
     }
 
@@ -188,19 +97,19 @@ public:
     /// \param source  source(at) gives the host context of the HostPoint at
     template <class LawType, HostContextSource<LawType> Source>
     Prototype(LawType law, Source source)
-        : Prototype{with_storage<DefaultStorage>(std::move(law), std::move(source))}
+        : Prototype{LawMaterial<LawType, Source>{std::move(law), std::move(source)}}
     {
     }
 
-    /// Material made of others, such as a fiber section.
+    /// Any typed material with the type of its points erased, such as a LawMaterial or a fiber
+    /// section.
     ///
-    /// \param composite  the composite, copied and never changed afterwards
-    template <class Composite>
-        requires(!std::same_as<Composite, Prototype> && !ConstitutiveLaw<Composite> &&
-                 CompositeMaterial<Composite>)
-    explicit Prototype(Composite composite)
-        : Prototype{
-              std::make_shared<const detail::CompositePrototype<Composite>>(std::move(composite))}
+    /// \param material  the material, copied and never changed afterwards
+    template <class MaterialType>
+        requires(!std::same_as<MaterialType, Prototype> && TypedMaterial<MaterialType> &&
+                 std::same_as<typename MaterialType::space_type, Space>)
+    explicit Prototype(MaterialType material)
+        : holder_{std::make_shared<const detail::TypedPrototype<MaterialType>>(std::move(material))}
     {
     }
 
@@ -212,8 +121,7 @@ public:
         requires std::same_as<HostContextOf<LawType>, Absent>
     [[nodiscard]] static Prototype with_storage(LawType law)
     {
-        return Prototype{
-            std::make_shared<const detail::LawPrototype<LawType, StoragePolicy>>(std::move(law))};
+        return Prototype{LawMaterial<LawType, Absent, StoragePolicy>{std::move(law)}};
     }
 
     /// The same for a law that reads a host context.
@@ -227,8 +135,7 @@ public:
     [[nodiscard]] static Prototype with_storage(LawType law, Source source)
     {
         return Prototype{
-            std::make_shared<const detail::HostedPrototype<LawType, StoragePolicy, Source>>(
-                std::move(law), std::move(source))};
+            LawMaterial<LawType, Source, StoragePolicy>{std::move(law), std::move(source)}};
     }
 
     /// The same material with a failure criterion that follows each of its points.
@@ -241,8 +148,25 @@ public:
         requires std::same_as<typename Criterion::space_type, Space>
     [[nodiscard]] Prototype with(Criterion criterion) const
     {
-        return Prototype{std::make_shared<const detail::CriterionPrototype<Criterion>>(
-            holder_, std::move(criterion))};
+        return Prototype{CriterionMaterial<Prototype, Criterion>{*this, std::move(criterion)}};
+    }
+
+    /// Virgin points of this material for a host that is already a reference.
+    ///
+    /// \param num_points  number of points
+    /// \param host        host of the points, read during the call only
+    /// \throws fall_n::Error of kind usage when the source of the context expects another host
+    [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef host) const
+    {
+        return holder_->points(num_points, host);
+    }
+
+    /// Virgin points without a host. A law that reads a host context gets its neutral one.
+    ///
+    /// \param num_points  number of points
+    [[nodiscard]] Block<Space> points(std::size_t num_points) const
+    {
+        return holder_->points(num_points);
     }
 
     /// Virgin points of this material for a host.
@@ -259,7 +183,7 @@ public:
     /// One virgin point without a host. A law that reads a host context gets its neutral one.
     [[nodiscard]] MaterialPoint<Space> point() const
     {
-        return MaterialPoint<Space>{holder_->point()};
+        return MaterialPoint<Space>{holder_->points(1)};
     }
 
     /// Tangent D₀ of the virgin material at zero strain.
@@ -274,11 +198,6 @@ public:
     }
 
 private:
-    explicit Prototype(std::shared_ptr<const detail::PrototypeInterface<Space>> holder)
-        : holder_{std::move(holder)}
-    {
-    }
-
     std::shared_ptr<const detail::PrototypeInterface<Space>> holder_;
 };
 

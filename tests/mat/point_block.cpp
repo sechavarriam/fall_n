@@ -19,6 +19,7 @@
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/PointCriterion.hh>
 #include <fall_n/mat/Prototype.hh>
@@ -247,6 +248,18 @@ struct Strength {
 static_assert(mat::PointCriterion<Fatigue> && mat::PointCriterion<Strength>);
 static_assert(!mat::PointCriterion<Bilinear> && !mat::PointCriterion<PlasticVariables>);
 static_assert(mat::MaterialPoints<mat::Block<mat::Uniaxial>, mat::Uniaxial>);
+
+static_assert(mat::TypedMaterial<mat::LawMaterial<Bilinear>>);
+static_assert(mat::TypedMaterial<mat::Prototype<mat::Uniaxial>>);
+static_assert(!mat::TypedMaterial<Bilinear> && !mat::TypedMaterial<mat::PointBlock<Bilinear>>);
+static_assert(std::same_as<mat::PointsOf<mat::LawMaterial<Bilinear>>, mat::PointBlock<Bilinear>>);
+static_assert(std::same_as<mat::PointsOf<mat::LawMaterial<Bilinear, mat::Absent, mat::OneSlot>>,
+                           mat::PointBlock<Bilinear, mat::OneSlot>>);
+static_assert(
+    std::same_as<mat::PointsOf<mat::Prototype<mat::Uniaxial>>, mat::Block<mat::Uniaxial>>);
+static_assert(
+    std::same_as<mat::PointsOf<mat::CriterionMaterial<mat::LawMaterial<Bilinear>, Fatigue>>,
+                 mat::CriterionPoints<mat::PointBlock<Bilinear>, Fatigue>>);
 
 /// A host that knows its size, and one that does not.
 struct Brick {
@@ -587,6 +600,53 @@ TEST_CASE("a material makes the points of each host with the context of that hos
     // The source expects a brick.
     CHECK_THROWS_AS((void)concrete.points(1, Joint{}), Error);
     CHECK(mat::Prototype{Bilinear{}}.points(3, Joint{}).num_points() == 3);
+}
+
+TEST_CASE("a material with the type of its law makes typed points, and erasing it moves no bit")
+{
+    const Bilinear law;
+    const mat::LawMaterial steel{law};
+    auto typed = steel.points(2, mat::AnyRef{});
+    auto erased = mat::Prototype{steel}.points(2);
+    auto followed = steel.with(Fatigue{}).points(2);
+    static_assert(std::same_as<decltype(typed), mat::PointBlock<Bilinear>>);
+    static_assert(std::same_as<decltype(erased), mat::Block<mat::Uniaxial>>);
+    for (const double eps : path) {
+        Stress1 a;
+        Stress1 b;
+        Stress1 c;
+        Tangent1 A;
+        Tangent1 B;
+        Tangent1 C;
+        (void)typed.respond(1, strain(eps), a, &A);
+        (void)erased.respond(1, strain(eps), b, &B);
+        (void)followed.respond(1, strain(eps), c, &C);
+        (void)typed.commit(1, strain(eps));
+        (void)erased.commit(1, strain(eps));
+        (void)followed.commit(1, strain(eps));
+        CHECK(a[0] == b[0]);
+        CHECK(a[0] == c[0]);
+        CHECK(A(0, 0) == B(0, 0));
+        CHECK(A(0, 0) == C(0, 0));
+    }
+    CHECK(erased.variables_ref(1).as<PlasticVariables>() == typed.variables(1));
+    CHECK(erased.variables_ref(0).as<PlasticVariables>() == PlasticVariables{});
+    CHECK(followed.demand(1) > 0.0);
+    CHECK(followed.demand(0) == 0.0);
+    CHECK(steel.initial_tangent()(0, 0) == law.E);
+    // The points of one material share its law.
+    CHECK(&steel.points(1).law() == &steel.law());
+
+    // A law that reads a host context goes with its source.
+    const mat::LawMaterial concrete{
+        Softening{}, [](const mat::HostPoint& at) { return BandLength{at.host<Brick>().height}; }};
+    const Brick brick{.height = 2.0};
+    const auto bricks = concrete.points(1, mat::AnyRef::from(brick));
+    CHECK(bricks.host_context(0) == BandLength{2.0});
+    CHECK(concrete.points(1).host_context(0) == Softening{}.neutral_host_context());
+    CHECK(mat::Prototype{concrete}.points(1, brick).stress(0, strain(0.02))[0] ==
+          bricks.stress(0, strain(0.02))[0]);
+    CHECK_THROWS_AS((void)concrete.points(1, mat::AnyRef{}), Error);
 }
 
 TEST_CASE("a criterion follows the accepted increments and leaves the response alone")

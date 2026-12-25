@@ -6,6 +6,7 @@
 // trial, and its sections have the value semantics of any material point.
 
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <vector>
@@ -29,6 +30,10 @@ const mat::KentPark core{
     {.fc = 30.0, .rho_s = 0.015, .fy_hoop = 420.0, .h_core = 0.19, .s_hoop = 0.08}};
 const mat::MenegottoPinto bar{{.E = 200000.0, .fy = 420.0, .b = 0.01}};
 const mat::ShearTorsion closure{.G = 12500.0, .J = 5.0e-4};
+
+static_assert(mat::TypedMaterial<mat::SectionLayout<mat::Timoshenko3D>>);
+static_assert(std::same_as<mat::PointsOf<mat::SectionLayout<mat::Timoshenko3D>>,
+                           mat::SectionPoints<mat::Timoshenko3D>>);
 
 /// Fibers of a square column in an order that mixes the materials.
 template <class AddFiber>
