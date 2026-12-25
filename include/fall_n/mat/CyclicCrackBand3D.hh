@@ -10,6 +10,7 @@
 /// coordinate axis with crack closure toward a Kent–Park compression envelope
 /// [KentPark1971_FlexuralMembersConfinedConcrete], and shear retention by the crack shear law.
 
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/spaces.hh>
@@ -73,6 +74,9 @@ struct CyclicCrackBandState {
 
     /// Tensile damage d [-].
     [[nodiscard]] double d() const noexcept { return damage; }
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const CyclicCrackBandState&) const = default;
 };
 
 /// Writes the damage, the smeared crack and the stress peaks into an output snapshot.
@@ -193,6 +197,8 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Committed history of one material point.
     using state_type = CyclicCrackBandState;
+    /// Internal variables of the law: the damage, its history and the records of the last commit.
+    using variables_type = state_type;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
     /// Damage driver and tangent of the law.
@@ -809,6 +815,25 @@ private:
         return next;
     }
 
+    /// Tangent of the selected mode at a strain, with the damage and the history of its trial.
+    ///
+    /// \param strain  strain ε, engineering Voigt [-]
+    /// \param alpha   committed state
+    /// \param trial   state after the increment, for its damage and κ
+    [[nodiscard]] tangent_type
+    trial_tangent(const strain_type& strain, const state_type& alpha, const state_type& trial) const
+    {
+        switch (tangent_mode_) {
+        case CrackBandTangent::central_fd:
+            return adaptive_central_tangent(strain, alpha, false);
+        case CrackBandTangent::central_fallback:
+            return adaptive_central_tangent(strain, alpha, true);
+        case CrackBandTangent::secant:
+        default:
+            return secant_tangent(strain, alpha, trial.damage, trial.kappa);
+        }
+    }
+
 public:
     /// Law from its constants and options, for example
     /// CyclicCrackBand3D{{.fc = 30.0, .E = 30000.0, .ft = 2.0, .Gf = 0.06, .band_width = 100.0}}.
@@ -912,6 +937,39 @@ public:
 
     /// Slope Z of the descending compression branch [-].
     [[nodiscard]] double z_slope() const noexcept { return Z_; }
+
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// The principal strains are found once for the damage and its history. The stress is that of
+    /// stress(ε, α) and the state is the one that commit writes.
+    ///
+    /// \param in   strain ε, engineering Voigt [-], and committed state
+    /// \param out  stress σ [MPa], state after the increment and, when requested, the tangent of
+    ///             the selected mode [MPa]
+    /// \return  LawStatus::solved, because the response is explicit
+    LawStatus respond(const LawInput<CyclicCrackBand3D>& in,
+                      LawOutput<CyclicCrackBand3D>& out) const
+    {
+        out.variables = evolved_state(in.strain, in.variables);
+        out.stress.set_components(
+            stress_components(in.strain, in.variables, out.variables.damage, out.variables.kappa));
+        if (out.tangent != nullptr) {
+            *out.tangent = trial_tangent(in.strain, in.variables, out.variables);
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent of the selected mode of a trial that respond evaluated.
+    ///
+    /// \param in       strain ε and committed state of the trial
+    /// \param trial    the trial
+    /// \param tangent  tangent to write [MPa]
+    void linearize(const LawInput<CyclicCrackBand3D>& in,
+                   const LawTrial<CyclicCrackBand3D>& trial,
+                   tangent_type& tangent) const
+    {
+        tangent = trial_tangent(in.strain, in.variables, trial.variables);
+    }
 
     /// Stress at a trial strain from a committed state, which is not changed.
     ///
@@ -1066,5 +1124,7 @@ static_assert(Law<CyclicCrackBand3D>, "CyclicCrackBand3D must satisfy Law");
 static_assert(InelasticLaw<CyclicCrackBand3D>, "CyclicCrackBand3D must satisfy InelasticLaw");
 
 static_assert(DrivenLaw<CyclicCrackBand3D>, "CyclicCrackBand3D must support external state");
+
+static_assert(LinearizableLaw<CyclicCrackBand3D>, "CyclicCrackBand3D must satisfy LinearizableLaw");
 
 } // namespace fall_n::mat

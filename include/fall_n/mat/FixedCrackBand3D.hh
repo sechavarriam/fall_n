@@ -10,6 +10,7 @@
 /// unilateral closure toward a Kent–Park compression envelope
 /// [KentPark1971_FlexuralMembersConfinedConcrete], and shear retention per pair of crack axes.
 
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/spaces.hh>
@@ -70,6 +71,9 @@ struct FixedCrackBandState {
 
     /// Largest damage of the three crack-basis axes [-].
     [[nodiscard]] double d() const noexcept { return std::max({damage[0], damage[1], damage[2]}); }
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const FixedCrackBandState&) const = default;
 };
 
 /// Writes the damage, the smeared cracks and the stress peaks into an output snapshot.
@@ -141,6 +145,8 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Committed history of one material point.
     using state_type = FixedCrackBandState;
+    /// Internal variables of the law: the cracks, their damage and the records of the last commit.
+    using variables_type = state_type;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
 
@@ -662,6 +668,25 @@ private:
         return stress_components(strain, trial);
     }
 
+    /// Secant matrix at a strain with the cracks of a trial state [MPa].
+    ///
+    /// \param strain  strain ε, engineering Voigt [-]
+    /// \param trial   state whose cracks and damage are those of the strain
+    [[nodiscard]] tangent_type secant_tangent(const strain_type& strain,
+                                              const state_type& trial) const
+    {
+        tangent_type C = tangent_type::Zero();
+        const Mat3 R = crack_basis(trial);
+        const Vec6 local_strain = strain_voigt(R.transpose() * strain_tensor(strain) * R);
+        const Vec6 diagonal = secant_diagonal(local_strain, trial);
+
+        for (Eigen::Index j = 0; j < 6; ++j) {
+            const Vec6 local_column = strain_voigt(R.transpose() * unit_strain_tensor(j) * R);
+            C.col(j) = global_stress(diagonal.cwiseProduct(local_column), trial);
+        }
+        return C;
+    }
+
 public:
     /// Law from its constants, for example
     /// FixedCrackBand3D{{.fc = 30.0, .E = 30000.0, .ft = 2.0, .Gf = 0.06, .band_width = 100.0}}.
@@ -715,6 +740,37 @@ public:
     /// Slope Z of the descending compression branch [-].
     [[nodiscard]] double z_slope() const noexcept { return Z_; }
 
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// The cracks are found once. The stress and the secant matrix are those of the state after
+    /// the increment, which is the state that commit writes.
+    ///
+    /// \param in   strain ε, engineering Voigt [-], and committed state
+    /// \param out  stress σ [MPa], state after the increment and, when requested, the secant
+    ///             matrix [MPa]
+    /// \return  LawStatus::solved, because the response is explicit
+    LawStatus respond(const LawInput<FixedCrackBand3D>& in, LawOutput<FixedCrackBand3D>& out) const
+    {
+        out.variables = evolved_state(in.strain, in.variables);
+        out.stress.set_components(out.variables.sigma_committed);
+        if (out.tangent != nullptr) {
+            *out.tangent = secant_tangent(in.strain, out.variables);
+        }
+        return LawStatus::solved;
+    }
+
+    /// Secant matrix of a trial that respond evaluated, from its cracks.
+    ///
+    /// \param in       strain ε of the trial
+    /// \param trial    the trial
+    /// \param tangent  secant matrix to write [MPa]
+    void linearize(const LawInput<FixedCrackBand3D>& in,
+                   const LawTrial<FixedCrackBand3D>& trial,
+                   tangent_type& tangent) const
+    {
+        tangent = secant_tangent(in.strain, trial.variables);
+    }
+
     /// Stress at a trial strain from a committed state, which is not changed.
     ///
     /// Cracks, κ and d take their trial values at the trial strain.
@@ -740,17 +796,7 @@ public:
     /// \return        symmetric secant stiffness D [F/L²]
     [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
-        tangent_type C = tangent_type::Zero();
-        const auto trial = trial_cracks(strain, alpha);
-        const Mat3 R = crack_basis(trial);
-        const Vec6 local_strain = strain_voigt(R.transpose() * strain_tensor(strain) * R);
-        const Vec6 diagonal = secant_diagonal(local_strain, trial);
-
-        for (Eigen::Index j = 0; j < 6; ++j) {
-            const Vec6 local_column = strain_voigt(R.transpose() * unit_strain_tensor(j) * R);
-            C.col(j) = global_stress(diagonal.cwiseProduct(local_column), trial);
-        }
-        return C;
+        return secant_tangent(strain, trial_cracks(strain, alpha));
     }
 
     /// Advances a committed state to a converged strain.
@@ -857,5 +903,7 @@ static_assert(Law<FixedCrackBand3D>, "FixedCrackBand3D must satisfy Law");
 static_assert(InelasticLaw<FixedCrackBand3D>, "FixedCrackBand3D must satisfy InelasticLaw");
 
 static_assert(DrivenLaw<FixedCrackBand3D>, "FixedCrackBand3D must support external state");
+
+static_assert(LinearizableLaw<FixedCrackBand3D>, "FixedCrackBand3D must satisfy LinearizableLaw");
 
 } // namespace fall_n::mat

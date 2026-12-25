@@ -11,6 +11,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "doctest.h"
@@ -19,8 +20,10 @@
 
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -282,4 +285,18 @@ TEST_CASE("the damage law of finite strain keeps the contract through both cause
     const mat::NeoHookeanDamage<3> law{model, {}, evolution};
     check_contract(law, law_path<mat::NeoHookeanDamage<3>>(-0.05, 0.05, 300));
     CHECK(count_differences(law, measures_path(0.05, 300)) == 0);
+}
+
+TEST_CASE("the crack band laws keep the contract in every tangent mode")
+{
+    const mat::CrackBandParameters concrete{
+        .fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 100.0};
+    // The tangent of these laws is a secant matrix or a difference that the law takes itself.
+    const mat::LawCheckOptions not_a_derivative{.tangent_rtol = std::nullopt};
+    const auto path = law_path<mat::FixedCrackBand3D>(-0.003, 0.001, 400);
+    check_contract(mat::FixedCrackBand3D{concrete}, path, not_a_derivative);
+    for (const auto mode : {mat::CrackBandTangent::secant, mat::CrackBandTangent::central_fd,
+                            mat::CrackBandTangent::central_fallback}) {
+        check_contract(mat::CyclicCrackBand3D{concrete, {.tangent = mode}}, path, not_a_derivative);
+    }
 }
