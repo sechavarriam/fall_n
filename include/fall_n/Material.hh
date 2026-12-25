@@ -26,6 +26,7 @@
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/detail/PointInstance.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -822,6 +823,29 @@ inline constexpr bool is_instance_v<Instance<R, S>> = true;
 template <Law L>
 using DefaultUpdate = std::conditional_t<InelasticLaw<L>, InelasticUpdate, ElasticUpdate>;
 
+/// Holder of a law on the state-based core: a PointInstance driven by PointUpdate.
+///
+/// \tparam L  a law that models mat::ConstitutiveLaw and reads no host context
+/// \param law  the law, moved into the point
+template <PointHosted L>
+[[nodiscard]] std::unique_ptr<Interface<typename L::space_type>> make_holder(L law)
+{
+    return std::make_unique<Holder<PointInstance<L>, PointUpdate>>(PointInstance<L>{std::move(law)},
+                                                                   PointUpdate{});
+}
+
+/// Holder of any other law: a mat::Instance with the stress update of its tier.
+///
+/// \tparam L  a law that does not model mat::ConstitutiveLaw
+/// \param law  the law, moved into the instance
+template <Law L>
+    requires(!PointHosted<L>)
+[[nodiscard]] std::unique_ptr<Interface<typename L::space_type>> make_holder(L law)
+{
+    return std::make_unique<Holder<Instance<L>, DefaultUpdate<L>>>(Instance<L>{std::move(law)},
+                                                                   DefaultUpdate<L>{});
+}
+
 } // namespace mat::detail
 
 /// Non-owning read-only handle to an instance and a stress update owned elsewhere.
@@ -1117,13 +1141,15 @@ public:
         holder_ = std::make_unique<Model>(std::move(material), std::move(integrator));
     }
 
-    /// Takes ownership of a law, in a mat::Instance with the default storage (mat::LastStrain),
-    /// with the stress update chosen by the tier of the law.
+    /// Takes ownership of a law in one material point.
     ///
-    /// The update is mat::InelasticUpdate for a law with internal variables (mat::InelasticLaw)
-    /// and mat::ElasticUpdate for any other law, as mat::detail::DefaultUpdate states. Another
-    /// storage or update, such as mat::ProblemUpdate, goes through the two-argument
-    /// constructor. The class template argument deduces from the law:
+    /// A law that models mat::ConstitutiveLaw goes to a point of the state-based core
+    /// (mat::PointBlock): the point keeps its committed internal variables and a trial, and a
+    /// commit stores the strain in every law. Any other law goes to a mat::Instance with the
+    /// default storage (mat::LastStrain) and the stress update of its tier, mat::InelasticUpdate
+    /// for a law with internal variables and mat::ElasticUpdate otherwise. Another storage or
+    /// update, such as mat::ProblemUpdate, goes through the two-argument constructor. The class
+    /// template argument deduces from the law:
     ///
     /// \code
     /// Material steel{mat::LinearElastic3D{200.0e3, 0.3}};  // Material<mat::Solid3D>
@@ -1135,8 +1161,7 @@ public:
     template <mat::Law L>
         requires(!mat::detail::is_instance_v<L> && std::same_as<typename L::space_type, Space> &&
                  mat::StressUpdate<mat::detail::DefaultUpdate<L>, mat::Instance<L>>)
-    explicit Material(L law)
-        : Material(mat::Instance<L>{std::move(law)}, mat::detail::DefaultUpdate<L>{})
+    explicit Material(L law) : holder_{mat::detail::make_holder(std::move(law))}
     {
     }
 
