@@ -41,6 +41,9 @@ struct Absent {
     friend constexpr bool operator==(const Absent&, const Absent&) = default;
 };
 
+/// The Absent that the points of a law without memory refer to.
+inline constexpr Absent absent{};
+
 /// Internal variables α of a law.
 ///
 /// A value of the type is copyable and default constructible, and a value-initialized one is the

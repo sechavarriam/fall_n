@@ -17,18 +17,21 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 
 namespace fall_n::mat {
 
-/// Gives the host context of each point: source(i) returns HostContextOf<LawType>.
+/// Computes what a law reads from its host: source(at) gives HostContextOf<LawType> for the
+/// HostPoint at.
 ///
 /// \tparam Source   callable type
 /// \tparam LawType  law that reads the context
 template <class Source, class LawType>
 concept HostContextSource =
-    ConstitutiveLaw<LawType> && requires(const Source& source, std::size_t i) {
-        { source(i) } -> std::convertible_to<HostContextOf<LawType>>;
+    ConstitutiveLaw<LawType> && !std::same_as<HostContextOf<LawType>, Absent> &&
+    requires(const Source& source, const HostPoint& at) {
+        { source(at) } -> std::convertible_to<HostContextOf<LawType>>;
     };
 
 /// The material points of one law inside one host.
@@ -83,14 +86,32 @@ public:
     ///
     /// \param law         the law, copied into the block and never changed afterwards
     /// \param num_points  number of points
-    /// \param source      source(i) gives the host context of point i
+    /// \param source      source(at) gives the host context of the HostPoint at
+    /// \param host        host that the source reads, during the call only
     template <HostContextSource<LawType> Source>
-    PointBlock(LawType law, std::size_t num_points, const Source& source)
-        : law_{std::make_shared<const LawType>(std::move(law))}, points_(num_points)
+    PointBlock(LawType law, std::size_t num_points, const Source& source, AnyRef host = {})
+        : PointBlock{std::make_shared<const LawType>(std::move(law)), num_points, source, host}
     {
-        for (std::size_t i = 0; i < num_points; ++i) {
-            points_[i].context = source(i);
-        }
+    }
+
+    /// Virgin points of the same law, which both blocks share.
+    ///
+    /// \param num_points  number of points
+    [[nodiscard]] PointBlock create(std::size_t num_points) const
+        requires std::same_as<host_context_type, Absent>
+    {
+        return PointBlock{law_, num_points};
+    }
+
+    /// Virgin points of the same law for a host, with their context from a source.
+    ///
+    /// \param num_points  number of points
+    /// \param source      source(at) gives the host context of the HostPoint at
+    /// \param host        host that the source reads, during the call only
+    template <HostContextSource<LawType> Source>
+    [[nodiscard]] PointBlock create(std::size_t num_points, const Source& source, AnyRef host) const
+    {
+        return PointBlock{law_, num_points, source, host};
     }
 
     /// Number of points.
@@ -106,7 +127,7 @@ public:
     /// \param stress   stress to write
     /// \param tangent  tangent to write, or null
     LawStatus respond(std::size_t i,
-                      const LawCause<LawType>& k,
+                      const LawCause<space_type>& k,
                       stress_type& stress,
                       tangent_type* tangent = nullptr)
     {
@@ -119,7 +140,7 @@ public:
     /// \param i        point
     /// \param k        strain, or the kinematic carrier of a continuum point
     /// \param tangent  tangent to write
-    LawStatus linearize(std::size_t i, const LawCause<LawType>& k, tangent_type& tangent)
+    LawStatus linearize(std::size_t i, const LawCause<space_type>& k, tangent_type& tangent)
     {
         Point& point = points_[i];
         return point.storage.linearize(*law_, k, point.context, tangent);
@@ -130,7 +151,7 @@ public:
     /// \param i  point
     /// \param k  strain, or the kinematic carrier of a continuum point
     /// \return  LawStatus::no_solution when the law kept its last iterate
-    LawStatus commit(std::size_t i, const LawCause<LawType>& k)
+    LawStatus commit(std::size_t i, const LawCause<space_type>& k)
     {
         Point& point = points_[i];
         const LawStatus status = point.storage.commit(*law_, k, point.context);
@@ -151,7 +172,7 @@ public:
     /// \param i  point
     /// \param k  strain, or the kinematic carrier of a continuum point
     /// \throws fall_n::DomainError when the law has no solution at k
-    [[nodiscard]] stress_type stress(std::size_t i, const LawCause<LawType>& k) const
+    [[nodiscard]] stress_type stress(std::size_t i, const LawCause<space_type>& k) const
     {
         stress_type stress{};
         evaluate(k, points_[i].storage.variables(), points_[i].context, stress, nullptr);
@@ -163,7 +184,7 @@ public:
     /// \param i  point
     /// \param k  strain, or the kinematic carrier of a continuum point
     /// \throws fall_n::DomainError when the law has no solution at k
-    [[nodiscard]] tangent_type tangent(std::size_t i, const LawCause<LawType>& k) const
+    [[nodiscard]] tangent_type tangent(std::size_t i, const LawCause<space_type>& k) const
     {
         stress_type stress{};
         tangent_type tangent = tangent_type::Zero();
@@ -195,9 +216,19 @@ public:
     void set_strain(std::size_t i, const strain_type& k) { points_[i].strain = k; }
 
     /// Committed internal variables α of point i.
-    [[nodiscard]] decltype(auto) variables(std::size_t i) const noexcept
+    [[nodiscard]] const variables_type& variables(std::size_t i) const noexcept
     {
         return points_[i].storage.variables();
+    }
+
+    /// Committed internal variables α of point i without their type, empty when there are none.
+    [[nodiscard]] AnyRef variables_ref(std::size_t i) const noexcept
+    {
+        if constexpr (std::same_as<variables_type, Absent>) {
+            return {};
+        } else {
+            return AnyRef::from(variables(i));
+        }
     }
 
     /// Replaces the committed α of point i and discards its trial. strain(i) does not change.
@@ -207,6 +238,16 @@ public:
     void set_variables(std::size_t i, const variables_type& alpha)
     {
         points_[i].storage.set_variables(alpha);
+    }
+
+    /// The same from a reference, whose type is checked.
+    ///
+    /// \param i      point
+    /// \param alpha  internal variables of the type of the law
+    /// \throws fall_n::Error of kind usage when alpha is of another type or empty
+    void set_variables(std::size_t i, AnyRef alpha)
+    {
+        set_variables(i, alpha.as<variables_type>());
     }
 
     /// State s = (K, α) of point i, by value.
@@ -235,13 +276,30 @@ public:
     }
 
 private:
+    PointBlock(std::shared_ptr<const LawType> law, std::size_t num_points)
+        : law_{std::move(law)}, points_(num_points)
+    {
+    }
+
+    template <class Source>
+    PointBlock(std::shared_ptr<const LawType> law,
+               std::size_t num_points,
+               const Source& source,
+               AnyRef host)
+        : PointBlock{std::move(law), num_points}
+    {
+        for (std::size_t i = 0; i < num_points; ++i) {
+            points_[i].context = source(HostPoint{host, i});
+        }
+    }
+
     struct Point {
         strain_type strain{};
         [[no_unique_address]] host_context_type context{};
         [[no_unique_address]] storage_type storage{};
     };
 
-    void evaluate(const LawCause<LawType>& k,
+    void evaluate(const LawCause<space_type>& k,
                   const variables_type& committed,
                   const host_context_type& context,
                   stress_type& stress,

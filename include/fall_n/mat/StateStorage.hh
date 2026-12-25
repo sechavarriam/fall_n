@@ -42,12 +42,12 @@ concept StateStorage = ConstitutiveLaw<LawType> && std::semiregular<Storage> &&
                        requires(Storage& storage,
                                 const Storage& stored,
                                 const LawType& law,
-                                const LawCause<LawType>& k,
+                                const LawCause<typename LawType::space_type>& k,
                                 const HostContextOf<LawType>& context,
                                 const VariablesOf<LawType>& alpha,
                                 typename LawType::space_type::stress_type& stress,
                                 SpaceTangent<typename LawType::space_type>& tangent) {
-                           { stored.variables() } -> std::convertible_to<VariablesOf<LawType>>;
+                           { stored.variables() } -> std::same_as<const VariablesOf<LawType>&>;
                            {
                                storage.respond(law, k, context, stress, &tangent)
                            } -> std::same_as<LawStatus>;
@@ -112,7 +112,7 @@ public:
     /// \param stress   stress to write
     /// \param tangent  tangent to write, or null
     LawStatus respond(const LawType& law,
-                      const LawCause<LawType>& k,
+                      const LawCause<space_type>& k,
                       const host_context_type& context,
                       stress_type& stress,
                       tangent_type* tangent)
@@ -121,7 +121,7 @@ public:
         LawOutput<LawType> out{stress, slots_[1 - committed_], trial_data_, tangent};
         const LawStatus status =
             law.respond(LawInput<LawType>{k, slots_[committed_], context}, out);
-        if (status == LawStatus::solved && !k.has_measures()) {
+        if (status == LawStatus::solved && detail::strain_identifies<LawType>(k)) {
             strain_ = k.strain;
             context_ = context;
             has_trial_ = true;
@@ -136,7 +136,7 @@ public:
     /// \param context  host context of the point
     /// \param tangent  tangent to write
     LawStatus linearize(const LawType& law,
-                        const LawCause<LawType>& k,
+                        const LawCause<space_type>& k,
                         const host_context_type& context,
                         tangent_type& tangent)
     {
@@ -157,7 +157,7 @@ public:
     /// \param k        converged kinematics
     /// \param context  host context of the point
     LawStatus
-    commit(const LawType& law, const LawCause<LawType>& k, const host_context_type& context)
+    commit(const LawType& law, const LawCause<space_type>& k, const host_context_type& context)
     {
         LawStatus status = LawStatus::solved;
         if (!holds(k, context)) {
@@ -185,11 +185,11 @@ public:
     ///
     /// \param k        kinematics
     /// \param context  host context
-    [[nodiscard]] bool holds(const LawCause<LawType>& k,
+    [[nodiscard]] bool holds(const LawCause<space_type>& k,
                              const host_context_type& context) const noexcept
     {
-        return has_trial_ && !k.has_measures() && detail::same_bits(strain_, k.strain) &&
-               context_ == context;
+        return has_trial_ && detail::strain_identifies<LawType>(k) &&
+               detail::same_bits(strain_, k.strain) && context_ == context;
     }
 
 private:
@@ -232,7 +232,7 @@ public:
     /// \param stress   stress to write
     /// \param tangent  tangent to write, or null
     LawStatus respond(const LawType& law,
-                      const LawCause<LawType>& k,
+                      const LawCause<space_type>& k,
                       const host_context_type& context,
                       stress_type& stress,
                       tangent_type* tangent) const
@@ -248,7 +248,7 @@ public:
     /// \param context  host context of the point
     /// \param tangent  tangent to write
     LawStatus linearize(const LawType& law,
-                        const LawCause<LawType>& k,
+                        const LawCause<space_type>& k,
                         const host_context_type& context,
                         tangent_type& tangent) const
     {
@@ -262,7 +262,7 @@ public:
     /// \param k        converged kinematics
     /// \param context  host context of the point
     LawStatus
-    commit(const LawType& law, const LawCause<LawType>& k, const host_context_type& context)
+    commit(const LawType& law, const LawCause<space_type>& k, const host_context_type& context)
     {
         stress_type stress{};
         variables_type trial{};
@@ -281,7 +281,7 @@ public:
 
 private:
     LawStatus evaluate(const LawType& law,
-                       const LawCause<LawType>& k,
+                       const LawCause<space_type>& k,
                        const host_context_type& context,
                        stress_type& stress,
                        variables_type& trial,
@@ -312,7 +312,7 @@ public:
     using host_context_type = HostContextOf<LawType>;
 
     /// The law has no internal variables.
-    [[nodiscard]] static constexpr Absent variables() noexcept { return {}; }
+    [[nodiscard]] static constexpr const Absent& variables() noexcept { return absent; }
 
     /// Evaluates the law at k.
     ///
@@ -322,7 +322,7 @@ public:
     /// \param stress   stress to write
     /// \param tangent  tangent to write, or null
     static LawStatus respond(const LawType& law,
-                             const LawCause<LawType>& k,
+                             const LawCause<space_type>& k,
                              const host_context_type& context,
                              stress_type& stress,
                              tangent_type* tangent)
@@ -341,7 +341,7 @@ public:
     /// \param context  host context of the point
     /// \param tangent  tangent to write
     static LawStatus linearize(const LawType& law,
-                               const LawCause<LawType>& k,
+                               const LawCause<space_type>& k,
                                const host_context_type& context,
                                tangent_type& tangent)
     {
@@ -351,7 +351,7 @@ public:
 
     /// Does nothing: there is no α to advance.
     static LawStatus
-    commit(const LawType&, const LawCause<LawType>&, const host_context_type&) noexcept
+    commit(const LawType&, const LawCause<space_type>&, const host_context_type&) noexcept
     {
         return LawStatus::solved;
     }

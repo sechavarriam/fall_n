@@ -124,6 +124,19 @@ struct MeasuresPart<Part> {
     constexpr MeasuresPart() noexcept = default;
 };
 
+/// Kinematic carrier of the points of a space, Absent when the space is not a continuum.
+template <class Space>
+struct CarrierTrait {
+    using type = Absent;
+};
+template <class Space>
+    requires(Space::is_continuum)
+struct CarrierTrait<Space> {
+    using type = fall_n::kin::Measures<Space::dim>;
+};
+template <class Space>
+using CarrierOf = typename CarrierTrait<Space>::type;
+
 } // namespace detail
 
 /// Internal variables α of a law: LawType::variables_type, or Absent when it declares none.
@@ -150,19 +163,18 @@ using MemoryOf = std::conditional_t<std::same_as<VariablesOf<LawType>, Absent>, 
 template <class LawType>
 using StateOf = State<typename LawType::space_type, VariablesOf<LawType>>;
 
-/// The kinematics at which a law is evaluated.
+/// The kinematics at which the laws of a space are evaluated.
 ///
 /// It is built from a strain, or from the carrier kin::Measures of a continuum point. In the
-/// second case strain is the active strain of the carrier, and a law that declares measures_type
-/// receives the carrier as well. The carrier is not copied, so it has to outlive the call.
+/// second case strain is the active strain of the carrier, and `measures` points to the carrier
+/// for the laws that read it. The carrier is not copied, so it has to outlive the call. A space
+/// that is not a continuum has no member `measures`.
 ///
-/// \tparam LawType  law type
-template <class LawType>
-struct LawCause : detail::MeasuresPart<MeasuresOf<LawType>> {
-    /// Constitutive space of the law.
-    using space_type = typename LawType::space_type;
+/// \tparam Space  constitutive space
+template <ConstitutiveSpace Space>
+struct LawCause : detail::MeasuresPart<detail::CarrierOf<Space>> {
     /// Strain K of the space.
-    using strain_type = typename space_type::strain_type;
+    using strain_type = typename Space::strain_type;
 
     /// Strain K_{n+1}.
     strain_type strain;
@@ -173,26 +185,41 @@ struct LawCause : detail::MeasuresPart<MeasuresOf<LawType>> {
     /// Evaluation at the kinematics of a continuum point.
     ///
     /// \param kin  carrier of the point, not copied
-    template <std::size_t dim>
-        requires(space_type::is_continuum && dim == space_type::dim)
-    LawCause(const fall_n::kin::Measures<dim>& kin) : strain{make_strain<strain_type>(kin)}
+    LawCause(const detail::CarrierOf<Space>& kin)
+        requires(!detail::AbsentPart<detail::CarrierOf<Space>>)
+        : detail::MeasuresPart<detail::CarrierOf<Space>>{&kin},
+          strain{make_strain<strain_type>(kin)}
     {
-        if constexpr (!std::same_as<MeasuresOf<LawType>, Absent>) {
-            this->measures = &kin;
-        }
-    }
-
-    /// Whether the law receives more than the strain, so that the strain does not identify the
-    /// evaluation.
-    [[nodiscard]] constexpr bool has_measures() const noexcept
-    {
-        if constexpr (std::same_as<MeasuresOf<LawType>, Absent>) {
-            return false;
-        } else {
-            return this->measures != nullptr;
-        }
     }
 };
+
+namespace detail {
+
+/// The carrier of a cause as the law reads it, missing when the law does not declare it.
+template <class LawType>
+[[nodiscard]] MeasuresPart<MeasuresOf<LawType>>
+carrier(const LawCause<typename LawType::space_type>& cause) noexcept
+{
+    if constexpr (std::same_as<MeasuresOf<LawType>, Absent>) {
+        return {};
+    } else {
+        return MeasuresPart<MeasuresOf<LawType>>{cause.measures};
+    }
+}
+
+/// Whether the strain of a cause identifies the evaluation of a law. It does not when the law
+/// receives a kinematic carrier, which holds more than the strain.
+template <class LawType>
+[[nodiscard]] bool strain_identifies(const LawCause<typename LawType::space_type>& cause) noexcept
+{
+    if constexpr (std::same_as<MeasuresOf<LawType>, Absent>) {
+        return true;
+    } else {
+        return cause.measures == nullptr;
+    }
+}
+
+} // namespace detail
 
 /// What a law reads in one evaluation.
 ///
@@ -222,12 +249,12 @@ struct LawInput : detail::VariablesPart<const VariablesOf<LawType>>,
     /// \param cause      kinematics of the evaluation
     /// \param variables  committed internal variables α_n
     /// \param context    context that the host provides
-    LawInput(const LawCause<LawType>& cause,
+    LawInput(const LawCause<typename LawType::space_type>& cause,
              const VariablesOf<LawType>& variables,
              const HostContextOf<LawType>& context) noexcept
         : detail::VariablesPart<const VariablesOf<LawType>>{variables},
           detail::HostContextPart<HostContextOf<LawType>>{context},
-          detail::MeasuresPart<MeasuresOf<LawType>>{cause},
+          detail::MeasuresPart<MeasuresOf<LawType>>{detail::carrier<LawType>(cause)},
           strain{cause.strain}
     {
     }
@@ -340,6 +367,8 @@ concept ConstitutiveLaw =
     requires { typename LawType::space_type; } && ConstitutiveSpace<typename LawType::space_type> &&
     std::copy_constructible<LawType> && InternalVariables<VariablesOf<LawType>> &&
     std::semiregular<TrialDataOf<LawType>> && std::regular<HostContextOf<LawType>> &&
+    (std::same_as<MeasuresOf<LawType>, Absent> ||
+     std::same_as<MeasuresOf<LawType>, detail::CarrierOf<typename LawType::space_type>>) &&
     requires(const LawType& law, const LawInput<LawType>& in, LawOutput<LawType>& out) {
         { law.respond(in, out) } -> std::same_as<LawStatus>;
     } && (std::same_as<HostContextOf<LawType>, Absent> || requires(const LawType& law) {
