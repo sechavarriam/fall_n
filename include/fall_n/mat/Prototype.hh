@@ -17,6 +17,7 @@
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointBlock.hh>
+#include <fall_n/mat/PointCriterion.hh>
 
 namespace fall_n::mat {
 
@@ -82,6 +83,38 @@ public:
 private:
     PointBlock<LawType, StoragePolicy> like_;
     Source source_;
+};
+
+/// Another prototype whose points carry a criterion.
+template <PointCriterion Criterion>
+class CriterionPrototype final : public PrototypeInterface<typename Criterion::space_type> {
+    using Space = typename Criterion::space_type;
+    using Interface = PrototypeInterface<Space>;
+
+public:
+    CriterionPrototype(std::shared_ptr<const Interface> material, Criterion criterion)
+        : material_{std::move(material)}, criterion_{std::move(criterion)}
+    {
+    }
+
+    [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef host) const override
+    {
+        return follow(material_->points(num_points, host));
+    }
+    [[nodiscard]] Block<Space> point() const override { return follow(material_->point()); }
+    [[nodiscard]] SpaceTangent<Space> initial_tangent() const override
+    {
+        return material_->initial_tangent();
+    }
+
+private:
+    [[nodiscard]] Block<Space> follow(Block<Space> points) const
+    {
+        return Block<Space>{CriterionPoints{std::move(points), criterion_}};
+    }
+
+    std::shared_ptr<const Interface> material_;
+    Criterion criterion_;
 };
 
 } // namespace detail
@@ -150,6 +183,20 @@ public:
         return Prototype{
             std::make_shared<const detail::HostedPrototype<LawType, StoragePolicy, Source>>(
                 std::move(law), std::move(source))};
+    }
+
+    /// The same material with a failure criterion that follows each of its points.
+    ///
+    /// The response does not change. The variables of the criterion belong to the points, and
+    /// their demand is the demand of the points. Several criteria can be added.
+    ///
+    /// \param criterion  a PointCriterion of the space of the material
+    template <PointCriterion Criterion>
+        requires std::same_as<typename Criterion::space_type, Space>
+    [[nodiscard]] Prototype with(Criterion criterion) const
+    {
+        return Prototype{std::make_shared<const detail::CriterionPrototype<Criterion>>(
+            holder_, std::move(criterion))};
     }
 
     /// Virgin points of this material for a host.

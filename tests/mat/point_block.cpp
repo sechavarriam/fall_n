@@ -20,6 +20,7 @@
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointBlock.hh>
+#include <fall_n/mat/PointCriterion.hh>
 #include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/State.hh>
 #include <fall_n/mat/StateStorage.hh>
@@ -202,6 +203,50 @@ static_assert(!mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Solid3D>);
 static_assert(std::constructible_from<mat::Prototype<mat::Uniaxial>, Bilinear>);
 // A law that reads a context is no material without the source of it.
 static_assert(!std::constructible_from<mat::Prototype<mat::Uniaxial>, Softening>);
+
+/// Strain reversals that a point has gone through and the damage they left.
+struct Reversals {
+    double strain{0.0};
+    double turn{0.0};
+    double damage{0.0};
+    bool operator==(const Reversals&) const = default;
+};
+
+/// Adds the damage of a half cycle at each reversal, a power law of its amplitude.
+struct Fatigue {
+    using space_type = mat::Uniaxial;
+    using variables_type = Reversals;
+
+    double limit{0.05};
+
+    void advance(const mat::CriterionInput<Fatigue>& in, mat::CriterionOutput<Fatigue>& out) const
+    {
+        out.variables = in.variables;
+        const double eps = in.strain[0];
+        if ((eps - in.variables.strain) * (in.variables.strain - in.variables.turn) < 0.0) {
+            const double amplitude = 0.5 * std::abs(in.variables.strain - in.variables.turn);
+            out.variables.damage += std::pow(amplitude / limit, 2.0);
+            out.variables.turn = in.variables.strain;
+        }
+        out.variables.strain = eps;
+        out.demand = out.variables.damage;
+    }
+};
+
+/// Stress and hardening of the accepted increment, without memory.
+struct Strength {
+    using space_type = mat::Uniaxial;
+
+    void advance(const mat::CriterionInput<Strength>& in, mat::CriterionOutput<Strength>& out) const
+    {
+        const auto* alpha = in.law_variables.find<PlasticVariables>();
+        out.demand = std::abs(in.stress[0]) / 2.0 + (alpha != nullptr ? alpha->alpha : 0.0);
+    }
+};
+
+static_assert(mat::PointCriterion<Fatigue> && mat::PointCriterion<Strength>);
+static_assert(!mat::PointCriterion<Bilinear> && !mat::PointCriterion<PlasticVariables>);
+static_assert(mat::MaterialPoints<mat::Block<mat::Uniaxial>, mat::Uniaxial>);
 
 /// A host that knows its size, and one that does not.
 struct Brick {
@@ -518,7 +563,7 @@ TEST_CASE("materials with different laws serve the points of one container")
     }
     CHECK(blocks[0].num_points() == 4);
     CHECK(blocks[1].stress(3, strain(2.0))[0] == 6.0);
-    CHECK(!blocks[1].variables(0));
+    CHECK(!blocks[1].variables_ref(0));
     CHECK_THROWS_AS((void)mat::MaterialPoint{blocks[0]}, Error);
 }
 
@@ -542,4 +587,83 @@ TEST_CASE("a material makes the points of each host with the context of that hos
     // The source expects a brick.
     CHECK_THROWS_AS((void)concrete.points(1, Joint{}), Error);
     CHECK(mat::Prototype{Bilinear{}}.points(3, Joint{}).num_points() == 3);
+}
+
+TEST_CASE("a criterion follows the accepted increments and leaves the response alone")
+{
+    const mat::Prototype steel{Bilinear{}};
+    auto plain = steel.point();
+    auto tracked = steel.with(Fatigue{}).point();
+    Reversals reference;
+    for (const double eps : path) {
+        Stress1 a;
+        Stress1 b;
+        Tangent1 A;
+        Tangent1 B;
+        const double before = tracked.demand();
+        (void)tracked.respond(strain(5.0 * eps + 0.3), b);
+        (void)tracked.respond(strain(eps), b, &B);
+        (void)plain.respond(strain(eps), a, &A);
+        CHECK(a[0] == b[0]);
+        CHECK(A(0, 0) == B(0, 0));
+        CHECK(tracked.demand() == before); // a trial does not advance the criterion
+        (void)tracked.commit(strain(eps));
+        (void)plain.commit(strain(eps));
+        CHECK(tracked.variables().as<PlasticVariables>() ==
+              plain.variables().as<PlasticVariables>());
+
+        Reversals next;
+        double demand = 0.0;
+        mat::CriterionOutput<Fatigue> out{demand, next};
+        const Strain1 k = strain(eps);
+        Fatigue{}.advance({k, b, mat::AnyRef{}, reference}, out);
+        reference = next;
+        CHECK(tracked.demand() == reference.damage);
+    }
+    CHECK(tracked.demand() > 0.0);
+    CHECK(plain.demand() == 0.0);
+}
+
+TEST_CASE("restoring a point brings back the variables of its criterion")
+{
+    auto point = mat::Prototype{Bilinear{}}.with(Fatigue{}).point();
+    (void)point.commit(strain(0.02));
+    (void)point.commit(strain(-0.02));
+    const auto saved = point;
+    const double at_save = point.demand();
+    const auto finish = [&] {
+        (void)point.commit(strain(0.03));
+        (void)point.commit(strain(-0.01));
+        return point.demand();
+    };
+    const double first = finish();
+    CHECK(first > at_save);
+    point = saved;
+    CHECK(point.demand() == at_save);
+    CHECK(finish() == first);
+}
+
+TEST_CASE("a criterion reads the stress of the increment, whatever was evaluated last")
+{
+    const auto steel = mat::Prototype{Bilinear{}}.with(Strength{});
+    auto direct = steel.point();
+    auto wandering = steel.point();
+    for (const double eps : path) {
+        Stress1 s;
+        (void)direct.respond(strain(eps), s);
+        (void)direct.commit(strain(eps));
+        const double alpha = direct.variables().as<PlasticVariables>().alpha;
+        CHECK(direct.demand() == std::abs(s[0]) / 2.0 + alpha);
+        Tangent1 D;
+        (void)wandering.respond(strain(eps), s);
+        (void)wandering.linearize(strain(0.4), D);
+        (void)wandering.commit(strain(eps));
+        CHECK(wandering.demand() == direct.demand());
+    }
+    // Several criteria: the point gives the largest demand.
+    auto both = steel.with(Fatigue{.limit = 1.0e-3}).point();
+    (void)both.commit(strain(0.02));
+    (void)both.commit(strain(-0.02));
+    (void)both.commit(strain(0.0));
+    CHECK(both.demand() > 10.0);
 }

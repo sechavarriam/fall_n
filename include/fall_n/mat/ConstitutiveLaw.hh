@@ -207,6 +207,17 @@ carrier(const LawCause<typename LawType::space_type>& cause) noexcept
     }
 }
 
+/// Whether a cause carries more than its strain.
+template <class Space>
+[[nodiscard]] bool has_carrier(const LawCause<Space>& cause) noexcept
+{
+    if constexpr (std::same_as<CarrierOf<Space>, Absent>) {
+        return false;
+    } else {
+        return cause.measures != nullptr;
+    }
+}
+
 /// Whether the strain of a cause identifies the evaluation of a law. It does not when the law
 /// receives a kinematic carrier, which holds more than the strain.
 template <class LawType>
@@ -215,7 +226,7 @@ template <class LawType>
     if constexpr (std::same_as<MeasuresOf<LawType>, Absent>) {
         return true;
     } else {
-        return cause.measures == nullptr;
+        return !has_carrier(cause);
     }
 }
 

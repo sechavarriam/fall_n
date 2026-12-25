@@ -17,6 +17,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/PointCriterion.hh>
 
 namespace fall_n::mat {
 
@@ -80,6 +81,7 @@ public:
     virtual void set_strain(std::size_t i, const strain_type& k) = 0;
     [[nodiscard]] virtual AnyRef variables(std::size_t i) const = 0;
     virtual void set_variables(std::size_t i, AnyRef alpha) = 0;
+    [[nodiscard]] virtual double demand(std::size_t i) const = 0;
 
 protected:
     BlockInterface() = default;
@@ -139,6 +141,14 @@ public:
         return points_.variables_ref(i);
     }
     void set_variables(std::size_t i, AnyRef alpha) override { points_.set_variables(i, alpha); }
+    [[nodiscard]] double demand([[maybe_unused]] std::size_t i) const override
+    {
+        if constexpr (DemandPoints<Points>) {
+            return points_.demand(i);
+        } else {
+            return 0.0;
+        }
+    }
 
 private:
     Points points_;
@@ -243,12 +253,17 @@ public:
     /// Committed internal variables α of point i, empty for a law without memory.
     ///
     /// The reference is valid until the point commits or takes other variables.
-    [[nodiscard]] AnyRef variables(std::size_t i) const { return holder_->variables(i); }
+    [[nodiscard]] AnyRef variables_ref(std::size_t i) const { return holder_->variables(i); }
 
     /// Replaces the committed α of point i and discards its trial.
     ///
     /// \throws fall_n::Error of kind usage when alpha is not of the type of the law
     void set_variables(std::size_t i, AnyRef alpha) { holder_->set_variables(i, alpha); }
+
+    /// Demand of the criteria of the material at the last commit of point i, 1 at the limit.
+    ///
+    /// It is the largest one when the material has several, and 0 when it has none.
+    [[nodiscard]] double demand(std::size_t i) const { return holder_->demand(i); }
 
 private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;
@@ -326,12 +341,15 @@ public:
     /// Committed internal variables α, empty for a law without memory.
     ///
     /// The reference is valid until the point commits or takes other variables.
-    [[nodiscard]] AnyRef variables() const { return points_.variables(0); }
+    [[nodiscard]] AnyRef variables() const { return points_.variables_ref(0); }
 
     /// Replaces the committed α and discards the trial.
     ///
     /// \throws fall_n::Error of kind usage when alpha is not of the type of the law
     void set_variables(AnyRef alpha) { points_.set_variables(0, alpha); }
+
+    /// Demand of the criteria of the material at the last commit, 1 at the limit and 0 without any.
+    [[nodiscard]] double demand() const { return points_.demand(0); }
 
 private:
     Block<Space> points_;
