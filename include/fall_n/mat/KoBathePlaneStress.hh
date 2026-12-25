@@ -20,6 +20,7 @@
 
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/Error.hh>
@@ -32,6 +33,9 @@ struct KoBatheState {
     KoBatheState3D solid{};
     /// ε_zz that left σ_zz = 0 at the last commit [-].
     double eps_zz{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const KoBatheState&) const = default;
 };
 
 /// Writes the fields of a plane-stress Ko–Bathe state into a field snapshot, as those of its 3D
@@ -62,6 +66,7 @@ public:
     using stress_type = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 3, 3>; ///< D = ∂σ/∂ε [F/L²].
     using state_type = KoBatheState;                  ///< History variables.
+    using variables_type = state_type;                ///< Internal variables, the history.
 
     static constexpr std::size_t num_components = 3; ///< Voigt components [-].
     static constexpr std::size_t dim = 2;            ///< Spatial dimension [-].
@@ -156,7 +161,64 @@ private:
             "KoBathePlaneStress: no normal strain makes the out-of-plane stress vanish"};
     }
 
+    /// Condensed tangent of the selected mode at a solid strain whose σ_zz vanishes.
+    ///
+    /// \param strain_3d  solid strain with the out-of-plane strain of the plane stress state
+    /// \param alpha      committed history
+    /// \throws fall_n::DomainError when the plastic return of the solid did not converge
+    [[nodiscard]] tangent_type condensed_tangent(const Strain<6>& strain_3d,
+                                                 const KoBatheState& alpha) const
+    {
+        const Tangent mode = solid_.tangent_mode();
+        if (mode == Tangent::forward_fd) {
+            const tangent_type C =
+                condense(solid_.forward_fd_columns(strain_3d.components(), alpha.solid));
+            return 0.5 * (C + C.transpose());
+        }
+        if (mode == Tangent::central_fd || mode == Tangent::central_fallback) {
+            if (const auto D = solid_.central_fd_columns(strain_3d.components(), alpha.solid,
+                                                         mode == Tangent::central_fallback)) {
+                const tangent_type C = condense(*D);
+                return 0.5 * (C + C.transpose());
+            }
+        }
+        return condense(solid_.tangent(strain_3d, alpha.solid));
+    }
+
 public:
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// The out-of-plane strain is solved once, and one evaluation of the solid at it gives the
+    /// stress and the state that commit writes.
+    ///
+    /// \param in   strain (ε_xx, ε_yy, γ_xy) [-] and committed history
+    /// \param out  stress [MPa], history after the increment and, when requested, the condensed
+    ///             tangent of the selected mode [MPa]
+    /// \return  LawStatus::no_solution when the plastic return of the solid did not converge; the
+    ///          outputs then hold its last iterate, with the condensed secant matrix as tangent
+    /// \throws fall_n::DomainError when no out-of-plane strain makes σ_zz vanish
+    LawStatus respond(const LawInput<KoBathePlaneStress>& in,
+                      LawOutput<KoBathePlaneStress>& out) const
+    {
+        const Eigen::Vector3d eps = in.strain.components();
+        out.variables.eps_zz = normal_strain(eps, in.variables);
+        const auto strain_3d = solid_strain(eps, out.variables.eps_zz);
+        const auto result = solid_.evaluate(strain_3d.components(), in.variables.solid);
+        out.variables.solid = result.next_state;
+        out.stress.set_components(
+            Eigen::Vector3d{result.stress[0], result.stress[1], result.stress[5]});
+        if (!result.converged) {
+            if (out.tangent != nullptr) {
+                *out.tangent = condense(solid_.secant_tangent(result, in.variables.solid));
+            }
+            return LawStatus::no_solution;
+        }
+        if (out.tangent != nullptr) {
+            *out.tangent = condensed_tangent(strain_3d, in.variables);
+        }
+        return LawStatus::solved;
+    }
+
     /// Stress at a trial strain from an explicit state; the state is not modified.
     ///
     /// \param strain Total strain ε [-].
@@ -191,21 +253,7 @@ public:
     [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
     {
         const Eigen::Vector3d eps = strain.components();
-        const auto strain_3d = solid_strain(eps, normal_strain(eps, alpha));
-        const Tangent mode = solid_.tangent_mode();
-        if (mode == Tangent::forward_fd) {
-            const tangent_type C =
-                condense(solid_.forward_fd_columns(strain_3d.components(), alpha.solid));
-            return 0.5 * (C + C.transpose());
-        }
-        if (mode == Tangent::central_fd || mode == Tangent::central_fallback) {
-            if (const auto D = solid_.central_fd_columns(strain_3d.components(), alpha.solid,
-                                                         mode == Tangent::central_fallback)) {
-                const tangent_type C = condense(*D);
-                return 0.5 * (C + C.transpose());
-            }
-        }
-        return condense(solid_.tangent(strain_3d, alpha.solid));
+        return condensed_tangent(solid_strain(eps, normal_strain(eps, alpha)), alpha);
     }
 
     /// Advances an explicit state to an accepted strain.
@@ -314,5 +362,7 @@ public:
 static_assert(Law<KoBathePlaneStress>, "KoBathePlaneStress must satisfy Law");
 static_assert(InelasticLaw<KoBathePlaneStress>, "KoBathePlaneStress must satisfy InelasticLaw");
 static_assert(DrivenLaw<KoBathePlaneStress>, "KoBathePlaneStress must satisfy DrivenLaw");
+static_assert(ConstitutiveLaw<KoBathePlaneStress>,
+              "KoBathePlaneStress must satisfy ConstitutiveLaw");
 
 } // namespace fall_n::mat

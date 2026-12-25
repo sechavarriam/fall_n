@@ -28,6 +28,7 @@
 #include <fall_n/mat/branches.hh> // KoBatheMode
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/KoBatheParameters.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/Error.hh>
@@ -221,6 +222,9 @@ struct KoBatheState3D {
     {
         return std::sqrt(ep1 * ep1 + ep2 * ep2 + ep3 * ep3);
     }
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const KoBatheState3D&) const = default;
 };
 
 /// Writes the fields of a 3D Ko–Bathe state into a field snapshot.
@@ -285,6 +289,8 @@ public:
     using stress_type = Stress<6>;                    ///< Stress (σ_xx, …, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 6, 6>; ///< D = ∂σ/∂ε [F/L²].
     using state_type = KoBatheState3D;                ///< History variables.
+    /// Internal variables of the law, its history.
+    using variables_type = state_type;
 
     static constexpr std::size_t num_components = 6; ///< Voigt components [-].
     static constexpr std::size_t dim = 3;            ///< Spatial dimension [-].
@@ -2106,6 +2112,52 @@ private:
     }
 
 public:
+    /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// One evaluation gives the stress and the state that commit writes. The tangent of the
+    /// secant and of the consistent mode comes from that evaluation, and that of the other modes
+    /// from the differences of the law.
+    ///
+    /// \param in   strain ε, engineering Voigt [-], and committed history
+    /// \param out  stress σ [MPa], history after the increment and, when requested, the tangent of
+    ///             the selected mode [MPa]
+    /// \return  LawStatus::no_solution when the plastic return did not converge; the outputs then
+    ///          hold its last iterate, with the secant matrix as the tangent
+    LawStatus respond(const LawInput<KoBathe3D>& in, LawOutput<KoBathe3D>& out) const
+    {
+        const Evaluation result = evaluate(in.strain.components(), in.variables);
+        out.stress.set_components(result.stress);
+        out.variables = result.next_state;
+        if (!result.converged) {
+            if (out.tangent != nullptr) {
+                *out.tangent = secant_tangent(result, in.variables);
+            }
+            return LawStatus::no_solution;
+        }
+        if (out.tangent != nullptr) {
+            switch (tangent_mode_) {
+            case Tangent::secant:
+                *out.tangent = secant_tangent(result, in.variables);
+                break;
+            case Tangent::consistent:
+                *out.tangent = consistent_tangent(result, in.variables);
+                break;
+            case Tangent::forward_fd:
+                *out.tangent = forward_fd_tangent(in.strain.components(), in.variables);
+                break;
+            case Tangent::central_fd:
+                *out.tangent = central_fd_tangent(in.strain.components(), in.variables,
+                                                  /*allow_secant_fallback=*/false);
+                break;
+            case Tangent::central_fallback:
+                *out.tangent = central_fd_tangent(in.strain.components(), in.variables,
+                                                  /*allow_secant_fallback=*/true);
+                break;
+            }
+        }
+        return LawStatus::solved;
+    }
+
     /// Stress at a trial strain from an explicit state; the state is not modified.
     ///
     /// \param strain Total strain ε [-].
@@ -2263,5 +2315,7 @@ static_assert(InelasticLaw<KoBathe3D>, "KoBathe3D must satisfy InelasticLaw");
 static_assert(DrivenLaw<KoBathe3D>, "KoBathe3D must satisfy DrivenLaw");
 
 static_assert(InjectableLaw<KoBathe3D>, "KoBathe3D must satisfy InjectableLaw");
+
+static_assert(ConstitutiveLaw<KoBathe3D>, "KoBathe3D must satisfy ConstitutiveLaw");
 
 } // namespace fall_n::mat
