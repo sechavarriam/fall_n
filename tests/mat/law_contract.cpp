@@ -20,6 +20,7 @@
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -204,7 +205,10 @@ void check_contract(const LawType& law,
     CHECK(count_differences(law, path) == 0);
     const auto report = mat::check_law(law, path, options);
     CHECK_MESSAGE(report.passed(), report.message());
-    CHECK(report.num_tangents > path.size() / 2);
+    CHECK(report.num_solved == path.size());
+    if (options.tangent_rtol) {
+        CHECK(report.num_tangents > path.size() / 2);
+    }
 }
 
 } // namespace
@@ -269,4 +273,13 @@ TEST_CASE("J2 plasticity keeps the contract with both return algorithms")
     check_contract(Radial3D{steel}, law_path<Radial3D>(-0.004, 0.004, 400));
     check_contract(Radial1D{steel}, law_path<Radial1D>(-0.01, 0.01, 400));
     check_contract(Newton3D{steel}, law_path<Newton3D>(-0.004, 0.004, 400));
+}
+
+TEST_CASE("the damage law of finite strain keeps the contract through both causes")
+{
+    const auto model = mat::NeoHookean<3>::from_E_nu(30000.0, 0.20);
+    const mat::ExponentialDamage evolution{{.kappa0 = 0.020, .kappa_f = 0.050, .residual = 1.0e-6}};
+    const mat::NeoHookeanDamage<3> law{model, {}, evolution};
+    check_contract(law, law_path<mat::NeoHookeanDamage<3>>(-0.05, 0.05, 300));
+    CHECK(count_differences(law, measures_path(0.05, 300)) == 0);
 }

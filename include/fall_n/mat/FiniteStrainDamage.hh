@@ -19,6 +19,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/DeformationLaw.hh>
 #include <fall_n/mat/DamageProblem.hh>
@@ -80,6 +81,10 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// State α = (κ, d) of one integration point.
     using state_type = DamageState;
+    /// Internal variables of the law: the history κ and the damage d.
+    using variables_type = state_type;
+    /// Kinematic measures that respond reads when the cause carries them.
+    using measures_type = fall_n::kin::Measures<dim>;
     /// Stored-energy model of the intact material.
     using potential_type = Model;
     /// Type of the driving-force evaluator, whose call returns Y.
@@ -246,6 +251,53 @@ public:
     void commit(state_type& alpha, const fall_n::kin::Measures<dim>& kin) const
     {
         alpha = advanced(alpha, driver_(kin));
+    }
+
+    /// Response at a cause from the committed variables. See mat::ConstitutiveLaw.
+    ///
+    /// The driving force Y is evaluated once. With the kinematic measures the stress is in the
+    /// measure that they ask for, as in stress(kin, α). With the strain alone it is the second
+    /// Piola-Kirchhoff stress of stress(E, α).
+    ///
+    /// \param in   strain, committed state and, when the cause carries them, the measures
+    /// \param out  stress [F/L²], state after the increment and, when requested, the tangent
+    /// \return  LawStatus::solved, because the response is explicit
+    /// \throws fall_n::DomainError  when the strain alone is not that of a deformation
+    LawStatus respond(const LawInput<FiniteStrainDamage>& in,
+                      LawOutput<FiniteStrainDamage>& out) const
+    {
+        if (in.measures != nullptr) {
+            const auto& kin = *in.measures;
+            const double Y = driver_(kin);
+            out.variables = advanced(in.variables, Y);
+            const auto S_eff = intact_stress(kin.green_lagrange) * degradation(out.variables);
+            const bool material = kin.stress_measure == fall_n::kin::StressMeasure::second_piola;
+            if (material) {
+                out.stress = to_stress<dim>(S_eff);
+            } else {
+                out.stress = to_stress<dim>(fall_n::math::cauchy_stress(S_eff, kin.F));
+            }
+            if (out.tangent != nullptr) {
+                const auto C_ref =
+                    reference_tangent(kin.green_lagrange, out.variables, Y, driver_gradient(kin));
+                if (material) {
+                    *out.tangent = C_ref;
+                } else {
+                    *out.tangent =
+                        fall_n::math::spatial_tangent(fall_n::math::Tensor4<dim>{C_ref}, kin.F)
+                            .matrix();
+                }
+            }
+        } else {
+            const auto E = to_tensor<dim>(in.strain);
+            const double Y = driving_force(in.strain);
+            out.variables = advanced(in.variables, Y);
+            out.stress = to_stress<dim>(intact_stress(E) * degradation(out.variables));
+            if (out.tangent != nullptr) {
+                *out.tangent = reference_tangent(E, out.variables, Y, driver_gradient(in.strain));
+            }
+        }
+        return LawStatus::solved;
     }
 
     /// Stored-energy model of the intact material.
@@ -430,5 +482,6 @@ static_assert(DrivenLaw<NeoHookeanDamage<3>>);
 static_assert(DeformationLaw<NeoHookeanDamage<3>>);
 static_assert(DrivenDeformationLaw<NeoHookeanDamage<3>>);
 static_assert(ContinuumProblem<DamageProblem, NeoHookeanDamage<3>>);
+static_assert(ConstitutiveLaw<NeoHookeanDamage<3>> && ConstitutiveLaw<SvkDamage<3>>);
 
 } // namespace fall_n::mat

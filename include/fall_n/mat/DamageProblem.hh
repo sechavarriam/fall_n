@@ -32,6 +32,9 @@ struct DamageState {
 
     /// Damage d, the value of damage.
     [[nodiscard]] double d() const noexcept { return damage; }
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const DamageState&) const = default;
 };
 
 /// Writes the damage d of s into the damage field of out; κ is not exported.
