@@ -62,7 +62,7 @@ inline constexpr mat::MenegottoPintoParameters local_steel{.E = 200000.0, .fy = 
                                                    .lb_mm = concrete.lb_mm}};
 }
 
-/// Ko–Bathe 3D concrete with the inelastic stress update, at its virgin state.
+/// Ko–Bathe 3D concrete at its virgin state.
 ///
 /// \param concrete  parameters, tangent and options of the law
 /// \return the material that every concrete cell copies
@@ -70,19 +70,17 @@ inline constexpr mat::MenegottoPintoParameters local_steel{.E = 200000.0, .fy = 
 {
     mat::KoBathe3D law{parameters(concrete), concrete.options};
     law.set_tangent_mode(concrete.tangent);
-    mat::InelasticMaterial<mat::KoBathe3D> instance{std::move(law)};
-    return Material<mat::Solid3D>{instance, mat::InelasticUpdate{}};
+    return Material<mat::Solid3D>{std::move(law)};
 }
 
-/// Menegotto–Pinto steel with the inelastic stress update, at its virgin state.
+/// Menegotto–Pinto steel at its virgin state.
 ///
 /// \param steel  parameters of the law; local_steel by default
 /// \return the material that every bar cell copies
 [[nodiscard]] inline Material<mat::Uniaxial>
 make_steel(const mat::MenegottoPintoParameters& steel = local_steel)
 {
-    mat::InelasticMaterial<mat::MenegottoPinto> instance{mat::MenegottoPinto{steel}};
-    return Material<mat::Uniaxial>{std::move(instance), mat::InelasticUpdate{}};
+    return Material<mat::Uniaxial>{mat::MenegottoPinto{steel}};
 }
 
 } // namespace fall_n::rc::detail

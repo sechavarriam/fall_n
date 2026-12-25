@@ -181,28 +181,25 @@ void add_bars(std::vector<mat::Fiber>& fibers, const BarSet& bars, Factory&& mat
 //  Uniaxial material factories
 // ═════════════════════════════════════════════════════════════════════════
 
-/// Menegotto–Pinto cyclic steel law with the inelastic update
-/// [MenegottoPinto1973_SteelHysteresis].
+/// Menegotto–Pinto cyclic steel law [MenegottoPinto1973_SteelHysteresis].
 ///
 /// \param steel  constants of the steel, for example {.E = 200000.0, .fy = 420.0, .b = 0.01}
 /// \return the fiber material, with a virgin history
 inline Material<mat::Uniaxial> make_steel(const mat::MenegottoPintoParameters& steel)
 {
-    return Material<mat::Uniaxial>{mat::InelasticMaterial<mat::MenegottoPinto>{steel},
-                                   mat::InelasticUpdate{}};
+    return Material<mat::Uniaxial>{mat::MenegottoPinto{steel}};
 }
 
-/// Linear-elastic uniaxial law σ = E ε with the elastic update.
+/// Linear-elastic uniaxial law σ = E ε.
 ///
 /// \param E  Young's modulus [F/L²]
 /// \return the fiber material
 inline Material<mat::Uniaxial> make_elastic(double E)
 {
-    mat::Instance<mat::detail::LinearElastic<mat::Uniaxial>> elastic_inst(E);
-    return Material<mat::Uniaxial>{std::move(elastic_inst), mat::ElasticUpdate{}};
+    return Material<mat::Uniaxial>{mat::detail::LinearElastic<mat::Uniaxial>{E}};
 }
 
-/// Kent–Park concrete with the inelastic update [KentPark1971_FlexuralMembersConfinedConcrete].
+/// Kent–Park concrete [KentPark1971_FlexuralMembersConfinedConcrete].
 ///
 /// ρ_s = 0 gives unconfined concrete. ρ_s > 0 raises the strength to K f'c,
 /// K = 1 + ρ_s f_yh/f'c, and the slope of the descending branch depends on
@@ -211,11 +208,10 @@ inline Material<mat::Uniaxial> make_elastic(double E)
 ///
 /// \param concrete  constants of the concrete, for example {.fc = 30.0} or
 ///                  {.fc = 30.0, .rho_s = 0.01, .fy_hoop = 420.0, .h_core = 0.25, .s_hoop = 0.1}
-/// \return the fiber material with the inelastic update, with a virgin history
+/// \return the fiber material, with a virgin history
 inline Material<mat::Uniaxial> make_concrete(const mat::KentParkParameters& concrete)
 {
-    return Material<mat::Uniaxial>{mat::InelasticMaterial<mat::KentPark>{concrete},
-                                   mat::InelasticUpdate{}};
+    return Material<mat::Uniaxial>{mat::KentPark{concrete}};
 }
 
 } // namespace fall_n::rc
