@@ -332,6 +332,8 @@ static_assert(LinearLaw<detail::LinearElastic<Timoshenko3D>>,
 // Both sections report their elastic properties to section_snapshot: the 3D section per axis,
 // the plane section with one inertia and one shear factor.
 static_assert(BeamSectionLaw<ElasticSection3D> && BeamSectionLaw<ElasticSection2D>);
+
+static_assert(LinearizableLaw<ElasticSection3D> && LinearizableLaw<ElasticSection2D>);
 static_assert(detail::InertiaY<ElasticSection3D> && detail::InertiaZ<ElasticSection3D> &&
               detail::TorsionConstant<ElasticSection3D> &&
               detail::ShearCorrectionY<ElasticSection3D> &&

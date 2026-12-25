@@ -181,4 +181,6 @@ public:
 static_assert(ShellSectionLaw<ElasticShellSection> && detail::ShearModulus<ElasticShellSection> &&
               detail::ShearFactor<ElasticShellSection>);
 
+static_assert(LinearizableLaw<ElasticShellSection>);
+
 } // namespace fall_n::mat

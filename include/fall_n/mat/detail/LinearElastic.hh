@@ -16,6 +16,7 @@
 #include <concepts>
 
 #include <fall_n/mat/spaces.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/detail/ConstitutiveState.hh>
 #include <fall_n/mat/Law.hh>
 
@@ -84,6 +85,32 @@ public:
     /// Constant tangent D without a strain argument, the overload mat::LinearLaw requires.
     tangent_type tangent() const { return D_; }
 
+    /// Response at a strain. See mat::ConstitutiveLaw.
+    ///
+    /// \tparam LawType  this law or one derived from it
+    /// \param in   strain ε
+    /// \param out  stress σ = D ε and, when requested, the tangent D
+    /// \return  LawStatus::solved, because the response is explicit
+    template <std::derived_from<LinearElastic> LawType>
+    LawStatus respond(const LawInput<LawType>& in, LawOutput<LawType>& out) const
+    {
+        out.stress.set_components(D_ * in.strain.components());
+        if (out.tangent != nullptr) {
+            *out.tangent = D_;
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent D, which no trial changes.
+    ///
+    /// \tparam LawType  this law or one derived from it
+    /// \param tangent  D to write
+    template <std::derived_from<LinearElastic> LawType>
+    void linearize(const LawInput<LawType>&, const LawTrial<LawType>&, tangent_type& tangent) const
+    {
+        tangent = D_;
+    }
+
     /// Read access to D without a copy.
     const tangent_type& stiffness_matrix() const { return D_; }
 
@@ -96,6 +123,8 @@ public:
 // Compile-time check that the 3D instantiation models mat::Law and mat::LinearLaw.
 static_assert(Law<LinearElastic<Solid3D>>, "LinearElastic<Solid3D> must satisfy Law");
 static_assert(LinearLaw<LinearElastic<Solid3D>>, "LinearElastic<Solid3D> must satisfy LinearLaw");
+static_assert(LinearizableLaw<LinearElastic<Solid3D>>,
+              "LinearElastic<Solid3D> must satisfy LinearizableLaw");
 
 /// Uniaxial linear elastic law σ = E ε, storing the Young's modulus E as a scalar.
 ///
@@ -160,6 +189,32 @@ public:
         return C;
     }
 
+    /// Response at a strain. See mat::ConstitutiveLaw.
+    ///
+    /// \tparam LawType  this law or one derived from it
+    /// \param in   strain ε
+    /// \param out  stress σ = D ε and, when requested, the tangent D
+    /// \return  LawStatus::solved, because the response is explicit
+    template <std::derived_from<LinearElastic> LawType>
+    LawStatus respond(const LawInput<LawType>& in, LawOutput<LawType>& out) const
+    {
+        out.stress.set_components(E_ * in.strain.components());
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = E_;
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent D, which no trial changes.
+    ///
+    /// \tparam LawType  this law or one derived from it
+    /// \param tangent  D to write
+    template <std::derived_from<LinearElastic> LawType>
+    void linearize(const LawInput<LawType>&, const LawTrial<LawType>&, tangent_type& tangent) const
+    {
+        tangent(0, 0) = E_;
+    }
+
     /// Sets the Young's modulus E [F/L²]. Same effect as update_elasticity().
     constexpr void set_parameter(double value) { E_ = value; }
     /// Sets the Young's modulus E [F/L²]. Same effect as set_parameter().
@@ -185,5 +240,7 @@ public:
 
 // Compile-time check that the uniaxial specialization models mat::LinearLaw.
 static_assert(LinearLaw<LinearElastic<Uniaxial>>, "LinearElastic<Uniaxial> must satisfy LinearLaw");
+static_assert(LinearizableLaw<LinearElastic<Uniaxial>>,
+              "LinearElastic<Uniaxial> must satisfy LinearizableLaw");
 
 } // namespace fall_n::mat::detail

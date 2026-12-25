@@ -334,7 +334,8 @@ public:
         return law.respond(LawInput<LawType>{k, committed, context}, out);
     }
 
-    /// Writes the tangent at k.
+    /// Writes the tangent at k. A law that linearizes without trial data is asked for the tangent
+    /// alone, and any other for a response with it.
     ///
     /// \param law      the law
     /// \param k        kinematics
@@ -345,8 +346,14 @@ public:
                                const host_context_type& context,
                                tangent_type& tangent)
     {
-        stress_type stress{};
-        return respond(law, k, context, stress, &tangent);
+        if constexpr (LinearizableLaw<LawType> && std::same_as<TrialDataOf<LawType>, Absent>) {
+            law.linearize(LawInput<LawType>{k, absent, context}, LawTrial<LawType>{absent, absent},
+                          tangent);
+            return LawStatus::solved;
+        } else {
+            stress_type stress{};
+            return respond(law, k, context, stress, &tangent);
+        }
     }
 
     /// Does nothing: there is no α to advance.

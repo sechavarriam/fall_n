@@ -18,6 +18,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 
 #include <fall_n/kin/Measures.hh>
@@ -104,6 +105,8 @@ public:
     using stress_type = Stress<num_components>;
     /// Tangent the law returns, an N × N matrix in mixed Voigt form [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
+    /// Kinematic measures that respond reads when the cause carries them.
+    using measures_type = fall_n::kin::Measures<dim>;
 
     /// Second Piola–Kirchhoff stress S = ∂W/∂E for an engineering Voigt strain.
     ///
@@ -179,6 +182,42 @@ public:
         return potential_.material_tangent().matrix();
     }
 
+    /// Response at a cause. See mat::ConstitutiveLaw.
+    ///
+    /// With the kinematic measures it is the response of stress(kin) and tangent(kin), in the
+    /// stress measure that the measures ask for. With the strain alone it is that of stress(E)
+    /// and tangent(E).
+    ///
+    /// \param in   strain and, when the cause carries them, the kinematic measures
+    /// \param out  stress and, when requested, the tangent
+    /// \return  LawStatus::solved, because the response is explicit
+    LawStatus respond(const LawInput<Hyperelastic>& in, LawOutput<Hyperelastic>& out) const
+    {
+        if (in.measures != nullptr) {
+            out.stress = stress(*in.measures);
+            if (out.tangent != nullptr) {
+                *out.tangent = tangent(*in.measures);
+            }
+        } else {
+            out.stress = stress(in.strain);
+            if (out.tangent != nullptr) {
+                *out.tangent = tangent(in.strain);
+            }
+        }
+        return LawStatus::solved;
+    }
+
+    /// Tangent at a cause, which no trial changes.
+    ///
+    /// \param in       strain and, when the cause carries them, the kinematic measures
+    /// \param tangent  tangent to write
+    void linearize(const LawInput<Hyperelastic>& in,
+                   const LawTrial<Hyperelastic>&,
+                   tangent_type& tangent) const
+    {
+        tangent = in.measures != nullptr ? this->tangent(*in.measures) : this->tangent(in.strain);
+    }
+
     /// Stored energy W(E) per unit reference volume for an engineering Voigt strain.
     ///
     /// \param strain  E in engineering Voigt form [-]
@@ -245,5 +284,8 @@ static_assert(LinearLaw<SvkElastic<3>>);
 static_assert(Law<NeoHookeanElastic<1>>);
 static_assert(Law<NeoHookeanElastic<2>>);
 static_assert(Law<NeoHookeanElastic<3>>);
+
+static_assert(LinearizableLaw<SvkElastic<2>> && LinearizableLaw<SvkElastic<3>>);
+static_assert(LinearizableLaw<NeoHookeanElastic<2>> && LinearizableLaw<NeoHookeanElastic<3>>);
 
 } // namespace fall_n::mat

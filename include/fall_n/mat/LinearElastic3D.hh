@@ -131,4 +131,6 @@ public:
 /// Uniaxial linear elastic law σ = E ε, mat::detail::LinearElastic<Uniaxial>.
 using LinearElastic1D = detail::LinearElastic<Uniaxial>;
 
+static_assert(LinearizableLaw<LinearElastic3D>, "LinearElastic3D must satisfy LinearizableLaw");
+
 } // namespace fall_n::mat
