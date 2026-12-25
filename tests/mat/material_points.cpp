@@ -131,3 +131,41 @@ TEST_CASE("a law without memory gives points that keep nothing")
     CHECK(!points.variables_ref(26));
     CHECK(points.initial_tangent() == steel.tangent());
 }
+
+TEST_CASE("the points say what the readers of an element ask of each one")
+{
+    for (const bool core : {true, false}) {
+        const Material<Uniaxial> concrete =
+            core ? Material{mat::KentPark{{.fc = 30.0}}}
+                 : Material<Uniaxial>{mat::Instance<mat::KentPark>{mat::KentPark{{.fc = 30.0}}},
+                                      mat::InelasticUpdate{}};
+        auto points = concrete.points(2);
+        (void)points.commit(1, strain(-0.003));
+        CHECK(points.takes_variables(0));
+        CHECK(points.initial_tangent(1) == concrete.tangent());
+        const auto named = points.named_fields(1);
+        REQUIRE(named.uniaxial.min_strain);
+        CHECK(*named.uniaxial.min_strain == -0.003);
+        CHECK(*points.named_fields(0).uniaxial.min_strain == 0.0);
+    }
+    const auto elastic = Material{mat::LinearElastic1D{200000.0}}.points(1);
+    CHECK(!elastic.takes_variables(0));
+    CHECK(!elastic.named_fields(0).has_uniaxial());
+}
+
+TEST_CASE("the points of a host can be of different materials")
+{
+    const Material<Uniaxial> steel{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
+    const Material<Uniaxial> spring{mat::LinearElastic1D{1000.0}};
+    auto points = mixed_points<Uniaxial>({steel, spring, steel});
+    CHECK(points.num_points() == 3);
+    CHECK(points.initial_tangent(0)(0, 0) == 200000.0);
+    CHECK(points.initial_tangent(1)(0, 0) == 1000.0);
+    CHECK(points.takes_variables(0));
+    CHECK(!points.takes_variables(1));
+    (void)points.commit(2, strain(0.01));
+    CHECK(points.stress(1, strain(0.01))[0] == 10.0);
+    CHECK(points.stress(0, strain(0.001))[0] == steel.stress(strain(0.001))[0]);
+    CHECK(points.stress(2, strain(0.001))[0] != steel.stress(strain(0.001))[0]);
+    CHECK_THROWS_AS((void)mixed_points<Uniaxial>({}), Error);
+}

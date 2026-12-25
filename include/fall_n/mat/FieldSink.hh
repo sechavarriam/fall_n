@@ -215,6 +215,21 @@ inline void fields(const FieldSnapshot& named, FieldSink& out)
     }
 }
 
+/// The named record that the internal variables of a law fill through
+/// fields(variables, FieldSnapshot&), empty when they fill none. Its spans point into the
+/// variables.
+///
+/// \param variables  internal variables of a point
+template <class Variables>
+[[nodiscard]] FieldSnapshot named_record([[maybe_unused]] const Variables& variables)
+{
+    FieldSnapshot named;
+    if constexpr (FieldSource<Variables>) {
+        fields(variables, named);
+    }
+    return named;
+}
+
 /// Writes the fields of the internal variables of a law, when they export any.
 ///
 /// Variables with fields(variables, sink) write through it. Variables that only fill the named
@@ -229,9 +244,7 @@ void write_fields([[maybe_unused]] const Variables& variables, [[maybe_unused]] 
     if constexpr (FieldWriter<Variables>) {
         fields(variables, out);
     } else if constexpr (FieldSource<Variables>) {
-        FieldSnapshot named;
-        fields(variables, named);
-        fields(named, out);
+        fields(named_record(variables), out);
     }
 }
 

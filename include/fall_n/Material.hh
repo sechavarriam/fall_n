@@ -1258,9 +1258,18 @@ public:
     ///
     /// \param like        material that each point copies, with its internal variables
     /// \param num_points  number of points
-    HandlePoints(const Material<Space>& like, std::size_t num_points)
-        : like_{like}, points_(num_points, like)
+    HandlePoints(const Material<Space>& like, std::size_t num_points) : points_(num_points, like) {}
+
+    /// One material per point, each with its internal variables.
+    ///
+    /// \param per_point  the material of each point, at least one
+    /// \throws fall_n::Error of kind usage when the list is empty
+    explicit HandlePoints(std::vector<Material<Space>> per_point) : points_{std::move(per_point)}
     {
+        if (points_.empty()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::mixed_points: a host needs the material of at least one point"};
+        }
     }
 
     /// Number of points.
@@ -1325,8 +1334,26 @@ public:
         return points_[i].tangent(k.strain);
     }
 
-    /// Tangent D₀ of the virgin material.
-    [[nodiscard]] tangent_type initial_tangent() const { return like_.tangent(); }
+    /// Tangent D₀ of the virgin material of the first point, or zero without points.
+    [[nodiscard]] tangent_type initial_tangent() const
+    {
+        return points_.empty() ? tangent_type{tangent_type::Zero()} : points_.front().tangent();
+    }
+
+    /// Tangent D₀ of the virgin material of point i.
+    [[nodiscard]] tangent_type initial_tangent(std::size_t i) const { return points_[i].tangent(); }
+
+    /// Whether point i takes internal variables.
+    [[nodiscard]] bool takes_variables(std::size_t i) const noexcept
+    {
+        return points_[i].can_set_state();
+    }
+
+    /// The named record of the fields of point i.
+    [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const
+    {
+        return points_[i].field_snapshot();
+    }
 
     /// Committed internal variables of point i, empty when the material shows none.
     [[nodiscard]] AnyRef variables_ref(std::size_t i) const { return points_[i].state(); }
@@ -1354,11 +1381,21 @@ private:
         }
     }
 
-    Material<Space> like_;
     std::vector<Material<Space>> points_;
 };
 
 } // namespace mat::detail
+
+/// The points of a host whose points are of different materials, one Material each.
+///
+/// \tparam Space  constitutive space of the points
+/// \param per_point  the material of each point, with its internal variables
+/// \throws fall_n::Error of kind usage when the list is empty
+template <class Space>
+[[nodiscard]] mat::Block<Space> mixed_points(std::vector<Material<Space>> per_point)
+{
+    return mat::Block<Space>{mat::detail::HandlePoints<Space>{std::move(per_point)}};
+}
 
 template <class Space>
 mat::Block<Space> Material<Space>::points(std::size_t num_points, mat::AnyRef) const

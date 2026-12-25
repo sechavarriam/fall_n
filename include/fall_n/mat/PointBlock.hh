@@ -280,6 +280,22 @@ public:
         }
     }
 
+    /// Tangent D₀ of the virgin material, the same for every point of the block.
+    [[nodiscard]] tangent_type initial_tangent(std::size_t) const { return initial_tangent(); }
+
+    /// Whether the points take internal variables: those of a law that has some do.
+    [[nodiscard]] static constexpr bool takes_variables(std::size_t) noexcept
+    {
+        return !std::same_as<variables_type, Absent>;
+    }
+
+    /// The named record of the fields of point i, filled by fields(α, FieldSnapshot&) when the
+    /// variables of the law have it. Its spans are valid until the point commits.
+    [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const
+    {
+        return named_record(variables(i));
+    }
+
     /// Writes the fields that the committed α of point i exports. See mat::write_fields.
     ///
     /// \param i    point

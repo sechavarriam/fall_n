@@ -19,6 +19,7 @@
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 
 namespace fall_n::mat {
 
@@ -227,6 +228,24 @@ public:
     {
         records_[i].has_stress = false;
         points_.set_variables(i, alpha);
+    }
+
+    /// Tangent D₀ of the virgin material of point i.
+    [[nodiscard]] tangent_type initial_tangent(std::size_t i) const
+    {
+        return detail::point_initial_tangent(points_, i);
+    }
+
+    /// Whether point i takes the internal variables of its law through set_variables.
+    [[nodiscard]] bool takes_variables(std::size_t i) const
+    {
+        return detail::point_takes_variables(points_, i);
+    }
+
+    /// The named record of the fields of the law at point i.
+    [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const
+    {
+        return detail::point_named_fields(points_, i);
     }
 
     /// Writes the fields of point i and, when the variables of the criterion export any, theirs.

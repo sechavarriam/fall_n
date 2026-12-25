@@ -20,6 +20,7 @@
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointCriterion.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 
 namespace fall_n::mat {
 
@@ -88,6 +89,9 @@ public:
     virtual void set_variables(std::size_t i, AnyRef alpha) = 0;
     [[nodiscard]] virtual double demand(std::size_t i) const = 0;
     virtual void fields(std::size_t i, FieldSink& out) const = 0;
+    [[nodiscard]] virtual tangent_type initial_tangent(std::size_t i) const = 0;
+    [[nodiscard]] virtual FieldSnapshot named_fields(std::size_t i) const = 0;
+    [[nodiscard]] virtual bool takes_variables(std::size_t i) const = 0;
 
 protected:
     BlockInterface() = default;
@@ -184,6 +188,18 @@ public:
         }
     }
     void fields(std::size_t i, FieldSink& out) const override { points_.fields(i, out); }
+    [[nodiscard]] tangent_type initial_tangent(std::size_t i) const override
+    {
+        return point_initial_tangent(points_, i);
+    }
+    [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const override
+    {
+        return point_named_fields(points_, i);
+    }
+    [[nodiscard]] bool takes_variables(std::size_t i) const override
+    {
+        return point_takes_variables(points_, i);
+    }
 
 private:
     Points points_;
@@ -334,6 +350,23 @@ public:
     /// \param i    point
     /// \param out  sink that receives the fields
     void fields(std::size_t i, FieldSink& out) const { holder_->fields(i, out); }
+
+    /// Tangent D₀ of the virgin material of point i, which differs from point to point only in
+    /// a block whose points are of different materials.
+    [[nodiscard]] tangent_type initial_tangent(std::size_t i) const
+    {
+        return holder_->initial_tangent(i);
+    }
+
+    /// The named record of the fields of point i, empty when its variables fill none. Its spans
+    /// are valid until the point commits or takes other variables.
+    [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const
+    {
+        return holder_->named_fields(i);
+    }
+
+    /// Whether point i takes internal variables through set_variables.
+    [[nodiscard]] bool takes_variables(std::size_t i) const { return holder_->takes_variables(i); }
 
 private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;
