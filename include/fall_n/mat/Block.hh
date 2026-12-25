@@ -12,6 +12,7 @@
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#include <span>
 #include <utility>
 
 #include <fall_n/Error.hh>
@@ -73,6 +74,14 @@ public:
                               tangent_type* tangent) = 0;
     virtual LawStatus linearize(std::size_t i, const LawCause<Space>& k, tangent_type& tangent) = 0;
     virtual LawStatus commit(std::size_t i, const LawCause<Space>& k) = 0;
+    virtual LawStatus respond(std::size_t first,
+                              std::span<const strain_type> k,
+                              std::span<stress_type> stress,
+                              std::span<tangent_type> tangent) = 0;
+    virtual LawStatus linearize(std::size_t first,
+                                std::span<const strain_type> k,
+                                std::span<tangent_type> tangent) = 0;
+    virtual LawStatus commit(std::size_t first, std::span<const strain_type> k) = 0;
     virtual void revert() = 0;
     [[nodiscard]] virtual stress_type stress(std::size_t i, const LawCause<Space>& k) const = 0;
     [[nodiscard]] virtual tangent_type tangent(std::size_t i, const LawCause<Space>& k) const = 0;
@@ -120,6 +129,36 @@ public:
     LawStatus commit(std::size_t i, const LawCause<Space>& k) override
     {
         return points_.commit(i, k);
+    }
+    LawStatus respond(std::size_t first,
+                      std::span<const strain_type> k,
+                      std::span<stress_type> stress,
+                      std::span<tangent_type> tangent) override
+    {
+        LawStatus status = LawStatus::solved;
+        for (std::size_t j = 0; j < k.size(); ++j) {
+            tangent_type* const wanted = tangent.empty() ? nullptr : &tangent[j];
+            status = worst(status, points_.respond(first + j, k[j], stress[j], wanted));
+        }
+        return status;
+    }
+    LawStatus linearize(std::size_t first,
+                        std::span<const strain_type> k,
+                        std::span<tangent_type> tangent) override
+    {
+        LawStatus status = LawStatus::solved;
+        for (std::size_t j = 0; j < k.size(); ++j) {
+            status = worst(status, points_.linearize(first + j, k[j], tangent[j]));
+        }
+        return status;
+    }
+    LawStatus commit(std::size_t first, std::span<const strain_type> k) override
+    {
+        LawStatus status = LawStatus::solved;
+        for (std::size_t j = 0; j < k.size(); ++j) {
+            status = worst(status, points_.commit(first + j, k[j]));
+        }
+        return status;
     }
     void revert() override { points_.revert(); }
     [[nodiscard]] stress_type stress(std::size_t i, const LawCause<Space>& k) const override
@@ -221,6 +260,41 @@ public:
 
     /// Accepts the converged kinematics k at point i. See PointBlock::commit.
     LawStatus commit(std::size_t i, const LawCause<Space>& k) { return holder_->commit(i, k); }
+
+    /// Evaluates a trial at the points first, first + 1, … with one indirect call for all of them.
+    ///
+    /// \param first    first point
+    /// \param k        strain of each point
+    /// \param stress   stress of each point to write, as many as strains
+    /// \param tangent  tangent of each point to write, or empty
+    /// \return  LawStatus::no_solution when some point has none
+    LawStatus respond(std::size_t first,
+                      std::span<const strain_type> k,
+                      std::span<stress_type> stress,
+                      std::span<tangent_type> tangent)
+    {
+        return holder_->respond(first, k, stress, tangent);
+    }
+
+    /// Writes the tangent of the points first, first + 1, … with one indirect call.
+    ///
+    /// \param first    first point
+    /// \param k        strain of each point
+    /// \param tangent  tangent of each point to write, as many as strains
+    LawStatus
+    linearize(std::size_t first, std::span<const strain_type> k, std::span<tangent_type> tangent)
+    {
+        return holder_->linearize(first, k, tangent);
+    }
+
+    /// Accepts a strain at each of the points first, first + 1, … with one indirect call.
+    ///
+    /// \param first  first point
+    /// \param k      converged strain of each point
+    LawStatus commit(std::size_t first, std::span<const strain_type> k)
+    {
+        return holder_->commit(first, k);
+    }
 
     /// Discards the trial of every point. It does not undo a commit.
     void revert() { holder_->revert(); }

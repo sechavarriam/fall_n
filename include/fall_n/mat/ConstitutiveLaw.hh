@@ -26,6 +26,12 @@ enum class LawStatus : unsigned char {
     no_solution, ///< the local problem has none; the outputs hold the last iterate
 };
 
+/// The status of two evaluations together: solved when both are.
+[[nodiscard]] constexpr LawStatus worst(LawStatus a, LawStatus b) noexcept
+{
+    return a == LawStatus::solved ? b : a;
+}
+
 /// Memory class of a law whose response depends on the present strain only.
 struct Memoryless {};
 

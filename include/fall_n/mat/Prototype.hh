@@ -21,6 +21,18 @@
 
 namespace fall_n::mat {
 
+/// A material made of others, such as a fiber section.
+///
+/// points(n, host) makes n virgin points of its space for a host.
+///
+/// \tparam Composite  composite type
+template <class Composite>
+concept CompositeMaterial =
+    requires { typename Composite::space_type; } && std::copy_constructible<Composite> &&
+    requires(const Composite& composite, std::size_t n, AnyRef host) {
+        { composite.points(n, host) } -> MaterialPoints<typename Composite::space_type>;
+    };
+
 namespace detail {
 
 /// What a prototype does, behind virtual functions.
@@ -83,6 +95,28 @@ public:
 private:
     PointBlock<LawType, StoragePolicy> like_;
     Source source_;
+};
+
+/// A material made of others.
+template <CompositeMaterial Composite>
+class CompositePrototype final : public PrototypeInterface<typename Composite::space_type> {
+    using Space = typename Composite::space_type;
+
+public:
+    explicit CompositePrototype(Composite composite) : composite_{std::move(composite)} {}
+
+    [[nodiscard]] Block<Space> points(std::size_t num_points, AnyRef host) const override
+    {
+        return Block<Space>{composite_.points(num_points, host)};
+    }
+    [[nodiscard]] Block<Space> point() const override { return points(1, AnyRef{}); }
+    [[nodiscard]] SpaceTangent<Space> initial_tangent() const override
+    {
+        return composite_.points(0, AnyRef{}).initial_tangent();
+    }
+
+private:
+    Composite composite_;
 };
 
 /// Another prototype whose points carry a criterion.
@@ -158,6 +192,18 @@ public:
     {
     }
 
+    /// Material made of others, such as a fiber section.
+    ///
+    /// \param composite  the composite, copied and never changed afterwards
+    template <class Composite>
+        requires(!std::same_as<Composite, Prototype> && !ConstitutiveLaw<Composite> &&
+                 CompositeMaterial<Composite>)
+    explicit Prototype(Composite composite)
+        : Prototype{
+              std::make_shared<const detail::CompositePrototype<Composite>>(std::move(composite))}
+    {
+    }
+
     /// Material whose points keep α in a storage chosen by hand, such as OneSlot.
     ///
     /// \tparam StoragePolicy  storage of α per point
@@ -220,6 +266,12 @@ public:
     ///
     /// \throws fall_n::DomainError when the law has no solution there
     [[nodiscard]] SpaceTangent<Space> initial_tangent() const { return holder_->initial_tangent(); }
+
+    /// Whether two materials are the same object, a copy of one another.
+    [[nodiscard]] friend bool operator==(const Prototype& a, const Prototype& b) noexcept
+    {
+        return a.holder_ == b.holder_;
+    }
 
 private:
     explicit Prototype(std::shared_ptr<const detail::PrototypeInterface<Space>> holder)
