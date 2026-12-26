@@ -668,7 +668,7 @@ TEST_CASE("fixed crack-band concrete returns a secant tangent")
 
 TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
 {
-    fall_n::mat::KoBathe3D model{30.0};
+    const fall_n::mat::KoBathe3D model{30.0};
     const double h = relative_step * 1.0e-3;
     const double floor = 1.0e-3 * model.young_modulus();
 
@@ -686,12 +686,13 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
         {"compression past the peak", {5.0 * crushed}, 6.0 * crushed},
         {"compression unloading", {crushed}, 0.5 * crushed},
         {"compression reloading below the previous peak", {crushed, 0.4 * crushed}, 0.8 * crushed}};
-    model.set_tangent_mode(fall_n::mat::Tangent::consistent);
-    check_exact(model, uncracked, h, floor);
+    check_exact(fall_n::test::with_tangent(model, fall_n::mat::Tangent::consistent), uncracked, h,
+                floor);
 
     // Below both octahedral peaks and without flow the secant matrix is the derivative. It stays
-    // symmetric and positive definite where the point flows, where it is not.
-    model.set_tangent_mode(fall_n::mat::Tangent::secant);
+    // symmetric and positive definite where the point flows, where it is not. It is the
+    // tangent of a law built without options.
+    REQUIRE(model.tangent_mode() == fall_n::mat::Tangent::secant);
     check_exact(model, {uncracked[4], uncracked[5]}, h, floor);
     const fall_n::mat::KoBatheVariables3D virgin{};
     const auto C_flow =
@@ -724,7 +725,7 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
 
 TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
 {
-    fall_n::mat::KoBathePlaneStress model{21.0};
+    const fall_n::mat::KoBathePlaneStress model{21.0};
     const double h = 1.0e-8;
     const std::vector<StrainPath<fall_n::mat::KoBathePlaneStress>> probes{
         {"tension before the crack", {}, voigt3(5.0e-5, 1.5e-5, 1.0e-5)},
@@ -733,8 +734,8 @@ TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
         {"biaxial compression unloading",
          {voigt3(-3.0e-4, -0.9e-4, 0.0)},
          voigt3(-1.5e-4, -0.45e-4, 0.0)}};
-    model.set_tangent_mode(fall_n::mat::Tangent::consistent);
-    check_exact(model, probes, h, 1.0e-3 * model.young_modulus());
+    check_exact(fall_n::test::with_tangent(model, fall_n::mat::Tangent::consistent), probes, h,
+                1.0e-3 * model.young_modulus());
 }
 
 // ===========================================================================

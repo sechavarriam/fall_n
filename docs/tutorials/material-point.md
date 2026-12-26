@@ -131,14 +131,15 @@ does ({doc}`first-model`).
 Each law is built from its parameter structure, `fall_n::mat::MenegottoPinto` from
 `fall_n::mat::MenegottoPintoParameters` and `fall_n::mat::KentPark` from
 `fall_n::mat::KentParkParameters`. `fall_n::mat::KoBathe3D` also has a constructor that takes $f'_c$
-in MPa and fits the rest. `set_tangent_mode` selects the tangent that the Ko–Bathe law returns. It
-is the secant matrix of the fracturing moduli by default. `fall_n::mat::Tangent::consistent` asks
+in MPa and fits the rest. Its second argument, a `fall_n::mat::KoBathe3DOptions`, selects in
+`tangent` the tangent that the Ko–Bathe law returns, fixed when the law is built. It is the
+secant matrix of the fracturing moduli by default. `fall_n::mat::Tangent::consistent` asks
 for the derivative of the stress, with the plastic return, for a point without cracks, which the
 condensed uniaxial tangent needs ({doc}`../explanation/materials`, {doc}`../reference/api/mat`).
 
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp
-:start-after: 'solid_law.set_tangent_mode(fall_n::mat::Tangent::consistent);'
+:start-after: 'const KoBathe3D solid_law{fc, {.tangent = fall_n::mat::Tangent::consistent}};'
 :end-before: '// History to seed:'
 :dedent: 4
 ```

@@ -83,12 +83,14 @@ private:
     typename mat::LawMaterial<LawType>::points_type points_;
 };
 
-/// A copy of a law with its tangent mode selected, for a point that is built from it.
+/// A law with the parameters and the options of another and the tangent mode given, for a
+/// point that is built from it.
 template <mat::ConstitutiveLaw LawType, class Mode>
-[[nodiscard]] LawType with_tangent(LawType law, Mode mode)
+[[nodiscard]] LawType with_tangent(const LawType& law, Mode mode)
 {
-    law.set_tangent_mode(mode);
-    return law;
+    auto options = law.options();
+    options.tangent = mode;
+    return LawType{law.parameters(), options};
 }
 
 /// Stress at k of a point of the law whose committed variables are alpha.

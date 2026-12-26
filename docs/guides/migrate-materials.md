@@ -48,6 +48,7 @@ own for the overloads without it. A law of 0.2 offers `respond(in, out)` and kee
 | `stress(k)`, `tangent(k)`, `commit(k)`, `state()`, `set_state(α)` on the law's own α | removed. The points keep α |
 | overloads on `kin::Measures` | `measures_type`, and `in.measures`, a pointer that is null at a strain alone |
 | `initial_tangent()` | removed. D₀ is the tangent of `respond` at zero strain from value-initialized variables |
+| `law.set_tangent_mode(mode)` of the Ko–Bathe laws | removed. The tangent is the member `tangent` of `mat::KoBathe3DOptions`, given to the constructor: `KoBathe3D{fc, {.tangent = mode}}`. The plane law starts from `KoBathe3DOptions::paper()` |
 | `mat::Law`, `mat::LinearLaw`, `mat::InelasticLaw`, `mat::DrivenLaw`, `mat::InjectableLaw`, `mat::ShareableLaw` | `mat::ConstitutiveLaw`, and `mat::LinearizableLaw` for a law with `linearize` |
 | `mat::DeformationLaw`, `mat::DrivenDeformationLaw` | removed. The law declares `measures_type` |
 | `<fall_n/mat/Law.hh>` | `<fall_n/mat/ConstitutiveLaw.hh>`, and `<fall_n/mat/ConjugatePair.hh>` for the concepts of a strain and its stress |

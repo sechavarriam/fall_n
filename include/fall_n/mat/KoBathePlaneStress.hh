@@ -218,11 +218,6 @@ public:
         return LawStatus::solved;
     }
 
-    /// Selects the tangent of the 3D law that respond condenses.
-    ///
-    /// \param mode Tangent mode.
-    void set_tangent_mode(Tangent mode) noexcept { solid_.set_tangent_mode(mode); }
-
     /// 3D law that the plane-stress law condenses.
     [[nodiscard]] const KoBathe3D& solid() const noexcept { return solid_; }
 
@@ -231,6 +226,9 @@ public:
     {
         return solid_.parameters();
     }
+
+    /// Options of the 3D law that the plane law condenses, as stored.
+    [[nodiscard]] const KoBathe3DOptions& options() const noexcept { return solid_.options(); }
 
     /// f'c, compressive strength [F/L²] in MPa.
     [[nodiscard]] double compressive_strength() const noexcept
@@ -247,19 +245,23 @@ public:
     /// Law with the given coefficients and options of the 3D law, and a virgin state.
     ///
     /// \param params   Coefficients, usually KoBatheParameters({.fc_MPa = …}).
-    /// \param options  Options of the 3D law that the plane law condenses;
-    ///                 KoBathe3DOptions::paper(), the retention factors of the source, by default.
+    /// \param options  Options of the 3D law that the plane law condenses, with the tangent
+    ///                 that it gives; KoBathe3DOptions::paper(), the retention factors of the
+    ///                 source, by default. A caller that changes one option starts from
+    ///                 paper() to keep those factors.
     explicit KoBathePlaneStress(KoBatheParameters params,
                                 KoBathe3DOptions options = KoBathe3DOptions::paper())
         : solid_(std::move(params), options)
     {
     }
 
-    /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
+    /// Law from f'c, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
-    /// \param fc_MPa f'c, compressive strength, positive [F/L²] in MPa.
-    explicit KoBathePlaneStress(double fc_MPa)
-        : KoBathePlaneStress(KoBatheParameters({.fc_MPa = fc_MPa}))
+    /// \param fc_MPa   f'c, compressive strength, positive [F/L²] in MPa.
+    /// \param options  Options of the 3D law that the plane law condenses, with the tangent
+    ///                 that it gives; KoBathe3DOptions::paper() by default.
+    explicit KoBathePlaneStress(double fc_MPa, KoBathe3DOptions options = KoBathe3DOptions::paper())
+        : KoBathePlaneStress(KoBatheParameters({.fc_MPa = fc_MPa}), options)
     {
     }
 

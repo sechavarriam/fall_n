@@ -66,8 +66,27 @@ inline constexpr double default_crack_cos = 0x1.bb67ae8584cabp-1;
     return std::cos(deg * 3.14159265358979323846 / 180.0);
 }
 
-/// Options of the 3D Ko–Bathe law, passed to the constructor: the crack switches (crack) and
-/// the crack regularization (stabilization).
+/// Material tangent that mat::KoBathe3D gives, chosen in KoBathe3DOptions::tangent.
+enum class Tangent {
+    /// Cracked matrix of the fracturing moduli: K_c, G_c past the octahedral peaks and K_s, G_s
+    /// below them. Symmetric and positive definite; it leaves out the plastic return.
+    secant,
+    /// Derivative of the stress, with the plastic return, for a point without cracks; not
+    /// symmetric while it flows. The secant matrix for a cracked point.
+    consistent,
+    /// One-sided differences of the stress at steps h, symmetrized; seven evaluations.
+    forward_fd,
+    /// Central differences at h and h/2, symmetrized; each column takes the h/2 estimate when
+    /// valid, else the h estimate, else zero.
+    central_fd,
+    /// Central differences that keep the column of the evaluation's own tangent unless both
+    /// estimates are valid and agree with each other and with that column within the
+    /// validation tolerance.
+    central_fallback
+};
+
+/// Options of the 3D Ko–Bathe law, passed to the constructor: the crack switches (crack), the
+/// crack regularization (stabilization) and the tangent that the law gives (tangent).
 ///
 /// The defaults select cracks 2 and 3 orthogonal to the first, full normal stiffness on crack
 /// closure, a rate-independent ratchet and the stabilized regularization; paper() gives the
@@ -144,6 +163,8 @@ struct KoBathe3DOptions {
     /// Crack regularization; η_N = 0.20, η_S = 0.50, smooth closure with δ_c = 10⁻⁵ and no rate
     /// cap by default.
     Stabilization stabilization{};
+    /// Tangent that respond and linearize give; the secant matrix by default.
+    Tangent tangent{Tangent::secant};
 
     /// Options with the regularization of [Ko-Bathe2026_NewConcreteMaterialModel]: η_N = 10⁻⁴,
     /// η_S = 0.1, abrupt open/closed switch and no rate cap, and the default crack switches.
@@ -246,25 +267,6 @@ inline void fields(const KoBatheVariables3D& s, FieldSnapshot& out)
 }
 static_assert(FieldSource<KoBatheVariables3D>);
 
-/// Material tangent that KoBathe3D::tangent returns.
-enum class Tangent {
-    /// Cracked matrix of the fracturing moduli: K_c, G_c past the octahedral peaks and K_s, G_s
-    /// below them. Symmetric and positive definite; it leaves out the plastic return.
-    secant,
-    /// Derivative of the stress, with the plastic return, for a point without cracks; not
-    /// symmetric while it flows. The secant matrix for a cracked point.
-    consistent,
-    /// One-sided differences of the stress at steps h, symmetrized; seven evaluations.
-    forward_fd,
-    /// Central differences at h and h/2, symmetrized; each column takes the h/2 estimate when
-    /// valid, else the h estimate, else zero.
-    central_fd,
-    /// Central differences that keep the column of the evaluation's own tangent unless both
-    /// estimates are valid and agree with each other and with that column within the
-    /// validation tolerance.
-    central_fallback
-};
-
 /// Ko–Bathe plastic-fracturing concrete law in three dimensions.
 ///
 /// The stress is σ = D_s(K_s, G_s)·ε^e with ε^e = ε − ε^p. The secant moduli follow the octahedral
@@ -311,8 +313,6 @@ private:
     KoBathe3DOptions options_{};
     /// Cosine of options_.crack.angle_deg, read only when it is set [-].
     double crack_angle_cos_{default_crack_cos};
-    /// Tangent that respond and linearize give.
-    Tangent tangent_mode_{Tangent::secant};
     /// Relative finite-difference step, h = rel·max(|ε_j|, 10⁻⁵) [-].
     double h_rel_{1.0e-4};
     /// Smallest finite-difference step [-].
@@ -1607,7 +1607,7 @@ private:
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
     [[nodiscard]] Mat6 tangent_at(const Vec6& eps_total, const KoBatheVariables3D& state) const
     {
-        switch (tangent_mode_) {
+        switch (options_.tangent) {
         case Tangent::secant:
             return secant_tangent(evaluate_trial_(eps_total, state), state);
         case Tangent::consistent:
@@ -2150,7 +2150,7 @@ public:
             return LawStatus::no_solution;
         }
         if (out.tangent != nullptr) {
-            switch (tangent_mode_) {
+            switch (options_.tangent) {
             case Tangent::secant:
                 *out.tangent = secant_tangent(result, in.variables);
                 break;
@@ -2185,13 +2185,14 @@ public:
                    const LawTrial<KoBathe3D>& trial,
                    tangent_type& tangent) const
     {
-        switch (tangent_mode_) {
+        switch (options_.tangent) {
         case Tangent::secant:
         case Tangent::consistent: {
             const Evaluation result{trial.trial_data.stress, trial.variables, true,
                                     trial.trial_data.response, trial.trial_data.eps_trial};
-            tangent = tangent_mode_ == Tangent::secant ? secant_tangent(result, in.variables)
-                                                       : consistent_tangent(result, in.variables);
+            tangent = options_.tangent == Tangent::secant
+                          ? secant_tangent(result, in.variables)
+                          : consistent_tangent(result, in.variables);
             break;
         }
         case Tangent::forward_fd:
@@ -2220,16 +2221,14 @@ public:
     /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept { return params_.nu; }
 
-    /// Selects the tangent that respond and linearize give.
-    ///
-    /// \param mode Tangent mode.
-    void set_tangent_mode(Tangent mode) noexcept { tangent_mode_ = mode; }
-    /// Selected tangent mode.
-    [[nodiscard]] Tangent tangent_mode() const noexcept { return tangent_mode_; }
+    /// Tangent that respond and linearize give, the one of the options.
+    [[nodiscard]] Tangent tangent_mode() const noexcept { return options_.tangent; }
+
     /// Law with the given coefficients and options, and a virgin state.
     ///
     /// \param params   Coefficients, usually KoBatheParameters({.fc_MPa = …}).
-    /// \param options  Crack switches and regularization, the stabilized one by default;
+    /// \param options  Crack switches, regularization and tangent: the stabilized
+    ///                 regularization and the secant tangent by default;
     ///                 crack.viscous_ratchet_beta is clamped to [0, 1].
     explicit KoBathe3D(KoBatheParameters params, KoBathe3DOptions options = {})
         : params_(std::move(params)),
@@ -2242,7 +2241,8 @@ public:
     /// Law from f'c alone, with the default t_p, G_f and l_b of KoBatheSpec.
     ///
     /// \param fc_MPa   f'c, compressive strength, positive [F/L²] in MPa.
-    /// \param options  Crack switches and regularization, the stabilized one by default.
+    /// \param options  Crack switches, regularization and tangent: the stabilized
+    ///                 regularization and the secant tangent by default.
     explicit KoBathe3D(double fc_MPa, KoBathe3DOptions options = {})
         : KoBathe3D(KoBatheParameters({.fc_MPa = fc_MPa}), options)
     {

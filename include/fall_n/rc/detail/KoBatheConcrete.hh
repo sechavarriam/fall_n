@@ -35,11 +35,9 @@ struct KoBatheConcrete {
     double Gf_Nmm{0.06};
     /// l_b, crack band length [L] in mm; 100 by default.
     double lb_mm{100.0};
-    /// Material tangent of the law; mat::Tangent::secant by default.
-    /// mat::Tangent::central_fallback selects the adaptive numerical tangent.
-    mat::Tangent tangent{mat::Tangent::secant};
-    /// Options of the law, with its crack regularization; mat::KoBathe3DOptions{}, the
-    /// stabilized one, by default.
+    /// Options of the law, with its crack regularization and its tangent;
+    /// mat::KoBathe3DOptions{}, the stabilized regularization and the secant tangent, by
+    /// default. mat::Tangent::central_fallback selects the adaptive numerical tangent.
     mat::KoBathe3DOptions options{};
 };
 
@@ -62,13 +60,11 @@ inline constexpr mat::MenegottoPintoParameters local_steel{.E = 200000.0, .fy = 
 
 /// Ko–Bathe 3D concrete at its virgin state.
 ///
-/// \param concrete  parameters, tangent and options of the law
+/// \param concrete  parameters and options of the law
 /// \return the material that every concrete cell copies
 [[nodiscard]] inline Material<mat::Solid3D> make_concrete(const KoBatheConcrete& concrete)
 {
-    mat::KoBathe3D law{parameters(concrete), concrete.options};
-    law.set_tangent_mode(concrete.tangent);
-    return Material<mat::Solid3D>{std::move(law)};
+    return Material<mat::Solid3D>{mat::KoBathe3D{parameters(concrete), concrete.options}};
 }
 
 /// Menegotto–Pinto steel at its virgin state.

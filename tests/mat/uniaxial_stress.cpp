@@ -120,8 +120,7 @@ TEST_CASE("J2 plasticity in uniaxial stress follows the uniaxial J2 law")
 TEST_CASE("Ko-Bathe concrete compressed past its strength keeps its lateral faces free")
 {
     constexpr double fc = 30.0;
-    fall_n::mat::KoBathe3D law{fc};
-    law.set_tangent_mode(fall_n::mat::Tangent::consistent);
+    const fall_n::mat::KoBathe3D law{fc, {.tangent = fall_n::mat::Tangent::consistent}};
     auto point = fall_n::Material{law}.point();
 
     Strain<6> strain{};

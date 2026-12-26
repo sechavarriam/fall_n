@@ -706,15 +706,16 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
     // the concrete keeps the requested hard closure semantics
     CHECK(!paper_stab.smooth_closure);
     // the default material tangent stays the fracture-secant one
-    CHECK(paper_like.tangent == mat::Tangent::secant);
+    CHECK(paper_like.options.tangent == mat::Tangent::secant);
 
-    const rc::detail::KoBatheConcrete consistent{.fc_MPa = 30.0,
-                                                 .ft_ratio = 0.08,
-                                                 .Gf_Nmm = 0.11,
-                                                 .lb_mm = 180.0,
-                                                 .tangent = mat::Tangent::central_fallback};
+    const rc::detail::KoBatheConcrete consistent{
+        .fc_MPa = 30.0,
+        .ft_ratio = 0.08,
+        .Gf_Nmm = 0.11,
+        .lb_mm = 180.0,
+        .options = {.tangent = mat::Tangent::central_fallback}};
     // the concrete can request the adaptive numerical tangent of 3D Ko-Bathe
-    CHECK(consistent.tangent == mat::Tangent::central_fallback);
+    CHECK(consistent.options.tangent == mat::Tangent::central_fallback);
     // and builds a material with it
     const auto material = rc::detail::make_concrete(consistent);
     CHECK(material.initial_tangent().norm() > 0.0);

@@ -408,7 +408,7 @@ TEST_CASE("closed strain cycles take work")
 
 TEST_CASE("the consistent tangent is the derivative of the stress")
 {
-    fall_n::test::LawPoint law{fall_n::test::with_tangent(KoBathe3D{30.0}, Tangent::consistent)};
+    fall_n::test::LawPoint law{KoBathe3D{30.0, {.tangent = Tangent::consistent}}};
     const double scale = law.law().young_modulus();
     for (const auto& [eps, state] : visited_states(law)) {
         for (const double factor : {1.02, 1.2, 0.9}) {

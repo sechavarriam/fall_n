@@ -84,8 +84,8 @@ once a point cracks. In `examples/fe2_column` the local solves pass with `rtol` 
 exhaust their sub-steps, and a cap of 50 iterations fails at 0.25 % drift. In the same example
 `fe2::LocalEngine::regularized` fails at an earlier step than the SNES driver, and a block with
 four cells along its axis (`LocalSpec::nz` = 4) fails at the first crack. Another material
-tangent needs the constructor that takes `fe2::Materials`, with a `mat::KoBathe3D` whose
-`set_tangent_mode` selected it. `mat::Tangent::consistent` returns the secant at a cracked point,
+tangent needs the constructor that takes `fe2::Materials`, with a `mat::KoBathe3D` built with
+that tangent in its options. `mat::Tangent::consistent` returns the secant at a cracked point,
 so in the cracking steps it converges as the secant does. Only the finite-difference tangents
 differ there, and they have not been measured in that example.
 

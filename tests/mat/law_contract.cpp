@@ -320,9 +320,7 @@ TEST_CASE("Ko-Bathe keeps the contract in every tangent mode")
     for (const auto mode :
          {mat::Tangent::secant, mat::Tangent::consistent, mat::Tangent::forward_fd,
           mat::Tangent::central_fd, mat::Tangent::central_fallback}) {
-        mat::KoBathe3D law{30.0};
-        law.set_tangent_mode(mode);
-        check_contract(law, path, not_a_derivative);
+        check_contract(mat::KoBathe3D{30.0, {.tangent = mode}}, path, not_a_derivative);
     }
 }
 
@@ -331,8 +329,8 @@ TEST_CASE("Ko-Bathe in plane stress keeps the contract")
     const mat::LawCheckOptions not_a_derivative{.tangent_rtol = std::nullopt};
     const auto path = law_path<mat::KoBathePlaneStress>(-0.0015, 0.0003, 20);
     for (const auto mode : {mat::Tangent::secant, mat::Tangent::central_fd}) {
-        mat::KoBathePlaneStress law{30.0};
-        law.set_tangent_mode(mode);
-        check_contract(law, path, not_a_derivative);
+        auto options = mat::KoBathe3DOptions::paper();
+        options.tangent = mode;
+        check_contract(mat::KoBathePlaneStress{30.0, options}, path, not_a_derivative);
     }
 }

@@ -274,7 +274,7 @@ TEST_CASE("the default materials are the Ko-Bathe concrete and the steel the loc
     CHECK(!concrete.ft_ratio.has_value());
     CHECK(concrete.Gf_Nmm == 0.06);
     CHECK(concrete.lb_mm == 100.0);
-    CHECK(concrete.tangent == fall_n::mat::Tangent::secant);
+    CHECK(concrete.options.tangent == fall_n::mat::Tangent::secant);
     CHECK(concrete.options == fall_n::mat::KoBathe3DOptions{});
 
     // E_s 200000 MPa, f_y 420 MPa, b 0.01, the curvature parameters 20, 18.5 and 0.15, and no

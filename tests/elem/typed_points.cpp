@@ -278,8 +278,7 @@ TEST_CASE("a Ko-Bathe element gives the same bits with typed and with type-erase
     const auto cracked = [](const mat::KoBatheVariables3D& alpha) { return alpha.num_cracks > 0; };
     follow<mat::KoBathe3D, kin::SmallStrain>(mat::KoBathe3D{30.0}, sheared_stretch(3.0e-4), scales,
                                              cracked);
-    mat::KoBathe3D consistent{30.0};
-    consistent.set_tangent_mode(mat::Tangent::consistent);
+    const mat::KoBathe3D consistent{30.0, {.tangent = mat::Tangent::consistent}};
     follow<mat::KoBathe3D, kin::SmallStrain>(consistent, sheared_stretch(3.0e-4), scales, cracked);
 }
 

@@ -546,7 +546,11 @@ group `crack` and the crack regularization in its group `stabilization`.
 | `KoBathe3DOptions{}`, the default of `KoBathe3D` | 0.20 | 0.50 | follows the opening, δ_c = 10⁻⁵ | none |
 | `KoBathe3DOptions::paper()`, the default of `KoBathePlaneStress` | 10⁻⁴ | 0.1 | abrupt switch | none |
 
-**Tangent.** `set_tangent_mode` selects the tangent among the values of `mat::Tangent`.
+**Tangent.** The member `tangent` of `KoBathe3DOptions` selects the tangent among the values of
+`mat::Tangent`. The law takes its options when it is built and keeps that tangent, so
+`KoBathe3D{30.0, {.tangent = mat::Tangent::consistent}}` is a law with the derivative of its
+stress. `KoBathePlaneStress` takes the same options, and a caller that changes the tangent
+starts from `KoBathe3DOptions::paper()` to keep the regularization of its default.
 
 - `secant`, the default, is the matrix of the fracturing moduli without the plastic return. It
   is symmetric and positive definite.
