@@ -89,9 +89,9 @@ or `fall_n::FrameModel`. {doc}`../adr/0005-type-erasure-boundaries` explains why
 stops at these containers.
 
 An element must be copyable, and a copy must carry its material state. `Model::checkpoint`
-copies the elements, and the analyses restore that copy when a step fails. An element that holds
-its points as `fall_n::Material` objects gets this for free, because copying a `Material` copies
-its instance and its law.
+copies the elements, and the analyses restore that copy when a step fails. An element that keeps
+its points in the set that its material makes, `material.points(n, host)`, gets this for free:
+copying the set copies the internal variables of its points, and the copies share the law.
 
 ## Cells and quadrature
 
@@ -145,8 +145,10 @@ through `MatSetValuesLocal`, whatever the storage order of the Eigen matrix.
 :dedent: 4
 ```
 
-The commit evaluates the converged strain of each point, commits the material there and stores
-the strain. `revert()` calls `revert()` on each material.
+The commit takes the converged displacement. When it is the displacement of the last
+evaluation of every point, the set accepts the trials of its points and no law is evaluated.
+Otherwise the element computes the strain of each point and commits the point there. The points
+store no strain. `revert()` discards the trials of the set.
 
 ```{literalinclude} ../../include/fall_n/elem/Truss.hh
 :language: cpp
@@ -155,9 +157,11 @@ the strain. `revert()` calls `revert()` on each material.
 :dedent: 4
 ```
 
-The stress comes from `Material::stress` and the tangent from `Material::tangent` with the
-committed internal variables, and `add_K` uses `Material::tangent()`, the tangent of the virgin
-point. {doc}`add-material` describes these calls.
+The stress comes from `respond(gp, strain, stress)` of the set, which evaluates the law of the
+point from its committed internal variables and keeps the result as the trial of the point.
+The tangent comes from `linearize(gp, strain, tangent)`, which reuses that trial when the law
+can. `add_K` uses the initial tangent of each point, the tangent of the virgin law.
+{doc}`add-material` describes what a law offers.
 
 ## Kinematic formulations
 
@@ -192,7 +196,7 @@ uses a default.
 | `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_mass` |
 | `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles |
 | `elem::FieldReporting` | `fields(u_local)`, one record per integration point | `fall_n::Element`, the VTK model exporter |
-| `elem::MaterialPointed` | `material_points()` | `Model::snapshot`, `fall_n::Element`, the VTK model exporter |
+| `elem::MaterialPointed` | `points()` and `material_points(u_local)`, views of the points at a displacement; or `material_points()` for points that keep their strain | `Model::snapshot`, `fall_n::Element`, the VTK model exporter |
 | `elem::CellBound` | `cell()` | `fall_n::Element`, the VTK model exporter |
 | `elem::StressReporting` | `reported_stress(gp, u_e)` | `Model`, `fall_n::Element`, the VTK model exporter |
 | `elem::Sectioned`, `elem::SectionReporting` | `sections()`, `section_snapshots()` | `elem::StructuralElement`, the damage triggers of `solve` |

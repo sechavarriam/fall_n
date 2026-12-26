@@ -176,10 +176,12 @@ release with their tolerances.
 
 ### `elem::Continuum`
 
-`fall_n::elem::Continuum<Space, KinematicPolicy>` is the isoparametric solid element. Its space
-is a continuum space (`mat::Solid3D` in 3D, `mat::Plane2D` in 2D), whose dimension is also the
-number of displacement DOFs per node. Every integration point carries one
-`elem::MaterialPoint`, an owned `fall_n::Material` bound to the point. The formulation defaults
+`fall_n::elem::Continuum<Space, KinematicPolicy, PointsType>` is the isoparametric solid
+element. Its space is a continuum space (`mat::Solid3D` in 3D, `mat::Plane2D` in 2D), whose
+dimension is also the number of displacement DOFs per node. The element keeps the points of
+all its integration points in one set of type `PointsType`, which the material that it receives
+makes: a `mat::Block` of the space by default, or a `mat::PointBlock` with the type of the law
+visible. The points keep the internal variables and no strain. The formulation defaults
 to `kin::SmallStrain` and must model `kin::Formulation<KinematicPolicy, Space::dim>`. At the
 points g of the cell the element integrates
 {cite:p}`bathe2014_FiniteElementProcedures,BonetWood2008`
@@ -245,9 +247,10 @@ with E_t = dσ/dε. The bar is small-strain. Another dimension or node count fai
 
 ## Beam elements
 
-Beam elements carry one `elem::MaterialSection` per integration point. It holds a section law
-that maps the generalized strains of the section to the stress resultants that are their work
-conjugates (N, M, V and T). {doc}`materials` describes the section laws.
+Beam elements keep the sections of their integration points in one set, which the material of
+the section makes. A section law maps the generalized strains of the section to the stress
+resultants that are their work conjugates (N, M, V and T). {doc}`materials` describes the
+section laws.
 
 ### `elem::Beam`
 
