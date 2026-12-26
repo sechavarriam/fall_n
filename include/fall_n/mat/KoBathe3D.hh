@@ -2112,11 +2112,22 @@ private:
     }
 
 public:
+    /// What a trial keeps of its evaluation for linearize, besides the history after the
+    /// increment: the stress, the secant response and the elastic strain before the plastic
+    /// return.
+    struct TrialData {
+        Vec6 stress = Vec6::Zero();    ///< σ, Voigt order [F/L²] in MPa.
+        SecantResponse response{};     ///< Moduli and peaks of the stress.
+        Vec6 eps_trial = Vec6::Zero(); ///< ε^e before the plastic return [-].
+    };
+    /// Data that a trial keeps for linearize.
+    using trial_data_type = TrialData;
+
     /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
     ///
     /// One evaluation gives the stress and the state that commit writes. The tangent of the
     /// secant and of the consistent mode comes from that evaluation, and that of the other modes
-    /// from the differences of the law.
+    /// from the differences of the law. The trial keeps what linearize needs of the evaluation.
     ///
     /// \param in   strain ε, engineering Voigt [-], and committed history
     /// \param out  stress σ [MPa], history after the increment and, when requested, the tangent of
@@ -2128,6 +2139,7 @@ public:
         const Evaluation result = evaluate(in.strain.components(), in.variables);
         out.stress.set_components(result.stress);
         out.variables = result.next_state;
+        out.trial_data = TrialData{result.stress, result.response, result.eps_trial};
         if (!result.converged) {
             if (out.tangent != nullptr) {
                 *out.tangent = secant_tangent(result, in.variables);
@@ -2156,6 +2168,41 @@ public:
             }
         }
         return LawStatus::solved;
+    }
+
+    /// Tangent of the selected mode of a trial that respond solved. The secant and the
+    /// consistent tangent come from the evaluation that the trial keeps, with no plastic return,
+    /// and they have the bits of the tangent that respond gives. The modes by differences
+    /// evaluate the law again, as respond does.
+    ///
+    /// \param in       strain ε and committed history of the trial
+    /// \param trial    history after the increment and the kept evaluation
+    /// \param tangent  D [MPa]
+    void linearize(const LawInput<KoBathe3D>& in,
+                   const LawTrial<KoBathe3D>& trial,
+                   tangent_type& tangent) const
+    {
+        switch (tangent_mode_) {
+        case Tangent::secant:
+        case Tangent::consistent: {
+            const Evaluation result{trial.trial_data.stress, trial.variables, true,
+                                    trial.trial_data.response, trial.trial_data.eps_trial};
+            tangent = tangent_mode_ == Tangent::secant ? secant_tangent(result, in.variables)
+                                                       : consistent_tangent(result, in.variables);
+            break;
+        }
+        case Tangent::forward_fd:
+            tangent = forward_fd_tangent(in.strain.components(), in.variables);
+            break;
+        case Tangent::central_fd:
+            tangent = central_fd_tangent(in.strain.components(), in.variables,
+                                         /*allow_secant_fallback=*/false);
+            break;
+        case Tangent::central_fallback:
+            tangent = central_fd_tangent(in.strain.components(), in.variables,
+                                         /*allow_secant_fallback=*/true);
+            break;
+        }
     }
 
     /// Stress at a trial strain from an explicit state; the state is not modified.
@@ -2317,5 +2364,7 @@ static_assert(DrivenLaw<KoBathe3D>, "KoBathe3D must satisfy DrivenLaw");
 static_assert(InjectableLaw<KoBathe3D>, "KoBathe3D must satisfy InjectableLaw");
 
 static_assert(ConstitutiveLaw<KoBathe3D>, "KoBathe3D must satisfy ConstitutiveLaw");
+
+static_assert(LinearizableLaw<KoBathe3D>, "KoBathe3D must satisfy LinearizableLaw");
 
 } // namespace fall_n::mat
