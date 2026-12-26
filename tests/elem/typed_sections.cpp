@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Differential test of the three ways a Timoshenko beam holds the fiber sections of one layout:
-// a Material of the stateless section, the stateless section behind the type-erased block, and
-// the section points typed by the layout. Internal force, tangent, section strain, resultants,
-// section tangent and fiber samples must agree bit by bit along a cyclic path with trials that
-// are discarded, reverts and commits at a displacement other than the last one evaluated.
+// Differential test of the three ways a beam holds the fiber sections of one layout: a Material
+// of the stateless section, the stateless section behind the type-erased block, and the section
+// points typed by the layout. Internal force, tangent, section strain, resultants, section
+// tangent and fiber samples must agree bit by bit along a cyclic path with trials that are
+// discarded, reverts and commits at a displacement other than the last one evaluated. It runs
+// for the quadratic Timoshenko beam and for the two-node beam with small rotations and with the
+// corotational kinematics.
 
 #include <algorithm>
 #include <array>
@@ -22,8 +24,11 @@
 
 #include <fall_n/Material.hh>
 #include <fall_n/Node.hh>
+#include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/beam/Corotational.hh>
+#include <fall_n/kin/beam/SmallRotation.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LawMaterial.hh>
@@ -41,12 +46,13 @@
 namespace {
 
 namespace elem = fall_n::elem;
+namespace kin = fall_n::kin;
 namespace mat = fall_n::mat;
 namespace rc = fall_n::rc;
 
 using Space = mat::Timoshenko3D;
 using Layout = mat::SectionLayout<Space, mat::ShearTorsion, mat::AxialFibers>;
-using Dofs = Eigen::Vector<double, 18>;
+using Dofs = Eigen::VectorXd;
 
 constexpr double length = 3.0;      // [m]
 constexpr double side = 0.30;       // side of the square section [m]
@@ -82,7 +88,8 @@ Layout make_layout()
 }
 
 // A quadratic beam along z with two Gauss sections, its DOFs numbered node by node.
-struct BeamFixture {
+struct QuadraticLine {
+    static constexpr std::size_t num_nodes = 3;
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
     fall_n::Node<3> n1{1, 0.0, 0.0, 0.5 * length};
     fall_n::Node<3> n2{2, 0.0, 0.0, length};
@@ -90,7 +97,7 @@ struct BeamFixture {
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
 
-    BeamFixture()
+    QuadraticLine()
     {
         cell.set_plex_id(0);
         PetscInt next = 0;
@@ -102,15 +109,37 @@ struct BeamFixture {
     }
 };
 
+// A two-node beam along z with two Gauss sections, its DOFs numbered node by node.
+struct StraightLine {
+    static constexpr std::size_t num_nodes = 2;
+    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::Node<3> n1{1, 0.0, 0.0, length};
+    fall_n::mesh::Lagrange<3, 2> line{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::gauss::Legendre<2> rule{};
+    fall_n::mesh::Cell<3> cell{line, rule};
+
+    StraightLine()
+    {
+        cell.set_plex_id(0);
+        PetscInt next = 0;
+        for (auto* node : {&n0, &n1}) {
+            node->set_num_dof(6);
+            for (std::size_t i = 0; i < 6; ++i)
+                node->set_dof_index(i, next++);
+        }
+    }
+};
+
 // Element displacements: the first node at rest, the end node with s times a displacement that
-// shortens the bar and bends it about both axes, and the middle node with a share of it that
-// is not the half, so that the two sections differ.
-Dofs displacement(double s)
+// shortens the bar and bends it about both axes, and a middle node, when there is one, with a
+// share of it that is not the half, so that the two sections differ.
+Dofs displacement(std::size_t num_nodes, double s)
 {
     Eigen::Vector<double, 6> tip;
     tip << 0.010, 0.004, -0.0015, 0.0020, -0.0040, 0.0010;
-    Dofs u = Dofs::Zero();
-    u.segment<6>(6) = 0.35 * tip;
+    Dofs u = Dofs::Zero(static_cast<Eigen::Index>(6 * num_nodes));
+    if (num_nodes == 3)
+        u.segment<6>(6) = 0.35 * tip;
     u.tail<6>() = tip;
     return s * u;
 }
@@ -142,10 +171,8 @@ bool same_bits(double a, double b)
 }
 
 // The three beams on one cell, each with its own sections of the same layout.
+template <class Erased, class Typed>
 struct Routes {
-    using Erased = elem::TimoshenkoBeam<3>;
-    using Typed = elem::TimoshenkoBeam<3, Space, mat::PointsOf<Layout>>;
-
     Erased handle; // Material of the stateless section, as rc::make_section returns it
     Erased block;  // the stateless section behind the type-erased block
     Typed typed;   // the section points typed by the layout
@@ -172,16 +199,16 @@ struct Routes {
     }
 };
 
-void compare_response(Routes& r, const Dofs& u, const char* stage)
+template <class Erased, class Typed>
+void compare_response(Routes<Erased, Typed>& r, const Dofs& u, const char* stage)
 {
     CAPTURE(stage);
-    const Eigen::VectorXd u_e = u;
-    const Eigen::VectorXd f = r.handle.internal_force(u_e);
-    CHECK(same_bits(r.block.internal_force(u_e), f));
-    CHECK(same_bits(r.typed.internal_force(u_e), f));
-    const Eigen::MatrixXd K = r.handle.K_T(u_e);
-    CHECK(same_bits(r.block.K_T(u_e), K));
-    CHECK(same_bits(r.typed.K_T(u_e), K));
+    const Eigen::VectorXd f = r.handle.internal_force(u);
+    CHECK(same_bits(r.block.internal_force(u), f));
+    CHECK(same_bits(r.typed.internal_force(u), f));
+    const Eigen::MatrixXd K = r.handle.K_T(u);
+    CHECK(same_bits(r.block.K_T(u), K));
+    CHECK(same_bits(r.typed.K_T(u), K));
 }
 
 template <class SectionA, class SectionB>
@@ -206,7 +233,8 @@ void compare_section(const SectionA& a, const SectionB& b)
     CHECK(equal);
 }
 
-void compare_sections(const Routes& r, Vec u)
+template <class Erased, class Typed>
+void compare_sections(const Routes<Erased, Typed>& r, Vec u)
 {
     const auto a = r.handle.sections(u);
     const auto b = r.block.sections(u);
@@ -221,23 +249,25 @@ void compare_sections(const Routes& r, Vec u)
     }
 }
 
-} // namespace
-
-TEST_CASE("a fiber beam gives the same bits with typed and with type-erased sections")
+// Follows a cyclic path that cracks the cover in tension, yields the bars, comes back, reverses
+// and reloads. Every step first evaluates a trial that no beam keeps. Even steps commit the
+// displacement just evaluated and odd steps one that was not, after a revert on every third.
+template <class Line, class Erased, class Typed>
+void follow()
 {
-    BeamFixture fix;
-    Routes r{&fix.cell, make_layout()};
+    Line fix;
+    Routes<Erased, Typed> r{&fix.cell, make_layout()};
+    const std::size_t n = Line::num_nodes;
 
-    const Eigen::VectorXd rest = Dofs::Zero();
+    const Dofs rest = displacement(n, 0.0);
     const Eigen::MatrixXd virgin = r.typed.K_T(rest);
 
-    // Cracks the cover in tension, yields the bars, comes back, reverses and reloads.
     constexpr std::array scales{0.5, 1.5, 3.0, 6.0, 9.0, 4.0, 0.0, -5.0, -9.0, 2.0};
     std::size_t step = 0;
     for (const double s : scales) {
         CAPTURE(step);
-        const Dofs u = displacement(s);
-        compare_response(r, displacement(1.25 * s + 0.05), "trial");
+        const Dofs u = displacement(n, s);
+        compare_response(r, displacement(n, 1.25 * s + 0.05), "trial");
         if (step % 3 == 2)
             r.revert();
         if (step % 2 == 0)
@@ -250,8 +280,26 @@ TEST_CASE("a fiber beam gives the same bits with typed and with type-erased sect
     }
 
     // The path left the elastic range: the tangent at rest differs from the virgin one.
-    const auto rest_vec = as_vector(Dofs::Zero());
+    const auto rest_vec = as_vector(rest);
     r.commit(rest_vec.get());
-    compare_response(r, Dofs::Zero(), "back at rest");
+    compare_response(r, rest, "back at rest");
     CHECK(!same_bits(r.typed.K_T(rest), virgin));
+}
+
+} // namespace
+
+TEST_CASE("a fiber beam gives the same bits with typed and with type-erased sections")
+{
+    follow<QuadraticLine, elem::TimoshenkoBeam<3>,
+           elem::TimoshenkoBeam<3, Space, mat::PointsOf<Layout>>>();
+}
+
+TEST_CASE("a two-node fiber beam gives the same bits with typed and with type-erased sections")
+{
+    using Small = kin::beam::SmallRotation;
+    follow<StraightLine, elem::Beam<Space, 3, Small>,
+           elem::Beam<Space, 3, Small, mat::PointsOf<Layout>>>();
+    using Corotated = kin::beam::Corotational;
+    follow<StraightLine, elem::Beam<Space, 3, Corotated>,
+           elem::Beam<Space, 3, Corotated, mat::PointsOf<Layout>>>();
 }
