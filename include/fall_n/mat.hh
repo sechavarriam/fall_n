@@ -79,6 +79,7 @@
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/ProblemLaw.hh>
 #include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/StressUpdate.hh>

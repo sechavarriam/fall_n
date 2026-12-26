@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the finite-strain Neo-Hookean damage relation: activation threshold, irreversibility,
-// the spatial path, consistent tangents and integration through Material and MaterialPoint.
+// the spatial path, consistent tangents and integration at a point asked from the material.
 
 #include <algorithm>
 #include <cmath>
@@ -23,11 +23,10 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/StressUpdate.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/Material.hh>
+#include <fall_n/mat/Law.hh>
 #include <fall_n/mat/Newton.hh>
-#include <fall_n/elem/MaterialPoint.hh>
+#include <fall_n/mat/ProblemLaw.hh>
+#include <fall_n/mat/Prototype.hh>
 
 using namespace fall_n::mat;
 
@@ -97,8 +96,10 @@ struct ExactDamageSolver {
 };
 
 using Damage3D = NeoHookeanDamage<3>;
-using NewtonUpdate = ProblemUpdate<DamageProblem, Newton<8>>;
-using ExactUpdate = ProblemUpdate<DamageProblem, ExactDamageSolver>;
+// The damage law answered through its local problem, with Newton and with the exact solver.
+using NewtonDamage = ProblemLaw<Damage3D, DamageProblem, Newton<8>>;
+using ExactDamage = ProblemLaw<Damage3D, DamageProblem, ExactDamageSolver>;
+static_assert(ConstitutiveLaw<NewtonDamage> && ConstitutiveLaw<ExactDamage>);
 
 static_assert(Law<Damage3D>);
 static_assert(InelasticLaw<Damage3D>);
@@ -259,51 +260,31 @@ TEST_CASE("Newton local solve matches an exact injected solver")
     CHECK(max_matrix_diff(result_newton.tangent, result_exact.tangent) < 1.0e-12);
 }
 
-TEST_CASE("damage integrates through the material handle and its snapshot")
+TEST_CASE("damage integrates at a point through its local problem, with its fields")
 {
-    fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>> site{make_relation()};
-    fall_n::Material<Solid3D> material{site, NewtonUpdate{}};
-    const auto kin = total_measures(1.075);
+    for (const bool exact : {false, true}) {
+        auto material = exact ? Prototype{ExactDamage{make_relation()}}.point()
+                              : Prototype{NewtonDamage{make_relation()}}.point();
+        const auto kin = total_measures(exact ? 1.09 : 1.075);
 
-    const auto state_before = material.strain().components();
-    const auto stress_before = material.stress(kin);
-    const auto predicted_state = material.strain().components();
-    material.commit(kin);
-    const auto stress_after = material.stress(kin);
-    const auto snap = material.field_snapshot();
+        const auto state_before = material.strain().components();
+        const auto stress_before = material.stress(kin);
+        const auto predicted_state = material.strain().components();
+        REQUIRE(material.commit(kin) == LawStatus::solved);
+        const auto stress_after = material.stress(kin);
+        const auto snap = material.named_fields();
 
-    // Prediction has no side effects; commit updates the current state.
-    CHECK(max_abs_diff(state_before, predicted_state) < 1.0e-14);
-    CHECK(max_abs_diff(material.strain().components(), kin.active_strain_voigt()) < 1.0e-12);
-    CHECK((snap.has_damage() && snap.damage.value() > 1.0e-10));
-    // The predicted response equals the committed one.
-    CHECK(max_abs_diff(stress_before.components(), stress_after.components()) < 1.0e-12);
+        // Prediction has no side effects; commit updates the current state.
+        CHECK(max_abs_diff(state_before, predicted_state) < 1.0e-14);
+        CHECK(max_abs_diff(material.strain().components(), kin.active_strain_voigt()) < 1.0e-12);
+        CHECK((snap.has_damage() && snap.damage.value() > 1.0e-10));
+        // The predicted response equals the committed one.
+        CHECK(max_abs_diff(stress_before.components(), stress_after.components()) < 1.0e-12);
+        CHECK(stress_after.components().norm() > 1.0e-12);
+    }
 }
 
-TEST_CASE("damage integrates through a material point")
-{
-    fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>> site{make_relation()};
-    fall_n::Material<Solid3D> material{site, ExactUpdate{}};
-    fall_n::elem::MaterialPoint<Solid3D> point{material};
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    gp.set_coord(std::array<double, 3>{0.2, 0.3, 0.4});
-    gp.set_reference_weight(1.5);
-    point.bind(gp);
-
-    const auto kin = total_measures(1.09);
-    point.commit(kin);
-    const auto snap = point.snapshot();
-    const auto stress = point.stress(kin);
-
-    // The point binds its Gauss site.
-    CHECK((point.integration_point() != nullptr &&
-           std::abs(point.integration_point()->reference_weight() - 1.5) < 1.0e-14));
-    CHECK((snap.has_damage() && snap.damage.value() > 1.0e-10));
-    CHECK(stress.components().norm() > 1.0e-12);
-}
-
-// ─── Response at the committed state (InelasticUpdate) ───────────────────────
+// ─── Response at the committed state ───────────────────────
 
 namespace {
 
@@ -377,12 +358,8 @@ TEST_CASE("the stress at a trial strain carries the damage that strain produces"
 
 TEST_CASE("a direct update returns the stress it commits, as the local problem does")
 {
-    fall_n::Material<Solid3D> direct{
-        fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()},
-        InelasticUpdate{}};
-    fall_n::Material<Solid3D> solved{
-        fall_n::mat::InelasticMaterial<fall_n::mat::NeoHookeanDamage<3>>{make_relation()},
-        NewtonUpdate{}};
+    auto direct = Prototype{make_relation()}.point();
+    auto solved = Prototype{NewtonDamage{make_relation()}}.point();
 
     for (const double stretch : {1.01, 1.04, 1.08, 1.05, 1.10}) {
         for (const bool spatial : {false, true}) {

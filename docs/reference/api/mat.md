@@ -427,6 +427,13 @@ library's laws (`ElasticMaterial3D`, `J2Material3D`, `TimoshenkoMaterial3D`,
 ```{doxygenstruct} fall_n::mat::ProblemUpdate
 ```
 
+`ProblemLaw` is a law answered by solving a local problem of another law at a continuum point,
+with a solver such as `Newton`. It is a law like any other, so a material is built from it.
+
+```{doxygenclass} fall_n::mat::ProblemLaw
+:members:
+```
+
 ```{doxygenconcept} fall_n::mat::StrainStorage
 ```
 

@@ -21,17 +21,16 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
-#include <fall_n/mat/StressUpdate.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/Material.hh>
+#include <fall_n/mat/ProblemLaw.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/LinearSolver.hh>
 #include <fall_n/mat/Newton.hh>
-#include <fall_n/elem/MaterialPoint.hh>
 
 using namespace fall_n::mat;
 
@@ -60,6 +59,26 @@ public:
     using stress_type = fall_n::mat::Stress<6>;
     using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;
     using state_type = ToyState;
+    using variables_type = ToyState;
+    using measures_type = fall_n::kin::Measures<3>;
+
+    // The response in one call: at the carrier of a point when the cause has it, and at the
+    // strain otherwise.
+    LawStatus respond(const LawInput<ToyLaw>& in, LawOutput<ToyLaw>& out) const
+    {
+        out.variables = in.variables;
+        if (in.measures != nullptr) {
+            out.stress = stress(*in.measures, in.variables);
+            commit(out.variables, *in.measures);
+        } else {
+            out.stress = stress(in.strain, in.variables);
+            commit(out.variables, in.strain);
+        }
+        if (out.tangent != nullptr) {
+            *out.tangent = has_constant_tangent();
+        }
+        return LawStatus::solved;
+    }
 
     [[nodiscard]] stress_type stress(const strain_type& k) const
     {
@@ -292,7 +311,9 @@ struct TrackingSolver {
     }
 };
 
-using ToyNewtonIntegrator = ProblemUpdate<ToyProblem, Newton<12>>;
+// The toy law answered through its local problem and Newton.
+using ToySolvedLaw = ProblemLaw<ToyLaw, ToyProblem, Newton<12>>;
+static_assert(ConstitutiveLaw<ToyLaw> && ConstitutiveLaw<ToySolvedLaw>);
 
 [[nodiscard]] fall_n::kin::Measures<3> finite_kinematics()
 {
@@ -378,17 +399,16 @@ TEST_CASE("elastic step skips the local solver")
     CHECK(max_abs_diff(result.state.q, alpha.q) < 1e-14);
 }
 
-TEST_CASE("integration through the Material handle")
+TEST_CASE("a point of the law answered through its local problem")
 {
-    Instance<ToyLaw> site{ToyLaw{}};
-    fall_n::Material<Solid3D> material{site, ToyNewtonIntegrator{}};
+    auto material = Prototype{ToySolvedLaw{ToyLaw{}}}.point();
 
     const auto kin = finite_kinematics();
     const auto state_before = material.strain().components();
 
     const auto stress_before = material.stress(kin);
     const auto predicted_state = material.strain().components();
-    material.commit(kin);
+    REQUIRE(material.commit(kin) == LawStatus::solved);
     const auto stress_after = material.stress(kin);
 
     const Eigen::Vector2d expected_state{0.5 * kin.green_lagrange.voigt_engineering()(0),
@@ -398,33 +418,21 @@ TEST_CASE("integration through the Material handle")
     CHECK(material.tangent(kin).cols() == 6);
     CHECK(max_abs_diff(state_before, predicted_state) < 1e-14);
     CHECK(max_abs_diff(material.strain().components(), kin.active_strain_voigt()) < 1e-12);
+    CHECK(max_abs_diff(material.variables().as<ToyState>().q, expected_state) < 1e-12);
 
-    Instance<ToyLaw> committed_site{ToyLaw{}};
-    auto injected = committed_site.state();
-    injected.q = expected_state;
-    committed_site.set_state(injected);
-    const auto expected_stress = committed_site.law().stress(kin, committed_site.state());
+    // The stress is the one of the law at the variables that the problem finds.
+    ToyState solved;
+    solved.q = expected_state;
+    const auto expected_stress = ToyLaw{}.stress(kin, solved);
     CHECK(max_abs_diff(stress_before.components(), expected_stress.components()) < 1e-12);
     CHECK(max_abs_diff(stress_after.components(), expected_stress.components()) < 1e-12);
-}
 
-TEST_CASE("integration through a MaterialPoint")
-{
-    Instance<ToyLaw> site{ToyLaw{}};
-    fall_n::Material<Solid3D> material{site, ToyNewtonIntegrator{}};
-    fall_n::elem::MaterialPoint<Solid3D> point{material};
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});
-    gp.set_reference_weight(2.0);
-    point.bind(gp);
-
-    const auto kin = finite_kinematics();
-    point.commit(kin);
-    const auto stress = point.stress(kin);
-
-    REQUIRE(point.integration_point() != nullptr);
-    CHECK(point.integration_point()->reference_weight() == 2.0);
-    CHECK(max_abs_diff(point.strain().components(), kin.active_strain_voigt()) < 1e-12);
-    CHECK(stress.components().norm() > 1e-12);
+    // At a strain alone there is no carrier to pose the problem on, and the law answers.
+    const auto plain = Prototype{ToyLaw{}}.point();
+    const auto direct = Prototype{ToySolvedLaw{ToyLaw{}}}.point();
+    Strain<6> k;
+    k.set_components(kin.active_strain_voigt());
+    const auto by_problem = direct.stress(k);
+    const auto by_law = plain.stress(k);
+    CHECK(max_abs_diff(by_problem.components(), by_law.components()) == 0.0);
 }
