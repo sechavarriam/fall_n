@@ -342,6 +342,9 @@ fall_n_test(elem typed_points
 fall_n_test(elem typed_sections
     LIBS FULL  LABEL unit)
 
+fall_n_test(api extension
+    LIBS FULL  LABEL unit)
+
 fall_n_test(api element_concept
     LIBS FULL  LABEL unit)
 
