@@ -1365,13 +1365,13 @@ TEST_CASE("an XFEM solid needs the integration points of its cell")
 
     CHECK_THROWS_WITH_KIND(
         (XFEMElement{&domain.cell(0), material, mid_height, CohesiveParameters{}}),
-        "fall_n::xfem::Continuum::bind_points: the cell has 0 integration points for 8 material "
-        "points; place them first with Domain::build() or Domain::setup_integration_points()",
+        "fall_n::xfem::Continuum: the cell has 0 integration points for 8 material points; place "
+        "them first with Domain::build() or Domain::setup_integration_points()",
         fall_n::ErrorKind::usage);
 
     domain.setup_integration_points();
     XFEMElement element{&domain.cell(0), material, mid_height, CohesiveParameters{}};
-    CHECK(element.material_points().size() == 8);
+    CHECK(element.points().num_points() == 8);
 }
 
 TEST_CASE("an XFEM solid restores only a checkpoint with its number of bulk points")
@@ -1395,15 +1395,15 @@ TEST_CASE("an XFEM solid restores only a checkpoint with its number of bulk poin
     using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
     XFEMElement coarse{&coarse_domain.cell(0), material, mid_height, CohesiveParameters{}};
     XFEMElement fine{&fine_domain.cell(0), material, mid_height, CohesiveParameters{}};
-    REQUIRE(coarse.material_points().size() == 8);
-    REQUIRE(fine.material_points().size() == 27);
+    REQUIRE(coarse.points().num_points() == 8);
+    REQUIRE(fine.points().num_points() == 27);
 
     CHECK_THROWS_WITH_KIND(fine.restore(coarse.checkpoint()),
                            "fall_n::xfem::Continuum::restore: the checkpoint holds 8 bulk material "
                            "points and the element has 27; restore a checkpoint of an element "
                            "with the same integration rule",
                            fall_n::ErrorKind::usage);
-    CHECK(fine.material_points().size() == 27);
+    CHECK(fine.points().num_points() == 27);
     CHECK_NOTHROW(fine.restore(fine.checkpoint()));
 }
 

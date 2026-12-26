@@ -20,7 +20,11 @@
 #include <fall_n/kin.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/elem/MaterialPoint.hh>
+#include <fall_n/elem/HostedPoint.hh>
+#include <fall_n/mat/Block.hh>
+#include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/util/log.hh>
 
@@ -30,8 +34,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <format>
 #include <limits>
 #include <optional>
@@ -177,8 +183,17 @@ struct CutCellReport {
 ///
 /// \tparam Space   continuum constitutive space of the bulk points, with
 ///                          Space::dim = 3 (checked by the constructor at run time)
+/// The element keeps its bulk points in one set, PointsType. The residual evaluates each point
+/// once and the point keeps that trial, the tangent takes the tangent of each point from its
+/// trial, and a commit at the displacement of the last evaluation accepts the trials without
+/// evaluating a law. The points store no strain: it is the kinematics of the element.
+///
 /// \tparam KinematicPolicy  model of xfem::Formulation (default kin::SmallStrain)
-template <typename Space, typename KinematicPolicy = kin::SmallStrain>
+/// \tparam PointsType       set that keeps the bulk points, a mat::MaterialPoints of Space
+///                          (default mat::Block<Space>, which erases the law)
+template <typename Space,
+          typename KinematicPolicy = kin::SmallStrain,
+          mat::MaterialPoints<Space> PointsType = mat::Block<Space>>
     requires Formulation<KinematicPolicy>
 class Continuum {
 public:
@@ -186,17 +201,19 @@ public:
     using space_type = Space;
     /// Kinematic formulation of the element, KinematicPolicy.
     using kinematics_type = KinematicPolicy;
-    /// Material of the bulk points, Material<Space>.
+    /// Material handle of the space, which makes the default set of bulk points.
     using material_type = Material<Space>;
-    /// Bulk material point, elem::MaterialPoint<Space>.
-    using point_type = elem::MaterialPoint<Space>;
+    /// Set that keeps the bulk points of the element.
+    using points_type = PointsType;
+    /// View of one bulk point for a reader: the point and its strain at a displacement.
+    using point_type = elem::HostedPoint<PointsType>;
     /// Strain type of the constitutive space.
     using strain_type = typename Space::strain_type;
 
     /// Restorable state of the element: bulk points, cohesive states and planes.
     struct Checkpoint {
-        /// Bulk material points in rule order.
-        std::vector<point_type> points{};
+        /// Bulk material points in rule order, with their state.
+        PointsType points;
         /// Cohesive states per plane, one per surface point in quadrature order.
         std::vector<std::vector<CohesiveCrackState>> cohesive{};
         /// Plane descriptors, by which restore matches the cohesive states.
@@ -247,8 +264,6 @@ private:
 
     /// Cell of the element: nodes, DOFs, shape functions and quadrature rule. Not owned.
     mesh::Cell<dim>* geometry_{nullptr};
-    /// Bulk material points, one per Gauss point in rule order.
-    std::vector<point_type> material_points_{};
     /// Level sets of the planes, in the order of crack_planes_.
     std::vector<PlaneLevelSet> cracks_{};
     /// Plane descriptors of the element.
@@ -257,6 +272,12 @@ private:
     CohesiveParameters cohesive_{};
     /// Tolerances and tangent choices of the element.
     ContinuumOptions options_{};
+    /// Bulk material points, one per Gauss point in rule order, with their state.
+    PointsType points_;
+    /// Element DOFs of the last evaluation of every bulk point, the key of their trials.
+    Eigen::VectorXd trial_u_{};
+    /// Whether trial_u_ is the displacement of the trial that every bulk point holds.
+    bool has_trial_u_{false};
     /// Enrichment mask per plane and node: 1 for every node when the active plane cuts the cell.
     std::vector<std::vector<std::uint8_t>> enrichment_mask_{};
     /// Committed cohesive state per plane and surface point, created at first use.
@@ -322,15 +343,88 @@ private:
         return {p.coord(0), p.coord(1), p.coord(2)};
     }
 
-    /// One copy of `prototype` per Gauss point, each bound to its integration point.
-    void initialize_points_(material_type prototype)
+    /// The cell of the element, checked.
+    ///
+    /// \throws fall_n::Error of kind usage when geometry is null, and of kind unsupported when
+    ///         Space::dim ≠ 3
+    [[nodiscard]] static mesh::Cell<dim>* require_cell_(mesh::Cell<dim>* geometry)
     {
-        material_points_.clear();
-        material_points_.reserve(geometry_->num_points());
-        for (std::size_t i = 0; i < geometry_->num_points(); ++i) {
-            material_points_.emplace_back(prototype);
+        if (geometry == nullptr) {
+            throw Error{ErrorKind::usage, "fall_n::xfem::Continuum: requires a geometry."};
         }
-        bind_points();
+        if constexpr (Space::dim != dim) {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::xfem::Continuum: currently supports 3D materials."};
+        }
+        return geometry;
+    }
+
+    /// The plane descriptors of the element, checked.
+    ///
+    /// \throws fall_n::Error of kind usage when there is no plane
+    [[nodiscard]] static std::vector<CrackPlane> require_planes_(std::vector<CrackPlane> planes)
+    {
+        if (planes.empty()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::xfem::Continuum: requires at least one crack plane."};
+        }
+        return planes;
+    }
+
+    /// Number of integration points that the cell has placed.
+    ///
+    /// \throws fall_n::Error of kind usage when the cell has not placed its integration points
+    [[nodiscard]] static std::size_t placed_points_(const mesh::Cell<dim>* geometry)
+    {
+        const std::size_t n = geometry->num_points();
+        if (geometry->integration_points().size() < n) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::xfem::Continuum: the cell has {} integration points for {} "
+                            "material points; place them first with Domain::build() or "
+                            "Domain::setup_integration_points()",
+                            geometry->integration_points().size(), n)};
+        }
+        return n;
+    }
+
+    /// Records u_e as the displacement of the trial of every bulk point.
+    void keep_trial_(const Eigen::VectorXd& u_e)
+    {
+        if (mat::detail::points_have_memory(points_)) {
+            trial_u_ = u_e;
+            has_trial_u_ = true;
+        }
+    }
+
+    /// Whether u_e has the bits of the displacement of the trials.
+    [[nodiscard]] bool is_trial_(const Eigen::VectorXd& u_e) const noexcept
+    {
+        return has_trial_u_ && u_e.size() == trial_u_.size() &&
+               std::memcmp(u_e.data(), trial_u_.data(),
+                           static_cast<std::size_t>(u_e.size()) * sizeof(double)) == 0;
+    }
+
+    /// \throws fall_n::DomainError when the law of a bulk point has no solution
+    static void require_solution_(mat::LawStatus status)
+    {
+        if (status == mat::LawStatus::no_solution) {
+            throw DomainError{"fall_n::xfem::Continuum: the law of a material point has no "
+                              "solution at the strain of this iteration"};
+        }
+    }
+
+    /// Element DOFs read from u_local.
+    ///
+    /// \throws fall_n::Error of kind usage when u_local is null
+    [[nodiscard]] Eigen::VectorXd reader_displacement_(Vec u_local) const
+    {
+        if (u_local == nullptr) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::xfem::Continuum::material_points: the strain of a material "
+                        "point needs the displacement vector"};
+        }
+        return gather(u_local);
     }
 
     /// Enriches every node of the cell for each active plane that cuts it.
@@ -1262,7 +1356,7 @@ private:
                                                     const strain_type& strain,
                                                     const kin::Evaluation<dim>& kin)
     {
-        const auto sigma = material_points_[gp].stress(strain);
+        const auto sigma = points_.stress(gp, strain);
         const Eigen::Vector<double, 6> stress_voigt =
             kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
         const auto stress = kin::TotalLagrangian::stress_voigt_to_matrix<dim>(stress_voigt);
@@ -1485,18 +1579,20 @@ public:
     /// Element with one crack plane given as a level set (id 1, sequence 1, unspecified source).
     ///
     /// \param geometry  cell of the element, not owned; it must outlive the element
-    /// \param material  prototype material, copied to every Gauss point
+    /// \param material  material of the bulk, which the element asks for its points
     /// \param crack     level set of the plane
     /// \param cohesive  parameters of the cohesive law
     /// \param options   tolerances and tangent choices
     /// \throws fall_n::Error as the descriptor constructor
+    template <mat::TypedMaterial MaterialType>
+        requires std::same_as<mat::PointsOf<MaterialType>, PointsType>
     Continuum(mesh::Cell<dim>* geometry,
-              material_type material,
+              const MaterialType& material,
               PlaneLevelSet crack,
               CohesiveParameters cohesive,
               ContinuumOptions options = {})
         : Continuum(geometry,
-                    std::move(material),
+                    material,
                     std::vector<PlaneLevelSet>{std::move(crack)},
                     std::move(cohesive),
                     options)
@@ -1507,13 +1603,14 @@ public:
     ///
     /// \param cracks  level sets of the planes; the other parameters as in the one-plane form
     /// \throws fall_n::Error as the descriptor constructor
+    template <mat::TypedMaterial MaterialType>
+        requires std::same_as<mat::PointsOf<MaterialType>, PointsType>
     Continuum(mesh::Cell<dim>* geometry,
-              material_type material,
+              const MaterialType& material,
               std::vector<PlaneLevelSet> cracks,
               CohesiveParameters cohesive,
               ContinuumOptions options = {})
-        : Continuum(
-              geometry, std::move(material), make_planes_(cracks), std::move(cohesive), options)
+        : Continuum(geometry, material, make_planes_(cracks), std::move(cohesive), options)
     {
     }
 
@@ -1523,34 +1620,28 @@ public:
     /// sequence = id. Every node of the cell is enriched for each active plane that cuts it.
     ///
     /// \param geometry      cell of the element, not owned; it must outlive the element
-    /// \param material      prototype material, copied to every Gauss point
+    /// \tparam MaterialType  a mat::TypedMaterial that makes points of PointsType: a
+    ///                       Material<Space> for the default set
+    /// \param material      material of the bulk, which the element asks for its points
     /// \param crack_planes  plane descriptors, at least one
     /// \param cohesive      parameters of the cohesive law, shared by every plane
     /// \param options       tolerances and tangent choices
     /// \throws fall_n::Error of kind usage when geometry is null, when crack_planes is empty or
-    ///         when the cell has not placed its integration points (bind_points), and of kind
+    ///         when the cell has not placed its integration points, and of kind
     ///         unsupported when Space::dim ≠ 3
+    template <mat::TypedMaterial MaterialType>
+        requires std::same_as<mat::PointsOf<MaterialType>, PointsType>
     Continuum(mesh::Cell<dim>* geometry,
-              material_type material,
+              const MaterialType& material,
               std::vector<CrackPlane> crack_planes,
               CohesiveParameters cohesive,
               ContinuumOptions options = {})
-        : geometry_{geometry},
-          crack_planes_{std::move(crack_planes)},
+        : geometry_{require_cell_(geometry)},
+          crack_planes_{require_planes_(std::move(crack_planes))},
           cohesive_{std::move(cohesive)},
-          options_{options}
+          options_{options},
+          points_{material.points(placed_points_(geometry_), mat::AnyRef::from(*geometry_))}
     {
-        if (geometry_ == nullptr) {
-            throw Error{ErrorKind::usage, "fall_n::xfem::Continuum: requires a geometry."};
-        }
-        if constexpr (Space::dim != dim) {
-            throw Error{ErrorKind::unsupported,
-                        "fall_n::xfem::Continuum: currently supports 3D materials."};
-        }
-        if (crack_planes_.empty()) {
-            throw Error{ErrorKind::usage,
-                        "fall_n::xfem::Continuum: requires at least one crack plane."};
-        }
         cracks_.clear();
         cracks_.reserve(crack_planes_.size());
         for (auto& plane : crack_planes_) {
@@ -1562,15 +1653,58 @@ public:
             }
             cracks_.push_back(plane.level_set);
         }
-        initialize_points_(std::move(material));
         initialize_mask_();
         dof_slots_ = make_dof_slots_();
     }
 
-    /// Bulk material points, one per Gauss point in rule order.
-    constexpr const auto& material_points() const noexcept { return material_points_; }
-    /// Bulk material points, one per Gauss point in rule order.
-    constexpr auto& material_points() noexcept { return material_points_; }
+    /// The bulk points of the element, one per Gauss point in rule order: their state and
+    /// their verbs.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
+
+    /// The bulk points of the element, to change their state. It discards the record of the
+    /// last evaluation, so the next commit evaluates them.
+    [[nodiscard]] PointsType& points() noexcept
+    {
+        has_trial_u_ = false;
+        return points_;
+    }
+
+    /// Strain of the formulation at Gauss point gp for the element DOFs u_e [-].
+    ///
+    /// \param gp   Gauss point index, 0-based; gp < num_points() (not checked)
+    /// \param u_e  element DOFs in slot order [L]
+    [[nodiscard]] strain_type strain_at(std::size_t gp, const Eigen::VectorXd& u_e) const
+    {
+        const auto ref_pt = geometry_->xi(gp);
+        const std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
+        return strain_state_(kinematics_(xi, u_e).strain);
+    }
+
+    /// View of the bulk point of Gauss point i at the element DOFs u_e.
+    ///
+    /// \param i    Gauss point index, 0-based; i < num_points() (not checked)
+    /// \param u_e  element DOFs in slot order [L]
+    [[nodiscard]] point_type material_point(std::size_t i, const Eigen::VectorXd& u_e) const
+    {
+        return point_type{points_, i, geometry_->integration_points()[i], strain_at(i, u_e)};
+    }
+
+    /// The bulk points at the element DOFs u_e, as a range of views in rule order.
+    ///
+    /// \param u_e  element DOFs in slot order [L]
+    [[nodiscard]] elem::HostedPoints<Continuum> material_points(Eigen::VectorXd u_e) const
+    {
+        return elem::HostedPoints<Continuum>{*this, std::move(u_e)};
+    }
+
+    /// The bulk points at the displacement u_local of the model.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \throws fall_n::Error of kind usage when u_local is null
+    [[nodiscard]] elem::HostedPoints<Continuum> material_points(Vec u_local) const
+    {
+        return elem::HostedPoints<Continuum>{*this, reader_displacement_(u_local)};
+    }
 
     /// Cell of the element, not owned.
     [[nodiscard]] mesh::Cell<dim>* cell() const noexcept { return geometry_; }
@@ -1677,13 +1811,12 @@ public:
     /// Copy of the restorable state: bulk points, cohesive states and planes.
     [[nodiscard]] Checkpoint checkpoint() const
     {
-        return Checkpoint{
-            .points = material_points_, .cohesive = cohesive_states_, .planes = crack_planes_};
+        return Checkpoint{.points = points_, .cohesive = cohesive_states_, .planes = crack_planes_};
     }
 
     /// Restores a checkpoint, matching the cohesive states of each plane by plane id.
     ///
-    /// The bulk points are restored and bound again. Each plane of the element takes the
+    /// The bulk points are restored with their state. Each plane of the element takes the
     /// cohesive states of the checkpoint plane with the same id. A plane without a match gets no
     /// state, that is, a crack without history.
     ///
@@ -1692,16 +1825,16 @@ public:
     ///         rule; the element does not change
     void restore(const Checkpoint& state)
     {
-        if (state.points.size() != material_points_.size()) {
+        if (state.points.num_points() != points_.num_points()) {
             throw Error{
                 ErrorKind::usage,
                 std::format("fall_n::xfem::Continuum::restore: the checkpoint holds {} bulk "
                             "material points and the element has {}; restore a checkpoint "
                             "of an element with the same integration rule",
-                            state.points.size(), material_points_.size())};
+                            state.points.num_points(), points_.num_points())};
         }
-        material_points_ = state.points;
-        bind_points();
+        points_ = state.points;
+        has_trial_u_ = false;
 
         std::vector<std::vector<CohesiveCrackState>> restored(crack_planes_.size());
         for (std::size_t target_plane = 0; target_plane < crack_planes_.size(); ++target_plane) {
@@ -1832,30 +1965,6 @@ public:
         return records;
     }
 
-    /// Binds bulk material point g to integration point g of the cell, for every g; the
-    /// constructors and restore call it.
-    ///
-    /// \throws fall_n::Error of kind usage when the element has more material points than the cell
-    ///         has integration points, as before the cell places them (Domain::build or
-    ///         Domain::setup_integration_points)
-    void bind_points()
-    {
-        auto& points = geometry_->integration_points();
-        if (material_points_.size() > points.size()) {
-            throw Error{
-                ErrorKind::usage,
-                std::format(
-                    "fall_n::xfem::Continuum::bind_points: the cell has {} integration points for {} "
-                    "material points; place them first with Domain::build() or "
-                    "Domain::setup_integration_points()",
-                    points.size(), material_points_.size())};
-        }
-        std::size_t count = 0;
-        for (auto& point : material_points_) {
-            point.bind(points[count++]);
-        }
-    }
-
     /// Declares the DOFs of the nodes: 3(1 + number of planes) for a node that some plane
     /// enriches, 3 for the others. A count is raised, never lowered.
     void declare_dofs() noexcept
@@ -1888,7 +1997,8 @@ public:
     /// Internal force f(u_e) of the bulk and the cohesive planes [F], in slot order.
     ///
     /// The bulk part is Σ_g s_g w_g det J_g c_g Bᵀ σ̂_g with the stress of each material point
-    /// at its strain. The cohesive part uses the stored states. No state advances.
+    /// at its strain, and each point keeps the trial of this evaluation. The cohesive part
+    /// uses the stored states. No committed state advances.
     ///
     /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
@@ -1896,6 +2006,8 @@ public:
         ensure_dof_cache_();
         Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
         const auto bulk_scales = bulk_scales_();
+        // Until every point is evaluated at u_e, the points hold no trial of one displacement.
+        has_trial_u_ = false;
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const auto ref_pt = geometry_->xi(gp);
@@ -1904,7 +2016,8 @@ public:
             const double Jdet = geometry_->measure_density(ref_pt);
             const auto kin = kinematics_(xi, u_e);
             const auto strain = strain_state_(kin.strain);
-            const auto sigma = material_points_[gp].stress(strain);
+            typename Space::stress_type sigma;
+            require_solution_(points_.respond(gp, strain, sigma));
             const auto sigma_assembly =
                 kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
             const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
@@ -1913,6 +2026,7 @@ public:
         }
 
         add_cohesive_terms_(u_e, &f_e, nullptr, false);
+        keep_trial_(u_e);
         return f_e;
     }
 
@@ -1923,12 +2037,17 @@ public:
     /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
-        return assemble_tangent_(
+        has_trial_u_ = false;
+        Eigen::MatrixXd K_e = assemble_tangent_(
             u_e,
             [this](std::size_t gp, const strain_type& strain) {
-                return material_points_[gp].tangent(strain);
+                mat::SpaceTangent<Space> C;
+                require_solution_(points_.linearize(gp, strain, C));
+                return C;
             },
             true);
+        keep_trial_(u_e);
+        return K_e;
     }
 
     /// Stiffness before any history, at u = 0 [F/L]: virgin bulk material and cohesive planes
@@ -1947,7 +2066,9 @@ public:
             Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
         return assemble_tangent_(
             u_zero,
-            [this](std::size_t gp, const strain_type&) { return material_points_[gp].tangent(); },
+            [this](std::size_t gp, const strain_type&) {
+                return mat::detail::point_initial_tangent(points_, gp);
+            },
             false);
     }
 
@@ -2085,27 +2206,31 @@ public:
 
     /// Commits the bulk material points at the strains of u_local and advances the cohesive
     /// state of every surface point to κ' = max(κ, δ_eff).
+    ///
+    /// When u_local holds the element DOFs of the last residual or tangent, every bulk point
+    /// accepts the trial it holds and no law is evaluated. Otherwise each point commits at its
+    /// strain. Points without internal variables have nothing to commit.
     void commit(Vec u_local)
     {
         auto u_e = gather(u_local);
-        for (std::size_t gp = 0; gp < num_points(); ++gp) {
-            const auto ref_pt = geometry_->xi(gp);
-            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
-            const auto kin = kinematics_(xi, u_e);
-            const auto strain = strain_state_(kin.strain);
-            material_points_[gp].commit(strain);
-            material_points_[gp].set_strain(strain);
+        if (mat::detail::points_have_memory(points_)) {
+            const bool at_trial = is_trial_(u_e);
+            has_trial_u_ = false;
+            if (!(at_trial && mat::detail::promote_points(points_))) {
+                for (std::size_t gp = 0; gp < num_points(); ++gp) {
+                    (void)points_.commit(gp, strain_at(gp, u_e));
+                }
+            }
         }
         add_cohesive_terms_(u_e, nullptr, nullptr, true);
     }
 
-    /// Reverts the bulk material points to their committed state. The cohesive states change
-    /// only in commit, so they hold their committed values already.
+    /// Discards the trial of every bulk material point. The cohesive states change only in
+    /// commit, so they hold their committed values already.
     void revert()
     {
-        for (auto& mp : material_points_) {
-            mp.revert();
-        }
+        has_trial_u_ = false;
+        points_.revert();
     }
 
     /// Local PETSc indices of the element DOFs, in slot order.
