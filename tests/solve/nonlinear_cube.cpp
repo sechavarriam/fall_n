@@ -240,9 +240,6 @@ TEST_CASE("Gauss point strains and stresses of the reference case")
     fall_n::NonlinearAnalysis nl{M};
     nl.solve();
 
-    // update_strains is called inside solve; call again for safety
-    M.update_strains();
-
     // Expected values for uniaxial tension (away from clamped face)
     double eps_zz_expect = small_load / E_mod;
     double sig_zz_expect = small_load;

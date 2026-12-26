@@ -169,9 +169,6 @@ of the element type, so a caller that holds a const element passes the const-qua
 ```{doxygenconcept} fall_n::elem::StressReporting
 ```
 
-```{doxygenconcept} fall_n::elem::StrainUpdating
-```
-
 ```{doxygenconcept} fall_n::elem::MaterialPointed
 ```
 

@@ -198,7 +198,6 @@ uses a default.
 | `elem::Sectioned`, `elem::SectionReporting` | `sections()`, `section_snapshots()` | `elem::StructuralElement`, the damage triggers of `solve` |
 | `elem::DisplacementSource` | `global_displacement(ξ, u_local)` | the VTK frame exporter |
 | `elem::Grouped` | `group()` | `Model::set_density`, which refuses a density map for an element without it |
-| `elem::StrainUpdating` | `update_strains(model)` | `Model::update_strains` |
 
 ## The patch test
 

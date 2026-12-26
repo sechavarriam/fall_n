@@ -953,13 +953,7 @@ public:
     }
 
     /// Commits the trial state of the materials at u; the commit of solve::CommitRule::manual.
-    ///
-    /// It also recomputes the strains of the material points.
-    void commit()
-    {
-        commit_materials();
-        model_->update_strains();
-    }
+    void commit() { commit_materials(); }
 
     /// Copy of the state of the analysis and of its model (see Checkpoint for what it holds).
     ///
@@ -999,7 +993,7 @@ public:
     /// It sets the analysis up if needed, reverts the trial state of the materials, copies
     /// the vectors of the checkpoint (each one that exists on both sides), restores the step
     /// counters, Δp, the secant history and the previous report, and finally the model
-    /// (Model::restore, which also recomputes the strains). The configuration is kept.
+    /// (Model::restore). The configuration is kept.
     ///
     /// \param checkpoint  copy taken from this analysis, or from one on the same model layout
     ///                    (not checked)
@@ -1243,8 +1237,8 @@ public:
     /// solve::RegularizedNewton and the energy minimizer call it through their adapters. It
     /// copies the solution into u and into the model, commits the material state when
     /// commit_rule() is true, sets time() to accepted_p, counts one step, stores report
-    /// as report() and as the previous report, recomputes the strains and calls the step
-    /// callbacks (when commit_rule() is true).
+    /// as report() and as the previous report, and calls the step callbacks (when
+    /// commit_rule() is true).
     ///
     /// Known limitation: it checks neither the residual of accepted_solution nor
     /// report.converged, and it sets converged to true. The regularized Newton
@@ -1275,7 +1269,6 @@ public:
         report.converged = true;
         report_ = report;
         prior_report_ = report;
-        model_->update_strains();
         notify_step();
     }
 
@@ -1399,14 +1392,12 @@ public:
                       "policy (reason={}, ||F||={:.6e} <= {:.6e})",
                       static_cast<int>(reason), norm, acceptance.residual_limit);
             }
-            model_->update_strains();
             return true;
         }
 
         // Every profile failed: revert the material state, commit nothing
         model_->revert();
         trace(util::Level::warning, "solve() DIVERGED (reason={})", static_cast<int>(reason));
-        model_->update_strains(); // strains of the displacement the model kept
         return false;
     }
 
@@ -1621,8 +1612,8 @@ private:
     /// fails, retries it with its size times cut_factor (at most max_cuts times, never below
     /// min_time_step, and only while the clamped size still shrinks). A step that still
     /// fails is undone as a whole (restore) and reported not converged. A step that succeeds
-    /// counts one step, adapts Δp (adapt_time_step), becomes the previous report, calls the
-    /// step callbacks and recomputes the strains.
+    /// counts one step, adapts Δp (adapt_time_step), becomes the previous report and calls the
+    /// step callbacks.
     ///
     /// \param requested_target  p to reach [-]
     /// \return true when the step was accepted; false when it failed or when the clamped
@@ -1658,7 +1649,6 @@ private:
             if (!step_sizing_ || cutbacks_used >= step_sizing_->max_cuts) {
                 restore(outer_checkpoint);
                 report_.converged = false;
-                model_->update_strains();
                 return false;
             }
 
@@ -1667,7 +1657,6 @@ private:
             if (next_increment >= local_increment - tol || next_increment < min_time_step() - tol) {
                 restore(outer_checkpoint);
                 report_.converged = false;
-                model_->update_strains();
                 return false;
             }
 
@@ -1685,7 +1674,6 @@ private:
         adapt_time_step(local_increment, used_cutback);
         prior_report_ = report_;
         notify_step();
-        model_->update_strains();
         return true;
     }
 

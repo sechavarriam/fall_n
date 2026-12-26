@@ -326,9 +326,9 @@ public:
 
     /// Puts back a state made by checkpoint().
     ///
-    /// It replaces the elements when the copy holds them, copies the vectors of the copy into
-    /// the existing vectors of the model, skipping any pair with an empty side, and recomputes
-    /// the material-point strains from the restored displacement (update_strains).
+    /// It replaces the elements when the copy holds them and copies the vectors of the copy into
+    /// the existing vectors of the model, skipping any pair with an empty side. The material
+    /// points keep no strain, so nothing is recomputed: a reader asks for them at displacement().
     ///
     /// \param checkpoint  copy taken from this model, or from one with the same DM layout and
     ///                    element order (not checked)
@@ -341,8 +341,6 @@ public:
         copy_into(checkpoint.displacement, state_);
         copy_into(checkpoint.prescribed, prescribed_);
         copy_into(checkpoint.loads, loads_);
-
-        update_strains();
     }
 
     /// Commits the material state of every element at the local field u_local.
@@ -1246,21 +1244,6 @@ public:
         for (auto& element : elements_) {
             if constexpr (elem::LumpingSettable<element_type>) {
                 element.set_lumping(policy);
-            }
-        }
-    }
-
-    /// Recomputes the strain of every material point from displacement(), without committing.
-    ///
-    /// It calls update_strains(model) on every element that has it: the continuum element, and
-    /// the type-erased handles, which forward the call to the element they hold. The others are
-    /// skipped. The analyses call it after a solve and restore() calls it, so that output reads
-    /// the strains of the current u.
-    void update_strains()
-    {
-        if constexpr (elem::StrainUpdating<element_type, Model>) {
-            for (auto& element : elements_) {
-                element.update_strains(*this);
             }
         }
     }

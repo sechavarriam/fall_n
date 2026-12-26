@@ -552,7 +552,6 @@ TEST_CASE("ModelState capture after a linear solve")
 
     fall_n::LinearAnalysis solver{M};
     solver.solve();
-    M.update_strains();
 
     auto state = M.snapshot();
 

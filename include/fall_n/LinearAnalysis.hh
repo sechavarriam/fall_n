@@ -45,8 +45,8 @@ namespace fall_n {
 ///
 /// Every solve() builds its vectors and matrix afresh from the current loads and prescribed
 /// values. A converged solve copies u_f plus the prescribed values into the displacement of
-/// the model and recomputes the strains of its material points. It calls no commit() on the
-/// elements, so the committed material state does not change.
+/// the model. It calls no commit() on the elements, so the committed material state does not
+/// change.
 ///
 /// The analysis is built in place from a reference to the model, keeps its address, and is
 /// neither default-constructible, copyable nor movable. The model must outlive it (not
@@ -217,7 +217,7 @@ public:
     /// Stages: the model set up (Model::setup, which does nothing when it has run), fresh
     /// vectors and matrix, right-hand side (assemble_rhs), K from the elements (Model::add_K),
     /// optional -mat_view of K, KSP solve. On convergence the solution goes into the model
-    /// (sync_model) and the strains of the material points are recomputed.
+    /// (sync_model).
     ///
     /// \return true when the KSP converged; false when it reported divergence, and then the
     ///         model keeps the displacement and strains it had (see converged_reason())
@@ -248,7 +248,6 @@ public:
 
         timer_.start("commit");
         sync_model();
-        model_->update_strains();
         timer_.stop("commit");
         return true;
     }

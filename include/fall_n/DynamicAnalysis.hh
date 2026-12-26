@@ -1093,15 +1093,14 @@ public:
         notify_ = (notification == solve::Notification::on);
     }
 
-    /// Commits the current TS solution: writes it into the model, commits the material state of
-    /// every element and recomputes the material-point strains (Model::update_strains).
+    /// Commits the current TS solution: writes it into the model and commits the material state
+    /// of every element.
     void commit()
     {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
         sync_model(U_cur);
         commit_materials(U_cur);
-        model_->update_strains();
     }
 
     /// Copy of the state: u, u̇, the model with its material state, time, step number and Δt.
