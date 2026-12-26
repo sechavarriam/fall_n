@@ -16,6 +16,8 @@
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/moduli.hh>
@@ -23,6 +25,7 @@
 #include <fall_n/rc/SectionProperties.hh>
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <format>
 #include <initializer_list>
@@ -177,6 +180,52 @@ void add_bars(std::vector<mat::Fiber>& fibers, const BarSet& bars, Factory&& mat
     }
 }
 
+/// Appends the fibers of a rectangular patch, one per cell, all of one material.
+///
+/// The cells are those of the overload that takes a factory. The fibers share the material, so a
+/// section evaluates them together over one law.
+///
+/// \param fibers    fiber list of a mat::SectionLayout with mat::AxialFibers, appended to
+/// \param patch     bounds, cell counts and role of the fibers
+/// \param material  material of every fiber of the patch
+/// \pre patch.num_y > 0 and patch.num_z > 0 (not checked)
+inline void add_patch(std::vector<mat::SectionFiber<mat::AxialFibers>>& fibers,
+                      const FiberPatch& patch,
+                      const mat::Prototype<mat::Uniaxial>& material)
+{
+    const double y_min = patch.y[0];
+    const double z_min = patch.z[0];
+    const double dy = (patch.y[1] - y_min) / static_cast<double>(patch.num_y);
+    const double dz = (patch.z[1] - z_min) / static_cast<double>(patch.num_z);
+
+    for (int iy = 0; iy < patch.num_y; ++iy) {
+        for (int iz = 0; iz < patch.num_z; ++iz) {
+            const double y = y_min + (static_cast<double>(iy) + 0.5) * dy;
+            const double z = z_min + (static_cast<double>(iz) + 0.5) * dz;
+            const double A = dy * dz;
+            fibers.push_back(
+                {.place = {.y = y, .z = z, .area = A}, .material = material, .role = patch.role});
+        }
+    }
+}
+
+/// Appends one bar fiber at each position of a bar set, all of one material, with the area and
+/// the role of the set.
+///
+/// \param fibers    fiber list of a mat::SectionLayout with mat::AxialFibers, appended to
+/// \param bars      positions, area and role of the bars
+/// \param material  material of every bar
+inline void add_bars(std::vector<mat::SectionFiber<mat::AxialFibers>>& fibers,
+                     const BarSet& bars,
+                     const mat::Prototype<mat::Uniaxial>& material)
+{
+    for (const auto& [y, z] : bars.positions) {
+        fibers.push_back({.place = {.y = y, .z = z, .area = bars.area},
+                          .material = material,
+                          .role = bars.role});
+    }
+}
+
 // ═════════════════════════════════════════════════════════════════════════
 //  Uniaxial material factories
 // ═════════════════════════════════════════════════════════════════════════
@@ -240,6 +289,8 @@ namespace fall_n::rc {
 /// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
 ///         place_bars
 template <typename UnconfinedFactory, typename ConfinedFactory, typename SteelFactory>
+    requires std::invocable<UnconfinedFactory&> && std::invocable<ConfinedFactory&> &&
+             std::invocable<SteelFactory&>
 [[nodiscard]] inline std::vector<mat::Fiber> make_fibers(const ColumnSpec& s,
                                                          UnconfinedFactory&& make_unconfined,
                                                          ConfinedFactory&& make_confined,
@@ -267,6 +318,63 @@ template <typename UnconfinedFactory, typename ConfinedFactory, typename SteelFa
     return fibers;
 }
 
+/// Fibers of the column section, with one material per material role.
+///
+/// The fibers, their order and their roles are those of the overload that takes factories. The
+/// cover fibers share unconfined, the core fibers share confined and the bars share steel, so
+/// the section evaluates each of the three over one law.
+///
+/// \param s           column section
+/// \param unconfined  material of the cover fibers
+/// \param confined    material of the core fibers
+/// \param steel       material of the bars
+/// \return the fibers of a mat::SectionLayout with mat::AxialFibers, in the order of
+///         place_fibers(s)
+/// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
+///         place_bars
+[[nodiscard]] inline std::vector<mat::SectionFiber<mat::AxialFibers>>
+make_fibers(const ColumnSpec& s,
+            const mat::Prototype<mat::Uniaxial>& unconfined,
+            const mat::Prototype<mat::Uniaxial>& confined,
+            const mat::Prototype<mat::Uniaxial>& steel)
+{
+    std::vector<mat::SectionFiber<mat::AxialFibers>> fibers;
+    fibers.reserve(num_fibers(s));
+
+    for (const auto& patch : make_patches(s)) {
+        add_patch(fibers,
+                  {.y = {patch.y_min, patch.y_max},
+                   .z = {patch.z_min, patch.z_max},
+                   .num_y = patch.ny,
+                   .num_z = patch.nz,
+                   .role = patch.role},
+                  patch.role == mat::FiberRole::confined ? confined : unconfined);
+    }
+
+    add_bars(fibers,
+             {.positions = place_bars(s), .area = bar_area(s), .role = mat::FiberRole::steel},
+             steel);
+    return fibers;
+}
+
+namespace detail {
+
+/// The fiber section of a 3D beam as a Material: one family of axial fibers and the elastic
+/// closure of shear and torsion.
+///
+/// \param closure  shear modulus, shear factors and torsional constant
+/// \param fibers   the fibers, in the order of the sums and of the output
+[[nodiscard]] inline Material<mat::Timoshenko3D>
+make_axial_section(const mat::ShearTorsion& closure,
+                   std::vector<mat::SectionFiber<mat::AxialFibers>> fibers)
+{
+    return Material<mat::Timoshenko3D>{mat::Prototype<mat::Timoshenko3D>{
+        mat::SectionLayout<mat::Timoshenko3D, mat::ShearTorsion, mat::AxialFibers>{
+            closure, std::move(fibers)}}};
+}
+
+} // namespace detail
+
 /// Nonlinear Timoshenko fiber section of a rectangular reinforced-concrete column.
 ///
 /// The fibers are those of make_fibers: four cover patches of unconfined Kent–Park concrete, a
@@ -279,7 +387,7 @@ template <typename UnconfinedFactory, typename ConfinedFactory, typename SteelFa
 /// J = torsion_constant(b, h) [Spacone1996_FibreBeamColumnModel].
 ///
 /// \param s  column section, stresses in MPa
-/// \return the section law with the inelastic update, with virgin fiber histories
+/// \return the section, with virgin fiber histories
 /// \throws fall_n::Error of kind input if s.tension.ft_ratio is negative or not a number, or a
 ///         count of s.grid is not positive, and of kind unsupported if s.num_bars is neither 8
 ///         nor 12
@@ -309,13 +417,11 @@ inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
     core.h_core = 2.0 * std::min(y_core, z_core);
     core.s_hoop = s.tie_spacing;
 
-    auto fibers = make_fibers(
-        s, [&] { return make_concrete(cover); }, [&] { return make_concrete(core); },
-        [&] { return make_steel(s.steel); });
-
-    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
-    return Material<mat::Timoshenko3D>{
-        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)}, mat::InelasticUpdate{}};
+    const mat::Prototype<mat::Uniaxial> cover_concrete{mat::KentPark{cover}};
+    const mat::Prototype<mat::Uniaxial> core_concrete{mat::KentPark{core}};
+    const mat::Prototype<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
+    return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J},
+                                      make_fibers(s, cover_concrete, core_concrete, steel));
 }
 
 /// Elastic Timoshenko fiber section with the fiber layout of make_section(const ColumnSpec&).
@@ -326,7 +432,7 @@ inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
 /// it directly.
 ///
 /// \param s  column section, stresses in MPa
-/// \return the section law
+/// \return the section
 /// \throws fall_n::Error of kind input if a count of s.grid is not positive, and of kind
 ///         unsupported if s.num_bars is neither 8 nor 12
 inline Material<mat::Timoshenko3D> make_elastic_section(const ColumnSpec& s)
@@ -335,13 +441,10 @@ inline Material<mat::Timoshenko3D> make_elastic_section(const ColumnSpec& s)
     const double Gc = mat::shear_modulus(Ec, s.nu);
     const double J = torsion_constant(s.b, s.h);
 
-    auto fibers = make_fibers(
-        s, [&] { return make_elastic(Ec); }, [&] { return make_elastic(Ec); },
-        [&] { return make_elastic(s.steel.E); });
-
-    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
-    return Material<mat::Timoshenko3D>{
-        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)}, mat::InelasticUpdate{}};
+    const mat::Prototype<mat::Uniaxial> concrete{mat::detail::LinearElastic<mat::Uniaxial>{Ec}};
+    const mat::Prototype<mat::Uniaxial> steel{mat::detail::LinearElastic<mat::Uniaxial>{s.steel.E}};
+    return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J},
+                                      make_fibers(s, concrete, concrete, steel));
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -412,14 +515,14 @@ namespace fall_n::rc {
 /// E_c = kent_park_modulus(f'c), the shear factors s.ky and s.kz, and J = torsion_constant(b, h).
 ///
 /// \param s  beam section, stresses in MPa
-/// \return the section law with the inelastic update, with virgin fiber histories
+/// \return the section, with virgin fiber histories
 inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
 {
     const double Ec = kent_park_modulus(s.fpc);
     const double Gc = mat::shear_modulus(Ec, s.nu);
     const double J = torsion_constant(s.b, s.h);
 
-    std::vector<mat::Fiber> fibers;
+    std::vector<mat::SectionFiber<mat::AxialFibers>> fibers;
     fibers.reserve(detail::num_beam_fibers);
 
     const double y_edge = 0.5 * s.b;
@@ -427,7 +530,8 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    auto unconfined = [&] { return make_concrete({.fc = s.fpc}); };
+    const mat::Prototype<mat::Uniaxial> unconfined{mat::KentPark{{.fc = s.fpc}}};
+    const mat::Prototype<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
 
     // Cover and core — all unconfined for beams
     add_patch(fibers,
@@ -471,11 +575,9 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
              {.positions = place_bars(s),
               .area = bar_area(s.bar_diameter),
               .role = mat::FiberRole::steel},
-             [&] { return make_steel(s.steel); });
+             steel);
 
-    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
-    return Material<mat::Timoshenko3D>{
-        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)}, mat::InelasticUpdate{}};
+    return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers));
 }
 
 /// Elastic Timoshenko fiber section with the fiber layout of make_section(const BeamSpec&).
@@ -486,14 +588,14 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
 /// it directly.
 ///
 /// \param s  beam section, stresses in MPa
-/// \return the section law
+/// \return the section
 inline Material<mat::Timoshenko3D> make_elastic_section(const BeamSpec& s)
 {
     const double Ec = kent_park_modulus(s.fpc);
     const double Gc = mat::shear_modulus(Ec, s.nu);
     const double J = torsion_constant(s.b, s.h);
 
-    std::vector<mat::Fiber> fibers;
+    std::vector<mat::SectionFiber<mat::AxialFibers>> fibers;
     fibers.reserve(detail::num_beam_fibers);
 
     const double y_edge = 0.5 * s.b;
@@ -501,7 +603,8 @@ inline Material<mat::Timoshenko3D> make_elastic_section(const BeamSpec& s)
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    auto concrete = [&] { return make_elastic(Ec); };
+    const mat::Prototype<mat::Uniaxial> concrete{mat::detail::LinearElastic<mat::Uniaxial>{Ec}};
+    const mat::Prototype<mat::Uniaxial> steel{mat::detail::LinearElastic<mat::Uniaxial>{s.steel.E}};
 
     add_patch(fibers,
               {.y = {-y_edge, y_edge},
@@ -543,11 +646,9 @@ inline Material<mat::Timoshenko3D> make_elastic_section(const BeamSpec& s)
              {.positions = place_bars(s),
               .area = bar_area(s.bar_diameter),
               .role = mat::FiberRole::steel},
-             [&] { return make_elastic(s.steel.E); });
+             steel);
 
-    mat::FiberSection3D section{{.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers)};
-    return Material<mat::Timoshenko3D>{
-        mat::InelasticMaterial<mat::FiberSection3D>{std::move(section)}, mat::InelasticUpdate{}};
+    return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers));
 }
 
 } // namespace fall_n::rc
