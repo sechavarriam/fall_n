@@ -5,19 +5,25 @@
 
 /// \file
 /// io::vtk::write_point_fields, which writes the constitutive state of every integration point
-/// of a model (stress, strain, principal values, damage and first smeared crack) to an ASCII
-/// VTK XML unstructured grid of vertex cells [vtkBook]; and point_schema_id, the schema
-/// id of that file. The writer does not use the VTK library.
+/// of a model (stress, strain, principal values, damage, first smeared crack and the fields
+/// that its laws write under names of their own) to an ASCII VTK XML unstructured grid of
+/// vertex cells [vtkBook]; and point_schema_id, the schema id of that file. The writer does
+/// not use the VTK library.
 
 #include <Eigen/Dense>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <format>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <fall_n/Error.hh>
 
 namespace fall_n::io::vtk {
 
@@ -45,7 +51,11 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 /// - element_id: position of the element in model.elements();
 /// - qp_crack_normal_1: unit normal of the first crack, zero without a crack;
 /// - qp_stress_voigt: σ in the Voigt order (σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy) [F/L²];
-/// - qp_strain_voigt: ε in the same order, with engineering shear [-].
+/// - qp_strain_voigt: ε in the same order, with engineering shear [-];
+/// - qp_ and the name of every field that a law writes into its mat::FieldSink under a name
+///   that the named record does not have, with the components of the field; 0 at a point
+///   that does not write it. They are read from the records of fields(u) of an element
+///   that gives one per point snapshot, as the elements of the library do.
 ///
 /// The field data holds the string "schema" with point_schema_id. Only the first of the
 /// three crack slots of a point is written. The model is not modified. A point of a plane
@@ -57,6 +67,9 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 /// \param path     path of the .vtu file; its directory must exist
 /// \param model    the model, read only
 /// \return true when the file was opened and every write succeeded, false otherwise
+/// \throws fall_n::Error of kind usage when a field that a law names has no components, has
+///         another number of them at another point, or would take the name of an array of
+///         the list above
 template <typename ModelType>
 bool write_point_fields(const std::string& path, const ModelType& model)
 {
@@ -95,10 +108,79 @@ bool write_point_fields(const std::string& path, const ModelType& model)
         return std::pair<double, double>{solver.eigenvalues()(0), solver.eigenvalues()(2)};
     };
 
+    /// Array of one field that the laws write under a name outside the named record.
+    struct OpenArray {
+        std::string name;         ///< name of the array: qp_ and the name of the field
+        std::size_t width;        ///< components per point [-]
+        std::vector<double> data; ///< values point by point; 0 where a point has no field
+    };
+    // Arrays that this writer names itself: a law may not take one of them.
+    constexpr std::array<std::string_view, 12> fixed_names{"qp_damage",
+                                                           "qp_num_cracks",
+                                                           "qp_crack_closed_1",
+                                                           "qp_crack_strain_1",
+                                                           "qp_crack_strain_max_1",
+                                                           "qp_stress_principal_max",
+                                                           "qp_stress_principal_min",
+                                                           "qp_strain_principal_max",
+                                                           "qp_strain_principal_min",
+                                                           "qp_crack_normal_1",
+                                                           "qp_stress_voigt",
+                                                           "qp_strain_voigt"};
+
     std::vector<Row> rows;
+    std::vector<OpenArray> open_arrays;
+    // Stores the open fields of the point that takes the position `row`.
+    const auto store_open = [&open_arrays, &fixed_names](std::size_t row, const auto& sink) {
+        for (std::size_t i = 0; i < sink.num_fields(); ++i) {
+            const auto entry = sink.field(i);
+            const std::string name = std::format("qp_{}", entry.name);
+            auto array = std::ranges::find(open_arrays, name, &OpenArray::name);
+            if (array == open_arrays.end()) {
+                if (entry.values.empty()) {
+                    throw Error{ErrorKind::usage,
+                                std::format("fall_n::io::vtk::write_point_fields: the field "
+                                            "'{}' of a material point has no components",
+                                            entry.name)};
+                }
+                if (std::ranges::find(fixed_names, name) != fixed_names.end()) {
+                    throw Error{ErrorKind::usage,
+                                std::format("fall_n::io::vtk::write_point_fields: a law writes "
+                                            "a field that would take the name of the array "
+                                            "'{}', which the writer already writes",
+                                            name)};
+                }
+                open_arrays.push_back(
+                    OpenArray{.name = name, .width = entry.values.size(), .data = {}});
+                array = std::prev(open_arrays.end());
+            }
+            if (array->width != entry.values.size()) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::io::vtk::write_point_fields: the field '{}' "
+                                        "has {} components at one material point and {} at "
+                                        "another",
+                                        entry.name, array->width, entry.values.size())};
+            }
+            array->data.resize((row + 1) * array->width, 0.0);
+            std::ranges::copy(entry.values, array->data.begin() +
+                                                static_cast<std::ptrdiff_t>(row * array->width));
+        }
+    };
+
     int element_id = 0;
     for (const auto& element : model.elements()) {
-        for (const auto& gp : element.point_snapshots(model.displacement())) {
+        const auto snapshots = element.point_snapshots(model.displacement());
+        // The open fields come in the records of the element, one per point in the order of
+        // the snapshots. An element without them, or with another count, adds none.
+        if constexpr (requires { element.fields(model.displacement()); }) {
+            const auto records = element.fields(model.displacement());
+            if (records.size() == snapshots.size()) {
+                for (std::size_t p = 0; p < records.size(); ++p) {
+                    store_open(rows.size() + p, records[p].extra);
+                }
+            }
+        }
+        for (const auto& gp : snapshots) {
             const auto stress_range = principal_range(gp.stress, 1.0);
             const auto strain_range = principal_range(gp.strain, 0.5);
             rows.push_back(Row{.position = gp.position,
@@ -126,6 +208,9 @@ bool write_point_fields(const std::string& path, const ModelType& model)
     }
     out << std::setprecision(9);
     const std::size_t n = rows.size();
+    for (OpenArray& array : open_arrays) {
+        array.data.resize(n * array.width, 0.0);
+    }
 
     // Writes one DataArray with one value per row.
     const auto scalar = [&](const char* name, const char* type, auto getter) {
@@ -192,6 +277,16 @@ bool write_point_fields(const std::string& path, const ModelType& model)
            [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& { return r.stress; });
     vector("qp_strain_voigt", 6,
            [](const Row& r) -> const Eigen::Matrix<double, 6, 1>& { return r.strain; });
+    for (const OpenArray& array : open_arrays) {
+        out << "        <DataArray type=\"Float64\" Name=\"" << array.name
+            << "\" NumberOfComponents=\"" << array.width << "\" format=\"ascii\">\n";
+        for (std::size_t row = 0; row < n; ++row) {
+            for (std::size_t c = 0; c < array.width; ++c) {
+                out << array.data[row * array.width + c] << (c + 1 < array.width ? ' ' : '\n');
+            }
+        }
+        out << "        </DataArray>\n";
+    }
     out << "      </PointData>\n"
         << "      <Points>\n";
     vector("Points", 3, [](const Row& r) -> const Eigen::Vector3d& { return r.position; });

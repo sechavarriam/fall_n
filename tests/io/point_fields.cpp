@@ -4,6 +4,7 @@
 // io::vtk::write_point_fields on a small model: the file reads back through the XML reader of
 // the VTK library with one vertex per integration point, the positions, stresses, strains,
 // principal values and element ids of the point snapshots, and the schema id in its field data.
+// A field that a law writes under a name of its own is an array of the file as well.
 
 #include <algorithm>
 #include <array>
@@ -31,6 +32,8 @@
 #include <fall_n/Model.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/io/vtk/point_fields.hh>
+#include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
 
@@ -55,14 +58,57 @@ Eigen::Matrix<double, 6, 1> voigt_strain(const Eigen::Matrix3d& G)
     return e;
 }
 
+// Variables of a law that the library does not know: the volumetric strain of the committed
+// point and an axis, which no member of the named record holds.
+struct WetVariables {
+    double moisture{0.0};
+    Eigen::Vector3d axis = Eigen::Vector3d::Zero();
+};
+
+void fields(const WetVariables& a, fall_n::mat::FieldSink& out)
+{
+    out.scalar("moisture", a.moisture);
+    out.vector("wet_axis", a.axis);
+}
+
+// Isotropic elastic law with E = 30 and ν = 0.2 whose variables follow the strain.
+struct WetLaw {
+    using space_type = fall_n::mat::Solid3D;
+    using variables_type = WetVariables;
+
+    fall_n::mat::LawStatus respond(const fall_n::mat::LawInput<WetLaw>& in,
+                                   fall_n::mat::LawOutput<WetLaw>& out) const
+    {
+        constexpr double E = 30.0;
+        constexpr double nu = 0.2;
+        const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
+        const double G = E / (2.0 * (1.0 + nu));
+        Eigen::Matrix<double, 6, 6> D = Eigen::Matrix<double, 6, 6>::Zero();
+        D.topLeftCorner<3, 3>().setConstant(lambda);
+        for (int i = 0; i < 3; ++i) {
+            D(i, i) += 2.0 * G;
+            D(3 + i, 3 + i) = G;
+        }
+        const Eigen::Vector<double, 6> e = in.strain.components();
+        out.stress.set_components(D * e);
+        out.variables =
+            WetVariables{.moisture = e.head<3>().sum(), .axis = Eigen::Vector3d::UnitZ()};
+        if (out.tangent != nullptr) {
+            *out.tangent = D;
+        }
+        return fall_n::mat::LawStatus::solved;
+    }
+};
+
 bool close(double a, double b)
 {
     return std::abs(a - b) <= 1.0e-8 * std::max({1.0, std::abs(a), std::abs(b)});
 }
 
-} // namespace
-
-TEST_CASE("write_point_fields writes the point snapshots of a model and its schema")
+// Builds a box of two cells along z, gives the cell at each position the material that
+// material_of(position) returns, imposes u = G x, commits it and calls body(model).
+template <class MaterialOf, class Body>
+void on_strained_model(MaterialOf material_of, Body body)
 {
     auto [domain, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
                                                                        .height = 1.0,
@@ -70,11 +116,11 @@ TEST_CASE("write_point_fields writes the point snapshots of a model and its sche
                                                                        .num_cells_x = 1,
                                                                        .num_cells_y = 1,
                                                                        .num_cells_z = 2});
-    const fall_n::Material<fall_n::mat::Solid3D> concrete{fall_n::mat::LinearElastic3D{30.0, 0.2}};
-
     ErasedModel::container_type elements;
+    std::size_t position = 0;
     for (auto& cell : domain.cells()) {
-        elements.emplace_back(SolidElement{&cell, concrete});
+        elements.emplace_back(SolidElement{&cell, material_of(position)});
+        ++position;
     }
     ErasedModel model{domain, std::move(elements)};
     model.setup();
@@ -95,7 +141,13 @@ TEST_CASE("write_point_fields writes the point snapshots of a model and its sche
     }
     REQUIRE(VecRestoreArray(model.displacement(), &u) == 0);
     model.commit(model.displacement());
+    body(model);
+}
 
+// Checks the file of a model of one elastic law against its point snapshots.
+void check_snapshots(const ErasedModel& model)
+{
+    const Eigen::Matrix3d G = gradient();
     std::vector<fall_n::elem::PointSnapshot> snapshots;
     std::vector<int> owners;
     int owner = 0;
@@ -172,4 +224,57 @@ TEST_CASE("write_point_fields writes the point snapshots of a model and its sche
         CHECK(element_id->GetComponent(i, 0) == owners[static_cast<std::size_t>(i)]);
         CHECK(num_cracks->GetComponent(i, 0) == 0.0);
     }
+}
+
+} // namespace
+
+TEST_CASE("write_point_fields writes the point snapshots of a model and its schema")
+{
+    const fall_n::Material<fall_n::mat::Solid3D> concrete{fall_n::mat::LinearElastic3D{30.0, 0.2}};
+    on_strained_model([&concrete](std::size_t) { return concrete; }, check_snapshots);
+}
+
+TEST_CASE("write_point_fields writes the fields that a law names itself")
+{
+    // The first cell is of a law without fields and the second one of a law with two open
+    // fields: the file holds their arrays, with zeros at the points of the first cell.
+    const fall_n::Material<fall_n::mat::Solid3D> concrete{fall_n::mat::LinearElastic3D{30.0, 0.2}};
+    const fall_n::Material<fall_n::mat::Solid3D> wet{WetLaw{}};
+    const auto material_of = [&](std::size_t position) { return position == 0 ? concrete : wet; };
+    on_strained_model(material_of, [](const ErasedModel& model) {
+        const auto path = fall_n::test::out_dir("io.point_fields") / "open_fields.vtu";
+        REQUIRE(fall_n::io::vtk::write_point_fields(path.string(), model));
+
+        vtkNew<vtkXMLUnstructuredGridReader> reader;
+        reader->SetFileName(path.string().c_str());
+        reader->Update();
+        vtkUnstructuredGrid* grid_out = reader->GetOutput();
+        REQUIRE(grid_out != nullptr);
+        REQUIRE(grid_out->GetNumberOfPoints() == 16);
+
+        vtkPointData* data = grid_out->GetPointData();
+        vtkDataArray* moisture = data->GetArray("qp_moisture");
+        vtkDataArray* axis = data->GetArray("qp_wet_axis");
+        vtkDataArray* element_id = data->GetArray("element_id");
+        REQUIRE(moisture != nullptr);
+        REQUIRE(axis != nullptr);
+        REQUIRE(element_id != nullptr);
+        CHECK(moisture->GetNumberOfComponents() == 1);
+        CHECK(axis->GetNumberOfComponents() == 3);
+        // The arrays that the writer names stay in the file.
+        CHECK(data->GetArray("qp_stress_voigt") != nullptr);
+
+        const double volumetric = gradient().trace();
+        int wet_points = 0;
+        for (vtkIdType i = 0; i < 16; ++i) {
+            INFO("point " << i);
+            const bool is_wet = element_id->GetComponent(i, 0) == 1.0;
+            wet_points += is_wet ? 1 : 0;
+            CHECK(close(moisture->GetComponent(i, 0), is_wet ? volumetric : 0.0));
+            CHECK(axis->GetComponent(i, 0) == 0.0);
+            CHECK(axis->GetComponent(i, 1) == 0.0);
+            CHECK(axis->GetComponent(i, 2) == (is_wet ? 1.0 : 0.0));
+        }
+        CHECK(wet_points == 8);
+    });
 }
