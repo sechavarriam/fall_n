@@ -22,6 +22,7 @@
 
 #include <Eigen/Core>
 
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/kin/Corotational.hh>
 
@@ -239,22 +240,68 @@ template <typename E>
 concept StressReporting =
     requires(E& e, const Eigen::VectorXd& u_e) { e.reported_stress(std::size_t{0}, u_e); };
 
-/// Element that exposes its material sections through sections().
+/// Element whose sections are read at a displacement, through sections(u_local).
 ///
-/// elem::StructuralElement builds its section snapshots from them.
+/// An element that keeps its sections in one set models it: the strain of a section is the
+/// kinematics of the element, and the set does not store it.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept Sectioned = requires(E& e) { e.sections(); };
+concept HostedSectioned = requires(E& e, Vec u_local) { e.sections(u_local); };
 
-/// Element that reports a mat::SectionSnapshot per section through section_snapshots().
+/// Element that exposes its material sections, through sections() when each section stores its
+/// strain or through sections(u_local) when they are read at a displacement.
+///
+/// elem::StructuralElement builds its section snapshots from them. A reader asks for them
+/// through hosted_sections.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept Sectioned = requires(E& e) { e.sections(); } || HostedSectioned<E>;
+
+/// The sections of an element for a reader that has the displacement of the model: those at
+/// that displacement when the element reads them so, and its own ones otherwise.
+///
+/// \param element  the element
+/// \param u_local  local displacement vector of the model
+/// \return  a range of sections with size(), in the order of the stations
+template <typename E>
+    requires Sectioned<const E>
+[[nodiscard]] decltype(auto) hosted_sections(const E& element, [[maybe_unused]] Vec u_local)
+{
+    if constexpr (HostedSectioned<const E>) {
+        return element.sections(u_local);
+    } else {
+        return element.sections();
+    }
+}
+
+/// The snapshot of the section at station gp of an element for a reader that has its local DOFs:
+/// at the strain of those DOFs when the element reads its sections at a strain, and at the
+/// strain that the section stores otherwise.
+///
+/// \param element  the element
+/// \param gp       index of the station
+/// \param u_loc    local DOFs of the element
+template <typename E, typename Dofs>
+[[nodiscard]] fall_n::mat::SectionSnapshot
+section_snapshot(const E& element, std::size_t gp, [[maybe_unused]] const Dofs& u_loc)
+{
+    if constexpr (requires { element.section_at(gp, element.point_strain(gp, u_loc)); }) {
+        return element.section_at(gp, element.point_strain(gp, u_loc)).snapshot();
+    } else {
+        return element.sections()[gp].snapshot();
+    }
+}
+
+/// Element that reports a mat::SectionSnapshot per section through section_snapshots(u_local).
 ///
 /// elem::StructuralElement models it. The damage triggers of solve evaluate only the elements
 /// that model it.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept SectionReporting = requires(E& e) { e.section_snapshots(); };
+concept SectionReporting = requires(E& e, Vec u_local) { e.section_snapshots(u_local); };
 
 /// Element that interpolates its total displacement in global axes at a natural coordinate xi
 /// of type Xi, global_displacement(xi, u_local), from a local vector of the DM.

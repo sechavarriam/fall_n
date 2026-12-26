@@ -197,12 +197,12 @@ public:
 
         if (!tracks_frozen_) {
             // First recorded step of the run: enumerate and classify the fibers.
-            discover_fibers(elements);
+            discover_fibers(elements, model.displacement());
             tracks_frozen_ = true;
         }
 
         // Record (ε, σ) for all tracked fibers
-        record_step(ev.time, elements);
+        record_step(ev.time, elements, model.displacement());
     }
 
     /// Sets the peak of every fiber from the criterion at the final state and logs the top
@@ -213,7 +213,7 @@ public:
     void on_end(const ModelType& model)
     {
         // Ratio of each fiber at the final state
-        update_peak_damage(model.elements());
+        update_peak_damage(model.elements(), model.displacement());
 
         auto top_concrete = top(FiberMaterialClass::concrete);
         auto top_steel = top(FiberMaterialClass::steel);
@@ -269,13 +269,13 @@ public:
 
 private:
     /// Creates one track per fiber of every station of the target elements and classifies it.
-    void discover_fibers(const auto& elements)
+    void discover_fibers(const auto& elements, Vec u_local)
     {
         for (std::size_t idx : target_elements_) {
             if (idx >= elements.size())
                 continue;
 
-            auto snapshots = elements[idx].section_snapshots();
+            auto snapshots = elements[idx].section_snapshots(u_local);
             for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
                 const auto& fibers = snapshots[gp].fibers;
                 for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
@@ -296,7 +296,7 @@ private:
 
     /// Appends the time and the strain and stress of every tracked fiber; a fiber whose
     /// element, station or fiber is not found records 0 for both.
-    void record_step(double time, const auto& elements)
+    void record_step(double time, const auto& elements, Vec u_local)
     {
         // Section snapshots of each target element, taken once per step.
         struct ElementSnapshot {
@@ -307,7 +307,7 @@ private:
         snap_cache.reserve(target_elements_.size());
         for (auto idx : target_elements_) {
             if (idx < elements.size())
-                snap_cache.push_back({idx, elements[idx].section_snapshots()});
+                snap_cache.push_back({idx, elements[idx].section_snapshots(u_local)});
         }
 
         for (auto& track : all_tracks_) {
@@ -337,16 +337,14 @@ private:
 
     /// Sets the peak of every track to the ratio that the criterion gives for its fiber at
     /// the current state; a track without a matching fiber ratio keeps its value.
-    void update_peak_damage(const auto& elements)
+    void update_peak_damage(const auto& elements, Vec u_local)
     {
         for (auto& track : all_tracks_) {
             if (track.element >= elements.size())
                 continue;
 
-            auto fiber_infos = criterion_->evaluate_fibers(
-                elements[track.element], track.element,
-                nullptr // u_local: null; the built-in criteria ignore it
-            );
+            auto fiber_infos =
+                criterion_->evaluate_fibers(elements[track.element], track.element, u_local);
 
             for (const auto& fi : fiber_infos) {
                 if (fi.point_id == track.point_id && fi.fiber == track.fiber) {

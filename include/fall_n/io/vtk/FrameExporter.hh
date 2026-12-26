@@ -729,20 +729,25 @@ protected:
         return poly;
     }
 
-    /// Snapshot of the first section of element, drawn at the end ξ = −1; empty without
-    /// sections.
-    static mat::SectionSnapshot first_section_snapshot(const element_type& element)
+    /// Snapshot of the first section of element for its local DOFs u_loc, drawn at the end
+    /// ξ = −1; empty without sections.
+    template <typename Dofs>
+    static mat::SectionSnapshot first_section_snapshot(const element_type& element,
+                                                       const Dofs& u_loc)
     {
-        return element.sections().empty() ? mat::SectionSnapshot{}
-                                          : element.sections().front().snapshot();
+        return element.num_points() == 0 ? mat::SectionSnapshot{}
+                                         : fall_n::elem::section_snapshot(element, 0, u_loc);
     }
 
-    /// Snapshot of the last section of element, drawn at the end ξ = 1; empty without
-    /// sections.
-    static mat::SectionSnapshot last_section_snapshot(const element_type& element)
+    /// Snapshot of the last section of element for its local DOFs u_loc, drawn at the end
+    /// ξ = 1; empty without sections.
+    template <typename Dofs>
+    static mat::SectionSnapshot last_section_snapshot(const element_type& element,
+                                                      const Dofs& u_loc)
     {
-        return element.sections().empty() ? mat::SectionSnapshot{}
-                                          : element.sections().back().snapshot();
+        return element.num_points() == 0
+                   ? mat::SectionSnapshot{}
+                   : fall_n::elem::section_snapshot(element, element.num_points() - 1, u_loc);
     }
 
     /// Block "surface" of a beam model: the outline swept along each element.
@@ -773,12 +778,12 @@ protected:
 
             std::vector<std::pair<double, mat::SectionSnapshot>> stations;
             stations.reserve(element.num_points() + 2);
-            stations.emplace_back(-1.0, first_section_snapshot(element));
+            stations.emplace_back(-1.0, first_section_snapshot(element, u_loc));
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 stations.emplace_back(element.geometry().xi(gp)[0],
-                                      element.sections()[gp].snapshot());
+                                      fall_n::elem::section_snapshot(element, gp, u_loc));
             }
-            stations.emplace_back(1.0, last_section_snapshot(element));
+            stations.emplace_back(1.0, last_section_snapshot(element, u_loc));
 
             std::vector<std::vector<vtkIdType>> rings;
             rings.reserve(stations.size());
@@ -884,12 +889,12 @@ protected:
                 }
             };
 
-            append_ring(-1.0, SectionRole::end_section, first_section_snapshot(element));
+            append_ring(-1.0, SectionRole::end_section, first_section_snapshot(element, u_loc));
             for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                 append_ring(element.geometry().xi(gp)[0], SectionRole::integration_point,
-                            element.sections()[gp].snapshot());
+                            fall_n::elem::section_snapshot(element, gp, u_loc));
             }
-            append_ring(1.0, SectionRole::end_section, last_section_snapshot(element));
+            append_ring(1.0, SectionRole::end_section, last_section_snapshot(element, u_loc));
         }
 
         poly->SetPoints(points);
@@ -1758,19 +1763,20 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                 const auto u_loc = accessor(element);
 
                 if constexpr (detail::is_beam<ElementType>::value) {
-                    auto first_snapshot = element.sections().empty()
+                    auto first_snapshot = element.num_points() == 0
                                               ? mat::SectionSnapshot{}
-                                              : element.sections().front().snapshot();
-                    auto last_snapshot = element.sections().empty()
+                                              : fall_n::elem::section_snapshot(element, 0, u_loc);
+                    auto last_snapshot = element.num_points() == 0
                                              ? mat::SectionSnapshot{}
-                                             : element.sections().back().snapshot();
+                                             : fall_n::elem::section_snapshot(
+                                                   element, element.num_points() - 1, u_loc);
 
                     std::vector<std::pair<double, mat::SectionSnapshot>> stations;
                     stations.reserve(element.num_points() + 2);
                     stations.emplace_back(-1.0, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         stations.emplace_back(element.geometry().xi(gp)[0],
-                                              element.sections()[gp].snapshot());
+                                              fall_n::elem::section_snapshot(element, gp, u_loc));
                     }
                     stations.emplace_back(1.0, last_snapshot);
 
@@ -1919,12 +1925,13 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                 const auto u_loc = accessor(element);
 
                 if constexpr (detail::is_beam<ElementType>::value) {
-                    auto first_snapshot = element.sections().empty()
+                    auto first_snapshot = element.num_points() == 0
                                               ? mat::SectionSnapshot{}
-                                              : element.sections().front().snapshot();
-                    auto last_snapshot = element.sections().empty()
+                                              : fall_n::elem::section_snapshot(element, 0, u_loc);
+                    auto last_snapshot = element.num_points() == 0
                                              ? mat::SectionSnapshot{}
-                                             : element.sections().back().snapshot();
+                                             : fall_n::elem::section_snapshot(
+                                                   element, element.num_points() - 1, u_loc);
 
                     auto append_ring = [&](double xi, SectionRole role,
                                            const mat::SectionSnapshot& snapshot) {
@@ -1959,7 +1966,7 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                     append_ring(-1.0, SectionRole::end_section, first_snapshot);
                     for (std::size_t gp = 0; gp < element.num_points(); ++gp) {
                         append_ring(element.geometry().xi(gp)[0], SectionRole::integration_point,
-                                    element.sections()[gp].snapshot());
+                                    fall_n::elem::section_snapshot(element, gp, u_loc));
                     }
                     append_ring(1.0, SectionRole::end_section, last_snapshot);
                 } else {

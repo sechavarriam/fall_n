@@ -21,6 +21,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/mat/FiberSection.hh>
@@ -50,7 +51,8 @@ concept BeamInterpolable =
         beam.local_rotation(xi, u_loc);
         beam.strain_at(xi, u_loc);
         // Section constitutive data (for E/G extraction)
-        beam.sections();
+        beam.num_points();
+        fall_n::elem::section_snapshot(beam, std::size_t{0}, u_loc);
     };
 
 /// State of a beam section at one station: position, frame, rigid motion, generalized strain
@@ -140,8 +142,8 @@ SectionKinematics sample_section(const Beam& element, const Dofs& u_loc, double 
     kin.twist = e[5];
 
     // Moduli of the first section of the element, whatever ξ.
-    if (!element.sections().empty()) {
-        const auto snapshot = element.sections().front().snapshot();
+    if (element.num_points() != 0) {
+        const auto snapshot = fall_n::elem::section_snapshot(element, 0, u_loc);
         if (snapshot.has_beam()) {
             kin.E = snapshot.beam->young_modulus;
             kin.G = snapshot.beam->shear_modulus;

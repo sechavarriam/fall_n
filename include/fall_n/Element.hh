@@ -718,8 +718,12 @@ class StructuralElement {
         /// Address of the held element; StructuralElement::as casts it.
         virtual void* raw_ptr() noexcept = 0;
 
-        /// Snapshot of every material section of the element; empty by default.
-        virtual std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const { return {}; }
+        /// Snapshot of every material section of the element at the displacement u_local;
+        /// empty by default.
+        virtual std::vector<fall_n::mat::SectionSnapshot> section_snapshots(Vec /*u_local*/) const
+        {
+            return {};
+        }
 
         /// Recomputes the strain of the material points from the local displacement u_local,
         /// without committing; no operation by default.
@@ -846,11 +850,12 @@ class StructuralElement {
         void* raw_ptr() noexcept override { return &element_; }
 
         /// The mat::SectionSnapshot of every section of T, in order; empty when T has no
-        /// sections().
-        std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const override
+        /// sections. An element that stores the strain of its sections does not read u_local.
+        std::vector<fall_n::mat::SectionSnapshot>
+        section_snapshots([[maybe_unused]] Vec u_local) const override
         {
             if constexpr (Sectioned<const T>) {
-                const auto& secs = element_.sections();
+                const auto& secs = hosted_sections(element_, u_local);
                 std::vector<fall_n::mat::SectionSnapshot> result;
                 result.reserve(secs.size());
                 for (const auto& s : secs)
@@ -975,11 +980,15 @@ public:
     /// Dynamic type of the held element, typeid of its concrete type.
     const std::type_info& concrete_type() const noexcept { return impl_->concrete_type(); }
 
-    /// Snapshot of every material section of the element, one per section station; empty
-    /// when the element has no sections() (a continuum element, for example).
-    [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot> section_snapshots() const
+    /// Snapshot of every material section of the element at the displacement u_local, one per
+    /// section station; empty when the element has no sections (a continuum element, for
+    /// example).
+    ///
+    /// \param u_local  local displacement vector of the model, not owned. An element that
+    ///                 stores the strain of its sections does not read it
+    [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot> section_snapshots(Vec u_local) const
     {
-        return impl_->section_snapshots();
+        return impl_->section_snapshots(u_local);
     }
 
     /// Recomputes the strain of the material points of the held element from

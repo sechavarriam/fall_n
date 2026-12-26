@@ -7,15 +7,19 @@
 /// elem::TimoshenkoBeam, the N-node isoparametric Timoshenko beam element in 3D with mixed
 /// interpolation: full Lagrange basis for axial strain, curvatures and twist, and transverse
 /// shear tied at the N − 1 integration stations and interpolated with the reduced basis, one
-/// MaterialSection per station, small rotations, consistent or lumped mass [Timoshenko1921],
+/// section per station kept in one set, small rotations, consistent or lumped mass
+/// [Timoshenko1921],
 /// [bathe2014_FiniteElementProcedures], [Hughes2000_FEMlinearStaticDynamic].
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -25,11 +29,16 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
-#include <fall_n/elem/MaterialSection.hh>
+#include <fall_n/elem/HostedSection.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/FiniteElement.hh>
 
 #include <fall_n/Material.hh>
+#include <fall_n/mat/Block.hh>
+#include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/math/LagrangeBasis1D.hh>
 
 namespace fall_n::elem {
@@ -58,10 +67,21 @@ namespace fall_n::elem {
 /// the strains are taken in the single frame of the center, so the split into axial and
 /// transverse components is exact only where the axis is parallel to e₁.
 ///
+/// The element keeps its N − 1 sections in one set, PointsType. The residual evaluates each
+/// section once and the section keeps that trial, the Jacobian takes its tangent from the trial,
+/// and a commit at the displacement of the last evaluation accepts the trials without
+/// evaluating a law. The default set erases the law, so one element type hosts any section. A
+/// reader asks for the sections at a displacement, sections(u_local), because the strain of a
+/// section is the kinematics of the element and the set does not store it.
+///
 /// \tparam N           number of nodes, N ≥ 2
 /// \tparam Space  section constitutive space with six generalized strains (default
 ///                     mat::Timoshenko3D)
-template <std::size_t N, typename Space = fall_n::mat::Timoshenko3D>
+/// \tparam PointsType  set that keeps the sections, a mat::MaterialPoints of Space (default
+///                     mat::Block<Space>, which erases the law)
+template <std::size_t N,
+          typename Space = fall_n::mat::Timoshenko3D,
+          fall_n::mat::MaterialPoints<Space> PointsType = fall_n::mat::Block<Space>>
     requires(N >= 2)
 class TimoshenkoBeam {
 
@@ -70,6 +90,8 @@ class TimoshenkoBeam {
 public:
     /// Constitutive space of the sections, Space.
     using space_type = Space;
+    /// Set that keeps the sections of the element.
+    using points_type = PointsType;
     /// DOFs per node, 6: (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = 6;
 
@@ -87,10 +109,12 @@ private:
 
     /// Generalized strain of the section, (ε, κ_y, κ_z, γ_y, γ_z, θ_x').
     using strain_type = typename Space::strain_type;
-    /// Owning type-erased section law.
-    using material_type = fall_n::Material<Space>;
-    /// Constitutive site of one station.
-    using section_type = MaterialSection<Space, dim>;
+    /// Stress resultants of the section.
+    using stress_type = typename Space::stress_type;
+    /// Section tangent D = ∂s/∂ε.
+    using tangent_type = fall_n::mat::SpaceTangent<Space>;
+    /// What a reader sees of one section.
+    using section_type = HostedSection<PointsType, dim>;
 
     /// Strain–displacement matrix B, 6 × 6N.
     using strain_matrix_type = Eigen::Matrix<double, num_components, num_dofs>;
@@ -106,8 +130,14 @@ private:
 
     /// Cell of the element (an N-node line): nodes, DOFs and quadrature rule. Non-owning.
     fall_n::mesh::Cell<dim>* geometry_;
-    /// One constitutive site per station, in rule order.
-    std::vector<section_type> sections_{};
+    /// The sections of the element, one per station in rule order, with their state.
+    PointsType points_;
+    /// Imposed responses of the FE² coupling, one per station; empty while none was imposed.
+    std::vector<ImposedResponse<Space>> imposed_{};
+    /// Displacements u_e of the last evaluation of every section, the key of their trials.
+    Eigen::Vector<double, num_dofs> trial_u_ = Eigen::Vector<double, num_dofs>::Zero();
+    /// Whether trial_u_ is the displacement of the trial that every section holds.
+    bool has_trial_u_{false};
 
     /// Element frame R; its rows are the local axes e₁, e₂, e₃ in global components.
     Eigen::Matrix3d R_ = Eigen::Matrix3d::Identity();
@@ -279,12 +309,61 @@ private:
     /// \throws fall_n::Error of kind usage when gp ≥ N − 1
     void check_point(std::string_view where, std::size_t gp) const
     {
-        if (gp >= sections_.size()) {
+        if (gp >= n_gp) {
             throw Error{ErrorKind::usage,
                         std::format("fall_n::elem::TimoshenkoBeam::{}: station {} does not exist; "
                                     "the element has {}",
-                                    where, gp, sections_.size())};
+                                    where, gp, n_gp)};
         }
+    }
+
+    /// The imposed response of station gp, an empty one while none was imposed.
+    [[nodiscard]] const ImposedResponse<Space>& imposed_at(std::size_t gp) const noexcept
+    {
+        static const ImposedResponse<Space> none{};
+        return imposed_.empty() ? none : imposed_[gp];
+    }
+
+    /// The imposed response of station gp, to write it. A change of an imposed response
+    /// discards the record of the last evaluation.
+    [[nodiscard]] ImposedResponse<Space>& imposed_slot(std::size_t gp)
+    {
+        if (imposed_.empty()) {
+            imposed_.resize(n_gp);
+        }
+        has_trial_u_ = false;
+        return imposed_[gp];
+    }
+
+    /// Records u_e as the displacement of the trial of every section.
+    void keep_trial(const Eigen::VectorXd& u_e)
+    {
+        if (fall_n::mat::detail::points_have_memory(points_)) {
+            trial_u_ = u_e;
+            has_trial_u_ = true;
+        }
+    }
+
+    /// Whether u_e has the bits of the displacement of the trials.
+    [[nodiscard]] bool is_trial(const Eigen::VectorXd& u_e) const noexcept
+    {
+        return has_trial_u_ && u_e.size() == trial_u_.size() &&
+               std::memcmp(u_e.data(), trial_u_.data(), num_dofs * sizeof(double)) == 0;
+    }
+
+    /// \throws fall_n::DomainError when the law of a section has no solution
+    static void require_solution(fall_n::mat::LawStatus status)
+    {
+        if (status == fall_n::mat::LawStatus::no_solution) {
+            throw DomainError{"fall_n::elem::TimoshenkoBeam: the law of a section has no "
+                              "solution at the strain of this iteration"};
+        }
+    }
+
+    /// Properties of the first section, which the mass reads.
+    [[nodiscard]] fall_n::mat::SectionSnapshot first_section_properties() const
+    {
+        return fall_n::mat::detail::point_section_snapshot(points_, 0, strain_type{});
     }
 
 public:
@@ -319,10 +398,54 @@ public:
 
     // ── Section and frame access ────────────────────────────────────────
 
-    /// Constitutive sites, one per station in rule order.
-    auto& sections() noexcept { return sections_; }
-    /// Constitutive sites, one per station in rule order.
-    const auto& sections() const noexcept { return sections_; }
+    /// The sections of the element, one per station in rule order: their state and their
+    /// verbs.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
+    /// The sections of the element, to change their state. It discards the record of the last
+    /// evaluation, so the next commit evaluates them.
+    [[nodiscard]] PointsType& points() noexcept
+    {
+        has_trial_u_ = false;
+        return points_;
+    }
+
+    /// What a reader sees of the section at station gp at the generalized strain e.
+    ///
+    /// \throws fall_n::Error of kind usage when gp ≥ N − 1
+    [[nodiscard]] section_type section_at(std::size_t gp, const strain_type& e) const
+    {
+        check_point("section_at", gp);
+        return section_type{points_, gp, geometry_->integration_points()[gp], e, imposed_at(gp)};
+    }
+
+    /// What a reader sees of the section at station gp for the global element DOFs u_e.
+    ///
+    /// \throws fall_n::Error of kind usage when gp ≥ N − 1
+    [[nodiscard]] section_type section(std::size_t gp, const Eigen::VectorXd& u_e) const
+    {
+        const Eigen::Vector<double, num_dofs> u_loc = transformation_matrix() * u_e;
+        return section_at(gp, point_strain(gp, u_loc));
+    }
+
+    /// The sections of the element at the global element DOFs u_e, in rule order.
+    [[nodiscard]] HostedSections<TimoshenkoBeam> sections(Eigen::VectorXd u_e) const
+    {
+        return HostedSections<TimoshenkoBeam>{*this, std::move(u_e)};
+    }
+
+    /// The sections of the element at the configuration in u_local, in rule order.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
+    /// \throws fall_n::Error of kind usage when u_local is null
+    [[nodiscard]] HostedSections<TimoshenkoBeam> sections(Vec u_local) const
+    {
+        if (u_local == nullptr) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::elem::TimoshenkoBeam::sections: the sections are read at a "
+                        "displacement; pass the local displacement vector of the model"};
+        }
+        return sections(gather(u_local));
+    }
     /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
 
@@ -334,18 +457,18 @@ public:
     // ── FE² coupling: homogenized section response ──────────────────
 
     /// Sets the homogenized tangent D_hom of the section at station gp, see
-    /// MaterialSection::override_tangent.
+    /// ImposedResponse::tangent.
     ///
     /// \throws fall_n::Error of kind usage when gp ≥ N − 1
     void override_tangent(std::size_t gp,
                           const Eigen::Matrix<double, num_components, num_components>& D_hom)
     {
         check_point("override_tangent", gp);
-        sections_[gp].override_tangent(D_hom);
+        imposed_slot(gp).tangent = D_hom;
     }
 
     /// Sets the homogenized resultants f_hom of the section at station gp and the generalized
-    /// strain strain_ref at which they were computed, see MaterialSection::override_forces.
+    /// strain strain_ref at which they were computed, see ImposedResponse::forces.
     ///
     /// \throws fall_n::Error of kind usage when gp ≥ N − 1
     void override_forces(std::size_t gp,
@@ -353,7 +476,9 @@ public:
                          const Eigen::Vector<double, num_components>& strain_ref)
     {
         check_point("override_forces", gp);
-        sections_[gp].override_forces(f_hom, strain_ref);
+        auto& imposed = imposed_slot(gp);
+        imposed.forces = f_hom;
+        imposed.strain_ref = strain_ref;
     }
 
     /// Removes the homogenized overrides of the section at station gp.
@@ -362,7 +487,9 @@ public:
     void clear_overrides(std::size_t gp)
     {
         check_point("clear_overrides", gp);
-        sections_[gp].clear_overrides();
+        if (!imposed_.empty()) {
+            imposed_slot(gp).clear();
+        }
     }
 
     /// True when the section at station gp has a homogenized tangent override.
@@ -371,7 +498,7 @@ public:
     [[nodiscard]] bool has_override(std::size_t gp) const
     {
         check_point("has_override", gp);
-        return sections_[gp].has_override();
+        return imposed_at(gp).tangent.has_value();
     }
 
     /// Natural coordinate ξ_g ∈ [−1, 1] of station gp [-].
@@ -406,7 +533,8 @@ public:
     /// variables and the active overrides; nothing changes.
     auto point_resultants(std::size_t gp, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
-        return sections_[gp].stress(point_strain(gp, u_loc));
+        const strain_type strain = point_strain(gp, u_loc);
+        return section_at(gp, strain).stress(strain);
     }
 
     /// Local translation of the axis at ξ, Σ_I h_I(ξ) u_I of the local nodal translations [L].
@@ -454,7 +582,7 @@ public:
             const double ds_dx = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], ds_dx);
-            auto C = sections_[gp].tangent();
+            const tangent_type C = fall_n::mat::detail::point_initial_tangent(points_, gp);
 
             K_loc += w * ds_dx * (B_gp.transpose() * C * B_gp);
         }
@@ -476,9 +604,13 @@ public:
     // ── Element vectors and matrices without PETSc writes ───────────────
 
     /// Global internal force f = Tᵀ Σ_g w_g ‖J(ξ_g)‖ B_gᵀ s(B_g T u_e) for the global element
-    /// DOFs u_e [F, F·L], with the committed internal variables of the sections.
-    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) const
+    /// DOFs u_e [F, F·L], with the committed internal variables of the sections. Each section
+    /// is evaluated once and keeps the trial of this evaluation.
+    ///
+    /// \throws fall_n::DomainError when the law of a section has no solution
+    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
+        has_trial_u_ = false;
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
@@ -494,20 +626,29 @@ public:
             strain_type strain;
             strain.set_components(B_gp * u_loc);
 
-            auto sigma = sections_[gp].stress(strain);
+            stress_type sigma;
+            if (const auto& imposed = imposed_at(gp); imposed.forces) {
+                sigma = imposed.stress(strain);
+            } else {
+                require_solution(points_.respond(gp, strain, sigma));
+            }
             f_loc += w * ds_dx * (B_gp.transpose() * sigma.components());
         }
 
+        keep_trial(u_e);
         return (T.transpose() * f_loc).eval();
     }
 
     /// Global tangent K_T = Tᵀ (Σ_g w_g ‖J(ξ_g)‖ B_gᵀ D_g B_g) T for the global element DOFs
-    /// u_e, with the section tangents D_g at the strains of u_e; no geometric stiffness.
+    /// u_e, with the section tangents D_g at the strains of u_e; no geometric stiffness. A
+    /// section that holds the trial of u_e gives its tangent from it.
     ///
     /// \pre u_e.size() == 6N (checked by assert in debug builds)
-    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) const
+    /// \throws fall_n::DomainError when the law of a section has no solution
+    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
         assert(u_e.size() == num_dofs && "elem::TimoshenkoBeam::K_T: u_e size mismatch");
+        has_trial_u_ = false;
         auto T = transformation_matrix();
         Eigen::Vector<double, num_dofs> u_loc = T * u_e;
 
@@ -523,10 +664,16 @@ public:
             strain_type strain;
             strain.set_components(B_gp * u_loc);
 
-            auto C_t = sections_[gp].tangent(strain);
+            tangent_type C_t;
+            if (const auto& imposed = imposed_at(gp); imposed.tangent) {
+                C_t = *imposed.tangent;
+            } else {
+                require_solution(points_.linearize(gp, strain, C_t));
+            }
             K_loc += w * ds_dx * (B_gp.transpose() * C_t * B_gp);
         }
 
+        keep_trial(u_e);
         return (T.transpose() * K_loc * T).eval();
     }
 
@@ -567,11 +714,22 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, indices, K_glob));
     }
 
-    /// Commits the converged configuration in u_local: every section commits and stores its
-    /// generalized strain.
+    /// Commits the converged configuration in u_local: every section commits at its
+    /// generalized strain. When u_local is the displacement of the last evaluation of every
+    /// section, their trials are accepted and no law is evaluated. Sections without internal
+    /// variables have nothing to commit. An imposed response does not take part: the law
+    /// commits its own response.
     void commit(Vec u_local)
     {
+        if (!fall_n::mat::detail::points_have_memory(points_)) {
+            return;
+        }
         Eigen::VectorXd u_e = gather(u_local);
+        const bool at_trial = is_trial(u_e);
+        has_trial_u_ = false;
+        if (at_trial && fall_n::mat::detail::promote_points(points_)) {
+            return;
+        }
         auto T = transformation_matrix();
         Eigen::VectorXd u_loc = T * u_e;
 
@@ -584,17 +742,15 @@ public:
             strain_type strain;
             strain.set_components(B_gp * u_loc);
 
-            sections_[gp].commit(strain);
-            sections_[gp].set_strain(strain);
+            (void)points_.commit(gp, strain);
         }
     }
 
-    /// Restores the last committed state of every section.
+    /// Discards the trial of every section. It does not undo a commit.
     void revert()
     {
-        for (auto& section : sections_) {
-            section.revert();
-        }
+        points_.revert();
+        has_trial_u_ = false;
     }
 
     // ── Mass (dynamic analysis) ─────────────────────────────────────────
@@ -615,17 +771,17 @@ public:
     ///     M = Tᵀ (Σ_g ρ A w_g ‖J(ξ_g)‖ N_gᵀ N_g) T
     /// where N_g interpolates the nodal translations with h_I(ξ_g) and A is the area that the
     /// first section reports. The rotational DOFs carry no inertia. The result is zero when
-    /// ρ ≤ 0, there is no section or the section reports no area. The sum runs over the N − 1
+    /// ρ ≤ 0 or the section reports no area. The sum runs over the N − 1
     /// stations, which does not integrate NᵀN exactly: in each direction the N × N block is a
     /// sum of N − 1 rank-one terms, so the matrix is singular for every N.
     [[nodiscard]] matrix_type consistent_mass() const
     {
         matrix_type M_loc = matrix_type::Zero();
-        if (!(density_ > 0.0) || sections_.empty()) {
+        if (!(density_ > 0.0)) {
             return M_loc;
         }
 
-        const auto snap = sections_.front().snapshot();
+        const auto snap = first_section_properties();
         const double area = snap.beam ? snap.beam->area : 0.0;
         if (!(area > 0.0)) {
             return M_loc;
@@ -677,11 +833,11 @@ public:
     [[nodiscard]] matrix_type nodal_mass() const
     {
         matrix_type M_lumped = matrix_type::Zero();
-        if (!(density_ > 0.0) || sections_.empty()) {
+        if (!(density_ > 0.0)) {
             return M_lumped;
         }
 
-        const auto snap = sections_.front().snapshot();
+        const auto snap = first_section_properties();
         const double area = snap.beam ? snap.beam->area : 0.0;
         if (!(area > 0.0)) {
             return M_lumped;
@@ -762,18 +918,24 @@ public:
     /// A beam needs a cell and a section law.
     TimoshenkoBeam() = delete;
 
-    /// Builds the element on an N-node line cell with one copy of section_material per
+    /// Builds the element on an N-node line cell with one section of section_material per
     /// station, the reduced shear basis on the stations and the element frame.
     ///
     /// Places the integration points of the cell (ids from 0) when the cell has not placed
-    /// them yet, and binds each section to its point.
+    /// them yet.
     ///
+    /// \tparam MaterialType     a mat::TypedMaterial that makes sections of PointsType: a
+    ///                          Material<Space> for the default set
     /// \param geometry          cell of the element, not owned; it must outlive the element
-    /// \param section_material  section law copied into every section
+    /// \param section_material  material of the sections, which the element asks for its
+    ///                          N − 1 sections
     /// \throws fall_n::Error of kind usage when the cell is not a line with N nodes, or its rule
     ///         does not have N − 1 points
-    TimoshenkoBeam(fall_n::mesh::Cell<dim>* geometry, material_type section_material)
-        : geometry_{geometry}
+    template <fall_n::mat::TypedMaterial MaterialType>
+        requires std::same_as<fall_n::mat::PointsOf<MaterialType>, PointsType>
+    TimoshenkoBeam(fall_n::mesh::Cell<dim>* geometry, const MaterialType& section_material)
+        : geometry_{geometry},
+          points_{section_material.points(n_gp, fall_n::mat::AnyRef::from(*geometry))}
     {
         check_cell();
         if (geometry_->num_points() != n_gp) {
@@ -789,14 +951,9 @@ public:
 
         shear_basis_ = ShearBasis{gp_coords};
 
-        // One section per station.
+        // One integration point per station.
         if (geometry_->integration_points().size() != n_gp) {
             geometry_->setup_integration_points(0);
-        }
-        sections_.reserve(n_gp);
-        for (std::size_t gp = 0; gp < n_gp; ++gp) {
-            sections_.emplace_back(section_type{section_material});
-            sections_.back().bind(geometry_->integration_points()[gp]);
         }
 
         compute_frame();

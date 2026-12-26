@@ -310,6 +310,10 @@ static_assert(
 static_assert(elem::StressReporting<const SolidElement>);
 static_assert(!elem::StressReporting<const fall_n::Element>);
 static_assert(elem::Sectioned<const Beam3>);
+static_assert(elem::Sectioned<const elem::TimoshenkoBeam<3>>);
+static_assert(elem::HostedSectioned<const elem::TimoshenkoBeam<3>>);
+static_assert(!elem::HostedSectioned<const Beam3>);
+static_assert(!elem::HostedSectioned<const SolidElement>);
 static_assert(!elem::Sectioned<const SolidElement>);
 static_assert(elem::SectionReporting<const elem::StructuralElement>);
 static_assert(!elem::SectionReporting<const SolidElement>);

@@ -74,7 +74,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers")
         &fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
-    auto snapshots = se.section_snapshots();
+    auto snapshots = se.section_snapshots(nullptr);
     CHECK(!snapshots.empty());
     auto ngp = fix.geom.num_points();
     // One snapshot per Gauss point.
@@ -106,7 +106,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
         &fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
-    auto snapshots = se.section_snapshots();
+    auto snapshots = se.section_snapshots(nullptr);
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
         CHECK(snapshots[0].has_beam());
@@ -125,7 +125,7 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
 
     fall_n::elem::StructuralElement se{shell};
 
-    auto snapshots = se.section_snapshots();
+    auto snapshots = se.section_snapshots(nullptr);
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
         CHECK(snapshots[0].has_shell());

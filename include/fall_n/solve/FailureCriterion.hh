@@ -125,12 +125,12 @@ public:
     /// Largest |ε| / ε_ref over the fibers of the element; u_local is not read.
     [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
                                          std::size_t elem_index,
-                                         Vec /*u_local*/) const override
+                                         Vec u_local) const override
     {
         ElementDemand info{.element = elem_index};
 
         // After the commit of a step the snapshots hold the converged fiber states.
-        auto snapshots = elem.section_snapshots();
+        auto snapshots = elem.section_snapshots(u_local);
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
@@ -150,11 +150,11 @@ public:
     /// label stays "unknown".
     [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const elem::StructuralElement& elem,
                                                            std::size_t elem_index,
-                                                           Vec /*u_local*/) const override
+                                                           Vec u_local) const override
     {
         std::vector<FiberDemand> result;
 
-        auto snapshots = elem.section_snapshots();
+        auto snapshots = elem.section_snapshots(u_local);
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
@@ -255,11 +255,11 @@ public:
     /// read.
     [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
                                          std::size_t elem_index,
-                                         Vec /*u_local*/) const override
+                                         Vec u_local) const override
     {
         ElementDemand info{.element = elem_index};
 
-        auto snapshots = elem.section_snapshots();
+        auto snapshots = elem.section_snapshots(u_local);
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
@@ -279,11 +279,11 @@ public:
     /// Ratio and label of every fiber, with its position, area, role, strain and stress.
     [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const elem::StructuralElement& elem,
                                                            std::size_t elem_index,
-                                                           Vec /*u_local*/) const override
+                                                           Vec u_local) const override
     {
         std::vector<FiberDemand> result;
 
-        auto snapshots = elem.section_snapshots();
+        auto snapshots = elem.section_snapshots(u_local);
         for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
             const auto& fibers = snapshots[gp].fibers;
             for (std::size_t fi = 0; fi < fibers.size(); ++fi) {

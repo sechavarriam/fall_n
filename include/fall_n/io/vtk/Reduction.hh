@@ -20,6 +20,7 @@
 #include <petsc.h>
 
 #include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -222,7 +223,7 @@ struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
         sample.frame = R.transpose();
         sample.strain = element.point_strain(gp, u_loc);
         sample.resultants = element.point_resultants(gp, u_loc);
-        sample.section = element.sections()[gp].snapshot();
+        sample.section = fall_n::elem::section_snapshot(element, gp, u_loc);
         sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;
@@ -339,7 +340,7 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
         sample.frame = R.transpose();
         sample.strain = element.point_strain(gp, u_loc);
         sample.resultants = element.point_resultants(gp, u_loc);
-        sample.section = element.sections()[gp].snapshot();
+        sample.section = fall_n::elem::section_snapshot(element, gp, u_loc);
         sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;
@@ -482,7 +483,7 @@ struct Reduction<elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>> {
         sample.frame = R.transpose();
         sample.strain = element.point_strain(gp, u_loc);
         sample.resultants = element.point_resultants(gp, u_loc);
-        sample.section = element.sections()[gp].snapshot();
+        sample.section = fall_n::elem::section_snapshot(element, gp, u_loc);
         sample.point_id = gp;
         sample.weight = geom.weight(gp);
         return sample;

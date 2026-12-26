@@ -400,10 +400,10 @@ TEST_CASE("N=3 section access")
     auto beam = f.make_beam();
 
     // N-1 = 2 Gauss points → 2 sections
-    REQUIRE(beam.sections().size() == 2);
+    REQUIRE(beam.num_points() == 2);
 
     // Each section provides a 6×6 constitutive matrix
-    auto C = beam.sections()[0].tangent();
+    auto C = beam.section_at(0, {}).tangent();
     REQUIRE(C.rows() == 6);
     REQUIRE(C.cols() == 6);
 
