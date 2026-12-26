@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
+#include <cstring>
 #include <format>
 #include <span>
 #include <string_view>
@@ -32,6 +34,10 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/mat/Block.hh>
+#include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 
@@ -51,9 +57,19 @@ namespace fall_n::elem {
 /// whose dimension is not the spatial dimension Dim of the element (dim), so a Model of trusses
 /// takes its dimension from dim.
 ///
-/// \tparam Dim     spatial dimension, 2 or 3 (checked at compile time)
-/// \tparam NNodes  number of nodes of the line cell, 2 or 3 (checked at compile time)
-template <std::size_t Dim = 3, std::size_t NNodes = 2>
+/// The element keeps its material points in one set, PointsType. The residual evaluates each
+/// point once and the point keeps that trial, the Jacobian takes its tangent from the trial, and
+/// a commit at the displacement of the last evaluation accepts the trials without evaluating a
+/// law. The points store no strain: it is the kinematics of the element.
+///
+/// \tparam Dim         spatial dimension, 2 or 3 (checked at compile time)
+/// \tparam NNodes      number of nodes of the line cell, 2 or 3 (checked at compile time)
+/// \tparam PointsType  set that keeps the material points, a mat::MaterialPoints of
+///                     mat::Uniaxial (default mat::Block<mat::Uniaxial>, which erases the law)
+template <std::size_t Dim = 3,
+          std::size_t NNodes = 2,
+          fall_n::mat::MaterialPoints<fall_n::mat::Uniaxial> PointsType =
+              fall_n::mat::Block<fall_n::mat::Uniaxial>>
 class Truss {
     // The element supports planar and spatial models with linear or quadratic lines.
     static_assert(Dim == 2 || Dim == 3, "elem::Truss supports 2D or 3D space");
@@ -63,6 +79,8 @@ class Truss {
 public:
     /// Constitutive space of the law of the bar, mat::Uniaxial.
     using space_type = fall_n::mat::Uniaxial;
+    /// Set that keeps the material points of the element.
+    using points_type = PointsType;
     /// Spatial dimension Dim of the cell and of the model.
     static constexpr std::size_t dim = Dim;
     /// Translational DOFs per node, one per spatial direction: Dim.
@@ -101,8 +119,13 @@ private:
 
     /// Line cell of the element: nodes, DOFs, shape functions and quadrature rule. Non-owning.
     fall_n::mesh::Cell<Dim>* geometry_{};
-    /// One uniaxial law per integration point, in rule order.
-    std::vector<fall_n::Material<fall_n::mat::Uniaxial>> materials_{};
+    /// The material points of the element, one per integration point in rule order, with their
+    /// state.
+    PointsType points_;
+    /// Displacements u_e of the last evaluation of every point, the key of their trials.
+    vector_type trial_u_ = vector_type::Zero();
+    /// Whether trial_u_ is the displacement of the trial that every point holds.
+    bool has_trial_u_{false};
     /// Cross-section area A [L²].
     double area_{0.0};
     /// Reference length L = Σ_g w_g ‖J(ξ_g)‖ [L].
@@ -136,14 +159,62 @@ private:
         }
     }
 
-    /// Fills materials_ with one copy of prototype per integration point.
-    void init_materials(fall_n::Material<fall_n::mat::Uniaxial> prototype)
+    /// Records u_e as the displacement of the trial of every point.
+    void keep_trial(const vector_type& u_e)
     {
-        materials_.clear();
-        materials_.reserve(geometry_->num_points());
-        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
-            materials_.push_back(prototype);
+        if (fall_n::mat::detail::points_have_memory(points_)) {
+            trial_u_ = u_e;
+            has_trial_u_ = true;
         }
+    }
+
+    /// Whether u_e has the bits of the displacement of the trials.
+    [[nodiscard]] bool is_trial(const vector_type& u_e) const noexcept
+    {
+        return has_trial_u_ &&
+               std::memcmp(u_e.data(), trial_u_.data(), num_dofs * sizeof(double)) == 0;
+    }
+
+    /// \throws fall_n::DomainError when the law of a point has no solution
+    static void require_solution(fall_n::mat::LawStatus status)
+    {
+        if (status == fall_n::mat::LawStatus::no_solution) {
+            throw DomainError{"fall_n::elem::Truss: the law of a material point has no solution "
+                              "at the strain of this iteration"};
+        }
+    }
+
+    /// Internal force of the element displacements u_e. Each point keeps the trial of this
+    /// evaluation.
+    [[nodiscard]] vector_type force_fixed(const vector_type& u_e)
+    {
+        has_trial_u_ = false;
+        vector_type f_e = vector_type::Zero();
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
+            const auto state = evaluate_point(gp, u_e);
+            fall_n::mat::Stress<1> sigma;
+            require_solution(points_.respond(gp, fall_n::mat::Strain<1>{state.eps}, sigma));
+            f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
+        }
+        keep_trial(u_e);
+        return f_e;
+    }
+
+    /// Tangent of the element displacements u_e. A point that holds the trial of u_e gives its
+    /// tangent from it.
+    [[nodiscard]] matrix_type tangent_fixed(const vector_type& u_e)
+    {
+        has_trial_u_ = false;
+        matrix_type K_e = matrix_type::Zero();
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
+            const auto state = evaluate_point(gp, u_e);
+            fall_n::mat::SpaceTangent<fall_n::mat::Uniaxial> C;
+            require_solution(points_.linearize(gp, fall_n::mat::Strain<1>{state.eps}, C));
+            const double Et = C(0, 0);
+            K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
+        }
+        keep_trial(u_e);
+        return K_e;
     }
 
     /// Sets reference_length_ to Σ_g w_g ‖J(ξ_g)‖, the length of the axis by the rule of the
@@ -266,14 +337,22 @@ private:
         return state;
     }
 
-    /// Commits every law at the axial strain of u_e and stores that strain.
+    /// Commits every point at the axial strain of u_e. When u_e is the displacement of the
+    /// last evaluation of every point, their trials are accepted and no law is evaluated.
+    /// Points without internal variables have nothing to commit.
     void commit_fixed(const vector_type& u_e)
     {
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
+        if (!fall_n::mat::detail::points_have_memory(points_)) {
+            return;
+        }
+        const bool at_trial = is_trial(u_e);
+        has_trial_u_ = false;
+        if (at_trial && fall_n::mat::detail::promote_points(points_)) {
+            return;
+        }
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            fall_n::mat::Strain<1> strain(state.eps);
-            materials_[gp].commit(strain);
-            materials_[gp].set_strain(std::move(strain));
+            (void)points_.commit(gp, fall_n::mat::Strain<1>{state.eps});
         }
     }
 
@@ -287,15 +366,15 @@ private:
     [[nodiscard]] std::vector<PointRecord> fields_fixed(const vector_type& u_e) const
     {
         std::vector<PointRecord> records;
-        records.reserve(materials_.size());
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
+        records.reserve(points_.num_points());
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
-            const auto sigma = materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
+            const auto sigma = points_.stress(gp, fall_n::mat::Strain<1>{state.eps});
 
             PointRecord rec;
             rec.strain = {state.eps, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
-            rec.fields = materials_[gp].field_snapshot();
+            rec.fields = fall_n::mat::detail::point_named_fields(points_, gp);
             if (rec.fields.has_plastic_strain()) {
                 const auto plastic = rec.fields.plastic_strain.value();
                 rec.plastic_strain.assign(plastic.begin(), plastic.end());
@@ -308,26 +387,30 @@ private:
     }
 
 public:
-    /// Builds the bar on a line cell with one copy of material per integration point.
+    /// Builds the bar on a line cell with one material point per integration point.
     ///
+    /// \tparam MaterialType  a mat::TypedMaterial that makes points of PointsType: a
+    ///                       Material<mat::Uniaxial> for the default set
     /// \param geometry  line cell with NNodes nodes, not owned; it must outlive the element
-    /// \param material  uniaxial law copied into every integration point
+    /// \param material  material of the bar, which the element asks for its points
     /// \param area      cross-section area A [L²]
     /// \throws fall_n::Error of kind usage when the cell is null, not a line, has another node
     ///         count or no integration point
-    Truss(fall_n::mesh::Cell<Dim>* geometry,
-          fall_n::Material<fall_n::mat::Uniaxial> material,
-          double area)
-        : geometry_{geometry}, area_{area}
+    template <fall_n::mat::TypedMaterial MaterialType>
+        requires std::same_as<fall_n::mat::PointsOf<MaterialType>, PointsType>
+    Truss(fall_n::mesh::Cell<Dim>* geometry, const MaterialType& material, double area)
+        : geometry_{geometry},
+          points_{
+              (check_cell(),
+               material.points(geometry_->num_points(), fall_n::mat::AnyRef::from(*geometry_)))},
+          area_{area}
     {
-        check_cell();
-        init_materials(std::move(material));
         measure_length();
     }
 
-    /// A bar needs a cell, a law and an area.
+    /// A bar needs a cell, a material and an area.
     Truss() = delete;
-    /// Destroys the laws; the cell is not touched.
+    /// Destroys the points; the cell is not touched.
     ~Truss() = default;
 
     /// Number of nodes, NNodes.
@@ -346,29 +429,16 @@ public:
     /// Reference length L of the axis [L].
     [[nodiscard]] double length() const noexcept { return reference_length_; }
 
-    /// Law of the first integration point.
-    [[nodiscard]] const fall_n::Material<fall_n::mat::Uniaxial>& material() const noexcept
-    {
-        return materials_.front();
-    }
+    /// The material points of the element, one per integration point in rule order: their
+    /// state and their verbs.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
 
-    /// Law of the first integration point; a change through it reaches only that point.
-    [[nodiscard]] fall_n::Material<fall_n::mat::Uniaxial>& material() noexcept
+    /// The material points of the element, to change their state. It discards the record of
+    /// the last evaluation, so the next commit evaluates them.
+    [[nodiscard]] PointsType& points() noexcept
     {
-        return materials_.front();
-    }
-
-    /// Laws of all integration points, in rule order.
-    [[nodiscard]] const std::vector<fall_n::Material<fall_n::mat::Uniaxial>>&
-    materials() const noexcept
-    {
-        return materials_;
-    }
-
-    /// Laws of all integration points, in rule order.
-    [[nodiscard]] std::vector<fall_n::Material<fall_n::mat::Uniaxial>>& materials() noexcept
-    {
-        return materials_;
+        has_trial_u_ = false;
+        return points_;
     }
 
     /// Name of the physical group of the cell; empty when it belongs to none.
@@ -405,9 +475,9 @@ public:
         const auto indices = collect_dof_indices();
         matrix_type K_e = matrix_type::Zero();
 
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
             const auto state = evaluate_point(gp, vector_type::Zero());
-            const double E = materials_[gp].tangent()(0, 0);
+            const double E = fall_n::mat::detail::point_initial_tangent(points_, gp)(0, 0);
             K_e += (area_ * state.dV * E) * (state.B.transpose() * state.B);
         }
 
@@ -422,13 +492,7 @@ public:
     void add_internal_force(Vec u_local, Vec f_local)
     {
         const vector_type u_e = gather_fixed(u_local);
-        vector_type f_e = vector_type::Zero();
-
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_point(gp, u_e);
-            const auto sigma = materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
-            f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
-        }
+        const vector_type f_e = force_fixed(u_e);
 
         const auto indices = collect_dof_indices();
         FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(num_dofs), indices.data(),
@@ -444,12 +508,7 @@ public:
         require_element_size("internal_force", u_e_dyn);
 
         const vector_type u_e = u_e_dyn;
-        vector_type f_e = vector_type::Zero();
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_point(gp, u_e);
-            const auto sigma = materials_[gp].stress(fall_n::mat::Strain<1>{state.eps});
-            f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
-        }
+        const vector_type f_e = force_fixed(u_e);
 
         Eigen::VectorXd out(num_dofs);
         out = f_e;
@@ -464,13 +523,7 @@ public:
     void add_K_T(Vec u_local, Mat K)
     {
         const vector_type u_e = gather_fixed(u_local);
-        matrix_type K_e = matrix_type::Zero();
-
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_point(gp, u_e);
-            const double Et = materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
-            K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
-        }
+        const matrix_type K_e = tangent_fixed(u_e);
 
         const auto indices = collect_dof_indices();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
@@ -485,12 +538,7 @@ public:
         require_element_size("K_T", u_e_dyn);
 
         const vector_type u_e = u_e_dyn;
-        matrix_type K_e = matrix_type::Zero();
-        for (std::size_t gp = 0; gp < materials_.size(); ++gp) {
-            const auto state = evaluate_point(gp, u_e);
-            const double Et = materials_[gp].tangent(fall_n::mat::Strain<1>{state.eps})(0, 0);
-            K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
-        }
+        const matrix_type K_e = tangent_fixed(u_e);
 
         Eigen::MatrixXd out(num_dofs, num_dofs);
         out = K_e;
@@ -524,12 +572,11 @@ public:
         commit_fixed(u_e);
     }
 
-    /// Restores the last committed state of every law.
+    /// Discards the trial of every point. It does not undo a commit.
     void revert()
     {
-        for (auto& material : materials_) {
-            material.revert();
-        }
+        points_.revert();
+        has_trial_u_ = false;
     }
 
     /// Replaces the internal variables of every law with the object that state refers to,
@@ -539,17 +586,24 @@ public:
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
     void set_state(fall_n::mat::StateRef state)
     {
-        for (auto& material : materials_) {
-            material.set_state(state);
+        has_trial_u_ = false;
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
+            points_.set_variables(gp, state);
         }
     }
 
-    /// True when the element has laws and every law accepts set_state.
+    /// True when the element has points and every point accepts set_state.
     [[nodiscard]] bool can_set_state() const noexcept
     {
-        return !materials_.empty() && std::ranges::all_of(materials_, [](const auto& material) {
-            return material.can_set_state();
-        });
+        if (points_.num_points() == 0) {
+            return false;
+        }
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
+            if (!fall_n::mat::detail::point_takes_variables(points_, gp)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /// One PointRecord per integration point for the displacements in u_local, see

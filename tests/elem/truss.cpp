@@ -633,8 +633,8 @@ TEST_CASE("commit and revert of the material state")
 
     truss.commit(u1);
 
-    // Check committed state
-    auto state1 = truss.material().strain();
+    // The points store no strain: it is the kinematics of the element at a displacement.
+    auto state1 = truss.fields(u1).front().strain;
     CHECK(approx_eq(state1[0], 0.001, 1e-8));
 
     // Step 2: commit with ε = 0.005
@@ -643,13 +643,12 @@ TEST_CASE("commit and revert of the material state")
     VecAssemblyEnd(u1);
 
     truss.commit(u1);
-    auto state2 = truss.material().strain();
+    auto state2 = truss.fields(u1).front().strain;
     CHECK(approx_eq(state2[0], 0.005, 1e-8));
 
-    // Step 3: revert. After commit(0.005) the committed state is 0.005,
-    // so revert keeps it at 0.005.
+    // Step 3: revert discards a trial and undoes no commit, and the strain at u1 is the same.
     truss.revert();
-    auto state3 = truss.material().strain();
+    auto state3 = truss.fields(u1).front().strain;
     CHECK(approx_eq(state3[0], 0.005, 1e-8));
 
     VecDestroy(&u1);
