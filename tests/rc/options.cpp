@@ -10,6 +10,9 @@
 
 #include "doctest.h"
 
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/rc/sections.hh>
 
 TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role")
@@ -29,8 +32,8 @@ TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role")
 
 TEST_CASE("a patch and a bar set place their fibers at the cell centroids and bar centers")
 {
-    std::vector<fall_n::mat::Fiber> fibers;
-    const auto elastic = [] { return fall_n::rc::make_elastic(1.0); };
+    std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{1.0}};
     fall_n::rc::add_patch(fibers,
                           {.y = {-1.0, 1.0},
                            .z = {0.0, 3.0},
@@ -40,11 +43,11 @@ TEST_CASE("a patch and a bar set place their fibers at the cell centroids and ba
                           elastic);
     REQUIRE(fibers.size() == 6);
     // the y index is the outer loop
-    CHECK(fibers[0].y == -0.5);
-    CHECK(fibers[0].z == 0.5);
-    CHECK(fibers[1].z == 1.5);
-    CHECK(fibers[3].y == 0.5);
-    CHECK(fibers[5].A == 1.0);
+    CHECK(fibers[0].place.y == -0.5);
+    CHECK(fibers[0].place.z == 0.5);
+    CHECK(fibers[1].place.z == 1.5);
+    CHECK(fibers[3].place.y == 0.5);
+    CHECK(fibers[5].place.area == 1.0);
     CHECK(fibers[5].role == fall_n::mat::FiberRole::confined);
 
     const std::array<std::pair<double, double>, 2> centers{{{0.1, 0.2}, {-0.1, -0.2}}};
@@ -52,8 +55,16 @@ TEST_CASE("a patch and a bar set place their fibers at the cell centroids and ba
                          {.positions = centers, .area = 0.5, .role = fall_n::mat::FiberRole::steel},
                          elastic);
     REQUIRE(fibers.size() == 8);
-    CHECK(fibers[6].y == 0.1);
-    CHECK(fibers[7].z == -0.2);
-    CHECK(fibers[7].A == 0.5);
+    CHECK(fibers[6].place.y == 0.1);
+    CHECK(fibers[7].place.z == -0.2);
+    CHECK(fibers[7].place.area == 0.5);
     CHECK(fibers[7].role == fall_n::mat::FiberRole::steel);
+
+    // The fibers of a patch and of a bar set share one material: a section evaluates the eight
+    // over one law.
+    const fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
+                                     fall_n::mat::AxialFibers>
+        section{{}, fibers};
+    CHECK(section.num_fibers() == 8);
+    CHECK(section.num_materials() == 1);
 }

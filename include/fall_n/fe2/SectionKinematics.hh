@@ -15,6 +15,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -24,8 +25,8 @@
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/rc/reinforced_box.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/Strain.hh>
+#include <fall_n/mat/spaces.hh>
 
 namespace fall_n::fe2 {
 
@@ -271,65 +272,44 @@ reconstruct_3d_strain(const SectionKinematics& kin, double y, double z)
 /// σ_xx is the trial stress of the law of the nearest fiber (squared distance in section
 /// coordinates) at the strain of the point, ε = ε₀ − z κ_y + y κ_z, evaluated from the committed
 /// history of that fiber; it is E ε when the section has no fibers. τ_xy = G γ_y and τ_xz = G γ_z
-/// stay elastic and σ_yy = σ_zz = τ_yz = 0. Order of stress_at. The section response at the
-/// generalized strain is evaluated too and discarded; the call refreshes the section's report.
-/// Known limitation: a two-dimensional section receives κ = κ_y while the point strain uses
-/// y κ_z.
+/// stay elastic and σ_yy = σ_zz = τ_yz = 0. Order of stress_at.
 ///
-/// \tparam Space  beam policy of the fiber section, with 6 or 3 strain components
-/// \param kin      state of the section, with E and G
-/// \param section  fiber section of the station; its fiber histories do not change
-/// \param y        local y coordinate of the point [L]
-/// \param z        local z coordinate of the point [L]
+/// Every fiber is evaluated at the strain of the point, through the snapshot of the section
+/// under that uniform axial strain, and the nearest one gives the stress. Nothing changes in the
+/// section.
+///
+/// \tparam Sections  set of beam sections with section_snapshot(station, strain), such as the
+///                   points of a mat::SectionLayout with mat::AxialFibers
+/// \param kin       state of the section, with E and G
+/// \param sections  sections of the element; their fiber histories do not change
+/// \param station   section of the set to read
+/// \param y         local y coordinate of the point [L]
+/// \param z         local z coordinate of the point [L]
 /// \return the stress [F/L²]
-template <typename Space>
-Eigen::Vector<double, 6> reconstruct_3d_stress(const SectionKinematics& kin,
-                                               const mat::FiberSection<Space>& section,
-                                               double y,
-                                               double z)
+template <typename Sections>
+Eigen::Vector<double, 6> reconstruct_3d_stress(
+    const SectionKinematics& kin, const Sections& sections, std::size_t station, double y, double z)
 {
     Eigen::Vector<double, 6> sig = Eigen::Vector<double, 6>::Zero();
-
-    // Build the beam generalized strain vector for the FiberSection
-    using strain_type = typename mat::FiberSection<Space>::strain_type;
-    strain_type beam_strain{};
-
-    if constexpr (strain_type::num_components == 6) {
-        // mat::Timoshenko3D: [ε₀, κ_y, κ_z, γ_y, γ_z, twist]
-        beam_strain[0] = kin.eps_0;
-        beam_strain[1] = kin.kappa_y;
-        beam_strain[2] = kin.kappa_z;
-        beam_strain[3] = kin.gamma_y;
-        beam_strain[4] = kin.gamma_z;
-        beam_strain[5] = kin.twist;
-    } else if constexpr (strain_type::num_components == 3) {
-        // mat::Timoshenko2D: [ε₀, κ, γ]
-        beam_strain[0] = kin.eps_0;
-        beam_strain[1] = kin.kappa_y;
-        beam_strain[2] = kin.gamma_y;
-    }
-
-    // Section resultants [N, M_y, M_z, V_y, V_z, T] at the generalized strain; not used below.
-    auto section_stress = section.stress(beam_strain);
 
     // Axial strain of the point: ε = ε₀ − z κ_y + y κ_z.
     const double eps_fiber = kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z;
 
+    // A section strain with that axial strain alone gives it to every fiber.
+    typename Sections::strain_type uniform{};
+    uniform[0] = eps_fiber;
+    const auto snapshot = sections.section_snapshot(station, uniform);
+
     // The law of the nearest fiber gives σ_xx; E ε when there are no fibers.
-    const auto& fibers = section.fibers();
     double best_dist = std::numeric_limits<double>::max();
     double sigma_xx = kin.E * eps_fiber; // elastic fallback
-
-    for (const auto& f : fibers) {
-        double dy = f.y - y;
-        double dz = f.z - z;
-        double dist = dy * dy + dz * dz;
+    for (const auto& fiber : snapshot.fibers) {
+        const double dy = fiber.y - y;
+        const double dz = fiber.z - z;
+        const double dist = dy * dy + dz * dz;
         if (dist < best_dist) {
             best_dist = dist;
-            // Trial stress of this fiber's law at the strain of the point.
-            mat::Strain<1> fiber_strain(eps_fiber);
-            auto fiber_stress = f.material.stress(fiber_strain);
-            sigma_xx = fiber_stress[0];
+            sigma_xx = fiber.stress_xx;
         }
     }
 

@@ -38,14 +38,14 @@
 #include "doctest.h"
 #include "record.hh"
 
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/detail/LinearElastic.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
-#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/KentPark.hh>
@@ -348,38 +348,44 @@ template <typename Law>
 
 // 0.30 m x 0.50 m section: 4 x 6 Kent-Park fibers and four 20 mm bars.
 // Units MN and m, so stresses are in MPa.
-[[nodiscard]] fall_n::mat::FiberSection3D rc_section()
+using BeamSection = fall_n::mat::
+    SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion, fall_n::mat::AxialFibers>;
+
+[[nodiscard]] BeamSection rc_section()
 {
     constexpr double width = 0.30;
     constexpr double depth = 0.50;
     constexpr int ny = 4;
     constexpr int nz = 6;
     // Linear tension softening that ends at zero stress with a zero slope.
-    const fall_n::mat::KentParkParameters tension{
-        .fc = 30.0, .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0};
+    const fall_n::mat::Prototype concrete{
+        fall_n::mat::KentPark{{.fc = 30.0, .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0}}};
+    const fall_n::mat::Prototype steel{
+        fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             const double y = -0.5 * width + (iy + 0.5) * width / ny;
             const double z = -0.5 * depth + (iz + 0.5) * depth / nz;
-            fall_n::Material<fall_n::mat::Uniaxial> concrete{
-                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension}};
-            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, width * depth / (ny * nz),
-                                std::move(concrete));
+            fibers.push_back({.place = {.y = y, .z = z, .area = width * depth / (ny * nz)},
+                              .material = concrete});
         }
     }
     for (const double y : {-0.11, 0.11}) {
         for (const double z : {-0.21, 0.21}) {
-            fall_n::Material<fall_n::mat::Uniaxial> steel{
-                fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
-                    {.E = 200000.0, .fy = 420.0, .b = 0.01}}};
-            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 3.1416e-4, std::move(steel));
+            fibers.push_back({.place = {.y = y, .z = z, .area = 3.1416e-4}, .material = steel});
         }
     }
-    return fall_n::mat::FiberSection3D{
-        {.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 2.8e-3}, std::move(fibers)};
+    return BeamSection{{.G = 30000.0 / 2.4, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 2.8e-3}, fibers};
 }
+
+// A strain path of a section: the strains committed in order and the evaluation strain.
+struct SectionPath {
+    const char* name;
+    std::vector<VecN<6>> history;
+    VecN<6> trial;
+};
 
 } // namespace
 
@@ -796,7 +802,7 @@ TEST_CASE("fiber section tangent is exact")
     // -1.75e-3 and the bars below yield, clear of every Kent-Park kink; no
     // fiber reaches the closed gap or the residual plateau.
     const VecN<6> bent = voigt6(-5.0e-4, 6.0e-3, 0.0, 1.0e-4, -5.0e-5, 2.0e-4);
-    const std::vector<StrainPath<fall_n::mat::FiberSection3D>> probes{
+    const std::vector<SectionPath> probes{
         {"elastic from the virgin state", {}, voigt6(-1.0e-4, 2.0e-4, 1.0e-4, 1.0e-4, 0.0, 1.0e-4)},
         {"loading past cracking", {0.6 * bent}, bent},
         {"unloading", {bent}, 0.7 * bent},
@@ -804,14 +810,15 @@ TEST_CASE("fiber section tangent is exact")
         {"reversed bending", {bent}, -0.5 * bent}};
 
     for (const auto& probe : probes) {
-        fall_n::mat::FiberSection3D section = rc_section();
+        auto section = rc_section().points(1, fall_n::mat::AnyRef{});
         for (const auto& e : probe.history) {
-            section.commit(kinematic<SectionStrain>(e));
+            REQUIRE(section.commit(0, kinematic<SectionStrain>(e)) ==
+                    fall_n::mat::LawStatus::solved);
         }
-        const auto D = section.tangent(kinematic<SectionStrain>(probe.trial));
+        const auto D = section.tangent(0, kinematic<SectionStrain>(probe.trial));
         const MatN<6> D_fd = central_difference<6>(
             [&section](const VecN<6>& x) {
-                const auto forces = section.stress(kinematic<SectionStrain>(x));
+                const auto forces = section.stress(0, kinematic<SectionStrain>(x));
                 const VecN<6> out = forces.components();
                 return out;
             },

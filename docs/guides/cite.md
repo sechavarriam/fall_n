@@ -41,7 +41,7 @@ cited by a key. The table gives the main works by topic.
 | crack band | `mat/CyclicCrackBand3D.hh`, `mat/FixedCrackBand3D.hh` | {cite:p}`BazantOh1983_CrackBandConcrete` |
 | plasticity and return mapping | `mat/AssociatedFlow.hh`, `mat/ConsistencyProblem.hh` | {cite:p}`SimoHughes1998_ComputationalInelasticity` |
 | finite-strain kinematics | `kin/TotalLagrangian.hh`, `kin/UpdatedLagrangian.hh` | {cite:p}`BonetWood2008` |
-| fiber sections | `mat/FiberSection.hh` | {cite:p}`Spacone1996_FibreBeamColumnModel` |
+| fiber sections | `mat/SectionPoints.hh` | {cite:p}`Spacone1996_FibreBeamColumnModel` |
 | corotational beam | `kin/beam/Corotational.hh` | {cite:p}`Crisfield1991_NLFEA_Vol1` |
 | MITC shells | `kin/shell/MITC4Shear.hh`, `kin/shell/MITC16Shear.hh` | {cite:p}`bathe2014_FiniteElementProcedures` |
 | bond–slip of bars | `rc/BondSlip.hh` | {cite:p}`Eligehausen1983_LocalBondStressSlip` |

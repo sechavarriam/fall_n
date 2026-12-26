@@ -156,8 +156,8 @@ concept Committing = requires(T& t, const K& k) { t.commit(k); };
 ///
 /// A commit at one material point must not change the response at another. The concept holds for
 /// a law without commit(k), which has no internal variables to advance, and for a DrivenLaw,
-/// whose α lives in each mat::Instance. An inelastic law that keeps α inside itself, such as
-/// FiberSection, does not model it.
+/// whose α lives in each mat::Instance. An inelastic law that keeps α inside itself does not
+/// model it.
 ///
 /// \tparam R  law type
 template <typename R>
@@ -167,7 +167,7 @@ concept ShareableLaw = Law<R> && (DrivenLaw<R> || !Committing<R, typename R::str
 /// law.
 ///
 /// initial_tangent(law) calls it first. An inelastic law that keeps α inside itself has to
-/// model it; FiberSection does.
+/// model it.
 ///
 /// \tparam R  law type
 template <typename R>

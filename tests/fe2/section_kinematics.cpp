@@ -26,7 +26,9 @@
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -445,16 +447,16 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
 
     // Concrete and steel with E_s = 8 E_c on 1/43 of the concrete area: E/E_c = 51/44.
     const double Ec = 30000.0, Gc = Ec / 2.4, Ac = 0.43, As = 0.01, Es = 8.0 * Ec;
-    std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = 0.1}, Ac,
-                        fall_n::rc::make_elastic(Ec));
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.1, .z = 0.0}, As,
-                        fall_n::rc::make_elastic(Es));
-    fall_n::mat::FiberSection3D section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1},
-                                        std::move(fibers)};
+    const std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers{
+        {.place = {.y = 0.0, .z = 0.1, .area = Ac},
+         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Ec}}},
+        {.place = {.y = 0.1, .z = 0.0, .area = As},
+         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Es}}}};
+    const fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
+                                     fall_n::mat::AxialFibers>
+        section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1}, fibers};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{
-        &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{
-                   fall_n::mat::FiberSection3D{std::move(section)}}};
+        &cell, fall_n::mat::Prototype<fall_n::mat::Timoshenko3D>{section}};
     const auto mixed = fall_n::fe2::sample_section(composite, u, 0.0);
     const double E_mean = (Ec * Ac + Es * As) / (Ac + As);
     CHECK(std::abs(mixed.E - E_mean) < 1e-9 * E_mean);

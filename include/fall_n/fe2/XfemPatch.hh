@@ -37,8 +37,7 @@
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/elem/Continuum.hh>
-#include <fall_n/mat/StressUpdate.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/Model.hh>
@@ -340,7 +339,7 @@ public:
     /// Axial strain ε_zz of the affine section map at the patch point (x, y) [-].
     ///
     /// ε_zz = ε₀ + κ_y x + κ_z y. With the placement x = −z_beam and y = y_beam this is the
-    /// fiber strain ε₀ − κ_y z_beam + κ_z y_beam of mat::FiberSection.
+    /// fiber strain ε₀ − κ_y z_beam + κ_z y_beam of mat::AxialFibers.
     ///
     /// \param axial_strain  ε₀ [-]
     /// \param curvature_y   κ_y [1/L]
@@ -574,8 +573,8 @@ public:
             domain_ = std::make_unique<Domain<3>>(std::move(domain));
             grid_ = std::move(grid);
 
-            mat::ElasticMaterial3D mat_site{options_.elastic_modulus, options_.nu};
-            Material<mat::Solid3D> material{mat_site, mat::ElasticUpdate{}};
+            const Material<mat::Solid3D> material{
+                mat::LinearElastic3D{options_.elastic_modulus, options_.nu}};
 
             if (patch_.crack_planes.empty()) {
                 const double seed_ratio =
@@ -2460,7 +2459,7 @@ private:
     /// its z components at the top-face nodes (x, y) give
     ///     N = Σ f_z,   M_y = Σ x f_z,   M_z = Σ y f_z,
     /// which at equilibrium are the reactions of the prescribed DOFs. With x = −z_beam this is
-    /// the convention M_y = −∫ σ z_beam dA of mat::FiberSection. strain_ref = [ε₀, κ_y, κ_z]
+    /// the convention M_y = −∫ σ z_beam dA of mat::AxialFibers. strain_ref = [ε₀, κ_y, κ_z]
     /// with ε₀ = SiteSample::axial_strain and the imposed curvatures. The stiffness is diagonal,
     /// each term the secant s_i / ε̄_i (secant_stiffness_), elastic where ε̄_i ≈ 0:
     /// it is not a consistent tangent. Status ok when the step converged, solve_failed when it

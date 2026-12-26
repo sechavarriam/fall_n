@@ -61,14 +61,14 @@ reinforced concrete, and `fall_n/rc/modulus.hh` the elastic moduli of concrete a
 
 `fall_n::rc::bar_area` gives the area $\pi d^2 / 4$ of a bar of diameter $d$. `SectionStrain` is the
 generalized strain of the space `fall_n::mat::Timoshenko3D`, with the components
-$(\varepsilon_0, \kappa_y, \kappa_z, \gamma_y, \gamma_z, \theta')$, and `Section` is the material
-handle of that space.
+$(\varepsilon_0, \kappa_y, \kappa_z, \gamma_y, \gamma_z, \theta')$, and `Section` is one section
+of that space: a point of the material of the section, which keeps the histories of its fibers.
 
 ## Building the section
 
 ```{literalinclude} ../../examples/fiber_section/main.cpp
 :language: cpp
-:start-after: 'using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;'
+:start-after: '// one section, with history'
 :end-before: 'on N(ε₀) = −P at fixed κ_y'
 ```
 
@@ -90,9 +90,11 @@ area, so a bar enters the section with $n A$ and not $(n - 1) A$.
 
 The fibers resolve the axial force and the bending moments. Shear and torsion close elastically,
 with $G$ from the Kent–Park modulus $E_c = 1000 f'_c$ and $\nu = 0.2$, the shear correction factors
-$k_y = k_z = 5/6$ and the torsion constant of the rectangle. `fall_n::mat::FiberSection3D` holds the
-fibers, and wrapped in a `Material` it takes the inelastic update, since it keeps the fiber
-histories. The ready-made sections `fall_n::rc::make_section(fall_n::rc::ColumnSpec)` and
+$k_y = k_z = 5/6$ and the torsion constant of the rectangle. A `fall_n::mat::SectionLayout` with
+`fall_n::mat::AxialFibers` and the closure `fall_n::mat::ShearTorsion` holds the fibers. It is
+the material of the section, and one point of it is the section that keeps the fiber histories.
+The concrete rows share one material and the bars another, so the section evaluates each of the
+two over one law. The ready-made sections `fall_n::rc::make_section(fall_n::rc::ColumnSpec)` and
 `fall_n::rc::make_section(fall_n::rc::BeamSpec)` build their own layouts from the same helpers
 ({doc}`../explanation/materials`).
 

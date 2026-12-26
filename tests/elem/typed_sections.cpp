@@ -29,7 +29,6 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/Corotational.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/MenegottoPinto.hh>

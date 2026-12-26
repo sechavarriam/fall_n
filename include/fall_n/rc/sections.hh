@@ -13,9 +13,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
-#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/KentPark.hh>
@@ -138,52 +136,11 @@ struct FaceBars {
     return bars;
 }
 
-/// Appends the fibers of a rectangular patch, one per cell.
-///
-/// Each fiber sits at the centroid of its cell and has the area Δy Δz, with
-/// Δy = (y_max − y_min)/num_y and Δz = (z_max − z_min)/num_z. The y index is the outer loop.
-///
-/// \tparam Factory          callable with no arguments that returns Material<mat::Uniaxial>
-/// \param fibers            fiber list, appended to
-/// \param patch             bounds, cell counts and role of the fibers
-/// \param material_factory  called once per fiber for a material with its own history
-/// \pre patch.num_y > 0 and patch.num_z > 0 (not checked)
-template <typename Factory>
-void add_patch(std::vector<mat::Fiber>& fibers, const FiberPatch& patch, Factory&& material_factory)
-{
-    const double y_min = patch.y[0];
-    const double z_min = patch.z[0];
-    const double dy = (patch.y[1] - y_min) / static_cast<double>(patch.num_y);
-    const double dz = (patch.z[1] - z_min) / static_cast<double>(patch.num_z);
-
-    for (int iy = 0; iy < patch.num_y; ++iy) {
-        for (int iz = 0; iz < patch.num_z; ++iz) {
-            const double y = y_min + (static_cast<double>(iy) + 0.5) * dy;
-            const double z = z_min + (static_cast<double>(iz) + 0.5) * dz;
-            const double A = dy * dz;
-            fibers.emplace_back(mat::FiberPosition{y, z}, A, material_factory(), patch.role);
-        }
-    }
-}
-
-/// Appends one bar fiber at each position of a bar set, all with its area and role.
-///
-/// \tparam Factory          callable with no arguments that returns Material<mat::Uniaxial>
-/// \param fibers            fiber list, appended to
-/// \param bars              positions, area and role of the bars
-/// \param material_factory  called once per fiber for a material with its own history
-template <typename Factory>
-void add_bars(std::vector<mat::Fiber>& fibers, const BarSet& bars, Factory&& material_factory)
-{
-    for (const auto& [y, z] : bars.positions) {
-        fibers.emplace_back(mat::FiberPosition{y, z}, bars.area, material_factory(), bars.role);
-    }
-}
-
 /// Appends the fibers of a rectangular patch, one per cell, all of one material.
 ///
-/// The cells are those of the overload that takes a factory. The fibers share the material, so a
-/// section evaluates them together over one law.
+/// Each fiber sits at the centroid of its cell and has the area Δy Δz, with
+/// Δy = (y_max − y_min)/num_y and Δz = (z_max − z_min)/num_z. The y index is the outer loop. The
+/// fibers share the material, so a section evaluates them together over one law.
 ///
 /// \param fibers    fiber list of a mat::SectionLayout with mat::AxialFibers, appended to
 /// \param patch     bounds, cell counts and role of the fibers
@@ -271,58 +228,12 @@ namespace fall_n::rc {
 //  Column sections
 // ═════════════════════════════════════════════════════════════════════════
 
-/// Fibers of the column section, with one material factory per material role.
-///
-/// The concrete fibers are those of place_fibers(s). The cover fibers get make_unconfined()
-/// and mat::FiberRole::unconfined, and the core fibers get make_confined() and
-/// mat::FiberRole::confined. The bars of place_bars(s) follow, with steel_factory(), the area
-/// bar_area(s) and mat::FiberRole::steel.
-///
-/// \tparam UnconfinedFactory  callable with no arguments that returns Material<mat::Uniaxial>
-/// \tparam ConfinedFactory    callable with no arguments that returns Material<mat::Uniaxial>
-/// \tparam SteelFactory       callable with no arguments that returns Material<mat::Uniaxial>
-/// \param s                   column section
-/// \param make_unconfined     called once per cover fiber
-/// \param make_confined       called once per core fiber
-/// \param steel_factory       called once per bar
-/// \return the fibers, in the order of place_fibers(s)
-/// \throws fall_n::Error of kind input from make_patches, and of kind unsupported from
-///         place_bars
-template <typename UnconfinedFactory, typename ConfinedFactory, typename SteelFactory>
-    requires std::invocable<UnconfinedFactory&> && std::invocable<ConfinedFactory&> &&
-             std::invocable<SteelFactory&>
-[[nodiscard]] inline std::vector<mat::Fiber> make_fibers(const ColumnSpec& s,
-                                                         UnconfinedFactory&& make_unconfined,
-                                                         ConfinedFactory&& make_confined,
-                                                         SteelFactory&& steel_factory)
-{
-    std::vector<mat::Fiber> fibers;
-    fibers.reserve(num_fibers(s));
-
-    for (const auto& patch : make_patches(s)) {
-        add_patch(fibers,
-                  {.y = {patch.y_min, patch.y_max},
-                   .z = {patch.z_min, patch.z_max},
-                   .num_y = patch.ny,
-                   .num_z = patch.nz,
-                   .role = patch.role},
-                  [&]() {
-                      return patch.role == mat::FiberRole::confined ? make_confined()
-                                                                    : make_unconfined();
-                  });
-    }
-
-    add_bars(fibers,
-             {.positions = place_bars(s), .area = bar_area(s), .role = mat::FiberRole::steel},
-             steel_factory);
-    return fibers;
-}
-
 /// Fibers of the column section, with one material per material role.
 ///
-/// The fibers, their order and their roles are those of the overload that takes factories. The
-/// cover fibers share unconfined, the core fibers share confined and the bars share steel, so
-/// the section evaluates each of the three over one law.
+/// The concrete fibers are those of place_fibers(s). The cover fibers share unconfined and have
+/// mat::FiberRole::unconfined, and the core fibers share confined and have
+/// mat::FiberRole::confined. The bars of place_bars(s) follow: they share steel and have the area
+/// bar_area(s) and mat::FiberRole::steel. The section evaluates each of the three over one law.
 ///
 /// \param s           column section
 /// \param unconfined  material of the cover fibers

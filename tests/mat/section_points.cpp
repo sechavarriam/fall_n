@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the fiber section as a material of the space of its resultants. With axial fibers and
-// the closure of shear and torsion its response has the bits of mat::FiberSection for the same
-// fibers along a cyclic path, its fibers are evaluated once per trial, and its sections have the
-// value semantics of any material point. A section takes several families of fibers, each with
+// the closure of shear and torsion, the fibers that share a material are evaluated together and
+// the response has the bits of the same fibers evaluated one by one along a cyclic path, its
+// fibers are evaluated once per trial, and its sections have the value semantics of any material
+// point. A section takes several families of fibers, each with
 // its map and the space of its fibers, and a layered shell with smeared bars is written here as
 // user code writes it.
 
@@ -20,10 +21,8 @@
 #include "doctest.h"
 
 #include <fall_n/Error.hh>
-#include <fall_n/Material.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Prototype.hh>
@@ -67,11 +66,12 @@ void place_fibers(AddFiber add)
 {
     for (int i = 0; i < 8; ++i) {
         for (int j = 0; j < 8; ++j) {
-            const mat::FiberPosition at{.y = 0.03125 * i - 0.109375, .z = 0.03125 * j - 0.109375};
+            const double y = 0.03125 * i - 0.109375;
+            const double z = 0.03125 * j - 0.109375;
             const bool inside = i > 0 && i < 7 && j > 0 && j < 7;
-            add(at, 0.03125 * 0.03125, inside ? 1 : 0);
+            add(mat::AxialPlace{.y = y, .z = z, .area = 0.03125 * 0.03125}, inside ? 1 : 0);
             if ((i == 1 || i == 6) && (j == 1 || j == 6)) {
-                add(at, 2.01e-4, 2);
+                add(mat::AxialPlace{.y = y, .z = z, .area = 2.01e-4}, 2);
             }
         }
     }
@@ -100,22 +100,22 @@ std::vector<typename Space::strain_type> cyclic_path()
     return path;
 }
 
-template <class Space>
-struct Pair {
-    mat::FiberSection<Space> section{closure};
+/// The fibers of the column sharing three materials, and the same fibers each with a material
+/// of its own, which a section evaluates one by one.
+struct ColumnFibers {
     std::vector<AxialFiber> fibers;
+    std::vector<AxialFiber> apart;
 
-    Pair()
+    ColumnFibers()
     {
         const std::vector<mat::Prototype<mat::Uniaxial>> materials{
             mat::Prototype{cover}, mat::Prototype{core}, mat::Prototype{bar}};
-        const std::vector<Material<mat::Uniaxial>> handles{Material<mat::Uniaxial>{cover},
-                                                           Material<mat::Uniaxial>{core},
-                                                           Material<mat::Uniaxial>{bar}};
-        place_fibers([&](mat::FiberPosition at, double area, std::size_t m) {
-            section.add_fiber({at, area, handles[m]});
-            fibers.push_back(
-                {.place = {.y = at.y, .z = at.z, .area = area}, .material = materials[m]});
+        place_fibers([&](mat::AxialPlace at, std::size_t m) {
+            fibers.push_back({.place = at, .material = materials[m]});
+            apart.push_back({.place = at,
+                             .material = m == 0   ? mat::Prototype<mat::Uniaxial>{cover}
+                                         : m == 1 ? mat::Prototype<mat::Uniaxial>{core}
+                                                  : mat::Prototype<mat::Uniaxial>{bar}});
         });
     }
 };
@@ -132,23 +132,27 @@ bool same(const Measure& a, const Measure& b)
     return true;
 }
 
+/// Compares the section that evaluates its fibers by materials with the one that evaluates them
+/// one by one, bit by bit along a cyclic path.
 template <class Space>
 void compare_sections()
 {
-    Pair<Space> pair;
-    const BeamSection<Space> layout{closure, pair.fibers};
+    const ColumnFibers column;
+    const BeamSection<Space> layout{closure, column.fibers};
+    const BeamSection<Space> one_by_one{closure, column.apart};
     CHECK(layout.num_materials() == 3);
-    CHECK(layout.measure() == pair.section.area());
-    const mat::Prototype column{layout};
-    auto point = column.point();
-    CHECK(column.initial_tangent() == pair.section.initial_tangent());
+    CHECK(one_by_one.num_materials() == column.apart.size());
+    CHECK(layout.measure() == one_by_one.measure());
+    CHECK(layout.initial_tangent() == one_by_one.initial_tangent());
+    auto point = mat::Prototype{layout}.point();
+    auto reference = one_by_one.points(1, mat::AnyRef{});
 
     std::size_t num_different = 0;
     const auto path = cyclic_path<Space>();
     for (std::size_t step = 0; step < path.size(); ++step) {
         const auto& e = path[step];
-        const auto s = pair.section.stress(e);
-        const auto D = pair.section.tangent(e);
+        const auto s = reference.stress(0, e);
+        const auto D = reference.tangent(0, e);
         typename Space::stress_type trial;
         mat::SpaceTangent<Space> with_response;
         mat::SpaceTangent<Space> linearized;
@@ -158,7 +162,7 @@ void compare_sections()
         const bool equal = same(trial, s) && with_response == D && linearized == D &&
                            same(point.stress(e), s) && point.tangent(e) == D;
         num_different += equal ? 0U : 1U;
-        pair.section.commit(e);
+        (void)reference.commit(0, e);
         (void)point.commit(e);
     }
     CHECK(num_different == 0);
@@ -426,7 +430,7 @@ static_assert(!mat::SectionClosure<TransverseShear, mat::Timoshenko3D>);
 
 } // namespace
 
-TEST_CASE("the section has the bits of FiberSection in every beam space")
+TEST_CASE("fibers evaluated by materials give the bits of fibers evaluated one by one")
 {
     compare_sections<mat::Timoshenko3D>();
     compare_sections<mat::Timoshenko2D>();
@@ -455,8 +459,8 @@ TEST_CASE("each fiber is evaluated once in a trial with its tangent and its comm
 
 TEST_CASE("the sections of a host are independent and restore as values")
 {
-    const Pair<mat::EulerBernoulli2D> pair;
-    const BeamSection<mat::EulerBernoulli2D> layout{closure, pair.fibers};
+    const ColumnFibers column;
+    const BeamSection<mat::EulerBernoulli2D> layout{closure, column.fibers};
     auto sections = layout.points(3, mat::AnyRef{});
     const auto e = plane_strain(-1.0e-3, 0.05);
     (void)sections.commit(1, e);
@@ -509,8 +513,7 @@ TEST_CASE("two families give the bits of one when the sums keep their order")
     const mat::Prototype steel{bar};
     std::vector<AxialFiber> concrete_fibers;
     std::vector<AxialFiber> bars;
-    place_fibers([&](mat::FiberPosition at, double area, std::size_t m) {
-        const mat::AxialPlace place{.y = at.y, .z = at.z, .area = area};
+    place_fibers([&](mat::AxialPlace place, std::size_t m) {
         if (m == 2) {
             bars.push_back({.place = place, .material = steel, .role = mat::FiberRole::steel});
         } else {
@@ -523,6 +526,12 @@ TEST_CASE("two families give the bits of one when the sums keep their order")
     const BeamSection<Space> one{closure, all};
     const mat::SectionLayout<Space, mat::ShearTorsion, mat::AxialFibers, mat::AxialFibers> two{
         closure, concrete_fibers, bars};
+    // The factory takes the closure and the maps from its arguments.
+    static_assert(
+        std::same_as<decltype(mat::make_section<Space>(closure, all)), BeamSection<Space>>);
+    static_assert(std::same_as<decltype(mat::make_section<Space>(closure, concrete_fibers, bars)),
+                               std::remove_const_t<decltype(two)>>);
+    CHECK(mat::make_section<Space>(closure, concrete_fibers, bars).num_materials() == 2);
     CHECK(two.num_fibers() == one.num_fibers());
     CHECK(two.num_materials() == 2);
     CHECK(two.fibers<0>().size() == concrete_fibers.size());
@@ -640,49 +649,49 @@ TEST_CASE("a layered shell with smeared bars is a section written outside the li
     CHECK(!sections.fiber_variables(0, 0));
 }
 
-TEST_CASE("a Material of a section answers as the Material of a FiberSection")
+TEST_CASE("a section behind the type-erased material answers as its typed sections")
 {
     using Space = mat::Timoshenko3D;
-    const Pair<Space> pair;
-    Material<Space> before{pair.section};
-    Material after{mat::Prototype{BeamSection<Space>{closure, pair.fibers}}};
-    static_assert(std::same_as<decltype(after), Material<Space>>);
-    CHECK(after.tangent() == before.tangent());
-    CHECK(same_snapshot(after.section_snapshot(), before.section_snapshot()));
+    const ColumnFibers column;
+    const BeamSection<Space> layout{closure, column.fibers};
+    const mat::Prototype erased{layout};
+    static_assert(std::same_as<decltype(erased), const mat::Prototype<Space>>);
+    CHECK(erased.initial_tangent() == layout.initial_tangent());
 
-    // While it is virgin it gives a host the sections that its material makes.
+    auto typed = layout.points(1, mat::AnyRef{});
+    auto point = erased.point();
+    auto hosted = erased.points(3);
     const auto path = cyclic_path<Space>();
-    const auto fast = after.points(3);
-    CHECK(same(fast.stress(2, path[40]), before.stress(path[40])));
-    Material<Space> at_strain{before};
-    at_strain.set_strain(path[40]);
-    CHECK(same_snapshot(fast.section_snapshot(1, path[40]), at_strain.section_snapshot()));
+    CHECK(same(hosted.stress(2, path[40]), typed.stress(0, path[40])));
+    CHECK(same_snapshot(hosted.section_snapshot(1, path[40]), typed.section_snapshot(0, path[40])));
 
     std::size_t num_different = 0;
     for (const auto& e : path) {
         const bool trial =
-            same(after.stress(e), before.stress(e)) && after.tangent(e) == before.tangent(e);
-        before.commit(e);
-        after.commit(e);
-        const bool committed = same(after.strain(), before.strain()) &&
-                               same_snapshot(after.section_snapshot(), before.section_snapshot());
+            same(point.stress(e), typed.stress(0, e)) && point.tangent(e) == typed.tangent(0, e);
+        (void)typed.commit(0, e);
+        (void)point.commit(e);
+        (void)hosted.commit(1, e);
+        const bool committed =
+            same(point.strain(), e) &&
+            same_snapshot(hosted.section_snapshot(1, e), typed.section_snapshot(0, e));
         num_different += trial && committed ? 0U : 1U;
     }
     CHECK(num_different == 0);
-    CHECK(after.section_snapshot().fibers.size() == pair.fibers.size());
+    CHECK(hosted.section_snapshot(1, path.back()).fibers.size() == column.fibers.size());
 
     // The state of a section is that of its fibers: the section has none of its own to give
     // or to take.
-    CHECK(!after.state());
-    CHECK(!after.can_set_state());
+    CHECK(!point.variables());
+    CHECK(!hosted.takes_variables(1));
 
-    // A copy is an independent section, and with history it gives a host its own copies.
-    Material<Space> copy = after;
-    copy.commit(path[3]);
-    CHECK(same(after.strain(), path.back()));
-    const auto hosted = after.points(2);
-    CHECK(same(hosted.stress(1, path[7]), after.stress(path[7])));
-    CHECK(hosted.tangent(0, path[7]) == before.tangent(path[7]));
+    // A copy is an independent section.
+    auto copy = point;
+    (void)copy.commit(path[3]);
+    CHECK(same(point.strain(), path.back()));
+    CHECK(same(point.stress(path[7]), typed.stress(0, path[7])));
+    CHECK(same(hosted.stress(1, path[7]), typed.stress(0, path[7])));
+    CHECK(same(hosted.stress(0, path[7]), layout.points(1, mat::AnyRef{}).stress(0, path[7])));
 }
 
 TEST_CASE("a host accepts the trials of all its sections at once, or of none")
@@ -739,6 +748,6 @@ TEST_CASE("the points of an elastic section law give its properties")
     REQUIRE(snapshot.has_beam());
     CHECK(snapshot.beam->inertia_y == 2.1e-3);
     CHECK(snapshot.beam->shear_factor_z == 0.8);
-    CHECK(same_snapshot(snapshot, Material{law}.section_snapshot()));
+    CHECK(same_snapshot(snapshot, points.section_snapshot(0, mat::BeamStrain<6, 3>{})));
     CHECK(!points.has_memory());
 }

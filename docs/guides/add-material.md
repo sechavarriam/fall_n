@@ -165,8 +165,8 @@ so this is the one way to replace α. `can_set_state()` tells whether the instan
 
 ```{literalinclude} ../../tests/mat/state_injection.cpp
 :language: cpp
-:start-at: TEST_CASE("type-erased state injection through Material")
-:end-before: TEST_CASE("materials satisfy InjectableLaw")
+:start-at: TEST_CASE("a copy of the variables of a point is injected into another point")
+:end-before: TEST_CASE("a point refuses variables that are not those of its law")
 ```
 
 **Output.** A state that has fields to write declares a free function

@@ -18,7 +18,9 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/vtk/Reduction.hh>
-#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/spaces.hh>
@@ -27,6 +29,9 @@
 #include <fall_n/rc/sections.hh>
 
 namespace {
+
+using BeamSection = fall_n::mat::
+    SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion, fall_n::mat::AxialFibers>;
 
 constexpr bool approx(double a, double b, double tol = 1.0e-10)
 {
@@ -115,15 +120,16 @@ TEST_CASE(
     // and the second moments of the closed-form section (A, I_y, I_z) = (0.5, 0.2, 0.3).
     const double E = 200.0, G = 80.0, A = 0.5, k = 5.0 / 6.0;
     const double y_f = std::sqrt(0.3 / A), z_f = std::sqrt(0.2 / A);
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
     for (const double y : {-y_f, y_f}) {
         for (const double z : {-z_f, z_f}) {
-            fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 0.25 * A,
-                                fall_n::rc::make_elastic(E));
+            fibers.push_back({.place = {.y = y, .z = z, .area = 0.25 * A}, .material = elastic});
         }
     }
-    fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
-        fall_n::mat::FiberSection3D{{.G = G, .ky = k, .kz = k, .J = 0.1}, std::move(fibers)}};
+    const fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
+        fall_n::mat::Prototype<fall_n::mat::Timoshenko3D>{
+            BeamSection{{.G = G, .ky = k, .kz = k, .J = 0.1}, fibers}}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> fiber_beam{&fixture.geom, fiber_material};
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
@@ -158,11 +164,12 @@ TEST_CASE(
 TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stress")
 {
     BeamFixture fixture;
-    std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = 0.0}, 0.5,
-                        fall_n::rc::make_elastic(200.0));
-    fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{fall_n::mat::FiberSection3D{
-        {.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1}, std::move(fibers)}};
+    const std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers{
+        {.place = {.y = 0.0, .z = 0.0, .area = 0.5},
+         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{200.0}}}};
+    const fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
+        fall_n::mat::Prototype<fall_n::mat::Timoshenko3D>{
+            BeamSection{{.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1}, fibers}}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> beam{&fixture.geom, fiber_material};
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();

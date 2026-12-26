@@ -13,6 +13,8 @@
 
 #include "doctest.h"
 
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 
@@ -116,9 +118,10 @@ TEST_CASE("material builder matches the canonical layout geometry")
 {
     const auto spec = make_spec();
     const auto layout = fall_n::rc::place_fibers(spec);
-    const auto fibers = fall_n::rc::make_fibers(
-        spec, [] { return fall_n::rc::make_elastic(1.0); },
-        [] { return fall_n::rc::make_elastic(2.0); }, [] { return fall_n::rc::make_elastic(3.0); });
+    const auto fibers =
+        fall_n::rc::make_fibers(spec, fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{1.0}},
+                                fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{2.0}},
+                                fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{3.0}});
 
     REQUIRE(layout.size() == fibers.size());
 
@@ -131,7 +134,7 @@ TEST_CASE("material builder matches the canonical layout geometry")
         canonical.emplace_back(fiber.y, fiber.z, fiber.area);
     }
     for (const auto& fiber : fibers) {
-        built.emplace_back(fiber.y, fiber.z, fiber.A);
+        built.emplace_back(fiber.place.y, fiber.place.z, fiber.place.area);
     }
 
     std::ranges::sort(canonical);

@@ -34,7 +34,6 @@
 #include <fall_n/fe2/CoupledModel.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -63,7 +62,6 @@ static_assert(std::same_as<MaterialOf<mat::KoBathe3D>, fall_n::Material<mat::Sol
 static_assert(std::same_as<MaterialOf<mat::MenegottoPinto>, fall_n::Material<mat::Uniaxial>>);
 static_assert(std::same_as<MaterialOf<mat::KentPark>, fall_n::Material<mat::Uniaxial>>);
 static_assert(std::same_as<MaterialOf<mat::ElasticSection3D>, fall_n::Material<mat::Timoshenko3D>>);
-static_assert(std::same_as<MaterialOf<mat::FiberSection3D>, fall_n::Material<mat::Timoshenko3D>>);
 
 // The update follows the tier of the law: elastic without internal variables, inelastic with.
 static_assert(std::same_as<mat::detail::DefaultUpdate<mat::LinearElastic3D>, mat::ElasticUpdate>);
@@ -73,7 +71,6 @@ static_assert(std::same_as<mat::detail::DefaultUpdate<mat::J2Plasticity<mat::Sol
 static_assert(std::same_as<mat::detail::DefaultUpdate<mat::KoBathe3D>, mat::InelasticUpdate>);
 static_assert(std::same_as<mat::detail::DefaultUpdate<mat::MenegottoPinto>, mat::InelasticUpdate>);
 static_assert(std::same_as<mat::detail::DefaultUpdate<mat::KentPark>, mat::InelasticUpdate>);
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::FiberSection3D>, mat::InelasticUpdate>);
 
 /// True when Material{args...} deduces a class template argument and constructs.
 template <typename... Args>

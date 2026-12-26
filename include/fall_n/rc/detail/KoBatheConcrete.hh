@@ -15,10 +15,8 @@
 
 #include <fall_n/Material.hh>
 #include <fall_n/mat/spaces.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/StressUpdate.hh>
 
 namespace fall_n::rc::detail {
 

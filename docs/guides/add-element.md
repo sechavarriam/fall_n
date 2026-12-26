@@ -124,7 +124,7 @@ unit tangent from J and builds the row of B from ∂N/∂ξ.
 ```{literalinclude} ../../include/fall_n/elem/Truss.hh
 :language: cpp
 :start-at: /// Kinematic state of integration point gp for the element displacements u_e
-:end-before: /// Commits every law at the axial strain of u_e and stores that strain.
+:end-before: /// Commits every point at the axial strain of u_e.
 :dedent: 4
 ```
 
@@ -150,7 +150,7 @@ the strain. `revert()` calls `revert()` on each material.
 
 ```{literalinclude} ../../include/fall_n/elem/Truss.hh
 :language: cpp
-:start-at: /// Commits every law at the axial strain of u_e and stores that strain.
+:start-at: /// Commits every point at the axial strain of u_e.
 :end-before: /// One PointRecord per integration point for u_e
 :dedent: 4
 ```

@@ -7,8 +7,8 @@
 // template argument written out and every alias resolved, and the same name with each
 // "fall_n::" removed, each with its length in characters. The six types are the ones the
 // naming record measures: a solid continuum model, the frame model, the nonlinear analysis of
-// the frame model, the FE² analysis of examples/fe2_cantilever, the fiber-section beam
-// material and the XFEM continuum element. The program only prints; it sets no length budget.
+// the frame model, the FE² analysis of examples/fe2_cantilever, the fiber section of a beam and
+// the XFEM continuum element. The program only prints; it sets no length budget.
 //
 // Usage: tool_type_names (CTest runs it as tools.type_names).
 
@@ -32,7 +32,7 @@
 #include <fall_n/fe2/BeamBridge.hh>
 #include <fall_n/fe2/ConjugateLocal.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>
-#include <fall_n/mat/FiberSection.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/xfem/Continuum.hh>
 
 namespace {
@@ -52,8 +52,9 @@ using CantileverAnalysis = fe2::Analysis<fall_n::NonlinearAnalysis<CantileverMod
                                          fe2::BeamBridge<CantileverModel>,
                                          fe2::ConjugateLocal<fe2::ContinuumLocal<>>>;
 
-/// Instance that Material{std::move(section)} holds for a fiber section.
-using FiberSectionMaterial = mat::Instance<mat::FiberSection3D>;
+/// Fiber section of a 3D beam, the material that rc::make_section builds.
+using FiberSectionMaterial =
+    mat::SectionLayout<mat::Timoshenko3D, mat::ShearTorsion, mat::AxialFibers>;
 
 /// Demangled name of typeid(T); the mangled name when demangling fails.
 template <typename T>
@@ -97,7 +98,7 @@ int main()
         "nonlinear analysis of the frame model, NonlinearAnalysis<FrameModel>");
     print_type<CantileverAnalysis>("FE2 analysis of examples/fe2_cantilever");
     print_type<FiberSectionMaterial>(
-        "fiber-section beam material, the instance of Material{std::move(section)}");
+        "fiber section of a 3D beam, SectionLayout<Timoshenko3D, ShearTorsion, AxialFibers>");
     print_type<fall_n::xfem::Continuum<mat::Solid3D>>(
         "XFEM continuum element, xfem::Continuum<mat::Solid3D>");
     return 0;

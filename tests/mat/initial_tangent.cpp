@@ -23,10 +23,8 @@
 
 #include "doctest.h"
 
-#include <fall_n/Material.hh>
 #include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -34,6 +32,8 @@
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/spaces.hh>
@@ -48,15 +48,14 @@ constexpr double fpc = 30.0; // MPa
 constexpr double concrete_modulus = 2.0 * fpc / 0.002;
 constexpr double steel_modulus = 200000.0; // MPa
 
-Material<mat::Uniaxial> concrete()
+mat::Prototype<mat::Uniaxial> concrete()
 {
-    return Material<mat::Uniaxial>{mat::KentPark{{.fc = fpc}}};
+    return mat::Prototype{mat::KentPark{{.fc = fpc}}};
 }
 
-Material<mat::Uniaxial> steel()
+mat::Prototype<mat::Uniaxial> steel()
 {
-    return Material<mat::Uniaxial>{
-        mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
+    return mat::Prototype{mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
 }
 
 mat::BeamStrain<6, 3> section_strain(double axial, double curvature_y, double curvature_z)
@@ -89,12 +88,14 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
                                         {0.05, 0.20, 6.0e-4, steel_modulus}}};
     constexpr double G = 12500.0, ky = 5.0 / 6.0, kz = 5.0 / 6.0, J = 1.0e-3;
 
-    mat::FiberSection3D law{{.G = G, .ky = ky, .kz = kz, .J = J}};
+    const auto bar = steel();
+    const auto cover = concrete();
+    std::vector<mat::SectionFiber<mat::AxialFibers>> fibers;
     Eigen::Matrix<double, 6, 6> expected = Eigen::Matrix<double, 6, 6>::Zero();
     double area = 0.0;
     for (const auto& f : layout) {
-        law.add_fiber(
-            mat::Fiber{{f.y, f.z}, f.area, f.modulus == steel_modulus ? steel() : concrete()});
+        fibers.push_back({.place = {.y = f.y, .z = f.z, .area = f.area},
+                          .material = f.modulus == steel_modulus ? bar : cover});
         Eigen::RowVector<double, 6> b;
         b << 1.0, -f.z, f.y, 0.0, 0.0, 0.0;
         expected += f.modulus * f.area * b.transpose() * b;
@@ -104,9 +105,12 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
     expected(4, 4) = kz * G * area;
     expected(5, 5) = G * J;
 
-    const Material<mat::Timoshenko3D> virgin{mat::FiberSection3D{std::move(law)}};
+    const mat::Prototype<mat::Timoshenko3D> virgin{
+        mat::SectionLayout<mat::Timoshenko3D, mat::ShearTorsion, mat::AxialFibers>{
+            {.G = G, .ky = ky, .kz = kz, .J = J}, fibers}};
     const double tol = 1.0e-12 * expected.norm();
-    REQUIRE((virgin.tangent() - expected).norm() <= tol);
+    REQUIRE((virgin.initial_tangent() - expected).norm() <= tol);
+    REQUIRE((virgin.point().initial_tangent() - expected).norm() <= tol);
 
     struct History {
         std::string_view name;
@@ -116,17 +120,15 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
          {History{"compression", section_strain(-3.0e-4, 0.0, 0.0)},
           History{"crushing", section_strain(-3.0e-3, 0.0, 0.0)},
           History{"cracking and yielding in bending", section_strain(0.0, 2.0e-2, 0.0)}}) {
-        Material<mat::Timoshenko3D> section = virgin;
-        section.commit(strain);
-        const double EA = section.tangent()(0, 0);
+        auto section = virgin.point();
+        REQUIRE(section.commit(strain) == mat::LawStatus::solved);
+        const double EA = section.initial_tangent()(0, 0);
         INFO(name << ": EA " << EA << " of " << expected(0, 0) << ", EI_y "
-                  << section.tangent()(1, 1) << " of " << expected(1, 1));
+                  << section.initial_tangent()(1, 1) << " of " << expected(1, 1));
         // The history changes the tangent at zero strain, so the two are different questions.
         REQUIRE((section.tangent(mat::BeamStrain<6, 3>{}) - expected).norm() >
                 0.1 * expected.norm());
-        CHECK((section.tangent() - expected).norm() <= tol);
-        CHECK((section.ref().tangent() - expected).norm() <= tol);
-        CHECK((section.cref().tangent() - expected).norm() <= tol);
+        CHECK((section.initial_tangent() - expected).norm() <= tol);
     }
 }
 
@@ -136,16 +138,16 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
 
 namespace {
 
-// Commits the strain and requires the tangent without a strain of the untouched copy.
+// Commits the strain at a point and requires the tangent of the virgin material from it.
 template <typename Space, typename StrainType>
-void check_law(std::string_view name, const Material<Space>& virgin, const StrainType& strain)
+void check_law(std::string_view name, const mat::Prototype<Space>& virgin, const StrainType& strain)
 {
-    Material<Space> loaded = virgin;
-    loaded.commit(strain);
-    INFO(name << ": |D₀| " << virgin.tangent().norm() << ", after the commit "
-              << loaded.tangent().norm());
-    CHECK((virgin.tangent() - virgin.tangent(StrainType{})).norm() == 0.0);
-    CHECK((loaded.tangent() - virgin.tangent()).norm() == 0.0);
+    auto loaded = virgin.point();
+    REQUIRE(loaded.commit(strain) == mat::LawStatus::solved);
+    INFO(name << ": |D₀| " << virgin.initial_tangent().norm() << ", after the commit "
+              << loaded.initial_tangent().norm());
+    CHECK((virgin.initial_tangent() - virgin.point().tangent(StrainType{})).norm() == 0.0);
+    CHECK((loaded.initial_tangent() - virgin.initial_tangent()).norm() == 0.0);
 }
 
 } // namespace
@@ -162,7 +164,7 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
         k.set_strain(Vector6{-2.0e-3, 4.0e-4, 4.0e-4, 0.0, 0.0, 3.0e-4});
         return k;
     }();
-    using Solid = Material<mat::Solid3D>;
+    using Solid = mat::Prototype<mat::Solid3D>;
     check_law(
         "J2",
         Solid{mat::J2Plasticity<mat::Solid3D>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}},

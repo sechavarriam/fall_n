@@ -15,7 +15,6 @@
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/StressUpdate.hh>
-#include <fall_n/mat/FiberSection.hh>
 
 static_assert(std::same_as<fall_n::mat::Solid3D, fall_n::mat::ContinuumSpace<6>>);
 static_assert(std::same_as<fall_n::mat::Timoshenko3D, fall_n::mat::BeamSpace<6, 3>>);
@@ -123,21 +122,14 @@ static_assert(!std::default_initializable<fall_n::mat::ElasticMaterial3D>);
 static_assert(!std::default_initializable<fall_n::mat::J2Material3D>);
 
 // One law object may serve several instances when no commit can change it: a linear law, or a
-// driven law, whose internal variables live in each instance. A fiber section keeps the history
-// in its fibers and is not driven, so it must not be shared.
-using FiberSectionLaw = fall_n::mat::FiberSection<fall_n::mat::Timoshenko3D>;
+// driven law, whose internal variables live in each instance.
 static_assert(fall_n::mat::ShareableLaw<fall_n::mat::LinearElastic3D>);
 static_assert(fall_n::mat::ShareableLaw<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>);
-static_assert(fall_n::mat::InelasticLaw<FiberSectionLaw> &&
-              !fall_n::mat::DrivenLaw<FiberSectionLaw>);
-static_assert(!fall_n::mat::ShareableLaw<FiberSectionLaw>);
 static_assert(std::constructible_from<fall_n::mat::ElasticMaterial3D,
                                       std::shared_ptr<fall_n::mat::LinearElastic3D>>);
 static_assert(
     std::constructible_from<fall_n::mat::J2Material3D,
                             std::shared_ptr<fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>>);
-static_assert(!std::constructible_from<fall_n::mat::InelasticMaterial<FiberSectionLaw>,
-                                       std::shared_ptr<FiberSectionLaw>>);
 
 // ─── Test 1: Elastic material through type-erasure ───────────────────────────
 

@@ -485,6 +485,9 @@ public:
     /// Stores the strain that strain() reports. α and the trial do not change.
     void set_strain(const strain_type& k) { strain_ = k; }
 
+    /// Tangent D₀ of the virgin material, whatever the history of the point.
+    [[nodiscard]] tangent_type initial_tangent() const { return points_.initial_tangent(0); }
+
     /// Committed internal variables α, empty for a law without memory.
     ///
     /// The reference is valid until the point commits or takes other variables.

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the Menegotto-Pinto steel and Kent-Park concrete uniaxial laws and the 2D and 3D fiber sections.
+// Tests the Menegotto-Pinto steel and Kent-Park concrete uniaxial laws, each at a point asked
+// from its material, and the 2D and 3D fiber sections.
 
 #include <cmath>
 #include <cstddef>
@@ -15,24 +16,47 @@
 
 #include "doctest.h"
 
-#include <fall_n/Material.hh>
 #include <fall_n/mat/BeamStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/Strain.hh>
-#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/Stress.hh>
-#include <fall_n/mat/StressUpdate.hh>
-#include <fall_n/mat/detail/LinearElastic.hh>
 #include <fall_n/mat/spaces.hh>
-#include <fall_n/rc/sections.hh>
-
-#include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/KentPark.hh>
-#include <fall_n/mat/FiberSection.hh>
 
 namespace {
+
+using AxialFiber = fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>;
+
+// One station of a fiber section of a beam: the layout and the points of that station.
+template <class Space>
+class Station {
+public:
+    using strain_type = typename Space::strain_type;
+    using layout_type =
+        fall_n::mat::SectionLayout<Space, fall_n::mat::ShearTorsion, fall_n::mat::AxialFibers>;
+
+    Station(const fall_n::mat::ShearTorsion& closure, const std::vector<AxialFiber>& fibers)
+        : layout_{closure, fibers}, points_{layout_.points(1, fall_n::mat::AnyRef{})}
+    {
+    }
+
+    [[nodiscard]] auto stress(const strain_type& e) const { return points_.stress(0, e); }
+    [[nodiscard]] auto tangent(const strain_type& e) const { return points_.tangent(0, e); }
+    void commit(const strain_type& e)
+    {
+        REQUIRE(points_.commit(0, e) == fall_n::mat::LawStatus::solved);
+    }
+    [[nodiscard]] const layout_type& layout() const noexcept { return layout_; }
+    [[nodiscard]] const auto& points() const noexcept { return points_; }
+
+private:
+    layout_type layout_;
+    typename layout_type::points_type points_;
+};
 
 // Relative closeness: |a - b| <= tol * (1 + |b|).
 constexpr bool approx(double a, double b, double tol = 1e-6)
@@ -52,7 +76,8 @@ TEST_CASE("steel virgin branch below yield")
     double fy = 420.0;   // MPa
     double b = 0.01;     // hardening ratio
 
-    fall_n::mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
+    const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
+    auto steel = fall_n::mat::Prototype{steel_law}.point();
 
     double ey = fy / E; // yield strain = 0.0021
 
@@ -88,7 +113,8 @@ TEST_CASE("steel virgin branch below yield")
 TEST_CASE("steel virgin branch is continuous at first yield")
 {
     const double E = 200000.0, fy = 420.0, b = 0.01, R0 = 20.0;
-    const fall_n::mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
+    const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
+    const auto steel = fall_n::mat::Prototype{steel_law}.point();
     const double ey = fy / E;
 
     const auto sig_at = [&](double eps) {
@@ -134,7 +160,8 @@ TEST_CASE("steel monotonic tension beyond yield")
     double fy = 420.0;
     double b = 0.01;
 
-    fall_n::mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
+    const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
+    auto steel = fall_n::mat::Prototype{steel_law}.point();
 
     // Push to 10× yield strain
     double ey = fy / E;
@@ -175,7 +202,8 @@ TEST_CASE("steel cyclic reversal shows the Bauschinger effect")
     double fy = 420.0;
     double b = 0.01;
 
-    fall_n::mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
+    const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
+    auto steel = fall_n::mat::Prototype{steel_law}.point();
 
     double ey = fy / E;
 
@@ -225,8 +253,10 @@ TEST_CASE("steel is symmetric in tension and compression")
     double b = 0.01;
 
     // Two identical materials, loaded in opposite directions
-    fall_n::mat::MenegottoPinto steel_pos{{.E = E, .fy = fy, .b = b}};
-    fall_n::mat::MenegottoPinto steel_neg{{.E = E, .fy = fy, .b = b}};
+    const fall_n::mat::MenegottoPinto steel_pos_law{{.E = E, .fy = fy, .b = b}};
+    auto steel_pos = fall_n::mat::Prototype{steel_pos_law}.point();
+    const fall_n::mat::MenegottoPinto steel_neg_law{{.E = E, .fy = fy, .b = b}};
+    auto steel_neg = fall_n::mat::Prototype{steel_neg_law}.point();
 
     double ey = fy / E;
     double eps_target = 5.0 * ey;
@@ -266,9 +296,11 @@ TEST_CASE("steel with a2 = 0 hardens at the first plastic strain")
     // f_y,eff = f_y [1 + a1 eps_p/(a2 + eps_p)] with a2 = 0 is f_y in the virgin state and
     // f_y (1 + a1) as soon as a plastic strain has been committed.
     const double E = 200000.0, fy = 420.0, b = 0.01, a1 = 0.1;
-    fall_n::mat::MenegottoPinto steel{
+    const fall_n::mat::MenegottoPinto steel_law{
         {.E = E, .fy = fy, .b = b, .R0 = 20.0, .cR1 = 18.5, .cR2 = 0.15, .a1 = a1, .a2 = 0.0}};
-    const fall_n::mat::MenegottoPinto plain{{.E = E, .fy = fy, .b = b}};
+    auto steel = fall_n::mat::Prototype{steel_law}.point();
+    const fall_n::mat::MenegottoPinto plain_law{{.E = E, .fy = fy, .b = b}};
+    const auto plain = fall_n::mat::Prototype{plain_law}.point();
     const double ey = fy / E;
 
     fall_n::mat::Strain<1> strain;
@@ -293,7 +325,8 @@ TEST_CASE("concrete ascending compression envelope")
 {
     double fpc = 30.0; // MPa (positive value)
 
-    fall_n::mat::KentPark concrete{{.fc = fpc}};
+    const fall_n::mat::KentPark concrete_law{{.fc = fpc}};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
     // At peak strain ε₀ = −0.002, stress should be −f'c
     fall_n::mat::Strain<1> strain;
@@ -323,7 +356,8 @@ TEST_CASE("concrete descending compression envelope")
 {
     double fpc = 30.0;
 
-    fall_n::mat::KentPark concrete{{.fc = fpc}};
+    const fall_n::mat::KentPark concrete_law{{.fc = fpc}};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
     // Go beyond peak: ε = −0.004 (descending branch)
     fall_n::mat::Strain<1> strain;
@@ -357,11 +391,12 @@ TEST_CASE("concrete tension cutoff")
     double fpc = 30.0;
     double ft = 3.0; // 10% of f'c
 
-    fall_n::mat::KentPark concrete{{.fc = fpc, .ft = ft}};
+    const fall_n::mat::KentPark concrete_law{{.fc = fpc, .ft = ft}};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
     // At small tension: σ = E_c · ε  (linear elastic)
     fall_n::mat::Strain<1> strain;
-    double Ec = concrete.initial_modulus();
+    double Ec = concrete_law.initial_modulus();
     double eps_t = 0.5 * ft / Ec; // half of cracking strain
     strain.set_components(eps_t);
 
@@ -397,10 +432,11 @@ TEST_CASE("concrete tensile softening branch is smooth and stateful")
         .residual_tangent = 1.0e-6,
     };
 
-    fall_n::mat::KentPark concrete{tension};
+    const fall_n::mat::KentPark concrete_law{tension};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
-    const double eps_crack = concrete.cracking_strain();
-    const double eps_zero = concrete.zero_stress_strain();
+    const double eps_crack = concrete_law.cracking_strain();
+    const double eps_zero = concrete_law.zero_stress_strain();
     const double eps_mid = 0.5 * (eps_crack + eps_zero);
 
     fall_n::mat::Strain<1> strain;
@@ -411,7 +447,7 @@ TEST_CASE("concrete tensile softening branch is smooth and stateful")
 
     // Softening branch keeps positive residual stress
     CHECK(sig_mid > 0.0);
-    CHECK(sig_mid < concrete.tensile_strength());
+    CHECK(sig_mid < concrete_law.tensile_strength());
     // Softening branch has negative tangent
     CHECK(C_mid(0, 0) < 0.0);
 
@@ -440,7 +476,8 @@ TEST_CASE("concrete reloads a crack along the chord to the origin")
         .residual_tangent = 1.0e-6,
     };
 
-    fall_n::mat::KentPark concrete{tension};
+    const fall_n::mat::KentPark concrete_law{tension};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
     fall_n::mat::Strain<1> strain;
 
@@ -450,11 +487,11 @@ TEST_CASE("concrete reloads a crack along the chord to the origin")
     concrete.commit(strain);
 
     // The tensile excursion ends on the softening branch.
-    const double eps_t_peak = 0.75 * concrete.zero_stress_strain();
+    const double eps_t_peak = 0.75 * concrete_law.zero_stress_strain();
     strain.set_components(eps_t_peak);
     concrete.commit(strain);
 
-    const auto& state = concrete.state();
+    const auto& state = concrete.variables().as<fall_n::mat::KentParkState>();
     REQUIRE(state.eps_pl < 0.0);
     const double eps_trial = 0.4 * state.eps_t_max;
 
@@ -490,10 +527,11 @@ TEST_CASE("concrete crack transition tangent matches finite differences")
         .transition = 0.50,
     };
 
-    fall_n::mat::KentPark concrete{tension};
+    const fall_n::mat::KentPark concrete_law{tension};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
-    const double eps_crack = concrete.cracking_strain();
-    const double eps_transition = concrete.transition_strain();
+    const double eps_crack = concrete_law.cracking_strain();
+    const double eps_transition = concrete_law.transition_strain();
     const double eps_trial = eps_crack + 0.4 * (eps_transition - eps_crack);
 
     fall_n::mat::Strain<1> strain;
@@ -524,7 +562,8 @@ TEST_CASE("concrete unloading and reloading")
 {
     double fpc = 30.0;
 
-    fall_n::mat::KentPark concrete{{.fc = fpc}};
+    const fall_n::mat::KentPark concrete_law{{.fc = fpc}};
+    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
 
     // Load to ε = −0.003 (past peak)
     fall_n::mat::Strain<1> strain;
@@ -567,15 +606,16 @@ TEST_CASE("confined concrete")
     double hp = 250.0;  // mm core width
     double sh = 100.0;  // mm tie spacing
 
-    fall_n::mat::KentPark confined{
+    const fall_n::mat::KentPark confined_law{
         {.fc = fpc, .ft = ft, .rho_s = rhos, .fy_hoop = fyh, .h_core = hp, .s_hoop = sh}};
+    auto confined = fall_n::mat::Prototype{confined_law}.point();
 
-    double K = confined.confinement_factor();
+    double K = confined_law.confinement_factor();
     // K > 1 for confined
     CHECK(K > 1.0);
 
     // Peak stress should be K * f'c
-    double eps0 = confined.strain_at_peak();
+    double eps0 = confined_law.strain_at_peak();
     fall_n::mat::Strain<1> strain;
     strain.set_components(eps0);
 
@@ -591,91 +631,71 @@ TEST_CASE("confined concrete")
 }
 
 // =============================================================================
-//  TEST 10: MenegottoPinto — Explicit external algorithmic state
+//  TEST 10: MenegottoPinto — the variables live at the point, not in the law
 // =============================================================================
 
-TEST_CASE("steel with an external algorithmic state")
+TEST_CASE("two steel points of one material keep their own variables")
 {
     double E = 200000.0;
     double fy = 420.0;
     double b = 0.01;
 
-    fall_n::mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
+    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b}}};
+    auto loaded = steel.point();
+    const auto virgin = steel.point();
 
     fall_n::mat::Strain<1> preload;
     preload.set_components(5.0 * fy / E);
+    REQUIRE(loaded.commit(preload) == fall_n::mat::LawStatus::solved);
 
-    fall_n::mat::MenegottoPintoState alpha{};
-    steel.commit(alpha, preload);
-
-    // External state commit yields the explicit state
+    // The commit advances the variables of the point that took it.
+    const auto& alpha = loaded.variables().as<fall_n::mat::MenegottoPintoState>();
     CHECK(alpha.yielded);
     CHECK(alpha.eps_committed > 0.0);
 
-    // Naked relation compatibility state stays virgin
-    CHECK(!steel.state().yielded);
-    CHECK(approx(steel.state().eps_committed, 0.0, 1e-12));
-
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> site{
-        {.E = E, .fy = fy, .b = b}};
-    site.commit(preload);
-
-    // Algorithmic state is stored at the constitutive site
-    CHECK(site.state().yielded);
-    CHECK(site.state().eps_committed > 0.0);
-
-    // Relation-owned compatibility state stays virgin
-    CHECK(!site.law().state().yielded);
-    CHECK(approx(site.law().state().eps_committed, 0.0, 1e-12));
+    // The other point of the same material, over the same law, stays virgin.
+    const auto& untouched = virgin.variables().as<fall_n::mat::MenegottoPintoState>();
+    CHECK(!untouched.yielded);
+    CHECK(approx(untouched.eps_committed, 0.0, 1e-12));
 }
 
 // =============================================================================
-//  TEST 11: mat::KentPark — Explicit external algorithmic state
+//  TEST 11: mat::KentPark — the variables live at the point, not in the law
 // =============================================================================
 
-TEST_CASE("concrete with an external algorithmic state")
+TEST_CASE("two concrete points of one material keep their own variables")
 {
     double fpc = 30.0;
 
-    fall_n::mat::KentPark concrete{{.fc = fpc}};
+    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc}}};
+    auto loaded = concrete.point();
+    const auto virgin = concrete.point();
 
     fall_n::mat::Strain<1> preload;
     preload.set_components(-0.003);
+    REQUIRE(loaded.commit(preload) == fall_n::mat::LawStatus::solved);
 
-    fall_n::mat::KentParkState alpha{};
-    concrete.commit(alpha, preload);
-
-    // External state commit tracks compression envelope
+    // The commit tracks the compression envelope at the point that took it.
+    const auto& alpha = loaded.variables().as<fall_n::mat::KentParkState>();
     CHECK(alpha.eps_min <= -0.003 + 1e-12);
     CHECK(alpha.sigma_at_min < 0.0);
 
-    // Naked relation compatibility state stays virgin
-    CHECK(approx(concrete.state().eps_committed, 0.0, 1e-12));
-    CHECK(approx(concrete.state().eps_min, 0.0, 1e-12));
-    CHECK(!concrete.state().cracked);
+    // The other point of the same material stays virgin.
+    const auto& untouched = virgin.variables().as<fall_n::mat::KentParkState>();
+    CHECK(approx(untouched.eps_committed, 0.0, 1e-12));
+    CHECK(approx(untouched.eps_min, 0.0, 1e-12));
+    CHECK(!untouched.cracked);
 
+    // The history changes the unloading response.
     fall_n::mat::Strain<1> unload;
     unload.set_components(-0.001);
-    const double unloaded_sig = concrete.stress(unload, alpha).components();
-    const double virgin_sig = concrete.stress(unload).components();
-
-    // Explicit external state changes the unloading response
+    const double unloaded_sig = loaded.stress(unload).components();
+    const double virgin_sig = virgin.stress(unload).components();
     CHECK(std::abs(unloaded_sig) < std::abs(virgin_sig));
-
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> site{{.fc = fpc}};
-    site.commit(preload);
-
-    // Algorithmic state is stored at the constitutive site
-    CHECK(site.state().eps_min <= -0.003 + 1e-12);
-    CHECK(site.state().sigma_at_min < 0.0);
-
-    // Relation-owned compatibility state stays virgin
-    CHECK(approx(site.law().state().eps_committed, 0.0, 1e-12));
-    CHECK(approx(site.law().state().eps_min, 0.0, 1e-12));
 }
 
 // =============================================================================
-//  TEST 12: FiberSection3D — Elastic cross-check with mat::ElasticSection3D
+//  TEST 12: 3D fiber section — Elastic cross-check with mat::ElasticSection3D
 // =============================================================================
 //
 //  A rectangular section (b × h) made of a single elastic material,
@@ -709,21 +729,18 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness")
     double dy = b / ny;
     double dz = h / nz;
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    std::vector<AxialFiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             double y_c = -b / 2.0 + (iy + 0.5) * dy; // centroid of patch
             double z_c = -h / 2.0 + (iz + 0.5) * dz;
             double A_f = dy * dz;
-
-            // Elastic material: use mat::detail::LinearElastic<mat::Uniaxial>
-            fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial> elastic_inst(E);
-            fall_n::Material<fall_n::mat::Uniaxial> mat(std::move(elastic_inst));
-            fibers.emplace_back(fall_n::mat::FiberPosition{y_c, z_c}, A_f, std::move(mat));
+            fibers.push_back({.place = {.y = y_c, .z = z_c, .area = A_f}, .material = elastic});
         }
     }
 
-    fall_n::mat::FiberSection3D section{{.G = G, .ky = ky, .kz = kz, .J = J}, std::move(fibers)};
+    const Station<fall_n::mat::Timoshenko3D> section{{.G = G, .ky = ky, .kz = kz, .J = J}, fibers};
 
     // ── Evaluate tangent at zero strain ──────────────────────────────
     fall_n::mat::BeamStrain<6, 3> zero_strain;
@@ -765,7 +782,7 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness")
 }
 
 // =============================================================================
-//  TEST 13: FiberSection3D — Pure bending (elastic) gives correct M = EI·κ
+//  TEST 13: 3D fiber section — Pure bending (elastic) gives correct M = EI·κ
 // =============================================================================
 
 TEST_CASE("3D fiber section under pure elastic bending")
@@ -788,21 +805,19 @@ TEST_CASE("3D fiber section under pure elastic bending")
     double J =
         a_max * b_min * b_min * b_min * (1.0 / 3.0 - 0.21 * r * (1.0 - r * r * r * r / 12.0));
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    std::vector<AxialFiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
             double y_c = -b / 2.0 + (iy + 0.5) * dy;
             double z_c = -h / 2.0 + (iz + 0.5) * dz;
             double A_f = dy * dz;
-
-            fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial> elastic_inst(E);
-            fall_n::Material<fall_n::mat::Uniaxial> mat(std::move(elastic_inst));
-            fibers.emplace_back(fall_n::mat::FiberPosition{y_c, z_c}, A_f, std::move(mat));
+            fibers.push_back({.place = {.y = y_c, .z = z_c, .area = A_f}, .material = elastic});
         }
     }
 
-    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = J},
-                                        std::move(fibers)};
+    const Station<fall_n::mat::Timoshenko3D> section{
+        {.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = J}, fibers};
 
     // Apply pure curvature about y: κ_y = 0.001 rad/m
     double kappa_y = 0.001;
@@ -824,7 +839,7 @@ TEST_CASE("3D fiber section under pure elastic bending")
 }
 
 // =============================================================================
-//  TEST 14: FiberSection3D — Yielding steel (plastic moment)
+//  TEST 14: 3D fiber section — Yielding steel (plastic moment)
 // =============================================================================
 //
 //  A steel I-section simplified as 4 fibers (flanges + web discretized).
@@ -843,20 +858,17 @@ TEST_CASE("3D fiber section reaches the plastic moment")
     int nz = 20;
     double dz = H / nz;
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b_h}}};
+    std::vector<AxialFiber> fibers;
     for (int iz = 0; iz < nz; ++iz) {
         double z_c = -H / 2.0 + (iz + 0.5) * dz;
         double A_f = B * dz;
-
-        fall_n::Material<fall_n::mat::Uniaxial> mat{
-            fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
-                {.E = E, .fy = fy, .b = b_h}}};
-        fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = z_c}, A_f, std::move(mat));
+        fibers.push_back({.place = {.y = 0.0, .z = z_c, .area = A_f}, .material = steel});
     }
 
     double J = 0.001; // arbitrary (not used for bending test)
-    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = J},
-                                        std::move(fibers)};
+    Station<fall_n::mat::Timoshenko3D> section{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = J},
+                                               fibers};
 
     // Push curvature to well past yield (ε_y = fy/E = 0.00125)
     // For full plastification: κ ≥ 2·ε_y / (H/2) = 2·0.00125 / 0.2 = 0.0125
@@ -895,7 +907,7 @@ TEST_CASE("3D fiber section reaches the plastic moment")
 }
 
 // =============================================================================
-//  TEST 15: FiberSection2D — Elastic verification
+//  TEST 15: 2D fiber section — Elastic verification
 // =============================================================================
 
 TEST_CASE("elastic 2D fiber section")
@@ -910,18 +922,16 @@ TEST_CASE("elastic 2D fiber section")
     int nf = 20;
     double dy = H / nf;
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    std::vector<AxialFiber> fibers;
     for (int i = 0; i < nf; ++i) {
         double y_c = -H / 2.0 + (i + 0.5) * dy;
         double A_f = B * dy;
-
-        fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial> elastic_inst(E);
-        fall_n::Material<fall_n::mat::Uniaxial> mat(std::move(elastic_inst));
         // a 2D fiber gives y alone and keeps z = 0
-        fibers.emplace_back(fall_n::mat::FiberPosition{.y = y_c}, A_f, std::move(mat));
+        fibers.push_back({.place = {.y = y_c, .area = A_f}, .material = elastic});
     }
 
-    fall_n::mat::FiberSection2D section(G, 5.0 / 6.0, std::move(fibers));
+    const Station<fall_n::mat::Timoshenko2D> section{{.G = G, .ky = 5.0 / 6.0}, fibers};
 
     fall_n::mat::BeamStrain<3, 2> zero;
     auto D = section.tangent(zero);
@@ -937,7 +947,7 @@ TEST_CASE("elastic 2D fiber section")
 }
 
 // =============================================================================
-//  TEST 16: FiberSection3D — RC section (steel + concrete)
+//  TEST 16: 3D fiber section — RC section (steel + concrete)
 // =============================================================================
 //
 //  A reinforced concrete section with concrete cover and 4 rebar.
@@ -960,7 +970,9 @@ TEST_CASE("reinforced concrete fiber section")
     double b_sec = 0.3, h_sec = 0.5;
 
     // Create section
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc}}};
+    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = bs}}};
+    std::vector<AxialFiber> fibers;
 
     // Concrete fibers (10 × 10 grid minus rebar holes)
     int ny = 10, nz = 10;
@@ -972,11 +984,7 @@ TEST_CASE("reinforced concrete fiber section")
             double y_c = -b_sec / 2.0 + (iy + 0.5) * dy;
             double z_c = -h_sec / 2.0 + (iz + 0.5) * dz;
             double A_f = dy * dz;
-
-            fall_n::Material<fall_n::mat::Uniaxial> mat{
-                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{
-                    {.fc = fpc}}};
-            fibers.emplace_back(fall_n::mat::FiberPosition{y_c, z_c}, A_f, std::move(mat));
+            fibers.push_back({.place = {.y = y_c, .z = z_c, .area = A_f}, .material = concrete});
         }
     }
 
@@ -991,10 +999,9 @@ TEST_CASE("reinforced concrete fiber section")
     }};
 
     for (auto [y, z] : rebar_pos) {
-        fall_n::Material<fall_n::mat::Uniaxial> mat{
-            fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
-                {.E = Es, .fy = fy, .b = bs}}};
-        fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, A_bar, std::move(mat));
+        fibers.push_back({.place = {.y = y, .z = z, .area = A_bar},
+                          .material = steel,
+                          .role = fall_n::mat::FiberRole::steel});
     }
 
     // Torsion constant (approximate rectangle)
@@ -1004,11 +1011,12 @@ TEST_CASE("reinforced concrete fiber section")
     double J =
         a_max * b_min * b_min * b_min * (1.0 / 3.0 - 0.21 * r * (1.0 - r * r * r * r / 12.0));
 
-    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = J},
-                                        std::move(fibers)};
+    const Station<fall_n::mat::Timoshenko3D> section{
+        {.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = J}, fibers};
 
-    // Created with 104 fibers
-    CHECK(section.num_fibers() == 104); // 100 concrete + 4 steel
+    // Created with 104 fibers of two materials
+    CHECK(section.layout().num_fibers() == 104); // 100 concrete + 4 steel
+    CHECK(section.layout().num_materials() == 2);
 
     // ── Test elastic stiffness ────────────────────────────────────────
     fall_n::mat::BeamStrain<6, 3> zero;
@@ -1036,41 +1044,38 @@ TEST_CASE("reinforced concrete fiber section")
 }
 
 // =============================================================================
-//  TEST 17: FiberSection — update/commit propagates to fibers
+//  TEST 17: fiber section — a commit reaches the fibers
 // =============================================================================
 
-TEST_CASE("fiber section update reaches the fibers")
+TEST_CASE("a commit of the section reaches the fibers")
 {
     double E = 200000.0;
     double fy = 420.0;
     double b = 0.01;
     double G = 80000.0;
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b}}};
+    std::vector<AxialFiber> fibers;
     for (int i = 0; i < 4; ++i) {
         double y = (i < 2) ? -0.1 : 0.1;
         double z = (i % 2 == 0) ? -0.2 : 0.2;
-        double A = 0.0001;
-
-        fall_n::Material<fall_n::mat::Uniaxial> mat{
-            fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
-                {.E = E, .fy = fy, .b = b}}};
-        fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, A, std::move(mat));
+        fibers.push_back({.place = {.y = y, .z = z, .area = 0.0001}, .material = steel});
     }
 
-    fall_n::mat::FiberSection3D section{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.001},
-                                        std::move(fibers)};
+    Station<fall_n::mat::Timoshenko3D> section{
+        {.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.001}, fibers};
 
     // Apply and commit curvature
     fall_n::mat::BeamStrain<6, 3> strain;
     strain[1] = 0.01; // large κ_y
-
     section.commit(strain);
 
-    // The internal state should reflect the update
-    const auto& state = section.state();
-    // Commit updates num_fibers
-    CHECK(state.num_fibers == 4);
+    // The commit is in the variables of each fiber: z = ±0.2 gives a fiber strain of ∓0.002.
+    for (std::size_t f = 0; f < 4; ++f) {
+        const auto& alpha =
+            section.points().fiber_variables(0, f).as<fall_n::mat::MenegottoPintoState>();
+        CHECK(alpha.eps_committed != 0.0);
+    }
 }
 
 // =============================================================================
@@ -1082,29 +1087,26 @@ TEST_CASE("fiber section update reaches the fibers")
 
 TEST_CASE("uniaxial laws and fiber sections satisfy the constitutive concepts")
 {
-    CHECK(fall_n::mat::Law<fall_n::mat::MenegottoPinto>);
+    CHECK(fall_n::mat::ConstitutiveLaw<fall_n::mat::MenegottoPinto>);
+    CHECK(fall_n::mat::LinearizableLaw<fall_n::mat::MenegottoPinto>);
+    CHECK(fall_n::mat::ConstitutiveLaw<fall_n::mat::KentPark>);
+    CHECK(fall_n::mat::LinearizableLaw<fall_n::mat::KentPark>);
 
-    CHECK(fall_n::mat::InelasticLaw<fall_n::mat::MenegottoPinto>);
-
-    CHECK(fall_n::mat::DrivenLaw<fall_n::mat::MenegottoPinto>);
-
-    CHECK(fall_n::mat::Law<fall_n::mat::KentPark>);
-
-    CHECK(fall_n::mat::InelasticLaw<fall_n::mat::KentPark>);
-
-    CHECK(fall_n::mat::DrivenLaw<fall_n::mat::KentPark>);
-
-    CHECK(fall_n::mat::Law<fall_n::mat::FiberSection3D>);
-
-    CHECK(fall_n::mat::InelasticLaw<fall_n::mat::FiberSection3D>);
-
-    CHECK(fall_n::mat::Law<fall_n::mat::FiberSection2D>);
-
-    CHECK(fall_n::mat::InelasticLaw<fall_n::mat::FiberSection2D>);
+    // A section is a material of the space of its resultants, with points of its own type.
+    using Section3 =
+        fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
+                                   fall_n::mat::AxialFibers>;
+    using Section2 =
+        fall_n::mat::SectionLayout<fall_n::mat::Timoshenko2D, fall_n::mat::ShearTorsion,
+                                   fall_n::mat::AxialFibers>;
+    CHECK(fall_n::mat::TypedMaterial<Section3>);
+    CHECK(fall_n::mat::TypedMaterial<Section2>);
+    CHECK(fall_n::mat::MaterialPoints<fall_n::mat::PointsOf<Section3>, fall_n::mat::Timoshenko3D>);
+    CHECK(fall_n::mat::MaterialPoints<fall_n::mat::PointsOf<Section2>, fall_n::mat::Timoshenko2D>);
 }
 
 // =============================================================================
-//  TEST 19: FiberSection — elastic moduli handed to the section snapshot
+//  TEST 19: fiber section — elastic moduli handed to the section snapshot
 // =============================================================================
 //
 //  A section of several materials has one axial rigidity EA = Σ E_f A_f and no single
@@ -1112,36 +1114,26 @@ TEST_CASE("uniaxial laws and fiber sections satisfy the constitutive concepts")
 //  N = E A ε₀ holds under a uniform elastic strain ε₀, and the shear factors are those of
 //  its own shear closure V = k G A γ.
 
-namespace {
-
-// Two concrete fibers and one steel bar, all off the centroid.
-std::vector<fall_n::mat::Fiber> two_material_fibers(double fpc, double Es, double fy)
-{
-    std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = -0.10, .z = -0.15}, 0.06,
-                        fall_n::rc::make_concrete({.fc = fpc, .ft = 0.1 * fpc}));
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.10, .z = 0.15}, 0.06,
-                        fall_n::rc::make_concrete({.fc = fpc, .ft = 0.1 * fpc}));
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.05, .z = -0.20}, 0.002,
-                        fall_n::rc::make_steel({.E = Es, .fy = fy, .b = 0.01}));
-    return fibers;
-}
-
-} // namespace
-
 TEST_CASE("fiber section modulus is the initial axial rigidity over the area")
 {
     const double fpc = 30.0, Ec = 1000.0 * fpc, Es = 200000.0, fy = 420.0;
     const double G = Ec / 2.4, ky = 0.80, kz = 0.70, J = 0.002;
 
-    fall_n::mat::FiberSection3D site{fall_n::mat::FiberSection3D{
-        {.G = G, .ky = ky, .kz = kz, .J = J}, two_material_fibers(fpc, Es, fy)}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{site};
+    // Two concrete fibers and one steel bar, all off the centroid.
+    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc, .ft = 0.1 * fpc}}};
+    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = 0.01}}};
+    const std::vector<AxialFiber> fibers{
+        {.place = {.y = -0.10, .z = -0.15, .area = 0.06}, .material = concrete},
+        {.place = {.y = 0.10, .z = 0.15, .area = 0.06}, .material = concrete},
+        {.place = {.y = 0.05, .z = -0.20, .area = 0.002}, .material = steel}};
+    Station<fall_n::mat::Timoshenko3D> section{{.G = G, .ky = ky, .kz = kz, .J = J}, fibers};
 
     const double A = 0.12 + 0.002;
     const double EA = Ec * 0.12 + Es * 0.002;
+    CHECK(approx(section.layout().measure(), A, 1e-12));
 
-    const auto beam = material.section_snapshot().beam;
+    const fall_n::mat::BeamStrain<6, 3> rest;
+    const auto beam = section.points().section_snapshot(0, rest).beam;
     REQUIRE(beam.has_value());
     CHECK(approx(beam->area, A, 1e-12));
     CHECK(approx(beam->young_modulus, EA / A, 1e-9));
@@ -1152,81 +1144,43 @@ TEST_CASE("fiber section modulus is the initial axial rigidity over the area")
     // N = E A ε₀ far below cracking and yield.
     fall_n::mat::BeamStrain<6, 3> uniform;
     uniform[0] = -1.0e-9;
-    const double N = material.stress(uniform)[0];
+    const double N = section.stress(uniform)[0];
     CHECK(std::abs(N - beam->young_modulus * A * uniform[0]) <= 1e-6 * std::abs(N));
 
     // The modulus is the elastic one: cracking and yielding do not change it.
     fall_n::mat::BeamStrain<6, 3> large;
     large[0] = 0.01;
-    material.commit(large);
-    CHECK(approx(material.section_snapshot().beam->young_modulus, EA / A, 1e-9));
-}
-
-TEST_CASE("fiber section built fiber by fiber has the modulus and area of the list")
-{
-    const double G = 12500.0;
-    auto fibers = two_material_fibers(30.0, 200000.0, 420.0);
-    const fall_n::mat::FiberSection3D from_list{
-        {.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.001}, fibers};
-
-    fall_n::mat::FiberSection3D grown{{.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.001}};
-    CHECK(grown.young_modulus() == 0.0); // no fibers, no rigidity
-    for (const auto& fiber : fibers)
-        grown.add_fiber(fiber);
-
-    CHECK(from_list.young_modulus() > 0.0);
-    CHECK(approx(grown.young_modulus(), from_list.young_modulus(), 1e-12));
-    CHECK(approx(grown.total_area(), from_list.total_area(), 1e-12));
+    section.commit(large);
+    CHECK(approx(section.points().section_snapshot(0, large).beam->young_modulus, EA / A, 1e-9));
 }
 
 // =============================================================================
-//  TEST 20: FiberSection — Euler–Bernoulli space and the spaces it accepts
+//  TEST 20: fiber section — Euler–Bernoulli space and the spaces it accepts
 // =============================================================================
 
-TEST_CASE("Euler-Bernoulli fiber section reports the moment it integrates")
+TEST_CASE("Euler-Bernoulli fiber section integrates the axial force and the moment")
 {
     // Two fibers of area A at ±d: N = 2 E A ε₀ and M = 2 E A d² κ.
     const double E = 30000.0, A = 0.05, d = 0.2, eps = 1.0e-4, kappa = 2.0e-3;
-    std::vector<fall_n::mat::Fiber> fibers;
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = -d}, A, fall_n::rc::make_elastic(E));
-    fibers.emplace_back(fall_n::mat::FiberPosition{.y = +d}, A, fall_n::rc::make_elastic(E));
-    const fall_n::mat::FiberSection<fall_n::mat::EulerBernoulli2D> section{E / 2.4, 5.0 / 6.0,
-                                                                           std::move(fibers)};
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    const std::vector<AxialFiber> fibers{{.place = {.y = -d, .area = A}, .material = elastic},
+                                         {.place = {.y = +d, .area = A}, .material = elastic}};
+    const Station<fall_n::mat::EulerBernoulli2D> section{{.G = E / 2.4, .ky = 5.0 / 6.0}, fibers};
 
     const auto s = section.stress(fall_n::mat::BeamStrain<2, 2>{eps, kappa});
     CHECK(approx(s.components()(0), 2.0 * E * A * eps, 1e-12));
     CHECK(approx(s.components()(1), 2.0 * E * A * d * d * kappa, 1e-12));
-
-    CHECK(approx(section.state().axial_force, 2.0 * E * A * eps, 1e-12));
-    CHECK(approx(section.state().moment_y, 2.0 * E * A * d * d * kappa, 1e-12));
-    CHECK(section.state().moment_z == 0.0);
 }
 
-namespace {
-
-template <class Space>
-concept HasFiberSection = requires { typename fall_n::mat::FiberSection<Space>; };
-
-template <class Section>
-concept WritableFibers = requires(Section& s, fall_n::mat::Fiber f) { s.fibers().push_back(f); };
-
-} // namespace
-
-TEST_CASE("fiber section accepts beam spaces only")
+TEST_CASE("axial fibers make sections of beam spaces only")
 {
     // A solid has six strain components too, but ε = ε₀ − z κ_y + y κ_z does not describe it.
-    CHECK(HasFiberSection<fall_n::mat::Timoshenko3D>);
-    CHECK(HasFiberSection<fall_n::mat::Timoshenko2D>);
-    CHECK(HasFiberSection<fall_n::mat::EulerBernoulli2D>);
-    CHECK_FALSE(HasFiberSection<fall_n::mat::Solid3D>);
-    CHECK_FALSE(HasFiberSection<fall_n::mat::Plane2D>);
-    CHECK_FALSE(HasFiberSection<fall_n::mat::Shell3D>);
-}
-
-TEST_CASE("fibers of a section are read-only, so A and EA stay the sums over the fibers")
-{
-    CHECK_FALSE(WritableFibers<fall_n::mat::FiberSection3D>);
-    CHECK_FALSE(WritableFibers<fall_n::mat::FiberSection2D>);
+    CHECK(fall_n::mat::FiberMap<fall_n::mat::AxialFibers, fall_n::mat::Timoshenko3D>);
+    CHECK(fall_n::mat::FiberMap<fall_n::mat::AxialFibers, fall_n::mat::Timoshenko2D>);
+    CHECK(fall_n::mat::FiberMap<fall_n::mat::AxialFibers, fall_n::mat::EulerBernoulli2D>);
+    CHECK_FALSE(fall_n::mat::FiberMap<fall_n::mat::AxialFibers, fall_n::mat::Solid3D>);
+    CHECK_FALSE(fall_n::mat::FiberMap<fall_n::mat::AxialFibers, fall_n::mat::Plane2D>);
+    CHECK_FALSE(fall_n::mat::FiberMap<fall_n::mat::AxialFibers, fall_n::mat::Shell3D>);
 }
 
 TEST_CASE("ShearTorsion defaults are the closure of a section without shear and torsion")
@@ -1234,31 +1188,32 @@ TEST_CASE("ShearTorsion defaults are the closure of a section without shear and 
     CHECK(fall_n::mat::ShearTorsion{} ==
           fall_n::mat::ShearTorsion{.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.0});
 
-    const fall_n::mat::FiberSection3D section{{.G = 80.0, .ky = 0.9, .kz = 0.8, .J = 1.0e-3}};
-    CHECK(section.shear_modulus() == 80.0);
-    CHECK(section.shear_correction_y() == 0.9);
-    CHECK(section.shear_correction_z() == 0.8);
-    CHECK(section.torsional_constant() == 1.0e-3);
+    const fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
+                                     fall_n::mat::AxialFibers>
+        section{{.G = 80.0, .ky = 0.9, .kz = 0.8, .J = 1.0e-3}, std::vector<AxialFiber>{}};
+    CHECK(section.closure() ==
+          fall_n::mat::ShearTorsion{.G = 80.0, .ky = 0.9, .kz = 0.8, .J = 1.0e-3});
+    CHECK(section.num_fibers() == 0);
+    CHECK(section.measure() == 0.0);
 }
 
-TEST_CASE("FiberPosition defaults to the centroid and places the fiber at its coordinates")
+TEST_CASE(
+    "AxialPlace defaults to the centroid with no area and places the fiber at its coordinates")
 {
-    CHECK(fall_n::mat::FiberPosition{} == fall_n::mat::FiberPosition{.y = 0.0, .z = 0.0});
+    CHECK(fall_n::mat::AxialPlace{} == fall_n::mat::AxialPlace{.y = 0.0, .z = 0.0, .area = 0.0});
 
-    const auto elastic = [] {
-        return fall_n::Material<fall_n::mat::Uniaxial>{
-            fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>{200.0}};
-    };
-    const fall_n::mat::Fiber spatial{
-        {.y = 0.1, .z = -0.2}, 4.0e-4, elastic(), fall_n::mat::FiberRole::steel};
-    CHECK(spatial.y == 0.1);
-    CHECK(spatial.z == -0.2);
-    CHECK(spatial.A == 4.0e-4);
+    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{200.0}};
+    const AxialFiber spatial{.place = {.y = 0.1, .z = -0.2, .area = 4.0e-4},
+                             .material = elastic,
+                             .role = fall_n::mat::FiberRole::steel};
+    CHECK(spatial.place.y == 0.1);
+    CHECK(spatial.place.z == -0.2);
+    CHECK(spatial.place.area == 4.0e-4);
     CHECK(spatial.role == fall_n::mat::FiberRole::steel);
 
     // a 2D fiber gives y alone and keeps z = 0 and the unknown role
-    const fall_n::mat::Fiber planar{{.y = 0.1}, 4.0e-4, elastic()};
-    CHECK(planar.y == 0.1);
-    CHECK(planar.z == 0.0);
+    const AxialFiber planar{.place = {.y = 0.1, .area = 4.0e-4}, .material = elastic};
+    CHECK(planar.place.y == 0.1);
+    CHECK(planar.place.z == 0.0);
     CHECK(planar.role == fall_n::mat::FiberRole::unknown);
 }

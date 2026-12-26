@@ -9,7 +9,7 @@
 // fy = 420 MPa. Units MN and m, so stresses are in MPa.
 //
 // Generalized strain (e0, ky, kz, ...): fiber strain e0 - z ky + y kz, with
-// M_y = -sum(sigma z A) and M_z = sum(sigma y A) (FiberSection.hh).
+// M_y = -sum(sigma z A) and M_z = sum(sigma y A) (SectionPoints.hh).
 //
 // The builder covers the whole b x h rectangle with concrete fibers and adds the bars on top,
 // without removing the concrete they displace. Every hand value below uses that same
@@ -60,6 +60,10 @@
 #include "check.hh"
 #include "record.hh"
 
+#include <fall_n/mat/ConstitutiveLaw.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/SectionProperties.hh>
@@ -205,45 +209,36 @@ CrackedSection cracked_first_yield()
 
 // Linear elastic in compression, no stress in tension: the concrete the cracked transformed
 // section assumes. The library has no such law, and Kent-Park is curved from the origin.
-class NoTensionConcrete {
-public:
+struct NoTensionConcrete {
     using space_type = fall_n::mat::Uniaxial;
-    using strain_type = fall_n::mat::Strain<1>;
-    using stress_type = fall_n::mat::Stress<1>;
-    using tangent_type = Eigen::Matrix<double, 1, 1>;
 
-    explicit NoTensionConcrete(double modulus) : modulus_{modulus} {}
+    double modulus;
 
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
+    fall_n::mat::LawStatus respond(const fall_n::mat::LawInput<NoTensionConcrete>& in,
+                                   fall_n::mat::LawOutput<NoTensionConcrete>& out) const
     {
-        stress_type stress;
-        stress.set_components(modulus_ * std::min(strain.components(), 0.0));
-        return stress;
+        const double strain = in.strain.components();
+        out.stress.set_components(modulus * std::min(strain, 0.0));
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = strain < 0.0 ? modulus : 0.0;
+        }
+        return fall_n::mat::LawStatus::solved;
     }
-
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        tangent_type C;
-        C(0, 0) = strain.components() < 0.0 ? modulus_ : 0.0;
-        return C;
-    }
-
-private:
-    double modulus_;
 };
 
+using CrackedSectionLayout = fall_n::mat::
+    SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion, fall_n::mat::AxialFibers>;
+
 // The fiber layout of rc::make_section with no-tension concrete and elastic steel.
-fall_n::mat::FiberSection3D cracked_section(const fall_n::rc::ColumnSpec& spec)
+CrackedSectionLayout cracked_section(const fall_n::rc::ColumnSpec& spec)
 {
-    const auto concrete = [] {
-        return fall_n::Material<fall_n::mat::Uniaxial>{NoTensionConcrete{concrete_modulus}};
-    };
-    const auto steel = [] { return fall_n::rc::make_elastic(steel_modulus); };
-    return fall_n::mat::FiberSection3D{{.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
-                                        .ky = spec.ky,
-                                        .kz = spec.kz,
-                                        .J = fall_n::rc::torsion_constant(width, depth)},
-                                       fall_n::rc::make_fibers(spec, concrete, concrete, steel)};
+    const fall_n::mat::Prototype concrete{NoTensionConcrete{concrete_modulus}};
+    const fall_n::mat::Prototype steel{fall_n::mat::LinearElastic1D{steel_modulus}};
+    return CrackedSectionLayout{{.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
+                                 .ky = spec.ky,
+                                 .kz = spec.kz,
+                                 .J = fall_n::rc::torsion_constant(width, depth)},
+                                fall_n::rc::make_fibers(spec, concrete, concrete, steel)};
 }
 
 struct YieldState {
@@ -255,18 +250,19 @@ struct YieldState {
 // Pure bending about y with the bottom bar row (z = -z_bar) at eps_y: e0 = eps_y - z_bar ky,
 // and ky solves N(ky) = 0 by Newton with dN/dky = -z_bar D00 + D01 from the section tangent.
 // N is piecewise linear in ky, so Newton stops after a few steps.
-YieldState solve_first_yield(const fall_n::mat::FiberSection3D& section)
+YieldState solve_first_yield(const CrackedSectionLayout& layout)
 {
+    const auto section = layout.points(1, fall_n::mat::AnyRef{});
     const double force_scale = steel_modulus * 8.0 * bar_area * yield_strain;
     double curvature = yield_strain / (0.5 * depth);
     for (int it = 0; it < 50; ++it) {
         const auto e = section_strain(yield_strain - z_bar * curvature, curvature, 0.0);
-        const auto response = section.stress(e);
+        const auto response = section.stress(0, e);
         const Eigen::Vector<double, 6> forces = response.components();
         if (std::abs(forces[0]) <= 1.0e-12 * force_scale) {
             return {yield_strain - z_bar * curvature, curvature, forces[1]};
         }
-        const auto D = section.tangent(e);
+        const auto D = section.tangent(0, e);
         curvature -= forces[0] / (-z_bar * D(0, 0) + D(0, 1));
     }
     FAIL("Newton on N(ky) = 0 did not converge in 50 iterations");

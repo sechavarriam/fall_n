@@ -40,7 +40,6 @@
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/DamageProblem.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/Instance.hh>
@@ -74,6 +73,12 @@ namespace solve = fall_n::solve;
 
 /// A type with no member at all: the negative case of every capability.
 struct Bare {};
+
+/// A law that gives the tangent of its virgin point by itself.
+struct OwnTangent {
+    using tangent_type = double;
+    [[nodiscard]] tangent_type initial_tangent() const { return 0.0; }
+};
 
 // ── Mocks for capabilities that no library type offers ───────────────────────────────────────────
 
@@ -120,7 +125,6 @@ using SolidModel = fall_n::Model<SolidElement>;
 using Solid = mat::Instance<mat::LinearElastic3D>;
 using Section3 = mat::Instance<mat::ElasticSection3D>;
 using Steel = mat::Instance<mat::MenegottoPinto>;
-using Fibers = mat::FiberSection<mat::Timoshenko3D>;
 using J2 = mat::J2Plasticity<mat::Solid3D>;
 using Damage = mat::NeoHookeanDamage<3>;
 using DamageContext = mat::DamageProblem::context_type<Damage>;
@@ -163,7 +167,7 @@ static_assert(!mat::DemandPoints<Bare>);
 static_assert(mat::FieldWriter<mat::FieldSnapshot>);
 static_assert(!mat::FieldWriter<double>);
 static_assert(mat::DrivenLaw<J2>);
-static_assert(!mat::DrivenLaw<Fibers>);
+static_assert(!mat::DrivenLaw<mat::LinearElastic3D>);
 static_assert(mat::detail::StateSettable<Steel>);
 static_assert(!mat::detail::StateSettable<Solid>);
 static_assert(mat::FieldSource<J2::state_type>);
@@ -173,7 +177,7 @@ static_assert(mat::Committing<mat::MenegottoPinto, mat::MenegottoPinto::strain_t
 static_assert(mat::Committing<Steel, Steel::strain_type>);
 static_assert(!mat::Committing<mat::LinearElastic3D, mat::Strain<6>>);
 
-static_assert(mat::InitialTangentLaw<Fibers>);
+static_assert(mat::InitialTangentLaw<OwnTangent>);
 static_assert(!mat::InitialTangentLaw<mat::LinearElastic3D>);
 
 static_assert(mat::CommittableStorage<mat::TrialStrain<mat::Strain<6>>>);
@@ -190,27 +194,20 @@ static_assert(mat::KinematicCommit<mat::ElasticUpdate, Solid, 3>);
 static_assert(!mat::KinematicCommit<mat::ElasticUpdate, Section3, 3>);
 
 // Section properties; the elastic sections assert theirs in their headers.
-static_assert(mat::BeamSectionLaw<Fibers>);
 static_assert(!mat::BeamSectionLaw<mat::LinearElastic3D>);
 static_assert(mat::ShellSectionLaw<mat::ElasticShellSection>);
 static_assert(!mat::ShellSectionLaw<mat::ElasticSection3D>);
-static_assert(mat::FiberSampledLaw<Fibers, Fibers::strain_type>);
-static_assert(!mat::FiberSampledLaw<mat::ElasticSection3D, mat::ElasticSection3D::strain_type>);
 static_assert(mat::detail::InertiaY<mat::ElasticSection3D>);
 static_assert(!mat::detail::InertiaY<mat::ElasticSection2D>);
 static_assert(mat::detail::Inertia<mat::ElasticSection2D>);
 static_assert(!mat::detail::Inertia<mat::ElasticSection3D>);
 static_assert(mat::detail::InertiaZ<mat::ElasticSection3D>);
 static_assert(!mat::detail::InertiaZ<mat::ElasticSection2D>);
-static_assert(mat::detail::TorsionConstant<Fibers>);
 static_assert(!mat::detail::TorsionConstant<mat::ElasticSection2D>);
-static_assert(mat::detail::ShearCorrectionY<Fibers>);
 static_assert(!mat::detail::ShearCorrectionY<mat::ElasticShellSection>);
-static_assert(mat::detail::ShearCorrectionZ<Fibers>);
 static_assert(!mat::detail::ShearCorrectionZ<mat::ElasticShellSection>);
 static_assert(mat::detail::ShearFactor<mat::ElasticShellSection>);
 static_assert(!mat::detail::ShearFactor<mat::ElasticSection3D>);
-static_assert(mat::detail::ShearModulus<Fibers>);
 static_assert(!mat::detail::ShearModulus<Bare>);
 
 // Results of a local solve.

@@ -251,26 +251,16 @@ FieldSnapshot field_snapshot(const MaterialType& material)
     return snap;
 }
 
-/// Section properties and fiber samples of an instance for output.
+/// Section properties of an instance for output: the beam and shell blocks of
+/// law_section_properties.
 ///
-/// The beam and shell blocks are those of law_section_properties. A FiberSampledLaw
-/// (fiber_field_snapshot(ε)) fills the fiber samples at the stored strain.
-///
-/// \tparam MaterialType  instance type with law() and strain()
+/// \tparam MaterialType  instance type with law()
 /// \param material  instance to read
 /// \return  the snapshot. Blocks the law does not support stay empty
 template <typename MaterialType>
 SectionSnapshot law_section_snapshot(const MaterialType& material)
 {
-    const auto& relation = material.law();
-    SectionSnapshot snap = law_section_properties(relation);
-
-    if constexpr (FiberSampledLaw<decltype(relation), decltype(material.strain())>) {
-        const auto samples = relation.fiber_field_snapshot(material.strain());
-        snap.fibers.assign(samples.begin(), samples.end());
-    }
-
-    return snap;
+    return law_section_properties(material.law());
 }
 
 /// Section properties and fiber samples of an instance for output: those the instance gives

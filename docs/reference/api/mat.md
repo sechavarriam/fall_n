@@ -340,28 +340,55 @@ builds a law's strain object from one.
 
 ## Fiber sections
 
-`FiberSection<Space>` integrates uniaxial laws over the fibers of a cross-section under the
-plane-sections hypothesis, which gives the axial force, the bending moments and their tangent,
-and closes shear and torsion with elastic rigidities
+`SectionLayout<Space, Closure, Maps...>` is the fiber section as a material of the space of its
+resultants. Each family of fibers has a map, which gives the strain of a fiber from the strain
+of the section and adds its stress to the resultants, and the fibers of a family that share a
+material are evaluated together over one law. With `AxialFibers` and the closure `ShearTorsion`
+it is the fiber section of a beam: uniaxial laws integrated under the plane-sections
+hypothesis, which gives the axial force, the bending moments and their tangent, with shear and
+torsion closed by elastic rigidities
 {cite:p}`Spacone1996_FibreBeamColumnModel,Li2013_FiberSectionTimoshenkoElementOpenSees`.
-`FiberSection3D` and `FiberSection2D` are the Timoshenko instantiations, `Fiber` is one fiber
-and `SectionReport` the summary of the last evaluation. `SectionSnapshot` is a read-only copy
+`SectionFiber` is one fiber, with its place, its material and its role, and `SectionPoints` holds
+the sections of a host, each with the state of its fibers. `SectionSnapshot` is a read-only copy
 of a section for post-processing: the elastic properties of a beam or shell section and the
 state of each fiber, tagged by `FiberRole`. The builders of reinforced-concrete sections are in
 {doc}`rc`.
 
-```{doxygenclass} fall_n::mat::FiberSection
+```{doxygenclass} fall_n::mat::SectionLayout
 :members:
 ```
 
-```{doxygentypedef} fall_n::mat::FiberSection3D
+```{doxygenfunction} fall_n::mat::make_section
 ```
 
-```{doxygentypedef} fall_n::mat::FiberSection2D
-```
-
-```{doxygenstruct} fall_n::mat::Fiber
+```{doxygenclass} fall_n::mat::SectionPoints
 :members:
+```
+
+```{doxygenstruct} fall_n::mat::SectionFiber
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::AxialFibers
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::AxialPlace
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::ShearTorsion
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::NoClosure
+:members:
+```
+
+```{doxygenconcept} fall_n::mat::FiberMap
+```
+
+```{doxygenconcept} fall_n::mat::SectionClosure
 ```
 
 ```{doxygenstruct} fall_n::mat::SectionSnapshot

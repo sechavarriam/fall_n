@@ -13,10 +13,11 @@
 //
 // Units: m, MN, MPa (MN/m²). Moments are printed and written in kN·m.
 
-#include <fall_n/Material.hh>
 #include <fall_n/mat/BeamStrain.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/rc/modulus.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/petsc/Session.hh>
@@ -53,7 +54,7 @@ constexpr double eps_y = fy / Es;         // yield strain of the bars [-]
 constexpr double bar_area = fall_n::rc::bar_area(bar_diameter); // one bar [m²]
 
 using SectionStrain = fall_n::mat::Timoshenko3D::strain_type; // (ε₀, κ_y, κ_z, γ_y, γ_z, θ')
-using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;
+using Section = fall_n::mat::MaterialPoint<fall_n::mat::Timoshenko3D>; // one section, with history
 
 // Fiber section: one concrete patch over the whole b x h, split into rows (the strain does
 // not vary across the width under κ_y), and the eight bars on top of it, four on each of the
@@ -61,12 +62,13 @@ using Section = fall_n::Material<fall_n::mat::Timoshenko3D>;
 Section make_rc_section()
 {
     // Concrete without tensile strength, as flexural theory assumes: Kent–Park reads f_t = 0
-    // as zero stress at every positive strain (an empty f_t would be 0.10 f'c).
-    const fall_n::mat::KentParkParameters no_tension{.fc = fpc, .ft = 0.0};
-    const auto concrete = [&] { return fall_n::rc::make_concrete(no_tension); };
-    const auto steel = [] { return fall_n::rc::make_steel({.E = Es, .fy = fy, .b = hardening}); };
+    // as zero stress at every positive strain (an empty f_t would be 0.10 f'c). The fibers of
+    // a material share it, so the section evaluates each of the two over one law.
+    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc, .ft = 0.0}}};
+    const fall_n::mat::Prototype steel{
+        fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = hardening}}};
 
-    std::vector<fall_n::mat::Fiber> fibers;
+    std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
     fall_n::rc::add_patch(fibers,
                           {.y = {-0.5 * b, 0.5 * b},
                            .z = {-0.5 * h, 0.5 * h},
@@ -83,11 +85,13 @@ Section make_rc_section()
 
     // Shear and torsion close elastically; they do not enter the bending response.
     const double G = fall_n::mat::shear_modulus(fall_n::rc::kent_park_modulus(fpc), 0.2);
-    fall_n::mat::FiberSection3D section{
-        {.G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = fall_n::rc::torsion_constant(b, h)},
-        std::move(fibers)};
-    // The section keeps the fiber histories, so the material takes the inelastic update.
-    return fall_n::Material{std::move(section)};
+    const auto section = fall_n::mat::make_section<fall_n::mat::Timoshenko3D>(
+        fall_n::mat::ShearTorsion{
+            .G = G, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = fall_n::rc::torsion_constant(b, h)},
+        fibers);
+    // The layout is the material of the section. A point of it is one section, which keeps the
+    // histories of its fibers.
+    return fall_n::mat::Prototype{section}.point();
 }
 
 // Newton's method on N(ε₀) = −P at fixed κ_y, with the slope dN/dε₀ = D(0,0) of the section

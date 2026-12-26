@@ -24,8 +24,8 @@
 #include <Eigen/Dense>
 
 #include <fall_n/Error.hh>
+#include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/mat/Block.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -97,6 +97,79 @@ struct NoClosure {
     template <class TangentType>
     void complete_tangent(double, TangentType&) const noexcept
     {
+    }
+};
+
+/// Elastic closure of a fiber section for the shear and torsion that the fibers do not resolve.
+///
+/// The fields follow the order of use: the shear modulus, the shear correction factors and the
+/// torsional constant. The defaults are those of a fiber section without closure.
+struct ShearTorsion {
+    /// Shear modulus G [F/L²]; 0 by default.
+    double G{0.0};
+    /// Shear correction factor k_y [-]; 5/6 by default.
+    double ky{5.0 / 6.0};
+    /// Shear correction factor k_z [-], used in 3D only; 5/6 by default.
+    double kz{5.0 / 6.0};
+    /// Saint-Venant torsional constant J [L⁴], used in 3D only; 0 by default.
+    double J{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const ShearTorsion&) const = default;
+
+    /// Writes into the properties of a beam section those of the closure: the shear modulus, the
+    /// shear correction factors and the torsional constant.
+    ///
+    /// \param beam  properties of the section
+    void describe(BeamSnapshot& beam) const noexcept
+    {
+        beam.shear_modulus = G;
+        beam.torsion_constant = J;
+        beam.shear_factor_y = ky;
+        beam.shear_factor_z = kz;
+    }
+
+    /// Writes the shear forces and the torque of a beam section into its resultants:
+    /// V_y = k_y G A γ_y, V_z = k_z G A γ_z and T = G J θ' in 3D, V = k_y G A γ in a 2D section
+    /// with shear, and nothing in a section without shear. The closure owns these components.
+    ///
+    /// \param e     generalized strain of the section
+    /// \param area  area A of the section [L²]
+    /// \param s     resultants of the section
+    template <std::size_t N, std::size_t Dim>
+        requires(N == 6 || N == 3 || N == 2)
+    void complete_stress(const BeamStrain<N, Dim>& e,
+                         double area,
+                         Eigen::Vector<double, static_cast<int>(N)>& s) const
+    {
+        if constexpr (N == 6) {
+            const double GA = G * area;
+            s[3] = ky * GA * e[3];
+            s[4] = kz * GA * e[4];
+            s[5] = G * J * e[5];
+        } else if constexpr (N == 3) {
+            const double kGA = ky * G * area;
+            s[2] = kGA * e[2];
+        }
+    }
+
+    /// Writes the shear and torsion rigidities of a beam section into its tangent.
+    ///
+    /// \param area  area A of the section [L²]
+    /// \param D     tangent of the section
+    template <class TangentType>
+        requires(TangentType::RowsAtCompileTime == 6 || TangentType::RowsAtCompileTime == 3 ||
+                 TangentType::RowsAtCompileTime == 2)
+    void complete_tangent(double area, TangentType& D) const
+    {
+        if constexpr (TangentType::RowsAtCompileTime == 6) {
+            const double GA = G * area;
+            D(3, 3) = ky * GA;
+            D(4, 4) = kz * GA;
+            D(5, 5) = G * J;
+        } else if constexpr (TangentType::RowsAtCompileTime == 3) {
+            D(2, 2) = ky * G * area;
+        }
     }
 };
 
@@ -883,5 +956,24 @@ private:
 
     std::shared_ptr<const Data> data_;
 };
+
+/// The fiber section of a space, with the closure and the maps of its families taken from the
+/// arguments: the space is the one template argument to write.
+///
+/// \code
+/// const auto column = make_section<Timoshenko3D>(ShearTorsion{.G = G, .J = J}, fibers);
+/// \endcode
+///
+/// \tparam Space   space of the section, such as Timoshenko3D
+/// \param closure  closure of the components that no fiber resolves
+/// \param fibers   the fibers of each family, in the order of the sums and of the output
+template <ConstitutiveSpace Space, class Closure, class... MapTypes>
+    requires SectionClosure<Closure, Space> && (FiberMap<MapTypes, Space> && ...) &&
+             (sizeof...(MapTypes) > 0) && (std::default_initializable<MapTypes> && ...)
+[[nodiscard]] SectionLayout<Space, Closure, MapTypes...>
+make_section(Closure closure, std::vector<SectionFiber<MapTypes>>... fibers)
+{
+    return SectionLayout<Space, Closure, MapTypes...>{std::move(closure), std::move(fibers)...};
+}
 
 } // namespace fall_n::mat

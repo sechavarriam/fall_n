@@ -12,7 +12,6 @@
 fall_n/io/Progress.hh                 Progress
 fall_n/mat/ElasticSection3D.hh        print_section_properties
 fall_n/mat/ElasticShellSection.hh     print_section_properties
-fall_n/mat/FiberSection.hh            print_section_properties
 fall_n/mat/KentPark.hh                print_parameters
 fall_n/mat/LinearElastic3D.hh         print_parameters
 fall_n/mat/MenegottoPinto.hh          print_parameters

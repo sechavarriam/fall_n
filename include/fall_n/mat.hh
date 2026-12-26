@@ -60,7 +60,6 @@
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
-#include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
