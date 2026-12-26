@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the constitutive state protocol: trial/committed storage, elastic and plastic
-// commits, type-erased Material<> commits, and commits driven by SNES solves.
+// Tests the constitutive state protocol: elastic and plastic commits of a point asked from its
+// material, and commits driven by SNES solves.
 
 #include <cmath>
 #include <vector>
@@ -23,10 +23,9 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/StrainStorage.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Hyperelastic.hh>
@@ -36,55 +35,17 @@
 static constexpr std::size_t dim = 3;
 
 // =============================================================================
-//  mat::TrialStrain storage semantics
-// =============================================================================
-
-TEST_CASE("trial committed state semantics")
-{
-    fall_n::mat::TrialStrain<double> state;
-
-    // Initial: no trial, committed = 0, current = committed
-    CHECK(!state.has_trial());
-    CHECK(state.committed() == 0.0);
-    CHECK(state.current() == 0.0);
-
-    // Update sets the trial; committed is unchanged and current = trial
-    state.push(42.0);
-    CHECK(state.has_trial());
-    CHECK(state.trial() == 42.0);
-    CHECK(state.committed() == 0.0);
-    CHECK(state.current() == 42.0);
-
-    // Commit trial
-    state.commit();
-    CHECK(!state.has_trial());
-    CHECK(state.committed() == 42.0);
-    CHECK(state.current() == 42.0);
-
-    // Update again, then revert
-    state.push(99.0);
-    CHECK(state.trial() == 99.0);
-    CHECK(state.committed() == 42.0);
-
-    state.revert();
-    CHECK(!state.has_trial());
-    CHECK(state.committed() == 42.0);
-    CHECK(state.current() == 42.0);
-}
-
-// =============================================================================
 //  Elastic material: commit is a no-op, tangent is constant
 // =============================================================================
 
-TEST_CASE("elastic material commit with the pass-through integrator")
+TEST_CASE("the commit of an elastic point changes nothing")
 {
     using Space = fall_n::mat::Solid3D;
     using strain_type = typename Space::strain_type;
     using SquareMatrix =
         Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    auto mat = fall_n::mat::Prototype{fall_n::mat::LinearElastic3D{200.0, 0.3}}.point();
 
     // Compute tangent at zero strain
     strain_type zero_strain{};
@@ -120,7 +81,12 @@ TEST_CASE("J2 plasticity commit chain")
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    fall_n::mat::J2Plasticity<Space> plasticity{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
+    using Law = fall_n::mat::J2Plasticity<Space>;
+    auto plasticity =
+        fall_n::mat::Prototype{Law{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}}}.point();
+    const auto eps_bar_p = [&plasticity] {
+        return plasticity.variables().template as<typename Law::variables_type>().eps_bar_p();
+    };
 
     // ── Step 1: apply elastic strain (below yield) ──
     strain_type strain_elastic{};
@@ -130,19 +96,19 @@ TEST_CASE("J2 plasticity commit chain")
     CHECK(sigma_e[0] > 0.0);
 
     // ── Step 2: update internal variables at elastic strain ──
-    plasticity.commit(strain_elastic);
-    auto alpha_before = plasticity.state();
-    double eps_p_before = alpha_before.eps_bar_p();
+    REQUIRE(plasticity.commit(strain_elastic) == fall_n::mat::LawStatus::solved);
+    double eps_p_before = eps_bar_p();
     CHECK(std::abs(eps_p_before) < 1e-14);
 
     // ── Step 3: apply large strain (beyond yield) ──
     strain_type strain_plastic{};
     strain_plastic[0] = 0.01; // large uniaxial strain -> yielding
 
+    // An evaluation without a commit leaves the committed variables as they were.
     (void)plasticity.stress(strain_plastic);
-    plasticity.commit(strain_plastic);
-    auto alpha_after = plasticity.state();
-    double eps_p_after = alpha_after.eps_bar_p();
+    CHECK(eps_bar_p() == eps_p_before);
+    REQUIRE(plasticity.commit(strain_plastic) == fall_n::mat::LawStatus::solved);
+    double eps_p_after = eps_bar_p();
     CHECK(eps_p_after > 1e-6);
 
     // ── Step 4: verify plastic strain increased ──
@@ -150,20 +116,19 @@ TEST_CASE("J2 plasticity commit chain")
 }
 
 // =============================================================================
-//  Type-erased Material<> with plasticity
+//  The response after a plastic commit
 // =============================================================================
 
-TEST_CASE("type-erased material with plasticity commit")
+TEST_CASE("a plastic commit changes the response at an elastic strain")
 {
     using Space = fall_n::mat::Solid3D;
     using strain_type = typename Space::strain_type;
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    fall_n::mat::J2Material3D site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
-
-    // Type-erase through Material<>
-    fall_n::Material<Space> mat(std::move(site), fall_n::mat::InelasticUpdate{});
+    auto mat = fall_n::mat::Prototype{fall_n::mat::J2Plasticity<Space>{
+                                          {.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}}}
+                   .point();
 
     // ── Evaluate at elastic strain ──
     strain_type strain_e{};
@@ -219,8 +184,7 @@ TEST_CASE("SNES single-step solve with commit")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    const fall_n::Material<Space> mat{fall_n::mat::LinearElastic3D{200.0, 0.3}};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -262,8 +226,7 @@ TEST_CASE("incremental solve commit chain over three steps")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    const fall_n::Material<Space> mat{fall_n::mat::LinearElastic3D{200.0, 0.3}};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
