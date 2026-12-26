@@ -34,7 +34,6 @@
 #include <fall_n/mesh/Cell.hh>
 
 #include <fall_n/elem/HostedPoint.hh>
-#include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/LawMaterial.hh>

@@ -1,16 +1,15 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests that material points and material sections forward the point view of the integration
-// point they are bound to, and the tangent of their law, and that the point snapshots of a
+// Tests that the views of the material points of an element forward the point view of their
+// integration points and the tangent of the virgin material, and that the point snapshots of a
 // type-erased element place a plane point in three dimensions.
 
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <new>
-#include <type_traits>
 
+#include <Eigen/Dense>
 #include <petsc.h>
 
 #include "doctest.h"
@@ -21,10 +20,9 @@
 #include <fall_n/gauss.hh>
 #include <fall_n/geom/Point.hh>
 #include <fall_n/geom/IntegrationPoint.hh>
-#include <fall_n/elem/MaterialPoint.hh>
-#include <fall_n/elem/MaterialSection.hh>
-#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
 
 // Passes when |a - b| <= tol, with both operands in the message.
@@ -45,105 +43,40 @@ bool approx(double a, double b, double tol = 1.0e-12)
 
 } // namespace
 
-TEST_CASE("material point forwards the coordinate view")
+TEST_CASE("the point views of an element forward the view of their integration points")
 {
     using Space = fall_n::mat::Solid3D;
+    fall_n::Domain<3> domain;
+    for (int n = 0; n < 8; ++n) {
+        domain.add_node(n, (n & 1) != 0 ? 2.0 : 0.0, (n & 2) != 0 ? 1.0 : 0.0,
+                        (n & 4) != 0 ? 0.5 : 0.0);
+    }
+    std::array<PetscInt, 8> conn{0, 1, 2, 3, 4, 5, 6, 7};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
+                                                        conn.data());
+    domain.build();
 
-    fall_n::Material<Space> material{fall_n::mat::LinearElastic3D{200.0e9, 0.3}};
-    fall_n::elem::MaterialPoint<Space> mp(material);
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    gp.set_coord(std::array<double, 3>{0.25, 0.5, 0.75});
-    gp.set_reference_weight(2.0);
-    mp.bind(gp);
-
-    static_assert(fall_n::geom::AffinePoint<fall_n::elem::MaterialPoint<Space>>);
-    CHECK(mp.integration_point() == &gp);
-    CHECK(mp.data() == gp.data());
-    CHECK(approx(mp.coord(1), 0.5));
-    CHECK(approx(mp.weight(), 2.0));
-    CHECK(approx(mp.constitutive_cref().tangent()(0, 0), material.tangent()(0, 0)));
-}
-
-TEST_CASE("a material point is unbound until bind, and both sites need a law")
-{
-    using Space = fall_n::mat::Solid3D;
-    using Point = fall_n::elem::MaterialPoint<Space>;
     const fall_n::Material<Space> material{fall_n::mat::LinearElastic3D{200.0e9, 0.3}};
+    const fall_n::elem::Continuum<Space> hexahedron{&domain.cell(0), material};
+    const Eigen::VectorXd at_rest = Eigen::VectorXd::Zero(24);
+    const auto views = hexahedron.material_points(at_rest);
 
-    // Storage filled with a nonzero pattern, which a member without an initializer would keep.
-    alignas(Point) std::array<std::byte, sizeof(Point)> storage;
-    storage.fill(std::byte{0xA5});
-    auto* point = ::new (static_cast<void*>(storage.data())) Point{material};
-    CHECK(point->integration_point() == nullptr);
-    point->~Point();
+    const auto& places = domain.cell(0).integration_points();
+    REQUIRE(views.size() == places.size());
+    for (std::size_t g = 0; g < views.size(); ++g) {
+        CAPTURE(g);
+        const auto view = views[g];
+        CHECK(&view.integration_point() == &places[g]);
+        CHECK(view.coord() == places[g].coord());
+        CHECK(view.coord(1) == places[g].coord(1));
+        CHECK(view.weight() == places[g].reference_weight());
+        // The tangent without a strain is the one of the virgin material.
+        CHECK(approx(view.tangent()(0, 0), hexahedron.points().initial_tangent()(0, 0)));
+    }
 
-    static_assert(!std::is_default_constructible_v<Point>);
-    static_assert(
-        !std::is_default_constructible_v<fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D>>);
-}
-
-TEST_CASE("material section forwards the integration point view")
-{
-    fall_n::mat::ElasticSection3D mat_instance{
-        {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_instance};
-    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(material));
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    gp.set_coord(std::array<double, 3>{0.75, 0.0, 0.0});
-    gp.set_reference_weight(1.5);
-    ms.bind(gp);
-
-    static_assert(
-        fall_n::geom::AffinePoint<fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D>>);
-    CHECK(ms.integration_point() == &gp);
-    CHECK(ms.data() == gp.data());
-    CHECK(approx(ms.coord(0), 0.75));
-    CHECK(approx(ms.weight(), 1.5));
-    CHECK(ms.constitutive_cref().section_snapshot().beam.has_value());
-}
-
-TEST_CASE("material section stiffness")
-{
-    // Build a Timoshenko beam section constitutive site through the alias
-    // mat::ElasticSection3D.
-    fall_n::mat::ElasticSection3D mat_instance{
-        {.E = 200.0e9, .G = 80.0e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance};
-
-    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
-
-    // The section stiffness matrix should be 6×6
-    auto C = ms.tangent();
-    CHECK(C.rows() == 6);
-    CHECK(C.cols() == 6);
-
-    // Diagonal should be non-zero
-    CHECK(C(0, 0) > 0); // EA
-    CHECK(C(1, 1) > 0); // EI_y
-}
-
-TEST_CASE("material section binds an integration point")
-{
-    fall_n::mat::ElasticSection3D mat_instance{
-        {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance};
-
-    fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
-
-    fall_n::geom::IntegrationPoint<3> gp;
-    std::array<double, 3> coord{0.5, 0.0, 0.0};
-    gp.set_coord(coord);
-
-    ms.bind(gp);
-
-    auto c = ms.coord();
-    CHECK_WITHIN(c[0], 0.5, 1e-15);
-    CHECK(ms.data() == gp.data());
-    CHECK_WITHIN(ms.weight(), 0.0, 1e-15);
+    // A view owns nothing: a copy is the same point.
+    const auto copy = views[3];
+    CHECK(&copy.integration_point() == &views[3].integration_point());
 }
 
 TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep the 3D Voigt order")

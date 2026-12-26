@@ -6,8 +6,8 @@
 /// \file
 /// geom::IntegrationPoint, an integration point of a cell: the physical position x_g = Φ_e(ξ_g)
 /// of quadrature node g, the weight w_g of the rule on the reference cell and an index.
-/// MaterialPoint and MaterialSection bind to it and keep the constitutive history there. It
-/// models geom::AffinePoint and not geom::MutablePoint.
+/// The views of the material points and sections of an element (elem::HostedPoint,
+/// elem::HostedSection) refer to it. It models geom::AffinePoint and not geom::MutablePoint.
 
 #include <algorithm>
 #include <concepts>

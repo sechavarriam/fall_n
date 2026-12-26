@@ -30,12 +30,12 @@ masses and exports a `PointRecord` per integration point. `Truss<Dim, NNodes>` i
 ## Beam and shell elements
 
 `Beam<Space, Dim, KinematicPolicy>` is the two-node Timoshenko beam in 2D and 3D, linear on a
-local frame, with one `MaterialSection` per integration point and a kinematic policy of
+local frame, with one section per integration point and a kinematic policy of
 `kin::beam` {cite:p}`Timoshenko1921,Crisfield1991_NLFEA_Vol1`. `TimoshenkoBeam<N, Space>` is the
 N-node isoparametric beam in 3D with small rotations: a full Lagrange basis for the axial
 strain, curvatures and twist, and transverse shear tied at the N − 1 integration stations.
 `Shell<NNodes, ...>` is the flat Mindlin–Reissner shell with 4, 9 or 16 nodes, MITC transverse
-shear, a drilling penalty and one `MaterialSection` per integration point
+shear, a drilling penalty and one section per integration point
 {cite:p}`bathe2014_FiniteElementProcedures`. `MITC4`, `MITC9` and `MITC16` name its three
 variants.
 
@@ -60,19 +60,24 @@ variants.
 ```{doxygentypedef} fall_n::elem::MITC16
 ```
 
-## Constitutive sites
+## Material points of an element
 
-A constitutive site owns one type-erased `fall_n::Material` bound to one integration point of
-the cell of its element. `MaterialPoint` is the site of a continuum element. `MaterialSection`
-is the site of a beam or shell element, a section law of a `mat::BeamSpace` or
-`mat::ShellSpace` that maps generalized strains to stress resultants, with the homogenized
-overrides of the two-scale coupling of {doc}`fe2`.
+An element keeps its material points in one set (`points()`), with the state of all of them, and
+shows them to a reader as views that own nothing. `HostedPoint` is the view of a point of a
+continuum element at one of its displacements: its strain, its stress and tangent, its fields
+and the integration point where it sits. `HostedPoints` is the range of those views in the
+order of the quadrature rule. `HostedSection` is the view of a section of a beam or shell
+element, whose law maps generalized strains to stress resultants.
 
-```{doxygenclass} fall_n::elem::MaterialPoint
+```{doxygenclass} fall_n::elem::HostedPoint
 :members:
 ```
 
-```{doxygenclass} fall_n::elem::MaterialSection
+```{doxygenclass} fall_n::elem::HostedPoints
+:members:
+```
+
+```{doxygenclass} fall_n::elem::HostedSection
 :members:
 ```
 

@@ -41,7 +41,6 @@
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/kin.hh>
-#include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/util/log.hh>
 
