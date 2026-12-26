@@ -105,6 +105,49 @@ struct ShearTorsion {
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const ShearTorsion&) const = default;
+
+    /// Writes the shear forces and the torque of a beam section into its resultants:
+    /// V_y = k_y G A γ_y, V_z = k_z G A γ_z and T = G J θ' in 3D, V = k_y G A γ in a 2D section
+    /// with shear, and nothing in a section without shear. The closure owns these components.
+    ///
+    /// \param e     generalized strain of the section
+    /// \param area  area A of the section [L²]
+    /// \param s     resultants of the section
+    template <std::size_t N, std::size_t Dim>
+        requires(N == 6 || N == 3 || N == 2)
+    void complete_stress(const BeamStrain<N, Dim>& e,
+                         double area,
+                         Eigen::Vector<double, static_cast<int>(N)>& s) const
+    {
+        if constexpr (N == 6) {
+            const double GA = G * area;
+            s[3] = ky * GA * e[3];
+            s[4] = kz * GA * e[4];
+            s[5] = G * J * e[5];
+        } else if constexpr (N == 3) {
+            const double kGA = ky * G * area;
+            s[2] = kGA * e[2];
+        }
+    }
+
+    /// Writes the shear and torsion rigidities of a beam section into its tangent.
+    ///
+    /// \param area  area A of the section [L²]
+    /// \param D     tangent of the section
+    template <class TangentType>
+        requires(TangentType::RowsAtCompileTime == 6 || TangentType::RowsAtCompileTime == 3 ||
+                 TangentType::RowsAtCompileTime == 2)
+    void complete_tangent(double area, TangentType& D) const
+    {
+        if constexpr (TangentType::RowsAtCompileTime == 6) {
+            const double GA = G * area;
+            D(3, 3) = ky * GA;
+            D(4, 4) = kz * GA;
+            D(5, 5) = G * J;
+        } else if constexpr (TangentType::RowsAtCompileTime == 3) {
+            D(2, 2) = ky * G * area;
+        }
+    }
 };
 
 /// Fiber section: integrates uniaxial fiber laws into the section resultants and their tangent.

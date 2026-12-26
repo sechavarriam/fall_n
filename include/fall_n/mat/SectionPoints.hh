@@ -4,16 +4,20 @@
 #pragma once
 
 /// \file
-/// A fiber section as a material of a beam space. SectionLayout describes it, the position, the
-/// area and the material of each fiber with the elastic closure of shear and torsion, and has no
-/// state. SectionPoints are the sections of one host with the state of their fibers. They
-/// integrate the uniaxial responses under plane sections [Spacone1996_FibreBeamColumnModel].
+/// A fiber section as a material of the space of its resultants. SectionLayout describes it:
+/// families of fibers, each with the map that takes the strain of the section to the strain of
+/// its fibers, and a closure for the components that no fiber resolves. It has no state.
+/// SectionPoints are the sections of one host with the state of their fibers. AxialFibers and
+/// ShearTorsion give the fiber section of a beam, which integrates uniaxial responses under
+/// plane sections [Spacone1996_FibreBeamColumnModel].
 
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -28,31 +32,218 @@
 
 namespace fall_n::mat {
 
-/// One fiber of a section: where it is, its area and what it is made of.
-struct SectionFiber {
-    /// Position from the centroid [L].
-    FiberPosition position{};
+/// The kinematics of one family of fibers in the sections of a space.
+///
+/// A map names the space of its fibers, fiber_space_type, and what places a fiber in the section,
+/// place_type. From the strain e of the section it gives the strain of a fiber, k_f = B_f e, and
+/// it adds the response of a fiber to that of the section: w_f B_fᵀ t_f to the resultants and
+/// w_f B_fᵀ D_f B_f to the tangent. The map writes these sums with its own expressions, so it
+/// fixes their rounding. measure(at) is what a fiber adds to the measure of the section that the
+/// closure reads: the area of a fiber of a beam, the thickness of a layer of a shell.
+///
+/// \tparam MapType    the map
+/// \tparam Space  space of the section
+template <class MapType, class Space>
+concept FiberMap =
+    ConstitutiveSpace<Space> && std::copy_constructible<MapType> &&
+    requires {
+        typename MapType::fiber_space_type;
+        typename MapType::place_type;
+    } && ConstitutiveSpace<typename MapType::fiber_space_type> &&
+    requires(const MapType& map,
+             const typename MapType::place_type& at,
+             const typename Space::strain_type& e,
+             const typename MapType::fiber_space_type::stress_type& stress,
+             const SpaceTangent<typename MapType::fiber_space_type>& tangent,
+             Eigen::Vector<double, static_cast<int>(Space::strain_type::num_components)>& s,
+             SpaceTangent<Space>& D) {
+        { map.strain(at, e) } -> std::same_as<typename MapType::fiber_space_type::strain_type>;
+        { map.measure(at) } -> std::convertible_to<double>;
+        map.add_stress(at, stress, s);
+        map.add_tangent(at, tangent, D);
+    };
+
+/// What completes the response of the sections of a space in the components that their fibers
+/// do not resolve.
+///
+/// A closure is called after the sums over the fibers. It receives the measure of the section,
+/// the sum of the measures of its fibers, and writes its part of the resultants and of the
+/// tangent.
+///
+/// \tparam Closure  the closure
+/// \tparam Space    space of the section
+template <class Closure, class Space>
+concept SectionClosure =
+    ConstitutiveSpace<Space> && std::copy_constructible<Closure> &&
+    requires(const Closure& closure,
+             const typename Space::strain_type& e,
+             double measure,
+             Eigen::Vector<double, static_cast<int>(Space::strain_type::num_components)>& s,
+             SpaceTangent<Space>& D) {
+        closure.complete_stress(e, measure, s);
+        closure.complete_tangent(measure, D);
+    };
+
+/// The closure of a section whose fibers resolve every component.
+struct NoClosure {
+    /// Leaves the resultants as the fibers gave them.
+    template <class StrainType, class Resultants>
+    void complete_stress(const StrainType&, double, Resultants&) const noexcept
+    {
+    }
+
+    /// Leaves the tangent as the fibers gave it.
+    template <class TangentType>
+    void complete_tangent(double, TangentType&) const noexcept
+    {
+    }
+};
+
+/// Where an axial fiber is in the section of a beam, from the centroid along the local axes of
+/// the section, and the area it takes. A fiber of a 2D section gives y alone and keeps z = 0.
+struct AxialPlace {
+    /// Coordinate y from the centroid [L].
+    double y{0.0};
+    /// Coordinate z from the centroid [L].
+    double z{0.0};
     /// Tributary area A_f [L²].
     double area{0.0};
+
+    /// Memberwise equality.
+    [[nodiscard]] bool operator==(const AxialPlace&) const = default;
+};
+
+/// Fibers along a beam under plane sections, each in uniaxial stress.
+///
+/// The strain of a fiber is ε₀ − z κ_y + y κ_z in 3D and ε₀ + y κ in 2D. The fibers give the
+/// axial force and the bending moments, and leave shear and torsion to the closure.
+struct AxialFibers {
+    /// Space of a fiber.
+    using fiber_space_type = Uniaxial;
+    /// What places a fiber.
+    using place_type = AxialPlace;
+
+    /// Strain of a fiber at the generalized strain of the section.
+    ///
+    /// \param at  the fiber
+    /// \param e   generalized strain of the section
+    template <std::size_t N, std::size_t Dim>
+        requires(N == 6 || N == 3 || N == 2)
+    [[nodiscard]] Strain<1> strain(const AxialPlace& at, const BeamStrain<N, Dim>& e) const
+    {
+        Strain<1> k;
+        if constexpr (N == 6) {
+            k.set_components(e[0] - at.z * e[1] + at.y * e[2]);
+        } else {
+            k.set_components(e[0] + at.y * e[1]);
+        }
+        return k;
+    }
+
+    /// Area of a fiber.
+    [[nodiscard]] double measure(const AxialPlace& at) const noexcept { return at.area; }
+
+    /// Adds the stress of a fiber to the resultants N, M_y, M_z in 3D and N, M in 2D.
+    ///
+    /// \param at      the fiber
+    /// \param stress  stress of the fiber
+    /// \param s       resultants of the section
+    template <int n>
+        requires(n == 6 || n == 3 || n == 2)
+    void
+    add_stress(const AxialPlace& at, const Stress<1>& stress, Eigen::Vector<double, n>& s) const
+    {
+        const double sigma = stress.components();
+        const double A = at.area;
+        const double y = at.y;
+        const double z = at.z;
+        if constexpr (n == 6) {
+            s[0] += sigma * A;
+            s[1] += -sigma * z * A;
+            s[2] += sigma * y * A;
+        } else {
+            s[0] += sigma * A;
+            s[1] += sigma * y * A;
+        }
+    }
+
+    /// Adds E_f A_f bᵀb to the tangent, b = [1, −z, y, 0, 0, 0] in 3D and [1, y] in 2D.
+    ///
+    /// \param at       the fiber
+    /// \param tangent  tangent of the fiber
+    /// \param D        tangent of the section
+    template <class TangentType>
+        requires(TangentType::RowsAtCompileTime == 6 || TangentType::RowsAtCompileTime == 3 ||
+                 TangentType::RowsAtCompileTime == 2)
+    void
+    add_tangent(const AxialPlace& at, const SpaceTangent<Uniaxial>& tangent, TangentType& D) const
+    {
+        const double Et = tangent(0, 0);
+        const double A = at.area;
+        const double y = at.y;
+        const double z = at.z;
+        const double EtA = Et * A;
+        const double EtAy = Et * A * y;
+        if constexpr (TangentType::RowsAtCompileTime == 6) {
+            const double EtAz = Et * A * z;
+            D(0, 0) += EtA;
+            D(0, 1) += -EtAz;
+            D(0, 2) += EtAy;
+            D(1, 0) += -EtAz;
+            D(1, 1) += EtAz * z;
+            D(1, 2) += -EtAy * z;
+            D(2, 0) += EtAy;
+            D(2, 1) += -EtAy * z;
+            D(2, 2) += EtAy * y;
+        } else {
+            D(0, 0) += EtA;
+            D(0, 1) += EtAy;
+            D(1, 0) += EtAy;
+            D(1, 1) += EtAy * y;
+        }
+    }
+};
+
+/// One fiber of a family: where it is and what it is made of.
+///
+/// \tparam MapType  map of the family
+template <class MapType>
+struct SectionFiber {
+    /// Place of the fiber in the section.
+    typename MapType::place_type place{};
     /// Material of the fiber. Fibers built from the same object share their law.
-    Prototype<Uniaxial> material;
+    Prototype<typename MapType::fiber_space_type> material;
     /// Role of the fiber.
     FiberRole role{FiberRole::unknown};
 };
 
-/// What the source of a host context reads for a fiber: its section and the host of the section.
+/// One family of fibers of a section: its map and its fibers, in the order of the sums.
+///
+/// \tparam MapType  map of the family
+template <class MapType>
+struct FiberFamily {
+    /// Kinematics of the fibers.
+    MapType map;
+    /// The fibers.
+    std::vector<SectionFiber<MapType>> fibers;
+};
+
+/// What the source of a host context reads for a fiber: its family and the host of the section.
+///
+/// \tparam MapType  map of the family of the fiber
+template <class MapType>
 struct FiberHost {
     /// Host of the section, such as a beam element. Empty for a section on its own.
     AnyRef section_host;
-    /// Fibers of the section in its order.
-    const std::vector<SectionFiber>* fibers{nullptr};
-    /// Index in the section of each fiber of the material that asks, the same at every station.
+    /// Fibers of the family in its order.
+    const std::vector<SectionFiber<MapType>>* fibers{nullptr};
+    /// Index in the family of each fiber of the material that asks, the same at every station.
     const std::vector<std::size_t>* members{nullptr};
 
     /// The fiber of a point of this host.
     ///
     /// \param at  point whose host is this one
-    [[nodiscard]] const SectionFiber& fiber(const HostPoint& at) const
+    [[nodiscard]] const SectionFiber<MapType>& fiber(const HostPoint& at) const
     {
         return (*fibers)[(*members)[at.index() % members->size()]];
     }
@@ -68,459 +259,515 @@ struct FiberHost {
 
 namespace detail {
 
-/// The description that the sections of a layout share.
-template <class Space>
-struct SectionData {
-    /// Fibers of one material, by index in the section.
+/// One family of a layout: its map, its fibers and how they group by material.
+template <class MapType>
+struct FamilyData {
+    using map_type = MapType;
+    using fiber_space_type = typename MapType::fiber_space_type;
+
+    /// Fibers of one material, by index in the family.
     struct Group {
-        Prototype<Uniaxial> material;
+        Prototype<fiber_space_type> material;
         std::vector<std::size_t> members;
         /// Number of fibers in the groups before this one.
-        std::size_t offset{0};
+        std::size_t offset;
+        /// Tangent of the virgin material.
+        SpaceTangent<fiber_space_type> initial;
     };
     /// Where a fiber lives: its group and its place in it.
-    struct Place {
-        std::size_t group{0};
-        std::size_t slot{0};
+    struct Seat {
+        std::size_t group;
+        std::size_t slot;
     };
 
-    std::vector<SectionFiber> fibers{};
-    ShearTorsion closure{};
-    double area{0.0};
+    [[no_unique_address]] MapType map;
+    std::vector<SectionFiber<MapType>> fibers;
     std::vector<Group> groups{};
-    std::vector<Place> places{};
+    std::vector<Seat> seats{};
 };
 
-/// Strain of a fiber under plane sections: ε₀ − z κ_y + y κ_z in 3D and ε₀ + y κ in 2D.
-template <class StrainType>
-[[nodiscard]] Strain<1> fiber_strain(const StrainType& e, const FiberPosition& at)
+/// Groups the fibers of a family by material. Two fibers share a group when their materials are
+/// the same object.
+template <class MapType>
+[[nodiscard]] FamilyData<MapType> group_family(FiberFamily<MapType> family)
 {
-    Strain<1> k;
-    if constexpr (StrainType::num_components == 6) {
-        k.set_components(e[0] - at.z * e[1] + at.y * e[2]);
-    } else {
-        k.set_components(e[0] + at.y * e[1]);
+    FamilyData<MapType> data{.map = std::move(family.map), .fibers = std::move(family.fibers)};
+    for (std::size_t f = 0; f < data.fibers.size(); ++f) {
+        const SectionFiber<MapType>& fiber = data.fibers[f];
+        auto group = std::ranges::find_if(
+            data.groups, [&](const auto& g) { return g.material == fiber.material; });
+        if (group == data.groups.end()) {
+            data.groups.push_back({fiber.material, {}, 0, fiber.material.initial_tangent()});
+            group = data.groups.end() - 1;
+        }
+        data.seats.push_back(
+            {static_cast<std::size_t>(group - data.groups.begin()), group->members.size()});
+        group->members.push_back(f);
     }
-    return k;
+    std::size_t offset = 0;
+    for (auto& group : data.groups) {
+        group.offset = offset;
+        offset += group.members.size();
+    }
+    return data;
 }
 
-/// Adds the stress of a fiber to the resultants N, M_y, M_z in 3D and N, M in 2D.
-template <int n>
-void add_fiber_stress(const SectionFiber& fiber, double sigma, Eigen::Vector<double, n>& s)
+/// The description that the sections of a layout share.
+template <class Space, class Closure, class... MapTypes>
+struct SectionData {
+    [[no_unique_address]] Closure closure;
+    std::tuple<FamilyData<MapTypes>...> families;
+    /// Sum of the measures of the fibers, family by family.
+    double measure{0.0};
+    std::size_t num_fibers{0};
+    std::size_t num_groups{0};
+};
+
+/// Block and point of a fiber of a family in section i.
+struct FiberAddress {
+    std::size_t block;
+    std::size_t slot;
+};
+template <class MapType>
+[[nodiscard]] FiberAddress
+fiber_address(const FamilyData<MapType>& family, std::size_t i, std::size_t f) noexcept
 {
-    const double A = fiber.area;
-    const double y = fiber.position.y;
-    const double z = fiber.position.z;
-    if constexpr (n == 6) {
-        s[0] += sigma * A;
-        s[1] += -sigma * z * A;
-        s[2] += sigma * y * A;
-    } else {
-        s[0] += sigma * A;
-        s[1] += sigma * y * A;
-    }
+    const auto& seat = family.seats[f];
+    return {seat.group, i * family.groups[seat.group].members.size() + seat.slot};
 }
 
-/// Adds E_f A_f bᵀb to the section tangent, b = [1, −z, y, 0, 0, 0] in 3D and [1, y] in 2D.
-template <class TangentType>
-void add_fiber_tangent(const SectionFiber& fiber, double Et, TangentType& D)
+/// Points of section i in the block of a group, and where their work values start.
+struct GroupRange {
+    std::size_t first;
+    std::size_t offset;
+    std::size_t count;
+};
+template <class MapType>
+[[nodiscard]] GroupRange
+group_range(const FamilyData<MapType>& family, std::size_t i, std::size_t g) noexcept
 {
-    const double A = fiber.area;
-    const double y = fiber.position.y;
-    const double z = fiber.position.z;
-    const double EtA = Et * A;
-    const double EtAy = Et * A * y;
-    if constexpr (TangentType::RowsAtCompileTime == 6) {
-        const double EtAz = Et * A * z;
-        D(0, 0) += EtA;
-        D(0, 1) += -EtAz;
-        D(0, 2) += EtAy;
-        D(1, 0) += -EtAz;
-        D(1, 1) += EtAz * z;
-        D(1, 2) += -EtAy * z;
-        D(2, 0) += EtAy;
-        D(2, 1) += -EtAy * z;
-        D(2, 2) += EtAy * y;
-    } else {
-        D(0, 0) += EtA;
-        D(0, 1) += EtAy;
-        D(1, 0) += EtAy;
-        D(1, 1) += EtAy * y;
-    }
+    const auto& group = family.groups[g];
+    return {i * group.members.size(), group.offset, group.members.size()};
+}
+
+/// Index of a fiber of a family in its work values, which are ordered by group.
+template <class MapType>
+[[nodiscard]] std::size_t work_index(const FamilyData<MapType>& family, std::size_t f) noexcept
+{
+    const auto& seat = family.seats[f];
+    return family.groups[seat.group].offset + seat.slot;
+}
+
+/// The state of the fibers of one family in the sections of a host, and their work values.
+template <class MapType>
+struct FamilyPoints {
+    using fiber_space_type = typename MapType::fiber_space_type;
+
+    /// One block per material of the family, with the fibers of every section.
+    std::vector<Block<fiber_space_type>> blocks{};
+    // Work values of the fibers of one section, ordered by group. Every verb writes them first.
+    std::vector<typename fiber_space_type::strain_type> strain{};
+    std::vector<typename fiber_space_type::stress_type> stress{};
+    std::vector<SpaceTangent<fiber_space_type>> tangent{};
+};
+
+/// Tangent of the virgin section: the sums of the virgin fibers and the closure.
+template <class Space, class Closure, class... MapTypes>
+[[nodiscard]] SpaceTangent<Space>
+virgin_section_tangent(const SectionData<Space, Closure, MapTypes...>& data)
+{
+    SpaceTangent<Space> D = SpaceTangent<Space>::Zero();
+    const auto add = [&](const auto& family) {
+        for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+            family.map.add_tangent(family.fibers[f].place,
+                                   family.groups[family.seats[f].group].initial, D);
+        }
+    };
+    std::apply([&](const auto&... family) { (add(family), ...); }, data.families);
+    data.closure.complete_tangent(data.measure, D);
+    return D;
 }
 
 } // namespace detail
 
 /// The sections of one host, with the state of their fibers.
 ///
-/// A point is a section, at a station along a member. Its state is its generalized strain e and
-/// the state (ε_f, α_f) of each fiber. The fibers of one material share a Block, and the sums run
-/// over the fibers in the order of the layout. Each fiber keeps its own trial, so a commit and a
-/// linearize after respond evaluate no fiber again.
+/// A point is a section, at a station along a member or at a point of a surface. Its state is
+/// its generalized strain e and the state (k_f, α_f) of each fiber. The fibers of one material
+/// of a family share a Block. The sums run family by family, and inside a family over the fibers
+/// in the order of the layout. Each fiber keeps its own trial, so a commit and a linearize after
+/// respond evaluate no fiber again. A fiber is named by its index in the section, which counts
+/// the fibers of the families one after the other.
 ///
-/// \tparam Space  beam space: Timoshenko3D, Timoshenko2D or EulerBernoulli2D
-template <class Space>
-    requires(std::same_as<Space, Timoshenko3D> || std::same_as<Space, Timoshenko2D> ||
-             std::same_as<Space, EulerBernoulli2D>)
+/// \tparam Space    space of the section
+/// \tparam Closure  closure of the components that no fiber resolves
+/// \tparam MapTypes     maps of the families of fibers
+template <ConstitutiveSpace Space, class Closure, class... MapTypes>
+    requires SectionClosure<Closure, Space> && (FiberMap<MapTypes, Space> && ...)
 class SectionPoints {
+    using Data = detail::SectionData<Space, Closure, MapTypes...>;
+
 public:
     /// Constitutive space of the section.
     using space_type = Space;
-    /// Generalized strain e.
+    /// Generalized strain of the section.
     using strain_type = typename Space::strain_type;
-    /// Section resultants s.
+    /// Stress resultants of the section.
     using stress_type = typename Space::stress_type;
-    /// Section tangent D.
+    /// Section tangent D = ∂s/∂e.
     using tangent_type = SpaceTangent<Space>;
 
-    /// Virgin sections of a layout. SectionLayout::points builds them.
+    /// Virgin sections of a layout.
     ///
-    /// \param data          description of the section
+    /// \param data          the layout
     /// \param num_stations  number of sections
     /// \param host          host of the sections, read during the call only
-    SectionPoints(std::shared_ptr<const detail::SectionData<Space>> data,
-                  std::size_t num_stations,
-                  AnyRef host)
-        : data_{std::move(data)},
-          num_stations_{num_stations},
-          eps_(data_->fibers.size()),
-          sigma_(data_->fibers.size()),
-          Et_(data_->fibers.size())
+    SectionPoints(std::shared_ptr<const Data> data, std::size_t num_stations, AnyRef host)
+        : data_{std::move(data)}, num_stations_{num_stations}
     {
-        blocks_.reserve(data_->groups.size());
-        for (const auto& group : data_->groups) {
-            const FiberHost fiber_host{host, &data_->fibers, &group.members};
-            blocks_.push_back(
-                group.material.points(num_stations * group.members.size(), fiber_host));
-        }
+        each_family(*this, [&](const auto& family, auto& points) {
+            using MapType = typename std::remove_cvref_t<decltype(family)>::map_type;
+            points.blocks.reserve(family.groups.size());
+            for (const auto& group : family.groups) {
+                const FiberHost<MapType> fiber_host{host, &family.fibers, &group.members};
+                points.blocks.push_back(
+                    group.material.points(num_stations * group.members.size(), fiber_host));
+            }
+            points.strain.resize(family.fibers.size());
+            points.stress.resize(family.fibers.size());
+            points.tangent.resize(family.fibers.size());
+        });
     }
 
     /// Number of sections.
     [[nodiscard]] std::size_t num_points() const noexcept { return num_stations_; }
 
-    /// Number of fibers of each section.
-    [[nodiscard]] std::size_t num_fibers() const noexcept { return data_->fibers.size(); }
+    /// Number of fibers of one section, over its families.
+    [[nodiscard]] std::size_t num_fibers() const noexcept { return data_->num_fibers; }
 
-    /// Evaluates a trial of section i at the generalized strain k. See PointBlock::respond.
+    /// Evaluates section i at the generalized strain k from its committed fibers.
     LawStatus respond(std::size_t i,
                       const LawCause<Space>& k,
                       stress_type& stress,
                       tangent_type* tangent = nullptr)
     {
-        spread(k.strain);
-        LawStatus status = LawStatus::solved;
-        for (std::size_t g = 0; g < blocks_.size(); ++g) {
-            const auto [first, offset, count] = range(i, g);
-            const std::span<FiberTangent> Et{Et_.data() + offset, tangent != nullptr ? count : 0};
-            status =
-                worst(status, blocks_[g].respond(first, std::span{eps_}.subspan(offset, count),
-                                                 std::span{sigma_}.subspan(offset, count), Et));
-        }
-        Eigen::Vector<double, num_components> s = Eigen::Vector<double, num_components>::Zero();
+        Resultants s = Resultants::Zero();
         if (tangent != nullptr) {
             tangent->setZero();
         }
-        for (std::size_t f = 0; f < num_fibers(); ++f) {
-            const std::size_t at = position(f);
-            detail::add_fiber_stress(data_->fibers[f], sigma_[at].components(), s);
-            if (tangent != nullptr) {
-                detail::add_fiber_tangent(data_->fibers[f], Et_[at](0, 0), *tangent);
+        LawStatus status = LawStatus::solved;
+        each_family(*this, [&](const auto& family, auto& points) {
+            spread(family, points, k.strain);
+            for (std::size_t g = 0; g < points.blocks.size(); ++g) {
+                const auto [first, offset, count] = detail::group_range(family, i, g);
+                const std::span fiber_tangents{points.tangent.data() + offset,
+                                               tangent != nullptr ? count : 0};
+                status = worst(status, points.blocks[g].respond(
+                                           first, std::span{points.strain}.subspan(offset, count),
+                                           std::span{points.stress}.subspan(offset, count),
+                                           fiber_tangents));
             }
-        }
-        add_closure_stress(k.strain, s);
+            for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                const std::size_t at = detail::work_index(family, f);
+                family.map.add_stress(family.fibers[f].place, points.stress[at], s);
+                if (tangent != nullptr) {
+                    family.map.add_tangent(family.fibers[f].place, points.tangent[at], *tangent);
+                }
+            }
+        });
+        data_->closure.complete_stress(k.strain, data_->measure, s);
         if (tangent != nullptr) {
-            add_closure_tangent(*tangent);
+            data_->closure.complete_tangent(data_->measure, *tangent);
         }
         stress.set_components(s);
         return status;
     }
 
-    /// Writes the tangent of section i at k from the trials of its fibers.
+    /// Tangent of section i at k, from the trial of each fiber when it has one there.
     LawStatus linearize(std::size_t i, const LawCause<Space>& k, tangent_type& tangent)
     {
-        spread(k.strain);
-        LawStatus status = LawStatus::solved;
-        for (std::size_t g = 0; g < blocks_.size(); ++g) {
-            const auto [first, offset, count] = range(i, g);
-            status =
-                worst(status, blocks_[g].linearize(first, std::span{eps_}.subspan(offset, count),
-                                                   std::span{Et_}.subspan(offset, count)));
-        }
         tangent.setZero();
-        for (std::size_t f = 0; f < num_fibers(); ++f) {
-            detail::add_fiber_tangent(data_->fibers[f], Et_[position(f)](0, 0), tangent);
-        }
-        add_closure_tangent(tangent);
+        LawStatus status = LawStatus::solved;
+        each_family(*this, [&](const auto& family, auto& points) {
+            spread(family, points, k.strain);
+            for (std::size_t g = 0; g < points.blocks.size(); ++g) {
+                const auto [first, offset, count] = detail::group_range(family, i, g);
+                status = worst(status, points.blocks[g].linearize(
+                                           first, std::span{points.strain}.subspan(offset, count),
+                                           std::span{points.tangent}.subspan(offset, count)));
+            }
+            for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                family.map.add_tangent(family.fibers[f].place,
+                                       points.tangent[detail::work_index(family, f)], tangent);
+            }
+        });
+        data_->closure.complete_tangent(data_->measure, tangent);
         return status;
     }
 
-    /// Accepts the converged generalized strain k of section i in every fiber.
+    /// Accepts k as the converged strain of section i: each fiber commits its own strain.
     LawStatus commit(std::size_t i, const LawCause<Space>& k)
     {
-        spread(k.strain);
         LawStatus status = LawStatus::solved;
-        for (std::size_t g = 0; g < blocks_.size(); ++g) {
-            const auto [first, offset, count] = range(i, g);
-            status =
-                worst(status, blocks_[g].commit(first, std::span{eps_}.subspan(offset, count)));
-        }
+        each_family(*this, [&](const auto& family, auto& points) {
+            spread(family, points, k.strain);
+            for (std::size_t g = 0; g < points.blocks.size(); ++g) {
+                const auto [first, offset, count] = detail::group_range(family, i, g);
+                status = worst(status, points.blocks[g].commit(
+                                           first, std::span{points.strain}.subspan(offset, count)));
+            }
+        });
         return status;
     }
 
-    /// Discards the trial of every fiber of every section.
+    /// Discards the trial of every fiber.
     void revert()
     {
-        for (auto& block : blocks_) {
-            block.revert();
-        }
+        each_family(*this, [](const auto&, auto& points) {
+            for (auto& block : points.blocks) {
+                block.revert();
+            }
+        });
     }
 
     /// Resultants of section i at k from the committed fibers. Nothing changes.
-    ///
-    /// \throws fall_n::DomainError when a fiber has no solution
     [[nodiscard]] stress_type stress(std::size_t i, const LawCause<Space>& k) const
     {
-        Eigen::Vector<double, num_components> s = Eigen::Vector<double, num_components>::Zero();
-        for (std::size_t f = 0; f < num_fibers(); ++f) {
-            const SectionFiber& fiber = data_->fibers[f];
-            const auto [block, slot] = locate(i, f);
-            const auto eps = detail::fiber_strain(k.strain, fiber.position);
-            detail::add_fiber_stress(fiber, blocks_[block].stress(slot, eps).components(), s);
-        }
-        add_closure_stress(k.strain, s);
+        Resultants s = Resultants::Zero();
+        each_family(*this, [&](const auto& family, const auto& points) {
+            for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                const auto& place = family.fibers[f].place;
+                const auto [block, slot] = detail::fiber_address(family, i, f);
+                const auto fiber_strain = family.map.strain(place, k.strain);
+                family.map.add_stress(place, points.blocks[block].stress(slot, fiber_strain), s);
+            }
+        });
+        data_->closure.complete_stress(k.strain, data_->measure, s);
         stress_type stress;
         stress.set_components(s);
         return stress;
     }
 
     /// Tangent of section i at k from the committed fibers. Nothing changes.
-    ///
-    /// \throws fall_n::DomainError when a fiber has no solution
     [[nodiscard]] tangent_type tangent(std::size_t i, const LawCause<Space>& k) const
     {
         tangent_type D = tangent_type::Zero();
-        for (std::size_t f = 0; f < num_fibers(); ++f) {
-            const SectionFiber& fiber = data_->fibers[f];
-            const auto [block, slot] = locate(i, f);
-            const auto eps = detail::fiber_strain(k.strain, fiber.position);
-            detail::add_fiber_tangent(fiber, blocks_[block].tangent(slot, eps)(0, 0), D);
-        }
-        add_closure_tangent(D);
+        each_family(*this, [&](const auto& family, const auto& points) {
+            for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                const auto& place = family.fibers[f].place;
+                const auto [block, slot] = detail::fiber_address(family, i, f);
+                const auto fiber_strain = family.map.strain(place, k.strain);
+                family.map.add_tangent(place, points.blocks[block].tangent(slot, fiber_strain), D);
+            }
+        });
+        data_->closure.complete_tangent(data_->measure, D);
         return D;
     }
 
-    /// Tangent D₀ of the virgin section at zero strain.
+    /// Tangent of the virgin section, whatever the history of its fibers.
     [[nodiscard]] tangent_type initial_tangent() const
     {
-        tangent_type D = tangent_type::Zero();
-        for (const SectionFiber& fiber : data_->fibers) {
-            detail::add_fiber_tangent(fiber, fiber.material.initial_tangent()(0, 0), D);
-        }
-        add_closure_tangent(D);
-        return D;
+        return detail::virgin_section_tangent(*data_);
     }
 
-    /// Empty: the internal variables of a section are those of its fibers.
+    /// A section has no variables of its own: its state is in its fibers.
     [[nodiscard]] AnyRef variables_ref(std::size_t) const noexcept { return {}; }
 
-    /// A section takes the variables of its fibers one by one, not as one object.
-    ///
-    /// \throws fall_n::Error of kind unsupported always
+    /// \throws fall_n::Error of kind unsupported always: see set_fiber_variables
     void set_variables(std::size_t, AnyRef)
     {
         throw Error{ErrorKind::unsupported,
                     "fall_n::mat::SectionPoints: set the variables of each fiber instead"};
     }
 
-    /// A section exports no field of its own: its fields are those of its fibers.
+    /// A section exports through its fibers.
     void fields(std::size_t, FieldSink&) const noexcept {}
 
-    /// Writes the fields that fiber f of section i exports.
-    ///
-    /// \param i    section
-    /// \param f    fiber, in the order of the layout
-    /// \param out  sink that receives the fields
+    /// The fields of fiber f of section i.
     void fiber_fields(std::size_t i, std::size_t f, FieldSink& out) const
     {
-        const auto [block, slot] = locate(i, f);
-        blocks_[block].fields(slot, out);
+        at_fiber(*this, f, [&](const auto& family, const auto& points, std::size_t local) {
+            const auto [block, slot] = detail::fiber_address(family, i, local);
+            points.blocks[block].fields(slot, out);
+        });
     }
 
-    /// Internal variables of fiber f of section i.
+    /// Committed variables of fiber f of section i.
     [[nodiscard]] AnyRef fiber_variables(std::size_t i, std::size_t f) const
     {
-        const auto [block, slot] = locate(i, f);
-        return blocks_[block].variables_ref(slot);
+        AnyRef alpha;
+        at_fiber(*this, f, [&](const auto& family, const auto& points, std::size_t local) {
+            const auto [block, slot] = detail::fiber_address(family, i, local);
+            alpha = points.blocks[block].variables_ref(slot);
+        });
+        return alpha;
     }
 
-    /// Replaces the internal variables of fiber f of section i.
-    ///
-    /// \throws fall_n::Error of kind usage when alpha is not of the type of its law
+    /// Replaces the committed variables of fiber f of section i.
     void set_fiber_variables(std::size_t i, std::size_t f, AnyRef alpha)
     {
-        const auto [block, slot] = locate(i, f);
-        blocks_[block].set_variables(slot, alpha);
+        at_fiber(*this, f, [&](const auto& family, auto& points, std::size_t local) {
+            const auto [block, slot] = detail::fiber_address(family, i, local);
+            points.blocks[block].set_variables(slot, alpha);
+        });
     }
 
     /// Largest demand of the criteria of the fibers of section i.
     [[nodiscard]] double demand(std::size_t i) const
     {
         double largest = 0.0;
-        for (std::size_t f = 0; f < num_fibers(); ++f) {
-            const auto [block, slot] = locate(i, f);
-            largest = std::max(largest, blocks_[block].demand(slot));
-        }
+        each_family(*this, [&](const auto& family, const auto& points) {
+            for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                const auto [block, slot] = detail::fiber_address(family, i, f);
+                largest = std::max(largest, points.blocks[block].demand(slot));
+            }
+        });
         return largest;
     }
 
 private:
-    using FiberTangent = SpaceTangent<Uniaxial>;
     static constexpr int num_components = static_cast<int>(strain_type::num_components);
+    using Resultants = Eigen::Vector<double, num_components>;
 
-    struct Address {
-        std::size_t block;
-        std::size_t slot;
-    };
-
-    /// Block and point of fiber f of section i.
-    [[nodiscard]] Address locate(std::size_t i, std::size_t f) const noexcept
+    /// Calls visit(family of the layout, its points) for every family, in order.
+    template <class Self, class Visit>
+    static void each_family(Self& self, Visit&& visit)
     {
-        const auto& place = data_->places[f];
-        return {place.group, i * data_->groups[place.group].members.size() + place.slot};
+        [&]<std::size_t... I>(std::index_sequence<I...>) {
+            (visit(std::get<I>(self.data_->families), std::get<I>(self.families_)), ...);
+        }(std::index_sequence_for<MapTypes...>{});
     }
 
-    /// Points of section i in the block of a group, and where their work values start.
-    struct Range {
-        std::size_t first;
-        std::size_t offset;
-        std::size_t count;
-    };
-    [[nodiscard]] Range range(std::size_t i, std::size_t g) const noexcept
+    /// Calls visit(family, its points, index in the family) for fiber f of the section.
+    template <class Self, class Visit>
+    static void at_fiber(Self& self, std::size_t f, Visit&& visit)
     {
-        const auto& group = data_->groups[g];
-        return {i * group.members.size(), group.offset, group.members.size()};
+        std::size_t first = 0;
+        bool found = false;
+        each_family(self, [&](const auto& family, auto& points) {
+            if (!found && f < first + family.fibers.size()) {
+                visit(family, points, f - first);
+                found = true;
+            }
+            first += family.fibers.size();
+        });
     }
 
-    /// Index of fiber f in the work values, which are ordered by group.
-    [[nodiscard]] std::size_t position(std::size_t f) const noexcept
+    /// Writes the strain of every fiber of a family at the strain e of the section, by group.
+    template <class Family, class Points>
+    static void spread(const Family& family, Points& points, const strain_type& e)
     {
-        const auto& place = data_->places[f];
-        return data_->groups[place.group].offset + place.slot;
-    }
-
-    /// Writes the strain of every fiber at the generalized strain e, ordered by group.
-    void spread(const strain_type& e)
-    {
-        for (std::size_t f = 0; f < num_fibers(); ++f) {
-            eps_[position(f)] = detail::fiber_strain(e, data_->fibers[f].position);
+        for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+            points.strain[detail::work_index(family, f)] =
+                family.map.strain(family.fibers[f].place, e);
         }
     }
 
-    void add_closure_stress(const strain_type& e, Eigen::Vector<double, num_components>& s) const
-    {
-        const ShearTorsion& c = data_->closure;
-        if constexpr (num_components == 6) {
-            const double GA = c.G * data_->area;
-            s[3] = c.ky * GA * e[3];
-            s[4] = c.kz * GA * e[4];
-            s[5] = c.G * c.J * e[5];
-        } else if constexpr (num_components == 3) {
-            const double kGA = c.ky * c.G * data_->area;
-            s[2] = kGA * e[2];
-        }
-    }
-
-    void add_closure_tangent(tangent_type& D) const
-    {
-        const ShearTorsion& c = data_->closure;
-        if constexpr (num_components == 6) {
-            const double GA = c.G * data_->area;
-            D(3, 3) = c.ky * GA;
-            D(4, 4) = c.kz * GA;
-            D(5, 5) = c.G * c.J;
-        } else if constexpr (num_components == 3) {
-            D(2, 2) = c.ky * c.G * data_->area;
-        }
-    }
-
-    std::shared_ptr<const detail::SectionData<Space>> data_;
-    std::vector<Block<Uniaxial>> blocks_;
+    std::shared_ptr<const Data> data_;
+    std::tuple<detail::FamilyPoints<MapTypes>...> families_;
     std::size_t num_stations_{0};
-    // Work values of the fibers of one section, ordered by group. Every verb writes them first.
-    std::vector<Strain<1>> eps_;
-    std::vector<Stress<1>> sigma_;
-    std::vector<FiberTangent> Et_;
 };
 
-/// A fiber section: its fibers and the elastic closure of shear and torsion.
+/// A fiber section: its families of fibers and the closure of what they do not resolve.
 ///
-/// It is a material of a beam space. It has no state, and the sections it makes have one, which
-/// is the state of their fibers. Fibers whose material is the same object are evaluated together
-/// over one law, so a section is built from a few materials and not from one per fiber.
+/// It is a material of the space of its resultants. It has no state, and the sections it makes
+/// have one, which is the state of their fibers. Each family has a map, which fixes the space of
+/// its fibers, so a section can hold fibers of several spaces. Fibers of a family whose material
+/// is the same object are evaluated together over one law, so a section is built from a few
+/// materials and not from one per fiber.
 ///
 /// \code
 /// const Prototype steel{MenegottoPinto{bar}};
 /// const Prototype concrete{KentPark{core}};
-/// const Prototype column{SectionLayout<Timoshenko3D>{closure, fibers}};
+/// const SectionLayout<Timoshenko3D, ShearTorsion, AxialFibers> column{closure, fibers};
 /// \endcode
 ///
-/// \tparam Space  beam space: Timoshenko3D, Timoshenko2D or EulerBernoulli2D
-template <class Space>
+/// \tparam Space    space of the section, such as Timoshenko3D
+/// \tparam Closure  closure of the components that no fiber resolves, such as ShearTorsion
+/// \tparam MapTypes     maps of the families of fibers, such as AxialFibers
+template <ConstitutiveSpace Space, class Closure, class... MapTypes>
+    requires SectionClosure<Closure, Space> && (FiberMap<MapTypes, Space> && ...) &&
+             (sizeof...(MapTypes) > 0)
 class SectionLayout {
+    using Data = detail::SectionData<Space, Closure, MapTypes...>;
+
 public:
     /// Constitutive space of the section.
     using space_type = Space;
+    /// The sections that the layout makes.
+    using points_type = SectionPoints<Space, Closure, MapTypes...>;
 
-    /// Section of some fibers.
+    /// Section of some families.
     ///
-    /// \param closure  elastic shear and torsion
-    /// \param fibers   the fibers, in the order of the sums and of the output
-    SectionLayout(const ShearTorsion& closure, std::vector<SectionFiber> fibers)
+    /// \param closure   closure of the components that no fiber resolves
+    /// \param families  the families, in the order of the sums and of the index of a fiber
+    explicit SectionLayout(Closure closure, FiberFamily<MapTypes>... families)
+        : data_{std::make_shared<const Data>(assemble(std::move(closure), std::move(families)...))}
     {
-        detail::SectionData<Space> data;
-        data.fibers = std::move(fibers);
-        data.closure = closure;
-        for (std::size_t f = 0; f < data.fibers.size(); ++f) {
-            const SectionFiber& fiber = data.fibers[f];
-            data.area += fiber.area;
-            auto group = std::ranges::find_if(
-                data.groups, [&](const auto& g) { return g.material == fiber.material; });
-            if (group == data.groups.end()) {
-                data.groups.push_back({fiber.material, {}, 0});
-                group = data.groups.end() - 1;
-            }
-            data.places.push_back(
-                {static_cast<std::size_t>(group - data.groups.begin()), group->members.size()});
-            group->members.push_back(f);
-        }
-        std::size_t offset = 0;
-        for (auto& group : data.groups) {
-            group.offset = offset;
-            offset += group.members.size();
-        }
-        data_ = std::make_shared<const detail::SectionData<Space>>(std::move(data));
+    }
+
+    /// Section of some families whose maps need no value: one list of fibers per family.
+    ///
+    /// \param closure  closure of the components that no fiber resolves
+    /// \param fibers   the fibers of each family, in the order of the sums and of the output
+    explicit SectionLayout(Closure closure, std::vector<SectionFiber<MapTypes>>... fibers)
+        requires(std::default_initializable<MapTypes> && ...)
+        : SectionLayout{std::move(closure), FiberFamily<MapTypes>{MapTypes{}, std::move(fibers)}...}
+    {
     }
 
     /// Virgin sections for a host.
     ///
     /// \param num_points  number of sections
     /// \param host        host of the sections, read during the call only
-    [[nodiscard]] SectionPoints<Space> points(std::size_t num_points, AnyRef host) const
+    [[nodiscard]] points_type points(std::size_t num_points, AnyRef host) const
     {
-        return SectionPoints<Space>{data_, num_points, host};
+        return points_type{data_, num_points, host};
     }
 
-    /// Fibers in the order of the section.
-    [[nodiscard]] const std::vector<SectionFiber>& fibers() const noexcept { return data_->fibers; }
+    /// Tangent of the virgin section.
+    [[nodiscard]] SpaceTangent<Space> initial_tangent() const
+    {
+        return detail::virgin_section_tangent(*data_);
+    }
 
-    /// Number of different materials among the fibers.
-    [[nodiscard]] std::size_t num_materials() const noexcept { return data_->groups.size(); }
+    /// Fibers of family I in its order.
+    template <std::size_t I = 0>
+        requires(I < sizeof...(MapTypes))
+    [[nodiscard]] const auto& fibers() const noexcept
+    {
+        return std::get<I>(data_->families).fibers;
+    }
 
-    /// Area A = Σ A_f [L²].
-    [[nodiscard]] double area() const noexcept { return data_->area; }
+    /// Number of fibers, over the families.
+    [[nodiscard]] std::size_t num_fibers() const noexcept { return data_->num_fibers; }
+
+    /// Number of different materials among the fibers, counted family by family.
+    [[nodiscard]] std::size_t num_materials() const noexcept { return data_->num_groups; }
+
+    /// Sum of the measures of the fibers: the area A = Σ A_f of the section of a beam [L²].
+    [[nodiscard]] double measure() const noexcept { return data_->measure; }
+
+    /// The closure.
+    [[nodiscard]] const Closure& closure() const noexcept { return data_->closure; }
 
 private:
-    std::shared_ptr<const detail::SectionData<Space>> data_;
+    [[nodiscard]] static Data assemble(Closure closure, FiberFamily<MapTypes>... families)
+    {
+        Data data{.closure = std::move(closure),
+                  .families = std::make_tuple(detail::group_family(std::move(families))...)};
+        const auto count = [&](const auto& family) {
+            for (const auto& fiber : family.fibers) {
+                data.measure += family.map.measure(fiber.place);
+            }
+            data.num_fibers += family.fibers.size();
+            data.num_groups += family.groups.size();
+        };
+        std::apply([&](const auto&... family) { (count(family), ...); }, data.families);
+        return data;
+    }
+
+    std::shared_ptr<const Data> data_;
 };
 
 } // namespace fall_n::mat

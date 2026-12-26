@@ -220,11 +220,12 @@ TEST_CASE("a section gives the fields of each of its fibers")
 {
     const mat::Prototype cover{mat::KentPark{{.fc = 30.0}}};
     const mat::Prototype wet{WetLaw{}};
-    const std::vector<mat::SectionFiber> fibers{
-        {.position = {.y = -0.1}, .area = 0.01, .material = cover},
-        {.position = {.y = 0.1}, .area = 0.01, .material = wet},
+    const std::vector<mat::SectionFiber<mat::AxialFibers>> fibers{
+        {.place = {.y = -0.1, .area = 0.01}, .material = cover},
+        {.place = {.y = 0.1, .area = 0.01}, .material = wet},
     };
-    const mat::SectionLayout<mat::EulerBernoulli2D> layout{mat::ShearTorsion{}, fibers};
+    const mat::SectionLayout<mat::EulerBernoulli2D, mat::ShearTorsion, mat::AxialFibers> layout{
+        mat::ShearTorsion{}, fibers};
     auto sections = layout.points(2, mat::AnyRef{});
     mat::BeamStrain<2, 2> bend;
     bend.set_components(Eigen::Vector2d{0.0, 0.01});
