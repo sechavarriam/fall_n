@@ -282,9 +282,10 @@ concept Grouped = requires(E& e) { e.group(); };
 /// Element that recomputes the strain of its material points from the displacements of a
 /// model of type ModelType through update_strains(model), without committing.
 ///
-/// Model::update_strains calls it on every element when the element type models it.
-/// elem::Continuum and the handles model it; a handle forwards the call to the element it
-/// holds.
+/// Model::update_strains calls it on every element when the element type models it. The
+/// handles model it and forward the call to the element they hold, when it has the member. An
+/// element that keeps its points in one set, such as elem::Continuum, stores no strain and has
+/// none to recompute.
 ///
 /// \tparam E          element type
 /// \tparam ModelType  model type that holds the displacements
