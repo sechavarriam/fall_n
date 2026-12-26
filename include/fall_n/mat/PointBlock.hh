@@ -20,6 +20,7 @@
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/StateStorage.hh>
 
 namespace fall_n::mat {
@@ -314,6 +315,35 @@ public:
         } else {
             return false;
         }
+    }
+
+    /// Whether promote() would accept the trials: every point has the solved response of a
+    /// respond that nothing discarded.
+    [[nodiscard]] bool can_promote() const noexcept
+    {
+        if constexpr (keeps_nothing) {
+            return true;
+        } else if constexpr (requires(storage_type& storage) {
+                                 { storage.evaluated() } -> std::convertible_to<bool>;
+                                 storage.promote();
+                             }) {
+            for (std::size_t i = 0; i < points_.size(); ++i) {
+                if (!points_[i].storage.evaluated()) {
+                    return false;
+                }
+            }
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    /// Section properties of the law of the points, when it is the law of a beam or shell
+    /// section, such as mat::ElasticSection3D. They are the same at every point and strain.
+    [[nodiscard]] SectionSnapshot section_snapshot(std::size_t, const strain_type&) const
+        requires BeamSectionLaw<LawType> || ShellSectionLaw<LawType>
+    {
+        return detail::law_section_properties(*law_);
     }
 
     /// Tangent D₀ of the virgin material, the same for every point of the block.

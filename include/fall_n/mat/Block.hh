@@ -95,6 +95,7 @@ public:
     [[nodiscard]] virtual bool takes_variables(std::size_t i) const = 0;
     [[nodiscard]] virtual bool has_memory() const = 0;
     [[nodiscard]] virtual bool promote() = 0;
+    [[nodiscard]] virtual bool can_promote() const = 0;
     [[nodiscard]] virtual SectionSnapshot section_snapshot(std::size_t i,
                                                            const strain_type& k) const = 0;
 
@@ -207,6 +208,7 @@ public:
     }
     [[nodiscard]] bool has_memory() const override { return points_have_memory(points_); }
     [[nodiscard]] bool promote() override { return promote_points(points_); }
+    [[nodiscard]] bool can_promote() const override { return points_can_promote(points_); }
     [[nodiscard]] SectionSnapshot section_snapshot(std::size_t i,
                                                    const strain_type& k) const override
     {
@@ -388,6 +390,10 @@ public:
     ///
     /// \return  whether the trials were accepted; when false no point changed
     [[nodiscard]] bool promote() { return holder_->promote(); }
+
+    /// Whether promote() would accept the trials, so that a set of several blocks accepts
+    /// those of all of them or of none.
+    [[nodiscard]] bool can_promote() const { return holder_->can_promote(); }
 
     /// Section properties and fiber samples of point i at the strain k, from its committed
     /// state. Empty when the points are not sections. Nothing changes.

@@ -212,4 +212,71 @@ concept ShearFactor = requires(const R& r) { r.shear_factor(); };
 template <typename R>
 concept ShearModulus = requires(const R& r) { r.shear_modulus(); };
 
+/// Section properties of a law for output and mass.
+///
+/// A BeamSectionLaw (young_modulus(), shear_modulus() and area()) fills the beam block.
+/// Inertias, torsion constant and shear factors are read when the law has them, and
+/// shear_factor() fills both directions when per-axis factors are missing. A ShellSectionLaw
+/// (young_modulus(), poisson_ratio() and thickness()) fills the shell block.
+///
+/// \tparam LawType  law type
+/// \param relation  the law
+/// \return  the snapshot, without fiber samples. Blocks the law does not support stay empty
+template <class LawType>
+[[nodiscard]] SectionSnapshot law_section_properties(const LawType& relation)
+{
+    SectionSnapshot snap;
+
+    if constexpr (BeamSectionLaw<LawType>) {
+        BeamSnapshot beam;
+        beam.young_modulus = relation.young_modulus();
+        beam.shear_modulus = relation.shear_modulus();
+        beam.area = relation.area();
+
+        if constexpr (InertiaY<LawType>) {
+            beam.inertia_y = relation.inertia_y();
+        } else if constexpr (Inertia<LawType>) {
+            beam.inertia_y = relation.moment_of_inertia();
+        }
+
+        if constexpr (InertiaZ<LawType>) {
+            beam.inertia_z = relation.inertia_z();
+        }
+
+        if constexpr (TorsionConstant<LawType>) {
+            beam.torsion_constant = relation.torsional_constant();
+        }
+
+        if constexpr (ShearCorrectionY<LawType>) {
+            beam.shear_factor_y = relation.shear_correction_y();
+        } else if constexpr (ShearFactor<LawType>) {
+            beam.shear_factor_y = relation.shear_factor();
+        }
+
+        if constexpr (ShearCorrectionZ<LawType>) {
+            beam.shear_factor_z = relation.shear_correction_z();
+        } else if constexpr (ShearFactor<LawType>) {
+            beam.shear_factor_z = relation.shear_factor();
+        }
+
+        snap.beam = beam;
+    }
+
+    if constexpr (ShellSectionLaw<LawType>) {
+        ShellSnapshot shell;
+        shell.young_modulus = relation.young_modulus();
+        shell.poisson_ratio = relation.poisson_ratio();
+        if constexpr (ShearModulus<LawType>) {
+            shell.shear_modulus = relation.shear_modulus();
+        }
+        shell.thickness = relation.thickness();
+        if constexpr (ShearFactor<LawType>) {
+            shell.shear_factor = relation.shear_factor();
+        }
+        snap.shell = shell;
+    }
+
+    return snap;
+}
+
 } // namespace fall_n::mat::detail

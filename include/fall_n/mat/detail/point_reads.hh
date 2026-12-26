@@ -77,6 +77,17 @@ template <class Points>
     }
 }
 
+/// Whether promote_points would accept the trials of the set. A set that does not say cannot.
+template <class Points>
+[[nodiscard]] bool points_can_promote([[maybe_unused]] const Points& points)
+{
+    if constexpr (requires { points.can_promote(); }) {
+        return points.can_promote();
+    } else {
+        return false;
+    }
+}
+
 /// Accepts the last trial of every point without evaluating a law, when the set can do it
 /// and every point has one. A set that cannot leaves its points as they were.
 ///

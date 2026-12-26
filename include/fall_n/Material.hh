@@ -253,13 +253,8 @@ FieldSnapshot field_snapshot(const MaterialType& material)
 
 /// Section properties and fiber samples of an instance for output.
 ///
-/// A BeamSectionLaw (young_modulus(), shear_modulus() and area()) fills the beam block.
-/// Inertias, torsion constant and shear factors are read when the law has them (the concepts
-/// of mat::detail in SectionSnapshot.hh), and shear_factor() fills both directions when
-/// per-axis factors are missing. A ShellSectionLaw (young_modulus(), poisson_ratio() and
-/// thickness()) fills the shell block. A FiberSampledLaw (fiber_field_snapshot(ε)) fills the
-/// fiber view at the stored strain. That view points into a cache owned by the law and stays
-/// valid until the next call on the same law or the end of the law.
+/// The beam and shell blocks are those of law_section_properties. A FiberSampledLaw
+/// (fiber_field_snapshot(ε)) fills the fiber samples at the stored strain.
 ///
 /// \tparam MaterialType  instance type with law() and strain()
 /// \param material  instance to read
@@ -267,58 +262,8 @@ FieldSnapshot field_snapshot(const MaterialType& material)
 template <typename MaterialType>
 SectionSnapshot law_section_snapshot(const MaterialType& material)
 {
-    SectionSnapshot snap;
-
     const auto& relation = material.law();
-
-    if constexpr (BeamSectionLaw<decltype(relation)>) {
-        BeamSnapshot beam;
-        beam.young_modulus = relation.young_modulus();
-        beam.shear_modulus = relation.shear_modulus();
-        beam.area = relation.area();
-
-        if constexpr (detail::InertiaY<decltype(relation)>) {
-            beam.inertia_y = relation.inertia_y();
-        } else if constexpr (detail::Inertia<decltype(relation)>) {
-            beam.inertia_y = relation.moment_of_inertia();
-        }
-
-        if constexpr (detail::InertiaZ<decltype(relation)>) {
-            beam.inertia_z = relation.inertia_z();
-        }
-
-        if constexpr (detail::TorsionConstant<decltype(relation)>) {
-            beam.torsion_constant = relation.torsional_constant();
-        }
-
-        if constexpr (detail::ShearCorrectionY<decltype(relation)>) {
-            beam.shear_factor_y = relation.shear_correction_y();
-        } else if constexpr (detail::ShearFactor<decltype(relation)>) {
-            beam.shear_factor_y = relation.shear_factor();
-        }
-
-        if constexpr (detail::ShearCorrectionZ<decltype(relation)>) {
-            beam.shear_factor_z = relation.shear_correction_z();
-        } else if constexpr (detail::ShearFactor<decltype(relation)>) {
-            beam.shear_factor_z = relation.shear_factor();
-        }
-
-        snap.beam = beam;
-    }
-
-    if constexpr (ShellSectionLaw<decltype(relation)>) {
-        ShellSnapshot shell;
-        shell.young_modulus = relation.young_modulus();
-        shell.poisson_ratio = relation.poisson_ratio();
-        if constexpr (detail::ShearModulus<decltype(relation)>) {
-            shell.shear_modulus = relation.shear_modulus();
-        }
-        shell.thickness = relation.thickness();
-        if constexpr (detail::ShearFactor<decltype(relation)>) {
-            shell.shear_factor = relation.shear_factor();
-        }
-        snap.shell = shell;
-    }
+    SectionSnapshot snap = law_section_properties(relation);
 
     if constexpr (FiberSampledLaw<decltype(relation), decltype(material.strain())>) {
         const auto samples = relation.fiber_field_snapshot(material.strain());
@@ -1424,6 +1369,15 @@ public:
     void fields(std::size_t i, FieldSink& out) const
     {
         fall_n::mat::fields(points_[i].field_snapshot(), out);
+    }
+
+    /// Section properties and fiber samples of point i at the strain k: those of a copy of its
+    /// material that stores k, because a Material samples its fibers at its stored strain.
+    [[nodiscard]] SectionSnapshot section_snapshot(std::size_t i, const strain_type& k) const
+    {
+        Material<Space> at_strain{points_[i]};
+        at_strain.set_strain(k);
+        return at_strain.section_snapshot();
     }
 
 private:

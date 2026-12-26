@@ -21,6 +21,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/KentPark.hh>
@@ -682,4 +683,62 @@ TEST_CASE("a Material of a section answers as the Material of a FiberSection")
     const auto hosted = after.points(2);
     CHECK(same(hosted.stress(1, path[7]), after.stress(path[7])));
     CHECK(hosted.tangent(0, path[7]) == before.tangent(path[7]));
+}
+
+TEST_CASE("a host accepts the trials of all its sections at once, or of none")
+{
+    const CountedSpring spring;
+    const mat::Prototype material{spring};
+    std::vector<AxialFiber> fibers;
+    for (int i = 0; i < 10; ++i) {
+        fibers.push_back({.place = {.y = 0.1 * i, .area = 1.0}, .material = material});
+    }
+    const BeamSection<mat::EulerBernoulli2D> layout{closure, fibers};
+    auto sections = layout.points(2, mat::AnyRef{});
+    CHECK(sections.has_memory());
+    const auto e = plane_strain(1.0e-3, 2.0e-2);
+    mat::BeamResultants<2> s;
+
+    // One section without a trial: nothing is accepted and nothing changes.
+    (void)sections.respond(0, e, s);
+    CHECK(!sections.can_promote());
+    CHECK(!sections.promote());
+    CHECK(sections.fiber_variables(0, 3).as<double>() == 0.0);
+
+    // Both evaluated: accepting them costs no response of a fiber.
+    (void)sections.respond(1, e, s);
+    const int before = *spring.num_responses;
+    CHECK(sections.promote());
+    CHECK(*spring.num_responses == before);
+    CHECK(sections.fiber_variables(0, 3).as<double>() == 1.0);
+    CHECK(sections.fiber_variables(1, 9).as<double>() == 1.0);
+    CHECK(!sections.can_promote());
+
+    // The erased block of a host does the same.
+    mat::Block<mat::EulerBernoulli2D> block{layout.points(1, mat::AnyRef{})};
+    CHECK(block.has_memory());
+    CHECK(!block.promote());
+    (void)block.respond(0, e, s);
+    CHECK(block.can_promote());
+    CHECK(block.promote());
+    CHECK(*spring.num_responses == before + 10);
+}
+
+TEST_CASE("the points of an elastic section law give its properties")
+{
+    const mat::ElasticSection3D law{{.E = 30000.0,
+                                     .G = 12500.0,
+                                     .A = 0.16,
+                                     .Iy = 2.1e-3,
+                                     .Iz = 1.7e-3,
+                                     .J = 3.6e-3,
+                                     .ky = 5.0 / 6.0,
+                                     .kz = 0.8}};
+    const auto points = mat::Prototype{law}.points(2);
+    const auto snapshot = points.section_snapshot(1, mat::BeamStrain<6, 3>{});
+    REQUIRE(snapshot.has_beam());
+    CHECK(snapshot.beam->inertia_y == 2.1e-3);
+    CHECK(snapshot.beam->shear_factor_z == 0.8);
+    CHECK(same_snapshot(snapshot, Material{law}.section_snapshot()));
+    CHECK(!points.has_memory());
 }

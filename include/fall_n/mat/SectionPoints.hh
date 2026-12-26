@@ -685,6 +685,49 @@ public:
         return snapshot;
     }
 
+    /// Whether the fibers keep internal variables, so that a commit changes them.
+    [[nodiscard]] bool has_memory() const
+    {
+        bool any = false;
+        each_family(*this, [&](const auto&, const auto& points) {
+            for (const auto& block : points.blocks) {
+                any = any || block.has_memory();
+            }
+        });
+        return any;
+    }
+
+    /// Whether promote() would accept the trials: every fiber of every section has the solved
+    /// response of a respond that nothing discarded.
+    [[nodiscard]] bool can_promote() const
+    {
+        bool all = true;
+        each_family(*this, [&](const auto&, const auto& points) {
+            for (const auto& block : points.blocks) {
+                all = all && block.can_promote();
+            }
+        });
+        return all;
+    }
+
+    /// Accepts the last trial of every fiber of every section as its committed state without
+    /// evaluating a law. A host calls it when it commits at the kinematics of its last
+    /// evaluation of all its sections.
+    ///
+    /// \return  whether the trials were accepted; when false no fiber changed
+    [[nodiscard]] bool promote()
+    {
+        if (!can_promote()) {
+            return false;
+        }
+        each_family(*this, [](const auto&, auto& points) {
+            for (auto& block : points.blocks) {
+                (void)block.promote();
+            }
+        });
+        return true;
+    }
+
     /// Largest demand of the criteria of the fibers of section i.
     [[nodiscard]] double demand(std::size_t i) const
     {
