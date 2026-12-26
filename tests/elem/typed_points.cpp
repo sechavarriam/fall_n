@@ -31,6 +31,7 @@
 #include <fall_n/kin.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/LawMaterial.hh>
@@ -115,6 +116,14 @@ bool same_bits(const A& a, const B& b)
     return n == 0 || std::memcmp(a.data(), b.data(), n * sizeof(double)) == 0;
 }
 
+// The plastic strain of two records: absent in both, or present in both with the same bits.
+bool same_plastic(const mat::FieldSnapshot& a, const mat::FieldSnapshot& b)
+{
+    if (!a.plastic_strain || !b.plastic_strain)
+        return a.has_plastic_strain() == b.has_plastic_strain();
+    return same_bits(*a.plastic_strain, *b.plastic_strain);
+}
+
 // The three elements on one cell, each with its own points of the same law.
 template <class Law, class Policy>
 struct Routes {
@@ -174,8 +183,8 @@ void compare_points(const Routes<Law, Policy>& r, Vec u)
         CHECK(same_bits(c[g].strain, a[g].strain));
         CHECK(same_bits(b[g].stress, a[g].stress));
         CHECK(same_bits(c[g].stress, a[g].stress));
-        CHECK(same_bits(b[g].plastic_strain, a[g].plastic_strain));
-        CHECK(same_bits(c[g].plastic_strain, a[g].plastic_strain));
+        CHECK(same_plastic(b[g].fields, a[g].fields));
+        CHECK(same_plastic(c[g].fields, a[g].fields));
         if constexpr (std::equality_comparable<mat::VariablesOf<Law>> &&
                       !std::same_as<mat::VariablesOf<Law>, mat::Absent>) {
             using Variables = mat::VariablesOf<Law>;
