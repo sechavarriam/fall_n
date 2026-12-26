@@ -1977,16 +1977,22 @@ public:
                 for (const auto& mp : mat_points) {
 
                     // ── Strain of the point at the displacement of the model ─
+                    // A point of a space with fewer components, the uniaxial point of a bar,
+                    // fills the first ones and leaves zero in the rest.
                     const auto& state = mp.strain();
                     const auto* sdata = state.data();
+                    constexpr int own_strain =
+                        static_cast<int>(std::remove_cvref_t<decltype(state)>::num_components);
                     for (int c = 0; c < num_components; ++c)
-                        strain_buf.push_back(sdata[c]);
+                        strain_buf.push_back(c < own_strain ? sdata[c] : 0.0);
 
                     // ── Stress paired with that strain ───────────────────
                     auto push_stress = [&stress_buf](const auto& stress) {
                         const auto* sigma = stress.data();
+                        constexpr int own_stress =
+                            static_cast<int>(std::remove_cvref_t<decltype(stress)>::num_components);
                         for (int c = 0; c < num_components; ++c)
-                            stress_buf.push_back(sigma[c]);
+                            stress_buf.push_back(c < own_stress ? sigma[c] : 0.0);
                     };
                     if constexpr (reports)
                         push_stress(element.reported_stress(gp, u_e));

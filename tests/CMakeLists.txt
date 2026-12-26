@@ -261,6 +261,9 @@ fall_n_test(mat state_injection
 fall_n_test(elem truss
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem truss_kinematics
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 continuum_local
     LIBS FULL  LABEL unit)
 
@@ -619,6 +622,8 @@ fall_n_compile_fail(elem truss_dim
     MATCH "static assertion failed: elem::Truss supports 2D or 3D space")
 fall_n_compile_fail(elem truss_nodes
     MATCH "static assertion failed: elem::Truss supports 2-node and 3-node interpolation")
+fall_n_compile_fail(elem truss_formulation
+    MATCH "fall_n/kin/truss/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy>.")
 fall_n_compile_fail(elem timoshenko_nodes
     MATCH "the expression .N >= 2 .with N = 1.. evaluated to .false")
 fall_n_compile_pass(elem ok)

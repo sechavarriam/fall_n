@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-172 tests are `unit`, 5 `integration` and 0 `slow`.
+173 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -75,12 +75,14 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.rejects_ok` | compile, elem, api | `tests/elem/rejects/ok.cpp` |
 | `elem.rejects_timoshenko_nodes` | compile, elem, api | `tests/elem/rejects/timoshenko_nodes.cpp` |
 | `elem.rejects_truss_dim` | compile, elem, api | `tests/elem/rejects/truss_dim.cpp` |
+| `elem.rejects_truss_formulation` | compile, elem, api | `tests/elem/rejects/truss_formulation.cpp` |
 | `elem.rejects_truss_nodes` | compile, elem, api | `tests/elem/rejects/truss_nodes.cpp` |
 | `elem.section_snapshots` | unit, elem | `tests/elem/section_snapshots.cpp` |
 | `elem.shell` | unit, elem | `tests/elem/shell.cpp` |
 | `elem.state_revert` | unit, elem | `tests/elem/state_revert.cpp` |
 | `elem.timoshenko_beam` | unit, elem | `tests/elem/timoshenko_beam.cpp` |
 | `elem.truss` | unit, elem | `tests/elem/truss.cpp` |
+| `elem.truss_kinematics` | unit, elem | `tests/elem/truss_kinematics.cpp` |
 | `elem.typed_hosts` | unit, elem | `tests/elem/typed_hosts.cpp` |
 | `elem.typed_points` | unit, elem | `tests/elem/typed_points.cpp` |
 | `elem.typed_sections` | unit, elem | `tests/elem/typed_sections.cpp` |

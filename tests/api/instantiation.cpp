@@ -32,6 +32,8 @@
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/kin/truss/Corotational.hh>
+#include <fall_n/kin/truss/UpdatedLagrangian.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/KentPark.hh>
@@ -66,6 +68,9 @@ template class Continuum<fall_n::mat::Plane2D>;
 template class Continuum<fall_n::mat::Solid3D>;
 template class Truss<2, 2>;
 template class Truss<3, 2>;
+// The bar under a formulation that is not linear, with its geometric stiffness.
+template class Truss<3, 2, fall_n::kin::truss::Corotational>;
+template class Truss<2, 3, fall_n::kin::truss::UpdatedLagrangian>;
 } // namespace fall_n::elem
 
 namespace fall_n {

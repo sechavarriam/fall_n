@@ -37,6 +37,7 @@
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Lumping.hh>
@@ -659,14 +660,16 @@ private:
                                             static_cast<PetscScalar>(value), INSERT_VALUES));
     }
 
-    /// One element per cell of a built domain, in cell order, all from the same material.
-    template <class MaterialType>
-    static container_type elements_of(fall_n::Domain<dim>& domain, const MaterialType& material)
+    /// One element per cell of a built domain, in cell order, all from the same material and
+    /// the same arguments after it.
+    template <class MaterialType, class... Others>
+    static container_type
+    elements_of(fall_n::Domain<dim>& domain, const MaterialType& material, const Others&... others)
     {
         container_type elements;
         elements.reserve(domain.num_cells());
         for (auto& cell : domain.cells())
-            elements.emplace_back(std::addressof(cell), material);
+            elements.emplace_back(std::addressof(cell), material, others...);
         return elements;
     }
 
@@ -1331,6 +1334,45 @@ public:
     {
     }
 
+    /// Makes one element_type per cell of the domain from a material and the arguments that the
+    /// element takes after its cell and its material, and lays out the degrees of freedom as
+    /// the first constructor does.
+    ///
+    /// It serves the elements that need more than a cell and a material, such as a bar and its
+    /// area. The deduction guide of Model gives a model of elem::Truss for a uniaxial material
+    /// and an area, and another formulation of the bar names the element type.
+    ///
+    /// \code
+    /// Model dome{domain, steel, 1.0e-3};  // Model<elem::Truss<3>>, one bar per line cell
+    /// Model<elem::Truss<3, 2, kin::truss::Corotational>> net{domain, steel, 1.0e-3};
+    /// \endcode
+    ///
+    /// \tparam MaterialType  a mat::TypedMaterial
+    /// \tparam Extra         type of the first argument of the element after its material; not
+    ///                       a dof_hook_type
+    /// \tparam Others        types of the arguments that follow it
+    /// \param domain    the domain; the model and the elements keep pointers into it
+    /// \param material  material of every element, which takes its points from it
+    /// \param extra     first argument of every element after its material
+    /// \param others    the arguments that follow it
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
+    template <mat::TypedMaterial MaterialType, class Extra, class... Others>
+        requires(!std::convertible_to<const Extra&, dof_hook_type> &&
+                 std::constructible_from<element_type,
+                                         fall_n::mesh::Cell<dim>*,
+                                         const MaterialType&,
+                                         const Extra&,
+                                         const Others&...>)
+    Model(fall_n::Domain<dim>& domain,
+          const MaterialType& material,
+          const Extra& extra,
+          const Others&... others)
+        : Model(domain,
+                elements_of(*require_built(domain), material, extra, others...),
+                dof_hook_type{})
+    {
+    }
+
     /// Makes one element_type per cell of the domain from a law, for an element whose points
     /// are typed by that law, and lays out the degrees of freedom as the first constructor does.
     ///
@@ -1500,5 +1542,20 @@ template <std::size_t d, typename E>
         E::ndof;
     }
 Model(Domain<d>&, std::vector<E>) -> Model<E>;
+
+/// Deduces a model of bars from a domain of line cells, a uniaxial material and the area of the
+/// bars.
+///
+/// \code
+/// const Material steel{mat::LinearElastic1D{200000.0}};
+/// Model truss{domain, steel, 1.0e-3};  // Model<elem::Truss<3>>
+/// \endcode
+///
+/// The bars have two nodes, the small strain and the law erased. Another node count, kinematic
+/// formulation or set of points names the element type.
+///
+/// \tparam d  spatial dimension of the domain, 2 or 3
+template <std::size_t d>
+Model(Domain<d>&, const Material<mat::Uniaxial>&, double) -> Model<elem::Truss<d>>;
 
 } // namespace fall_n

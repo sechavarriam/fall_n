@@ -229,9 +229,11 @@ frame.
 
 ## The truss element
 
-`fall_n::elem::Truss<Dim, NNodes>` is a bar of constant area A on a line cell of 2 or 3 nodes in
-2D or 3D, by default 3D with two nodes. Every node carries Dim translations, and every
-integration point carries one law of the uniaxial space `mat::Uniaxial`. With the unit tangent
+`fall_n::elem::Truss<Dim, NNodes, KinematicPolicy, PointsType>` is a bar of constant area A on a
+line cell of 2 or 3 nodes in 2D or 3D, by default 3D with two nodes. It is a structural element
+of its own, for plane and space trusses, cables and the bars embedded in a solid, with any law
+of the uniaxial space `mat::Uniaxial`. Every node carries Dim translations, and every
+integration point carries one material point. With the unit tangent
 t = J/‖J‖ of the reference axis, dN_I/ds = (dN_I/dξ)/‖J‖ and g = Σ_I (dN_I/ds) u_I, the axial
 strain, the row of B of node I, the force and the tangent are
 
@@ -242,8 +244,44 @@ f_\mathrm{int} = \sum_g A\, \sigma_g\, w_g \lVert J(\xi_g)\rVert\, B^\mathsf{T},
 K_T = \sum_g A\, E_{t,g}\, w_g \lVert J(\xi_g)\rVert\, B^\mathsf{T} B,
 $$
 
-with E_t = dσ/dε. The bar is small-strain. Another dimension or node count fails a
-`static_assert`.
+with E_t = dσ/dε. That is the default formulation, `kin::truss::SmallStrain`, which holds for
+small displacements and rotations. Another dimension or node count fails a `static_assert`.
+
+The other formulations follow the motion exactly. With the current tangent a = t + g, the
+stretch λ = ‖a‖ and the current direction n = a/λ, a formulation chooses the strain s(λ) that
+the law reads. The law returns σ(s), and T = c(λ) σ is the stress conjugate to s per unit
+reference area. Then {cite:p}`Crisfield1997_Vol2`
+
+$$
+B_I = s' \frac{\mathrm{d}N_I}{\mathrm{d}s}\, n^\mathsf{T}, \qquad
+f_\mathrm{int} = \sum_g A\, T_g\, w_g \lVert J(\xi_g)\rVert\, B^\mathsf{T}, \qquad
+K_{T,IJ} = \sum_g A \left[ \frac{\mathrm{d}T}{\mathrm{d}s}\, s'^2\, n n^\mathsf{T}
+  + T \left( s''\, n n^\mathsf{T} + \frac{s'}{\lambda} (I - n n^\mathsf{T}) \right) \right]
+  \frac{\mathrm{d}N_I}{\mathrm{d}s} \frac{\mathrm{d}N_J}{\mathrm{d}s}\, w_g \lVert J(\xi_g)\rVert,
+$$
+
+with dT/ds = c E_t + (c′/s′) σ. The second term of K_T is the geometric stiffness.
+
+| Formulation | Strain s(λ) | Stress that the law returns | c(λ) |
+|---|---|---|---|
+| `kin::truss::SmallStrain` | t · g, the linear part | engineering stress | 1 |
+| `kin::truss::Corotational` | λ − 1 | nominal stress, the axial force over the reference area | 1 |
+| `kin::truss::TotalLagrangian` | ½(λ² − 1), Green–Lagrange | second Piola–Kirchhoff | 1 |
+| `kin::truss::Logarithmic` | ln λ, the true strain | Kirchhoff, the Cauchy stress times the volume ratio | 1 |
+| `kin::truss::UpdatedLagrangian` | ½(1 − λ⁻²), Almansi | Cauchy, on the current area | λ² |
+
+The four exact formulations describe the same motion. They differ in the pair of strain and
+stress that the uniaxial law works with, so they give the same answer at small strains and a
+law has to be calibrated in the measures of its formulation at large ones. A uniaxial law does
+not give the contraction of the section. `UpdatedLagrangian` therefore supposes that the volume
+of the bar does not change, a λ = A, the usual hypothesis for the plastic flow of metals, and
+the other three work per unit reference volume and suppose nothing. A formulation of another
+library is a struct with `is_linear` and `measure(λ)`, which returns a `kin::truss::Measure`
+with s, s′, s″, c and c′ (`kin::truss::Formulation`).
+
+A bar gives views of its material points as the other elements do, `material_points(u)`, with
+the strain of its formulation at each point. `Model{domain, material, area}` makes one bar per
+line cell of the domain.
 
 ## Beam elements
 
@@ -504,7 +542,8 @@ rule with that many points otherwise, so a reduced stiffness rule still gives a 
 | `xfem::Continuum` | `xfem::Formulation` | the same four | `kin::SmallStrain` |
 | `elem::Beam` | `kin::beam::Formulation` | `kin::beam::SmallRotation`, `kin::beam::Corotational` | `kin::beam::SmallRotation` |
 | `elem::Shell` | `kin::shell::Formulation` | `kin::shell::SmallRotation` | `kin::shell::SmallRotation` |
-| `elem::Truss`, `elem::TimoshenkoBeam` | none | small strain and small rotations, fixed | |
+| `elem::Truss` | `kin::truss::Formulation` | `kin::truss::SmallStrain`, `kin::truss::Corotational`, `kin::truss::TotalLagrangian`, `kin::truss::Logarithmic`, `kin::truss::UpdatedLagrangian` | `kin::truss::SmallStrain` |
+| `elem::TimoshenkoBeam` | none | small strain and small rotations, fixed | |
 
 A formulation of another family lacks the members that the element calls, so the pair fails to
 compile. The compile checks of the label `compile` pin each rejection: a shell formulation in a

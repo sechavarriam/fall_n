@@ -5,8 +5,9 @@
 
 /// \file
 /// elem::Truss, the 2- or 3-node bar element in 2D or 3D with one uniaxial law per integration
-/// point, axial small strain, consistent mass and PointRecord export; with the per-point
-/// kinematic record Truss::PointState.
+/// point, the axial strain of a kinematic formulation (kin::truss::Formulation), consistent
+/// mass, views of its material points and PointRecord export; with the per-point kinematic
+/// record Truss::PointState.
 
 #include <algorithm>
 #include <array>
@@ -31,7 +32,10 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/gauss/Legendre.hh>
 
+#include <fall_n/kin/truss/Formulation.hh>
+#include <fall_n/kin/truss/SmallStrain.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/elem/HostedPoint.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/Block.hh>
@@ -48,12 +52,17 @@ namespace fall_n::elem {
 ///
 /// Every node carries Dim translational DOFs. At an integration point, with the unit tangent
 /// t = J/‖J‖ of the reference axis, dN_I/ds = (dN_I/dξ)/‖J‖ and the axial derivative of the
-/// displacement g = Σ_I (dN_I/ds) u_I, the axial small strain and the row of B of node I are
+/// displacement g = Σ_I (dN_I/ds) u_I, the default formulation kin::truss::SmallStrain gives the
+/// axial small strain and the row of B of node I
 ///     ε = t · g,   B_I = (dN_I/ds) tᵀ.
 /// With dV_g = w_g ‖J(ξ_g)‖ (a length) and the uniaxial law returning σ and E_t = dσ/dε at ε,
 ///     f   = Σ_g A σ_g dV_g Bᵀ,
 ///     K_T = Σ_g A E_t,g dV_g BᵀB.
-/// Its law works in mat::Uniaxial (space_type),
+/// A formulation that is not linear follows the motion exactly: with the current tangent
+/// a = t + g, the stretch λ = ‖a‖ and the current direction n = a/λ, it gives the strain s(λ)
+/// that the law reads, the row B_I = s′ (dN_I/ds) nᵀ and the geometric stiffness of
+/// kin::truss::Measure. The bar then holds under any displacement and rotation, for space
+/// trusses, cables and snap-through. Its law works in mat::Uniaxial (space_type),
 /// whose dimension is not the spatial dimension Dim of the element (dim), so a Model of trusses
 /// takes its dimension from dim.
 ///
@@ -62,12 +71,16 @@ namespace fall_n::elem {
 /// a commit at the displacement of the last evaluation accepts the trials without evaluating a
 /// law. The points store no strain: it is the kinematics of the element.
 ///
-/// \tparam Dim         spatial dimension, 2 or 3 (checked at compile time)
-/// \tparam NNodes      number of nodes of the line cell, 2 or 3 (checked at compile time)
-/// \tparam PointsType  set that keeps the material points, a mat::MaterialPoints of
-///                     mat::Uniaxial (default mat::Block<mat::Uniaxial>, which erases the law)
+/// \tparam Dim              spatial dimension, 2 or 3 (checked at compile time)
+/// \tparam NNodes           number of nodes of the line cell, 2 or 3 (checked at compile time)
+/// \tparam KinematicPolicy  formulation of the axial strain, a kin::truss::Formulation
+///                          (default kin::truss::SmallStrain)
+/// \tparam PointsType       set that keeps the material points, a mat::MaterialPoints of
+///                          mat::Uniaxial (default mat::Block<mat::Uniaxial>, which erases the
+///                          law)
 template <std::size_t Dim = 3,
           std::size_t NNodes = 2,
+          fall_n::kin::truss::Formulation KinematicPolicy = fall_n::kin::truss::SmallStrain,
           fall_n::mat::MaterialPoints<fall_n::mat::Uniaxial> PointsType =
               fall_n::mat::Block<fall_n::mat::Uniaxial>>
 class Truss {
@@ -79,8 +92,13 @@ class Truss {
 public:
     /// Constitutive space of the law of the bar, mat::Uniaxial.
     using space_type = fall_n::mat::Uniaxial;
+    /// Kinematic formulation of the element, KinematicPolicy.
+    using kinematics_type = KinematicPolicy;
     /// Set that keeps the material points of the element.
     using points_type = PointsType;
+    /// View of one material point of the element at a displacement, placed at an integration
+    /// point of the cell.
+    using point_type = HostedPoint<PointsType, Dim>;
     /// Spatial dimension Dim of the cell and of the model.
     static constexpr std::size_t dim = Dim;
     /// Translational DOFs per node, one per spatial direction: Dim.
@@ -100,15 +118,27 @@ private:
     using matrix_type = Eigen::Matrix<double, num_dofs_int, num_dofs_int>;
     /// Element displacement or force vector, num_dofs entries.
     using vector_type = Eigen::Matrix<double, num_dofs_int, 1>;
+    /// Vector of the space, Dim entries: a tangent or a direction of the axis.
+    using axis_type = Eigen::Matrix<double, static_cast<int>(Dim), 1>;
+    /// Dim × Dim block between the translations of two nodes.
+    using block_type = Eigen::Matrix<double, static_cast<int>(Dim), static_cast<int>(Dim)>;
 
     /// Kinematic state of one integration point for given element displacements.
     struct PointState {
-        /// Strain–displacement row B of the selected axial strain [1/L].
+        /// Row B of the variation of the strain of the formulation, δs = B δu_e [1/L].
         strain_matrix_type B = strain_matrix_type::Zero();
         /// Derivatives dN_I/ds of the shape functions along the reference axis [1/L].
         std::array<double, num_nodes_> dN_ds{};
-        /// Axial small strain ε [-].
+        /// Strain of the formulation, the one that the law reads [-]: the axial small strain ε
+        /// by default.
         double eps = 0.0;
+        /// c, which turns the stress of the law into the stress conjugate to the strain per
+        /// unit reference area; 1 unless the formulation says otherwise.
+        double stress_factor = 1.0;
+        /// c′/s′, what the stress of the law adds to the material tangent; 0 for a constant c.
+        double factor_rate = 0.0;
+        /// ∂²s/∂g∂g, the kernel of the geometric stiffness; zero for a linear formulation.
+        block_type second = block_type::Zero();
         /// Length density det J = ‖J(ξ)‖ = ds/dξ of the reference axis [L].
         double detJ = 0.0;
         /// Weight w of the quadrature rule [-].
@@ -194,14 +224,20 @@ private:
             const auto state = evaluate_point(gp, u_e);
             fall_n::mat::Stress<1> sigma;
             require_solution(points_.respond(gp, fall_n::mat::Strain<1>{state.eps}, sigma));
-            f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
+            if constexpr (KinematicPolicy::is_linear) {
+                f_e += (area_ * state.dV * sigma.components()) * state.B.transpose();
+            } else {
+                f_e += (area_ * state.dV * state.stress_factor * sigma.components()) *
+                       state.B.transpose();
+            }
         }
         keep_trial(u_e);
         return f_e;
     }
 
     /// Tangent of the element displacements u_e. A point that holds the trial of u_e gives its
-    /// tangent from it.
+    /// tangent from it. A formulation that is not linear also needs the stress of the point, for
+    /// the geometric stiffness, and evaluates the law for both.
     [[nodiscard]] matrix_type tangent_fixed(const vector_type& u_e)
     {
         has_trial_u_ = false;
@@ -209,9 +245,28 @@ private:
         for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
             fall_n::mat::SpaceTangent<fall_n::mat::Uniaxial> C;
-            require_solution(points_.linearize(gp, fall_n::mat::Strain<1>{state.eps}, C));
-            const double Et = C(0, 0);
-            K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
+            if constexpr (KinematicPolicy::is_linear) {
+                require_solution(points_.linearize(gp, fall_n::mat::Strain<1>{state.eps}, C));
+                const double Et = C(0, 0);
+                K_e += (area_ * state.dV * Et) * (state.B.transpose() * state.B);
+            } else {
+                fall_n::mat::Stress<1> sigma;
+                require_solution(points_.respond(gp, fall_n::mat::Strain<1>{state.eps}, sigma, &C));
+                const double stress = sigma.components();
+                // dT/ds = c E_t + (c′/s′) σ on the row of the strain, and T ∂²s/∂g∂g between
+                // the translations of every pair of nodes.
+                const double material = state.stress_factor * C(0, 0) + state.factor_rate * stress;
+                K_e += (area_ * state.dV * material) * (state.B.transpose() * state.B);
+                const double conjugate = area_ * state.dV * state.stress_factor * stress;
+                for (std::size_t a = 0; a < num_nodes_; ++a) {
+                    for (std::size_t b = 0; b < num_nodes_; ++b) {
+                        K_e.template block<static_cast<int>(Dim), static_cast<int>(Dim)>(
+                            static_cast<Eigen::Index>(a * Dim),
+                            static_cast<Eigen::Index>(b * Dim)) +=
+                            (conjugate * state.dN_ds[a] * state.dN_ds[b]) * state.second;
+                    }
+                }
+            }
         }
         keep_trial(u_e);
         return K_e;
@@ -285,10 +340,12 @@ private:
     }
 
     /// Kinematic state of integration point gp for the element displacements u_e: weight,
-    /// det J, dV, dN/ds, the axial strain ε and its row B (see the class comment).
+    /// det J, dV, dN/ds, the strain of the formulation and its row B (see the class comment).
     ///
     /// \throws fall_n::Error of kind usage when the Jacobian has no column, and of kind input
     ///         when ‖J‖ ≤ 1e-14 [L], an absolute threshold below which the axis is degenerate
+    /// \throws fall_n::DomainError when a formulation that is not linear finds the axis
+    ///         collapsed to a point, a stretch λ ≤ 1e-12
     [[nodiscard]] PointState evaluate_point(std::size_t gp, const vector_type& u_e) const
     {
         PointState state{};
@@ -303,7 +360,7 @@ private:
                         "fall_n::elem::Truss: Jacobian does not expose a line tangent."};
         }
 
-        Eigen::Matrix<double, static_cast<int>(Dim), 1> tangent = jacobian.col(0);
+        axis_type tangent = jacobian.col(0);
         const double tangent_norm = tangent.norm();
         if (tangent_norm <= 1.0e-14) {
             throw Error{ErrorKind::input,
@@ -312,28 +369,55 @@ private:
         tangent /= tangent_norm;
 
         // g = Σ_I (dN_I/ds) u_I, the derivative of the displacement along the axis.
-        Eigen::Matrix<double, static_cast<int>(Dim), 1> displacement_gradient =
-            Eigen::Matrix<double, static_cast<int>(Dim), 1>::Zero();
+        axis_type gradient = axis_type::Zero();
 
         for (std::size_t node = 0; node < num_nodes_; ++node) {
             const double dN_ds = geometry_->shape_derivative(node, 0, xi) / tangent_norm;
             state.dN_ds[node] = dN_ds;
             for (std::size_t c = 0; c < Dim; ++c) {
-                displacement_gradient[static_cast<Eigen::Index>(c)] +=
+                gradient[static_cast<Eigen::Index>(c)] +=
                     dN_ds * u_e[static_cast<Eigen::Index>(node * Dim + c)];
             }
         }
 
-        // ∂ε/∂u_I = (dN_I/ds) t.
-        for (std::size_t node = 0; node < num_nodes_; ++node) {
-            const double dN_ds = state.dN_ds[node];
-            for (std::size_t c = 0; c < Dim; ++c) {
-                state.B[static_cast<Eigen::Index>(node * Dim + c)] =
-                    dN_ds * tangent[static_cast<Eigen::Index>(c)];
+        if constexpr (KinematicPolicy::is_linear) {
+            // ∂ε/∂u_I = (dN_I/ds) t.
+            for (std::size_t node = 0; node < num_nodes_; ++node) {
+                const double dN_ds = state.dN_ds[node];
+                for (std::size_t c = 0; c < Dim; ++c) {
+                    state.B[static_cast<Eigen::Index>(node * Dim + c)] =
+                        dN_ds * tangent[static_cast<Eigen::Index>(c)];
+                }
             }
-        }
 
-        state.eps = tangent.dot(displacement_gradient);
+            state.eps = tangent.dot(gradient);
+        } else {
+            // Current tangent a = t + g, stretch λ = ‖a‖ and current direction n = a/λ.
+            const axis_type current = tangent + gradient;
+            const double stretch = current.norm();
+            if (stretch <= 1.0e-12) {
+                throw DomainError{"fall_n::elem::Truss: the axis of the bar has collapsed to a "
+                                  "point at the displacement of this iteration"};
+            }
+            const axis_type direction = current / stretch;
+            const fall_n::kin::truss::Measure measure = KinematicPolicy::measure(stretch);
+
+            // δs = s′ n · δg, so ∂s/∂u_I = s′ (dN_I/ds) n.
+            for (std::size_t node = 0; node < num_nodes_; ++node) {
+                const double dN_ds = state.dN_ds[node];
+                for (std::size_t c = 0; c < Dim; ++c) {
+                    state.B[static_cast<Eigen::Index>(node * Dim + c)] =
+                        measure.slope * dN_ds * direction[static_cast<Eigen::Index>(c)];
+                }
+            }
+
+            state.eps = measure.strain;
+            state.stress_factor = measure.stress_factor;
+            state.factor_rate = measure.factor_slope / measure.slope;
+            const block_type along = direction * direction.transpose();
+            state.second = measure.curvature * along +
+                           (measure.slope / stretch) * (block_type::Identity() - along);
+        }
         return state;
     }
 
@@ -435,6 +519,47 @@ public:
         return points_;
     }
 
+    /// View of the material point of integration point i at the element displacements
+    /// u_e_dyn, with the strain of the formulation there.
+    ///
+    /// \param i        integration point index, 0-based; i < num_points() (not checked)
+    /// \param u_e_dyn  displacements of the nodes of the element, in its order
+    /// \throws fall_n::Error of kind usage when u_e_dyn does not have num_dofs entries, or when
+    ///         the cell has no integration point placed at i (a domain that was not built)
+    [[nodiscard]] point_type material_point(std::size_t i, const Eigen::VectorXd& u_e_dyn) const
+    {
+        require_element_size("material_point", u_e_dyn);
+        if (i >= geometry_->integration_points().size()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::elem::Truss::material_point: the cell has no integration "
+                        "point placed for this index; call Domain::build() before reading "
+                        "the points"};
+        }
+        const vector_type u_e = u_e_dyn;
+        return point_type{points_, i, geometry_->integration_points()[i],
+                          fall_n::mat::Strain<1>{evaluate_point(i, u_e).eps}};
+    }
+
+    /// The material points at the element displacements u_e_dyn, as a range of views in rule
+    /// order.
+    ///
+    /// \param u_e_dyn  displacements of the nodes of the element, in its order
+    [[nodiscard]] HostedPoints<Truss> material_points(Eigen::VectorXd u_e_dyn) const
+    {
+        return HostedPoints<Truss>{*this, std::move(u_e_dyn)};
+    }
+
+    /// The material points at the displacement u_local of the model.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
+    [[nodiscard]] HostedPoints<Truss> material_points(Vec u_local) const
+    {
+        return HostedPoints<Truss>{*this, gather(u_local)};
+    }
+
+    /// Cell of the element, not owned.
+    [[nodiscard]] constexpr auto cell() const noexcept { return geometry_; }
+
     /// Name of the physical group of the cell; empty when it belongs to none.
     [[nodiscard]] const std::string& group() const noexcept { return geometry_->group(); }
 
@@ -461,7 +586,7 @@ public:
     }
 
     /// Adds the linear stiffness K = Σ_g A E₀ dV_g BᵀB at u = 0 into K, with the tangent E₀
-    /// of the virgin law; no K_σ.
+    /// of the virgin law; no K_σ. Every formulation gives the same B there.
     ///
     /// \param K  assembled PETSc matrix, not owned
     void add_K(Mat K)
@@ -479,7 +604,8 @@ public:
     }
 
     /// Adds the internal force f = Σ_g A σ_g dV_g Bᵀ of the displacements in u_local into
-    /// f_local, with the committed internal variables of the laws.
+    /// f_local, with the committed internal variables of the laws. A formulation that is not
+    /// linear uses its strain, its row B and the stress conjugate to them.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
@@ -510,7 +636,7 @@ public:
     }
 
     /// Adds the tangent K_T = Σ_g A E_t,g dV_g BᵀB of the displacements in u_local into
-    /// K.
+    /// K. A formulation that is not linear adds its geometric stiffness.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param K        assembled tangent (Jacobian) matrix, not owned

@@ -68,6 +68,15 @@ the bits of 0.1.
   views of them at a displacement (`elem::HostedPoint`, `elem::HostedSection`).
 - `fe2::ContinuumLocal::point_snapshots()`, the point snapshots of every element of a local
   model at its current solution.
+- The bar `elem::Truss<Dim, NNodes, KinematicPolicy, PointsType>` takes a kinematic
+  formulation, a `kin::truss::Formulation`. `kin::truss::SmallStrain` is the default and gives
+  the results of 0.1. `kin::truss::Corotational`, `kin::truss::TotalLagrangian`,
+  `kin::truss::Logarithmic` and `kin::truss::UpdatedLagrangian` follow the motion exactly, with
+  the geometric stiffness, for space trusses, cables and snap-through. A formulation of another
+  library is a struct with `is_linear` and `measure(λ)`, which returns a `kin::truss::Measure`.
+- A bar gives views of its material points, `material_points(u)`, and `cell()`.
+  `Model{domain, material, area}` makes one bar per line cell, and the constructor behind it
+  serves any element that takes arguments after its cell and its material.
 - `mat::KoBathe3DOptions::tangent`, the tangent that the Ko–Bathe laws give, and the constructor
   `mat::KoBathePlaneStress(f'c, options)` with the query `options()`.
 - `docs/guides/migrate-materials.md`, and the proposed decision records 0016, 0017 and 0018.
@@ -118,6 +127,12 @@ the bits of 0.1.
 
 ### Changed (output)
 
+- **Changes results.** A bar is read as any other element. `Element::point_snapshots`,
+  `Element::field_snapshots`, `Model::snapshot`, `fe2::ContinuumLocal::point_snapshots()` and
+  the file of `io::vtk::write_point_fields` gain the points of the bars of a model, with the
+  axial strain and stress in the first component. In 0.1 a bar gave none. The means of the
+  report of a local model, `avg_stress`, `avg_strain`, `num_points`, `E_eff` and `G_eff`, stay
+  on the points of the concrete, as they were.
 - The cloud of `io::vtk::ModelExporter` and the file of `io::vtk::write_point_fields` hold one
   array per field that a law writes under a free name, called `qp_` and the name, with 0 at a
   point that does not write it. The exporter writes them with `FieldSet::full`, after the

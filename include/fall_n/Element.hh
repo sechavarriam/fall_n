@@ -378,9 +378,14 @@ class Element {
                     // in its entry of the three-dimensional Voigt order: the plane order
                     // [xx, yy, xy] puts its shear in entry 5.
                     const auto put = [](Eigen::Vector<double, 6>& target, const auto& values) {
-                        const auto n = static_cast<Eigen::Index>(values.size());
-                        for (Eigen::Index i = 0; i < n && i < 6; ++i)
-                            target[(n == 3 && i == 2) ? 5 : i] = values[i];
+                        if constexpr (std::is_arithmetic_v<std::remove_cvref_t<decltype(values)>>) {
+                            // A uniaxial point has one component, the axial one.
+                            target[0] = values;
+                        } else {
+                            const auto n = static_cast<Eigen::Index>(values.size());
+                            for (Eigen::Index i = 0; i < n && i < 6; ++i)
+                                target[(n == 3 && i == 2) ? 5 : i] = values[i];
+                        }
                     };
                     const auto& state = mp.strain();
                     if constexpr (reports) {

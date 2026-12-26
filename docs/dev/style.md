@@ -40,7 +40,7 @@ only headers of its own layer or of a lower one.
 | 15 | `io` | VTK (`io::vtk`), CSV and recorders |
 | 16 | `fe2` | two-scale analysis (`fe2::history`) |
 
-The subnamespaces are `beam`, `shell`, `msh`, `vtk`, `bordered`, `history` and `detail`.
+The subnamespaces are `beam`, `shell`, `truss`, `msh`, `vtk`, `bordered`, `history` and `detail`.
 `detail` holds what is not public; the API reference leaves it out.
 
 `check_layers.py` reads the layer of each header from its directory under `include/fall_n/`

@@ -2448,9 +2448,10 @@ private:
     /// Field summary of the current state for a solve report.
     ///
     /// It fills the largest |u| of the model's displacement vector, the unweighted means σ̄ and ε̄
-    /// of the stress and strain over every integration point at the current solution (concrete
-    /// and bar points alike; a bar point adds its axial stress and strain to the xx component),
-    /// the largest von Mises stress, the number of points, and E_eff = σ̄_xx/ε̄_xx and
+    /// of the stress and strain over the integration points of the concrete at the current
+    /// solution (the bars are left out: the axial stress of a bar is on its own axis and not a
+    /// component in the frame of the block), the largest von Mises stress, the number of points,
+    /// and E_eff = σ̄_xx/ε̄_xx and
     /// G_eff = σ̄_xy/γ̄_xy in global axes (left at zero when the strain is below 10⁻¹⁵).
     ///
     /// \param converged  value stored as SolveReport::converged
@@ -2482,8 +2483,17 @@ private:
             FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local));
             FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
-            for (auto& elem : model_->elements()) {
-                for (const auto& snap : elem.point_snapshots(u_local)) {
+            // The elements of the bars give their points too. They stay out of these means.
+            const auto& elements = model_->elements();
+            const std::size_t first_bar =
+                sub_->has_rebar() ? sub_->rebar_range.first : elements.size();
+            const std::size_t last_bar =
+                sub_->has_rebar() ? sub_->rebar_range.end : elements.size();
+            for (std::size_t e = 0; e < elements.size(); ++e) {
+                if (e >= first_bar && e < last_bar) {
+                    continue;
+                }
+                for (const auto& snap : elements[e].point_snapshots(u_local)) {
                     sum_stress += snap.stress;
                     sum_strain += snap.strain;
 
@@ -2556,9 +2566,9 @@ public:
     /// at the displacement of the model, the solution plus the imposed values.
     ///
     /// \return entry e holds the points of element e of the model in rule order. The concrete
-    ///         cells come first. The entries of the bars that follow them are empty: a bar gives
-    ///         no view of its points to a reader, and rebar_strains() reads its strains. Empty
-    ///         before the first solve_step
+    ///         cells come first. The entries of the bars follow them: a point of a bar has its
+    ///         axial strain and stress in the first component. Empty before the first
+    ///         solve_step
     [[nodiscard]] std::vector<std::vector<elem::PointSnapshot>> point_snapshots() const
     {
         if (!model_ || !model_ready_ || U_ == nullptr)

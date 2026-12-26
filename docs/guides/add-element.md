@@ -119,7 +119,9 @@ families are `gauss::Legendre`, `gauss::Lobatto`, `gauss::Radau`, `gauss::Simple
 `domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, id, nodes)`.
 
 The truss element shows a point evaluation on a line cell. It reads ξ_g, w_g and J_e, takes the
-unit tangent from J and builds the row of B from ∂N/∂ξ.
+unit tangent from J and builds the row of B from ∂N/∂ξ. Its kinematic formulation is a template
+parameter: the branch of the linear one uses the reference tangent, and the other asks the
+formulation for the strain of the current stretch.
 
 ```{literalinclude} ../../include/fall_n/elem/Truss.hh
 :language: cpp

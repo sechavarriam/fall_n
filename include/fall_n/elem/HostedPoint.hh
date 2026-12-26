@@ -31,7 +31,10 @@ namespace fall_n::elem {
 /// copy is the same point. It is valid while the element lives and its points are not replaced.
 ///
 /// \tparam PointsType  type of the points of the element, a model of mat::MaterialPoints
-template <class PointsType>
+/// \tparam PlaceDim    spatial dimension of the integration point where the point sits: the
+///                     dimension of the space by default, and the one of the cell for a bar,
+///                     whose space is uniaxial
+template <class PointsType, std::size_t PlaceDim = PointsType::space_type::dim>
 class HostedPoint {
 public:
     /// Constitutive space of the point.
@@ -42,8 +45,8 @@ public:
     using stress_type = typename space_type::stress_type;
     /// Tangent D.
     using tangent_type = fall_n::mat::SpaceTangent<space_type>;
-    /// Spatial dimension of the space.
-    static constexpr std::size_t dim = space_type::dim;
+    /// Spatial dimension of the place of the point, PlaceDim.
+    static constexpr std::size_t dim = PlaceDim;
 
     /// The view of point i of some points.
     ///

@@ -54,7 +54,7 @@ import tomllib
 
 NAMESPACES = {"util", "petsc", "optim", "math", "gauss", "geom", "mesh", "bc", "kin", "mat",
               "rc", "elem", "xfem", "solve", "io", "fe2"}
-SUBNAMESPACES = {"beam", "shell", "msh", "vtk", "bordered", "history", "detail"}
+SUBNAMESPACES = {"beam", "shell", "truss", "msh", "vtk", "bordered", "history", "detail"}
 ROOT_NOUNS = {"Model", "Element", "FiniteElement", "Material", "Node", "Domain"}
 RESERVED = {"Vec", "Mat", "IS", "DM", "KSP", "SNES", "TS", "PC", "Tao", "Matrix", "Vector",
             "Array", "Map", "Ref", "Index", "near", "far", "small", "DOMAIN", "ERROR", "IN",

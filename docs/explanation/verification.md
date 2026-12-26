@@ -111,6 +111,10 @@ Compile-time rejection
 | `kin.finite_strain` | Stress and internal force under rigid rotations of 30 and 90 degrees about a skew axis | Zero | $10^{-12} E$ |
 | `kin.finite_strain` | Interior node of a 2 × 2 × 2 block, and the reported strain (E or e) and stress (S or σ) | The homogeneous motion | relative $10^{-9}$ |
 | `kin.beam_corotational` | K_T of `kin::beam::Corotational` with a synthetic local response, in 2D and 3D, at large rotations and after a commit | Central difference of the global force | relative $10^{-8}$ |
+| `elem.truss_kinematics` | K_T of a bar of two and of three nodes, in 2D and 3D, under each exact formulation of `kin::truss` and under one written in the test, at a stretched, rotated and bent state | Central difference of the internal force, and its own transpose | relative $2 \cdot 10^{-6}$, and relative $10^{-10}$ |
+| `elem.truss_kinematics` | Strain and internal force of those bars under a rigid rotation about a skew axis with a translation | Zero | $10^{-13}$, and $10^{-9} E A$ |
+| `elem.truss_kinematics` | End forces and point strains of a bar stretched by λ = 1.08 and rotated | N = A c σ(s) s′ along the rotated axis, and s(λ) | relative $10^{-9}$, and relative $10^{-12}$ |
+| `elem.truss_kinematics` | Apex force of a shallow two-bar arch of corotational bars taken through its limit point and its flat position, and its descent under a load below the limit | P = 2 E A (l − L)/L (h − v)/l in closed form | relative $10^{-10}$, and relative $10^{-5}$ |
 | `kin.beam_corotational` | Local degrees of freedom of a rigid motion, a 2D rotation of 1.5π and a 3D rotation about a skew axis, also beyond π in two steps | Zero | $10^{-12}$ |
 | `kin.beam_corotational` | Force after a commit at the current configuration, and force under a superposed rotation Q | Unchanged, and Q f | relative $10^{-12}$, and relative $10^{-10}$ |
 | `elem.big_rotation` | Tip of a cantilever of twenty two-node corotational beams (2D and 3D) rolled up by an end moment, up to a full circle | Circular arc of curvature κ = M/EI | $0.005 L$ in each coordinate |
@@ -177,8 +181,8 @@ compile. `cmake/FallNTesting.cmake` documents both helpers. The checks carry the
 | Family | Rejected combinations | Positive control |
 |---|---|---|
 | `kin` | A continuum element with a shell formulation, a beam with a type that is not a formulation or with `kin::TotalLagrangian`, a shell with a type that is not a formulation or with `kin::beam::Corotational`, `kin::shell::Corotational` on any shell, and an XFEM continuum with a beam formulation. `kin::Corotational` warns as deprecated with the word "experimental", and its check builds with `-Werror=deprecated-declarations`. | `kin.rejects_continuum_ok`, `kin.rejects_beam_ok`, `kin.rejects_shell_ok`, `kin.rejects_xfem_ok` |
-| `elem` | A truss outside 2D and 3D or with other than two or three nodes, and `elem::TimoshenkoBeam` with one node | `elem.rejects_ok` |
-| `mat` | `mat::Plasticity` on a plane space, `mat::RadialReturn` with a hardening modulus that varies, a strain ring of capacity zero, a law that keeps its history inside itself without `initial_tangent()`, a site without `commit`, a strain type without `set_strain` or `set_components`, laws that read `kin::Measures` without every overload, and a local Newton solver with zero iterations | `mat.rejects_ok` |
+| `elem` | A truss outside 2D and 3D, with other than two or three nodes, or with a continuum formulation as its kinematics, and `elem::TimoshenkoBeam` with one node | `elem.rejects_ok` |
+| `mat` | `mat::Plasticity` on a plane space, `mat::RadialReturn` with a hardening modulus that varies, a site without `commit`, a strain type without `set_strain` or `set_components`, and a local Newton solver with zero iterations | `mat.rejects_ok` |
 | `gauss` | Gauss–Legendre orders outside 1 to 20, Gauss–Lobatto and Gauss–Radau orders outside 1 to 10 or with zero points, a simplex rule without a default for its dimension and order, a conical product outside dimensions 1 to 3, and an integrand that returns nothing | `gauss.rejects_ok` |
 | `solve` | A control law that does not model `solve::Control` | `solve.rejects_ok` |
 | `fe2` | `OpenMPExecutor` with a local model that is not declared thread safe, and two-way coupling over a macro solver that does not model `solve::TrialControllable` | `fe2.rejects_ok` |

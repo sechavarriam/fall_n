@@ -141,6 +141,43 @@ formulations that keep none.
 ```{doxygenstruct} fall_n::kin::beam::NoState
 ```
 
+## Bar formulations
+
+`kin::truss::Formulation` is the kinematic policy of the bar `fall_n::elem::Truss`. A linear
+formulation, `truss::SmallStrain`, uses the small strain on the reference axis. Any other gives
+`measure(λ)`, the strain of the bar at the stretch λ of its axis with its derivatives in a
+`truss::Measure`, and the element builds its force and its tangent, with the geometric
+stiffness, from them. `truss::Corotational`, `truss::TotalLagrangian`, `truss::Logarithmic` and
+`truss::UpdatedLagrangian` follow the motion exactly and differ in the pair of strain and
+stress that the law works with {cite:p}`Crisfield1997_Vol2,BonetWood2008`.
+
+```{doxygenconcept} fall_n::kin::truss::Formulation
+```
+
+```{doxygenstruct} fall_n::kin::truss::Measure
+:members:
+```
+
+```{doxygenstruct} fall_n::kin::truss::SmallStrain
+:members:
+```
+
+```{doxygenstruct} fall_n::kin::truss::Corotational
+:members:
+```
+
+```{doxygenstruct} fall_n::kin::truss::TotalLagrangian
+:members:
+```
+
+```{doxygenstruct} fall_n::kin::truss::Logarithmic
+:members:
+```
+
+```{doxygenstruct} fall_n::kin::truss::UpdatedLagrangian
+:members:
+```
+
 ## Shell formulations
 
 `kin::shell::Formulation` lists the members that the flat shell `fall_n::elem::Shell` calls.
