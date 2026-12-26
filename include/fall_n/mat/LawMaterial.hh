@@ -122,6 +122,12 @@ public:
         return points_type{detail::hostless_points(material_, num_points), criterion_};
     }
 
+    /// One virgin point on its own, with its criterion. It keeps its strain.
+    [[nodiscard]] MaterialPoint<space_type, points_type> point() const
+    {
+        return MaterialPoint<space_type, points_type>{points(1)};
+    }
+
     /// Tangent D₀ of the virgin material at zero strain.
     [[nodiscard]] SpaceTangent<space_type> initial_tangent() const
     {
@@ -215,6 +221,12 @@ public:
             };
             return like_.create(num_points, neutral, AnyRef{});
         }
+    }
+
+    /// One virgin point on its own, with the type of the law visible. It keeps its strain.
+    [[nodiscard]] MaterialPoint<space_type, points_type> point() const
+    {
+        return MaterialPoint<space_type, points_type>{points(1)};
     }
 
     /// Tangent D₀ of the virgin material at zero strain.

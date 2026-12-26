@@ -109,6 +109,8 @@ The test `api.deduction` checks the deduced types.
 
 The state belongs to the points that a material makes. `points(n, host)` gives the points of an
 element or of a section in one block, and `point()` gives one `mat::MaterialPoint` on its own.
+To drive your law alone with its type visible, ask the typed material:
+`mat::LawMaterial{law}.point()` returns its variables by their type from `variables()`.
 `Model{domain, material}` and the elements ask for their points themselves.
 
 | What you write | What you get |

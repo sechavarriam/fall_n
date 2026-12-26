@@ -660,6 +660,9 @@ TEST_CASE("a section behind the type-erased material answers as its typed sectio
 
     auto typed = layout.points(1, mat::AnyRef{});
     auto point = erased.point();
+    auto loose = layout.point();
+    static_assert(std::same_as<decltype(loose),
+                               mat::MaterialPoint<Space, mat::PointsOf<BeamSection<Space>>>>);
     auto hosted = erased.points(3);
     const auto path = cyclic_path<Space>();
     CHECK(same(hosted.stress(2, path[40]), typed.stress(0, path[40])));
@@ -669,13 +672,17 @@ TEST_CASE("a section behind the type-erased material answers as its typed sectio
     for (const auto& e : path) {
         const bool trial =
             same(point.stress(e), typed.stress(0, e)) && point.tangent(e) == typed.tangent(0, e);
+        const bool loose_trial =
+            same(loose.stress(e), typed.stress(0, e)) && loose.tangent(e) == typed.tangent(0, e);
         (void)typed.commit(0, e);
         (void)point.commit(e);
+        (void)loose.commit(e);
         (void)hosted.commit(1, e);
         const bool committed =
-            same(point.strain(), e) &&
-            same_snapshot(hosted.section_snapshot(1, e), typed.section_snapshot(0, e));
-        num_different += trial && committed ? 0U : 1U;
+            same(point.strain(), e) && same(loose.strain(), e) &&
+            same_snapshot(hosted.section_snapshot(1, e), typed.section_snapshot(0, e)) &&
+            same_snapshot(loose.section_snapshot(), point.section_snapshot());
+        num_different += trial && loose_trial && committed ? 0U : 1U;
     }
     CHECK(num_different == 0);
     CHECK(hosted.section_snapshot(1, path.back()).fibers.size() == column.fibers.size());
@@ -683,6 +690,8 @@ TEST_CASE("a section behind the type-erased material answers as its typed sectio
     // The state of a section is that of its fibers: the section has none of its own to give
     // or to take.
     CHECK(!point.variables());
+    CHECK(!loose.variables());
+    CHECK(!loose.takes_variables());
     CHECK(!hosted.takes_variables(1));
 
     // A copy is an independent section.

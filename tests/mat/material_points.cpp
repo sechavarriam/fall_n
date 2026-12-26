@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the points that a Material hands to a host: one block that shares the law, with the
-// bits of loose points of the same material, each point with its own history.
+// bits of loose points of the same material, each point with its own history. The loose point of
+// a typed material is the same class over a typed set, with the same bits.
 
 #include <concepts>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
@@ -17,6 +19,7 @@
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/PointBlock.hh>
 
 namespace {
 
@@ -25,6 +28,20 @@ using Uniaxial = mat::Uniaxial;
 
 static_assert(mat::TypedMaterial<Material<Uniaxial>>);
 static_assert(std::same_as<mat::PointsOf<Material<Uniaxial>>, mat::Block<Uniaxial>>);
+
+// One class for the point on its own: the erased set by default, the typed one from a typed
+// material. The variables come as a typed reference only from the typed set.
+using ErasedPoint = mat::MaterialPoint<Uniaxial>;
+using KentParkPoint = mat::MaterialPoint<Uniaxial, mat::PointBlock<mat::KentPark>>;
+static_assert(std::same_as<ErasedPoint, mat::MaterialPoint<Uniaxial, mat::Block<Uniaxial>>>);
+static_assert(std::same_as<decltype(Material{mat::KentPark{{.fc = 30.0}}}.point()), ErasedPoint>);
+static_assert(
+    std::same_as<decltype(mat::LawMaterial{mat::KentPark{{.fc = 30.0}}}.point()), KentParkPoint>);
+static_assert(std::same_as<decltype(std::declval<const ErasedPoint&>().variables()), mat::AnyRef>);
+static_assert(std::same_as<decltype(std::declval<const KentParkPoint&>().variables()),
+                           const mat::KentParkVariables&>);
+static_assert(requires(const KentParkPoint& point) { point.law(); });
+static_assert(!requires(const ErasedPoint& point) { point.law(); });
 
 mat::Strain<1> strain(double eps)
 {
@@ -75,6 +92,41 @@ TEST_CASE("the points of a block have the bits of loose points of the same mater
     compare_points<mat::KentParkVariables>(Material{mat::KentPark{{.fc = 30.0}}});
     compare_points<mat::MenegottoPintoVariables>(
         Material{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}});
+}
+
+TEST_CASE("a point with the type of its law visible has the bits of the erased one")
+{
+    const mat::KentPark law{{.fc = 30.0}};
+    auto typed = mat::LawMaterial{law}.point();
+    auto erased = Material{law}.point();
+    CHECK(typed.initial_tangent() == erased.initial_tangent());
+    CHECK(typed.takes_variables());
+    for (const double eps : path) {
+        const auto k = strain(eps);
+        mat::Stress<1> stress;
+        mat::SpaceTangent<Uniaxial> tangent;
+        (void)typed.respond(k, stress, &tangent);
+        CHECK(stress[0] == erased.stress(k)[0]);
+        CHECK(tangent == erased.tangent(k));
+        (void)typed.commit(k);
+        (void)erased.commit(k);
+        CHECK(typed.strain()[0] == eps);
+        CHECK(typed.variables() == erased.variables().as<mat::KentParkVariables>());
+        CHECK(typed.variables_ref().as<mat::KentParkVariables>() == typed.variables());
+    }
+
+    // A copy is a point with a history of its own, and a typed point takes variables by their
+    // type or through a reference.
+    auto copy = typed;
+    (void)copy.commit(strain(-0.006));
+    CHECK(copy.variables().eps_min == -0.006);
+    CHECK(typed.variables().eps_min == -0.004);
+    typed.set_variables(copy.variables());
+    CHECK(typed.variables() == copy.variables());
+    typed.set_variables(mat::AnyRef::from(erased.variables().as<mat::KentParkVariables>()));
+    CHECK(typed.variables().eps_min == -0.004);
+    const double other = 0.0;
+    CHECK_THROWS_AS(typed.set_variables(mat::AnyRef::from(other)), Error);
 }
 
 TEST_CASE("the variables of a point are read and replaced through its block")

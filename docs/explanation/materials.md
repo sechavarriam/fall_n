@@ -96,7 +96,9 @@ immutable and has no state, and a copy of it is the same material.
 The state belongs to the points. The state of a point is the pair of its strain and its
 committed internal variables. An element or a section asks its material for all its points at
 once and keeps them in one block, which stores the committed α of each point and one trial.
-`Material::point()` gives one point on its own, a `mat::MaterialPoint`.
+`Material::point()` gives one point on its own, a `mat::MaterialPoint`. The point of a typed
+material, `mat::LawMaterial{law}.point()`, is the same class over the typed set: it evaluates
+the law without a virtual call and returns its variables by their type.
 
 A point offers the same operations for every law.
 

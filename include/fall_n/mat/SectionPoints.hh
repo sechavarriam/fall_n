@@ -914,6 +914,13 @@ public:
         return points_type{data_, num_points, host};
     }
 
+    /// One virgin section on its own, with the types of its families visible. It keeps its
+    /// strain.
+    [[nodiscard]] MaterialPoint<Space, points_type> point() const
+    {
+        return MaterialPoint<Space, points_type>{points(1, AnyRef{})};
+    }
+
     /// Tangent of the virgin section.
     [[nodiscard]] SpaceTangent<Space> initial_tangent() const { return data_->initial; }
 

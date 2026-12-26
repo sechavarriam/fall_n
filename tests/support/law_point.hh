@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// One point of a law with the type of the law visible, for the tests of a law: the verbs of a
-// point on the typed block of its material, the committed variables by their type, and the
-// response of a point that holds variables given by the caller.
+// One point of a law with the type of the law visible, for the tests of a law: the point that
+// mat::LawMaterial::point() gives, with the response of a point that holds variables given by the
+// caller on top of it.
 #pragma once
 
 #include <utility>
@@ -24,31 +24,31 @@ public:
     using variables_type = mat::VariablesOf<LawType>;
 
     /// A virgin point of the material of a law.
-    explicit LawPoint(LawType law) : points_{mat::LawMaterial<LawType>{std::move(law)}.points(1)} {}
+    explicit LawPoint(LawType law) : point_{mat::LawMaterial<LawType>{std::move(law)}.point()} {}
 
     /// The law that the point evaluates.
-    [[nodiscard]] const LawType& law() const noexcept { return points_.law(); }
+    [[nodiscard]] const LawType& law() const noexcept { return point_.law(); }
 
     /// Stress at k from the committed variables. Nothing changes.
-    [[nodiscard]] auto stress(const cause_type& k) const { return points_.stress(0, k); }
+    [[nodiscard]] auto stress(const cause_type& k) const { return point_.stress(k); }
 
     /// Tangent at k from the committed variables. Nothing changes.
-    [[nodiscard]] auto tangent(const cause_type& k) const { return points_.tangent(0, k); }
+    [[nodiscard]] auto tangent(const cause_type& k) const { return point_.tangent(k); }
 
     /// Tangent D₀ of the virgin material at zero strain.
-    [[nodiscard]] auto initial_tangent() const { return points_.initial_tangent(); }
+    [[nodiscard]] auto initial_tangent() const { return point_.initial_tangent(); }
 
     /// Accepts the converged cause k.
-    mat::LawStatus commit(const cause_type& k) { return points_.commit(0, k); }
+    mat::LawStatus commit(const cause_type& k) { return point_.commit(k); }
 
     /// Drops a pending trial.
-    void revert() noexcept { points_.revert(); }
+    void revert() noexcept { point_.revert(); }
 
     /// The committed variables.
-    [[nodiscard]] const variables_type& variables() const noexcept { return points_.variables(0); }
+    [[nodiscard]] const variables_type& variables() const noexcept { return point_.variables(); }
 
     /// Replaces the committed variables.
-    void set_variables(const variables_type& alpha) { points_.set_variables(0, alpha); }
+    void set_variables(const variables_type& alpha) { point_.set_variables(alpha); }
 
     /// Stress at k of a point of this law whose committed variables are alpha.
     [[nodiscard]] auto stress(const cause_type& k, const variables_type& alpha) const
@@ -80,7 +80,7 @@ private:
         return other;
     }
 
-    typename mat::LawMaterial<LawType>::points_type points_;
+    mat::MaterialPoint<space_type, typename mat::LawMaterial<LawType>::points_type> point_;
 };
 
 /// A law with the parameters and the options of another and the tangent mode given, for a

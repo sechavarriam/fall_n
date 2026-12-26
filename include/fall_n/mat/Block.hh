@@ -5,8 +5,9 @@
 
 /// \file
 /// mat::Block, the material points of one host with the type of their law erased, for the hosts
-/// and containers that mix laws. mat::MaterialPoint is a block of a single point, whose verbs take
-/// no index. The erasure is external polymorphism [Cleeland1997_ExternalPolymorphism] with value
+/// and containers that mix laws. mat::MaterialPoint is one point on its own over a set of a
+/// single point, this block by default, whose verbs take no index. The erasure is external
+/// polymorphism [Cleeland1997_ExternalPolymorphism] with value
 /// semantics [Iglberger2023_DesignPrinciplesCpp], one object per block and not one per point.
 
 #include <concepts>
@@ -409,18 +410,27 @@ private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;
 };
 
-/// One material point on its own, with its state s = (K, α), whatever its law.
+/// One material point on its own, with its state s = (K, α).
 ///
-/// It has the verbs of a Block without the index. A copy is a point with a history of its own.
-/// The points of a host do not keep their strain, because the host gives it. A point on its own
-/// has no host, so it keeps the strain of its last commit or set_strain.
+/// It has the verbs of a set of points without the index. A copy is a point with a history of
+/// its own. The points of a host do not keep their strain, because the host gives it. A point on
+/// its own has no host, so it keeps the strain of its last commit or set_strain.
 ///
-/// \tparam Space  constitutive space of the point
-template <ConstitutiveSpace Space>
+/// The set that keeps the state is a parameter. With mat::Block, the default, the law is erased
+/// and the point is what Material::point() gives. With a typed set, such as the mat::PointBlock
+/// that mat::LawMaterial::point() gives, the law is evaluated without a virtual call, variables()
+/// returns the internal variables by their type and law() gives the law.
+///
+/// \tparam Space       constitutive space of the point
+/// \tparam PointsType  set of one point that keeps the internal variables, a mat::MaterialPoints
+///                     of Space (default mat::Block<Space>, which erases the law)
+template <ConstitutiveSpace Space, MaterialPoints<Space> PointsType = Block<Space>>
 class MaterialPoint {
 public:
     /// Constitutive space of the point.
     using space_type = Space;
+    /// Set of one point that keeps the internal variables.
+    using points_type = PointsType;
     /// Strain K.
     using strain_type = typename Space::strain_type;
     /// Stress T.
@@ -428,11 +438,11 @@ public:
     /// Tangent D.
     using tangent_type = SpaceTangent<Space>;
 
-    /// Takes a block of one point.
+    /// Takes a set of one point.
     ///
-    /// \param points  the block
+    /// \param points  the set
     /// \throws fall_n::Error of kind usage when it does not have exactly one point
-    explicit MaterialPoint(Block<Space> points) : points_{std::move(points)}
+    explicit MaterialPoint(PointsType points) : points_{std::move(points)}
     {
         if (points_.num_points() != 1) {
             throw Error{ErrorKind::usage, "fall_n::mat::MaterialPoint: needs a block of one point"};
@@ -486,31 +496,61 @@ public:
     void set_strain(const strain_type& k) { strain_ = k; }
 
     /// Tangent D₀ of the virgin material, whatever the history of the point.
-    [[nodiscard]] tangent_type initial_tangent() const { return points_.initial_tangent(0); }
+    [[nodiscard]] tangent_type initial_tangent() const
+    {
+        return detail::point_initial_tangent(points_, 0);
+    }
 
-    /// Committed internal variables α, empty for a law without memory.
+    /// Committed internal variables α. A typed set gives them by their type. A set with the law
+    /// erased gives a reference that carries the type, empty for a law without memory.
     ///
     /// The reference is valid until the point commits or takes other variables.
-    [[nodiscard]] AnyRef variables() const { return points_.variables_ref(0); }
+    [[nodiscard]] decltype(auto) variables() const
+    {
+        if constexpr (requires(const PointsType& points) { points.variables(std::size_t{0}); }) {
+            return points_.variables(0);
+        } else {
+            return points_.variables_ref(0);
+        }
+    }
+
+    /// Committed internal variables α as a reference that carries their type, whatever the set.
+    [[nodiscard]] AnyRef variables_ref() const { return points_.variables_ref(0); }
 
     /// Whether the point takes internal variables through set_variables: false for a law without
     /// memory and for a section, whose state is that of its fibers.
-    [[nodiscard]] bool takes_variables() const { return points_.takes_variables(0); }
+    [[nodiscard]] bool takes_variables() const { return detail::point_takes_variables(points_, 0); }
 
     /// Replaces the committed α and discards the trial.
     ///
+    /// \param alpha  a mat::AnyRef to the variables, or the variables themselves when the set is
+    ///               typed
     /// \throws fall_n::Error of kind usage when alpha is not of the type of the law
-    void set_variables(AnyRef alpha) { points_.set_variables(0, alpha); }
+    template <class Variables>
+        requires requires(PointsType& points, const Variables& alpha) {
+            points.set_variables(std::size_t{0}, alpha);
+        }
+    void set_variables(const Variables& alpha)
+    {
+        points_.set_variables(0, alpha);
+    }
 
     /// Properties of a section and samples of its fibers at the strain that the point shows,
     /// from the committed state. Empty for a point that is not a section.
     [[nodiscard]] SectionSnapshot section_snapshot() const
     {
-        return points_.section_snapshot(0, strain_);
+        return detail::point_section_snapshot(points_, 0, strain_);
     }
 
     /// Demand of the criteria of the material at the last commit, 1 at the limit and 0 without any.
-    [[nodiscard]] double demand() const { return points_.demand(0); }
+    [[nodiscard]] double demand() const
+    {
+        if constexpr (DemandPoints<PointsType>) {
+            return points_.demand(0);
+        } else {
+            return 0.0;
+        }
+    }
 
     /// Writes the fields that the point exports, those of its committed variables.
     ///
@@ -518,12 +558,30 @@ public:
     void fields(FieldSink& out) const { points_.fields(0, out); }
 
     /// The named record of the fields of the point, by value. See mat::named_record.
-    [[nodiscard]] FieldSnapshot named_fields() const { return points_.named_fields(0); }
+    [[nodiscard]] FieldSnapshot named_fields() const
+    {
+        return detail::point_named_fields(points_, 0);
+    }
+
+    /// The law of the point, when the set shows it.
+    [[nodiscard]] decltype(auto) law() const noexcept
+        requires requires(const PointsType& points) { points.law(); }
+    {
+        return points_.law();
+    }
+
+    /// The set of one point that keeps the internal variables.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
 
 private:
-    Block<Space> points_;
+    PointsType points_;
     strain_type strain_{};
 };
+
+/// A point takes its space and the type of its set from the set.
+template <class Points>
+    requires requires { typename Points::space_type; }
+MaterialPoint(Points) -> MaterialPoint<typename Points::space_type, Points>;
 
 /// The space of a block is the one of its points.
 template <class Points>

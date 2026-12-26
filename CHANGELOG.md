@@ -28,10 +28,12 @@ the bits of 0.1.
   and returns a `mat::LawStatus`. It writes only into its output. `mat::LinearizableLaw` adds
   `linearize`, which gives the tangent from the trial that `respond` solved.
 - `mat::State<Space, Variables>`, the pair of a strain and the internal variables.
-- `mat::MaterialPoint<Space>`, a point of a material outside any element, from
-  `Material::point()`: `stress(k)`, `tangent(k)`, `commit(k)`, `revert()`, `strain()`,
-  `set_strain`, `initial_tangent()`, `variables()`, `set_variables`, `takes_variables()` and
-  `named_fields()`.
+- `mat::MaterialPoint<Space, PointsType>`, a point of a material outside any element:
+  `stress(k)`, `tangent(k)`, `commit(k)`, `revert()`, `strain()`, `set_strain`,
+  `initial_tangent()`, `variables()`, `set_variables`, `takes_variables()` and
+  `named_fields()`. `Material::point()` gives it over the set with the law erased, the
+  default. `mat::LawMaterial::point()` and the `point()` of a section give it over their typed
+  set, where `variables()` returns the internal variables by their type and `law()` the law.
 - `mat::LawMaterial<Law>`, the material with the type of its law visible, and
   `mat::PointBlock<Law, StoragePolicy>`, its set of points, which evaluates the law without a
   virtual call. `mat::Block<Space>` is the set with the law erased. The concepts
