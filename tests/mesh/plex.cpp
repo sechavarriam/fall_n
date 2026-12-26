@@ -17,8 +17,8 @@
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -117,20 +117,18 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices")
 {
     auto domain = make_mixed_domain();
 
-    fall_n::mat::TimoshenkoMaterial3D beam_relation{{.E = 21000.0,
-                                                     .G = 8000.0,
-                                                     .A = 0.40 * 0.40,
-                                                     .Iy = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
-                                                     .Iz = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
-                                                     .J = 0.02,
-                                                     .ky = 5.0 / 6.0,
-                                                     .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> beam_material{beam_relation,
-                                                              fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D beam_relation{{.E = 21000.0,
+                                                 .G = 8000.0,
+                                                 .A = 0.40 * 0.40,
+                                                 .Iy = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
+                                                 .Iz = 0.40 * 0.40 * 0.40 * 0.40 / 12.0,
+                                                 .J = 0.02,
+                                                 .ky = 5.0 / 6.0,
+                                                 .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> beam_material{beam_relation};
 
-    fall_n::mat::MindlinShellMaterial shell_relation{{.E = 26000.0, .nu = 0.20, .t = 0.18}};
-    fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation,
-                                                          fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection shell_relation{{.E = 26000.0, .nu = 0.20, .t = 0.18}};
+    fall_n::Material<fall_n::mat::Shell3D> shell_material{shell_relation};
 
     StructuralModel::container_type elements;
     elements.emplace_back(BeamElement{std::addressof(domain.cell(0)), beam_material});

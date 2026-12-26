@@ -34,8 +34,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
@@ -156,8 +155,8 @@ Run integrate(double dt)
 
     fall_n::Domain<3> domain;
     build_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{young, poisson};
-    fall_n::Material<Space> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{young, poisson};
+    fall_n::Material<Space> material{site};
     fall_n::Model<fall_n::elem::Continuum<Space>> model{domain, material};
     for (std::size_t id = 0; id < 8; ++id) {
         if (id != free_node)
@@ -447,8 +446,8 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
 
     fall_n::Domain<3> domain;
     build_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{modal_young, 0.0};
-    fall_n::Material<Space> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{modal_young, 0.0};
+    fall_n::Material<Space> material{site};
     fall_n::Model<fall_n::elem::Continuum<Space>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();

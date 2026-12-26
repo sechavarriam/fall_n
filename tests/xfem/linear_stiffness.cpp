@@ -19,10 +19,8 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/xfem/Continuum.hh>
@@ -39,8 +37,7 @@ constexpr double steel_modulus = 200000.0; // MPa
 Material<mat::Uniaxial> steel()
 {
     return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::MenegottoPinto>{{.E = steel_modulus, .fy = 420.0, .b = 0.01}},
-        mat::InelasticUpdate{}};
+        mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
 }
 
 // Numbers the DOFs that the element declares in its nodes, 0, 1, 2, ... in node order.
@@ -137,9 +134,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         Domain<3> domain;
         build_hexahedron(domain);
         xfem::Continuum<mat::Solid3D> element{
-            &domain.cell(0),
-            Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
-                                   mat::InelasticUpdate{}},
+            &domain.cell(0), Material<mat::Solid3D>{mat::KoBathe3D{30.0}},
             xfem::PlaneLevelSet{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()},
             xfem::CohesiveParameters{.normal_stiffness = 1.0e5,
                                      .shear_stiffness = 5.0e4,

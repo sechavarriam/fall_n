@@ -21,8 +21,7 @@
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -61,15 +60,15 @@ void build_mesh(Domain<3>& domain)
 
 [[nodiscard]] BeamModel::container_type beam_elements_of(Domain<3>& domain)
 {
-    mat::TimoshenkoMaterial3D section_law{{.E = 30000.0,
-                                           .G = 12500.0,
-                                           .A = 0.06,
-                                           .Iy = 2.0e-4,
-                                           .Iz = 4.5e-4,
-                                           .J = 4.7e-4,
-                                           .ky = 5.0 / 6.0,
-                                           .kz = 5.0 / 6.0}};
-    Material<mat::Timoshenko3D> material{section_law, mat::ElasticUpdate{}};
+    mat::ElasticSection3D section_law{{.E = 30000.0,
+                                       .G = 12500.0,
+                                       .A = 0.06,
+                                       .Iy = 2.0e-4,
+                                       .Iz = 4.5e-4,
+                                       .J = 4.7e-4,
+                                       .ky = 5.0 / 6.0,
+                                       .kz = 5.0 / 6.0}};
+    Material<mat::Timoshenko3D> material{section_law};
 
     BeamModel::container_type elements;
     elements.reserve(domain.num_cells());

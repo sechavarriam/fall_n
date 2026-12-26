@@ -14,9 +14,8 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mesh/Lagrange.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/gauss/Legendre.hh>
 
@@ -50,8 +49,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     fall_n::Domain<dim> domain;
     create_unit_cube(domain);
 
-    fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0, 0.30},
-                                     fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> material{fall_n::mat::LinearElastic3D{200.0, 0.30}};
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
@@ -113,8 +111,7 @@ TEST_CASE("arc-length bordered adapter evaluates the sphere about its center")
     fall_n::Domain<dim> domain;
     create_unit_cube(domain);
 
-    fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0, 0.30},
-                                     fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> material{fall_n::mat::LinearElastic3D{200.0, 0.30}};
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();

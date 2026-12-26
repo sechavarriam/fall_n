@@ -25,7 +25,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/geom/Vertex.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/gauss/Family.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/Lobatto.hh>
@@ -53,9 +53,9 @@ struct Beam2DFixture {
     // Section properties:  C = diag(EA, EI, kGA)
     //   E=10, G=5, A=10, I=1, k=1.0
     //   → EA=100, EI=10, kGA=50
-    fall_n::mat::TimoshenkoMaterial2D mat_instance{
+    fall_n::mat::ElasticSection2D mat_instance{
         {.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
-    fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance};
 
     Beam2DFixture(double x0, double y0, double x1, double y1)
         : n0{0, x0, y0},
@@ -78,15 +78,15 @@ struct Beam3DFixture {
 
     // Section properties for 3D Timoshenko
     //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0,
-                                                    .G = 80.0,
-                                                    .A = 0.01,
-                                                    .Iy = 8.33e-6,
-                                                    .Iz = 8.33e-6,
-                                                    .J = 1.41e-5,
-                                                    .ky = 5.0 / 6.0,
-                                                    .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D mat_instance{{.E = 200.0,
+                                                .G = 80.0,
+                                                .A = 0.01,
+                                                .Iy = 8.33e-6,
+                                                .Iz = 8.33e-6,
+                                                .J = 1.41e-5,
+                                                .ky = 5.0 / 6.0,
+                                                .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance};
 
     Beam3DFixture(double x0, double y0, double z0, double x1, double y1, double z1)
         : n0{0, x0, y0, z0},
@@ -109,9 +109,9 @@ struct VertexFixture {
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<2> geom;
 
-    fall_n::mat::TimoshenkoMaterial2D mat_instance{
+    fall_n::mat::ElasticSection2D mat_instance{
         {.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
-    fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko2D> mat{mat_instance};
 
     VertexFixture(double x0, double y0, double x1, double y1)
         : v0{0, x0, y0},
@@ -559,8 +559,8 @@ TEST_CASE("section access")
 
 TEST_CASE("a beam rejects a cell that is not a line with two nodes")
 {
-    fall_n::mat::TimoshenkoMaterial2D law{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
-    fall_n::Material<fall_n::mat::Timoshenko2D> material{law, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection2D law{{.E = 10.0, .G = 5.0, .A = 10.0, .I = 1.0, .k = 1.0}};
+    fall_n::Material<fall_n::mat::Timoshenko2D> material{law};
     using Beam2 = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>;
 
     fall_n::Node<2> n0{0, 0.0, 0.0};
@@ -592,15 +592,15 @@ TEST_CASE("the consistent mass of a beam on a one-point rule has full rank")
     fall_n::gauss::Legendre<1> integrator;
     fall_n::mesh::Cell<3> geom{element, integrator};
     geom.set_plex_id(0);
-    fall_n::mat::TimoshenkoMaterial3D law{{.E = 200.0,
-                                           .G = 80.0,
-                                           .A = area,
-                                           .Iy = 8.33e-6,
-                                           .Iz = 8.33e-6,
-                                           .J = 1.41e-5,
-                                           .ky = 5.0 / 6.0,
-                                           .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{law, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D law{{.E = 200.0,
+                                       .G = 80.0,
+                                       .A = area,
+                                       .Iy = 8.33e-6,
+                                       .Iz = 8.33e-6,
+                                       .J = 1.41e-5,
+                                       .ky = 5.0 / 6.0,
+                                       .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{law};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> beam{&geom, material};
     REQUIRE(beam.num_points() == 1);
     beam.set_density(density);
@@ -643,15 +643,15 @@ fall_n::Domain<3> two_grouped_beams()
 
 fall_n::Material<fall_n::mat::Timoshenko3D> elastic_section()
 {
-    const fall_n::mat::TimoshenkoMaterial3D law{{.E = 200.0e9,
-                                                 .G = 80.0e9,
-                                                 .A = 0.01,
-                                                 .Iy = 8.33e-6,
-                                                 .Iz = 8.33e-6,
-                                                 .J = 1.41e-5,
-                                                 .ky = 5.0 / 6.0,
-                                                 .kz = 5.0 / 6.0}};
-    return fall_n::Material<fall_n::mat::Timoshenko3D>{law, fall_n::mat::ElasticUpdate{}};
+    const fall_n::mat::ElasticSection3D law{{.E = 200.0e9,
+                                             .G = 80.0e9,
+                                             .A = 0.01,
+                                             .Iy = 8.33e-6,
+                                             .Iz = 8.33e-6,
+                                             .J = 1.41e-5,
+                                             .ky = 5.0 / 6.0,
+                                             .kz = 5.0 / 6.0}};
+    return fall_n::Material<fall_n::mat::Timoshenko3D>{law};
 }
 
 TEST_CASE("a model of beams takes the density of each element from the group of its cell")

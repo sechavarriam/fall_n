@@ -24,8 +24,7 @@
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/SectionResponse.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/solve/Steppable.hh>
@@ -522,15 +521,14 @@ TEST_CASE_FIXTURE(QuietSolvers, "mixed downscaling of an elastic prism rigid alo
                                      .ny = 2,
                                      .nz = 2,
                                      .hex_order = mesh::Hex::hex27});
-    mat::ElasticMaterial3D site{young, poisson};
-    fe2::ContinuumLocal<> prism{
-        coordinator.domains()[0],
-        fe2::Materials{.concrete = Material<mat::Solid3D>{site, mat::ElasticUpdate{}}},
-        {.restraint = fe2::FaceRestraint::rigid_z,
-         .newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
-         .first = {.count = 1, .max_bisections = 0},
-         .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
-         .vtk = {.interval = 0}}};
+    mat::LinearElastic3D site{young, poisson};
+    fe2::ContinuumLocal<> prism{coordinator.domains()[0],
+                                fe2::Materials{.concrete = Material<mat::Solid3D>{site}},
+                                {.restraint = fe2::FaceRestraint::rigid_z,
+                                 .newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
+                                 .first = {.count = 1, .max_bisections = 0},
+                                 .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
+                                 .vtk = {.interval = 0}}};
 
     fe2::ConjugateOptions options;
     options.downscaling = fe2::Downscaling::mixed;

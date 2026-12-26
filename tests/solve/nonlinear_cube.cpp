@@ -54,9 +54,9 @@
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
 #include <fall_n/kin/UpdatedLagrangian.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>
 #include <fall_n/mat/Hyperelastic.hh> // SvkElastic, NeoHookeanElastic
@@ -177,8 +177,8 @@ TEST_CASE("small-strain linear elastic reference")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
                                                                                              mat};
@@ -229,8 +229,8 @@ TEST_CASE("Gauss point strains and stresses of the reference case")
 
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{D,
                                                                                              mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -301,8 +301,8 @@ TEST_CASE("total-Lagrangian SVK matches small strain for a small load")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
-    fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::SvkElastic<3> inst{svk};
+    fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
         D, mat};
@@ -339,8 +339,8 @@ TEST_CASE("total-Lagrangian Neo-Hookean matches small strain for a small load")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
-    fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::NeoHookeanElastic<3> inst{nh};
+    fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
         D, mat};
@@ -381,8 +381,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
-        fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::SvkElastic<3> inst{svk};
+        fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
             M{D, mat};
@@ -402,8 +402,8 @@ TEST_CASE("updated-Lagrangian SVK equals total-Lagrangian SVK")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
-        fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::SvkElastic<3> inst{svk};
+        fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
             M{D, mat};
@@ -441,8 +441,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
-        fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::NeoHookeanElastic<3> inst{nh};
+        fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>
             M{D, mat};
@@ -462,8 +462,8 @@ TEST_CASE("updated-Lagrangian Neo-Hookean equals total-Lagrangian Neo-Hookean")
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
         auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-        fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
-        fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::NeoHookeanElastic<3> inst{nh};
+        fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::UpdatedLagrangian>>
             M{D, mat};
@@ -501,8 +501,8 @@ TEST_CASE("total-Lagrangian SVK converges incrementally under a large load")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
-    fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::SvkElastic<3> inst{svk};
+    fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
         D, mat};
@@ -541,8 +541,8 @@ TEST_CASE("total-Lagrangian Neo-Hookean converges incrementally under a large lo
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto nh = fall_n::mat::NeoHookean<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> inst{nh};
-    fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::NeoHookeanElastic<3> inst{nh};
+    fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
         D, mat};
@@ -587,8 +587,9 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution")
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-        fall_n::mat::J2Material3D j2_inst{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-        fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst, fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> j2_inst{
+            {.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+        fall_n::Material<fall_n::mat::Solid3D> mat{j2_inst};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
             D, mat};
@@ -611,8 +612,8 @@ TEST_CASE("J2 plasticity deforms more than the elastic solution")
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-        fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-        fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+        fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>> M{
             D, mat};
@@ -649,8 +650,8 @@ TEST_CASE("bisection recovers a large total-Lagrangian SVK step")
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
     auto svk = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(E_mod, nu);
-    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> inst{svk};
-    fall_n::Material<fall_n::mat::Solid3D> mat{inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::SvkElastic<3> inst{svk};
+    fall_n::Material<fall_n::mat::Solid3D> mat{inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>> M{
         D, mat};

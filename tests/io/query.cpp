@@ -28,8 +28,7 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
 namespace {
@@ -128,8 +127,7 @@ TEST_CASE("reactions through handles that list no degrees of freedom")
     domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 1, right.data());
     domain.build();
 
-    const fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{200000.0},
-                                                      fall_n::mat::ElasticUpdate{}};
+    const fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::LinearElastic1D{200000.0}};
     std::vector<fall_n::Element> elements;
     elements.emplace_back(HiddenBar{fall_n::elem::Truss<3>{&domain.cell(0), bar, 1.0e-4}});
     elements.emplace_back(HiddenBar{fall_n::elem::Truss<3>{&domain.cell(1), bar, 1.0e-4}});

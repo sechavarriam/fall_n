@@ -36,8 +36,7 @@
 #include <fall_n/kin/beam/Corotational.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
 #include <fall_n/kin/shell/Corotational.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/solve/ArcLength.hh>
@@ -123,8 +122,8 @@ static_assert(pinned_analysis_v<TotalArcLength>);
 /// Create a fresh Model with unit cube, BCs, and forces.
 struct NLFixture {
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.3};
+    fall_n::Material<Space> mat{mat_site};
     std::unique_ptr<ModelType> model;
 
     NLFixture()
@@ -143,8 +142,8 @@ struct NLFixture {
 /// Create a fixture for DynamicAnalysis (reuse from steppable_dynamic tests).
 struct DynFixture {
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{1000.0, 0.0};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{1000.0, 0.0};
+    fall_n::Material<Space> mat{mat_site};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Space>>> model;
 
     DynFixture()
@@ -159,8 +158,8 @@ struct DynFixture {
 
 struct ArcFixture {
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.3};
+    fall_n::Material<Space> mat{mat_site};
     std::unique_ptr<TotalModel> model;
 
     ArcFixture()

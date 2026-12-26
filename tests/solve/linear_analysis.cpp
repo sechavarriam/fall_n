@@ -20,8 +20,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/box.hh>
 
@@ -79,8 +78,8 @@ TEST_CASE("LinearAnalysis leaves the model untouched when the linear solve fails
                                                                   .num_cells_x = 2,
                                                                   .num_cells_y = 2,
                                                                   .num_cells_z = 4});
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
     BeamModel M{D, mat};
     M.fix(fall_n::bc::OnPlane{2, 0.0});
     M.setup();
@@ -114,8 +113,8 @@ TEST_CASE("LinearAnalysis gives the same field when solved twice")
                                                                   .num_cells_x = 2,
                                                                   .num_cells_y = 2,
                                                                   .num_cells_z = 4});
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
     BeamModel M{D, mat};
     M.fix(fall_n::bc::OnPlane{2, 0.0});
     M.setup();

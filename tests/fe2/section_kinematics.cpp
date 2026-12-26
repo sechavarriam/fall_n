@@ -27,8 +27,7 @@
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/mat/FiberSection.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -429,16 +428,16 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     u[6] = 0.002;
 
     const double nu = 0.25, E = 200.0, G = E / (2.0 * (1.0 + nu));
-    fall_n::mat::TimoshenkoMaterial3D elastic{{.E = E,
-                                               .G = G,
-                                               .A = 0.5,
-                                               .Iy = 0.2,
-                                               .Iz = 0.3,
-                                               .J = 0.1,
-                                               .ky = 5.0 / 6.0,
-                                               .kz = 5.0 / 6.0}};
+    fall_n::mat::ElasticSection3D elastic{{.E = E,
+                                           .G = G,
+                                           .A = 0.5,
+                                           .Iy = 0.2,
+                                           .Iz = 0.3,
+                                           .J = 0.1,
+                                           .ky = 5.0 / 6.0,
+                                           .kz = 5.0 / 6.0}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> one_material{
-        &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic, fall_n::mat::ElasticUpdate{}}};
+        &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{elastic}};
     const auto homogeneous = fall_n::fe2::sample_section(one_material, u, 0.0);
     CHECK(std::abs(homogeneous.E - E) < tol);
     CHECK(std::abs(homogeneous.G - G) < tol);
@@ -455,8 +454,7 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
                                         std::move(fibers)};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{
         &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{
-                   fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
-                   fall_n::mat::InelasticUpdate{}}};
+                   fall_n::mat::FiberSection3D{std::move(section)}}};
     const auto mixed = fall_n::fe2::sample_section(composite, u, 0.0);
     const double E_mean = (Ec * Ac + Es * As) / (Ac + As);
     CHECK(std::abs(mixed.E - E_mean) < 1e-9 * E_mean);

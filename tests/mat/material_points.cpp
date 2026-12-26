@@ -14,12 +14,10 @@
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/FieldSink.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/StressUpdate.hh>
 
 namespace {
 
@@ -82,8 +80,7 @@ TEST_CASE("the points of a law on the state-based core have the bits of copies o
 
 TEST_CASE("the points of a material outside the core are copies of it")
 {
-    const Material<Uniaxial> concrete{mat::Instance<mat::KentPark>{mat::KentPark{{.fc = 30.0}}},
-                                      mat::InelasticUpdate{}};
+    const Material<Uniaxial> concrete{mat::KentPark{{.fc = 30.0}}};
     compare_copies<mat::KentParkState>(concrete);
 
     // Their variables are read and replaced through the points, and their fields are exported.
@@ -104,10 +101,8 @@ TEST_CASE("the points of a material outside the core are copies of it")
 TEST_CASE("the points start from the internal variables that the Material has")
 {
     for (const bool core : {true, false}) {
-        Material<Uniaxial> concrete =
-            core ? Material{mat::KentPark{{.fc = 30.0}}}
-                 : Material<Uniaxial>{mat::Instance<mat::KentPark>{mat::KentPark{{.fc = 30.0}}},
-                                      mat::InelasticUpdate{}};
+        Material<Uniaxial> concrete = core ? Material{mat::KentPark{{.fc = 30.0}}}
+                                           : Material<Uniaxial>{mat::KentPark{{.fc = 30.0}}};
         concrete.commit(strain(-0.003));
         const auto points = concrete.points(3);
         for (std::size_t i = 0; i < 3; ++i) {
@@ -135,10 +130,8 @@ TEST_CASE("a law without memory gives points that keep nothing")
 TEST_CASE("the points say what the readers of an element ask of each one")
 {
     for (const bool core : {true, false}) {
-        const Material<Uniaxial> concrete =
-            core ? Material{mat::KentPark{{.fc = 30.0}}}
-                 : Material<Uniaxial>{mat::Instance<mat::KentPark>{mat::KentPark{{.fc = 30.0}}},
-                                      mat::InelasticUpdate{}};
+        const Material<Uniaxial> concrete = core ? Material{mat::KentPark{{.fc = 30.0}}}
+                                                 : Material<Uniaxial>{mat::KentPark{{.fc = 30.0}}};
         auto points = concrete.points(2);
         (void)points.commit(1, strain(-0.003));
         CHECK(points.takes_variables(0));

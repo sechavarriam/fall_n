@@ -40,8 +40,8 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/box.hh>
@@ -182,8 +182,8 @@ struct SectionProperties {
 
 [[nodiscard]] Material<mat::Solid3D> elastic_continuum(double young, double poisson)
 {
-    mat::ElasticMaterial3D site{young, poisson};
-    return Material<mat::Solid3D>{site, mat::ElasticUpdate{}};
+    mat::LinearElastic3D site{young, poisson};
+    return Material<mat::Solid3D>{site};
 }
 
 // Local model with the elastic material, one load increment, tight local
@@ -308,15 +308,15 @@ void build_cantilever_mesh(Domain<3>& domain)
 [[nodiscard]] StructModel::container_type elastic_beam_elements(Domain<3>& domain)
 {
     const SectionProperties section{};
-    mat::TimoshenkoMaterial3D section_law{{.E = E,
-                                           .G = G,
-                                           .A = section.area,
-                                           .Iy = section.inertia_y,
-                                           .Iz = section.inertia_z,
-                                           .J = section.torsion,
-                                           .ky = shear_coefficient,
-                                           .kz = shear_coefficient}};
-    Material<mat::Timoshenko3D> material{section_law, mat::ElasticUpdate{}};
+    mat::ElasticSection3D section_law{{.E = E,
+                                       .G = G,
+                                       .A = section.area,
+                                       .Iy = section.inertia_y,
+                                       .Iz = section.inertia_z,
+                                       .J = section.torsion,
+                                       .ky = shear_coefficient,
+                                       .kz = shear_coefficient}};
+    Material<mat::Timoshenko3D> material{section_law};
 
     StructModel::container_type elements;
     elements.reserve(domain.num_cells());

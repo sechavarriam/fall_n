@@ -42,8 +42,8 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
@@ -194,8 +194,8 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -274,8 +274,8 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -332,8 +332,8 @@ TEST_CASE("Rayleigh damping makes the amplitude decay")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -424,8 +424,8 @@ TEST_CASE("ground motion pulse gives a seismic response")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -486,8 +486,8 @@ TEST_CASE("simultaneous x and z ground motion excites both directions")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -546,8 +546,8 @@ TEST_CASE("harmonic nodal forces drive a forced vibration")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -611,8 +611,9 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
     double sy = 0.05;
     double H = 5.0;
 
-    fall_n::mat::J2Material3D j2_site{{.E = E_soft, .nu = nu_soft, .sigma_y = sy, .H = H}};
-    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> j2_site{
+        {.E = E_soft, .nu = nu_soft, .sigma_y = sy, .H = H}};
+    fall_n::Material<Space> mat{j2_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -657,8 +658,8 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0")
         fall_n::Domain<dim> D;
         create_unit_cube(D);
 
-        fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-        fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+        fall_n::Material<Space> mat{mat_site};
 
         fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

@@ -46,9 +46,7 @@
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
 #include <fall_n/kin/UpdatedLagrangian.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -115,13 +113,11 @@ const char* law_source(Law law)
 fall_n::Material<fall_n::mat::Solid3D> make_material(Law law)
 {
     if (law == Law::svk) {
-        fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> site{
-            fall_n::mat::SaintVenantKirchhoff<3>{lambda, mu}};
-        return fall_n::Material<fall_n::mat::Solid3D>{site, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::SvkElastic<3> site{fall_n::mat::SaintVenantKirchhoff<3>{lambda, mu}};
+        return fall_n::Material<fall_n::mat::Solid3D>{site};
     }
-    fall_n::mat::Instance<fall_n::mat::NeoHookeanElastic<3>> site{
-        fall_n::mat::NeoHookean<3>{lambda, mu}};
-    return fall_n::Material<fall_n::mat::Solid3D>{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::NeoHookeanElastic<3> site{fall_n::mat::NeoHookean<3>{lambda, mu}};
+    return fall_n::Material<fall_n::mat::Solid3D>{site};
 }
 
 // ── Closed-form states ──────────────────────────────────────────────────────────

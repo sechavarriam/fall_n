@@ -30,10 +30,10 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/Corotational.hh>
 #include <fall_n/kin/shell/Corotational.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/rc/ColumnSpec.hh>
@@ -48,8 +48,7 @@ constexpr double steel_modulus = 200000.0; // MPa
 
 Material<mat::Uniaxial> concrete()
 {
-    return Material<mat::Uniaxial>{mat::InelasticMaterial<mat::KentPark>{{.fc = fpc}},
-                                   mat::InelasticUpdate{}};
+    return Material<mat::Uniaxial>{mat::KentPark{{.fc = fpc}}};
 }
 
 Material<mat::Timoshenko3D> rc_column()
@@ -198,9 +197,8 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     {
         Domain<3> domain;
         build_hexahedron(domain);
-        elem::Continuum<mat::Solid3D> element{
-            &domain.cell(0), Material<mat::Solid3D>{mat::InelasticMaterial<mat::KoBathe3D>{30.0},
-                                                    mat::InelasticUpdate{}}};
+        elem::Continuum<mat::Solid3D> element{&domain.cell(0),
+                                              Material<mat::Solid3D>{mat::KoBathe3D{30.0}}};
         check_element("hexahedron", domain, element, {axial_field(domain, 3, -2.0e-3)});
     }
     SUBCASE("truss, Kent-Park concrete")
@@ -228,15 +226,14 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
     {
         Domain<3> domain;
         build_line(domain, 2, 3.2);
-        const Material<mat::Timoshenko3D> section{mat::TimoshenkoMaterial3D{{.E = 30000.0,
-                                                                             .G = 12500.0,
-                                                                             .A = 0.25,
-                                                                             .Iy = 5.2e-3,
-                                                                             .Iz = 5.2e-3,
-                                                                             .J = 8.8e-3,
-                                                                             .ky = 5.0 / 6.0,
-                                                                             .kz = 5.0 / 6.0}},
-                                                  mat::ElasticUpdate{}};
+        const Material<mat::Timoshenko3D> section{mat::ElasticSection3D{{.E = 30000.0,
+                                                                         .G = 12500.0,
+                                                                         .A = 0.25,
+                                                                         .Iy = 5.2e-3,
+                                                                         .Iz = 5.2e-3,
+                                                                         .J = 8.8e-3,
+                                                                         .ky = 5.0 / 6.0,
+                                                                         .kz = 5.0 / 6.0}}};
         elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational> element{&domain.cell(0), section};
         check_element("corotational beam", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.6, 0.0, 0.0}),
@@ -254,8 +251,7 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         domain.build();
         elem::MITC4<mat::Shell3D, kin::shell::detail::Corotational> element{
             &domain.cell(0),
-            Material<mat::Shell3D>{mat::MindlinShellMaterial{{.E = 30000.0, .nu = 0.2, .t = 0.1}},
-                                   mat::ElasticUpdate{}}};
+            Material<mat::Shell3D>{mat::ElasticShellSection{{.E = 30000.0, .nu = 0.2, .t = 0.1}}}};
         check_element("corotational shell", domain, element,
                       {rigid_rotation(domain, Eigen::Vector3d{0.4, 0.0, 0.0})});
     }

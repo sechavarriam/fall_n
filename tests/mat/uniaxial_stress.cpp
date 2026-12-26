@@ -15,13 +15,11 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/uniaxial_stress.hh>
 
 namespace {
@@ -94,10 +92,10 @@ TEST_CASE("J2 plasticity in uniaxial stress follows the uniaxial J2 law")
     // plastic step.
     const fall_n::mat::PlasticityParameters constants{
         .E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0};
-    fall_n::Material<fall_n::mat::Solid3D> solid{fall_n::mat::J2Material3D{constants},
-                                                 fall_n::mat::InelasticUpdate{}};
-    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::J2Material1D{constants},
-                                                fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> solid{
+        fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{constants}};
+    fall_n::Material<fall_n::mat::Uniaxial> bar{
+        fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{constants}};
     const double eps_y = constants.sigma_y / constants.E;
 
     Strain<6> strain{};

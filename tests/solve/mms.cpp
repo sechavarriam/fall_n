@@ -40,8 +40,7 @@
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/box.hh>
 
@@ -163,8 +162,8 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
     }
     auto [D, grid] = fall_n::mesh::make_box(spec);
 
-    fall_n::mat::ElasticMaterial3D site{modulus, poisson};
-    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{modulus, poisson};
+    fall_n::Material<fall_n::mat::Solid3D> material{site};
     ModelType model{D, material};
 
     // The builder places the faces exactly at 0 and 1.

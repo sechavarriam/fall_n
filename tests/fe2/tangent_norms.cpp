@@ -8,8 +8,7 @@
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/SectionResponse.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 
 #include <algorithm>
@@ -34,8 +33,8 @@ namespace {
 /// coupling law and not the nonlinearity of the concrete.
 [[nodiscard]] Material<mat::Solid3D> elastic_concrete(double E, double nu)
 {
-    mat::ElasticMaterial3D law{E, nu};
-    return Material<mat::Solid3D>{law, mat::ElasticUpdate{}};
+    mat::LinearElastic3D law{E, nu};
+    return Material<mat::Solid3D>{law};
 }
 
 [[nodiscard]] fe2::BeamEnds

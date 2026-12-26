@@ -16,7 +16,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/util/log.hh>
@@ -117,8 +117,8 @@ struct CutCell {
                                                             conn.data());
         domain.build();
 
-        fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
-        fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::LinearElastic3D site{30000.0, 0.2};
+        fall_n::Material<fall_n::mat::Solid3D> material{site};
         const fall_n::xfem::PlaneLevelSet plane{frame.point(plane_point),
                                                 frame.rotation * plane_normal};
         elements.emplace_back(&domain.cells().front(), material, plane,

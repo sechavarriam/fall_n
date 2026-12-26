@@ -27,8 +27,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/check.hh>
@@ -72,8 +71,8 @@ using Space = fall_n::mat::Solid3D;
 /// Unit-cube model with clamped x=0 face and density, ready for a DynamicAnalysis.
 struct TestFixture {
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Space>>> model;
 
     TestFixture()

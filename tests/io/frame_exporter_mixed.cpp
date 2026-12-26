@@ -36,8 +36,8 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/vtk/FrameExporter.hh>
 #include <fall_n/io/vtk/Outline.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -52,15 +52,15 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoMaterial3D relation{{.E = 200.0,
-                                                .G = 80.0,
-                                                .A = 0.4 * 0.8,
-                                                .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
-                                                .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
-                                                .J = 0.05,
-                                                .ky = 5.0 / 6.0,
-                                                .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D relation{{.E = 200.0,
+                                            .G = 80.0,
+                                            .A = 0.4 * 0.8,
+                                            .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
+                                            .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
+                                            .J = 0.05,
+                                            .ky = 5.0 / 6.0,
+                                            .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{relation};
 
     BeamFixture()
         : n0{0, 0.0, 0.0, 0.0},
@@ -79,8 +79,8 @@ struct ShellFixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial relation{{.E = 100.0, .nu = 0.25, .t = 0.2}};
-    fall_n::Material<fall_n::mat::Shell3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection relation{{.E = 100.0, .nu = 0.25, .t = 0.2}};
+    fall_n::Material<fall_n::mat::Shell3D> material{relation};
 
     ShellFixture()
         : n0{0, 0.0, 0.0, 0.0},

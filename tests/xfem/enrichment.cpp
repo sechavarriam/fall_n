@@ -14,7 +14,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mesh/Lagrange.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/solve/Control.hh>
@@ -414,8 +414,8 @@ TEST_CASE("shifted Heaviside DOF layout in a model")
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     std::vector<bool> enriched_mask(domain.num_nodes(), false);
     enriched_mask[0] = true;
     enriched_mask[1] = true;
@@ -471,8 +471,8 @@ TEST_CASE("XFEM solid element on a horizontally cut cell")
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     const fall_n::xfem::PlaneLevelSet mid_height_crack{Eigen::Vector3d{0.0, 0.0, 0.5},
                                                        Eigen::Vector3d::UnitZ()};
     const fall_n::xfem::CohesiveParameters cohesive{.normal_stiffness = 1000.0,
@@ -534,8 +534,8 @@ TEST_CASE("multi-plane XFEM solid element")
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     std::vector<fall_n::xfem::CrackPlane> cracks{
         fall_n::xfem::CrackPlane{fall_n::xfem::PlaneLevelSet{Eigen::Vector3d{0.0, 0.0, 0.35},
                                                              Eigen::Vector3d{0.20, 0.30, 1.0}},
@@ -618,8 +618,8 @@ TEST_CASE("total Lagrangian XFEM cohesive surface tangents")
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{1.0e-6, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{1.0e-6, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     const fall_n::xfem::PlaneLevelSet mid_height_crack{Eigen::Vector3d{0.0, 0.0, 0.5},
                                                        Eigen::Vector3d::UnitZ()};
     const fall_n::xfem::CohesiveParameters cohesive{.normal_stiffness = 1000.0,
@@ -733,8 +733,8 @@ template <typename KinematicPolicy>
 {
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{site};
     const fall_n::xfem::CohesiveParameters cohesive{.normal_stiffness = 1000.0,
                                                     .shear_stiffness = 500.0,
                                                     .tensile_strength = 10.0,
@@ -773,8 +773,8 @@ template <typename KinematicPolicy>
 {
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{site};
     fall_n::elem::Continuum<fall_n::mat::Solid3D, KinematicPolicy> element{&domain.cells().front(),
                                                                            material};
     return element.K_T(u);
@@ -818,10 +818,8 @@ TEST_CASE("crack-crossing rebar bridge")
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::Instance<fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>> elastic_steel{
-        200000.0};
-    fall_n::Material<fall_n::mat::Uniaxial> steel{std::move(elastic_steel),
-                                                  fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial> elastic_steel{200000.0};
+    fall_n::Material<fall_n::mat::Uniaxial> steel{std::move(elastic_steel)};
     fall_n::xfem::RebarBridge bridge{
         &domain.cell(0),          steel,  std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitZ(), 1.0e-4, 0.10};
@@ -974,8 +972,8 @@ TEST_CASE("XFEM solid element in a displacement-control solve")
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     const fall_n::xfem::PlaneLevelSet mid_height_crack{Eigen::Vector3d{0.0, 0.0, 0.5},
                                                        Eigen::Vector3d::UnitZ()};
     const fall_n::xfem::CohesiveParameters cohesive{.normal_stiffness = 1000.0,
@@ -1045,8 +1043,8 @@ void check_prescribed_opening(const fall_n::xfem::CohesiveParameters& law,
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.25};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.25};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     const fall_n::xfem::PlaneLevelSet crack{plane_point, plane_normal};
 
     using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
@@ -1126,8 +1124,8 @@ void check_direct_tension(const fall_n::xfem::CohesiveParameters& law,
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
 
-    fall_n::mat::ElasticMaterial3D mat_site{host_modulus, 0.0};
-    fall_n::Material<fall_n::mat::Solid3D> material{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{host_modulus, 0.0};
+    fall_n::Material<fall_n::mat::Solid3D> material{mat_site};
     const fall_n::xfem::PlaneLevelSet mid_height_crack{Eigen::Vector3d{0.0, 0.0, 0.5},
                                                        Eigen::Vector3d::UnitZ()};
 
@@ -1358,8 +1356,8 @@ TEST_CASE("an XFEM solid needs the integration points of its cell")
                                                         conn.data());
     domain.bind_points();
 
-    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
-    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
     const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
     using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
 
@@ -1389,8 +1387,8 @@ TEST_CASE("an XFEM solid restores only a checkpoint with its number of bulk poin
                                                              conn.data());
     fine_domain.build();
 
-    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
-    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
     const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
     using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
     XFEMElement coarse{&coarse_domain.cell(0), material, mid_height, CohesiveParameters{}};
@@ -1415,8 +1413,8 @@ TEST_CASE("the sampled side volumes split the samples that lie on the plane")
     // the exact 0.46875 and 0.53125.
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
-    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
     const PlaneLevelSet plane{Eigen::Vector3d{0.53125, 0.5, 0.5}, Eigen::Vector3d::UnitX()};
     fall_n::xfem::Continuum<fall_n::mat::Solid3D> element{&domain.cell(0), material, plane,
                                                           CohesiveParameters{}};
@@ -1440,8 +1438,8 @@ TEST_CASE("the step of the finite-difference cohesive tangent follows the scale 
                                       .mode_mixity_weight = 1.0,
                                       .contact_stiffness = 1.0e6};
     const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
-    fall_n::mat::ElasticMaterial3D site{30000.0, 0.2};
-    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
     using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
     using XFEMModel = fall_n::Model<XFEMElement>;
 
@@ -1472,8 +1470,8 @@ TEST_CASE("crack records read the cohesive states without creating them")
 {
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
-    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{200.0, 0.25};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
     const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
     const CohesiveParameters cohesive{.normal_stiffness = 1000.0,
                                       .shear_stiffness = 500.0,
@@ -1537,8 +1535,8 @@ TEST_CASE("crack records carry the area and the history of their points")
 {
     fall_n::Domain<3> domain;
     make_unit_cube(domain);
-    fall_n::mat::ElasticMaterial3D site{200.0, 0.25};
-    const fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{200.0, 0.25};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
     const CohesiveParameters cohesive{.normal_stiffness = 1000.0,
                                       .shear_stiffness = 500.0,
                                       .tensile_strength = 10.0,

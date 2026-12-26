@@ -20,8 +20,7 @@
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SolveReport.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/box.hh>
 
@@ -110,10 +109,9 @@ prism_options(fe2::FaceRestraint restraint, fe2::TangentMode tangent = fe2::Tang
 [[nodiscard]] fe2::ContinuumLocal<> make_prism(fe2::LocalDomain& sub,
                                                const fe2::ContinuumLocalOptions& options)
 {
-    mat::ElasticMaterial3D site{young, poisson};
-    return fe2::ContinuumLocal<>{
-        sub, fe2::Materials{.concrete = Material<mat::Solid3D>{site, mat::ElasticUpdate{}}},
-        options};
+    mat::LinearElastic3D site{young, poisson};
+    return fe2::ContinuumLocal<>{sub, fe2::Materials{.concrete = Material<mat::Solid3D>{site}},
+                                 options};
 }
 
 // What the shortened prism returns.

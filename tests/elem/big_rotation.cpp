@@ -31,8 +31,7 @@
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/Corotational.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/solve/Profile.hh>
@@ -168,9 +167,9 @@ Run run_plane(double top, const std::vector<double>& levels)
     }
     D.build();
 
-    fall_n::mat::TimoshenkoMaterial2D section{
+    fall_n::mat::ElasticSection2D section{
         {.E = young, .G = shear, .A = area, .I = inertia, .k = shear_factor}};
-    fall_n::Material<fall_n::mat::Timoshenko2D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko2D> material{section};
     ModelType model{D, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();
@@ -199,15 +198,15 @@ Run run_space(double top, const std::vector<double>& levels)
     }
     D.build();
 
-    fall_n::mat::TimoshenkoMaterial3D section{{.E = young,
-                                               .G = shear,
-                                               .A = area,
-                                               .Iy = inertia,
-                                               .Iz = inertia,
-                                               .J = torsion,
-                                               .ky = shear_factor,
-                                               .kz = shear_factor}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D section{{.E = young,
+                                           .G = shear,
+                                           .A = area,
+                                           .Iy = inertia,
+                                           .Iz = inertia,
+                                           .J = torsion,
+                                           .ky = shear_factor,
+                                           .kz = shear_factor}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{section};
     ModelType model{D, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();

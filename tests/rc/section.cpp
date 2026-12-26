@@ -236,9 +236,7 @@ private:
 fall_n::mat::FiberSection3D cracked_section(const fall_n::rc::ColumnSpec& spec)
 {
     const auto concrete = [] {
-        return fall_n::Material<fall_n::mat::Uniaxial>{
-            fall_n::mat::Instance<NoTensionConcrete>{concrete_modulus},
-            fall_n::mat::ElasticUpdate{}};
+        return fall_n::Material<fall_n::mat::Uniaxial>{NoTensionConcrete{concrete_modulus}};
     };
     const auto steel = [] { return fall_n::rc::make_elastic(steel_modulus); };
     return fall_n::mat::FiberSection3D{{.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),

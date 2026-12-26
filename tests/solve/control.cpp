@@ -23,8 +23,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/solve/Control.hh>
@@ -66,8 +65,8 @@ TEST_CASE("default load control solves the load steps")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -93,8 +92,8 @@ TEST_CASE("explicit load control solves the load steps")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -123,8 +122,8 @@ TEST_CASE("displacement control on a single dof")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
 
@@ -188,8 +187,8 @@ TEST_CASE("displacement control on several dofs")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
 
@@ -221,8 +220,8 @@ TEST_CASE("a constrained dof removes one PETSc global unknown")
 {
     fall_n::Domain<dim> D_ref;
     create_unit_cube(D_ref);
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M_ref{D_ref, mat};
     M_ref.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -255,8 +254,8 @@ TEST_CASE("batched imposed-value edits are visible after one finalization")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -284,8 +283,8 @@ TEST_CASE("custom control from a lambda")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -348,8 +347,8 @@ TEST_CASE("trial residual and tangent evaluation")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

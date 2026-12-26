@@ -36,8 +36,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/util/Timer.hh>
@@ -253,8 +252,8 @@ TEST_CASE("linear analysis records its timer phases")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
 
@@ -288,8 +287,8 @@ TEST_CASE("nonlinear analysis records its timer phases")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -321,8 +320,8 @@ TEST_CASE("dynamic analysis records its timer phases")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

@@ -21,8 +21,8 @@
 #include <fall_n/kin/beam/Corotational.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
 #include <fall_n/kin/shell/Corotational.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -115,15 +115,15 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
 {
     BeamFixture3D fix;
 
-    fall_n::mat::TimoshenkoMaterial3D mat_inst{{.E = 200000.0,
-                                                .G = 80000.0,
-                                                .A = 0.01,
-                                                .Iy = 8.33e-6,
-                                                .Iz = 8.33e-6,
-                                                .J = 1.41e-5,
-                                                .ky = 5.0 / 6.0,
-                                                .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D mat_inst{{.E = 200000.0,
+                                            .G = 80000.0,
+                                            .A = 0.01,
+                                            .Iy = 8.33e-6,
+                                            .Iz = 8.33e-6,
+                                            .J = 1.41e-5,
+                                            .ky = 5.0 / 6.0,
+                                            .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst};
 
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{
         &fix.geom, material};
@@ -142,8 +142,8 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
 {
     ShellFixture3D fix;
 
-    fall_n::mat::MindlinShellMaterial slab{{.E = 25000.0, .nu = 0.2, .t = 0.15}};
-    auto slab_material = fall_n::Material<fall_n::mat::Shell3D>{slab, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection slab{{.E = 25000.0, .nu = 0.2, .t = 0.15}};
+    auto slab_material = fall_n::Material<fall_n::mat::Shell3D>{slab};
     fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{
         &fix.geom, slab_material};
 

@@ -25,8 +25,7 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/fe2/XfemPatch.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/solve/Steppable.hh>
@@ -113,16 +112,15 @@ struct QuietSolvers {
 
 [[nodiscard]] fe2::ContinuumLocal<> make_prism(fe2::LocalDomain& sub)
 {
-    mat::ElasticMaterial3D site{young, 0.0};
-    return fe2::ContinuumLocal<>{
-        sub,
-        fe2::Materials{.concrete = Material<mat::Solid3D>{site, mat::ElasticUpdate{}}},
-        {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
-         .first = {.count = 1, .max_bisections = 0},
-         .tangent = {.mode = fe2::TangentMode::condensed,
-                     .correction = fe2::Correction::none,
-                     .floor = 0.0},
-         .vtk = {.interval = 0}}};
+    mat::LinearElastic3D site{young, 0.0};
+    return fe2::ContinuumLocal<>{sub,
+                                 fe2::Materials{.concrete = Material<mat::Solid3D>{site}},
+                                 {.newton = {.max_iter = 20, .atol = 1.0e-12, .rtol = 1.0e-12},
+                                  .first = {.count = 1, .max_bisections = 0},
+                                  .tangent = {.mode = fe2::TangentMode::condensed,
+                                              .correction = fe2::Correction::none,
+                                              .floor = 0.0},
+                                  .vtk = {.interval = 0}}};
 }
 
 using ConjugatePrism = fe2::ConjugateLocal<fe2::ContinuumLocal<>>;

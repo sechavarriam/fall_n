@@ -22,7 +22,6 @@
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/kin.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/Material.hh>
 
 using namespace fall_n::mat;
@@ -236,8 +235,8 @@ TEST_CASE("hyperelastic relations through the direct spatial interface")
 TEST_CASE("erased material continuum overload")
 {
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
-    Instance<SvkElastic<3>> site{svk_model};
-    fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
+    SvkElastic<3> site{svk_model};
+    fall_n::Material<Solid3D> mat{site};
 
     fall_n::math::Tensor2<3> F;
     F(0, 0) = 1.03;
@@ -270,8 +269,8 @@ TEST_CASE("erased material continuum overload")
 TEST_CASE("erased material spatial overload")
 {
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
-    Instance<NeoHookeanElastic<3>> site{nh_model};
-    fall_n::Material<Solid3D> mat{site, fall_n::mat::ElasticUpdate{}};
+    NeoHookeanElastic<3> site{nh_model};
+    fall_n::Material<Solid3D> mat{site};
 
     fall_n::math::Tensor2<3> F;
     F(0, 0) = 1.05;

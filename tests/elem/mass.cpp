@@ -21,8 +21,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -70,8 +69,8 @@ TEST_CASE("consistent mass matrix of a unit hex8")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -111,8 +110,8 @@ TEST_CASE("lumped mass vector")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -141,8 +140,8 @@ TEST_CASE("mass matrix assembly in the model")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

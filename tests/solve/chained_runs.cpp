@@ -20,8 +20,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Steps.hh>
@@ -74,8 +73,7 @@ TEST_CASE("a run from the converged displacement starts at the equilibrium of th
 {
     fall_n::Domain<3> domain;
     build_cube(domain);
-    const fall_n::Material<fall_n::mat::Solid3D> material{
-        fall_n::mat::ElasticMaterial3D{200.0, 0.3}, fall_n::mat::ElasticUpdate{}};
+    const fall_n::Material<fall_n::mat::Solid3D> material{fall_n::mat::LinearElastic3D{200.0, 0.3}};
     CubeModel model{domain, material};
     model.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
     model.setup();

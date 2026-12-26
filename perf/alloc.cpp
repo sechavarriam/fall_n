@@ -36,8 +36,6 @@
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/gradients.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -199,10 +197,8 @@ int main(int argc, char** argv)
     std::println("Hex27 cell: {} nodes, {} integration points, {} dof", nn, ngp, ndof);
     std::println("");
 
-    Material<mat::Solid3D> material{
-        mat::InelasticMaterial<mat::CyclicCrackBand3D>{mat::CyclicCrackBand3D{
-            {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.06, .band_width = 60.0}}},
-        mat::InelasticUpdate{}};
+    Material<mat::Solid3D> material{mat::CyclicCrackBand3D{
+        {.fc = 30.0, .E = 30000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.06, .band_width = 60.0}}};
 
     using SolidElement = elem::Continuum<mat::Solid3D, kin::SmallStrain>;
     SolidElement elem{&geo, material};

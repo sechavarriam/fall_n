@@ -26,8 +26,8 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>
 
@@ -99,8 +99,8 @@ static CurveRun run_elastic_reference()
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic_site{E_mod, nu};
+    fall_n::Material<Space> mat{elastic_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -130,8 +130,9 @@ static CurveRun run_j2_incremental()
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> j2_site{
+        {.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::Material<Space> mat{j2_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -287,8 +288,9 @@ TEST_CASE("internal field snapshot exposes the plastic strain")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> j2_site{
+        {.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::Material<Space> mat{j2_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -339,8 +341,9 @@ TEST_CASE("explicit revert after commit preserves the committed state")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> j2_site{
+        {.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::Material<Space> mat{j2_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -385,8 +388,9 @@ TEST_CASE("loading leaves accumulated plastic strain")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-    fall_n::mat::J2Material3D j2_site{{.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
-    fall_n::Material<Space> mat{j2_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> j2_site{
+        {.E = E_mod, .nu = nu, .sigma_y = sigma_y, .H = H_hard}};
+    fall_n::Material<Space> mat{j2_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -421,8 +425,8 @@ TEST_CASE("PETSc RAII wrappers are destroyed without abort")
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder builder(mesh_file, D);
 
-        fall_n::mat::ElasticMaterial3D elastic_site{E_mod, nu};
-        fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::LinearElastic3D elastic_site{E_mod, nu};
+        fall_n::Material<Space> mat{elastic_site};
 
         fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
         M.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});

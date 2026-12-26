@@ -35,8 +35,7 @@
 #include <fall_n/gauss/Lobatto.hh>
 #include <fall_n/io/vtk/FrameExporter.hh>
 #include <fall_n/io/vtk/Outline.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -50,15 +49,15 @@ struct InclinedFixture {
     fall_n::mesh::Lagrange<3, 4> element;
     fall_n::gauss::Lobatto<3> integrator; // xi = -1, 0, +1, as in the building
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoMaterial3D relation{{.E = 200.0,
-                                                .G = 80.0,
-                                                .A = 0.4 * 0.8,
-                                                .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
-                                                .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
-                                                .J = 0.05,
-                                                .ky = 5.0 / 6.0,
-                                                .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D relation{{.E = 200.0,
+                                            .G = 80.0,
+                                            .A = 0.4 * 0.8,
+                                            .Iy = 0.4 * 0.8 * 0.8 * 0.8 / 12.0,
+                                            .Iz = 0.8 * 0.4 * 0.4 * 0.4 / 12.0,
+                                            .J = 0.05,
+                                            .ky = 5.0 / 6.0,
+                                            .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{relation};
 
     static constexpr double x0 = 1.0, y0 = 2.0, z0 = 0.5;
     static constexpr double dx = 1.2, dy = 0.9, dz = 2.4; // inclined axis

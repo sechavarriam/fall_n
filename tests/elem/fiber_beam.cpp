@@ -28,10 +28,8 @@
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/mat/FiberSection.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -78,16 +76,13 @@ constexpr double bar_area(double d) noexcept
 fall_n::Material<fall_n::mat::Uniaxial> make_steel()
 {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
-            {.E = Es, .fy = fy, .b = hardening}},
-        fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = hardening}}};
 }
 
 fall_n::Material<fall_n::mat::Uniaxial> make_concrete()
 {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::KentPark>{{.fc = fc, .ft = 0.10 * fc}},
-        fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::KentPark{{.fc = fc, .ft = 0.10 * fc}}};
 }
 
 template <typename Factory>
@@ -136,8 +131,7 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_material()
     fall_n::mat::FiberSection3D section{
         {.G = Gc, .ky = kappa, .kz = kappa, .J = torsion_constant(B, H)}, std::move(fibers)};
     return fall_n::Material<fall_n::mat::Timoshenko3D>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{std::move(section)},
-        fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::FiberSection3D{std::move(section)}};
 }
 
 double tip_uz(const BeamModel& model, std::size_t node_id)

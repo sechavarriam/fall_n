@@ -39,8 +39,6 @@
 
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -68,9 +66,8 @@ static constexpr double hardening = 0.01; // hardening ratio (irrelevant)
 
 fall_n::Material<fall_n::mat::Uniaxial> make_elastic_steel()
 {
-    fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto> inst{
-        {.E = Es, .fy = fy_high, .b = hardening}};
-    return fall_n::Material<fall_n::mat::Uniaxial>{std::move(inst), fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::MenegottoPinto inst{{.E = Es, .fy = fy_high, .b = hardening}};
+    return fall_n::Material<fall_n::mat::Uniaxial>{std::move(inst)};
 }
 
 // ── Helper: create a 2-node line domain + element ────────────────────────────
@@ -672,10 +669,9 @@ TEST_CASE("a point record of a yielded bar owns its plastic strain")
     TrussTestFixture fix({0, 0, 0}, {1, 0, 0});
     std::vector<fall_n::elem::PointRecord> records;
     {
-        fall_n::mat::InelasticMaterial<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>> law{
+        fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial> law{
             {.E = E, .nu = 0.0, .sigma_y = yield_stress, .H = plastic_modulus}};
-        auto truss = fix.make_truss(fall_n::Material<fall_n::mat::Uniaxial>{
-            std::move(law), fall_n::mat::InelasticUpdate{}});
+        auto truss = fix.make_truss(fall_n::Material<fall_n::mat::Uniaxial>{std::move(law)});
         Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
         u[3] = strain;
         truss.commit(u);

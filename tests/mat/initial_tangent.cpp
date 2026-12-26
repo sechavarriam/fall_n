@@ -29,13 +29,13 @@
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Strain.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 
 using namespace fall_n;
@@ -50,15 +50,13 @@ constexpr double steel_modulus = 200000.0; // MPa
 
 Material<mat::Uniaxial> concrete()
 {
-    return Material<mat::Uniaxial>{mat::InelasticMaterial<mat::KentPark>{{.fc = fpc}},
-                                   mat::InelasticUpdate{}};
+    return Material<mat::Uniaxial>{mat::KentPark{{.fc = fpc}}};
 }
 
 Material<mat::Uniaxial> steel()
 {
     return Material<mat::Uniaxial>{
-        mat::InelasticMaterial<mat::MenegottoPinto>{{.E = steel_modulus, .fy = 420.0, .b = 0.01}},
-        mat::InelasticUpdate{}};
+        mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
 }
 
 mat::BeamStrain<6, 3> section_strain(double axial, double curvature_y, double curvature_z)
@@ -106,8 +104,7 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
     expected(4, 4) = kz * G * area;
     expected(5, 5) = G * J;
 
-    const Material<mat::Timoshenko3D> virgin{
-        mat::InelasticMaterial<mat::FiberSection3D>{std::move(law)}, mat::InelasticUpdate{}};
+    const Material<mat::Timoshenko3D> virgin{mat::FiberSection3D{std::move(law)}};
     const double tol = 1.0e-12 * expected.norm();
     REQUIRE((virgin.tangent() - expected).norm() <= tol);
 
@@ -166,40 +163,26 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
         return k;
     }();
     using Solid = Material<mat::Solid3D>;
-    check_law("J2",
-              Solid{mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}},
-                    mat::InelasticUpdate{}},
-              tension);
+    check_law(
+        "J2",
+        Solid{mat::J2Plasticity<mat::Solid3D>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}},
+        tension);
     for (const auto& strain : {tension, compression}) {
-        check_law("Ko-Bathe 3D",
-                  Solid{mat::InelasticMaterial<mat::KoBathe3D>{30.0}, mat::InelasticUpdate{}},
-                  strain);
-        check_law("cyclic crack band",
-                  Solid{mat::InelasticMaterial<mat::CyclicCrackBand3D>{{.fc = 30.0,
-                                                                        .E = 25000.0,
-                                                                        .nu = 0.2,
-                                                                        .ft = 3.0,
-                                                                        .Gf = 0.1,
-                                                                        .band_width = 100.0}},
-                        mat::InelasticUpdate{}},
-                  strain);
-        check_law("fixed crack band",
-                  Solid{mat::InelasticMaterial<mat::FixedCrackBand3D>{{.fc = 30.0,
-                                                                       .E = 25000.0,
-                                                                       .nu = 0.2,
-                                                                       .ft = 3.0,
-                                                                       .Gf = 0.1,
-                                                                       .band_width = 100.0}},
-                        mat::InelasticUpdate{}},
-                  strain);
+        check_law("Ko-Bathe 3D", Solid{mat::KoBathe3D{30.0}}, strain);
+        check_law(
+            "cyclic crack band",
+            Solid{mat::CyclicCrackBand3D{
+                {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}}},
+            strain);
+        check_law(
+            "fixed crack band",
+            Solid{mat::FixedCrackBand3D{
+                {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}}},
+            strain);
     }
     check_law("neo-Hookean damage",
-              Solid{mat::InelasticMaterial<mat::NeoHookeanDamage<3>>{
-                        mat::NeoHookean<3>::from_E_nu(200.0, 0.3)},
-                    mat::InelasticUpdate{}},
-              tension);
-    check_law("linear elastic", Solid{mat::ElasticMaterial3D{200.0, 0.3}, mat::ElasticUpdate{}},
-              tension);
+              Solid{mat::NeoHookeanDamage<3>{mat::NeoHookean<3>::from_E_nu(200.0, 0.3)}}, tension);
+    check_law("linear elastic", Solid{mat::LinearElastic3D{200.0, 0.3}}, tension);
     for (const double strain : {-1.0e-4, -2.0e-3, -8.0e-3, 1.0e-2}) {
         check_law("Kent-Park", concrete(), mat::Strain<1>{strain});
         check_law("Menegotto-Pinto", steel(), mat::Strain<1>{strain});

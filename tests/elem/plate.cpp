@@ -40,8 +40,7 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/geom/LagrangeCell.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -184,8 +183,8 @@ Deflection solve_plate(int cells, double t)
     }
     D.build();
 
-    fall_n::mat::MindlinShellMaterial section{{.E = young, .nu = poisson, .t = t}};
-    fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection section{{.E = young, .nu = poisson, .t = t}};
+    fall_n::Material<fall_n::mat::Shell3D> material{section};
     ModelType model{D, material};
 
     // Hard simple support: w and the slope along the edge vanish. The rotations act through
@@ -368,8 +367,8 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
         }
     }
     D.build();
-    fall_n::mat::MindlinShellMaterial section{{.E = young, .nu = poisson, .t = thick}};
-    fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection section{{.E = young, .nu = poisson, .t = thick}};
+    fall_n::Material<fall_n::mat::Shell3D> material{section};
     ModelType model{D, material};
     model.setup();
     REQUIRE(D.node(0).dofs().size() == 6);

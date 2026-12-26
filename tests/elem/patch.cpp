@@ -33,8 +33,9 @@
 #include <fall_n/geom/SimplexCell.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
@@ -408,8 +409,8 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh)
         fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
     using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
-    fall_n::mat::ElasticMaterial3D site{E, nu};
-    fall_n::Material<fall_n::mat::Solid3D> material{site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D site{E, nu};
+    fall_n::Material<fall_n::mat::Solid3D> material{site};
     ModelType model{D, material};
 
     const LinearField field = solid_field();
@@ -514,8 +515,7 @@ void run_truss_patch(const std::vector<double>& s)
     }
     D.build();
 
-    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{E},
-                                                fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::LinearElastic1D{E}};
     std::vector<fall_n::Element> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
@@ -648,15 +648,15 @@ void run_beam_patch(const BeamField& field)
     fall_n::Domain<3> D;
     const std::vector<double> s = build_beam_chain<N, Integrator>(D, {0.0, 0.8, 1.5, 2.6, 3.0});
 
-    fall_n::mat::TimoshenkoMaterial3D section{{.E = E,
-                                               .G = G_beam,
-                                               .A = area,
-                                               .Iy = Iy,
-                                               .Iz = Iz,
-                                               .J = J,
-                                               .ky = shear_factor,
-                                               .kz = shear_factor}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D section{{.E = E,
+                                           .G = G_beam,
+                                           .A = area,
+                                           .Iy = Iy,
+                                           .Iz = Iz,
+                                           .J = J,
+                                           .ky = shear_factor,
+                                           .kz = shear_factor}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{section};
     ModelType model{D, material};
 
     const std::size_t last = s.size() - 1;
@@ -920,8 +920,8 @@ void run_shell_patch(const Plate& plate, const ShellField& field)
     fall_n::Domain<3> D;
     const PlateNodes mesh = build_plate_mesh<P>(D, plate);
 
-    fall_n::mat::MindlinShellMaterial section{{.E = E, .nu = nu, .t = thickness}};
-    fall_n::Material<fall_n::mat::Shell3D> material{section, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection section{{.E = E, .nu = nu, .t = thickness}};
+    fall_n::Material<fall_n::mat::Shell3D> material{section};
     ModelType model{D, material};
 
     std::vector<std::size_t> interior;

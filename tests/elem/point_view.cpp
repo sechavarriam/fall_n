@@ -23,9 +23,9 @@
 #include <fall_n/geom/IntegrationPoint.hh>
 #include <fall_n/elem/MaterialPoint.hh>
 #include <fall_n/elem/MaterialSection.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
-#include <fall_n/mat/StressUpdate.hh>
 
 // Passes when |a - b| <= tol, with both operands in the message.
 #define CHECK_WITHIN(a, b, tol)                                                                    \
@@ -49,8 +49,7 @@ TEST_CASE("material point forwards the coordinate view")
 {
     using Space = fall_n::mat::Solid3D;
 
-    fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
-                                     fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<Space> material{fall_n::mat::LinearElastic3D{200.0e9, 0.3}};
     fall_n::elem::MaterialPoint<Space> mp(material);
 
     fall_n::geom::IntegrationPoint<3> gp;
@@ -70,8 +69,7 @@ TEST_CASE("a material point is unbound until bind, and both sites need a law")
 {
     using Space = fall_n::mat::Solid3D;
     using Point = fall_n::elem::MaterialPoint<Space>;
-    const fall_n::Material<Space> material{fall_n::mat::ElasticMaterial3D{200.0e9, 0.3},
-                                           fall_n::mat::ElasticUpdate{}};
+    const fall_n::Material<Space> material{fall_n::mat::LinearElastic3D{200.0e9, 0.3}};
 
     // Storage filled with a nonzero pattern, which a member without an initializer would keep.
     alignas(Point) std::array<std::byte, sizeof(Point)> storage;
@@ -87,10 +85,9 @@ TEST_CASE("a material point is unbound until bind, and both sites need a law")
 
 TEST_CASE("material section forwards the integration point view")
 {
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{
+    fall_n::mat::ElasticSection3D mat_instance{
         {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_instance,
-                                                         fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_instance};
     fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(material));
 
     fall_n::geom::IntegrationPoint<3> gp;
@@ -110,11 +107,11 @@ TEST_CASE("material section forwards the integration point view")
 TEST_CASE("material section stiffness")
 {
     // Build a Timoshenko beam section constitutive site through the alias
-    // mat::TimoshenkoMaterial3D.
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{
+    // mat::ElasticSection3D.
+    fall_n::mat::ElasticSection3D mat_instance{
         {.E = 200.0e9, .G = 80.0e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
 
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance};
 
     fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
 
@@ -130,10 +127,10 @@ TEST_CASE("material section stiffness")
 
 TEST_CASE("material section binds an integration point")
 {
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{
+    fall_n::mat::ElasticSection3D mat_instance{
         {.E = 200e9, .G = 80e9, .A = 0.01, .Iy = 8.33e-6, .Iz = 8.33e-6, .J = 1.41e-5}};
 
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance};
 
     fall_n::elem::MaterialSection<fall_n::mat::Timoshenko3D> ms(std::move(mat));
 
@@ -163,9 +160,7 @@ TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep th
 
     using Quad = fall_n::elem::Continuum<fall_n::mat::Plane2D>;
     Quad quad{&domain.cell(0),
-              fall_n::Material<fall_n::mat::Plane2D>{
-                  fall_n::mat::InelasticMaterial<fall_n::mat::KoBathePlaneStress>{30.0},
-                  fall_n::mat::InelasticUpdate{}}};
+              fall_n::Material<fall_n::mat::Plane2D>{fall_n::mat::KoBathePlaneStress{30.0}}};
     // A displacement with the uniform small strain (ε_xx, ε_yy, γ_xy), within the elastic range
     // of the law: u_x = ε_xx x + γ_xy y / 2 and u_y = ε_yy y + γ_xy x / 2. The points keep no
     // strain, so the snapshots read it from the displacement.

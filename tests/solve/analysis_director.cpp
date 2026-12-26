@@ -27,8 +27,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/solve/AnalysisDirector.hh>
@@ -66,8 +65,8 @@ using DynA = fall_n::DynamicAnalysis<ModelType>;
 /// NL fixture: elastic unit cube, x=0 clamped, x=1 loaded.
 struct NLFixture {
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.3};
+    fall_n::Material<Space> mat{mat_site};
     std::unique_ptr<ModelType> model;
 
     NLFixture()
@@ -86,8 +85,8 @@ struct NLFixture {
 /// Dynamic fixture: elastic unit cube with mass, x=0 clamped.
 struct DynFixture {
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{1000.0, 0.0};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{1000.0, 0.0};
+    fall_n::Material<Space> mat{mat_site};
     std::unique_ptr<fall_n::Model<fall_n::elem::Continuum<Space>>> model;
 
     DynFixture()
@@ -204,8 +203,8 @@ TEST_CASE("static preload followed by dynamic excitation")
     // We achieve this by constructing the NLA outside the callbacks.
 
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.3};
+    fall_n::Material<Space> mat{mat_site};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);
@@ -415,8 +414,8 @@ TEST_CASE("three-phase pipeline")
 {
     // All three phases share the same domain/model so vectors are compatible.
     fall_n::Domain<dim> domain;
-    fall_n::mat::ElasticMaterial3D mat_site{200.0, 0.3};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{200.0, 0.3};
+    fall_n::Material<Space> mat{mat_site};
 
     create_unit_cube(domain);
     auto model = std::make_unique<ModelType>(domain, mat);

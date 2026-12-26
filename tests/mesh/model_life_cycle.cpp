@@ -34,7 +34,8 @@
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/gauss.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>
@@ -144,15 +145,14 @@ fall_n::Domain<3> one_quad()
 fall_n::Material<fall_n::mat::Timoshenko3D> beam_section()
 {
     return fall_n::Material<fall_n::mat::Timoshenko3D>{
-        fall_n::mat::TimoshenkoMaterial3D{{.E = 200.0,
-                                           .G = 80.0,
-                                           .A = 0.01,
-                                           .Iy = 1.0e-5,
-                                           .Iz = 1.0e-5,
-                                           .J = 2.0e-5,
-                                           .ky = 5.0 / 6.0,
-                                           .kz = 5.0 / 6.0}},
-        fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::ElasticSection3D{{.E = 200.0,
+                                       .G = 80.0,
+                                       .A = 0.01,
+                                       .Iy = 1.0e-5,
+                                       .Iz = 1.0e-5,
+                                       .J = 2.0e-5,
+                                       .ky = 5.0 / 6.0,
+                                       .kz = 5.0 / 6.0}}};
 }
 
 // Queries dofs() of every element before setup(), when the nodes carry their declared DOF
@@ -415,15 +415,13 @@ TEST_CASE("the DOF indices of an element follow the numbering of setup")
         auto domain = one_quad();
         fall_n::Model<fall_n::elem::MITC4<>> model{
             domain, fall_n::Material<fall_n::mat::Shell3D>{
-                        fall_n::mat::MindlinShellMaterial{{.E = 200.0, .nu = 0.3, .t = 0.1}},
-                        fall_n::mat::ElasticUpdate{}}};
+                        fall_n::mat::ElasticShellSection{{.E = 200.0, .nu = 0.3, .t = 0.1}}}};
         check_dof_numbering(model, domain);
     }
     SUBCASE("truss")
     {
         auto domain = two_lines();
-        const fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::ElasticMaterial1D{200.0},
-                                                          fall_n::mat::ElasticUpdate{}};
+        const fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::LinearElastic1D{200.0}};
         std::vector<fall_n::elem::Truss<3>> bars;
         for (std::size_t e = 0; e < 2; ++e)
             bars.emplace_back(&domain.cell(e), bar, 0.01);
@@ -540,8 +538,8 @@ TEST_CASE("ModelState capture after a linear solve")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = x_fixed});

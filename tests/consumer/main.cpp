@@ -8,8 +8,7 @@
 
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/version.hh>
 
 #include <cmath>
@@ -21,8 +20,7 @@ int main()
     const double nu = 0.3;     // [-]
     const double eps = 1.0e-3; // [-]
 
-    fall_n::Material<fall_n::mat::Solid3D> material{fall_n::mat::ElasticMaterial3D{E, nu},
-                                                    fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> material{fall_n::mat::LinearElastic3D{E, nu}};
     const auto sigma = material.stress(fall_n::mat::Strain<6>{eps, 0.0, 0.0, 0.0, 0.0, 0.0});
 
     const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));

@@ -328,7 +328,8 @@ TEST_CASE("J2 aliases match the composed plasticity relation")
     CHECK(approx_equal(C_alias, composed_tangent));
 
     // Named material alias through mat::Instance
-    fall_n::mat::J2Material3D mat{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> mat{
+        {.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     auto instance_stress = mat.stress(eps);
     CHECK(approx_equal(instance_stress.components(), sigma_composed.components()));
 
@@ -464,17 +465,16 @@ TEST_CASE("plasticity relation through Material type erasure")
     MatInst instance{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
 
     // Wrap in type-erasure
-    fall_n::Material<fall_n::mat::Solid3D> mat{instance, fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> mat{instance};
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain((Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
 
     auto sigma = mat.stress(eps);
 
-    // Compare with the J2Material3D alias
-    fall_n::Material<fall_n::mat::Solid3D> mat_j2{
-        fall_n::mat::J2Material3D{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        fall_n::mat::InelasticUpdate{}};
+    // Compare with the J2Plasticity<Solid3D> alias
+    fall_n::Material<fall_n::mat::Solid3D> mat_j2{fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{
+        {.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
     auto sigma_j2 = mat_j2.stress(eps);
 
     CHECK(approx_equal(sigma.components(), sigma_j2.components()));
@@ -493,8 +493,7 @@ TEST_CASE("plasticity relation through Material type erasure")
     fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain((Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
     fall_n::Material<fall_n::mat::Solid3D> mat_fresh{
-        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        fall_n::mat::InelasticUpdate{}};
+        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
     auto sigma_committed = mat.stress(eps_np);
     auto sigma_fresh_val = mat_fresh.stress(eps_np);
     double state_diff = (sigma_committed.components() - sigma_fresh_val.components()).norm();
@@ -509,11 +508,9 @@ TEST_CASE("plasticity relation through Material type erasure")
     // in type-erasure evolve independently after divergent commits.
 
     fall_n::Material<fall_n::mat::Solid3D> mat_a{
-        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        fall_n::mat::InelasticUpdate{}};
+        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
     fall_n::Material<fall_n::mat::Solid3D> mat_b{
-        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}},
-        fall_n::mat::InelasticUpdate{}};
+        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
 
     // Before any commit, they must agree
     auto sigma_a0 = mat_a.stress(eps);

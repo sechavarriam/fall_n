@@ -19,8 +19,8 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/mat/FiberSection.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -38,15 +38,15 @@ struct BeamFixture {
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::TimoshenkoMaterial3D mat_instance{{.E = 200.0,
-                                                    .G = 80.0,
-                                                    .A = 0.5,
-                                                    .Iy = 0.2,
-                                                    .Iz = 0.3,
-                                                    .J = 0.1,
-                                                    .ky = 5.0 / 6.0,
-                                                    .kz = 5.0 / 6.0}};
-    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticSection3D mat_instance{{.E = 200.0,
+                                                .G = 80.0,
+                                                .A = 0.5,
+                                                .Iy = 0.2,
+                                                .Iz = 0.3,
+                                                .J = 0.1,
+                                                .ky = 5.0 / 6.0,
+                                                .kz = 5.0 / 6.0}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> mat{mat_instance};
 
     BeamFixture()
         : n0{0, 0.0, 0.0, 0.0},
@@ -65,8 +65,8 @@ struct ShellFixture {
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
-    fall_n::mat::MindlinShellMaterial mat_instance{{.E = 100.0, .nu = 0.25, .t = 0.2}};
-    fall_n::Material<fall_n::mat::Shell3D> mat{mat_instance, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::ElasticShellSection mat_instance{{.E = 100.0, .nu = 0.25, .t = 0.2}};
+    fall_n::Material<fall_n::mat::Shell3D> mat{mat_instance};
 
     ShellFixture()
         : n0{0, 0.0, 0.0, 0.0},
@@ -123,9 +123,7 @@ TEST_CASE(
         }
     }
     fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
-        fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{
-            fall_n::mat::FiberSection3D{{.G = G, .ky = k, .kz = k, .J = 0.1}, std::move(fibers)}},
-        fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::FiberSection3D{{.G = G, .ky = k, .kz = k, .J = 0.1}, std::move(fibers)}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> fiber_beam{&fixture.geom, fiber_material};
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
@@ -163,10 +161,8 @@ TEST_CASE("a fiber section without shear stiffness reconstructs zero shear stres
     std::vector<fall_n::mat::Fiber> fibers;
     fibers.emplace_back(fall_n::mat::FiberPosition{.y = 0.0, .z = 0.0}, 0.5,
                         fall_n::rc::make_elastic(200.0));
-    fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{
-        fall_n::mat::InelasticMaterial<fall_n::mat::FiberSection3D>{fall_n::mat::FiberSection3D{
-            {.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1}, std::move(fibers)}},
-        fall_n::mat::InelasticUpdate{}};
+    fall_n::Material<fall_n::mat::Timoshenko3D> fiber_material{fall_n::mat::FiberSection3D{
+        {.G = 0.0, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1}, std::move(fibers)}};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> beam{&fixture.geom, fiber_material};
 
     Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();

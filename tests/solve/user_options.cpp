@@ -23,9 +23,7 @@
 #include <fall_n/fe2/SolveReport.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/TotalLagrangian.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StoredEnergy.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/solve/Profile.hh>
@@ -112,9 +110,9 @@ using CubeModel =
 // iterations.
 struct Cube {
     fall_n::Domain<3> domain;
-    fall_n::mat::Instance<fall_n::mat::SvkElastic<3>> relation{
+    fall_n::mat::SvkElastic<3> relation{
         fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(200.0, 0.3)};
-    fall_n::Material<fall_n::mat::Solid3D> material{relation, fall_n::mat::ElasticUpdate{}};
+    fall_n::Material<fall_n::mat::Solid3D> material{relation};
     std::unique_ptr<CubeModel> model;
 
     explicit Cube(double force)

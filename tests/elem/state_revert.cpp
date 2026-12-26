@@ -26,10 +26,9 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -285,9 +284,7 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
     create_unit_cube(D);
     using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D>;
 
-    const fall_n::Material<fall_n::mat::Solid3D> injectable{
-        fall_n::mat::InelasticMaterial<fall_n::mat::KoBathe3D>{30.0},
-        fall_n::mat::InelasticUpdate{}};
+    const fall_n::Material<fall_n::mat::Solid3D> injectable{fall_n::mat::KoBathe3D{30.0}};
     const fall_n::Material<fall_n::mat::Solid3D> elastic{fall_n::mat::LinearElastic3D{200.0, 0.3}};
     REQUIRE(injectable.can_set_state());
     REQUIRE_FALSE(elastic.can_set_state());
@@ -324,8 +321,8 @@ TEST_CASE("Material revert through type erasure")
     using strain_type = typename Space::strain_type;
 
     // Elastic material: revert fully restores the state.
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic_site{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic_site};
 
     strain_type zero_strain{};
     auto C_0 = mat.tangent(zero_strain);
@@ -340,12 +337,11 @@ TEST_CASE("Material revert through type erasure")
     double diff = (C_0 - C_after).norm();
     CHECK(diff < 1e-14);
 
-    // J2 plasticity: revert() reverts the constitutive state carrier
-    // (mat::TrialStrain) even where the law's internal hardening
-    // histories are not revertible; the call must not fail.
+    // J2 plasticity: revert() after a commit has no trial to discard; the call must not fail.
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
-    fall_n::mat::J2Material3D plastic_site{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
-    fall_n::Material<Space> mat_p{plastic_site, fall_n::mat::InelasticUpdate{}};
+    fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> plastic_site{
+        {.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
+    fall_n::Material<Space> mat_p{plastic_site};
 
     (void)mat_p.stress(strain);
     mat_p.commit(strain);
@@ -361,8 +357,8 @@ TEST_CASE("elastic material revert is a no-op")
     using Space = fall_n::mat::Solid3D;
     using strain_type = typename Space::strain_type;
 
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic_site{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic_site};
 
     strain_type zero{};
     auto C_before = mat.tangent(zero);
@@ -388,8 +384,8 @@ TEST_CASE("elem::Continuum commit and revert chain")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic_site{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -425,8 +421,8 @@ TEST_CASE("revert after a converged SNES solve")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D elastic_site{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

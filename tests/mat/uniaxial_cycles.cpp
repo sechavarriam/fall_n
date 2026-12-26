@@ -19,12 +19,11 @@
 #include "doctest.h"
 #include "paths.hh"
 
-#include <fall_n/mat/Instance.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/Strain.hh>
-#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mat/spaces.hh>
@@ -115,8 +114,8 @@ TEST_CASE("Menegotto-Pinto steel under increasing-amplitude cycles")
     constexpr double b = 0.01;      // hardening ratio
     double ey = fy / E0;            // ~0.0021
 
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
-        {.E = E0, .fy = fy, .b = b}};
+    auto steel =
+        fall_n::mat::Prototype{fall_n::mat::MenegottoPinto{{.E = E0, .fy = fy, .b = b}}}.point();
 
     // Increasing-amplitude protocol: ±1εy, ±2εy, ±4εy, ±8εy, ±12εy
     std::vector<double> anchors = {0.0};
@@ -175,8 +174,8 @@ TEST_CASE("Menegotto-Pinto steel under three constant-amplitude cycles")
     constexpr double b = 0.01;
     double ey = fy / E0;
 
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
-        {.E = E0, .fy = fy, .b = b}};
+    auto steel =
+        fall_n::mat::Prototype{fall_n::mat::MenegottoPinto{{.E = E0, .fy = fy, .b = b}}}.point();
 
     double amp = 4.0 * ey; // well into plastic range
     std::vector<double> anchors = {0.0};
@@ -241,8 +240,7 @@ TEST_CASE("Kent-Park concrete under cyclic compression and tension")
     constexpr double fpc = 30.0; // MPa (positive convention)
     constexpr double ft = 3.0;   // tensile strength
 
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
-        {.fc = fpc, .ft = ft}};
+    auto concrete = fall_n::mat::Prototype{fall_n::mat::KentPark{{.fc = fpc, .ft = ft}}}.point();
 
     // Compression is negative strain. Protocol:
     //   0 → -0.001 → 0 → -0.003 → +0.0002 → -0.005 → 0
@@ -311,8 +309,13 @@ TEST_CASE("confined Kent-Park concrete has enhanced strength and ductility")
     constexpr double h_prime = 300.0;
     constexpr double sh = 100.0;
 
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
-        {.fc = fpc, .ft = ft, .rho_s = rho_s, .fy_hoop = fyh, .h_core = h_prime, .s_hoop = sh}};
+    auto concrete = fall_n::mat::Prototype{fall_n::mat::KentPark{{.fc = fpc,
+                                                                  .ft = ft,
+                                                                  .rho_s = rho_s,
+                                                                  .fy_hoop = fyh,
+                                                                  .h_core = h_prime,
+                                                                  .s_hoop = sh}}}
+                        .point();
 
     auto protocol = make_uniaxial_protocol({0.0, -0.003, 0.0, -0.008, 0.0001, -0.015, 0.0}, 30);
 
@@ -353,8 +356,9 @@ TEST_CASE("uniaxial J2 plasticity under symmetric cycles")
     constexpr double H = 5000.0; // linear isotropic hardening
     double ey = sy / E;
 
-    fall_n::mat::Instance<fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>, fall_n::mat::LastStrain>
-        j2{{.E = E, .nu = nu, .sigma_y = sy, .H = H}};
+    auto j2 = fall_n::mat::Prototype{fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{
+                                         {.E = E, .nu = nu, .sigma_y = sy, .H = H}}}
+                  .point();
 
     // 3 symmetric cycles at ±3εy
     double amp = 3.0 * ey;
@@ -404,8 +408,8 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged")
     constexpr double b = 0.01;
     double ey = fy / E0;
 
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
-        {.E = E0, .fy = fy, .b = b}};
+    auto steel =
+        fall_n::mat::Prototype{fall_n::mat::MenegottoPinto{{.E = E0, .fy = fy, .b = b}}}.point();
 
     // One full cycle into plastic range
     auto protocol = make_uniaxial_protocol({0.0, 3.0 * ey, -3.0 * ey, 0.0}, 20);
@@ -444,12 +448,12 @@ TEST_CASE("uncommitted trials leave the cyclic state unchanged")
 
 TEST_CASE("steel and concrete respond differently to the same protocol")
 {
-    fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::LastStrain> steel{
-        {.E = 200000.0, .fy = 420.0, .b = 0.01}};
+    auto steel =
+        fall_n::mat::Prototype{fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}
+            .point();
 
     // Unconfined concrete
-    fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::LastStrain> concrete{
-        {.fc = 30.0, .ft = 3.0}};
+    auto concrete = fall_n::mat::Prototype{fall_n::mat::KentPark{{.fc = 30.0, .ft = 3.0}}}.point();
 
     // Protocol reaching ±0.015 strain for both materials
     auto protocol =

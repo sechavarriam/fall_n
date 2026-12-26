@@ -29,8 +29,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -83,8 +82,8 @@ TEST_CASE("DMPlex lives on PETSC_COMM_WORLD")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -110,8 +109,8 @@ TEST_CASE("local and global vector scatter")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -159,8 +158,8 @@ TEST_CASE("stiffness is assembled through the local-to-global mapping")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -247,8 +246,8 @@ TEST_CASE("SNES solve on PETSC_COMM_WORLD")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -287,8 +286,8 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -329,8 +328,8 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D mat_site{E_mod, nu};
-    fall_n::Material<Space> mat{mat_site, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_site{E_mod, nu};
+    fall_n::Material<Space> mat{mat_site};
 
     fall_n::Model<fall_n::elem::Continuum<Space>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

@@ -14,8 +14,7 @@
 #include <fall_n/Node.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>
 
@@ -237,8 +236,8 @@ TEST_CASE("fix(node) replaces an earlier partial constraint")
                                                                   .num_cells_y = 1,
                                                                   .num_cells_z = 1});
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
     BeamModel M{D, mat};
 
     M.prescribe(0, 1, 0.25);
@@ -256,8 +255,8 @@ TEST_CASE("constrain a single DOF")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -287,8 +286,8 @@ TEST_CASE("constrain several DOFs of one node")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -309,8 +308,8 @@ TEST_CASE("non-zero prescribed DOF value")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -328,8 +327,8 @@ TEST_CASE("constraining a DOF again updates its value")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -352,8 +351,8 @@ TEST_CASE("constrain_dof_where on a plane")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -387,8 +386,8 @@ TEST_CASE("fix on a selector fixes all DOFs")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -422,8 +421,8 @@ TEST_CASE("prescribe on a selector with one value per DOF")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -450,8 +449,8 @@ TEST_CASE("lambda selector constraint")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -479,8 +478,8 @@ TEST_CASE("composite selector constraint")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 
@@ -511,8 +510,8 @@ TEST_CASE("roller support deflects more than a clamped support")
     {
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
-        fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-        fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+        fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
         BeamModel M{D, mat};
 
         M.fix(fall_n::bc::OnPlane{0, x_fixed});
@@ -532,8 +531,8 @@ TEST_CASE("roller support deflects more than a clamped support")
     {
         fall_n::Domain<dim> D;
         fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
-        fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-        fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+        fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+        fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
         BeamModel M{D, mat};
 
         M.prescribe(fall_n::bc::OnPlane{0, x_fixed}, 0, 0.0);
@@ -585,8 +584,8 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
                                                                   .num_cells_z = 6,
                                                                   .bias_power = 1.4});
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
     BeamModel M{D, mat};
 
     // u(x) = a + G x. G is not symmetric, so the field adds a rigid rotation to a
@@ -665,8 +664,8 @@ TEST_CASE("fix on a plane clamps all DOFs")
     fall_n::Domain<dim> D;
     fall_n::mesh::msh::DomainBuilder b(mesh_file, D);
 
-    fall_n::mat::ElasticMaterial3D mat_inst{E_mod, nu};
-    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D mat_inst{E_mod, nu};
+    fall_n::Material<fall_n::mat::Solid3D> mat{mat_inst};
 
     BeamModel M{D, mat};
 

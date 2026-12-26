@@ -34,8 +34,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
-#include <fall_n/mat/Instance.hh>
-#include <fall_n/mat/StressUpdate.hh>
+#include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/rc/ColumnSpec.hh>
@@ -84,8 +83,8 @@ TEST_CASE("free vibration with Rayleigh damping")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
@@ -131,8 +130,8 @@ TEST_CASE("forced harmonic vibration")
     fall_n::Domain<dim> D;
     create_unit_cube(D);
 
-    fall_n::mat::ElasticMaterial3D linear_mat{E_modulus, nu_poisson};
-    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat, fall_n::mat::ElasticUpdate{}};
+    fall_n::mat::LinearElastic3D linear_mat{E_modulus, nu_poisson};
+    fall_n::Material<fall_n::mat::Solid3D> mat{linear_mat};
 
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> M{D, mat};
     M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});

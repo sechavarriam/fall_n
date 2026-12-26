@@ -364,8 +364,7 @@ template <typename Law>
             const double y = -0.5 * width + (iy + 0.5) * width / ny;
             const double z = -0.5 * depth + (iz + 0.5) * depth / nz;
             fall_n::Material<fall_n::mat::Uniaxial> concrete{
-                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension},
-                fall_n::mat::InelasticUpdate{}};
+                fall_n::mat::Instance<fall_n::mat::KentPark, fall_n::mat::StrainHistory>{tension}};
             fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, width * depth / (ny * nz),
                                 std::move(concrete));
         }
@@ -374,8 +373,7 @@ template <typename Law>
         for (const double z : {-0.21, 0.21}) {
             fall_n::Material<fall_n::mat::Uniaxial> steel{
                 fall_n::mat::Instance<fall_n::mat::MenegottoPinto, fall_n::mat::StrainHistory>{
-                    {.E = 200000.0, .fy = 420.0, .b = 0.01}},
-                fall_n::mat::InelasticUpdate{}};
+                    {.E = 200000.0, .fy = 420.0, .b = 0.01}}};
             fibers.emplace_back(fall_n::mat::FiberPosition{y, z}, 3.1416e-4, std::move(steel));
         }
     }
