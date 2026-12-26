@@ -10,6 +10,148 @@ minor release may change the public interface.
 
 An entry marked **Changes results** can change the numbers that a program computes or writes.
 
+## [0.2.0] - Unreleased
+
+The materials are rebuilt around the state of a material point: the pair of its strain and its
+internal variables α. A law keeps no state, a `Material` is its law, and the points that a
+material makes keep the state. The release has no compatibility aliases for the names of 0.1;
+`docs/guides/migrate-materials.md` lists what a program and a law change. On the reference
+toolchain the stresses, the tangents and the internal variables of every law of the library keep
+the bits of 0.1.
+
+### Added
+
+- `mat::ConstitutiveLaw`, the concept of a law. A law declares its `space_type` and, when it has
+  them, `variables_type`, `measures_type`, `trial_data_type` and `host_context_type`, and offers
+  `respond(const mat::LawInput<Law>&, mat::LawOutput<Law>&) const`, which reads the strain and
+  the committed variables, writes the stress, the next variables and, when asked, the tangent,
+  and returns a `mat::LawStatus`. It writes only into its output. `mat::LinearizableLaw` adds
+  `linearize`, which gives the tangent from the trial that `respond` solved.
+- `mat::State<Space, Variables>`, the pair of a strain and the internal variables.
+- `mat::MaterialPoint<Space>`, a point of a material outside any element, from
+  `Material::point()`: `stress(k)`, `tangent(k)`, `commit(k)`, `revert()`, `strain()`,
+  `set_strain`, `initial_tangent()`, `variables()`, `set_variables`, `takes_variables()` and
+  `named_fields()`.
+- `mat::LawMaterial<Law>`, the material with the type of its law visible, and
+  `mat::PointBlock<Law, StoragePolicy>`, its set of points, which evaluates the law without a
+  virtual call. `mat::Block<Space>` is the set with the law erased. The concepts
+  `mat::TypedMaterial` and `mat::MaterialPoints` describe them.
+- The storage policies `mat::TwoSlots`, `mat::OneSlot` and `mat::NoSlots` of the internal
+  variables of a point, with the concept `mat::StateStorage`, and `Material::with_storage` to
+  choose one by hand.
+- A law reads what lies outside its point through `host_context_type`. A source given next to
+  the law computes it from a `mat::HostPoint` when the points are made, `Material{law, source}`,
+  so an element knows nothing about contexts.
+- `mat::PointCriterion`, a failure criterion with variables of its own. `material.with(criterion)`
+  gives the same material with the criterion at each of its points. Its variables advance on a
+  commit and return with a checkpoint.
+- `mat::check_law`, which checks along a strain path of the caller the rules of a law that the
+  compiler cannot check, listed in `mat::LawRule`: the same input gives the same bits, the
+  outputs do not depend on what they held, a commit gives one state whatever was evaluated
+  before it, `linearize` gives the tangent of `respond`, the tangent is the derivative of the
+  stress, and one law object gives the serial bits when several threads use it.
+- `mat::FieldSink`. A law exports a field by writing it under a name in
+  `fields(variables, sink)`. A name of the named record `mat::FieldSnapshot` writes that field,
+  and any other name is free.
+- `mat::SectionLayout<Space, Closure, Maps...>`, the fiber section as a material without state,
+  built with `mat::make_section<Space>(closure, fibers...)`. A section holds one or more
+  families of fibers. Each family has its map (`mat::AxialFibers` for the fibers of a beam), its
+  fiber space and its fibers, `mat::SectionFiber<Map>` with `place`, `material` and `role`.
+- `mat::ProblemLaw<Law, Problem, Solver>`, a law answered by solving a local problem.
+- `elem::Continuum`, `elem::Truss`, `elem::Beam`, `elem::TimoshenkoBeam`, `elem::Shell` and
+  `xfem::Continuum` take the type of the set that keeps their points as a last template
+  parameter, `mat::Block` of their space by default. `Model{domain, law}` deduces elements whose
+  points have the type of the law when the law reads no host context.
+- `points()` of an element gives the set of its points, and `material_points(u)` a range of
+  views of them at a displacement (`elem::HostedPoint`, `elem::HostedSection`).
+- `fe2::ContinuumLocal::point_snapshots()`, the point snapshots of every element of a local
+  model at its current solution.
+- `mat::KoBathe3DOptions::tangent`, the tangent that the Ko–Bathe laws give, and the constructor
+  `mat::KoBathePlaneStress(f'c, options)` with the query `options()`.
+- `docs/guides/migrate-materials.md`, and the proposed decision records 0016, 0017 and 0018.
+
+### Changed
+
+- **Breaking.** `fall_n::Material<Space>` is the law without state: `point()`, `points(n)`,
+  `points(n, host)`, `initial_tangent()`, `with(criterion)` and `operator==`. It no longer acts
+  as one point. Two materials are the same material when one is a copy of the other.
+- **Breaking.** The word state names the pair of strain and internal variables, and the internal
+  variables are called variables. A law declares `variables_type`. The types of the laws are
+  `mat::KentParkVariables`, `mat::MenegottoPintoVariables`, `mat::PlasticVariables`,
+  `mat::J2Variables`, `mat::DamageVariables`, `mat::KoBatheVariables3D`,
+  `mat::KoBatheVariables`, `mat::CyclicCrackBandVariables`, `mat::FixedCrackBandVariables` and
+  `mat::IsotropicVariables`, and an element has `set_variables` and `takes_variables`.
+- **Breaking.** The ten laws of the library offer `respond`, and `mat::KoBathe3D` also
+  `linearize`. The laws without internal variables keep `stress(k)`, `tangent(k)` and
+  `tangent()`.
+- **Breaking.** An element keeps the points of all its integration points in one set and stores
+  no strain in them: the strain of a point is the kinematics of the displacement that the reader
+  passes. `material_points(u)` replaces `material_points()`.
+- **Breaking.** The constructors of the elements take a material, `mat::TypedMaterial`, by
+  constant reference.
+- **Breaking.** `rc::add_patch`, `rc::add_bars` and `rc::make_fibers` take materials, one per
+  kind of fiber, and not factories. The fibers of a section that received the same material are
+  evaluated together.
+- **Breaking.** `mat::FieldSnapshot::plastic_strain` holds its components by value,
+  `mat::VoigtComponents`, and `elem::PointRecord` gains `extra`, the fields of free names.
+- **Breaking.** `xfem::Continuum::Checkpoint::points` is the set of points of the element, and
+  a `Checkpoint` is not default constructible. `xfem::RebarBridge` keeps a
+  `mat::MaterialPoint`.
+- **Breaking.** `fe2::reconstruct_3d_stress` takes a set of sections and a station.
+- `elem::Continuum::reported_stress_input` and `Element::point_snapshots` throw a usage error
+  without a displacement, with every kinematic policy.
+- A continuum element that commits at the displacement of its last evaluation accepts the
+  trials of its points without evaluating kinematics or laws.
+- `mat::KoBathe3D` gives its secant and consistent tangents from the trial that `respond`
+  solved, without solving the point again.
+- `mat::Plasticity::print_parameters` and `operator<<` of the Ko–Bathe laws print parameters
+  only.
+- **Changes results.** `strain()` of a point returns the strain of its last `commit` or
+  `set_strain` for every law. In 0.1 a law without internal variables kept the strain of the
+  last `set_strain`. No stress or tangent changes.
+
+### Changed (output)
+
+- The cloud of `io::vtk::ModelExporter` and the file of `io::vtk::write_point_fields` hold one
+  array per field that a law writes under a free name, called `qp_` and the name, with 0 at a
+  point that does not write it. The exporter writes them with `FieldSet::full`, after the
+  arrays that it already wrote, and does not project them to the nodes.
+
+### Removed
+
+- The form of a law of 0.1: the members `stress(k, α)`, `tangent(k, α)` and `commit(α, k)`,
+  their overloads on `kin::Measures`, the internal variables that a law kept for itself with
+  `stress(k)`, `tangent(k)`, `commit(k)`, `state()` and `set_state`, and `state_type`.
+- `<fall_n/mat/Law.hh>` with `mat::Law`, `mat::LinearLaw`, `mat::InelasticLaw`, `mat::DrivenLaw`,
+  `mat::InjectableLaw`, `mat::ShareableLaw`, `mat::Stateful`, `mat::Committing`,
+  `mat::InitialTangentLaw` and `mat::initial_tangent`. The concepts of a strain and its stress
+  are in `<fall_n/mat/ConjugatePair.hh>`.
+- `mat::DeformationLaw` and `mat::DrivenDeformationLaw`. `<fall_n/mat/DeformationLaw.hh>` is
+  `<fall_n/mat/make_strain.hh>`.
+- `mat::Instance` and its aliases (`mat::ElasticMaterial3D`, `mat::J2Material3D`,
+  `mat::InelasticMaterial`, `mat::HistoryMaterial`, `mat::RingMaterial`,
+  `mat::TimoshenkoMaterial2D`, `mat::TimoshenkoMaterial3D`, `mat::MindlinShellMaterial`), with
+  `<fall_n/mat/Instance.hh>`.
+- `mat::ElasticUpdate`, `mat::InelasticUpdate`, `mat::ProblemUpdate` and the concept
+  `mat::StressUpdate`, with `<fall_n/mat/StressUpdate.hh>`.
+- `<fall_n/mat/StrainStorage.hh>` with `mat::LastStrain`, `mat::TrialStrain`, `mat::StrainRing`,
+  `mat::StrainHistory` and `mat::HistoryState`.
+- `fall_n::MaterialRef` and `fall_n::MaterialConstRef`.
+- The verbs of a point on `Material`: `stress`, `tangent`, `commit`, `revert`, `strain`,
+  `state`, `set_state`, `can_set_state` and `field_snapshot`. A point of the material has them.
+- `mat::FiberSection`, `mat::FiberSection2D`, `mat::FiberSection3D`, `mat::Fiber`,
+  `mat::FiberPosition`, `mat::SectionReport` and `mat::FiberSampledLaw`, with
+  `<fall_n/mat/FiberSection.hh>`.
+- `elem::MaterialPoint` and `elem::MaterialSection`, the points that owned their law, with their
+  headers.
+- `Model::update_strains`, `Element::update_strains` and the concept `elem::StrainUpdating`.
+  An element of another library that stored strains in its points computes them when it is read.
+- `Truss::material()` and `Truss::materials()`, and `xfem::Continuum::bind_points()`.
+- `KoBathe3D::set_tangent_mode` and `KoBathePlaneStress::set_tangent_mode`: the tangent is
+  chosen in the options given to the constructor. The field `tangent` of
+  `rc::detail::KoBatheConcrete` is in its `options`.
+- `mat::Plasticity::yield_stress()` and `hardening_modulus()` without the variables.
+
 ## [0.1.0] - Unreleased
 
 The first release. This section compares it with the research snapshot tagged
