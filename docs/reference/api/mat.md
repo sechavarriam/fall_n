@@ -109,7 +109,10 @@ that `respond` already solved. `LawStatus` says whether the law found a solution
 ```{doxygenconcept} fall_n::mat::ConjugatePair
 ```
 
-```{doxygenfunction} fall_n::mat::check_law
+```{doxygenfunction} fall_n::mat::check_law(const LawType &law, std::span<const typename LawType::space_type::strain_type> path, const LawCheckOptions &options, const HostContextOf<LawType> &context)
+```
+
+```{doxygenfunction} fall_n::mat::check_law(const LawType &law, std::span<const typename LawType::space_type::strain_type> path, const LawCheckOptions &options)
 ```
 
 ## Elastic laws and sections
