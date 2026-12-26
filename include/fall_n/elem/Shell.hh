@@ -6,12 +6,13 @@
 /// \file
 /// elem::Shell, the flat Mindlin–Reissner shell element with 4, 9 or 16 nodes, assumed transverse
 /// shear of the MITC family (Dvorkin and Bathe 1984, Bathe and Dvorkin 1986, Bucalem and Bathe
-/// 1993) [bathe2014_FiniteElementProcedures], a drilling penalty and one MaterialSection per
+/// 1993) [bathe2014_FiniteElementProcedures], a drilling penalty and one section per
 /// integration point, with the aliases MITC4, MITC9 and MITC16.
 
 #include <array>
 #include <cstddef>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <utility>
 #include <vector>
@@ -24,10 +25,15 @@
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
-#include <fall_n/elem/MaterialSection.hh>
+#include <fall_n/elem/HostedSection.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/mat/Block.hh>
+#include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 
 namespace fall_n::elem {
 
@@ -59,10 +65,19 @@ namespace fall_n::elem {
 ///                          DOFs (default kin::shell::SmallRotation), other than the tag
 ///                          kin::shell::Corotational, which a static_assert rejects (known
 ///                          limitation)
+/// \tparam PointsType       set that keeps the sections, a mat::MaterialPoints of Space
+///                          (default mat::Block<Space>, which erases the law)
+///
+/// The element keeps its sections in one set, PointsType. The residual evaluates each section
+/// once and the section keeps that trial, the Jacobian takes its tangent from the trial, and a
+/// commit at the displacement of the last evaluation accepts the trials without evaluating a
+/// law. A reader asks for the sections at a displacement, sections(u_local), because the strain
+/// of a section is the kinematics of the element and the set does not store it.
 template <std::size_t NNodes,
           typename Space,
           typename MITCPolicy,
-          typename KinematicPolicy = fall_n::kin::shell::SmallRotation>
+          typename KinematicPolicy = fall_n::kin::shell::SmallRotation,
+          fall_n::mat::MaterialPoints<Space> PointsType = fall_n::mat::Block<Space>>
     requires fall_n::kin::shell::Formulation<KinematicPolicy, static_cast<int>(6 * NNodes)>
 class Shell {
 
@@ -92,10 +107,12 @@ private:
 
     /// Generalized strain (ε₁₁, ε₂₂, γ₁₂, κ₁₁, κ₂₂, κ₁₂, γ₁₃, γ₂₃) of the section.
     using strain_type = typename Space::strain_type;
-    /// Owning type-erased section law.
-    using material_type = fall_n::Material<Space>;
-    /// Constitutive site of one integration point.
-    using section_type = MaterialSection<Space, dim>;
+    /// Stress resultants of the section.
+    using stress_type = typename Space::stress_type;
+    /// Section tangent D = ∂s/∂ε.
+    using tangent_type = fall_n::mat::SpaceTangent<Space>;
+    /// What a reader sees of one section.
+    using section_type = HostedSection<PointsType, dim>;
 
     /// Number of nodes NNodes.
     static constexpr std::size_t n_nodes = NNodes;
@@ -121,8 +138,12 @@ private:
     /// Cell of the element (a surface with NNodes nodes): nodes, DOFs and quadrature rule.
     /// Non-owning.
     fall_n::mesh::Cell<dim>* geometry_;
-    /// One constitutive site per integration point of the cell, in rule order.
-    std::vector<section_type> sections_{};
+    /// The sections of the element, one per integration point in rule order, with their state.
+    PointsType points_;
+    /// Displacements u_e of the last evaluation of every section, the key of their trials.
+    vector_type trial_u_ = vector_type::Zero();
+    /// Whether trial_u_ is the displacement of the trial that every section holds.
+    bool has_trial_u_{false};
 
     /// Mass density ρ of the shell material [F·T²/L⁴]; zero means that the element has no
     /// mass.
@@ -330,7 +351,7 @@ private:
             const double dm = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi_view[0], xi_view[1]);
-            auto C = sections_[gp].tangent();
+            const tangent_type C = fall_n::mat::detail::point_initial_tangent(points_, gp);
 
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
@@ -365,6 +386,32 @@ private:
         }
     }
 
+private:
+    /// Records u_e as the displacement of the trial of every section.
+    void keep_trial(const Eigen::VectorXd& u_e)
+    {
+        if (fall_n::mat::detail::points_have_memory(points_)) {
+            trial_u_ = u_e.template head<num_dofs>();
+            has_trial_u_ = true;
+        }
+    }
+
+    /// Whether u_e has the bits of the displacement of the trials.
+    [[nodiscard]] bool is_trial(const Eigen::VectorXd& u_e) const noexcept
+    {
+        return has_trial_u_ && u_e.size() >= static_cast<Eigen::Index>(num_dofs) &&
+               std::memcmp(u_e.data(), trial_u_.data(), num_dofs * sizeof(double)) == 0;
+    }
+
+    /// \throws fall_n::DomainError when the law of a section has no solution
+    static void require_solution(fall_n::mat::LawStatus status)
+    {
+        if (status == fall_n::mat::LawStatus::no_solution) {
+            throw DomainError{"fall_n::elem::Shell: the law of a section has no solution at the "
+                              "strain of this iteration"};
+        }
+    }
+
 public:
     /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
     ///
@@ -396,10 +443,57 @@ public:
 
     // ── Access ──────────────────────────────────────────────────────────
 
-    /// Constitutive sites, one per integration point in rule order.
-    auto& sections() noexcept { return sections_; }
-    /// Constitutive sites, one per integration point in rule order.
-    const auto& sections() const noexcept { return sections_; }
+    /// The sections of the element, one per integration point in rule order: their state and
+    /// their verbs.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
+    /// The sections of the element, to change their state. It discards the record of the last
+    /// evaluation, so the next commit evaluates them.
+    [[nodiscard]] PointsType& points() noexcept
+    {
+        has_trial_u_ = false;
+        return points_;
+    }
+
+    /// What a reader sees of the section at integration point gp at the generalized strain e.
+    ///
+    /// \pre gp < num_points() (not checked)
+    [[nodiscard]] section_type section_at(std::size_t gp, const strain_type& e) const
+    {
+        static const ImposedResponse<Space> none{};
+        return section_type{points_, gp, geometry_->integration_points()[gp], e, none};
+    }
+
+    /// What a reader sees of the section at integration point gp for the global element DOFs
+    /// u_e, with the frame of the last evaluation.
+    ///
+    /// \pre gp < num_points() (not checked)
+    [[nodiscard]] section_type section(std::size_t gp, const Eigen::VectorXd& u_e) const
+    {
+        const auto T = transformation_matrix();
+        const Eigen::Vector<double, num_dofs> u_loc =
+            extract_local(static_cast<Eigen::Vector<double, num_dofs>>(u_e), T);
+        return section_at(gp, point_strain(gp, u_loc));
+    }
+
+    /// The sections of the element at the global element DOFs u_e, in rule order.
+    [[nodiscard]] HostedSections<Shell> sections(Eigen::VectorXd u_e) const
+    {
+        return HostedSections<Shell>{*this, std::move(u_e)};
+    }
+
+    /// The sections of the element at the configuration in u_local, in rule order.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
+    /// \throws fall_n::Error of kind usage when u_local is null
+    [[nodiscard]] HostedSections<Shell> sections(Vec u_local) const
+    {
+        if (u_local == nullptr) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::elem::Shell::sections: the sections are read at a displacement; "
+                        "pass the local displacement vector of the model"};
+        }
+        return sections(gather(u_local));
+    }
     /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
     /// Frame R of the last evaluation; row i is the local axis e_i in global components [-].
@@ -432,10 +526,10 @@ public:
     }
 
     /// Section resultants at integration point gp for the local DOFs u_loc, with the committed
-    /// internal variables and the active overrides; nothing changes.
+    /// internal variables; nothing changes.
     auto point_resultants(std::size_t gp, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
-        return sections_[gp].stress(point_strain(gp, u_loc));
+        return points_.stress(gp, point_strain(gp, u_loc));
     }
 
     /// Local translation of the mid-surface at (ξ, η), Σ_I N_I u_I of the local nodal
@@ -518,7 +612,7 @@ public:
             const double dm = geometry_->measure_density(xi_view);
 
             auto B_gp = B_local(xi, eta);
-            auto C = sections_[gp].tangent();
+            const tangent_type C = fall_n::mat::detail::point_initial_tangent(points_, gp);
 
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
@@ -555,6 +649,7 @@ public:
     /// sections. A nonlinear policy first moves the frame to u_e.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
+        has_trial_u_ = false;
         // Frame of u_e under a nonlinear policy.
         if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
@@ -579,12 +674,14 @@ public:
             strain_type strain;
             strain.set_components(B_gp * u_loc);
 
-            auto sigma = sections_[gp].stress(strain);
+            stress_type sigma;
+            require_solution(points_.respond(gp, strain, sigma));
             f_loc += w * dm * (B_gp.transpose() * sigma.components());
         }
 
         add_drilling_force(f_loc, u_loc);
 
+        keep_trial(u_e);
         return (T.transpose() * f_loc).eval();
     }
 
@@ -595,6 +692,7 @@ public:
     /// built from the local internal force, in place of a consistent geometric stiffness.
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
+        has_trial_u_ = false;
         if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
         }
@@ -619,16 +717,22 @@ public:
             strain_type strain;
             strain.set_components(B_gp * u_loc);
 
-            auto C_t = sections_[gp].tangent(strain);
-            K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
-
+            tangent_type C_t;
             if constexpr (!KinematicPolicy::is_linear) {
-                auto sigma = sections_[gp].stress(strain);
+                // The stiffness of the policy needs the resultants too: one evaluation gives
+                // both.
+                stress_type sigma;
+                require_solution(points_.respond(gp, strain, sigma, &C_t));
+                K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
                 f_loc += w * dm * (B_gp.transpose() * sigma.components());
+            } else {
+                require_solution(points_.linearize(gp, strain, C_t));
+                K_loc += w * dm * (B_gp.transpose() * C_t * B_gp);
             }
         }
 
         add_drilling_penalty(K_loc);
+        keep_trial(u_e);
         matrix_type K_glob = T.transpose() * K_loc * T;
 
         // Stiffness of the nonlinear policy from the local internal force.
@@ -670,13 +774,24 @@ public:
     }
 
     /// Commits the converged configuration in u_local: a nonlinear policy moves the frame to
-    /// it, and every section commits and stores its generalized strain.
+    /// it, and every section commits at its generalized strain. When u_local is the
+    /// displacement of the last evaluation of every section, their trials are accepted and no
+    /// law is evaluated. Sections without internal variables have nothing to commit.
     void commit(Vec u_local)
     {
         Eigen::VectorXd u_e = gather(u_local);
 
         if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
+        }
+
+        if (!fall_n::mat::detail::points_have_memory(points_)) {
+            return;
+        }
+        const bool at_trial = is_trial(u_e);
+        has_trial_u_ = false;
+        if (at_trial && fall_n::mat::detail::promote_points(points_)) {
+            return;
         }
 
         auto T = transformation_matrix();
@@ -691,17 +806,15 @@ public:
             strain_type strain;
             strain.set_components(B_gp * u_loc);
 
-            sections_[gp].commit(strain);
-            sections_[gp].set_strain(strain);
+            (void)points_.commit(gp, strain);
         }
     }
 
-    /// Restores the last committed state of every section.
+    /// Discards the trial of every section. It does not undo a commit.
     void revert()
     {
-        for (auto& section : sections_) {
-            section.revert();
-        }
+        points_.revert();
+        has_trial_u_ = false;
     }
 
     // ── Construction ────────────────────────────────────────────────────
@@ -709,27 +822,30 @@ public:
     /// A shell needs a cell and a section law.
     Shell() = delete;
 
-    /// Builds the element on a surface cell with one copy of section_material per integration
-    /// point, the reference frame and the drilling stiffness.
+    /// Builds the element on a surface cell with one section of section_material per
+    /// integration point, the reference frame and the drilling stiffness.
     ///
     /// Places the integration points of the cell (ids from 0) when the cell has not placed
-    /// them yet, and binds each section to its point.
+    /// them yet.
     ///
+    /// \tparam MaterialType     a mat::TypedMaterial that makes sections of PointsType: a
+    ///                          Material<Space> for the default set
     /// \param geometry          cell of the element with NNodes nodes, not owned; it must
     ///                          outlive the element
-    /// \param section_material  section law copied into every section
+    /// \param section_material  material of the sections, which the element asks for one
+    ///                          section per integration point
     /// \throws fall_n::Error of kind usage when the cell is not a surface with NNodes nodes
-    Shell(fall_n::mesh::Cell<dim>* geometry, material_type section_material) : geometry_{geometry}
+    template <fall_n::mat::TypedMaterial MaterialType>
+        requires std::same_as<fall_n::mat::PointsOf<MaterialType>, PointsType>
+    Shell(fall_n::mesh::Cell<dim>* geometry, const MaterialType& section_material)
+        : geometry_{geometry},
+          points_{
+              section_material.points(geometry->num_points(), fall_n::mat::AnyRef::from(*geometry))}
     {
         check_cell();
         const auto ngp = geometry_->num_points();
         if (geometry_->integration_points().size() != ngp) {
             geometry_->setup_integration_points(0);
-        }
-        sections_.reserve(ngp);
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            sections_.emplace_back(section_type{section_material});
-            sections_.back().bind(geometry_->integration_points()[gp]);
         }
 
         compute_frame();
@@ -758,7 +874,7 @@ public:
         if (density_ <= 0.0)
             return M_e;
 
-        const auto snap = sections_[0].snapshot();
+        const auto snap = fall_n::mat::detail::point_section_snapshot(points_, 0, strain_type{});
         const double thickness = snap.shell ? snap.shell->thickness : 0.0;
         if (thickness <= 0.0)
             return M_e;

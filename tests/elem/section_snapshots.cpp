@@ -149,7 +149,8 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
 
     fall_n::elem::StructuralElement se{shell};
 
-    auto snapshots = se.section_snapshots(nullptr);
+    const auto u = zero_displacement({&fix.n0, &fix.n1, &fix.n2, &fix.n3});
+    auto snapshots = se.section_snapshots(u.get());
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
         CHECK(snapshots[0].has_shell());

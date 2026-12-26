@@ -313,6 +313,7 @@ static_assert(elem::Sectioned<const Beam3>);
 static_assert(elem::Sectioned<const elem::TimoshenkoBeam<3>>);
 static_assert(elem::HostedSectioned<const elem::TimoshenkoBeam<3>>);
 static_assert(elem::HostedSectioned<const Beam3>);
+static_assert(elem::HostedSectioned<const Shell>);
 static_assert(!elem::HostedSectioned<const SolidElement>);
 static_assert(!elem::Sectioned<const SolidElement>);
 static_assert(elem::SectionReporting<const elem::StructuralElement>);

@@ -521,8 +521,8 @@ struct Reduction<elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>> {
         double E = 0.0;
         double nu = 0.0;
         double G = 0.0;
-        if (!element.sections().empty()) {
-            const auto snapshot = element.sections().front().snapshot();
+        if (element.num_points() != 0) {
+            const auto snapshot = fall_n::elem::section_snapshot(element, 0, u_loc);
             if (snapshot.has_shell()) {
                 thickness = snapshot.shell->thickness;
                 E = snapshot.shell->young_modulus;
