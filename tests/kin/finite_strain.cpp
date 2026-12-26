@@ -737,9 +737,9 @@ TEST_CASE("updated Lagrangian model state reports the Cauchy stress")
     }
 }
 
-// Gauss-point snapshots may be requested without a displacement vector (the two-scale
-// consistency test does so). Only the updated Lagrangian stress reads the displacements,
-// and that policy refuses a null vector instead of reading through it.
+// The material points keep no strain: the strain and the stress of a snapshot are the
+// kinematics of the element displacements. Every policy refuses a null vector instead of
+// reading through it.
 TEST_CASE("stress queries without a displacement vector")
 {
     const auto material = make_material(Law::svk);
@@ -747,11 +747,11 @@ TEST_CASE("stress queries without a displacement vector")
     build_hex(D, distorted_corners());
 
     SolidElement<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
-    CHECK(tl.reported_stress_input(nullptr).size() == 0);
+    CHECK_THROWS_KIND(static_cast<void>(tl.reported_stress_input(nullptr)),
+                      fall_n::ErrorKind::usage);
     const fall_n::Element wrapped{tl};
-    std::vector<fall_n::elem::PointSnapshot> snapshots;
-    CHECK_NOTHROW(snapshots = wrapped.point_snapshots(nullptr));
-    CHECK(snapshots.size() == tl.num_points());
+    CHECK_THROWS_KIND(static_cast<void>(wrapped.point_snapshots(nullptr)),
+                      fall_n::ErrorKind::usage);
 
     SolidElement<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
     CHECK_THROWS_KIND(static_cast<void>(ul.reported_stress_input(nullptr)),

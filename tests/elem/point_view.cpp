@@ -159,7 +159,7 @@ TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep th
     std::array<PetscInt, 4> conn{0, 1, 2, 3};
     domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0,
                                                      conn.data());
-    domain.setup_integration_points();
+    domain.build();
 
     using Quad = fall_n::elem::Continuum<fall_n::mat::Plane2D>;
     Quad quad{&domain.cell(0),
