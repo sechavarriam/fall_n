@@ -51,7 +51,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <functional>
 #include <memory>
 #include <numbers>
 #include <string_view>
@@ -635,21 +634,6 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     auto& sub = coordinator.domains()[0];
     auto local_model = make_elastic_local(sub);
 
-    // The state-transfer hook receives the element container of the local model
-    // once it is built; keep a reader of the Gauss-point states.
-    std::function<GaussStates()> read_gauss_states;
-    local_model.set_state_transfer([&read_gauss_states](auto& elements) {
-        const auto* container = &elements;
-        read_gauss_states = [container]() {
-            GaussStates states;
-            states.reserve(container->size());
-            for (const auto& element : *container) {
-                states.push_back(element.point_snapshots(nullptr));
-            }
-            return states;
-        };
-    });
-
     const auto weights = quadrature_weights(sub.domain);
     double volume = 0.0;
     for (const auto& element_weights : weights) {
@@ -670,11 +654,10 @@ TEST_CASE("the section forces of an elastic local prism satisfy the Hill-Mandel 
     auto solve_state = [&](const Vector6& strain) {
         local_model.drive(fixed_face(), moving_face(length, strain));
         REQUIRE(local_model.solve_step(0.0).converged);
-        REQUIRE(static_cast<bool>(read_gauss_states));
         LocalState state;
         state.strain = strain;
         state.chord = length * chord_map(length) * strain;
-        state.gauss = read_gauss_states();
+        state.gauss = local_model.point_snapshots();
         const auto response = local_model.response(section_width, section_height, 1.0e-6);
         state.forces = response.forces;
         state.tangent = response.tangent;

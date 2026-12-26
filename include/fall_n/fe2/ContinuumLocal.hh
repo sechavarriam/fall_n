@@ -2550,6 +2550,31 @@ private:
     }
 
 public:
+    /// Snapshots of the material points of every element at the current solution.
+    ///
+    /// The points keep no strain, so the strain and the stress of a snapshot are evaluated here
+    /// at the displacement of the model, the solution plus the imposed values.
+    ///
+    /// \return entry e holds the points of element e in rule order, concrete cells first and
+    ///         then the bars; empty before the first solve_step
+    [[nodiscard]] std::vector<std::vector<elem::PointSnapshot>> point_snapshots() const
+    {
+        if (!model_)
+            return {};
+
+        DM dm = model_->dm();
+        const petsc::DMLocalVector u_local{dm};
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local));
+        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
+
+        std::vector<std::vector<elem::PointSnapshot>> points;
+        points.reserve(model_->elements().size());
+        for (const auto& element : model_->elements())
+            points.push_back(element.point_snapshots(u_local));
+        return points;
+    }
+
     /// Mean axial strain of every bar at the current solution.
     ///
     /// For bar b, the mean over its num_cells_z bar cells of the axial strain at the first
