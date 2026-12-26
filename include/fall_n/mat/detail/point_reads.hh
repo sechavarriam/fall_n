@@ -11,8 +11,23 @@
 #include <cstddef>
 
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 
 namespace fall_n::mat::detail {
+
+/// Section properties and fiber samples of point i at the strain k, from its committed state.
+/// A set whose points are not sections gives nothing.
+template <class Points, class StrainType>
+[[nodiscard]] SectionSnapshot point_section_snapshot([[maybe_unused]] const Points& points,
+                                                     [[maybe_unused]] std::size_t i,
+                                                     [[maybe_unused]] const StrainType& k)
+{
+    if constexpr (requires { points.section_snapshot(i, k); }) {
+        return points.section_snapshot(i, k);
+    } else {
+        return {};
+    }
+}
 
 /// Tangent D₀ of the virgin material of point i. A set without a tangent per point has one
 /// material, so it gives that of the set.

@@ -93,47 +93,49 @@ private:
     strain_type strain_{};
 };
 
-/// Stress update of a PointInstance: the verbs of its block.
+/// Stress update of an instance that keeps its state in a block of one point, such as
+/// PointInstance: the verbs of that block.
 ///
-/// stress and tangent evaluate from the committed variables and change nothing. commit accepts a
-/// converged strain: the point keeps the variables of that strain and the strain itself. A commit
+/// stress and tangent evaluate from the committed state and change nothing. commit accepts a
+/// converged strain: the point keeps the state of that strain and the strain itself. A commit
 /// whose law has no solution keeps the last iterate of the law, and a law that throws leaves the
 /// point as it was.
 struct PointUpdate {
-    /// Stress at a strain from the committed variables.
+    /// Stress at a strain from the committed state.
     ///
     /// \throws fall_n::DomainError when the law has no solution
-    template <class LawType>
-    [[nodiscard]] typename PointInstance<LawType>::stress_type
-    stress(const PointInstance<LawType>& site,
-           const typename PointInstance<LawType>::strain_type& k) const
+    template <class Site>
+        requires requires(const Site& site) { site.points(); }
+    [[nodiscard]] typename Site::stress_type stress(const Site& site,
+                                                    const typename Site::strain_type& k) const
     {
         return site.points().stress(0, k);
     }
 
-    /// Tangent at a strain from the committed variables.
+    /// Tangent at a strain from the committed state.
     ///
     /// \throws fall_n::DomainError when the law has no solution
-    template <class LawType>
-    [[nodiscard]] typename PointInstance<LawType>::tangent_type
-    tangent(const PointInstance<LawType>& site,
-            const typename PointInstance<LawType>::strain_type& k) const
+    template <class Site>
+        requires requires(const Site& site) { site.points(); }
+    [[nodiscard]] typename Site::tangent_type tangent(const Site& site,
+                                                      const typename Site::strain_type& k) const
     {
         return site.points().tangent(0, k);
     }
 
     /// Accepts a converged strain.
-    template <class LawType>
-    void commit(PointInstance<LawType>& site,
-                const typename PointInstance<LawType>::strain_type& k) const
+    template <class Site>
+        requires requires(const Site& site) { site.points(); }
+    void commit(Site& site, const typename Site::strain_type& k) const
     {
         (void)site.points().commit(0, k);
         site.set_strain(k);
     }
 
     /// Discards the trial of the point. It does not undo a commit.
-    template <class LawType>
-    void revert(PointInstance<LawType>& site) const
+    template <class Site>
+        requires requires(const Site& site) { site.points(); }
+    void revert(Site& site) const
     {
         site.points().revert();
     }
@@ -141,11 +143,10 @@ struct PointUpdate {
     /// Stress at the kinematic measures of a continuum point.
     ///
     /// \throws fall_n::DomainError when the law has no solution
-    template <class LawType>
-        requires(PointInstance<LawType>::space_type::is_continuum)
-    [[nodiscard]] typename PointInstance<LawType>::stress_type
-    stress(const PointInstance<LawType>& site,
-           const fall_n::kin::Measures<PointInstance<LawType>::space_type::dim>& kin) const
+    template <class Site>
+        requires(Site::space_type::is_continuum)
+    [[nodiscard]] typename Site::stress_type
+    stress(const Site& site, const fall_n::kin::Measures<Site::space_type::dim>& kin) const
     {
         return site.points().stress(0, kin);
     }
@@ -153,22 +154,20 @@ struct PointUpdate {
     /// Tangent at the kinematic measures of a continuum point.
     ///
     /// \throws fall_n::DomainError when the law has no solution
-    template <class LawType>
-        requires(PointInstance<LawType>::space_type::is_continuum)
-    [[nodiscard]] typename PointInstance<LawType>::tangent_type
-    tangent(const PointInstance<LawType>& site,
-            const fall_n::kin::Measures<PointInstance<LawType>::space_type::dim>& kin) const
+    template <class Site>
+        requires(Site::space_type::is_continuum)
+    [[nodiscard]] typename Site::tangent_type
+    tangent(const Site& site, const fall_n::kin::Measures<Site::space_type::dim>& kin) const
     {
         return site.points().tangent(0, kin);
     }
 
     /// Accepts the converged kinematic measures of a continuum point.
-    template <class LawType>
-        requires(PointInstance<LawType>::space_type::is_continuum)
-    void commit(PointInstance<LawType>& site,
-                const fall_n::kin::Measures<PointInstance<LawType>::space_type::dim>& kin) const
+    template <class Site>
+        requires(Site::space_type::is_continuum)
+    void commit(Site& site, const fall_n::kin::Measures<Site::space_type::dim>& kin) const
     {
-        const LawCause<typename PointInstance<LawType>::space_type> cause{kin};
+        const LawCause<typename Site::space_type> cause{kin};
         (void)site.points().commit(0, cause);
         site.set_strain(cause.strain);
     }

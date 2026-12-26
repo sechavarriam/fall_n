@@ -38,6 +38,7 @@
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 #include <fall_n/mat/PointCriterion.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/ConsistencyResidual.hh>
 #include <fall_n/mat/PointProblem.hh>
@@ -57,7 +58,6 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/DamageProblem.hh>
-#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FiberSection.hh>

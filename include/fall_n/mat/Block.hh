@@ -20,6 +20,7 @@
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointCriterion.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/detail/point_reads.hh>
 
 namespace fall_n::mat {
@@ -94,6 +95,8 @@ public:
     [[nodiscard]] virtual bool takes_variables(std::size_t i) const = 0;
     [[nodiscard]] virtual bool has_memory() const = 0;
     [[nodiscard]] virtual bool promote() = 0;
+    [[nodiscard]] virtual SectionSnapshot section_snapshot(std::size_t i,
+                                                           const strain_type& k) const = 0;
 
 protected:
     BlockInterface() = default;
@@ -204,6 +207,11 @@ public:
     }
     [[nodiscard]] bool has_memory() const override { return points_have_memory(points_); }
     [[nodiscard]] bool promote() override { return promote_points(points_); }
+    [[nodiscard]] SectionSnapshot section_snapshot(std::size_t i,
+                                                   const strain_type& k) const override
+    {
+        return point_section_snapshot(points_, i, k);
+    }
 
 private:
     Points points_;
@@ -380,6 +388,16 @@ public:
     ///
     /// \return  whether the trials were accepted; when false no point changed
     [[nodiscard]] bool promote() { return holder_->promote(); }
+
+    /// Section properties and fiber samples of point i at the strain k, from its committed
+    /// state. Empty when the points are not sections. Nothing changes.
+    ///
+    /// \param i  point
+    /// \param k  generalized strain of the section
+    [[nodiscard]] SectionSnapshot section_snapshot(std::size_t i, const strain_type& k) const
+    {
+        return holder_->section_snapshot(i, k);
+    }
 
 private:
     std::unique_ptr<detail::BlockInterface<Space>> holder_;

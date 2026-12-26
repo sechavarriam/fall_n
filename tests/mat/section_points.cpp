@@ -8,6 +8,7 @@
 // its map and the space of its fibers, and a layered shell with smeared bars is written here as
 // user code writes it.
 
+#include <algorithm>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
@@ -367,6 +368,55 @@ struct TransverseShear {
     }
 };
 
+/// Whether two named records of fields export the same fields with the same values.
+bool same_fields(const mat::FieldSnapshot& a, const mat::FieldSnapshot& b)
+{
+    mat::FieldSink in_a;
+    mat::FieldSink in_b;
+    mat::fields(a, in_a);
+    mat::fields(b, in_b);
+    if (in_a.num_fields() != in_b.num_fields()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < in_a.num_fields(); ++i) {
+        const auto field_a = in_a.field(i);
+        const auto field_b = in_b.field(i);
+        if (field_a.name != field_b.name || !std::ranges::equal(field_a.values, field_b.values)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Whether two section snapshots have the same beam properties and the same fiber samples.
+bool same_snapshot(const mat::SectionSnapshot& a, const mat::SectionSnapshot& b)
+{
+    if (a.has_beam() != b.has_beam() || a.has_shell() != b.has_shell() ||
+        a.fibers.size() != b.fibers.size()) {
+        return false;
+    }
+    if (a.has_beam()) {
+        const auto& p = *a.beam;
+        const auto& q = *b.beam;
+        if (p.young_modulus != q.young_modulus || p.shear_modulus != q.shear_modulus ||
+            p.area != q.area || p.inertia_y != q.inertia_y || p.inertia_z != q.inertia_z ||
+            p.torsion_constant != q.torsion_constant || p.shear_factor_y != q.shear_factor_y ||
+            p.shear_factor_z != q.shear_factor_z) {
+            return false;
+        }
+    }
+    for (std::size_t f = 0; f < a.fibers.size(); ++f) {
+        const auto& p = a.fibers[f];
+        const auto& q = b.fibers[f];
+        if (p.fiber_index != q.fiber_index || p.y != q.y || p.z != q.z || p.area != q.area ||
+            p.role != q.role || p.strain_xx != q.strain_xx || p.stress_xx != q.stress_xx ||
+            p.tangent_xx != q.tangent_xx || !same_fields(p.fields, q.fields)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static_assert(mat::FiberMap<Layers, mat::Shell3D>);
 static_assert(mat::FiberMap<SmearedBars, mat::Shell3D>);
 static_assert(!mat::FiberMap<Layers, mat::Timoshenko3D>);
@@ -587,4 +637,49 @@ TEST_CASE("a layered shell with smeared bars is a section written outside the li
     (void)sections.commit(0, e);
     CHECK(sections.fiber_variables(0, layers.size()).as<mat::MenegottoPintoState>().yielded);
     CHECK(!sections.fiber_variables(0, 0));
+}
+
+TEST_CASE("a Material of a section answers as the Material of a FiberSection")
+{
+    using Space = mat::Timoshenko3D;
+    const Pair<Space> pair;
+    Material<Space> before{pair.section};
+    Material after{mat::Prototype{BeamSection<Space>{closure, pair.fibers}}};
+    static_assert(std::same_as<decltype(after), Material<Space>>);
+    CHECK(after.tangent() == before.tangent());
+    CHECK(same_snapshot(after.section_snapshot(), before.section_snapshot()));
+
+    // While it is virgin it gives a host the sections that its material makes.
+    const auto path = cyclic_path<Space>();
+    const auto fast = after.points(3);
+    CHECK(same(fast.stress(2, path[40]), before.stress(path[40])));
+    Material<Space> at_strain{before};
+    at_strain.set_strain(path[40]);
+    CHECK(same_snapshot(fast.section_snapshot(1, path[40]), at_strain.section_snapshot()));
+
+    std::size_t num_different = 0;
+    for (const auto& e : path) {
+        const bool trial =
+            same(after.stress(e), before.stress(e)) && after.tangent(e) == before.tangent(e);
+        before.commit(e);
+        after.commit(e);
+        const bool committed = same(after.strain(), before.strain()) &&
+                               same_snapshot(after.section_snapshot(), before.section_snapshot());
+        num_different += trial && committed ? 0U : 1U;
+    }
+    CHECK(num_different == 0);
+    CHECK(after.section_snapshot().fibers.size() == pair.fibers.size());
+
+    // The state of a section is that of its fibers: the section has none of its own to give
+    // or to take.
+    CHECK(!after.state());
+    CHECK(!after.can_set_state());
+
+    // A copy is an independent section, and with history it gives a host its own copies.
+    Material<Space> copy = after;
+    copy.commit(path[3]);
+    CHECK(same(after.strain(), path.back()));
+    const auto hosted = after.points(2);
+    CHECK(same(hosted.stress(1, path[7]), after.stress(path[7])));
+    CHECK(hosted.tangent(0, path[7]) == before.tangent(path[7]));
 }

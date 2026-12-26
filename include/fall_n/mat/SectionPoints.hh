@@ -28,6 +28,7 @@
 #include <fall_n/mat/FiberSection.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/Prototype.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/spaces.hh>
 
 namespace fall_n::mat {
@@ -142,6 +143,25 @@ struct AxialFibers {
 
     /// Area of a fiber.
     [[nodiscard]] double measure(const AxialPlace& at) const noexcept { return at.area; }
+
+    /// The record of a fiber for output: its place and its axial strain, stress and tangent.
+    ///
+    /// \param at       the fiber
+    /// \param strain   strain of the fiber
+    /// \param stress   stress of the fiber at that strain
+    /// \param tangent  tangent of the fiber at that strain
+    [[nodiscard]] FiberSample sample(const AxialPlace& at,
+                                     const Strain<1>& strain,
+                                     const Stress<1>& stress,
+                                     const SpaceTangent<Uniaxial>& tangent) const
+    {
+        return {.y = at.y,
+                .z = at.z,
+                .area = at.area,
+                .strain_xx = strain.components(),
+                .stress_xx = stress.components(),
+                .tangent_xx = tangent(0, 0)};
+    }
 
     /// Adds the stress of a fiber to the resultants N, M_y, M_z in 3D and N, M in 2D.
     ///
@@ -321,7 +341,15 @@ struct SectionData {
     double measure{0.0};
     std::size_t num_fibers{0};
     std::size_t num_groups{0};
+    /// Tangent of the virgin section.
+    SpaceTangent<Space> initial{};
 };
+
+/// Whether a space is that of the section of a beam.
+template <class Space>
+inline constexpr bool is_beam_space = false;
+template <std::size_t N, std::size_t Dim>
+inline constexpr bool is_beam_space<BeamSpace<N, Dim>> = true;
 
 /// Block and point of a fiber of a family in section i.
 struct FiberAddress {
@@ -565,10 +593,7 @@ public:
     }
 
     /// Tangent of the virgin section, whatever the history of its fibers.
-    [[nodiscard]] tangent_type initial_tangent() const
-    {
-        return detail::virgin_section_tangent(*data_);
-    }
+    [[nodiscard]] tangent_type initial_tangent() const { return data_->initial; }
 
     /// A section has no variables of its own: its state is in its fibers.
     [[nodiscard]] AnyRef variables_ref(std::size_t) const noexcept { return {}; }
@@ -610,6 +635,54 @@ public:
             const auto [block, slot] = detail::fiber_address(family, i, local);
             points.blocks[block].set_variables(slot, alpha);
         });
+    }
+
+    /// Properties of the section and samples of its fibers at the strain e, from the committed
+    /// fibers. Nothing changes.
+    ///
+    /// The section of a beam gives its area and its axial modulus EA/A of the virgin section,
+    /// and its closure adds what it describes. A family gives one sample per fiber when its map
+    /// has sample(), as AxialFibers has, each with the index of the fiber in the section.
+    ///
+    /// \param i  section
+    /// \param e  generalized strain of the section
+    [[nodiscard]] SectionSnapshot section_snapshot(std::size_t i, const strain_type& e) const
+    {
+        SectionSnapshot snapshot;
+        if constexpr (detail::is_beam_space<Space>) {
+            BeamSnapshot beam;
+            beam.area = data_->measure;
+            beam.young_modulus = data_->measure > 0.0 ? data_->initial(0, 0) / data_->measure : 0.0;
+            if constexpr (requires { data_->closure.describe(beam); }) {
+                data_->closure.describe(beam);
+            }
+            snapshot.beam = beam;
+        }
+        std::size_t first = 0;
+        each_family(*this, [&](const auto& family, const auto& points) {
+            if constexpr (requires(std::size_t f) {
+                              {
+                                  family.map.sample(family.fibers[f].place, points.strain[f],
+                                                    points.stress[f], points.tangent[f])
+                              } -> std::same_as<FiberSample>;
+                          }) {
+                snapshot.fibers.reserve(snapshot.fibers.size() + family.fibers.size());
+                for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                    const auto& fiber = family.fibers[f];
+                    const auto [block, slot] = detail::fiber_address(family, i, f);
+                    const auto k = family.map.strain(fiber.place, e);
+                    FiberSample sample =
+                        family.map.sample(fiber.place, k, points.blocks[block].stress(slot, k),
+                                          points.blocks[block].tangent(slot, k));
+                    sample.fiber_index = first + f;
+                    sample.role = fiber.role;
+                    sample.fields = points.blocks[block].named_fields(slot);
+                    snapshot.fibers.push_back(sample);
+                }
+            }
+            first += family.fibers.size();
+        });
+        return snapshot;
     }
 
     /// Largest demand of the criteria of the fibers of section i.
@@ -726,10 +799,7 @@ public:
     }
 
     /// Tangent of the virgin section.
-    [[nodiscard]] SpaceTangent<Space> initial_tangent() const
-    {
-        return detail::virgin_section_tangent(*data_);
-    }
+    [[nodiscard]] SpaceTangent<Space> initial_tangent() const { return data_->initial; }
 
     /// Fibers of family I in its order.
     template <std::size_t I = 0>
@@ -764,6 +834,7 @@ private:
             data.num_groups += family.groups.size();
         };
         std::apply([&](const auto&... family) { (count(family), ...); }, data.families);
+        data.initial = detail::virgin_section_tangent(data);
         return data;
     }
 

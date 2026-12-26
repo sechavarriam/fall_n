@@ -106,6 +106,18 @@ struct ShearTorsion {
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const ShearTorsion&) const = default;
 
+    /// Writes into the properties of a beam section those of the closure: the shear modulus, the
+    /// shear correction factors and the torsional constant.
+    ///
+    /// \param beam  properties of the section
+    void describe(BeamSnapshot& beam) const noexcept
+    {
+        beam.shear_modulus = G;
+        beam.torsion_constant = J;
+        beam.shear_factor_y = ky;
+        beam.shear_factor_z = kz;
+    }
+
     /// Writes the shear forces and the torque of a beam section into its resultants:
     /// V_y = k_y G A γ_y, V_z = k_z G A γ_z and T = G J θ' in 3D, V = k_y G A γ in a 2D section
     /// with shear, and nothing in a section without shear. The closure owns these components.

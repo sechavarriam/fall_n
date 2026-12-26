@@ -13,8 +13,8 @@
 #include <array>
 #include <cstddef>
 #include <optional>
-#include <span>
 #include <string_view>
+#include <vector>
 
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/util/Label.hh>
@@ -114,9 +114,8 @@ struct ShellSnapshot {
 struct SectionSnapshot {
     std::optional<BeamSnapshot> beam{};   ///< beam section properties, if the law has them
     std::optional<ShellSnapshot> shell{}; ///< shell section properties, if the law has them
-    /// One sample per fiber, empty for a section without fibers. A view into storage owned by
-    /// the section law, valid until the law recomputes it or is destroyed.
-    std::span<const FiberSample> fibers{};
+    /// One sample per fiber, empty for a section without fibers.
+    std::vector<FiberSample> fibers{};
 
     /// True if beam section properties are present.
     [[nodiscard]] bool has_beam() const noexcept { return beam.has_value(); }

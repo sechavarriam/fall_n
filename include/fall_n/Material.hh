@@ -30,8 +30,10 @@
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/Law.hh>
+#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/detail/PointInstance.hh>
+#include <fall_n/mat/detail/PrototypeInstance.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -133,7 +135,9 @@ public:
     /// nothing when the material is not hosted on that core.
     ///
     /// \param num_points  number of points
-    virtual std::optional<Block<Space>> core_points(std::size_t /*num_points*/) const
+    /// \param host        host of the points, read during the call only
+    virtual std::optional<Block<Space>> core_points(std::size_t /*num_points*/,
+                                                    AnyRef /*host*/) const
     {
         return std::nullopt;
     }
@@ -209,7 +213,11 @@ public:
 template <typename MaterialType>
 [[nodiscard]] StateRef state_ref(const MaterialType& material)
 {
-    if constexpr (Stateful<const MaterialType>) {
+    if constexpr (requires {
+                      { material.variables_ref() } -> std::same_as<StateRef>;
+                  }) {
+        return material.variables_ref();
+    } else if constexpr (Stateful<const MaterialType>) {
         return StateRef::from(material.state());
     } else {
         return {};
@@ -229,7 +237,11 @@ FieldSnapshot field_snapshot(const MaterialType& material)
 {
     FieldSnapshot snap;
 
-    if constexpr (Stateful<const MaterialType>) {
+    if constexpr (requires {
+                      { material.named_fields() } -> std::same_as<FieldSnapshot>;
+                  }) {
+        snap = material.named_fields();
+    } else if constexpr (Stateful<const MaterialType>) {
         using Variables = std::remove_cvref_t<decltype(material.state())>;
         if constexpr (FieldSource<Variables>) {
             fields(material.state(), snap);
@@ -253,7 +265,7 @@ FieldSnapshot field_snapshot(const MaterialType& material)
 /// \param material  instance to read
 /// \return  the snapshot. Blocks the law does not support stay empty
 template <typename MaterialType>
-SectionSnapshot section_snapshot(const MaterialType& material)
+SectionSnapshot law_section_snapshot(const MaterialType& material)
 {
     SectionSnapshot snap;
 
@@ -309,10 +321,26 @@ SectionSnapshot section_snapshot(const MaterialType& material)
     }
 
     if constexpr (FiberSampledLaw<decltype(relation), decltype(material.strain())>) {
-        snap.fibers = relation.fiber_field_snapshot(material.strain());
+        const auto samples = relation.fiber_field_snapshot(material.strain());
+        snap.fibers.assign(samples.begin(), samples.end());
     }
 
     return snap;
+}
+
+/// Section properties and fiber samples of an instance for output: those the instance gives
+/// through its own section_snapshot(), and otherwise those of its law, see law_section_snapshot.
+///
+/// \tparam MaterialType  instance type
+/// \param material  instance to read
+template <typename MaterialType>
+SectionSnapshot section_snapshot(const MaterialType& material)
+{
+    if constexpr (requires { material.section_snapshot(); }) {
+        return material.section_snapshot();
+    } else {
+        return law_section_snapshot(material);
+    }
 }
 
 template <typename MaterialType, typename UpdatePolicy>
@@ -503,10 +531,12 @@ public:
     }
 
     /// Deep copy of the instance and the update. Copying a mat::Instance also copies its law.
-    std::optional<Block<space_type>>
-    core_points([[maybe_unused]] std::size_t num_points) const override
+    std::optional<Block<space_type>> core_points([[maybe_unused]] std::size_t num_points,
+                                                 [[maybe_unused]] AnyRef host) const override
     {
-        if constexpr (requires { material_.points().create(num_points); }) {
+        if constexpr (requires { material_.host_points(num_points, host); }) {
+            return material_.host_points(num_points, host);
+        } else if constexpr (requires { material_.points().create(num_points); }) {
             auto points = material_.points().create(num_points);
             if constexpr (Stateful<const MaterialType>) {
                 for (std::size_t i = 0; i < num_points; ++i) {
@@ -802,6 +832,17 @@ inline constexpr bool is_instance_v<Instance<R, S>> = true;
 /// \tparam L  law type modeling Law
 template <Law L>
 using DefaultUpdate = std::conditional_t<InelasticLaw<L>, InelasticUpdate, ElasticUpdate>;
+
+/// Holder of a stateless material: one of its points, driven by PointUpdate.
+///
+/// \tparam Space  constitutive space of the material
+/// \param material  the material, such as a fiber section
+template <ConstitutiveSpace Space>
+[[nodiscard]] std::unique_ptr<Interface<Space>> make_holder(Prototype<Space> material)
+{
+    return std::make_unique<Holder<PrototypeInstance<Space>, PointUpdate>>(
+        PrototypeInstance<Space>{std::move(material)}, PointUpdate{});
+}
 
 /// Holder of a law on the state-based core: a PointInstance driven by PointUpdate.
 ///
@@ -1145,6 +1186,22 @@ public:
     {
     }
 
+    /// One point of a stateless material, such as a fiber section:
+    ///
+    /// \code
+    /// Material column{mat::Prototype{section}};  // Material<mat::Timoshenko3D>
+    /// \endcode
+    ///
+    /// The point starts virgin, keeps its own state and reports the strain of its last commit.
+    /// While it is virgin a host takes from it the points that the material makes, which share
+    /// the material.
+    ///
+    /// \param material  the material, shared with the points it makes
+    explicit Material(mat::Prototype<Space> material)
+        : holder_{mat::detail::make_holder(std::move(material))}
+    {
+    }
+
     /// Deep copy of other's instance and update.
     Material(const Material& other) : holder_(other.holder_->clone_owned()) {}
 
@@ -1220,7 +1277,7 @@ public:
     /// material gives one copy of itself per point, evaluated as this one is.
     ///
     /// \param num_points  number of points
-    /// \param host        host of the points; a Material reads nothing from it
+    /// \param host        host of the points, read during the call only
     [[nodiscard]] mat::Block<Space> points(std::size_t num_points, mat::AnyRef host = {}) const;
 
     /// Destroys the holder, the instance and the update.
@@ -1398,9 +1455,9 @@ template <class Space>
 }
 
 template <class Space>
-mat::Block<Space> Material<Space>::points(std::size_t num_points, mat::AnyRef) const
+mat::Block<Space> Material<Space>::points(std::size_t num_points, mat::AnyRef host) const
 {
-    if (auto core = holder_->core_points(num_points)) {
+    if (auto core = holder_->core_points(num_points, host)) {
         return std::move(*core);
     }
     return mat::Block<Space>{mat::detail::HandlePoints<Space>{*this, num_points}};
@@ -1412,6 +1469,12 @@ mat::Block<Space> Material<Space>::points(std::size_t num_points, mat::AnyRef) c
 template <mat::Law L>
     requires(!mat::detail::is_instance_v<L>)
 Material(L) -> Material<typename L::space_type>;
+
+/// Deduces the constitutive space of a Material built from a stateless material.
+///
+/// \tparam Space  constitutive space of the material
+template <class Space>
+Material(mat::Prototype<Space>) -> Material<Space>;
 
 template <class Space>
 MaterialConstRef<Space>::MaterialConstRef(Material<Space>& other)
