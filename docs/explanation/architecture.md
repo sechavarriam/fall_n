@@ -190,7 +190,7 @@ semantics. `Interface` is a virtual base class, not a C++ concept.
 one virtual call per member call. A model whose elements all have one type stores that type
 directly and pays nothing. `Material` shares its holder, so a copy costs a pointer, and an
 element pays one virtual call per point and per verb through `mat::Block`, or none when its
-points are typed by the law. `mat::StateRef`, which carries internal variables between points,
+points are typed by the law. `mat::AnyRef`, which carries internal variables between points,
 is the smallest form of erasure: an address and a `std::type_info`, read back with a checked
 `as<T>()`.
 

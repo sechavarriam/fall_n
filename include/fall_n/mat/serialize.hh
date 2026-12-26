@@ -7,7 +7,7 @@
 /// Byte serialization of trivially copyable internal-variable states for checkpoints.
 /// mat::serialize writes a detail::BlobHeader (magic word, format version, payload size, hash of
 /// a type tag) followed by the bytes of the state, and mat::deserialize checks that header
-/// before copying them back. It complements mat::StateRef (Material.hh), which injects a live
+/// before copying them back. It complements mat::AnyRef (Material.hh), which injects a live
 /// state by reference, and leaves the state types untouched.
 
 #include <bit>

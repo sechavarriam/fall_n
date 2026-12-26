@@ -109,7 +109,7 @@ A point offers the same operations for every law.
   commits. Elements assemble their initial stiffness K_0 from it, so Rayleigh damping built on
   K_0 does not depend on a preload (tests `mat.initial_tangent`, `elem.linear_stiffness`,
   `xfem.linear_stiffness` and `solve.dynamic_analysis`).
-- `variables()` reads the committed internal variables and `set_variables(mat::StateRef)`
+- `variables()` reads the committed internal variables and `set_variables(mat::AnyRef)`
   replaces them with those of another point. `takes_variables()` says whether the point keeps
   any (test `mat.state_injection`).
 - A copy of a point is an independent state.

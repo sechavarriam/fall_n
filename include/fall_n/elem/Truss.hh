@@ -573,16 +573,16 @@ public:
         has_trial_u_ = false;
     }
 
-    /// Replaces the internal variables of every law with the object that state refers to,
-    /// the same state at every integration point (FE² state transfer).
+    /// Replaces the internal variables of every point with the object that alpha refers to,
+    /// the same at every integration point (transfer of history between scales, FE²).
     ///
-    /// \param state  reference to an object of the law's variables_type, not owned
+    /// \param alpha  reference to an object of the law's variables_type, not owned
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
-    void set_variables(fall_n::mat::StateRef state)
+    void set_variables(fall_n::mat::AnyRef alpha)
     {
         has_trial_u_ = false;
         for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
-            points_.set_variables(gp, state);
+            points_.set_variables(gp, alpha);
         }
     }
 

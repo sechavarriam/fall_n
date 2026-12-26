@@ -157,9 +157,9 @@ strain from value-initialized variables, and the elements assemble their linear 
 from it. A value-initialized `variables_type` is therefore the virgin state of the law.
 
 **State injection.** Two-scale analysis transfers the history of a point with
-`set_variables(mat::StateRef::from(α))`. `takes_variables()` tells whether the point keeps
+`set_variables(mat::AnyRef::from(α))`. `takes_variables()` tells whether the point keeps
 variables, and without them `set_variables` throws `fall_n::Error` of kind `unsupported`.
-`StateRef::as<T>()` accepts only the exact type it was built from and throws `fall_n::Error`
+`AnyRef::as<T>()` accepts only the exact type it was built from and throws `fall_n::Error`
 of kind `usage` on any other. The test `mat.state_injection` drives this path.
 
 ```{literalinclude} ../../tests/mat/state_injection.cpp

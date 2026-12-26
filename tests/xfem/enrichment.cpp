@@ -64,7 +64,7 @@ using fall_n::xfem::CrackPlane;
 using fall_n::xfem::PlaneSource;
 using fall_n::xfem::Enrichment;
 using fall_n::xfem::CohesiveParameters;
-using fall_n::xfem::CohesiveCrackState;
+using fall_n::xfem::CohesiveCrackVariables;
 using fall_n::xfem::CohesiveTangent;
 using fall_n::xfem::CohesiveSoftening;
 using fall_n::xfem::evaluate_cohesive_law;
@@ -81,7 +81,7 @@ using fall_n::xfem::split_jump;
 using fall_n::xfem::RebarBridge;
 using fall_n::xfem::AxisFrame;
 using fall_n::xfem::SlipParameters;
-using fall_n::xfem::SlipState;
+using fall_n::xfem::SlipVariables;
 using fall_n::xfem::evaluate_slip_law;
 
 // Plane x = 0 with an unnormalized normal along +x.
@@ -189,15 +189,15 @@ TEST_CASE("linear softening cohesive law")
                                                     .residual_shear = 0.20};
     const Eigen::Vector3d n = Eigen::Vector3d::UnitX();
 
-    const auto elastic = fall_n::xfem::evaluate_cohesive_law(cohesive, CohesiveCrackState{}, n,
+    const auto elastic = fall_n::xfem::evaluate_cohesive_law(cohesive, CohesiveCrackVariables{}, n,
                                                              0.005, Eigen::Vector3d::Zero());
     // Cohesive law stays undamaged before the onset separation.
     CHECK(std::abs(elastic.damage) < 1.0e-14);
     // Cohesive law returns the elastic normal traction.
     CHECK(std::abs(elastic.traction.x() - 5.0) < 1.0e-12);
 
-    const auto softening = fall_n::xfem::evaluate_cohesive_law(cohesive, elastic.state, n, 0.015,
-                                                               Eigen::Vector3d::Zero());
+    const auto softening = fall_n::xfem::evaluate_cohesive_law(cohesive, elastic.variables, n,
+                                                               0.015, Eigen::Vector3d::Zero());
     // Cohesive law follows the linear softening damage envelope.
     CHECK(std::abs(softening.damage - (2.0 / 3.0)) < 1.0e-12);
     // Cohesive softening traction lies on the descending branch.
@@ -206,7 +206,7 @@ TEST_CASE("linear softening cohesive law")
     auto central_cohesive = cohesive;
     central_cohesive.tangent_mode = fall_n::xfem::CohesiveTangent::fd_fallback;
     const auto fd_softening = fall_n::xfem::evaluate_cohesive_law(
-        central_cohesive, elastic.state, n, 0.015, Eigen::Vector3d::Zero());
+        central_cohesive, elastic.variables, n, 0.015, Eigen::Vector3d::Zero());
     // Cohesive central tangent captures negative tensile softening.
     CHECK(fd_softening.tangent(0, 0) < 0.0);
     // Cohesive central tangent preserves the secant response field.
@@ -215,20 +215,20 @@ TEST_CASE("linear softening cohesive law")
     auto active_cohesive = cohesive;
     active_cohesive.tangent_mode = fall_n::xfem::CohesiveTangent::consistent;
     const auto active_softening = fall_n::xfem::evaluate_cohesive_law(
-        active_cohesive, elastic.state, n, 0.015, Eigen::Vector3d::Zero());
+        active_cohesive, elastic.variables, n, 0.015, Eigen::Vector3d::Zero());
     // Cohesive active-set tangent captures normal tensile softening.
     CHECK(active_softening.tangent(0, 0) < 0.0);
     // Cohesive active-set tangent matches central tangent in pure normal loading.
     CHECK(std::abs(active_softening.tangent(0, 0) - fd_softening.tangent(0, 0)) < 1.0e-3);
 
-    const auto closed = fall_n::xfem::evaluate_cohesive_law(cohesive, softening.state, n, -0.001,
-                                                            Eigen::Vector3d::Zero());
+    const auto closed = fall_n::xfem::evaluate_cohesive_law(cohesive, softening.variables, n,
+                                                            -0.001, Eigen::Vector3d::Zero());
     // Cohesive law uses contact stiffness under crack closure.
     CHECK(std::abs(closed.traction.x() + 2.0) < 1.0e-12);
 
-    const auto failed_shear =
-        fall_n::xfem::evaluate_cohesive_law(cohesive, CohesiveCrackState{.max_separation = 0.020},
-                                            n, 0.0, Eigen::Vector3d{0.0, 0.010, 0.0});
+    const auto failed_shear = fall_n::xfem::evaluate_cohesive_law(
+        cohesive, CohesiveCrackVariables{.max_separation = 0.020}, n, 0.0,
+        Eigen::Vector3d{0.0, 0.010, 0.0});
     // Cohesive history reaches full damage at critical separation.
     CHECK(std::abs(failed_shear.damage - 1.0) < 1.0e-12);
     // Cohesive law keeps only the residual shear transfer after failure.
@@ -237,13 +237,13 @@ TEST_CASE("linear softening cohesive law")
     auto capped_cohesive = cohesive;
     capped_cohesive.shear_cap = 0.25;
     const auto capped_shear = fall_n::xfem::evaluate_cohesive_law(
-        capped_cohesive, CohesiveCrackState{}, n, 0.0, Eigen::Vector3d{0.0, 0.010, 0.0});
+        capped_cohesive, CohesiveCrackVariables{}, n, 0.0, Eigen::Vector3d{0.0, 0.010, 0.0});
     // Cohesive law caps tangential crack transfer consistently.
     CHECK(std::abs(capped_shear.traction.y() - 0.25) < 1.0e-12);
 
     capped_cohesive.tangent_mode = fall_n::xfem::CohesiveTangent::consistent;
     const auto capped_shear_active_tangent = fall_n::xfem::evaluate_cohesive_law(
-        capped_cohesive, CohesiveCrackState{}, n, 0.0, Eigen::Vector3d{0.0, 0.010, 0.0});
+        capped_cohesive, CohesiveCrackVariables{}, n, 0.0, Eigen::Vector3d{0.0, 0.010, 0.0});
     // Cohesive active-set tangent freezes capped slip direction.
     CHECK(std::abs(capped_shear_active_tangent.tangent(1, 1)) < 1.0e-10);
     // Cohesive active-set tangent keeps transverse capped-slip stiffness.
@@ -279,10 +279,10 @@ TEST_CASE("linear softening cohesive law")
                                         .closure_scale = 1.0};
     contact_cohesive.residual_shear = 0.05;
     const auto open_sliding = fall_n::xfem::evaluate_cohesive_law(
-        contact_cohesive, CohesiveCrackState{.max_separation = 0.020}, n, 0.010,
+        contact_cohesive, CohesiveCrackVariables{.max_separation = 0.020}, n, 0.010,
         Eigen::Vector3d{0.0, 0.010, 0.0});
     const auto closed_sliding = fall_n::xfem::evaluate_cohesive_law(
-        contact_cohesive, CohesiveCrackState{.max_separation = 0.020}, n, -0.010,
+        contact_cohesive, CohesiveCrackVariables{.max_separation = 0.020}, n, -0.010,
         Eigen::Vector3d{0.0, 0.010, 0.0});
     // XFEM cohesive law can reuse compression-gated shear transfer.
     CHECK(closed_sliding.traction.y() > open_sliding.traction.y());
@@ -332,7 +332,7 @@ TEST_CASE("active-set cohesive tangent follows the stirrup shear floor")
         floor_law.shear_retention.stirrup_floor_ratio = probe.stirrup_floor_ratio;
         const auto evaluate = [&](const Eigen::Vector3d& jump) {
             const auto split = fall_n::xfem::split_jump(n, jump);
-            return fall_n::xfem::evaluate_cohesive_law(floor_law, CohesiveCrackState{}, n,
+            return fall_n::xfem::evaluate_cohesive_law(floor_law, CohesiveCrackVariables{}, n,
                                                        split.opening, split.slip);
         };
         const Eigen::Vector3d jump{probe.normal_opening, probe.slip, 0.0};
@@ -355,14 +355,14 @@ TEST_CASE("bounded-slip bridge law")
     const fall_n::xfem::SlipParameters bounded{
         .stiffness = 10.0, .yield_force = 1.0e-3, .hardening_ratio = 0.0, .force_cap = 1.0e-3};
     const auto elastic =
-        fall_n::xfem::evaluate_slip_law(bounded, fall_n::xfem::SlipState{}, 5.0e-5);
+        fall_n::xfem::evaluate_slip_law(bounded, fall_n::xfem::SlipVariables{}, 5.0e-5);
     // Bounded-slip crack bridge is elastic before yield.
     CHECK(std::abs(elastic.force - 5.0e-4) < 1.0e-14);
     // Bounded-slip crack bridge exposes its elastic tangent.
     CHECK(std::abs(elastic.tangent - 10.0) < 1.0e-14);
 
     const auto plastic =
-        fall_n::xfem::evaluate_slip_law(bounded, fall_n::xfem::SlipState{}, 2.0e-4);
+        fall_n::xfem::evaluate_slip_law(bounded, fall_n::xfem::SlipVariables{}, 2.0e-4);
     // Bounded-slip crack bridge caps the localized transfer force.
     CHECK(std::abs(plastic.force - 1.0e-3) < 1.0e-14);
     // Bounded-slip crack bridge returns a plastic tangent at the cap.
@@ -380,13 +380,13 @@ TEST_CASE("the force cap of the bounded-slip law leaves a history that unloads f
                              .yield_force = yield_force,
                              .hardening_ratio = 0.1,
                              .force_cap = cap};
-    fall_n::xfem::SlipState state;
+    fall_n::xfem::SlipVariables alpha;
     fall_n::xfem::SlipResponse last_step;
     double slip = 0.0;
     for (int step = 1; step <= 40; ++step) {
         slip = 2.5e-4 * step;
-        last_step = evaluate_slip_law(law, state, slip);
-        state = last_step.state;
+        last_step = evaluate_slip_law(law, alpha, slip);
+        alpha = last_step.variables;
     }
     // The last loading step ends at the cap with a zero tangent.
     CHECK(std::abs(last_step.force - cap) < 1.0e-12);
@@ -1294,7 +1294,7 @@ TEST_CASE("two-line softening law")
                1.0e-9 * std::abs(second_slope)));
 
     const auto unloaded = fall_n::xfem::evaluate_cohesive_law(
-        two_line_law, CohesiveCrackState{.max_separation = 0.020}, normal, 0.010, no_slip);
+        two_line_law, CohesiveCrackVariables{.max_separation = 0.020}, normal, 0.010, no_slip);
     const double history_traction =
         (10.0 / 3.0) * (envelope.delta_f - 0.020) / (envelope.delta_f - envelope.delta_k);
     // Two-line softening: unloading follows the secant to the origin.

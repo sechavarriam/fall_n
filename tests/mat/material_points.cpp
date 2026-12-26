@@ -25,7 +25,6 @@ using Uniaxial = mat::Uniaxial;
 
 static_assert(mat::TypedMaterial<Material<Uniaxial>>);
 static_assert(std::same_as<mat::PointsOf<Material<Uniaxial>>, mat::Block<Uniaxial>>);
-static_assert(std::same_as<mat::StateRef, mat::AnyRef>);
 
 mat::Strain<1> strain(double eps)
 {

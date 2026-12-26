@@ -135,7 +135,7 @@ struct CohesiveEnvelope {
 }
 
 /// History of a cohesive point.
-struct CohesiveCrackState {
+struct CohesiveCrackVariables {
     /// κ, the largest effective separation δ_eff reached [L]. The damage is a function of κ.
     double max_separation{0.0};
 };
@@ -149,7 +149,7 @@ struct CohesiveResponse {
     /// Tangent of CohesiveParameters::tangent_mode [F/L³].
     Eigen::Matrix3d tangent = Eigen::Matrix3d::Zero();
     /// History after this evaluation, κ' = max(κ, δ_eff), stored only when the step commits.
-    CohesiveCrackState state{};
+    CohesiveCrackVariables variables{};
     /// δ_eff at the evaluated jump [L].
     double separation{0.0};
     /// d(κ') in [0, 1] [-].
@@ -465,7 +465,7 @@ struct ShearSlope {
 
 namespace fall_n::xfem {
 
-/// Cohesive traction, secant and tangent at a jump, from the committed history `state`.
+/// Cohesive traction, secant and tangent at a jump, from the committed history `variables`.
 ///
 /// With ⟦u⟧ = δ_n n + δ_t, δ_eff = √(⟨δ_n⟩² + β²|δ_t|²), κ' = max(κ, δ_eff) and d = d(κ'),
 ///     t = k_n δ_n n + k_t δ_t,
@@ -476,13 +476,13 @@ namespace fall_n::xfem {
 /// d along δ_eff only on loading (δ_eff + 10⁻¹⁴ max(κ', δ_eff, 1) ≥ κ).
 ///
 /// \param p                parameters of the law
-/// \param state            committed history κ
+/// \param variables        committed history κ
 /// \param crack_normal     n, of any non-zero length
 /// \param normal_opening   δ_n [L]
 /// \param tangential_jump  δ_t [L]. A component along n adds to the opening.
 /// \throws fall_n::Error of kind input for invalid parameters or a normal of length ≤ 10⁻¹⁴
 [[nodiscard]] inline CohesiveResponse evaluate_cohesive_law(const CohesiveParameters& p,
-                                                            const CohesiveCrackState& state,
+                                                            const CohesiveCrackVariables& variables,
                                                             const Eigen::Vector3d& crack_normal,
                                                             double normal_opening,
                                                             const Eigen::Vector3d& tangential_jump)
@@ -494,8 +494,8 @@ namespace fall_n::xfem {
 
     CohesiveResponse out{};
     out.separation = effective_separation(split.opening, split.slip, p.mode_mixity_weight);
-    out.state.max_separation = std::max(state.max_separation, out.separation);
-    out.damage = cohesive_damage(p, out.state.max_separation);
+    out.variables.max_separation = std::max(variables.max_separation, out.separation);
+    out.damage = cohesive_damage(p, out.variables.max_separation);
 
     const double normal_scale =
         split.opening >= 0.0 ? (1.0 - out.damage) * p.normal_stiffness : p.contact_stiffness;
@@ -523,15 +523,16 @@ namespace fall_n::xfem {
     if (p.tangent_mode == CohesiveTangent::consistent) {
         const Eigen::Matrix3d P = Eigen::Matrix3d::Identity() - n * n.transpose();
         const double loading_tol =
-            1.0e-14 * std::max({out.state.max_separation, out.separation, 1.0});
-        const bool damage_loading = out.separation + loading_tol >= state.max_separation;
+            1.0e-14 * std::max({out.variables.max_separation, out.separation, 1.0});
+        const bool damage_loading = out.separation + loading_tol >= variables.max_separation;
         Eigen::Vector3d damage_gradient = Eigen::Vector3d::Zero();
         if (damage_loading && out.separation > 1.0e-14) {
             const double positive_opening = std::max(split.opening, 0.0);
             const Eigen::Vector3d separation_grad =
                 (positive_opening / out.separation) * n +
                 (p.mode_mixity_weight * p.mode_mixity_weight / out.separation) * split.slip;
-            damage_gradient = cohesive_damage_slope(p, out.state.max_separation) * separation_grad;
+            damage_gradient =
+                cohesive_damage_slope(p, out.variables.max_separation) * separation_grad;
         }
 
         if (split.opening >= 0.0) {
@@ -568,9 +569,9 @@ namespace fall_n::xfem {
             perturb[column] = h;
             const auto plus_split = split_jump(crack_normal, jump + perturb);
             const auto minus_split = split_jump(crack_normal, jump - perturb);
-            const auto plus = evaluate_cohesive_law(p_secant, state, crack_normal,
+            const auto plus = evaluate_cohesive_law(p_secant, variables, crack_normal,
                                                     plus_split.opening, plus_split.slip);
-            const auto minus = evaluate_cohesive_law(p_secant, state, crack_normal,
+            const auto minus = evaluate_cohesive_law(p_secant, variables, crack_normal,
                                                      minus_split.opening, minus_split.slip);
             const Eigen::Vector3d derivative = (plus.traction - minus.traction) / (2.0 * h);
             finite = finite && derivative.allFinite();
@@ -584,11 +585,11 @@ namespace fall_n::xfem {
     return out;
 }
 
-/// History to store when the step commits, the state of `response`.
-[[nodiscard]] inline CohesiveCrackState
-advance_cohesive_state(const CohesiveResponse& response) noexcept
+/// History to store when the step commits, the variables of `response`.
+[[nodiscard]] inline CohesiveCrackVariables
+next_cohesive_variables(const CohesiveResponse& response) noexcept
 {
-    return response.state;
+    return response.variables;
 }
 
 } // namespace fall_n::xfem

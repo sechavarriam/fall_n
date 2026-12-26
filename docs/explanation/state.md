@@ -196,7 +196,7 @@ per requested step, and a program takes others where it wants to come back.
 
 ## State injection between points
 
-Two points of the same law can share history. `mat::StateRef::from(α)` refers to an object of
+Two points of the same law can share history. `mat::AnyRef::from(α)` refers to an object of
 internal variables without owning or copying it, and remembers its type. `variables()` of a
 point gives such a reference to its committed α. `set_variables(ref)` replaces the internal
 variables of a point with that object, and `takes_variables()` tells whether the point keeps

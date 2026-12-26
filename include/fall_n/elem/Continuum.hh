@@ -714,27 +714,27 @@ public:
     }
 
     /// Replaces the internal variables of the material point at integration point gp, for the
-    /// transfer of state between scales (FE²).
+    /// transfer of history between scales (FE²).
     ///
     /// \param gp     integration point index, 0-based; gp < num_points() (not checked)
-    /// \param state  reference to an object of the law's variables_type, not owned
+    /// \param alpha  reference to an object of the law's variables_type, not owned
     /// \throws fall_n::Error of kind unsupported when the law has no injection route
-    void set_variables(std::size_t gp, fall_n::mat::StateRef state)
+    void set_variables(std::size_t gp, fall_n::mat::AnyRef alpha)
     {
         has_trial_u_ = false;
-        points_.set_variables(gp, state);
+        points_.set_variables(gp, alpha);
     }
 
-    /// Replaces the internal variables of every material point g with states[g].
+    /// Replaces the internal variables of every material point g with alphas[g].
     ///
-    /// \param states  one state reference per integration point, in rule order, not owned;
-    ///                states.size() ≥ num_points() (not checked)
+    /// \param alphas  one reference per integration point, in rule order, not owned;
+    ///                alphas.size() ≥ num_points() (not checked)
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
-    void set_variables(const std::vector<fall_n::mat::StateRef>& states)
+    void set_variables(const std::vector<fall_n::mat::AnyRef>& alphas)
     {
         has_trial_u_ = false;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
-            points_.set_variables(gp, states[gp]);
+            points_.set_variables(gp, alphas[gp]);
         }
     }
 

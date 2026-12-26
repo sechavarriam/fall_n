@@ -9,7 +9,7 @@
 /// with the type of its points erased [Iglberger2023_DesignPrinciplesCpp]. It has no state. The
 /// points that it makes have one, so two bodies made of the same material share the law and not
 /// the history. mixed_points makes the points of a host from one material per point, and
-/// mat::StateRef carries internal variables for state injection.
+/// mat::AnyRef carries the internal variables that a point gives or takes.
 
 #include <concepts>
 #include <cstddef>
@@ -33,11 +33,6 @@
 namespace fall_n {
 
 namespace mat {
-
-/// Reference to the internal variables of a law without their type, which a point gives and
-/// takes. It is mat::AnyRef: from(value) makes one, as<T>() reads it and throws an Error of kind
-/// usage when the object is of another type.
-using StateRef = AnyRef;
 
 namespace detail {
 

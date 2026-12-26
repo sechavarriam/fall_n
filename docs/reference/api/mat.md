@@ -450,7 +450,7 @@ smeared cracks, fracturing history, uniaxial concrete history), returned by valu
 `FieldSink` is where the internal variables of a law write the fields that they export, each
 under a name, through a function `fields(variables, sink)` next to them. A name that
 `is_named_field` accepts is a field of the snapshot, and `named_record` reads the snapshot
-back from a sink. Any other name is free, and `extra_fields` copies those fields. `StateRef` carries a reference to the internal variables of a
+back from a sink. Any other name is free, and `extra_fields` copies those fields. `AnyRef` carries a reference to the internal variables of a
 point for state injection, and `serialize` and `deserialize` write and read a trivially
 copyable state with a checked header for checkpoints. `CrackRecord` and `CrackReport` collect
 the cracks of a local model. `sample_curve` drives an instance along a prescribed strain path
@@ -487,14 +487,10 @@ vanish and returns the strain, σ_xx and the condensed tangent in a `UniaxialRep
 ```
 
 `AnyRef` is a non-owning reference that carries the type of what it refers to. A point hands
-its internal variables as one, under the name `StateRef`, and takes those of another point the
-same way.
+its internal variables as one and takes those of another point the same way.
 
 ```{doxygenclass} fall_n::mat::AnyRef
 :members:
-```
-
-```{doxygentypedef} fall_n::mat::StateRef
 ```
 
 ```{doxygenfunction} fall_n::mat::serialize

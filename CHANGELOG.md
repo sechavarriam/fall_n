@@ -80,7 +80,11 @@ the bits of 0.1.
   `mat::KentParkVariables`, `mat::MenegottoPintoVariables`, `mat::PlasticVariables`,
   `mat::J2Variables`, `mat::DamageVariables`, `mat::KoBatheVariables3D`,
   `mat::KoBatheVariables`, `mat::CyclicCrackBandVariables`, `mat::FixedCrackBandVariables` and
-  `mat::IsotropicVariables`, and an element has `set_variables` and `takes_variables`.
+  `mat::IsotropicVariables`, and an element has `set_variables` and `takes_variables`. The
+  histories of the interface laws of `xfem` follow: `xfem::CohesiveCrackVariables` and
+  `xfem::SlipVariables`, the member `variables` of `xfem::CohesiveResponse` and
+  `xfem::SlipResponse`, and `xfem::next_cohesive_variables`, which was
+  `advance_cohesive_state`.
 - **Breaking.** The ten laws of the library offer `respond`, and `mat::KoBathe3D` also
   `linearize`. The laws without internal variables keep `stress(k)`, `tangent(k)` and
   `tangent()`.
@@ -136,7 +140,8 @@ the bits of 0.1.
   `mat::StressUpdate`, with `<fall_n/mat/StressUpdate.hh>`.
 - `<fall_n/mat/StrainStorage.hh>` with `mat::LastStrain`, `mat::TrialStrain`, `mat::StrainRing`,
   `mat::StrainHistory` and `mat::HistoryState`.
-- `fall_n::MaterialRef` and `fall_n::MaterialConstRef`.
+- `fall_n::MaterialRef` and `fall_n::MaterialConstRef`, and the alias `mat::StateRef` of
+  `mat::AnyRef`, which the signatures now name.
 - The verbs of a point on `Material`: `stress`, `tangent`, `commit`, `revert`, `strain`,
   `state`, `set_state`, `can_set_state` and `field_snapshot`. A point of the material has them.
 - `mat::FiberSection`, `mat::FiberSection2D`, `mat::FiberSection3D`, `mat::Fiber`,

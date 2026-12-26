@@ -54,7 +54,7 @@ enum class AxisFrame {
 };
 
 /// History of the bounded slip law.
-struct SlipState {
+struct SlipVariables {
     /// s_p, plastic slip [L].
     double plastic_slip{0.0};
     /// q, back force of the kinematic hardening [F].
@@ -80,7 +80,7 @@ struct SlipResponse {
     /// dN/ds, consistent tangent [F/L].
     double tangent{0.0};
     /// History after the evaluation, stored when the step commits.
-    SlipState state{};
+    SlipVariables variables{};
 };
 
 /// One-dimensional elastoplastic slip law with linear kinematic hardening and a force cap.
@@ -99,10 +99,10 @@ struct SlipResponse {
 /// hardening flow leaves at the committed one.
 ///
 /// \param p       parameters of the law
-/// \param state   committed history
+/// \param alpha   committed history
 /// \param slip_m  s, slip along the bridge axis [L] (metres in the RC models)
 [[nodiscard]] inline SlipResponse
-evaluate_slip_law(const SlipParameters& p, const SlipState& state, double slip_m)
+evaluate_slip_law(const SlipParameters& p, const SlipVariables& alpha, double slip_m)
 {
     const double k0 = std::max(p.stiffness, 1.0e-18);
     const double fy = std::max(p.yield_force, 0.0);
@@ -110,10 +110,10 @@ evaluate_slip_law(const SlipParameters& p, const SlipState& state, double slip_m
     const double H = hardening_ratio > 0.0 ? hardening_ratio * k0 / (1.0 - hardening_ratio) : 0.0;
 
     SlipResponse response;
-    response.state = state;
+    response.variables = alpha;
 
-    const double trial_force = k0 * (slip_m - state.plastic_slip);
-    const double shifted_trial = trial_force - state.back_force;
+    const double trial_force = k0 * (slip_m - alpha.plastic_slip);
+    const double shifted_trial = trial_force - alpha.back_force;
     const double yield_value = std::abs(shifted_trial) - fy;
     if (yield_value <= 0.0 || fy <= 0.0) {
         response.force = trial_force;
@@ -121,21 +121,21 @@ evaluate_slip_law(const SlipParameters& p, const SlipState& state, double slip_m
     } else {
         const double direction = shifted_trial >= 0.0 ? 1.0 : -1.0;
         const double dgamma = yield_value / (k0 + H);
-        response.state.plastic_slip = state.plastic_slip + dgamma * direction;
-        response.state.back_force = state.back_force + H * dgamma * direction;
-        response.force = k0 * (slip_m - response.state.plastic_slip);
+        response.variables.plastic_slip = alpha.plastic_slip + dgamma * direction;
+        response.variables.back_force = alpha.back_force + H * dgamma * direction;
+        response.force = k0 * (slip_m - response.variables.plastic_slip);
         response.tangent = (k0 * H) / (k0 + H);
     }
 
     if (std::isfinite(p.force_cap) && std::abs(response.force) > p.force_cap) {
         response.force = std::copysign(std::max(p.force_cap, 0.0), response.force);
         response.tangent = 0.0;
-        response.state.plastic_slip = slip_m - response.force / k0;
+        response.variables.plastic_slip = slip_m - response.force / k0;
         const double cap_direction = response.force >= 0.0 ? 1.0 : -1.0;
         const double cap_back_force = response.force - cap_direction * fy;
-        response.state.back_force =
-            std::clamp(cap_back_force, std::min(state.back_force, response.state.back_force),
-                       std::max(state.back_force, response.state.back_force));
+        response.variables.back_force =
+            std::clamp(cap_back_force, std::min(alpha.back_force, response.variables.back_force),
+                       std::max(alpha.back_force, response.variables.back_force));
     }
     return response;
 }
@@ -205,7 +205,7 @@ private:
     /// Parameters of the bounded slip law.
     SlipParameters slip_parameters_{};
     /// Committed state of the bounded slip law.
-    SlipState bounded_slip_state_{};
+    SlipVariables bounded_slip_state_{};
     /// ξ_c, natural coordinates of the crossing point in the host cell [-].
     std::array<double, dim> local_coordinates_{};
     /// e_s0, unit bridge axis in the reference frame [-].
@@ -368,7 +368,7 @@ private:
         /// σ(ε) for material_strain, N/A for bounded_slip [F/L²].
         double stress{0.0};
         /// Updated state for bounded_slip, the committed one for material_strain.
-        SlipState bounded_state{};
+        SlipVariables bounded_state{};
     };
 
     /// Response of the bridge law at u_e. The committed state does not change.
@@ -385,7 +385,7 @@ private:
             return BridgeResponse{.force = response.force,
                                   .tangent = response.tangent,
                                   .stress = response.force / area_,
-                                  .bounded_state = response.state};
+                                  .bounded_state = response.variables};
         }
 
         if (!material_.has_value()) {
@@ -694,7 +694,7 @@ public:
         ensure_dof_cache_();
         const double stiffness_mn_per_m =
             law_kind_ == BridgeLaw::bounded_slip
-                ? evaluate_slip_law(slip_parameters_, SlipState{}, 0.0).tangent
+                ? evaluate_slip_law(slip_parameters_, SlipVariables{}, 0.0).tangent
                 : area_ * material_.value().initial_tangent()(0, 0) / gauge_length_;
         const Eigen::VectorXd u_zero =
             Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));

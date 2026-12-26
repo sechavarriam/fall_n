@@ -193,6 +193,11 @@ path = "perf/alloc.cpp"
 reason = "Symbols that the linker option --wrap=<symbol> requires: __wrap_<symbol> receives the calls to malloc, free, calloc and realloc, and __real_<symbol> reaches the C library."
 
 [[exception]]
+name = "CohesiveCrackVariables"
+rule = "LEN?"
+reason = "History of a cohesive crack point: the name of the law and the word of the norm for its variables."
+
+[[exception]]
 name = "CyclicCrackBandVariables"
 rule = "LEN?"
 reason = "Internal variables of CyclicCrackBand3D: the name of the law and the word of the norm for them."

@@ -95,7 +95,7 @@ linear or two-line softening (`CohesiveSoftening`), a contact penalty in closure
 and a shear cap, with secant, consistent or finite-difference tangents (`CohesiveTangent`)
 {cite:p}`HillerborgModeerPetersson1976_FictitiousCrack,Wells2001_StrongDiscontinuityCohesive`.
 `evaluate_cohesive_law` returns a `CohesiveResponse` from `CohesiveParameters` and the history
-`CohesiveCrackState`, `cohesive_dissipation` gives the energy per unit area that the law has
+`CohesiveCrackVariables`, `cohesive_dissipation` gives the energy per unit area that the law has
 dissipated at the history κ, and `make_crack_band` chooses the stiffness by the crack-band
 argument {cite:p}`BazantOh1983_CrackBandConcrete`. `Jump` splits a displacement jump ⟦u⟧ into the normal
 opening δ_n and the slip δ_t, and `effective_separation` gives the mixed-mode separation that
@@ -109,7 +109,7 @@ default gives β_s = max(1 − d, `residual_shear`), floored at 10⁻⁸.
 :members: normal_stiffness, shear_stiffness, tensile_strength, fracture_energy, mode_mixity_weight, contact_stiffness, residual_shear, shear_cap, tangent_mode, softening, kink_ratio, kink_factor
 ```
 
-```{doxygenstruct} fall_n::xfem::CohesiveCrackState
+```{doxygenstruct} fall_n::xfem::CohesiveCrackVariables
 :members:
 ```
 

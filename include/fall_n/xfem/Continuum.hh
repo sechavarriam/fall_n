@@ -215,7 +215,7 @@ public:
         /// Bulk material points in rule order, with their state.
         PointsType points;
         /// Cohesive states per plane, one per surface point in quadrature order.
-        std::vector<std::vector<CohesiveCrackState>> cohesive{};
+        std::vector<std::vector<CohesiveCrackVariables>> cohesive{};
         /// Plane descriptors, by which restore matches the cohesive states.
         std::vector<CrackPlane> planes{};
     };
@@ -281,7 +281,7 @@ private:
     /// Enrichment mask per plane and node: 1 for every node when the active plane cuts the cell.
     std::vector<std::vector<std::uint8_t>> enrichment_mask_{};
     /// Committed cohesive state per plane and surface point, created at first use.
-    std::vector<std::vector<CohesiveCrackState>> cohesive_states_{};
+    std::vector<std::vector<CohesiveCrackVariables>> cohesive_states_{};
 
     /// Column descriptors node by node: the 3 standard slots, then 3 per enriching plane. The
     /// constructor fills them; they do not depend on the numbering of the DOFs.
@@ -987,7 +987,7 @@ private:
                                           split.opening, split.slip);
 
                 if (advance_state) {
-                    cohesive_state[qp] = advance_cohesive_state(response);
+                    cohesive_state[qp] = next_cohesive_variables(response);
                 }
 
                 if (f_e != nullptr) {
@@ -1059,7 +1059,7 @@ private:
     /// Each perturbed normal n ± h e_j is normalized again, with h = max(h_normal, 10⁻¹²).
     [[nodiscard]] Eigen::Matrix3d normal_tangent_(const Eigen::Vector3d& normal,
                                                   const Eigen::Vector3d& jump,
-                                                  const CohesiveCrackState& state) const
+                                                  const CohesiveCrackVariables& state) const
     {
         const double h = std::max(options_.h_normal, 1.0e-12);
         Eigen::Matrix3d tangent = Eigen::Matrix3d::Zero();
@@ -1836,7 +1836,7 @@ public:
         points_ = state.points;
         has_trial_u_ = false;
 
-        std::vector<std::vector<CohesiveCrackState>> restored(crack_planes_.size());
+        std::vector<std::vector<CohesiveCrackVariables>> restored(crack_planes_.size());
         for (std::size_t target_plane = 0; target_plane < crack_planes_.size(); ++target_plane) {
             for (std::size_t prior_plane = 0; prior_plane < state.planes.size(); ++prior_plane) {
                 if (state.planes[prior_plane].id == crack_planes_[target_plane].id) {
@@ -1931,8 +1931,8 @@ public:
                     map_area<KinematicPolicy>(cracks_[plane].normal, kinematics_(sp.xi, u_e));
                 const auto traction_measure = select_frame(options_.traction, area_map);
                 const auto split = split_jump(traction_measure.normal, jump);
-                const CohesiveCrackState state =
-                    has_states ? cohesive_states_[plane][qp] : CohesiveCrackState{};
+                const CohesiveCrackVariables state =
+                    has_states ? cohesive_states_[plane][qp] : CohesiveCrackVariables{};
                 const auto response = evaluate_cohesive_law(
                     cohesive_, state, traction_measure.normal, split.opening, split.slip);
 
@@ -1957,7 +1957,7 @@ public:
                 record.peak_shear =
                     (response.traction - record.peak_normal * traction_measure.normal).norm();
                 record.area = sp.weight_area;
-                record.max_separation = response.state.max_separation;
+                record.max_separation = response.variables.max_separation;
                 records.push_back(record);
             }
         }
@@ -2058,8 +2058,8 @@ public:
         // The cohesive states are created at first use, so an empty set stands
         // for planes without history.
         struct RestoreStates {
-            std::vector<std::vector<CohesiveCrackState>>& target;
-            std::vector<std::vector<CohesiveCrackState>> committed;
+            std::vector<std::vector<CohesiveCrackVariables>>& target;
+            std::vector<std::vector<CohesiveCrackVariables>> committed;
             ~RestoreStates() { target = std::move(committed); }
         } restore{cohesive_states_, std::exchange(cohesive_states_, {})};
         const Eigen::VectorXd u_zero =

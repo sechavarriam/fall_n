@@ -93,7 +93,7 @@ struct CrackRecord {
     double area{0.0};
     /// Largest effective separation κ' = max(κ, δ_eff) at an XFEM point, the current jump
     /// included [L], the history from which the cohesive law takes its damage
-    /// (xfem::CohesiveCrackState::max_separation); 0 at a smeared-crack point.
+    /// (xfem::CohesiveCrackVariables::max_separation); 0 at a smeared-crack point.
     double max_separation{0.0};
 };
 

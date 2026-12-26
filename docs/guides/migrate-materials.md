@@ -23,6 +23,9 @@ takes it. What changes is the code that drove a `Material` as if it were one poi
 | `mat::Instance<Law, Storage>` and its aliases, such as `mat::ElasticMaterial3D` | removed. `mat::LawMaterial<Law>` is the material with the type of its law visible |
 | `mat::ElasticUpdate`, `mat::InelasticUpdate`, `mat::ProblemUpdate` | removed |
 | `fall_n::MaterialRef`, `fall_n::MaterialConstRef` | removed |
+| `mat::StateRef` | `mat::AnyRef`, the type that the alias named |
+| `xfem::CohesiveCrackState`, `xfem::SlipState`, the member `state` of their responses | `xfem::CohesiveCrackVariables`, `xfem::SlipVariables`, the member `variables` |
+| `xfem::advance_cohesive_state` | `xfem::next_cohesive_variables` |
 | `mat::LastStrain`, `mat::TrialStrain`, `mat::StrainRing`, `mat::HistoryState` | removed. A point of an element stores no strain |
 | `mat::FiberSection3D{closure, fibers}` | `mat::make_section<mat::Timoshenko3D>(closure, fibers)`, a `mat::SectionLayout` |
 | `mat::Fiber`, `mat::FiberPosition{y, z}` | `mat::SectionFiber<mat::AxialFibers>` with `place`, `material` and `role` |

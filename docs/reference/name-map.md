@@ -349,7 +349,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `BoundedSearchSpace` | `fall_n::optim::BoxSpace` |
 | `BoundedSlipBridgeParameters` | `fall_n::xfem::SlipParameters` |
 | `BoundedSlipBridgeResponse` | `fall_n::xfem::SlipResponse` |
-| `BoundedSlipBridgeState` | `fall_n::xfem::SlipState` |
+| `BoundedSlipBridgeState` | `fall_n::xfem::SlipVariables` |
 | `BoxSelector` | `fall_n::bc::BoxSelector` |
 | `BuildingGrid` | `fall_n::mesh::BuildingGrid` |
 | `CallableDamageCriterion` | `fall_n::solve::CustomCriterion` |
@@ -358,6 +358,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `CmaEsConfig` | `fall_n::optim::CmaEsOptions` |
 | `CmaEsResult` | `fall_n::optim::CmaEsResult` |
 | `CohesiveCrackResponse` | `fall_n::xfem::CohesiveResponse` |
+| `CohesiveCrackState` | `fall_n::xfem::CohesiveCrackVariables` |
 | `CohesiveSofteningEnvelope` | `fall_n::xfem::CohesiveEnvelope` |
 | `CompositeObserver` | `fall_n::solve::Observers` |
 | `CompressibleNeoHookean` | `fall_n::mat::NeoHookean` |
@@ -672,7 +673,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StandardConsistencyResidual` | `fall_n::mat::YieldResidual` |
 | `StandardRadialReturnAlgorithm` | `fall_n::mat::RadialReturn` |
 | `StandardYieldFunction` | `fall_n::mat::EquivalentYield` |
-| `StateRef` | `fall_n::mat::StateRef` |
+| `StateRef` | `fall_n::mat::AnyRef` |
 | `StationRole` | `fall_n::io::vtk::StationRole` |
 | `StepEvent` | `fall_n::solve::StepEvent` |
 | `StepReport` | `fall_n::solve::StepReport` |
@@ -1203,7 +1204,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `add_legend` | `fall_n::io::vtk::add_legend` |
 | `add_matrix` | `fall_n::petsc::add_matrix` |
 | `add_schema` | `fall_n::io::vtk::add_schema` |
-| `advance_bilinear_cohesive_state` | `fall_n::xfem::advance_cohesive_state` |
+| `advance_bilinear_cohesive_state` | `fall_n::xfem::next_cohesive_variables` |
 | `almansi` | `fall_n::math::almansi` |
 | `apply_building_self_weight` | `fall_n::mesh::add_self_weight` |
 | `apply_condensed_operator` | `fall_n::math::apply_condensed_operator` |
@@ -2948,7 +2949,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `max_corner` | `hi` | `fall_n::bc::BoxSelector` |
 | `max_cutbacks_per_step` | `max_cuts` | `fall_n::solve::AdaptiveOptions` |
 | `max_damage_indicator` | `macro_damage` | `fall_n::fe2::PatchReport` |
-| `max_effective_separation` | `max_separation` | `CohesiveCrackState` |
+| `max_effective_separation` | `max_separation` | `fall_n::xfem::CohesiveCrackVariables` |
 | `max_function_evaluations` | `max_evals` | `fall_n::solve::Profile` |
 | `max_historical_opening` | `max_current_opening` | `fall_n::mat::CrackReport` |
 | `max_increment` | `max_dt` | `fall_n::solve::AdaptiveOptions` |
@@ -4083,8 +4084,8 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `update_state` | `set_strain` | `fall_n::elem::MaterialPoint` |
 | `update_state` | `set_strain` | `fall_n::mat::detail::Holder` |
 | `update_state` | `set_strain` | `fall_n::mat::detail::Interface` |
-| `updated_state` | `state` | `fall_n::xfem::CohesiveResponse` |
-| `updated_state` | `state` | `fall_n::xfem::SlipResponse` |
+| `updated_state` | `variables` | `fall_n::xfem::CohesiveResponse` |
+| `updated_state` | `variables` | `fall_n::xfem::SlipResponse` |
 | `use_central_difference` | `central` | `FdOptions` |
 | `use_incremental_local_transitions` | `incremental` | `fall_n::fe2::XfemPatchOptions` |
 | `used_arc_length` | `substepped` | `fall_n::fe2::SolveReport` |
