@@ -145,7 +145,7 @@ def render(root: pathlib.Path) -> str:
         "# Name map",
         "",
         "Every public name of the research snapshot that the release renamed or moved, with its",
-        "name in fall_n 0.1.0. The release keeps no alias for a snapshot name, so a program written",
+        "name in this release. The release keeps no alias for a snapshot name, so a program written",
         "against the snapshot is ported with this map ({doc}`../guides/migrate`). Names of the",
         "snapshot that the release removed are not listed; `CHANGELOG.md` lists the removals.",
         "",

@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-162 tests are `unit`, 5 `integration` and 0 `slow`.
+172 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -27,6 +27,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `api.concepts` | unit, api | `tests/api/concepts.cpp` |
 | `api.deduction` | unit, api | `tests/api/deduction.cpp` |
 | `api.element_concept` | unit, api | `tests/api/element_concept.cpp` |
+| `api.extension` | unit, api | `tests/api/extension.cpp` |
 | `api.instantiation` | unit, api | `tests/api/instantiation.cpp` |
 | `api.version` | unit, api | `tests/api/version.cpp` |
 
@@ -80,6 +81,9 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.state_revert` | unit, elem | `tests/elem/state_revert.cpp` |
 | `elem.timoshenko_beam` | unit, elem | `tests/elem/timoshenko_beam.cpp` |
 | `elem.truss` | unit, elem | `tests/elem/truss.cpp` |
+| `elem.typed_hosts` | unit, elem | `tests/elem/typed_hosts.cpp` |
+| `elem.typed_points` | unit, elem | `tests/elem/typed_points.cpp` |
+| `elem.typed_sections` | unit, elem | `tests/elem/typed_sections.cpp` |
 
 ## example
 
@@ -211,6 +215,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mat.equivalent_strain` | unit, mat | `tests/mat/equivalent_strain.cpp` |
 | `mat.evaluation_routes` | unit, mat | `tests/mat/evaluation_routes.cpp` |
 | `mat.fiber_section` | unit, mat | `tests/mat/fiber_section.cpp` |
+| `mat.field_sink` | unit, mat | `tests/mat/field_sink.cpp` |
 | `mat.finite_strain_damage` | unit, mat | `tests/mat/finite_strain_damage.cpp` |
 | `mat.fixed_crack_band` | unit, mat | `tests/mat/fixed_crack_band.cpp` |
 | `mat.hyperelastic` | unit, mat | `tests/mat/hyperelastic.cpp` |
@@ -220,20 +225,21 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mat.ko_bathe_compression` | integration, mat | `tests/mat/ko_bathe_compression.cpp` |
 | `mat.ko_bathe_fracture` | unit, mat | `tests/mat/ko_bathe_fracture.cpp` |
 | `mat.ko_bathe_tangent` | unit, mat | `tests/mat/ko_bathe_tangent.cpp` |
+| `mat.law_checks` | unit, mat | `tests/mat/law_checks.cpp` |
+| `mat.law_contract` | unit, mat | `tests/mat/law_contract.cpp` |
+| `mat.material_points` | unit, mat | `tests/mat/material_points.cpp` |
 | `mat.menegotto_pinto` | unit, mat | `tests/mat/menegotto_pinto.cpp` |
 | `mat.options` | unit, mat | `tests/mat/options.cpp` |
 | `mat.plasticity` | unit, mat | `tests/mat/plasticity.cpp` |
+| `mat.point_block` | unit, mat | `tests/mat/point_block.cpp` |
 | `mat.rejects_curve_commit` | compile, mat, api | `tests/mat/rejects/curve_commit.cpp` |
-| `mat.rejects_initial_tangent` | compile, mat, api | `tests/mat/rejects/initial_tangent.cpp` |
 | `mat.rejects_make_strain` | compile, mat, api | `tests/mat/rejects/make_strain.cpp` |
-| `mat.rejects_measures_driven` | compile, mat, api | `tests/mat/rejects/measures_driven.cpp` |
-| `mat.rejects_measures_plain` | compile, mat, api | `tests/mat/rejects/measures_plain.cpp` |
 | `mat.rejects_newton_iterations` | compile, mat, api | `tests/mat/rejects/newton_iterations.cpp` |
 | `mat.rejects_ok` | compile, mat, api | `tests/mat/rejects/ok.cpp` |
 | `mat.rejects_plasticity_plane` | compile, mat, api | `tests/mat/rejects/plasticity_plane.cpp` |
 | `mat.rejects_radial_return` | compile, mat, api | `tests/mat/rejects/radial_return.cpp` |
-| `mat.rejects_ring_capacity` | compile, mat, api | `tests/mat/rejects/ring_capacity.cpp` |
 | `mat.sample_curve` | unit, mat | `tests/mat/sample_curve.cpp` |
+| `mat.section_points` | unit, mat | `tests/mat/section_points.cpp` |
 | `mat.serialize` | unit, mat | `tests/mat/serialize.cpp` |
 | `mat.shear_retention` | unit, mat | `tests/mat/shear_retention.cpp` |
 | `mat.shear_retention_stirrup` | unit, mat | `tests/mat/shear_retention_stirrup.cpp` |
