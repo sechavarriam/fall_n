@@ -467,3 +467,50 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     CHECK(std::abs(fall_n::fe2::stress_at(mixed, 0.0, 0.0)[0] * (Ac + As) - N) <
           1e-9 * std::abs(N));
 }
+
+TEST_CASE("the stress of a point takes its axial part from the law of the nearest fiber")
+{
+    // Concrete at (0, 0.1) and steel at (0.1, 0), both elastic, in a set of two sections.
+    const double Ec = 30000.0, Es = 240000.0, Gc = Ec / 2.4;
+    using Section = fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
+                                               fall_n::mat::AxialFibers>;
+    using Fibers = std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>>;
+    const Fibers fibers{{.place = {.y = 0.0, .z = 0.1, .area = 0.43},
+                         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Ec}}},
+                        {.place = {.y = 0.1, .z = 0.0, .area = 0.01},
+                         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Es}}}};
+    const auto sections = Section{{.G = Gc}, fibers}.points(2, fall_n::mat::AnyRef{});
+
+    fall_n::fe2::SectionKinematics kin;
+    kin.E = 1.0; // read only by a section without fibers
+    kin.G = Gc;
+    kin.eps_0 = 1.0e-4;
+    kin.kappa_y = 2.0e-3;
+    kin.kappa_z = -1.0e-3;
+    kin.gamma_y = 3.0e-4;
+    kin.gamma_z = -2.0e-4;
+    const auto strain = [&kin](double y, double z) {
+        return kin.eps_0 - z * kin.kappa_y + y * kin.kappa_z;
+    };
+    const auto close = [](double value, double expected) {
+        return std::abs(value - expected) <= 1.0e-12 * std::abs(expected);
+    };
+
+    // The law of the nearest fiber answers at the strain of the point, not at its own.
+    const auto by_concrete = fall_n::fe2::reconstruct_3d_stress(kin, sections, 1, 0.01, 0.09);
+    CHECK(close(by_concrete[0], Ec * strain(0.01, 0.09)));
+    const auto by_steel = fall_n::fe2::reconstruct_3d_stress(kin, sections, 0, 0.09, 0.01);
+    CHECK(close(by_steel[0], Es * strain(0.09, 0.01)));
+
+    // Shear stays elastic and the other components are zero.
+    CHECK(by_steel[3] == kin.G * kin.gamma_y);
+    CHECK(by_steel[4] == kin.G * kin.gamma_z);
+    CHECK(by_steel[1] == 0.0);
+    CHECK(by_steel[2] == 0.0);
+    CHECK(by_steel[5] == 0.0);
+
+    // A section without fibers answers with E ε.
+    const auto bare = Section{{.G = Gc}, Fibers{}}.points(1, fall_n::mat::AnyRef{});
+    kin.E = 123.0;
+    CHECK(fall_n::fe2::reconstruct_3d_stress(kin, bare, 0, 0.0, 0.0)[0] == 123.0 * kin.eps_0);
+}
