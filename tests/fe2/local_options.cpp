@@ -290,11 +290,11 @@ TEST_CASE("the default materials are the Ko-Bathe concrete and the steel the loc
     CHECK(steel.a2 == 1.0);
 }
 
-TEST_CASE("a copy of a material prototype keeps a history of its own")
+TEST_CASE("each point of a material keeps a history of its own")
 {
-    const auto prototype = fall_n::rc::detail::make_steel();
-    auto yielded = prototype;
-    const auto untouched = prototype;
+    const auto material = fall_n::rc::detail::make_steel();
+    auto yielded = material.point();
+    const auto untouched = material.point();
 
     // five times the yield strain, then back to zero strain
     fall_n::mat::Strain<1> strain;
@@ -302,8 +302,9 @@ TEST_CASE("a copy of a material prototype keeps a history of its own")
     yielded.commit(strain);
     strain.set_components(0.0);
 
-    // the yielded copy unloads to a residual stress; the prototype and the other copy are virgin
+    // the yielded point unloads to a residual stress; the other point and one made afterwards
+    // are virgin
     CHECK(std::abs(yielded.stress(strain).components()) > 100.0);
-    CHECK(std::abs(prototype.stress(strain).components()) < 1.0e-12);
     CHECK(std::abs(untouched.stress(strain).components()) < 1.0e-12);
+    CHECK(std::abs(material.point().stress(strain).components()) < 1.0e-12);
 }

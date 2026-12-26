@@ -717,7 +717,7 @@ TEST_CASE_FIXTURE(QuietSolvers, "Ko-Bathe concrete maps fracture energy and leng
     CHECK(consistent.tangent == mat::Tangent::central_fallback);
     // and builds a material with it
     const auto material = rc::detail::make_concrete(consistent);
-    CHECK(material.tangent().norm() > 0.0);
+    CHECK(material.initial_tangent().norm() > 0.0);
 
     const double W = 0.20;
     const double H = 0.20;

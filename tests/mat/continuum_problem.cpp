@@ -59,7 +59,6 @@ public:
     using stress_type = fall_n::mat::Stress<6>;
     using tangent_type = fall_n::mat::TangentMatrix<strain_type, stress_type>;
     using variables_type = ToyState;
-    using variables_type = ToyState;
     using measures_type = fall_n::kin::Measures<3>;
 
     // The response in one call: at the carrier of a point when the cause has it, and at the
