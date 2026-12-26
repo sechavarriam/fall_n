@@ -13,6 +13,7 @@ Each guide answers one practical question.
 | {doc}`add-element` | How do I add an element? |
 | {doc}`cite` | How do I cite fall_n? |
 | {doc}`migrate` | How do I port a program written against the snapshot names? |
+| {doc}`migrate-materials` | How do I port a program or a law from the materials of 0.1 to 0.2? |
 
 ```{toctree}
 :maxdepth: 1
@@ -27,4 +28,5 @@ add-material
 add-element
 cite
 migrate
+migrate-materials
 ```

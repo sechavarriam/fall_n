@@ -42,4 +42,7 @@ to the toctree below.
 0013-curated-api-reference
 0014-admissibility-as-interface-concepts
 0015-conventions-of-v0-1-0
+0016-state-as-a-pair-and-stateless-laws
+0017-points-typed-by-their-law
+0018-host-context-from-a-source
 ```
