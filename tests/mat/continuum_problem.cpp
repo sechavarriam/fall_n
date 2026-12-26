@@ -24,7 +24,7 @@
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/ProblemLaw.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
@@ -401,7 +401,7 @@ TEST_CASE("elastic step skips the local solver")
 
 TEST_CASE("a point of the law answered through its local problem")
 {
-    auto material = Prototype{ToySolvedLaw{ToyLaw{}}}.point();
+    auto material = fall_n::Material{ToySolvedLaw{ToyLaw{}}}.point();
 
     const auto kin = finite_kinematics();
     const auto state_before = material.strain().components();
@@ -428,8 +428,8 @@ TEST_CASE("a point of the law answered through its local problem")
     CHECK(max_abs_diff(stress_after.components(), expected_stress.components()) < 1e-12);
 
     // At a strain alone there is no carrier to pose the problem on, and the law answers.
-    const auto plain = Prototype{ToyLaw{}}.point();
-    const auto direct = Prototype{ToySolvedLaw{ToyLaw{}}}.point();
+    const auto plain = fall_n::Material{ToyLaw{}}.point();
+    const auto direct = fall_n::Material{ToySolvedLaw{ToyLaw{}}}.point();
     Strain<6> k;
     k.set_components(kin.active_strain_voigt());
     const auto by_problem = direct.stress(k);

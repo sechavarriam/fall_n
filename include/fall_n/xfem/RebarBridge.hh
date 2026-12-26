@@ -197,8 +197,9 @@ private:
 
     /// Host cell, not owned.
     mesh::Cell<dim>* geometry_{nullptr};
-    /// Uniaxial material of the material_strain law; empty for bounded_slip.
-    std::optional<Material<mat::Uniaxial>> material_{};
+    /// Point of the uniaxial material of the material_strain law, with its history; empty for
+    /// bounded_slip.
+    std::optional<mat::MaterialPoint<mat::Uniaxial>> material_{};
     /// Law of the bridge force.
     BridgeLaw law_kind_{BridgeLaw::material_strain};
     /// Parameters of the bounded slip law.
@@ -482,7 +483,7 @@ public:
                 double gauge_length,
                 BridgeOptions options)
         : geometry_{geometry},
-          material_{std::move(material)},
+          material_{material.point()},
           law_kind_{BridgeLaw::material_strain},
           local_coordinates_{local_coordinates},
           axis_{std::move(axis)},
@@ -694,7 +695,7 @@ public:
         const double stiffness_mn_per_m =
             law_kind_ == BridgeLaw::bounded_slip
                 ? evaluate_slip_law(slip_parameters_, SlipState{}, 0.0).tangent
-                : area_ * material_.value().tangent()(0, 0) / gauge_length_;
+                : area_ * material_.value().initial_tangent()(0, 0) / gauge_length_;
         const Eigen::VectorXd u_zero =
             Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
         const Eigen::VectorXd G = slip_gradient_(u_zero);
@@ -750,8 +751,7 @@ public:
             return;
         }
         const auto eps = strain_state_(u_e);
-        material_->commit(eps);
-        material_->set_strain(eps);
+        (void)material_->commit(eps);
     }
 
     /// Reverts the material to its committed state. The bounded-slip state changes only in
@@ -785,7 +785,7 @@ public:
         rec.strain = {eps.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
         rec.stress = {response.stress, 0.0, 0.0, 0.0, 0.0, 0.0};
         if (material_.has_value()) {
-            rec.fields = material_->field_snapshot();
+            rec.fields = material_->named_fields();
         }
         return {std::move(rec)};
     }

@@ -493,10 +493,21 @@ public:
     /// The reference is valid until the point commits or takes other variables.
     [[nodiscard]] AnyRef variables() const { return points_.variables_ref(0); }
 
+    /// Whether the point takes internal variables through set_variables: false for a law without
+    /// memory and for a section, whose state is that of its fibers.
+    [[nodiscard]] bool takes_variables() const { return points_.takes_variables(0); }
+
     /// Replaces the committed α and discards the trial.
     ///
     /// \throws fall_n::Error of kind usage when alpha is not of the type of the law
     void set_variables(AnyRef alpha) { points_.set_variables(0, alpha); }
+
+    /// Properties of a section and samples of its fibers at the strain that the point shows,
+    /// from the committed state. Empty for a point that is not a section.
+    [[nodiscard]] SectionSnapshot section_snapshot() const
+    {
+        return points_.section_snapshot(0, strain_);
+    }
 
     /// Demand of the criteria of the material at the last commit, 1 at the limit and 0 without any.
     [[nodiscard]] double demand() const { return points_.demand(0); }

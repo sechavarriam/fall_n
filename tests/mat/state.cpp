@@ -39,7 +39,6 @@
 #include <fall_n/mat/LinearIsotropicHardening.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/ReturnMapping.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/StoredEnergy.hh>
@@ -233,9 +232,9 @@ BeamSection fiber_section()
     constexpr double depth = 0.50;
     constexpr int ny = 4;
     constexpr int nz = 6;
-    const fall_n::mat::Prototype concrete{
+    const fall_n::Material concrete{
         fall_n::mat::KentPark{{.fc = 30.0, .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0}}};
-    const fall_n::mat::Prototype steel{
+    const fall_n::Material steel{
         fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
     std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
     for (int iy = 0; iy < ny; ++iy) {
@@ -419,8 +418,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const double ey = 420.0 / 200000.0;
         check_law<fall_n::mat::Uniaxial>(
             {"Menegotto-Pinto steel",
-             fall_n::mat::Prototype{
-                 fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}
+             fall_n::Material{fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}
                  .point(),
              {strain1(3.0 * ey), strain1(-2.0 * ey)},
              strain1(0.5 * ey),
@@ -432,7 +430,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
             .fc = 30.0, .ft = 3.0, .softening = 10.0, .transition = 0.25};
         check_law<fall_n::mat::Uniaxial>(
             {"Kent-Park concrete",
-             fall_n::mat::Prototype{fall_n::mat::KentPark{tension}}.point(),
+             fall_n::Material{fall_n::mat::KentPark{tension}}.point(),
              {strain1(-2.5e-3), strain1(6.0e-4)},
              strain1(-2.0e-3), // on the unloading line, which a deeper compression moves
              strain1(-4.0e-3)});
@@ -442,8 +440,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, radial return",
-             fall_n::mat::Prototype{fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{
-                                        {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}}}
+             fall_n::Material{fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{
+                                  {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}}}
                  .point(),
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
@@ -457,7 +455,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const fall_n::mat::Strain<6> p = strain6(4.0e-3, -1.5e-3, -1.0e-3, 1.0e-3, 0.0, 5.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"J2 plasticity 3D, Newton return",
-             fall_n::mat::Prototype{Law{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}}}
+             fall_n::Material{Law{{.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 1000.0}}}
                  .point(),
              {p, scaled(p, 0.5)},
              scaled(p, 1.2),
@@ -468,8 +466,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const double ey = 250.0 / 200000.0;
         check_law<fall_n::mat::Uniaxial>(
             {"J2 plasticity uniaxial",
-             fall_n::mat::Prototype{fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{
-                                        {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}}}
+             fall_n::Material{fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{
+                                  {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 20000.0}}}
                  .point(),
              {strain1(3.0 * ey), strain1(1.5 * ey)},
              strain1(3.6 * ey),
@@ -480,12 +478,12 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
         const fall_n::mat::Strain<6> opened = strain6(4.0e-4, 5.0e-5, 5.0e-5, 0.0, 0.0, 2.0e-5);
         check_law<fall_n::mat::Solid3D>(
             {"cyclic crack-band concrete 3D",
-             fall_n::mat::Prototype{fall_n::mat::CyclicCrackBand3D{{.fc = 30.0,
-                                                                    .E = 30000.0,
-                                                                    .nu = 0.2,
-                                                                    .ft = 3.0,
-                                                                    .Gf = 0.1,
-                                                                    .band_width = 100.0}}}
+             fall_n::Material{fall_n::mat::CyclicCrackBand3D{{.fc = 30.0,
+                                                              .E = 30000.0,
+                                                              .nu = 0.2,
+                                                              .ft = 3.0,
+                                                              .Gf = 0.1,
+                                                              .band_width = 100.0}}}
                  .point(),
              {scaled(opened, 0.5)},
              scaled(opened, 0.25),
@@ -497,12 +495,12 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
             strain6(4.0e-4, 5.0e-5, 4.0e-5, 1.0e-5, 2.0e-5, 3.0e-5);
         check_law<fall_n::mat::Solid3D>(
             {"fixed crack-band concrete 3D",
-             fall_n::mat::Prototype{fall_n::mat::FixedCrackBand3D{{.fc = 30.0,
-                                                                   .E = 30000.0,
-                                                                   .nu = 0.2,
-                                                                   .ft = 3.0,
-                                                                   .Gf = 0.1,
-                                                                   .band_width = 100.0}}}
+             fall_n::Material{fall_n::mat::FixedCrackBand3D{{.fc = 30.0,
+                                                             .E = 30000.0,
+                                                             .nu = 0.2,
+                                                             .ft = 3.0,
+                                                             .Gf = 0.1,
+                                                             .band_width = 100.0}}}
                  .point(),
              {opened},
              scaled(opened, 0.5),
@@ -512,7 +510,7 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     {
         check_law<fall_n::mat::Plane2D>(
             {"Ko-Bathe plane stress",
-             fall_n::mat::Prototype{fall_n::mat::KoBathePlaneStress{21.0}}.point(),
+             fall_n::Material{fall_n::mat::KoBathePlaneStress{21.0}}.point(),
              {strain3(-3.0e-4, -0.9e-4, 0.0)},
              strain3(-1.5e-4, -0.45e-4, 0.0),
              strain3(-1.2e-3, -3.6e-4, 1.0e-4)});
@@ -520,12 +518,11 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
     SUBCASE("Ko-Bathe 3D")
     {
         const fall_n::mat::Strain<6> crushed = strain6(-6.0e-4, -1.5e-4, -1.5e-4, 0.0, 0.0, 5.0e-5);
-        check_law<fall_n::mat::Solid3D>(
-            {"Ko-Bathe 3D",
-             fall_n::mat::Prototype{fall_n::mat::KoBathe3D{30.0}}.point(),
-             {crushed},
-             scaled(crushed, 0.5),
-             strain6(3.0e-4, 2.0e-5, 2.0e-5, 0.0, 0.0, 0.0)});
+        check_law<fall_n::mat::Solid3D>({"Ko-Bathe 3D",
+                                         fall_n::Material{fall_n::mat::KoBathe3D{30.0}}.point(),
+                                         {crushed},
+                                         scaled(crushed, 0.5),
+                                         strain6(3.0e-4, 2.0e-5, 2.0e-5, 0.0, 0.0, 0.0)});
     }
     SUBCASE("finite-strain neo-Hookean damage")
     {
@@ -533,8 +530,8 @@ TEST_CASE("evaluating an inelastic law without commit leaves its committed state
             strain6(2.0e-3, -8.0e-4, -6.0e-4, 2.0e-4, 1.0e-4, 4.0e-4);
         check_law<fall_n::mat::Solid3D>(
             {"finite-strain neo-Hookean damage",
-             fall_n::mat::Prototype{fall_n::mat::NeoHookeanDamage<3>{
-                                        fall_n::mat::NeoHookean<3>::from_E_nu(30000.0, 0.2)}}
+             fall_n::Material{fall_n::mat::NeoHookeanDamage<3>{
+                                  fall_n::mat::NeoHookean<3>::from_E_nu(30000.0, 0.2)}}
                  .point(),
              {scaled(loaded, 0.5)},
              scaled(loaded, 0.25),

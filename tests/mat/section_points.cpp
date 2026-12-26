@@ -25,7 +25,7 @@
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 
 namespace {
@@ -108,14 +108,14 @@ struct ColumnFibers {
 
     ColumnFibers()
     {
-        const std::vector<mat::Prototype<mat::Uniaxial>> materials{
-            mat::Prototype{cover}, mat::Prototype{core}, mat::Prototype{bar}};
+        const std::vector<Material<mat::Uniaxial>> materials{Material{cover}, Material{core},
+                                                             Material{bar}};
         place_fibers([&](mat::AxialPlace at, std::size_t m) {
             fibers.push_back({.place = at, .material = materials[m]});
             apart.push_back({.place = at,
-                             .material = m == 0   ? mat::Prototype<mat::Uniaxial>{cover}
-                                         : m == 1 ? mat::Prototype<mat::Uniaxial>{core}
-                                                  : mat::Prototype<mat::Uniaxial>{bar}});
+                             .material = m == 0   ? Material<mat::Uniaxial>{cover}
+                                         : m == 1 ? Material<mat::Uniaxial>{core}
+                                                  : Material<mat::Uniaxial>{bar}});
         });
     }
 };
@@ -144,7 +144,7 @@ void compare_sections()
     CHECK(one_by_one.num_materials() == column.apart.size());
     CHECK(layout.measure() == one_by_one.measure());
     CHECK(layout.initial_tangent() == one_by_one.initial_tangent());
-    auto point = mat::Prototype{layout}.point();
+    auto point = Material{layout}.point();
     auto reference = one_by_one.points(1, mat::AnyRef{});
 
     std::size_t num_different = 0;
@@ -440,12 +440,12 @@ TEST_CASE("fibers evaluated by materials give the bits of fibers evaluated one b
 TEST_CASE("each fiber is evaluated once in a trial with its tangent and its commit")
 {
     const CountedSpring spring;
-    const mat::Prototype material{spring};
+    const Material material{spring};
     std::vector<AxialFiber> fibers;
     for (int i = 0; i < 10; ++i) {
         fibers.push_back({.place = {.y = 0.1 * i, .area = 1.0}, .material = material});
     }
-    const mat::Prototype section{BeamSection<mat::EulerBernoulli2D>{closure, fibers}};
+    const Material section{BeamSection<mat::EulerBernoulli2D>{closure, fibers}};
     auto point = section.point();
     const auto e = plane_strain(1.0e-3, 2.0e-2);
     mat::BeamResultants<2> s;
@@ -486,13 +486,13 @@ TEST_CASE("the sections of a host are independent and restore as values")
 
 TEST_CASE("the context of a fiber can come from its place and from the host of the section")
 {
-    const mat::Prototype graded{GradedSpring{}, [](const mat::HostPoint& at) {
-                                    const auto& host = at.host<mat::FiberHost<mat::AxialFibers>>();
-                                    const double length = host.section_host.as<Beam>().length;
-                                    return Modulus{host.fiber(at).place.y * length +
-                                                   static_cast<double>(host.station(at))};
-                                }};
-    const mat::Prototype rigid{CountedSpring{}};
+    const Material graded{GradedSpring{}, [](const mat::HostPoint& at) {
+                              const auto& host = at.host<mat::FiberHost<mat::AxialFibers>>();
+                              const double length = host.section_host.as<Beam>().length;
+                              return Modulus{host.fiber(at).place.y * length +
+                                             static_cast<double>(host.station(at))};
+                          }};
+    const Material rigid{CountedSpring{}};
     std::vector<AxialFiber> fibers{
         {.place = {.y = 1.0, .area = 1.0}, .material = rigid},
         {.place = {.y = 2.0, .area = 1.0}, .material = graded},
@@ -509,8 +509,8 @@ TEST_CASE("the context of a fiber can come from its place and from the host of t
 TEST_CASE("two families give the bits of one when the sums keep their order")
 {
     using Space = mat::Timoshenko3D;
-    const mat::Prototype concrete{core};
-    const mat::Prototype steel{bar};
+    const Material concrete{core};
+    const Material steel{bar};
     std::vector<AxialFiber> concrete_fibers;
     std::vector<AxialFiber> bars;
     place_fibers([&](mat::AxialPlace place, std::size_t m) {
@@ -577,7 +577,7 @@ TEST_CASE("a layered shell with smeared bars is a section written outside the li
     const double nu = 0.2;
     const double t = 0.2;
     const int num_layers = 20;
-    const mat::Prototype concrete{PlaneStressElastic{.E = E, .nu = nu}};
+    const Material concrete{PlaneStressElastic{.E = E, .nu = nu}};
     std::vector<mat::SectionFiber<Layers>> layers;
     for (int i = 0; i < num_layers; ++i) {
         layers.push_back(
@@ -605,7 +605,7 @@ TEST_CASE("a layered shell with smeared bars is a section written outside the li
     CHECK(std::abs(D(0, 3)) < 1.0e-12 * Dm * t);
 
     // A second family, of bars in uniaxial stress, lives in the same section.
-    const mat::Prototype steel{bar};
+    const Material steel{bar};
     const double z_bar = 0.07;
     const double area = 1.0e-3;
     const std::vector<mat::SectionFiber<SmearedBars>> bars{
@@ -623,7 +623,7 @@ TEST_CASE("a layered shell with smeared bars is a section written outside the li
     CHECK(D_slab(1, 1) == D(1, 1));
 
     // It is a material like any other: a point with a trial, its tangent and a commit.
-    const mat::Prototype material{slab};
+    const Material material{slab};
     auto point = material.point();
     Eigen::Vector<double, 8> components = Eigen::Vector<double, 8>::Zero();
     components[0] = 0.01;
@@ -654,8 +654,8 @@ TEST_CASE("a section behind the type-erased material answers as its typed sectio
     using Space = mat::Timoshenko3D;
     const ColumnFibers column;
     const BeamSection<Space> layout{closure, column.fibers};
-    const mat::Prototype erased{layout};
-    static_assert(std::same_as<decltype(erased), const mat::Prototype<Space>>);
+    const Material erased{layout};
+    static_assert(std::same_as<decltype(erased), const Material<Space>>);
     CHECK(erased.initial_tangent() == layout.initial_tangent());
 
     auto typed = layout.points(1, mat::AnyRef{});
@@ -697,7 +697,7 @@ TEST_CASE("a section behind the type-erased material answers as its typed sectio
 TEST_CASE("a host accepts the trials of all its sections at once, or of none")
 {
     const CountedSpring spring;
-    const mat::Prototype material{spring};
+    const Material material{spring};
     std::vector<AxialFiber> fibers;
     for (int i = 0; i < 10; ++i) {
         fibers.push_back({.place = {.y = 0.1 * i, .area = 1.0}, .material = material});
@@ -743,7 +743,7 @@ TEST_CASE("the points of an elastic section law give its properties")
                                      .J = 3.6e-3,
                                      .ky = 5.0 / 6.0,
                                      .kz = 0.8}};
-    const auto points = mat::Prototype{law}.points(2);
+    const auto points = Material{law}.points(2);
     const auto snapshot = points.section_snapshot(1, mat::BeamStrain<6, 3>{});
     REQUIRE(snapshot.has_beam());
     CHECK(snapshot.beam->inertia_y == 2.1e-3);

@@ -44,7 +44,6 @@
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/Plasticity.hh>
@@ -358,9 +357,9 @@ using BeamSection = fall_n::mat::
     constexpr int ny = 4;
     constexpr int nz = 6;
     // Linear tension softening that ends at zero stress with a zero slope.
-    const fall_n::mat::Prototype concrete{
+    const fall_n::Material concrete{
         fall_n::mat::KentPark{{.fc = 30.0, .ft = 3.0, .softening = 10.0, .residual_tangent = 0.0}}};
-    const fall_n::mat::Prototype steel{
+    const fall_n::Material steel{
         fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
 
     std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;

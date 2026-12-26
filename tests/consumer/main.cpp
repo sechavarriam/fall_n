@@ -20,8 +20,9 @@ int main()
     const double nu = 0.3;     // [-]
     const double eps = 1.0e-3; // [-]
 
-    fall_n::Material<fall_n::mat::Solid3D> material{fall_n::mat::LinearElastic3D{E, nu}};
-    const auto sigma = material.stress(fall_n::mat::Strain<6>{eps, 0.0, 0.0, 0.0, 0.0, 0.0});
+    const fall_n::Material material{fall_n::mat::LinearElastic3D{E, nu}};
+    const auto sigma =
+        material.point().stress(fall_n::mat::Strain<6>{eps, 0.0, 0.0, 0.0, 0.0, 0.0});
 
     const double lambda = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
     const double mu = E / (2.0 * (1.0 + nu));

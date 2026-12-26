@@ -125,8 +125,8 @@ passes the kinematic state of the point, `kin::Measures`, to a law that reads it
 active Voigt strain to any other law. {doc}`state` describes the commit and revert of a whole
 model, and {doc}`elements` the strain and stress measures of each kinematic formulation.
 
-The example `material_point` builds handles from three laws. The space comes from the law and
-the update from its tier.
+The example `material_point` builds materials from three laws and asks each one for its points.
+The space of a material comes from its law.
 
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp

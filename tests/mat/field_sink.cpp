@@ -27,7 +27,7 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/PointBlock.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 
 namespace {
@@ -182,8 +182,8 @@ TEST_CASE("a law outside the library exports a field by writing it")
 {
     const mat::LawMaterial wet{WetLaw{}};
     auto typed = wet.points(2);
-    auto erased = mat::Prototype{wet}.points(2);
-    auto point = mat::Prototype{wet}.point();
+    auto erased = Material{wet}.points(2);
+    auto point = Material{wet}.point();
     (void)typed.commit(1, strain(0.3));
     (void)erased.commit(1, strain(0.3));
     (void)point.commit(strain(0.3));
@@ -226,8 +226,8 @@ TEST_CASE("the laws of the library export under the names of the output files")
 {
     mat::FieldSink sink;
 
-    auto steel = mat::Prototype{mat::J2Plasticity<mat::Solid3D>{
-                                    {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 2000.0}}}
+    auto steel = Material{mat::J2Plasticity<mat::Solid3D>{
+                              {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 2000.0}}}
                      .point();
     mat::Strain<6> pull;
     pull.set_components(Eigen::Vector<double, 6>{0.01, 0.0, 0.0, 0.0, 0.0, 0.0});
@@ -238,10 +238,9 @@ TEST_CASE("the laws of the library export under the names of the output files")
     CHECK(sink.find("plastic_strain_voigt")->size() == 6);
     CHECK((*sink.find("equivalent_plastic_strain"))[0] > 0.0);
 
-    auto concrete =
-        mat::Prototype{
-            mat::FixedCrackBand3D{{.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06}}}
-            .point();
+    auto concrete = Material{mat::FixedCrackBand3D{
+                                 {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06}}}
+                        .point();
     pull.set_components(Eigen::Vector<double, 6>{0.001, 0.0, 0.0, 0.0, 0.0, 0.0});
     (void)concrete.commit(pull);
     sink.clear();
@@ -258,14 +257,14 @@ TEST_CASE("the laws of the library export under the names of the output files")
 
     // A law without variables exports nothing.
     sink.clear();
-    mat::Prototype{mat::LinearElastic1D{200000.0}}.point().fields(sink);
+    Material{mat::LinearElastic1D{200000.0}}.point().fields(sink);
     CHECK(sink.num_fields() == 0);
 }
 
 TEST_CASE("a section gives the fields of each of its fibers")
 {
-    const mat::Prototype cover{mat::KentPark{{.fc = 30.0}}};
-    const mat::Prototype wet{WetLaw{}};
+    const Material cover{mat::KentPark{{.fc = 30.0}}};
+    const Material wet{WetLaw{}};
     const std::vector<mat::SectionFiber<mat::AxialFibers>> fibers{
         {.place = {.y = -0.1, .area = 0.01}, .material = cover},
         {.place = {.y = 0.1, .area = 0.01}, .material = wet},
@@ -299,16 +298,16 @@ TEST_CASE("the named record of every law of the library is read back from its si
     mat::Strain<6> crush;
     crush.set_components(Eigen::Vector<double, 6>{-0.002, 0.0002, 0.0002, 0.0, 0.0, 0.0003});
 
-    auto steel = mat::Prototype{mat::J2Plasticity<mat::Solid3D>{
-                                    {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 2000.0}}}
+    auto steel = Material{mat::J2Plasticity<mat::Solid3D>{
+                              {.E = 200000.0, .nu = 0.3, .sigma_y = 250.0, .H = 2000.0}}}
                      .points(1);
     (void)steel.commit(0, pull);
     REQUIRE(steel.named_fields(0).has_plastic_strain());
     CHECK(steel.named_fields(0).plastic_strain->size() == 6);
     CHECK(reads_back(steel));
 
-    auto band = mat::Prototype{mat::FixedCrackBand3D{
-                                   {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06}}}
+    auto band = Material{mat::FixedCrackBand3D{
+                             {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06}}}
                     .points(1);
     pull.set_components(Eigen::Vector<double, 6>{0.001, 0.0, 0.0, 0.0, 0.0, 0.0});
     (void)band.commit(0, pull);
@@ -317,7 +316,7 @@ TEST_CASE("the named record of every law of the library is read back from its si
     CHECK(reads_back(band));
 
     for (const auto& k : {crush, pull}) {
-        auto concrete = mat::Prototype{mat::KoBathe3D{30.0}}.points(1);
+        auto concrete = Material{mat::KoBathe3D{30.0}}.points(1);
         (void)concrete.commit(0, k);
         REQUIRE(concrete.named_fields(0).has_fracture_history());
         CHECK(concrete.named_fields(0).peak_measure == mat::PeakMeasure::octahedral_peak);
@@ -325,7 +324,7 @@ TEST_CASE("the named record of every law of the library is read back from its si
         CHECK(reads_back(concrete));
     }
 
-    auto cover = mat::Prototype{mat::KentPark{{.fc = 30.0}}}.points(1);
+    auto cover = Material{mat::KentPark{{.fc = 30.0}}}.points(1);
     CHECK(reads_back(cover));
     (void)cover.commit(0, strain(-0.003));
     (void)cover.commit(0, strain(-0.001));
@@ -333,7 +332,7 @@ TEST_CASE("the named record of every law of the library is read back from its si
     CHECK(reads_back(cover));
 
     // A law without variables has an empty record either way.
-    CHECK(reads_back(mat::Prototype{mat::LinearElastic1D{200000.0}}.points(1)));
+    CHECK(reads_back(Material{mat::LinearElastic1D{200000.0}}.points(1)));
 }
 
 TEST_CASE("a field written under a name of the named record is that field")
@@ -347,8 +346,8 @@ TEST_CASE("a field written under a name of the named record is that field")
     // of point.
     const mat::LawMaterial wet{WetLaw{}};
     auto typed = wet.points(1);
-    auto erased = mat::Prototype{wet}.points(1);
-    auto point = mat::Prototype{wet}.point();
+    auto erased = Material{wet}.points(1);
+    auto point = Material{wet}.point();
     auto counted = wet.with(Counter{}).points(1);
     (void)typed.commit(0, strain(0.3));
     (void)erased.commit(0, strain(0.3));

@@ -23,7 +23,7 @@
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/sample_curve.hh>
@@ -76,7 +76,7 @@ double stress_scalar(const fall_n::mat::Stress<1>& stress)
 std::vector<fall_n::mat::CurveSample> sample_menegotto_curve()
 {
     auto steel =
-        fall_n::mat::Prototype{fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}
+        fall_n::Material{fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}
             .point();
 
     const auto protocol = make_uniaxial_protocol({0.0, 0.012, -0.010, 0.018, -0.006, 0.0}, 20);
@@ -86,7 +86,7 @@ std::vector<fall_n::mat::CurveSample> sample_menegotto_curve()
 
 std::vector<fall_n::mat::CurveSample> kent_park_curve()
 {
-    auto concrete = fall_n::mat::Prototype{fall_n::mat::KentPark{{.fc = 30.0, .ft = 3.0}}}.point();
+    auto concrete = fall_n::Material{fall_n::mat::KentPark{{.fc = 30.0, .ft = 3.0}}}.point();
 
     const auto protocol = make_uniaxial_protocol({0.0, -0.0045, -0.0010, 0.0003, -0.0060, 0.0}, 20);
 
@@ -95,8 +95,8 @@ std::vector<fall_n::mat::CurveSample> kent_park_curve()
 
 std::vector<fall_n::mat::CurveSample> sample_j2_curve()
 {
-    auto j2 = fall_n::mat::Prototype{fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{
-                                         {.E = 200000.0, .nu = 0.0, .sigma_y = 420.0, .H = 5000.0}}}
+    auto j2 = fall_n::Material{fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{
+                                   {.E = 200000.0, .nu = 0.0, .sigma_y = 420.0, .H = 5000.0}}}
                   .point();
 
     const auto protocol = make_uniaxial_protocol({0.0, 0.0008, 0.0018, 0.0035, 0.0050}, 20);

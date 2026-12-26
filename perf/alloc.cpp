@@ -273,13 +273,14 @@ int main(int argc, char** argv)
     }
     report("copy of one FEM_Element (type-erased checkpoint)");
 
+    const auto point = material.point();
     reset();
     {
-        Material<mat::Solid3D> mcopy = material;
-        if (mcopy.can_set_state() && false)
+        const auto pcopy = point;
+        if (pcopy.takes_variables() && false)
             std::println("");
     }
-    report("copy of one Material<> (one Gauss point)");
+    report("copy of one material point (one Gauss point)");
 
     // Does the "persistent scratch" in NLAnalysis::FormJacobian actually reuse
     // storage?  elem_K[e] = elem.compute_tangent_stiffness_matrix(u_e) is a

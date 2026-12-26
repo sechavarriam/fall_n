@@ -99,7 +99,7 @@ gets `mat::ElasticUpdate`. The test `api.deduction` checks the deduced types.
 ```{literalinclude} ../../tests/api/deduction.cpp
 :language: cpp
 :start-at: /// Type that Material{L} deduces.
-:end-before: // The update follows the tier of the law
+:end-before: /// True when Material{args...} deduces a class template argument and constructs.
 ```
 
 The constructor with two arguments takes an instance and an update. It selects another strain

@@ -11,7 +11,7 @@
 #include "doctest.h"
 
 #include <fall_n/mat/LinearElastic3D.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/rc/sections.hh>
 
@@ -33,7 +33,7 @@ TEST_CASE("FiberPatch defaults to one cell of zero size with an unknown role")
 TEST_CASE("a patch and a bar set place their fibers at the cell centroids and bar centers")
 {
     std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
-    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{1.0}};
+    const fall_n::Material elastic{fall_n::mat::LinearElastic1D{1.0}};
     fall_n::rc::add_patch(fibers,
                           {.y = {-1.0, 1.0},
                            .z = {0.0, 3.0},

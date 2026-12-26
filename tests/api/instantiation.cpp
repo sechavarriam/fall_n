@@ -34,13 +34,11 @@
 #include <fall_n/kin/beam/SmallRotation.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 
@@ -79,25 +77,25 @@ template class Model<fall_n::elem::StructuralElement, fall_n::mat::Timoshenko3D,
 
 } // namespace fall_n
 
-// Material side: the type-erased wrapper and its references, the instance of one law of each
-// family with its default storage, and the holders that the wrapper builds.
+// Material side: the erased material with its points, and the typed points of one law of each
+// family, which the erased material builds behind its holder.
 template class fall_n::Material<fall_n::mat::Solid3D>;
 template class fall_n::Material<fall_n::mat::Uniaxial>;
-template class fall_n::MaterialRef<fall_n::mat::Solid3D>;
-template class fall_n::MaterialConstRef<fall_n::mat::Solid3D>;
-template class fall_n::mat::Instance<fall_n::mat::LinearElastic3D>;
-template class fall_n::mat::Instance<fall_n::mat::ElasticSection3D>;
-template class fall_n::mat::Instance<fall_n::mat::ElasticShellSection>;
-template class fall_n::mat::Instance<fall_n::mat::KoBathe3D>;
-template class fall_n::mat::Instance<fall_n::mat::KentPark>;
-template class fall_n::mat::Instance<fall_n::mat::MenegottoPinto>;
-template class fall_n::mat::Instance<::fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>;
-template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::LinearElastic3D>,
-                                           fall_n::mat::ElasticUpdate>;
-template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::KoBathe3D>,
-                                           fall_n::mat::InelasticUpdate>;
-template class fall_n::mat::detail::Holder<fall_n::mat::Instance<fall_n::mat::MenegottoPinto>,
-                                           fall_n::mat::InelasticUpdate>;
+template class fall_n::mat::Block<fall_n::mat::Solid3D>;
+template class fall_n::mat::MaterialPoint<fall_n::mat::Solid3D>;
+template class fall_n::mat::PointBlock<fall_n::mat::LinearElastic3D>;
+template class fall_n::mat::PointBlock<fall_n::mat::ElasticSection3D>;
+template class fall_n::mat::PointBlock<fall_n::mat::ElasticShellSection>;
+template class fall_n::mat::PointBlock<fall_n::mat::KoBathe3D>;
+template class fall_n::mat::PointBlock<fall_n::mat::KentPark>;
+template class fall_n::mat::PointBlock<fall_n::mat::MenegottoPinto>;
+template class fall_n::mat::PointBlock<::fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>>;
+template class fall_n::mat::detail::MaterialHolder<
+    fall_n::mat::LawMaterial<fall_n::mat::LinearElastic3D>>;
+template class fall_n::mat::detail::MaterialHolder<
+    fall_n::mat::LawMaterial<fall_n::mat::KoBathe3D>>;
+template class fall_n::mat::detail::MaterialHolder<
+    fall_n::mat::LawMaterial<fall_n::mat::MenegottoPinto>>;
 
 // Analyses, solvers and observers. Several of their members have no caller in the library or
 // its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the beam
@@ -141,16 +139,12 @@ namespace {
 fall_n::Material<fall_n::mat::Uniaxial> steel_bar()
 {
     return fall_n::Material<fall_n::mat::Uniaxial>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::MenegottoPinto>{
-            {.E = 200000.0, .fy = 420.0, .b = 0.01}},
-        fall_n::mat::InelasticUpdate{}};
+        fall_n::mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
 }
 
 fall_n::Material<fall_n::mat::Plane2D> concrete_plane()
 {
-    return fall_n::Material<fall_n::mat::Plane2D>{
-        fall_n::mat::InelasticMaterial<fall_n::mat::KoBathePlaneStress>{21.0},
-        fall_n::mat::InelasticUpdate{}};
+    return fall_n::Material<fall_n::mat::Plane2D>{fall_n::mat::KoBathePlaneStress{21.0}};
 }
 
 } // namespace
@@ -204,7 +198,7 @@ TEST_CASE("model: one material per physical group, with a default, and density p
     domain.build();
 
     using Solid = fall_n::Material<fall_n::mat::Solid3D>;
-    const Solid steel{fall_n::mat::ElasticMaterial3D{200.0, 0.3}, fall_n::mat::ElasticUpdate{}};
+    const Solid steel{fall_n::mat::LinearElastic3D{200.0, 0.3}};
     const std::map<std::string, Solid> by_group{{"steel", steel}};
 
     // The cell belongs to no physical group, so it takes the default material.

@@ -26,7 +26,7 @@
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/Newton.hh>
 #include <fall_n/mat/ProblemLaw.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 
 using namespace fall_n::mat;
 
@@ -263,8 +263,8 @@ TEST_CASE("Newton local solve matches an exact injected solver")
 TEST_CASE("damage integrates at a point through its local problem, with its fields")
 {
     for (const bool exact : {false, true}) {
-        auto material = exact ? Prototype{ExactDamage{make_relation()}}.point()
-                              : Prototype{NewtonDamage{make_relation()}}.point();
+        auto material = exact ? fall_n::Material{ExactDamage{make_relation()}}.point()
+                              : fall_n::Material{NewtonDamage{make_relation()}}.point();
         const auto kin = total_measures(exact ? 1.09 : 1.075);
 
         const auto state_before = material.strain().components();
@@ -358,8 +358,8 @@ TEST_CASE("the stress at a trial strain carries the damage that strain produces"
 
 TEST_CASE("a direct update returns the stress it commits, as the local problem does")
 {
-    auto direct = Prototype{make_relation()}.point();
-    auto solved = Prototype{NewtonDamage{make_relation()}}.point();
+    auto direct = fall_n::Material{make_relation()}.point();
+    auto solved = fall_n::Material{NewtonDamage{make_relation()}}.point();
 
     for (const double stretch : {1.01, 1.04, 1.08, 1.05, 1.10}) {
         for (const bool spatial : {false, true}) {

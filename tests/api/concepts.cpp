@@ -40,9 +40,10 @@
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/DamageProblem.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/Law.hh>
 #include <fall_n/mat/LinearIsotropicHardening.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -52,7 +53,6 @@
 #include <fall_n/mat/ReturnMapping.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/StrainStorage.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -122,9 +122,6 @@ using Beam3 = elem::Beam<mat::Timoshenko3D, 3>;
 using Shell = elem::MITC4<>;
 using SolidModel = fall_n::Model<SolidElement>;
 
-using Solid = mat::Instance<mat::LinearElastic3D>;
-using Section3 = mat::Instance<mat::ElasticSection3D>;
-using Steel = mat::Instance<mat::MenegottoPinto>;
 using J2 = mat::J2Plasticity<mat::Solid3D>;
 using Damage = mat::NeoHookeanDamage<3>;
 using DamageContext = mat::DamageProblem::context_type<Damage>;
@@ -153,10 +150,9 @@ static_assert(!mesh::detail::SerendipityFamily<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(mesh::detail::SimplexFamily<mesh::Simplex<3, 2, 1>>);
 static_assert(!mesh::detail::SimplexFamily<mesh::Lagrange<3, 2, 2, 2>>);
 
-// ── mat: laws and instances ──────────────────────────────────────────────────────────────────────
+// ── mat: laws and points ─────────────────────────────────────────────────────────────────────────
 
 static_assert(mat::Stateful<const mat::MenegottoPinto>);
-static_assert(mat::Stateful<const Steel>);
 static_assert(!mat::Stateful<const mat::LinearElastic3D>);
 
 // A fiber section keeps the history of its fibers inside itself.
@@ -168,13 +164,10 @@ static_assert(mat::FieldWriter<mat::FieldSnapshot>);
 static_assert(!mat::FieldWriter<double>);
 static_assert(mat::DrivenLaw<J2>);
 static_assert(!mat::DrivenLaw<mat::LinearElastic3D>);
-static_assert(mat::detail::StateSettable<Steel>);
-static_assert(!mat::detail::StateSettable<Solid>);
 static_assert(mat::FieldSource<J2::state_type>);
 static_assert(!mat::FieldSource<Bare>);
 
 static_assert(mat::Committing<mat::MenegottoPinto, mat::MenegottoPinto::strain_type>);
-static_assert(mat::Committing<Steel, Steel::strain_type>);
 static_assert(!mat::Committing<mat::LinearElastic3D, mat::Strain<6>>);
 
 static_assert(mat::InitialTangentLaw<OwnTangent>);
@@ -184,14 +177,6 @@ static_assert(mat::CommittableStorage<mat::TrialStrain<mat::Strain<6>>>);
 static_assert(!mat::CommittableStorage<mat::LastStrain<mat::Strain<6>>>);
 static_assert(mat::RevertibleStorage<mat::TrialStrain<mat::Strain<6>>>);
 static_assert(!mat::RevertibleStorage<mat::LastStrain<mat::Strain<6>>>);
-
-// The stress updates read a kin::Measures only for a continuum instance.
-static_assert(mat::KinematicStress<mat::ElasticUpdate, Solid, 3>);
-static_assert(!mat::KinematicStress<mat::ElasticUpdate, Section3, 3>);
-static_assert(mat::KinematicTangent<mat::ElasticUpdate, Solid, 3>);
-static_assert(!mat::KinematicTangent<mat::ElasticUpdate, Section3, 3>);
-static_assert(mat::KinematicCommit<mat::ElasticUpdate, Solid, 3>);
-static_assert(!mat::KinematicCommit<mat::ElasticUpdate, Section3, 3>);
 
 // Section properties; the elastic sections assert theirs in their headers.
 static_assert(!mat::BeamSectionLaw<mat::LinearElastic3D>);

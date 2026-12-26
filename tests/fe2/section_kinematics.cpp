@@ -27,7 +27,6 @@
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/spaces.hh>
@@ -449,14 +448,14 @@ TEST_CASE("section kinematics take E and G from the section and derive nu for on
     const double Ec = 30000.0, Gc = Ec / 2.4, Ac = 0.43, As = 0.01, Es = 8.0 * Ec;
     const std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers{
         {.place = {.y = 0.0, .z = 0.1, .area = Ac},
-         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Ec}}},
+         .material = fall_n::Material{fall_n::mat::LinearElastic1D{Ec}}},
         {.place = {.y = 0.1, .z = 0.0, .area = As},
-         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Es}}}};
+         .material = fall_n::Material{fall_n::mat::LinearElastic1D{Es}}}};
     const fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
                                      fall_n::mat::AxialFibers>
         section{{.G = Gc, .ky = 5.0 / 6.0, .kz = 5.0 / 6.0, .J = 0.1}, fibers};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3> composite{
-        &cell, fall_n::mat::Prototype<fall_n::mat::Timoshenko3D>{section}};
+        &cell, fall_n::Material<fall_n::mat::Timoshenko3D>{section}};
     const auto mixed = fall_n::fe2::sample_section(composite, u, 0.0);
     const double E_mean = (Ec * Ac + Es * As) / (Ac + As);
     CHECK(std::abs(mixed.E - E_mean) < 1e-9 * E_mean);
@@ -476,9 +475,9 @@ TEST_CASE("the stress of a point takes its axial part from the law of the neares
                                                fall_n::mat::AxialFibers>;
     using Fibers = std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>>;
     const Fibers fibers{{.place = {.y = 0.0, .z = 0.1, .area = 0.43},
-                         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Ec}}},
+                         .material = fall_n::Material{fall_n::mat::LinearElastic1D{Ec}}},
                         {.place = {.y = 0.1, .z = 0.0, .area = 0.01},
-                         .material = fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{Es}}}};
+                         .material = fall_n::Material{fall_n::mat::LinearElastic1D{Es}}}};
     const auto sections = Section{{.G = Gc}, fibers}.points(2, fall_n::mat::AnyRef{});
 
     fall_n::fe2::SectionKinematics kin;

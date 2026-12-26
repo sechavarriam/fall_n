@@ -14,7 +14,6 @@
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -148,7 +147,7 @@ struct FaceBars {
 /// \pre patch.num_y > 0 and patch.num_z > 0 (not checked)
 inline void add_patch(std::vector<mat::SectionFiber<mat::AxialFibers>>& fibers,
                       const FiberPatch& patch,
-                      const mat::Prototype<mat::Uniaxial>& material)
+                      const Material<mat::Uniaxial>& material)
 {
     const double y_min = patch.y[0];
     const double z_min = patch.z[0];
@@ -174,7 +173,7 @@ inline void add_patch(std::vector<mat::SectionFiber<mat::AxialFibers>>& fibers,
 /// \param material  material of every bar
 inline void add_bars(std::vector<mat::SectionFiber<mat::AxialFibers>>& fibers,
                      const BarSet& bars,
-                     const mat::Prototype<mat::Uniaxial>& material)
+                     const Material<mat::Uniaxial>& material)
 {
     for (const auto& [y, z] : bars.positions) {
         fibers.push_back({.place = {.y = y, .z = z, .area = bars.area},
@@ -245,9 +244,9 @@ namespace fall_n::rc {
 ///         place_bars
 [[nodiscard]] inline std::vector<mat::SectionFiber<mat::AxialFibers>>
 make_fibers(const ColumnSpec& s,
-            const mat::Prototype<mat::Uniaxial>& unconfined,
-            const mat::Prototype<mat::Uniaxial>& confined,
-            const mat::Prototype<mat::Uniaxial>& steel)
+            const Material<mat::Uniaxial>& unconfined,
+            const Material<mat::Uniaxial>& confined,
+            const Material<mat::Uniaxial>& steel)
 {
     std::vector<mat::SectionFiber<mat::AxialFibers>> fibers;
     fibers.reserve(num_fibers(s));
@@ -279,9 +278,9 @@ namespace detail {
 make_axial_section(const mat::ShearTorsion& closure,
                    std::vector<mat::SectionFiber<mat::AxialFibers>> fibers)
 {
-    return Material<mat::Timoshenko3D>{mat::Prototype<mat::Timoshenko3D>{
+    return Material<mat::Timoshenko3D>{
         mat::SectionLayout<mat::Timoshenko3D, mat::ShearTorsion, mat::AxialFibers>{
-            closure, std::move(fibers)}}};
+            closure, std::move(fibers)}};
 }
 
 } // namespace detail
@@ -328,9 +327,9 @@ inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
     core.h_core = 2.0 * std::min(y_core, z_core);
     core.s_hoop = s.tie_spacing;
 
-    const mat::Prototype<mat::Uniaxial> cover_concrete{mat::KentPark{cover}};
-    const mat::Prototype<mat::Uniaxial> core_concrete{mat::KentPark{core}};
-    const mat::Prototype<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
+    const Material<mat::Uniaxial> cover_concrete{mat::KentPark{cover}};
+    const Material<mat::Uniaxial> core_concrete{mat::KentPark{core}};
+    const Material<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
     return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J},
                                       make_fibers(s, cover_concrete, core_concrete, steel));
 }
@@ -352,8 +351,8 @@ inline Material<mat::Timoshenko3D> make_elastic_section(const ColumnSpec& s)
     const double Gc = mat::shear_modulus(Ec, s.nu);
     const double J = torsion_constant(s.b, s.h);
 
-    const mat::Prototype<mat::Uniaxial> concrete{mat::detail::LinearElastic<mat::Uniaxial>{Ec}};
-    const mat::Prototype<mat::Uniaxial> steel{mat::detail::LinearElastic<mat::Uniaxial>{s.steel.E}};
+    const Material<mat::Uniaxial> concrete{mat::detail::LinearElastic<mat::Uniaxial>{Ec}};
+    const Material<mat::Uniaxial> steel{mat::detail::LinearElastic<mat::Uniaxial>{s.steel.E}};
     return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J},
                                       make_fibers(s, concrete, concrete, steel));
 }
@@ -441,8 +440,8 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    const mat::Prototype<mat::Uniaxial> unconfined{mat::KentPark{{.fc = s.fpc}}};
-    const mat::Prototype<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
+    const Material<mat::Uniaxial> unconfined{mat::KentPark{{.fc = s.fpc}}};
+    const Material<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
 
     // Cover and core — all unconfined for beams
     add_patch(fibers,
@@ -514,8 +513,8 @@ inline Material<mat::Timoshenko3D> make_elastic_section(const BeamSpec& s)
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    const mat::Prototype<mat::Uniaxial> concrete{mat::detail::LinearElastic<mat::Uniaxial>{Ec}};
-    const mat::Prototype<mat::Uniaxial> steel{mat::detail::LinearElastic<mat::Uniaxial>{s.steel.E}};
+    const Material<mat::Uniaxial> concrete{mat::detail::LinearElastic<mat::Uniaxial>{Ec}};
+    const Material<mat::Uniaxial> steel{mat::detail::LinearElastic<mat::Uniaxial>{s.steel.E}};
 
     add_patch(fibers,
               {.y = {-y_edge, y_edge},

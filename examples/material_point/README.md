@@ -2,12 +2,11 @@
 
 Single material points driven through prescribed strain histories, with no finite element.
 
-Each point is a `fall_n::Material`, the same handle that trusses, fibers and continuum
-elements hold, built from a copy of its law (`fall_n::Material point{law}`). It wraps an
-instance of the law (`fall_n::mat::Instance<Law>`), which keeps the committed history, and the
-update that the tier of the law selects, `fall_n::mat::InelasticUpdate` for these laws with
-internal variables. At every step the program asks the point for its stress and tangent at the
-prescribed strain and then commits that strain. The example shows four points.
+Each point comes from a `fall_n::Material`, the same handle that trusses, fibers and continuum
+elements take, built from a copy of its law (`fall_n::Material steel{law}`). The material keeps
+no state. `steel.point()` gives a `fall_n::mat::MaterialPoint`, which keeps its own committed
+history. At every step the program asks the point for its stress and tangent at the prescribed
+strain and then commits that strain. The example shows four points.
 
 | Point | Law | Strain history |
 |---|---|---|
@@ -22,12 +21,12 @@ five other strain components that make their stresses vanish. Its tangent column
 dσ_xx/dε_xx with the other five stress components held at zero, condensed from the 6×6
 consistent tangent (`fall_n::mat::Tangent::consistent`).
 
-**Seeding.** A law's committed state can be injected into a point. This is the route of the
-history transfer between scales. The program advances a `MenegottoPintoState` along
-0 → 4 ε_y → 0 with the law alone, which gives a bar that yielded in tension and was pushed back
-to its length. Then it passes that state to a fresh point with
-`point.set_state(fall_n::mat::StateRef::from(state))` (`can_set_state()` tells whether the
-point accepts it). Both bars then follow the same strain path. The seeded bar starts at
+**Seeding.** The committed internal variables of a point can be put into another point. This is
+the route of the history transfer between scales. The program drives a third point of the steel
+along 0 → 4 ε_y → 0, which gives a bar that yielded in tension and was pushed back to its
+length. Then it passes the variables of that point to a fresh one with
+`seeded.set_variables(donor.variables())` (`takes_variables()` tells whether the point accepts
+them). Both bars then follow the same strain path. The seeded bar starts at
 −356.7 MPa. It reaches only 271 MPa at +2 ε_y, against 424 MPa for the virgin bar, because the
 branch it continues is already rounded by the Bauschinger effect. The two responses converge
 once the cycles go well past the seeded excursion. The program prints both at every reversal.

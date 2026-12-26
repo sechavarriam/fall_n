@@ -30,7 +30,6 @@
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/PointBlock.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -86,7 +85,7 @@ void compare_shells()
         elem::Shell<4, mat::Shell3D, kin::shell::MITC4Shear, KinematicPolicy, mat::PointBlock<Law>>;
     ShellPatch patch;
     const Law law{{.E = 200000.0, .nu = 0.3, .t = 0.1}};
-    Erased erased{&patch.cell, mat::Prototype<mat::Shell3D>{law}};
+    Erased erased{&patch.cell, fall_n::Material<mat::Shell3D>{law}};
     Typed typed{&patch.cell, mat::LawMaterial<Law>{law}};
 
     CHECK(same_bits(typed.K(), erased.K()));
@@ -188,7 +187,7 @@ TEST_CASE("an enriched solid gives the same bits with typed and with type-erased
     using Typed = xfem::Continuum<mat::Solid3D, kin::SmallStrain, mat::PointBlock<Law>>;
     const Law law{{.E = 200.0, .nu = 0.25, .sigma_y = 0.5, .H = 20.0}};
 
-    CutCube<Erased, mat::Prototype<mat::Solid3D>> erased{mat::Prototype<mat::Solid3D>{law}};
+    CutCube<Erased, fall_n::Material<mat::Solid3D>> erased{fall_n::Material<mat::Solid3D>{law}};
     CutCube<Typed, mat::LawMaterial<Law>> typed{mat::LawMaterial<Law>{law}};
     REQUIRE(typed.element().is_cut());
     const auto size = static_cast<Eigen::Index>(typed.element().dofs().size());

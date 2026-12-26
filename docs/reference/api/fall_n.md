@@ -33,23 +33,18 @@ vertex. The model keeps the constraints, not the node.
 
 ## Materials
 
-`Material<Space>` owns one material instance and one stress update behind a virtual interface,
-with value semantics {cite:p}`Cleeland1997_ExternalPolymorphism,Iglberger2023_DesignPrinciplesCpp`.
-Built from a law alone (`Material{law}`), it deduces its constitutive space and picks the update
-by the tier of the law. Copies are deep, so two materials never share state. `MaterialRef` and
-`MaterialConstRef` view an instance and an update owned elsewhere. The laws, instances and
-updates are in {doc}`mat`.
+`Material<Space>` holds one constitutive law behind a virtual interface
+{cite:p}`Cleeland1997_ExternalPolymorphism,Iglberger2023_DesignPrinciplesCpp`. Built from a law
+(`Material{law}`), it deduces its constitutive space. It is immutable and keeps no state, so a
+copy is the same material and shares the law. The state belongs to the points that the material
+makes: `points(n, host)` for an element or a section, and `point()` for a point on its own. The
+laws and the points are in {doc}`mat`.
 
 ```{doxygenclass} fall_n::Material
 :members:
 ```
 
-```{doxygenclass} fall_n::MaterialRef
-:members:
-```
-
-```{doxygenclass} fall_n::MaterialConstRef
-:members:
+```{doxygenfunction} fall_n::mixed_points
 ```
 
 ## Elements

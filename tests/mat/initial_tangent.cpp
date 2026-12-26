@@ -32,7 +32,7 @@
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Strain.hh>
@@ -48,14 +48,14 @@ constexpr double fpc = 30.0; // MPa
 constexpr double concrete_modulus = 2.0 * fpc / 0.002;
 constexpr double steel_modulus = 200000.0; // MPa
 
-mat::Prototype<mat::Uniaxial> concrete()
+Material<mat::Uniaxial> concrete()
 {
-    return mat::Prototype{mat::KentPark{{.fc = fpc}}};
+    return Material{mat::KentPark{{.fc = fpc}}};
 }
 
-mat::Prototype<mat::Uniaxial> steel()
+Material<mat::Uniaxial> steel()
 {
-    return mat::Prototype{mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
+    return Material{mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
 }
 
 mat::BeamStrain<6, 3> section_strain(double axial, double curvature_y, double curvature_z)
@@ -105,7 +105,7 @@ TEST_CASE("fiber section: the tangent without a strain is the sum of the initial
     expected(4, 4) = kz * G * area;
     expected(5, 5) = G * J;
 
-    const mat::Prototype<mat::Timoshenko3D> virgin{
+    const Material<mat::Timoshenko3D> virgin{
         mat::SectionLayout<mat::Timoshenko3D, mat::ShearTorsion, mat::AxialFibers>{
             {.G = G, .ky = ky, .kz = kz, .J = J}, fibers}};
     const double tol = 1.0e-12 * expected.norm();
@@ -140,7 +140,7 @@ namespace {
 
 // Commits the strain at a point and requires the tangent of the virgin material from it.
 template <typename Space, typename StrainType>
-void check_law(std::string_view name, const mat::Prototype<Space>& virgin, const StrainType& strain)
+void check_law(std::string_view name, const Material<Space>& virgin, const StrainType& strain)
 {
     auto loaded = virgin.point();
     REQUIRE(loaded.commit(strain) == mat::LawStatus::solved);
@@ -164,7 +164,7 @@ TEST_CASE("the tangent without a strain does not change with the history of the 
         k.set_strain(Vector6{-2.0e-3, 4.0e-4, 4.0e-4, 0.0, 0.0, 3.0e-4});
         return k;
     }();
-    using Solid = mat::Prototype<mat::Solid3D>;
+    using Solid = Material<mat::Solid3D>;
     check_law(
         "J2",
         Solid{mat::J2Plasticity<mat::Solid3D>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.1, .H = 10.0}}},

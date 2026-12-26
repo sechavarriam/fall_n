@@ -398,33 +398,30 @@ state of each fiber, tagged by `FiberRole`. The builders of reinforced-concrete 
 ```{doxygenenum} fall_n::mat::FiberRole
 ```
 
-## Instances, stress updates and state
+## Material points and state
 
-`Instance` pairs one law with the strain stored at a material point and, for a driven law, the
-committed internal variables α. Its strain storage is a policy: `LastStrain` (the default),
-`StrainHistory`, `StrainRing` or `TrialStrain`, each modeling `StrainStorage`. A stress update
-evaluates the stress, the tangent, the commit and the revert of an instance: `ElasticUpdate`
-and `InelasticUpdate` call the law directly, and `ProblemUpdate` solves a local problem.
-`fall_n::Material` holds one instance and one update. `Instance.hh` also names instances of the
-library's laws (`ElasticMaterial3D`, `J2Material3D`, `TimoshenkoMaterial3D`,
-`MindlinShellMaterial` and others).
+The state of a material point is the pair of its strain and its committed internal variables α.
+A law keeps none of it. The points of one law live together in a `PointBlock`, which stores the
+committed α of each point and one trial, evaluates the law and promotes the trial at the commit.
+`LawMaterial` is the material of one law with the type of the law visible, and its points are a
+`PointBlock`. `fall_n::Material` erases that type, and its points are a `Block`. An element or
+a section holds one block for all its points and gives each one its strain. `MaterialPoint` is
+one point on its own, which also stores the strain of its last commit.
 
-```{doxygenclass} fall_n::mat::Instance
+```{doxygenclass} fall_n::mat::PointBlock
 :members:
 ```
 
-```{doxygenconcept} fall_n::mat::StressUpdate
-```
-
-```{doxygenstruct} fall_n::mat::ElasticUpdate
+```{doxygenclass} fall_n::mat::LawMaterial
 :members:
 ```
 
-```{doxygenstruct} fall_n::mat::InelasticUpdate
+```{doxygenclass} fall_n::mat::Block
 :members:
 ```
 
-```{doxygenstruct} fall_n::mat::ProblemUpdate
+```{doxygenclass} fall_n::mat::MaterialPoint
+:members:
 ```
 
 `ProblemLaw` is a law answered by solving a local problem of another law at a continuum point,
@@ -479,8 +476,15 @@ vanish and returns the strain, σ_xx and the condensed tangent in a `UniaxialRep
 ```{doxygenfunction} fall_n::mat::extra_fields
 ```
 
-```{doxygenstruct} fall_n::mat::StateRef
+`AnyRef` is a non-owning reference that carries the type of what it refers to. A point hands
+its internal variables as one, under the name `StateRef`, and takes those of another point the
+same way.
+
+```{doxygenclass} fall_n::mat::AnyRef
 :members:
+```
+
+```{doxygentypedef} fall_n::mat::StateRef
 ```
 
 ```{doxygenfunction} fall_n::mat::serialize

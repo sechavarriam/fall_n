@@ -26,12 +26,8 @@
 
 // J2 aliases (J2Plasticity, J2State)
 
-// mat::Instance + named aliases
-#include <fall_n/mat/Instance.hh>
-
 // Type-erasure + strategies
 #include <fall_n/Material.hh>
-#include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/LinearSolver.hh>
 #include <fall_n/mat/StepControl.hh>
 #include <fall_n/mat/PointProblem.hh>
@@ -327,7 +323,7 @@ TEST_CASE("J2 aliases match the composed plasticity relation")
     auto composed_tangent = composed.tangent(eps);
     CHECK(approx_equal(C_alias, composed_tangent));
 
-    // Named material alias through mat::Instance
+    // A second relation of the alias gives the same stress
     fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> mat{
         {.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
     auto instance_stress = mat.stress(eps);
@@ -460,12 +456,9 @@ TEST_CASE("plasticity relation through Material type erasure")
     using PlRel = fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises,
                                           fall_n::mat::LinearIsotropicHardening>;
 
-    using MatInst = fall_n::mat::Instance<PlRel, fall_n::mat::StrainHistory>;
-
-    MatInst instance{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
-
-    // Wrap in type-erasure
-    fall_n::Material<fall_n::mat::Solid3D> mat{instance};
+    // The erased material and one of its points
+    const fall_n::Material material{PlRel{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
+    auto mat = material.point();
 
     fall_n::mat::Strain<6> eps;
     eps.set_strain((Eigen::Vector<double, 6>() << 0.01, -0.003, -0.003, 0, 0, 0).finished());
@@ -473,8 +466,9 @@ TEST_CASE("plasticity relation through Material type erasure")
     auto sigma = mat.stress(eps);
 
     // Compare with the J2Plasticity<Solid3D> alias
-    fall_n::Material<fall_n::mat::Solid3D> mat_j2{fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{
-        {.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
+    const auto mat_j2 = fall_n::Material{fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{
+                                             {.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}}
+                            .point();
     auto sigma_j2 = mat_j2.stress(eps);
 
     CHECK(approx_equal(sigma.components(), sigma_j2.components()));
@@ -487,30 +481,21 @@ TEST_CASE("plasticity relation through Material type erasure")
     double diff = (sigma_after.components() - sigma.components()).norm();
     CHECK(diff < 1e-10);
 
-    // Verify that internal state actually evolved: compare committed
-    // material vs a fresh one at a NON-PROPORTIONAL strain (for proportional
+    // Verify that internal state actually evolved: compare the committed
+    // point vs a fresh one at a NON-PROPORTIONAL strain (for proportional
     // loading + linear hardening the return-mapping is path-independent).
     fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain((Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
-    fall_n::Material<fall_n::mat::Solid3D> mat_fresh{
-        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
+    const auto mat_fresh = material.point();
     auto sigma_committed = mat.stress(eps_np);
     auto sigma_fresh_val = mat_fresh.stress(eps_np);
     double state_diff = (sigma_committed.components() - sigma_fresh_val.components()).norm();
     CHECK(state_diff > 1e-10);
 
-    // Deep clone:  mat::Instance uses shared_ptr<LawType> (flyweight).
-    // For inelastic materials, the relation carries mutable α, so clones
-    // share internal state by design.  True independence requires separate
-    // mat::Instance construction (each with its own law copy).
-    //
-    // Here we verify that TWO independently-constructed instances wrapped
-    // in type-erasure evolve independently after divergent commits.
-
-    fall_n::Material<fall_n::mat::Solid3D> mat_a{
-        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
-    fall_n::Material<fall_n::mat::Solid3D> mat_b{
-        MatInst{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
+    // Two points of one material share the law and each keeps its own history: they evolve
+    // independently after divergent commits.
+    auto mat_a = material.point();
+    auto mat_b = material.point();
 
     // Before any commit, they must agree
     auto sigma_a0 = mat_a.stress(eps);
@@ -528,6 +513,14 @@ TEST_CASE("plasticity relation through Material type erasure")
     auto sigma_b1 = mat_b.stress(eps);
     double clone_diff = (sigma_b1.components() - sigma_a1.components()).norm();
     CHECK(clone_diff > 1e-10);
+
+    // A copy of a point is an independent state with the history of its source.
+    auto copy_a = mat_a;
+    copy_a.commit(eps2);
+    const auto sigma_a2 = mat_a.stress(eps);
+    const auto sigma_copy = copy_a.stress(eps);
+    CHECK(approx_equal(sigma_a2.components(), sigma_a1.components()));
+    CHECK((sigma_copy.components() - sigma_a1.components()).norm() > 1e-10);
 }
 
 // ─── External algorithmic-state path ────────────────────────────────────────
@@ -553,23 +546,22 @@ TEST_CASE("external algorithmic state path")
     CHECK(alpha.eps_bar_p() > 1e-6);
     CHECK(rel.state().eps_bar_p() < 1e-30);
 
-    // A typed constitutive site stores the algorithmic state at the site
-    // level, not inside the relation.
-    using MatInst = fall_n::mat::Instance<PlRel, fall_n::mat::LastStrain>;
-    MatInst site{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    // A point of the material stores the internal variables; the law that the points share
+    // holds none of them.
+    const fall_n::Material material{PlRel{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
+    auto site = material.point();
     site.commit(eps_large);
 
-    CHECK(site.state().eps_bar_p() > 1e-6);
-    CHECK(site.law().state().eps_bar_p() < 1e-30);
+    CHECK(site.variables().as<typename PlRel::variables_type>().eps_bar_p() > 1e-6);
 
     fall_n::mat::Strain<6> eps_np;
     eps_np.set_strain((Eigen::Vector<double, 6>() << 0.005, 0.005, -0.010, 0, 0, 0).finished());
 
     auto sigma_site = site.stress(eps_np);
-    MatInst fresh_site{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}};
+    const auto fresh_site = material.point();
     auto sigma_fresh = fresh_site.stress(eps_np);
 
-    // The site-level state affects the subsequent response.
+    // The state of the point affects the subsequent response.
     double diff = (sigma_site.components() - sigma_fresh.components()).norm();
     CHECK(diff > 1e-10);
 }

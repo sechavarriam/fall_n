@@ -27,7 +27,7 @@
 #include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/HostPoint.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/spaces.hh>
 
@@ -305,7 +305,7 @@ struct SectionFiber {
     /// Place of the fiber in the section.
     typename MapType::place_type place{};
     /// Material of the fiber. Fibers built from the same object share their law.
-    Prototype<typename MapType::fiber_space_type> material;
+    Material<typename MapType::fiber_space_type> material;
     /// Role of the fiber.
     FiberRole role{FiberRole::unknown};
 };
@@ -360,7 +360,7 @@ struct FamilyData {
 
     /// Fibers of one material, by index in the family.
     struct Group {
-        Prototype<fiber_space_type> material;
+        Material<fiber_space_type> material;
         std::vector<std::size_t> members;
         /// Number of fibers in the groups before this one.
         std::size_t offset;
@@ -866,8 +866,8 @@ private:
 /// materials and not from one per fiber.
 ///
 /// \code
-/// const Prototype steel{MenegottoPinto{bar}};
-/// const Prototype concrete{KentPark{core}};
+/// const Material steel{MenegottoPinto{bar}};
+/// const Material concrete{KentPark{core}};
 /// const SectionLayout<Timoshenko3D, ShearTorsion, AxialFibers> column{closure, fibers};
 /// \endcode
 ///

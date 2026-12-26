@@ -47,7 +47,6 @@
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/spaces.hh>
@@ -102,7 +101,7 @@ struct RouteGap {
 
 // Drives two points of material along path, one through each route, and commits every step.
 template <typename Space, std::size_t dim>
-RouteGap drive_both_routes(const mat::Prototype<Space>& material,
+RouteGap drive_both_routes(const Material<Space>& material,
                            const std::vector<kin::Measures<dim>>& path)
 {
     using strain_type = typename Space::strain_type;
@@ -133,7 +132,7 @@ RouteGap drive_both_routes(const mat::Prototype<Space>& material,
 
 template <typename Space, std::size_t dim>
 void check_routes(std::string_view name,
-                  const mat::Prototype<Space>& material,
+                  const Material<Space>& material,
                   const std::vector<kin::Measures<dim>>& path)
 {
     const RouteGap gap = drive_both_routes(material, path);
@@ -157,15 +156,15 @@ std::vector<kin::Measures<3>> strain_cycle(double amplitude)
     return path;
 }
 
-mat::Prototype<mat::Solid3D> j2_solid()
+Material<mat::Solid3D> j2_solid()
 {
-    return mat::Prototype{
+    return Material{
         mat::J2Plasticity<mat::Solid3D>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.250, .H = 10.0}}};
 }
 
-mat::Prototype<mat::Solid3D> ko_bathe_solid()
+Material<mat::Solid3D> ko_bathe_solid()
 {
-    return mat::Prototype{mat::KoBathe3D{30.0}};
+    return Material{mat::KoBathe3D{30.0}};
 }
 
 } // namespace
@@ -181,12 +180,12 @@ TEST_CASE("both evaluation routes read the committed history: small-strain 3D la
     check_routes("Ko-Bathe 3D, crushing", ko_bathe_solid(), strain_cycle(-2.0e-3));
     check_routes(
         "cyclic crack band",
-        mat::Prototype{mat::CyclicCrackBand3D{
+        Material{mat::CyclicCrackBand3D{
             {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}}},
         strain_cycle(1.0e-3));
     check_routes(
         "fixed crack band",
-        mat::Prototype{mat::FixedCrackBand3D{
+        Material{mat::FixedCrackBand3D{
             {.fc = 30.0, .E = 25000.0, .nu = 0.2, .ft = 3.0, .Gf = 0.1, .band_width = 100.0}}},
         strain_cycle(1.0e-3));
 }
@@ -198,7 +197,7 @@ TEST_CASE("both evaluation routes read the committed history: plane laws")
     for (const double factor : cycle) {
         path.push_back(small_strain<2>(-2.0e-3 * factor * direction));
     }
-    check_routes("Ko-Bathe plane stress", mat::Prototype{mat::KoBathePlaneStress{30.0}}, path);
+    check_routes("Ko-Bathe plane stress", Material{mat::KoBathePlaneStress{30.0}}, path);
 }
 
 TEST_CASE("both evaluation routes read the committed history: finite-strain damage laws")
@@ -213,13 +212,12 @@ TEST_CASE("both evaluation routes read the committed history: finite-strain dama
     for (const double factor : cycle) {
         path.push_back(total_lagrangian(factor * H));
     }
-    check_routes(
-        "neo-Hookean damage",
-        mat::Prototype{mat::NeoHookeanDamage<3>{mat::NeoHookean<3>::from_E_nu(200.0, 0.3)}}, path);
-    check_routes(
-        "Saint Venant-Kirchhoff damage",
-        mat::Prototype{mat::SvkDamage<3>{mat::SaintVenantKirchhoff<3>::from_E_nu(200.0, 0.3)}},
-        path);
+    check_routes("neo-Hookean damage",
+                 Material{mat::NeoHookeanDamage<3>{mat::NeoHookean<3>::from_E_nu(200.0, 0.3)}},
+                 path);
+    check_routes("Saint Venant-Kirchhoff damage",
+                 Material{mat::SvkDamage<3>{mat::SaintVenantKirchhoff<3>::from_E_nu(200.0, 0.3)}},
+                 path);
 }
 
 // FE² state transfer writes the internal variables of one point into another one.
@@ -355,9 +353,8 @@ Voigt<dim> strain_direction()
 
 // One element through factors × amplitude × strain_direction, with a commit at every step.
 template <typename Space>
-CycleResult drive_element(const mat::Prototype<Space>& material,
-                          double amplitude,
-                          const std::vector<double>& factors)
+CycleResult
+drive_element(const Material<Space>& material, double amplitude, const std::vector<double>& factors)
 {
     constexpr std::size_t dim = Space::dim;
     constexpr auto num_dofs = static_cast<Eigen::Index>(dim) * (1 << dim);
@@ -427,7 +424,7 @@ CycleResult drive_element(const mat::Prototype<Space>& material,
 }
 
 template <typename Space>
-void check_element(std::string_view name, const mat::Prototype<Space>& material, double amplitude)
+void check_element(std::string_view name, const Material<Space>& material, double amplitude)
 {
     const CycleResult unloaded = drive_element(material, amplitude, {0.25, 0.5, 0.75, 1.0, 0.0});
     INFO(name << ": |f| at u = 0 " << unloaded.residual_force << " of " << unloaded.force_scale
@@ -465,5 +462,5 @@ TEST_CASE("hexahedron: residual forces after crushing and work of a closed cycle
 
 TEST_CASE("quadrilateral: residual forces after crushing and work of a closed cycle")
 {
-    check_element("Ko-Bathe plane stress", mat::Prototype{mat::KoBathePlaneStress{30.0}}, -2.0e-3);
+    check_element("Ko-Bathe plane stress", Material{mat::KoBathePlaneStress{30.0}}, -2.0e-3);
 }

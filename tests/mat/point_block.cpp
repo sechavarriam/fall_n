@@ -23,7 +23,7 @@
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/PointCriterion.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/State.hh>
 #include <fall_n/mat/StateStorage.hh>
 #include <fall_n/mat/spaces.hh>
@@ -225,9 +225,9 @@ static_assert(!std::constructible_from<mat::PointBlock<Softening>, Softening, st
 static_assert(mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Uniaxial>);
 static_assert(mat::MaterialPoints<mat::PointBlock<CarrierLaw>, mat::Solid3D>);
 static_assert(!mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Solid3D>);
-static_assert(std::constructible_from<mat::Prototype<mat::Uniaxial>, Bilinear>);
+static_assert(std::constructible_from<Material<mat::Uniaxial>, Bilinear>);
 // A law that reads a context is no material without the source of it.
-static_assert(!std::constructible_from<mat::Prototype<mat::Uniaxial>, Softening>);
+static_assert(!std::constructible_from<Material<mat::Uniaxial>, Softening>);
 
 /// Strain reversals that a point has gone through and the damage they left.
 struct Reversals {
@@ -274,13 +274,12 @@ static_assert(!mat::PointCriterion<Bilinear> && !mat::PointCriterion<PlasticVari
 static_assert(mat::MaterialPoints<mat::Block<mat::Uniaxial>, mat::Uniaxial>);
 
 static_assert(mat::TypedMaterial<mat::LawMaterial<Bilinear>>);
-static_assert(mat::TypedMaterial<mat::Prototype<mat::Uniaxial>>);
+static_assert(mat::TypedMaterial<Material<mat::Uniaxial>>);
 static_assert(!mat::TypedMaterial<Bilinear> && !mat::TypedMaterial<mat::PointBlock<Bilinear>>);
 static_assert(std::same_as<mat::PointsOf<mat::LawMaterial<Bilinear>>, mat::PointBlock<Bilinear>>);
 static_assert(std::same_as<mat::PointsOf<mat::LawMaterial<Bilinear, mat::Absent, mat::OneSlot>>,
                            mat::PointBlock<Bilinear, mat::OneSlot>>);
-static_assert(
-    std::same_as<mat::PointsOf<mat::Prototype<mat::Uniaxial>>, mat::Block<mat::Uniaxial>>);
+static_assert(std::same_as<mat::PointsOf<Material<mat::Uniaxial>>, mat::Block<mat::Uniaxial>>);
 static_assert(
     std::same_as<mat::PointsOf<mat::CriterionMaterial<mat::LawMaterial<Bilinear>, Fatigue>>,
                  mat::CriterionPoints<mat::PointBlock<Bilinear>, Fatigue>>);
@@ -447,7 +446,7 @@ TEST_CASE("the points of a host keep no strain, and a point on its own keeps it"
     springs.revert();
 
     // A point on its own has no host, so it keeps the strain of its last commit or set_strain.
-    auto point = mat::Prototype{Spring{}}.point();
+    auto point = Material{Spring{}}.point();
     CHECK(point.strain()[0] == 0.0);
     (void)point.respond(strain(0.3), s);
     CHECK(point.strain()[0] == 0.0);
@@ -521,14 +520,14 @@ TEST_CASE("a host accepts the trials of its points without evaluating the law ag
     CHECK(!compact.promote());
 
     // The same through the points without the type of their law.
-    auto erased = mat::Prototype{law}.points(2);
+    auto erased = Material{law}.points(2);
     CHECK(erased.has_memory());
     CHECK(!erased.promote());
     (void)erased.respond(0, strain(0.02), s);
     (void)erased.respond(1, strain(0.02), s);
     CHECK(erased.promote());
     CHECK(erased.variables_ref(1).as<PlasticVariables>() == reference.variables(0));
-    CHECK(!mat::Prototype{Spring{}}.points(2).has_memory());
+    CHECK(!Material{Spring{}}.points(2).has_memory());
 }
 
 TEST_CASE("one law serves points whose host gives different contexts")
@@ -649,8 +648,8 @@ TEST_CASE("a point without the type of its law gives the bits of the typed one")
 {
     Bilinear law;
     mat::PointBlock typed{law, 1};
-    const mat::Prototype steel{law};
-    const auto compact = mat::Prototype<mat::Uniaxial>::with_storage<mat::OneSlot>(law);
+    const Material steel{law};
+    const auto compact = Material<mat::Uniaxial>::with_storage<mat::OneSlot>(law);
     std::vector<mat::MaterialPoint<mat::Uniaxial>> points{steel.point(), compact.point()};
     for (const double eps : path) {
         Stress1 a;
@@ -697,7 +696,7 @@ TEST_CASE("a point without the type of its law gives the bits of the typed one")
 
 TEST_CASE("materials with different laws serve the points of one container")
 {
-    std::vector<mat::Prototype<mat::Uniaxial>> materials;
+    std::vector<Material<mat::Uniaxial>> materials;
     materials.emplace_back(Bilinear{});
     materials.emplace_back(mat::make_law<mat::Uniaxial>(
         [](const auto& in, auto& out) { out.stress.set_components(3.0 * in.strain[0]); }));
@@ -714,10 +713,10 @@ TEST_CASE("materials with different laws serve the points of one container")
 
 TEST_CASE("a material makes the points of each host with the context of that host")
 {
-    const mat::Prototype concrete{Softening{}, [](const mat::HostPoint& at) {
-                                      return BandLength{at.host<Brick>().height *
-                                                        static_cast<double>(1 + at.index())};
-                                  }};
+    const Material concrete{Softening{}, [](const mat::HostPoint& at) {
+                                return BandLength{at.host<Brick>().height *
+                                                  static_cast<double>(1 + at.index())};
+                            }};
     // Without a host the point has the neutral context of the law, a length of one.
     mat::PointBlock unit{Softening{}, 1, [](const mat::HostPoint&) { return BandLength{1.0}; }};
     CHECK(concrete.point().stress(strain(0.05))[0] == unit.stress(0, strain(0.05))[0]);
@@ -731,7 +730,7 @@ TEST_CASE("a material makes the points of each host with the context of that hos
 
     // The source expects a brick.
     CHECK_THROWS_AS((void)concrete.points(1, Joint{}), Error);
-    CHECK(mat::Prototype{Bilinear{}}.points(3, Joint{}).num_points() == 3);
+    CHECK(Material{Bilinear{}}.points(3, Joint{}).num_points() == 3);
 }
 
 TEST_CASE("a material with the type of its law makes typed points, and erasing it moves no bit")
@@ -739,7 +738,7 @@ TEST_CASE("a material with the type of its law makes typed points, and erasing i
     const Bilinear law;
     const mat::LawMaterial steel{law};
     auto typed = steel.points(2, mat::AnyRef{});
-    auto erased = mat::Prototype{steel}.points(2);
+    auto erased = Material{steel}.points(2);
     auto followed = steel.with(Fatigue{}).points(2);
     static_assert(std::same_as<decltype(typed), mat::PointBlock<Bilinear>>);
     static_assert(std::same_as<decltype(erased), mat::Block<mat::Uniaxial>>);
@@ -776,14 +775,14 @@ TEST_CASE("a material with the type of its law makes typed points, and erasing i
     const auto bricks = concrete.points(1, mat::AnyRef::from(brick));
     CHECK(bricks.host_context(0) == BandLength{2.0});
     CHECK(concrete.points(1).host_context(0) == Softening{}.neutral_host_context());
-    CHECK(mat::Prototype{concrete}.points(1, brick).stress(0, strain(0.02))[0] ==
+    CHECK(Material{concrete}.points(1, brick).stress(0, strain(0.02))[0] ==
           bricks.stress(0, strain(0.02))[0]);
     CHECK_THROWS_AS((void)concrete.points(1, mat::AnyRef{}), Error);
 }
 
 TEST_CASE("a criterion follows the accepted increments and leaves the response alone")
 {
-    const mat::Prototype steel{Bilinear{}};
+    const Material steel{Bilinear{}};
     auto plain = steel.point();
     auto tracked = steel.with(Fatigue{}).point();
     Reversals reference;
@@ -818,7 +817,7 @@ TEST_CASE("a criterion follows the accepted increments and leaves the response a
 
 TEST_CASE("restoring a point brings back the variables of its criterion")
 {
-    auto point = mat::Prototype{Bilinear{}}.with(Fatigue{}).point();
+    auto point = Material{Bilinear{}}.with(Fatigue{}).point();
     (void)point.commit(strain(0.02));
     (void)point.commit(strain(-0.02));
     const auto saved = point;
@@ -837,7 +836,7 @@ TEST_CASE("restoring a point brings back the variables of its criterion")
 
 TEST_CASE("a criterion reads the stress of the increment, whatever was evaluated last")
 {
-    const auto steel = mat::Prototype{Bilinear{}}.with(Strength{});
+    const auto steel = Material{Bilinear{}}.with(Strength{});
     auto direct = steel.point();
     auto wandering = steel.point();
     for (const double eps : path) {

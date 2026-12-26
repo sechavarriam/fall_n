@@ -14,7 +14,7 @@
 #include "doctest.h"
 
 #include <fall_n/mat/LinearElastic3D.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 
@@ -119,9 +119,9 @@ TEST_CASE("material builder matches the canonical layout geometry")
     const auto spec = make_spec();
     const auto layout = fall_n::rc::place_fibers(spec);
     const auto fibers =
-        fall_n::rc::make_fibers(spec, fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{1.0}},
-                                fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{2.0}},
-                                fall_n::mat::Prototype{fall_n::mat::LinearElastic1D{3.0}});
+        fall_n::rc::make_fibers(spec, fall_n::Material{fall_n::mat::LinearElastic1D{1.0}},
+                                fall_n::Material{fall_n::mat::LinearElastic1D{2.0}},
+                                fall_n::Material{fall_n::mat::LinearElastic1D{3.0}});
 
     REQUIRE(layout.size() == fibers.size());
 

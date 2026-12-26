@@ -9,7 +9,7 @@
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/spaces.hh>
@@ -47,7 +47,7 @@ constexpr double ey = 420.0 / 200000.0; // yield strain of the steel
 // the same material and compare both responses.
 TEST_CASE("Menegotto-Pinto steel state round trip")
 {
-    const mat::Prototype steel{mat::MenegottoPinto{
+    const fall_n::Material steel{mat::MenegottoPinto{
         {.E = 200000.0, .fy = 420.0, .b = 0.01, .R0 = 20.0, .cR1 = 18.5, .cR2 = 0.15}}};
     auto cycled = steel.point();
 
@@ -79,7 +79,7 @@ TEST_CASE("Menegotto-Pinto steel state round trip")
 
 TEST_CASE("Ko-Bathe 3D concrete state round trip")
 {
-    const mat::Prototype concrete{mat::KoBathe3D{30.0}}; // f'c = 30 MPa
+    const fall_n::Material concrete{mat::KoBathe3D{30.0}}; // f'c = 30 MPa
     auto loaded = concrete.point();
 
     // Progressive uniaxial compression builds up internal state.
@@ -116,7 +116,7 @@ TEST_CASE("Ko-Bathe 3D concrete state round trip")
 // is injected the same way.
 TEST_CASE("a copy of the variables of a point is injected into another point")
 {
-    const mat::Prototype steel{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
+    const fall_n::Material steel{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}};
     auto cycled = steel.point();
     for (const double eps : {0.0, 3.0 * ey, -2.0 * ey, 5.0 * ey}) {
         REQUIRE(cycled.commit(strain(eps)) == mat::LawStatus::solved);
@@ -139,15 +139,15 @@ TEST_CASE("a copy of the variables of a point is injected into another point")
 TEST_CASE("a point refuses variables that are not those of its law")
 {
     auto steel =
-        mat::Prototype{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}.point();
-    auto concrete = mat::Prototype{mat::KoBathe3D{30.0}}.point();
+        fall_n::Material{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}}.point();
+    auto concrete = fall_n::Material{mat::KoBathe3D{30.0}}.point();
     const mat::KoBathe3D::variables_type other =
         concrete.variables().as<mat::KoBathe3D::variables_type>();
     CHECK_THROWS_AS(steel.set_variables(mat::AnyRef::from(other)), fall_n::Error);
     CHECK_THROWS_AS(steel.set_variables(mat::AnyRef{}), fall_n::Error);
 
     // A law without internal variables gives an empty reference and takes none.
-    auto elastic = mat::Prototype{mat::LinearElastic1D{200000.0}}.point();
+    auto elastic = fall_n::Material{mat::LinearElastic1D{200000.0}}.point();
     CHECK_FALSE(elastic.variables());
     CHECK_THROWS_AS(elastic.set_variables(steel.variables()), fall_n::Error);
 }

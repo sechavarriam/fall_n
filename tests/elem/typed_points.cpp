@@ -37,7 +37,6 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/PointBlock.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -128,7 +127,7 @@ struct Routes {
 
     Routes(fall_n::mesh::Cell<3>* cell, const Law& law)
         : handle{cell, fall_n::Material<Space>{law}},
-          block{cell, mat::Prototype<Space>{law}},
+          block{cell, fall_n::Material<Space>{law}},
           typed{cell, mat::LawMaterial<Law>{law}}
     {
     }

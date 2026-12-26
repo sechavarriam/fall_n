@@ -1,8 +1,8 @@
 # Material points
 
 This tutorial walks through `examples/material_point/main.cpp`. The program drives single material
-points through prescribed strain histories, with no mesh and no element. Each point is a
-`fall_n::Material`, the same handle that trusses, fibers and continuum elements hold, so the program
+points through prescribed strain histories, with no mesh and no element. Each point comes from a
+`fall_n::Material`, the same handle that trusses, fibers and continuum elements take, so the program
 shows what an element does with its points at every step. It evaluates the stress and the tangent at
 a trial strain and then commits the converged strain. A second steel bar, seeded with the history of
 a bar that yielded in tension, shows how a committed state passes from one point to another.
@@ -68,23 +68,24 @@ uniaxial stress.
 :end-before: '// Converged strain [-], stress [MPa] and tangent [MPa] of a point at one step.'
 ```
 
-`fall_n::Material<Space>` takes its constitutive space as template argument. A uniaxial point is a
-`Material<fall_n::mat::Uniaxial>` and a 3D point a `Material<fall_n::mat::Solid3D>`.
+`fall_n::Material<Space>` is a law of the constitutive space `Space`, without state, and
+`fall_n::mat::MaterialPoint<Space>` is one point of it, with its own history. A uniaxial point is a
+`MaterialPoint<fall_n::mat::Uniaxial>` and a 3D point a `MaterialPoint<fall_n::mat::Solid3D>`.
 
 ## Driving a point
 
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp
-:start-after: 'using SolidPoint = fall_n::Material<fall_n::mat::Solid3D>;'
+:start-after: 'using SolidPoint = fall_n::mat::MaterialPoint<fall_n::mat::Solid3D>;'
 :end-before: '// Drives a 3D point in uniaxial stress along x.'
 ```
 
 `strain_path` turns a list of corners into a strain history in equal steps. `drive` is the pattern
-of every element at every material point. `Material::stress(k)` and `Material::tangent(k)` evaluate
+of every element at every material point. `stress(k)` and `tangent(k)` of a point evaluate
 $\sigma(k)$ and $\mathbf D = \partial\sigma / \partial\varepsilon$ at the trial strain $k$ from the
 committed internal variables, and change nothing. A solver may call them at as many trial strains as
-its iterations need. `Material::commit(k)` accepts the converged strain, after which the update
-advances the internal variables and the instance stores $k$.
+its iterations need. `commit(k)` accepts the converged strain: the point advances its internal
+variables and stores $k$.
 {doc}`The page on state <../explanation/state>` describes this split between trial and committed
 state.
 
@@ -123,7 +124,7 @@ does ({doc}`first-model`).
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp
 :start-after: '// Laws with their parameters.'
-:end-before: '// Material points, each built from a copy of its law'
+:end-before: '// A material is built from its law and takes its space from it.'
 :dedent: 4
 ```
 
@@ -142,35 +143,34 @@ condensed uniaxial tangent needs ({doc}`../explanation/materials`, {doc}`../refe
 :dedent: 4
 ```
 
-Each `Material` holds a copy of its law in an instance, `fall_n::mat::Instance<Law>`, which keeps
-the committed history, and a stress update. The space of the point comes from the law. The update
-comes from the tier of the law, and these three laws carry internal variables, so each point takes
-`fall_n::mat::InelasticUpdate`. `steel` and `seeded` start from copies of the same law and share
-nothing after that.
+A `Material` holds a copy of its law and nothing else. Its space comes from the law, and a copy of
+it is the same material. `point()` gives one virgin point, which keeps its committed internal
+variables and the strain of its last commit. `steel` and `seeded` are points of one material. They
+share its law and each one keeps its own history.
 
 ## Seeding a history
 
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp
-:start-after: 'fall_n::Material solid{solid_law}; // Material<mat::Solid3D>'
+:start-at: '// History to seed:'
 :end-before: '// Steel cycles of 2, 4 and 6'
 :dedent: 4
 ```
 
-A committed state can be put into a point from outside, the route by which a history passes between
-scales. The law advances an explicit `fall_n::mat::MenegottoPintoState` along
-$0 \to 4\varepsilon_y \to 0$ through the overload `commit(state, strain)`, which leaves the law
-itself untouched. That state is a bar that yielded in tension and was pushed back to its length.
-`Material::can_set_state()` tells whether the point accepts an injected state, and
-`Material::set_state` copies it in. `fall_n::mat::StateRef::from(history)` is a non-owning reference
-that carries the type of the state. `set_state` throws a `fall_n::Error` when that type is not the
-state type of the law, or when the point has no route to inject it.
+The committed internal variables of a point can be put into another point from outside, the route
+by which a history passes between scales. A third point of the steel, `donor`, follows
+$0 \to 4\varepsilon_y \to 0$ and commits every strain. Its variables are those of a bar that
+yielded in tension and was pushed back to its length. `takes_variables()` tells whether a point
+accepts internal variables from outside, and `set_variables` copies them in. `variables()` gives a
+`fall_n::mat::StateRef`, a non-owning reference that carries the type of the variables, here
+`fall_n::mat::MenegottoPintoState`. `set_variables` throws a `fall_n::Error` when that type is not
+the one of the law of the point, or when the law keeps no variables.
 
 ## The strain histories
 
 ```{literalinclude} ../../examples/material_point/main.cpp
 :language: cpp
-:start-after: 'seeded.set_state(fall_n::mat::StateRef::from(history));'
+:start-after: 'seeded.set_variables(donor.variables());'
 :end-before: 'std::ofstream csv{"material_point.csv"};'
 :dedent: 4
 ```

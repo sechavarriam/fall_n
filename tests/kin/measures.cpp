@@ -236,7 +236,7 @@ TEST_CASE("erased material continuum overload")
 {
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
     SvkElastic<3> site{svk_model};
-    fall_n::Material<Solid3D> mat{site};
+    const auto mat = fall_n::Material{site}.point();
 
     fall_n::math::Tensor2<3> F;
     F(0, 0) = 1.03;
@@ -270,7 +270,7 @@ TEST_CASE("erased material spatial overload")
 {
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
     NeoHookeanElastic<3> site{nh_model};
-    fall_n::Material<Solid3D> mat{site};
+    const auto mat = fall_n::Material{site}.point();
 
     fall_n::math::Tensor2<3> F;
     F(0, 0) = 1.05;

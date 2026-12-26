@@ -16,7 +16,7 @@
 #include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/rc/modulus.hh>
 #include <fall_n/rc/sections.hh>
@@ -64,9 +64,8 @@ Section make_rc_section()
     // Concrete without tensile strength, as flexural theory assumes: Kent–Park reads f_t = 0
     // as zero stress at every positive strain (an empty f_t would be 0.10 f'c). The fibers of
     // a material share it, so the section evaluates each of the two over one law.
-    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc, .ft = 0.0}}};
-    const fall_n::mat::Prototype steel{
-        fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = hardening}}};
+    const fall_n::Material concrete{fall_n::mat::KentPark{{.fc = fpc, .ft = 0.0}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = hardening}}};
 
     std::vector<fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>> fibers;
     fall_n::rc::add_patch(fibers,
@@ -91,7 +90,7 @@ Section make_rc_section()
         fibers);
     // The layout is the material of the section. A point of it is one section, which keeps the
     // histories of its fibers.
-    return fall_n::mat::Prototype{section}.point();
+    return fall_n::Material{section}.point();
 }
 
 // Newton's method on N(ε₀) = −P at fixed κ_y, with the slope dN/dε₀ = D(0,0) of the section

@@ -27,7 +27,6 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -83,7 +82,7 @@ void add_patch(std::vector<AxialFiber>& fibers,
                double z_min,
                double z_max,
                int nz,
-               const fall_n::mat::Prototype<fall_n::mat::Uniaxial>& material)
+               const fall_n::Material<fall_n::mat::Uniaxial>& material)
 {
     const double dy = (y_max - y_min) / static_cast<double>(ny);
     const double dz = (z_max - z_min) / static_cast<double>(nz);
@@ -102,9 +101,8 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_material()
     const double Ec = concrete_initial_modulus(fc);
     const double Gc = shear_modulus(Ec, nu);
 
-    const fall_n::mat::Prototype steel{
-        fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = hardening}}};
-    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fc, .ft = 0.10 * fc}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = hardening}}};
+    const fall_n::Material concrete{fall_n::mat::KentPark{{.fc = fc, .ft = 0.10 * fc}}};
 
     std::vector<AxialFiber> fibers;
     fibers.reserve(28);
@@ -125,8 +123,7 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_material()
     const fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
                                      fall_n::mat::AxialFibers>
         section{{.G = Gc, .ky = kappa, .kz = kappa, .J = torsion_constant(B, H)}, fibers};
-    return fall_n::Material<fall_n::mat::Timoshenko3D>{
-        fall_n::mat::Prototype<fall_n::mat::Timoshenko3D>{section}};
+    return fall_n::Material<fall_n::mat::Timoshenko3D>{section};
 }
 
 double tip_uz(const BeamModel& model, std::size_t node_id)

@@ -286,8 +286,8 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
 
     const fall_n::Material<fall_n::mat::Solid3D> injectable{fall_n::mat::KoBathe3D{30.0}};
     const fall_n::Material<fall_n::mat::Solid3D> elastic{fall_n::mat::LinearElastic3D{200.0, 0.3}};
-    REQUIRE(injectable.can_set_state());
-    REQUIRE_FALSE(elastic.can_set_state());
+    REQUIRE(injectable.point().takes_variables());
+    REQUIRE_FALSE(elastic.point().takes_variables());
 
     const SolidElement uniform{&D.cell(0), injectable};
     CHECK(uniform.can_set_state());
@@ -312,17 +312,17 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
 }
 
 // =============================================================================
-//  Material<> revert through type erasure
+//  Revert of a material point through type erasure
 // =============================================================================
 
-TEST_CASE("Material revert through type erasure")
+TEST_CASE("a material point reverts through type erasure")
 {
     using Space = fall_n::mat::Solid3D;
     using strain_type = typename Space::strain_type;
 
     // Elastic material: revert fully restores the state.
     fall_n::mat::LinearElastic3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site};
+    auto mat = fall_n::Material{elastic_site}.point();
 
     strain_type zero_strain{};
     auto C_0 = mat.tangent(zero_strain);
@@ -341,7 +341,7 @@ TEST_CASE("Material revert through type erasure")
     double E = 200.0, nu = 0.3, sigma_y = 0.5, H = 10.0;
     fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> plastic_site{
         {.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}};
-    fall_n::Material<Space> mat_p{plastic_site};
+    auto mat_p = fall_n::Material{plastic_site}.point();
 
     (void)mat_p.stress(strain);
     mat_p.commit(strain);
@@ -358,7 +358,7 @@ TEST_CASE("elastic material revert is a no-op")
     using strain_type = typename Space::strain_type;
 
     fall_n::mat::LinearElastic3D elastic_site{200.0, 0.3};
-    fall_n::Material<Space> mat{elastic_site};
+    auto mat = fall_n::Material{elastic_site}.point();
 
     strain_type zero{};
     auto C_before = mat.tangent(zero);

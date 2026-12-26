@@ -3,9 +3,9 @@
 
 // Material points driven through strain histories, without any finite element.
 //
-// Each point is a fall_n::Material, the handle that elements hold: an instance of a law, which
-// keeps the committed history, and the update that commits it. At every step the program
-// evaluates stress and tangent at the prescribed strain, then commits that strain. The points
+// A fall_n::Material is a law, without state, and each point asked from it keeps its own
+// committed history, as the points of an element do. At every step the program evaluates stress
+// and tangent at the prescribed strain, then commits that strain. The points
 // are a Menegotto–Pinto steel bar and a Kent–Park concrete fiber under cyclic strain, and a
 // Ko–Bathe 3D concrete point in uniaxial compression. A second bar, seeded with the history of
 // a bar that yielded in tension, follows the same path as the virgin one. README.md lists the
@@ -48,8 +48,8 @@ constexpr double eps_y = fy / E; // yield strain [-]
 constexpr double fc = 30.0;      // compressive strength f'c [MPa]
 constexpr double ft = 0.10 * fc; // tensile strength of the Kent–Park fiber [MPa]
 
-using UniaxialPoint = fall_n::Material<fall_n::mat::Uniaxial>;
-using SolidPoint = fall_n::Material<fall_n::mat::Solid3D>;
+using UniaxialPoint = fall_n::mat::MaterialPoint<fall_n::mat::Uniaxial>;
+using SolidPoint = fall_n::mat::MaterialPoint<fall_n::mat::Solid3D>;
 
 // Converged strain [-], stress [MPa] and tangent [MPa] of a point at one step.
 struct Row {
@@ -106,24 +106,23 @@ int run()
     KoBathe3D solid_law{fc};
     solid_law.set_tangent_mode(fall_n::mat::Tangent::consistent);
 
-    // Material points, each built from a copy of its law: an instance of the law, which keeps
-    // the committed history, and the update that commits it. The space of the point comes from
-    // the law, and the update from its tier: these laws have internal variables, so it is the
-    // inelastic one.
-    fall_n::Material steel{steel_law}; // Material<mat::Uniaxial>
-    fall_n::Material seeded{steel_law};
-    fall_n::Material concrete{concrete_law};
-    fall_n::Material solid{solid_law}; // Material<mat::Solid3D>
+    // A material is built from its law and takes its space from it. It keeps no history: the
+    // two steel points below are of one material, share its law and keep their own variables.
+    const fall_n::Material steel_material{steel_law}; // Material<mat::Uniaxial>
+    auto steel = steel_material.point();
+    auto seeded = steel_material.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
+    auto solid = fall_n::Material{solid_law}.point(); // a point of a Material<mat::Solid3D>
 
-    // History to seed: the law advances an explicit state along 0 → 4 ε_y → 0, and the seeded
-    // point receives a copy of it.
-    fall_n::mat::MenegottoPintoState history{};
+    // History to seed: a third point of the steel follows 0 → 4 ε_y → 0, and the seeded point
+    // receives a copy of its internal variables.
+    auto donor = steel_material.point();
     for (const double eps : strain_path({4 * eps_y, 0.0}, eps_y / 10)) {
-        steel_law.commit(history, Strain<1>{eps});
+        donor.commit(Strain<1>{eps});
     }
-    if (!seeded.can_set_state())
+    if (!seeded.takes_variables())
         return 1;
-    seeded.set_state(fall_n::mat::StateRef::from(history));
+    seeded.set_variables(donor.variables());
 
     // Steel cycles of 2, 4 and 6 ε_y in steps of ε_y/10; concrete cracks, crushes past its peak
     // and reopens; the 3D point is compressed past its strength.

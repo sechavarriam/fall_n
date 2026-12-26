@@ -63,22 +63,13 @@ static_assert(std::same_as<MaterialOf<mat::MenegottoPinto>, fall_n::Material<mat
 static_assert(std::same_as<MaterialOf<mat::KentPark>, fall_n::Material<mat::Uniaxial>>);
 static_assert(std::same_as<MaterialOf<mat::ElasticSection3D>, fall_n::Material<mat::Timoshenko3D>>);
 
-// The update follows the tier of the law: elastic without internal variables, inelastic with.
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::LinearElastic3D>, mat::ElasticUpdate>);
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::ElasticSection3D>, mat::ElasticUpdate>);
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::J2Plasticity<mat::Solid3D>>,
-                           mat::InelasticUpdate>);
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::KoBathe3D>, mat::InelasticUpdate>);
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::MenegottoPinto>, mat::InelasticUpdate>);
-static_assert(std::same_as<mat::detail::DefaultUpdate<mat::KentPark>, mat::InelasticUpdate>);
-
 /// True when Material{args...} deduces a class template argument and constructs.
 template <typename... Args>
 concept DeducesMaterial = requires(Args... args) { fall_n::Material{args...}; };
 
 static_assert(DeducesMaterial<mat::LinearElastic3D>);
-// An instance already names its storage; it goes through the two-argument constructor.
-static_assert(!DeducesMaterial<fall_n::mat::ElasticMaterial3D>);
+// A material point is not a material.
+static_assert(!DeducesMaterial<mat::MaterialPoint<mat::Solid3D>>);
 // A law of another space does not convert to a material of a given space.
 static_assert(!std::is_constructible_v<fall_n::Material<mat::Solid3D>, mat::MenegottoPinto>);
 // The constructor from a law is explicit.

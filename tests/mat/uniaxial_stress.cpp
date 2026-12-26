@@ -92,10 +92,10 @@ TEST_CASE("J2 plasticity in uniaxial stress follows the uniaxial J2 law")
     // plastic step.
     const fall_n::mat::PlasticityParameters constants{
         .E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0};
-    fall_n::Material<fall_n::mat::Solid3D> solid{
-        fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{constants}};
-    fall_n::Material<fall_n::mat::Uniaxial> bar{
-        fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{constants}};
+    auto solid =
+        fall_n::Material{fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{constants}}.point();
+    auto bar =
+        fall_n::Material{fall_n::mat::J2Plasticity<fall_n::mat::Uniaxial>{constants}}.point();
     const double eps_y = constants.sigma_y / constants.E;
 
     Strain<6> strain{};

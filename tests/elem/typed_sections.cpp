@@ -32,7 +32,6 @@
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/spaces.hh>
@@ -78,9 +77,9 @@ Layout make_layout()
     core.fy_hoop = spec.tie_fy;
     core.h_core = side - 2.0 * spec.cover;
     core.s_hoop = spec.tie_spacing;
-    const mat::Prototype<mat::Uniaxial> cover_concrete{mat::KentPark{cover}};
-    const mat::Prototype<mat::Uniaxial> core_concrete{mat::KentPark{core}};
-    const mat::Prototype<mat::Uniaxial> steel{mat::MenegottoPinto{spec.steel}};
+    const fall_n::Material<mat::Uniaxial> cover_concrete{mat::KentPark{cover}};
+    const fall_n::Material<mat::Uniaxial> core_concrete{mat::KentPark{core}};
+    const fall_n::Material<mat::Uniaxial> steel{mat::MenegottoPinto{spec.steel}};
     const double Gc = mat::shear_modulus(rc::kent_park_modulus(fpc), concrete_nu);
     return Layout{{.G = Gc, .ky = spec.ky, .kz = spec.kz, .J = rc::torsion_constant(side, side)},
                   rc::make_fibers(spec, cover_concrete, core_concrete, steel)};
@@ -177,8 +176,8 @@ struct Routes {
     Typed typed;   // the section points typed by the layout
 
     Routes(fall_n::mesh::Cell<3>* cell, const Layout& layout)
-        : handle{cell, fall_n::Material<Space>{mat::Prototype<Space>{layout}}},
-          block{cell, mat::Prototype<Space>{layout}},
+        : handle{cell, fall_n::Material<Space>{layout}},
+          block{cell, fall_n::Material<Space>{layout}},
           typed{cell, layout}
     {
     }

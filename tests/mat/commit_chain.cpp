@@ -25,7 +25,6 @@
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/Hyperelastic.hh>
@@ -45,7 +44,7 @@ TEST_CASE("the commit of an elastic point changes nothing")
     using SquareMatrix =
         Eigen::Matrix<double, strain_type::num_components, strain_type::num_components>;
 
-    auto mat = fall_n::mat::Prototype{fall_n::mat::LinearElastic3D{200.0, 0.3}}.point();
+    auto mat = fall_n::Material{fall_n::mat::LinearElastic3D{200.0, 0.3}}.point();
 
     // Compute tangent at zero strain
     strain_type zero_strain{};
@@ -82,8 +81,7 @@ TEST_CASE("J2 plasticity commit chain")
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
     using Law = fall_n::mat::J2Plasticity<Space>;
-    auto plasticity =
-        fall_n::mat::Prototype{Law{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}}}.point();
+    auto plasticity = fall_n::Material{Law{{.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}}}.point();
     const auto eps_bar_p = [&plasticity] {
         return plasticity.variables().template as<typename Law::variables_type>().eps_bar_p();
     };
@@ -126,8 +124,8 @@ TEST_CASE("a plastic commit changes the response at an elastic strain")
 
     double E = 200.0, nu = 0.3, sigma_y = 0.250, H = 10.0;
 
-    auto mat = fall_n::mat::Prototype{fall_n::mat::J2Plasticity<Space>{
-                                          {.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}}}
+    auto mat = fall_n::Material{fall_n::mat::J2Plasticity<Space>{
+                                    {.E = E, .nu = nu, .sigma_y = sigma_y, .H = H}}}
                    .point();
 
     // ── Evaluate at elastic strain ──

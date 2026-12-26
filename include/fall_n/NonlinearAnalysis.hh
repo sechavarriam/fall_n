@@ -814,8 +814,8 @@ private:
     /// Assembles the tangent stiffness K_T(u) = ∂R/∂u into J_mat.
     ///
     /// The matrix is zeroed; each element adds its K_T,e, which it builds from the material
-    /// tangent D of its points (the elastic D with mat::ElasticUpdate, the algorithmic
-    /// consistent tangent with mat::InelasticUpdate) [SimoTaylor1985_ConsistentTangent]; the
+    /// tangent D of its points (the elastic D of a law without internal variables, the
+    /// algorithmic consistent tangent of any other) [SimoTaylor1985_ConsistentTangent]; the
     /// Jacobian hook adds its terms; the matrix is assembled (MAT_FINAL_ASSEMBLY). Elements
     /// with the local kernel are evaluated in parallel and inserted one after the other.
     ///

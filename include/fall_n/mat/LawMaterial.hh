@@ -7,7 +7,7 @@
 /// Materials whose points have a type known when compiling. mat::TypedMaterial is the notion, and
 /// mat::LawMaterial and mat::CriterionMaterial are the ones of a law and of a law with a failure
 /// criterion. A host that names the type of its points evaluates them without an indirect call.
-/// mat::Prototype erases any of them.
+/// Material erases any of them.
 
 #include <concepts>
 #include <cstddef>

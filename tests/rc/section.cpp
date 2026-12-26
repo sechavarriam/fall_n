@@ -62,7 +62,7 @@
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/rc/ColumnSpec.hh>
@@ -232,8 +232,8 @@ using CrackedSectionLayout = fall_n::mat::
 // The fiber layout of rc::make_section with no-tension concrete and elastic steel.
 CrackedSectionLayout cracked_section(const fall_n::rc::ColumnSpec& spec)
 {
-    const fall_n::mat::Prototype concrete{NoTensionConcrete{concrete_modulus}};
-    const fall_n::mat::Prototype steel{fall_n::mat::LinearElastic1D{steel_modulus}};
+    const fall_n::Material concrete{NoTensionConcrete{concrete_modulus}};
+    const fall_n::Material steel{fall_n::mat::LinearElastic1D{steel_modulus}};
     return CrackedSectionLayout{{.G = fall_n::mat::shear_modulus(concrete_modulus, spec.nu),
                                  .ky = spec.ky,
                                  .kz = spec.kz,
@@ -295,7 +295,7 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
         // The second-order statement needs every patch refined by the same factor.
         REQUIRE(proportional(p.mesh, p.m));
 
-        const auto section = fall_n::rc::make_section(column_spec(p.mesh));
+        const auto section = fall_n::rc::make_section(column_spec(p.mesh)).point();
         const Eigen::Matrix<double, 6, 6> D = section.tangent(zero);
         CHECK_NEAR(D(0, 0), axial_stiffness, exact_rtol);
         // A layout symmetric about both axes couples neither N with M nor M_y with M_z.
@@ -335,7 +335,7 @@ TEST_CASE("RC column section: elastic EA and EI converge to the transformed-sect
     // layout, so its tangent must equal the zero-strain tangent of the nonlinear section.
     const auto spec = column_spec(fall_n::rc::FiberGrid::ultra_fine());
     const Eigen::Matrix<double, 6, 6> elastic =
-        fall_n::rc::make_elastic_section(spec).tangent(zero);
+        fall_n::rc::make_elastic_section(spec).point().tangent(zero);
     verify("elasticized section tangent against the zero-strain tangent, largest relative gap",
            (elastic - finest).cwiseAbs().maxCoeff() / finest.cwiseAbs().maxCoeff(), 0.0, exact_rtol,
            "exact");
@@ -351,7 +351,7 @@ TEST_CASE("RC column section: moment at first yield of the extreme bars")
 
     SUBCASE("uncracked section, every fiber linear elastic")
     {
-        const auto section = fall_n::rc::make_elastic_section(spec);
+        const auto section = fall_n::rc::make_elastic_section(spec).point();
         const auto about_y = section.stress(section_strain(0.0, yield_strain / z_bar, 0.0));
         const auto about_z = section.stress(section_strain(0.0, 0.0, yield_strain / y_bar));
         verify("uncracked first-yield moment M_y [MN m]", about_y.components()[1],
@@ -383,7 +383,7 @@ TEST_CASE("RC column section: a tension ratio of zero leaves the concrete withou
     auto spec = column_spec(fall_n::rc::FiberGrid::coarse());
     spec.tension.ft_ratio = 0.0;
     const double strain = 1.0e-5;
-    const auto section = fall_n::rc::make_section(spec);
+    const auto section = fall_n::rc::make_section(spec).point();
     const auto response = section.stress(section_strain(strain, 0.0, 0.0));
     const double axial = response.components()[0];
     CHECK_WITHIN(axial, steel_modulus * 8.0 * bar_area * strain,

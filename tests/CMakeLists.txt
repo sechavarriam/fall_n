@@ -676,20 +676,14 @@ fall_n_compile_fail(mat plasticity_plane
     MATCH "static assertion failed: Plasticity supports the three-dimensional space")
 fall_n_compile_fail(mat radial_return
     MATCH "static assertion failed: ReturnPolicy cannot integrate this law")
-fall_n_compile_fail(mat ring_capacity
-    MATCH "static assertion failed: RingBuffer requires Capacity > 0")
 fall_n_compile_fail(mat initial_tangent
     MATCH "static assertion failed: A law that keeps its history inside itself needs initial_tangent")
 fall_n_compile_fail(mat curve_commit
     MATCH "static assertion failed: commit_protocol_step requires a site with commit")
 fall_n_compile_fail(mat make_strain
     MATCH "static assertion failed: StrainType must provide set_strain.v. or set_components.v.")
-fall_n_compile_fail(mat measures_plain
-    MATCH "static assertion failed: A law that reads kin::Measures needs both stress.kin. and tangent.kin.")
 fall_n_compile_fail(mat newton_iterations
     MATCH "static assertion failed: Newton needs MaxIterations > 0")
-fall_n_compile_fail(mat measures_driven
-    MATCH "static assertion failed: A driven law that reads kin::Measures needs stress.kin, alpha.")
 fall_n_compile_pass(mat ok)
 
 # Consumer project.

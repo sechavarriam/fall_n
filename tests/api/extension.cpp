@@ -42,7 +42,6 @@
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/PointCriterion.hh>
-#include <fall_n/mat/Prototype.hh>
 #include <fall_n/mat/check_law.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -330,7 +329,7 @@ TEST_CASE("a law with a host context runs typed and type-erased in a model, to t
     CHECK(wide > narrow);
 
     // The same law and source behind the type-erased block, through a Material.
-    const fall_n::Material<Space> erased_material{mat::Prototype<Space>{law, &cell_width}};
+    const fall_n::Material<Space> erased_material{law, &cell_width};
     fall_n::Domain<3> erased_domain;
     build_pair(erased_domain);
     fall_n::Model erased{erased_domain, erased_material};

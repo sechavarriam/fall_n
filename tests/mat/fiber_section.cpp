@@ -20,7 +20,7 @@
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
-#include <fall_n/mat/Prototype.hh>
+#include <fall_n/Material.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/Strain.hh>
@@ -77,7 +77,7 @@ TEST_CASE("steel virgin branch below yield")
     double b = 0.01;     // hardening ratio
 
     const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
-    auto steel = fall_n::mat::Prototype{steel_law}.point();
+    auto steel = fall_n::Material{steel_law}.point();
 
     double ey = fy / E; // yield strain = 0.0021
 
@@ -114,7 +114,7 @@ TEST_CASE("steel virgin branch is continuous at first yield")
 {
     const double E = 200000.0, fy = 420.0, b = 0.01, R0 = 20.0;
     const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
-    const auto steel = fall_n::mat::Prototype{steel_law}.point();
+    const auto steel = fall_n::Material{steel_law}.point();
     const double ey = fy / E;
 
     const auto sig_at = [&](double eps) {
@@ -161,7 +161,7 @@ TEST_CASE("steel monotonic tension beyond yield")
     double b = 0.01;
 
     const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
-    auto steel = fall_n::mat::Prototype{steel_law}.point();
+    auto steel = fall_n::Material{steel_law}.point();
 
     // Push to 10× yield strain
     double ey = fy / E;
@@ -203,7 +203,7 @@ TEST_CASE("steel cyclic reversal shows the Bauschinger effect")
     double b = 0.01;
 
     const fall_n::mat::MenegottoPinto steel_law{{.E = E, .fy = fy, .b = b}};
-    auto steel = fall_n::mat::Prototype{steel_law}.point();
+    auto steel = fall_n::Material{steel_law}.point();
 
     double ey = fy / E;
 
@@ -254,9 +254,9 @@ TEST_CASE("steel is symmetric in tension and compression")
 
     // Two identical materials, loaded in opposite directions
     const fall_n::mat::MenegottoPinto steel_pos_law{{.E = E, .fy = fy, .b = b}};
-    auto steel_pos = fall_n::mat::Prototype{steel_pos_law}.point();
+    auto steel_pos = fall_n::Material{steel_pos_law}.point();
     const fall_n::mat::MenegottoPinto steel_neg_law{{.E = E, .fy = fy, .b = b}};
-    auto steel_neg = fall_n::mat::Prototype{steel_neg_law}.point();
+    auto steel_neg = fall_n::Material{steel_neg_law}.point();
 
     double ey = fy / E;
     double eps_target = 5.0 * ey;
@@ -298,9 +298,9 @@ TEST_CASE("steel with a2 = 0 hardens at the first plastic strain")
     const double E = 200000.0, fy = 420.0, b = 0.01, a1 = 0.1;
     const fall_n::mat::MenegottoPinto steel_law{
         {.E = E, .fy = fy, .b = b, .R0 = 20.0, .cR1 = 18.5, .cR2 = 0.15, .a1 = a1, .a2 = 0.0}};
-    auto steel = fall_n::mat::Prototype{steel_law}.point();
+    auto steel = fall_n::Material{steel_law}.point();
     const fall_n::mat::MenegottoPinto plain_law{{.E = E, .fy = fy, .b = b}};
-    const auto plain = fall_n::mat::Prototype{plain_law}.point();
+    const auto plain = fall_n::Material{plain_law}.point();
     const double ey = fy / E;
 
     fall_n::mat::Strain<1> strain;
@@ -326,7 +326,7 @@ TEST_CASE("concrete ascending compression envelope")
     double fpc = 30.0; // MPa (positive value)
 
     const fall_n::mat::KentPark concrete_law{{.fc = fpc}};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     // At peak strain ε₀ = −0.002, stress should be −f'c
     fall_n::mat::Strain<1> strain;
@@ -357,7 +357,7 @@ TEST_CASE("concrete descending compression envelope")
     double fpc = 30.0;
 
     const fall_n::mat::KentPark concrete_law{{.fc = fpc}};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     // Go beyond peak: ε = −0.004 (descending branch)
     fall_n::mat::Strain<1> strain;
@@ -392,7 +392,7 @@ TEST_CASE("concrete tension cutoff")
     double ft = 3.0; // 10% of f'c
 
     const fall_n::mat::KentPark concrete_law{{.fc = fpc, .ft = ft}};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     // At small tension: σ = E_c · ε  (linear elastic)
     fall_n::mat::Strain<1> strain;
@@ -433,7 +433,7 @@ TEST_CASE("concrete tensile softening branch is smooth and stateful")
     };
 
     const fall_n::mat::KentPark concrete_law{tension};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     const double eps_crack = concrete_law.cracking_strain();
     const double eps_zero = concrete_law.zero_stress_strain();
@@ -477,7 +477,7 @@ TEST_CASE("concrete reloads a crack along the chord to the origin")
     };
 
     const fall_n::mat::KentPark concrete_law{tension};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     fall_n::mat::Strain<1> strain;
 
@@ -528,7 +528,7 @@ TEST_CASE("concrete crack transition tangent matches finite differences")
     };
 
     const fall_n::mat::KentPark concrete_law{tension};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     const double eps_crack = concrete_law.cracking_strain();
     const double eps_transition = concrete_law.transition_strain();
@@ -563,7 +563,7 @@ TEST_CASE("concrete unloading and reloading")
     double fpc = 30.0;
 
     const fall_n::mat::KentPark concrete_law{{.fc = fpc}};
-    auto concrete = fall_n::mat::Prototype{concrete_law}.point();
+    auto concrete = fall_n::Material{concrete_law}.point();
 
     // Load to ε = −0.003 (past peak)
     fall_n::mat::Strain<1> strain;
@@ -608,7 +608,7 @@ TEST_CASE("confined concrete")
 
     const fall_n::mat::KentPark confined_law{
         {.fc = fpc, .ft = ft, .rho_s = rhos, .fy_hoop = fyh, .h_core = hp, .s_hoop = sh}};
-    auto confined = fall_n::mat::Prototype{confined_law}.point();
+    auto confined = fall_n::Material{confined_law}.point();
 
     double K = confined_law.confinement_factor();
     // K > 1 for confined
@@ -640,7 +640,7 @@ TEST_CASE("two steel points of one material keep their own variables")
     double fy = 420.0;
     double b = 0.01;
 
-    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b}}};
     auto loaded = steel.point();
     const auto virgin = steel.point();
 
@@ -667,7 +667,7 @@ TEST_CASE("two concrete points of one material keep their own variables")
 {
     double fpc = 30.0;
 
-    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc}}};
+    const fall_n::Material concrete{fall_n::mat::KentPark{{.fc = fpc}}};
     auto loaded = concrete.point();
     const auto virgin = concrete.point();
 
@@ -729,7 +729,7 @@ TEST_CASE("elastic 3D fiber section matches the exact section stiffness")
     double dy = b / ny;
     double dz = h / nz;
 
-    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    const fall_n::Material elastic{fall_n::mat::LinearElastic1D{E}};
     std::vector<AxialFiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
@@ -805,7 +805,7 @@ TEST_CASE("3D fiber section under pure elastic bending")
     double J =
         a_max * b_min * b_min * b_min * (1.0 / 3.0 - 0.21 * r * (1.0 - r * r * r * r / 12.0));
 
-    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    const fall_n::Material elastic{fall_n::mat::LinearElastic1D{E}};
     std::vector<AxialFiber> fibers;
     for (int iy = 0; iy < ny; ++iy) {
         for (int iz = 0; iz < nz; ++iz) {
@@ -858,7 +858,7 @@ TEST_CASE("3D fiber section reaches the plastic moment")
     int nz = 20;
     double dz = H / nz;
 
-    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b_h}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b_h}}};
     std::vector<AxialFiber> fibers;
     for (int iz = 0; iz < nz; ++iz) {
         double z_c = -H / 2.0 + (iz + 0.5) * dz;
@@ -922,7 +922,7 @@ TEST_CASE("elastic 2D fiber section")
     int nf = 20;
     double dy = H / nf;
 
-    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    const fall_n::Material elastic{fall_n::mat::LinearElastic1D{E}};
     std::vector<AxialFiber> fibers;
     for (int i = 0; i < nf; ++i) {
         double y_c = -H / 2.0 + (i + 0.5) * dy;
@@ -970,8 +970,8 @@ TEST_CASE("reinforced concrete fiber section")
     double b_sec = 0.3, h_sec = 0.5;
 
     // Create section
-    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc}}};
-    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = bs}}};
+    const fall_n::Material concrete{fall_n::mat::KentPark{{.fc = fpc}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = bs}}};
     std::vector<AxialFiber> fibers;
 
     // Concrete fibers (10 × 10 grid minus rebar holes)
@@ -1054,7 +1054,7 @@ TEST_CASE("a commit of the section reaches the fibers")
     double b = 0.01;
     double G = 80000.0;
 
-    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = fy, .b = b}}};
     std::vector<AxialFiber> fibers;
     for (int i = 0; i < 4; ++i) {
         double y = (i < 2) ? -0.1 : 0.1;
@@ -1120,8 +1120,8 @@ TEST_CASE("fiber section modulus is the initial axial rigidity over the area")
     const double G = Ec / 2.4, ky = 0.80, kz = 0.70, J = 0.002;
 
     // Two concrete fibers and one steel bar, all off the centroid.
-    const fall_n::mat::Prototype concrete{fall_n::mat::KentPark{{.fc = fpc, .ft = 0.1 * fpc}}};
-    const fall_n::mat::Prototype steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = 0.01}}};
+    const fall_n::Material concrete{fall_n::mat::KentPark{{.fc = fpc, .ft = 0.1 * fpc}}};
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = Es, .fy = fy, .b = 0.01}}};
     const std::vector<AxialFiber> fibers{
         {.place = {.y = -0.10, .z = -0.15, .area = 0.06}, .material = concrete},
         {.place = {.y = 0.10, .z = 0.15, .area = 0.06}, .material = concrete},
@@ -1162,7 +1162,7 @@ TEST_CASE("Euler-Bernoulli fiber section integrates the axial force and the mome
 {
     // Two fibers of area A at ±d: N = 2 E A ε₀ and M = 2 E A d² κ.
     const double E = 30000.0, A = 0.05, d = 0.2, eps = 1.0e-4, kappa = 2.0e-3;
-    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{E}};
+    const fall_n::Material elastic{fall_n::mat::LinearElastic1D{E}};
     const std::vector<AxialFiber> fibers{{.place = {.y = -d, .area = A}, .material = elastic},
                                          {.place = {.y = +d, .area = A}, .material = elastic}};
     const Station<fall_n::mat::EulerBernoulli2D> section{{.G = E / 2.4, .ky = 5.0 / 6.0}, fibers};
@@ -1202,7 +1202,7 @@ TEST_CASE(
 {
     CHECK(fall_n::mat::AxialPlace{} == fall_n::mat::AxialPlace{.y = 0.0, .z = 0.0, .area = 0.0});
 
-    const fall_n::mat::Prototype elastic{fall_n::mat::LinearElastic1D{200.0}};
+    const fall_n::Material elastic{fall_n::mat::LinearElastic1D{200.0}};
     const AxialFiber spatial{.place = {.y = 0.1, .z = -0.2, .area = 4.0e-4},
                              .material = elastic,
                              .role = fall_n::mat::FiberRole::steel};
