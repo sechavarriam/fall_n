@@ -15,7 +15,7 @@
 #include <utility>
 
 #include <fall_n/kin/Measures.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/State.hh>
 
 namespace fall_n::mat {

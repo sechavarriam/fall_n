@@ -22,13 +22,13 @@ namespace fall_n::mat {
 /// solve. The return map seeks Δγ ≥ 0 with r(Δγ) = 0.
 ///
 /// \tparam R        the residual policy
-/// \tparam LawType  a law with trial_type, state_type and vector_type, such as
+/// \tparam LawType  a law with trial_type, variables_type and vector_type, such as
 ///                  mat::Plasticity
 template <typename R, typename LawType>
 concept ConsistencyResidual = requires(const R& residual,
                                        const LawType& relation,
                                        const typename LawType::trial_type& trial,
-                                       const typename LawType::state_type& alpha,
+                                       const typename LawType::variables_type& alpha,
                                        double delta_gamma,
                                        const typename LawType::vector_type& flow_direction) {
     {
@@ -49,7 +49,7 @@ concept ConsistencyJacobian = requires(const J& jacobian,
                                        const Residual& residual,
                                        const LawType& relation,
                                        const typename LawType::trial_type& trial,
-                                       const typename LawType::state_type& alpha,
+                                       const typename LawType::variables_type& alpha,
                                        double delta_gamma,
                                        const typename LawType::vector_type& flow_direction) {
     {
@@ -77,7 +77,7 @@ struct YieldResidual {
     template <typename LawType>
     [[nodiscard]] double value(const LawType& relation,
                                const typename LawType::trial_type& trial,
-                               const typename LawType::state_type& alpha,
+                               const typename LawType::variables_type& alpha,
                                double delta_gamma,
                                const typename LawType::vector_type& flow_direction) const
     {
@@ -105,7 +105,7 @@ struct AnalyticJacobian {
     [[nodiscard]] double value(const LawType& relation,
                                const ResidualPolicy&,
                                const typename LawType::trial_type&,
-                               const typename LawType::state_type& alpha,
+                               const typename LawType::variables_type& alpha,
                                double delta_gamma,
                                const typename LawType::vector_type& flow_direction) const
     {
@@ -143,7 +143,7 @@ struct FdJacobian {
     [[nodiscard]] double value(const LawType& relation,
                                const ResidualPolicy& residual,
                                const typename LawType::trial_type& trial,
-                               const typename LawType::state_type& alpha,
+                               const typename LawType::variables_type& alpha,
                                double delta_gamma,
                                const typename LawType::vector_type& flow_direction) const
     {

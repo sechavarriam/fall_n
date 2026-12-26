@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "doctest.h"
+#include "law_point.hh"
 #include "record.hh"
 
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -47,7 +48,7 @@ constexpr int targets[] = {20, -20, 40, 16, 48, -12, 8};
 // Drives the law along the path with a commit at each step and returns σ.
 [[nodiscard]] std::vector<double> stresses(double E, double f_y)
 {
-    const fall_n::mat::MenegottoPinto steel{{.E = E, .fy = f_y, .b = b}};
+    const fall_n::test::LawPoint steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = f_y, .b = b}}};
     fall_n::mat::MenegottoPintoState state{};
     const double h = (f_y / E) / 4.0;
 

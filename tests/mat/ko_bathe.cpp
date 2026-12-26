@@ -11,11 +11,12 @@
 #include <vector>
 
 #include "doctest.h"
+#include "law_point.hh"
 #include "paths.hh"
 
 #include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/KoBathe3D.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 namespace {
 
@@ -27,15 +28,9 @@ bool approx_eq(double a, double b, double tol = 1e-6)
 
 } // namespace
 
-// The model satisfies the constitutive concepts.
-static_assert(fall_n::mat::Law<fall_n::mat::KoBathePlaneStress>,
-              "KoBathePlaneStress must satisfy Law");
-
-static_assert(fall_n::mat::InelasticLaw<fall_n::mat::KoBathePlaneStress>,
-              "KoBathePlaneStress must satisfy InelasticLaw");
-
-static_assert(fall_n::mat::DrivenLaw<fall_n::mat::KoBathePlaneStress>,
-              "KoBathePlaneStress must satisfy DrivenLaw");
+// The model satisfies the constitutive concept.
+static_assert(fall_n::mat::ConstitutiveLaw<fall_n::mat::KoBathePlaneStress>,
+              "KoBathePlaneStress must satisfy ConstitutiveLaw");
 
 TEST_CASE("parameters derive from the compressive strength")
 {
@@ -74,8 +69,8 @@ TEST_CASE("parameters derive from the compressive strength")
 
 TEST_CASE("small-strain response and tangent")
 {
-    fall_n::mat::KoBathePlaneStress model(30.0);
-    const auto& p = model.parameters();
+    fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{30.0}};
+    const auto& p = model.law().parameters();
 
     // Small uniaxial compression strain, well within the elastic range
     fall_n::mat::Strain<3> eps;
@@ -124,7 +119,7 @@ TEST_CASE("uniaxial compression curve")
     for (double fc : {21.0, 30.0}) {
         INFO("f'c = " << fc << " MPa");
 
-        fall_n::mat::KoBathePlaneStress model(fc);
+        fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{fc}};
         fall_n::mat::KoBatheState state{};
 
         const auto strain = [](double xx, double yy) {
@@ -135,8 +130,8 @@ TEST_CASE("uniaxial compression curve")
             return eps;
         };
 
-        const double E = model.young_modulus();
-        const double nu = model.poisson_ratio();
+        const double E = model.law().young_modulus();
+        const double nu = model.law().poisson_ratio();
         Eigen::Matrix3d elastic;
         // clang-format off: one matrix row per line
         elastic << 1.0, nu, 0.0,
@@ -232,7 +227,7 @@ TEST_CASE("uniaxial compression curve")
 TEST_CASE("biaxial compression")
 {
     const double fc = 32.0;
-    fall_n::mat::KoBathePlaneStress model(fc);
+    fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{fc}};
 
     // Equibiaxial: ε₁ = ε₂
     {
@@ -293,8 +288,8 @@ TEST_CASE("biaxial compression")
 
 TEST_CASE("tension cracking")
 {
-    fall_n::mat::KoBathePlaneStress model(30.0);
-    const auto& p = model.parameters();
+    fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{30.0}};
+    const auto& p = model.law().parameters();
     const double ft = p.tp * p.fc;
 
     fall_n::mat::KoBatheState state{};
@@ -340,7 +335,7 @@ TEST_CASE("tension cracking")
 
 TEST_CASE("tangent stiffness degrades under compression")
 {
-    fall_n::mat::KoBathePlaneStress model(30.0);
+    fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{30.0}};
 
     // Tangent at zero strain is elastic
     fall_n::mat::Strain<3> eps0;
@@ -366,8 +361,8 @@ TEST_CASE("tangent stiffness degrades under compression")
 
 TEST_CASE("internal and external state paths commit the same history")
 {
-    fall_n::mat::KoBathePlaneStress model1(30.0); // uses internal state
-    fall_n::mat::KoBathePlaneStress model2(30.0); // uses external state
+    fall_n::test::LawPoint model1{fall_n::mat::KoBathePlaneStress{30.0}}; // uses internal state
+    fall_n::test::LawPoint model2{fall_n::mat::KoBathePlaneStress{30.0}}; // uses external state
     fall_n::mat::KoBatheState ext_state{};
 
     // Apply and commit the same loading via both paths
@@ -401,7 +396,7 @@ TEST_CASE("internal and external state paths commit the same history")
     }
 
     // The final states match.
-    const auto& st1 = model1.state();
+    const auto& st1 = model1.variables();
     CHECK(approx_eq(st1.solid.eps_plastic[0], ext_state.solid.eps_plastic[0], 1e-12));
     CHECK(approx_eq(st1.solid.sigma_o_peak, ext_state.solid.sigma_o_peak, 1e-12));
     CHECK(st1.solid.num_cracks == ext_state.solid.num_cracks);
@@ -416,13 +411,13 @@ TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root")
     // and the hardening variable becomes ep1 = ep.
     constexpr double fc = 30.0;
     constexpr double e = -3.0e-3;
-    fall_n::mat::KoBathe3D concrete(fc);
+    fall_n::test::LawPoint concrete{fall_n::mat::KoBathe3D{fc}};
     Eigen::Matrix<double, 6, 1> v = Eigen::Matrix<double, 6, 1>::Zero();
     v[0] = e;
     fall_n::mat::Strain<6> strain;
     strain.set_components(v);
     concrete.commit(strain);
-    const double ep1 = concrete.state().ep1;
+    const double ep1 = concrete.variables().ep1;
     REQUIRE(ep1 > 0.0);
 
     const double s = fall_n::mat::KoBatheParameters::hydro_s;
@@ -443,7 +438,7 @@ TEST_CASE("3D compressive flow returns ep1 to the hydrostatic root")
 
     // A second commit at the same strain adds no plastic flow.
     concrete.commit(strain);
-    CHECK(concrete.state().ep1 == doctest::Approx(ep1).epsilon(1e-7));
+    CHECK(concrete.variables().ep1 == doctest::Approx(ep1).epsilon(1e-7));
 }
 
 namespace {
@@ -484,8 +479,9 @@ struct PathResponse {
     fall_n::mat::KoBatheState3D final_state{};
 };
 
-PathResponse run_path(fall_n::mat::KoBathe3D model)
+PathResponse run_path(const fall_n::mat::KoBathe3D& law)
 {
+    fall_n::test::LawPoint model{law};
     PathResponse response;
     for (const auto& v : options_path()) {
         fall_n::mat::Strain<6> strain;
@@ -495,7 +491,7 @@ PathResponse run_path(fall_n::mat::KoBathe3D model)
         response.stress.push_back(stress.components());
         response.tangent.push_back(model.tangent(strain));
     }
-    response.final_state = model.state();
+    response.final_state = model.variables();
     return response;
 }
 

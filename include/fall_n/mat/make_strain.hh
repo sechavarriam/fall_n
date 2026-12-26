@@ -5,10 +5,8 @@
 
 /// \file
 /// The law side of the continuum carrier kin::Measures. make_strain builds a law's strain object
-/// from the active Voigt strain of a Measures, and the concepts DeformationLaw and
-/// DrivenDeformationLaw describe laws that evaluate a Measures directly. They live with the
-/// materials because they refine the law concepts of mat/Law.hh. Strain and stress
-/// measures follow [BonetWood2008].
+/// from the active Voigt strain of a Measures. A law that reads the carrier itself declares
+/// measures_type (mat/ConstitutiveLaw.hh). Strain and stress measures follow [BonetWood2008].
 
 #include <concepts>
 #include <cstddef>
@@ -16,7 +14,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/kin/Measures.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 namespace fall_n::mat {
 
@@ -105,37 +103,5 @@ template <typename StrainType, std::size_t dim>
 
     return state;
 }
-
-/// A law that also evaluates the carrier of a continuum point.
-///
-/// stress(kin) and tangent(kin) exist on a const law. The law reads the strain kin names and
-/// returns the stress measure kin.stress_measure asks for.
-///
-/// \tparam LawType  law type
-template <typename LawType>
-concept DeformationLaw =
-    Law<LawType> &&
-    requires(const LawType r, const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
-        { r.stress(kin) } -> std::same_as<typename LawType::stress_type>;
-        { r.tangent(kin) } -> std::same_as<typename LawType::tangent_type>;
-    };
-
-/// A driven law that also evaluates and commits the carrier of a continuum point.
-///
-/// stress(kin, α) and tangent(kin, α) read the committed internal variables α on a const law,
-/// and commit(α, kin) advances α in place for the converged carrier kin.
-///
-/// \tparam LawType  law type
-template <typename LawType>
-concept DrivenDeformationLaw =
-    DeformationLaw<LawType> && DrivenLaw<LawType> &&
-    requires(const LawType r,
-             typename LawType::state_type& alpha,
-             const typename LawType::state_type& calpha,
-             const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
-        { r.stress(kin, calpha) } -> std::same_as<typename LawType::stress_type>;
-        { r.tangent(kin, calpha) } -> std::same_as<typename LawType::tangent_type>;
-        { r.commit(alpha, kin) };
-    };
 
 } // namespace fall_n::mat

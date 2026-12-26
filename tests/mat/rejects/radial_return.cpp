@@ -34,9 +34,14 @@ using Law =
     fall_n::mat::Plasticity<fall_n::mat::Solid3D, fall_n::mat::VonMises, SaturatingHardening>;
 
 Law::stress_type
-evaluate(const Law& law, const Law::strain_type& strain, const Law::state_type& alpha)
+evaluate(const Law& law, const Law::strain_type& strain, const Law::variables_type& alpha)
 {
-    return law.stress(strain, alpha);
+    Law::stress_type stress{};
+    Law::variables_type next{};
+    fall_n::mat::TrialDataOf<Law> unused{};
+    fall_n::mat::LawOutput<Law> out{stress, next, unused, nullptr};
+    (void)law.respond(fall_n::mat::LawInput<Law>{strain, alpha, fall_n::mat::Absent{}}, out);
+    return stress;
 }
 
 } // namespace fall_n_test

@@ -12,7 +12,7 @@
 #include <concepts>
 #include <utility>
 
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 namespace fall_n::mat {
 

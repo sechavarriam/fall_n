@@ -22,7 +22,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/KoBathe3D.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/Error.hh>
 
 namespace fall_n::mat {
@@ -56,8 +56,8 @@ static_assert(FieldSource<KoBatheState>);
 /// modes (Tangent::forward_fd, central_fd and central_fallback), D is the difference of the 3D
 /// stress before symmetrization, and the condensed tangent is symmetrized. The options default to KoBathe3DOptions::paper(), the
 /// retention factors of the source. Strains and stresses are Voigt vectors (ε_xx, ε_yy, γ_xy)
-/// and (σ_xx, σ_yy, τ_xy), stresses in MPa. Models mat::DrivenLaw: the const overloads
-/// evaluate against an external state, and commit(strain) advances the state the law owns.
+/// and (σ_xx, σ_yy, τ_xy), stresses in MPa. The history is the one of the 3D law and the
+/// out-of-plane strain ε_zz of the last accepted step.
 class KoBathePlaneStress {
 
 public:
@@ -65,17 +65,14 @@ public:
     using strain_type = Strain<3>;                    ///< Strain (ε_xx, ε_yy, γ_xy) [-].
     using stress_type = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 3, 3>; ///< D = ∂σ/∂ε [F/L²].
-    using state_type = KoBatheState;                  ///< History variables.
-    using variables_type = state_type;                ///< Internal variables, the history.
+    using variables_type = KoBatheState;              ///< Internal variables, the history.
 
     static constexpr std::size_t num_components = 3; ///< Voigt components [-].
     static constexpr std::size_t dim = 2;            ///< Spatial dimension [-].
 
 private:
-    /// 3D law. Its owned state is not used; the history of the point is in KoBatheState.
+    /// 3D law. The history of the point is in KoBatheState.
     KoBathe3D solid_;
-    /// State that commit(strain) advances; the overloads with an explicit state ignore it.
-    KoBatheState state_{};
 
     /// Positions of (xx, yy, xy) in the 3D Voigt order (xx, yy, zz, yz, xz, xy).
     static constexpr std::array<int, 3> in_plane{0, 1, 5};
@@ -136,12 +133,13 @@ private:
         double x = state.eps_zz;
         for (int it = 0; it < max_iter; ++it) {
             const auto strain = solid_strain(eps, x);
-            const double sigma_zz = solid_.stress(strain, state.solid)[2];
+            const double sigma_zz =
+                solid_.evaluate_trial_(strain.components(), state.solid).stress[2];
             if (std::abs(sigma_zz) <= atol) {
                 return x;
             }
             (sigma_zz < 0.0 ? lo : hi) = x;
-            const double slope = solid_.tangent(strain, state.solid)(2, 2);
+            const double slope = solid_.tangent_at(strain.components(), state.solid)(2, 2);
             double next = x - sigma_zz / slope;
             if (lo > -unset && hi < unset) {
                 if (!(slope > 0.0) || !(next > lo && next < hi)) {
@@ -182,7 +180,7 @@ private:
                 return 0.5 * (C + C.transpose());
             }
         }
-        return condense(solid_.tangent(strain_3d, alpha.solid));
+        return condense(solid_.tangent_at(strain_3d.components(), alpha.solid));
     }
 
 public:
@@ -219,85 +217,7 @@ public:
         return LawStatus::solved;
     }
 
-    /// Stress at a trial strain from an explicit state; the state is not modified.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \param alpha  History at the start of the step.
-    /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::DomainError when the plastic return or the condensation did not
-    ///         converge.
-    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
-    {
-        const Eigen::Vector3d eps = strain.components();
-        const auto solid = solid_.stress(solid_strain(eps, normal_strain(eps, alpha)), alpha.solid);
-        stress_type stress;
-        stress.set_components(Eigen::Vector3d{solid[0], solid[1], solid[5]});
-        return stress;
-    }
-
-    /// Condensed tangent at a trial strain from an explicit state.
-    ///
-    /// In the finite-difference modes (Tangent::forward_fd, central_fd and central_fallback) the
-    /// differences of the 3D stress are condensed before they are symmetrized, so the result
-    /// approximates the symmetric part of the derivative of the plane stress. Condensing the
-    /// symmetric part of the 3D differences instead would not, because the 3D derivative is not
-    /// symmetric while the point flows. When an entry of the central differences is not finite,
-    /// the mode condenses the tangent of the 3D trial evaluation.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \param alpha  History at the start of the step.
-    /// \return D_pp − D_pz·D_zp/D_zz [F/L²] in MPa, with D the tangent of the 3D law, and its
-    ///         symmetric part in the finite-difference modes.
-    /// \throws fall_n::DomainError when the plastic return or the condensation did not
-    ///         converge.
-    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
-    {
-        const Eigen::Vector3d eps = strain.components();
-        return condensed_tangent(solid_strain(eps, normal_strain(eps, alpha)), alpha);
-    }
-
-    /// Advances an explicit state to an accepted strain.
-    ///
-    /// \param alpha  History, replaced by the history at `strain`.
-    /// \param strain Accepted total strain ε [-].
-    /// \throws fall_n::DomainError when the condensation did not converge.
-    void commit(state_type& alpha, const strain_type& strain) const
-    {
-        const Eigen::Vector3d eps = strain.components();
-        alpha.eps_zz = normal_strain(eps, alpha);
-        solid_.commit(alpha.solid, solid_strain(eps, alpha.eps_zz));
-    }
-
-    /// Stress at a trial strain from the owned state.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::DomainError as stress(strain, alpha).
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
-    {
-        return stress(strain, state_);
-    }
-
-    /// Condensed tangent at a trial strain from the owned state.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \return D [F/L²] in MPa.
-    /// \throws fall_n::DomainError as tangent(strain, alpha).
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        return tangent(strain, state_);
-    }
-
-    /// Advances the owned state to an accepted strain.
-    ///
-    /// \param strain Accepted total strain ε [-].
-    /// \throws fall_n::DomainError when the condensation did not converge.
-    void commit(const strain_type& strain) { commit(state_, strain); }
-
-    /// Owned state, as the last commit(strain) left it.
-    [[nodiscard]] const state_type& state() const { return state_; }
-
-    /// Selects the tangent of the 3D law that tangent() condenses.
+    /// Selects the tangent of the 3D law that respond condenses.
     ///
     /// \param mode Tangent mode.
     void set_tangent_mode(Tangent mode) noexcept { solid_.set_tangent_mode(mode); }
@@ -342,7 +262,7 @@ public:
     {
     }
 
-    /// Prints f'c, the elastic constants, t_p with f_t and the crack count of the owned state.
+    /// Prints f'c, the elastic constants and t_p with f_t.
     ///
     /// \param os Stream to write to.
     /// \param m  Law to describe.
@@ -353,15 +273,11 @@ public:
         os << "KoBathePlaneStress(f'c = " << p.fc << " MPa)\n"
            << "  Ke = " << p.Ke << " MPa,  Ge = " << p.Ge << " MPa\n"
            << "  E  = " << p.E << " MPa,  ν  = " << p.nu << "\n"
-           << "  tp = " << p.tp << "  (ft = " << p.tp * p.fc << " MPa)\n"
-           << "  Cracks: " << m.state_.solid.num_cracks << "\n";
+           << "  tp = " << p.tp << "  (ft = " << p.tp * p.fc << " MPa)\n";
         return os;
     }
 };
 
-static_assert(Law<KoBathePlaneStress>, "KoBathePlaneStress must satisfy Law");
-static_assert(InelasticLaw<KoBathePlaneStress>, "KoBathePlaneStress must satisfy InelasticLaw");
-static_assert(DrivenLaw<KoBathePlaneStress>, "KoBathePlaneStress must satisfy DrivenLaw");
 static_assert(ConstitutiveLaw<KoBathePlaneStress>,
               "KoBathePlaneStress must satisfy ConstitutiveLaw");
 

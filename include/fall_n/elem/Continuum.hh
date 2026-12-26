@@ -38,7 +38,7 @@
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/detail/point_reads.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/PointRecord.hh>
 

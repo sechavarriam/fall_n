@@ -676,8 +676,6 @@ fall_n_compile_fail(mat plasticity_plane
     MATCH "static assertion failed: Plasticity supports the three-dimensional space")
 fall_n_compile_fail(mat radial_return
     MATCH "static assertion failed: ReturnPolicy cannot integrate this law")
-fall_n_compile_fail(mat initial_tangent
-    MATCH "static assertion failed: A law that keeps its history inside itself needs initial_tangent")
 fall_n_compile_fail(mat curve_commit
     MATCH "static assertion failed: commit_protocol_step requires a site with commit")
 fall_n_compile_fail(mat make_strain

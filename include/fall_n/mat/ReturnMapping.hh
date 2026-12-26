@@ -29,13 +29,13 @@ namespace fall_n::mat {
 /// commit.
 ///
 /// \tparam A        the algorithm
-/// \tparam LawType  law with vector_type, state_type and response_type, such as
+/// \tparam LawType  law with vector_type, variables_type and response_type, such as
 ///                  mat::Plasticity
 template <typename A, typename LawType>
 concept ReturnMapping = requires(const A& algorithm,
                                  const LawType& relation,
                                  const typename LawType::vector_type& total_strain,
-                                 const typename LawType::state_type& alpha) {
+                                 const typename LawType::variables_type& alpha) {
     {
         algorithm.integrate(relation, total_strain, alpha)
     } -> std::same_as<typename LawType::response_type>;
@@ -49,12 +49,12 @@ concept ReturnMapping = requires(const A& algorithm,
 /// otherwise. ProblemReturn and NewtonReturn model it, RadialReturn does not.
 ///
 /// \tparam A        the algorithm
-/// \tparam LawType  law with vector_type and state_type, such as mat::Plasticity
+/// \tparam LawType  law with vector_type and variables_type, such as mat::Plasticity
 template <typename A, typename LawType>
 concept TolerantReturn = requires(const A& algorithm,
                                   const LawType& relation,
                                   const typename LawType::vector_type& total_strain,
-                                  const typename LawType::state_type& alpha) {
+                                  const typename LawType::variables_type& alpha) {
     algorithm.integrate_committed(relation, total_strain, alpha);
 };
 
@@ -80,7 +80,7 @@ struct RadialReturn {
         requires LinearHardening<typename LawType::hardening_type>
     [[nodiscard]] auto integrate(const LawType& relation,
                                  const typename LawType::vector_type& total_strain,
-                                 const typename LawType::state_type& alpha) const ->
+                                 const typename LawType::variables_type& alpha) const ->
         typename LawType::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
@@ -142,7 +142,7 @@ struct ProblemReturn {
                                typename ProblemPolicy::template context_type<LawType>>
     [[nodiscard]] auto integrate(const LawType& relation,
                                  const typename LawType::vector_type& total_strain,
-                                 const typename LawType::state_type& alpha) const ->
+                                 const typename LawType::variables_type& alpha) const ->
         typename LawType::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/true);
@@ -166,7 +166,7 @@ struct ProblemReturn {
                                typename ProblemPolicy::template context_type<LawType>>
     [[nodiscard]] auto integrate_committed(const LawType& relation,
                                            const typename LawType::vector_type& total_strain,
-                                           const typename LawType::state_type& alpha) const ->
+                                           const typename LawType::variables_type& alpha) const ->
         typename LawType::response_type
     {
         return integrate_(relation, total_strain, alpha, /*report_failure=*/false);
@@ -178,7 +178,7 @@ private:
     template <typename LawType>
     [[nodiscard]] auto integrate_(const LawType& relation,
                                   const typename LawType::vector_type& total_strain,
-                                  const typename LawType::state_type& alpha,
+                                  const typename LawType::variables_type& alpha,
                                   bool report_failure) const -> typename LawType::response_type
     {
         auto trial = relation.elastic_predictor(total_strain, alpha);
@@ -245,7 +245,7 @@ struct NewtonReturn {
     template <typename LawType>
     [[nodiscard]] auto integrate(const LawType& relation,
                                  const typename LawType::vector_type& total_strain,
-                                 const typename LawType::state_type& alpha) const ->
+                                 const typename LawType::variables_type& alpha) const ->
         typename LawType::response_type
     {
         return ProblemReturn<problem_type, solver_type>{problem, solver}.integrate(
@@ -257,7 +257,7 @@ struct NewtonReturn {
     template <typename LawType>
     [[nodiscard]] auto integrate_committed(const LawType& relation,
                                            const typename LawType::vector_type& total_strain,
-                                           const typename LawType::state_type& alpha) const ->
+                                           const typename LawType::variables_type& alpha) const ->
         typename LawType::response_type
     {
         return ProblemReturn<problem_type, solver_type>{problem, solver}.integrate_committed(

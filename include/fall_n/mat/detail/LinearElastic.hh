@@ -17,8 +17,7 @@
 
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/detail/ConstitutiveState.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 #include <fall_n/util/index.hh>
 
@@ -50,9 +49,6 @@ public:
     /// Tangent D = ∂σ/∂ε, an n × n Eigen matrix with n the number of components.
     using tangent_type = TangentMatrix<strain_type, stress_type>;
 
-    /// Storage of the last committed strain at one site, LastStorage<strain_type>.
-    using storage_type = LastStorage<strain_type>;
-
     /// Spatial dimension of strain_type: 1, 2 or 3.
     static constexpr std::size_t dim = strain_type::dim;
     /// Number n of strain components.
@@ -82,7 +78,7 @@ public:
     /// \return   a copy of D
     tangent_type tangent([[maybe_unused]] const strain_type& k) const { return D_; }
 
-    /// Constant tangent D without a strain argument, the overload mat::LinearLaw requires.
+    /// Constant tangent D without a strain argument.
     tangent_type tangent() const { return D_; }
 
     /// Response at a strain. See mat::ConstitutiveLaw.
@@ -120,16 +116,14 @@ public:
     constexpr ~LinearElastic() = default;
 };
 
-// Compile-time check that the 3D instantiation models mat::Law and mat::LinearLaw.
-static_assert(Law<LinearElastic<Solid3D>>, "LinearElastic<Solid3D> must satisfy Law");
-static_assert(LinearLaw<LinearElastic<Solid3D>>, "LinearElastic<Solid3D> must satisfy LinearLaw");
+// Compile-time check that the 3D instantiation models mat::LinearizableLaw.
 static_assert(LinearizableLaw<LinearElastic<Solid3D>>,
               "LinearElastic<Solid3D> must satisfy LinearizableLaw");
 
 /// Uniaxial linear elastic law σ = E ε, storing the Young's modulus E as a scalar.
 ///
 /// The tangent is the 1 × 1 matrix [E]. E is zero for a default-constructed law. The class
-/// models mat::LinearLaw and is the law that mat::LinearElastic1D names.
+/// models mat::LinearizableLaw and is the law that mat::LinearElastic1D names.
 template <>
 class LinearElastic<Uniaxial> {
 
@@ -143,9 +137,6 @@ public:
 
     /// Constitutive space of the law, mat::Uniaxial.
     using space_type = Uniaxial;
-
-    /// Storage of the last committed strain at one site, LastStorage<strain_type>.
-    using storage_type = LastStorage<strain_type>;
 
     /// Spatial dimension of the strain, 1.
     static constexpr std::size_t dim = strain_type::dim;
@@ -181,7 +172,7 @@ public:
         return C;
     }
 
-    /// Constant tangent [E] without a strain argument, the overload mat::LinearLaw requires.
+    /// Constant tangent [E] without a strain argument.
     tangent_type tangent() const
     {
         tangent_type C;
@@ -238,8 +229,7 @@ public:
     }
 };
 
-// Compile-time check that the uniaxial specialization models mat::LinearLaw.
-static_assert(LinearLaw<LinearElastic<Uniaxial>>, "LinearElastic<Uniaxial> must satisfy LinearLaw");
+// Compile-time check that the uniaxial specialization models mat::LinearizableLaw.
 static_assert(LinearizableLaw<LinearElastic<Uniaxial>>,
               "LinearElastic<Uniaxial> must satisfy LinearizableLaw");
 

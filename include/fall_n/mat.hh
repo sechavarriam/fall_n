@@ -4,18 +4,12 @@
 #pragma once
 
 /// \file
-/// Umbrella header of fall_n::mat, constitutive spaces, laws, instances, stress updates and
-/// fiber sections. It declares nothing itself.
-
-/// \defgroup storage_policies Storage policies
-/// Strain storages that a mat::Instance takes as its StoragePolicy.
+/// Umbrella header of fall_n::mat, constitutive spaces, laws, material points and fiber
+/// sections. It declares nothing itself.
 
 /// \defgroup state_storages State storages
 /// Storages of the internal variables of a point that a mat::PointBlock takes as its
 /// StoragePolicy.
-
-/// \defgroup update_policies Stress-update policies
-/// Stress updates that a fall_n::Material applies to its instance.
 
 /// \defgroup return_policies Return-mapping policies
 /// Algorithms that mat::Plasticity takes as its ReturnPolicy.
@@ -30,9 +24,9 @@
 #include <fall_n/mat/AssociatedFlow.hh>
 #include <fall_n/mat/BeamResultants.hh>
 #include <fall_n/mat/BeamStrain.hh>
-#include <fall_n/mat/Law.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/State.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/HostPoint.hh>
@@ -79,7 +73,6 @@
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/ProblemLaw.hh>
 #include <fall_n/mat/SectionPoints.hh>
-#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/check_law.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>

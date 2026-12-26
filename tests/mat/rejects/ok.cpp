@@ -3,16 +3,15 @@
 
 // Positive control of the constitutive checks, one accepted counterpart for each rejection of
 // tests/mat/rejects: J2 plasticity in 3D and uniaxial stress, a saturating hardening law through
-// NewtonReturn<>, a self-committing law that provides initial_tangent(), a site with commit(k)
-// and a strain type with set_strain(v).
+// NewtonReturn<>, a site with commit(k) and a strain type with set_strain(v).
 
 #include <cmath>
 #include <cstddef>
 
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/spaces.hh>
-#include <fall_n/mat/DeformationLaw.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/make_strain.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/Strain.hh>
@@ -52,20 +51,14 @@ using SaturatingLaw = mat::Plasticity<mat::Solid3D,
 
 SaturatingLaw::stress_type evaluate(const SaturatingLaw& law,
                                     const SaturatingLaw::strain_type& strain,
-                                    const SaturatingLaw::state_type& alpha)
+                                    const SaturatingLaw::variables_type& alpha)
 {
-    return law.stress(strain, alpha);
-}
-
-struct SelfCommitting : mat::LinearElastic3D {
-    using LinearElastic3D::LinearElastic3D;
-    void commit(const strain_type&) {}
-    [[nodiscard]] tangent_type initial_tangent() const { return tangent(); }
-};
-
-SelfCommitting::tangent_type virgin_tangent(const SelfCommitting& law)
-{
-    return mat::initial_tangent(law);
+    SaturatingLaw::stress_type stress{};
+    SaturatingLaw::variables_type next{};
+    mat::TrialDataOf<SaturatingLaw> unused{};
+    mat::LawOutput<SaturatingLaw> out{stress, next, unused, nullptr};
+    (void)law.respond(mat::LawInput<SaturatingLaw>{strain, alpha, mat::Absent{}}, out);
+    return stress;
 }
 
 struct CommittingSite {

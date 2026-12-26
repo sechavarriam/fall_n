@@ -3,12 +3,13 @@
 
 // Unit tests for the 3D cyclic crack-band concrete model.
 
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 
 #include <Eigen/Dense>
 
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -44,8 +45,8 @@ numerical_tangent(const fall_n::mat::CyclicCrackBand3D& concrete,
         plus.set_components(plus_values);
         minus.set_components(minus_values);
 
-        const auto plus_stress = concrete.stress(plus, alpha);
-        const auto minus_stress = concrete.stress(minus, alpha);
+        const auto plus_stress = fall_n::test::stress(concrete, plus, alpha);
+        const auto minus_stress = fall_n::test::stress(concrete, minus, alpha);
         tangent.col(j) = (plus_stress.components() - minus_stress.components()) / (2.0 * step);
     }
     return tangent;
@@ -59,9 +60,7 @@ fall_n::mat::CyclicCrackBand3D reference_concrete()
 
 } // namespace
 
-static_assert(fall_n::mat::Law<fall_n::mat::CyclicCrackBand3D>);
-static_assert(fall_n::mat::InelasticLaw<fall_n::mat::CyclicCrackBand3D>);
-static_assert(fall_n::mat::DrivenLaw<fall_n::mat::CyclicCrackBand3D>);
+static_assert(fall_n::mat::LinearizableLaw<fall_n::mat::CyclicCrackBand3D>);
 
 TEST_CASE("pure compression follows Kent-Park without crack damage")
 {
@@ -69,8 +68,8 @@ TEST_CASE("pure compression follows Kent-Park without crack damage")
     auto alpha = fall_n::mat::CyclicCrackBandState{};
 
     const auto peak_compression = make_strain(0.0, 0.0, -2.0e-3);
-    const auto stress = concrete.stress(peak_compression, alpha);
-    concrete.commit(alpha, peak_compression);
+    const auto stress = fall_n::test::stress(concrete, peak_compression, alpha);
+    fall_n::test::commit(concrete, alpha, peak_compression);
 
     // Kent-Park compression reaches fpc at eps0.
     CHECK(stress[2] < -29.5);
@@ -88,8 +87,8 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
 
     // Subcritical tension stays undamaged with the full Kent-Park-compatible Ec.
     const auto below_onset = make_strain(0.5 * eps_crack, 0.0, 0.0);
-    const auto stress_below = concrete.stress(below_onset, alpha);
-    concrete.commit(alpha, below_onset);
+    const auto stress_below = fall_n::test::stress(concrete, below_onset, alpha);
+    fall_n::test::commit(concrete, alpha, below_onset);
 
     CHECK(alpha.damage == 0.0);
     CHECK(stress_below[0] > 0.95);
@@ -97,8 +96,8 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
 
     // Post-peak tension creates strong crack-band damage with one diagnostic crack.
     const auto cracked = make_strain(1.0e-3, 0.0, 0.0);
-    const auto stress = concrete.stress(cracked, alpha);
-    concrete.commit(alpha, cracked);
+    const auto stress = fall_n::test::stress(concrete, cracked, alpha);
+    fall_n::test::commit(concrete, alpha, cracked);
 
     CHECK(alpha.damage > 0.95);
     CHECK(alpha.num_cracks == 1);
@@ -112,22 +111,22 @@ TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compres
     // Damage is irreversible and the unloading stiffness stays degraded.
     const double committed_damage = alpha.damage;
     const auto unload = make_strain(0.5 * eps_crack, 0.0, 0.0);
-    const auto unload_stress = concrete.stress(unload, alpha);
-    concrete.commit(alpha, unload);
+    const auto unload_stress = fall_n::test::stress(concrete, unload, alpha);
+    fall_n::test::commit(concrete, alpha, unload);
 
     CHECK(alpha.damage >= committed_damage);
     CHECK(unload_stress[0] < 0.05);
 
     // A large crack stays mostly open near zero compression.
     const auto barely_closed = make_strain(-1.0e-4, 0.0, 0.0);
-    const auto open_stress = concrete.stress(barely_closed, alpha);
+    const auto open_stress = fall_n::test::stress(concrete, barely_closed, alpha);
 
     CHECK(std::abs(open_stress[0]) < 0.5);
 
     // The closed crack recovers the compression envelope and is marked closed.
     const auto closed = make_strain(-2.0e-3, 0.0, 0.0);
-    const auto closed_stress = concrete.stress(closed, alpha);
-    concrete.commit(alpha, closed);
+    const auto closed_stress = fall_n::test::stress(concrete, closed, alpha);
+    fall_n::test::commit(concrete, alpha, closed);
 
     CHECK(closed_stress[0] < -29.5);
     CHECK(closed_stress[0] > -30.5);
@@ -144,8 +143,8 @@ TEST_CASE("larger crack-band length softens faster at fixed strain")
     auto short_state = fall_n::mat::CyclicCrackBandState{};
     auto long_state = fall_n::mat::CyclicCrackBandState{};
     const auto strain = make_strain(5.0e-4, 0.0, 0.0);
-    short_band.commit(short_state, strain);
-    long_band.commit(long_state, strain);
+    fall_n::test::commit(short_band, short_state, strain);
+    fall_n::test::commit(long_band, long_state, strain);
 
     CHECK(long_state.damage > short_state.damage);
 }
@@ -173,7 +172,7 @@ TEST_CASE("confined concrete follows the confined Kent-Park envelope")
          .shear = {.residual_ratio = 0.20, .large_opening_ratio = 0.20}}};
     auto confined_state = fall_n::mat::CyclicCrackBandState{};
     const auto peak_strain = make_strain(0.0, 0.0, confined_eps0);
-    const auto peak_stress = confined.stress(peak_strain, confined_state);
+    const auto peak_stress = fall_n::test::stress(confined, peak_strain, confined_state);
 
     // Stores the Kent-Park peak strain, reaches K*fpc at eps0(K) and stores the descent slope.
     CHECK(std::abs(confined.peak_compressive_strain() - confined_eps0) < 1.0e-14);
@@ -199,8 +198,8 @@ TEST_CASE("open-crack shear retention decays with crack opening")
                                                               .opening_decay_strain = 0.015}}};
     const auto small_opening = make_strain(4.0e-3, 0.0, 0.0);
     const auto large_opening = make_strain(4.0e-2, 0.0, 0.0);
-    const auto small_tangent = degrading_shear.tangent(small_opening, {});
-    const auto large_tangent = degrading_shear.tangent(large_opening, {});
+    const auto small_tangent = fall_n::test::tangent(degrading_shear, small_opening, {});
+    const auto large_tangent = fall_n::test::tangent(degrading_shear, large_opening, {});
 
     // The large-opening shear floor lies below the residual ratio.
     CHECK(degrading_shear.shear_retention().large_opening_ratio <
@@ -223,10 +222,11 @@ TEST_CASE("adaptive central-difference tangent in a cracked state")
     const fall_n::mat::CyclicCrackBand3D tangent_checked{
         checked_concrete, {.tangent = fall_n::mat::CrackBandTangent::central_fd}};
     auto state = fall_n::mat::CyclicCrackBandState{};
-    tangent_checked.commit(state, make_strain(7.0e-4, 1.0e-4, -2.0e-4, 1.0e-4, 0.0, 0.0));
+    fall_n::test::commit(tangent_checked, state,
+                         make_strain(7.0e-4, 1.0e-4, -2.0e-4, 1.0e-4, 0.0, 0.0));
     const auto trial = make_strain(6.0e-4, 1.5e-4, -2.5e-4, 1.3e-4, 0.5e-4, 0.2e-4);
 
-    const auto consistent = tangent_checked.tangent(trial, state);
+    const auto consistent = fall_n::test::tangent(tangent_checked, trial, state);
     const auto reference = numerical_tangent(tangent_checked, trial, state, 5.0e-8);
     const double relative_error = (consistent - reference).norm() / std::max(reference.norm(), 1.0);
 
@@ -237,14 +237,15 @@ TEST_CASE("adaptive central-difference tangent in a cracked state")
     // Captures active tensile softening.
     auto loading_state = fall_n::mat::CyclicCrackBandState{};
     const auto active_softening = make_strain(3.5e-4, 0.0, 0.0, 0.0, 0.0, 0.0);
-    const auto soft_tangent = tangent_checked.tangent(active_softening, loading_state);
+    const auto soft_tangent =
+        fall_n::test::tangent(tangent_checked, active_softening, loading_state);
 
     CHECK(soft_tangent(0, 0) < 0.0);
 
     // The variant with a secant fallback stays finite as well.
     const fall_n::mat::CyclicCrackBand3D with_fallback{
         checked_concrete, {.tangent = fall_n::mat::CrackBandTangent::central_fallback}};
-    const auto fallback_tangent = with_fallback.tangent(trial, state);
+    const auto fallback_tangent = fall_n::test::tangent(with_fallback, trial, state);
     CHECK(fallback_tangent.allFinite());
 }
 
@@ -276,17 +277,17 @@ TEST_CASE("compression gate with a rotating crack keeps committed stresses")
 
     // First cracking stores the principal tension direction.
     auto cracked_x = fall_n::mat::CyclicCrackBandState{};
-    gated.commit(cracked_x, make_strain(1.0e-3, 0.0, 0.0));
+    fall_n::test::commit(gated, cracked_x, make_strain(1.0e-3, 0.0, 0.0));
     CHECK(std::abs(cracked_x.crack_normals[0].dot(Eigen::Vector3d::UnitX())) > 0.999);
 
     // The committed crack (normal x) is compressed while a principal
     // tension appears near y.
     const auto rotated = make_strain(-3.0e-4, 2.0e-4, 0.0, 0.0, 0.0, 1.0e-4);
-    const auto before = gated.stress(rotated, cracked_x);
-    const auto open_reference = ungated.stress(rotated, cracked_x);
+    const auto before = fall_n::test::stress(gated, rotated, cracked_x);
+    const auto open_reference = fall_n::test::stress(ungated, rotated, cracked_x);
     auto confirmed = cracked_x;
-    gated.commit(confirmed, rotated);
-    const auto after = gated.stress(rotated, confirmed);
+    fall_n::test::commit(gated, confirmed, rotated);
+    const auto after = fall_n::test::stress(gated, rotated, confirmed);
 
     CHECK((before.components() - after.components()).norm() < 1.0e-12);
     // The committed stress equals the stress evaluated after the commit.
@@ -299,16 +300,16 @@ TEST_CASE("compression gate with a rotating crack keeps committed stresses")
     // Without a principal tension the gate measures compression across the
     // last committed normal and restores shear transfer.
     const auto compressed = make_strain(-1.0e-3, -1.0e-5, -1.0e-5, 0.0, 0.0, 1.0e-6);
-    const auto closed_tangent = gated.tangent(compressed, cracked_x);
-    const auto open_tangent = ungated.tangent(compressed, cracked_x);
+    const auto closed_tangent = fall_n::test::tangent(gated, compressed, cracked_x);
+    const auto open_tangent = fall_n::test::tangent(ungated, compressed, cracked_x);
     CHECK(closed_tangent(5, 5) > 0.9 * shear_modulus);
     // Without the gate the compressed crack keeps the open shear floor.
     CHECK(open_tangent(5, 5) < 0.1 * shear_modulus);
 
-    const auto closed_before = gated.stress(compressed, cracked_x);
+    const auto closed_before = fall_n::test::stress(gated, compressed, cracked_x);
     auto closed_state = cracked_x;
-    gated.commit(closed_state, compressed);
-    const auto closed_after = gated.stress(compressed, closed_state);
+    fall_n::test::commit(gated, closed_state, compressed);
+    const auto closed_after = fall_n::test::stress(gated, compressed, closed_state);
     CHECK((closed_before.components() - closed_after.components()).norm() < 1.0e-12);
     // Without principal tension the committed crack normal is kept.
     CHECK(std::abs(closed_state.crack_normals[0].dot(Eigen::Vector3d::UnitX())) > 0.999);

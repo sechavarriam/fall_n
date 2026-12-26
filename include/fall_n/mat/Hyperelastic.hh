@@ -19,7 +19,7 @@
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 #include <fall_n/kin/Measures.hh>
 #include <fall_n/mat/StoredEnergy.hh>
@@ -83,9 +83,9 @@ to_stress(const fall_n::math::SymmetricTensor2<dim>& S) noexcept
 ///    [BonetWood2008]. Under SmallStrain, kin.green_lagrange holds ε and F = I, so σ = S(ε).
 ///
 /// Tangents are N × N matrices in the mixed Voigt form of StoredEnergy: they map engineering
-/// strain increments to tensor stress increments. The law models mat::Law and
-/// mat::DeformationLaw, and mat::LinearLaw when Model::has_constant_tangent is true
-/// (SaintVenantKirchhoff, not NeoHookean).
+/// strain increments to tensor stress increments. The law models mat::LinearizableLaw
+/// and reads the kinematic carrier, and its tangent is constant when
+/// Model::has_constant_tangent is true (SaintVenantKirchhoff, not NeoHookean).
 ///
 /// \tparam Model  stored-energy model, models mat::StoredEnergy
 template <StoredEnergy Model>
@@ -271,19 +271,6 @@ using SvkElastic = Hyperelastic<SaintVenantKirchhoff<dim>>;
 /// Hyperelastic law of the compressible neo-Hookean model.
 template <std::size_t dim>
 using NeoHookeanElastic = Hyperelastic<NeoHookean<dim>>;
-
-// The tangent of SaintVenantKirchhoff is constant, so its law is also a LinearLaw.
-static_assert(Law<SvkElastic<1>>);
-static_assert(Law<SvkElastic<2>>);
-static_assert(Law<SvkElastic<3>>);
-static_assert(LinearLaw<SvkElastic<1>>);
-static_assert(LinearLaw<SvkElastic<2>>);
-static_assert(LinearLaw<SvkElastic<3>>);
-
-// The tangent of NeoHookean depends on E, so its law is a Law only.
-static_assert(Law<NeoHookeanElastic<1>>);
-static_assert(Law<NeoHookeanElastic<2>>);
-static_assert(Law<NeoHookeanElastic<3>>);
 
 static_assert(LinearizableLaw<SvkElastic<2>> && LinearizableLaw<SvkElastic<3>>);
 static_assert(LinearizableLaw<NeoHookeanElastic<2>> && LinearizableLaw<NeoHookeanElastic<3>>);

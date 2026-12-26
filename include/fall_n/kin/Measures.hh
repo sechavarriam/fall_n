@@ -8,7 +8,7 @@
 /// element: kin::Measures holds the active strain measure and its work-conjugate stress measure,
 /// the strain tensors ε, E and e, F, R and det F, and kin::make_measures fills it from a
 /// kin::Evaluation for each kinematic formulation. The laws that read it, and the conversion to a
-/// law's strain object, are in materials/DeformationLaw.hh. Implements the strain measures and
+/// law's strain object, are in mat/make_strain.hh. Implements the strain measures and
 /// work-conjugate pairs of [BonetWood2008] for the formulations of [Belytschko2014_NonlinearFEM].
 
 #include <cstddef>

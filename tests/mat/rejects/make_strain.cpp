@@ -7,7 +7,7 @@
 #include <cstddef>
 
 #include <fall_n/kin/Measures.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 
 namespace fall_n_test {
 

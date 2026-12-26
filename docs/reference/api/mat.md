@@ -60,31 +60,44 @@ spaces below.
 
 ## Law concepts
 
-A law declares a strain type, a stress type that forms a `ConjugatePair` with it, and a
-tangent type. On a const law, `stress(k)` returns σ(k) and `tangent(k)` returns D(k) = ∂σ/∂ε.
-The tiers refine this: `LinearLaw` has a constant D, `InelasticLaw` has internal variables α
-that advance only through `commit` {cite:p}`SimoHughes1998_ComputationalInelasticity`,
-`DrivenLaw` evaluates and commits against an external α so that one law object serves many
-points, and `InjectableLaw` lets α be replaced, which the state transfer of {doc}`fe2` uses.
-`ShareableLaw` tells whether one law object can serve several instances, and `initial_tangent`
-returns the tangent D₀ of the virgin point.
+A constitutive space names a strain type and a stress type that form a `ConjugatePair`. A law
+on a space is a functional: on a const law, `respond(in, out)` takes the strain K and the
+committed internal variables αₙ and gives the stress T, the variables αₙ₊₁ after the increment
+and, when requested, the tangent D = ∂T/∂K
+{cite:p}`SimoHughes1998_ComputationalInelasticity`. The law keeps no state. `LawInput` and
+`LawOutput` are the two aggregates of that call, and a part that the law does not declare is
+absent from them: the internal variables (`variables_type`), what the law reads from the host
+of the point (`host_context_type`), the kinematic carrier (`measures_type`) and the data that
+a trial keeps (`trial_data_type`). `LinearizableLaw` adds `linearize`, the tangent of a trial
+that `respond` already solved. `LawStatus` says whether the law found a solution, and
+`check_law` verifies on a strain path the rules that the compiler cannot check.
 
-```{doxygenconcept} fall_n::mat::Law
+```{doxygenconcept} fall_n::mat::ConstitutiveLaw
 ```
 
-```{doxygenconcept} fall_n::mat::LinearLaw
+```{doxygenconcept} fall_n::mat::LinearizableLaw
 ```
 
-```{doxygenconcept} fall_n::mat::InelasticLaw
+```{doxygenstruct} fall_n::mat::LawCause
+:members:
 ```
 
-```{doxygenconcept} fall_n::mat::DrivenLaw
+```{doxygenstruct} fall_n::mat::LawInput
+:members:
 ```
 
-```{doxygenconcept} fall_n::mat::InjectableLaw
+```{doxygenstruct} fall_n::mat::LawOutput
+:members:
 ```
 
-```{doxygenconcept} fall_n::mat::ShareableLaw
+```{doxygenstruct} fall_n::mat::LawTrial
+:members:
+```
+
+```{doxygenenum} fall_n::mat::LawStatus
+```
+
+```{doxygenconcept} fall_n::mat::ConstitutiveSpace
 ```
 
 ```{doxygenconcept} fall_n::mat::KinematicMeasure
@@ -96,7 +109,7 @@ returns the tangent D₀ of the virgin point.
 ```{doxygenconcept} fall_n::mat::ConjugatePair
 ```
 
-```{doxygenfunction} fall_n::mat::initial_tangent
+```{doxygenfunction} fall_n::mat::check_law
 ```
 
 ## Elastic laws and sections
@@ -313,8 +326,8 @@ A `StoredEnergy` model gives W(E), S = ∂W/∂E and ℂ = ∂²W/∂E² in the 
 `Hyperelastic` puts such a model behind the law interface, with the aliases
 `SvkElastic` and `NeoHookeanElastic`. `FiniteStrainDamage` degrades S by g(d), with d driven
 by the history of a strain-based driving force {cite:p}`JirasekBazant2002_InelasticAnalysis`,
-with the aliases `NeoHookeanDamage` and `SvkDamage`. The concepts `DeformationLaw` and
-`DrivenDeformationLaw` describe laws that read a `kin::Measures` directly, and `make_strain`
+with the aliases `NeoHookeanDamage` and `SvkDamage`. A law that reads a
+`kin::Measures` directly declares `measures_type`, and `make_strain`
 builds a law's strain object from one.
 
 ```{doxygenconcept} fall_n::mat::StoredEnergy
@@ -330,9 +343,6 @@ builds a law's strain object from one.
 ```
 
 ```{doxygenclass} fall_n::mat::FiniteStrainDamage
-```
-
-```{doxygenconcept} fall_n::mat::DeformationLaw
 ```
 
 ```{doxygenfunction} fall_n::mat::make_strain
@@ -429,9 +439,6 @@ with a solver such as `Newton`. It is a law like any other, so a material is bui
 
 ```{doxygenclass} fall_n::mat::ProblemLaw
 :members:
-```
-
-```{doxygenconcept} fall_n::mat::StrainStorage
 ```
 
 `FieldSnapshot` is a copy of the internal fields of a material point (plastic strain, damage,

@@ -11,6 +11,7 @@
 #include <Eigen/Dense>
 
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -34,7 +35,9 @@ Strain<6> solid_strain(const Vec6& eps)
     return strain;
 }
 
-Vec6 stress_at(const KoBathe3D& law, const Vec6& eps, const fall_n::mat::KoBatheState3D& state)
+Vec6 stress_at(const fall_n::test::LawPoint<KoBathe3D>& law,
+               const Vec6& eps,
+               const fall_n::mat::KoBatheState3D& state)
 {
     const auto stress = law.stress(solid_strain(eps), state);
     return stress.components();
@@ -47,7 +50,8 @@ class FreePoint {
 public:
     enum class Loading { uniaxial, biaxial };
 
-    explicit FreePoint(double fc, Loading loading = Loading::uniaxial) : law_{fc}, loading_{loading}
+    explicit FreePoint(double fc, Loading loading = Loading::uniaxial)
+        : law_{KoBathe3D{fc}}, loading_{loading}
     {
     }
 
@@ -89,7 +93,10 @@ public:
     }
 
     [[nodiscard]] const fall_n::mat::KoBatheState3D& state() const { return state_; }
-    [[nodiscard]] double ft() const { return law_.parameters().tp * law_.parameters().fc; }
+    [[nodiscard]] double ft() const
+    {
+        return law_.law().parameters().tp * law_.law().parameters().fc;
+    }
 
     double largest{0.0};  // largest axial stress walked through
     double smallest{0.0}; // most compressive one
@@ -108,7 +115,7 @@ private:
         return stress_at(law_, strain(axial, transverse), state_)[1];
     }
 
-    KoBathe3D law_;
+    fall_n::test::LawPoint<KoBathe3D> law_;
     Loading loading_;
     fall_n::mat::KoBatheState3D state_{};
     double axial_{0.0};
@@ -117,7 +124,8 @@ private:
 
 // Committed states that visit tension, cracks, flow, the descending branch and unloading, with
 // the strain each one was committed at.
-std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>> visited_states(const KoBathe3D& law)
+std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>>
+visited_states(const fall_n::test::LawPoint<KoBathe3D>& law)
 {
     const auto voigt = [](double xx, double yy, double zz, double yz, double xz, double xy) {
         Vec6 eps;
@@ -246,7 +254,7 @@ TEST_CASE("a committed strain returns the committed stress")
     // the step.
     for (const auto& policy :
          {fall_n::mat::KoBathe3DOptions{}, fall_n::mat::KoBathe3DOptions::paper()}) {
-        const KoBathe3D law{30.0, policy};
+        const fall_n::test::LawPoint law{KoBathe3D{30.0, policy}};
         for (const auto& [eps, state] : visited_states(law)) {
             // The stress just committed, seen from the state before, is the one of this state.
             const Vec6 step = 1.0e-5 * eps.normalized();
@@ -271,8 +279,8 @@ TEST_CASE("the stress is a continuous function of the trial strain")
     source.stabilization.smooth_closure = true;
     source.stabilization.closure_strain = 1.0e-5;
     for (const auto& policy : {fall_n::mat::KoBathe3DOptions{}, source}) {
-        const KoBathe3D law{30.0, policy};
-        const double stiffness = law.parameters().Ke + 4.0 / 3.0 * law.parameters().Ge;
+        const fall_n::test::LawPoint law{KoBathe3D{30.0, policy}};
+        const double stiffness = law.law().parameters().Ke + 4.0 / 3.0 * law.law().parameters().Ge;
         double worst = 0.0;
         for (const auto& [eps, state] : visited_states(law)) {
             for (int k = 0; k < 12; ++k) {
@@ -306,9 +314,9 @@ TEST_CASE("the stress is continuous where the confinement of the failure curves 
     // shape taken at the hydrostatic plastic strain that the same evaluation returns it moved 100
     // to 300 times that stiffness. Each path runs from a virgin point and from a point with a
     // closed crack normal to x, whose return repeats and must settle.
-    const KoBathe3D law{37.3};
-    const double stiffness = law.parameters().Ke + 4.0 / 3.0 * law.parameters().Ge;
-    const double onset = 0.45 / law.parameters().Ke;
+    const fall_n::test::LawPoint law{KoBathe3D{37.3}};
+    const double stiffness = law.law().parameters().Ke + 4.0 / 3.0 * law.law().parameters().Ge;
+    const double onset = 0.45 / law.law().parameters().Ke;
     struct Path {
         double lateral, shear;
     };
@@ -322,8 +330,8 @@ TEST_CASE("the stress is continuous where the confinement of the failure curves 
             if (cracked) {
                 // Tension along x past the end of the band and back to zero.
                 const double opened =
-                    1.5 * 2.0 * law.parameters().Gf /
-                    (law.parameters().tension_softening().ft * law.parameters().lb);
+                    1.5 * 2.0 * law.law().parameters().Gf /
+                    (law.law().parameters().tension_softening().ft * law.law().parameters().lb);
                 for (int i = 1; i <= 100; ++i) {
                     Vec6 eps = Vec6::Zero();
                     eps[0] = opened * (i <= 50 ? i : 100 - i) / 50.0;
@@ -364,7 +372,7 @@ TEST_CASE("the stress is continuous where the confinement of the failure curves 
 TEST_CASE("closed strain cycles take work")
 {
     std::mt19937 generator{7};
-    const KoBathe3D law{30.0};
+    const fall_n::test::LawPoint law{KoBathe3D{30.0}};
     double least = std::numeric_limits<double>::infinity();
     for (int cycle = 0; cycle < 40; ++cycle) {
         fall_n::mat::KoBatheState3D state{};
@@ -400,9 +408,8 @@ TEST_CASE("closed strain cycles take work")
 
 TEST_CASE("the consistent tangent is the derivative of the stress")
 {
-    KoBathe3D law{30.0};
-    law.set_tangent_mode(Tangent::consistent);
-    const double scale = law.young_modulus();
+    fall_n::test::LawPoint law{fall_n::test::with_tangent(KoBathe3D{30.0}, Tangent::consistent)};
+    const double scale = law.law().young_modulus();
     for (const auto& [eps, state] : visited_states(law)) {
         for (const double factor : {1.02, 1.2, 0.9}) {
             const Vec6 trial = factor * eps;

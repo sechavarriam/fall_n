@@ -128,9 +128,9 @@ Contracts are concepts, resolved at compile time
 ({doc}`../adr/0001-concepts-over-inheritance`). `fall_n::FiniteElement` states what `Model`
 and the analyses require of an element type: topology queries, the declaration of the
 degrees of freedom, the assembly of K, f_int and K_T into PETSc objects, and `commit` and
-`revert` of the material state. The laws come in tiers, `mat::Law`, `mat::LinearLaw`,
-`mat::InelasticLaw` and `mat::DrivenLaw`, and a `Material` built from a law picks its stress
-update by that tier. `mat::StressUpdate`, `solve::Control`, `solve::Steppable`,
+`revert` of the material state. `mat::ConstitutiveLaw` states what a law provides, the
+response `respond(in, out)` on its constitutive space, and `mat::LinearizableLaw` adds the
+tangent of a solved trial. `mat::PointCriterion`, `solve::Control`, `solve::Steppable`,
 `solve::Checkpointable` and `fe2::LocalModel` are other contracts of this kind. Optional
 capabilities of elements, such as a local assembly kernel or a mass matrix, are separate
 concepts in `elem/capabilities.hh` that the analyses test where they use them.
@@ -148,7 +148,7 @@ outside what the release supports.
   `Model::setup` logs one warning for a model that holds such an element.
 
 Other combinations are rejected in the same way: `mat::Plasticity` outside the compositions
-its closed forms cover, `mat::FiberSection` outside the beam spaces, and an
+its closed forms cover, a `mat::SectionLayout` whose fiber maps are not of its space, and an
 `fe2::OpenMPExecutor` with a local model that is not declared thread safe. The compile
 checks of the test suite (`ctest -L compile`) build one source per rejected combination and
 match the diagnostic of GCC, and one source per family with the accepted combinations. The
@@ -183,16 +183,16 @@ semantics. `Interface` is a virtual base class, not a C++ concept.
 |---|---|---|
 | `fall_n::Element` | any `FiniteElement` | a `Model` that mixes element types, such as a continuum with embedded bars |
 | `elem::StructuralElement` | frame and shell elements, with section snapshots and a downcast to the held type | `FrameModel`, which `elem::FrameBuilder` fills |
-| `fall_n::Material<Space>` | one material instance and one stress update | every material point of an element |
+| `fall_n::Material<Space>` | one law, and through `mat::Block<Space>` the points that it makes | the material of an element, a fiber or a local model |
 | `fe2::LocalVariant` | `fe2::XfemLocal` or `fe2::ContinuumLocal` with one of four cell kinematics | a two-scale site whose local model is chosen at run time |
 
 `Element` and `StructuralElement` copy the element deeply, material state included, and pay
 one virtual call per member call. A model whose elements all have one type stores that type
-directly and pays nothing. `Material` owns its holder. Its non-owning views `MaterialRef` and
-`MaterialConstRef` keep their holder in an inline buffer of three pointers, so the assembly
-takes a view without allocating. `mat::StateRef`, which carries internal variables between
-instances, is the smallest form of erasure: an address and a `std::type_info`, read back with
-a checked `as<T>()`.
+directly and pays nothing. `Material` shares its holder, so a copy costs a pointer, and an
+element pays one virtual call per point and per verb through `mat::Block`, or none when its
+points are typed by the law. `mat::StateRef`, which carries internal variables between points,
+is the smallest form of erasure: an address and a `std::type_info`, read back with a checked
+`as<T>()`.
 
 `fe2::LocalVariant` is a closed `std::variant`, which the naming norm marks with the suffix
 `Variant`. The observers of the analyses (`solve::Observer`) are a virtual base class as well,

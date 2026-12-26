@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <fall_n/fe2/history/Sample.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
@@ -53,8 +54,8 @@ struct MacroFiberHistory {
 
         for (std::size_t i = 0; i < eps_path.size(); ++i) {
             const auto e = strain(eps_path[i]);
-            const double sigma = steel.stress(e, state).components();
-            steel.commit(state, e);
+            const double sigma = fall_n::test::stress(steel, e, state).components();
+            fall_n::test::commit(steel, state, e);
             history.push_back(fe2::history::make_uniaxial(key, eps_path[i], sigma, state, tag,
                                                           static_cast<double>(i),
                                                           static_cast<double>(i)));
@@ -97,9 +98,10 @@ TEST_CASE("last committed sample restores the macro steel state")
     auto macro_continued = macro.state;
     auto local_seeded = restored;
     mat::MenegottoPintoState virgin{};
-    const double sigma_macro = macro.steel.stress(next, macro_continued).components();
-    const double sigma_local = macro.steel.stress(next, local_seeded).components();
-    const double sigma_virgin = macro.steel.stress(next, virgin).components();
+    const double sigma_macro =
+        fall_n::test::stress(macro.steel, next, macro_continued).components();
+    const double sigma_local = fall_n::test::stress(macro.steel, next, local_seeded).components();
+    const double sigma_virgin = fall_n::test::stress(macro.steel, next, virgin).components();
     CHECK(std::abs(sigma_macro - sigma_local) < 1e-10);
     CHECK(std::abs(sigma_macro - sigma_virgin) > 1.0);
 }
@@ -126,9 +128,10 @@ TEST_CASE("seeded and virgin rebar at the first reversal after the transfer")
     const auto next = strain(-0.0018);
     auto macro_continued = macro.state;
     mat::MenegottoPintoState virgin{};
-    const double sigma_macro = macro.steel.stress(next, macro_continued).components();
-    const double sigma_seeded = macro.steel.stress(next, seeded).components();
-    const double sigma_virgin = macro.steel.stress(next, virgin).components();
+    const double sigma_macro =
+        fall_n::test::stress(macro.steel, next, macro_continued).components();
+    const double sigma_seeded = fall_n::test::stress(macro.steel, next, seeded).components();
+    const double sigma_virgin = fall_n::test::stress(macro.steel, next, virgin).components();
     const double gap = std::abs(sigma_virgin - sigma_macro);
     const double percent = 100.0 * gap / std::abs(sigma_macro);
 

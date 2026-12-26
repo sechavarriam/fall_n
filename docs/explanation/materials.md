@@ -61,66 +61,65 @@ Mindlin–Reissner section {cite:p}`zienkiewicz2`. In the shell space γ₁₂ a
 engineering components, twice the tensor component. {doc}`elements` describes which element
 uses which space.
 
-## Laws, instances and the material handle
+## Laws, materials and points
 
-### Law tiers
+### The law
 
-The concepts of `mat/Law.hh` sort laws into tiers. Every law models `mat::Law`. On a const
-law, `stress(ε)` returns σ(ε) and `tangent(ε)` returns D(ε). Neither call changes the law.
+A law is a functional and keeps no state. The concept `mat::ConstitutiveLaw` asks for
+`space_type` and for `respond(in, out)` on a const law. From the strain ε and the committed
+internal variables αₙ of a point, `respond` gives the stress σ, the variables αₙ₊₁ after the
+increment and, when asked, the tangent D = ∂σ/∂ε. It never changes αₙ, so the trial state of a
+step is computed from the committed history
+{cite:p}`SimoHughes1998_ComputationalInelasticity`.
 
-- `mat::LinearLaw` adds `tangent()` without a strain, a constant D.
-- `mat::InelasticLaw` adds internal variables α of type `state_type`, read by `state()` and
-  advanced by `commit(ε)`. Evaluation reads the committed α and never changes it, so the trial
-  state of a step is computed from the committed history
-  {cite:p}`SimoHughes1998_ComputationalInelasticity`.
-- `mat::DrivenLaw` evaluates and commits against an α passed from outside, `stress(ε, α)`,
-  `tangent(ε, α)` and `commit(α, ε)`. One law object can then serve many points.
-- `mat::InjectableLaw` accepts a whole α through `set_state(α)`. Two-scale analysis uses it to
-  transfer the history of a point to a local model ({doc}`two-scales`).
-- `mat::ShareableLaw` holds for a law that one object can serve to several instances, that is
-  a law without `commit(ε)` or a driven law.
+A law declares only the parts that it has.
 
-### Instances and stress updates
+- `variables_type` names the internal variables α. A law without it has no memory.
+- `measures_type` names the kinematic carrier, for a law that reads it besides the strain.
+- `host_context_type` names what the law reads from the host of the point, such as the band
+  width of a cell. A source that goes with the law computes it, and the elements know nothing
+  of it.
+- `linearize` gives the tangent of a trial that `respond` already solved, and the law then
+  models `mat::LinearizableLaw`.
 
-`fall_n::mat::Instance<Law, Storage>` holds one law, the strain stored at one point and, for a
-driven law, the committed α. Copying an instance copies its law. Two instances share a law only
-when it is passed as a `std::shared_ptr` on purpose, and only a `mat::ShareableLaw` can be
-shared that way. A shared law whose internal variables live in the law fails to compile. The
-storage keeps the last strain by default (`mat::LastStrain`).
+One law object serves every point of its material, in any number of threads.
+{doc}`../guides/add-material` shows how to write one.
 
-A stress update evaluates and commits an instance.
+### The material and its points
 
-- `mat::ElasticUpdate` evaluates the law and commits nothing. It serves laws without internal
-  variables.
-- `mat::InelasticUpdate` evaluates the law with the stored α, and `commit` advances α through
-  the law and stores the strain. `revert` asks the law to restore α when it can.
-- `mat::ProblemUpdate` solves a local nonlinear problem R(x) = 0 at a continuum point from the
-  committed α at each evaluation, for a law that provides such a problem.
+`fall_n::Material<Space>` holds one law behind a virtual interface. It applies the external
+polymorphism pattern {cite:p}`Cleeland1997_ExternalPolymorphism` as value-semantic type erasure
+{cite:p}`Iglberger2023_DesignPrinciplesCpp`, so elements of different laws can share one
+container. Built from a law, `Material{law}` deduces its space from the law. A material is
+immutable and has no state, and a copy of it is the same material.
 
-### The handle
+The state belongs to the points. The state of a point is the pair of its strain and its
+committed internal variables. An element or a section asks its material for all its points at
+once and keeps them in one block, which stores the committed α of each point and one trial.
+`Material::point()` gives one point on its own, a `mat::MaterialPoint`.
 
-`fall_n::Material<Space>` owns one instance and one stress update behind a virtual interface.
-It applies the external polymorphism pattern {cite:p}`Cleeland1997_ExternalPolymorphism` as
-value-semantic type erasure {cite:p}`Iglberger2023_DesignPrinciplesCpp`, so elements of
-different laws can share one container. Built from a law alone, `Material{law}` deduces its
-space from the law. It stores the law in an instance with `mat::LastStrain` and picks
-`mat::InelasticUpdate` for an inelastic law and `mat::ElasticUpdate` for any other.
-`fall_n::MaterialRef` and `fall_n::MaterialConstRef` view a pair owned elsewhere without
-allocating.
-
-The handle offers the same operations for every law.
+A point offers the same operations for every law.
 
 - `stress(ε)` and `tangent(ε)` evaluate at ε with the committed internal variables. Nothing
   changes.
-- `commit(ε)` accepts a converged strain, and `revert()` discards what was not committed.
-- `tangent()` without a strain is D₀, the tangent of the virgin point. It does not change when
-  the point commits. Elements assemble their initial stiffness K_0 from it, so Rayleigh damping
-  built on K_0 does not depend on a preload (tests `mat.initial_tangent`, `elem.linear_stiffness`,
+- `commit(ε)` accepts a converged strain, and `revert()` discards what was not committed. The
+  point promotes the trial that it evaluated at ε, or evaluates there when its last trial was
+  elsewhere.
+- `initial_tangent()` is D₀, the tangent of the virgin point. It does not change when the point
+  commits. Elements assemble their initial stiffness K_0 from it, so Rayleigh damping built on
+  K_0 does not depend on a preload (tests `mat.initial_tangent`, `elem.linear_stiffness`,
   `xfem.linear_stiffness` and `solve.dynamic_analysis`).
-- `set_state(mat::StateRef)` replaces the internal variables with those of another point, and
-  `can_set_state()` says whether the instance accepts it (test `mat.state_injection`).
+- `variables()` reads the committed internal variables and `set_variables(mat::StateRef)`
+  replaces them with those of another point. `takes_variables()` says whether the point keeps
+  any (test `mat.state_injection`).
+- A copy of a point is an independent state.
 
-A continuum element evaluates its points with the history that each instance committed. It
+`mat::LawMaterial<Law>` is the material with the type of its law visible, and its points are a
+`mat::PointBlock<Law>`. `Model{domain, law}` deduces elements with such points, where the law
+is evaluated with no virtual call. A material can also carry a failure criterion that follows
+the accepted increments of each point, `material.with(criterion)`.
+
+A continuum element evaluates its points with the history that each one committed. It
 passes the kinematic state of the point, `kin::Measures`, to a law that reads it, and the
 active Voigt strain to any other law. {doc}`state` describes the commit and revert of a whole
 model, and {doc}`elements` the strain and stress measures of each kinematic formulation.
@@ -741,10 +740,14 @@ Deviations from {cite:t}`hystereticDeteriorarionRC_filippou1983`, as the header 
 
 ## Fiber section
 
-`fall_n::mat::FiberSection<Space>` integrates uniaxial laws over the fibers of a cross-section
-under the plane-sections hypothesis {cite:p}`Spacone1996_FibreBeamColumnModel,Li2013_FiberSectionTimoshenkoElementOpenSees`.
-Each `mat::Fiber` holds its position (y, z) from the centroid, its area A_f and its own
-`Material<mat::Uniaxial>` with its history. In three dimensions,
+`fall_n::mat::SectionLayout<Space, Closure, Maps...>` is the fiber section as a material of
+the space of its element. It integrates the laws of its fibers over a cross-section under the
+plane-sections hypothesis {cite:p}`Spacone1996_FibreBeamColumnModel,Li2013_FiberSectionTimoshenkoElementOpenSees`.
+A family of fibers has a kinematic map, which says in which space its fibers live and how
+their stress enters the resultants, and `mat::AxialFibers` is the map of uniaxial fibers. Each
+`mat::SectionFiber` holds its place, the position (y, z) from the centroid and the area A_f,
+and its material. Fibers that received the same material, or a copy of it, are evaluated
+together on one law. In three dimensions,
 
 $$
 \varepsilon_f = \varepsilon_0 - z\,\kappa_y + y\,\kappa_z,\qquad
@@ -759,14 +762,13 @@ shear or torsion, which close elastically with `mat::ShearTorsion` (G, k_y, k_z 
 V_y = k_y G A γ_y, V_z = k_z G A γ_z and T = G J θ′, with A = Σ A_f. The tangent is consistent
 when the fiber tangents are.
 
-The section accepts the spaces `mat::Timoshenko3D`, `mat::Timoshenko2D` and
-`mat::EulerBernoulli2D` only, and any other fails to compile. Its history lives in the fibers,
-so one section object cannot serve two points. `initial_tangent()` sums the virgin fiber
-moduli, and `young_modulus()` returns Σ E_f A_f / Σ A_f with the virgin E_f, the modulus that
-section snapshots export. The functions of `fall_n::rc` build reinforced-concrete fiber
-sections from Kent–Park concrete and Menegotto–Pinto steel ({doc}`../reference/api/rc`). The
-test `mat.fiber_section` checks the elastic section stiffness, the plastic moment and the
-modulus.
+The layout keeps no state, so one layout serves every station of every beam. The state of a
+station is the state of its fibers, which the points of the section keep and give fiber by
+fiber. `initial_tangent()` sums the virgin fiber moduli. `mat::make_section<Space>(closure,
+fibers)` builds a layout from the fibers of one family. The functions of `fall_n::rc` build
+reinforced-concrete fiber sections from Kent–Park concrete and Menegotto–Pinto steel
+({doc}`../reference/api/rc`). The test `mat.fiber_section` checks the elastic section
+stiffness, the plastic moment and the modulus.
 
 ## Cohesive law of the XFEM crack
 
@@ -824,21 +826,21 @@ gets the same α, so α is a stiffness per node [F/L], not per unit bar length. 
 
 ## Summary of the laws
 
-| Law | Space | Tier | Tangent | Source |
+| Law | Space | Memory | Tangent | Source |
 |---|---|---|---|---|
-| `mat::LinearElastic3D`, `mat::LinearElastic1D` | `Solid3D`, `Uniaxial` | linear | constant | {cite:p}`Hughes2000_FEMlinearStaticDynamic` |
-| `mat::ElasticSection3D`, `mat::ElasticSection2D` | `Timoshenko3D`, `Timoshenko2D` | linear | constant | {cite:p}`Timoshenko1921` |
-| `mat::ElasticShellSection` | `Shell3D` | linear | constant | {cite:p}`Oñate2013_StructuralFEM2` |
-| `mat::J2Plasticity` | `Solid3D`, `Uniaxial` | driven | consistent (algorithmic) | {cite:p}`SimoHughes1998_ComputationalInelasticity` |
-| `mat::SvkElastic`, `mat::NeoHookeanElastic` | continuum | no internal variables | exact | {cite:p}`BonetWood2008` |
-| `mat::FiniteStrainDamage` | continuum | driven | consistent | {cite:p}`JirasekBazant2002_InelasticAnalysis` |
-| `mat::KentPark` | `Uniaxial` | driven | exact on smooth branches | {cite:p}`KentPark1971_FlexuralMembersConfinedConcrete` |
-| `mat::MenegottoPinto` | `Uniaxial` | driven, injectable | exact | {cite:p}`MenegottoPinto1973_SteelHysteresis` |
-| `mat::KoBathe3D` | `Solid3D` | driven, injectable | secant by default | {cite:p}`Ko-Bathe2026_NewConcreteMaterialModel` |
-| `mat::KoBathePlaneStress` | `Plane2D` | driven | condensed 3D tangent | {cite:p}`Ko-Bathe2026_NewConcreteMaterialModel` |
-| `mat::FixedCrackBand3D` | `Solid3D` | driven | secant | {cite:p}`BazantOh1983_CrackBandConcrete` |
-| `mat::CyclicCrackBand3D` | `Solid3D` | driven | secant by default | {cite:p}`BazantOh1983_CrackBandConcrete` |
-| `mat::FiberSection` | beam spaces | inelastic, not shareable | sum of fiber tangents | {cite:p}`Spacone1996_FibreBeamColumnModel` |
+| `mat::LinearElastic3D`, `mat::LinearElastic1D` | `Solid3D`, `Uniaxial` | none | constant | {cite:p}`Hughes2000_FEMlinearStaticDynamic` |
+| `mat::ElasticSection3D`, `mat::ElasticSection2D` | `Timoshenko3D`, `Timoshenko2D` | none | constant | {cite:p}`Timoshenko1921` |
+| `mat::ElasticShellSection` | `Shell3D` | none | constant | {cite:p}`Oñate2013_StructuralFEM2` |
+| `mat::J2Plasticity` | `Solid3D`, `Uniaxial` | internal variables | consistent (algorithmic) | {cite:p}`SimoHughes1998_ComputationalInelasticity` |
+| `mat::SvkElastic`, `mat::NeoHookeanElastic` | continuum | none | exact | {cite:p}`BonetWood2008` |
+| `mat::FiniteStrainDamage` | continuum | internal variables | consistent | {cite:p}`JirasekBazant2002_InelasticAnalysis` |
+| `mat::KentPark` | `Uniaxial` | internal variables | exact on smooth branches | {cite:p}`KentPark1971_FlexuralMembersConfinedConcrete` |
+| `mat::MenegottoPinto` | `Uniaxial` | internal variables | exact | {cite:p}`MenegottoPinto1973_SteelHysteresis` |
+| `mat::KoBathe3D` | `Solid3D` | internal variables | secant by default | {cite:p}`Ko-Bathe2026_NewConcreteMaterialModel` |
+| `mat::KoBathePlaneStress` | `Plane2D` | internal variables | condensed 3D tangent | {cite:p}`Ko-Bathe2026_NewConcreteMaterialModel` |
+| `mat::FixedCrackBand3D` | `Solid3D` | internal variables | secant | {cite:p}`BazantOh1983_CrackBandConcrete` |
+| `mat::CyclicCrackBand3D` | `Solid3D` | internal variables | secant by default | {cite:p}`BazantOh1983_CrackBandConcrete` |
+| `mat::SectionLayout` | beam spaces | that of its fibers | sum of fiber tangents | {cite:p}`Spacone1996_FibreBeamColumnModel` |
 | `xfem::evaluate_cohesive_law` | crack surface | function of the jump | secant by default | {cite:p}`HillerborgModeerPetersson1976_FictitiousCrack` |
 | `rc::BondSlip` | tie gap | function of the gap | exact | {cite:p}`Wriggers2006_ComputationalContactMechanics` |
 

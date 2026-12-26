@@ -24,7 +24,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/VonMises.hh>
@@ -46,7 +46,7 @@ namespace fall_n::mat::detail {
 /// and kinematic hardening cannot be expressed. No hardening law of the library has such a
 /// state, so the shift is compiled out.
 ///
-/// \tparam HardeningState  the state_type of a HardeningLaw
+/// \tparam HardeningState  the variables_type of a HardeningLaw
 template <typename HardeningState>
 concept HasBackstress = requires(const HardeningState& s) {
     { s.backstress } -> std::convertible_to<Eigen::VectorXd>;
@@ -97,13 +97,11 @@ struct PlasticityParameters {
 
 /// Rate-independent small-strain plasticity law assembled from interchangeable parts.
 ///
-/// stress(ε, α) and tangent(ε, α) run the return map from the committed state α at the total
-/// strain ε and return the stress σ and the consistent tangent D = dσ/dε of the algorithm, the
-/// derivative of the discrete update rather than of the rate equations
-/// [SimoTaylor1985_ConsistentTangent]. commit(α, ε) stores the state of that return map in α.
-/// The overloads without α read and update the state the law owns (state()). Evaluation never
-/// changes a state, so trial evaluations during a global iteration leave the committed state
-/// intact.
+/// respond runs the return map from the committed variables α at the total strain ε and gives
+/// the stress σ, the variables after the increment and the consistent tangent D = dσ/dε of the
+/// algorithm, the derivative of the discrete update rather than of the rate equations
+/// [SimoTaylor1985_ConsistentTangent]. The law keeps no variables: the points of a material
+/// keep them, so trial evaluations during a global iteration leave the committed ones intact.
 ///
 /// The parts are template arguments that inject behavior (policies): CriterionPolicy gives the
 /// equivalent stress q and the normal of the surface, HardeningPolicy the yield stress σ_y(α)
@@ -128,8 +126,8 @@ struct PlasticityParameters {
 /// the criteria, flow rules and yield functions they hold for. The hardening law is free: any
 /// σ_y(ε̄ᵖ) with NewtonReturn, and a LinearHardening also with RadialReturn.
 ///
-/// The J₂ composition in three dimensions models Law, InelasticLaw and DrivenLaw (checked by
-/// the static assertions at the end of this file).
+/// The J₂ composition models mat::ConstitutiveLaw (checked by the static assertions at the end
+/// of this file).
 ///
 /// \tparam Space            ContinuumSpace<6> (Solid3D) or ContinuumSpace<1> (Uniaxial)
 ///                          (checked by a static_assert)
@@ -183,9 +181,7 @@ public:
     /// State type of the hardening law, HardeningPolicy::state_type.
     using hardening_state_type = typename HardeningPolicy::state_type;
     /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
-    using state_type = PlasticState<strain_type::num_components, hardening_state_type>;
-    /// Internal variables of the law: the plastic strain and the hardening state.
-    using variables_type = state_type;
+    using variables_type = PlasticState<strain_type::num_components, hardening_state_type>;
     /// Constants of the law with a two-constant hardening law.
     using parameters_type = PlasticityParameters;
 
@@ -206,7 +202,7 @@ public:
         /// Consistent tangent D = dσ/dε of the update [F/L²]; Dᵉ for an elastic step.
         tangent_type tangent = tangent_type::Zero();
         /// State α after the update; equal to the committed state for an elastic step.
-        state_type state{};
+        variables_type state{};
         /// True when the trial state violated the yield condition and was corrected.
         bool plastic{false};
         /// False when the return algorithm did not accept its local solve. The other members
@@ -242,9 +238,6 @@ private:
     [[no_unique_address]] YieldPolicy yield_{};
     /// Return algorithm that solves the consistency condition.
     [[no_unique_address]] ReturnPolicy return_{};
-
-    /// State the law owns, read by the overloads without α and changed only by commit(ε).
-    state_type alpha_{};
 
     /// Symmetric fourth-order identity in the mixed Voigt map, engineering strain to tensor
     /// components: 1 on the normal diagonal, ½ on the shear diagonal. [1] for N = 1.
@@ -381,7 +374,7 @@ public:
     /// \param alpha         committed state, whose plastic strain εᵖ is frozen in the trial
     /// \return the trial state without the back-stress shift (see effective_trial)
     [[nodiscard]] trial_type elastic_predictor(const vector_type& total_strain,
-                                               const state_type& alpha) const
+                                               const variables_type& alpha) const
     {
         trial_type trial;
         vector_type elastic_strain = total_strain - alpha.plastic_strain;
@@ -417,7 +410,8 @@ public:
     ///
     /// \param trial  trial state from elastic_predictor or make_trial
     /// \param alpha  state that holds β
-    [[nodiscard]] trial_type effective_trial(const trial_type& trial, const state_type& alpha) const
+    [[nodiscard]] trial_type effective_trial(const trial_type& trial,
+                                             const variables_type& alpha) const
     {
         if constexpr (detail::HasBackstress<hardening_state_type>) {
             trial_type eff = trial;
@@ -434,13 +428,13 @@ public:
     ///
     /// \param trial  effective trial state (see effective_trial)
     /// \param alpha  state whose hardening part gives σ_y
-    [[nodiscard]] double yield_value(const trial_type& trial, const state_type& alpha) const
+    [[nodiscard]] double yield_value(const trial_type& trial, const variables_type& alpha) const
     {
         return yield_.value(criterion_, trial, hardening_, alpha.hardening);
     }
 
     /// Hardening modulus H = dσ_y/dε̄ᵖ at the hardening state of α [F/L²].
-    [[nodiscard]] double hardening_modulus(const state_type& alpha) const noexcept
+    [[nodiscard]] double hardening_modulus(const variables_type& alpha) const noexcept
     {
         return hardening_.modulus(alpha.hardening);
     }
@@ -507,11 +501,11 @@ public:
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
     /// \return the updated copy of alpha
-    [[nodiscard]] state_type evolve_state(const state_type& alpha,
-                                          double delta_gamma,
-                                          const vector_type& flow_direction) const
+    [[nodiscard]] variables_type evolve_state(const variables_type& alpha,
+                                              double delta_gamma,
+                                              const vector_type& flow_direction) const
     {
-        state_type alpha_next = alpha;
+        variables_type alpha_next = alpha;
         alpha_next.plastic_strain =
             alpha.plastic_strain + delta_gamma * plastic_flow(flow_direction);
         alpha_next.hardening = hardening_.evolve(alpha.hardening, delta_gamma);
@@ -563,7 +557,7 @@ public:
     /// \param trial  trial state from elastic_predictor
     /// \param alpha  committed state, copied into the response
     [[nodiscard]] response_type elastic_response(const trial_type& trial,
-                                                 const state_type& alpha) const
+                                                 const variables_type& alpha) const
     {
         response_type out{};
         out.stress = trial.stress;
@@ -574,28 +568,21 @@ public:
     }
 
 private:
-    /// Return map of a trial state through ReturnPolicy::integrate.
+    /// Return map of a trial state through ReturnPolicy.
     ///
-    /// \throws fall_n::DomainError  when ReturnPolicy reports an unacceptable local solve
-    ///         (ProblemReturn and NewtonReturn do)
-    [[nodiscard]] response_type integrate(const vector_type& total_strain,
-                                          const state_type& alpha) const
+    /// An algorithm whose integrate() throws on a local solve that stops early offers
+    /// integrate_committed(), which keeps the iterate and reports it as not accepted; that
+    /// member is used when present and integrate() otherwise.
+    ///
+    /// \throws fall_n::DomainError  when a ReturnPolicy without integrate_committed() reports an
+    ///         unacceptable local solve
+    [[nodiscard]] response_type committed_return(const vector_type& total_strain,
+                                                 const variables_type& alpha) const
     {
         static_assert(ReturnMapping<ReturnPolicy, Plasticity>,
                       "ReturnPolicy cannot integrate this law. RadialReturn, the default, is the "
                       "closed form of linear hardening; for a hardening law whose modulus "
                       "varies pass NewtonReturn<> as the return algorithm.");
-        return return_.integrate(*this, total_strain, alpha);
-    }
-
-    /// Return map of a state the global solver has accepted.
-    ///
-    /// An algorithm whose integrate() throws on a local solve that stops early offers
-    /// integrate_committed(), which keeps the iterate instead, so a commit cannot fail; that
-    /// member is used when present and integrate() otherwise.
-    [[nodiscard]] response_type committed_return(const vector_type& total_strain,
-                                                 const state_type& alpha) const
-    {
         if constexpr (TolerantReturn<ReturnPolicy, Plasticity>) {
             return return_.integrate_committed(*this, total_strain, alpha);
         } else {
@@ -627,67 +614,6 @@ public:
         return result.accepted ? LawStatus::solved : LawStatus::no_solution;
     }
 
-    /// Stress σ of the return map at strain ε from the committed state α [F/L²].
-    ///
-    /// \param strain  total strain ε, engineering Voigt [-]
-    /// \param alpha   committed state (not modified)
-    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
-    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
-    {
-        stress_type stress;
-        assign_conjugate(stress, integrate(kinematic_components(strain), alpha).stress);
-        return stress;
-    }
-
-    /// Consistent tangent D of the return map at strain ε from the committed state α [F/L²].
-    ///
-    /// \param strain  total strain ε, engineering Voigt [-]
-    /// \param alpha   committed state (not modified)
-    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
-    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
-    {
-        return integrate(kinematic_components(strain), alpha).tangent;
-    }
-
-    /// Replaces α by the state of the return map at strain ε from α.
-    ///
-    /// Uses integrate_committed when ReturnPolicy offers it, so the commit of an accepted step
-    /// does not throw for a local solve that stops early.
-    ///
-    /// \param alpha   committed state, overwritten with the updated one
-    /// \param strain  converged total strain ε, engineering Voigt [-]
-    void commit(state_type& alpha, const strain_type& strain) const
-    {
-        alpha = committed_return(kinematic_components(strain), alpha).state;
-    }
-
-    /// Stress σ of the return map at strain ε from the state the law owns [F/L²].
-    ///
-    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
-    {
-        const auto strain_vec = kinematic_components(strain);
-        auto result = integrate(strain_vec, alpha_);
-        stress_type stress{};
-        assign_conjugate(stress, result.stress);
-        return stress;
-    }
-
-    /// Consistent tangent D at strain ε from the state the law owns [F/L²].
-    ///
-    /// \throws fall_n::DomainError  when ReturnPolicy rejects the local solve
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        const auto strain_vec = kinematic_components(strain);
-        return integrate(strain_vec, alpha_).tangent;
-    }
-
-    /// Advances the state the law owns to the return map at the converged strain ε.
-    void commit(const strain_type& strain) { commit(alpha_, strain); }
-
-    /// State the law owns, the one the overloads without α read.
-    [[nodiscard]] const state_type& state() const { return alpha_; }
-
     /// Yield criterion part.
     [[nodiscard]] const CriterionPolicy& yield_criterion() const noexcept { return criterion_; }
     /// Hardening law part.
@@ -711,13 +637,10 @@ public:
     [[nodiscard]] const tangent_type& elastic_tangent() const noexcept { return De_; }
 
     /// Yield stress σ_y at the hardening state of α [F/L²].
-    [[nodiscard]] double yield_stress(const state_type& alpha) const noexcept
+    [[nodiscard]] double yield_stress(const variables_type& alpha) const noexcept
     {
         return hardening_.yield_stress(alpha.hardening);
     }
-
-    /// Yield stress σ_y at the state the law owns [F/L²].
-    [[nodiscard]] double yield_stress() const noexcept { return yield_stress(alpha_); }
 
     /// Yield stress σ_y of the virgin material, at the default hardening state [F/L²].
     [[nodiscard]] double initial_yield_stress() const noexcept
@@ -725,13 +648,7 @@ public:
         return hardening_.yield_stress(hardening_state_type{});
     }
 
-    /// Hardening modulus H at the state the law owns [F/L²].
-    [[nodiscard]] double hardening_modulus() const noexcept
-    {
-        return hardening_.modulus(alpha_.hardening);
-    }
-
-    /// Law from isotropic elastic constants and its parts, with a virgin owned state.
+    /// Law from isotropic elastic constants and its parts.
     ///
     /// Softening as steep as the elastic unloading, H ≤ −3G in three dimensions or H ≤ −E in
     /// uniaxial stress, leaves the consistency condition without a root Δγ > 0: the overstress
@@ -807,11 +724,10 @@ public:
     /// Law with zero moduli and default parts; assign a constructed law before evaluating it
     /// (not checked).
     constexpr Plasticity() = default;
-    /// Destroys the law and its owned state.
+    /// Destroys the law.
     ~Plasticity() = default;
 
-    /// Copy and move carry the owned state with the parameters, so each copy is an
-    /// independent material point.
+    /// Copy and move carry the parameters and the parts.
     Plasticity(const Plasticity&) = default;
     /// Move constructor; see the copy constructor.
     Plasticity(Plasticity&&) noexcept = default;
@@ -820,8 +736,7 @@ public:
     /// Move assignment; see the copy constructor.
     Plasticity& operator=(Plasticity&&) noexcept = default;
 
-    /// Writes E, ν, G, κ, σ_y and, when the state has one, ε̄ᵖ of the owned state to a
-    /// stream.
+    /// Writes E, ν, G, κ and the yield stress σ_y of the virgin material to a stream.
     ///
     /// \param os  stream that receives the text, std::cout by default
     void print_parameters(std::ostream& os = std::cout) const
@@ -829,16 +744,12 @@ public:
         os << "=== Plasticity ===" << std::endl;
         os << "E  = " << E_ << ",  ν = " << nu_ << std::endl;
         os << "G  = " << G_ << ",  K = " << K_bulk_ << std::endl;
-        os << "σ_y(current) = " << yield_stress() << std::endl;
-        if constexpr (EquivalentPlasticStrain<state_type>) {
-            os << "ε̄^p = " << alpha_.eps_bar_p() << std::endl;
-        }
+        os << "σ_y = " << initial_yield_stress() << std::endl;
     }
 };
 
 // Compile-time checks of the J₂ composition: AssociatedFlow with VonMises models FlowRule for
-// 6 and 3 components, RadialReturn models ReturnMapping, and the law models Law, InelasticLaw
-// and DrivenLaw.
+// 6 and 3 components, RadialReturn models ReturnMapping, and the law models ConstitutiveLaw.
 
 static_assert(FlowRule<AssociatedFlow, 6, VonMises>,
               "AssociatedFlow must satisfy FlowRule<6, VonMises>");
@@ -874,19 +785,11 @@ using J2Plasticity = fall_n::mat::Plasticity<Space,
 template <std::size_t N>
 using J2State = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
 
-// Compile-time checks: J2Plasticity<Solid3D> models Law, InelasticLaw and DrivenLaw, and
-// RadialReturn integrates it.
+// Compile-time checks: RadialReturn integrates J2Plasticity<Solid3D>, and the J2 laws model
+// ConstitutiveLaw.
 
 static_assert(ReturnMapping<RadialReturn, J2Plasticity<Solid3D>>,
               "RadialReturn must satisfy ReturnMapping for J2");
-
-static_assert(fall_n::mat::Law<J2Plasticity<fall_n::mat::Solid3D>>,
-              "J2Plasticity<3D> must satisfy Law");
-
-static_assert(fall_n::mat::InelasticLaw<J2Plasticity<fall_n::mat::Solid3D>>,
-              "J2Plasticity<3D> must satisfy InelasticLaw");
-
-static_assert(DrivenLaw<J2Plasticity<Solid3D>>, "J2Plasticity<3D> must satisfy DrivenLaw");
 
 static_assert(ConstitutiveLaw<J2Plasticity<Solid3D>> && ConstitutiveLaw<J2Plasticity<Uniaxial>>,
               "J2Plasticity must satisfy ConstitutiveLaw");

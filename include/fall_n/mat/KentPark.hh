@@ -20,7 +20,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
@@ -168,8 +168,6 @@ public:
     using stress_type = Stress<1>;
     /// Tangent D = dσ/dε as a 1×1 matrix [F/L²].
     using tangent_type = Eigen::Matrix<double, 1, 1>;
-    /// Committed history of one material point.
-    using state_type = KentParkState;
     /// Internal variables of the law, its history.
     using variables_type = KentParkState;
     /// Tangent of a trial [F/L²], which linearize returns.
@@ -223,9 +221,6 @@ private:
     double eps_t_start_{0.0};
     /// Strain where the arc joins the softening line [-]; ε_cr without rounding.
     double eps_t_end_{0.0};
-
-    /// Committed state read by the overloads that take no state argument.
-    KentParkState state_{};
 
     /// Stress and tangent of the law at one strain.
     struct Response {
@@ -471,10 +466,10 @@ public:
     }
 
     ~KentPark() = default;                              ///< Destroys the law.
-    KentPark(const KentPark&) = default;                ///< Copies parameters and state.
-    KentPark(KentPark&&) noexcept = default;            ///< Moves parameters and state.
-    KentPark& operator=(const KentPark&) = default;     ///< Copies parameters and state.
-    KentPark& operator=(KentPark&&) noexcept = default; ///< Moves parameters and state.
+    KentPark(const KentPark&) = default;                ///< Copies the parameters.
+    KentPark(KentPark&&) noexcept = default;            ///< Moves the parameters.
+    KentPark& operator=(const KentPark&) = default;     ///< Copies the parameters.
+    KentPark& operator=(KentPark&&) noexcept = default; ///< Moves the parameters.
 
     /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
     ///
@@ -505,70 +500,6 @@ public:
     {
         tangent(0, 0) = trial.trial_data;
     }
-
-    /// Stress at a trial strain from a committed state, which is not changed.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \param state   committed history
-    /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& state) const
-    {
-        stress_type stress;
-        stress.set_components(evaluate(strain.components(), state).sigma);
-        return stress;
-    }
-
-    /// Tangent at a trial strain from a committed state, which is not changed.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \param state   committed history
-    /// \return        D = dσ/dε [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& state) const
-    {
-        tangent_type C;
-        C(0, 0) = evaluate(strain.components(), state).tangent;
-        return C;
-    }
-
-    /// Advances a committed state to a converged strain.
-    ///
-    /// \param state   committed history, updated in place
-    /// \param strain  converged strain ε [-]
-    void commit(state_type& state, const strain_type& strain) const
-    {
-        const double eps = strain.components();
-        advance(state, eps, evaluate(eps, state).sigma);
-    }
-
-    /// Stress at a trial strain from the law's own committed state.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
-    {
-        return stress(strain, state_);
-    }
-
-    /// Tangent at a trial strain from the law's own committed state.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \return        D = dσ/dε [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        return tangent(strain, state_);
-    }
-
-    /// Advances the law's own committed state to a converged strain.
-    ///
-    /// \param strain  converged strain ε [-]
-    void commit(const strain_type& strain)
-    {
-        const double eps = strain.components();
-        advance(state_, eps, evaluate(eps, state_).sigma);
-    }
-
-    /// The law's own committed state.
-    [[nodiscard]] const state_type& state() const { return state_; }
 
     /// Peak compressive strength f'c of the unconfined concrete [F/L²]; the confined peak is K f'c.
     [[nodiscard]] double peak_strength() const noexcept { return fc_; }
@@ -613,12 +544,6 @@ public:
         os << "Z    = " << Z_ << "\n";
     }
 };
-
-static_assert(Law<KentPark>, "KentPark must satisfy Law");
-
-static_assert(InelasticLaw<KentPark>, "KentPark must satisfy InelasticLaw");
-
-static_assert(DrivenLaw<KentPark>, "KentPark must satisfy DrivenLaw");
 
 static_assert(LinearizableLaw<KentPark>, "KentPark must satisfy LinearizableLaw");
 

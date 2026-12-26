@@ -315,20 +315,6 @@ public:
     }
 };
 
-// Compile-time checks that both sections, and the base law over Timoshenko3D, model mat::Law
-// and mat::LinearLaw.
-
-static_assert(Law<ElasticSection3D>, "ElasticSection3D must satisfy Law");
-
-static_assert(LinearLaw<ElasticSection3D>, "ElasticSection3D must satisfy LinearLaw");
-
-static_assert(Law<ElasticSection2D>, "ElasticSection2D must satisfy Law");
-
-static_assert(LinearLaw<ElasticSection2D>, "ElasticSection2D must satisfy LinearLaw");
-
-static_assert(LinearLaw<detail::LinearElastic<Timoshenko3D>>,
-              "LinearElastic<Timoshenko3D> must satisfy LinearLaw");
-
 // Both sections report their elastic properties to section_snapshot: the 3D section per axis,
 // the plane section with one inertia and one shear factor.
 static_assert(BeamSectionLaw<ElasticSection3D> && BeamSectionLaw<ElasticSection2D>);

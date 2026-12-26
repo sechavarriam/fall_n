@@ -48,7 +48,7 @@ SUMMARY = {
           "accelerograms, node selectors and cyclic protocols",
     "kin": "kinematic formulations of continua, beams and shells",
     "solve": "analysis engines, controls, continuation and step adaptation",
-    "mat": "constitutive spaces, laws, instances, stress updates and fiber sections",
+    "mat": "constitutive spaces, laws, material points and fiber sections",
     "rc": "reinforced concrete: column and beam specifications, sections, confinement and "
           "bond",
     "elem": "element kernels: continuum, truss, beams and shells, material points and "

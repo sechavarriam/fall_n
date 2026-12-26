@@ -59,17 +59,14 @@ These parts compile and run, and the release does not claim them as verified
   crack plane carry their own softening history and shear retention, so the response depends
   on the orientation of the global axes and not only on the crack normal and the strain
   ({doc}`materials`).
-- **State verbs.** `mat::Instance`, `Material` and `elem::MaterialPoint` offer `commit`,
-  `revert`, `state` and `set_state`. The rest of the verbs waits for 0.2. No law has
-  `revert(α)`, so a revert drops only a pending trial strain, and `DynamicAnalysis` has no
-  `revert`. `elem::MaterialSection` has neither `state()` nor `set_state`, and a law that keeps
-  its internal variables inside itself without a `set_state` of its own, such as
-  `mat::FiberSection`, accepts no injected state. The elements other than `xfem::Continuum` have
-  no checkpoint, and `fe2::Analysis` and `fe2::XfemPatch` do not expose `commit` and `revert`.
-  Two names carry a verb with another meaning: `mat::FiberSection::state()` returns the
-  `mat::SectionReport` that `mat::InelasticLaw` asks for, and `mat::commit_protocol_step`
-  commits one step of a strain path.
-- **Section rigidities by index.** `mat::FiberSection` and the type-erased `Material` of a beam
+- **State verbs.** The material points offer `commit`, `revert`, `variables` and
+  `set_variables`. A revert drops a pending trial, and `DynamicAnalysis` has no `revert`. The
+  state of a fiber section is the state of its fibers, read fiber by fiber, and the points of
+  a section accept no injected variables as a whole. The elements other than
+  `xfem::Continuum` have no checkpoint, and `fe2::Analysis` and `fe2::XfemPatch` do not expose
+  `commit` and `revert`. One name carries a verb with another meaning:
+  `mat::commit_protocol_step` commits one step of a strain path.
+- **Section rigidities by index.** `mat::SectionLayout` and the type-erased `Material` of a beam
   space have no named accessor for the section rigidities, unlike
   `mat::ElasticSection3D::bending_stiffness_y()`. A rigidity is read as an entry of the
   tangent, for example `tangent()(1, 1)` for EI_y, whose index follows the order of the

@@ -42,7 +42,7 @@
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/StrainMeasure.hh>
 #include <fall_n/mat/CyclicCrackBand3D.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 #include <fall_n/mat/KoBathe3D.hh>

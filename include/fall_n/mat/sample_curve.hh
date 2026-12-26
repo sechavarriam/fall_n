@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 
 namespace fall_n::mat {
 
@@ -44,7 +44,7 @@ struct CurveSample {
 template <typename MaterialType, typename StrainType>
 inline void commit_protocol_step(MaterialType& site, const StrainType& k)
 {
-    if constexpr (Committing<MaterialType, StrainType>) {
+    if constexpr (requires { site.commit(k); }) {
         site.commit(k);
     } else {
         static_assert(std::is_void_v<MaterialType>,

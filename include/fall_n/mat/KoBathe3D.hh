@@ -30,7 +30,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/KoBatheParameters.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/Error.hh>
 
 // A build that defines KOBATHE_MULTI_CRACK or KOBATHE_CRACK_ANGLE_DEG stops with an error that
@@ -273,7 +273,7 @@ enum class Tangent {
 /// descend past it. Up to three smeared cracks, orthogonal to each other, add their opening
 /// and slip to the strain (crack_factors) under KoBathe3DOptions::stabilization. evaluate
 /// describes the steps and the deviations from the source. Strains and stresses are Voigt vectors
-/// with engineering shears, stresses in MPa. Models mat::DrivenLaw and mat::InjectableLaw.
+/// with engineering shears, stresses in MPa. Models mat::LinearizableLaw.
 ///
 /// With f'c from 21 to 35 MPa the uniaxial compressive strength is within 8 % of f'c and the
 /// strength in equal biaxial compression about 1.35·f'c, above the 1.16·f'c of tests.
@@ -288,9 +288,7 @@ public:
     using strain_type = Strain<6>;                    ///< Strain (ε_xx, …, γ_xy) [-].
     using stress_type = Stress<6>;                    ///< Stress (σ_xx, …, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 6, 6>; ///< D = ∂σ/∂ε [F/L²].
-    using state_type = KoBatheState3D;                ///< History variables.
-    /// Internal variables of the law, its history.
-    using variables_type = state_type;
+    using variables_type = KoBatheState3D;            ///< Internal variables, the history.
 
     static constexpr std::size_t num_components = 6; ///< Voigt components [-].
     static constexpr std::size_t dim = 3;            ///< Spatial dimension [-].
@@ -313,9 +311,7 @@ private:
     KoBathe3DOptions options_{};
     /// Cosine of options_.crack.angle_deg, read only when it is set [-].
     double crack_angle_cos_{default_crack_cos};
-    /// State that commit(strain) advances; the overloads with an explicit state ignore it.
-    KoBatheState3D state_{};
-    /// Tangent that tangent() returns.
+    /// Tangent that respond and linearize give.
     Tangent tangent_mode_{Tangent::secant};
     /// Relative finite-difference step, h = rel·max(|ε_j|, 10⁻⁵) [-].
     double h_rel_{1.0e-4};
@@ -2205,81 +2201,6 @@ public:
         }
     }
 
-    /// Stress at a trial strain from an explicit state; the state is not modified.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \param alpha  History at the start of the step.
-    /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
-    {
-        auto result = evaluate_trial_(strain.components(), alpha);
-        stress_type stress;
-        stress.set_components(result.stress);
-        return stress;
-    }
-
-    /// Tangent of the selected Tangent mode at a trial strain from an explicit state.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \param alpha  History at the start of the step.
-    /// \return D [F/L²] in MPa.
-    /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
-    {
-        return tangent_at(strain.components(), alpha);
-    }
-
-    /// Advances an explicit state to an accepted strain, with crack formation allowed for both
-    /// softening laws; never refuses the state.
-    ///
-    /// \param alpha  History, replaced by the history at `strain`.
-    /// \param strain Accepted total strain ε [-].
-    void commit(state_type& alpha, const strain_type& strain) const
-    {
-        alpha = evaluate(strain.components(), alpha).next_state;
-    }
-
-    /// Stress at a trial strain from the owned state.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \return σ [F/L²] in MPa.
-    /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
-    {
-        auto result = evaluate_trial_(strain.components(), state_);
-        stress_type stress;
-        stress.set_components(result.stress);
-        return stress;
-    }
-
-    /// Tangent of the selected Tangent mode at a trial strain from the owned state.
-    ///
-    /// \param strain Total strain ε [-].
-    /// \return D [F/L²] in MPa.
-    /// \throws fall_n::DomainError when the plastic return did not converge.
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        return tangent_at(strain.components(), state_);
-    }
-
-    /// Advances the owned state to an accepted strain, as commit(alpha, strain).
-    ///
-    /// \param strain Accepted total strain ε [-].
-    void commit(const strain_type& strain)
-    {
-        state_ = evaluate(strain.components(), state_).next_state;
-    }
-
-    /// Owned state, as the last commit(strain) or set_state left it.
-    [[nodiscard]] const state_type& state() const { return state_; }
-
-    /// Replaces the owned state, for the injection of a history from another model (FE² state
-    /// transfer); models mat::InjectableLaw.
-    ///
-    /// \param s State to copy.
-    void set_state(const state_type& s) { state_ = s; }
-
     /// Coefficients fitted from f'c.
     [[nodiscard]] const KoBatheParameters& parameters() const noexcept { return params_; }
     /// Options as stored, with crack.viscous_ratchet_beta clamped to [0, 1].
@@ -2292,7 +2213,7 @@ public:
     /// Initial Poisson's ratio ν [-].
     [[nodiscard]] double poisson_ratio() const noexcept { return params_.nu; }
 
-    /// Selects the tangent that tangent() returns.
+    /// Selects the tangent that respond and linearize give.
     ///
     /// \param mode Tangent mode.
     void set_tangent_mode(Tangent mode) noexcept { tangent_mode_ = mode; }
@@ -2321,17 +2242,16 @@ public:
     }
 
     ~KoBathe3D() = default; ///< Defaulted; the law holds values only.
-    /// Copies the coefficients, the options and the owned state.
+    /// Copies the coefficients and the options.
     KoBathe3D(const KoBathe3D&) = default;
-    /// Moves the coefficients, the options and the owned state.
+    /// Moves the coefficients and the options.
     KoBathe3D(KoBathe3D&&) noexcept = default;
-    /// Copies the coefficients, the options and the owned state.
+    /// Copies the coefficients and the options.
     KoBathe3D& operator=(const KoBathe3D&) = default;
-    /// Moves the coefficients, the options and the owned state.
+    /// Moves the coefficients and the options.
     KoBathe3D& operator=(KoBathe3D&&) noexcept = default;
 
-    /// Prints f'c, the elastic constants, t_p with f_t, the crack regularization, the crack count
-    /// and the last solution mode of the owned state.
+    /// Prints f'c, the elastic constants, t_p with f_t and the crack regularization.
     ///
     /// \param os Stream to write to.
     /// \param m  Law to describe.
@@ -2345,23 +2265,10 @@ public:
            << "  crack_stab = {eta_N=" << m.options_.stabilization.eta_N
            << ", eta_S=" << m.options_.stabilization.eta_S
            << ", smooth=" << (m.options_.stabilization.smooth_closure ? "yes" : "no")
-           << ", delta=" << m.options_.stabilization.closure_strain << "}\n"
-           << "  Cracks: " << m.state_.num_cracks << "\n"
-           << "  Last mode: " << KoBathe3D::to_string(m.state_.last_branch)
-           << "  (trial sigma_o=" << m.state_.last_sigma_o
-           << ", trial tau_o=" << m.state_.last_tau_o << ")\n";
+           << ", delta=" << m.options_.stabilization.closure_strain << "}\n";
         return os;
     }
 };
-
-// KoBathe3D models the constitutive concepts Law, InelasticLaw, DrivenLaw and InjectableLaw.
-static_assert(Law<KoBathe3D>, "KoBathe3D must satisfy Law");
-
-static_assert(InelasticLaw<KoBathe3D>, "KoBathe3D must satisfy InelasticLaw");
-
-static_assert(DrivenLaw<KoBathe3D>, "KoBathe3D must satisfy DrivenLaw");
-
-static_assert(InjectableLaw<KoBathe3D>, "KoBathe3D must satisfy InjectableLaw");
 
 static_assert(ConstitutiveLaw<KoBathe3D>, "KoBathe3D must satisfy ConstitutiveLaw");
 

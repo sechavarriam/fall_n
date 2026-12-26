@@ -22,14 +22,14 @@ namespace fall_n::mat {
 /// ProblemReturn fills it in the order trial, effective_trial, alpha, flow_direction,
 /// trial_overstress.
 ///
-/// \tparam LawType  law with trial_type, state_type and vector_type, such as
+/// \tparam LawType  law with trial_type, variables_type and vector_type, such as
 ///                  mat::Plasticity
 template <typename LawType>
 struct ConsistencyContext {
     /// Trial-state type of the relation.
     using trial_type = typename LawType::trial_type;
     /// Internal-variable type of the relation.
-    using state_type = typename LawType::state_type;
+    using state_type = typename LawType::variables_type;
     /// Voigt vector type of the relation.
     using vector_type = typename LawType::vector_type;
 

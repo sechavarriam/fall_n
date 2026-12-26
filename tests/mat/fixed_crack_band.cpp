@@ -4,12 +4,13 @@
 // Tests for mat::FixedCrackBand3D: compression envelope, crack onset, fixed crack
 // normals, shear degradation, crack closure and rotation back to global axes.
 
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/FixedCrackBand3D.hh>
 
 #include <Eigen/Dense>
 
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <cmath>
 
@@ -33,9 +34,7 @@ fall_n::mat::FixedCrackBand3D make_concrete()
 
 } // namespace
 
-static_assert(fall_n::mat::Law<fall_n::mat::FixedCrackBand3D>);
-static_assert(fall_n::mat::InelasticLaw<fall_n::mat::FixedCrackBand3D>);
-static_assert(fall_n::mat::DrivenLaw<fall_n::mat::FixedCrackBand3D>);
+static_assert(fall_n::mat::LinearizableLaw<fall_n::mat::FixedCrackBand3D>);
 
 TEST_CASE("pure compression reaches the peak without cracking")
 {
@@ -43,8 +42,8 @@ TEST_CASE("pure compression reaches the peak without cracking")
     auto alpha = fall_n::mat::FixedCrackBandState{};
 
     const auto peak_compression = make_strain(0.0, 0.0, -2.0e-3);
-    const auto stress = concrete.stress(peak_compression, alpha);
-    concrete.commit(alpha, peak_compression);
+    const auto stress = fall_n::test::stress(concrete, peak_compression, alpha);
+    fall_n::test::commit(concrete, alpha, peak_compression);
 
     // fpc is reached at eps0
     CHECK((stress[2] < -29.5 && stress[2] > -30.5));
@@ -63,8 +62,8 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal")
 
     {
         const auto below_onset = make_strain(0.5 * eps_crack, 0.0, 0.0);
-        const auto stress = concrete.stress(below_onset, alpha);
-        concrete.commit(alpha, below_onset);
+        const auto stress = fall_n::test::stress(concrete, below_onset, alpha);
+        fall_n::test::commit(concrete, alpha, below_onset);
 
         // subcritical tension stays undamaged with the full initial stiffness
         CHECK(alpha.d() == 0.0);
@@ -73,8 +72,8 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal")
 
     {
         const auto cracked = make_strain(1.0e-3, 0.0, 0.0);
-        const auto stress = concrete.stress(cracked, alpha);
-        concrete.commit(alpha, cracked);
+        const auto stress = fall_n::test::stress(concrete, cracked, alpha);
+        fall_n::test::commit(concrete, alpha, cracked);
 
         // uniaxial tension stores one fixed crack normal along the tensile direction
         CHECK(alpha.num_cracks == 1);
@@ -86,13 +85,13 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal")
 
         // an open fixed crack degrades local shear transfer
         const auto sheared = make_strain(1.0e-3, 0.0, 0.0, 0.0, 0.0, 1.0e-4);
-        const auto tangent = concrete.tangent(sheared, alpha);
+        const auto tangent = fall_n::test::tangent(concrete, sheared, alpha);
         CHECK(tangent(5, 5) < 0.25 * G_intact);
 
         // a closed fixed crack recovers the compression envelope
         const auto closed = make_strain(-2.0e-3, 0.0, 0.0);
-        const auto closed_stress = concrete.stress(closed, alpha);
-        concrete.commit(alpha, closed);
+        const auto closed_stress = fall_n::test::stress(concrete, closed, alpha);
+        fall_n::test::commit(concrete, alpha, closed);
         CHECK((closed_stress[0] < -29.5 && closed_stress[0] > -30.5));
         CHECK(alpha.crack_closed[0]);
     }
@@ -100,7 +99,7 @@ TEST_CASE("tension cracks, degrades shear, closes and stores a second normal")
     {
         // orthogonal tensile reversal may store a second crack normal
         const auto transverse_crack = make_strain(0.0, 1.0e-3, 0.0);
-        concrete.commit(alpha, transverse_crack);
+        fall_n::test::commit(concrete, alpha, transverse_crack);
         CHECK(alpha.num_cracks >= 2);
     }
 }
@@ -111,8 +110,8 @@ TEST_CASE("rotated tension follows the principal direction")
     auto rotated_state = fall_n::mat::FixedCrackBandState{};
     const double e = 1.0e-3;
     const auto rotated = make_strain(0.5 * e, 0.5 * e, 0.0, 0.0, 0.0, e);
-    const auto stress = concrete.stress(rotated, rotated_state);
-    concrete.commit(rotated_state, rotated);
+    const auto stress = fall_n::test::stress(concrete, rotated, rotated_state);
+    fall_n::test::commit(concrete, rotated_state, rotated);
     const Eigen::Vector3d n = Eigen::Vector3d{1.0, 1.0, 0.0}.normalized();
 
     CHECK(rotated_state.num_cracks == 1);
@@ -128,8 +127,8 @@ TEST_CASE("exported crack k carries the opening along its own normal")
     const double eps_cr = concrete.cracking_strain();
     auto alpha = fall_n::mat::FixedCrackBandState{};
 
-    concrete.commit(alpha, make_strain(0.0, 0.0, 6.0 * eps_cr));
-    concrete.commit(alpha, make_strain(3.0 * eps_cr, 0.0, 4.0 * eps_cr));
+    fall_n::test::commit(concrete, alpha, make_strain(0.0, 0.0, 6.0 * eps_cr));
+    fall_n::test::commit(concrete, alpha, make_strain(3.0 * eps_cr, 0.0, 4.0 * eps_cr));
 
     fall_n::mat::FieldSnapshot out;
     fields(alpha, out);
@@ -154,25 +153,25 @@ TEST_CASE("a second crack in an unstrained direction starts from the tensile str
     const double y_peak = 20.0 * eps_cr;
 
     auto alpha = fall_n::mat::FixedCrackBandState{};
-    concrete.commit(alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
-    concrete.commit(alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
+    fall_n::test::commit(concrete, alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
+    fall_n::test::commit(concrete, alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
     REQUIRE(alpha.num_cracks == 1);
 
     const double eps_z = 1.01 * eps_cr;
     auto virgin = fall_n::mat::FixedCrackBandState{};
-    const double first = concrete.stress(make_strain(0.0, 0.0, eps_z), virgin)[2];
+    const double first = fall_n::test::stress(concrete, make_strain(0.0, 0.0, eps_z), virgin)[2];
     REQUIRE(first > 0.98 * ft);
 
-    const double second = concrete.stress(make_strain(0.0, 0.0, eps_z), alpha)[2];
+    const double second = fall_n::test::stress(concrete, make_strain(0.0, 0.0, eps_z), alpha)[2];
     CHECK(second == doctest::Approx(first).epsilon(1.0e-10));
 
     // Reloading y after the second crack follows the damaged secant of y, with and without it.
     const double eps_y = 0.5 * eps_cr;
-    const double y_before = concrete.stress(make_strain(0.0, eps_y, 0.0), alpha)[1];
+    const double y_before = fall_n::test::stress(concrete, make_strain(0.0, eps_y, 0.0), alpha)[1];
     REQUIRE(y_before < 0.2 * E * eps_y);
-    concrete.commit(alpha, make_strain(0.0, 0.0, eps_z));
+    fall_n::test::commit(concrete, alpha, make_strain(0.0, 0.0, eps_z));
     REQUIRE(alpha.num_cracks == 2);
-    const double y_after = concrete.stress(make_strain(0.0, eps_y, 0.0), alpha)[1];
+    const double y_after = fall_n::test::stress(concrete, make_strain(0.0, eps_y, 0.0), alpha)[1];
     CHECK(y_after == doctest::Approx(y_before).epsilon(1.0e-10));
 }
 
@@ -186,13 +185,13 @@ TEST_CASE("the history of the uncracked axes turns like a normal strain")
     const double y_peak = 20.0 * eps_cr;
 
     auto alpha = fall_n::mat::FixedCrackBandState{};
-    concrete.commit(alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
-    concrete.commit(alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
+    fall_n::test::commit(concrete, alpha, make_strain(15.0 * eps_cr, 0.0, 0.0));
+    fall_n::test::commit(concrete, alpha, make_strain(y_peak, y_peak, 0.0, 0.0, 0.0, 2.0 * y_peak));
     REQUIRE(alpha.num_cracks == 1);
     const double x_history = alpha.kappa[0];
 
     const double p = 1.01 * eps_cr;
-    concrete.commit(alpha, make_strain(0.0, 0.5 * p, 0.5 * p, p));
+    fall_n::test::commit(concrete, alpha, make_strain(0.0, 0.5 * p, 0.5 * p, p));
     REQUIRE(alpha.num_cracks == 2);
     const Eigen::Vector3d diagonal = Eigen::Vector3d{0.0, 1.0, 1.0}.normalized();
     REQUIRE(std::abs(alpha.crack_normals[1].dot(diagonal)) == doctest::Approx(1.0));

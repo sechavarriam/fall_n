@@ -16,8 +16,9 @@
 
 #include <Eigen/Dense>
 
+#include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/ContinuumProblem.hh>
 #include <fall_n/mat/PointProblem.hh>
 
@@ -424,20 +425,23 @@ namespace fall_n::mat::detail {
 
 /// Law that DamageProblem can update.
 ///
-/// A mat::DrivenDeformationLaw whose driver() evaluates Y for a kin::Measures, whose evolution()
-/// evaluates d(κ), and whose state_type has the members kappa and damage.
+/// A mat::ConstitutiveLaw that reads the kinematic carrier, whose driver() evaluates Y for a
+/// kin::Measures, whose evolution() evaluates d(κ), and whose variables have the members kappa
+/// and damage.
 ///
 /// \tparam LawType  candidate law type
 template <typename LawType>
-concept DamageLaw = DrivenDeformationLaw<LawType> &&
-                    requires(const LawType& relation,
-                             const typename LawType::state_type& alpha,
-                             const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
-                        { relation.driver()(kin) } -> std::convertible_to<double>;
-                        { relation.evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
-                        { alpha.kappa } -> std::convertible_to<double>;
-                        { alpha.damage } -> std::convertible_to<double>;
-                    };
+concept DamageLaw =
+    ConstitutiveLaw<LawType> &&
+    std::same_as<MeasuresOf<LawType>, fall_n::kin::Measures<LawType::space_type::dim>> &&
+    requires(const LawType& relation,
+             const VariablesOf<LawType>& alpha,
+             const fall_n::kin::Measures<LawType::space_type::dim>& kin) {
+        { relation.driver()(kin) } -> std::convertible_to<double>;
+        { relation.evolution().damage(alpha.kappa) } -> std::convertible_to<double>;
+        { alpha.kappa } -> std::convertible_to<double>;
+        { alpha.damage } -> std::convertible_to<double>;
+    };
 
 } // namespace fall_n::mat::detail
 
@@ -484,7 +488,7 @@ struct DamageProblem {
         requires detail::DamageLaw<LawType>
     [[nodiscard]] auto make_context(const LawType& relation,
                                     const fall_n::kin::Measures<LawType::space_type::dim>& kin,
-                                    const typename LawType::state_type& alpha) const
+                                    const VariablesOf<LawType>& alpha) const
         -> context_type<LawType>
     {
         context_type<LawType> context{};
@@ -614,9 +618,19 @@ struct DamageProblem {
         alpha_next.damage =
             std::max(context.committed_state.damage, std::clamp(unknown(1), 0.0, 1.0));
 
-        return {relation.stress(context.measures, alpha_next),
-                relation.tangent(context.measures, alpha_next), alpha_next,
-                alpha_next.damage > context.committed_state.damage + 1.0e-14};
+        // The law answers at the measures from the updated variables, which its own update
+        // leaves as they are. The result keeps alpha_next and not what the law returns.
+        result_type<LawType> result{};
+        VariablesOf<LawType> evaluated{};
+        TrialDataOf<LawType> unused{};
+        LawOutput<LawType> out{result.stress, evaluated, unused, &result.tangent};
+        (void)relation.respond(
+            LawInput<LawType>{LawCause<typename LawType::space_type>{context.measures}, alpha_next,
+                              Absent{}},
+            out);
+        result.state = alpha_next;
+        result.inelastic = alpha_next.damage > context.committed_state.damage + 1.0e-14;
+        return result;
     }
 };
 

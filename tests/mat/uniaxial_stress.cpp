@@ -122,18 +122,19 @@ TEST_CASE("Ko-Bathe concrete compressed past its strength keeps its lateral face
     constexpr double fc = 30.0;
     fall_n::mat::KoBathe3D law{fc};
     law.set_tangent_mode(fall_n::mat::Tangent::consistent);
+    auto point = fall_n::Material{law}.point();
 
     Strain<6> strain{};
     double strength = 0.0;
     double worst = 0.0;
     for (const double eps_xx : strain_path({-6.0e-3}, 2.0e-5)) {
-        const auto report = fall_n::mat::uniaxial_stress(law, eps_xx, strain);
+        const auto report = fall_n::mat::uniaxial_stress(point, eps_xx, strain);
         const double scale = std::max(std::abs(report.stress), 1.0);
-        worst = std::max(worst, lateral_stress(law, report.strain) / scale);
+        worst = std::max(worst, lateral_stress(point, report.strain) / scale);
         CHECK(std::abs(report.strain[1] - report.strain[2]) <=
               1.0e-9 * std::abs(report.strain[1]) + 1.0e-15);
         strength = std::max(strength, -report.stress);
-        law.commit(report.strain);
+        point.commit(report.strain);
         strain = report.strain;
     }
     CHECK(worst <= 1.0e-11);

@@ -22,7 +22,7 @@
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/ProblemLaw.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/spaces.hh>
@@ -180,11 +180,7 @@ private:
     state_type embedded_state_{};
 };
 
-static_assert(Law<ToyLaw>);
-static_assert(InelasticLaw<ToyLaw>);
-static_assert(DrivenLaw<ToyLaw>);
-static_assert(DeformationLaw<ToyLaw>);
-static_assert(DrivenDeformationLaw<ToyLaw>);
+static_assert(ConstitutiveLaw<ToyLaw>);
 
 struct ToyProblem {
     using unknown_type = Eigen::Vector2d;
@@ -201,7 +197,7 @@ struct ToyProblem {
     [[nodiscard]] context_type<LawType>
     make_context(const LawType&,
                  const fall_n::kin::Measures<LawType::space_type::dim>& kin,
-                 const typename LawType::state_type& alpha) const
+                 const VariablesOf<LawType>& alpha) const
     {
         context_type<LawType> context{};
         context.measures = kin;

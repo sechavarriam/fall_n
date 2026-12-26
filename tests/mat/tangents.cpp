@@ -36,6 +36,7 @@
 
 #include "check.hh"
 #include "doctest.h"
+#include "law_point.hh"
 #include "record.hh"
 
 #include <fall_n/Material.hh>
@@ -167,22 +168,22 @@ struct UniaxialPath {
 };
 
 template <typename Law>
-[[nodiscard]] typename Law::state_type replay_uniaxial(const Law& law,
-                                                       const std::vector<double>& history)
+[[nodiscard]] typename Law::variables_type replay_uniaxial(const Law& law,
+                                                           const std::vector<double>& history)
 {
-    typename Law::state_type state{};
+    typename Law::variables_type state{};
     for (const double eps : history) {
-        law.commit(state, strain1(eps));
+        fall_n::test::commit(law, state, strain1(eps));
     }
     return state;
 }
 
 template <typename Law>
 [[nodiscard]] double
-uniaxial_difference(const Law& law, const typename Law::state_type& state, double eps, double h)
+uniaxial_difference(const Law& law, const typename Law::variables_type& state, double eps, double h)
 {
-    const double plus = law.stress(strain1(eps + h), state).components();
-    const double minus = law.stress(strain1(eps - h), state).components();
+    const double plus = fall_n::test::stress(law, strain1(eps + h), state).components();
+    const double minus = fall_n::test::stress(law, strain1(eps - h), state).components();
     return (plus - minus) / (2.0 * h);
 }
 
@@ -194,7 +195,7 @@ void check_uniaxial_exact(const Law& law,
 {
     for (const auto& probe : probes) {
         const auto state = replay_uniaxial(law, probe.history);
-        const double C = law.tangent(strain1(probe.trial), state)(0, 0);
+        const double C = fall_n::test::tangent(law, strain1(probe.trial), state)(0, 0);
         const double fd = uniaxial_difference(law, state, probe.trial, h);
         const double gap = relative_gap(C, fd, floor);
         INFO(probe.name << ": tangent " << C << ", difference " << fd << ", relative gap " << gap);
@@ -250,12 +251,12 @@ struct StrainPath {
 };
 
 template <typename Law>
-[[nodiscard]] typename Law::state_type replay(const Law& law,
-                                              const std::vector<VecN<dof<Law>>>& history)
+[[nodiscard]] typename Law::variables_type replay(const Law& law,
+                                                  const std::vector<VecN<dof<Law>>>& history)
 {
-    typename Law::state_type alpha{};
+    typename Law::variables_type alpha{};
     for (const auto& eps : history) {
-        law.commit(alpha, kinematic<typename Law::strain_type>(eps));
+        fall_n::test::commit(law, alpha, kinematic<typename Law::strain_type>(eps));
     }
     return alpha;
 }
@@ -263,13 +264,14 @@ template <typename Law>
 // Difference of the const response at a fixed history.
 template <typename Law>
 [[nodiscard]] MatN<dof<Law>> frozen_difference(const Law& law,
-                                               const typename Law::state_type& alpha,
+                                               const typename Law::variables_type& alpha,
                                                const VecN<dof<Law>>& x,
                                                double h)
 {
     return central_difference<dof<Law>>(
         [&law, &alpha](const VecN<dof<Law>>& y) {
-            const auto s = law.stress(kinematic<typename Law::strain_type>(y), alpha);
+            const auto s =
+                fall_n::test::stress(law, kinematic<typename Law::strain_type>(y), alpha);
             const VecN<dof<Law>> out = s.components();
             return out;
         },
@@ -285,7 +287,8 @@ void check_exact(const Law& law,
 {
     for (const auto& probe : probes) {
         const auto alpha = replay(law, probe.history);
-        const auto C = law.tangent(kinematic<typename Law::strain_type>(probe.trial), alpha);
+        const auto C =
+            fall_n::test::tangent(law, kinematic<typename Law::strain_type>(probe.trial), alpha);
         const auto C_fd = frozen_difference(law, alpha, probe.trial, h);
         const double gap = relative_gap(C, C_fd, floor);
         INFO(probe.name << ": relative gap " << gap);
@@ -304,8 +307,8 @@ void check_secant(const Law& law, const std::vector<StrainPath<Law>>& probes)
     for (const auto& probe : probes) {
         const auto alpha = replay(law, probe.history);
         const K k = kinematic<K>(probe.trial);
-        const auto C = law.tangent(k, alpha);
-        const auto s = law.stress(k, alpha);
+        const auto C = fall_n::test::tangent(law, k, alpha);
+        const auto s = fall_n::test::stress(law, k, alpha);
         const VecN<dof<Law>> sigma = s.components();
         const double secant_gap = relative_gap(C * probe.trial, sigma, 1.0e-12);
         INFO(probe.name);
@@ -550,7 +553,7 @@ TEST_CASE("Kent-Park tangent is exact on its smooth branches")
         {"residual compressive plateau", {}, -1.0e-2}};
     for (const auto& probe : regularized) {
         const auto state = replay_uniaxial(concrete, probe.history);
-        const double C = concrete.tangent(strain1(probe.trial), state)(0, 0);
+        const double C = fall_n::test::tangent(concrete, strain1(probe.trial), state)(0, 0);
         const double fd = uniaxial_difference(concrete, state, probe.trial, h);
         INFO(probe.name << ": tangent " << C << ", difference " << fd);
         CHECK(C == doctest::Approx(1.0e-6 * Ec).epsilon(1.0e-12));
@@ -691,7 +694,8 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     model.set_tangent_mode(fall_n::mat::Tangent::secant);
     check_exact(model, {uncracked[4], uncracked[5]}, h, floor);
     const fall_n::mat::KoBatheState3D virgin{};
-    const auto C_flow = model.tangent(kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
+    const auto C_flow =
+        fall_n::test::tangent(model, kinematic<fall_n::mat::Strain<6>>(crushed), virgin);
     CHECK(asymmetry(C_flow) <= symmetry_tolerance);
     CHECK(positive_definite(C_flow));
     record_gap("secant at a flowing point, asymmetry", asymmetry(C_flow), symmetry_tolerance,
@@ -704,10 +708,10 @@ TEST_CASE("Ko-Bathe tangents: consistent without cracks, secant with them")
     const VecN<6> trial = 0.25 * stretched;
     const auto k = kinematic<fall_n::mat::Strain<6>>(trial);
     auto stepped = cracked;
-    model.commit(stepped, k);
+    fall_n::test::commit(model, stepped, k);
     REQUIRE(stepped.num_cracks == cracked.num_cracks);
-    const auto C = model.tangent(k, cracked);
-    const auto s = model.stress(k, cracked);
+    const auto C = fall_n::test::tangent(model, k, cracked);
+    const auto s = fall_n::test::stress(model, k, cracked);
     const VecN<6> sigma = s.components();
     const VecN<6> elastic_strain = trial - stepped.eps_plastic;
     const double secant_gap = relative_gap(C * elastic_strain, sigma, 1.0e-12);
@@ -740,7 +744,7 @@ TEST_CASE("Ko-Bathe plane-stress tangent condenses the one of the 3D law")
 TEST_CASE("finite-strain damage tangent is consistent with its local update")
 {
     using Law = fall_n::mat::NeoHookeanDamage<3>;
-    using State = Law::state_type;
+    using State = Law::variables_type;
     const Law law{fall_n::mat::NeoHookean<3>::from_E_nu(30000.0, 0.2)};
     const double h = relative_step * 2.0e-3;
 
@@ -751,8 +755,8 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
     const auto stepped_stress = [&law](const State& committed, const VecN<6>& x) {
         State trial_state = committed;
         const auto k = kinematic<fall_n::mat::Strain<6>>(x);
-        law.commit(trial_state, k);
-        const auto s = law.stress(k, trial_state);
+        fall_n::test::commit(law, trial_state, k);
+        const auto s = fall_n::test::stress(law, k, trial_state);
         const VecN<6> out = s.components();
         return out;
     };
@@ -772,8 +776,8 @@ TEST_CASE("finite-strain damage tangent is consistent with its local update")
         const State committed = replay(law, probe.history);
         State trial_state = committed;
         const auto k = kinematic<fall_n::mat::Strain<6>>(probe.trial);
-        law.commit(trial_state, k);
-        const auto C = law.tangent(k, trial_state);
+        fall_n::test::commit(law, trial_state, k);
+        const auto C = fall_n::test::tangent(law, k, trial_state);
         const MatN<6> C_fd =
             central_difference<6>([&stepped_stress, &committed](
                                       const VecN<6>& x) { return stepped_stress(committed, x); },

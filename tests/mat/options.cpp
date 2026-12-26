@@ -10,6 +10,7 @@
 
 #include "check.hh"
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <fall_n/mat/CyclicCrackBand3D.hh>
 #include <fall_n/mat/DamageProblem.hh>
@@ -161,7 +162,7 @@ TEST_CASE("CrackBandParameters and CyclicCrackBand3DOptions defaults are those o
     fall_n::mat::CyclicCrackBand3D::strain_type shear;
     shear.set_components(
         (Eigen::Matrix<double, 6, 1>{} << 0.0, 0.0, 0.0, 1.0e-6, 0.0, 0.0).finished());
-    const auto cyclic_tangent = cyclic.tangent(shear, {});
+    const auto cyclic_tangent = fall_n::test::tangent(cyclic, shear, {});
     CHECK(cyclic_tangent(3, 3) == 12500.0);
     CHECK(cyclic.options() == fall_n::mat::CrackBandOptions{});
     CHECK(cyclic.shear_retention().residual_ratio == 0.20);
@@ -181,7 +182,7 @@ TEST_CASE("PlasticityParameters defaults are zero and reach the J2 law")
     const fall_n::mat::J2Plasticity<fall_n::mat::Solid3D> law{
         {.E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0}};
     CHECK(law.initial_yield_stress() == 0.25);
-    CHECK(law.hardening_modulus() == 10.0);
+    CHECK(law.hardening_modulus({}) == 10.0);
     // the zero defaults leave E undefined, which the law rejects
     CHECK_THROWS_KIND(
         (fall_n::mat::J2Plasticity<fall_n::mat::Solid3D>{fall_n::mat::PlasticityParameters{}}),

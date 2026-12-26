@@ -11,6 +11,7 @@
 #include <Eigen/Dense>
 
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/math/SymmetricTensor2.hh>
@@ -23,7 +24,7 @@
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/Newton.hh>
 #include <fall_n/mat/ProblemLaw.hh>
 #include <fall_n/Material.hh>
@@ -101,11 +102,7 @@ using NewtonDamage = ProblemLaw<Damage3D, DamageProblem, Newton<8>>;
 using ExactDamage = ProblemLaw<Damage3D, DamageProblem, ExactDamageSolver>;
 static_assert(ConstitutiveLaw<NewtonDamage> && ConstitutiveLaw<ExactDamage>);
 
-static_assert(Law<Damage3D>);
-static_assert(InelasticLaw<Damage3D>);
-static_assert(DrivenLaw<Damage3D>);
-static_assert(DeformationLaw<Damage3D>);
-static_assert(DrivenDeformationLaw<Damage3D>);
+static_assert(ConstitutiveLaw<Damage3D>);
 static_assert(ContinuumProblem<DamageProblem, Damage3D>);
 static_assert(ProblemSolver<ExactDamageSolver,
                             DamageProblem,
@@ -125,13 +122,13 @@ static_assert(ProblemSolver<ExactDamageSolver,
 TEST_CASE("damage remains inactive below the threshold")
 {
     auto relation = make_relation();
-    auto alpha = Damage3D::state_type{};
+    auto alpha = Damage3D::variables_type{};
     const auto kin = total_measures(1.01);
     const auto undamaged = Hyperelastic{relation.potential()};
 
-    relation.commit(alpha, kin);
-    const auto stress = relation.stress(kin, alpha);
-    const auto tangent = relation.tangent(kin, alpha);
+    fall_n::test::commit(relation, alpha, kin);
+    const auto stress = fall_n::test::stress(relation, kin, alpha);
+    const auto tangent = fall_n::test::tangent(relation, kin, alpha);
     const auto undamaged_stress = undamaged.stress(kin);
 
     // Zero damage, positive history, and the elastic stress and tangent.
@@ -144,18 +141,18 @@ TEST_CASE("damage remains inactive below the threshold")
 TEST_CASE("damage grows under tension and unloading does not heal it")
 {
     auto relation = make_relation();
-    auto alpha = Damage3D::state_type{};
+    auto alpha = Damage3D::variables_type{};
 
     const auto kin_high = total_measures(1.08);
-    relation.commit(alpha, kin_high);
+    fall_n::test::commit(relation, alpha, kin_high);
     const double loaded_damage = alpha.damage;
     const double loaded_kappa = alpha.kappa;
 
-    const auto damaged_stress = relation.stress(kin_high, alpha);
+    const auto damaged_stress = fall_n::test::stress(relation, kin_high, alpha);
     const auto undamaged_stress = Hyperelastic{relation.potential()}.stress(kin_high);
 
     const auto kin_unload = total_measures(1.02);
-    relation.commit(alpha, kin_unload);
+    fall_n::test::commit(relation, alpha, kin_unload);
 
     CHECK(loaded_damage > 1.0e-10);
     // Damage reduces the stress.
@@ -168,16 +165,16 @@ TEST_CASE("damage grows under tension and unloading does not heal it")
 TEST_CASE("spatial path returns the degraded Cauchy stress and tangent")
 {
     auto relation = make_relation();
-    auto alpha = Damage3D::state_type{};
+    auto alpha = Damage3D::variables_type{};
     const auto kin_peak = total_measures(1.08);
-    relation.commit(alpha, kin_peak);
+    fall_n::test::commit(relation, alpha, kin_peak);
 
     const auto kin_ul = updated_measures(1.04);
 
     const double g = relation.evolution().degradation(alpha.damage);
     const auto S0 = relation.potential().second_piola_kirchhoff(kin_ul.green_lagrange);
     const auto sigma_expected = fall_n::math::cauchy_stress(S0 * g, kin_ul.F);
-    const auto sigma_actual = relation.stress(kin_ul, alpha);
+    const auto sigma_actual = fall_n::test::stress(relation, kin_ul, alpha);
     const auto sigma_ref_voigt = to_stress<3>(sigma_expected);
 
     // Evaluate into a concrete matrix: .voigt_matrix() returns a temporary,
@@ -186,7 +183,7 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent")
         g * fall_n::math::spatial_tangent(
                 relation.potential().material_tangent(kin_ul.green_lagrange), kin_ul.F)
                 .matrix();
-    const auto c_actual = relation.tangent(kin_ul, alpha);
+    const auto c_actual = fall_n::test::tangent(relation, kin_ul, alpha);
 
     CHECK(max_abs_diff(sigma_actual.components(), sigma_ref_voigt.components()) < 1.0e-12);
     CHECK(max_matrix_diff(c_actual, c_expected) < 1.0e-12);
@@ -195,7 +192,7 @@ TEST_CASE("spatial path returns the degraded Cauchy stress and tangent")
 TEST_CASE("active-loading tangent matches a finite difference of the integrated stress")
 {
     auto relation = make_relation();
-    const auto alpha0 = Damage3D::state_type{};
+    const auto alpha0 = Damage3D::variables_type{};
     const auto kin = green_measures(0.060);
 
     const auto result =
@@ -221,7 +218,7 @@ TEST_CASE("active-loading tangent matches a finite difference of the integrated 
 TEST_CASE("unloading tangent reduces to the secant")
 {
     auto relation = make_relation();
-    const auto alpha0 = Damage3D::state_type{};
+    const auto alpha0 = Damage3D::variables_type{};
 
     const auto kin_peak = green_measures(0.080);
     const auto peak_result =
@@ -244,7 +241,7 @@ TEST_CASE("Newton local solve matches an exact injected solver")
 {
     auto relation = make_relation();
     const auto kin = total_measures(1.07);
-    const auto alpha0 = Damage3D::state_type{};
+    const auto alpha0 = Damage3D::variables_type{};
 
     using NewtonAlgorithm = ProblemIntegrator<DamageProblem, Newton<8>>;
     using ExactAlgorithm = ProblemIntegrator<DamageProblem, ExactDamageSolver>;
@@ -302,16 +299,16 @@ using Voigt = Eigen::Matrix<double, 6, 1>;
     return (Voigt() << a, b, c, d, e, f).finished();
 }
 
-[[nodiscard]] Damage3D::state_type committed_at(const Damage3D& law, const Voigt& strain)
+[[nodiscard]] Damage3D::variables_type committed_at(const Damage3D& law, const Voigt& strain)
 {
-    Damage3D::state_type alpha{};
-    law.commit(alpha, strain_of(strain));
+    Damage3D::variables_type alpha{};
+    fall_n::test::commit(law, alpha, strain_of(strain));
     return alpha;
 }
 
 // Central difference of the stress the law returns from the committed state alpha.
 [[nodiscard]] Eigen::Matrix<double, 6, 6> difference_tangent(const Damage3D& law,
-                                                             const Damage3D::state_type& alpha,
+                                                             const Damage3D::variables_type& alpha,
                                                              const Voigt& strain,
                                                              double h)
 {
@@ -321,8 +318,8 @@ using Voigt = Eigen::Matrix<double, 6, 1>;
         Voigt minus = strain;
         plus(j) += h;
         minus(j) -= h;
-        const auto s_plus = law.stress(strain_of(plus), alpha);
-        const auto s_minus = law.stress(strain_of(minus), alpha);
+        const auto s_plus = fall_n::test::stress(law, strain_of(plus), alpha);
+        const auto s_minus = fall_n::test::stress(law, strain_of(minus), alpha);
         C.col(j) = (s_plus.components() - s_minus.components()) / (2.0 * h);
     }
     return C;
@@ -345,9 +342,10 @@ TEST_CASE("the stress at a trial strain carries the damage that strain produces"
 
     for (const double kappa_n : {0.0, 0.030, 0.060}) {
         const auto alpha = kappa_n > 0.0 ? committed_at(law, voigt(kappa_n, 0, 0, 0, 0, 0))
-                                         : Damage3D::state_type{};
+                                         : Damage3D::variables_type{};
         for (const double e : {0.010, 0.030, 0.050, 0.080}) {
-            const auto stress = law.stress(strain_of(voigt(e, 0, 0, 0, 0, 0)), alpha);
+            const auto stress =
+                fall_n::test::stress(law, strain_of(voigt(e, 0, 0, 0, 0, 0)), alpha);
             const Voigt expected = closed_form(kappa_n, e);
             INFO("kappa_n = " << kappa_n << ", E11 = " << e << ": S11 = " << stress[0]
                               << ", expected " << expected(0));
@@ -389,12 +387,12 @@ TEST_CASE("the tangent at a committed state is the derivative of the stress it r
     const double Y_loaded = law.driver()(strain_of(loaded));
     const auto scaled_to = [&](double y) { return Voigt{loaded * (y / Y_loaded)}; };
     const double kappa0 = law.evolution().threshold();
-    const Damage3D::state_type virgin{};
+    const Damage3D::variables_type virgin{};
     const auto damaged = committed_at(law, loaded);
 
     struct Case {
         const char* name;
-        Damage3D::state_type alpha;
+        Damage3D::variables_type alpha;
         Voigt strain;
     };
     const Case cases[] = {{"elastic below the threshold", virgin, scaled_to(0.5 * kappa0)},
@@ -406,7 +404,8 @@ TEST_CASE("the tangent at a committed state is the derivative of the stress it r
                           {"reversed strain", damaged, -0.2 * loaded}};
 
     for (const auto& c : cases) {
-        const Eigen::Matrix<double, 6, 6> C = law.tangent(strain_of(c.strain), c.alpha);
+        const Eigen::Matrix<double, 6, 6> C =
+            fall_n::test::tangent(law, strain_of(c.strain), c.alpha);
         const auto C_fd = difference_tangent(law, c.alpha, c.strain, 1.0e-7);
         const double gap = (C - C_fd).norm() / C_fd.norm();
         INFO(c.name << ": relative gap " << gap);
@@ -418,16 +417,17 @@ TEST_CASE("the tangent at a committed state is the derivative of the stress it r
     const Voigt corner = scaled_to(kappa0);
     const auto C0 = law.potential().material_tangent(to_tensor<3>(strain_of(corner)));
     const double g0 = law.evolution().degradation(0.0);
-    const Eigen::Matrix<double, 6, 6> C_corner = law.tangent(strain_of(corner), virgin);
+    const Eigen::Matrix<double, 6, 6> C_corner =
+        fall_n::test::tangent(law, strain_of(corner), virgin);
     CHECK((C_corner - g0 * C0.matrix()).norm() < 1.0e-9 * C0.matrix().norm());
 
     // At the committed strain (Y = kappa_n) the response has another corner, and the tangent is
     // the derivative for further loading. The strain direction loaded increases Y.
     const double h = 1.0e-6;
-    const auto at_rest = law.stress(strain_of(loaded), damaged);
-    const auto ahead = law.stress(strain_of((1.0 + h) * loaded), damaged);
+    const auto at_rest = fall_n::test::stress(law, strain_of(loaded), damaged);
+    const auto ahead = fall_n::test::stress(law, strain_of((1.0 + h) * loaded), damaged);
     const Voigt slope = (ahead.components() - at_rest.components()) / h;
-    const Voigt predicted = law.tangent(strain_of(loaded), damaged) * loaded;
+    const Voigt predicted = fall_n::test::tangent(law, strain_of(loaded), damaged) * loaded;
     INFO("directional derivative " << slope(0) << ", tangent " << predicted(0));
     CHECK((predicted - slope).norm() < 1.0e-4 * slope.norm());
 }
@@ -442,11 +442,11 @@ TEST_CASE("the local problem records the history of a step whose damage does not
         ExponentialDamage{{.kappa0 = 0.020, .kappa_f = 1.0e-4, .residual = 1.0e-6}}};
     using Algorithm = ProblemIntegrator<DamageProblem, Newton<8>>;
 
-    const auto check_history = [&](const Damage3D& law, const Damage3D::state_type& committed,
+    const auto check_history = [&](const Damage3D& law, const Damage3D::variables_type& committed,
                                    double E11) {
         const auto kin = green_measures(E11);
         auto expected = committed;
-        law.commit(expected, kin);
+        fall_n::test::commit(law, expected, kin);
         const auto result = Algorithm{}.integrate(law, kin, committed);
         INFO("E11 = " << E11 << ": kappa = " << result.state.kappa << ", expected "
                       << expected.kappa);
@@ -456,9 +456,9 @@ TEST_CASE("the local problem records the history of a step whose damage does not
     };
 
     // Below the threshold 0.020, and beyond saturation.
-    check_history(make_relation(), Damage3D::state_type{}, 0.010);
-    Damage3D::state_type saturated{};
-    brittle.commit(saturated, green_measures(0.060));
+    check_history(make_relation(), Damage3D::variables_type{}, 0.010);
+    Damage3D::variables_type saturated{};
+    fall_n::test::commit(brittle, saturated, green_measures(0.060));
     REQUIRE(saturated.damage == 1.0);
     check_history(brittle, saturated, 0.080);
 }
@@ -501,16 +501,17 @@ TEST_CASE("a strain object reaches the driver with F, det F and e of that strain
     // Both driving forces are invariant under the rotation of F, so E alone determines them.
     const FiniteStrainDamage<NeoHookean<3>, VolumeGrowth> by_volume{model, {}, evolution};
     DamageState alpha{};
-    by_volume.commit(alpha, strain);
+    fall_n::test::commit(by_volume, alpha, strain);
     CHECK(alpha.kappa == doctest::Approx(F.determinant() - 1.0).epsilon(1e-12));
 
     const FiniteStrainDamage<NeoHookean<3>, AlmansiTrace> by_almansi{model, {}, evolution};
     DamageState beta{};
-    by_almansi.commit(beta, strain);
+    fall_n::test::commit(by_almansi, beta, strain);
     CHECK(beta.kappa == doctest::Approx(fall_n::math::almansi(F).trace()).epsilon(1e-12));
 
     // E11 = -0.6 < -1/2 is the strain of no deformation: C = I + 2E is not positive definite.
     DamageState untouched{};
-    CHECK_THROWS_AS(by_volume.commit(untouched, strain_of(voigt(-0.6, 0, 0, 0, 0, 0))),
-                    fall_n::DomainError);
+    CHECK_THROWS_AS(
+        fall_n::test::commit(by_volume, untouched, strain_of(voigt(-0.6, 0, 0, 0, 0, 0))),
+        fall_n::DomainError);
 }

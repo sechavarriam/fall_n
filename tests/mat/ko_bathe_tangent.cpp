@@ -15,6 +15,7 @@
 #include <Eigen/Dense>
 
 #include "doctest.h"
+#include "law_point.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -36,7 +37,9 @@ constexpr double central_fd_tol = 1.0e-6;
 constexpr double forward_fd_tol = 2.0e-4;
 
 [[nodiscard]] Eigen::Matrix3d
-numerical_tangent(fall_n::mat::KoBathePlaneStress model, const Eigen::Vector3d& eps0, double h)
+numerical_tangent(const fall_n::test::LawPoint<fall_n::mat::KoBathePlaneStress>& model,
+                  const Eigen::Vector3d& eps0,
+                  double h)
 {
     Eigen::Matrix3d J = Eigen::Matrix3d::Zero();
     for (int j = 0; j < 3; ++j) {
@@ -48,9 +51,9 @@ numerical_tangent(fall_n::mat::KoBathePlaneStress model, const Eigen::Vector3d& 
         sp.set_components(ep);
         fall_n::mat::Strain<3> sm;
         sm.set_components(em);
-        // Use copies of the model so committed state is not advanced.
-        auto plus = fall_n::mat::KoBathePlaneStress{model}.stress(sp);
-        auto minus = fall_n::mat::KoBathePlaneStress{model}.stress(sm);
+        // An evaluation leaves the committed variables of the point as they are.
+        auto plus = model.stress(sp);
+        auto minus = model.stress(sm);
         Eigen::Vector3d sigma_plus;
         Eigen::Vector3d sigma_minus;
         sigma_plus << plus[0], plus[1], plus[2];
@@ -99,8 +102,8 @@ TEST_CASE("the consistent tangent is the derivative of the stress over the grid"
     double worst = 0.0;
     int flowing = 0;
     for (const GridPoint& p : grid()) {
-        fall_n::mat::KoBathePlaneStress model{p.fc};
-        model.set_tangent_mode(fall_n::mat::Tangent::consistent);
+        fall_n::test::LawPoint model{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::consistent)};
         const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
         const Eigen::Matrix3d C_fd = numerical_tangent(model, p.eps, 1.0e-8);
         const double error = relative_frobenius_error(C, C_fd);
@@ -109,9 +112,9 @@ TEST_CASE("the consistent tangent is the derivative of the stress over the grid"
                      << error);
         CHECK(error <= consistent_tol);
 
-        fall_n::mat::KoBathePlaneStress committed{p.fc};
+        fall_n::test::LawPoint committed{fall_n::mat::KoBathePlaneStress{p.fc}};
         committed.commit(plane_strain(p.eps));
-        if (committed.state().solid.eps_bar_p() > 0.0)
+        if (committed.variables().solid.eps_bar_p() > 0.0)
             ++flowing;
     }
     MESSAGE("consistent tangent: largest relative error "
@@ -129,12 +132,12 @@ TEST_CASE("the central-difference tangent is the symmetric part of the plane-str
     // peak.
     double worst = 0.0;
     for (const GridPoint& p : grid()) {
-        fall_n::mat::KoBathePlaneStress model{p.fc};
-        model.set_tangent_mode(fall_n::mat::Tangent::central_fd);
+        fall_n::test::LawPoint model{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::central_fd)};
         const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
 
-        fall_n::mat::KoBathePlaneStress consistent{p.fc};
-        consistent.set_tangent_mode(fall_n::mat::Tangent::consistent);
+        fall_n::test::LawPoint consistent{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::consistent)};
         const Eigen::Matrix3d D = consistent.tangent(plane_strain(p.eps));
         const Eigen::Matrix3d reference = 0.5 * (D + D.transpose());
 
@@ -156,12 +159,12 @@ TEST_CASE("the forward-difference tangent is the symmetric part of the plane-str
     // up to 1.4 % past the peak.
     double worst = 0.0;
     for (const GridPoint& p : grid()) {
-        fall_n::mat::KoBathePlaneStress model{p.fc};
-        model.set_tangent_mode(fall_n::mat::Tangent::forward_fd);
+        fall_n::test::LawPoint model{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::forward_fd)};
         const Eigen::Matrix3d C = model.tangent(plane_strain(p.eps));
 
-        fall_n::mat::KoBathePlaneStress consistent{p.fc};
-        consistent.set_tangent_mode(fall_n::mat::Tangent::consistent);
+        fall_n::test::LawPoint consistent{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::consistent)};
         const Eigen::Matrix3d D = consistent.tangent(plane_strain(p.eps));
         const Eigen::Matrix3d reference = 0.5 * (D + D.transpose());
 
@@ -186,12 +189,12 @@ TEST_CASE("the fallback tangent condenses the difference columns it keeps before
     // to the last bit.
     int all_kept = 0;
     for (const GridPoint& p : grid()) {
-        fall_n::mat::KoBathePlaneStress fallback{p.fc};
-        fallback.set_tangent_mode(fall_n::mat::Tangent::central_fallback);
+        fall_n::test::LawPoint fallback{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::central_fallback)};
         const Eigen::Matrix3d F = fallback.tangent(plane_strain(p.eps));
 
-        fall_n::mat::KoBathePlaneStress central{p.fc};
-        central.set_tangent_mode(fall_n::mat::Tangent::central_fd);
+        fall_n::test::LawPoint central{fall_n::test::with_tangent(
+            fall_n::mat::KoBathePlaneStress{p.fc}, fall_n::mat::Tangent::central_fd)};
         const Eigen::Matrix3d G = central.tangent(plane_strain(p.eps));
 
         const double gap = relative_frobenius_error(F, G);
@@ -210,7 +213,7 @@ TEST_CASE("the fallback tangent condenses the difference columns it keeps before
 TEST_CASE("the secant tangent is symmetric and positive definite")
 {
     // It leaves out the plastic return and the descent of a crack, which the derivative has.
-    const fall_n::mat::KoBathePlaneStress model{30.0};
+    const fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{30.0}};
     for (const double strain : {3.0e-4, 5.0e-5, -3.0e-4, -2.0e-3, -4.0e-3}) {
         const Eigen::Matrix3d C = model.tangent(plane_strain({strain, 0.3 * strain, 0.2 * strain}));
         INFO("strain " << strain);
@@ -240,7 +243,7 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
         return s;
     };
 
-    fall_n::mat::KoBathePlaneStress model{fc};
+    fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{fc}};
     double sigma_xx_peak = 0.0;
     for (int i = 1; i <= n_load; ++i) {
         const fall_n::mat::Strain<3> s =
@@ -249,7 +252,7 @@ TEST_CASE("tangent is the secant slope on unloading and reloading below the peak
         model.commit(s);
     }
     REQUIRE(sigma_xx_peak < -0.9 * fc);
-    REQUIRE(model.state().solid.eps_bar_p() > 0.0);
+    REQUIRE(model.variables().solid.eps_bar_p() > 0.0);
 
     model.commit(strain_at(0.5 * peak));
 

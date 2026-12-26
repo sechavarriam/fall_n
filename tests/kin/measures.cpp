@@ -140,9 +140,6 @@ TEST_CASE("constitutive kinematics for updated Lagrangian")
 
 TEST_CASE("hyperelastic relations through the direct continuum interface")
 {
-    static_assert(DeformationLaw<SvkElastic<3>>);
-    static_assert(DeformationLaw<NeoHookeanElastic<3>>);
-
     auto svk_model = fall_n::mat::SaintVenantKirchhoff<3>::from_E_nu(21000.0, 0.25);
     auto nh_model = NeoHookean<3>::from_E_nu(21000.0, 0.25);
 

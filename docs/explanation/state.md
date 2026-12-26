@@ -10,27 +10,23 @@ and the local models of {doc}`two-scales`. Decision record
 
 ## Trial and committed state of a material
 
-A material instance, `fall_n::mat::Instance`, holds one law, the strain stored at its point
-and, for a law whose internal variables the instance keeps (`mat::DrivenLaw`), the committed
-internal variables α. Its evaluations are `const`. `stress(k)` and `tangent(k)` compute σ and
-D at the trial strain k from the committed α and write nothing, as the return-mapping
-discipline of {cite:t}`SimoHughes1998_ComputationalInelasticity` requires. The trial state of
-a step is therefore not stored. It is computed again from the committed state at every
-evaluation, so a rejected trial leaves no trace.
+The state of a material point is the pair of its strain and its committed internal variables
+α. The law keeps none of it: `fall_n::Material` is the law, and the points that it makes keep
+the state. The evaluations of a point are `const`. `stress(k)` and `tangent(k)` compute σ and
+D at the trial strain k from the committed α and leave the point as it was, as the
+return-mapping discipline of {cite:t}`SimoHughes1998_ComputationalInelasticity` requires. A
+rejected trial leaves no trace.
 
 Two members change the state.
 
-- `commit(k)` accepts a converged strain. A driven law advances α through `law.commit(α, k)`,
-  any other inelastic law takes `law.commit(k)`, and the storage keeps k as the committed
-  strain.
-- `revert()` discards what was not committed. The stress updates `mat::InelasticUpdate` and
-  `mat::ProblemUpdate` call `law.revert(α)` when the law has it and drop a pending trial strain
-  of the storage `mat::TrialStrain`. `mat::ElasticUpdate` does nothing.
+- `commit(k)` accepts a converged strain. The point takes the variables that the law gives at
+  k from the committed α. When an element already evaluated that strain, the commit promotes
+  the trial that the evaluation left and the law is not evaluated again.
+- `revert()` discards a trial that was not committed.
 
 `revert()` does not undo a commit. A committed step is rolled back with a copy of the
-material, which is what the checkpoints below hold. The type-erased `fall_n::Material` keeps
-the same two members, so one meaning of commit and revert holds across laws, instances,
-elements and models. `Material::tangent()` without a strain returns the tangent D₀ of the
+points, which is what the checkpoints below hold. One meaning of commit and revert holds
+across points, elements and models. `initial_tangent()` returns the tangent D₀ of the
 virgin point, which no commit changes. The elements build their initial stiffness K_0 from
 it.
 
@@ -198,16 +194,14 @@ The analyses that advance one step at a time model `solve::Checkpointable`: a ne
 A checkpoint copies every element with its material state. `NonlinearAnalysis` takes one
 per requested step, and a program takes others where it wants to come back.
 
-## State injection between instances
+## State injection between points
 
-Two instances of the same law can share history. `mat::StateRef::from(state)` refers to an
-object of internal variables without owning or copying it, and remembers its type.
-`Material::set_state(ref)` replaces the internal variables of the instance with that object,
-and `can_set_state()` tells whether the instance has a route for it. An instance with its own
-`set_state(state_type)` receives the object directly, an instance of a driven law keeps it as
-its α, and an instance whose law models `mat::InjectableLaw` passes it to the law. A reference
-to another type throws an `Error` of kind `usage`, and an instance without a route throws one
-of kind `unsupported`. `elem::Continuum::set_state` injects into one or every integration
+Two points of the same law can share history. `mat::StateRef::from(α)` refers to an object of
+internal variables without owning or copying it, and remembers its type. `variables()` of a
+point gives such a reference to its committed α. `set_variables(ref)` replaces the internal
+variables of a point with that object, and `takes_variables()` tells whether the point keeps
+any. A reference to another type throws an `Error` of kind `usage`, and a point of a law
+without internal variables throws one of kind `unsupported`. `elem::Continuum::set_state` injects into one or every integration
 point. The test `mat.state_injection` round-trips the states of Menegotto–Pinto steel and
 Ko–Bathe 3D concrete, also through the type-erased `Material`.
 

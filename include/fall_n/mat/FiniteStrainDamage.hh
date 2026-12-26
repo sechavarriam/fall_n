@@ -20,8 +20,8 @@
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/mat/Stress.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/Law.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/ConjugatePair.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Hyperelastic.hh>
@@ -39,22 +39,19 @@ namespace fall_n::mat {
 ///     S = g(d) S₀(E)          degraded second Piola–Kirchhoff stress
 /// The damage acts on the work-conjugate pair (E, S) [JirasekBazant2002_InelasticAnalysis].
 ///
-/// stress(E, αₙ) runs this update from the committed state αₙ and returns S at κₙ₊₁, and
-/// tangent(E, αₙ) returns the derivative of that function of E. Neither changes αₙ, and
-/// commit(α, E) stores the updated state. The update is idempotent: from the state it produces,
-/// the same strain gives the same stress, so DamageProblem, which passes the updated state,
-/// returns the same response. The overloads without α read the state stored in the law, and
-/// commit without α advances that state.
+/// respond runs this update from the committed variables αₙ and gives S at κₙ₊₁, the derivative
+/// of that function of E and the updated variables. The update is idempotent: from the variables
+/// it produces, the same strain gives the same stress, so DamageProblem, which passes the updated
+/// variables, obtains the same response.
 ///
 /// Through a kin::Measures the law follows kin.stress_measure as Hyperelastic does: for
 /// StressMeasure::second_piola it returns S and ∂S/∂E; otherwise it returns the Cauchy stress
 /// σ = (det F)⁻¹ F S Fᵀ = (det F)⁻¹ φ_*(S), the Piola push-forward of S, and the spatial tangent
-/// 𝕔 = (det F)⁻¹ φ_*(∂S/∂E), the push-forward of the material tangent [BonetWood2008]. The
-/// strain_type overloads always return S and ∂S/∂E.
+/// 𝕔 = (det F)⁻¹ φ_*(∂S/∂E), the push-forward of the material tangent [BonetWood2008]. With the
+/// strain alone it gives S and ∂S/∂E.
 ///
-/// The law models mat::Law, InelasticLaw, DrivenLaw, DeformationLaw and DrivenDeformationLaw,
-/// and DamageProblem can update it. Known limitation: softening is not regularized (see
-/// ExponentialDamage).
+/// The law models mat::ConstitutiveLaw and reads the kinematic carrier, and DamageProblem can
+/// update it. Known limitation: softening is not regularized (see ExponentialDamage).
 ///
 /// \tparam Model             stored-energy model of the intact material, models mat::StoredEnergy
 /// \tparam DriverPolicy     driving force Y, models mat::DamageDriver for Model::dimension
@@ -79,10 +76,8 @@ public:
     /// Tangent the law returns, an N × N matrix in mixed Voigt form, not symmetric in general
     /// [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
-    /// State α = (κ, d) of one integration point.
-    using state_type = DamageState;
-    /// Internal variables of the law: the history κ and the damage d.
-    using variables_type = state_type;
+    /// Internal variables α = (κ, d) of one integration point: the history and the damage.
+    using variables_type = DamageState;
     /// Kinematic measures that respond reads when the cause carries them.
     using measures_type = fall_n::kin::Measures<dim>;
     /// Stored-energy model of the intact material.
@@ -94,7 +89,7 @@ public:
     /// Engineering Voigt vector of N entries, the type of ∂Y/∂γ.
     using gradient_type = typename fall_n::kin::Measures<dim>::voigt_type;
 
-    /// Law with value-initialized parts and an undamaged stored state.
+    /// Law with value-initialized parts.
     ///
     /// For the default template arguments: λ = μ = 0 in the model (so no stiffness), and
     /// κ₀ = 10⁻⁴, κ_f = 5·10⁻³, r = 10⁻⁸ in the evolution law.
@@ -115,154 +110,27 @@ public:
     {
     }
 
-    /// Stress S at the strain, updated from the stored state, as stress(strain, alpha) describes.
-    ///
-    /// \param strain  E in engineering Voigt form [-]
-    /// \return        S in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
-    {
-        return stress(strain, state_);
-    }
-
-    /// Tangent ∂S/∂E updated from the stored state, as tangent(strain, alpha) describes.
-    ///
-    /// \param strain  E in engineering Voigt form [-]
-    /// \return        ∂S/∂E as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        return tangent(strain, state_);
-    }
-
-    /// Advances the stored state to the strain: κ ← max(κ, Y(E)), d ← d(κ).
-    ///
-    /// \param strain  E in engineering Voigt form [-]
-    void commit(const strain_type& strain) { commit(state_, strain); }
-
-    /// Stored state (κ, d), the one commit(strain) and commit(kin) advance.
-    [[nodiscard]] const state_type& state() const noexcept { return state_; }
-
-    /// Stress S = g(d(κ)) S₀(E) with κ = max(κₙ, Y(E)), the damage this strain produces.
-    ///
-    /// \param strain  E in engineering Voigt form [-]
-    /// \param alpha   committed state (κₙ, dₙ), not changed
-    /// \return        S in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
-    {
-        const auto E = to_tensor<dim>(strain);
-        return to_stress<dim>(intact_stress(E) *
-                              degradation(advanced(alpha, driving_force(strain))));
-    }
-
-    /// Tangent ∂S/∂E of stress(strain, alpha) with alpha fixed (reference_tangent).
-    ///
-    /// It carries the damage term when Y(E) ≥ κₙ above the threshold, and is g(d) ℂ₀(E) on
-    /// unloading. At Y(E) = κₙ the stress has a corner, and the tangent is the derivative for
-    /// further loading.
-    ///
-    /// \param strain  E in engineering Voigt form [-]
-    /// \param alpha   committed state (κₙ, dₙ), not changed
-    /// \return        ∂S/∂E as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
-    {
-        const auto E = to_tensor<dim>(strain);
-        const double Y = driving_force(strain);
-        return reference_tangent(E, advanced(alpha, Y), Y, driver_gradient(strain));
-    }
-
-    /// Advances alpha to the strain: κ ← max(κ, Y(E)), d ← d(κ).
-    ///
-    /// \param alpha   state (κ, d), updated in place
-    /// \param strain  E in engineering Voigt form [-]
-    void commit(state_type& alpha, const strain_type& strain) const
-    {
-        alpha = advanced(alpha, driving_force(strain));
-    }
-
-    /// Stress of the measure kin.stress_measure, updated from the stored state.
-    ///
-    /// \param kin  kinematic state of the point
-    /// \return     S or σ in tensor Voigt form [F/L²]
-    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<dim>& kin) const
-    {
-        return stress(kin, state_);
-    }
-
-    /// Tangent that matches stress(kin), updated from the stored state.
-    ///
-    /// \param kin  kinematic state of the point
-    /// \return     ∂S/∂E or 𝕔 as an N × N mixed Voigt matrix [F/L²]
-    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<dim>& kin) const
-    {
-        return tangent(kin, state_);
-    }
-
-    /// Stress of the measure kin.stress_measure, updated from the committed state alpha.
-    ///
-    /// The law evaluates S = g(d(κ)) S₀(E) at E = kin.green_lagrange with κ = max(κₙ, Y(kin)).
-    /// For StressMeasure::second_piola it returns S. Otherwise it returns the Cauchy stress
-    /// σ = (det F)⁻¹ F S Fᵀ = (det F)⁻¹ φ_*(S), the Piola push-forward of S with F = kin.F
-    /// (math::cauchy_stress).
-    ///
-    /// \param kin    kinematic state of the point; reads green_lagrange, F and stress_measure
-    /// \param alpha  committed state (κₙ, dₙ), not changed
-    /// \return       S or σ in tensor Voigt form [F/L²]
-    /// \pre          det F > 0 when σ is requested (not checked)
-    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<dim>& kin,
-                                     const state_type& alpha) const
-    {
-        const auto S_eff =
-            intact_stress(kin.green_lagrange) * degradation(advanced(alpha, driver_(kin)));
-
-        if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
-            return to_stress<dim>(S_eff);
-        }
-
-        return to_stress<dim>(fall_n::math::cauchy_stress(S_eff, kin.F));
-    }
-
-    /// Tangent that matches stress(kin, alpha), with alpha fixed.
-    ///
-    /// For StressMeasure::second_piola it returns ∂S/∂E of reference_tangent at
-    /// E = kin.green_lagrange. Otherwise it returns the spatial tangent 𝕔 = (det F)⁻¹ φ_*(∂S/∂E),
-    /// the push-forward of that material tangent with F = kin.F (math::spatial_tangent).
-    ///
-    /// \param kin    kinematic state of the point; reads green_lagrange, F and stress_measure
-    /// \param alpha  committed state (κₙ, dₙ), not changed
-    /// \return       ∂S/∂E or 𝕔 as an N × N mixed Voigt matrix [F/L²]
-    /// \pre          det F > 0 when 𝕔 is requested (not checked)
-    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<dim>& kin,
-                                       const state_type& alpha) const
-    {
-        const double Y = driver_(kin);
-        const auto C_ref =
-            reference_tangent(kin.green_lagrange, advanced(alpha, Y), Y, driver_gradient(kin));
-
-        if (kin.stress_measure == fall_n::kin::StressMeasure::second_piola) {
-            return C_ref;
-        }
-
-        return fall_n::math::spatial_tangent(fall_n::math::Tensor4<dim>{C_ref}, kin.F).matrix();
-    }
-
-    /// Advances alpha to kin: κ ← max(κ, Y(kin)), d ← d(κ).
-    ///
-    /// \param alpha  state (κ, d), updated in place
-    /// \param kin    kinematic state of the point
-    void commit(state_type& alpha, const fall_n::kin::Measures<dim>& kin) const
-    {
-        alpha = advanced(alpha, driver_(kin));
-    }
-
     /// Response at a cause from the committed variables. See mat::ConstitutiveLaw.
     ///
-    /// The driving force Y is evaluated once. With the kinematic measures the stress is in the
-    /// measure that they ask for, as in stress(kin, α). With the strain alone it is the second
-    /// Piola-Kirchhoff stress of stress(E, α).
+    /// The driving force Y is evaluated once, κ = max(κₙ, Y) and d = d(κ) are the variables after
+    /// the increment, and the stress is S = g(d) S₀(E). The tangent is the derivative of that
+    /// stress with the committed variables fixed (reference_tangent). It carries the damage term
+    /// when Y ≥ κₙ above the threshold and is g(d) ℂ₀(E) on unloading. At Y = κₙ the stress has a
+    /// corner, and the tangent is the derivative for further loading.
     ///
-    /// \param in   strain, committed state and, when the cause carries them, the measures
-    /// \param out  stress [F/L²], state after the increment and, when requested, the tangent
+    /// With the kinematic measures, E = kin.green_lagrange and the result follows
+    /// kin.stress_measure: S and ∂S/∂E for StressMeasure::second_piola, and otherwise the Cauchy
+    /// stress σ = (det F)⁻¹ F S Fᵀ and the spatial tangent 𝕔 = (det F)⁻¹ φ_*(∂S/∂E), the
+    /// push-forwards with F = kin.F (math::cauchy_stress, math::spatial_tangent). With the strain
+    /// alone the result is S and ∂S/∂E.
+    ///
+    /// \param in   strain E in engineering Voigt form [-], committed variables (κₙ, dₙ) and, when
+    ///             the cause carries them, the measures
+    /// \param out  stress in tensor Voigt form [F/L²], variables after the increment and, when
+    ///             requested, the tangent as an N × N mixed Voigt matrix [F/L²]
     /// \return  LawStatus::solved, because the response is explicit
     /// \throws fall_n::DomainError  when the strain alone is not that of a deformation
+    /// \pre  det F > 0 when the Cauchy stress is requested (not checked)
     LawStatus respond(const LawInput<FiniteStrainDamage>& in,
                       LawOutput<FiniteStrainDamage>& out) const
     {
@@ -349,14 +217,14 @@ private:
     }
 
     /// State the update reaches from alpha under the driving force Y: κ = max(κₙ, Y), d = d(κ).
-    [[nodiscard]] state_type advanced(const state_type& alpha, double driving_force) const
+    [[nodiscard]] variables_type advanced(const variables_type& alpha, double driving_force) const
     {
         const double kappa = std::max(alpha.kappa, driving_force);
-        return state_type{kappa, evolution_.damage(kappa)};
+        return variables_type{kappa, evolution_.damage(kappa)};
     }
 
     /// Degradation g(d) at the damage of alpha [-].
-    [[nodiscard]] double degradation(const state_type& alpha) const
+    [[nodiscard]] double degradation(const variables_type& alpha) const
     {
         return evolution_.degradation(alpha.damage);
     }
@@ -399,7 +267,7 @@ private:
     /// Tests κ > κ₀ + tol and |κ − Y| ≤ tol with tol = 10⁻¹⁰ max(1, |Y|, |κ|), a round-off
     /// margin on strain-unit values: the history follows Y and damage grows with it, so the
     /// tangent takes the damage term.
-    [[nodiscard]] bool is_loading(double driving_force, const state_type& alpha) const
+    [[nodiscard]] bool is_loading(double driving_force, const variables_type& alpha) const
     {
         const double tol =
             1.0e-10 * std::max(1.0, std::max(std::abs(driving_force), std::abs(alpha.kappa)));
@@ -425,7 +293,7 @@ private:
     /// \param driving_force_gradient  ∂Y/∂γ at E, engineering Voigt form [-]
     /// \return                        ∂S/∂E as an N × N mixed Voigt matrix [F/L²]
     [[nodiscard]] tangent_type reference_tangent(const fall_n::math::SymmetricTensor2<dim>& E,
-                                                 const state_type& alpha,
+                                                 const variables_type& alpha,
                                                  double driving_force,
                                                  const gradient_type& driving_force_gradient) const
     {
@@ -462,7 +330,6 @@ private:
     Model potential_{};           ///< stored-energy model of the intact material
     DriverPolicy driver_{};       ///< driving-force evaluator Y
     EvolutionPolicy evolution_{}; ///< evolution law d(κ), g(d)
-    state_type state_{};          ///< stored state (κ, d), advanced by commit without α
 };
 
 /// Damage law over the compressible neo-Hookean model, with PositiveStrainNorm and
@@ -476,11 +343,6 @@ template <std::size_t dim>
 using SvkDamage = FiniteStrainDamage<SaintVenantKirchhoff<dim>>;
 
 // NeoHookeanDamage<3> models every law concept, and DamageProblem can update it.
-static_assert(Law<NeoHookeanDamage<3>>);
-static_assert(InelasticLaw<NeoHookeanDamage<3>>);
-static_assert(DrivenLaw<NeoHookeanDamage<3>>);
-static_assert(DeformationLaw<NeoHookeanDamage<3>>);
-static_assert(DrivenDeformationLaw<NeoHookeanDamage<3>>);
 static_assert(ContinuumProblem<DamageProblem, NeoHookeanDamage<3>>);
 static_assert(ConstitutiveLaw<NeoHookeanDamage<3>> && ConstitutiveLaw<SvkDamage<3>>);
 

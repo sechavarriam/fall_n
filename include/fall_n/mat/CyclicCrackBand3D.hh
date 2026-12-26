@@ -11,12 +11,11 @@
 /// [KentPark1971_FlexuralMembersConfinedConcrete], and shear retention by the crack shear law.
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/Law.hh>
-#include <fall_n/mat/detail/ConstitutiveState.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/ShearRetention.hh>
 #include <fall_n/mat/CrackBandParameters.hh>
 
@@ -195,17 +194,12 @@ public:
     using stress_type = typename space_type::stress_type;
     /// 6×6 material tangent D [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
-    /// Committed history of one material point.
-    using state_type = CyclicCrackBandState;
     /// Internal variables of the law: the damage, its history and the records of the last commit.
-    using variables_type = state_type;
+    using variables_type = CyclicCrackBandState;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
     /// Damage driver and tangent of the law.
     using options_type = CrackBandOptions;
-
-    /// Storage of the last committed strain at a material point that holds this law.
-    using storage_type = detail::LastStorage<strain_type>;
 
     /// Spatial dimension, three.
     static constexpr std::size_t dim = strain_type::dim;
@@ -343,7 +337,7 @@ private:
     /// and the committed most compressive principal strains, so the shield stays active after
     /// the compression is released without any further state variable.
     [[nodiscard]] double effective_strain(const PrincipalStrainState& principal,
-                                          const state_type& alpha) const noexcept
+                                          const variables_type& alpha) const noexcept
     {
         if (damage_driver_ != EquivalentStrain::mazars_shielded) {
             return principal.equivalent_strain;
@@ -396,14 +390,14 @@ private:
     }
 
     /// Damage at a trial strain, d(max(κ, ε̃)), without changing the committed state [-].
-    [[nodiscard]] double trial_damage(const strain_type& strain, const state_type& alpha) const
+    [[nodiscard]] double trial_damage(const strain_type& strain, const variables_type& alpha) const
     {
         const auto principal = principal_strain_state(strain);
         return damage_at(std::max(alpha.kappa, effective_strain(principal, alpha)));
     }
 
     /// κ at a trial strain, max(κ, ε̃), without changing the committed state [-].
-    [[nodiscard]] double trial_kappa(const strain_type& strain, const state_type& alpha) const
+    [[nodiscard]] double trial_kappa(const strain_type& strain, const variables_type& alpha) const
     {
         const auto principal = principal_strain_state(strain);
         return std::max(alpha.kappa, effective_strain(principal, alpha));
@@ -579,7 +573,7 @@ private:
     /// crack_normal_strain() and evolved_state() share this rule, so the shear stress of a
     /// converged state does not change when it is committed.
     [[nodiscard]] static bool follows_principal(const PrincipalStrainState& principal,
-                                                const state_type& alpha) noexcept
+                                                const variables_type& alpha) noexcept
     {
         return principal.max_principal_strain > 0.0 || alpha.num_cracks <= 0;
     }
@@ -590,7 +584,7 @@ private:
     ///          normal n otherwise [-]
     [[nodiscard]] double crack_normal_strain(const strain_type& strain,
                                              const PrincipalStrainState& principal,
-                                             const state_type& alpha) const
+                                             const variables_type& alpha) const
     {
         if (follows_principal(principal, alpha)) {
             return principal.max_principal_strain;
@@ -608,7 +602,7 @@ private:
     [[nodiscard]] double damaged_shear_modulus(double damage,
                                                double kappa,
                                                const strain_type& strain,
-                                               const state_type& alpha) const
+                                               const variables_type& alpha) const
     {
         const double opening = std::max(kappa - cracking_strain(), 0.0);
         // Only the closure-gated law and the strut shield read the principal strains of the
@@ -639,7 +633,7 @@ private:
 
     /// Diagonal positive stiffness of the secant mode at a trial strain [F/L²].
     [[nodiscard]] tangent_type secant_tangent(const strain_type& strain,
-                                              const state_type& alpha,
+                                              const variables_type& alpha,
                                               double damage,
                                               double kappa) const
     {
@@ -677,16 +671,22 @@ private:
         return out;
     }
 
+    /// Stress at a trial strain from the committed variables, with κ and d at their trial values
+    /// [F/L²].
+    [[nodiscard]] Vec6 trial_stress(const strain_type& strain, const variables_type& alpha) const
+    {
+        return stress_components(strain, alpha, trial_damage(strain, alpha),
+                                 trial_kappa(strain, alpha));
+    }
+
     /// Central difference [σ(ε + h e_j) − σ(ε − h e_j)]/(2h) of the stress, column j [F/L²].
     [[nodiscard]] Vec6 central_column(const strain_type& strain,
-                                      const state_type& alpha,
+                                      const variables_type& alpha,
                                       std::size_t component,
                                       double step) const
     {
-        const auto plus_stress = stress(perturbed_strain(strain, component, step), alpha);
-        const auto minus_stress = stress(perturbed_strain(strain, component, -step), alpha);
-        const Vec6 plus = plus_stress.components();
-        const Vec6 minus = minus_stress.components();
+        const Vec6 plus = trial_stress(perturbed_strain(strain, component, step), alpha);
+        const Vec6 minus = trial_stress(perturbed_strain(strain, component, -step), alpha);
         return (plus - minus) / (2.0 * step);
     }
 
@@ -703,7 +703,7 @@ private:
     /// \param alpha                  committed state
     /// \param allow_secant_fallback  whether the validation test applies
     [[nodiscard]] tangent_type adaptive_central_tangent(const strain_type& strain,
-                                                        const state_type& alpha,
+                                                        const variables_type& alpha,
                                                         bool allow_secant_fallback) const
     {
         const double damage = trial_damage(strain, alpha);
@@ -747,7 +747,7 @@ private:
     /// \param damage  damage d [-]
     /// \param kappa   κ [-]
     [[nodiscard]] Vec6 stress_components(const strain_type& strain,
-                                         const state_type& alpha,
+                                         const variables_type& alpha,
                                          double damage,
                                          double kappa) const
     {
@@ -767,7 +767,8 @@ private:
     /// \param strain  converged strain ε [-]
     /// \param alpha   committed state before the commit
     /// \return        committed state after the commit
-    [[nodiscard]] state_type evolved_state(const strain_type& strain, const state_type& alpha) const
+    [[nodiscard]] variables_type evolved_state(const strain_type& strain,
+                                               const variables_type& alpha) const
     {
         auto next = alpha;
         const auto principal = principal_strain_state(strain);
@@ -820,8 +821,9 @@ private:
     /// \param strain  strain ε, engineering Voigt [-]
     /// \param alpha   committed state
     /// \param trial   state after the increment, for its damage and κ
-    [[nodiscard]] tangent_type
-    trial_tangent(const strain_type& strain, const state_type& alpha, const state_type& trial) const
+    [[nodiscard]] tangent_type trial_tangent(const strain_type& strain,
+                                             const variables_type& alpha,
+                                             const variables_type& trial) const
     {
         switch (tangent_mode_) {
         case CrackBandTangent::central_fd:
@@ -916,7 +918,7 @@ public:
     [[nodiscard]] ShearRetention shear_retention() const noexcept { return shear_; }
 
     /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L].
-    [[nodiscard]] double crack_opening(const state_type& alpha) const noexcept
+    [[nodiscard]] double crack_opening(const variables_type& alpha) const noexcept
     {
         return std::max(alpha.kappa - cracking_strain(), 0.0) * band_width_mm_;
     }
@@ -924,7 +926,7 @@ public:
     /// Shear retention max(β_floor, 1 − d) of a committed state [-].
     ///
     /// The floor treats the crack as open and leaves out the strut shield.
-    [[nodiscard]] double shear_ratio(const state_type& alpha) const noexcept
+    [[nodiscard]] double shear_ratio(const variables_type& alpha) const noexcept
     {
         return std::max(
             retention_floor(shear_retention(),
@@ -940,8 +942,7 @@ public:
 
     /// Response at a strain from the committed variables. See mat::ConstitutiveLaw.
     ///
-    /// The principal strains are found once for the damage and its history. The stress is that of
-    /// stress(ε, α) and the state is the one that commit writes.
+    /// The principal strains are found once for the damage and its history.
     ///
     /// \param in   strain ε, engineering Voigt [-], and committed state
     /// \param out  stress σ [MPa], state after the increment and, when requested, the tangent of
@@ -971,41 +972,7 @@ public:
         tangent = trial_tangent(in.strain, in.variables, trial.variables);
     }
 
-    /// Stress at a trial strain from a committed state, which is not changed.
-    ///
-    /// κ and d take their trial values at the trial strain.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \param alpha   committed history
-    /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain, const state_type& alpha) const
-    {
-        stress_type stress;
-        stress.set_components(stress_components(strain, alpha, trial_damage(strain, alpha),
-                                                trial_kappa(strain, alpha)));
-        return stress;
-    }
-
-    /// Tangent of the selected mode at a trial strain from a committed state.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \param alpha   committed history
-    /// \return        tangent D [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain, const state_type& alpha) const
-    {
-        switch (tangent_mode_) {
-        case CrackBandTangent::central_fd:
-            return adaptive_central_tangent(strain, alpha, false);
-        case CrackBandTangent::central_fallback:
-            return adaptive_central_tangent(strain, alpha, true);
-        case CrackBandTangent::secant:
-        default:
-            return secant_tangent(strain, alpha, trial_damage(strain, alpha),
-                                  trial_kappa(strain, alpha));
-        }
-    }
-
-    /// Tangent that tangent() returns.
+    /// Tangent that respond and linearize give.
     [[nodiscard]] CrackBandTangent tangent_mode() const noexcept { return tangent_mode_; }
 
     /// Options as stored, with the ignored fields at their defaults.
@@ -1019,111 +986,7 @@ public:
                 .h_rel = h_rel_,
                 .fd_rtol = fd_rtol_};
     }
-
-    /// Advances a committed state to a converged strain.
-    ///
-    /// \param alpha   committed history, updated in place
-    /// \param strain  converged strain ε [-]
-    void commit(state_type& alpha, const strain_type& strain) const
-    {
-        alpha = evolved_state(strain, alpha);
-    }
-
-    /// Stress at the active strain of the kinematic measures, read as the small strain ε.
-    ///
-    /// \param kin    kinematic measures of the integration point
-    /// \param alpha  committed history
-    /// \return       stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<3>& kin,
-                                     const state_type& alpha) const
-    {
-        return stress(make_strain<strain_type>(kin), alpha);
-    }
-
-    /// Tangent at the active strain of the kinematic measures.
-    ///
-    /// \param kin    kinematic measures of the integration point
-    /// \param alpha  committed history
-    /// \return       tangent D [F/L²]
-    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<3>& kin,
-                                       const state_type& alpha) const
-    {
-        return tangent(make_strain<strain_type>(kin), alpha);
-    }
-
-    /// Advances a committed state to the active strain of the kinematic measures.
-    ///
-    /// \param alpha  committed history, updated in place
-    /// \param kin    kinematic measures at convergence
-    void commit(state_type& alpha, const fall_n::kin::Measures<3>& kin) const
-    {
-        commit(alpha, make_strain<strain_type>(kin));
-    }
-
-    /// Stress at a trial strain from the law's own committed state.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \return        stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const strain_type& strain) const
-    {
-        return stress(strain, state_);
-    }
-
-    /// Tangent at a trial strain from the law's own committed state.
-    ///
-    /// \param strain  trial strain ε [-]
-    /// \return        tangent D [F/L²]
-    [[nodiscard]] tangent_type tangent(const strain_type& strain) const
-    {
-        return tangent(strain, state_);
-    }
-
-    /// Stress at the active strain of the kinematic measures from the law's own committed state.
-    ///
-    /// \param kin  kinematic measures of the integration point
-    /// \return     stress σ [F/L²]
-    [[nodiscard]] stress_type stress(const fall_n::kin::Measures<3>& kin) const
-    {
-        return stress(make_strain<strain_type>(kin));
-    }
-
-    /// Tangent at the active strain of the kinematic measures from the law's own state.
-    ///
-    /// \param kin  kinematic measures of the integration point
-    /// \return     tangent D [F/L²]
-    [[nodiscard]] tangent_type tangent(const fall_n::kin::Measures<3>& kin) const
-    {
-        return tangent(make_strain<strain_type>(kin));
-    }
-
-    /// Advances the law's own committed state to a converged strain.
-    ///
-    /// \param strain  converged strain ε [-]
-    void commit(const strain_type& strain) { commit(state_, strain); }
-
-    /// Advances the law's own committed state to the active strain of the kinematic measures.
-    ///
-    /// \param kin  kinematic measures at convergence
-    void commit(const fall_n::kin::Measures<3>& kin) { commit(make_strain<strain_type>(kin)); }
-
-    /// The law's own committed state.
-    [[nodiscard]] const state_type& state() const { return state_; }
-
-    /// Replaces the law's own committed state, for example with a state built by another model.
-    ///
-    /// \param state  committed state to copy
-    void set_state(const state_type& state) { state_ = state; }
-
-private:
-    /// Committed state read by the overloads that take no state argument.
-    state_type state_{};
 };
-
-static_assert(Law<CyclicCrackBand3D>, "CyclicCrackBand3D must satisfy Law");
-
-static_assert(InelasticLaw<CyclicCrackBand3D>, "CyclicCrackBand3D must satisfy InelasticLaw");
-
-static_assert(DrivenLaw<CyclicCrackBand3D>, "CyclicCrackBand3D must support external state");
 
 static_assert(LinearizableLaw<CyclicCrackBand3D>, "CyclicCrackBand3D must satisfy LinearizableLaw");
 

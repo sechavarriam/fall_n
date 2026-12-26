@@ -44,7 +44,7 @@
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
-#include <fall_n/mat/Law.hh>
+#include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/LinearIsotropicHardening.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Newton.hh>
@@ -52,7 +52,6 @@
 #include <fall_n/mat/PointProblem.hh>
 #include <fall_n/mat/ReturnMapping.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
-#include <fall_n/mat/StrainStorage.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -73,12 +72,6 @@ namespace solve = fall_n::solve;
 
 /// A type with no member at all: the negative case of every capability.
 struct Bare {};
-
-/// A law that gives the tangent of its virgin point by itself.
-struct OwnTangent {
-    using tangent_type = double;
-    [[nodiscard]] tangent_type initial_tangent() const { return 0.0; }
-};
 
 // ── Mocks for capabilities that no library type offers ───────────────────────────────────────────
 
@@ -152,31 +145,14 @@ static_assert(!mesh::detail::SimplexFamily<mesh::Lagrange<3, 2, 2, 2>>);
 
 // ── mat: laws and points ─────────────────────────────────────────────────────────────────────────
 
-static_assert(mat::Stateful<const mat::MenegottoPinto>);
-static_assert(!mat::Stateful<const mat::LinearElastic3D>);
-
-// A fiber section keeps the history of its fibers inside itself.
 static_assert(mat::LinearizableLaw<LinearizedSpring>);
 static_assert(!mat::LinearizableLaw<Bare>);
 static_assert(mat::DemandPoints<mat::Block<mat::Uniaxial>>);
 static_assert(!mat::DemandPoints<Bare>);
 static_assert(mat::FieldWriter<mat::FieldSnapshot>);
 static_assert(!mat::FieldWriter<double>);
-static_assert(mat::DrivenLaw<J2>);
-static_assert(!mat::DrivenLaw<mat::LinearElastic3D>);
-static_assert(mat::FieldSource<J2::state_type>);
+static_assert(mat::FieldSource<J2::variables_type>);
 static_assert(!mat::FieldSource<Bare>);
-
-static_assert(mat::Committing<mat::MenegottoPinto, mat::MenegottoPinto::strain_type>);
-static_assert(!mat::Committing<mat::LinearElastic3D, mat::Strain<6>>);
-
-static_assert(mat::InitialTangentLaw<OwnTangent>);
-static_assert(!mat::InitialTangentLaw<mat::LinearElastic3D>);
-
-static_assert(mat::CommittableStorage<mat::TrialStrain<mat::Strain<6>>>);
-static_assert(!mat::CommittableStorage<mat::LastStrain<mat::Strain<6>>>);
-static_assert(mat::RevertibleStorage<mat::TrialStrain<mat::Strain<6>>>);
-static_assert(!mat::RevertibleStorage<mat::LastStrain<mat::Strain<6>>>);
 
 // Section properties; the elastic sections assert theirs in their headers.
 static_assert(!mat::BeamSectionLaw<mat::LinearElastic3D>);
@@ -248,7 +224,7 @@ static_assert(!mat::detail::HasBackstress<mat::IsotropicHardeningState>);
 static_assert(mat::TolerantReturn<mat::NewtonReturn<>, J2>);
 static_assert(!mat::TolerantReturn<mat::RadialReturn, J2>);
 
-static_assert(mat::EquivalentPlasticStrain<J2::state_type>);
+static_assert(mat::EquivalentPlasticStrain<J2::variables_type>);
 static_assert(!mat::EquivalentPlasticStrain<mat::Strain<6>>);
 
 // ── elem: element capabilities ───────────────────────────────────────────────────────────────────

@@ -388,7 +388,7 @@ public:
         if constexpr (std::same_as<variables_type, Absent>) {
             throw Error{ErrorKind::unsupported,
                         "fall_n::mat::PointBlock::set_variables: the law keeps no internal "
-                        "variables to replace. Check can_set_state() before the call."};
+                        "variables to replace. Check takes_variables() before the call."};
         } else {
             set_variables(i, alpha.as<variables_type>());
         }

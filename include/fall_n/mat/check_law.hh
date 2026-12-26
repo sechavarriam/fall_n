@@ -25,7 +25,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
-#include <fall_n/mat/DeformationLaw.hh>
+#include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/StateStorage.hh>

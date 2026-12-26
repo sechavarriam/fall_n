@@ -1284,7 +1284,7 @@ public:
     }
 
     /// Makes one element_type per cell of the domain from a law, wrapped once in a
-    /// material_type (Material(L), which picks the stress update by the tier of the law), and
+    /// material_type (Material(L)), and
     /// lays out the degrees of freedom as the first constructor does. It serves a model that
     /// names an element with the default points:
     ///
@@ -1293,13 +1293,13 @@ public:
     /// SolidModel model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
     /// \endcode
     ///
-    /// \tparam L  law type modeling mat::Law from which material_type is constructible, a law
-    ///            whose space_type is Space
+    /// \tparam L  law type modeling mat::ConstitutiveLaw from which material_type is
+    ///            constructible, a law whose space_type is Space
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param law              law of every element, moved into the material
     /// \param dof_layout_hook  optional callback, see dof_hook_type
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
-    template <mat::Law L>
+    template <mat::ConstitutiveLaw L>
         requires(std::constructible_from<material_type, L> &&
                  std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
     Model(fall_n::Domain<dim>& domain, L law, dof_hook_type dof_layout_hook = {})
@@ -1464,19 +1464,6 @@ using FrameModel = Model<elem::StructuralElement, mat::Timoshenko3D, 6>;
 template <std::size_t d, typename S>
     requires(S::is_continuum && S::dim == d)
 Model(Domain<d>&, const Material<S>&) -> Model<elem::Continuum<S, kin::SmallStrain>>;
-
-/// Deduces a model of small-strain continuum elements from a domain and a law of a continuum
-/// space with the dimension of the domain, for a law that does not give the response of
-/// mat::ConstitutiveLaw or that reads a host context; the model wraps the law in a Material.
-///
-/// \tparam d  spatial dimension of the domain
-/// \tparam L  law type modeling mat::Law, whose space_type is a continuum space of dimension
-///            d and from which a Material of that space is constructible
-template <std::size_t d, mat::Law L>
-    requires(L::space_type::is_continuum && L::space_type::dim == d &&
-             !mat::detail::SourcelessLaw<L> &&
-             std::constructible_from<Material<typename L::space_type>, L>)
-Model(Domain<d>&, L) -> Model<elem::Continuum<typename L::space_type, kin::SmallStrain>>;
 
 /// Deduces a model of small-strain continuum elements whose points are typed by the law, from
 /// a domain and a law of a continuum space with the dimension of the domain.

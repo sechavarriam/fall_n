@@ -106,17 +106,16 @@ it ({doc}`../reference/api/mesh`).
 
 A constitutive law describes the physics, here `fall_n::mat::LinearElastic3D` with $E$ and $\nu$,
 which gives $\boldsymbol\sigma = \mathbf D\,\boldsymbol\varepsilon$ with the isotropic tangent
-$\mathbf D$. `fall_n::Material` is the handle that the elements hold. It owns one instance of the
-law, which keeps the state of the point, together with a stress update. Built from a law alone, it
-deduces its constitutive space from the law, so `material` is a `Material<fall_n::mat::Solid3D>`. It
-also picks the update from the tier of the law, `fall_n::mat::InelasticUpdate` for a law with
-internal variables and `fall_n::mat::ElasticUpdate` for any other law. `LinearElastic3D` has no
-internal variables, so the update is the elastic one.
+$\mathbf D$. `fall_n::Material` is the handle that the elements take. It holds the law and keeps
+no state: each element asks it for its material points, and the points keep the state. Built from
+a law, it deduces its constitutive space from the law, so `material` is a
+`Material<fall_n::mat::Solid3D>`. `LinearElastic3D` has no internal variables, so its points keep
+nothing.
 
-A copy of a `Material` is deep, so two copies never share state.
-{doc}`The material-point tutorial <material-point>` drives such handles without any element, and
-{doc}`the page on state <../explanation/state>` describes the state that they keep and how it is
-committed ({doc}`../reference/api/mat`).
+A copy of a `Material` is the same material, and it costs a pointer.
+{doc}`The material-point tutorial <material-point>` drives the points of such materials without
+any element, and {doc}`the page on state <../explanation/state>` describes the state that the
+points keep and how it is committed ({doc}`../reference/api/mat`).
 
 ## The model
 
