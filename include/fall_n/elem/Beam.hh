@@ -5,18 +5,21 @@
 
 /// \file
 /// elem::Beam, the 2-node Timoshenko beam element in 2D and 3D: a linear element on the
-/// reference length in a local frame, one MaterialSection per integration point, and a
+/// reference length in a local frame, one section per integration point kept in one set, and a
 /// kinematic policy (kin::beam::SmallRotation or kin::beam::Corotational) that relates local
 /// and global quantities [Timoshenko1921], [bathe2014_FiniteElementProcedures],
 /// [Crisfield1991_NLFEA_Vol1, Sec. 7.3].
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cmath>
+#include <cstring>
 #include <format>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -27,12 +30,17 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/gauss/Legendre.hh>
-#include <fall_n/elem/MaterialSection.hh>
+#include <fall_n/elem/HostedSection.hh>
 #include <fall_n/geom/SectionShape.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 
 #include <fall_n/Material.hh>
+#include <fall_n/mat/Block.hh>
+#include <fall_n/mat/HostPoint.hh>
+#include <fall_n/mat/LawMaterial.hh>
+#include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/mat/detail/point_reads.hh>
 
 namespace fall_n::elem {
 
@@ -58,9 +66,18 @@ namespace fall_n::elem {
 /// \tparam Dim              spatial dimension, 2 or 3 (default Space::dim)
 /// \tparam KinematicPolicy  beam formulation that models kin::beam::Formulation in Dim
 ///                          dimensions (default kin::beam::SmallRotation)
+/// \tparam PointsType       set that keeps the sections, a mat::MaterialPoints of Space
+///                          (default mat::Block<Space>, which erases the law)
+///
+/// The element keeps its sections in one set, PointsType. The residual evaluates each section
+/// once and the section keeps that trial, the Jacobian takes its tangent from the trial, and a
+/// commit at the displacement of the last evaluation accepts the trials without evaluating a
+/// law. A reader asks for the sections at a displacement, sections(u_local), because the strain
+/// of a section is the kinematics of the element and the set does not store it.
 template <typename Space,
           std::size_t Dim = Space::dim,
-          typename KinematicPolicy = fall_n::kin::beam::SmallRotation>
+          typename KinematicPolicy = fall_n::kin::beam::SmallRotation,
+          fall_n::mat::MaterialPoints<Space> PointsType = fall_n::mat::Block<Space>>
     requires fall_n::kin::beam::Formulation<KinematicPolicy, Dim>
 class Beam {
 
@@ -69,6 +86,8 @@ class Beam {
 public:
     /// Constitutive space of the sections, Space.
     using space_type = Space;
+    /// Set that keeps the sections of the element.
+    using points_type = PointsType;
     /// DOFs per node: 3 in 2D (u, v, θ) and 6 in 3D (u, v, w, θ_x, θ_y, θ_z).
     static constexpr std::size_t ndof = (Dim == 2) ? 3 : 6;
     /// Kinematic formulation of the element, KinematicPolicy.
@@ -84,10 +103,12 @@ private:
 
     /// Generalized strain of the section: (ε, κ, γ) in 2D, (ε, κ_y, κ_z, γ_y, γ_z, θ_x') in 3D.
     using strain_type = typename Space::strain_type;
-    /// Owning type-erased section law.
-    using material_type = fall_n::Material<Space>;
-    /// Constitutive site of one integration point.
-    using section_type = MaterialSection<Space, Dim>;
+    /// Stress resultants of the section.
+    using stress_type = typename Space::stress_type;
+    /// Section tangent D = ∂s/∂ε.
+    using tangent_type = fall_n::mat::SpaceTangent<Space>;
+    /// What a reader sees of one section.
+    using section_type = HostedSection<PointsType, Dim>;
 
     /// DOFs of the element, ndof per node times 2 nodes.
     static constexpr std::size_t num_dofs = ndof * 2;
@@ -103,8 +124,13 @@ private:
 
     /// Cell of the element (a 2-node line): nodes, DOFs and quadrature rule. Non-owning.
     fall_n::mesh::Cell<Dim>* geometry_;
-    /// One constitutive site per integration point of the cell, in rule order.
-    std::vector<section_type> sections_{};
+    /// The sections of the element, one per integration point in rule order, with their state.
+    PointsType points_;
+    /// Imposed responses of the FE² coupling, one per integration point; empty while none was
+    /// imposed.
+    std::vector<ImposedResponse<Space>> imposed_{};
+    /// Whether trial_u_ is the displacement of the trial that every section holds.
+    bool has_trial_u_{false};
 
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
@@ -119,6 +145,10 @@ private:
     using evaluation_type = typename KinematicPolicy::template Kinematics<Dim>;
     /// Vector of the num_dofs local or global element DOFs.
     using vector_type = Eigen::Vector<double, num_dofs>;
+
+    /// Displacements u_e of the last evaluation of every section, the key of their trials. The
+    /// kinematic state enters the strains too and changes only in commit, which discards the key.
+    vector_type trial_u_ = vector_type::Zero();
 
     /// History of the kinematic policy (committed nodal rotations of the 3D
     /// corotational beam); copied with the element by model checkpoints.
@@ -196,7 +226,12 @@ private:
             const auto B_gp = B_local(xi_view[0]);
             strain_type strain;
             strain.set_components(B_gp * u_loc);
-            const auto sigma = sections_[gp].stress(strain);
+            stress_type sigma;
+            if (const auto& imposed = imposed_at(gp); imposed.forces) {
+                sigma = imposed.stress(strain);
+            } else {
+                require_solution(points_.respond(gp, strain, sigma));
+            }
             f += w * dm * (B_gp.transpose() * sigma.components());
         }
         return f;
@@ -217,10 +252,33 @@ private:
             const auto B_gp = B_local(xi_view[0]);
             strain_type strain;
             strain.set_components(B_gp * u_loc);
-            K += w * dm * (B_gp.transpose() * sections_[gp].tangent(strain) * B_gp);
+            const auto& imposed = imposed_at(gp);
+            tangent_type C_t;
             if constexpr (!KinematicPolicy::is_linear) {
-                const auto sigma = sections_[gp].stress(strain);
+                // The geometric stiffness needs the resultants too: one evaluation gives both.
+                stress_type sigma;
+                if (imposed.forces) {
+                    sigma = imposed.stress(strain);
+                    if (imposed.tangent) {
+                        C_t = *imposed.tangent;
+                    } else {
+                        require_solution(points_.linearize(gp, strain, C_t));
+                    }
+                } else if (imposed.tangent) {
+                    C_t = *imposed.tangent;
+                    require_solution(points_.respond(gp, strain, sigma));
+                } else {
+                    require_solution(points_.respond(gp, strain, sigma, &C_t));
+                }
+                K += w * dm * (B_gp.transpose() * C_t * B_gp);
                 f += w * dm * (B_gp.transpose() * sigma.components());
+            } else {
+                if (imposed.tangent) {
+                    C_t = *imposed.tangent;
+                } else {
+                    require_solution(points_.linearize(gp, strain, C_t));
+                }
+                K += w * dm * (B_gp.transpose() * C_t * B_gp);
             }
         }
         return {K, f};
@@ -323,11 +381,54 @@ private:
     /// \throws fall_n::Error of kind usage when gp ≥ num_points()
     void check_point(std::string_view where, std::size_t gp) const
     {
-        if (gp >= sections_.size()) {
+        if (gp >= points_.num_points()) {
             throw Error{ErrorKind::usage,
                         std::format("fall_n::elem::Beam::{}: integration point {} does not exist; "
                                     "the element has {}",
-                                    where, gp, sections_.size())};
+                                    where, gp, points_.num_points())};
+        }
+    }
+
+    /// The imposed response of integration point gp, an empty one while none was imposed.
+    [[nodiscard]] const ImposedResponse<Space>& imposed_at(std::size_t gp) const noexcept
+    {
+        static const ImposedResponse<Space> none{};
+        return imposed_.empty() ? none : imposed_[gp];
+    }
+
+    /// The imposed response of integration point gp, to write it. A change of an imposed
+    /// response discards the record of the last evaluation.
+    [[nodiscard]] ImposedResponse<Space>& imposed_slot(std::size_t gp)
+    {
+        if (imposed_.empty()) {
+            imposed_.resize(points_.num_points());
+        }
+        has_trial_u_ = false;
+        return imposed_[gp];
+    }
+
+    /// Records u_e as the displacement of the trial of every section.
+    void keep_trial(const Eigen::VectorXd& u_e)
+    {
+        if (fall_n::mat::detail::points_have_memory(points_)) {
+            trial_u_ = u_e.template head<num_dofs>();
+            has_trial_u_ = true;
+        }
+    }
+
+    /// Whether u_e has the bits of the displacement of the trials.
+    [[nodiscard]] bool is_trial(const Eigen::VectorXd& u_e) const noexcept
+    {
+        return has_trial_u_ && u_e.size() >= static_cast<Eigen::Index>(num_dofs) &&
+               std::memcmp(u_e.data(), trial_u_.data(), num_dofs * sizeof(double)) == 0;
+    }
+
+    /// \throws fall_n::DomainError when the law of a section has no solution
+    static void require_solution(fall_n::mat::LawStatus status)
+    {
+        if (status == fall_n::mat::LawStatus::no_solution) {
+            throw DomainError{"fall_n::elem::Beam: the law of a section has no solution at the "
+                              "strain of this iteration"};
         }
     }
 
@@ -367,10 +468,54 @@ public:
 
     // ── Section and frame access ────────────────────────────────────────
 
-    /// Constitutive sites, one per integration point in rule order.
-    auto& sections() noexcept { return sections_; }
-    /// Constitutive sites, one per integration point in rule order.
-    const auto& sections() const noexcept { return sections_; }
+    /// The sections of the element, one per integration point in rule order: their state and
+    /// their verbs.
+    [[nodiscard]] const PointsType& points() const noexcept { return points_; }
+    /// The sections of the element, to change their state. It discards the record of the last
+    /// evaluation, so the next commit evaluates them.
+    [[nodiscard]] PointsType& points() noexcept
+    {
+        has_trial_u_ = false;
+        return points_;
+    }
+
+    /// What a reader sees of the section at integration point gp at the generalized strain e.
+    ///
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
+    [[nodiscard]] section_type section_at(std::size_t gp, const strain_type& e) const
+    {
+        check_point("section_at", gp);
+        return section_type{points_, gp, geometry_->integration_points()[gp], e, imposed_at(gp)};
+    }
+
+    /// What a reader sees of the section at integration point gp for the global element DOFs
+    /// u_e, with the frame of u_e at the committed kinematic state.
+    ///
+    /// \throws fall_n::Error of kind usage when gp ≥ num_points()
+    [[nodiscard]] section_type section(std::size_t gp, const Eigen::VectorXd& u_e) const
+    {
+        return section_at(gp, point_strain(gp, kinematics_of(u_e).local));
+    }
+
+    /// The sections of the element at the global element DOFs u_e, in rule order.
+    [[nodiscard]] HostedSections<Beam> sections(Eigen::VectorXd u_e) const
+    {
+        return HostedSections<Beam>{*this, std::move(u_e)};
+    }
+
+    /// The sections of the element at the configuration in u_local, in rule order.
+    ///
+    /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
+    /// \throws fall_n::Error of kind usage when u_local is null
+    [[nodiscard]] HostedSections<Beam> sections(Vec u_local) const
+    {
+        if (u_local == nullptr) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::elem::Beam::sections: the sections are read at a displacement; "
+                        "pass the local displacement vector of the model"};
+        }
+        return sections(gather(u_local));
+    }
     /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
 
@@ -389,19 +534,19 @@ public:
     // ── FE² coupling: homogenized section response ──────────────────
 
     /// Sets the homogenized tangent D_hom of the section at integration point gp, see
-    /// MaterialSection::override_tangent.
+    /// ImposedResponse::tangent.
     ///
     /// \throws fall_n::Error of kind usage when gp ≥ num_points()
     void override_tangent(std::size_t gp,
                           const Eigen::Matrix<double, num_components, num_components>& D_hom)
     {
         check_point("override_tangent", gp);
-        sections_[gp].override_tangent(D_hom);
+        imposed_slot(gp).tangent = D_hom;
     }
 
     /// Sets the homogenized resultants f_hom of the section at integration point gp and the
     /// generalized strain strain_ref at which they were computed, see
-    /// MaterialSection::override_forces.
+    /// ImposedResponse::forces.
     ///
     /// \throws fall_n::Error of kind usage when gp ≥ num_points()
     void override_forces(std::size_t gp,
@@ -409,7 +554,9 @@ public:
                          const Eigen::Vector<double, num_components>& strain_ref)
     {
         check_point("override_forces", gp);
-        sections_[gp].override_forces(f_hom, strain_ref);
+        auto& imposed = imposed_slot(gp);
+        imposed.forces = f_hom;
+        imposed.strain_ref = strain_ref;
     }
 
     /// Removes the homogenized overrides of the section at integration point gp.
@@ -418,7 +565,9 @@ public:
     void clear_overrides(std::size_t gp)
     {
         check_point("clear_overrides", gp);
-        sections_[gp].clear_overrides();
+        if (!imposed_.empty()) {
+            imposed_slot(gp).clear();
+        }
     }
 
     /// True when the section at integration point gp has a homogenized tangent override.
@@ -427,7 +576,7 @@ public:
     [[nodiscard]] bool has_override(std::size_t gp) const
     {
         check_point("has_override", gp);
-        return sections_[gp].has_override();
+        return imposed_at(gp).tangent.has_value();
     }
 
     /// Natural coordinate ξ_g ∈ [−1, 1] of integration point gp [-].
@@ -466,7 +615,8 @@ public:
     /// internal variables and the active overrides; nothing changes.
     auto point_resultants(std::size_t gp, const Eigen::Vector<double, num_dofs>& u_loc) const
     {
-        return sections_[gp].stress(point_strain(gp, u_loc));
+        const strain_type strain = point_strain(gp, u_loc);
+        return section_at(gp, strain).stress(strain);
     }
 
     /// Local translation of the axis at ξ, N₁ u₁ + N₂ u₂ of the local nodal translations [L].
@@ -554,7 +704,8 @@ public:
             const double w = geometry_->weight(gp);
             const double dm = geometry_->measure_density(xi_view);
             const auto B_gp = B_local(xi_view[0]);
-            K_loc += w * dm * (B_gp.transpose() * sections_[gp].tangent() * B_gp);
+            const tangent_type C = fall_n::mat::detail::point_initial_tangent(points_, gp);
+            K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
         return KinematicPolicy::template global_tangent<Dim>(k, K_loc, vector_type::Zero());
     }
@@ -585,8 +736,11 @@ public:
     /// frame.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
+        has_trial_u_ = false;
         const auto k = kinematics(u_e);
-        return KinematicPolicy::template global_force<Dim>(k, local_force(k.local));
+        const vector_type f_loc = local_force(k.local);
+        keep_trial(u_e);
+        return KinematicPolicy::template global_force<Dim>(k, f_loc);
     }
 
     /// Global tangent K_T of the element for the global element DOFs u_e.
@@ -595,8 +749,10 @@ public:
     /// adds K_σ from f_loc. The frame of u_e becomes the current frame.
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
+        has_trial_u_ = false;
         const auto k = kinematics(u_e);
         const auto [K_loc, f_loc] = local_K_T(k.local);
+        keep_trial(u_e);
         return KinematicPolicy::template global_tangent<Dim>(k, K_loc, f_loc);
     }
 
@@ -625,31 +781,38 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, indices, K_e));
     }
 
-    /// Commits the converged configuration in u_local: every section commits and stores its
-    /// generalized strain, and then the kinematic policy commits its history.
+    /// Commits the converged configuration in u_local: every section commits at its
+    /// generalized strain, and then the kinematic policy commits its history. When u_local is
+    /// the displacement of the last evaluation of every section, their trials are accepted and
+    /// no law is evaluated. Sections without internal variables have nothing to commit. An
+    /// imposed response does not take part: the law commits its own response.
     void commit(Vec u_local)
     {
         const Eigen::VectorXd u_e = gather(u_local);
         const auto k = kinematics(u_e);
-        const auto ngp = geometry_->num_points();
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi_view = geometry_->xi(gp);
-            strain_type strain;
-            strain.set_components(B_local(xi_view[0]) * k.local);
-            sections_[gp].commit(strain);
-            sections_[gp].set_strain(strain);
+        if (fall_n::mat::detail::points_have_memory(points_)) {
+            const bool at_trial = is_trial(u_e);
+            has_trial_u_ = false;
+            if (!(at_trial && fall_n::mat::detail::promote_points(points_))) {
+                const auto ngp = geometry_->num_points();
+                for (std::size_t gp = 0; gp < ngp; ++gp) {
+                    const auto xi_view = geometry_->xi(gp);
+                    strain_type strain;
+                    strain.set_components(B_local(xi_view[0]) * k.local);
+                    (void)points_.commit(gp, strain);
+                }
+            }
         }
         const vector_type u = u_e.template head<num_dofs>();
         KinematicPolicy::template commit<Dim>(kinematic_state_, u);
     }
 
-    /// Restores the last committed state of every section. The kinematic history changes only
-    /// in commit, so it needs no restore.
+    /// Discards the trial of every section. It does not undo a commit. The kinematic history
+    /// changes only in commit, so it needs no restore.
     void revert()
     {
-        for (auto& section : sections_) {
-            section.revert();
-        }
+        points_.revert();
+        has_trial_u_ = false;
     }
 
     // ── Mass (dynamic analysis) ─────────────────────────────────────────
@@ -676,7 +839,7 @@ public:
             return M_e;
 
         // Area of the cross section from the first section law.
-        const auto snap = sections_[0].snapshot();
+        const auto snap = fall_n::mat::detail::point_section_snapshot(points_, 0, strain_type{});
         const double A = snap.beam ? snap.beam->area : 0.0;
         if (A <= 0.0)
             return M_e;
@@ -738,26 +901,29 @@ public:
     /// A beam needs a cell and a section law.
     Beam() = delete;
 
-    /// Builds the element on a 2-node line cell with one copy of section_material per
+    /// Builds the element on a 2-node line cell with one section of section_material per
     /// integration point, and computes the reference frame.
     ///
     /// Places the integration points of the cell (ids from 0) when the cell has not placed
-    /// them yet, and binds each section to its point.
+    /// them yet.
     ///
+    /// \tparam MaterialType     a mat::TypedMaterial that makes sections of PointsType: a
+    ///                          Material<Space> for the default set
     /// \param geometry          cell of the element, not owned; it must outlive the element
-    /// \param section_material  section law copied into every section
+    /// \param section_material  material of the sections, which the element asks for one
+    ///                          section per integration point
     /// \throws fall_n::Error of kind usage when the cell is not a line with 2 nodes
-    Beam(fall_n::mesh::Cell<Dim>* geometry, material_type section_material) : geometry_{geometry}
+    template <fall_n::mat::TypedMaterial MaterialType>
+        requires std::same_as<fall_n::mat::PointsOf<MaterialType>, PointsType>
+    Beam(fall_n::mesh::Cell<Dim>* geometry, const MaterialType& section_material)
+        : geometry_{geometry},
+          points_{
+              section_material.points(geometry->num_points(), fall_n::mat::AnyRef::from(*geometry))}
     {
         check_cell();
         const auto ngp = geometry_->num_points();
         if (geometry_->integration_points().size() != ngp) {
             geometry_->setup_integration_points(0);
-        }
-        sections_.reserve(ngp);
-        for (std::size_t gp = 0; gp < ngp; ++gp) {
-            sections_.emplace_back(section_type{section_material});
-            sections_.back().bind(geometry_->integration_points()[gp]);
         }
 
         compute_frame();

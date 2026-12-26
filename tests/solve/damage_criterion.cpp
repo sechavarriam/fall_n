@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 
 #include <petsc.h>
 
@@ -19,6 +20,7 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/Corotational.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/mat/Instance.hh>
 #include <fall_n/mat/StressUpdate.hh>
 #include <fall_n/mat/spaces.hh>
@@ -41,6 +43,23 @@ struct BeamFixture3D {
 
     BeamFixture3D() { geom.set_plex_id(0); }
 };
+
+/// A zero displacement vector for some nodes, whose six DOFs each are numbered here in order.
+/// An element that keeps its sections in one set reads them at a displacement.
+fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
+{
+    PetscInt next = 0;
+    for (auto* node : nodes) {
+        node->set_num_dof(6);
+        for (std::size_t i = 0; i < 6; ++i) {
+            node->set_dof_index(i, next++);
+        }
+    }
+    Vec u = nullptr;
+    REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &u) == PETSC_SUCCESS);
+    REQUIRE(VecSet(u, 0.0) == PETSC_SUCCESS);
+    return fall_n::petsc::OwnedVec{u};
+}
 
 } // namespace
 
@@ -69,10 +88,11 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement")
 
     CHECK(criterion.name() == "max_strain_ratio");
 
-    auto info = criterion.evaluate(se, 0, nullptr);
+    const auto u = zero_displacement({&fix.n0, &fix.n1});
+    auto info = criterion.evaluate(se, 0, u.get());
     CHECK(info.ratio < 1e-10);
 
-    auto fibers = criterion.evaluate_fibers(se, 0, nullptr);
+    auto fibers = criterion.evaluate_fibers(se, 0, u.get());
     CHECK(!fibers.empty());
 }
 

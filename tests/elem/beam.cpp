@@ -542,11 +542,11 @@ TEST_CASE("section access")
     Beam2DFixture f(0.0, 0.0, 2.0, 0.0);
     auto beam = f.make_beam();
 
-    // 2 Gauss points → 2 MaterialSections
-    REQUIRE(beam.sections().size() == 2);
+    // 2 Gauss points → 2 sections
+    REQUIRE(beam.num_points() == 2);
 
     // Each section should provide a 3×3 constitutive matrix (2D)
-    auto C = beam.sections()[0].tangent();
+    auto C = beam.section_at(0, {}).tangent();
     REQUIRE(C.rows() == 3);
     REQUIRE(C.cols() == 3);
 

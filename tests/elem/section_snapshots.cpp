@@ -5,6 +5,10 @@
 // fibers for a fiber beam, beam data for an elastic beam and shell data for an elastic shell.
 
 #include <array>
+#include <cstddef>
+#include <initializer_list>
+
+#include <petsc.h>
 
 #include "doctest.h"
 
@@ -22,6 +26,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 
@@ -52,6 +57,23 @@ struct ShellFixture3D {
     ShellFixture3D() { geom.set_plex_id(0); }
 };
 
+/// A zero displacement vector for some nodes, whose six DOFs each are numbered here in order.
+/// An element that keeps its sections in one set reads them at a displacement.
+fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
+{
+    PetscInt next = 0;
+    for (auto* node : nodes) {
+        node->set_num_dof(6);
+        for (std::size_t i = 0; i < 6; ++i) {
+            node->set_dof_index(i, next++);
+        }
+    }
+    Vec u = nullptr;
+    REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &u) == PETSC_SUCCESS);
+    REQUIRE(VecSet(u, 0.0) == PETSC_SUCCESS);
+    return fall_n::petsc::OwnedVec{u};
+}
+
 } // namespace
 
 TEST_CASE("section_snapshots of a fiber beam carry fibers")
@@ -74,7 +96,8 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers")
         &fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
-    auto snapshots = se.section_snapshots(nullptr);
+    const auto u = zero_displacement({&fix.n0, &fix.n1});
+    auto snapshots = se.section_snapshots(u.get());
     CHECK(!snapshots.empty());
     auto ngp = fix.geom.num_points();
     // One snapshot per Gauss point.
@@ -106,7 +129,8 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
         &fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
-    auto snapshots = se.section_snapshots(nullptr);
+    const auto u = zero_displacement({&fix.n0, &fix.n1});
+    auto snapshots = se.section_snapshots(u.get());
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
         CHECK(snapshots[0].has_beam());
