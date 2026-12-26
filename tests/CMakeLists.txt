@@ -336,6 +336,9 @@ fall_n_test(geom section_shape
 fall_n_test(elem point_view
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem typed_points
+    LIBS FULL  LABEL unit)
+
 fall_n_test(api element_concept
     LIBS FULL  LABEL unit)
 

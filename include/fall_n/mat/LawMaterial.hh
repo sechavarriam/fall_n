@@ -75,6 +75,10 @@ concept LawSource =
     ((std::same_as<HostContextOf<LawType>, Absent> && std::same_as<Source, Absent>) ||
      HostContextSource<Source, LawType>);
 
+/// A law that reads no host context, so its material takes the law alone, without a source.
+template <class LawType>
+concept SourcelessLaw = ConstitutiveLaw<LawType> && std::same_as<HostContextOf<LawType>, Absent>;
+
 } // namespace detail
 
 /// A material with a failure criterion that follows each of its points.

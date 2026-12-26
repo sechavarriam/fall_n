@@ -34,6 +34,7 @@
 #include <string>
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/Element.hh>
@@ -665,6 +666,17 @@ private:
     ///
     /// \throws fall_n::Error of kind usage when Domain::is_built() is false or a node has no plex
     ///         id
+    /// One element per cell of a built domain, in cell order, all from the same material.
+    template <class MaterialType>
+    static container_type elements_of(fall_n::Domain<dim>& domain, const MaterialType& material)
+    {
+        container_type elements;
+        elements.reserve(domain.num_cells());
+        for (auto& cell : domain.cells())
+            elements.emplace_back(std::addressof(cell), material);
+        return elements;
+    }
+
     static fall_n::Domain<dim>* require_built(fall_n::Domain<dim>& domain)
     {
         const auto has_plex_id = [](const auto& node) { return node.plex_id.has_value(); };
@@ -1311,6 +1323,56 @@ public:
     {
     }
 
+    /// Makes one element_type per cell of the domain from a material that makes the points of
+    /// the element, and lays out the degrees of freedom as the first constructor does.
+    ///
+    /// It serves the elements whose points are typed by their law, which a Material does not
+    /// make: elem::Continuum<Space, KinematicPolicy, mat::PointBlock<L>> takes a
+    /// mat::LawMaterial<L>, with its source and its criteria when it has them.
+    ///
+    /// \tparam MaterialType  a mat::TypedMaterial other than material_type, from which and a
+    ///                       cell element_type is constructible
+    /// \param domain           the domain; the model and the elements keep pointers into it
+    /// \param material         material of every element, which takes its points from it
+    /// \param dof_layout_hook  optional callback, see dof_hook_type
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
+    template <mat::TypedMaterial MaterialType>
+        requires(
+            !std::same_as<MaterialType, material_type> &&
+            std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, const MaterialType&>)
+    Model(fall_n::Domain<dim>& domain,
+          const MaterialType& material,
+          dof_hook_type dof_layout_hook = {})
+        : Model(domain, elements_of(*require_built(domain), material), std::move(dof_layout_hook))
+    {
+    }
+
+    /// Makes one element_type per cell of the domain from a law, for an element whose points
+    /// are typed by that law, and lays out the degrees of freedom as the first constructor does.
+    ///
+    /// The law is shared by the points of each element and its response is called without type
+    /// erasure. The deduction guide of Model picks this element for a law that needs no source.
+    ///
+    /// \code
+    /// Model model{domain, mat::KoBathe3D{30.0}};
+    /// // Model<elem::Continuum<mat::Solid3D, kin::SmallStrain, mat::PointBlock<mat::KoBathe3D>>>
+    /// \endcode
+    ///
+    /// \tparam L  a mat::ConstitutiveLaw that reads no host context, whose mat::LawMaterial
+    ///            makes the points of element_type
+    /// \param domain           the domain; the model and the elements keep pointers into it
+    /// \param law              law of every element, moved into the material
+    /// \param dof_layout_hook  optional callback, see dof_hook_type
+    /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
+    template <mat::detail::SourcelessLaw L>
+        requires(std::constructible_from<element_type,
+                                         fall_n::mesh::Cell<dim>*,
+                                         const mat::LawMaterial<L>&>)
+    Model(fall_n::Domain<dim>& domain, L law, dof_hook_type dof_layout_hook = {})
+        : Model(domain, mat::LawMaterial<L>{std::move(law)}, std::move(dof_layout_hook))
+    {
+    }
+
     /// Takes pre-built elements and lays out the degrees of freedom as the first constructor
     /// does.
     ///
@@ -1419,19 +1481,37 @@ template <std::size_t d, typename S>
 Model(Domain<d>&, const Material<S>&) -> Model<elem::Continuum<S, kin::SmallStrain>>;
 
 /// Deduces a model of small-strain continuum elements from a domain and a law of a continuum
-/// space with the dimension of the domain; the model wraps the law in a Material.
-///
-/// \code
-/// Model model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
-/// \endcode
+/// space with the dimension of the domain, for a law that does not give the response of
+/// mat::ConstitutiveLaw or that reads a host context; the model wraps the law in a Material.
 ///
 /// \tparam d  spatial dimension of the domain
 /// \tparam L  law type modeling mat::Law, whose space_type is a continuum space of dimension
 ///            d and from which a Material of that space is constructible
 template <std::size_t d, mat::Law L>
     requires(L::space_type::is_continuum && L::space_type::dim == d &&
+             !mat::detail::SourcelessLaw<L> &&
              std::constructible_from<Material<typename L::space_type>, L>)
 Model(Domain<d>&, L) -> Model<elem::Continuum<typename L::space_type, kin::SmallStrain>>;
+
+/// Deduces a model of small-strain continuum elements whose points are typed by the law, from
+/// a domain and a law of a continuum space with the dimension of the domain.
+///
+/// The elements keep their points in a mat::PointBlock of the law: the points of an element
+/// share the law and its response is called without type erasure. A model with several
+/// materials, or one that other code names by its element type, takes a Material instead.
+///
+/// \code
+/// Model model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
+/// // Model<elem::Continuum<mat::Solid3D, kin::SmallStrain, mat::PointBlock<mat::LinearElastic3D>>>
+/// \endcode
+///
+/// \tparam d  spatial dimension of the domain
+/// \tparam L  a mat::ConstitutiveLaw that reads no host context, whose space_type is a
+///            continuum space of dimension d
+template <std::size_t d, mat::detail::SourcelessLaw L>
+    requires(L::space_type::is_continuum && L::space_type::dim == d)
+Model(Domain<d>&, L) -> Model<
+    elem::Continuum<typename L::space_type, kin::SmallStrain, mat::PointsOf<mat::LawMaterial<L>>>>;
 
 /// Deduces a model of the element type of pre-built elements.
 ///

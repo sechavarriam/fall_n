@@ -104,9 +104,29 @@ static_assert(std::same_as<ModelOf<3, const fall_n::Material<mat::Solid3D>&>, So
 static_assert(std::same_as<ModelOf<3, fall_n::Material<mat::Solid3D>&>, SolidModel>);
 static_assert(std::same_as<ModelOf<2, const fall_n::Material<mat::Plane2D>&>,
                            fall_n::Model<elem::Continuum<mat::Plane2D, kin::SmallStrain>>>);
-// Model(Domain<d>&, L) for a law of a continuum space of dimension d.
-static_assert(std::same_as<ModelOf<3, mat::LinearElastic3D>, SolidModel>);
-static_assert(std::same_as<ModelOf<3, mat::J2Plasticity<mat::Solid3D>>, SolidModel>);
+// Model(Domain<d>&, L) for a law of a continuum space of dimension d: the points of the
+// elements are typed by the law.
+template <class L>
+using TypedSolidModel =
+    fall_n::Model<elem::Continuum<typename L::space_type, kin::SmallStrain, mat::PointBlock<L>>>;
+static_assert(
+    std::same_as<ModelOf<3, mat::LinearElastic3D>, TypedSolidModel<mat::LinearElastic3D>>);
+static_assert(std::same_as<ModelOf<3, mat::J2Plasticity<mat::Solid3D>>,
+                           TypedSolidModel<mat::J2Plasticity<mat::Solid3D>>>);
+static_assert(!std::same_as<TypedSolidModel<mat::LinearElastic3D>, SolidModel>);
+// A model named by its element type keeps the element it names.
+static_assert(std::constructible_from<SolidModel, fall_n::Domain<3>&, mat::LinearElastic3D>);
+static_assert(std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,
+                                      fall_n::Domain<3>&,
+                                      mat::LinearElastic3D>);
+static_assert(std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,
+                                      fall_n::Domain<3>&,
+                                      const mat::LawMaterial<mat::LinearElastic3D>&>);
+static_assert(!std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,
+                                       fall_n::Domain<3>&,
+                                       const fall_n::Material<mat::Solid3D>&>);
+static_assert(mat::detail::SourcelessLaw<mat::LinearElastic3D>);
+static_assert(!mat::detail::SourcelessLaw<int>);
 // Model(Domain<d>&, std::vector<E>) for pre-built elements that declare their space.
 static_assert(std::same_as<ModelOf<3, std::vector<TotalContinuum>>, fall_n::Model<TotalContinuum>>);
 static_assert(std::same_as<ModelOf<3, std::vector<Beam>>, BeamModel>);
