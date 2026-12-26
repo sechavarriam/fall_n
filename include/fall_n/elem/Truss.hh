@@ -360,13 +360,13 @@ private:
     /// with the axial value first and zeros after it, and the internal fields of the law.
     ///
     /// The stress is the law's response at the strain of u_e with the committed internal
-    /// variables. A plastic strain that the law exports is copied into the record, and
-    /// fields.plastic_strain views that copy, so the record does not depend on the state of
-    /// the law.
+    /// variables. A record holds its data by value, so it does not depend on the state of the
+    /// law.
     [[nodiscard]] std::vector<PointRecord> fields_fixed(const vector_type& u_e) const
     {
         std::vector<PointRecord> records;
         records.reserve(points_.num_points());
+        fall_n::mat::FieldSink scratch;
         for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
             const auto state = evaluate_point(gp, u_e);
             const auto sigma = points_.stress(gp, fall_n::mat::Strain<1>{state.eps});
@@ -374,13 +374,7 @@ private:
             PointRecord rec;
             rec.strain = {state.eps, 0.0, 0.0, 0.0, 0.0, 0.0};
             rec.stress = {sigma.components(), 0.0, 0.0, 0.0, 0.0, 0.0};
-            rec.fields = fall_n::mat::detail::point_named_fields(points_, gp);
-            if (rec.fields.has_plastic_strain()) {
-                const auto plastic = rec.fields.plastic_strain.value();
-                rec.plastic_strain.assign(plastic.begin(), plastic.end());
-                rec.fields.plastic_strain =
-                    std::span<const double>{rec.plastic_strain.data(), rec.plastic_strain.size()};
-            }
+            fall_n::mat::detail::point_record_fields(points_, gp, scratch, rec.fields, rec.extra);
             records.push_back(std::move(rec));
         }
         return records;

@@ -101,8 +101,7 @@ concept EquivalentPlasticStrain = requires(const S& s) { s.eps_bar_p(); };
 /// Exports the fields of a plastic state: εᵖ, and ε̄ᵖ when the hardening state carries one.
 ///
 /// \param s    state to export
-/// \param out  snapshot; out.plastic_strain views the storage of s.plastic_strain, so s must
-///             outlive the use of out (not checked)
+/// \param out  snapshot; it receives a copy of the plastic strain
 template <std::size_t N, typename HardeningState>
 void fields(const PlasticState<N, HardeningState>& s, FieldSnapshot& out)
 {

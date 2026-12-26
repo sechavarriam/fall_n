@@ -7,21 +7,67 @@
 /// FieldSnapshot, the internal fields of a material point (plastic strain, damage, smeared
 /// cracks, fracturing history, update report, uniaxial concrete history) returned by value
 /// through the type-erased Material interface [Cleeland1997_ExternalPolymorphism] for export;
-/// elem::PointRecord, the self-contained record of one integration point; the concept
+/// VoigtComponents, the components of a strain that a snapshot holds by value; the concept
 /// FieldSource and the helpers set_plastic_strain, set_cracks and set_fracture_history with
 /// which constitutive states fill a snapshot [Ko-Bathe2026_NewConcreteMaterialModel].
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <span>
 #include <tuple>
 #include <type_traits>
-#include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/mat/branches.hh>
 
 namespace fall_n::mat {
+
+/// Components of a strain in Voigt notation, held by value: at most six.
+///
+/// It reads as a contiguous range of double, with data(), size() and iteration.
+class VoigtComponents {
+public:
+    /// Largest number of components: those of a symmetric tensor in three dimensions.
+    static constexpr std::size_t capacity = 6;
+
+    /// No components.
+    constexpr VoigtComponents() noexcept = default;
+
+    /// Copies the components.
+    ///
+    /// \param components  components in Voigt order
+    /// \throws fall_n::Error of kind usage when there are more than six
+    explicit VoigtComponents(std::span<const double> components) : size_{components.size()}
+    {
+        if (components.size() > capacity) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::mat::VoigtComponents: {} components do not fit; a "
+                                    "strain in Voigt notation has at most {}",
+                                    components.size(), capacity)};
+        }
+        std::ranges::copy(components, values_.begin());
+    }
+
+    /// First component.
+    [[nodiscard]] constexpr const double* data() const noexcept { return values_.data(); }
+    /// Number of components.
+    [[nodiscard]] constexpr std::size_t size() const noexcept { return size_; }
+    /// First component, for iteration.
+    [[nodiscard]] constexpr const double* begin() const noexcept { return values_.data(); }
+    /// End of the components, for iteration.
+    [[nodiscard]] constexpr const double* end() const noexcept { return values_.data() + size_; }
+    /// Component i.
+    ///
+    /// \pre i < size() (not checked)
+    [[nodiscard]] constexpr double operator[](std::size_t i) const noexcept { return values_[i]; }
+
+private:
+    std::array<double, capacity> values_{};
+    std::size_t size_{0};
+};
 
 /// Internal fields of one material point, each present only when the constitutive state has it.
 ///
@@ -30,12 +76,9 @@ namespace fall_n::mat {
 /// added as one more optional member, which leaves the existing laws unchanged.
 struct FieldSnapshot {
 
-    /// Plastic strain ε^p in Voigt notation with engineering shear [-].
-    ///
-    /// A view into the storage of the constitutive state that wrote it, valid while that state
-    /// exists and is not modified. A copy that must outlive the state needs its own storage
-    /// (elem::PointRecord keeps one).
-    std::optional<std::span<const double>> plastic_strain{};
+    /// Plastic strain ε^p in Voigt notation with engineering shear [-], held by value: the
+    /// snapshot does not depend on the constitutive state that wrote it.
+    std::optional<VoigtComponents> plastic_strain{};
 
     /// Equivalent plastic strain ε̄ᵖ, as the law that writes it defines it [-].
     std::optional<double> eps_bar_p{};
@@ -135,17 +178,17 @@ struct FieldSnapshot {
 template <class Variables>
 concept FieldSource = requires(const Variables& s, FieldSnapshot& out) { fields(s, out); };
 
-/// Stores in out a view of the plastic strain eps_p in Voigt notation.
+/// Copies into out the plastic strain eps_p in Voigt notation.
 ///
 /// \tparam Components  contiguous vector with data() and size(), for example an Eigen vector.
 /// \param out    snapshot to fill.
-/// \param eps_p  plastic strain components with engineering shear [-].
-/// \post out.plastic_strain views eps_p and is valid while eps_p exists unchanged (not
-///       checked).
+/// \param eps_p  plastic strain components with engineering shear [-], at most six.
+/// \throws fall_n::Error of kind usage when eps_p has more than six components
 template <class Components>
 void set_plastic_strain(FieldSnapshot& out, const Components& eps_p)
 {
-    out.plastic_strain = std::span<const double>(eps_p.data(), eps_p.size());
+    out.plastic_strain = VoigtComponents{
+        std::span<const double>(eps_p.data(), static_cast<std::size_t>(eps_p.size()))};
 }
 
 /// Copies the smeared cracks of a state into out, up to three cracks.

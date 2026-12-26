@@ -242,10 +242,17 @@ public:
         return detail::point_takes_variables(points_, i);
     }
 
-    /// The named record of the fields of the law at point i.
+    /// The named record of the fields of point i: those of the law and, when the variables of
+    /// the criterion export any under a name of the record, theirs.
     [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const
     {
-        return detail::point_named_fields(points_, i);
+        if constexpr (FieldWriter<variables_type> || FieldSource<variables_type>) {
+            FieldSink all;
+            fields(i, all);
+            return named_record(all);
+        } else {
+            return detail::point_named_fields(points_, i);
+        }
     }
 
     /// Writes the fields of point i and, when the variables of the criterion export any, theirs.

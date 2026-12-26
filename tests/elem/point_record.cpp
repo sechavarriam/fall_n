@@ -1,16 +1,17 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests that an elem::PointRecord owns the plastic strain that its snapshot views, whatever way
-// the record was copied or moved.
+// Tests that an elem::PointRecord holds its data by value: a copy does not depend on its source
+// nor on the state that filled it, whatever way the record was copied or moved.
 
-#include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
+#include <fall_n/mat/FieldSink.hh>
+#include <fall_n/mat/FieldSnapshot.hh>
 
 #include "doctest.h"
 
+#include <array>
 #include <memory>
-#include <span>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -19,88 +20,82 @@ namespace {
 
 using fall_n::elem::PointRecord;
 
-fall_n::elem::PointRecord make_record(double first)
+PointRecord make_record(double first)
 {
-    fall_n::elem::PointRecord record;
+    PointRecord record;
     record.stress = {1.0, 2.0};
     record.strain = {3.0, 4.0};
-    record.plastic_strain = {first, 2.0, 3.0, 4.0, 5.0, 6.0};
-    record.fields.plastic_strain = std::span<const double>{record.plastic_strain};
+    {
+        // The source of the plastic strain does not outlive the record.
+        const std::array plastic{first, 2.0, 3.0, 4.0, 5.0, 6.0};
+        fall_n::mat::set_plastic_strain(record.fields, plastic);
+    }
     record.fields.damage = 0.25;
+    record.extra.scalar("moisture", first);
+    record.extra.vector("fiber_axis", std::array{0.0, 1.0, 0.0});
     return record;
-}
-
-bool views_own_storage(const fall_n::elem::PointRecord& record)
-{
-    return record.fields.plastic_strain.has_value() &&
-           record.fields.plastic_strain->data() == record.plastic_strain.data() &&
-           record.fields.plastic_strain->size() == record.plastic_strain.size();
 }
 
 } // namespace
 
-TEST_CASE("a copied record views its own plastic strain")
+TEST_CASE("a copied record does not depend on its source")
 {
-    auto source = std::make_unique<fall_n::elem::PointRecord>(make_record(1.0));
-    const fall_n::elem::PointRecord copy{*source};
-    fall_n::elem::PointRecord assigned = make_record(9.0);
+    auto source = std::make_unique<PointRecord>(make_record(1.0));
+    const PointRecord copy{*source};
+    PointRecord assigned = make_record(9.0);
     assigned = *source;
-
-    REQUIRE(views_own_storage(copy));
-    REQUIRE(views_own_storage(assigned));
 
     // The copies outlive the source.
     source.reset();
-    CHECK((*copy.fields.plastic_strain)[0] == 1.0);
-    CHECK((*assigned.fields.plastic_strain)[0] == 1.0);
-    CHECK(copy.stress == std::vector{1.0, 2.0});
-    CHECK(copy.strain == std::vector{3.0, 4.0});
-    CHECK(copy.fields.damage == 0.25);
-}
-
-TEST_CASE("self-assignment and assignment between records keep the views")
-{
-    auto a = make_record(1.0);
-    auto b = make_record(2.0);
-    const auto& alias = a;
-    a = alias;
-    CHECK(views_own_storage(a));
-    b = a;
-    a.plastic_strain[0] = 7.0;
-    REQUIRE(views_own_storage(b));
-    CHECK((*b.fields.plastic_strain)[0] == 1.0);
-}
-
-TEST_CASE("a moved record keeps the view and a vector of records moves them")
-{
-    auto source = make_record(1.0);
-    const fall_n::elem::PointRecord moved{std::move(source)};
-    CHECK(views_own_storage(moved));
-    // std::vector reallocates by move only when the move cannot throw.
-    CHECK(std::is_nothrow_move_constructible_v<fall_n::elem::PointRecord>);
-
-    std::vector<fall_n::elem::PointRecord> records;
-    for (int i = 0; i < 20; ++i)
-        records.push_back(make_record(i));
-    const auto copies = records;
-    for (int i = 0; i < 20; ++i) {
-        CHECK(views_own_storage(records[i]));
-        CHECK(views_own_storage(copies[i]));
-        CHECK((*copies[i].fields.plastic_strain)[0] == i);
+    for (const PointRecord* record : std::array<const PointRecord*, 2>{&copy, &assigned}) {
+        REQUIRE(record->fields.has_plastic_strain());
+        CHECK(record->fields.plastic_strain->size() == 6);
+        CHECK((*record->fields.plastic_strain)[0] == 1.0);
+        CHECK((*record->fields.plastic_strain)[5] == 6.0);
+        CHECK(record->stress == std::vector{1.0, 2.0});
+        CHECK(record->strain == std::vector{3.0, 4.0});
+        CHECK(record->fields.damage == 0.25);
+        REQUIRE(record->extra.num_fields() == 2);
+        CHECK((*record->extra.find("moisture"))[0] == 1.0);
+        CHECK(record->extra.find("fiber_axis")->size() == 3);
     }
 }
 
-TEST_CASE("a record without plastic strain, or with a view of other storage, copies it as it is")
+TEST_CASE("a copy and its source change apart")
 {
-    fall_n::elem::PointRecord elastic;
-    elastic.stress = {1.0};
-    const fall_n::elem::PointRecord elastic_copy{elastic};
-    CHECK_FALSE(elastic_copy.fields.has_plastic_strain());
+    auto a = make_record(1.0);
+    auto b = a;
+    a.fields.damage = 0.75;
+    a.extra.clear();
+    a.extra.scalar("moisture", 7.0);
+    CHECK(b.fields.damage == 0.25);
+    CHECK((*b.extra.find("moisture"))[0] == 1.0);
+    CHECK(b.extra.find("fiber_axis"));
+    CHECK(!a.extra.find("fiber_axis"));
+}
 
-    const std::vector<double> state{0.1, 0.2};
-    fall_n::elem::PointRecord external;
-    external.fields.plastic_strain = std::span<const double>{state};
-    const fall_n::elem::PointRecord external_copy{external};
-    REQUIRE(external_copy.fields.has_plastic_strain());
-    CHECK(external_copy.fields.plastic_strain->data() == state.data());
+TEST_CASE("a vector of records moves them")
+{
+    // std::vector reallocates by move only when the move cannot throw.
+    CHECK(std::is_nothrow_move_constructible_v<PointRecord>);
+
+    std::vector<PointRecord> records;
+    for (int i = 0; i < 20; ++i) {
+        records.push_back(make_record(i));
+    }
+    const auto copies = records;
+    for (int i = 0; i < 20; ++i) {
+        CHECK((*records[i].fields.plastic_strain)[0] == i);
+        CHECK((*copies[i].fields.plastic_strain)[0] == i);
+        CHECK((*copies[i].extra.find("moisture"))[0] == i);
+    }
+}
+
+TEST_CASE("a record of an elastic point has no fields")
+{
+    PointRecord elastic;
+    elastic.stress = {1.0};
+    const PointRecord copy{elastic};
+    CHECK_FALSE(copy.fields.has_plastic_strain());
+    CHECK(copy.extra.num_fields() == 0);
 }

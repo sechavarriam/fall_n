@@ -123,10 +123,7 @@ public:
     /// state.
     [[nodiscard]] fall_n::mat::StateRef state() const { return material_.state(); }
 
-    /// Internal fields of the law for output (damage, cracks, plastic strain, ...).
-    ///
-    /// Spans in the result view the state of the material and are valid while that state
-    /// is unchanged.
+    /// Internal fields of the law for output (damage, cracks, plastic strain, ...), by value.
     [[nodiscard]] fall_n::mat::FieldSnapshot snapshot() const { return material_.field_snapshot(); }
 
     /// Non-owning read-only view of the material; the same as constitutive_cref().

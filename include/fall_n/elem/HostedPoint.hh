@@ -97,7 +97,7 @@ public:
         return fall_n::mat::detail::point_takes_variables(*points_, index_);
     }
 
-    /// The named record of the fields of the point. Its spans are valid until the point commits.
+    /// The named record of the fields of the point, by value.
     [[nodiscard]] fall_n::mat::FieldSnapshot snapshot() const
     {
         return fall_n::mat::detail::point_named_fields(*points_, index_);

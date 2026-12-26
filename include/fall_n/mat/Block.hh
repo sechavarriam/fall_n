@@ -503,6 +503,9 @@ public:
     /// \param out  sink that receives the fields
     void fields(FieldSink& out) const { points_.fields(0, out); }
 
+    /// The named record of the fields of the point, by value. See mat::named_record.
+    [[nodiscard]] FieldSnapshot named_fields() const { return points_.named_fields(0); }
+
 private:
     Block<Space> points_;
     strain_type strain_{};

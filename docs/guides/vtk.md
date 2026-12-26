@@ -64,6 +64,14 @@ history of the crack-band laws. Each optional array is written only when some po
 it, and `add_crack_defaults()` adds the damage and crack arrays with neutral values, so that
 every model writes the same set.
 
+A law may export fields that the library does not name. It writes them into a
+`mat::FieldSink` under a name of its choice, through a function `fields(variables, sink)` next
+to its internal variables. The cloud then holds the array `qp_` and that name, with the
+components that the law wrote, after the arrays above. A point that does not write the field
+has 0 there. These arrays are not projected to the mesh, and only `FieldSet::full` writes them.
+A field written under one of the names above without its prefix, such as `damage`, is that
+field: it takes the array, the projection and the readers of the library.
+
 The strain and stress are the pair that the element stores. They are (ε, σ) for small strain,
 (E, S) for the total Lagrangian formulation, the corotated (ε, σ) for the corotational formulation
 and (e, σ) for the updated Lagrangian formulation.

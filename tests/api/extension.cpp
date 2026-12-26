@@ -18,16 +18,24 @@
 
 #include <petsc.h>
 #include <Eigen/Dense>
+#include <vtkDataArray.h>
+#include <vtkNew.h>
+#include <vtkPointData.h>
+#include <vtkUnstructuredGrid.h>
+#include <vtkXMLUnstructuredGridReader.h>
 
 #include "doctest.h"
+#include "paths.hh"
 
 #include <fall_n/Domain.hh>
+#include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
@@ -345,6 +353,87 @@ TEST_CASE("a law with a host context runs typed and type-erased in a model, to t
     REQUIRE(sink.find("history_strain").has_value());
     CHECK(sink.find("history_strain")->front() ==
           erased.elements()[1].points().variables_ref(0).as<DamageHistory>().kappa);
+}
+
+TEST_CASE("the fields of a law outside the library reach the named record and the output file")
+{
+    const SofteningSolid law;
+    const mat::LawMaterial material{law, &cell_width};
+    using TypedElement =
+        elem::Continuum<Space, kin::SmallStrain, mat::PointsOf<decltype(material)>>;
+
+    fall_n::Domain<3> typed_domain;
+    build_pair(typed_domain);
+    fall_n::Model<TypedElement> typed{typed_domain, material};
+    support(typed);
+    Pull pull_typed{typed, stretch, steps};
+    pull_typed.advance(steps);
+
+    // The same elements behind the type-erased handle, which exports through records.
+    using Handles = fall_n::Model<fall_n::Element, Space, 3>;
+    fall_n::Domain<3> handle_domain;
+    build_pair(handle_domain);
+    Handles::container_type elements;
+    for (std::size_t c = 0; c < 2; ++c) {
+        elements.emplace_back(TypedElement{&handle_domain.cell(c), material});
+    }
+    Handles handles{handle_domain, std::move(elements)};
+    support(handles);
+    Pull pull_handles{handles, stretch, steps};
+    pull_handles.advance(steps);
+    REQUIRE(same_bits(solution(typed.displacement()), solution(handles.displacement())));
+
+    const auto& element = typed.elements()[1];
+    const std::size_t num_points = element.num_points();
+    const DamageHistory alpha = element.points().variables_ref(0).as<DamageHistory>();
+    REQUIRE(alpha.damage > 0.0);
+
+    // The damage, which the law writes only into a sink, is the damage of the named record.
+    CHECK(element.material_points(typed.displacement())[0].snapshot().damage == alpha.damage);
+    const auto snapshots = handles.elements()[1].point_snapshots(handles.displacement());
+    REQUIRE(snapshots.size() == num_points);
+    CHECK(snapshots[0].has_damage);
+    CHECK(snapshots[0].damage == alpha.damage);
+
+    // A record carries both: the field that the record names and the one that it does not.
+    for (const auto& records : {element.fields(typed.displacement()),
+                                handles.elements()[1].fields(handles.displacement())}) {
+        REQUIRE(records.size() == num_points);
+        CHECK(records[0].fields.damage == alpha.damage);
+        REQUIRE(records[0].extra.num_fields() == 1);
+        CHECK(records[0].extra.field(0).name == "history_strain");
+        CHECK(records[0].extra.field(0).values.front() == alpha.kappa);
+    }
+
+    // The exporter writes both arrays without knowing the law, from views and from records.
+    const auto cloud_of = [](auto& model, const char* name) {
+        fall_n::io::vtk::ModelExporter exporter{model};
+        exporter.set_displacement();
+        exporter.compute_material_fields();
+        const auto path = fall_n::test::out_dir("api.extension") / name;
+        exporter.write_gauss_points(path.string());
+        vtkNew<vtkXMLUnstructuredGridReader> reader;
+        reader->SetFileName(path.string().c_str());
+        reader->Update();
+        vtkNew<vtkUnstructuredGrid> grid;
+        grid->DeepCopy(reader->GetOutput());
+        return grid;
+    };
+    const auto from_views = cloud_of(typed, "views.vtu");
+    const auto from_records = cloud_of(handles, "records.vtu");
+    for (vtkUnstructuredGrid* grid : {from_views.Get(), from_records.Get()}) {
+        REQUIRE(grid->GetNumberOfPoints() == static_cast<vtkIdType>(2 * num_points));
+        vtkDataArray* damage = grid->GetPointData()->GetArray("qp_damage");
+        vtkDataArray* history = grid->GetPointData()->GetArray("qp_history_strain");
+        REQUIRE(damage != nullptr);
+        REQUIRE(history != nullptr);
+        CHECK(history->GetNumberOfComponents() == 1);
+        CHECK(history->GetNumberOfTuples() == static_cast<vtkIdType>(2 * num_points));
+        // Point 0 of the second element follows the points of the first.
+        const auto at = static_cast<vtkIdType>(num_points);
+        CHECK(damage->GetComponent(at, 0) == alpha.damage);
+        CHECK(history->GetComponent(at, 0) == alpha.kappa);
+    }
 }
 
 TEST_CASE("a criterion with memory follows the points of a model through a checkpoint")

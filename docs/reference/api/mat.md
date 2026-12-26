@@ -405,7 +405,11 @@ library's laws (`ElasticMaterial3D`, `J2Material3D`, `TimoshenkoMaterial3D`,
 
 `FieldSnapshot` is a copy of the internal fields of a material point (plastic strain, damage,
 smeared cracks, fracturing history, uniaxial concrete history), returned by value through
-`fall_n::Material` for export. `StateRef` carries a reference to the internal variables of a
+`fall_n::Material` for export. It keeps the plastic strain as `VoigtComponents`, by value.
+`FieldSink` is where the internal variables of a law write the fields that they export, each
+under a name, through a function `fields(variables, sink)` next to them. A name that
+`is_named_field` accepts is a field of the snapshot, and `named_record` reads the snapshot
+back from a sink. Any other name is free, and `extra_fields` copies those fields. `StateRef` carries a reference to the internal variables of a
 point for state injection, and `serialize` and `deserialize` write and read a trivially
 copyable state with a checked header for checkpoints. `CrackRecord` and `CrackReport` collect
 the cracks of a local model. `sample_curve` drives an instance along a prescribed strain path
@@ -415,6 +419,30 @@ vanish and returns the strain, σ_xx and the condensed tangent in a `UniaxialRep
 
 ```{doxygenstruct} fall_n::mat::FieldSnapshot
 :members:
+```
+
+```{doxygenclass} fall_n::mat::VoigtComponents
+:members:
+```
+
+```{doxygenclass} fall_n::mat::FieldSink
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::FieldEntry
+:members:
+```
+
+```{doxygenconcept} fall_n::mat::FieldWriter
+```
+
+```{doxygenfunction} fall_n::mat::is_named_field
+```
+
+```{doxygenfunction} fall_n::mat::named_record(const FieldSink&)
+```
+
+```{doxygenfunction} fall_n::mat::extra_fields
 ```
 
 ```{doxygenstruct} fall_n::mat::StateRef

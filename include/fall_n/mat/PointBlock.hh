@@ -356,8 +356,7 @@ public:
         return !std::same_as<variables_type, Absent>;
     }
 
-    /// The named record of the fields of point i, filled by fields(α, FieldSnapshot&) when the
-    /// variables of the law have it. Its spans are valid until the point commits.
+    /// The named record of the fields of point i, by value. See mat::named_record.
     [[nodiscard]] FieldSnapshot named_fields(std::size_t i) const
     {
         return named_record(variables(i));

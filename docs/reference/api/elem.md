@@ -111,9 +111,10 @@ experimental.
 
 `Lumping` chooses the form of the mass matrix that an element assembles in `add_mass`:
 consistent, row-sum lumped or nodal lumped {cite:p}`Hughes2000_FEMlinearStaticDynamic`.
-`PointRecord` is the owned copy of the state of one integration point (stress, strain, plastic
-strain and the `mat::FieldSnapshot` of its internal fields) that an element returns from
-`fields(u)` for output.
+`PointRecord` is the owned copy of the state of one integration point that an element returns
+from `fields(u)` for output: the stress, the strain, the `mat::FieldSnapshot` of the fields that
+the library names and, in a `mat::FieldSink`, the fields that the law writes under any other
+name. It holds all of them by value.
 
 ```{doxygenenum} fall_n::elem::Lumping
 ```

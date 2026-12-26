@@ -10,6 +10,7 @@
 
 #include <cstddef>
 
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 
@@ -41,16 +42,36 @@ template <class Points>
     }
 }
 
-/// The named record of the fields of point i, empty for a set that does not fill one.
+/// The named record of the fields of point i, by value. A set that does not give one is read
+/// through the fields that it writes into a sink.
 template <class Points>
-[[nodiscard]] FieldSnapshot point_named_fields([[maybe_unused]] const Points& points,
-                                               [[maybe_unused]] std::size_t i)
+[[nodiscard]] FieldSnapshot point_named_fields(const Points& points, std::size_t i)
 {
     if constexpr (requires { points.named_fields(i); }) {
         return points.named_fields(i);
     } else {
-        return {};
+        FieldSink all;
+        points.fields(i, all);
+        return named_record(all);
     }
+}
+
+/// Fills the record of a point with the fields of its law: those that the named record has
+/// into named, and those of any other name into extra.
+///
+/// \param points   set of points
+/// \param i        point
+/// \param scratch  sink that this call clears and writes; one sink serves every point
+/// \param named    receives the named record
+/// \param extra    receives the other fields; it is not cleared
+template <class Points>
+void point_record_fields(
+    const Points& points, std::size_t i, FieldSink& scratch, FieldSnapshot& named, FieldSink& extra)
+{
+    named = point_named_fields(points, i);
+    scratch.clear();
+    points.fields(i, scratch);
+    extra_fields(scratch, extra);
 }
 
 /// Whether point i takes internal variables through set_variables. A set that does not say

@@ -682,15 +682,14 @@ TEST_CASE("a point record of a yielded bar owns its plastic strain")
         records = truss.fields(u);
     }
 
-    // The bar and its laws are gone; each record keeps the plastic strain and views its copy.
+    // The bar and its laws are gone; each record keeps the plastic strain by value.
     REQUIRE(records.size() == 2);
     for (const auto& record : records) {
-        REQUIRE(record.plastic_strain.size() == 1);
         REQUIRE(record.fields.has_plastic_strain());
-        CHECK(record.fields.plastic_strain->data() == record.plastic_strain.data());
-        CHECK(std::abs(record.plastic_strain[0] - plastic_strain) <= 1.0e-12 * plastic_strain);
+        REQUIRE(record.fields.plastic_strain->size() == 1);
         CHECK(std::abs((*record.fields.plastic_strain)[0] - plastic_strain) <=
               1.0e-12 * plastic_strain);
+        CHECK(record.extra.num_fields() == 0);
     }
 }
 

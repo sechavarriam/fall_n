@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstddef>
 #include <concepts>
+#include <format>
 #include <span>
 #include <optional>
 #include <string>
@@ -38,7 +39,9 @@
 #include <vtkUnstructuredGrid.h>
 #include <vtkXMLUnstructuredGridWriter.h>
 
+#include <fall_n/Error.hh>
 #include <fall_n/elem/capabilities.hh>
+#include <fall_n/mat/FieldSink.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/branches.hh>
 #include <fall_n/io/vtk/legend.hh>
@@ -601,6 +604,96 @@ private:
         }
     };
 
+    /// Arrays of the fields that the laws write under a name that the named record does not
+    /// have: one array per name, called qp_ and the name.
+    ///
+    /// A point that does not write a field leaves 0 in its tuple. The arrays keep the order in
+    /// which their names first appear.
+    struct ExtraBuffers {
+        /// One array per name, in the order of first appearance.
+        std::vector<FieldBuffer> arrays;
+
+        /// Stores the fields of one point; those of a name of the named record are skipped.
+        ///
+        /// \param point   position of the point in the cloud
+        /// \param fields  fields of the point
+        /// \throws fall_n::Error of kind usage when a field has no components, or another
+        ///         number of them than at an earlier point
+        void push(std::size_t point, const mat::FieldSink& fields)
+        {
+            for (std::size_t i = 0; i < fields.num_fields(); ++i) {
+                const mat::FieldEntry entry = fields.field(i);
+                if (mat::is_named_field(entry.name)) {
+                    continue;
+                }
+                FieldBuffer& array = array_of(entry);
+                const auto width = static_cast<std::size_t>(array.num_components);
+                if (array.data.size() < (point + 1) * width) {
+                    array.data.resize((point + 1) * width, 0.0);
+                }
+                std::ranges::copy(entry.values,
+                                  array.data.begin() + static_cast<std::ptrdiff_t>(point * width));
+            }
+        }
+
+        /// Extends every array with zeros to num_points tuples and moves it into `fields`.
+        ///
+        /// \param fields      cloud fields that receive the arrays
+        /// \param num_points  number of integration points of the cloud [-]
+        /// \throws fall_n::Error of kind usage when `fields` already holds an array of the
+        ///         name of one of these
+        void move_into(std::vector<FieldBuffer>& fields, std::size_t num_points)
+        {
+            for (FieldBuffer& array : arrays) {
+                const bool taken = std::ranges::any_of(fields, [&array](const FieldBuffer& field) {
+                    return field.name == array.name;
+                });
+                if (taken) {
+                    throw Error{ErrorKind::usage,
+                                std::format("fall_n::io::vtk::ModelExporter: a law writes a "
+                                            "field that would take the name of the array '{}', "
+                                            "which the exporter already writes",
+                                            array.name)};
+                }
+                array.data.resize(num_points * static_cast<std::size_t>(array.num_components), 0.0);
+                fields.push_back(std::move(array));
+            }
+            arrays.clear();
+        }
+
+    private:
+        /// The array of the name of a field, added when the name is new.
+        FieldBuffer& array_of(const mat::FieldEntry& entry)
+        {
+            constexpr std::string_view prefix{"qp_"};
+            if (entry.values.empty()) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::io::vtk::ModelExporter: the field '{}' of a "
+                                        "material point has no components",
+                                        entry.name)};
+            }
+            for (FieldBuffer& array : arrays) {
+                if (std::string_view{array.name}.substr(prefix.size()) != entry.name) {
+                    continue;
+                }
+                if (static_cast<std::size_t>(array.num_components) != entry.values.size()) {
+                    throw Error{ErrorKind::usage,
+                                std::format("fall_n::io::vtk::ModelExporter: the field '{}' has "
+                                            "{} components at one material point and {} at "
+                                            "another",
+                                            entry.name, array.num_components, entry.values.size())};
+                }
+                return array;
+            }
+            arrays.push_back(FieldBuffer{
+                .name = std::string{prefix} + std::string{entry.name},
+                .data = {},
+                .num_components = static_cast<int>(entry.values.size()),
+            });
+            return arrays.back();
+        }
+    };
+
     /// Fields of the cloud, one tuple per integration point.
     std::vector<FieldBuffer> gauss_fields_;
     /// Fields of the mesh, one tuple per node: "displacement" and the nodal projections.
@@ -898,7 +991,8 @@ private:
     /// plus qp_stress_von_mises, qp_stress_mean, qp_stress_octahedral_shear, the normal stress
     /// components qp_stress_xx, _yy, _zz, qp_strain_equivalent, qp_strain_volumetric and the
     /// normal strain components qp_strain_xx, _yy, _zz. The metadata arrays and the
-    /// displacement of the cloud are written in every case.
+    /// displacement of the cloud are written in every case. The array of a field that a law
+    /// writes under a name of its own is written with FieldSet::full only.
     [[nodiscard]] bool is_selected_(std::string_view name) const noexcept
     {
         if (gauss_field_profile_ == FieldSet::full) {
@@ -1815,9 +1909,17 @@ public:
     /// tensors and the scalars qp_equivalent_plastic_strain and qp_damage are projected to
     /// nodal_* arrays, and the nodal tensors receive their own component and scalar views.
     ///
+    /// A field that a law writes into its mat::FieldSink under a name that the named record
+    /// does not have (mat::is_named_field) goes to the cloud as the array qp_ and that name,
+    /// with the components that the law wrote, after the arrays above and in the order in
+    /// which the names first appear. A point that does not write it has 0 there. These arrays
+    /// are not projected to the nodes.
+    ///
     /// \param requested_strategy  projection to use, or empty for the automatic choice
     /// \throws fall_n::Error of kind usage from reported_stress_input, when an updated Lagrangian
     ///         element needs the displacement and the model has none
+    /// \throws fall_n::Error of kind usage when a field of a law has no components, another
+    ///         number of them at two points, or the name of an array that the exporter writes
     /// \throws std::bad_optional_access  when a point reports a fracture history without its
     ///         second invariant
     void compute_material_fields(std::optional<Projection> requested_strategy = std::nullopt)
@@ -1856,6 +1958,9 @@ public:
             std::vector<double> closed_2_buf;
             std::vector<double> closed_3_buf;
             FractureBuffers fracture_history;
+            ExtraBuffers extra;
+            mat::FieldSink scratch;
+            std::size_t cloud_point = 0;
 
             // ── Material points of every model element ───────────────────
             for (const auto& element : model_->elements()) {
@@ -1960,6 +2065,14 @@ public:
                     if (snap.has_fracture_history()) {
                         fracture_history.push(snap);
                     }
+
+                    // ── Fields that the law writes under a name of its own ──
+                    if constexpr (requires { mp.fields(scratch); }) {
+                        scratch.clear();
+                        mp.fields(scratch);
+                        extra.push(cloud_point, scratch);
+                    }
+                    ++cloud_point;
                 }
             }
 
@@ -2069,6 +2182,8 @@ public:
                 }
             }
 
+            // After the projections: these fields stay at the integration points.
+            extra.move_into(gauss_fields_, total_gp);
         }
         // ── Type-erased elements: records from fields(u) ────────────
         //
@@ -2108,6 +2223,8 @@ public:
             std::vector<double> closed_2_buf;
             std::vector<double> closed_3_buf;
             FractureBuffers fracture_history;
+            ExtraBuffers extra;
+            std::size_t cloud_point = 0;
 
             const auto& model_elements = model_->elements();
             const auto& domain_elements = domain.cells();
@@ -2128,6 +2245,7 @@ public:
                             stress_buf.push_back(0.0);
                         }
                     }
+                    cloud_point += ngp_geom;
                     ++elem_idx;
                     continue;
                 }
@@ -2205,6 +2323,8 @@ public:
                     if (snap.has_fracture_history()) {
                         fracture_history.push(snap);
                     }
+                    extra.push(cloud_point, rec.extra);
+                    ++cloud_point;
                 }
             }
 
@@ -2330,6 +2450,9 @@ public:
                     append_strain_views(nodal_fields_, field_prefix(name), field.data);
                 }
             }
+
+            // After the projections: these fields stay at the integration points.
+            extra.move_into(gauss_fields_, total_gp);
         }
     }
 

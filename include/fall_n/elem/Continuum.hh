@@ -348,10 +348,8 @@ public:
     }
 
     /// One PointRecord per integration point, in rule order: the strain at u_local, the
-    /// reported_stress and the internal fields of the material point.
-    ///
-    /// The plastic strain is copied into the record and fields.plastic_strain views that copy,
-    /// so the records are valid after the element changes or is destroyed.
+    /// reported_stress and the fields of the material point. The records hold their data by
+    /// value, so they are valid after the element changes or is destroyed.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned; read only under the
     ///                 updated Lagrangian policy, and may be null otherwise
@@ -360,6 +358,7 @@ public:
         std::vector<PointRecord> records;
         records.reserve(num_points());
         const Eigen::VectorXd u_e = reported_stress_input(u_local);
+        fall_n::mat::FieldSink scratch;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             PointRecord rec;
 
@@ -369,17 +368,7 @@ public:
             auto sigma = reported_stress(gp, u_e);
             rec.stress.assign(sigma.data(), sigma.data() + num_components);
 
-            auto snap = fall_n::mat::detail::point_named_fields(points_, gp);
-
-            // Deep copy of the plastic strain, so the record is self-contained.
-            if (snap.has_plastic_strain()) {
-                auto sp = snap.plastic_strain.value();
-                rec.plastic_strain.assign(sp.begin(), sp.end());
-                snap.plastic_strain =
-                    std::span<const double>{rec.plastic_strain.data(), rec.plastic_strain.size()};
-            }
-
-            rec.fields = std::move(snap);
+            fall_n::mat::detail::point_record_fields(points_, gp, scratch, rec.fields, rec.extra);
             records.push_back(std::move(rec));
         }
         return records;
