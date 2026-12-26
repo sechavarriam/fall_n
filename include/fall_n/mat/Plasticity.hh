@@ -9,7 +9,7 @@
 /// three-dimensional space (6 Voigt components) and uniaxial stress (1 component). Implements
 /// the elastic predictor, the plastic corrector and the consistent tangent of J₂ flow theory
 /// with isotropic hardening [SimoHughes1998_ComputationalInelasticity,
-/// SimoTaylor1985_ConsistentTangent]. J2Plasticity and J2State name the von Mises
+/// SimoTaylor1985_ConsistentTangent]. J2Plasticity and J2Variables name the von Mises
 /// composition with linear isotropic hardening and associated flow, and its state.
 
 #include <cmath>
@@ -108,7 +108,7 @@ struct PlasticityParameters {
 /// and its modulus H, FlowPolicy the unit flow direction n̂, YieldPolicy the overstress f, and
 /// ReturnPolicy the algorithm that solves the consistency condition.
 /// The law itself holds the isotropic elasticity and the members a return algorithm calls:
-/// elastic_predictor, yield_value, flow_direction, corrected_stress, evolve_state and
+/// elastic_predictor, yield_value, flow_direction, corrected_stress, evolve_variables and
 /// consistent_tangent.
 ///
 /// Constitutive spaces. With 6 components the strain is engineering Voigt
@@ -178,10 +178,10 @@ public:
 
     /// Hardening law, the template argument; RadialReturn requires it to model LinearHardening.
     using hardening_type = HardeningPolicy;
-    /// State type of the hardening law, HardeningPolicy::state_type.
-    using hardening_state_type = typename HardeningPolicy::state_type;
-    /// Internal variables α: plastic strain εᵖ and hardening state (PlasticState).
-    using variables_type = PlasticState<strain_type::num_components, hardening_state_type>;
+    /// State type of the hardening law, HardeningPolicy::variables_type.
+    using hardening_variables_type = typename HardeningPolicy::variables_type;
+    /// Internal variables α: plastic strain εᵖ and hardening state (PlasticVariables).
+    using variables_type = PlasticVariables<strain_type::num_components, hardening_variables_type>;
     /// Constants of the law with a two-constant hardening law.
     using parameters_type = PlasticityParameters;
 
@@ -202,7 +202,7 @@ public:
         /// Consistent tangent D = dσ/dε of the update [F/L²]; Dᵉ for an elastic step.
         tangent_type tangent = tangent_type::Zero();
         /// State α after the update; equal to the committed state for an elastic step.
-        variables_type state{};
+        variables_type variables{};
         /// True when the trial state violated the yield condition and was corrected.
         bool plastic{false};
         /// False when the return algorithm did not accept its local solve. The other members
@@ -413,7 +413,7 @@ public:
     [[nodiscard]] trial_type effective_trial(const trial_type& trial,
                                              const variables_type& alpha) const
     {
-        if constexpr (detail::HasBackstress<hardening_state_type>) {
+        if constexpr (detail::HasBackstress<hardening_variables_type>) {
             trial_type eff = trial;
             eff.deviatoric -= alpha.hardening.backstress;
             eff.deviatoric_norm = voigt_deviatoric_norm(eff.deviatoric);
@@ -501,9 +501,9 @@ public:
     /// \param delta_gamma     consistency parameter Δγ [-]
     /// \param flow_direction  unit flow direction n̂ [-]
     /// \return the updated copy of alpha
-    [[nodiscard]] variables_type evolve_state(const variables_type& alpha,
-                                              double delta_gamma,
-                                              const vector_type& flow_direction) const
+    [[nodiscard]] variables_type evolve_variables(const variables_type& alpha,
+                                                  double delta_gamma,
+                                                  const vector_type& flow_direction) const
     {
         variables_type alpha_next = alpha;
         alpha_next.plastic_strain =
@@ -562,7 +562,7 @@ public:
         response_type out{};
         out.stress = trial.stress;
         out.tangent = De_;
-        out.state = alpha;
+        out.variables = alpha;
         out.plastic = false;
         return out;
     }
@@ -607,7 +607,7 @@ public:
         const response_type result =
             committed_return(kinematic_components(in.strain), in.variables);
         assign_conjugate(out.stress, result.stress);
-        out.variables = result.state;
+        out.variables = result.variables;
         if (out.tangent != nullptr) {
             *out.tangent = result.tangent;
         }
@@ -645,7 +645,7 @@ public:
     /// Yield stress σ_y of the virgin material, at the default hardening state [F/L²].
     [[nodiscard]] double initial_yield_stress() const noexcept
     {
-        return hardening_.yield_stress(hardening_state_type{});
+        return hardening_.yield_stress(hardening_variables_type{});
     }
 
     /// Law from isotropic elastic constants and its parts.
@@ -691,7 +691,7 @@ public:
         if constexpr (num_components == 6) {
             detail::require_poisson_ratio("fall_n::mat::Plasticity", nu);
         }
-        const double H = hardening_.modulus(hardening_state_type{});
+        const double H = hardening_.modulus(hardening_variables_type{});
         if (!(consistency_modulus(H) > 0.0)) {
             throw Error{
                 ErrorKind::input,
@@ -783,7 +783,7 @@ using J2Plasticity = fall_n::mat::Plasticity<Space,
 ///
 /// \tparam N  number of Voigt components, 6 or 1
 template <std::size_t N>
-using J2State = fall_n::mat::PlasticState<N, IsotropicHardeningState>;
+using J2Variables = fall_n::mat::PlasticVariables<N, IsotropicVariables>;
 
 // Compile-time checks: RadialReturn integrates J2Plasticity<Solid3D>, and the J2 laws model
 // ConstitutiveLaw.

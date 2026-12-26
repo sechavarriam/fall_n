@@ -29,7 +29,7 @@ fall_n::mat::Strain<6> make_strain(
 fall_n::mat::CyclicCrackBand3D::tangent_type
 numerical_tangent(const fall_n::mat::CyclicCrackBand3D& concrete,
                   const fall_n::mat::Strain<6>& strain,
-                  const fall_n::mat::CyclicCrackBandState& alpha,
+                  const fall_n::mat::CyclicCrackBandVariables& alpha,
                   double step)
 {
     fall_n::mat::CyclicCrackBand3D::tangent_type tangent =
@@ -65,7 +65,7 @@ static_assert(fall_n::mat::LinearizableLaw<fall_n::mat::CyclicCrackBand3D>);
 TEST_CASE("pure compression follows Kent-Park without crack damage")
 {
     auto concrete = reference_concrete();
-    auto alpha = fall_n::mat::CyclicCrackBandState{};
+    auto alpha = fall_n::mat::CyclicCrackBandVariables{};
 
     const auto peak_compression = make_strain(0.0, 0.0, -2.0e-3);
     const auto stress = fall_n::test::stress(concrete, peak_compression, alpha);
@@ -82,7 +82,7 @@ TEST_CASE("pure compression follows Kent-Park without crack damage")
 TEST_CASE("tension cracks, unloads with degraded stiffness and closes in compression")
 {
     auto concrete = reference_concrete();
-    auto alpha = fall_n::mat::CyclicCrackBandState{};
+    auto alpha = fall_n::mat::CyclicCrackBandVariables{};
     const double eps_crack = concrete.cracking_strain();
 
     // Subcritical tension stays undamaged with the full Kent-Park-compatible Ec.
@@ -140,8 +140,8 @@ TEST_CASE("larger crack-band length softens faster at fixed strain")
         {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 50.0}};
     fall_n::mat::CyclicCrackBand3D long_band{
         {.fc = 30.0, .E = 30000.0, .nu = 0.20, .ft = 2.0, .Gf = 0.06, .band_width = 200.0}};
-    auto short_state = fall_n::mat::CyclicCrackBandState{};
-    auto long_state = fall_n::mat::CyclicCrackBandState{};
+    auto short_state = fall_n::mat::CyclicCrackBandVariables{};
+    auto long_state = fall_n::mat::CyclicCrackBandVariables{};
     const auto strain = make_strain(5.0e-4, 0.0, 0.0);
     fall_n::test::commit(short_band, short_state, strain);
     fall_n::test::commit(long_band, long_state, strain);
@@ -170,7 +170,7 @@ TEST_CASE("confined concrete follows the confined Kent-Park envelope")
          .residual_strength = 0.20,
          .z_slope = z_slope,
          .shear = {.residual_ratio = 0.20, .large_opening_ratio = 0.20}}};
-    auto confined_state = fall_n::mat::CyclicCrackBandState{};
+    auto confined_state = fall_n::mat::CyclicCrackBandVariables{};
     const auto peak_strain = make_strain(0.0, 0.0, confined_eps0);
     const auto peak_stress = fall_n::test::stress(confined, peak_strain, confined_state);
 
@@ -221,7 +221,7 @@ TEST_CASE("adaptive central-difference tangent in a cracked state")
         .shear = {.residual_ratio = 0.05, .large_opening_ratio = 0.05}};
     const fall_n::mat::CyclicCrackBand3D tangent_checked{
         checked_concrete, {.tangent = fall_n::mat::CrackBandTangent::central_fd}};
-    auto state = fall_n::mat::CyclicCrackBandState{};
+    auto state = fall_n::mat::CyclicCrackBandVariables{};
     fall_n::test::commit(tangent_checked, state,
                          make_strain(7.0e-4, 1.0e-4, -2.0e-4, 1.0e-4, 0.0, 0.0));
     const auto trial = make_strain(6.0e-4, 1.5e-4, -2.5e-4, 1.3e-4, 0.5e-4, 0.2e-4);
@@ -235,7 +235,7 @@ TEST_CASE("adaptive central-difference tangent in a cracked state")
     CHECK(consistent.allFinite());
 
     // Captures active tensile softening.
-    auto loading_state = fall_n::mat::CyclicCrackBandState{};
+    auto loading_state = fall_n::mat::CyclicCrackBandVariables{};
     const auto active_softening = make_strain(3.5e-4, 0.0, 0.0, 0.0, 0.0, 0.0);
     const auto soft_tangent =
         fall_n::test::tangent(tangent_checked, active_softening, loading_state);
@@ -276,7 +276,7 @@ TEST_CASE("compression gate with a rotating crack keeps committed stresses")
     const double shear_modulus = 30000.0 / (2.0 * 1.20);
 
     // First cracking stores the principal tension direction.
-    auto cracked_x = fall_n::mat::CyclicCrackBandState{};
+    auto cracked_x = fall_n::mat::CyclicCrackBandVariables{};
     fall_n::test::commit(gated, cracked_x, make_strain(1.0e-3, 0.0, 0.0));
     CHECK(std::abs(cracked_x.crack_normals[0].dot(Eigen::Vector3d::UnitX())) > 0.999);
 

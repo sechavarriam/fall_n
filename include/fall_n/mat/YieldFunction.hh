@@ -30,7 +30,7 @@ concept YieldFunction = YieldCriterion<Y, N> && HardeningLaw<H> &&
                                  const Y& yield,
                                  const ElasticTrial<N>& trial,
                                  const H& hardening,
-                                 const typename H::state_type& state) {
+                                 const typename H::variables_type& state) {
                             {
                                 f.value(yield, trial, hardening, state)
                             } -> std::convertible_to<double>;
@@ -63,7 +63,7 @@ struct EquivalentYield {
     [[nodiscard]] constexpr double value(const Criterion& yield,
                                          const ElasticTrial<N>& trial,
                                          const Hardening& hardening,
-                                         const typename Hardening::state_type& state) const
+                                         const typename Hardening::variables_type& state) const
     {
         return yield.equivalent_stress(trial) - hardening.yield_stress(state);
     }

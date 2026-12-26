@@ -491,7 +491,7 @@ TEST_CASE("concrete reloads a crack along the chord to the origin")
     strain.set_components(eps_t_peak);
     concrete.commit(strain);
 
-    const auto& state = concrete.variables().as<fall_n::mat::KentParkState>();
+    const auto& state = concrete.variables().as<fall_n::mat::KentParkVariables>();
     REQUIRE(state.eps_pl < 0.0);
     const double eps_trial = 0.4 * state.eps_t_max;
 
@@ -649,12 +649,12 @@ TEST_CASE("two steel points of one material keep their own variables")
     REQUIRE(loaded.commit(preload) == fall_n::mat::LawStatus::solved);
 
     // The commit advances the variables of the point that took it.
-    const auto& alpha = loaded.variables().as<fall_n::mat::MenegottoPintoState>();
+    const auto& alpha = loaded.variables().as<fall_n::mat::MenegottoPintoVariables>();
     CHECK(alpha.yielded);
     CHECK(alpha.eps_committed > 0.0);
 
     // The other point of the same material, over the same law, stays virgin.
-    const auto& untouched = virgin.variables().as<fall_n::mat::MenegottoPintoState>();
+    const auto& untouched = virgin.variables().as<fall_n::mat::MenegottoPintoVariables>();
     CHECK(!untouched.yielded);
     CHECK(approx(untouched.eps_committed, 0.0, 1e-12));
 }
@@ -676,12 +676,12 @@ TEST_CASE("two concrete points of one material keep their own variables")
     REQUIRE(loaded.commit(preload) == fall_n::mat::LawStatus::solved);
 
     // The commit tracks the compression envelope at the point that took it.
-    const auto& alpha = loaded.variables().as<fall_n::mat::KentParkState>();
+    const auto& alpha = loaded.variables().as<fall_n::mat::KentParkVariables>();
     CHECK(alpha.eps_min <= -0.003 + 1e-12);
     CHECK(alpha.sigma_at_min < 0.0);
 
     // The other point of the same material stays virgin.
-    const auto& untouched = virgin.variables().as<fall_n::mat::KentParkState>();
+    const auto& untouched = virgin.variables().as<fall_n::mat::KentParkVariables>();
     CHECK(approx(untouched.eps_committed, 0.0, 1e-12));
     CHECK(approx(untouched.eps_min, 0.0, 1e-12));
     CHECK(!untouched.cracked);
@@ -1073,7 +1073,7 @@ TEST_CASE("a commit of the section reaches the fibers")
     // The commit is in the variables of each fiber: z = ±0.2 gives a fiber strain of ∓0.002.
     for (std::size_t f = 0; f < 4; ++f) {
         const auto& alpha =
-            section.points().fiber_variables(0, f).as<fall_n::mat::MenegottoPintoState>();
+            section.points().fiber_variables(0, f).as<fall_n::mat::MenegottoPintoVariables>();
         CHECK(alpha.eps_committed != 0.0);
     }
 }

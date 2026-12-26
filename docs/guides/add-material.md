@@ -176,8 +176,8 @@ disappears from the output. The Kent–Park law writes its branch and history po
 
 ```{literalinclude} ../../include/fall_n/mat/KentPark.hh
 :language: cpp
-:start-at: /// Writes the branch and the history points of a KentParkState into an output snapshot.
-:end-at: static_assert(FieldSource<KentParkState>);
+:start-at: /// Writes the branch and the history points of a KentParkVariables into an output snapshot.
+:end-at: static_assert(FieldSource<KentParkVariables>);
 ```
 
 A field that the library does not name goes into a `mat::FieldSink` under a name of your own,

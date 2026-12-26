@@ -73,8 +73,8 @@ void compare_points(const Material<Uniaxial>& material)
 
 TEST_CASE("the points of a block have the bits of loose points of the same material")
 {
-    compare_points<mat::KentParkState>(Material{mat::KentPark{{.fc = 30.0}}});
-    compare_points<mat::MenegottoPintoState>(
+    compare_points<mat::KentParkVariables>(Material{mat::KentPark{{.fc = 30.0}}});
+    compare_points<mat::MenegottoPintoVariables>(
         Material{mat::MenegottoPinto{{.E = 200000.0, .fy = 420.0, .b = 0.01}}});
 }
 
@@ -83,10 +83,10 @@ TEST_CASE("the variables of a point are read and replaced through its block")
     const Material concrete{mat::KentPark{{.fc = 30.0}}};
     auto points = concrete.points(2);
     (void)points.commit(0, strain(-0.003));
-    const auto& crushed = points.variables_ref(0).as<mat::KentParkState>();
+    const auto& crushed = points.variables_ref(0).as<mat::KentParkVariables>();
     CHECK(crushed.eps_min == -0.003);
     points.set_variables(1, points.variables_ref(0));
-    CHECK(points.variables_ref(1).as<mat::KentParkState>() == crushed);
+    CHECK(points.variables_ref(1).as<mat::KentParkVariables>() == crushed);
     const double other = 0.0;
     CHECK_THROWS_AS(points.set_variables(1, mat::AnyRef::from(other)), Error);
     mat::FieldSink sink;
@@ -96,7 +96,7 @@ TEST_CASE("the variables of a point are read and replaced through its block")
 
     // A block made afterwards starts virgin: the material keeps no history.
     const auto later = concrete.points(1);
-    CHECK(later.variables_ref(0).as<mat::KentParkState>() == mat::KentParkState{});
+    CHECK(later.variables_ref(0).as<mat::KentParkVariables>() == mat::KentParkVariables{});
 }
 
 TEST_CASE("a law without memory gives points that keep nothing")

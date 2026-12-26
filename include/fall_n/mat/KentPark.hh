@@ -4,7 +4,7 @@
 #pragma once
 
 /// \file
-/// Uniaxial cyclic concrete law fall_n::mat::KentPark, with its history KentParkState and its
+/// Uniaxial cyclic concrete law fall_n::mat::KentPark, with its history KentParkVariables and its
 /// constants KentParkParameters. Compression follows the Kent and Park envelope with the
 /// confinement factor of Scott, Park and Priestley (1982), unloads linearly and reloads along the
 /// same line. Tension softens linearly after a parabolic arc that rounds the peak, and an open
@@ -33,7 +33,7 @@ namespace fall_n::mat {
 /// on eps_min, sigma_at_min, eps_pl, eps_t_max and sigma_t_max. branch, eps_committed,
 /// sigma_committed and cracked are records for output and do not affect the stress. A
 /// value-initialized state is the virgin material.
-struct KentParkState {
+struct KentParkVariables {
     /// Most compressive committed strain ε_min ≤ 0 [-].
     double eps_min{0.0};
     /// Envelope stress at ε_min, σ_min ≤ 0 [F/L²].
@@ -59,14 +59,14 @@ struct KentParkState {
     double sigma_t_max{0.0};
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const KentParkState&) const = default;
+    [[nodiscard]] bool operator==(const KentParkVariables&) const = default;
 };
 
-/// Writes the branch and the history points of a KentParkState into an output snapshot.
+/// Writes the branch and the history points of a KentParkVariables into an output snapshot.
 ///
 /// \param s    committed state of one material point
 /// \param out  snapshot that receives kent_park_branch and uniaxial
-inline void fields(const KentParkState& s, FieldSnapshot& out)
+inline void fields(const KentParkVariables& s, FieldSnapshot& out)
 {
     out.kent_park_branch = s.branch;
     out.uniaxial.min_strain = s.eps_min;
@@ -78,7 +78,7 @@ inline void fields(const KentParkState& s, FieldSnapshot& out)
     out.uniaxial.committed_stress = s.sigma_committed;
     out.uniaxial.cracked = s.cracked;
 }
-static_assert(FieldSource<KentParkState>);
+static_assert(FieldSource<KentParkVariables>);
 
 /// Constants of KentPark: compressive and tensile strength, confinement by hoops and the tension
 /// branch.
@@ -123,7 +123,7 @@ struct KentParkParameters {
 /// Uniaxial cyclic concrete: Kent–Park compression envelope and a softening tension branch.
 ///
 /// Compression is negative in strain and stress; f'c and f_t are positive inputs. stress() and
-/// tangent() evaluate σ(ε) and D = dσ/dε at a trial strain from a committed KentParkState
+/// tangent() evaluate σ(ε) and D = dσ/dε at a trial strain from a committed KentParkVariables
 /// without changing it, and commit() advances the state with a converged strain.
 ///
 /// Compression envelope [KentPark1971_FlexuralMembersConfinedConcrete], with η = ε/ε_c0:
@@ -169,7 +169,7 @@ public:
     /// Tangent D = dσ/dε as a 1×1 matrix [F/L²].
     using tangent_type = Eigen::Matrix<double, 1, 1>;
     /// Internal variables of the law, its history.
-    using variables_type = KentParkState;
+    using variables_type = KentParkVariables;
     /// Tangent of a trial [F/L²], which linearize returns.
     using trial_data_type = double;
     /// Constants of the law.
@@ -377,7 +377,7 @@ private:
     /// \param eps          trial strain ε [-]
     /// \param local_state  committed state, taken by value and not returned
     /// \return             σ and D = dσ/dε at ε [F/L²]
-    [[nodiscard]] Response evaluate(double eps, KentParkState local_state) const
+    [[nodiscard]] Response evaluate(double eps, KentParkVariables local_state) const
     {
         if (eps <= local_state.eps_min) {
             return compression_envelope(eps);
@@ -414,7 +414,7 @@ private:
     /// \param state  committed state, updated in place
     /// \param eps    converged strain ε [-]
     /// \param sig    stress σ evaluated at ε from state [F/L²]
-    void advance(KentParkState& state, double eps, double sig) const noexcept
+    void advance(KentParkVariables& state, double eps, double sig) const noexcept
     {
         if (eps < state.eps_min) {
             state.eps_min = eps;

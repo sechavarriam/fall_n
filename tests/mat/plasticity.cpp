@@ -25,7 +25,7 @@
 // Composed relation
 #include <fall_n/mat/Plasticity.hh>
 
-// J2 aliases (J2Plasticity, J2State)
+// J2 aliases (J2Plasticity, J2Variables)
 
 // Type-erasure + strategies
 #include <fall_n/Material.hh>
@@ -54,7 +54,7 @@ struct OffsetYieldFunction {
     [[nodiscard]] double value(const Criterion& yield,
                                const fall_n::mat::ElasticTrial<N>& trial,
                                const Hardening& hardening,
-                               const typename Hardening::state_type& state) const
+                               const typename Hardening::variables_type& state) const
     {
         return fall_n::mat::EquivalentYield{}.value(yield, trial, hardening, state) -
                static_cast<double>(OffsetMilliUnits) * 1.0e-3;
@@ -83,7 +83,7 @@ struct HalfStepReturn {
         typename LawType::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
-        out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
+        out.variables = relation.evolve_variables(alpha, delta_gamma, n_hat);
         out.plastic = true;
         return out;
     }
@@ -204,7 +204,7 @@ TEST_CASE("linear isotropic hardening")
     fall_n::mat::LinearIsotropicHardening hard{sigma_y0, H};
 
     // Initial state (zero plastic strain): yield stress σ_y0 and modulus H
-    fall_n::mat::IsotropicHardeningState state{};
+    fall_n::mat::IsotropicVariables state{};
     CHECK(std::abs(hard.yield_stress(state) - sigma_y0) < 1e-15);
     CHECK(std::abs(hard.modulus(state) - H) < 1e-15);
 
@@ -331,8 +331,8 @@ TEST_CASE("J2 aliases match the composed plasticity relation")
     auto instance_stress = mat.stress(eps);
     CHECK(approx_equal(instance_stress.components(), sigma_composed.components()));
 
-    // J2State alias accessors
-    fall_n::mat::J2State<6> iv;
+    // J2Variables alias accessors
+    fall_n::mat::J2Variables<6> iv;
     iv.plastic_strain = Eigen::Vector<double, 6>::Ones() * 0.001;
     iv.hardening.eps_bar_p = 0.05;
     CHECK(std::abs(iv.eps_bar_p() - 0.05) < 1e-15);
@@ -837,7 +837,7 @@ struct ScalarReturnLaw {
     struct Response {
         double stress{0.0};
         double tangent{0.0};
-        double state{0.0};
+        double variables{0.0};
         bool plastic{false};
     };
     using response_type = Response;
@@ -850,7 +850,10 @@ struct ScalarReturnLaw {
         return {trial, 1.0, alpha, false};
     }
     [[nodiscard]] double flow_direction(double) const { return 1.0; }
-    [[nodiscard]] double evolve_state(double alpha, double dg, double) const { return alpha + dg; }
+    [[nodiscard]] double evolve_variables(double alpha, double dg, double) const
+    {
+        return alpha + dg;
+    }
     [[nodiscard]] double hardening_modulus(double) const { return 0.0; }
     [[nodiscard]] double corrected_stress(double trial, double dg, double n) const
     {
@@ -949,7 +952,7 @@ TEST_CASE("a local Newton stopped at its cap is reported instead of accepted")
     // ...and the return map of an accepted state (commit) keeps the iterate.
     ScalarReturnLaw::response_type committed{};
     CHECK_NOTHROW(committed = CappedReturn{}.integrate_committed(relation, 3.0, 0.0));
-    CHECK(committed.state == doctest::Approx(stopped.solution));
+    CHECK(committed.variables == doctest::Approx(stopped.solution));
 
     // With enough iterations the trial return goes through: Δγ = 2.
     using FullReturn = fall_n::mat::ProblemReturn<CubicProblem, fall_n::mat::Newton<40>>;
@@ -1155,21 +1158,21 @@ namespace {
 
 // Voce hardening, s_y = s_inf - (s_inf - s_0) exp(-delta ep), written for this test.
 struct VoceHardening {
-    using state_type = fall_n::mat::IsotropicHardeningState;
+    using variables_type = fall_n::mat::IsotropicVariables;
 
     double s0{250.0e6};
     double s_inf{400.0e6};
     double delta{60.0};
 
-    [[nodiscard]] double yield_stress(const state_type& a) const
+    [[nodiscard]] double yield_stress(const variables_type& a) const
     {
         return s_inf - (s_inf - s0) * std::exp(-delta * a.eps_bar_p);
     }
-    [[nodiscard]] double modulus(const state_type& a) const
+    [[nodiscard]] double modulus(const variables_type& a) const
     {
         return delta * (s_inf - s0) * std::exp(-delta * a.eps_bar_p);
     }
-    [[nodiscard]] state_type evolve(const state_type& a, double dg) const
+    [[nodiscard]] variables_type evolve(const variables_type& a, double dg) const
     {
         return {a.eps_bar_p + std::sqrt(2.0 / 3.0) * dg};
     }
@@ -1434,7 +1437,7 @@ struct SquaredYield {
     [[nodiscard]] double value(const Criterion& yield,
                                const fall_n::mat::ElasticTrial<N>& trial,
                                const Hardening& hardening,
-                               const typename Hardening::state_type& state) const
+                               const typename Hardening::variables_type& state) const
     {
         const double q = yield.equivalent_stress(trial);
         const double s_y = hardening.yield_stress(state);
@@ -1472,15 +1475,18 @@ struct ShiftedHardening {
         Eigen::Vector<double, 6> backstress =
             (Eigen::Vector<double, 6>() << 40.0, -30.0, -10.0, 5.0, 0.0, 20.0).finished();
     };
-    using state_type = State;
+    using variables_type = State;
     static constexpr bool has_constant_modulus = true;
 
     double s0{250.0};
     double H{2000.0};
 
-    [[nodiscard]] double yield_stress(const state_type& a) const { return s0 + H * a.eps_bar_p; }
-    [[nodiscard]] double modulus(const state_type&) const { return H; }
-    [[nodiscard]] state_type evolve(const state_type& a, double dg) const
+    [[nodiscard]] double yield_stress(const variables_type& a) const
+    {
+        return s0 + H * a.eps_bar_p;
+    }
+    [[nodiscard]] double modulus(const variables_type&) const { return H; }
+    [[nodiscard]] variables_type evolve(const variables_type& a, double dg) const
     {
         return {a.eps_bar_p + std::sqrt(2.0 / 3.0) * dg, a.backstress};
     }

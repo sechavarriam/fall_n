@@ -26,19 +26,19 @@ static_assert(sizeof(mat::J2Plasticity<mat::Uniaxial>) > 0);
 
 // sigma_y = s_inf - (s_inf - s_0) exp(-b eps_bar_p), with s_0 = 1, s_inf = 2 and b = 10.
 struct SaturatingHardening {
-    using state_type = fall_n::mat::IsotropicHardeningState;
+    using variables_type = fall_n::mat::IsotropicVariables;
 
-    [[nodiscard]] double yield_stress(const state_type& state) const
+    [[nodiscard]] double yield_stress(const variables_type& state) const
     {
         return 2.0 - std::exp(-10.0 * state.eps_bar_p);
     }
-    [[nodiscard]] double modulus(const state_type& state) const
+    [[nodiscard]] double modulus(const variables_type& state) const
     {
         return 10.0 * std::exp(-10.0 * state.eps_bar_p);
     }
-    [[nodiscard]] state_type evolve(const state_type& state, double delta_gamma) const
+    [[nodiscard]] variables_type evolve(const variables_type& state, double delta_gamma) const
     {
-        return state_type{state.eps_bar_p + std::sqrt(2.0 / 3.0) * delta_gamma};
+        return variables_type{state.eps_bar_p + std::sqrt(2.0 / 3.0) * delta_gamma};
     }
 };
 

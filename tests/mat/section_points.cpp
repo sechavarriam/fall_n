@@ -477,10 +477,10 @@ TEST_CASE("the sections of a host are independent and restore as values")
     CHECK(same(sections.stress(1, e), after));
 
     // The variables of one fiber can be read and replaced.
-    const auto& alpha = sections.fiber_variables(1, 0).as<mat::KentParkState>();
+    const auto& alpha = sections.fiber_variables(1, 0).as<mat::KentParkVariables>();
     CHECK(alpha.eps_committed != 0.0);
-    sections.set_fiber_variables(1, 0, mat::AnyRef::from(mat::KentParkState{}));
-    CHECK(sections.fiber_variables(1, 0).as<mat::KentParkState>() == mat::KentParkState{});
+    sections.set_fiber_variables(1, 0, mat::AnyRef::from(mat::KentParkVariables{}));
+    CHECK(sections.fiber_variables(1, 0).as<mat::KentParkVariables>() == mat::KentParkVariables{});
     CHECK_THROWS_AS(sections.set_variables(0, mat::AnyRef{}), Error);
 }
 
@@ -564,11 +564,11 @@ TEST_CASE("two families give the bits of one when the sums keep their order")
 
     // A fiber keeps its index in the section across the families.
     const std::size_t first_bar = concrete_fibers.size();
-    const auto& in_single = single.fiber_variables(0, first_bar).as<mat::MenegottoPintoState>();
-    const auto& in_split = split.fiber_variables(0, first_bar).as<mat::MenegottoPintoState>();
+    const auto& in_single = single.fiber_variables(0, first_bar).as<mat::MenegottoPintoVariables>();
+    const auto& in_split = split.fiber_variables(0, first_bar).as<mat::MenegottoPintoVariables>();
     CHECK(in_single == in_split);
     CHECK(in_split.yielded);
-    CHECK(split.fiber_variables(0, first_bar - 1).find<mat::KentParkState>() != nullptr);
+    CHECK(split.fiber_variables(0, first_bar - 1).find<mat::KentParkVariables>() != nullptr);
 }
 
 TEST_CASE("a layered shell with smeared bars is a section written outside the library")
@@ -645,7 +645,7 @@ TEST_CASE("a layered shell with smeared bars is a section written outside the li
     // The history of the bar is read by the index of the fiber in the section.
     auto sections = slab.points(1, mat::AnyRef{});
     (void)sections.commit(0, e);
-    CHECK(sections.fiber_variables(0, layers.size()).as<mat::MenegottoPintoState>().yielded);
+    CHECK(sections.fiber_variables(0, layers.size()).as<mat::MenegottoPintoVariables>().yielded);
     CHECK(!sections.fiber_variables(0, 0));
 }
 

@@ -33,7 +33,7 @@ namespace fall_n::mat {
 /// Once the damage is positive the law records one rotating smeared crack. Its normal follows
 /// the direction of the largest principal strain while that strain is tensile and keeps its last
 /// direction otherwise.
-struct CyclicCrackBandState {
+struct CyclicCrackBandVariables {
     /// Voigt vector of six components.
     using Vec6 = Eigen::Matrix<double, 6, 1>;
 
@@ -75,20 +75,20 @@ struct CyclicCrackBandState {
     [[nodiscard]] double d() const noexcept { return damage; }
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const CyclicCrackBandState&) const = default;
+    [[nodiscard]] bool operator==(const CyclicCrackBandVariables&) const = default;
 };
 
 /// Writes the damage, the smeared crack and the stress peaks into an output snapshot.
 ///
 /// \param s    committed state of one material point
 /// \param out  snapshot that receives damage, the crack fields and the fracture history
-inline void fields(const CyclicCrackBandState& s, FieldSnapshot& out)
+inline void fields(const CyclicCrackBandVariables& s, FieldSnapshot& out)
 {
     out.damage = s.damage;
     set_cracks(out, s);
     set_fracture_history(out, s.max_principal, s.max_shear, s.peak_measure);
 }
-static_assert(FieldSource<CyclicCrackBandState>);
+static_assert(FieldSource<CyclicCrackBandVariables>);
 
 /// Tangent that CyclicCrackBand3D::tangent() returns.
 enum class CrackBandTangent {
@@ -195,7 +195,7 @@ public:
     /// 6×6 material tangent D [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Internal variables of the law: the damage, its history and the records of the last commit.
-    using variables_type = CyclicCrackBandState;
+    using variables_type = CyclicCrackBandVariables;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
     /// Damage driver and tangent of the law.
@@ -570,7 +570,7 @@ private:
     /// Whether the crack normal follows the largest principal strain direction.
     ///
     /// It does when ε_I > 0 or no crack exists; otherwise the stored normal stays.
-    /// crack_normal_strain() and evolved_state() share this rule, so the shear stress of a
+    /// crack_normal_strain() and evolved_variables() share this rule, so the shear stress of a
     /// converged state does not change when it is committed.
     [[nodiscard]] static bool follows_principal(const PrincipalStrainState& principal,
                                                 const variables_type& alpha) noexcept
@@ -767,8 +767,8 @@ private:
     /// \param strain  converged strain ε [-]
     /// \param alpha   committed state before the commit
     /// \return        committed state after the commit
-    [[nodiscard]] variables_type evolved_state(const strain_type& strain,
-                                               const variables_type& alpha) const
+    [[nodiscard]] variables_type evolved_variables(const strain_type& strain,
+                                                   const variables_type& alpha) const
     {
         auto next = alpha;
         const auto principal = principal_strain_state(strain);
@@ -951,7 +951,7 @@ public:
     LawStatus respond(const LawInput<CyclicCrackBand3D>& in,
                       LawOutput<CyclicCrackBand3D>& out) const
     {
-        out.variables = evolved_state(in.strain, in.variables);
+        out.variables = evolved_variables(in.strain, in.variables);
         out.stress.set_components(
             stress_components(in.strain, in.variables, out.variables.damage, out.variables.kappa));
         if (out.tangent != nullptr) {

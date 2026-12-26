@@ -61,7 +61,7 @@ TEST_CASE("Menegotto-Pinto steel state round trip")
     }
 
     // The state has left the virgin branch.
-    const auto& state = cycled.variables().as<mat::MenegottoPintoState>();
+    const auto& state = cycled.variables().as<mat::MenegottoPintoVariables>();
     CHECK(state.yielded);
     CHECK(state.eps_p_max > 0.0);
 
@@ -121,7 +121,7 @@ TEST_CASE("a copy of the variables of a point is injected into another point")
     for (const double eps : {0.0, 3.0 * ey, -2.0 * ey, 5.0 * ey}) {
         REQUIRE(cycled.commit(strain(eps)) == mat::LawStatus::solved);
     }
-    const mat::MenegottoPintoState kept = cycled.variables().as<mat::MenegottoPintoState>();
+    const mat::MenegottoPintoVariables kept = cycled.variables().as<mat::MenegottoPintoVariables>();
 
     auto fresh = steel.point();
     fresh.set_variables(mat::AnyRef::from(kept));

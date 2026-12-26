@@ -201,7 +201,7 @@ internal variables without owning or copying it, and remembers its type. `variab
 point gives such a reference to its committed α. `set_variables(ref)` replaces the internal
 variables of a point with that object, and `takes_variables()` tells whether the point keeps
 any. A reference to another type throws an `Error` of kind `usage`, and a point of a law
-without internal variables throws one of kind `unsupported`. `elem::Continuum::set_state` injects into one or every integration
+without internal variables throws one of kind `unsupported`. `elem::Continuum::set_variables` injects into one or every integration
 point. The test `mat.state_injection` round-trips the states of Menegotto–Pinto steel and
 Ko–Bathe 3D concrete, also through the type-erased `Material`.
 

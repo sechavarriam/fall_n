@@ -163,7 +163,7 @@ $0 \to 4\varepsilon_y \to 0$ and commits every strain. Its variables are those o
 yielded in tension and was pushed back to its length. `takes_variables()` tells whether a point
 accepts internal variables from outside, and `set_variables` copies them in. `variables()` gives a
 `fall_n::mat::StateRef`, a non-owning reference that carries the type of the variables, here
-`fall_n::mat::MenegottoPintoState`. `set_variables` throws a `fall_n::Error` when that type is not
+`fall_n::mat::MenegottoPintoVariables`. `set_variables` throws a `fall_n::Error` when that type is not
 the one of the law of the point, or when the law keeps no variables.
 
 ## The strain histories

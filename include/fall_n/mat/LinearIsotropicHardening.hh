@@ -5,7 +5,7 @@
 
 /// \file
 /// Linear isotropic hardening σ_y = σ_y0 + H ε̄ᵖ: the HardeningLaw mat::LinearIsotropicHardening
-/// and its state IsotropicHardeningState, which holds the equivalent plastic strain ε̄ᵖ
+/// and its state IsotropicVariables, which holds the equivalent plastic strain ε̄ᵖ
 /// [SimoHughes1998_ComputationalInelasticity].
 
 #include <cmath>
@@ -18,12 +18,12 @@ namespace fall_n::mat {
 ///
 /// The yield surface expands uniformly as ε̄ᵖ grows. The default value ε̄ᵖ = 0 is the
 /// virgin state.
-struct IsotropicHardeningState {
+struct IsotropicVariables {
     /// Accumulated equivalent plastic strain ε̄ᵖ ≥ 0 [-].
     double eps_bar_p = 0.0;
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const IsotropicHardeningState&) const = default;
+    [[nodiscard]] bool operator==(const IsotropicVariables&) const = default;
 };
 
 /// Linear isotropic hardening σ_y(ε̄ᵖ) = σ_y0 + H ε̄ᵖ, a bilinear uniaxial backbone.
@@ -35,7 +35,7 @@ struct IsotropicHardeningState {
 class LinearIsotropicHardening {
 public:
     /// Hardening state, the equivalent plastic strain ε̄ᵖ.
-    using state_type = IsotropicHardeningState;
+    using variables_type = IsotropicVariables;
     /// True: H does not depend on the state, which makes the law a LinearHardening.
     static constexpr bool has_constant_modulus = true;
 
@@ -47,13 +47,13 @@ private:
 
 public:
     /// Yield stress σ_y = σ_y0 + H ε̄ᵖ at a state [F/L²].
-    [[nodiscard]] double yield_stress(const state_type& state) const noexcept
+    [[nodiscard]] double yield_stress(const variables_type& state) const noexcept
     {
         return sigma_y0_ + H_ * state.eps_bar_p;
     }
 
     /// Hardening modulus dσ_y/dε̄ᵖ = H, the same at every state [F/L²].
-    [[nodiscard]] double modulus([[maybe_unused]] const state_type& state) const noexcept
+    [[nodiscard]] double modulus([[maybe_unused]] const variables_type& state) const noexcept
     {
         return H_;
     }
@@ -65,9 +65,9 @@ public:
     ///
     /// \param state        state before the correction (left unchanged)
     /// \param delta_gamma  consistency parameter Δγ ≥ 0 [-]
-    [[nodiscard]] state_type evolve(const state_type& state, double delta_gamma) const
+    [[nodiscard]] variables_type evolve(const variables_type& state, double delta_gamma) const
     {
-        return state_type{state.eps_bar_p + std::sqrt(2.0 / 3.0) * delta_gamma};
+        return variables_type{state.eps_bar_p + std::sqrt(2.0 / 3.0) * delta_gamma};
     }
 
     /// Initial yield stress σ_y0 [F/L²].

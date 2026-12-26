@@ -120,7 +120,7 @@ TEST_CASE("uniaxial compression curve")
         INFO("f'c = " << fc << " MPa");
 
         fall_n::test::LawPoint model{fall_n::mat::KoBathePlaneStress{fc}};
-        fall_n::mat::KoBatheState state{};
+        fall_n::mat::KoBatheVariables state{};
 
         const auto strain = [](double xx, double yy) {
             fall_n::mat::Strain<3> eps;
@@ -139,7 +139,7 @@ TEST_CASE("uniaxial compression curve")
                    0.0, 0.0, 0.5 * (1.0 - nu);
         // clang-format on
         elastic *= E / (1.0 - nu * nu);
-        const Eigen::Matrix3d C0 = model.tangent(strain(0.0, 0.0), fall_n::mat::KoBatheState{});
+        const Eigen::Matrix3d C0 = model.tangent(strain(0.0, 0.0), fall_n::mat::KoBatheVariables{});
         const double elastic_gap = (C0 - elastic).norm() / elastic.norm();
 
         const int n_steps = 200;
@@ -231,7 +231,7 @@ TEST_CASE("biaxial compression")
 
     // Equibiaxial: ε₁ = ε₂
     {
-        fall_n::mat::KoBatheState state{};
+        fall_n::mat::KoBatheVariables state{};
         const int n_steps = 200;
         const double eps_max = -0.004;
         double peak = 0.0;
@@ -258,7 +258,7 @@ TEST_CASE("biaxial compression")
 
     // Biaxial: ε₂ = 0.52 ε₁, on the same model instance
     {
-        fall_n::mat::KoBatheState state{};
+        fall_n::mat::KoBatheVariables state{};
         const int n_steps = 200;
         const double eps_max = -0.004;
         double peak = 0.0;
@@ -292,7 +292,7 @@ TEST_CASE("tension cracking")
     const auto& p = model.law().parameters();
     const double ft = p.tp * p.fc;
 
-    fall_n::mat::KoBatheState state{};
+    fall_n::mat::KoBatheVariables state{};
 
     // Incremental uniaxial tension, well beyond cracking
     const int n_steps = 100;
@@ -349,7 +349,7 @@ TEST_CASE("tangent stiffness degrades under compression")
     v1 << -0.001, 0.0, 0.0;
     eps1.set_components(v1);
 
-    fall_n::mat::KoBatheState state{};
+    fall_n::mat::KoBatheVariables state{};
     auto C1 = model.tangent(eps1, state);
 
     double stiff0 = C0(0, 0);
@@ -363,7 +363,7 @@ TEST_CASE("internal and external state paths commit the same history")
 {
     fall_n::test::LawPoint model1{fall_n::mat::KoBathePlaneStress{30.0}}; // uses internal state
     fall_n::test::LawPoint model2{fall_n::mat::KoBathePlaneStress{30.0}}; // uses external state
-    fall_n::mat::KoBatheState ext_state{};
+    fall_n::mat::KoBatheVariables ext_state{};
 
     // Apply and commit the same loading via both paths
     const int n_steps = 50;
@@ -476,7 +476,7 @@ std::vector<KoBatheVec6> options_path()
 struct PathResponse {
     std::vector<KoBatheVec6> stress{};
     std::vector<KoBatheMat6> tangent{};
-    fall_n::mat::KoBatheState3D final_state{};
+    fall_n::mat::KoBatheVariables3D final_state{};
 };
 
 PathResponse run_path(const fall_n::mat::KoBathe3D& law)

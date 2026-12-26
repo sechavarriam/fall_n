@@ -164,10 +164,10 @@ three-dimensional space and for uniaxial stress. It implements the elastic predi
 plastic corrector and the consistent tangent of J₂ flow theory
 {cite:p}`SimoHughes1998_ComputationalInelasticity,SimoTaylor1985_ConsistentTangent`.
 `J2Plasticity` names the composition of `VonMises`, `LinearIsotropicHardening` and
-`AssociatedFlow`, and `J2State` its state. The return algorithms are `RadialReturn` (closed-form
+`AssociatedFlow`, and `J2Variables` its state. The return algorithms are `RadialReturn` (closed-form
 multiplier), `NewtonReturn` (Newton on the scalar consistency equation) and `ProblemReturn`
 (any local problem). `EquivalentYield` is the default yield function f = q − σ_y, and
-`ElasticTrial` and `PlasticState` carry the trial state and the internal variables.
+`ElasticTrial` and `PlasticVariables` carry the trial state and the internal variables.
 
 ```{doxygenclass} fall_n::mat::Plasticity
 :members:
@@ -180,7 +180,7 @@ multiplier), `NewtonReturn` (Newton on the scalar consistency equation) and `Pro
 ```{doxygentypedef} fall_n::mat::J2Plasticity
 ```
 
-```{doxygentypedef} fall_n::mat::J2State
+```{doxygentypedef} fall_n::mat::J2Variables
 ```
 
 ```{doxygenstruct} fall_n::mat::VonMises
@@ -255,7 +255,7 @@ stiffness that a crack keeps {cite:p}`Walraven1981_AggregateInterlock`.
 :members:
 ```
 
-```{doxygenstruct} fall_n::mat::KentParkState
+```{doxygenstruct} fall_n::mat::KentParkVariables
 :members:
 ```
 
@@ -267,7 +267,7 @@ stiffness that a crack keeps {cite:p}`Walraven1981_AggregateInterlock`.
 :members:
 ```
 
-```{doxygenstruct} fall_n::mat::KoBatheState3D
+```{doxygenstruct} fall_n::mat::KoBatheVariables3D
 ```
 
 ```{doxygenstruct} fall_n::mat::KoBatheSpec
@@ -315,7 +315,7 @@ rules of OpenSees Steel02 {cite:p}`Mazzoni2006_OpenSeesManual`.
 :members:
 ```
 
-```{doxygenstruct} fall_n::mat::MenegottoPintoState
+```{doxygenstruct} fall_n::mat::MenegottoPintoVariables
 :members:
 ```
 

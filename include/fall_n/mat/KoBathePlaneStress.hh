@@ -6,7 +6,7 @@
 /// \file
 /// Ko–Bathe concrete in plane stress [Ko-Bathe2026_NewConcreteMaterialModel]: the 3D law
 /// mat::KoBathe3D with the strain normal to the plane condensed out, as the source prescribes for
-/// plane stress. Provides the history KoBatheState and the law mat::KoBathePlaneStress. Stresses
+/// plane stress. Provides the history KoBatheVariables and the law mat::KoBathePlaneStress. Stresses
 /// and moduli are in MPa, as the fits of the law require.
 
 #include <algorithm>
@@ -28,14 +28,14 @@
 namespace fall_n::mat {
 
 /// History variables of the plane-stress Ko–Bathe law, mat::KoBathePlaneStress.
-struct KoBatheState {
+struct KoBatheVariables {
     /// History of the 3D law, whose third axis is normal to the plane.
-    KoBatheState3D solid{};
+    KoBatheVariables3D solid{};
     /// ε_zz that left σ_zz = 0 at the last commit [-].
     double eps_zz{0.0};
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const KoBatheState&) const = default;
+    [[nodiscard]] bool operator==(const KoBatheVariables&) const = default;
 };
 
 /// Writes the fields of a plane-stress Ko–Bathe state into a field snapshot, as those of its 3D
@@ -43,11 +43,11 @@ struct KoBatheState {
 ///
 /// \param s   State to export.
 /// \param out Snapshot that receives the fields.
-inline void fields(const KoBatheState& s, FieldSnapshot& out)
+inline void fields(const KoBatheVariables& s, FieldSnapshot& out)
 {
     fields(s.solid, out);
 }
-static_assert(FieldSource<KoBatheState>);
+static_assert(FieldSource<KoBatheVariables>);
 
 /// Ko–Bathe plastic-fracturing concrete law in plane stress.
 ///
@@ -65,13 +65,13 @@ public:
     using strain_type = Strain<3>;                    ///< Strain (ε_xx, ε_yy, γ_xy) [-].
     using stress_type = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 3, 3>; ///< D = ∂σ/∂ε [F/L²].
-    using variables_type = KoBatheState;              ///< Internal variables, the history.
+    using variables_type = KoBatheVariables;          ///< Internal variables, the history.
 
     static constexpr std::size_t num_components = 3; ///< Voigt components [-].
     static constexpr std::size_t dim = 2;            ///< Spatial dimension [-].
 
 private:
-    /// 3D law. The history of the point is in KoBatheState.
+    /// 3D law. The history of the point is in KoBatheVariables.
     KoBathe3D solid_;
 
     /// Positions of (xx, yy, xy) in the 3D Voigt order (xx, yy, zz, yz, xz, xy).
@@ -121,7 +121,8 @@ private:
     /// \return ε_zz [-].
     /// \throws fall_n::DomainError when no ε_zz with σ_zz = 0 was found, or when the 3D law
     ///         refuses a trial state.
-    [[nodiscard]] double normal_strain(const Eigen::Vector3d& eps, const KoBatheState& state) const
+    [[nodiscard]] double normal_strain(const Eigen::Vector3d& eps,
+                                       const KoBatheVariables& state) const
     {
         constexpr int max_iter = 400;
         constexpr double unset = 1.0e30;
@@ -165,7 +166,7 @@ private:
     /// \param alpha      committed history
     /// \throws fall_n::DomainError when the plastic return of the solid did not converge
     [[nodiscard]] tangent_type condensed_tangent(const Strain<6>& strain_3d,
-                                                 const KoBatheState& alpha) const
+                                                 const KoBatheVariables& alpha) const
     {
         const Tangent mode = solid_.tangent_mode();
         if (mode == Tangent::forward_fd) {
@@ -202,7 +203,7 @@ public:
         out.variables.eps_zz = normal_strain(eps, in.variables);
         const auto strain_3d = solid_strain(eps, out.variables.eps_zz);
         const auto result = solid_.evaluate(strain_3d.components(), in.variables.solid);
-        out.variables.solid = result.next_state;
+        out.variables.solid = result.next_variables;
         out.stress.set_components(
             Eigen::Vector3d{result.stress[0], result.stress[1], result.stress[5]});
         if (!result.converged) {

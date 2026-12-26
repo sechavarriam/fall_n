@@ -226,9 +226,9 @@ TEST_CASE("unloading tangent reduces to the secant")
 
     const auto kin_unload = green_measures(0.030);
     const auto unload_result = ProblemIntegrator<DamageProblem, Newton<8>>{}.integrate(
-        relation, kin_unload, peak_result.state);
+        relation, kin_unload, peak_result.variables);
 
-    const double g = relation.evolution().degradation(peak_result.state.damage);
+    const double g = relation.evolution().degradation(peak_result.variables.damage);
     const Eigen::Matrix<double, 6, 6> C_secant =
         g * relation.potential().material_tangent(kin_unload.green_lagrange).matrix();
 
@@ -250,8 +250,8 @@ TEST_CASE("Newton local solve matches an exact injected solver")
     const auto result_exact = ExactAlgorithm{}.integrate(relation, kin, alpha0);
 
     CHECK(result_newton.inelastic);
-    CHECK((std::abs(result_newton.state.damage - result_exact.state.damage) < 1.0e-12 &&
-           std::abs(result_newton.state.kappa - result_exact.state.kappa) < 1.0e-12));
+    CHECK((std::abs(result_newton.variables.damage - result_exact.variables.damage) < 1.0e-12 &&
+           std::abs(result_newton.variables.kappa - result_exact.variables.kappa) < 1.0e-12));
     CHECK(max_abs_diff(result_newton.stress.components(), result_exact.stress.components()) <
           1.0e-12);
     CHECK(max_matrix_diff(result_newton.tangent, result_exact.tangent) < 1.0e-12);
@@ -448,11 +448,11 @@ TEST_CASE("the local problem records the history of a step whose damage does not
         auto expected = committed;
         fall_n::test::commit(law, expected, kin);
         const auto result = Algorithm{}.integrate(law, kin, committed);
-        INFO("E11 = " << E11 << ": kappa = " << result.state.kappa << ", expected "
+        INFO("E11 = " << E11 << ": kappa = " << result.variables.kappa << ", expected "
                       << expected.kappa);
         CHECK_FALSE(result.inelastic);
-        CHECK(result.state.kappa == expected.kappa);
-        CHECK(result.state.damage == expected.damage);
+        CHECK(result.variables.kappa == expected.kappa);
+        CHECK(result.variables.damage == expected.damage);
     };
 
     // Below the threshold 0.020, and beyond saturation.
@@ -500,17 +500,17 @@ TEST_CASE("a strain object reaches the driver with F, det F and e of that strain
 
     // Both driving forces are invariant under the rotation of F, so E alone determines them.
     const FiniteStrainDamage<NeoHookean<3>, VolumeGrowth> by_volume{model, {}, evolution};
-    DamageState alpha{};
+    DamageVariables alpha{};
     fall_n::test::commit(by_volume, alpha, strain);
     CHECK(alpha.kappa == doctest::Approx(F.determinant() - 1.0).epsilon(1e-12));
 
     const FiniteStrainDamage<NeoHookean<3>, AlmansiTrace> by_almansi{model, {}, evolution};
-    DamageState beta{};
+    DamageVariables beta{};
     fall_n::test::commit(by_almansi, beta, strain);
     CHECK(beta.kappa == doctest::Approx(fall_n::math::almansi(F).trace()).epsilon(1e-12));
 
     // E11 = -0.6 < -1/2 is the strain of no deformation: C = I + 2E is not positive definite.
-    DamageState untouched{};
+    DamageVariables untouched{};
     CHECK_THROWS_AS(
         fall_n::test::commit(by_volume, untouched, strain_of(voigt(-0.6, 0, 0, 0, 0, 0))),
         fall_n::DomainError);

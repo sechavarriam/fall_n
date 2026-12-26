@@ -4,7 +4,7 @@
 #pragma once
 
 /// \file
-/// Uniaxial cyclic steel law fall_n::mat::MenegottoPinto and its history MenegottoPintoState:
+/// Uniaxial cyclic steel law fall_n::mat::MenegottoPinto and its history MenegottoPintoVariables:
 /// the Menegotto–Pinto transition curve between an elastic and a hardening asymptote
 /// [MenegottoPinto1973_SteelHysteresis], the curvature degradation R(ξ) of Filippou, Popov and
 /// Bertero [hystereticDeteriorarionRC_filippou1983], an optional isotropic hardening of the yield
@@ -29,7 +29,7 @@ namespace fall_n::mat {
 /// and tends to the hardening asymptote past the asymptote intersection (ε₀, σ₀). A
 /// value-initialized state is the virgin material (direction = 0). yielded is a record for output
 /// and does not affect the stress.
-struct MenegottoPintoState {
+struct MenegottoPintoVariables {
     /// Strain at the last reversal ε_r [-].
     double eps_r{0.0};
     /// Stress at the last reversal σ_r [F/L²].
@@ -67,7 +67,7 @@ struct MenegottoPintoState {
     bool yielded{false};
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const MenegottoPintoState&) const = default;
+    [[nodiscard]] bool operator==(const MenegottoPintoVariables&) const = default;
 };
 
 /// Constants of the uniaxial steel law MenegottoPinto.
@@ -141,7 +141,7 @@ public:
     /// Tangent D = dσ/dε as a 1×1 matrix [F/L²].
     using tangent_type = Eigen::Matrix<double, 1, 1>;
     /// Internal variables of the law, its history.
-    using variables_type = MenegottoPintoState;
+    using variables_type = MenegottoPintoVariables;
     /// Tangent of a trial [F/L²], which linearize returns.
     using trial_data_type = double;
     /// Constants of the law.
@@ -195,7 +195,7 @@ private:
     /// \param eps          trial strain ε [-]
     /// \param local_state  committed state, taken by value and not returned
     /// \return             σ and D = dσ/dε at ε [F/L²]
-    [[nodiscard]] Response evaluate(double eps, MenegottoPintoState local_state) const
+    [[nodiscard]] Response evaluate(double eps, MenegottoPintoVariables local_state) const
     {
         // The virgin branch already follows the curve from the origin toward (±ε_y, ±f_y). The
         // curve is tangent to E₀ at the origin, so the response stays almost elastic well below
@@ -248,7 +248,7 @@ private:
     ///
     /// \param s  committed state that supplies ε_p,max
     /// \return   f_y,eff [F/L²]; f_y when a₁ ≤ 0 and while ε_p,max = 0, also for a₂ = 0
-    double yield_stress(const MenegottoPintoState& s) const
+    double yield_stress(const MenegottoPintoVariables& s) const
     {
         const double eps_max = s.eps_p_max;
         if (a1_ <= 0.0 || eps_max <= 0.0)
@@ -262,7 +262,7 @@ private:
     ///
     /// \param s    state to set: direction, reversal point and target
     /// \param eps  first strain ε [-]; ε ≤ 0 selects the compressive side
-    void start_virgin(MenegottoPintoState& s, double eps) const
+    void start_virgin(MenegottoPintoVariables& s, double eps) const
     {
         const double fy_eff = yield_stress(s);
         s.direction = (eps > 0.0) ? 1 : -1;
@@ -283,7 +283,7 @@ private:
     ///
     /// \param s        state to update
     /// \param trial_direction  direction d = ±1 of the branch that starts
-    void start_reversed_branch_(MenegottoPintoState& s, int trial_direction) const
+    void start_reversed_branch_(MenegottoPintoVariables& s, int trial_direction) const
     {
         s.eps_r = s.eps_committed;
         s.sigma_r = s.sigma_committed;
@@ -313,7 +313,7 @@ private:
     /// \param state  committed state, updated in place
     /// \param eps    converged strain ε [-]
     /// \param sig    stress σ evaluated at ε from state [F/L²]
-    void advance(MenegottoPintoState& state, double eps, double sig) const
+    void advance(MenegottoPintoVariables& state, double eps, double sig) const
     {
         const bool moved = std::abs(eps - state.eps_committed) >= 1e-20;
         if (state.direction == 0 && moved) {

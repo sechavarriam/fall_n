@@ -9,7 +9,7 @@
 /// surfaces in compression coordinates and up to three smeared cracks, with a crack
 /// regularization for the local models of FE² sites. Provides mat::KoBathe3D, its options
 /// mat::KoBathe3DOptions (crack switches and regularization), the tangent selector
-/// mat::Tangent and KoBatheState3D.
+/// mat::Tangent and KoBatheVariables3D.
 
 #include <cmath>
 #include <cstddef>
@@ -164,7 +164,7 @@ struct KoBathe3DOptions {
 /// Strains are in Voigt order (ε_xx, ε_yy, ε_zz, γ_yz, γ_xz, γ_xy) with engineering shears.
 /// Besides the history, the state keeps the stress of the evaluation that produced it and the
 /// diagnostics of its update.
-struct KoBatheState3D {
+struct KoBatheVariables3D {
 
     /// Meaning of (sigma_o_peak, tau_o_peak) for the field export: octahedral peaks.
     static constexpr fall_n::mat::PeakMeasure peak_measure =
@@ -224,7 +224,7 @@ struct KoBatheState3D {
     }
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const KoBatheState3D&) const = default;
+    [[nodiscard]] bool operator==(const KoBatheVariables3D&) const = default;
 };
 
 /// Writes the fields of a 3D Ko–Bathe state into a field snapshot.
@@ -234,7 +234,7 @@ struct KoBatheState3D {
 ///
 /// \param s   State to export.
 /// \param out Snapshot that receives the fields.
-inline void fields(const KoBatheState3D& s, FieldSnapshot& out)
+inline void fields(const KoBatheVariables3D& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
     out.eps_bar_p = s.eps_bar_p();
@@ -244,7 +244,7 @@ inline void fields(const KoBatheState3D& s, FieldSnapshot& out)
     out.trial_sigma_o = s.last_sigma_o;
     out.trial_tau_o = s.last_tau_o;
 }
-static_assert(FieldSource<KoBatheState3D>);
+static_assert(FieldSource<KoBatheVariables3D>);
 
 /// Material tangent that KoBathe3D::tangent returns.
 enum class Tangent {
@@ -288,7 +288,7 @@ public:
     using strain_type = Strain<6>;                    ///< Strain (ε_xx, …, γ_xy) [-].
     using stress_type = Stress<6>;                    ///< Stress (σ_xx, …, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 6, 6>; ///< D = ∂σ/∂ε [F/L²].
-    using variables_type = KoBatheState3D;            ///< Internal variables, the history.
+    using variables_type = KoBatheVariables3D;        ///< Internal variables, the history.
 
     static constexpr std::size_t num_components = 6; ///< Voigt components [-].
     static constexpr std::size_t dim = 3;            ///< Spatial dimension [-].
@@ -687,7 +687,7 @@ private:
     /// \param st State that supplies the normals.
     /// \param ic Index of the crack.
     /// \return The directions.
-    [[nodiscard]] static CrackDirections crack_directions(const KoBatheState3D& st, int ic)
+    [[nodiscard]] static CrackDirections crack_directions(const KoBatheVariables3D& st, int ic)
     {
         const Vec3& n = st.crack_normals[ic];
         Vec3 t1, t2;
@@ -731,7 +731,7 @@ private:
     /// \param st State that supplies the crack.
     /// \param ic Index of the crack.
     /// \return The stress and the damage.
-    [[nodiscard]] CrackSoftening crack_softening(const KoBatheState3D& st, int ic) const
+    [[nodiscard]] CrackSoftening crack_softening(const KoBatheVariables3D& st, int ic) const
     {
         const double modulus = params_.Ke + 4.0 / 3.0 * params_.Ge;
         const double ft = params_.tension_softening().ft;
@@ -777,7 +777,7 @@ private:
     /// \param factors Factors of the cracks.
     /// \return The tractions D·N, the matrix K + NᵀDN and the column of each opening.
     [[nodiscard]] static CrackSystem
-    crack_system(const Mat6& D, const KoBatheState3D& st, const CrackFactors& factors)
+    crack_system(const Mat6& D, const KoBatheVariables3D& st, const CrackFactors& factors)
     {
         CrackSystem system;
         CrackColumns directions(6, max_crack_directions);
@@ -821,7 +821,7 @@ private:
     /// \param factors Factors of the cracks.
     /// \return The cracked matrix [F/L²].
     [[nodiscard]] static Mat6
-    cracked_matrix(const Mat6& D, const KoBatheState3D& st, const CrackFactors& factors)
+    cracked_matrix(const Mat6& D, const KoBatheVariables3D& st, const CrackFactors& factors)
     {
         const CrackSystem system = crack_system(D, st, factors);
         if (system.count == 0) {
@@ -859,7 +859,7 @@ private:
     /// \return The contact tractions and the closed cracks.
     [[nodiscard]] CrackContact crack_contact(const Mat6& D,
                                              const Vec6& eps,
-                                             const KoBatheState3D& st,
+                                             const KoBatheVariables3D& st,
                                              const std::array<double, 3>& open,
                                              const std::array<double, 3>& shear) const
     {
@@ -947,7 +947,7 @@ private:
     /// \param st  State with its cracks updated at ε^e.
     /// \return The factors.
     [[nodiscard]] CrackFactors
-    crack_factors(const Mat6& D, const Vec6& eps, const KoBatheState3D& st) const
+    crack_factors(const Mat6& D, const Vec6& eps, const KoBatheVariables3D& st) const
     {
         CrackFactors factors;
         const int n = st.num_cracks;
@@ -1025,8 +1025,8 @@ private:
     /// \param committed   State that supplies the committed peaks.
     /// \return The stress, its invariants, the moduli and the advanced peaks.
     [[nodiscard]] SecantResponse secant_response(const Vec6& eps_elastic,
-                                                 const KoBatheState3D& st,
-                                                 const KoBatheState3D& committed) const
+                                                 const KoBatheVariables3D& st,
+                                                 const KoBatheVariables3D& committed) const
     {
         constexpr int max_iter = 40;
         SecantResponse r{};
@@ -1080,7 +1080,7 @@ private:
     /// \param st                    State whose cracks are updated.
     /// \param eps_elastic           ε^e [-].
     /// \param committed_max_strain  ê_c of each crack [-].
-    void update_cracks(KoBatheState3D& st,
+    void update_cracks(KoBatheVariables3D& st,
                        const Vec6& eps_elastic,
                        const std::array<double, 3>& committed_max_strain) const
     {
@@ -1165,7 +1165,7 @@ private:
     /// \param sigma σ at the point, Voigt order [F/L²].
     /// \param st    State with fewer than three cracks.
     /// \return The plane and the stress on it.
-    [[nodiscard]] CrackPlane next_crack_plane(const Vec6& sigma, const KoBatheState3D& st) const
+    [[nodiscard]] CrackPlane next_crack_plane(const Vec6& sigma, const KoBatheVariables3D& st) const
     {
         CrackPlane plane{stress_tensor(sigma), Vec3::Zero(), 0.0};
         if (st.num_cracks == 0 || options_.crack.angle_deg) {
@@ -1211,7 +1211,7 @@ private:
     /// \return Whether a crack was added.
     /// \pre The state has fewer than three cracks.
     [[nodiscard]] bool
-    forms_crack(const SecantResponse& r, const Vec6& eps_elastic, KoBatheState3D& st) const
+    forms_crack(const SecantResponse& r, const Vec6& eps_elastic, KoBatheVariables3D& st) const
     {
         // A plane needs a tension that round-off cannot give: next to a free face in compression
         // the envelope is exceeded while σ_n is zero.
@@ -1296,8 +1296,9 @@ private:
     /// \param st   State that supplies ê_p1, ê_p2, ê_p3 at the start of the return.
     /// \param step State that starts the step; `st` itself in the first return of a step.
     /// \return The returned strain, the effective plastic strains and the flags.
-    [[nodiscard]] PlasticReturn
-    plastic_return(const Vec6& eps, const KoBatheState3D& st, const KoBatheState3D& step) const
+    [[nodiscard]] PlasticReturn plastic_return(const Vec6& eps,
+                                               const KoBatheVariables3D& st,
+                                               const KoBatheVariables3D& step) const
     {
         constexpr double sq23 = 0.816496580927726; // √(2/3)
         const auto pd = principal_strains_3d(eps);
@@ -1433,7 +1434,7 @@ private:
     /// \param h         Step [-].
     /// \return The column and its validity.
     [[nodiscard]] FdColumn
-    fd_column(const Vec6& eps_total, const KoBatheState3D& state, int component, double h) const
+    fd_column(const Vec6& eps_total, const KoBatheVariables3D& state, int component, double h) const
     {
         // The precondition, stated to the optimizer. The only caller loops over 0 to 5, and
         // GCC 16 reports -Warray-bounds at the perturbed component when it is not stated.
@@ -1470,7 +1471,8 @@ private:
     /// \param state     History at the start of the step.
     /// \return D [F/L²], not symmetric in general.
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 forward_fd_columns(const Vec6& eps_total, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 forward_fd_columns(const Vec6& eps_total,
+                                          const KoBatheVariables3D& state) const
     {
         auto base = evaluate_trial_(eps_total, state);
         Mat6 C;
@@ -1493,7 +1495,8 @@ private:
     /// \param state     History at the start of the step.
     /// \return D [F/L²].
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 forward_fd_tangent(const Vec6& eps_total, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 forward_fd_tangent(const Vec6& eps_total,
+                                          const KoBatheVariables3D& state) const
     {
         const Mat6 C = forward_fd_columns(eps_total, state);
         return 0.5 * (C + C.transpose());
@@ -1515,7 +1518,7 @@ private:
     /// \return D [F/L²], not symmetric in general; nothing when an entry is not finite.
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
     [[nodiscard]] std::optional<Mat6> central_fd_columns(const Vec6& eps_total,
-                                                         const KoBatheState3D& state,
+                                                         const KoBatheVariables3D& state,
                                                          bool allow_secant_fallback) const
     {
         const auto secant_eval = evaluate_trial_(eps_total, state);
@@ -1577,7 +1580,7 @@ private:
     /// \return D [F/L²].
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
     [[nodiscard]] Mat6 central_fd_tangent(const Vec6& eps_total,
-                                          const KoBatheState3D& state,
+                                          const KoBatheVariables3D& state,
                                           bool allow_secant_fallback) const
     {
         const auto C = central_fd_columns(eps_total, state, allow_secant_fallback);
@@ -1602,7 +1605,7 @@ private:
     /// \param state     History at the start of the step.
     /// \return D [F/L²].
     /// \throws fall_n::DomainError when the plastic return at ε did not converge.
-    [[nodiscard]] Mat6 tangent_at(const Vec6& eps_total, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 tangent_at(const Vec6& eps_total, const KoBatheVariables3D& state) const
     {
         switch (tangent_mode_) {
         case Tangent::secant:
@@ -1621,18 +1624,18 @@ private:
 
     /// Stress, state and the data of the tangent of one evaluation.
     struct Evaluation {
-        Vec6 stress;               ///< σ, Voigt order [F/L²] in MPa.
-        KoBatheState3D next_state; ///< History after the evaluation.
-        bool converged{true};      ///< Whether the plastic return converged.
-        SecantResponse response;   ///< Moduli and peaks of the stress.
-        Vec6 eps_trial;            ///< ε^e before the plastic return [-].
+        Vec6 stress;                       ///< σ, Voigt order [F/L²] in MPa.
+        KoBatheVariables3D next_variables; ///< History after the evaluation.
+        bool converged{true};              ///< Whether the plastic return converged.
+        SecantResponse response;           ///< Moduli and peaks of the stress.
+        Vec6 eps_trial;                    ///< ε^e before the plastic return [-].
     };
 
     /// One pass of the return of a cracked point at a plastic strain of the step.
     struct ReturnPass {
-        Vec6 target;       ///< Π(w(m)), the plastic strain of the step that the pass returns [-].
-        Vec6 eps_elastic;  ///< ε^tr − m, Voigt order [-].
-        KoBatheState3D st; ///< State with its cracks updated at that strain.
+        Vec6 target;      ///< Π(w(m)), the plastic strain of the step that the pass returns [-].
+        Vec6 eps_elastic; ///< ε^tr − m, Voigt order [-].
+        KoBatheVariables3D st;   ///< State with its cracks updated at that strain.
         SecantResponse response; ///< Cracked secant response at that strain.
         PlasticReturn plastic;   ///< Return of w from the hardening of the step start.
     };
@@ -1650,7 +1653,7 @@ private:
     /// \param m     Plastic strain of the step, Voigt order [-].
     /// \return The pass.
     [[nodiscard]] ReturnPass
-    return_pass(const Vec6& trial, const KoBatheState3D& state, const Vec6& m) const
+    return_pass(const Vec6& trial, const KoBatheVariables3D& state, const Vec6& m) const
     {
         ReturnPass pass{Vec6::Zero(), trial - m, state, {}, {}};
         update_cracks(pass.st, pass.eps_elastic, state.crack_strain_max);
@@ -1683,8 +1686,11 @@ private:
     /// \param pass  Pass at `m` on entry and on exit.
     /// \param h     Step of the forward differences [-].
     /// \return Whether the gap closed.
-    [[nodiscard]] bool close_return(
-        const Vec6& trial, const KoBatheState3D& state, Vec6& m, ReturnPass& pass, double h) const
+    [[nodiscard]] bool close_return(const Vec6& trial,
+                                    const KoBatheVariables3D& state,
+                                    Vec6& m,
+                                    ReturnPass& pass,
+                                    double h) const
     {
         Vec6 gap = m - pass.target;
         double size = gap.norm();
@@ -1788,7 +1794,7 @@ private:
     /// \param state     History at the start of the step, with at least one crack.
     /// \return The pass at the solution, or nothing where no solution was found.
     [[nodiscard]] std::optional<ReturnPass> cracked_return(const Vec6& eps_total,
-                                                           const KoBatheState3D& state) const
+                                                           const KoBatheVariables3D& state) const
     {
         const Vec6 trial = eps_total - state.eps_plastic;
         const double h = 1.0e-7 * (trial.norm() + 1.0e-6);
@@ -1839,9 +1845,9 @@ private:
     /// \param eps_total ε, total strain, Voigt order [-].
     /// \param state     History at the start of the evaluation; not modified.
     /// \return Stress, advanced state and the convergence flag of the plastic return.
-    [[nodiscard]] Evaluation evaluate(const Vec6& eps_total, const KoBatheState3D& state) const
+    [[nodiscard]] Evaluation evaluate(const Vec6& eps_total, const KoBatheVariables3D& state) const
     {
-        KoBatheState3D st = state;
+        KoBatheVariables3D st = state;
         Vec6 eps_elastic = eps_total - state.eps_plastic;
         update_cracks(st, eps_elastic, state.crack_strain_max);
 
@@ -1928,13 +1934,13 @@ private:
     /// \param eval  Evaluation.
     /// \param state History at the start of the evaluation.
     /// \return D [F/L²].
-    [[nodiscard]] Mat6 secant_tangent(const Evaluation& eval, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 secant_tangent(const Evaluation& eval, const KoBatheVariables3D& state) const
     {
         const auto& r = eval.response;
         return cracked_matrix(
             isotropic_3d_tangent(r.sigma_o_peak < state.sigma_o_peak ? r.moduli.Kc : r.moduli.Ks,
                                  r.tau_o_peak > state.tau_o_peak ? r.moduli.Gc : r.moduli.Gs),
-            eval.next_state, r.cracks);
+            eval.next_variables, r.cracks);
     }
 
     /// Derivative ∂ε^e/∂ε of plastic_return at a trial strain.
@@ -1953,8 +1959,8 @@ private:
     /// \param after  State after it.
     /// \return The derivative, rows and columns with engineering shears [-].
     [[nodiscard]] Mat6 return_derivative(const Vec6& eps,
-                                         const KoBatheState3D& before,
-                                         const KoBatheState3D& after) const
+                                         const KoBatheVariables3D& before,
+                                         const KoBatheVariables3D& after) const
     {
         constexpr double q = 0.816496580927726; // √(2/3)
         constexpr double sqrt6 = 2.449489742783178;
@@ -2060,9 +2066,10 @@ private:
     /// \param eval  Evaluation.
     /// \param state History at the start of the evaluation.
     /// \return D [F/L²].
-    [[nodiscard]] Mat6 consistent_tangent(const Evaluation& eval, const KoBatheState3D& state) const
+    [[nodiscard]] Mat6 consistent_tangent(const Evaluation& eval,
+                                          const KoBatheVariables3D& state) const
     {
-        if (eval.next_state.num_cracks > 0) {
+        if (eval.next_variables.num_cracks > 0) {
             return secant_tangent(eval, state);
         }
         const auto& r = eval.response;
@@ -2079,7 +2086,7 @@ private:
                 D += 2.0 * (r.moduli.Gc - r.moduli.Gs) * n * n.transpose();
             }
         }
-        const auto& after = eval.next_state;
+        const auto& after = eval.next_variables;
         const bool flow = after.ep1 > state.ep1 || after.ep2 > state.ep2 || after.ep3 > state.ep3;
         if (flow) {
             D = D * return_derivative(eval.eps_trial, state, after);
@@ -2097,7 +2104,7 @@ private:
     /// \throws fall_n::DomainError when the plastic return did not converge, so that the
     ///         solver shortens the step instead of using that stress.
     [[nodiscard]] Evaluation evaluate_trial_(const Vec6& eps_total,
-                                             const KoBatheState3D& state) const
+                                             const KoBatheVariables3D& state) const
     {
         auto result = evaluate(eps_total, state);
         if (!result.converged) {
@@ -2134,7 +2141,7 @@ public:
     {
         const Evaluation result = evaluate(in.strain.components(), in.variables);
         out.stress.set_components(result.stress);
-        out.variables = result.next_state;
+        out.variables = result.next_variables;
         out.trial_data = TrialData{result.stress, result.response, result.eps_trial};
         if (!result.converged) {
             if (out.tangent != nullptr) {

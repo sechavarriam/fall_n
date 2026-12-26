@@ -278,7 +278,7 @@ TEST_CASE("a model of handles updates the strains and takes the snapshot of the 
 //  State injection of a continuum element
 // =============================================================================
 
-TEST_CASE("a continuum element accepts set_state only when every material point does")
+TEST_CASE("a continuum element accepts set_variables only when every material point does")
 {
     fall_n::Domain<dim> D;
     create_unit_cube(D);
@@ -290,7 +290,7 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
     REQUIRE_FALSE(elastic.point().takes_variables());
 
     const SolidElement uniform{&D.cell(0), injectable};
-    CHECK(uniform.can_set_state());
+    CHECK(uniform.takes_variables());
 
     // The first point accepts the state and the last one does not.
     const std::size_t n = D.cell(0).num_points();
@@ -300,9 +300,9 @@ TEST_CASE("a continuum element accepts set_state only when every material point 
     const SolidElement mixed{&D.cell(0), std::move(per_point)};
     CHECK(mixed.points().takes_variables(0));
     CHECK_FALSE(mixed.points().takes_variables(n - 1));
-    CHECK_FALSE(mixed.can_set_state());
+    CHECK_FALSE(mixed.takes_variables());
 
-    // The points read their committed state as the reference that set_state takes; the elastic
+    // The points read their committed state as the reference that set_variables takes; the elastic
     // point keeps none.
     CHECK(mixed.points().variables_ref(0));
     CHECK_FALSE(mixed.points().variables_ref(n - 1));

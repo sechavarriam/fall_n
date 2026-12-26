@@ -98,7 +98,7 @@ struct RadialReturn {
         typename LawType::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
-        out.state = relation.evolve_state(alpha, delta_gamma, n_hat);
+        out.variables = relation.evolve_variables(alpha, delta_gamma, n_hat);
         out.plastic = true;
         return out;
     }
@@ -198,13 +198,13 @@ private:
             throw_failure("plastic consistency return", solve_result);
         }
         const double delta_gamma = solve_result.solution;
-        const auto alpha_next = relation.evolve_state(alpha, delta_gamma, n_hat);
+        const auto alpha_next = relation.evolve_variables(alpha, delta_gamma, n_hat);
         const double H_mod = relation.hardening_modulus(alpha_next);
 
         typename LawType::response_type out{};
         out.stress = relation.corrected_stress(trial, delta_gamma, n_hat);
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
-        out.state = alpha_next;
+        out.variables = alpha_next;
         out.plastic = true;
         if constexpr (requires { out.accepted; }) {
             out.accepted = local_solve_acceptable(solve_result);

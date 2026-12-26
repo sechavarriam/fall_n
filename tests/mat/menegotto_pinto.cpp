@@ -49,7 +49,7 @@ constexpr int targets[] = {20, -20, 40, 16, 48, -12, 8};
 [[nodiscard]] std::vector<double> stresses(double E, double f_y)
 {
     const fall_n::test::LawPoint steel{fall_n::mat::MenegottoPinto{{.E = E, .fy = f_y, .b = b}}};
-    fall_n::mat::MenegottoPintoState state{};
+    fall_n::mat::MenegottoPintoVariables state{};
     const double h = (f_y / E) / 4.0;
 
     std::vector<double> sigma;

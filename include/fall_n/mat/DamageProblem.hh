@@ -5,7 +5,7 @@
 
 /// \file
 /// Parts of the finite-strain isotropic damage law of FiniteStrainDamage.hh: the state
-/// mat::DamageState (κ, d), the driving force mat::PositiveStrainNorm Y = ‖E₊‖, the evolution law
+/// mat::DamageVariables (κ, d), the driving force mat::PositiveStrainNorm Y = ‖E₊‖, the evolution law
 /// mat::ExponentialDamage with d(κ) and g(d), the concepts that constrain each part, and
 /// the local problem mat::DamageProblem that updates (κ, d) at one integration point
 /// [JirasekBazant2002_InelasticAnalysis].
@@ -27,7 +27,7 @@ namespace fall_n::mat {
 /// History variables of the isotropic damage law at one integration point.
 ///
 /// κ has the units of the driving force Y, a strain for PositiveStrainNorm.
-struct DamageState {
+struct DamageVariables {
     double kappa{0.0};  ///< history κ, the largest driving force Y reached [-]
     double damage{0.0}; ///< damage d ∈ [0, 1]: 0 intact, 1 fully damaged [-]
 
@@ -35,18 +35,18 @@ struct DamageState {
     [[nodiscard]] double d() const noexcept { return damage; }
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const DamageState&) const = default;
+    [[nodiscard]] bool operator==(const DamageVariables&) const = default;
 };
 
 /// Writes the damage d of s into the damage field of out; κ is not exported.
 ///
 /// \param s    state of one integration point
 /// \param out  snapshot that receives d; its other fields are left unchanged
-inline void fields(const DamageState& s, FieldSnapshot& out)
+inline void fields(const DamageVariables& s, FieldSnapshot& out)
 {
     out.damage = s.damage;
 }
-static_assert(FieldSource<DamageState>);
+static_assert(FieldSource<DamageVariables>);
 
 } // namespace fall_n::mat
 
@@ -493,10 +493,10 @@ struct DamageProblem {
     {
         context_type<LawType> context{};
         context.measures = kin;
-        context.committed_state = alpha;
+        context.committed_variables = alpha;
         context.trial_state.driving_force = relation.driver()(kin);
         context.trial_state.target_kappa =
-            std::max(context.committed_state.kappa, context.trial_state.driving_force);
+            std::max(context.committed_variables.kappa, context.trial_state.driving_force);
         context.trial_state.target_damage =
             relation.evolution().damage(context.trial_state.target_kappa);
         return context;
@@ -581,7 +581,7 @@ struct DamageProblem {
     [[nodiscard]] bool is_inelastic([[maybe_unused]] const LawType& relation,
                                     const context_type<LawType>& context) const
     {
-        return context.trial_state.target_damage > context.committed_state.damage + 1.0e-14;
+        return context.trial_state.target_damage > context.committed_variables.damage + 1.0e-14;
     }
 
     /// Result without damage growth: finalize at the explicit solution x₀, with
@@ -613,10 +613,10 @@ struct DamageProblem {
                                                 const context_type<LawType>& context,
                                                 const unknown_type& unknown) const
     {
-        auto alpha_next = context.committed_state;
-        alpha_next.kappa = std::max(context.committed_state.kappa, unknown(0));
+        auto alpha_next = context.committed_variables;
+        alpha_next.kappa = std::max(context.committed_variables.kappa, unknown(0));
         alpha_next.damage =
-            std::max(context.committed_state.damage, std::clamp(unknown(1), 0.0, 1.0));
+            std::max(context.committed_variables.damage, std::clamp(unknown(1), 0.0, 1.0));
 
         // The law answers at the measures from the updated variables, which its own update
         // leaves as they are. The result keeps alpha_next and not what the law returns.
@@ -628,8 +628,8 @@ struct DamageProblem {
             LawInput<LawType>{LawCause<typename LawType::space_type>{context.measures}, alpha_next,
                               Absent{}},
             out);
-        result.state = alpha_next;
-        result.inelastic = alpha_next.damage > context.committed_state.damage + 1.0e-14;
+        result.variables = alpha_next;
+        result.inelastic = alpha_next.damage > context.committed_variables.damage + 1.0e-14;
         return result;
     }
 };

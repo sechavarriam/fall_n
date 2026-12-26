@@ -89,10 +89,10 @@ public:
 
     /// Committed internal variables of the point, empty for a law without memory. The
     /// reference is valid until the point commits or takes other variables.
-    [[nodiscard]] fall_n::mat::AnyRef state() const { return points_->variables_ref(index_); }
+    [[nodiscard]] fall_n::mat::AnyRef variables() const { return points_->variables_ref(index_); }
 
-    /// Whether the point takes internal variables through the set_state of its element.
-    [[nodiscard]] bool can_set_state() const
+    /// Whether the point takes internal variables through the set_variables of its element.
+    [[nodiscard]] bool takes_variables() const
     {
         return fall_n::mat::detail::point_takes_variables(*points_, index_);
     }

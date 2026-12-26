@@ -34,7 +34,7 @@ struct ProblemContext {
     /// Kinematic carrier kin::Measures<dim>.
     using measures_type = fall_n::kin::Measures<dim>;
     /// Internal-variable type of the law.
-    using state_type = VariablesOf<LawType>;
+    using variables_type = VariablesOf<LawType>;
     /// Trial-quantity type, Trial.
     using trial_type = Trial;
     /// Auxiliary-data type, Auxiliary.
@@ -43,7 +43,7 @@ struct ProblemContext {
     /// Kinematics of the point for this update (strain measures, F, det F).
     measures_type measures{};
     /// State accepted at the end of the previous step, from which the update starts.
-    state_type committed_state{};
+    variables_type committed_variables{};
     /// Problem-defined trial quantities; no storage when std::monostate.
     [[no_unique_address]] Trial trial_state{};
     /// Problem-defined auxiliary data; no storage when std::monostate.
@@ -60,14 +60,14 @@ struct Response {
     /// Tangent type of the law.
     using tangent_type = typename LawType::tangent_type;
     /// Internal-variable type of the law.
-    using state_type = VariablesOf<LawType>;
+    using variables_type = VariablesOf<LawType>;
 
     /// Stress in the measure the law returns [F/L²].
     stress_type stress{};
     /// Tangent D of the update, the derivative of stress with respect to the strain [F/L²].
     tangent_type tangent{};
     /// State after the update, stored by a commit.
-    state_type state{};
+    variables_type variables{};
     /// True when the inelastic correction ran.
     bool inelastic{false};
 };
@@ -75,7 +75,7 @@ struct Response {
 /// A local problem of a continuum law that reads kin::Measures.
 ///
 /// LawType models ConstitutiveLaw and reads the kinematic carrier. The problem models
-/// PointProblem with context_type<LawType>, whose members measures and committed_state are a
+/// PointProblem with context_type<LawType>, whose members measures and committed_variables are a
 /// kin::Measures of the law's dimension and the law's internal variables. It also declares
 /// result_type<LawType> and
 /// provides make_context(relation, kin, α), which builds the context from the kinematics and
@@ -99,7 +99,7 @@ concept ContinuumProblem =
     requires(const typename Problem::template context_type<LawType>& context) {
         requires std::same_as<std::remove_cvref_t<decltype(context.measures)>,
                               fall_n::kin::Measures<LawType::space_type::dim>>;
-        requires std::same_as<std::remove_cvref_t<decltype(context.committed_state)>,
+        requires std::same_as<std::remove_cvref_t<decltype(context.committed_variables)>,
                               VariablesOf<LawType>>;
     } &&
     requires(const Problem& problem,

@@ -77,7 +77,7 @@ public:
     /// [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Internal variables α = (κ, d) of one integration point: the history and the damage.
-    using variables_type = DamageState;
+    using variables_type = DamageVariables;
     /// Kinematic measures that respond reads when the cause carries them.
     using measures_type = fall_n::kin::Measures<dim>;
     /// Stored-energy model of the intact material.

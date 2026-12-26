@@ -576,9 +576,9 @@ public:
     /// Replaces the internal variables of every law with the object that state refers to,
     /// the same state at every integration point (FE² state transfer).
     ///
-    /// \param state  reference to an object of the law's state_type, not owned
+    /// \param state  reference to an object of the law's variables_type, not owned
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
-    void set_state(fall_n::mat::StateRef state)
+    void set_variables(fall_n::mat::StateRef state)
     {
         has_trial_u_ = false;
         for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
@@ -586,8 +586,8 @@ public:
         }
     }
 
-    /// True when the element has points and every point accepts set_state.
-    [[nodiscard]] bool can_set_state() const noexcept
+    /// True when the element has points and every point accepts set_variables.
+    [[nodiscard]] bool takes_variables() const noexcept
     {
         if (points_.num_points() == 0) {
             return false;

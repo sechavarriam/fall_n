@@ -33,7 +33,7 @@ namespace fall_n::mat {
 /// is the first crack normal. An axis is updated at every commit while it carries a crack, and
 /// at any commit where its normal strain exceeds the cracking strain ε_cr. The second crack turns
 /// the other two axes about the first one, and their history turns with them.
-struct FixedCrackBandState {
+struct FixedCrackBandVariables {
     /// Voigt vector of six components.
     using Vec6 = Eigen::Matrix<double, 6, 1>;
 
@@ -72,20 +72,20 @@ struct FixedCrackBandState {
     [[nodiscard]] double d() const noexcept { return std::max({damage[0], damage[1], damage[2]}); }
 
     /// Memberwise equality.
-    [[nodiscard]] bool operator==(const FixedCrackBandState&) const = default;
+    [[nodiscard]] bool operator==(const FixedCrackBandVariables&) const = default;
 };
 
 /// Writes the damage, the smeared cracks and the stress peaks into an output snapshot.
 ///
 /// \param s    committed state of one material point
 /// \param out  snapshot that receives damage, the crack fields and the fracture history
-inline void fields(const FixedCrackBandState& s, FieldSnapshot& out)
+inline void fields(const FixedCrackBandVariables& s, FieldSnapshot& out)
 {
     out.damage = s.d();
     set_cracks(out, s);
     set_fracture_history(out, s.max_principal, s.max_shear, s.peak_measure);
 }
-static_assert(FieldSource<FixedCrackBandState>);
+static_assert(FieldSource<FixedCrackBandVariables>);
 
 /// Fixed smeared-crack concrete: up to three crack normals fixed in the material, softening per axis.
 ///
@@ -143,7 +143,7 @@ public:
     /// 6×6 material tangent D [F/L²].
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Internal variables of the law: the cracks, their damage and the records of the last commit.
-    using variables_type = FixedCrackBandState;
+    using variables_type = FixedCrackBandVariables;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
 
@@ -638,8 +638,8 @@ private:
     /// \param strain  converged strain ε [-]
     /// \param alpha   committed state before the commit
     /// \return        committed state after the commit
-    [[nodiscard]] variables_type evolved_state(const strain_type& strain,
-                                               const variables_type& alpha) const
+    [[nodiscard]] variables_type evolved_variables(const strain_type& strain,
+                                                   const variables_type& alpha) const
     {
         auto next = trial_cracks(strain, alpha);
         const Vec6 stress = stress_components(strain, next);
@@ -747,7 +747,7 @@ public:
     /// \return  LawStatus::solved, because the response is explicit
     LawStatus respond(const LawInput<FixedCrackBand3D>& in, LawOutput<FixedCrackBand3D>& out) const
     {
-        out.variables = evolved_state(in.strain, in.variables);
+        out.variables = evolved_variables(in.strain, in.variables);
         out.stress.set_components(out.variables.sigma_committed);
         if (out.tangent != nullptr) {
             *out.tangent = secant_tangent(in.strain, out.variables);

@@ -20,7 +20,7 @@ namespace {
 constexpr double E = 200000.0;
 constexpr double fy = 420.0;
 constexpr double b = 0.01;
-constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
+constexpr std::string_view tag = "fall_n::MenegottoPintoVariables:v1";
 
 [[nodiscard]] mat::Strain<1> strain(double eps)
 {
@@ -44,7 +44,7 @@ constexpr std::string_view tag = "fall_n::MenegottoPintoState:v1";
 // Drives a macro steel fiber along a cyclic strain path and records its history.
 struct MacroFiberHistory {
     mat::MenegottoPinto steel{{.E = E, .fy = fy, .b = b}};
-    mat::MenegottoPintoState state{};
+    mat::MenegottoPintoVariables state{};
     fe2::history::Key key = macro_site_key();
     std::vector<fe2::history::Sample> history;
 
@@ -85,7 +85,7 @@ TEST_CASE("last committed sample restores the macro steel state")
     REQUIRE(last != nullptr);
     REQUIRE(!last->state.empty());
 
-    mat::MenegottoPintoState restored{};
+    mat::MenegottoPintoVariables restored{};
     const bool restored_ok = fe2::history::restore(last->state, restored, tag);
     REQUIRE(restored_ok);
     CHECK(restored.yielded == macro.state.yielded);
@@ -97,7 +97,7 @@ TEST_CASE("last committed sample restores the macro steel state")
     const auto next = strain(-0.0018);
     auto macro_continued = macro.state;
     auto local_seeded = restored;
-    mat::MenegottoPintoState virgin{};
+    mat::MenegottoPintoVariables virgin{};
     const double sigma_macro =
         fall_n::test::stress(macro.steel, next, macro_continued).components();
     const double sigma_local = fall_n::test::stress(macro.steel, next, local_seeded).components();
@@ -122,12 +122,12 @@ TEST_CASE("seeded and virgin rebar at the first reversal after the transfer")
     const auto packet = macro.packet();
     const auto* last = packet.last_committed();
     REQUIRE(last != nullptr);
-    mat::MenegottoPintoState seeded{};
+    mat::MenegottoPintoVariables seeded{};
     REQUIRE(fe2::history::restore(last->state, seeded, tag));
 
     const auto next = strain(-0.0018);
     auto macro_continued = macro.state;
-    mat::MenegottoPintoState virgin{};
+    mat::MenegottoPintoVariables virgin{};
     const double sigma_macro =
         fall_n::test::stress(macro.steel, next, macro_continued).components();
     const double sigma_seeded = fall_n::test::stress(macro.steel, next, seeded).components();

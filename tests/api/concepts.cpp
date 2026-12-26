@@ -219,7 +219,7 @@ static_assert(mat::SmoothEvolution<mat::ExponentialDamage>);
 static_assert(!mat::SmoothEvolution<RoughEvolution>);
 
 static_assert(mat::detail::HasBackstress<ShiftedState>);
-static_assert(!mat::detail::HasBackstress<mat::IsotropicHardeningState>);
+static_assert(!mat::detail::HasBackstress<mat::IsotropicVariables>);
 
 static_assert(mat::TolerantReturn<mat::NewtonReturn<>, J2>);
 static_assert(!mat::TolerantReturn<mat::RadialReturn, J2>);

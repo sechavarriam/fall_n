@@ -717,9 +717,9 @@ public:
     /// transfer of state between scales (FE²).
     ///
     /// \param gp     integration point index, 0-based; gp < num_points() (not checked)
-    /// \param state  reference to an object of the law's state_type, not owned
+    /// \param state  reference to an object of the law's variables_type, not owned
     /// \throws fall_n::Error of kind unsupported when the law has no injection route
-    void set_state(std::size_t gp, fall_n::mat::StateRef state)
+    void set_variables(std::size_t gp, fall_n::mat::StateRef state)
     {
         has_trial_u_ = false;
         points_.set_variables(gp, state);
@@ -730,7 +730,7 @@ public:
     /// \param states  one state reference per integration point, in rule order, not owned;
     ///                states.size() ≥ num_points() (not checked)
     /// \throws fall_n::Error of kind unsupported when a law has no injection route
-    void set_state(const std::vector<fall_n::mat::StateRef>& states)
+    void set_variables(const std::vector<fall_n::mat::StateRef>& states)
     {
         has_trial_u_ = false;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
@@ -738,8 +738,8 @@ public:
         }
     }
 
-    /// True when the element has material points and every one accepts set_state.
-    [[nodiscard]] bool can_set_state() const
+    /// True when the element has material points and every one accepts set_variables.
+    [[nodiscard]] bool takes_variables() const
     {
         const std::size_t n = points_.num_points();
         for (std::size_t gp = 0; gp < n; ++gp) {

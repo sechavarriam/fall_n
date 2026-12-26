@@ -29,7 +29,7 @@ struct ConsistencyContext {
     /// Trial-state type of the relation.
     using trial_type = typename LawType::trial_type;
     /// Internal-variable type of the relation.
-    using state_type = typename LawType::variables_type;
+    using variables_type = typename LawType::variables_type;
     /// Voigt vector type of the relation.
     using vector_type = typename LawType::vector_type;
 
@@ -39,7 +39,7 @@ struct ConsistencyContext {
     /// problems that need it; ConsistencyProblem does not read it.
     trial_type effective_trial{};
     /// Committed state α from which the return starts.
-    state_type alpha{};
+    variables_type alpha{};
     /// Unit flow direction n̂ at the effective trial state, tensor Voigt components [-].
     vector_type flow_direction = vector_type::Zero();
     /// Trial overstress f_trial > 0 at the effective trial state and α [F/L²].

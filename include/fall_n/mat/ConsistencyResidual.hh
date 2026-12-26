@@ -59,7 +59,7 @@ concept ConsistencyJacobian = requires(const J& jacobian,
 
 /// Consistency residual r(Δγ) = f(σ(Δγ), α(Δγ)), the yield function at the corrected state.
 ///
-/// σ(Δγ) is relation.corrected_stress(trial, Δγ, n̂), α(Δγ) is relation.evolve_state(α, Δγ, n̂),
+/// σ(Δγ) is relation.corrected_stress(trial, Δγ, n̂), α(Δγ) is relation.evolve_variables(α, Δγ, n̂),
 /// and f is relation.yield_value at the effective (back-stress-shifted) corrected state. The
 /// flow direction stays at its trial value n̂, which is exact for the von Mises radial return,
 /// where the deviator keeps its direction during the correction
@@ -82,7 +82,7 @@ struct YieldResidual {
                                const typename LawType::vector_type& flow_direction) const
     {
         const auto corrected_stress = relation.corrected_stress(trial, delta_gamma, flow_direction);
-        const auto alpha_next = relation.evolve_state(alpha, delta_gamma, flow_direction);
+        const auto alpha_next = relation.evolve_variables(alpha, delta_gamma, flow_direction);
         const auto corrected_trial = relation.make_trial(corrected_stress);
         const auto effective_trial = relation.effective_trial(corrected_trial, alpha_next);
         return relation.yield_value(effective_trial, alpha_next);
@@ -109,7 +109,7 @@ struct AnalyticJacobian {
                                double delta_gamma,
                                const typename LawType::vector_type& flow_direction) const
     {
-        const auto alpha_next = relation.evolve_state(alpha, delta_gamma, flow_direction);
+        const auto alpha_next = relation.evolve_variables(alpha, delta_gamma, flow_direction);
         return -relation.consistency_modulus(relation.hardening_modulus(alpha_next));
     }
 };

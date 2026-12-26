@@ -1,7 +1,8 @@
 # Migrate materials from 0.1 to 0.2
 
 Version 0.2 changes how a constitutive law is written and how it is hosted. The state of a
-material point is the pair of its strain and its internal variables α. A law keeps none of it,
+material point is the pair of its strain and its internal variables α, and the word state
+names only that pair. A law keeps none of it,
 `fall_n::Material` is the law, and the points that a material makes keep the state. The release
 has no compatibility aliases for the names of 0.1. A program or a law written for 0.1 is ported
 with the two tables below, and {doc}`add-material` describes the form that a law has now.
@@ -27,6 +28,9 @@ takes it. What changes is the code that drove a `Material` as if it were one poi
 | `mat::Fiber`, `mat::FiberPosition{y, z}` | `mat::SectionFiber<mat::AxialFibers>` with `place`, `material` and `role` |
 | `rc::make_fibers(spec, factory, factory, factory)` | `rc::make_fibers(spec, cover, core, steel)`, three materials |
 | `element.material_points()`, a vector of owning points | `element.material_points(u_local)`, a range of views, and `element.points()`, the whole set |
+| `element.set_state(ref)`, `element.can_set_state()` | `element.set_variables(ref)`, `element.takes_variables()` |
+| `mat::KentParkState`, `mat::MenegottoPintoState`, `mat::PlasticState`, `mat::J2State`, `mat::DamageState` | `mat::KentParkVariables`, `mat::MenegottoPintoVariables`, `mat::PlasticVariables`, `mat::J2Variables`, `mat::DamageVariables` |
+| `mat::KoBatheState3D`, `mat::KoBatheState`, `mat::CyclicCrackBandState`, `mat::FixedCrackBandState`, `mat::IsotropicHardeningState` | `mat::KoBatheVariables3D`, `mat::KoBatheVariables`, `mat::CyclicCrackBandVariables`, `mat::FixedCrackBandVariables`, `mat::IsotropicVariables` |
 
 Two materials are the same material when one is a copy of the other. The fibers of a section
 that received the same material are evaluated together, so a section is built from one material

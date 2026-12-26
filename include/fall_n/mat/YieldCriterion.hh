@@ -5,7 +5,7 @@
 
 /// \file
 /// Vocabulary of the composable plasticity law mat::Plasticity: ElasticTrial (the elastic
-/// predictor), PlasticState (the internal variables α = (εᵖ, hardening state)) with its field
+/// predictor), PlasticVariables (the internal variables α = (εᵖ, hardening state)) with its field
 /// export, EquivalentPlasticStrain for the states that report ε̄ᵖ, and the concepts
 /// YieldCriterion, HardeningLaw, LinearHardening and FlowRule that the law composes.
 /// Follows the return-map structure of [SimoHughes1998_ComputationalInelasticity].
@@ -41,15 +41,15 @@ struct ElasticTrial {
 
 /// Internal variables α = (εᵖ, hardening state) of a point governed by mat::Plasticity.
 ///
-/// The hardening state is opaque here; its type is the state_type of the HardeningLaw.
-/// IsotropicHardeningState holds ε̄ᵖ. A state with a member backstress makes the law translate
+/// The hardening state is opaque here; its type is the variables_type of the HardeningLaw.
+/// IsotropicVariables holds ε̄ᵖ. A state with a member backstress makes the law translate
 /// the surface (see detail::HasBackstress). The default state is the virgin material: zero
 /// plastic strain and the default hardening state.
 ///
 /// \tparam N                number of Voigt components, 6 or 1
-/// \tparam HardeningState  state_type of the hardening law
+/// \tparam HardeningState  variables_type of the hardening law
 template <std::size_t N, typename HardeningState>
-struct PlasticState {
+struct PlasticVariables {
     /// Number of Voigt components N.
     static constexpr std::size_t num_components = N;
 
@@ -70,28 +70,28 @@ struct PlasticState {
     }
 
     /// Memberwise equality, for a hardening state that compares.
-    [[nodiscard]] bool operator==(const PlasticState&) const
+    [[nodiscard]] bool operator==(const PlasticVariables&) const
         requires std::equality_comparable<HardeningState>
     = default;
 
     /// Virgin state: zero plastic strain and the default hardening state.
-    PlasticState() = default;
+    PlasticVariables() = default;
     /// Destroys the state.
-    ~PlasticState() = default;
+    ~PlasticVariables() = default;
     /// Copies plastic strain and hardening state.
-    PlasticState(const PlasticState&) = default;
+    PlasticVariables(const PlasticVariables&) = default;
     /// Moves plastic strain and hardening state.
-    PlasticState(PlasticState&&) noexcept = default;
+    PlasticVariables(PlasticVariables&&) noexcept = default;
     /// Copy assignment of plastic strain and hardening state.
-    PlasticState& operator=(const PlasticState&) = default;
+    PlasticVariables& operator=(const PlasticVariables&) = default;
     /// Move assignment of plastic strain and hardening state.
-    PlasticState& operator=(PlasticState&&) noexcept = default;
+    PlasticVariables& operator=(PlasticVariables&&) noexcept = default;
 };
 
 /// Internal-variable state that reports the equivalent plastic strain ε̄ᵖ [-] through
 /// eps_bar_p(), on a const state.
 ///
-/// fields exports ε̄ᵖ of such a state and Plasticity prints it. PlasticState models it when its
+/// fields exports ε̄ᵖ of such a state and Plasticity prints it. PlasticVariables models it when its
 /// hardening state carries a member eps_bar_p.
 ///
 /// \tparam S  state type
@@ -103,10 +103,10 @@ concept EquivalentPlasticStrain = requires(const S& s) { s.eps_bar_p(); };
 /// \param s    state to export
 /// \param out  snapshot; it receives a copy of the plastic strain
 template <std::size_t N, typename HardeningState>
-void fields(const PlasticState<N, HardeningState>& s, FieldSnapshot& out)
+void fields(const PlasticVariables<N, HardeningState>& s, FieldSnapshot& out)
 {
     set_plastic_strain(out, s.eps_p());
-    if constexpr (EquivalentPlasticStrain<PlasticState<N, HardeningState>>) {
+    if constexpr (EquivalentPlasticStrain<PlasticVariables<N, HardeningState>>) {
         out.eps_bar_p = s.eps_bar_p();
     }
 }
@@ -130,7 +130,7 @@ concept YieldCriterion = requires(const Y& y, const ElasticTrial<N>& trial) {
 
 /// Evolution of the yield stress with the plastic history.
 ///
-/// H::state_type is the hardening state; its default value is the virgin state and it must be
+/// H::variables_type is the hardening state; its default value is the virgin state and it must be
 /// copyable. h.yield_stress(state) returns σ_y [F/L²], h.modulus(state) the modulus
 /// H = dσ_y/dε̄ᵖ [F/L²], and h.evolve(state, Δγ) the state after a plastic correction of
 /// consistency parameter Δγ [-]. evolve returns the updated state by value and leaves its
@@ -142,13 +142,14 @@ concept YieldCriterion = requires(const Y& y, const ElasticTrial<N>& trial) {
 ///
 /// \tparam H  the hardening law
 template <typename H>
-concept HardeningLaw = requires {
-    typename H::state_type;
-} && requires(const H& h, const typename H::state_type& state, double delta_gamma) {
-    { h.yield_stress(state) } -> std::convertible_to<double>;
-    { h.modulus(state) } -> std::convertible_to<double>;
-    { h.evolve(state, delta_gamma) } -> std::same_as<typename H::state_type>;
-} && std::default_initializable<typename H::state_type> && std::copyable<typename H::state_type>;
+concept HardeningLaw =
+    requires { typename H::variables_type; } &&
+    requires(const H& h, const typename H::variables_type& state, double delta_gamma) {
+        { h.yield_stress(state) } -> std::convertible_to<double>;
+        { h.modulus(state) } -> std::convertible_to<double>;
+        { h.evolve(state, delta_gamma) } -> std::same_as<typename H::variables_type>;
+    } && std::default_initializable<typename H::variables_type> &&
+    std::copyable<typename H::variables_type>;
 
 /// Hardening law whose modulus H is the same at every state, so σ_y is linear in ε̄ᵖ.
 ///

@@ -90,7 +90,8 @@ struct Counter {
 static_assert(mat::FieldWriter<WetVariables> && mat::FieldWriter<Count>);
 static_assert(mat::FieldWriter<mat::FieldSnapshot>);
 static_assert(!mat::FieldWriter<double> && !mat::FieldWriter<mat::Absent>);
-static_assert(mat::FieldSource<mat::KentParkState> && !mat::FieldWriter<mat::KentParkState>);
+static_assert(mat::FieldSource<mat::KentParkVariables> &&
+              !mat::FieldWriter<mat::KentParkVariables>);
 static_assert(!mat::FieldSource<WetVariables>);
 
 mat::Strain<1> strain(double eps)

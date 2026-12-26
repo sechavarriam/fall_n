@@ -37,7 +37,7 @@ Strain<6> solid_strain(const Vec6& eps)
 
 Vec6 stress_at(const fall_n::test::LawPoint<KoBathe3D>& law,
                const Vec6& eps,
-               const fall_n::mat::KoBatheState3D& state)
+               const fall_n::mat::KoBatheVariables3D& state)
 {
     const auto stress = law.stress(solid_strain(eps), state);
     return stress.components();
@@ -92,7 +92,7 @@ public:
         return stress;
     }
 
-    [[nodiscard]] const fall_n::mat::KoBatheState3D& state() const { return state_; }
+    [[nodiscard]] const fall_n::mat::KoBatheVariables3D& variables() const { return state_; }
     [[nodiscard]] double ft() const
     {
         return law_.law().parameters().tp * law_.law().parameters().fc;
@@ -117,14 +117,14 @@ private:
 
     fall_n::test::LawPoint<KoBathe3D> law_;
     Loading loading_;
-    fall_n::mat::KoBatheState3D state_{};
+    fall_n::mat::KoBatheVariables3D state_{};
     double axial_{0.0};
     double transverse_{0.0};
 };
 
 // Committed states that visit tension, cracks, flow, the descending branch and unloading, with
 // the strain each one was committed at.
-std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>>
+std::vector<std::pair<Vec6, fall_n::mat::KoBatheVariables3D>>
 visited_states(const fall_n::test::LawPoint<KoBathe3D>& law)
 {
     const auto voigt = [](double xx, double yy, double zz, double yz, double xz, double xy) {
@@ -141,9 +141,9 @@ visited_states(const fall_n::test::LawPoint<KoBathe3D>& law)
          voigt(-1.5e-3, 3.0e-4, 2.5e-4, 1.0e-4, 0.0, 1.0e-4)},
         {voigt(1.0e-3, 0.0, 0.0, 0.0, 0.0, 2.0e-4),
          voigt(-1.0e-3, 2.0e-4, 1.0e-4, 0.0, 0.0, 1.0e-4)}};
-    std::vector<std::pair<Vec6, fall_n::mat::KoBatheState3D>> visited;
+    std::vector<std::pair<Vec6, fall_n::mat::KoBatheVariables3D>> visited;
     for (const auto& path : paths) {
-        fall_n::mat::KoBatheState3D state{};
+        fall_n::mat::KoBatheVariables3D state{};
         Vec6 from = Vec6::Zero();
         for (const Vec6& to : path) {
             constexpr int n = 40;
@@ -222,7 +222,7 @@ TEST_CASE("compression does not raise the tensile strength")
         point.walk(from + 6.0e-3, 2.0e-6);
         INFO("after compression to " << from << ": largest tension " << point.largest / point.ft()
                                      << " f_t");
-        CHECK(point.state().num_cracks == 1);
+        CHECK(point.variables().num_cracks == 1);
         CHECK(point.largest <= 1.01 * point.ft());
         CHECK(point.largest >= 0.90 * point.ft());
     }
@@ -239,7 +239,7 @@ TEST_CASE("a crack that closes leaves the compression curve unchanged")
     for (const double opening : {5.0e-4, 2.0e-3, 5.0e-3}) {
         FreePoint point{30.0};
         point.walk(opening, 1.0e-5);
-        REQUIRE(point.state().num_cracks == 1);
+        REQUIRE(point.variables().num_cracks == 1);
         for (std::size_t i = 0; i < strains.size(); ++i) {
             const double stress = point.walk(strains[i], 1.0e-5);
             INFO("opening " << opening << ", strain " << strains[i]);
@@ -258,7 +258,7 @@ TEST_CASE("a committed strain returns the committed stress")
         for (const auto& [eps, state] : visited_states(law)) {
             // The stress just committed, seen from the state before, is the one of this state.
             const Vec6 step = 1.0e-5 * eps.normalized();
-            fall_n::mat::KoBatheState3D next = state;
+            fall_n::mat::KoBatheVariables3D next = state;
             const Vec6 before = stress_at(law, eps + step, state);
             law.commit(next, solid_strain(eps + step));
             const Vec6 after = stress_at(law, eps + step, next);
@@ -326,7 +326,7 @@ TEST_CASE("the stress is continuous where the confinement of the failure curves 
             direction << path.lateral, path.lateral, -1.0, -path.shear, -0.5 * path.shear, 0.0;
             constexpr double step = 1.0e-4;
             constexpr int n = 4000;
-            fall_n::mat::KoBatheState3D state{};
+            fall_n::mat::KoBatheVariables3D state{};
             if (cracked) {
                 // Tension along x past the end of the band and back to zero.
                 const double opened =
@@ -343,7 +343,7 @@ TEST_CASE("the stress is continuous where the confinement of the failure curves 
             for (int i = 1; i <= 80 && !crossed; ++i) {
                 const Vec6 from = (i - 1) * step * direction;
                 const Vec6 to = i * step * direction;
-                fall_n::mat::KoBatheState3D next = state;
+                fall_n::mat::KoBatheVariables3D next = state;
                 law.commit(next, solid_strain(to));
                 if (next.ep1 >= onset) {
                     crossed = true;
@@ -375,7 +375,7 @@ TEST_CASE("closed strain cycles take work")
     const fall_n::test::LawPoint law{KoBathe3D{30.0}};
     double least = std::numeric_limits<double>::infinity();
     for (int cycle = 0; cycle < 40; ++cycle) {
-        fall_n::mat::KoBatheState3D state{};
+        fall_n::mat::KoBatheVariables3D state{};
         Vec6 eps = Vec6::Zero();
         Vec6 sigma = Vec6::Zero();
         double work = 0.0;
@@ -413,7 +413,7 @@ TEST_CASE("the consistent tangent is the derivative of the stress")
     for (const auto& [eps, state] : visited_states(law)) {
         for (const double factor : {1.02, 1.2, 0.9}) {
             const Vec6 trial = factor * eps;
-            fall_n::mat::KoBatheState3D next = state;
+            fall_n::mat::KoBatheVariables3D next = state;
             law.commit(next, solid_strain(trial));
             if (next.num_cracks > 0) {
                 continue; // the secant matrix of a cracked point is not the derivative

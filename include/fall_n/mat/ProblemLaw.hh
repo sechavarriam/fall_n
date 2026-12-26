@@ -97,7 +97,7 @@ private:
     static void write(const Result& result, LawOutput<ProblemLaw>& out)
     {
         out.stress = result.stress;
-        out.variables = result.state;
+        out.variables = result.variables;
         if (out.tangent != nullptr) {
             *out.tangent = result.tangent;
         }

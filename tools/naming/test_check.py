@@ -79,8 +79,8 @@ def main():
     for name in ("MaterialPolicy", "BeamPolicy", "ShellPolicy", "MaterialT", "IntegratorT"):
         expect("N17" in rules("tparam", name), f"{name}: still a finding")
     expect("N6" in rules("concept", "StoragePolicy", "fall_n::mat"), "concept suffix Policy")
-    expect("GLOBAL" in rules("type", "KentParkState", "(global)"), "type outside fall_n")
-    expect("GLOBAL" not in rules("type", "KentParkState", "fall_n::mat"), "type inside fall_n")
+    expect("GLOBAL" in rules("type", "KentParkVariables", "(global)"), "type outside fall_n")
+    expect("GLOBAL" not in rules("type", "KentParkVariables", "fall_n::mat"), "type inside fall_n")
 
     macro = "#define FALL_N_CHECK(x) \\\n    do { int long_continued_name_ = (x); } while (0)\nint y;\n"
     tokens, macros = check.lex(macro)

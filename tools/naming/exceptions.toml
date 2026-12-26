@@ -100,14 +100,14 @@ rule = "WORDS"
 reason = "Crack band is the name of the Bazant-Oh model [BazantOh1983_CrackBandConcrete], counted as one term."
 
 [[exception]]
-name = "CyclicCrackBandState"
+name = "CyclicCrackBandVariables"
 rule = "WORDS"
-reason = "State of CyclicCrackBand3D; crack band counted as one term, as in the law names."
+reason = "Internal variables of CyclicCrackBand3D; crack band counted as one term, as in the law names."
 
 [[exception]]
-name = "FixedCrackBandState"
+name = "FixedCrackBandVariables"
 rule = "WORDS"
-reason = "State of FixedCrackBand3D; crack band counted as one term, as in the law names."
+reason = "Internal variables of FixedCrackBand3D; crack band counted as one term, as in the law names."
 
 [[exception]]
 name = "KoBathe3DOptions"
@@ -115,9 +115,9 @@ rule = "WORDS"
 reason = "KoBathe counts as one proper name (B6a, 2026-12-14); the <Class>Options pattern."
 
 [[exception]]
-name = "KoBatheState3D"
+name = "KoBatheVariables3D"
 rule = "WORDS"
-reason = "KoBathe counts as one proper name (B6a); the state of KoBathe3D."
+reason = "KoBathe counts as one proper name (B6a); the internal variables of KoBathe3D."
 
 [[exception]]
 name = "KoBathePlaneStress"
@@ -128,11 +128,6 @@ reason = "KoBathe is one proper name (B6a) and plane stress is the standard name
 name = "MenegottoPintoParameters"
 rule = "LEN?"
 reason = "Menegotto-Pinto is one proper name, parallel to KentParkParameters and KoBatheParameters."
-
-[[exception]]
-name = "IsotropicHardeningState"
-rule = "LEN?"
-reason = "Literature term isotropic hardening, the state of the registered LinearIsotropicHardening."
 
 [[exception]]
 name = "EquivalentPlasticStrain"
@@ -196,3 +191,23 @@ kind = "function"
 rule = "CASE"
 path = "perf/alloc.cpp"
 reason = "Symbols that the linker option --wrap=<symbol> requires: __wrap_<symbol> receives the calls to malloc, free, calloc and realloc, and __real_<symbol> reaches the C library."
+
+[[exception]]
+name = "CyclicCrackBandVariables"
+rule = "LEN?"
+reason = "Internal variables of CyclicCrackBand3D: the name of the law and the word of the norm for them."
+
+[[exception]]
+name = "FixedCrackBandVariables"
+rule = "LEN?"
+reason = "Internal variables of FixedCrackBand3D: the name of the law and the word of the norm for them."
+
+[[exception]]
+name = "MenegottoPintoVariables"
+rule = "LEN?"
+reason = "Internal variables of MenegottoPinto: the proper name of the law and the word of the norm for them."
+
+[[exception]]
+name = "hardening_variables_type"
+rule = "LEN?"
+reason = "The variables_type of the hardening policy of Plasticity, named after that member."
