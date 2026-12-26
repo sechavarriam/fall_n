@@ -393,7 +393,7 @@ TEST_CASE("the force cap of the bounded-slip law leaves a history that unloads f
     CHECK(last_step.tangent == 0.0);
 
     // An unloading leaves the cap along the elastic stiffness.
-    const auto unloaded = evaluate_slip_law(law, state, slip - 1.0e-4);
+    const auto unloaded = evaluate_slip_law(law, alpha, slip - 1.0e-4);
     CHECK(std::abs(unloaded.force - (cap - 0.1)) < 1.0e-12);
     CHECK(unloaded.tangent == stiffness);
 
@@ -401,10 +401,10 @@ TEST_CASE("the force cap of the bounded-slip law leaves a history that unloads f
     // N = cap − 2 N_y, after an elastic range of 2 N_y.
     const double reverse_force = cap - 2.0 * yield_force;
     const double reverse_slip = slip - 2.0 * yield_force / stiffness;
-    const auto before = evaluate_slip_law(law, state, reverse_slip + 1.0e-6);
+    const auto before = evaluate_slip_law(law, alpha, reverse_slip + 1.0e-6);
     CHECK(std::abs(before.force - (reverse_force + 1.0e-3)) < 1.0e-12);
     CHECK(before.tangent == stiffness);
-    const auto after = evaluate_slip_law(law, state, reverse_slip - 1.0e-6);
+    const auto after = evaluate_slip_law(law, alpha, reverse_slip - 1.0e-6);
     CHECK(std::abs(after.force - (reverse_force - 1.0e-4)) < 1.0e-12);
     CHECK(std::abs(after.tangent - 100.0) < 1.0e-9);
 }

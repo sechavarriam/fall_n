@@ -40,8 +40,10 @@ static_assert(
 static_assert(std::same_as<decltype(std::declval<const ErasedPoint&>().variables()), mat::AnyRef>);
 static_assert(std::same_as<decltype(std::declval<const KentParkPoint&>().variables()),
                            const mat::KentParkVariables&>);
-static_assert(requires(const KentParkPoint& point) { point.law(); });
-static_assert(!requires(const ErasedPoint& point) { point.law(); });
+template <class Point>
+concept ShowsLaw = requires(const Point& point) { point.law(); };
+static_assert(ShowsLaw<KentParkPoint>);
+static_assert(!ShowsLaw<ErasedPoint>);
 
 mat::Strain<1> strain(double eps)
 {
