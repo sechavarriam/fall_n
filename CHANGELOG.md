@@ -77,6 +77,8 @@ the bits of 0.1.
 - A bar gives views of its material points, `material_points(u)`, and `cell()`.
   `Model{domain, material, area}` makes one bar per line cell, and the constructor behind it
   serves any element that takes arguments after its cell and its material.
+- The example `examples/space_truss` and its tutorial: a truss of three bars followed with the
+  corotational bar up to nine tenths of its limit load, against the closed form.
 - `mat::KoBathe3DOptions::tangent`, the tangent that the Ko–Bathe laws give, and the constructor
   `mat::KoBathePlaneStress(f'c, options)` with the query `options()`.
 - `docs/guides/migrate-materials.md`, and the proposed decision records 0016, 0017 and 0018.

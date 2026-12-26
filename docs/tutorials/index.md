@@ -9,6 +9,7 @@ when the check fails.
 |---|---|---|
 | {doc}`first-model` | `examples/cube_linear` | a mesh, a material, a model, constraints, a load and a linear solve |
 | {doc}`frame` | `examples/cantilever_beam` | a mesh built node by node, beam elements and a section law |
+| {doc}`space-truss` | `examples/space_truss` | a model of bars, the kinematic formulation of the bar and a load stepped up to a limit point |
 | {doc}`material-point` | `examples/material_point` | material points driven through strain histories, without elements |
 | {doc}`fiber-section` | `examples/fiber_section` | a reinforced-concrete fiber section and its moment–curvature response |
 | {doc}`rc-column` | `examples/rc_column_cyclic` | fiber-section beams, a control law and a nonlinear analysis stepped one step at a time |
@@ -28,6 +29,7 @@ name `example.<name>`.
 
 first-model
 frame
+space-truss
 material-point
 fiber-section
 rc-column
