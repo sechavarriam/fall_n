@@ -200,8 +200,7 @@ public:
     /// The displacement of the model becomes u_f scattered to the local vector plus the
     /// prescribed values.
     ///
-    /// It commits no material state and does not update the strains; solve() does the
-    /// latter.
+    /// It commits no material state.
     ///
     /// \throws petsc::Error when a PETSc call fails
     void sync_model()

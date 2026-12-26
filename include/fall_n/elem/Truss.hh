@@ -433,8 +433,8 @@ public:
     /// state and their verbs.
     [[nodiscard]] const PointsType& points() const noexcept { return points_; }
 
-    /// The material points of the element, to change their state. It discards the record of
-    /// the last evaluation, so the next commit evaluates them.
+    /// The material points of the element, to drive them outside the element. After this call
+    /// a commit does not take their trials for those of the last evaluation of the element.
     [[nodiscard]] PointsType& points() noexcept
     {
         has_trial_u_ = false;

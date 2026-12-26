@@ -660,10 +660,6 @@ private:
                                             static_cast<PetscScalar>(value), INSERT_VALUES));
     }
 
-    /// The domain, after a check that Domain::build has run on it.
-    ///
-    /// \throws fall_n::Error of kind usage when Domain::is_built() is false or a node has no plex
-    ///         id
     /// One element per cell of a built domain, in cell order, all from the same material.
     template <class MaterialType>
     static container_type elements_of(fall_n::Domain<dim>& domain, const MaterialType& material)
@@ -675,6 +671,10 @@ private:
         return elements;
     }
 
+    /// The domain, after a check that Domain::build has run on it.
+    ///
+    /// \throws fall_n::Error of kind usage when Domain::is_built() is false or a node has no plex
+    ///         id
     static fall_n::Domain<dim>* require_built(fall_n::Domain<dim>& domain)
     {
         const auto has_plex_id = [](const auto& node) { return node.plex_id.has_value(); };
@@ -993,10 +993,10 @@ public:
     /// strain of every integration point.
     ///
     /// For every node it copies the first dim entries of displacement() at its degrees of
-    /// freedom. When element_type has material_points() it copies, for every material point,
-    /// the stored strain and a stress: the one the element reports through reported_stress
-    /// when it has it (the updated Lagrangian continuum reports σ in the current
-    /// configuration), otherwise the material response at the stored strain. A model of
+    /// freedom. When element_type gives its material points it copies, for every one of them,
+    /// its strain at displacement() and a stress: the one the element reports through
+    /// reported_stress when it has it (the updated Lagrangian continuum reports σ in the
+    /// current configuration), otherwise the material response at that strain. A model of
     /// fall_n::Element reads the same values through Element::point_snapshots, for every
     /// element whose held type has material points. Between setup() and the first solve the
     /// displacement is zero.
@@ -1039,7 +1039,7 @@ public:
                 ed.points.reserve(mps.size());
                 // Elements that know their reported stress (the updated Lagrangian
                 // continuum reports σ from the current configuration) read it from the
-                // element displacements; the others evaluate the law at the stored strain.
+                // element displacements; the others evaluate the law at the strain of the point.
                 constexpr bool reports = elem::StressReporting<const element_type>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
@@ -1286,10 +1286,12 @@ public:
 
     /// Makes one element_type per cell of the domain from a law, wrapped once in a
     /// material_type (Material(L), which picks the stress update by the tier of the law), and
-    /// lays out the degrees of freedom as the first constructor does.
+    /// lays out the degrees of freedom as the first constructor does. It serves a model that
+    /// names an element with the default points:
     ///
     /// \code
-    /// Model model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
+    /// using SolidModel = Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>;
+    /// SolidModel model{domain, mat::LinearElastic3D{200.0e3, 0.3}};
     /// \endcode
     ///
     /// \tparam L  law type modeling mat::Law from which material_type is constructible, a law
@@ -1350,7 +1352,8 @@ public:
     template <mat::detail::SourcelessLaw L>
         requires(std::constructible_from<element_type,
                                          fall_n::mesh::Cell<dim>*,
-                                         const mat::LawMaterial<L>&>)
+                                         const mat::LawMaterial<L>&> &&
+                 !std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
     Model(fall_n::Domain<dim>& domain, L law, dof_hook_type dof_layout_hook = {})
         : Model(domain, mat::LawMaterial<L>{std::move(law)}, std::move(dof_layout_hook))
     {

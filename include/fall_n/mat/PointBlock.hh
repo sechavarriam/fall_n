@@ -6,8 +6,9 @@
 /// \file
 /// mat::PointBlock, the material points of one law inside one host: the integration points of an
 /// element, or the fibers of one material in a section. The points share one immutable law and
-/// each keeps its strain, its internal variables and what the law reads from the host. The type
-/// of the law is known, so its response can be inlined in the loop of the host.
+/// each keeps its internal variables, the trial of its last evaluation and what the law reads
+/// from the host. No point keeps a strain: it is the kinematics of the host. The type of the law
+/// is known, so its response can be inlined in the loop of the host.
 
 #include <concepts>
 #include <cstddef>
@@ -210,7 +211,7 @@ public:
         return point.storage.linearize(*law_, k, point.context(), tangent);
     }
 
-    /// Accepts the converged kinematics k at point i. strain(i) becomes the strain of k.
+    /// Accepts the converged kinematics k at point i.
     ///
     /// \param i  point
     /// \param k  strain, or the kinematic carrier of a continuum point
@@ -368,7 +369,7 @@ public:
     /// \param out  sink that receives the fields
     void fields(std::size_t i, FieldSink& out) const { write_fields(variables(i), out); }
 
-    /// Replaces the committed α of point i and discards its trial. strain(i) does not change.
+    /// Replaces the committed α of point i and discards its trial.
     ///
     /// \param i      point
     /// \param alpha  internal variables
@@ -381,10 +382,17 @@ public:
     ///
     /// \param i      point
     /// \param alpha  internal variables of the type of the law
-    /// \throws fall_n::Error of kind usage when alpha is of another type or empty
-    void set_variables(std::size_t i, AnyRef alpha)
+    /// \throws fall_n::Error of kind usage when alpha is of another type or empty, and of kind
+    ///         unsupported when the law keeps no internal variables to replace
+    void set_variables([[maybe_unused]] std::size_t i, [[maybe_unused]] AnyRef alpha)
     {
-        set_variables(i, alpha.as<variables_type>());
+        if constexpr (std::same_as<variables_type, Absent>) {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::mat::PointBlock::set_variables: the law keeps no internal "
+                        "variables to replace. Check can_set_state() before the call."};
+        } else {
+            set_variables(i, alpha.as<variables_type>());
+        }
     }
 
     /// State s = (K, α) of point i at the strain that its host gives, by value.

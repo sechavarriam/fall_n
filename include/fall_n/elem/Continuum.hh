@@ -4,8 +4,8 @@
 #pragma once
 
 /// \file
-/// elem::Continuum, the isoparametric continuum element with one MaterialPoint per integration
-/// point and a kinematic policy (small strain, total or updated Lagrangian, corotational) that
+/// elem::Continuum, the isoparametric continuum element with its material points in one set
+/// and a kinematic policy (small strain, total or updated Lagrangian, corotational) that
 /// supplies the strain–displacement matrix, the stress measure and the geometric stiffness
 /// [bathe2014_FiniteElementProcedures], [BonetWood2008]; with consistent and row-sum masses
 /// and the PointRecord export of its integration points.

@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <vector>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/Error.hh>
@@ -683,8 +684,12 @@ TEST_CASE("a point without the type of its law gives the bits of the typed one")
     CHECK(points[0].variables().as<PlasticVariables>() == typed.variables(0));
 
     const Joint other;
-    CHECK_THROWS_AS(points[0].set_variables(mat::AnyRef::from(other)), Error);
-    CHECK_THROWS_AS(points[0].set_variables(mat::AnyRef{}), Error);
+    CHECK_THROWS_KIND(points[0].set_variables(mat::AnyRef::from(other)), fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(points[0].set_variables(mat::AnyRef{}), fall_n::ErrorKind::usage);
+    // A law without internal variables has nothing to replace: that is not a wrong argument.
+    mat::PointBlock unit{Softening{}, 1, [](const mat::HostPoint&) { return BandLength{1.0}; }};
+    CHECK_THROWS_KIND(unit.set_variables(0, mat::AnyRef::from(other)),
+                      fall_n::ErrorKind::unsupported);
     const PlasticVariables alpha{.eps_p = 0.1, .alpha = 0.2};
     points[0].set_variables(mat::AnyRef::from(alpha));
     CHECK(points[0].variables().as<PlasticVariables>() == alpha);

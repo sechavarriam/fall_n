@@ -886,8 +886,7 @@ private:
     /// The displacement of the model becomes u scattered to the local vector plus the
     /// prescribed values.
     ///
-    /// It commits no material state and does not update the strains. The PETSc calls are not
-    /// checked.
+    /// It commits no material state. The PETSc calls are not checked.
     void sync_model()
     {
         DM dm = model_->dm();
@@ -1341,11 +1340,10 @@ public:
     /// options on top (see the class description). The first starts from
     /// u = 0, and each following one starts from the iterate where the previous one stopped,
     /// without reverting the material trial state in between. An accepted attempt commits the
-    /// material state (or only copies the solution, with commit_rule() false) and recomputes
-    /// the strains. When every profile fails, the material trial state is reverted, u keeps
-    /// the last SNES iterate, the displacement of the model is left as it was, and its
-    /// strains are recomputed from it. time(), num_steps(), the callbacks and the observer
-    /// are not involved. f_ext is used as it stands: the loads assembled by the first
+    /// material state (or only copies the solution, with commit_rule() false). When every
+    /// profile fails, the material trial state is reverted, u keeps the last SNES iterate and
+    /// the displacement of the model is left as it was. time(), num_steps(), the callbacks and
+    /// the observer are not involved. f_ext is used as it stands: the loads assembled by the first
     /// setup(), or what an incremental run or apply_control left in it.
     ///
     /// \return true when an attempt was accepted, also by the small-residual rule (see

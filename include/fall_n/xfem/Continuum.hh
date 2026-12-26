@@ -181,13 +181,13 @@ struct CutCellReport {
 /// Experimental with nonlinear kinematics. The frozen cohesive tangent omits the variation of the
 /// crack frame.
 ///
-/// \tparam Space   continuum constitutive space of the bulk points, with
-///                          Space::dim = 3 (checked by the constructor at run time)
 /// The element keeps its bulk points in one set, PointsType. The residual evaluates each point
 /// once and the point keeps that trial, the tangent takes the tangent of each point from its
 /// trial, and a commit at the displacement of the last evaluation accepts the trials without
 /// evaluating a law. The points store no strain: it is the kinematics of the element.
 ///
+/// \tparam Space            continuum constitutive space of the bulk points, with
+///                          Space::dim = 3 (checked by the constructor at run time)
 /// \tparam KinematicPolicy  model of xfem::Formulation (default kin::SmallStrain)
 /// \tparam PointsType       set that keeps the bulk points, a mat::MaterialPoints of Space
 ///                          (default mat::Block<Space>, which erases the law)
@@ -1661,8 +1661,8 @@ public:
     /// their verbs.
     [[nodiscard]] const PointsType& points() const noexcept { return points_; }
 
-    /// The bulk points of the element, to change their state. It discards the record of the
-    /// last evaluation, so the next commit evaluates them.
+    /// The bulk points of the element, to drive them outside the element. After this call a
+    /// commit does not take their trials for those of the last evaluation of the element.
     [[nodiscard]] PointsType& points() noexcept
     {
         has_trial_u_ = false;

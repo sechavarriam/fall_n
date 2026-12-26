@@ -1028,8 +1028,8 @@ protected:
     ///
     /// The displacement follows reconstruct_beam_point with r = (0, y_f, z_f). The fiber
     /// strain and stress come from the section snapshot: the section evaluates them at the
-    /// section strain it stores, from the committed fiber histories, and not at the strain of
-    /// the exported DOFs. Integration points without fibers add nothing.
+    /// section strain of the exported DOFs, from the committed fiber histories. Integration
+    /// points without fibers add nothing.
     template <typename StateAccessor>
     vtkSmartPointer<vtkPolyData> build_beam_fibers(StateAccessor&& accessor) const
     {

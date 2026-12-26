@@ -490,7 +490,7 @@ bool patch_recover(std::span<const detail::PatchSample<dim>> observations,
 /// flat buffers rely on that layout.
 ///
 /// \tparam ModelType  a Model: it provides element_type, dim, domain(), elements() and
-///                    displacement(); its elements provide material_points() with cell(),
+///                    displacement(); its elements provide their material points with cell(),
 ///                    num_nodes() and num_points(), or the type-erased fields(u)
 template <typename ModelType>
 class ModelExporter {
@@ -1796,9 +1796,10 @@ public:
     ///
     /// It first drops the previous cloud fields and nodal fields ("displacement" and the cell
     /// fields stay). Two paths exist, chosen at compile time:
-    ///   - element_type has material_points(): for each point, the stored strain, the stress
-    ///     (elem::Continuum::reported_stress when the element has it, else the law at the
-    ///     stored strain) and the internal fields of mat::FieldSnapshot. The projection is
+    ///   - element_type gives its material points: for each point, its strain at the
+    ///     displacement of the model, the stress (elem::Continuum::reported_stress when the
+    ///     element has it, else the law at that strain) and the internal fields of
+    ///     mat::FieldSnapshot. The projection is
     ///     `requested_strategy` or the automatic choice (resolve_projection).
     ///   - otherwise, element_type has fields(u) (type-erased elements): one record per point.
     ///     An element with no record gets zero strain and stress at its points; an element
@@ -1860,7 +1861,8 @@ public:
             for (const auto& element : model_->elements()) {
                 const auto& mat_points = elem::hosted_points(element, model_->displacement());
                 // As in Model::snapshot: an element with reported_stress gives the stress
-                // that pairs with its stored strain (σ for the updated Lagrangian continuum).
+                // that pairs with the strain of the point (σ for the updated Lagrangian
+                // continuum).
                 constexpr bool reports = elem::StressReporting<const element_type>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
@@ -1869,7 +1871,7 @@ public:
 
                 for (const auto& mp : mat_points) {
 
-                    // ── Stored strain of the point ───────────────────────
+                    // ── Strain of the point at the displacement of the model ─
                     const auto& state = mp.strain();
                     const auto* sdata = state.data();
                     for (int c = 0; c < num_components; ++c)

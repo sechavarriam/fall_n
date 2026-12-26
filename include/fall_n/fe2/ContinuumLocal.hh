@@ -2555,11 +2555,13 @@ public:
     /// The points keep no strain, so the strain and the stress of a snapshot are evaluated here
     /// at the displacement of the model, the solution plus the imposed values.
     ///
-    /// \return entry e holds the points of element e in rule order, concrete cells first and
-    ///         then the bars; empty before the first solve_step
+    /// \return entry e holds the points of element e of the model in rule order. The concrete
+    ///         cells come first. The entries of the bars that follow them are empty: a bar gives
+    ///         no view of its points to a reader, and rebar_strains() reads its strains. Empty
+    ///         before the first solve_step
     [[nodiscard]] std::vector<std::vector<elem::PointSnapshot>> point_snapshots() const
     {
-        if (!model_)
+        if (!model_ || !model_ready_ || U_ == nullptr)
             return {};
 
         DM dm = model_->dm();
