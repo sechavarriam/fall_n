@@ -181,6 +181,61 @@ set the size of the next step. `Handoff` is the state that one engine passes to 
 ```{doxygenenum} fall_n::solve::Notification
 ```
 
+## Capabilities of a discrete problem
+
+An analysis solves a discrete problem, the map (u, αₙ) ↦ (r, αₙ₊₁, K_T) with its commit, and
+asks it only for the operations it uses. Each operation is one concept, declared in
+`<fall_n/solve/capabilities.hh>`, so that a problem offers what it can and an analysis states what
+it needs. A problem that lacks a capability does not compile with an analysis that asks for it,
+and the message names the concept. The operations that deliver a finished operator are named
+`assemble_` and the symbol of the operator, in contrast with the `add_` of an element or a term,
+which adds into an object that its caller zeroes and assembles.
+
+| Analysis | Capabilities it asks for |
+|---|---|
+| linear static | `StiffnessAssembling`, `ResidualAssembling` |
+| nonlinear static, with load, displacement or arc-length control | `TangentAssembling`, `HistoryCommitting`, `LoadScalable` |
+| implicit dynamic | `TangentAssembling`, `HistoryCommitting`, `MassAssembling`, `TimeDependent`, optionally `DampingAssembling` |
+| explicit dynamic | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent` |
+| modal | `StiffnessAssembling`, `MassAssembling` |
+| linearized buckling | `StiffnessAssembling`, `GeometricAssembling` |
+
+The table states the design of version 0.3. The analyses adopt the concepts as the version
+advances, and `solve::Backend` below is their forerunner.
+
+```{doxygenconcept} fall_n::solve::ResidualAssembling
+```
+
+```{doxygenconcept} fall_n::solve::TangentAssembling
+```
+
+```{doxygenconcept} fall_n::solve::StiffnessAssembling
+```
+
+```{doxygenconcept} fall_n::solve::MassAssembling
+```
+
+```{doxygenconcept} fall_n::solve::MassLumping
+```
+
+```{doxygenconcept} fall_n::solve::DampingAssembling
+```
+
+```{doxygenconcept} fall_n::solve::GeometricAssembling
+```
+
+```{doxygenconcept} fall_n::solve::HistoryCommitting
+```
+
+```{doxygenconcept} fall_n::solve::StateCheckpointing
+```
+
+```{doxygenconcept} fall_n::solve::LoadScalable
+```
+
+```{doxygenconcept} fall_n::solve::TimeDependent
+```
+
 ## Damping
 
 `Damping` is the callable with which `DynamicAnalysis` fills the damping matrix C from the mass

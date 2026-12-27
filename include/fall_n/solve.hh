@@ -26,6 +26,7 @@
 #include <fall_n/solve/bordered/linearize.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/solve/capabilities.hh>
 #include <fall_n/solve/Steps.hh>
 #include <fall_n/solve/TimeSpan.hh>
 

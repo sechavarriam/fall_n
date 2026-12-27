@@ -80,8 +80,9 @@ RETIRED_PREFIXES = {"nlsub_": "local_"}
 TYPE_KINDS = {"type", "enum", "concept", "alias", "member_alias", "local_alias", "tparam"}
 BACKEND_WORDS = {"petsc", "vtk", "eigen", "mumps", "snes", "ksp", "tao"}
 KEEP_TOKENS = ("MITC4", "MITC9", "MITC16", "2D", "3D", "J2", "CmaEs")
-# N33: stiffness operators keep their symbol inside snake_case names (add_K_T, assemble_K_0)
-STIFFNESS = re.compile(r"(?:(?<=_)|^)K(?:_(?:T|0|e|sig))?(?=_|$)")
+# N33: the operators of the discrete problem keep their symbol inside snake_case names: the
+# stiffness (add_K_T, assemble_K_0), the mass and the damping (assemble_M, assemble_C)
+STIFFNESS = re.compile(r"(?:(?<=_)|^)(?:K(?:_(?:T|0|e|sig))?|M|C)(?=_|$)")
 STIFFNESS_WORDS = {("K", "T"), ("K", "0"), ("K", "e"), ("K", "sig")}
 # D24: a parameter that only selects a constitutive space is Space, not a policy
 SPACE_PARAMS = {"MaterialPolicy", "BeamPolicy", "ShellPolicy"}

@@ -84,12 +84,6 @@ rule = "LEN?"
 reason = "Name of the method in the literature [ChungReynolds1998_CAEP]."
 
 [[exception]]
-name = "alpha_M"
-kind = "field"
-rule = "CASE"
-reason = "Notation symbol alpha_M of the Rayleigh damping, next to beta_K."
-
-[[exception]]
 name = "CyclicCrackBand3D"
 rule = "WORDS"
 reason = "Crack band is the name of the Bazant-Oh model [BazantOh1983_CrackBandConcrete], counted as one term."

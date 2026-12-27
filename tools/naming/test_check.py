@@ -69,7 +69,8 @@ def main():
         if not cond:
             failures.append(what)
 
-    for name in ("add_K", "add_K_T", "assemble_K_0", "assemble_K_T"):
+    for name in ("add_K", "add_K_T", "assemble_K_0", "assemble_K_T", "assemble_M", "assemble_C",
+                 "assemble_K_sigma"):
         expect("CASE" not in rules("function", name), f"{name}: stiffness symbol is a word")
     expect(check.split_words("add_K_T") == ["add", "K_T"], "K_T splits as one word")
     expect("CASE" in rules("function", "assembleK"), "camelCase function is still a finding")

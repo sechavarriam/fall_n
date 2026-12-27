@@ -87,7 +87,7 @@ that no tool checks is enforced in review.
 | N30 | Internal names carry no unit. A unit suffix appears only at input and output boundaries and in fields of a `Spec`. | `fc` inside, `fc_MPa` in a specification | not checked |
 | N31 | English with American spelling. Process words are forbidden (see below). | `homogenize`, `fiber`, `linear` | forbidden words [FORBIDDEN], abbreviations [ABBREV], phrases [PHRASE] and retired vocabulary [VOCAB]; spelling is not checked |
 | N32 | A type with two or more namespace levels used more than once in a scope gets a local `using` alias in the narrowest scope: class or function in headers (never at namespace scope, which would add a public name), file in `.cpp` files. The alias is a role word under N3 and hides no public name of its namespace. | `using Exporter = io::vtk::ModelExporter;` | not checked |
-| N33 | Stiffness operators carry their symbol, `K`, `K_T`, `K_0`, also in members and functions. Constitutive and section tangents are `tangent` (D). | `add_K_T`, `assemble_K_T` | `K`, `K_T`, `K_0`, `K_e` and `K_sig` count as one word inside a `snake_case` name |
+| N33 | The operators of the discrete problem carry their symbol, also in members and functions: the stiffness `K`, `K_T`, `K_0`, the mass `M` and the damping `C`. Constitutive and section tangents are `tangent` (D). | `add_K_T`, `assemble_K_T`, `assemble_M`, `assemble_C` | `K`, `K_T`, `K_0`, `K_e`, `K_sig`, `M` and `C` count as one word inside a `snake_case` name |
 
 Besides the rules, `check.py` reports [GLOBAL] for a type, enumeration, concept, alias or
 variable that a header under `include/` declares outside namespace `fall_n`, and [PLACE] for

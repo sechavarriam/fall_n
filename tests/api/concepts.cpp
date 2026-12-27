@@ -68,6 +68,7 @@
 #include <fall_n/solve/PointDemand.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/solve/capabilities.hh>
 
 namespace {
 
@@ -332,6 +333,71 @@ static_assert(!solve::ElementCriterion<solve::PointDemand, TypedSolid>);
 static_assert(solve::ElementCriterion<solve::CustomCriterion, elem::StructuralElement>);
 static_assert(!solve::ElementCriterion<solve::CustomCriterion, SolidElement>);
 static_assert(!solve::ElementCriterion<Bare, SolidElement>);
+
+// The capabilities of a discrete problem, one concept per operation. A problem offers the ones
+// whose members it has, and an analysis asks only for the ones it uses.
+struct StaticProblem {
+    using checkpoint_type = int;
+    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const;
+    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const;
+    void assemble_residual(Vec u, Vec r);
+    void assemble_K_T(Vec u, Mat K);
+    void commit(Vec u);
+    void revert();
+    [[nodiscard]] checkpoint_type checkpoint() const;
+    void restore(const checkpoint_type& kept);
+    void set_load_factor(double lambda);
+    [[nodiscard]] double load_factor() const;
+    void reference_force(Vec f) const;
+};
+struct InertialProblem {
+    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const;
+    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const;
+    void assemble_residual(Vec u, Vec r);
+    void assemble_K(Mat K);
+    void assemble_M(Mat M);
+    void lumped_mass(Vec m);
+    void assemble_C(Mat C);
+    void assemble_K_sigma(Vec u, Mat K);
+    void commit(Vec u);
+    void revert();
+    void set_time(double t);
+};
+static_assert(solve::ResidualAssembling<StaticProblem>);
+static_assert(solve::TangentAssembling<StaticProblem>);
+static_assert(solve::HistoryCommitting<StaticProblem>);
+static_assert(solve::StateCheckpointing<StaticProblem>);
+static_assert(solve::LoadScalable<StaticProblem>);
+static_assert(!solve::StiffnessAssembling<StaticProblem>);
+static_assert(!solve::MassAssembling<StaticProblem>);
+static_assert(!solve::MassLumping<StaticProblem>);
+static_assert(!solve::DampingAssembling<StaticProblem>);
+static_assert(!solve::GeometricAssembling<StaticProblem>);
+static_assert(!solve::TimeDependent<StaticProblem>);
+
+static_assert(solve::ResidualAssembling<InertialProblem>);
+static_assert(solve::StiffnessAssembling<InertialProblem>);
+static_assert(solve::MassAssembling<InertialProblem>);
+static_assert(solve::MassLumping<InertialProblem>);
+static_assert(solve::DampingAssembling<InertialProblem>);
+static_assert(solve::GeometricAssembling<InertialProblem>);
+static_assert(solve::HistoryCommitting<InertialProblem>);
+static_assert(solve::TimeDependent<InertialProblem>);
+static_assert(!solve::TangentAssembling<InertialProblem>);
+static_assert(!solve::StateCheckpointing<InertialProblem>);
+static_assert(!solve::LoadScalable<InertialProblem>);
+
+static_assert(!solve::ResidualAssembling<Bare>);
+static_assert(!solve::TangentAssembling<Bare>);
+static_assert(!solve::StiffnessAssembling<Bare>);
+static_assert(!solve::MassAssembling<Bare>);
+static_assert(!solve::MassLumping<Bare>);
+static_assert(!solve::DampingAssembling<Bare>);
+static_assert(!solve::GeometricAssembling<Bare>);
+static_assert(!solve::HistoryCommitting<Bare>);
+static_assert(!solve::StateCheckpointing<Bare>);
+static_assert(!solve::LoadScalable<Bare>);
+static_assert(!solve::TimeDependent<Bare>);
 static_assert(solve::detail::InterfaceCriterion<solve::PointDemand, elem::StructuralElement>);
 static_assert(!solve::detail::InterfaceCriterion<solve::PointDemand, SolidElement>);
 static_assert(!solve::detail::InterfaceCriterion<Bare, elem::StructuralElement>);

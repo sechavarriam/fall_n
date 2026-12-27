@@ -17,6 +17,12 @@ contributions that are not finite elements.
 
 ### Added
 
+- The capabilities of a discrete problem, one concept per operation, in
+  `<fall_n/solve/capabilities.hh>`: `solve::ResidualAssembling`, `solve::TangentAssembling`,
+  `solve::StiffnessAssembling`, `solve::MassAssembling`, `solve::MassLumping`,
+  `solve::DampingAssembling`, `solve::GeometricAssembling`, `solve::HistoryCommitting`,
+  `solve::StateCheckpointing`, `solve::LoadScalable` and `solve::TimeDependent`. An analysis
+  will constrain its problem with the ones it uses.
 - `elem::ResidualTerm`, the concept of an object that contributes to the residual and to the
   tangent of a model with `add_K`, `add_internal_force`, `add_K_T`, `commit` and `revert`, and
   `elem::Term`, its type-erased handle, in `<fall_n/elem/Term.hh>`.
