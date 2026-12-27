@@ -176,6 +176,9 @@ fall_n_test(bc accelerogram
 fall_n_test(elem section_snapshots
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem term
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve damage_criterion
     LIBS FULL  LABEL unit)
 

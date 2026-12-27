@@ -15,6 +15,7 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/FrameBuilder.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/Term.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/elem/capabilities.hh>

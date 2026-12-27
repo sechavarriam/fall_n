@@ -10,6 +10,22 @@ minor release may change the public interface.
 
 An entry marked **Changes results** can change the numbers that a program computes or writes.
 
+## [0.3.0] - Unreleased
+
+The model becomes the discrete problem that the analyses solve, and the library opens to
+contributions that are not finite elements.
+
+### Added
+
+- `elem::ResidualTerm`, the concept of an object that contributes to the residual and to the
+  tangent of a model with `add_K`, `add_internal_force`, `add_K_T`, `commit` and `revert`, and
+  `elem::Term`, its type-erased handle, in `<fall_n/elem/Term.hh>`.
+
+### Changed
+
+- `fall_n::FiniteElement` is defined as an `elem::ResidualTerm` with the topology of a cell and
+  `declare_dofs`. The types that modelled it still do.
+
 ## [0.2.0] - Unreleased
 
 The materials are rebuilt around the state of a material point: the pair of its strain and its
