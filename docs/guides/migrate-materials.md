@@ -32,6 +32,7 @@ takes it. What changes is the code that drove a `Material` as if it were one poi
 | `rc::make_fibers(spec, factory, factory, factory)` | `rc::make_fibers(spec, cover, core, steel)`, three materials |
 | `element.material_points()`, a vector of owning points | `element.material_points(u_local)`, a range of views, and `element.points()`, the whole set |
 | `element.set_state(ref)`, `element.can_set_state()` | `element.set_variables(ref)`, `element.takes_variables()` |
+| `model.update_strains()`, `element.update_strains()`, the concept `elem::StrainUpdating` | removed. No pass recomputes strains: the points of an element store none, and a reader asks for them at a displacement, `element.material_points(u_local)` |
 | `mat::KentParkState`, `mat::MenegottoPintoState`, `mat::PlasticState`, `mat::J2State`, `mat::DamageState` | `mat::KentParkVariables`, `mat::MenegottoPintoVariables`, `mat::PlasticVariables`, `mat::J2Variables`, `mat::DamageVariables` |
 | `mat::KoBatheState3D`, `mat::KoBatheState`, `mat::CyclicCrackBandState`, `mat::FixedCrackBandState`, `mat::IsotropicHardeningState` | `mat::KoBatheVariables3D`, `mat::KoBatheVariables`, `mat::CyclicCrackBandVariables`, `mat::FixedCrackBandVariables`, `mat::IsotropicVariables` |
 
@@ -65,9 +66,14 @@ verifies the rules that the compiler cannot check, on a strain path of your own.
 ## Behavior to check
 
 On the reference toolchain the stresses, the tangents and the internal variables of every law
-of the library have the bits of 0.1. Two readings changed.
+of the library have the bits of 0.1. Two readings changed, and one output gained rows.
 
 - `strain()` of a point returns the strain of its last `commit` or `set_strain` for every law.
   In 0.1 a law without internal variables kept the strain of the last `set_strain`.
 - A fiber section keeps no report of its last evaluation. `mat::SectionReport` is removed, and
   the state of a section is read fiber by fiber.
+- The readers of material points see the bars. `Model::snapshot`, `Element::point_snapshots`,
+  `fe2::ContinuumLocal::point_snapshots()` and `io::vtk::write_point_fields` include the
+  points of an `elem::Truss`, with the axial strain and stress in the first component, so
+  the files and the snapshots of a model with bars gain those points. The averages of the
+  report of a continuum local model still count its concrete alone.
