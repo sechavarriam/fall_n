@@ -147,6 +147,31 @@ struct Differenced {
     }
 };
 
+/// Passes every call on to the law that it wraps, linearize included: the form of a decorator
+/// of a law that gives its tangent from a solved trial.
+template <mat::LinearizableLaw InnerLaw>
+struct Passed {
+    using space_type = typename InnerLaw::space_type;
+    using variables_type = mat::VariablesOf<InnerLaw>;
+    using trial_data_type = mat::TrialDataOf<InnerLaw>;
+
+    InnerLaw law;
+
+    LawStatus respond(const mat::LawInput<Passed>& in, mat::LawOutput<Passed>& out) const
+    {
+        const mat::LawInput<InnerLaw> inner_in{in};
+        mat::LawOutput<InnerLaw> inner_out{out};
+        return law.respond(inner_in, inner_out);
+    }
+
+    void linearize(const mat::LawInput<Passed>& in,
+                   const mat::LawTrial<Passed>& trial,
+                   mat::SpaceTangent<space_type>& tangent) const
+    {
+        law.linearize(mat::LawInput<InnerLaw>{in}, mat::LawTrial<InnerLaw>{trial}, tangent);
+    }
+};
+
 /// Reads the carrier when it has one and the strain otherwise.
 struct CarrierLaw {
     using space_type = mat::Solid3D;
@@ -209,6 +234,7 @@ static_assert(!mat::ConstitutiveSpace<double>);
 static_assert(mat::ConstitutiveLaw<Bilinear> && mat::LinearizableLaw<Bilinear>);
 static_assert(mat::ConstitutiveLaw<Softening> && !mat::LinearizableLaw<Softening>);
 static_assert(mat::ConstitutiveLaw<Differenced<Bilinear>> && mat::ConstitutiveLaw<CarrierLaw>);
+static_assert(mat::LinearizableLaw<Passed<Bilinear>>);
 static_assert(!mat::ConstitutiveLaw<NoRespond>);
 static_assert(!mat::ConstitutiveLaw<MutatingLaw>);
 static_assert(!mat::ConstitutiveLaw<NoNeutralContext>);
@@ -591,6 +617,32 @@ TEST_CASE("a law that wraps another gives its response")
     }
     CHECK(wrapped.tangent(0, strain(0.5))(0, 0) ==
           doctest::Approx(200.0 * 10.0 / 210.0).epsilon(1e-6));
+}
+
+TEST_CASE("a law that wraps another passes its trial on to the linearize of that law")
+{
+    const Bilinear inner;
+    mat::PointBlock wrapped{Passed<Bilinear>{inner}, 1};
+    mat::PointBlock plain{Bilinear{}, 1};
+    for (const double eps : path) {
+        Stress1 a;
+        Stress1 b;
+        Tangent1 D_wrapped;
+        Tangent1 D_plain;
+        (void)wrapped.respond(0, strain(eps), a);
+        (void)plain.respond(0, strain(eps), b);
+        // The tangent comes from the trial that respond solved, without another evaluation of
+        // the wrapped law.
+        const int before = *inner.num_responses;
+        CHECK(wrapped.linearize(0, strain(eps), D_wrapped) == LawStatus::solved);
+        CHECK(*inner.num_responses == before);
+        (void)plain.linearize(0, strain(eps), D_plain);
+        CHECK(a[0] == b[0]);
+        CHECK(D_wrapped(0, 0) == D_plain(0, 0));
+        (void)wrapped.commit(0, strain(eps));
+        (void)plain.commit(0, strain(eps));
+        CHECK(wrapped.variables(0) == plain.variables(0));
+    }
 }
 
 TEST_CASE("a law that reads the kinematic carrier is evaluated again at the commit")

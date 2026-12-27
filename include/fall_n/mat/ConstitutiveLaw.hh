@@ -367,6 +367,19 @@ struct LawTrial : detail::VariablesPart<const VariablesOf<LawType>>,
           detail::TrialDataPart<const TrialDataOf<LawType>>{trial_data}
     {
     }
+
+    /// The trial of another law with the same parts, for a law that wraps this one and passes
+    /// the trial on to its linearize.
+    ///
+    /// \tparam OuterLaw  law with the same variables and trial data
+    /// \param outer  trial of the wrapping law
+    template <class OuterLaw>
+        requires(!std::same_as<OuterLaw, LawType>)
+    explicit LawTrial(const LawTrial<OuterLaw>& outer) noexcept
+        : detail::VariablesPart<const VariablesOf<LawType>>{outer},
+          detail::TrialDataPart<const TrialDataOf<LawType>>{outer}
+    {
+    }
 };
 
 /// A constitutive law, the map (K_{n+1}, α_n) ↦ (T_{n+1}, α_{n+1}, D_{n+1}).
