@@ -45,4 +45,5 @@ to the toctree below.
 0016-state-as-a-pair-and-stateless-laws
 0017-points-typed-by-their-law
 0018-host-context-from-a-source
+0019-bar-kinematics-as-a-measure-of-the-stretch
 ```
