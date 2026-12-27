@@ -400,7 +400,11 @@ private:
                                   "point at the displacement of this iteration"};
             }
             const axis_type direction = current / stretch;
-            const fall_n::kin::truss::Measure measure = KinematicPolicy::measure(stretch);
+            // q = ½(λ² − 1) from the displacement gradient: the square of λ minus one would
+            // lose the digits of a small strain.
+            const fall_n::kin::truss::Stretch at{
+                .lambda = stretch, .green = tangent.dot(gradient) + 0.5 * gradient.squaredNorm()};
+            const fall_n::kin::truss::Measure measure = KinematicPolicy::measure(at);
 
             // δs = s′ n · δg, so ∂s/∂u_I = s′ (dN_I/ds) n.
             for (std::size_t node = 0; node < num_nodes_; ++node) {

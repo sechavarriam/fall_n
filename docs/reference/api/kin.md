@@ -145,13 +145,18 @@ formulations that keep none.
 
 `kin::truss::Formulation` is the kinematic policy of the bar `fall_n::elem::Truss`. A linear
 formulation, `truss::SmallStrain`, uses the small strain on the reference axis. Any other gives
-`measure(λ)`, the strain of the bar at the stretch λ of its axis with its derivatives in a
+`measure(at)`, the strain of the bar at the stretch of its axis with its derivatives in a
 `truss::Measure`, and the element builds its force and its tangent, with the geometric
-stiffness, from them. `truss::Corotational`, `truss::TotalLagrangian`, `truss::Logarithmic` and
+stiffness, from them. The stretch arrives as a `truss::Stretch`, with λ and with
+q = ½(λ² − 1) formed from the displacement gradient, so that a small strain keeps its digits. `truss::Corotational`, `truss::TotalLagrangian`, `truss::Logarithmic` and
 `truss::UpdatedLagrangian` follow the motion exactly and differ in the pair of strain and
 stress that the law works with {cite:p}`Crisfield1991_NLFEA_Vol1,BonetWood2008`.
 
 ```{doxygenconcept} fall_n::kin::truss::Formulation
+```
+
+```{doxygenstruct} fall_n::kin::truss::Stretch
+:members:
 ```
 
 ```{doxygenstruct} fall_n::kin::truss::Measure

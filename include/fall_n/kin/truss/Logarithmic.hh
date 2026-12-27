@@ -26,14 +26,15 @@ struct Logarithmic {
     /// The strain is not linear in the displacements; the tangent has a geometric part.
     static constexpr bool is_linear = false;
 
-    /// ε = ln λ and its derivatives.
+    /// ε = ln λ and its derivatives. The strain is formed as ½ ln(1 + 2q) with std::log1p,
+    /// which keeps the digits of a small strain.
     ///
-    /// \param lambda  stretch λ > 0 of the axis [-]
-    [[nodiscard]] static Measure measure(double lambda) noexcept
+    /// \param at  stretch of the axis, with λ > 0
+    [[nodiscard]] static Measure measure(const Stretch& at) noexcept
     {
-        return {.strain = std::log(lambda),
-                .slope = 1.0 / lambda,
-                .curvature = -1.0 / (lambda * lambda)};
+        return {.strain = 0.5 * std::log1p(2.0 * at.green),
+                .slope = 1.0 / at.lambda,
+                .curvature = -1.0 / (at.lambda * at.lambda)};
     }
 };
 

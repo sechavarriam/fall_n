@@ -29,18 +29,18 @@ struct UpdatedLagrangian {
     static constexpr bool is_linear = false;
 
     /// e = ½(1 − λ⁻²), its derivatives, and the factor λ² that turns σ into the stress conjugate
-    /// to e per unit reference area.
+    /// to e per unit reference area. The strain is formed as q/λ².
     ///
-    /// \param lambda  stretch λ > 0 of the axis [-]
-    [[nodiscard]] static constexpr Measure measure(double lambda) noexcept
+    /// \param at  stretch of the axis, with λ > 0
+    [[nodiscard]] static constexpr Measure measure(const Stretch& at) noexcept
     {
-        const double inverse = 1.0 / lambda;
+        const double inverse = 1.0 / at.lambda;
         const double inverse_2 = inverse * inverse;
-        return {.strain = 0.5 * (1.0 - inverse_2),
+        return {.strain = at.green * inverse_2,
                 .slope = inverse_2 * inverse,
                 .curvature = -3.0 * inverse_2 * inverse_2,
-                .stress_factor = lambda * lambda,
-                .factor_slope = 2.0 * lambda};
+                .stress_factor = at.lambda * at.lambda,
+                .factor_slope = 2.0 * at.lambda};
     }
 };
 

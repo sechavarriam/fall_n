@@ -55,8 +55,9 @@ constexpr double area = 2.5e-4;
 // The formulations of the library model the concept, and so does a measure written outside it.
 struct Hencky2 {
     static constexpr bool is_linear = false;
-    static truss::Measure measure(double lambda)
+    static truss::Measure measure(const truss::Stretch& at)
     {
+        const double lambda = at.lambda;
         const double e = std::log(lambda);
         // s = e + e², with s(1) = 0 and s′(1) = 1.
         return {.strain = e + e * e,
@@ -91,6 +92,12 @@ static_assert(elem::DisplacementPointed<const elem::Truss<2, 3, truss::Corotatio
 static_assert(elem::CellBound<const elem::Truss<3>>);
 static_assert(FiniteElement<elem::Truss<3, 2, truss::Corotational>>);
 static_assert(FiniteElement<elem::Truss<2, 3, truss::UpdatedLagrangian>>);
+
+// The stretch λ of an axis as a formulation receives it.
+truss::Stretch stretch_of(double lambda)
+{
+    return {.lambda = lambda, .green = 0.5 * (lambda * lambda - 1.0)};
+}
 
 Material<mat::Uniaxial> steel()
 {
@@ -211,7 +218,7 @@ void check_formulation()
     const double lambda = 1.08;
     const Gradient F = Q * (Gradient::Identity() + (lambda - 1.0) * (t * t.transpose()));
     const Eigen::VectorXd stretched = mapped<Dim, NNodes>(line, F, shift);
-    const truss::Measure measure = Policy::measure(lambda);
+    const truss::Measure measure = Policy::measure(stretch_of(lambda));
     const double force = area * measure.stress_factor * young * measure.strain * measure.slope;
     const Coordinates n = Q * t;
     const Eigen::VectorXd f = bar.internal_force(stretched);
@@ -300,7 +307,7 @@ void check_curved()
     const Eigen::VectorXd dilated = line.carried(lambda * Q);
     for (const auto& point : bar.material_points(dilated)) {
         CHECK(point.strain()[0] ==
-              doctest::Approx(Policy::measure(lambda).strain).epsilon(1.0e-12));
+              doctest::Approx(Policy::measure(stretch_of(lambda)).strain).epsilon(1.0e-12));
     }
 
     // At a state without symmetry the forces of the nodes have no resultant and no moment
@@ -379,6 +386,31 @@ void check_history()
     CHECK(tangent_gap(accepted, unloaded) <= 2.0e-6);
 }
 
+// The strain that a bar on a skew axis reads when its second node moves by ε times the
+// vector of the axis, so that the axis stretches by ε without turning.
+template <class Policy>
+double strain_of_pull(double epsilon)
+{
+    const Eigen::Vector3d p0{0.2, 0.0, 0.0};
+    const Eigen::Vector3d p1{1.4, 0.9, -0.5};
+    Line<3, 2> line{p0, p1};
+    elem::Truss<3, 2, Policy> bar{&line.domain.cell(0), steel(), area};
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(6);
+    u.tail<3>() = epsilon * (p1 - p0);
+    return bar.material_points(u)[0].strain()[0];
+}
+
+// The largest entry of the force of that bar at rest, and its strain there.
+template <class Policy>
+std::pair<double, double> at_rest()
+{
+    Line<3, 2> line{Eigen::Vector3d{0.2, 0.0, 0.0}, Eigen::Vector3d{1.4, 0.9, -0.5}};
+    elem::Truss<3, 2, Policy> bar{&line.domain.cell(0), steel(), area};
+    const Eigen::VectorXd zero = Eigen::VectorXd::Zero(6);
+    return {bar.internal_force(zero).cwiseAbs().maxCoeff(),
+            bar.material_points(zero)[0].strain()[0]};
+}
+
 // Reads one translation of a node of a model.
 template <class ModelType>
 double displacement(const ModelType& model, std::size_t node, std::size_t component)
@@ -413,17 +445,19 @@ TEST_CASE("the measures of a bar are consistent with their derivatives and agree
                       .epsilon(1e-7));
         }
     };
-    check("Corotational", [](double l) { return truss::Corotational::measure(l); });
-    check("TotalLagrangian", [](double l) { return truss::TotalLagrangian::measure(l); });
-    check("Logarithmic", [](double l) { return truss::Logarithmic::measure(l); });
-    check("UpdatedLagrangian", [](double l) { return truss::UpdatedLagrangian::measure(l); });
-    check("a measure of the test", [](double l) { return Hencky2::measure(l); });
+    check("Corotational", [](double l) { return truss::Corotational::measure(stretch_of(l)); });
+    check("TotalLagrangian",
+          [](double l) { return truss::TotalLagrangian::measure(stretch_of(l)); });
+    check("Logarithmic", [](double l) { return truss::Logarithmic::measure(stretch_of(l)); });
+    check("UpdatedLagrangian",
+          [](double l) { return truss::UpdatedLagrangian::measure(stretch_of(l)); });
+    check("a measure of the test", [](double l) { return Hencky2::measure(stretch_of(l)); });
 
     // With the constant volume that it supposes, the updated Lagrangian force N = σ A/λ is the
     // one of a law in the true strain with the same Cauchy stress.
     const double lambda = 1.2;
-    const truss::Measure almansi = truss::UpdatedLagrangian::measure(lambda);
-    const truss::Measure true_strain = truss::Logarithmic::measure(lambda);
+    const truss::Measure almansi = truss::UpdatedLagrangian::measure(stretch_of(lambda));
+    const truss::Measure true_strain = truss::Logarithmic::measure(stretch_of(lambda));
     const double sigma = 310.0;
     CHECK(almansi.stress_factor * sigma * almansi.slope ==
           doctest::Approx(sigma * true_strain.slope).epsilon(1.0e-14));
@@ -464,28 +498,28 @@ TEST_CASE("the measures of a bar have their closed-form values")
     // At λ = 1.2, written out by hand, so that a measure that is consistent with its own
     // derivatives and is another one does not pass.
     const double lambda = 1.2;
-    const truss::Measure nominal = truss::Corotational::measure(lambda);
+    const truss::Measure nominal = truss::Corotational::measure(stretch_of(lambda));
     CHECK(nominal.strain == doctest::Approx(0.2).epsilon(1.0e-14));
     CHECK(nominal.slope == 1.0);
     CHECK(nominal.curvature == 0.0);
     CHECK(nominal.stress_factor == 1.0);
     CHECK(nominal.factor_slope == 0.0);
 
-    const truss::Measure green = truss::TotalLagrangian::measure(lambda);
+    const truss::Measure green = truss::TotalLagrangian::measure(stretch_of(lambda));
     CHECK(green.strain == doctest::Approx(0.22).epsilon(1.0e-14));
     CHECK(green.slope == doctest::Approx(1.2).epsilon(1.0e-14));
     CHECK(green.curvature == doctest::Approx(1.0).epsilon(1.0e-14));
     CHECK(green.stress_factor == 1.0);
     CHECK(green.factor_slope == 0.0);
 
-    const truss::Measure hencky = truss::Logarithmic::measure(lambda);
+    const truss::Measure hencky = truss::Logarithmic::measure(stretch_of(lambda));
     CHECK(hencky.strain == doctest::Approx(0.1823215567939546).epsilon(1.0e-14));
     CHECK(hencky.slope == doctest::Approx(0.8333333333333334).epsilon(1.0e-14));
     CHECK(hencky.curvature == doctest::Approx(-0.6944444444444444).epsilon(1.0e-14));
     CHECK(hencky.stress_factor == 1.0);
     CHECK(hencky.factor_slope == 0.0);
 
-    const truss::Measure almansi = truss::UpdatedLagrangian::measure(lambda);
+    const truss::Measure almansi = truss::UpdatedLagrangian::measure(stretch_of(lambda));
     CHECK(almansi.strain == doctest::Approx(0.1527777777777778).epsilon(1.0e-14));
     CHECK(almansi.slope == doctest::Approx(0.5787037037037037).epsilon(1.0e-14));
     CHECK(almansi.curvature == doctest::Approx(-1.4467592592592593).epsilon(1.0e-14));
@@ -501,6 +535,31 @@ TEST_CASE("the measures of a bar have their closed-form values")
     CHECK(pull(green) == doctest::Approx(52800.0).epsilon(1.0e-12));
     CHECK(pull(hencky) == doctest::Approx(30386.926132325767).epsilon(1.0e-12));
     CHECK(pull(almansi) == doctest::Approx(25462.962962962964).epsilon(1.0e-12));
+}
+
+TEST_CASE("the exact formulations keep the digits of a small strain and are at rest without "
+          "force")
+{
+    // A stretch of 1e-10: the strain formed from λ would be right to six digits only.
+    const double epsilon = 1.0e-10;
+    const double q = epsilon + 0.5 * epsilon * epsilon;
+    const auto agrees = [](double value, double expected) {
+        return std::abs(value - expected) <= 1.0e-12 * std::abs(expected);
+    };
+    CHECK(agrees(strain_of_pull<truss::Corotational>(epsilon), epsilon));
+    CHECK(agrees(strain_of_pull<truss::TotalLagrangian>(epsilon), q));
+    CHECK(agrees(strain_of_pull<truss::Logarithmic>(epsilon), std::log1p(epsilon)));
+    CHECK(agrees(strain_of_pull<truss::UpdatedLagrangian>(epsilon),
+                 q / ((1.0 + epsilon) * (1.0 + epsilon))));
+
+    // At rest a bar that is not along an axis has no strain and no force, to the last bit.
+    const auto rests = [](const std::pair<double, double>& force_and_strain) {
+        return force_and_strain.first == 0.0 && force_and_strain.second == 0.0;
+    };
+    CHECK(rests(at_rest<truss::Corotational>()));
+    CHECK(rests(at_rest<truss::TotalLagrangian>()));
+    CHECK(rests(at_rest<truss::Logarithmic>()));
+    CHECK(rests(at_rest<truss::UpdatedLagrangian>()));
 }
 
 TEST_CASE("every exact formulation follows a curved bar of three nodes")

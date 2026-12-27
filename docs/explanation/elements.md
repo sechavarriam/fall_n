@@ -276,9 +276,16 @@ law has to be calibrated in the measures of its formulation at large ones. A uni
 not give the contraction of the section. `UpdatedLagrangian` therefore supposes that the volume
 of the bar does not change, a λ = A, the usual hypothesis for the plastic flow of metals, and
 the other three work per unit reference volume and suppose nothing. A formulation of another
-library is a struct with `is_linear` set to false and `measure(λ)`, which returns a
+library is a struct with `is_linear` set to false and `measure(at)`, which returns a
 `kin::truss::Measure` with s, s′, s″, c and c′ (`kin::truss::Formulation`). The small strain of
 the bar is the only linear one, so a formulation of a continuum or of a beam is rejected.
+
+The element hands a formulation the stretch as a `kin::truss::Stretch`: λ, and
+q = ½(λ² − 1) = t · g + ½ g · g formed from the displacement gradient. A strain formed from λ
+alone, such as λ − 1, loses the digits of a small strain to the difference of two numbers
+close to one. The formulations of the library write their strain in q, 2q/(1 + λ) for the
+corotational one, so a strain of 10⁻¹⁰ keeps its digits and a bar at rest has no strain at
+all, whatever its direction {cite:p}`Crisfield1991_NLFEA_Vol1`.
 
 A bar gives views of its material points as the other elements do, `material_points(u)`, with
 the strain of its formulation at each point. `Model{domain, material, area}` makes one bar per

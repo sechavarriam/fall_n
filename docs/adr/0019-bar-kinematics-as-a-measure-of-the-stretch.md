@@ -21,7 +21,7 @@ only in the strain s(λ) that the law reads and in the stress that is conjugate 
 `elem::Truss<Dim, NNodes, KinematicPolicy, PointsType>` takes a `kin::truss::Formulation`. The
 linear formulation, `kin::truss::SmallStrain`, is the default and keeps the expressions of 0.1.
 It is the only linear one, so a formulation of a continuum or of a beam is not accepted by
-mistake. Any other gives `measure(λ)`, a `kin::truss::Measure` with the strain s, its derivatives s′ and
+mistake. Any other gives `measure(at)`, a `kin::truss::Measure` with the strain s, its derivatives s′ and
 s″, and a factor c with its derivative that turns the stress of the law into the stress
 conjugate to s per unit reference area. The element builds the row of the strain, the internal
 force and the tangent with its geometric stiffness from those five numbers, with one code for
@@ -32,6 +32,10 @@ The library gives `Corotational` (λ − 1 with the nominal stress), `TotalLagra
 stress) and `UpdatedLagrangian` (Almansi with the Cauchy stress on the current area). The last
 one writes down the hypothesis that it needs, a constant volume, because a uniaxial law does not
 give the contraction of the section.
+
+The stretch reaches a formulation as a carrier, `kin::truss::Stretch`, with λ and with
+q = ½(λ² − 1) = t · g + ½ g · g. The element forms q from the displacement gradient, and the
+formulations of the library write their strain in it.
 
 A bar gives views of its material points as every other element does, and
 `Model{domain, material, area}` makes a model of bars.
@@ -57,5 +61,10 @@ A bar gives views of its material points as every other element does, and
 - **One fixed exact formulation, the corotational one.** Rejected: a law fitted to a true
   stress–true strain curve needs the logarithmic pair, and the choice costs one small struct
   per measure.
+- **`measure(λ)`, with the stretch as one number.** Rejected: a strain formed from λ, such as
+  λ − 1, loses the digits of a small strain to the difference of two numbers close to one,
+  and leaves a strain of the order of 10⁻¹⁶ in a bar at rest that is not along an axis. The
+  carrier costs one more number per point and keeps the signature open to what a later
+  formulation may need.
 - **An updated Lagrangian bar without a hypothesis on the area.** Not possible with a uniaxial
   law: the Cauchy stress acts on the current area, which only the lateral strain gives.

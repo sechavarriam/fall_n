@@ -25,12 +25,13 @@ struct Corotational {
     /// The strain is not linear in the displacements; the tangent has a geometric part.
     static constexpr bool is_linear = false;
 
-    /// e = λ − 1 and its derivatives.
+    /// e = λ − 1 and its derivatives. The strain is formed as 2q/(1 + λ), which is λ − 1
+    /// without the difference of two numbers close to one.
     ///
-    /// \param lambda  stretch λ > 0 of the axis [-]
-    [[nodiscard]] static constexpr Measure measure(double lambda) noexcept
+    /// \param at  stretch of the axis, with λ > 0
+    [[nodiscard]] static constexpr Measure measure(const Stretch& at) noexcept
     {
-        return {.strain = lambda - 1.0, .slope = 1.0, .curvature = 0.0};
+        return {.strain = 2.0 * at.green / (1.0 + at.lambda), .slope = 1.0, .curvature = 0.0};
     }
 };
 

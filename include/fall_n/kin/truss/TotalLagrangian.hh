@@ -23,12 +23,12 @@ struct TotalLagrangian {
     /// The strain is not linear in the displacements; the tangent has a geometric part.
     static constexpr bool is_linear = false;
 
-    /// E = ½(λ² − 1) and its derivatives.
+    /// E = ½(λ² − 1) and its derivatives. The strain is q itself.
     ///
-    /// \param lambda  stretch λ > 0 of the axis [-]
-    [[nodiscard]] static constexpr Measure measure(double lambda) noexcept
+    /// \param at  stretch of the axis, with λ > 0
+    [[nodiscard]] static constexpr Measure measure(const Stretch& at) noexcept
     {
-        return {.strain = 0.5 * (lambda * lambda - 1.0), .slope = lambda, .curvature = 1.0};
+        return {.strain = at.green, .slope = at.lambda, .curvature = 1.0};
     }
 };
 
