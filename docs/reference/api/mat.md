@@ -437,6 +437,28 @@ one point on its own, which also stores the strain of its last commit.
 :members:
 ```
 
+A law with a crack band reads the width of the band from the host of its point as a
+`BandLength`. The band sources compute it from the mesh cell of the point, each with the length
+of a length unit of the mesh in the length unit of the law. A material takes one next to its
+law, `Material{law, source}`. Without a source every point reads the band of the parameters of
+the law.
+
+```{doxygenstruct} fall_n::mat::BandLength
+:members:
+```
+
+```{doxygenclass} fall_n::mat::LargestSideBand
+:members:
+```
+
+```{doxygenclass} fall_n::mat::EquivalentSideBand
+:members:
+```
+
+```{doxygenclass} fall_n::mat::AxisBand
+:members:
+```
+
 `ProblemLaw` is a law answered by solving a local problem of another law at a continuum point,
 with a solver such as `Newton`. It is a law like any other, so a material is built from it.
 

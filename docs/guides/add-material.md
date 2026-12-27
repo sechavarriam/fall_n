@@ -116,7 +116,7 @@ To drive your law alone with its type visible, ask the typed material:
 | What you write | What you get |
 |---|---|
 | `Material{law}` | the erased material, for meshes with several laws, frames and `fe2` |
-| `Material{law, source}` | the same for a law with a host context, where `source(at)` computes the context of each point from its host |
+| `Material{law, source}` | the same for a law with a host context, where `source(at)` computes the context of each point from its host. Without a source every point reads the neutral context of the law |
 | `material.with(criterion)` | the material whose points also follow a `mat::PointCriterion` |
 | `mat::LawMaterial<Law>{law}` | the material with the type of its law visible, whose points are a `mat::PointBlock<Law>` |
 | `Model{domain, law}` | a model whose elements hold typed points, with no virtual call per point |

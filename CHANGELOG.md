@@ -43,7 +43,18 @@ the bits of 0.1.
   choose one by hand.
 - A law reads what lies outside its point through `host_context_type`. A source given next to
   the law computes it from a `mat::HostPoint` when the points are made, `Material{law, source}`,
-  so an element knows nothing about contexts.
+  so an element knows nothing about contexts. The source is optional: a material without one
+  gives every point the neutral context of its law.
+- `mat::BandLength`, the width of the band over which a softening law spreads its fracture
+  energy, as a host context. `mat::KoBathe3D`, `mat::KoBathePlaneStress`,
+  `mat::CyclicCrackBand3D` and `mat::FixedCrackBand3D` read it, so one material serves a mesh
+  with cells of several sizes. Without a source they use the band of their parameters, `lb_mm`
+  and `band_width`, as before.
+- The band sources `mat::LargestSideBand`, `mat::EquivalentSideBand` and `mat::AxisBand`, which
+  measure the mesh cell of the point. Each takes the length of a length unit of the mesh in the
+  length unit of the law, with no default.
+- `mesh::largest_side`, `mesh::equivalent_side` and `mesh::extent_along`, lengths that describe
+  the size of a cell.
 - `mat::PointCriterion`, a failure criterion with variables of its own. `material.with(criterion)`
   gives the same material with the criterion at each of its points. Its variables advance on a
   commit and return with a checkpoint.
@@ -63,7 +74,7 @@ the bits of 0.1.
 - `elem::Continuum`, `elem::Truss`, `elem::Beam`, `elem::TimoshenkoBeam`, `elem::Shell` and
   `xfem::Continuum` take the type of the set that keeps their points as a last template
   parameter, `mat::Block` of their space by default. `Model{domain, law}` deduces elements whose
-  points have the type of the law when the law reads no host context.
+  points have the type of the law.
 - `points()` of an element gives the set of its points, and `material_points(u)` a range of
   views of them at a displacement (`elem::HostedPoint`, `elem::HostedSection`).
 - `fe2::ContinuumLocal::point_snapshots()`, the point snapshots of every element of a local

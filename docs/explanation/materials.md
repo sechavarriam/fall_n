@@ -78,7 +78,7 @@ A law declares only the parts that it has.
 - `measures_type` names the kinematic carrier, for a law that reads it besides the strain.
 - `host_context_type` names what the law reads from the host of the point, such as the band
   width of a cell. A source that goes with the law computes it, and the elements know nothing
-  of it.
+  of it. A material without a source gives every point the neutral context of its law.
 - `linearize` gives the tangent of a trial that `respond` already solved, and the law then
   models `mat::LinearizableLaw`.
 
@@ -430,7 +430,7 @@ MPa, because the fits of the source take f'c in MPa. Every coefficient comes fro
 | `fc_MPa` | compressive strength f'c, in MPa | 0, must be set |
 | `ft_ratio` | t_p = f_t/f'c, clamped to [0.01, 0.10] | clamp(0.3 f'c^(−1/3), 0.05, 0.10) |
 | `Gf_Nmm` | fracture energy G_f, in N/mm | 0.06 |
-| `lb_mm` | length l_b over which the crack band spreads G_f, in mm | 100 |
+| `lb_mm` | length l_b over which the crack band spreads G_f, in mm, of a point whose host gives none | 100 |
 
 The initial moduli are K_e = 11000 + 3.2 f'c and G_e = 9224 + 136 f'c + 3296 · 10⁻¹⁵ f'c^8.273,
 in MPa (App. A of the source). The other coefficients of the fits switch at f'c = 31.7 MPa.
@@ -519,7 +519,11 @@ unique and the stress continuous where a crack closes. A closed crack keeps φ_c
 traction. The shear stiffness keeps 1 − α · damage · (1 − η_S), with α the open fraction of the
 crack: its contact traction over the one at its largest opening, between 0 and 1, so the shear
 across a crack rises along its whole closure.
-The continuum local models of two-scale analysis set l_b from the largest side of their cells.
+The band length l_b belongs to the place of the point. The law reads it from its host as a
+`mat::BandLength`, in mm: `Material{law, source}` gives each point the band that the source
+measures in its cell, for example `mat::LargestSideBand{1.0e3}` for a mesh in m, and a material
+without a source gives every point the `lb_mm` of the parameters. The continuum local models of
+two-scale analysis set `lb_mm` from the largest nominal side of their cells.
 
 The header states that with f'c from 21 to 35 MPa the uniaxial compressive strength is within
 8 % of f'c and the equal biaxial strength is about 1.35 f'c, above the 1.16 f'c of tests. The
@@ -606,15 +610,18 @@ f'c = 30 MPa in the N–mm–MPa system.
 | `nu` | ν, which sets G = E/(2(1 + ν)) only | 0.20 |
 | `ft` | tensile strength f_t | 0.6 |
 | `Gf` | fracture energy G_f | 0.06 |
-| `band_width` | band width h, the characteristic length of the element | 100 |
+| `band_width` | band width h of a point whose host gives none | 100 |
 | `tension_floor` | lower bound r_t of the retained tensile stiffness 1 − d | 10⁻⁶ |
 | `compression_transfer` | fraction ρ of compression carried across an open crack | 0.05 |
 | `peak_strain` | strain ε_c0 at the compressive peak | −0.002 |
 | `residual_strength` | residual compressive strength over f'c, r_c | 0.20 |
 
 f'c must be in MPa because the slope Z of the descending branch comes from the Kent–Park
-formula. The band width h is a parameter, which the caller sets to the characteristic length of
-the element.
+formula. The band width h is the characteristic length of the element at the point. Both laws
+read it from their host as a `mat::BandLength`, in the length unit of G_f/f_t. With a source,
+`Material{law, mat::LargestSideBand{1.0}}`, each point takes the band of its own cell, so one
+material serves a mesh with cells of several sizes. Without a source every point takes
+`band_width`.
 
 Both laws soften a normal stress by the damage of an exponential crack-band curve
 {cite:p}`BazantOh1983_CrackBandConcrete`,
