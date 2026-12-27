@@ -627,18 +627,18 @@ TEST_CASE("a law that wraps another passes its trial on to the linearize of that
     for (const double eps : path) {
         Stress1 a;
         Stress1 b;
-        Tangent1 D_wrapped;
-        Tangent1 D_plain;
+        Tangent1 tangent_wrapped;
+        Tangent1 tangent_plain;
         (void)wrapped.respond(0, strain(eps), a);
         (void)plain.respond(0, strain(eps), b);
         // The tangent comes from the trial that respond solved, without another evaluation of
         // the wrapped law.
         const int before = *inner.num_responses;
-        CHECK(wrapped.linearize(0, strain(eps), D_wrapped) == LawStatus::solved);
+        CHECK(wrapped.linearize(0, strain(eps), tangent_wrapped) == LawStatus::solved);
         CHECK(*inner.num_responses == before);
-        (void)plain.linearize(0, strain(eps), D_plain);
+        (void)plain.linearize(0, strain(eps), tangent_plain);
         CHECK(a[0] == b[0]);
-        CHECK(D_wrapped(0, 0) == D_plain(0, 0));
+        CHECK(tangent_wrapped(0, 0) == tangent_plain(0, 0));
         (void)wrapped.commit(0, strain(eps));
         (void)plain.commit(0, strain(eps));
         CHECK(wrapped.variables(0) == plain.variables(0));

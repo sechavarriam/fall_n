@@ -13,6 +13,12 @@ text = "optim::CulturalAlgorithm<optim::BoxSpace, optim::NormativeKnowledge, opt
 reason = "The knowledge sources of the belief space are a variadic list of default-constructible types that no argument carries, so the space and the two sources are named."
 
 [[exception]]
+path = "examples/space_truss/main.cpp"
+rule = "ARGS"
+text = "elem::Truss<3, 2, kin::truss::Corotational>"
+reason = "The kinematic formulation of a bar is its third template argument, after the dimension and the node count, so choosing one names the three; the example exists to show that choice."
+
+[[exception]]
 path = "examples/xfem_notched_beam/main.cpp"
 rule = "ARGS"
 text = "add_cell<mesh::Lagrange<3, 2, 2, 2>>"
