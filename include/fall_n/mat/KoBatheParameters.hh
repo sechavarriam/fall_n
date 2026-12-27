@@ -34,7 +34,9 @@ struct KoBatheSpec {
     std::optional<double> ft_ratio{};
     /// G_f, fracture energy [F/L] in N/mm; 0.06 N/mm by default.
     double Gf_Nmm{0.06};
-    /// l_b, length over which the crack band spreads G_f [L] in mm; 100 mm by default.
+    /// l_b, length over which the crack band spreads G_f [L] in mm; 100 mm by default. It is the
+    /// band of a point whose host gives none: with a source, Material{law, source}, each point
+    /// reads its own mat::BandLength.
     double lb_mm{100.0};
 
     /// Memberwise equality.
@@ -299,13 +301,20 @@ struct KoBatheParameters {
     /// f_t = √(2G_f·(K_e + 4G_e/3)/l_b), for which ε_TU = ε_TP and the elastic work at cracking is
     /// G_f/l_b [BazantOh1983_CrackBandConcrete].
     ///
+    /// \param band  l_b, band length of the point [L] in mm
     /// \return ε_TP, ε_TU and f_t.
-    [[nodiscard]] TensionSoftening tension_softening() const
+    [[nodiscard]] TensionSoftening tension_softening(double band) const
     {
         const double modulus = Ke + 4.0 / 3.0 * Ge;
-        const double ft = std::min(tp * fc, std::sqrt(2.0 * Gf * modulus / lb));
-        return {ft / modulus, 2.0 * Gf / (ft * lb), ft};
+        const double ft = std::min(tp * fc, std::sqrt(2.0 * Gf * modulus / band));
+        return {ft / modulus, 2.0 * Gf / (ft * band), ft};
     }
+
+    /// Tension-softening constants for the band length lb of the parameters, the one of a point
+    /// whose host gives none.
+    ///
+    /// \return ε_TP, ε_TU and f_t.
+    [[nodiscard]] TensionSoftening tension_softening() const { return tension_softening(lb); }
 };
 
 /// Plastic multiplier of one surface, with its convergence flag.

@@ -23,6 +23,7 @@
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/ConjugatePair.hh>
+#include <fall_n/mat/BandLength.hh>
 #include <fall_n/Error.hh>
 
 namespace fall_n::mat {
@@ -66,6 +67,8 @@ public:
     using stress_type = Stress<3>;                    ///< Stress (σ_xx, σ_yy, τ_xy) [F/L²].
     using tangent_type = Eigen::Matrix<double, 3, 3>; ///< D = ∂σ/∂ε [F/L²].
     using variables_type = KoBatheVariables;          ///< Internal variables, the history.
+    /// What the law reads from the host of a point: the band length l_b of its cracks [L] in mm.
+    using host_context_type = BandLength;
 
     static constexpr std::size_t num_components = 3; ///< Voigt components [-].
     static constexpr std::size_t dim = 2;            ///< Spatial dimension [-].
@@ -118,11 +121,12 @@ private:
     ///
     /// \param eps   Strain (ε_xx, ε_yy, γ_xy) [-].
     /// \param state History at the start of the step.
+    /// \param lb    l_b, band length of the point [L] in mm.
     /// \return ε_zz [-].
     /// \throws fall_n::DomainError when no ε_zz with σ_zz = 0 was found, or when the 3D law
     ///         refuses a trial state.
-    [[nodiscard]] double normal_strain(const Eigen::Vector3d& eps,
-                                       const KoBatheVariables& state) const
+    [[nodiscard]] double
+    normal_strain(const Eigen::Vector3d& eps, const KoBatheVariables& state, double lb) const
     {
         constexpr int max_iter = 400;
         constexpr double unset = 1.0e30;
@@ -135,12 +139,12 @@ private:
         for (int it = 0; it < max_iter; ++it) {
             const auto strain = solid_strain(eps, x);
             const double sigma_zz =
-                solid_.evaluate_trial_(strain.components(), state.solid).stress[2];
+                solid_.evaluate_trial_(strain.components(), state.solid, lb).stress[2];
             if (std::abs(sigma_zz) <= atol) {
                 return x;
             }
             (sigma_zz < 0.0 ? lo : hi) = x;
-            const double slope = solid_.tangent_at(strain.components(), state.solid)(2, 2);
+            const double slope = solid_.tangent_at(strain.components(), state.solid, lb)(2, 2);
             double next = x - sigma_zz / slope;
             if (lo > -unset && hi < unset) {
                 if (!(slope > 0.0) || !(next > lo && next < hi)) {
@@ -164,24 +168,25 @@ private:
     ///
     /// \param strain_3d  solid strain with the out-of-plane strain of the plane stress state
     /// \param alpha      committed history
+    /// \param lb         l_b, band length of the point [L] in mm
     /// \throws fall_n::DomainError when the plastic return of the solid did not converge
-    [[nodiscard]] tangent_type condensed_tangent(const Strain<6>& strain_3d,
-                                                 const KoBatheVariables& alpha) const
+    [[nodiscard]] tangent_type
+    condensed_tangent(const Strain<6>& strain_3d, const KoBatheVariables& alpha, double lb) const
     {
         const Tangent mode = solid_.tangent_mode();
         if (mode == Tangent::forward_fd) {
             const tangent_type C =
-                condense(solid_.forward_fd_columns(strain_3d.components(), alpha.solid));
+                condense(solid_.forward_fd_columns(strain_3d.components(), alpha.solid, lb));
             return 0.5 * (C + C.transpose());
         }
         if (mode == Tangent::central_fd || mode == Tangent::central_fallback) {
             if (const auto D = solid_.central_fd_columns(strain_3d.components(), alpha.solid,
-                                                         mode == Tangent::central_fallback)) {
+                                                         mode == Tangent::central_fallback, lb)) {
                 const tangent_type C = condense(*D);
                 return 0.5 * (C + C.transpose());
             }
         }
-        return condense(solid_.tangent_at(strain_3d.components(), alpha.solid));
+        return condense(solid_.tangent_at(strain_3d.components(), alpha.solid, lb));
     }
 
 public:
@@ -199,10 +204,11 @@ public:
     LawStatus respond(const LawInput<KoBathePlaneStress>& in,
                       LawOutput<KoBathePlaneStress>& out) const
     {
+        const double lb = in.host_context.value;
         const Eigen::Vector3d eps = in.strain.components();
-        out.variables.eps_zz = normal_strain(eps, in.variables);
+        out.variables.eps_zz = normal_strain(eps, in.variables, lb);
         const auto strain_3d = solid_strain(eps, out.variables.eps_zz);
-        const auto result = solid_.evaluate(strain_3d.components(), in.variables.solid);
+        const auto result = solid_.evaluate(strain_3d.components(), in.variables.solid, lb);
         out.variables.solid = result.next_variables;
         out.stress.set_components(
             Eigen::Vector3d{result.stress[0], result.stress[1], result.stress[5]});
@@ -213,13 +219,19 @@ public:
             return LawStatus::no_solution;
         }
         if (out.tangent != nullptr) {
-            *out.tangent = condensed_tangent(strain_3d, in.variables);
+            *out.tangent = condensed_tangent(strain_3d, in.variables, lb);
         }
         return LawStatus::solved;
     }
 
     /// 3D law that the plane-stress law condenses.
     [[nodiscard]] const KoBathe3D& solid() const noexcept { return solid_; }
+
+    /// Host context of a point without a source: the band length l_b of the parameters [L] in mm.
+    [[nodiscard]] BandLength neutral_host_context() const noexcept
+    {
+        return solid_.neutral_host_context();
+    }
 
     /// Coefficients fitted from f'c.
     [[nodiscard]] const KoBatheParameters& parameters() const noexcept

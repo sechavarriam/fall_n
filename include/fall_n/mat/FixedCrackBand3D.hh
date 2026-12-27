@@ -12,6 +12,7 @@
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/ConjugatePair.hh>
+#include <fall_n/mat/BandLength.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
@@ -144,6 +145,8 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Internal variables of the law: the cracks, their damage and the records of the last commit.
     using variables_type = FixedCrackBandVariables;
+    /// What the law reads from the host of a point: the width h of its crack band [L].
+    using host_context_type = BandLength;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
 
@@ -257,24 +260,33 @@ private:
         return out;
     }
 
-    /// Decay strain ε_f = G_f/(f_t h) of the exponential softening [-].
-    [[nodiscard]] double softening_strain_scale() const noexcept
+    /// Band width h of a point from what its host gives, floored at 10⁻⁹ as the parameter [L].
+    [[nodiscard]] static double band_of(const BandLength& context) noexcept
     {
-        return fracture_energy_nmm_ / std::max(ft_mpa_ * band_width_mm_, 1.0e-12);
+        return std::max(context.value, 1.0e-9);
+    }
+
+    /// Decay strain ε_f = G_f/(f_t h) of the exponential softening [-].
+    ///
+    /// \param band  band width h of the point [L]
+    [[nodiscard]] double softening_strain_scale(double band) const noexcept
+    {
+        return fracture_energy_nmm_ / std::max(ft_mpa_ * band, 1.0e-12);
     }
 
     /// Secant damage d(κ) of the exponential softening curve, clamped to [0, 1 − r_t].
     ///
     /// \param kappa  largest normal strain κ of an axis [-]
+    /// \param band   band width h of the point [L]
     /// \return       damage d [-]; zero for κ ≤ ε_cr
-    [[nodiscard]] double damage_at(double kappa) const noexcept
+    [[nodiscard]] double damage_at(double kappa, double band) const noexcept
     {
         const double eps0 = cracking_strain();
         if (kappa <= eps0 || eps0 <= 0.0) {
             return 0.0;
         }
 
-        const double eps_f = std::max(softening_strain_scale(), 1.0e-12);
+        const double eps_f = std::max(softening_strain_scale(band), 1.0e-12);
         const double softening_stress = ft_mpa_ * std::exp(-(kappa - eps0) / eps_f);
         const double secant_damage =
             1.0 - softening_stress / std::max(elastic_modulus_mpa_ * kappa, 1.0e-12);
@@ -496,7 +508,10 @@ private:
     ///
     /// \param next   trial state with the second crack, updated in place
     /// \param alpha  committed state with one crack
-    void turn_uncracked_axes(variables_type& next, const variables_type& alpha) const noexcept
+    /// \param band   band width h of the point [L]
+    void turn_uncracked_axes(variables_type& next,
+                             const variables_type& alpha,
+                             double band) const noexcept
     {
         const Mat3 from = crack_basis(alpha);
         const Mat3 to = crack_basis(next);
@@ -507,7 +522,7 @@ private:
                 kappa += cosine * cosine * alpha.kappa[b];
             }
             next.kappa[a] = kappa;
-            next.damage[a] = damage_at(kappa);
+            next.damage[a] = damage_at(kappa, band);
             next.crack_strain_max[a] = std::max(kappa - cracking_strain(), 0.0);
         }
     }
@@ -601,9 +616,10 @@ private:
     ///
     /// \param strain  trial strain ε [-]
     /// \param alpha   committed state
+    /// \param band    band width h of the point [L]
     /// \return        trial state
-    [[nodiscard]] variables_type trial_cracks(const strain_type& strain,
-                                              const variables_type& alpha) const
+    [[nodiscard]] variables_type
+    trial_cracks(const strain_type& strain, const variables_type& alpha, double band) const
     {
         auto next = alpha;
         const auto principal = principal_strain_state(strain);
@@ -611,7 +627,7 @@ private:
             initiate_crack(next, principal.vectors.col(i), principal.values(i));
         }
         if (alpha.num_cracks == 1 && next.num_cracks > 1) {
-            turn_uncracked_axes(next, alpha);
+            turn_uncracked_axes(next, alpha, band);
         }
 
         const Vec6 local_strain = local_strain_components(strain, next);
@@ -621,7 +637,7 @@ private:
                 next.kappa[static_cast<std::size_t>(i)] =
                     std::max(next.kappa[static_cast<std::size_t>(i)], eps_i);
                 next.damage[static_cast<std::size_t>(i)] =
-                    damage_at(next.kappa[static_cast<std::size_t>(i)]);
+                    damage_at(next.kappa[static_cast<std::size_t>(i)], band);
                 next.crack_strain[static_cast<std::size_t>(i)] =
                     std::max(eps_i - cracking_strain(), 0.0);
                 next.crack_strain_max[static_cast<std::size_t>(i)] =
@@ -637,11 +653,12 @@ private:
     ///
     /// \param strain  converged strain ε [-]
     /// \param alpha   committed state before the commit
+    /// \param band    band width h of the point [L]
     /// \return        committed state after the commit
-    [[nodiscard]] variables_type evolved_variables(const strain_type& strain,
-                                                   const variables_type& alpha) const
+    [[nodiscard]] variables_type
+    evolved_variables(const strain_type& strain, const variables_type& alpha, double band) const
     {
-        auto next = trial_cracks(strain, alpha);
+        auto next = trial_cracks(strain, alpha, band);
         const Vec6 stress = stress_components(strain, next);
         next.eps_committed = strain.components();
         next.sigma_committed = stress;
@@ -658,9 +675,10 @@ private:
 
     /// Global Voigt stress at a trial strain from a committed state [F/L²].
     [[nodiscard]] Vec6 trial_stress_components(const strain_type& strain,
-                                               const variables_type& alpha) const
+                                               const variables_type& alpha,
+                                               double band) const
     {
-        const auto trial = trial_cracks(strain, alpha);
+        const auto trial = trial_cracks(strain, alpha, band);
         return stress_components(strain, trial);
     }
 
@@ -729,6 +747,9 @@ public:
     /// Strain at the peak compressive stress ε_c0 < 0 [-].
     [[nodiscard]] double peak_compressive_strain() const noexcept { return eps_c0_; }
 
+    /// Host context of a point without a source: the band width h of the parameters [L].
+    [[nodiscard]] BandLength neutral_host_context() const noexcept { return {band_width_mm_}; }
+
     /// Shear retention of a crack, as stored: β₀ (residual_ratio), β_∞ (large_opening_ratio),
     /// the opening over which it decays, the stirrup floor and the strut shield.
     [[nodiscard]] ShearRetention shear_retention() const noexcept { return shear_; }
@@ -747,7 +768,7 @@ public:
     /// \return  LawStatus::solved, because the response is explicit
     LawStatus respond(const LawInput<FixedCrackBand3D>& in, LawOutput<FixedCrackBand3D>& out) const
     {
-        out.variables = evolved_variables(in.strain, in.variables);
+        out.variables = evolved_variables(in.strain, in.variables, band_of(in.host_context));
         out.stress.set_components(out.variables.sigma_committed);
         if (out.tangent != nullptr) {
             *out.tangent = secant_tangent(in.strain, out.variables);

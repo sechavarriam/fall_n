@@ -37,7 +37,8 @@ struct CrackBandParameters {
     /// Fracture energy G_f > 0 [F/L]; 0.06 by default, floored at 10⁻¹².
     double Gf{0.06};
     /// Crack-band width h > 0, the characteristic length of the element [L]; 100 by default,
-    /// floored at 10⁻⁹.
+    /// floored at 10⁻⁹. It is the band of a point whose host gives none: with a source,
+    /// Material{law, source}, each point reads its own mat::BandLength.
     double band_width{100.0};
     /// Lower bound r_t of the retained tensile stiffness fraction 1 − d [-]; 10⁻⁶ by default,
     /// clamped to [10⁻⁸, 1].

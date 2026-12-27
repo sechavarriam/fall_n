@@ -130,7 +130,8 @@ struct LawResponse {
     mat::LawStatus status{mat::LawStatus::solved};
 };
 
-/// Response of a law that reads no host context at k from the variables alpha.
+/// Response of a law at k from the variables alpha, with its neutral host context when it reads
+/// one.
 template <mat::ConstitutiveLaw LawType>
 [[nodiscard]] LawResponse<LawType> respond(const LawType& law,
                                            const mat::LawCause<typename LawType::space_type>& k,
@@ -140,7 +141,8 @@ template <mat::ConstitutiveLaw LawType>
     response.tangent.setZero();
     mat::TrialDataOf<LawType> unused{};
     mat::LawOutput<LawType> out{response.stress, response.variables, unused, &response.tangent};
-    response.status = law.respond(mat::LawInput<LawType>{k, alpha, mat::Absent{}}, out);
+    const mat::HostContextOf<LawType> context = mat::neutral_host_context(law);
+    response.status = law.respond(mat::LawInput<LawType>{k, alpha, context}, out);
     return response;
 }
 

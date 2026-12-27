@@ -12,6 +12,7 @@
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/ConjugatePair.hh>
+#include <fall_n/mat/BandLength.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
@@ -196,6 +197,8 @@ public:
     using tangent_type = TangentMatrix<strain_type, stress_type>;
     /// Internal variables of the law: the damage, its history and the records of the last commit.
     using variables_type = CyclicCrackBandVariables;
+    /// What the law reads from the host of a point: the width h of its crack band [L].
+    using host_context_type = BandLength;
     /// Constants of the law.
     using parameters_type = CrackBandParameters;
     /// Damage driver and tangent of the law.
@@ -363,24 +366,33 @@ private:
         return out;
     }
 
-    /// Decay strain ε_f = G_f/(f_t h) of the exponential softening [-].
-    [[nodiscard]] double softening_strain_scale() const noexcept
+    /// Band width h of a point from what its host gives, floored at 10⁻⁹ as the parameter [L].
+    [[nodiscard]] static double band_of(const BandLength& context) noexcept
     {
-        return fracture_energy_nmm_ / std::max(ft_mpa_ * band_width_mm_, 1.0e-12);
+        return std::max(context.value, 1.0e-9);
+    }
+
+    /// Decay strain ε_f = G_f/(f_t h) of the exponential softening [-].
+    ///
+    /// \param band  band width h of the point [L]
+    [[nodiscard]] double softening_strain_scale(double band) const noexcept
+    {
+        return fracture_energy_nmm_ / std::max(ft_mpa_ * band, 1.0e-12);
     }
 
     /// Secant damage d(κ) of the exponential softening curve, clamped to [0, 1 − r_t].
     ///
     /// \param kappa  equivalent tensile strain κ [-]
+    /// \param band   band width h of the point [L]
     /// \return       damage d [-]; zero for κ ≤ ε_cr
-    [[nodiscard]] double damage_at(double kappa) const noexcept
+    [[nodiscard]] double damage_at(double kappa, double band) const noexcept
     {
         const double eps0 = cracking_strain();
         if (kappa <= eps0 || eps0 <= 0.0) {
             return 0.0;
         }
 
-        const double eps_f = std::max(softening_strain_scale(), 1.0e-12);
+        const double eps_f = std::max(softening_strain_scale(band), 1.0e-12);
         const double softening_stress = ft_mpa_ * std::exp(-(kappa - eps0) / eps_f);
         const double secant_damage =
             1.0 - softening_stress / std::max(elastic_modulus_mpa_ * kappa, 1.0e-12);
@@ -390,10 +402,11 @@ private:
     }
 
     /// Damage at a trial strain, d(max(κ, ε̃)), without changing the committed state [-].
-    [[nodiscard]] double trial_damage(const strain_type& strain, const variables_type& alpha) const
+    [[nodiscard]] double
+    trial_damage(const strain_type& strain, const variables_type& alpha, double band) const
     {
         const auto principal = principal_strain_state(strain);
-        return damage_at(std::max(alpha.kappa, effective_strain(principal, alpha)));
+        return damage_at(std::max(alpha.kappa, effective_strain(principal, alpha)), band);
     }
 
     /// κ at a trial strain, max(κ, ε̃), without changing the committed state [-].
@@ -673,9 +686,10 @@ private:
 
     /// Stress at a trial strain from the committed variables, with κ and d at their trial values
     /// [F/L²].
-    [[nodiscard]] Vec6 trial_stress(const strain_type& strain, const variables_type& alpha) const
+    [[nodiscard]] Vec6
+    trial_stress(const strain_type& strain, const variables_type& alpha, double band) const
     {
-        return stress_components(strain, alpha, trial_damage(strain, alpha),
+        return stress_components(strain, alpha, trial_damage(strain, alpha, band),
                                  trial_kappa(strain, alpha));
     }
 
@@ -683,10 +697,11 @@ private:
     [[nodiscard]] Vec6 central_column(const strain_type& strain,
                                       const variables_type& alpha,
                                       std::size_t component,
-                                      double step) const
+                                      double step,
+                                      double band) const
     {
-        const Vec6 plus = trial_stress(perturbed_strain(strain, component, step), alpha);
-        const Vec6 minus = trial_stress(perturbed_strain(strain, component, -step), alpha);
+        const Vec6 plus = trial_stress(perturbed_strain(strain, component, step), alpha, band);
+        const Vec6 minus = trial_stress(perturbed_strain(strain, component, -step), alpha, band);
         return (plus - minus) / (2.0 * step);
     }
 
@@ -702,11 +717,13 @@ private:
     /// \param strain                 trial strain ε [-]
     /// \param alpha                  committed state
     /// \param allow_secant_fallback  whether the validation test applies
+    /// \param band                   band width h of the point [L]
     [[nodiscard]] tangent_type adaptive_central_tangent(const strain_type& strain,
                                                         const variables_type& alpha,
-                                                        bool allow_secant_fallback) const
+                                                        bool allow_secant_fallback,
+                                                        double band) const
     {
-        const double damage = trial_damage(strain, alpha);
+        const double damage = trial_damage(strain, alpha, band);
         const double kappa = trial_kappa(strain, alpha);
         const tangent_type D_sec = secant_tangent(strain, alpha, damage, kappa);
         tangent_type tangent = D_sec;
@@ -718,8 +735,8 @@ private:
             const double strain_scale =
                 std::max(std::abs(strain[static_cast<int>(j)]), strain_scale_floor);
             const double h = std::max(rel_step * strain_scale, 1.0e-10);
-            const Vec6 coarse = central_column(strain, alpha, j, h);
-            const Vec6 fine = central_column(strain, alpha, j, 0.5 * h);
+            const Vec6 coarse = central_column(strain, alpha, j, h, band);
+            const Vec6 fine = central_column(strain, alpha, j, 0.5 * h, band);
 
             if (!is_finite_vector(coarse) || !is_finite_vector(fine)) {
                 continue;
@@ -766,15 +783,16 @@ private:
     ///
     /// \param strain  converged strain ε [-]
     /// \param alpha   committed state before the commit
+    /// \param band    band width h of the point [L]
     /// \return        committed state after the commit
-    [[nodiscard]] variables_type evolved_variables(const strain_type& strain,
-                                                   const variables_type& alpha) const
+    [[nodiscard]] variables_type
+    evolved_variables(const strain_type& strain, const variables_type& alpha, double band) const
     {
         auto next = alpha;
         const auto principal = principal_strain_state(strain);
 
         next.kappa = std::max(alpha.kappa, effective_strain(principal, alpha));
-        next.damage = damage_at(next.kappa);
+        next.damage = damage_at(next.kappa, band);
         next.eps_min = std::min(alpha.eps_min, principal.values(0));
 
         const Vec6 stress = stress_components(strain, next, next.damage, next.kappa);
@@ -821,15 +839,17 @@ private:
     /// \param strain  strain ε, engineering Voigt [-]
     /// \param alpha   committed state
     /// \param trial   state after the increment, for its damage and κ
+    /// \param band    band width h of the point [L]
     [[nodiscard]] tangent_type trial_tangent(const strain_type& strain,
                                              const variables_type& alpha,
-                                             const variables_type& trial) const
+                                             const variables_type& trial,
+                                             double band) const
     {
         switch (tangent_mode_) {
         case CrackBandTangent::central_fd:
-            return adaptive_central_tangent(strain, alpha, false);
+            return adaptive_central_tangent(strain, alpha, false, band);
         case CrackBandTangent::central_fallback:
-            return adaptive_central_tangent(strain, alpha, true);
+            return adaptive_central_tangent(strain, alpha, true, band);
         case CrackBandTangent::secant:
         default:
             return secant_tangent(strain, alpha, trial.damage, trial.kappa);
@@ -901,8 +921,11 @@ public:
     /// Fracture energy G_f [F/L].
     [[nodiscard]] double fracture_energy_nmm() const noexcept { return fracture_energy_nmm_; }
 
-    /// Crack-band width h [L].
+    /// Crack-band width h of the parameters [L]: the one of a point whose host gives none.
     [[nodiscard]] double characteristic_length_mm() const noexcept { return band_width_mm_; }
+
+    /// Host context of a point without a source: the band width of the parameters.
+    [[nodiscard]] BandLength neutral_host_context() const noexcept { return {band_width_mm_}; }
 
     /// Cracking strain ε_cr = f_t/E [-].
     [[nodiscard]] double cracking_strain() const noexcept
@@ -917,10 +940,21 @@ public:
     /// the opening over which it decays, the stirrup floor and the strut shield.
     [[nodiscard]] ShearRetention shear_retention() const noexcept { return shear_; }
 
-    /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L].
+    /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L], with the band width of the
+    /// parameters.
     [[nodiscard]] double crack_opening(const variables_type& alpha) const noexcept
     {
-        return std::max(alpha.kappa - cracking_strain(), 0.0) * band_width_mm_;
+        return crack_opening(alpha, neutral_host_context());
+    }
+
+    /// Crack opening w = max(κ − ε_cr, 0) h of a committed state [L], for the band of its point.
+    ///
+    /// \param alpha  committed state
+    /// \param band   band width that the host gave to the point, PointBlock::host_context
+    [[nodiscard]] double crack_opening(const variables_type& alpha,
+                                       const BandLength& band) const noexcept
+    {
+        return std::max(alpha.kappa - cracking_strain(), 0.0) * band_of(band);
     }
 
     /// Shear retention max(β_floor, 1 − d) of a committed state [-].
@@ -951,11 +985,12 @@ public:
     LawStatus respond(const LawInput<CyclicCrackBand3D>& in,
                       LawOutput<CyclicCrackBand3D>& out) const
     {
-        out.variables = evolved_variables(in.strain, in.variables);
+        const double band = band_of(in.host_context);
+        out.variables = evolved_variables(in.strain, in.variables, band);
         out.stress.set_components(
             stress_components(in.strain, in.variables, out.variables.damage, out.variables.kappa));
         if (out.tangent != nullptr) {
-            *out.tangent = trial_tangent(in.strain, in.variables, out.variables);
+            *out.tangent = trial_tangent(in.strain, in.variables, out.variables, band);
         }
         return LawStatus::solved;
     }
@@ -969,7 +1004,7 @@ public:
                    const LawTrial<CyclicCrackBand3D>& trial,
                    tangent_type& tangent) const
     {
-        tangent = trial_tangent(in.strain, in.variables, trial.variables);
+        tangent = trial_tangent(in.strain, in.variables, trial.variables, band_of(in.host_context));
     }
 
     /// Tangent that respond and linearize give.

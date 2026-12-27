@@ -11,6 +11,10 @@
 /// Storages of the internal variables of a point that a mat::PointBlock takes as its
 /// StoragePolicy.
 
+/// \defgroup band_sources Band sources
+/// Sources of the mat::BandLength that a law with a crack band reads from the host of its
+/// points, each a measure of the mesh cell of the point.
+
 /// \defgroup return_policies Return-mapping policies
 /// Algorithms that mat::Plasticity takes as its ReturnPolicy.
 
@@ -22,6 +26,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/AssociatedFlow.hh>
+#include <fall_n/mat/BandLength.hh>
 #include <fall_n/mat/BeamResultants.hh>
 #include <fall_n/mat/BeamStrain.hh>
 #include <fall_n/mat/ConjugatePair.hh>
@@ -73,6 +78,7 @@
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/ProblemLaw.hh>
 #include <fall_n/mat/SectionPoints.hh>
+#include <fall_n/mat/band_sources.hh>
 #include <fall_n/mat/check_law.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>

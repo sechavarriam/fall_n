@@ -246,6 +246,9 @@ fall_n_test(mat ko_bathe_compression
 fall_n_test(mat ko_bathe_fracture
     LIBS FULL  LABEL unit)
 
+fall_n_test(mat band_sources
+    LIBS FULL  LABEL unit)
+
 fall_n_test(mat ko_bathe_tangent
     LIBS FULL  LABEL unit)
 
