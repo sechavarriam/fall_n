@@ -190,6 +190,9 @@ class ContinuumLocal {
         const std::vector<rc::Tie>* penalty_couplings{nullptr};
         double alpha_penalty{0.0};           ///< tie stiffness α [F/L]
         rc::BondSlip penalty_coupling_law{}; ///< force law of the ties
+        /// Options of the local model (not owned; points to options_). TieTerm reads the tie
+        /// stiffness and law from it at every evaluation.
+        const ContinuumLocalOptions* options{nullptr};
     };
     /// Heap context handed to SNES (owned).
     std::unique_ptr<Context> ctx_{};
@@ -257,7 +260,7 @@ class ContinuumLocal {
     static_assert(!std::is_move_constructible_v<LocalNL>,
                   "NonlinearAnalysis is pinned to its address; keep it behind unique_ptr");
     /// Analysis of the regularized driver, built lazily once the model exists with the options
-    /// prefix solve::local_options_prefix; its hooks capture this, so it is never moved to
+    /// prefix solve::local_options_prefix. It is pinned to its address and is never moved to
     /// another object (owned).
     std::unique_ptr<LocalNL> engine_nl_{};
     /// Regularized driver, built with engine_nl_ (owned).
@@ -541,11 +544,54 @@ class ContinuumLocal {
         return cfg;
     }
 
+    /// The ties of the bars to their host as a residual term of the model (elem::ResidualTerm).
+    ///
+    /// The regularized driver evaluates the model through NonlinearAnalysis, which sums the
+    /// elements and the terms of the model. This term adds the tie forces and their stiffness
+    /// after the elements, with the tie stiffness and the law that the options hold at each
+    /// evaluation. It reads them through the heap Context, whose address survives a move of the
+    /// local model. The ties keep no history, so commit and revert do nothing.
+    class TieTerm {
+        const Context* ctx_; ///< context of the local model; not owned
+
+    public:
+        /// Term of the ties that ctx names.
+        explicit TieTerm(const Context* ctx) noexcept : ctx_{ctx} {}
+
+        /// Adds the initial stiffness of the ties, the linear penalty α.
+        void add_K(Mat K) const
+        {
+            if (!ctx_->penalty_couplings->empty()) {
+                rc::detail::add_stiffness(*ctx_->penalty_couplings, ctx_->options->bond.penalty, K,
+                                          ctx_->model->dm());
+            }
+        }
+        /// Adds the tie forces at u_local into f_local.
+        void add_internal_force(Vec u_local, Vec f_local) const
+        {
+            add_tie_forces_(*ctx_->penalty_couplings, ctx_->options->bond.penalty,
+                            ctx_->options->bond.law, u_local, f_local, ctx_->model->dm());
+        }
+        /// Adds the tie stiffness at u_local into K.
+        void add_K_T(Vec u_local, Mat K) const
+        {
+            if (!ctx_->penalty_couplings->empty()) {
+                rc::detail::add_stiffness(*ctx_->penalty_couplings, ctx_->options->bond.penalty,
+                                          ctx_->options->bond.law, u_local, K, ctx_->model->dm());
+            }
+        }
+        /// The ties keep no history.
+        void commit(Vec /*u_local*/) const noexcept {}
+        /// The ties keep no history.
+        void revert() const noexcept {}
+    };
+
     /// Builds the regularized driver once, when it is selected and the model exists.
     ///
     /// The inner analysis does not commit, so the driver only solves the imposed state and the
-    /// ramps of this class keep commit, revert and checkpoint. Its hooks add the tie forces and
-    /// stiffness with the current α and tie law, and its control law only zeroes f_ext.
+    /// ramps of this class keep commit, revert and checkpoint. The tie forces and their
+    /// stiffness, with the current α and tie law, are a term of the model (TieTerm), and the
+    /// control law of the analysis only zeroes f_ext.
     void ensure_local_engine_()
     {
         if (engine_lm_ || options_.engine != LocalEngine::regularized || !model_) {
@@ -555,16 +601,6 @@ class ContinuumLocal {
         engine_nl_ = std::make_unique<LocalNL>(*model_, solve::local_options_prefix);
         engine_nl_->set_log(solve::Trace::off);
         engine_nl_->set_commit_rule(solve::CommitRule::manual);
-        engine_nl_->set_residual_hook([this](Vec u_local, Vec f_int_local, DM dm) {
-            add_tie_forces_(penalty_couplings_, options_.bond.penalty, options_.bond.law, u_local,
-                            f_int_local, dm);
-        });
-        engine_nl_->set_jacobian_hook([this](Vec u_local, Mat J_mat, DM dm) {
-            if (!penalty_couplings_.empty()) {
-                rc::detail::add_stiffness(penalty_couplings_, options_.bond.penalty,
-                                          options_.bond.law, u_local, J_mat, dm);
-            }
-        });
         //  This class writes the imposed vector itself; the control law of the inner analysis
         //  only zeroes the external forces.
         engine_nl_->begin_incremental({.count = 1, .max_bisections = 0},
@@ -1047,7 +1083,7 @@ class ContinuumLocal {
         for (auto& elem : m->elements())
             elem.add_internal_force(u_local, f_int_local);
 
-        // Tie forces of the bars, with the same helper as the regularized driver's hook.
+        // Tie forces of the bars, with the same helper as the tie term of the model.
         if (ctx->penalty_couplings && !ctx->penalty_couplings->empty()) {
             add_tie_forces_(*ctx->penalty_couplings, ctx->alpha_penalty, ctx->penalty_coupling_law,
                             u_local, f_int_local, dm);
@@ -1241,8 +1277,8 @@ public:
     /// Moves the model, the PETSc objects and the settings; the source keeps no solver.
     ///
     /// SNES still holds the heap Context, so only its pointer to the ties is re-pointed, and a
-    /// moved object solves like an unmoved one. The regularized driver is not moved, since its
-    /// hooks capture the source; the destination rebuilds it when needed.
+    /// moved object solves like an unmoved one. The regularized driver is not moved: the
+    /// destination rebuilds it when needed.
     ContinuumLocal(ContinuumLocal&& o) noexcept
         : sub_{o.sub_},
           materials_{std::move(o.materials_)},
@@ -1282,7 +1318,7 @@ public:
         //  SNES still holds ctx_.get(): only the pointer back into this object changes. The
         //  model, f_ext and tie values stay as setup_solver() left them.
         repoint_context_();
-        //  The regularized driver's hooks capture the source; the destination rebuilds its own.
+        //  The regularized driver is not moved; the destination rebuilds its own.
         o.reset_local_engine_();
     }
 
@@ -1878,6 +1914,7 @@ private:
     {
         if (ctx_) {
             ctx_->penalty_couplings = &penalty_couplings_;
+            ctx_->options = &options_;
         }
     }
 
@@ -2025,8 +2062,8 @@ private:
         if (!ctx_) {
             ctx_ = std::make_unique<Context>();
         }
-        *ctx_ = Context{model_.get(), f_ext_, &penalty_couplings_, options_.bond.penalty,
-                        options_.bond.law};
+        *ctx_ = Context{model_.get(),      f_ext_,   &penalty_couplings_, options_.bond.penalty,
+                        options_.bond.law, &options_};
 
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_SELF, &snes_));
         FALL_N_PETSC_CHECK(
@@ -2149,8 +2186,10 @@ private:
         build_ties();
         condensed_workspace_->reset();
 
-        // 4. Persistent solver and, when selected, the regularized driver.
+        // 4. Persistent solver and, when selected, the regularized driver. The ties enter the
+        //    model as one term, which the regularized driver evaluates with the elements.
         setup_solver();
+        model_->add_term(TieTerm{ctx_.get()});
         ensure_local_engine_();
         reseed_engine_ = true;
 

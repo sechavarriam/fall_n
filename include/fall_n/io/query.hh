@@ -67,8 +67,8 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
 /// exerts on the model; where a load f_ext also acts, the support exerts f_int − f_ext. At a
 /// free degree of freedom of a converged state, f_int equals the applied load. When the
 /// element type lists its degrees of freedom (elem::DofIndexed) only the elements that hold
-/// the node are evaluated, otherwise every element; the sum is the same. Forces that an
-/// analysis adds through a residual hook, such as the penalty ties of embedded bars, are not
+/// the node are evaluated, otherwise every element; the sum is the same. The forces of the
+/// terms registered with Model::add_term, such as the penalty ties of embedded bars, are not
 /// included.
 ///
 /// Evaluating an element sets the trial state of its material points to the current

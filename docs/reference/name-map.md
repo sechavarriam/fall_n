@@ -2426,8 +2426,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `get_time_step` | `time_step` | `fall_n::DynamicAnalysis` |
 | `get_ts` | `ts` | `fall_n::DynamicAnalysis` |
 | `global_imposed_solution_` | `prescribed_` | `fall_n::Model` |
-| `global_residual_hook_` | `global_hook_` | `ArcLength` |
-| `global_residual_hook_` | `global_hook_` | `fall_n::NonlinearAnalysis` |
 | `GmshMesh` | `reader_type` | `fall_n::mesh::msh::DomainBuilder` |
 | `gp_index` | `point_id` | `FiberTrack` |
 | `gp_index` | `point_id` | `fall_n::solve::FiberDemand` |
@@ -2599,8 +2597,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `internal_field_snapshot` | `snapshot` | `fall_n::elem::MaterialPoint` |
 | `internal_field_snapshot` | `field_snapshot` | `fall_n::mat::detail::Holder` |
 | `internal_fields` | `fields` | `fall_n::mat::FiberSample` |
-| `internal_jacobian_hook_` | `jacobian_hook_` | `fall_n::DynamicAnalysis` |
-| `internal_residual_hook_` | `residual_hook_` | `fall_n::DynamicAnalysis` |
 | `internal_state` | `state` | `fall_n::mat::CyclicCrackBand3D` |
 | `internal_state` | `state` | `fall_n::mat::FiniteStrainDamage` |
 | `internal_state` | `state` | `fall_n::mat::FixedCrackBand3D` |
@@ -3565,8 +3561,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_from_engineering_voigt` | `set_voigt_engineering` | `fall_n::math::SymmetricTensor2` |
 | `set_gauss_field_profile` | `set_point_fields` | `fall_n::fe2::detail::VtkWriter` |
 | `set_gauss_field_profile` | `set_point_fields` | `fall_n::io::vtk::ModelExporter` |
-| `set_global_residual_hook` | `set_global_hook` | `fall_n::NonlinearAnalysis` |
-| `set_global_residual_hook` | `set_global_hook` | `fall_n::solve::ArcLength` |
 | `set_homogenized_forces_at_gp` | `override_forces` | `fall_n::elem::Beam` |
 | `set_homogenized_forces_at_gp` | `override_forces` | `fall_n::elem::TimoshenkoBeam` |
 | `set_homogenized_tangent_at_gp` | `override_tangent` | `fall_n::elem::Beam` |
@@ -3580,8 +3574,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_integration_method` | `set_integrator` | `fall_n::DynamicAnalysis` |
 | `set_integration_points` | `fill_points` | `CellRule` |
 | `set_integration_points` | `fill_points` | `fall_n::gauss::detail::CellRule` |
-| `set_internal_jacobian_hook` | `set_jacobian_hook` | `fall_n::DynamicAnalysis` |
-| `set_internal_residual_hook` | `set_residual_hook` | `fall_n::DynamicAnalysis` |
 | `set_label_value` | `set_label` | `fall_n::mesh::Plex` |
 | `set_law` | `set_bond` | `fall_n::rc::RebarTie` |
 | `set_local_transition_controls` | `set_transition` | `fall_n::fe2::XfemPatch` |

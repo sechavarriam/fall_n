@@ -106,15 +106,6 @@ public:
     using model_type = ModelType;
     /// Element type stored by the model.
     using element_type = typename ModelType::element_type;
-    /// Adds a term to the local internal force: (u_local, f_int_local, dm), called after the
-    /// element loop and before the local-to-global scatter.
-    using ResidualHook = std::function<void(Vec, Vec, DM)>;
-    /// Adds a term to the global residual: (u_local, R_global, dm), called after the scatter
-    /// and before the vector assembly and the subtraction of λ f_ref.
-    using GlobalResidualHook = std::function<void(Vec, Vec, DM)>;
-    /// Adds a term to the tangent stiffness: (u_local, K_T, dm), called after the element loop
-    /// and before the matrix assembly.
-    using JacobianHook = std::function<void(Vec, Mat, DM)>;
 
 private:
     /// Model the solver drives; not owned, never null, must outlive the solver.
@@ -149,13 +140,6 @@ private:
     double rtol_{1e-6};  ///< tolerance on ‖R‖₂ / ‖R₀‖₂ [-]
     double atol_{1e-10}; ///< tolerance on ‖R‖₂ [F]
 
-    // Coupling hooks with the signatures of NonlinearAnalysis. They carry residual terms that
-    // live outside the element loop, such as the penalty tie between embedded rebar and its host
-    // in XFEM models. Empty hooks are skipped.
-    ResidualHook residual_hook_{};     ///< see ResidualHook
-    GlobalResidualHook global_hook_{}; ///< see GlobalResidualHook
-    JacobianHook jacobian_hook_{};     ///< see JacobianHook
-
     bool is_setup_{false}; ///< true once setup() has created the PETSc objects
 
     /// Assembles R(u, λ) = f_int(u) − λ f_ref into R_ at the current u_ and f_ext_.
@@ -178,13 +162,8 @@ private:
 
         model_->add_internal_force(u_local, f_int_local);
 
-        if (residual_hook_)
-            residual_hook_(u_local, f_int_local, dm);
-
         FALL_N_PETSC_CHECK(VecSet(R_, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_));
-        if (global_hook_)
-            global_hook_(u_local, R_, dm);
         FALL_N_PETSC_CHECK(VecAssemblyBegin(R_));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(R_));
         FALL_N_PETSC_CHECK(VecAXPY(R_, -1.0, f_ext_)); // R = f_int − λ·f_ref
@@ -206,9 +185,6 @@ private:
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         model_->add_K_T(u_local, K_);
-
-        if (jacobian_hook_)
-            jacobian_hook_(u_local, K_, dm);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
@@ -293,12 +269,6 @@ public:
         rtol_ = rtol;
         atol_ = atol;
     }
-    /// Installs the hook that adds a term to the local internal force (see ResidualHook).
-    void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
-    /// Installs the hook that adds a term to the global residual (see GlobalResidualHook).
-    void set_global_hook(GlobalResidualHook hook) { global_hook_ = std::move(hook); }
-    /// Installs the hook that adds a term to the tangent stiffness (see JacobianHook).
-    void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
 
     /// Current load parameter λ [-].
     [[nodiscard]] double lambda() const noexcept { return lambda_; }

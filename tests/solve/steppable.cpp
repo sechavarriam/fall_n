@@ -451,32 +451,43 @@ TEST_CASE("dynamic analysis state snapshot")
 }
 
 // =============================================================================
-//  Arc-length continuation hooks
+//  Arc-length continuation and the terms of the model
 // =============================================================================
 
-TEST_CASE("arc-length solver runs its residual and Jacobian hooks")
+namespace {
+
+/// A term that adds nothing and counts how often the model evaluates it.
+struct CountingTerm {
+    int* forces;
+    int* tangents;
+
+    void add_K(Mat /*K*/) const {}
+    void add_internal_force(Vec /*u*/, Vec /*f*/) const { ++*forces; }
+    void add_K_T(Vec /*u*/, Mat /*K*/) const { ++*tangents; }
+    void commit(Vec /*u*/) const {}
+    void revert() const {}
+};
+
+} // namespace
+
+TEST_CASE("arc-length solver evaluates the terms of the model")
 {
     ArcFixture f;
+    int forces = 0;
+    int tangents = 0;
+    f.model->add_term(CountingTerm{&forces, &tangents});
+
     TotalArcLength arc{*f.model};
     arc.set_arc_length(1.0e-3);
     arc.set_psi(1.0);
     arc.set_max_iterations(20);
     arc.set_tolerances(1.0e-8, 1.0e-10);
 
-    int local_calls = 0;
-    int global_calls = 0;
-    int jacobian_calls = 0;
-
-    arc.set_residual_hook([&](Vec, Vec, DM) { ++local_calls; });
-    arc.set_global_hook([&](Vec, Vec, DM) { ++global_calls; });
-    arc.set_jacobian_hook([&](Vec, Mat, DM) { ++jacobian_calls; });
-
     const auto result = arc.step();
     // The step converges on the elastic TL cube and advances the load parameter.
     CHECK(result.converged);
     CHECK(std::abs(result.lambda) > 0.0);
-    // The local residual, global residual and Jacobian hooks all run.
-    CHECK(local_calls > 0);
-    CHECK(global_calls > 0);
-    CHECK(jacobian_calls > 0);
+    // The residual and the tangent of the step went through the term.
+    CHECK(forces > 0);
+    CHECK(tangents > 0);
 }

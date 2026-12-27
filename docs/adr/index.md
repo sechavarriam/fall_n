@@ -48,4 +48,5 @@ to the toctree below.
 0019-bar-kinematics-as-a-measure-of-the-stretch
 0020-neutral-host-context-without-a-source
 0021-failure-criteria-of-fibers-in-their-materials
+0022-a-model-is-the-sum-of-its-residual-terms
 ```

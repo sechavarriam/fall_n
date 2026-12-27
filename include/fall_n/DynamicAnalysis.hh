@@ -143,15 +143,6 @@ private:
     using MonitorCallback = std::function<void(PetscInt step, double t, Vec u, Vec v)>;
     MonitorCallback monitor_callback_; ///< monitor callback; empty means none
 
-    /// Displacement-dependent residual term: hook(u_local, residual_global, dm) adds its forces
-    /// into the global residual. It carries the penalty coupling of embedded bars to the host
-    /// and of end caps; without it an embedded bar is uncoupled in dynamics.
-    using InternalResidualHook = std::function<void(Vec u_local, Vec residual_global, DM dm)>;
-    /// Tangent of the residual hook: hook(u_local, jacobian, dm) adds its entries into J.
-    using InternalJacobianHook = std::function<void(Vec u_local, Mat jacobian, DM dm)>;
-    InternalResidualHook residual_hook_; ///< residual hook; empty means none
-    InternalJacobianHook jacobian_hook_; ///< Jacobian hook; empty means none
-
     solve::detail::Callbacks<ModelType> observer_; ///< observer; empty members are skipped
 
     solve::StepDirector<ModelType>
@@ -251,7 +242,7 @@ private:
         PetscFunctionReturn(status);
     }
 
-    /// Assembles F = f_int(u) + hook + M ü + C u̇ − f_ext(t) + Σ a_g(t) M ĝ_dir into F.
+    /// Assembles F = f_int(u) + M ü + C u̇ − f_ext(t) + Σ a_g(t) M ĝ_dir into F.
     ///
     /// f_int is evaluated at the local displacement u + u_D(t), with u_D the prescribed values
     /// after the prescribed evaluator has run for time t. The model sums its elements and its
@@ -288,14 +279,6 @@ private:
         // F = f_int
         FALL_N_PETSC_CHECK(VecSet(F, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, F));
-
-        // ── 1b. F += penalty coupling forces (bar to host, end caps) ──
-        //  Required: without them an embedded bar is uncoupled.
-        if (self->residual_hook_) {
-            self->residual_hook_(u_local, F, dm);
-            FALL_N_PETSC_CHECK(VecAssemblyBegin(F));
-            FALL_N_PETSC_CHECK(VecAssemblyEnd(F));
-        }
 
         // ── 2. F += M ü ─────────────────────────────────────────────
         FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
@@ -342,7 +325,7 @@ private:
         PetscFunctionReturn(status);
     }
 
-    /// Assembles J = K_T(u) + a M + v C, then the tangent of the Jacobian hook, into J_mat.
+    /// Assembles J = K_T(u) + a M + v C into J_mat.
     ///
     /// K_T is the tangent stiffness of the model (Model::add_K_T) at the local displacement
     /// u + u_D(t). J_mat is also
@@ -378,22 +361,13 @@ private:
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
 
-        // ── 2. J += a M and J += v C (base pattern, before the coupling) ──
-        //  SUBSET_NONZERO_PATTERN: after the first iteration J keeps the bar-to-host
-        //  nonzeros of the coupling, of which the patterns of M and C are a subset;
+        // ── 2. J += a M and J += v C ──
+        //  SUBSET_NONZERO_PATTERN: J holds the nonzeros of the terms of the model, such as
+        //  the bar-to-host entries of a tie, of which the patterns of M and C are a subset;
         //  SAME_NONZERO_PATTERN would fail.
         FALL_N_PETSC_CHECK(MatAXPY(J_mat, a, self->M_, SUBSET_NONZERO_PATTERN));
         if (self->C_) {
             FALL_N_PETSC_CHECK(MatAXPY(J_mat, v, self->C_, SUBSET_NONZERO_PATTERN));
-        }
-
-        // ── 3. J += tangent of the penalty coupling (bar to host, end caps) ──
-        //  Added last: it brings bar-to-host nonzeros outside the patterns of M and C,
-        //  so adding it before step 2 would break the MatAXPY calls.
-        if (self->jacobian_hook_) {
-            self->jacobian_hook_(u_local, J_mat, dm);
-            FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
-            FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
         }
     }
 
@@ -695,12 +669,6 @@ public:
     /// It runs after the observer, also when an observer is set, and only while notifications
     /// are on.
     void set_monitor(MonitorCallback mc) { monitor_callback_ = std::move(mc); }
-
-    /// Sets the residual hook, added to the global residual after f_int (penalty coupling of
-    /// embedded bars and end caps).
-    void set_residual_hook(InternalResidualHook h) { residual_hook_ = std::move(h); }
-    /// Sets the Jacobian hook, added to J after K_T + a M + v C.
-    void set_jacobian_hook(InternalJacobianHook h) { jacobian_hook_ = std::move(h); }
 
     /// Sets the observer from its three callbacks.
     ///

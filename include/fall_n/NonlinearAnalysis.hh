@@ -52,8 +52,9 @@ namespace fall_n {
 /// both assembled element by element [Crisfield1991_NLFEA_Vol1]. Each element computes its
 /// internal force from the stress σ of its material points and its tangent K_T,e from the
 /// material tangent D, which an inelastic law gives as its algorithmic consistent tangent
-/// [SimoTaylor1985_ConsistentTangent]. Optional hooks add coupling terms to R and K_T (the
-/// penalty ties of embedded bars, for one).
+/// [SimoTaylor1985_ConsistentTangent]. A contribution that is not an element, such as the
+/// penalty ties of embedded bars, is a term of the model (Model::add_term) and enters R and
+/// K_T with the elements.
 ///
 /// Solver profiles. Before each SNES attempt the analysis writes a solve::Profile into its
 /// SNES; the default is Newton with backtracking line search and a direct LU solve. An
@@ -203,7 +204,7 @@ public:
     /// Copy of the state of the analysis and its model, for checkpoint() and restore().
     ///
     /// Every member is an owned copy. It does not hold the configuration (profiles,
-    /// predictor, step options, commit rule, callbacks, hooks, director), the control law and
+    /// predictor, step options, commit rule, callbacks, director), the control law and
     /// f_ref, the initial increment Δp₀ or the easy-step streak: restore() leaves those as
     /// they are.
     struct Checkpoint {
@@ -228,23 +229,7 @@ public:
     using checkpoint_type = Checkpoint;
 
 private:
-    /// Residual hook (u_local, f_int_local, dm), which adds coupling forces to f_int.
-    ///
-    /// It adds into the local internal-force vector after the elements and before the
-    /// scatter to the global residual.
-    using ResidualHook = std::function<void(Vec, Vec, DM)>;
-    /// Global residual hook (u_local, R, dm), which adds terms to the global residual.
-    ///
-    /// It adds with ADD_VALUES, after the scatter and before f_ext is subtracted, for terms
-    /// whose scatter through the constraints is simpler on the free degrees of freedom. No
-    /// tangent hook matches it; the Jacobian hook adds its stiffness when there is one.
-    using GlobalResidualHook = std::function<void(Vec, Vec, DM)>;
-    /// Jacobian hook (u_local, K_T, dm), which adds coupling stiffness before the assembly.
-    using JacobianHook = std::function<void(Vec, Mat, DM)>;
-    ResidualHook residual_hook_{};     ///< residual hook; empty for none
-    GlobalResidualHook global_hook_{}; ///< global residual hook; empty for none
-    JacobianHook jacobian_hook_{};     ///< Jacobian hook; empty for none
-    solve::StepReport report_{};       ///< report of the current or last step
+    solve::StepReport report_{}; ///< report of the current or last step
 
     /// Logs a message of the step trace under the source "NonlinearAnalysis".
     ///
@@ -342,8 +327,8 @@ private:
 
     /// Tangent predictor: u = u_n + Δu with K_T(u_n) Δu = −R(u_n), R at the current f_ext.
     ///
-    /// The residual and the tangent are evaluated through the SNES callbacks, so the hooks act
-    /// and the materials see u_n as a trial state; the linear solve uses the linear part of
+    /// The residual and the tangent are evaluated through the SNES callbacks, so the terms of
+    /// the model act and the materials see u_n as a trial state; the linear solve uses the linear part of
     /// the profile on a KSP of its own, under the options prefix of the analysis, then
     /// solve::predictor_options_prefix, then the prefix of the profile. With the primary
     /// profile the PETSc options with that prefix are applied on top
@@ -648,14 +633,11 @@ private:
 
     /// Context that SNES passes to FormResidual and FormJacobian; setup() fills it.
     ///
-    /// It points into this analysis, which is why the analysis cannot be copied or moved.
+    /// SNES keeps its address, which is why the analysis cannot be copied or moved.
     struct Context {
-        ModelType* model;                         ///< model being solved; not owned
-        Vec f_ext;                                ///< f_ext of the analysis; borrowed handle
-        ResidualHook* residual_hook;              ///< residual hook of the analysis
-        GlobalResidualHook* global_residual_hook; ///< global residual hook of the analysis
-        JacobianHook* jacobian_hook;              ///< Jacobian hook of the analysis
-    } ctx_{};                                     ///< context of the SNES callbacks
+        ModelType* model; ///< model being solved; not owned
+        Vec f_ext;        ///< f_ext of the analysis; borrowed handle
+    } ctx_{};             ///< context of the SNES callbacks
 
     /// SNES residual callback: R(u) = f_int(u) − f_ext into R_out (assemble_residual_).
     ///
@@ -682,11 +664,11 @@ private:
     ///
     /// Stages: the local field, u scattered to the local vector plus the prescribed values;
     /// the internal force of the model into a local vector (Model::add_internal_force, which
-    /// sums the elements and the terms of the model); the residual hook; the scatter to the
-    /// global vector; the global residual hook; the assembly of R_out; the subtraction of f_ext.
+    /// sums the elements and the terms of the model); the scatter to the global vector; the
+    /// assembly of R_out; the subtraction of f_ext.
     /// The local vectors go back to the DM also when an element throws.
     ///
-    /// \throws DomainError or any other exception of an element or a hook, and
+    /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
     {
@@ -708,22 +690,10 @@ private:
         // The elements and the terms of the model: Model::add_internal_force.
         model->add_internal_force(u_local, f_int_local);
 
-        // Penalty coupling hook (e.g. embedded rebar)
-        if (ctx->residual_hook && *ctx->residual_hook)
-            (*ctx->residual_hook)(u_local, f_int_local, dm);
-
         // Scatter local f_int → global residual
         FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out));
 
-        // Global residual hook for contributions whose constrained scatter
-        // is better represented directly in the reduced algebraic space.
-        if (ctx->global_residual_hook && *ctx->global_residual_hook)
-            (*ctx->global_residual_hook)(u_local, R_out, dm);
-
-        // The global hook injects ADD_VALUES directly into the reduced
-        // algebraic vector, so it must be explicitly assembled before PETSc
-        // can interpret the residual consistently inside SNES.
         FALL_N_PETSC_CHECK(VecAssemblyBegin(R_out));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(R_out));
 
@@ -760,10 +730,10 @@ private:
     /// The matrix is zeroed; the model adds the tangent of its elements and of its terms
     /// (Model::add_K_T). Each element builds its K_T,e from the material tangent D of its
     /// points (the elastic D of a law without internal variables, the algorithmic consistent
-    /// tangent of any other) [SimoTaylor1985_ConsistentTangent]. The Jacobian hook adds its
-    /// terms and the matrix is assembled (MAT_FINAL_ASSEMBLY).
+    /// tangent of any other) [SimoTaylor1985_ConsistentTangent]. The matrix is then assembled
+    /// (MAT_FINAL_ASSEMBLY).
     ///
-    /// \throws DomainError or any other exception of an element or a hook, and
+    /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
     {
@@ -781,10 +751,6 @@ private:
 
         // The elements and the terms of the model: Model::add_K_T.
         model->add_K_T(u_local, J_mat);
-
-        // Penalty coupling hook (e.g. embedded rebar)
-        if (ctx->jacobian_hook && *ctx->jacobian_hook)
-            (*ctx->jacobian_hook)(u_local, J_mat, dm);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
@@ -945,13 +911,6 @@ public:
     /// It runs when every profile failed on a sub-increment, before the rollback, with the
     /// model holding the failed iterate and the report so far.
     void set_failure_callback(FailureCallback cb) { failure_callback_ = std::move(cb); }
-
-    /// Sets the residual hook (see ResidualHook); an empty function removes it.
-    void set_residual_hook(ResidualHook hook) { residual_hook_ = std::move(hook); }
-    /// Sets the global residual hook (see GlobalResidualHook); an empty function removes it.
-    void set_global_hook(GlobalResidualHook hook) { global_hook_ = std::move(hook); }
-    /// Sets the Jacobian hook (see JacobianHook); an empty function removes it.
-    void set_jacobian_hook(JacobianHook hook) { jacobian_hook_ = std::move(hook); }
 
     /// Sets an observer of the incremental path.
     ///
@@ -1209,7 +1168,7 @@ public:
         FALL_N_PETSC_CHECK(VecSet(f_ext_, 0.0));
         FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext_));
 
-        ctx_ = {model_, f_ext_, &residual_hook_, &global_hook_, &jacobian_hook_};
+        ctx_ = {model_, f_ext_};
 
         FALL_N_PETSC_CHECK(SNESSetFunction(snes_, r_, FormResidual, &ctx_));
         FALL_N_PETSC_CHECK(SNESSetJacobian(snes_, K_, K_, FormJacobian, &ctx_));
@@ -1862,9 +1821,9 @@ public:
     ~NonlinearAnalysis() = default;
 
     // Neither copyable nor movable.  setup() hands SNES the address of ctx_
-    // as the context of FormResidual/FormJacobian, and ctx_ points at the
-    // hook members of this object.  A moved analysis would leave SNES with
-    // the address of the source.  Build it in place from the model.
+    // as the context of FormResidual/FormJacobian.  A moved analysis would
+    // leave SNES with the address of the source.  Build it in place from
+    // the model.
     NonlinearAnalysis(const NonlinearAnalysis&) = delete;
     NonlinearAnalysis& operator=(const NonlinearAnalysis&) = delete;
     NonlinearAnalysis(NonlinearAnalysis&&) = delete;

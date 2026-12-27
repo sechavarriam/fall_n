@@ -37,6 +37,17 @@ contributions that are not finite elements.
   `Model::add_K_T`. The four copies of the element loop are one, in `Model`, and the results
   do not change. `solve::ArcLength` and the right-hand side of `LinearAnalysis` now evaluate
   the elements in parallel, as the other two already did.
+- `fe2::ContinuumLocal` registers the ties of its bars as one term of its model instead of two
+  hooks of its inner analysis. Its results do not change.
+
+### Removed
+
+- The hooks of the analyses: `set_residual_hook`, `set_global_hook` and `set_jacobian_hook` of
+  `NonlinearAnalysis` and of `solve::ArcLength`, and `set_residual_hook` and `set_jacobian_hook`
+  of `DynamicAnalysis`. A contribution that is not an element is a term of the model:
+  register an `elem::ResidualTerm` with `Model::add_term` and every analysis evaluates it with
+  the elements. In `DynamicAnalysis` such a term now enters the Jacobian before the mass and
+  the damping are added, and no longer after them.
 
 ## [0.2.0] - Unreleased
 
