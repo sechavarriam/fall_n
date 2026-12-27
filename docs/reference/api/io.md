@@ -18,7 +18,9 @@ fiber-section elements and writes, per material class, the histories of the fibe
 largest demand ratio {cite:p}`Spacone1996_FibreBeamColumnModel`. `PeakTracker` keeps the
 envelope of the nodal translations, and `Progress` prints one line per sample to a stream.
 `DamageTracker`, declared in `<fall_n/io/DamageTracker.hh>`, evaluates a
-`solve::FailureCriterion` on every element and ranks the elements by their demand ratio.
+`solve::FailureCriterion` on every element and ranks the elements by their demand ratio. It
+keeps no envelope: with `solve::PointDemand` and materials that carry `mat::Envelope`, the
+ranking of every step is already the one of the largest demand so far.
 
 ```{doxygenclass} fall_n::io::NodeRecorder
 :members:

@@ -82,7 +82,10 @@ asked.
 `io::FiberRecorder` does not derive from `solve::Observer`, so it goes into a composite and
 not into an `ObserverList`. Its `top(material_class)` ranks the fibers of one class by the
 demand ratio that its `solve::FailureCriterion` gives at the final state, and
-`write_hysteresis_csv` writes the `top_n` fibers of each class.
+`write_hysteresis_csv` writes the `top_n` fibers of each class. With `solve::PointDemand` that
+ratio is the demand of the criteria that the materials of the fibers carry: build the sections
+with `rc::make_section(spec, rc::OnsetStrains{})` and it is the largest strain ratio of each
+fiber over the run.
 
 The recorders log one line at `on_start` and one at `on_end` through `util::log`, which shows
 them with `util::set_level(util::Level::info)`. `io::Progress` writes to its stream directly.

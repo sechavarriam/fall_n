@@ -459,6 +459,32 @@ the law.
 :members:
 ```
 
+A failure criterion of a point is apart from its law. A `PointCriterion` reads the strain, the
+stress and the internal variables of an accepted increment and gives a demand, 1 at the limit.
+`material.with(criterion)` gives the same material with the criterion at each of its points,
+and the points give `demand(i)` and `demand_name(i)`, the name that the criterion declares.
+`StrainLimit` measures the strain of a uniaxial point against a limit in tension and another in
+compression. `Envelope` follows any criterion and keeps the largest demand that it gave, as part
+of the state of the point. `solve::PointDemand` gathers the demand of the fibers of an element.
+
+```{doxygenconcept} fall_n::mat::PointCriterion
+```
+
+```{doxygenstruct} fall_n::mat::StrainLimit
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::Envelope
+:members:
+```
+
+```{doxygenstruct} fall_n::mat::EnvelopeVariables
+:members:
+```
+
+```{doxygenfunction} fall_n::mat::criterion_name
+```
+
 `ProblemLaw` is a law answered by solving a local problem of another law at a continuum point,
 with a solver such as `Newton`. It is a law like any other, so a material is built from it.
 

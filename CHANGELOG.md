@@ -55,6 +55,17 @@ the bits of 0.1.
   length unit of the law, with no default.
 - `mesh::largest_side`, `mesh::equivalent_side` and `mesh::extent_along`, lengths that describe
   the size of a cell.
+- `mat::StrainLimit`, the criterion of a uniaxial point that measures its strain against a limit
+  in tension and another in compression, and `mat::Envelope`, the criterion with memory that
+  follows any other and keeps the largest demand that it gave at an accepted increment. The
+  envelope is part of the state of the point, so a checkpoint keeps it.
+- A criterion of a point may declare a name, a member `name`. `mat::criterion_name` reads it,
+  the sets of points give `demand_name(i)` with `demand(i)`, and `mat::FiberSample` carries the
+  demand of its fiber and the name of its criterion.
+- `solve::PointDemand`, the criterion of an element that gathers the demand of the criteria of
+  its fibers, with the name of the governing one as the trigger label.
+- `rc::make_section(spec, rc::OnsetStrains)` for a column and for a beam: the section whose
+  cover, core and bars carry the envelope of their strain demand.
 - `mat::PointCriterion`, a failure criterion with variables of its own. `material.with(criterion)`
   gives the same material with the criterion at each of its points. Its variables advance on a
   commit and return with a checkpoint.
@@ -93,7 +104,7 @@ the bits of 0.1.
   corotational bar up to nine tenths of its limit load, against the closed form.
 - `mat::KoBathe3DOptions::tangent`, the tangent that the Ko–Bathe laws give, and the constructor
   `mat::KoBathePlaneStress(f'c, options)` with the query `options()`.
-- `docs/guides/migrate-materials.md`, and the decision records 0016 to 0019.
+- `docs/guides/migrate-materials.md`, and the decision records 0016 to 0021.
 
 ### Changed
 
@@ -157,6 +168,14 @@ the bits of 0.1.
 
 ### Removed
 
+- `solve::MaxStrain` and `solve::FirstNonlinearity`, the criteria that read the strains of the
+  fibers by their role. The limits belong to the materials: `mat::StrainLimit` on each material
+  and `solve::PointDemand` for the element give the same ratios, fiber by fiber.
+  `solve::OnsetStrains` is `rc::OnsetStrains`. The trigger label of an element is the name of
+  the criterion of its governing fiber, and no longer tells tension from compression.
+- The envelope of `io::DamageTracker`: `peak_ranking()` is gone and `current_ranking()` is
+  `ranking()`. The largest demand of a run is kept by the points whose material carries
+  `mat::Envelope`, and `top_elements()` reads the ranking of the last evaluated step.
 - The form of a law of 0.1: the members `stress(k, α)`, `tangent(k, α)` and `commit(α, k)`,
   their overloads on `kin::Measures`, the internal variables that a law kept for itself with
   `stress(k)`, `tangent(k)`, `commit(k)`, `state()` and `set_state`, and `state_type`.

@@ -32,6 +32,10 @@ takes it. What changes is the code that drove a `Material` as if it were one poi
 | `rc::make_fibers(spec, factory, factory, factory)` | `rc::make_fibers(spec, cover, core, steel)`, three materials |
 | `element.material_points()`, a vector of owning points | `element.material_points(u_local)`, a range of views, and `element.points()`, the whole set |
 | `element.set_state(ref)`, `element.can_set_state()` | `element.set_variables(ref)`, `element.takes_variables()` |
+| `solve::FirstNonlinearity{{.cracking, .yield, .compression}}` given to `pause_on_damage`, `io::DamageTracker` or `io::FiberRecorder` | `rc::make_section(spec, rc::OnsetStrains{.cracking, .yield, .compression})` for the sections, and `solve::PointDemand{}` for the analysis |
+| `solve::MaxStrain{eps_ref}` | `material.with(mat::StrainLimit{.tension = eps_ref, .compression = eps_ref})` on each material of the section, and `solve::PointDemand{}` |
+| `solve::OnsetStrains` | `rc::OnsetStrains` |
+| `tracker.current_ranking()`, `tracker.peak_ranking()` | `tracker.ranking()`. For the largest demand of the run, the materials carry `mat::Envelope{criterion}` |
 | `model.update_strains()`, `element.update_strains()`, the concept `elem::StrainUpdating` | removed. No pass recomputes strains: the points of an element store none, and a reader asks for them at a displacement, `element.material_points(u_local)` |
 | `mat::KentParkState`, `mat::MenegottoPintoState`, `mat::PlasticState`, `mat::J2State`, `mat::DamageState` | `mat::KentParkVariables`, `mat::MenegottoPintoVariables`, `mat::PlasticVariables`, `mat::J2Variables`, `mat::DamageVariables` |
 | `mat::KoBatheState3D`, `mat::KoBatheState`, `mat::CyclicCrackBandState`, `mat::FixedCrackBandState`, `mat::IsotropicHardeningState` | `mat::KoBatheVariables3D`, `mat::KoBatheVariables`, `mat::CyclicCrackBandVariables`, `mat::FixedCrackBandVariables`, `mat::IsotropicVariables` |

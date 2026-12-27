@@ -53,6 +53,16 @@ nor `BeamSpec` describes.
 ```{doxygenfunction} fall_n::rc::make_section(const BeamSpec &s)
 ```
 
+```{doxygenstruct} fall_n::rc::OnsetStrains
+:members:
+```
+
+```{doxygenfunction} fall_n::rc::make_section(const ColumnSpec &s, const OnsetStrains &onset)
+```
+
+```{doxygenfunction} fall_n::rc::make_section(const BeamSpec &s, const OnsetStrains &onset)
+```
+
 ```{doxygenfunction} fall_n::rc::make_elastic_section(const ColumnSpec &s)
 ```
 

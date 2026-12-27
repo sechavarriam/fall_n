@@ -47,4 +47,5 @@ to the toctree below.
 0018-host-context-from-a-source
 0019-bar-kinematics-as-a-measure-of-the-stretch
 0020-neutral-host-context-without-a-source
+0021-failure-criteria-of-fibers-in-their-materials
 ```
