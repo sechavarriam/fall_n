@@ -102,6 +102,21 @@ static_assert(
 static_assert(std::same_as<ModelOf<3, mat::J2Plasticity<mat::Solid3D>>,
                            TypedSolidModel<mat::J2Plasticity<mat::Solid3D>>>);
 static_assert(!std::same_as<TypedSolidModel<mat::LinearElastic3D>, SolidModel>);
+// The typed material of a law builds the element whose points have the type of that law, and no
+// other element.
+static_assert(mat::detail::PointsLaw<mat::LinearElastic3D,
+                                     TypedSolidModel<mat::LinearElastic3D>::element_type,
+                                     fall_n::mesh::Cell<3>*>);
+static_assert(!mat::detail::PointsLaw<mat::LinearElastic3D,
+                                      SolidModel::element_type,
+                                      fall_n::mesh::Cell<3>*>);
+static_assert(
+    !mat::detail::PointsLaw<mat::LinearElastic3D,
+                            TypedSolidModel<mat::J2Plasticity<mat::Solid3D>>::element_type,
+                            fall_n::mesh::Cell<3>*>);
+static_assert(!mat::detail::PointsLaw<int,
+                                      TypedSolidModel<mat::LinearElastic3D>::element_type,
+                                      fall_n::mesh::Cell<3>*>);
 // A model named by its element type keeps the element it names.
 static_assert(std::constructible_from<SolidModel, fall_n::Domain<3>&, mat::LinearElastic3D>);
 static_assert(std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,

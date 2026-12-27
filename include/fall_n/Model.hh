@@ -1390,11 +1390,8 @@ public:
     /// \param law              law of every element, moved into the material
     /// \param dof_layout_hook  optional callback, see dof_hook_type
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
-    template <mat::ConstitutiveLaw L>
-        requires(std::constructible_from<element_type,
-                                         fall_n::mesh::Cell<dim>*,
-                                         const mat::LawMaterial<L>&> &&
-                 !std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
+    template <mat::detail::PointsLaw<element_type, fall_n::mesh::Cell<dim>*> L>
+        requires(!std::constructible_from<element_type, fall_n::mesh::Cell<dim>*, material_type>)
     Model(fall_n::Domain<dim>& domain, L law, dof_hook_type dof_layout_hook = {})
         : Model(domain, mat::LawMaterial<L>{std::move(law)}, std::move(dof_layout_hook))
     {

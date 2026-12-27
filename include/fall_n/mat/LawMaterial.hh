@@ -256,4 +256,18 @@ private:
     [[no_unique_address]] Source source_{};
 };
 
+namespace detail {
+
+/// A law whose typed material, the mat::LawMaterial of the law, builds a host of type Host at a
+/// place of type Place: the host keeps points typed by the law.
+///
+/// \tparam LawType  the law
+/// \tparam Host     host type, such as an element
+/// \tparam Place    what the host is built at before its material, such as a pointer to a cell
+template <class LawType, class Host, class Place>
+concept PointsLaw =
+    ConstitutiveLaw<LawType> && std::constructible_from<Host, Place, const LawMaterial<LawType>&>;
+
+} // namespace detail
+
 } // namespace fall_n::mat
