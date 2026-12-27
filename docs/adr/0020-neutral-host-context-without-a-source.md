@@ -41,7 +41,8 @@ the mesh.
 - **Harder:** the compiler no longer tells that a law with a host context was given no source.
   Forgetting it gives the neutral context at every point.
 - **Harder:** a point of these laws keeps its band, and the storage keeps the band of its trial:
-  16 bytes more per point.
+  16 bytes more per point, 32 for `KoBathePlaneStress`. A point of `KoBathe3D` goes from 944 to
+  960 bytes.
 
 ## Alternatives considered
 
