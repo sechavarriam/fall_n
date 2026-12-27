@@ -4,16 +4,22 @@
 #pragma once
 
 /// \file
-/// io::DamageTracker, an observer that evaluates a solve::FailureCriterion on every element
-/// during a run and ranks the elements by their demand ratio.
+/// io::DamageTracker, an observer that evaluates a criterion of the elements of a model (a
+/// solve::ElementCriterion, such as solve::PointDemand) on every element during a run and ranks
+/// the elements by their demand ratio.
 
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
+#include <petscvec.h>
+
+#include <fall_n/Element.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/util/log.hh>
@@ -33,11 +39,19 @@ namespace fall_n::io {
 /// set_observer, not in an ObserverList. It passes StepEvent::displacement, a global vector,
 /// as u_local of the criterion.
 ///
-/// \tparam ModelType  model type whose elements() bind to const elem::StructuralElement&
+/// The criterion is any solve::ElementCriterion of the element type of the model: with
+/// solve::PointDemand the tracker serves a model of fiber beams, of continuum elements, of bars
+/// or of shells alike.
+///
+/// \tparam ModelType  model type; the criterion evaluates ModelType::element_type
 template <typename ModelType>
 class DamageTracker {
 public:
-    /// Tracker of a clone of criterion, evaluated every interval steps.
+    /// Element type of the model, the one that the criterion evaluates.
+    using element_type = typename ModelType::element_type;
+
+    /// Tracker of a clone of a criterion of the FailureCriterion interface, evaluated every
+    /// interval steps on elements read as elem::StructuralElement.
     ///
     /// \param criterion  the criterion; the tracker keeps its own clone
     /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
@@ -46,7 +60,37 @@ public:
     explicit DamageTracker(const solve::FailureCriterion& criterion,
                            int interval = 1,
                            std::size_t top_n = 10)
-        : criterion_(criterion.clone()), interval_{interval}, top_n_{top_n}
+        requires std::convertible_to<const element_type&, const elem::StructuralElement&>
+        : evaluate_{[kept = std::shared_ptr<const solve::FailureCriterion>{criterion.clone()}](
+                        const element_type& element, std::size_t index, Vec u) {
+              return kept->evaluate(element, index, u);
+          }},
+          name_{criterion.name()},
+          interval_{interval},
+          top_n_{top_n}
+    {
+    }
+
+    /// Tracker of a copy of a criterion of the element type of the model, evaluated every
+    /// interval steps on the elements by their own type.
+    ///
+    /// \tparam C         criterion type, a criterion of element_type that is not taken through
+    ///                   the FailureCriterion interface
+    /// \param criterion  the criterion; the tracker keeps a copy
+    /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
+    ///                   step 0 included, are evaluated. Must be > 0 (not checked)
+    /// \param top_n      number of elements logged by on_end and returned by top_elements [-]
+    template <class C>
+        requires solve::ElementCriterion<C, element_type> &&
+                     (!solve::detail::InterfaceCriterion<C, element_type>) &&
+                     std::copy_constructible<C>
+    explicit DamageTracker(const C& criterion, int interval = 1, std::size_t top_n = 10)
+        : evaluate_{[criterion](const element_type& element, std::size_t index, Vec u) {
+              return criterion.evaluate(element, index, u);
+          }},
+          name_{criterion.name()},
+          interval_{interval},
+          top_n_{top_n}
     {
     }
 
@@ -54,7 +98,7 @@ public:
     void on_start(const ModelType& /*model*/)
     {
         util::info("io::DamageTracker", "Observer: DamageTracker ({}, every {} steps, top-{})",
-                   criterion_->name(), interval_, top_n_);
+                   name_, interval_, top_n_);
         ranking_.clear();
     }
 
@@ -67,7 +111,7 @@ public:
         ranking_.clear();
         const auto& elements = model.elements();
         for (std::size_t i = 0; i < elements.size(); ++i) {
-            auto info = criterion_->evaluate(elements[i], i, ev.displacement);
+            auto info = evaluate_(elements[i], i, ev.displacement);
             if (info.ratio > 0.0)
                 ranking_.push_back(info);
         }
@@ -83,7 +127,7 @@ public:
         if (!util::enabled(util::Level::info)) {
             return;
         }
-        util::info("io::DamageTracker", "DamageTracker: Final ranking ({})", criterion_->name());
+        util::info("io::DamageTracker", "DamageTracker: Final ranking ({})", name_);
         const std::size_t n = std::min(top_n_, ranking_.size());
         for (std::size_t i = 0; i < n; ++i) {
             const auto& info = ranking_[i];
@@ -110,12 +154,12 @@ public:
         return indices;
     }
 
-    /// The criterion of the tracker, for example to call evaluate_fibers on a ranked element.
-    [[nodiscard]] const solve::FailureCriterion& criterion() const noexcept { return *criterion_; }
-
 private:
-    std::unique_ptr<solve::FailureCriterion> criterion_; ///< owned clone of the criterion
-    int interval_;                                       ///< steps between evaluations [-]
+    /// The demand of one element: (element, index in model.elements(), displacement vector).
+    using EvalFn = std::function<solve::ElementDemand(const element_type&, std::size_t, Vec)>;
+    EvalFn evaluate_;  ///< the criterion, kept as the demand of one element
+    std::string name_; ///< name of the criterion, for the log
+    int interval_;     ///< steps between evaluations [-]
     /// Length of the logged and returned top list [-].
     std::size_t top_n_;
     std::vector<solve::ElementDemand> ranking_; ///< ranking of the last evaluated step

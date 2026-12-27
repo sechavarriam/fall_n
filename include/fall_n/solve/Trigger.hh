@@ -11,6 +11,7 @@
 /// another DynamicAnalysis from the displacement, velocity and time of the pause.
 
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -106,8 +107,11 @@ auto pause_on_displacement(double u_max)
 /// at every later step. With solve::PointDemand the ratio is the demand of the criteria that
 /// the materials of the fibers carry, such as a strain ratio, not a damage variable.
 ///
-/// When the element type of the model is no elem::SectionReporting, no element is evaluated
-/// and the director never fires; this holds for continuum elements.
+/// This overload takes a criterion through the FailureCriterion interface and evaluates the
+/// elements that model elem::SectionReporting; with another element type no element is
+/// evaluated and the director never fires. The overload for an ElementCriterion evaluates
+/// the elements of any type, and it is the one that takes solve::PointDemand on a model of
+/// continuum elements, bars or shells.
 ///
 /// \tparam ModelType      model type of the analysis; its elements must bind to
 ///                     const elem::StructuralElement& when they have section_snapshots()
@@ -155,6 +159,69 @@ auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
             report->time = ev.time;
             report->step = ev.step;
             report->value = max_damage;
+            report->element = worst.element;
+            report->point_id = worst.point_id;
+            report->fiber = worst.fiber;
+            return StepVerdict::pause;
+        }
+        return StepVerdict::proceed;
+    };
+
+    return {std::move(director), report};
+}
+
+/// Director that pauses once, at the first step where the largest demand ratio of a criterion
+/// of the element type of the model exceeds damage_limit.
+///
+/// At each step it evaluates the criterion on every element of the model by its own type, with
+/// model.displacement() as u_local, and keeps the element with the largest ElementDemand::ratio.
+/// The test is strict (ratio > damage_limit); when it fires, the Trigger records that element,
+/// its point and its fiber. After it fires, the director proceeds at every later step.
+///
+/// \code
+/// using ModelType = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+/// auto [director, trigger] = solve::pause_on_damage<ModelType>(solve::PointDemand{}, 1.0);
+/// \endcode
+///
+/// \tparam ModelType   model type of the analysis
+/// \tparam C           criterion type, a criterion of ModelType::element_type that is not taken
+///                     through the FailureCriterion interface
+/// \param criterion    the criterion; the director keeps a copy
+/// \param damage_limit threshold on the demand ratio [-]
+/// \return the director and the shared Trigger it writes, with threshold = damage_limit and
+///         criterion = criterion.name()
+template <typename ModelType, typename C>
+    requires ElementCriterion<C, typename ModelType::element_type> &&
+             (!detail::InterfaceCriterion<C, typename ModelType::element_type>) &&
+             std::copy_constructible<C>
+auto pause_on_damage(const C& criterion, double damage_limit)
+    -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>
+{
+    auto report = std::make_shared<Trigger>();
+    report->threshold = damage_limit;
+    report->criterion = criterion.name();
+
+    auto director = [report, damage_limit, criterion](const StepEvent& ev,
+                                                      const ModelType& model) -> StepVerdict {
+        if (report->fired) {
+            return StepVerdict::proceed;
+        }
+
+        Vec u_local = model.displacement();
+        const auto& elements = model.elements();
+        ElementDemand worst{};
+        for (std::size_t e = 0; e < elements.size(); ++e) {
+            ElementDemand info = criterion.evaluate(elements[e], e, u_local);
+            if (info.ratio > worst.ratio) {
+                worst = std::move(info);
+            }
+        }
+
+        if (worst.ratio > damage_limit) {
+            report->fired = true;
+            report->time = ev.time;
+            report->step = ev.step;
+            report->value = worst.ratio;
             report->element = worst.element;
             report->point_id = worst.point_id;
             report->fiber = worst.fiber;

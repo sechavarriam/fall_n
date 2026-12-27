@@ -8,10 +8,13 @@
 /// of an element and of its fibers (ElementDemand, FiberDemand), and CustomCriterion for a
 /// measure of the element given as a callable, such as a drift. The criteria of the fibers
 /// belong to their materials (mat::PointCriterion), and solve::PointDemand gathers their
-/// demand. io::DamageTracker ranks the elements by their ratio during a run.
+/// demand. ElementCriterion is the concept of a criterion of one element type, the one that
+/// pause_on_damage and io::DamageTracker take. io::DamageTracker ranks the elements by their
+/// ratio during a run.
 
 #include <algorithm>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -31,10 +34,13 @@ namespace fall_n::solve {
 /// Demand of one element: its largest ratio and where it occurs.
 struct ElementDemand {
     std::size_t element{0}; ///< index of the element in model.elements()
-    /// Largest demand ratio over the fibers of the element [-], ≥ 0.
+    /// Largest demand ratio over the fibers or the material points of the element [-], ≥ 0.
     double ratio{0.0};
-    std::size_t point_id{0}; ///< index of the section station with the largest ratio
-    std::size_t fiber{0};    ///< index of the fiber of that station with the largest ratio
+    /// Index of the section station, or of the material point, with the largest ratio.
+    std::size_t point_id{0};
+    /// Index of the fiber of that station with the largest ratio; 0 for an element read by
+    /// its material points.
+    std::size_t fiber{0};
     /// Label of the limit that governs the ratio: for solve::PointDemand, the name of the
     /// criterion of the governing fiber. "unknown" when the criterion sets none.
     std::string trigger{"unknown"};
@@ -65,10 +71,11 @@ struct FiberDemand {
 /// Interface of a demand criterion: maps the state of an element to a ratio ≥ 0, with 1 at the
 /// limit of the criterion.
 ///
-/// solve::PointDemand reads StructuralElement::section_snapshots(), the fiber states that the
-/// element holds at each section station, with the demand that the criteria of their materials
-/// gave at the last accepted step. An element without sections (a continuum element) has no
-/// snapshots and yields ratio 0. CustomCriterion gives any other measure of the element.
+/// The interface takes an elem::StructuralElement. solve::PointDemand reads its
+/// section_snapshots(), the fiber states that the element holds at each section station, with
+/// the demand that the criteria of their materials gave at the last accepted step, and
+/// CustomCriterion gives any other measure of the element. A criterion of another element
+/// type needs no interface: see ElementCriterion.
 class FailureCriterion {
 public:
     /// Virtual, so that an owner deletes a criterion through the base.
@@ -158,5 +165,38 @@ auto make_damage_criterion(std::string name, Fn&& fn)
 {
     return CustomCriterion(std::move(name), std::forward<Fn>(fn));
 }
+
+/// Criterion of the elements of type E: an object with a name and the demand of one element.
+///
+/// \code
+/// std::string name() const;
+/// ElementDemand evaluate(const E& element, std::size_t index, Vec u_local) const;
+/// \endcode
+///
+/// evaluate takes the element type itself. A criterion written for elem::StructuralElement is a
+/// criterion of the models of that element, and an element of another type is not converted to
+/// it. FailureCriterion and the classes derived from it model the concept for
+/// elem::StructuralElement, solve::PointDemand also for every element that models
+/// elem::DemandReporting, and a class of the user for the element type that its evaluate takes.
+/// pause_on_damage and io::DamageTracker take any criterion of the element type of their model.
+///
+/// \tparam C  criterion type
+/// \tparam E  element type, Model::element_type
+template <class C, class E>
+concept ElementCriterion = requires(const C& criterion) {
+    { criterion.name() } -> std::convertible_to<std::string>;
+    static_cast<ElementDemand (C::*)(const E&, std::size_t, Vec) const>(&C::evaluate);
+};
+
+namespace detail {
+
+/// A criterion of the FailureCriterion interface on the element type of that interface.
+/// pause_on_damage and io::DamageTracker keep a clone of it and call it through the interface;
+/// they keep a copy of any other criterion and call it by its own type.
+template <class C, class E>
+concept InterfaceCriterion =
+    std::derived_from<C, FailureCriterion> && std::same_as<E, elem::StructuralElement>;
+
+} // namespace detail
 
 } // namespace fall_n::solve

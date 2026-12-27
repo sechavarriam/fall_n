@@ -182,6 +182,9 @@ fall_n_test(solve damage_criterion
 fall_n_test(solve point_demand
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve element_demand
+    LIBS FULL  LABEL unit)
+
 fall_n_test(bc accelerogram_parsers
     LIBS FULL  LABEL unit)
 

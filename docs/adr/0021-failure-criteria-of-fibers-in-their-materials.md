@@ -30,6 +30,13 @@ The criteria of the fibers belong to their materials, and there is one route.
 - `solve::PointDemand` gathers the demand of the fibers of an element through
   `solve::FailureCriterion`, which stays as the interface per element together with
   `solve::CustomCriterion`, for a measure that is not of a point, such as a drift.
+- An element without fiber sections gives the demand of its material points
+  (`elem::DemandReporting`), and `solve::PointDemand` gathers it by the type of the element,
+  without an interface. `solve::pause_on_damage` and `io::DamageTracker` take any criterion
+  of the element type of their model (`solve::ElementCriterion`), so the one route serves a
+  model of continuum elements, of bars or of shells. The `evaluate` of a criterion takes the
+  element type itself: a criterion of `elem::StructuralElement` is not a criterion of a
+  continuum element, which would otherwise be copied into one at every call.
 - `solve::MaxStrain`, `solve::FirstNonlinearity` and `solve::OnsetStrains` are removed, and
   `io::DamageTracker` keeps no envelope of its own. `rc::make_section` takes `rc::OnsetStrains`
   to put the envelope of a strain limit on the cover, the core and the bars of a section.
@@ -49,6 +56,9 @@ The criteria of the fibers belong to their materials, and there is one route.
 
 ## Alternatives considered
 
+- **Give `solve::FailureCriterion` a type-erased view of any element.** Rejected: every
+  criterion written for `elem::StructuralElement` would change its parameter, and the demand
+  of a continuum element would cost a virtual call and a new erased type.
 - **Add the envelope and the bridge and keep the criteria that read fibers.** Rejected: two
   routes to the same number, one with memory and one without.
 - **Give the element criteria a memory of their own.** Rejected: that state would live outside

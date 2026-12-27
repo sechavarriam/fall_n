@@ -237,12 +237,27 @@ a `Trigger`. `find_exceedance` lists the nodes whose displacement exceeds a thre
 
 ## Demand criteria
 
-A `FailureCriterion` gives the demand ratio of an element, 1 at the limit. The criteria of the
-fibers belong to their materials ({doc}`mat`): `PointDemand` gathers the demand that those
-criteria gave at the last accepted step, with the name of the governing one as the trigger
-label. `CustomCriterion`, built by `make_damage_criterion`, wraps a callable, for a measure of
-the element that is not of a point. `ElementDemand` and `FiberDemand` hold the result. The
-observer `io::DamageTracker` ranks the elements by their ratio during a run ({doc}`io`).
+A criterion gives the demand ratio of an element, 1 at the limit. The criteria of the fibers
+and of the material points belong to their materials ({doc}`mat`): `PointDemand` gathers the
+demand that those criteria gave at the last accepted step, with the name of the governing one
+as the trigger label. It reads the fibers of an `elem::StructuralElement` and the points of
+every other element that models `elem::DemandReporting`, such as a continuum element, a bar or
+a shell, so the same call serves a model of any of them. `ElementDemand` and `FiberDemand` hold
+the result.
+
+`pause_on_damage` and the observer `io::DamageTracker` ({doc}`io`) take any `ElementCriterion`
+of the element type of their model: an object with `name()` and
+`evaluate(element, index, u_local)`. `FailureCriterion` is the interface of the criteria of
+`elem::StructuralElement`, and `CustomCriterion`, built by `make_damage_criterion`, wraps a
+callable behind it, for a measure of a frame element that is not of a point. A criterion of
+another element type is a class of the user with those two members, and its `evaluate` takes
+that element type itself.
+
+```cpp
+using ModelType = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
+auto [director, trigger] = solve::pause_on_damage<ModelType>(solve::PointDemand{}, 1.0);
+fall_n::io::DamageTracker<ModelType> tracker{solve::PointDemand{}};
+```
 
 ```{doxygenclass} fall_n::solve::FailureCriterion
 :members:
@@ -250,6 +265,9 @@ observer `io::DamageTracker` ranks the elements by their ratio during a run ({do
 
 ```{doxygenclass} fall_n::solve::PointDemand
 :members:
+```
+
+```{doxygenconcept} fall_n::solve::ElementCriterion
 ```
 
 ```{doxygenstruct} fall_n::solve::ElementDemand

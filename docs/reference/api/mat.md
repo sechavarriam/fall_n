@@ -465,7 +465,8 @@ stress and the internal variables of an accepted increment and gives a demand, 1
 and the points give `demand(i)` and `demand_name(i)`, the name that the criterion declares.
 `StrainLimit` measures the strain of a uniaxial point against a limit in tension and another in
 compression. `Envelope` follows any criterion and keeps the largest demand that it gave, as part
-of the state of the point. `solve::PointDemand` gathers the demand of the fibers of an element.
+of the state of the point. `solve::PointDemand` gathers the demand of the fibers or of the
+points of an element.
 
 ```{doxygenconcept} fall_n::mat::PointCriterion
 ```

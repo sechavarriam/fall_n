@@ -63,7 +63,14 @@ the bits of 0.1.
   the sets of points give `demand_name(i)` with `demand(i)`, and `mat::FiberSample` carries the
   demand of its fiber and the name of its criterion.
 - `solve::PointDemand`, the criterion of an element that gathers the demand of the criteria of
-  its fibers, with the name of the governing one as the trigger label.
+  its fibers, with the name of the governing one as the trigger label. It also gathers the
+  demand of the material points of every element that models `elem::DemandReporting`: a
+  continuum element, a bar, a shell or a `fall_n::Element`, which forwards the demand of the
+  element it holds with `demand(i)` and `demand_name(i)`.
+- `solve::ElementCriterion`, the concept of a criterion of one element type, with `name()` and
+  `evaluate(element, index, u_local)`. `solve::pause_on_damage` and `io::DamageTracker` take
+  any such criterion of the element type of their model, so they serve a model of continuum
+  elements, and a criterion of the user needs no base class.
 - `rc::make_section(spec, rc::OnsetStrains)` for a column and for a beam: the section whose
   cover, core and bars carry the envelope of their strain demand.
 - `mat::PointCriterion`, a failure criterion with variables of its own. `material.with(criterion)`
@@ -176,6 +183,8 @@ the bits of 0.1.
 - The envelope of `io::DamageTracker`: `peak_ranking()` is gone and `current_ranking()` is
   `ranking()`. The largest demand of a run is kept by the points whose material carries
   `mat::Envelope`, and `top_elements()` reads the ranking of the last evaluated step.
+- `io::DamageTracker::criterion()`. The tracker keeps its criterion as the demand of one
+  element, whatever its type, and no longer as a `solve::FailureCriterion`.
 - The form of a law of 0.1: the members `stress(k, α)`, `tangent(k, α)` and `commit(α, k)`,
   their overloads on `kin::Measures`, the internal variables that a law kept for itself with
   `stress(k)`, `tangent(k)`, `commit(k)`, `state()` and `set_state`, and `state_type`.

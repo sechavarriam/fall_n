@@ -17,8 +17,10 @@ writes them as CSV. `FiberRecorder` records the axial strain and stress of the f
 fiber-section elements and writes, per material class, the histories of the fibers with the
 largest demand ratio {cite:p}`Spacone1996_FibreBeamColumnModel`. `PeakTracker` keeps the
 envelope of the nodal translations, and `Progress` prints one line per sample to a stream.
-`DamageTracker`, declared in `<fall_n/io/DamageTracker.hh>`, evaluates a
-`solve::FailureCriterion` on every element and ranks the elements by their demand ratio. It
+`DamageTracker`, declared in `<fall_n/io/DamageTracker.hh>`, evaluates a criterion of the
+elements of the model (a `solve::ElementCriterion`, such as `solve::PointDemand`) on every
+element and ranks the elements by their demand ratio, in a model of fiber beams, of continuum
+elements, of bars or of shells. It
 keeps no envelope: with `solve::PointDemand` and materials that carry `mat::Envelope`, the
 ranking of every step is already the one of the largest demand so far.
 

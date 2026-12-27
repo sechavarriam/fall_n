@@ -87,6 +87,12 @@ ratio is the demand of the criteria that the materials of the fibers carry: buil
 with `rc::make_section(spec, rc::OnsetStrains{})` and it is the largest strain ratio of each
 fiber over the run.
 
+`io::DamageTracker(criterion, interval, top_n)` ranks the elements by the demand ratio of a
+criterion at every sampled step, and `ranking()` gives the last one. With `solve::PointDemand`
+it serves a model of any element whose materials carry a criterion: fiber beams, continuum
+elements, bars and shells. `solve::pause_on_damage<ModelType>(solve::PointDemand{}, limit)`
+pauses the run at the first step whose largest demand exceeds the limit.
+
 The recorders log one line at `on_start` and one at `on_end` through `util::log`, which shows
 them with `util::set_level(util::Level::info)`. `io::Progress` writes to its stream directly.
 

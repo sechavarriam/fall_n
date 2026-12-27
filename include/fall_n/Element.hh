@@ -13,6 +13,7 @@
 
 #include <memory>
 #include <cstddef>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -133,6 +134,11 @@ class Element {
         virtual std::size_t num_nodes() const = 0;
         /// Number of integration points of the element.
         virtual std::size_t num_points() const = 0;
+        /// Demand of the criteria of material point i at its last accepted increment [-]; 0
+        /// by default, for an element whose points give none.
+        virtual double demand(std::size_t /*i*/) const { return 0.0; }
+        /// Name of the criterion that gives demand(i); empty by default.
+        virtual std::string_view demand_name(std::size_t /*i*/) const { return {}; }
         /// DMPlex point id of the cell of the element.
         virtual PetscInt plex_id() const = 0;
         /// Whether the element models Experimental.
@@ -218,6 +224,25 @@ class Element {
         std::size_t num_nodes() const override { return element_.num_nodes(); }
         /// Forwards to T::num_points.
         std::size_t num_points() const override { return element_.num_points(); }
+        /// The demand of point i of T when T models elem::DemandReporting; 0 otherwise.
+        double demand([[maybe_unused]] std::size_t i) const override
+        {
+            if constexpr (elem::DemandReporting<const T>) {
+                return elem::detail::point_demand(element_, i);
+            } else {
+                return 0.0;
+            }
+        }
+        /// The name of the criterion that gives demand(i) when T models
+        /// elem::DemandReporting; empty otherwise.
+        std::string_view demand_name([[maybe_unused]] std::size_t i) const override
+        {
+            if constexpr (elem::DemandReporting<const T>) {
+                return elem::detail::point_demand_name(element_, i);
+            } else {
+                return {};
+            }
+        }
         /// Forwards to T::plex_id.
         PetscInt plex_id() const override { return element_.plex_id(); }
         /// Experimental<T>.
@@ -501,6 +526,14 @@ public:
     auto num_nodes() const -> std::size_t { return impl_->num_nodes(); }
     /// Number of integration points of the element (material points or section stations).
     auto num_points() const -> std::size_t { return impl_->num_points(); }
+    /// Demand of the criteria of material point i at its last accepted increment [-], 1 at the
+    /// limit; 0 when the held element gives no demand. See elem::DemandReporting.
+    [[nodiscard]] double demand(std::size_t i) const { return impl_->demand(i); }
+    /// Name of the criterion that gives demand(i); empty when it declares none.
+    [[nodiscard]] std::string_view demand_name(std::size_t i) const
+    {
+        return impl_->demand_name(i);
+    }
     /// DMPlex point id of the cell of the element.
     auto plex_id() const -> PetscInt { return impl_->plex_id(); }
     /// Whether the held element uses a kinematic formulation that fall_n 0.1 ships as

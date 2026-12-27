@@ -17,6 +17,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <string_view>
 
 #include <petsc.h>
 
@@ -313,6 +314,74 @@ section_snapshot(const E& element, std::size_t gp, [[maybe_unused]] const Dofs& 
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
 concept SectionReporting = requires(E& e, Vec u_local) { e.section_snapshots(u_local); };
+
+namespace detail {
+
+/// Element that keeps its material points in a set that gives the demand of each one:
+/// points().demand(i) and points().demand_name(i), the members of mat::DemandPoints.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept DemandHosting = requires(E& e, std::size_t i) {
+    { e.points().demand(i) } -> std::convertible_to<double>;
+    { e.points().demand_name(i) } -> std::convertible_to<std::string_view>;
+};
+
+/// Element that gives the demand of each of its material points itself, demand(i) and
+/// demand_name(i), as the type-erased fall_n::Element does for the element it holds.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept DemandForwarding = requires(E& e, std::size_t i) {
+    { e.demand(i) } -> std::convertible_to<double>;
+    { e.demand_name(i) } -> std::convertible_to<std::string_view>;
+};
+
+} // namespace detail
+
+/// Element whose material points give a demand: at each of its num_points() points, the demand
+/// of the criteria of the material at the last accepted increment, 1 at the limit, and the name
+/// of the criterion that gives it.
+///
+/// The element gives them through its set of points, points().demand(i) and
+/// points().demand_name(i), or itself, demand(i) and demand_name(i). elem::Continuum,
+/// elem::Truss, elem::Beam and elem::Shell model it when their points are the type-erased
+/// mat::Block or carry a criterion, and fall_n::Element forwards the demand of the element it
+/// holds. solve::PointDemand gathers the demand of an element that models it.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept DemandReporting = requires(E& e) {
+    { e.num_points() } -> std::convertible_to<std::size_t>;
+} && (detail::DemandHosting<E> || detail::DemandForwarding<E>);
+
+namespace detail {
+
+/// Demand of material point i of an element that models DemandReporting [-].
+template <typename E>
+    requires DemandReporting<const E>
+[[nodiscard]] double point_demand(const E& element, std::size_t i)
+{
+    if constexpr (DemandHosting<const E>) {
+        return element.points().demand(i);
+    } else {
+        return element.demand(i);
+    }
+}
+
+/// Name of the criterion that gives point_demand(element, i), empty when it declares none.
+template <typename E>
+    requires DemandReporting<const E>
+[[nodiscard]] std::string_view point_demand_name(const E& element, std::size_t i)
+{
+    if constexpr (DemandHosting<const E>) {
+        return element.points().demand_name(i);
+    } else {
+        return element.demand_name(i);
+    }
+}
+
+} // namespace detail
 
 /// Element that interpolates its total displacement in global axes at a natural coordinate xi
 /// of type Xi, global_displacement(xi, u_local), from a local vector of the DM.

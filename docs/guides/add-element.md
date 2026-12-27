@@ -202,6 +202,7 @@ uses a default.
 | `elem::CellBound` | `cell()` | `fall_n::Element`, the VTK model exporter |
 | `elem::StressReporting` | `reported_stress(gp, u_e)` | `Model`, `fall_n::Element`, the VTK model exporter |
 | `elem::Sectioned`, `elem::SectionReporting` | `sections()`, `section_snapshots()` | `elem::StructuralElement`, the damage triggers of `solve` |
+| `elem::DemandReporting` | `num_points()` and `points()`, a set that gives `demand(i)` and `demand_name(i)` | `solve::PointDemand`, and with it `pause_on_damage` and `io::DamageTracker` |
 | `elem::DisplacementSource` | `global_displacement(ξ, u_local)` | the VTK frame exporter |
 | `elem::Grouped` | `group()` | `Model::set_density`, which refuses a density map for an element without it |
 

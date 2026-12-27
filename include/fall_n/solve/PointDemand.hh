@@ -5,8 +5,9 @@
 
 /// \file
 /// solve::PointDemand, the demand criterion of an element that reads the demand of the criteria
-/// that the materials of its fibers carry (mat::PointCriterion, put with Material::with). The
-/// limits belong to the materials, and this criterion only gathers their demand per element.
+/// that the materials of its fibers or of its points carry (mat::PointCriterion, put with
+/// Material::with). The limits belong to the materials, and this criterion only gathers their
+/// demand per element.
 
 #include <cstddef>
 #include <memory>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include <fall_n/Element.hh>
+#include <fall_n/elem/capabilities.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 
@@ -29,6 +31,10 @@ namespace fall_n::solve {
 /// demand ever accepted, or a criterion of the user. A fiber whose material carries no criterion
 /// has demand 0. The trigger label is the name of the criterion of the governing fiber, when it
 /// declares one.
+///
+/// An element without fiber sections is read by its material points. Every element that models
+/// elem::DemandReporting, such as a continuum element, a bar, a shell or a fall_n::Element,
+/// gives the largest demand of its points, and the same call serves a model of any of them.
 ///
 /// \code
 /// const auto bars = steel.with(mat::Envelope{mat::StrainLimit{
@@ -92,6 +98,41 @@ public:
         }
 
         return result;
+    }
+
+    /// Largest demand over the material points of an element that models
+    /// elem::DemandReporting, with its point and the name of its criterion.
+    ///
+    /// It serves the elements that the interface above does not take: a continuum element, a
+    /// bar, a shell, a beam held by its own type or a fall_n::Element. The demand is the one of
+    /// the last accepted increment, read from the points without a copy of them.
+    ///
+    /// \tparam E          element type
+    /// \param element     the element
+    /// \param elem_index  index of the element in model.elements(), copied into the result
+    /// \return the demand of the element: point_id is the point with the largest demand, fiber
+    ///         is 0 and trigger is the name of the criterion of that point; ratio 0 when no
+    ///         point has a demand
+    template <class E>
+        requires elem::DemandReporting<const E>
+    [[nodiscard]] ElementDemand
+    evaluate(const E& element, std::size_t elem_index, Vec /*u_local*/) const
+    {
+        ElementDemand info{.element = elem_index};
+
+        const std::size_t count = element.num_points();
+        for (std::size_t i = 0; i < count; ++i) {
+            const double demand = elem::detail::point_demand(element, i);
+            if (demand > info.ratio) {
+                info.ratio = demand;
+                info.point_id = i;
+            }
+        }
+        if (info.ratio > 0.0) {
+            info.trigger = label(elem::detail::point_demand_name(element, info.point_id));
+        }
+
+        return info;
     }
 
     /// Copy of the criterion.

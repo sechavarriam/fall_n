@@ -63,6 +63,8 @@
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>
+#include <fall_n/solve/FailureCriterion.hh>
+#include <fall_n/solve/PointDemand.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/Steppable.hh>
 
@@ -287,6 +289,37 @@ static_assert(!elem::HostedSectioned<const SolidElement>);
 static_assert(!elem::Sectioned<const SolidElement>);
 static_assert(elem::SectionReporting<const elem::StructuralElement>);
 static_assert(!elem::SectionReporting<const SolidElement>);
+
+// The demand of the points of an element: through its set of points, or forwarded by the
+// element itself. Typed points without a criterion give none.
+using TypedSolid =
+    elem::Continuum<mat::Solid3D, fall_n::kin::SmallStrain, mat::PointBlock<mat::LinearElastic3D>>;
+static_assert(elem::detail::DemandHosting<const SolidElement>);
+static_assert(!elem::detail::DemandHosting<const TypedSolid>);
+static_assert(!elem::detail::DemandHosting<const fall_n::Element>);
+static_assert(elem::detail::DemandForwarding<const fall_n::Element>);
+static_assert(!elem::detail::DemandForwarding<const SolidElement>);
+static_assert(elem::DemandReporting<const SolidElement>);
+static_assert(elem::DemandReporting<const Truss3>);
+static_assert(elem::DemandReporting<const Beam3>);
+static_assert(elem::DemandReporting<const Shell>);
+static_assert(elem::DemandReporting<const fall_n::Element>);
+static_assert(!elem::DemandReporting<const TypedSolid>);
+static_assert(!elem::DemandReporting<const elem::StructuralElement>);
+
+// A criterion of one element type: its evaluate takes that type itself, so a criterion of the
+// FailureCriterion interface is no criterion of a continuum element.
+static_assert(solve::ElementCriterion<solve::FailureCriterion, elem::StructuralElement>);
+static_assert(solve::ElementCriterion<solve::PointDemand, elem::StructuralElement>);
+static_assert(solve::ElementCriterion<solve::PointDemand, SolidElement>);
+static_assert(solve::ElementCriterion<solve::PointDemand, fall_n::Element>);
+static_assert(!solve::ElementCriterion<solve::PointDemand, TypedSolid>);
+static_assert(solve::ElementCriterion<solve::CustomCriterion, elem::StructuralElement>);
+static_assert(!solve::ElementCriterion<solve::CustomCriterion, SolidElement>);
+static_assert(!solve::ElementCriterion<Bare, SolidElement>);
+static_assert(solve::detail::InterfaceCriterion<solve::PointDemand, elem::StructuralElement>);
+static_assert(!solve::detail::InterfaceCriterion<solve::PointDemand, SolidElement>);
+static_assert(!solve::detail::InterfaceCriterion<Bare, elem::StructuralElement>);
 static_assert(elem::DisplacementSource<const Beam3, double>);
 static_assert(elem::DisplacementSource<const Shell, std::array<double, 2>>);
 static_assert(!elem::DisplacementSource<const Shell, double>);
