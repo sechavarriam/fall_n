@@ -20,6 +20,13 @@ contributions that are not finite elements.
 - `elem::ResidualTerm`, the concept of an object that contributes to the residual and to the
   tangent of a model with `add_K`, `add_internal_force`, `add_K_T`, `commit` and `revert`, and
   `elem::Term`, its type-erased handle, in `<fall_n/elem/Term.hh>`.
+- `Model::add_internal_force(u_local, f_local)` and `Model::add_K_T(u_local, K)`, which add the
+  internal force and the tangent stiffness of every element, evaluated in parallel and summed
+  in element order. With `add_K`, `commit` and `revert` they make `Model` an
+  `elem::ResidualTerm`: a model is the sum of its terms.
+- `Model::add_term`, which registers a residual term that is not an element, such as a tie
+  between two bodies. The model adds its share after the elements, commits and reverts it,
+  and keeps its state in a checkpoint. `Model::terms` and `Model::num_terms` list them.
 
 ### Changed
 

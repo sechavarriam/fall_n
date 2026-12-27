@@ -41,6 +41,10 @@
 #include <fall_n/Element.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/Term.hh>
+#include <fall_n/elem/capabilities.hh>
+#include <fall_n/petsc/element_matrix.hh>
+#include <fall_n/util/parallel_for.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/util/log.hh>
@@ -67,6 +71,8 @@ struct ModelCheckpoint {
     fall_n::petsc::OwnedVec loads{};
     /// Copy of the elements with their material state; Model::checkpoint always fills it.
     std::optional<Container> elements{};
+    /// Copy of the terms registered with Model::add_term, each with its state.
+    std::vector<fall_n::elem::Term> terms{};
 
     /// True when the displacement and prescribed copies exist, that is, when the model had been
     /// set up. The loads copy is not tested.
@@ -230,6 +236,14 @@ private:
     fall_n::petsc::OwnedSection dof_section_{};
 
     container_type elements_; ///< the elements; one per cell, in cell order, when generated
+    /// Residual terms that are not elements, in the order of add_term.
+    std::vector<elem::Term> terms_{};
+
+    // Scratch per element of add_internal_force and add_K_T, resized on first use. The
+    // capacity is kept across calls, so a Newton loop does not reallocate.
+    std::vector<Eigen::VectorXd> kernel_u_{}; ///< element displacements u_e
+    std::vector<Eigen::VectorXd> kernel_f_{}; ///< element internal forces f_e
+    std::vector<Eigen::MatrixXd> kernel_K_{}; ///< element tangents K_T,e
 
     fall_n::petsc::OwnedVec loads_{};      ///< local vector of nodal loads, see loads()
     fall_n::petsc::OwnedVec prescribed_{}; ///< local vector of prescribed values, see prescribed()
@@ -304,8 +318,8 @@ public:
     /// The DMPlex of the domain; the domain keeps ownership.
     auto dm() { return domain_->plex.dm; };
 
-    /// Copy of the state of the model: the three vectors and the elements with their material
-    /// state.
+    /// Copy of the state of the model: the three vectors, the elements with their material
+    /// state and the terms with theirs.
     ///
     /// A vector that does not exist yet (before setup()) stays empty in the copy, and then
     /// checkpoint_type::valid() is false.
@@ -320,13 +334,14 @@ public:
         clone(loads_, checkpoint.loads);
 
         checkpoint.elements = elements_;
+        checkpoint.terms = terms_;
 
         return checkpoint;
     }
 
     /// Puts back a state made by checkpoint().
     ///
-    /// It replaces the elements when the copy holds them and copies the vectors of the copy into
+    /// It replaces the elements and the terms when the copy holds them and copies the vectors of the copy into
     /// the existing vectors of the model, skipping any pair with an empty side. The material
     /// points keep no strain, so nothing is recomputed: a reader asks for them at displacement().
     ///
@@ -336,6 +351,7 @@ public:
     {
         if (checkpoint.elements) {
             elements_ = *checkpoint.elements;
+            terms_ = checkpoint.terms;
         }
 
         copy_into(checkpoint.displacement, state_);
@@ -343,10 +359,12 @@ public:
         copy_into(checkpoint.loads, loads_);
     }
 
-    /// Commits the material state of every element at the local field u_local.
+    /// Commits the material state of every element, and the state of every term, at the local
+    /// field u_local.
     ///
     /// Each element advances its material history to the state at u_local (commit(u_local) of
-    /// the element). The vectors of the model do not change; an analysis that accepts a step
+    /// the element), and each term registered with add_term does the same. The vectors of the
+    /// model do not change; an analysis that accepts a step
     /// builds u_local from its solution and prescribed(), and copies it into displacement()
     /// itself.
     ///
@@ -357,14 +375,20 @@ public:
         for (auto& element : elements_) {
             element.commit(u_local);
         }
+        for (auto& term : terms_) {
+            term.commit(u_local);
+        }
     }
 
-    /// Returns the material state of every element to its last commit (revert() of the
-    /// element). The vectors of the model do not change.
+    /// Returns the material state of every element, and the state of every term, to its last
+    /// commit (revert() of each). The vectors of the model do not change.
     void revert()
     {
         for (auto& element : elements_) {
             element.revert();
+        }
+        for (auto& term : terms_) {
+            term.revert();
         }
     }
 
@@ -1155,8 +1179,8 @@ public:
         return 0.0;
     }
 
-    /// Adds the stiffness K_e of every element into analysis_K and assembles it
-    /// (MAT_FINAL_ASSEMBLY).
+    /// Adds the stiffness K_e of every element, and the linear stiffness of every term, into
+    /// analysis_K and assembles it (MAT_FINAL_ASSEMBLY).
     ///
     /// It does not zero the matrix first. LinearAnalysis builds its K this way and
     /// DynamicAnalysis its initial stiffness K_0.
@@ -1166,10 +1190,150 @@ public:
     {
         for (auto& element : elements_)
             element.add_K(analysis_K);
+        for (auto& term : terms_)
+            term.add_K(analysis_K);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(analysis_K, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(analysis_K, MAT_FINAL_ASSEMBLY));
     }
+
+    /// Adds the internal force of every element and of every term at u_local into f_local.
+    ///
+    /// f_int(u) = Σ_e f_e(u_e) + Σ_τ f_τ(u). When the element type offers the local kernel
+    /// (elem::KernelEvaluating), the elements are evaluated in three passes: their
+    /// displacements u_e are gathered one after the other, the forces f_e = internal_force(u_e)
+    /// are evaluated in parallel (util::parallel_for), and they are added into f_local one after
+    /// the other, in element order. The sum is the same for any number of threads. An element
+    /// without the kernel, which a type-erased handle may hold, is added through its
+    /// add_internal_force in the last pass. The terms follow the elements, in the order of
+    /// add_term. The evaluation writes the trial state of the elements and of the terms and
+    /// never their committed state.
+    ///
+    /// The function adds with ADD_VALUES and assembles nothing: it does not zero f_local, and
+    /// the caller scatters it to a global vector. With commit and revert, add_K and add_K_T it
+    /// makes Model an elem::ResidualTerm: the model is the sum of its terms.
+    ///
+    /// \param u_local  local displacement vector of the DM, prescribed values included; borrowed
+    /// \param f_local  local force vector of the DM; the model adds into it
+    /// \throws DomainError or any other exception of an element or a term, raised again on the
+    ///         calling thread after the parallel pass
+    void add_internal_force(Vec u_local, Vec f_local)
+    {
+        if constexpr (elem::KernelEvaluating<element_type>) {
+            const auto num_elems = elements_.size();
+            kernel_u_.resize(num_elems);
+            kernel_f_.resize(num_elems);
+
+            // A handle offers the kernel whatever it holds; an element without it is added
+            // through add_internal_force in the last loop.
+            for (std::size_t e = 0; e < num_elems; ++e) {
+                auto& element = elements_[e];
+                kernel_u_[e] =
+                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
+            }
+
+            util::parallel_for(num_elems, [&](std::size_t e) {
+                auto& element = elements_[e];
+                if (elem::evaluates_kernel(element))
+                    kernel_f_[e] = element.internal_force(kernel_u_[e]);
+            });
+
+            for (std::size_t e = 0; e < num_elems; ++e) {
+                auto& element = elements_[e];
+                if (!elem::evaluates_kernel(element)) {
+                    element.add_internal_force(u_local, f_local);
+                    continue;
+                }
+                const auto& dofs = element.dofs();
+                FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dofs.size()),
+                                                dofs.data(), kernel_f_[e].data(), ADD_VALUES));
+            }
+        } else {
+            // Element types without the local kernel: one element after the other.
+            for (auto& element : elements_) {
+                element.add_internal_force(u_local, f_local);
+            }
+        }
+
+        for (auto& term : terms_) {
+            term.add_internal_force(u_local, f_local);
+        }
+    }
+
+    /// Adds the tangent stiffness of every element and of every term at u_local into K.
+    ///
+    /// K_T(u) = Σ_e K_T,e(u_e) + Σ_τ ∂f_τ/∂u, in the three passes of add_internal_force: gather
+    /// one after the other, K_T,e = K_T(u_e) in parallel, and the sum into K in element order.
+    /// The terms follow the elements. The function does not zero K and does not assemble it:
+    /// the caller does, after it has added what else its Jacobian holds.
+    ///
+    /// \param u_local  local displacement vector of the DM, prescribed values included; borrowed
+    /// \param K        matrix with the layout of the DM of the model; not owned
+    /// \throws DomainError or any other exception of an element or a term
+    void add_K_T(Vec u_local, Mat K)
+    {
+        if constexpr (elem::KernelEvaluating<element_type>) {
+            const auto num_elems = elements_.size();
+            kernel_u_.resize(num_elems);
+            kernel_K_.resize(num_elems);
+
+            // A handle offers the kernel whatever it holds; an element without it is added
+            // through add_K_T in the last loop.
+            for (std::size_t e = 0; e < num_elems; ++e) {
+                auto& element = elements_[e];
+                kernel_u_[e] =
+                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
+            }
+
+            util::parallel_for(num_elems, [&](std::size_t e) {
+                auto& element = elements_[e];
+                if (elem::evaluates_kernel(element))
+                    kernel_K_[e] = element.K_T(kernel_u_[e]);
+            });
+
+            for (std::size_t e = 0; e < num_elems; ++e) {
+                auto& element = elements_[e];
+                if (!elem::evaluates_kernel(element)) {
+                    element.add_K_T(u_local, K);
+                    continue;
+                }
+                const auto& dofs = element.dofs();
+                FALL_N_PETSC_CHECK(petsc::add_matrix(K, dofs, kernel_K_[e]));
+            }
+        } else {
+            for (auto& element : elements_) {
+                element.add_K_T(u_local, K);
+            }
+        }
+
+        for (auto& term : terms_) {
+            term.add_K_T(u_local, K);
+        }
+    }
+
+    /// Registers a residual term that is not an element: a tie between two bodies, a weak
+    /// boundary condition, a penalty.
+    ///
+    /// The model keeps a copy of the term in an elem::Term. From then on add_K,
+    /// add_internal_force and add_K_T add its share after the elements, commit and revert reach
+    /// it, and a checkpoint keeps its state. A term decides by itself which degrees of freedom it
+    /// touches. The matrices of the model take entries outside the sparsity of the DM, so a term
+    /// may couple degrees of freedom that no element couples.
+    ///
+    /// \tparam T    term type, a copy-constructible elem::ResidualTerm
+    /// \param term  the term; the model keeps it by value
+    template <elem::ResidualTerm T>
+        requires std::copy_constructible<T>
+    void add_term(T term)
+    {
+        terms_.emplace_back(std::move(term));
+    }
+
+    /// The terms registered with add_term, in the order of registration.
+    [[nodiscard]] std::span<const elem::Term> terms() const noexcept { return terms_; }
+
+    /// Number of terms registered with add_term [-].
+    [[nodiscard]] std::size_t num_terms() const noexcept { return terms_.size(); }
 
     /// Assembles the global mass matrix M = Σ_e M_e from the elements that have add_mass.
     ///
