@@ -1,6 +1,6 @@
 # ADR 0003 — Explicit commit / rollback / checkpoint state discipline
 
-**Status:** accepted
+**Status:** accepted; refined by {doc}`0016-state-as-a-pair-and-stateless-laws`
 
 ## Context
 

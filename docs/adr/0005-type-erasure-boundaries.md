@@ -1,6 +1,7 @@
 # ADR 0005 — Confine type-erasure to heterogeneous-container boundaries
 
-**Status:** accepted
+**Status:** accepted; its material part is superseded by
+{doc}`0016-state-as-a-pair-and-stateless-laws` and {doc}`0017-points-typed-by-their-law`
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR 0019 — A bar takes its kinematics as a measure of its stretch
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 

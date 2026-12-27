@@ -1,6 +1,6 @@
 # ADR 0017 — Type erasure per set of points, and points typed by their law
 
-**Status:** proposed; supersedes the material part of {doc}`0005-type-erasure-boundaries`
+**Status:** accepted; supersedes the material part of {doc}`0005-type-erasure-boundaries`
 
 ## Context
 

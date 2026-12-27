@@ -82,7 +82,7 @@ the bits of 0.1.
   corotational bar up to nine tenths of its limit load, against the closed form.
 - `mat::KoBathe3DOptions::tangent`, the tangent that the Ko–Bathe laws give, and the constructor
   `mat::KoBathePlaneStress(f'c, options)` with the query `options()`.
-- `docs/guides/migrate-materials.md`, and the proposed decision records 0016 to 0019.
+- `docs/guides/migrate-materials.md`, and the decision records 0016 to 0019.
 
 ### Changed
 

@@ -1,6 +1,6 @@
 # ADR 0016 — The state of a point is a pair, and a law keeps none of it
 
-**Status:** proposed; refines {doc}`0003-state-discipline` and supersedes the material part of
+**Status:** accepted; refines {doc}`0003-state-discipline` and supersedes the material part of
 {doc}`0005-type-erasure-boundaries`
 
 ## Context

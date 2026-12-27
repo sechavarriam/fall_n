@@ -1,6 +1,6 @@
 # ADR 0018 — What a law reads from its host comes from a source that goes with the law
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 
