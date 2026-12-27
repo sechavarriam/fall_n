@@ -32,6 +32,11 @@ contributions that are not finite elements.
 
 - `fall_n::FiniteElement` is defined as an `elem::ResidualTerm` with the topology of a cell and
   `declare_dofs`. The types that modelled it still do.
+- `LinearAnalysis`, `NonlinearAnalysis`, `DynamicAnalysis` and `solve::ArcLength` assemble the
+  internal force and the tangent stiffness through `Model::add_internal_force` and
+  `Model::add_K_T`. The four copies of the element loop are one, in `Model`, and the results
+  do not change. `solve::ArcLength` and the right-hand side of `LinearAnalysis` now evaluate
+  the elements in parallel, as the other two already did.
 
 ## [0.2.0] - Unreleased
 

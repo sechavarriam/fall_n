@@ -32,7 +32,6 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
-#include <fall_n/util/parallel_for.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
@@ -131,17 +130,6 @@ public:
     using report_type = solve::StepReport;
 
 private:
-    /// True when the element type offers the local kernel of the parallel assembly,
-    /// elem::KernelEvaluating.
-    ///
-    /// The kernel is gather(u_local), which gives u_e, internal_force(u_e), which gives f_e,
-    /// K_T(u_e), which gives K_e, and dofs(), the global indices. The assembly then evaluates
-    /// the elements in parallel (util::parallel_for); otherwise it calls add_internal_force
-    /// and add_K_T of each element, one after the other. A type-erased handle offers the
-    /// kernel whatever it holds, so the assembly asks elem::evaluates_kernel of each element and
-    /// adds one without it through add_internal_force and add_K_T.
-    static constexpr bool has_local_kernel = elem::KernelEvaluating<element_type>;
-
     ModelType* model_;        ///< model being solved; not owned, never null
     petsc::OwnedSNES snes_{}; ///< nonlinear solver, created by the constructor
 
@@ -667,13 +655,7 @@ private:
         ResidualHook* residual_hook;              ///< residual hook of the analysis
         GlobalResidualHook* global_residual_hook; ///< global residual hook of the analysis
         JacobianHook* jacobian_hook;              ///< Jacobian hook of the analysis
-
-        // Scratch per element for the local-kernel assembly, resized on first use. The
-        // capacity is kept across SNES iterations, so the Newton loop does not reallocate.
-        std::vector<Eigen::VectorXd> u_e{}; ///< element displacements u_e
-        std::vector<Eigen::VectorXd> f_e{}; ///< element internal forces f_e
-        std::vector<Eigen::MatrixXd> K_e{}; ///< element tangents K_T,e
-    } ctx_{};                               ///< context of the SNES callbacks
+    } ctx_{};                                     ///< context of the SNES callbacks
 
     /// SNES residual callback: R(u) = f_int(u) − f_ext into R_out (assemble_residual_).
     ///
@@ -699,9 +681,9 @@ private:
     /// Assembles R(u) = f_int(u) − f_ext into R_out.
     ///
     /// Stages: the local field, u scattered to the local vector plus the prescribed values;
-    /// the internal forces f_e of the elements into a local vector (in parallel with the local
-    /// kernel, one element at a time otherwise); the residual hook; the scatter to the global
-    /// vector; the global residual hook; the assembly of R_out; the subtraction of f_ext.
+    /// the internal force of the model into a local vector (Model::add_internal_force, which
+    /// sums the elements and the terms of the model); the residual hook; the scatter to the
+    /// global vector; the global residual hook; the assembly of R_out; the subtraction of f_ext.
     /// The local vectors go back to the DM also when an element throws.
     ///
     /// \throws DomainError or any other exception of an element or a hook, and
@@ -723,46 +705,8 @@ private:
         Vec f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
-        if constexpr (has_local_kernel) {
-            const auto num_elems = model->elements().size();
-
-            // Reuse persistent scratch buffers (capacity preserved across calls)
-            auto& elem_dofs = ctx->u_e;
-            auto& elem_f = ctx->f_e;
-            elem_dofs.resize(num_elems);
-            elem_f.resize(num_elems);
-
-            // A handle offers the kernel whatever it holds; an element without it is added
-            // through add_internal_force in the last loop.
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = model->elements()[e];
-                elem_dofs[e] =
-                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
-            }
-
-            util::parallel_for(num_elems, [&](std::size_t e) {
-                auto& element = model->elements()[e];
-                if (elem::evaluates_kernel(element))
-                    elem_f[e] = element.internal_force(elem_dofs[e]);
-            });
-
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = model->elements()[e];
-                if (!elem::evaluates_kernel(element)) {
-                    element.add_internal_force(u_local, f_int_local);
-                    continue;
-                }
-                const auto& dofs = element.dofs();
-                FALL_N_PETSC_CHECK(VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
-                                                dofs.data(), elem_f[e].data(), ADD_VALUES));
-            }
-        } else {
-            // Element types without the local kernel: assemble through the FiniteElement
-            // protocol, one element after the other.
-            for (auto& element : model->elements()) {
-                element.add_internal_force(u_local, f_int_local);
-            }
-        }
+        // The elements and the terms of the model: Model::add_internal_force.
+        model->add_internal_force(u_local, f_int_local);
 
         // Penalty coupling hook (e.g. embedded rebar)
         if (ctx->residual_hook && *ctx->residual_hook)
@@ -813,11 +757,11 @@ private:
 
     /// Assembles the tangent stiffness K_T(u) = ∂R/∂u into J_mat.
     ///
-    /// The matrix is zeroed; each element adds its K_T,e, which it builds from the material
-    /// tangent D of its points (the elastic D of a law without internal variables, the
-    /// algorithmic consistent tangent of any other) [SimoTaylor1985_ConsistentTangent]; the
-    /// Jacobian hook adds its terms; the matrix is assembled (MAT_FINAL_ASSEMBLY). Elements
-    /// with the local kernel are evaluated in parallel and inserted one after the other.
+    /// The matrix is zeroed; the model adds the tangent of its elements and of its terms
+    /// (Model::add_K_T). Each element builds its K_T,e from the material tangent D of its
+    /// points (the elastic D of a law without internal variables, the algorithmic consistent
+    /// tangent of any other) [SimoTaylor1985_ConsistentTangent]. The Jacobian hook adds its
+    /// terms and the matrix is assembled (MAT_FINAL_ASSEMBLY).
     ///
     /// \throws DomainError or any other exception of an element or a hook, and
     ///         petsc::Error when a PETSc call fails
@@ -835,43 +779,8 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
-        if constexpr (has_local_kernel) {
-            const auto num_elems = model->elements().size();
-
-            // Reuse persistent scratch buffers (capacity preserved across calls)
-            auto& elem_dofs = ctx->u_e;
-            auto& elem_K = ctx->K_e;
-            elem_dofs.resize(num_elems);
-            elem_K.resize(num_elems);
-
-            // A handle offers the kernel whatever it holds; an element without it is added
-            // through add_K_T in the last loop.
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = model->elements()[e];
-                elem_dofs[e] =
-                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
-            }
-
-            util::parallel_for(num_elems, [&](std::size_t e) {
-                auto& element = model->elements()[e];
-                if (elem::evaluates_kernel(element))
-                    elem_K[e] = element.K_T(elem_dofs[e]);
-            });
-
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = model->elements()[e];
-                if (!elem::evaluates_kernel(element)) {
-                    element.add_K_T(u_local, J_mat);
-                    continue;
-                }
-                const auto& dofs = element.dofs();
-                FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
-            }
-        } else {
-            for (auto& element : model->elements()) {
-                element.add_K_T(u_local, J_mat);
-            }
-        }
+        // The elements and the terms of the model: Model::add_K_T.
+        model->add_K_T(u_local, J_mat);
 
         // Penalty coupling hook (e.g. embedded rebar)
         if (ctx->jacobian_hook && *ctx->jacobian_hook)

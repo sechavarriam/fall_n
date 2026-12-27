@@ -144,9 +144,7 @@ public:
         Vec f_int_local;
         FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
-        for (auto& element : model_->elements()) {
-            element.add_internal_force(model_->prescribed(), f_int_local);
-        }
+        model_->add_internal_force(model_->prescribed(), f_int_local);
 
         Vec f_int;
         FALL_N_PETSC_CHECK(DMGetGlobalVector(dm, &f_int));

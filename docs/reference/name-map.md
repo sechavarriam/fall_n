@@ -2473,7 +2473,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `has_element_data` | `has_elements` | `fall_n::ModelState` |
 | `has_equivalent_plastic_strain` | `has_eps_bar_p` | `FieldSnapshot` |
 | `has_exact_virtual_work_semantics` | `has_exact_work` | `Measures` |
-| `has_explicit_local_nonlinear_api` | `has_local_kernel` | `fall_n::NonlinearAnalysis` |
 | `has_ground_motion` | `has_excitation` | `fall_n::bc::Pattern` |
 | `has_homogenized_override_at_gp` | `has_override` | `fall_n::elem::Beam` |
 | `has_homogenized_override_at_gp` | `has_override` | `fall_n::elem::TimoshenkoBeam` |

@@ -31,7 +31,6 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
-#include <fall_n/util/parallel_for.hh>
 #include <fall_n/solve/Damping.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Profile.hh>
@@ -195,12 +194,6 @@ private:
     struct Context {
         DynamicAnalysis* self; ///< the analysis
         ModelType* model;      ///< its model
-
-        // Scratch buffers of the element assembly, one entry per element. They are resized
-        // when needed and keep their capacity across TS steps.
-        std::vector<Eigen::VectorXd> u_e{}; ///< element DOF values
-        std::vector<Eigen::VectorXd> f_e{}; ///< element internal forces
-        std::vector<Eigen::MatrixXd> K_e{}; ///< element tangent stiffnesses K_T
     };
     Context ctx_{}; ///< context of the TS callbacks; filled by setup()
 
@@ -261,8 +254,8 @@ private:
     /// Assembles F = f_int(u) + hook + M ü + C u̇ − f_ext(t) + Σ a_g(t) M ĝ_dir into F.
     ///
     /// f_int is evaluated at the local displacement u + u_D(t), with u_D the prescribed values
-    /// after the prescribed evaluator has run for time t. The element forces are computed in
-    /// parallel (util::parallel_for) between a sequential gather and a sequential scatter.
+    /// after the prescribed evaluator has run for time t. The model sums its elements and its
+    /// terms into a local vector (Model::add_internal_force).
     static void assemble_residual_(Context* ctx, PetscReal t, Vec U, Vec Udot, Vec Uddot, Vec F)
     {
         auto* self = ctx->self;
@@ -285,45 +278,12 @@ private:
         }
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
-        const auto num_elems = model->elements().size();
-
-        // Scratch buffers kept across calls
-        auto& elem_dofs = ctx->u_e;
-        auto& elem_f = ctx->f_e;
-        elem_dofs.resize(num_elems);
-        elem_f.resize(num_elems);
-
-        // Gather the element DOFs (sequential). A type-erased handle offers the local kernel
-        // whatever it holds; an element without it is added through add_internal_force in the
-        // scatter loop.
-        for (std::size_t e = 0; e < num_elems; ++e) {
-            auto& element = model->elements()[e];
-            elem_dofs[e] =
-                elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
-        }
-
-        // Element internal forces (parallel)
-        util::parallel_for(num_elems, [&](std::size_t e) {
-            auto& element = model->elements()[e];
-            if (elem::evaluates_kernel(element))
-                elem_f[e] = element.internal_force(elem_dofs[e]);
-        });
-
-        // Scatter into a local vector (sequential)
+        // The elements and the terms of the model, into a local vector:
+        // Model::add_internal_force.
         petsc::DMLocalVector f_int_lease{dm};
         Vec f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
-
-        for (std::size_t e = 0; e < num_elems; ++e) {
-            auto& element = model->elements()[e];
-            if (!elem::evaluates_kernel(element)) {
-                element.add_internal_force(u_local, f_int_local);
-                continue;
-            }
-            const auto& dofs = element.dofs();
-            FALL_N_PETSC_CHECK(VecSetValues(f_int_local, static_cast<PetscInt>(dofs.size()),
-                                            dofs.data(), elem_f[e].data(), ADD_VALUES));
-        }
+        model->add_internal_force(u_local, f_int_local);
 
         // F = f_int
         FALL_N_PETSC_CHECK(VecSet(F, 0.0));
@@ -384,7 +344,8 @@ private:
 
     /// Assembles J = K_T(u) + a M + v C, then the tangent of the Jacobian hook, into J_mat.
     ///
-    /// K_T is the element tangent stiffness at the local displacement u + u_D(t). J_mat is also
+    /// K_T is the tangent stiffness of the model (Model::add_K_T) at the local displacement
+    /// u + u_D(t). J_mat is also
     /// the preconditioner matrix: setup() registers K_eff_ for both.
     ///
     /// \param v  shift ∂u̇/∂u of the integrator [1/T]
@@ -411,39 +372,8 @@ private:
         }
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
-        const auto num_elems = model->elements().size();
-
-        // Scratch buffers kept across calls
-        auto& elem_dofs = ctx->u_e;
-        auto& elem_K = ctx->K_e;
-        elem_dofs.resize(num_elems);
-        elem_K.resize(num_elems);
-
-        // Gather the element DOFs (sequential); an element without the local kernel is added
-        // through add_K_T in the last loop.
-        for (std::size_t e = 0; e < num_elems; ++e) {
-            auto& element = model->elements()[e];
-            elem_dofs[e] =
-                elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
-        }
-
-        // Element tangent stiffnesses (parallel)
-        util::parallel_for(num_elems, [&](std::size_t e) {
-            auto& element = model->elements()[e];
-            if (elem::evaluates_kernel(element))
-                elem_K[e] = element.K_T(elem_dofs[e]);
-        });
-
-        // Add into the PETSc matrix (sequential)
-        for (std::size_t e = 0; e < num_elems; ++e) {
-            auto& element = model->elements()[e];
-            if (!elem::evaluates_kernel(element)) {
-                element.add_K_T(u_local, J_mat);
-                continue;
-            }
-            const auto& dofs = element.dofs();
-            FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs, elem_K[e]));
-        }
+        // The elements and the terms of the model: Model::add_K_T.
+        model->add_K_T(u_local, J_mat);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));

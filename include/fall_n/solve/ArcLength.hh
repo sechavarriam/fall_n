@@ -176,8 +176,7 @@ private:
         Vec f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
-        for (auto& elem : model_->elements())
-            elem.add_internal_force(u_local, f_int_local);
+        model_->add_internal_force(u_local, f_int_local);
 
         if (residual_hook_)
             residual_hook_(u_local, f_int_local, dm);
@@ -206,8 +205,7 @@ private:
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
-        for (auto& elem : model_->elements())
-            elem.add_K_T(u_local, K_);
+        model_->add_K_T(u_local, K_);
 
         if (jacobian_hook_)
             jacobian_hook_(u_local, K_, dm);
