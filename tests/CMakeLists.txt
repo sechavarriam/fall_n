@@ -35,6 +35,9 @@ fall_n_test(mesh cell
 fall_n_test(mesh simplex
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh cell_size
+    LIBS FULL  LABEL unit)
+
 fall_n_test(petsc guard
     LIBS CORE  LABEL unit)
 

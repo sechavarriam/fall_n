@@ -15,6 +15,7 @@
 #include <fall_n/mesh/Plex.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/mesh/building.hh>
+#include <fall_n/mesh/cell_size.hh>
 #include <fall_n/mesh/forward.hh>
 #include <fall_n/mesh/msh/CellType.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>

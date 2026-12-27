@@ -41,6 +41,20 @@ bound cells have the same members (the serendipity and simplex cells add `degree
 ```{doxygenconcept} fall_n::mesh::Faceted
 ```
 
+### Size of a cell
+
+Lengths that describe the size of a cell, from its nodes and its Jacobian. The band sources of
+`fall_n::mat` use them.
+
+```{doxygenfunction} fall_n::mesh::extent_along
+```
+
+```{doxygenfunction} fall_n::mesh::largest_side
+```
+
+```{doxygenfunction} fall_n::mesh::equivalent_side
+```
+
 ## Topology and degree-of-freedom storage
 
 `Plex` owns the PETSc DMPlex that stores the incidence graph of the cells and vertices of a
