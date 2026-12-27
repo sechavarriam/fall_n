@@ -72,6 +72,12 @@ of the library have the bits of 0.1. Two readings changed, and one output gained
   In 0.1 a law without internal variables kept the strain of the last `set_strain`.
 - A fiber section keeps no report of its last evaluation. `mat::SectionReport` is removed, and
   the state of a section is read fiber by fiber.
+- A fiber section evaluates the fibers of one material together, and two fibers are of one
+  material when they received the same material object or a copy of it. A section whose
+  fibers each get a material object of their own is still right, bit for bit, and is
+  evaluated fiber by fiber: on the 92 fibers of the reference column its commit of a strain
+  that was not evaluated before takes about 1.6 times as long as in 0.1. Build one
+  material per kind of fiber and give it to all of them, as `rc::make_fibers` does.
 - The readers of material points see the bars. `Model::snapshot`, `Element::point_snapshots`,
   `fe2::ContinuumLocal::point_snapshots()` and `io::vtk::write_point_fields` include the
   points of an `elem::Truss`, with the axial strain and stress in the first component, so
