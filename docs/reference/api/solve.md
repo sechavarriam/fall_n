@@ -237,21 +237,18 @@ a `Trigger`. `find_exceedance` lists the nodes whose displacement exceeds a thre
 
 ## Demand criteria
 
-A `FailureCriterion` turns the fiber states of a frame element with fiber sections into a demand
-ratio. `MaxStrain` and `FirstNonlinearity` are strain ratios, not a damage variable, and
-`CustomCriterion`, built by `make_damage_criterion`, wraps a callable. `ElementDemand` and
-`FiberDemand` hold the result. The observer `io::DamageTracker` ranks the elements by their ratio
-during a run ({doc}`io`).
+A `FailureCriterion` gives the demand ratio of an element, 1 at the limit. The criteria of the
+fibers belong to their materials ({doc}`mat`): `PointDemand` gathers the demand that those
+criteria gave at the last accepted step, with the name of the governing one as the trigger
+label. `CustomCriterion`, built by `make_damage_criterion`, wraps a callable, for a measure of
+the element that is not of a point. `ElementDemand` and `FiberDemand` hold the result. The
+observer `io::DamageTracker` ranks the elements by their ratio during a run ({doc}`io`).
 
 ```{doxygenclass} fall_n::solve::FailureCriterion
 :members:
 ```
 
-```{doxygenclass} fall_n::solve::MaxStrain
-:members:
-```
-
-```{doxygenclass} fall_n::solve::FirstNonlinearity
+```{doxygenclass} fall_n::solve::PointDemand
 :members:
 ```
 

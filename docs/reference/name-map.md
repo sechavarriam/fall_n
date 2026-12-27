@@ -437,7 +437,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `FiberSectionSample` | `fall_n::mat::FiberSample` |
 | `FiniteDifferenceConsistencyJacobian` | `fall_n::mat::FdJacobian` |
 | `FiniteStrainDamageRelation` | `fall_n::mat::FiniteStrainDamage` |
-| `FirstMaterialNonlinearityCriterion` | `fall_n::solve::FirstNonlinearity` |
 | `FixedCrackBandConcrete3D` | `fall_n::mat::FixedCrackBand3D` |
 | `FixedCrackBandConcrete3DState` | `fall_n::mat::FixedCrackBand3D::State` |
 | `FixedCrackBandConcrete3DState` | `fall_n::mat::FixedCrackBandVariables` |
@@ -511,7 +510,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `MaterialHistoryTransferPacket` | `fall_n::fe2::history::Ledger` |
 | `MaterialPoint` | `fall_n::elem::MaterialPoint` |
 | `MaxResponseTracker` | `fall_n::io::PeakTracker` |
-| `MaxStrainDamageCriterion` | `fall_n::solve::MaxStrain` |
 | `MenegottoPintoState` | `fall_n::mat::MenegottoPinto::State` |
 | `MenegottoPintoState` | `fall_n::mat::MenegottoPintoVariables` |
 | `MenegottoPintoSteel` | `fall_n::mat::MenegottoPinto` |
@@ -1943,12 +1941,8 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_volume_average_forces` | `average_resultants` | `fall_n::fe2::ContinuumLocal` |
 | `Concept` | `Interface` | `fall_n::Element` |
 | `Concept` | `Interface` | `fall_n::elem::StructuralElement` |
-| `concrete_compression_reference_strain` | `compression_strain` | `fall_n::solve::FirstNonlinearity` |
-| `concrete_compression_reference_strain_` | `compression_strain_` | `fall_n::solve::FirstNonlinearity` |
 | `concrete_elastic_modulus_mpa` | `elastic_modulus` | `XfemPatchOptions` |
 | `concrete_poisson_ratio` | `nu` | `fall_n::fe2::XfemPatchOptions` |
-| `concrete_tension_cracking_strain` | `cracking_strain` | `fall_n::solve::FirstNonlinearity` |
-| `concrete_tension_cracking_strain_` | `cracking_strain_` | `fall_n::solve::FirstNonlinearity` |
 | `CondensationWorkspace` | `Workspace` | `ContinuumLocal` |
 | `condensed_status` | `condensation` | `fall_n::fe2::HomogenizedResponse` |
 | `condensed_status_from_sparse_schur_` | `map_schur_status_` | `ReactionHomogenizer` |
@@ -2254,8 +2248,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `evaluate_driving_force_gradient_wrt_engineering` | `driver_gradient` | `fall_n::mat::FiniteStrainDamage` |
 | `evaluate_element` | `evaluate` | `fall_n::solve::CustomCriterion` |
 | `evaluate_element` | `evaluate` | `fall_n::solve::FailureCriterion` |
-| `evaluate_element` | `evaluate` | `fall_n::solve::FirstNonlinearity` |
-| `evaluate_element` | `evaluate` | `fall_n::solve::MaxStrain` |
 | `evaluate_from_gradients` | `evaluate` | `fall_n::kin::SmallStrain` |
 | `evaluate_from_gradients` | `evaluate` | `fall_n::kin::TotalLagrangian` |
 | `evaluate_from_gradients` | `evaluate` | `fall_n::kin::UpdatedLagrangian` |
@@ -2336,7 +2328,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `fiber_index` | `fiber` | `FiberTrack` |
 | `fiber_index` | `id` | `fall_n::rc::FiberRecord` |
 | `fiber_index` | `fiber` | `fall_n::solve::FiberDemand` |
-| `fiber_index` | `fiber_demand` | `fall_n::solve::FirstNonlinearity` |
 | `field_prefix_from_raw_name` | `field_prefix` | `ModelExporter` |
 | `filename_` | `path_` | `fall_n::mesh::msh::detail::Reader` |
 | `fill_imposed_solution` | `fill_prescribed` | `fall_n::Model` |
@@ -2347,7 +2338,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `finite_difference_tangent_response_` | `fd_response_` | `XfemLocal` |
 | `finite_measure_guard_required` | `needs_positive_det` | `AreaMap` |
 | `first` | `First` | `LagrangeBasis` |
-| `FirstMaterialNonlinearityCriterion` | `FirstNonlinearity` | `fall_n::solve::FirstNonlinearity` |
 | `flow_rule` | `flow` | `fall_n::mat::Plasticity` |
 | `force_cap_mn` | `force_cap` | `fall_n::xfem::SlipParameters` |
 | `force_gap_limit` | `limit` | `fall_n::fe2::GapLimit` |
@@ -3815,8 +3805,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StateVariableT` | `strain_type` | `fall_n::xfem::Continuum` |
 | `status_label` | `label` | `fall_n::fe2::PatchReport` |
 | `status_label` | `status` | `fall_n::fe2::VtkReport` |
-| `steel_yield_strain` | `yield_strain` | `fall_n::solve::FirstNonlinearity` |
-| `steel_yield_strain_` | `yield_strain_` | `fall_n::solve::FirstNonlinearity` |
 | `step_control_` | `control` | `fall_n::mat::Newton` |
 | `step_count` | `num_steps` | `ManagedXfemSubscaleEvolver::checkpoint_type` |
 | `step_count` | `num_steps` | `fall_n::fe2::ContinuumLocal` |

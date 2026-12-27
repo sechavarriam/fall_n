@@ -94,9 +94,11 @@ using FiberClassifier = std::function<FiberMaterialClass(std::size_t element_ind
 ///
 /// Known limitation: every fiber of every target element is kept in memory for every recorded
 /// step, not only the top_n of each class.
-/// Known limitation: peak is the ratio at the final state, not the envelope over the run, and
-/// it stays 0 for a criterion without fiber ratios (FailureCriterion::evaluate_fibers returns
-/// none by default); the ranking of equal ratios is unspecified.
+/// peak is the ratio at the final state. With solve::PointDemand and materials that carry
+/// mat::Envelope it is the envelope over the run, and without the envelope it is the demand of
+/// the last step. It stays 0 for a criterion without fiber ratios
+/// (FailureCriterion::evaluate_fibers returns none by default); the ranking of equal ratios is
+/// unspecified.
 ///
 /// The class does not derive from solve::Observer. Its three hooks have the signatures of that
 /// protocol, so it can be a part of solve::Observers or be wrapped by

@@ -10,7 +10,7 @@
 
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Damping.hh>
-#include <fall_n/solve/FailureCriterion.hh>
+#include <fall_n/rc/OnsetStrains.hh>
 #include <fall_n/solve/Steps.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
@@ -99,11 +99,12 @@ TEST_CASE("the switches of the analysis engines default to their first enumerato
 
 TEST_CASE("OnsetStrains defaults are the reference strains of the first nonlinearity")
 {
-    CHECK(fall_n::solve::OnsetStrains{} ==
-          fall_n::solve::OnsetStrains{.cracking = 1.0e-4, .yield = 2.1e-3, .compression = 2.0e-3});
+    CHECK(fall_n::rc::OnsetStrains{} ==
+          fall_n::rc::OnsetStrains{.cracking = 1.0e-4, .yield = 2.1e-3, .compression = 2.0e-3});
 
-    const fall_n::solve::FirstNonlinearity criterion{{.cracking = 1.5e-4, .yield = 2.0e-3}};
-    CHECK(criterion.cracking_strain() == 1.5e-4);
-    CHECK(criterion.yield_strain() == 2.0e-3);
-    CHECK(criterion.compression_strain() == 2.0e-3);
+    // A field left out keeps its default.
+    const fall_n::rc::OnsetStrains given{.cracking = 1.5e-4, .yield = 2.0e-3};
+    CHECK(given.cracking == 1.5e-4);
+    CHECK(given.yield == 2.0e-3);
+    CHECK(given.compression == 2.0e-3);
 }

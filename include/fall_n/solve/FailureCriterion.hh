@@ -4,11 +4,11 @@
 #pragma once
 
 /// \file
-/// Demand criteria for frame elements with fiber sections: FailureCriterion, the interface
-/// that turns the fiber states of an element into a demand ratio (ElementDemand, FiberDemand),
-/// the built-in strain ratios MaxStrain and FirstNonlinearity, and CustomCriterion for a
-/// callable. The built-in criteria compute strain demand ratios, not a damage variable;
-/// io::DamageTracker ranks the elements by their ratio during a run.
+/// Demand criteria of an element: FailureCriterion, the interface that gives the demand ratio
+/// of an element and of its fibers (ElementDemand, FiberDemand), and CustomCriterion for a
+/// measure of the element given as a callable, such as a drift. The criteria of the fibers
+/// belong to their materials (mat::PointCriterion), and solve::PointDemand gathers their
+/// demand. io::DamageTracker ranks the elements by their ratio during a run.
 
 #include <algorithm>
 #include <cmath>
@@ -35,7 +35,8 @@ struct ElementDemand {
     double ratio{0.0};
     std::size_t point_id{0}; ///< index of the section station with the largest ratio
     std::size_t fiber{0};    ///< index of the fiber of that station with the largest ratio
-    /// Label of the limit that governs the ratio; "unknown" when the criterion sets none.
+    /// Label of the limit that governs the ratio: for solve::PointDemand, the name of the
+    /// criterion of the governing fiber. "unknown" when the criterion sets none.
     std::string trigger{"unknown"};
 
     /// Orders by ratio, larger first when used with std::greater.
@@ -61,13 +62,13 @@ struct FiberDemand {
     bool operator>(const FiberDemand& other) const noexcept { return ratio > other.ratio; }
 };
 
-/// Interface of a demand criterion: maps the fiber states of an element to a ratio ≥ 0, with
-/// 1 at the limit of the criterion.
+/// Interface of a demand criterion: maps the state of an element to a ratio ≥ 0, with 1 at the
+/// limit of the criterion.
 ///
-/// The criteria read StructuralElement::section_snapshots(), the fiber states that the
-/// element holds at each section station; after the commit of a step these are the converged
-/// states. An element without sections (a continuum element) has no snapshots and yields
-/// ratio 0.
+/// solve::PointDemand reads StructuralElement::section_snapshots(), the fiber states that the
+/// element holds at each section station, with the demand that the criteria of their materials
+/// gave at the last accepted step. An element without sections (a continuum element) has no
+/// snapshots and yields ratio 0. CustomCriterion gives any other measure of the element.
 class FailureCriterion {
 public:
     /// Virtual, so that an owner deletes a criterion through the base.
@@ -80,9 +81,9 @@ public:
     ///
     /// \param elem        the element, type-erased
     /// \param elem_index  index of the element in model.elements(), copied into the result
-    /// \param u_local     displacement vector of the current state; not owned. The built-in
-    ///                    criteria ignore it. pause_on_damage passes the local vector
-    ///                    Model::displacement(), DamageTracker the global vector of the step.
+    /// \param u_local     displacement vector of the current state; not owned. pause_on_damage
+    ///                    passes the local vector Model::displacement(), DamageTracker the
+    ///                    global vector of the step.
     /// \return the demand of the element; ratio 0 and indices 0 when no fiber has demand
     [[nodiscard]] virtual ElementDemand
     evaluate(const elem::StructuralElement& elem, std::size_t elem_index, Vec u_local) const = 0;
@@ -100,242 +101,6 @@ public:
 
     /// Copy of the criterion with its parameters, for owners that store it polymorphically.
     [[nodiscard]] virtual std::unique_ptr<FailureCriterion> clone() const = 0;
-};
-
-/// Strain ratio |ε| / ε_ref, maximized over all fibers of the element.
-///
-///     ratio = max over stations and fibers of |ε_fiber| / ε_ref
-///
-/// with ε_ref a reference strain, such as the yield strain ε_y = f_y / E of the steel. Every
-/// fiber counts, whatever its role; a ratio above 1 means that some fiber exceeds ε_ref. The
-/// criterion sets no trigger label.
-class MaxStrain : public FailureCriterion {
-    double eps_ref_; ///< reference strain ε_ref [-]
-
-public:
-    /// Criterion with the reference strain eps_ref.
-    ///
-    /// \param eps_ref  reference strain ε_ref [-], for example f_y / E
-    /// \pre eps_ref > 0 (not checked)
-    explicit MaxStrain(double eps_ref) : eps_ref_{eps_ref} {}
-
-    /// "max_strain_ratio".
-    [[nodiscard]] std::string name() const override { return "max_strain_ratio"; }
-
-    /// Largest |ε| / ε_ref over the fibers of the element; u_local is not read.
-    [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
-                                         std::size_t elem_index,
-                                         Vec u_local) const override
-    {
-        ElementDemand info{.element = elem_index};
-
-        // After the commit of a step the snapshots hold the converged fiber states.
-        auto snapshots = elem.section_snapshots(u_local);
-        for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
-            const auto& fibers = snapshots[gp].fibers;
-            for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
-                const double d = std::abs(fibers[fi].strain_xx) / eps_ref_;
-                if (d > info.ratio) {
-                    info.ratio = d;
-                    info.point_id = gp;
-                    info.fiber = fi;
-                }
-            }
-        }
-
-        return info;
-    }
-
-    /// |ε| / ε_ref of every fiber, with its position, area, role, strain and stress; the trigger
-    /// label stays "unknown".
-    [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const elem::StructuralElement& elem,
-                                                           std::size_t elem_index,
-                                                           Vec u_local) const override
-    {
-        std::vector<FiberDemand> result;
-
-        auto snapshots = elem.section_snapshots(u_local);
-        for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
-            const auto& fibers = snapshots[gp].fibers;
-            for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
-                const auto& f = fibers[fi];
-                result.push_back({.element = elem_index,
-                                  .point_id = gp,
-                                  .fiber = fi,
-                                  .y = f.y,
-                                  .z = f.z,
-                                  .area = f.area,
-                                  .role = f.role,
-                                  .strain_xx = f.strain_xx,
-                                  .stress_xx = f.stress_xx,
-                                  .ratio = std::abs(f.strain_xx) / eps_ref_});
-            }
-        }
-
-        return result;
-    }
-
-    /// Copy with the same ε_ref.
-    [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override
-    {
-        return std::make_unique<MaxStrain>(*this);
-    }
-};
-
-/// Reference strains at which the fibers of a reinforced-concrete section leave their linear
-/// range, read by FirstNonlinearity.
-///
-/// The fields follow the order of use: the cracking strain of the concrete in tension, the
-/// yield strain of the steel, then the reference compressive strain of the concrete.
-struct OnsetStrains {
-    /// Tensile cracking strain ε_cr of the concrete [-]; 10⁻⁴ by default.
-    double cracking{1.0e-4};
-    /// Yield strain ε_y of the reinforcing steel [-]; 2.1·10⁻³ by default.
-    double yield{2.1e-3};
-    /// Reference compressive strain ε_c of the concrete as a positive magnitude [-]; 2·10⁻³ by
-    /// default, the strain at peak stress of unconfined concrete in
-    /// [KentPark1971_FlexuralMembersConfinedConcrete].
-    double compression{2.0e-3};
-
-    /// Memberwise equality.
-    [[nodiscard]] bool operator==(const OnsetStrains&) const = default;
-};
-
-/// Strain ratio against the first-nonlinearity strain of the fiber's material.
-///
-/// For each fiber, by role, with ε its axial strain:
-///
-///     steel:              |ε| / ε_y    label reinforcing_steel_yield
-///     concrete, ε ≥ 0:     ε  / ε_cr   label <role>_concrete_tension_cracking
-///     concrete, ε < 0:    |ε| / ε_c    label <role>_concrete_compression_reference
-///     unknown role:        0           label unknown
-///
-/// where `<role>` is confined or unconfined, ε_y is the yield strain of the steel, ε_cr the
-/// cracking strain of the concrete in tension and ε_c a reference compressive strain of the
-/// concrete, 2·10⁻³ by default, the strain at peak stress of unconfined concrete in
-/// [KentPark1971_FlexuralMembersConfinedConcrete]. A ratio of 1 marks the first departure of
-/// that fiber from its linear range; the element ratio is the largest fiber ratio, with its
-/// label.
-class FirstNonlinearity : public FailureCriterion {
-public:
-    /// Reference strains of the first departure from the linear range.
-    using parameters_type = OnsetStrains;
-
-private:
-    double cracking_strain_{1.0e-4}; ///< tensile cracking strain ε_cr of the concrete [-]
-    /// Reference compressive strain ε_c of the concrete, magnitude [-].
-    double compression_strain_{2.0e-3};
-    double yield_strain_{2.1e-3}; ///< yield strain ε_y of the reinforcing steel [-]
-
-public:
-    /// Criterion with the cracking, yield and compressive reference strains, for example
-    /// FirstNonlinearity{{.cracking = 1.0e-4, .yield = 2.1e-3}}.
-    ///
-    /// \param strains  ε_cr, ε_y and ε_c, each > 0 (not checked)
-    explicit FirstNonlinearity(const OnsetStrains& strains)
-        : cracking_strain_{strains.cracking},
-          compression_strain_{strains.compression},
-          yield_strain_{strains.yield}
-    {
-    }
-
-    /// "first_material_nonlinearity".
-    [[nodiscard]] std::string name() const override { return "first_material_nonlinearity"; }
-
-    /// Tensile cracking strain ε_cr of the concrete [-].
-    [[nodiscard]] double cracking_strain() const noexcept { return cracking_strain_; }
-
-    /// Reference compressive strain ε_c of the concrete, as a positive magnitude [-].
-    [[nodiscard]] double compression_strain() const noexcept { return compression_strain_; }
-
-    /// Yield strain ε_y of the reinforcing steel [-].
-    [[nodiscard]] double yield_strain() const noexcept { return yield_strain_; }
-
-    /// Largest fiber ratio of the element, with its station, fiber and label; u_local is not
-    /// read.
-    [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
-                                         std::size_t elem_index,
-                                         Vec u_local) const override
-    {
-        ElementDemand info{.element = elem_index};
-
-        auto snapshots = elem.section_snapshots(u_local);
-        for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
-            const auto& fibers = snapshots[gp].fibers;
-            for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
-                const auto [d, trigger] = fiber_demand(fibers[fi]);
-                if (d > info.ratio) {
-                    info.ratio = d;
-                    info.point_id = gp;
-                    info.fiber = fi;
-                    info.trigger = trigger;
-                }
-            }
-        }
-
-        return info;
-    }
-
-    /// Ratio and label of every fiber, with its position, area, role, strain and stress.
-    [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const elem::StructuralElement& elem,
-                                                           std::size_t elem_index,
-                                                           Vec u_local) const override
-    {
-        std::vector<FiberDemand> result;
-
-        auto snapshots = elem.section_snapshots(u_local);
-        for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
-            const auto& fibers = snapshots[gp].fibers;
-            for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
-                const auto& f = fibers[fi];
-                const auto [d, trigger] = fiber_demand(f);
-                result.push_back({.element = elem_index,
-                                  .point_id = gp,
-                                  .fiber = fi,
-                                  .y = f.y,
-                                  .z = f.z,
-                                  .area = f.area,
-                                  .role = f.role,
-                                  .strain_xx = f.strain_xx,
-                                  .stress_xx = f.stress_xx,
-                                  .ratio = d,
-                                  .trigger = trigger});
-            }
-        }
-
-        return result;
-    }
-
-    /// Copy with the same three strains.
-    [[nodiscard]] std::unique_ptr<FailureCriterion> clone() const override
-    {
-        return std::make_unique<FirstNonlinearity>(*this);
-    }
-
-private:
-    /// Ratio and label of one fiber, by its role and the sign of its strain (see the class).
-    [[nodiscard]] std::pair<double, std::string> fiber_demand(const mat::FiberSample& f) const
-    {
-        if (mat::is_steel(f.role)) {
-            return {std::abs(f.strain_xx) / yield_strain_, "reinforcing_steel_yield"};
-        }
-
-        if (mat::is_concrete(f.role)) {
-            if (f.strain_xx >= 0.0) {
-                return {f.strain_xx / cracking_strain_,
-                        f.role == mat::FiberRole::confined
-                            ? "confined_concrete_tension_cracking"
-                            : "unconfined_concrete_tension_cracking"};
-            }
-
-            return {std::abs(f.strain_xx) / compression_strain_,
-                    f.role == mat::FiberRole::confined
-                        ? "confined_concrete_compression_reference"
-                        : "unconfined_concrete_compression_reference"};
-        }
-
-        return {0.0, "unknown"};
-    }
 };
 
 /// Criterion defined by a callable, without subclassing.

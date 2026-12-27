@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the damage criteria of solve: solve::MaxStrain on a fiber beam at rest and a user
-// criterion wrapped by solve::make_damage_criterion, with its clone.
+// Tests the damage criteria of solve: solve::PointDemand on a fiber beam whose materials carry
+// no criterion, and a user criterion wrapped by solve::make_damage_criterion, with its clone.
 
 #include <array>
 #include <cmath>
@@ -28,6 +28,7 @@
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/FailureCriterion.hh>
+#include <fall_n/solve/PointDemand.hh>
 
 namespace {
 
@@ -62,7 +63,7 @@ fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*
 
 } // namespace
 
-TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement")
+TEST_CASE("PointDemand reports no demand for a section whose materials carry no criterion")
 {
     BeamFixture3D fix;
 
@@ -82,17 +83,24 @@ TEST_CASE("MaxStrainDamageCriterion reports no damage at zero displacement")
         &fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
-    const double eps_y = 420.0 / 200000.0;
-    fall_n::solve::MaxStrain criterion(eps_y);
+    const fall_n::solve::PointDemand criterion;
 
-    CHECK(criterion.name() == "max_strain_ratio");
+    CHECK(criterion.name() == "point_demand");
 
     const auto u = zero_displacement({&fix.n0, &fix.n1});
     auto info = criterion.evaluate(se, 0, u.get());
-    CHECK(info.ratio < 1e-10);
+    CHECK(info.ratio == 0.0);
+    CHECK(info.trigger == "unknown");
 
+    // Every fiber is listed, each with no demand.
     auto fibers = criterion.evaluate_fibers(se, 0, u.get());
     CHECK(!fibers.empty());
+    for (const auto& fiber : fibers) {
+        CHECK(fiber.ratio == 0.0);
+    }
+
+    // A clone evaluates the same criterion.
+    CHECK(criterion.clone()->name() == "point_demand");
 }
 
 TEST_CASE("CallableDamageCriterion injects a user criterion")

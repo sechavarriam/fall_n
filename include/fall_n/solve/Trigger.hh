@@ -103,8 +103,8 @@ auto pause_on_displacement(double u_max)
 /// local displacement of the model) as u_local, and keeps the element with the largest
 /// ElementDemand::ratio. The test is strict (ratio > damage_limit); when it fires, the Trigger
 /// records that element, its section station and fiber. After it fires, the director proceeds
-/// at every later step. The ratio is a strain demand ratio for the built-in criteria, not a
-/// damage variable.
+/// at every later step. With solve::PointDemand the ratio is the demand of the criteria that
+/// the materials of the fibers carry, such as a strain ratio, not a damage variable.
 ///
 /// When the element type of the model is no elem::SectionReporting, no element is evaluated
 /// and the director never fires; this holds for continuum elements.

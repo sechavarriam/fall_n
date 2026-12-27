@@ -193,14 +193,6 @@ TEST_CASE("the demand of an element is the strain ratio of its fibers, each agai
         CHECK(demand.trigger == expected.trigger);
         CHECK(demand.ratio > 0.0);
         concrete_led = concrete_led || demand.trigger != "steel";
-
-        // The criterion that reads the fibers by their role gives the same numbers.
-        const solve::FirstNonlinearity by_role{
-            {.cracking = onset.cracking, .yield = onset.yield, .compression = onset.compression}};
-        const auto reference = by_role.evaluate(element, 7, u);
-        CHECK(demand.ratio == reference.ratio);
-        CHECK(demand.point_id == reference.point_id);
-        CHECK(demand.fiber == reference.fiber);
     }
     CHECK(concrete_led);
 }
@@ -211,8 +203,6 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     Beam beam{&model.cell, rc::make_section(column, onset)};
     fall_n::elem::StructuralElement element{beam};
     const solve::PointDemand criterion;
-    const solve::FirstNonlinearity by_role{
-        {.cracking = onset.cracking, .yield = onset.yield, .compression = onset.compression}};
 
     std::vector<double> peak;
     double largest = 0.0;
@@ -224,14 +214,19 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
         element.commit(u);
 
         // The envelope of a fiber is the running maximum of its strain ratio.
-        const auto now = by_role.evaluate_fibers(element, 0, u);
         const auto fibers = criterion.evaluate_fibers(element, 0, u);
-        REQUIRE(now.size() == fibers.size());
-        peak.resize(now.size(), 0.0);
-        for (std::size_t i = 0; i < now.size(); ++i) {
-            peak[i] = std::max(peak[i], now[i].ratio);
-            CHECK(fibers[i].ratio == peak[i]);
+        const auto snapshots = element.section_snapshots(u);
+        peak.resize(fibers.size(), 0.0);
+        std::size_t next = 0;
+        for (const auto& section : snapshots) {
+            for (const auto& sample : section.fibers) {
+                REQUIRE(next < fibers.size());
+                peak[next] = std::max(peak[next], strain_ratio(sample));
+                CHECK(fibers[next].ratio == peak[next]);
+                ++next;
+            }
         }
+        REQUIRE(next == fibers.size());
 
         // It never decreases, also when the column unloads.
         const auto demand = criterion.evaluate(element, 0, u);
