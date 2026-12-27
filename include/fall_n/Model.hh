@@ -5,8 +5,8 @@
 
 /// \file
 /// fall_n::Model, the discrete model: the elements on a Domain, their constraints and loads,
-/// and the PETSc section, vectors and matrix on the DMPlex of the domain that the analyses
-/// solve with [PETScUsersManual2026], [KnepleyKarpeev2009_DMPlex]. Also ModelCheckpoint, a
+/// and the PETSc section and vectors on the DMPlex of the domain that the analyses solve with
+/// [PETScUsersManual2026], [KnepleyKarpeev2009_DMPlex]. The matrices belong to the analyses. Also ModelCheckpoint, a
 /// PETSc copy of the state that a failed step rolls back to, and ModelState, a copy of the
 /// solved state without PETSc handles.
 
@@ -152,8 +152,8 @@ namespace fall_n {
 /// of the domain (or takes pre-built elements), has every element declare the degrees of
 /// freedom of its nodes, runs the optional DOF hook and lays out the PETSc section on the
 /// DMPlex of the domain. The caller then fixes and prescribes degrees of freedom, and setup()
-/// adds these constraints to the section, creates the vectors and the matrix and writes the
-/// prescribed values. setup() runs once: a later call does nothing, and the analyses call it
+/// adds these constraints to the section, creates the vectors and writes the prescribed
+/// values. setup() runs once: a later call does nothing, and the analyses call it
 /// before they first use the model. After it the constrained degrees of freedom are final and
 /// only their values may change: a call that would constrain another one throws
 /// fall_n::Error of kind usage. Nodal loads and surface tractions added before setup() wait for
@@ -249,8 +249,6 @@ private:
     fall_n::petsc::OwnedVec prescribed_{}; ///< local vector of prescribed values, see prescribed()
     fall_n::petsc::OwnedVec state_{};      ///< local displacement vector u, see displacement()
 
-    fall_n::petsc::OwnedMat K_{}; ///< global matrix with the sparsity of the DM, see K()
-
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
 
@@ -307,10 +305,6 @@ public:
     /// Local vector of nodal loads: forces [F] at translations and moments [F·L] at rotations.
     /// Null before setup(); the model keeps ownership.
     Vec loads() const noexcept { return loads_.get(); }
-    /// Global matrix with the sparsity of the DM, zeroed by setup(). The model does not fill
-    /// it; callers assemble into it, for example with add_K. Null before setup().
-    Mat K() const noexcept { return K_.get(); }
-
     /// The domain of the model.
     auto& domain() { return *domain_; }
     /// The domain of the model, read only.
@@ -515,16 +509,6 @@ private:
         FALL_N_PETSC_CHECK(VecSet(loads_.get(), 0.0));
         FALL_N_PETSC_CHECK(VecSet(prescribed_.get(), 0.0));
         FALL_N_PETSC_CHECK(VecSet(state_.get(), 0.0));
-    };
-
-    /// Creates K with the sparsity of the DM and zeroes it.
-    void create_matrix()
-    {
-        FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->plex.dm, K_.ptr()));
-        // Allow dynamic allocation for entries missed by DMPlex preallocation
-        // (unstructured simplex meshes may have adjacency underestimates).
-        FALL_N_PETSC_CHECK(MatSetOption(K_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        FALL_N_PETSC_CHECK(MatZeroEntries(K_.get()));
     };
 
     /// Writes the nonzero prescribed values of the constraints into prescribed() and assembles
@@ -742,7 +726,7 @@ public:
     /// uses the experimental corotational continuum formulation, the first call logs one warning
     /// (warn_experimental).
     ///
-    /// \post displacement(), prescribed(), loads() and K() exist, every node holds the indices
+    /// \post displacement(), prescribed() and loads() exist, every node holds the indices
     ///       of its degrees of freedom, and the constrained degrees of freedom are final: fix
     ///       and prescribe may change only their values
     void setup()
@@ -754,7 +738,6 @@ public:
         setup_constraints();
         create_vectors();
         fill_prescribed();
-        create_matrix();
         is_set_up_ = true;
 
         for (const auto& queued : queued_loads_) {
@@ -1639,8 +1622,8 @@ public:
     /// No model without a domain.
     Model() = delete;
 
-    /// Releases the section, the vectors and the matrix through their petsc::OwnedHandle
-    /// owners; the domain is not touched.
+    /// Releases the section and the vectors through their petsc::OwnedHandle owners; the
+    /// domain is not touched.
     ~Model() = default;
 };
 

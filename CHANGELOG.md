@@ -48,6 +48,9 @@ contributions that are not finite elements.
 
 ### Removed
 
+- `Model::K()` and the global matrix that `Model::setup` allocated and no analysis used. Each
+  analysis owns its matrices. A program that assembled into it creates one with
+  `DMCreateMatrix(model.dm(), ...)`.
 - The hooks of the analyses: `set_residual_hook`, `set_global_hook` and `set_jacobian_hook` of
   `NonlinearAnalysis` and of `solve::ArcLength`, and `set_residual_hook` and `set_jacobian_hook`
   of `DynamicAnalysis`. A contribution that is not an element is a term of the model:

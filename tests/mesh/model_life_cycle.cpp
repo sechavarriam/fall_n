@@ -236,7 +236,6 @@ TEST_CASE("setup runs once")
     Vec u = model.displacement();
     Vec prescribed = model.prescribed();
     Vec loads = model.loads();
-    Mat K = model.K();
     const auto load_values = values(loads);
     const auto num_constraints = model.num_constraints();
 
@@ -245,7 +244,6 @@ TEST_CASE("setup runs once")
     CHECK(model.displacement() == u);
     CHECK(model.prescribed() == prescribed);
     CHECK(model.loads() == loads);
-    CHECK(model.K() == K);
     CHECK(values(model.loads()) == load_values);
     CHECK(model.num_constraints() == num_constraints);
 }
