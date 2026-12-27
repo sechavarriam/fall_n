@@ -183,7 +183,7 @@ bool run()
     }
 
     // 1. Initial stiffness, with EI_y = sum of E A z^2 over the fibers of the elastic section.
-    const double EI = rc::make_elastic_section(section).tangent()(1, 1); // [MN m^2]
+    const double EI = rc::make_elastic_section(section).initial_tangent()(1, 1); // [MN m^2]
     const double stiffness = shear[1] / drift[1];
     const double stiffness_ratio = stiffness / (3.0 * EI / (L * L * L));
     // 3. Shear at the end of the first segment of the first 2 % cycle.

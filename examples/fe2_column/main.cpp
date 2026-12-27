@@ -255,7 +255,7 @@ bool run_all()
     // its residual has fallen to local_tolerance of its initial value, which leaves about that
     // fraction of the force increment of the step in the local forces, and the two-way loop
     // accepts macro section forces within force_tolerance of the local ones.
-    const double EI_upper = rc::make_elastic_section(section).tangent()(1, 1); // [MN m^2]
+    const double EI_upper = rc::make_elastic_section(section).initial_tangent()(1, 1); // [MN m^2]
     double flexibility = 0.0;
     for (std::size_t e = 0; e < num_elements; ++e) {
         const double arm = L - (static_cast<double>(e) + 0.5) * Le;
