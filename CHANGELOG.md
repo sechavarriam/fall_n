@@ -45,9 +45,18 @@ contributions that are not finite elements.
   the elements in parallel, as the other two already did.
 - `fe2::ContinuumLocal` registers the ties of its bars as one term of its model instead of two
   hooks of its inner analysis. Its results do not change.
+- `rc::RebarTie`, `rc::DofTie` and `xfem::EnrichedRebarTie` are residual terms
+  (`elem::ResidualTerm`), registered with `Model::add_term`. `add_internal_force(u_local,
+  f_local)` adds into a local vector, `add_tangent` is now `add_K_T(u_local, K)`, and `add_K(K)`,
+  `commit` and `revert` complete the protocol. The DM is no longer an argument: a tie keeps the
+  one of the domain given to its `setup`. A constrained degree of freedom now receives its tie
+  force in the local vector, as it does from an element, and the scatter to a global vector
+  leaves it out as before.
 
 ### Removed
 
+- `rc::RebarTie::add_ghosted_force`. `add_internal_force` adds into a local vector, which is
+  what it did through a global work vector.
 - `Model::K()` and the global matrix that `Model::setup` allocated and no analysis used. Each
   analysis owns its matrices. A program that assembled into it creates one with
   `DMCreateMatrix(model.dm(), ...)`.

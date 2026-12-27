@@ -165,6 +165,10 @@ law `BondSlip`. `BondSlip` is a linear penalty by default, or a regularized law 
 saturates. It regularizes the tie and is not a calibrated bond stress–slip relation. `DofTie`
 ties one displacement component of several nodes to an anchor node.
 
+Both classes are residual terms (`elem::ResidualTerm`, {doc}`elem`). `Model::add_term` registers
+one in the model built on the domain given to its `setup`, and every analysis then evaluates
+the ties with the elements.
+
 ```{doxygenclass} fall_n::rc::RebarTie
 :members:
 ```

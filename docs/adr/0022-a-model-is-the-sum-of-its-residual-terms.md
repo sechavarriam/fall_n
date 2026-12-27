@@ -33,6 +33,8 @@ A model is the sum of its residual terms, and the analyses ask the model.
   then the terms. The sum has the same bits for any number of threads.
 - `Model::add_term` registers a term that is no element, kept in the type-erased handle
   `elem::Term`. `commit` and `revert` reach it and a checkpoint keeps its state.
+- The penalty ties of the library, `rc::RebarTie`, `rc::DofTie` and `xfem::EnrichedRebarTie`,
+  model the concept, so they are registered like any term written outside it.
 - The analyses call the model and name no element. Their hooks are removed, without an adapter.
 
 ## Consequences

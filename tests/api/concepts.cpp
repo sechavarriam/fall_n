@@ -63,12 +63,14 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
+#include <fall_n/rc/BondSlip.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/PointDemand.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/xfem/EnrichedRebarTie.hh>
 
 namespace {
 
@@ -302,6 +304,12 @@ static_assert(elem::ResidualTerm<fall_n::Element>);
 static_assert(elem::ResidualTerm<elem::StructuralElement>);
 static_assert(elem::ResidualTerm<elem::Term>);
 static_assert(!elem::ResidualTerm<Bare>);
+// The penalty ties are residual terms without a cell. They model the concept by their members
+// alone: rc stands below elem and names no header of it.
+static_assert(elem::ResidualTerm<fall_n::rc::RebarTie>);
+static_assert(elem::ResidualTerm<fall_n::rc::DofTie>);
+static_assert(elem::ResidualTerm<fall_n::xfem::EnrichedRebarTie>);
+static_assert(!fall_n::FiniteElement<fall_n::rc::RebarTie>);
 static_assert(fall_n::FiniteElement<SolidElement>);
 static_assert(fall_n::FiniteElement<fall_n::Element>);
 static_assert(!fall_n::FiniteElement<elem::Term>);

@@ -339,24 +339,26 @@ penalty_coupling_gap(const Tie& pc, PetscSection local_section, const PetscScala
 
 namespace fall_n::rc::detail {
 
-/// Adds the forces of bar-to-host ties to a global residual vector.
+/// Adds the forces of bar-to-host ties to a local internal-force vector.
 ///
 /// For each tie and component d it evaluates f = law.evaluate(g_d, α) and adds f at the bar
 /// DOF and −N_a f at each host DOF a, the gradient of the tie energy with respect to the DOFs.
-/// Constrained components, whose global index is negative, are skipped. The values enter with
-/// VecSetValues(ADD_VALUES), so the caller assembles the vector afterward.
+/// A component without local storage (petsc::local_dof gives −1) receives nothing. A
+/// constrained component has local storage and receives its force, as it does from an element:
+/// the scatter to a global vector leaves it out.
 ///
-/// \param couplings        the ties
-/// \param alpha            penalty stiffness α per tie [F/L]
-/// \param law              bond law of every tie component
-/// \param u_local          local displacement vector of dm [L]
-/// \param residual_global  global residual vector of dm [F], modified
-/// \param dm               DM that lays out both vectors
+/// \param couplings  the ties
+/// \param alpha      penalty stiffness α per tie [F/L]
+/// \param law        bond law of every tie component
+/// \param u_local    local displacement vector of dm [L]
+/// \param f_local    local internal-force vector of dm [F], added to
+/// \param dm         DM that lays out both vectors
+/// \pre u_local and f_local are different vectors (not checked)
 inline void add_force(const std::vector<Tie>& couplings,
                       double alpha,
                       const BondSlip& law,
                       Vec u_local,
-                      Vec residual_global,
+                      Vec f_local,
                       DM dm)
 {
     if (couplings.empty()) {
@@ -364,45 +366,35 @@ inline void add_force(const std::vector<Tie>& couplings,
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping ltog = nullptr;
     FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
-    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     const PetscScalar* u_arr = nullptr;
+    PetscScalar* f_arr = nullptr;
     FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
+    FALL_N_PETSC_CHECK(VecGetArray(f_local, &f_arr));
 
     for (const auto& pc : couplings) {
         const auto gap = penalty_coupling_gap(pc, local_section, u_arr);
 
         for (int d = 0; d < 3; ++d) {
             const auto response = law.evaluate(gap[static_cast<std::size_t>(d)], alpha);
-            const PetscInt r_global = petsc::global_dof(local_section, ltog, pc.bar_id, d);
-            if (r_global >= 0) {
-                const PetscScalar value = response.force;
-                FALL_N_PETSC_CHECK(VecSetValues(residual_global, 1, &r_global, &value, ADD_VALUES));
+            const PetscInt r_index = petsc::local_dof(local_section, pc.bar_id, d);
+            if (r_index >= 0) {
+                f_arr[r_index] += response.force;
             }
 
             for (const auto& [sp, Ni] : pc.weights) {
-                const PetscInt h_global = petsc::global_dof(local_section, ltog, sp, d);
-                if (h_global < 0) {
+                const PetscInt h_index = petsc::local_dof(local_section, sp, d);
+                if (h_index < 0) {
                     continue;
                 }
-                const PetscScalar value = -Ni * response.force;
-                FALL_N_PETSC_CHECK(VecSetValues(residual_global, 1, &h_global, &value, ADD_VALUES));
+                f_arr[h_index] -= Ni * response.force;
             }
         }
     }
 
+    FALL_N_PETSC_CHECK(VecRestoreArray(f_local, &f_arr));
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
-}
-
-/// Adds the forces of bar-to-host ties with the linear penalty f = α g to a global residual.
-///
-/// Same as the overload with a law, with the default BondSlip.
-inline void
-add_force(const std::vector<Tie>& couplings, double alpha, Vec u_local, Vec residual_global, DM dm)
-{
-    add_force(couplings, alpha, BondSlip{}, u_local, residual_global, dm);
 }
 
 /// Adds the tangent of bar-to-host ties at the displacement u_local to a global Jacobian.
@@ -558,10 +550,13 @@ enum class BarEnds {
 
 /// Penalty ties of embedded bar nodes to the displacement interpolated by their hexahedral host.
 ///
-/// setup() builds one Tie per bar node that has DOFs. add_internal_force() and add_tangent()
-/// add the tie forces and tangent to the global residual and Jacobian of a DMPlex model, each
-/// component of each tie through bond(), the linear penalty f = α g unless set_bond() changes it
-/// [Wriggers2006_ComputationalContactMechanics]. The limit α → ∞ enforces the embedding g = 0.
+/// setup() builds one Tie per bar node that has DOFs. The class is a residual term of the
+/// model built on the domain given to setup() (elem::ResidualTerm), so Model::add_term makes
+/// the ties part of the problem that every analysis solves: add_internal_force() adds the tie
+/// forces and add_K_T() their tangent, each component of each tie through bond(), the linear
+/// penalty f = α g unless set_bond() changes it [Wriggers2006_ComputationalContactMechanics].
+/// The limit α → ∞ enforces the embedding g = 0. A tie keeps no history, so commit() and
+/// revert() do nothing.
 ///
 /// Deviation from [ElwiHrudey1989_CurvedEmbeddedReinforcement]: the bar keeps its own nodes
 /// and DOFs, and a penalty at each bar node replaces the elimination of the bar DOFs by host
@@ -597,6 +592,7 @@ public:
                BarEnds ends = BarEnds::free)
     {
         alpha_ = alpha;
+        dm_ = domain.plex.dm;
         couplings_.clear();
 
         const int step = grid.step;
@@ -646,6 +642,7 @@ public:
                double alpha)
     {
         alpha_ = alpha;
+        dm_ = domain.plex.dm;
         couplings_.clear();
         couplings_.reserve(embeddings.size());
 
@@ -666,67 +663,48 @@ public:
                    couplings_.size(), alpha_);
     }
 
-    /// Adds the tie forces at the displacement u_local to a global residual vector.
+    /// Adds the linear stiffness of the ties, their tangent at zero gap, into K
+    /// (elem::ResidualTerm).
     ///
-    /// The values enter with VecSetValues(ADD_VALUES), so the caller assembles the vector
-    /// afterward.
+    /// The tangent of bond() at g = 0 is α for the linear penalty and max(α, 0) for the
+    /// saturating law. The values enter with MatSetValues(ADD_VALUES), so the caller assembles
+    /// the matrix afterward.
     ///
-    /// \param u_local          local displacement vector of dm [L]
-    /// \param residual_global  global residual vector of dm [F], modified
-    /// \param dm               DM of the model
-    void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
+    /// \param K  stiffness matrix of the DM of the domain given to setup() [F/L], added to
+    void add_K(Mat K) const
     {
-        detail::add_force(couplings_, alpha_, law_, u_local, residual_global, dm);
+        detail::add_stiffness(couplings_, law_.evaluate(0.0, alpha_).tangent, K, dm_);
     }
 
-    /// Adds the tie forces at the displacement u_local to a local (ghosted) residual vector.
+    /// Adds the tie forces at the displacement u_local into f_local (elem::ResidualTerm).
     ///
-    /// It assembles the forces in a work global vector of dm, scatters them to a work local
-    /// vector with DMGlobalToLocal(INSERT_VALUES) and adds that vector to residual_local. Ghost
-    /// entries therefore receive the full value of their owner, and constrained entries
-    /// receive zero.
+    /// A constrained component receives its force in the local vector, as it does from an
+    /// element, and the scatter to a global vector leaves it out.
     ///
-    /// \param u_local         local displacement vector of dm [L]
-    /// \param residual_local  local residual vector of dm [F], modified
-    /// \param dm              DM of the model
-    /// \pre the caller does not add the ghost entries of residual_local into a global vector
-    ///      again, which holds on one process (not checked)
-    void add_ghosted_force(Vec u_local, Vec residual_local, DM dm) const
+    /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
+    /// \param f_local  local internal-force vector of that DM [F], added to
+    void add_internal_force(Vec u_local, Vec f_local) const
     {
-        if (couplings_.empty()) {
-            return;
-        }
-
-        Vec residual_global = nullptr;
-        Vec coupling_local = nullptr;
-        FALL_N_PETSC_CHECK(DMGetGlobalVector(dm, &residual_global));
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &coupling_local));
-        FALL_N_PETSC_CHECK(VecSet(residual_global, 0.0));
-        FALL_N_PETSC_CHECK(VecSet(coupling_local, 0.0));
-
-        add_internal_force(u_local, residual_global, dm);
-
-        FALL_N_PETSC_CHECK(VecAssemblyBegin(residual_global));
-        FALL_N_PETSC_CHECK(VecAssemblyEnd(residual_global));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, residual_global, INSERT_VALUES, coupling_local));
-        FALL_N_PETSC_CHECK(VecAXPY(residual_local, 1.0, coupling_local));
-
-        FALL_N_PETSC_CHECK(DMRestoreGlobalVector(dm, &residual_global));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &coupling_local));
+        detail::add_force(couplings_, alpha_, law_, u_local, f_local, dm_);
     }
 
-    /// Adds the tie tangent at the displacement u_local to a global Jacobian matrix.
+    /// Adds the tie tangent at the displacement u_local into K (elem::ResidualTerm).
     ///
     /// The values enter with MatSetValues(ADD_VALUES), so the caller assembles the matrix
     /// afterward.
     ///
-    /// \param u_local   local displacement vector of dm [L]
-    /// \param jacobian  global Jacobian matrix of dm [F/L], modified
-    /// \param dm        DM of the model
-    void add_tangent(Vec u_local, Mat jacobian, DM dm) const
+    /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
+    /// \param K        tangent matrix of that DM [F/L], added to
+    void add_K_T(Vec u_local, Mat K) const
     {
-        detail::add_stiffness(couplings_, alpha_, law_, u_local, jacobian, dm);
+        detail::add_stiffness(couplings_, alpha_, law_, u_local, K, dm_);
     }
+
+    /// Does nothing: a tie keeps no history (elem::ResidualTerm).
+    void commit(Vec /*u_local*/) const noexcept {}
+
+    /// Does nothing: a tie keeps no history (elem::ResidualTerm).
+    void revert() const noexcept {}
 
     /// Number of ties, one per tied node [-].
     [[nodiscard]] std::size_t num_ties() const noexcept { return couplings_.size(); }
@@ -745,6 +723,7 @@ public:
 private:
     double alpha_{1.0e6};          ///< penalty stiffness α per node [F/L]
     BondSlip law_{};               ///< bond law of every tie component
+    DM dm_{nullptr};               ///< DM of the domain given to setup(); not owned
     std::vector<Tie> couplings_{}; ///< one tie per tied node
 };
 
@@ -772,50 +751,50 @@ tie_gap(const DofPair& tie, PetscSection local_section, const PetscScalar* u_arr
 
 namespace fall_n::rc::detail {
 
-/// Adds the forces of DOF ties to a global residual vector: α g at the slave DOF and −α g at
-/// the anchor DOF.
+/// Adds the forces of DOF ties to a local internal-force vector: α g at the slave DOF and −α g
+/// at the anchor DOF.
 ///
-/// A constrained DOF, whose global index is negative, receives nothing. The values enter with
-/// VecSetValues(ADD_VALUES), so the caller assembles the vector afterward.
+/// A DOF without local storage (petsc::local_dof gives −1) receives nothing. A constrained DOF
+/// has local storage and receives its force, as it does from an element: the scatter to a
+/// global vector leaves it out.
 ///
-/// \param ties             the ties
-/// \param alpha            penalty stiffness α per tie [F/L]
-/// \param u_local          local displacement vector of dm [L]
-/// \param residual_global  global residual vector of dm [F], modified
-/// \param dm               DM that lays out both vectors
+/// \param ties     the ties
+/// \param alpha    penalty stiffness α per tie [F/L]
+/// \param u_local  local displacement vector of dm [L]
+/// \param f_local  local internal-force vector of dm [F], added to
+/// \param dm       DM that lays out both vectors
+/// \pre u_local and f_local are different vectors (not checked)
 inline void
-add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec residual_global, DM dm)
+add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec f_local, DM dm)
 {
     if (ties.empty()) {
         return;
     }
 
     PetscSection local_section = nullptr;
-    ISLocalToGlobalMapping ltog = nullptr;
     FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &local_section));
-    FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
 
     const PetscScalar* u_arr = nullptr;
+    PetscScalar* f_arr = nullptr;
     FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_arr));
+    FALL_N_PETSC_CHECK(VecGetArray(f_local, &f_arr));
 
     for (const auto& tie : ties) {
         const double gap = tie_gap(tie, local_section, u_arr);
-        const PetscInt anchor_global =
-            petsc::global_dof(local_section, ltog, tie.anchor_plex_id, tie.component);
-        const PetscInt slave_global =
-            petsc::global_dof(local_section, ltog, tie.slave_plex_id, tie.component);
+        const PetscInt anchor_index =
+            petsc::local_dof(local_section, tie.anchor_plex_id, tie.component);
+        const PetscInt slave_index =
+            petsc::local_dof(local_section, tie.slave_plex_id, tie.component);
 
-        if (slave_global >= 0) {
-            const PetscScalar value = alpha * gap;
-            FALL_N_PETSC_CHECK(VecSetValues(residual_global, 1, &slave_global, &value, ADD_VALUES));
+        if (slave_index >= 0) {
+            f_arr[slave_index] += alpha * gap;
         }
-        if (anchor_global >= 0) {
-            const PetscScalar value = -alpha * gap;
-            FALL_N_PETSC_CHECK(
-                VecSetValues(residual_global, 1, &anchor_global, &value, ADD_VALUES));
+        if (anchor_index >= 0) {
+            f_arr[anchor_index] -= alpha * gap;
         }
     }
 
+    FALL_N_PETSC_CHECK(VecRestoreArray(f_local, &f_arr));
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
 }
 
@@ -875,7 +854,10 @@ namespace fall_n::rc {
 ///
 /// setup() pairs every node of a set with the anchor. The force α (u_slave − u_anchor) and the
 /// tangent α act in the chosen component only, so the nodes follow the anchor in that
-/// component, exactly in the limit α → ∞ [Wriggers2006_ComputationalContactMechanics].
+/// component, exactly in the limit α → ∞ [Wriggers2006_ComputationalContactMechanics]. The
+/// class is a residual term of the model built on the domain given to setup()
+/// (elem::ResidualTerm), registered with Model::add_term. A tie keeps no history, so commit()
+/// and revert() do nothing.
 class DofTie {
 public:
     /// Tie set with no ties, α = 10⁶, component 0 and anchor node 0.
@@ -900,6 +882,7 @@ public:
                double alpha)
     {
         alpha_ = alpha;
+        dm_ = domain.plex.dm;
         ties_.clear();
         component_ = component;
         anchor_node_id_ = anchor_node_id;
@@ -927,28 +910,37 @@ public:
             ties_.size(), anchor_node_id_, component_, alpha_);
     }
 
-    /// Adds the tie forces at the displacement u_local to a global residual vector.
+    /// Adds the linear stiffness of the ties, α per tie, into K (elem::ResidualTerm).
     ///
-    /// The values enter with VecSetValues(ADD_VALUES), so the caller assembles the vector
+    /// The values enter with MatSetValues(ADD_VALUES), so the caller assembles the matrix
     /// afterward.
     ///
-    /// \param u_local          local displacement vector of dm [L]
-    /// \param residual_global  global residual vector of dm [F], modified
-    /// \param dm               DM of the model
-    void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
+    /// \param K  stiffness matrix of the DM of the domain given to setup() [F/L], added to
+    void add_K(Mat K) const { detail::add_stiffness(ties_, alpha_, K, dm_); }
+
+    /// Adds the tie forces at the displacement u_local into f_local (elem::ResidualTerm).
+    ///
+    /// A constrained DOF receives its force in the local vector, as it does from an element,
+    /// and the scatter to a global vector leaves it out.
+    ///
+    /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
+    /// \param f_local  local internal-force vector of that DM [F], added to
+    void add_internal_force(Vec u_local, Vec f_local) const
     {
-        detail::add_force(ties_, alpha_, u_local, residual_global, dm);
+        detail::add_force(ties_, alpha_, u_local, f_local, dm_);
     }
 
-    /// Adds the tie tangent to a global Jacobian matrix. The tie is linear, so the displacement
-    /// is not read; the parameter keeps the interface of RebarTie::add_tangent.
+    /// Adds the tie tangent into K (elem::ResidualTerm). The tie is linear, so the tangent is
+    /// the linear stiffness of add_K() and the displacement is not read.
     ///
-    /// \param jacobian  global Jacobian matrix of dm [F/L], modified; the caller assembles it
-    /// \param dm        DM of the model
-    void add_tangent(Vec /*u_local*/, Mat jacobian, DM dm) const
-    {
-        detail::add_stiffness(ties_, alpha_, jacobian, dm);
-    }
+    /// \param K  tangent matrix of the DM of the domain given to setup() [F/L], added to
+    void add_K_T(Vec /*u_local*/, Mat K) const { add_K(K); }
+
+    /// Does nothing: a tie keeps no history (elem::ResidualTerm).
+    void commit(Vec /*u_local*/) const noexcept {}
+
+    /// Does nothing: a tie keeps no history (elem::ResidualTerm).
+    void revert() const noexcept {}
 
     /// Number of ties, one per tied node [-].
     [[nodiscard]] std::size_t num_ties() const noexcept { return ties_.size(); }
@@ -966,6 +958,7 @@ private:
     double alpha_{1.0e6};           ///< penalty stiffness α per tie [F/L]
     int component_{0};              ///< tied displacement component [-]
     std::size_t anchor_node_id_{0}; ///< id of the anchor node in the domain
+    DM dm_{nullptr};                ///< DM of the domain given to setup(); not owned
     std::vector<DofPair> ties_{};   ///< one tie per tied node
 };
 

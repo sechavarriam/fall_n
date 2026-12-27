@@ -1595,10 +1595,10 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `add_to_global_residual` | `add_internal_force` | `fall_n::rc::DofTie` |
 | `add_to_global_residual` | `add_internal_force` | `fall_n::rc::RebarTie` |
 | `add_to_global_residual` | `add_internal_force` | `fall_n::xfem::EnrichedRebarTie` |
-| `add_to_jacobian` | `add_tangent` | `fall_n::rc::DofTie` |
-| `add_to_jacobian` | `add_tangent` | `fall_n::rc::RebarTie` |
-| `add_to_jacobian` | `add_tangent` | `fall_n::xfem::EnrichedRebarTie` |
-| `add_to_residual` | `add_ghosted_force` | `fall_n::rc::RebarTie` |
+| `add_to_jacobian` | `add_K_T` | `fall_n::rc::DofTie` |
+| `add_to_jacobian` | `add_K_T` | `fall_n::rc::RebarTie` |
+| `add_to_jacobian` | `add_K_T` | `fall_n::xfem::EnrichedRebarTie` |
+| `add_to_residual` | `add_internal_force` | `fall_n::rc::RebarTie` |
 | `adjusted_crack_z_ratio_for_mesh_` | `off_grid_ratio_` | `XfemPatch` |
 | `advance_requested_step_` | `advance` | `fall_n::NonlinearAnalysis` |
 | `advance_step_impl_` | `bisect_step` | `fall_n::NonlinearAnalysis` |

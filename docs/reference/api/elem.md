@@ -138,7 +138,9 @@ through five operations: `add_K`, `add_internal_force`, `add_K_T`, `commit` and 
 finite element is a residual term bound to a mesh cell ({doc}`fall_n`). A tie between two
 bodies, a weak boundary condition or a term on the face between two cells is a residual term
 without a cell of its own. `Term`, declared with the concept in `<fall_n/elem/Term.hh>`, is the
-type-erased handle in which a model keeps such terms.
+type-erased handle in which a model keeps such terms. The terms without a cell that the library
+ships are the penalty ties `rc::RebarTie` and `rc::DofTie` ({doc}`rc`) and
+`xfem::EnrichedRebarTie` ({doc}`xfem`).
 
 ```{doxygenconcept} fall_n::elem::ResidualTerm
 ```

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the penalty coupling law (linear default, plain and adaptive bond-slip regularizations),
-// the serendipity basis of the bar-to-host ties, the ties of the bars of a hex20 host, and the
+// the serendipity basis of the bar-to-host ties, the ties of the bars of a hex20 host, the
 // tangent of the DOF ties against the derivative of their force when one DOF of a tie is
-// constrained.
+// constrained, and the two tie classes as residual terms of a model (Model::add_term).
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -17,8 +18,10 @@
 #include "doctest.h"
 
 #include <fall_n/Domain.hh>
+#include <fall_n/LinearAnalysis.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -48,15 +51,26 @@ PetscInt global_index(DM dm, const fall_n::Node<3>& node, int c)
     return fall_n::petsc::global_dof(section, ltog, node.plex_id.value(), c);
 }
 
-// Assembled tie forces at the local displacement u.
-fall_n::petsc::OwnedVec tie_force(const fall_n::rc::DofTie& tie, Vec u, DM dm)
+// Tie forces of a tie term at the local displacement u, in a local vector of dm.
+template <typename T>
+fall_n::petsc::OwnedVec local_tie_force(const T& tie, Vec u, DM dm)
 {
+    fall_n::petsc::OwnedVec force;
+    REQUIRE(DMCreateLocalVector(dm, force.ptr()) == 0);
+    REQUIRE(VecSet(force.get(), 0.0) == 0);
+    tie.add_internal_force(u, force.get());
+    return force;
+}
+
+// The same forces scattered to a global vector of dm, which leaves out the constrained DOFs.
+template <typename T>
+fall_n::petsc::OwnedVec tie_force(const T& tie, Vec u, DM dm)
+{
+    const auto force = local_tie_force(tie, u, dm);
     fall_n::petsc::OwnedVec residual;
     REQUIRE(DMCreateGlobalVector(dm, residual.ptr()) == 0);
     REQUIRE(VecSet(residual.get(), 0.0) == 0);
-    tie.add_internal_force(u, residual.get(), dm);
-    REQUIRE(VecAssemblyBegin(residual.get()) == 0);
-    REQUIRE(VecAssemblyEnd(residual.get()) == 0);
+    REQUIRE(DMLocalToGlobal(dm, force.get(), ADD_VALUES, residual.get()) == 0);
     return residual;
 }
 
@@ -233,7 +247,7 @@ TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative o
         REQUIRE(DMCreateMatrix(dm, jacobian.ptr()) == 0);
         REQUIRE(MatSetOption(jacobian.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE) == 0);
         REQUIRE(MatZeroEntries(jacobian.get()) == 0);
-        tie.add_tangent(u.get(), jacobian.get(), dm);
+        tie.add_K_T(u.get(), jacobian.get());
         REQUIRE(MatAssemblyBegin(jacobian.get(), MAT_FINAL_ASSEMBLY) == 0);
         REQUIRE(MatAssemblyEnd(jacobian.get(), MAT_FINAL_ASSEMBLY) == 0);
         PetscScalar diagonal = 0.0;
@@ -297,13 +311,126 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     }
     REQUIRE(VecRestoreArray(u.get(), &values) == 0);
 
-    fall_n::petsc::OwnedVec residual;
-    REQUIRE(DMCreateGlobalVector(dm, residual.ptr()) == 0);
-    REQUIRE(VecSet(residual.get(), 0.0) == 0);
-    tie.add_internal_force(u.get(), residual.get(), dm);
-    REQUIRE(VecAssemblyBegin(residual.get()) == 0);
-    REQUIRE(VecAssemblyEnd(residual.get()) == 0);
+    const auto residual = tie_force(tie, u.get(), dm);
     PetscReal largest = 0.0;
     REQUIRE(VecNorm(residual.get(), NORM_INFINITY, &largest) == 0);
     CHECK(largest <= 1.0e-12 * alpha);
+
+    // Moving the middle bar node by δ along x opens its gap by δ. The node gets α δ and its
+    // host the opposite force, shared by the basis, so the forces of the tie add up to zero.
+    constexpr double delta = 1.0e-3;
+    const auto& moved = box.domain.node(static_cast<std::size_t>(box.embeddings.at(2).node));
+    const PetscInt moved_row = moved.dofs()[0];
+    PetscScalar at_rest = 0.0;
+    REQUIRE(VecGetValues(u.get(), 1, &moved_row, &at_rest) == 0);
+    REQUIRE(VecSetValue(u.get(), moved_row, at_rest + delta, INSERT_VALUES) == 0);
+    REQUIRE(VecAssemblyBegin(u.get()) == 0);
+    REQUIRE(VecAssemblyEnd(u.get()) == 0);
+
+    const auto force = local_tie_force(tie, u.get(), dm);
+    PetscScalar on_bar = 0.0;
+    REQUIRE(VecGetValues(force.get(), 1, &moved_row, &on_bar) == 0);
+    CHECK(static_cast<double>(on_bar) == doctest::Approx(alpha * delta).epsilon(1.0e-9));
+    PetscScalar total = 0.0;
+    REQUIRE(VecSum(force.get(), &total) == 0);
+    CHECK(std::abs(static_cast<double>(total)) <= 1.0e-12 * alpha * delta);
+
+    // The tie is a residual term of the model. This model has no elements, so its internal
+    // force is the force of the tie, entry by entry.
+    model.add_term(tie);
+    REQUIRE(model.num_terms() == 1);
+    fall_n::petsc::OwnedVec summed;
+    REQUIRE(VecDuplicate(force.get(), summed.ptr()) == 0);
+    REQUIRE(VecSet(summed.get(), 0.0) == 0);
+    model.add_internal_force(u.get(), summed.get());
+    REQUIRE(VecAXPY(summed.get(), -1.0, force.get()) == 0);
+    PetscReal apart = 0.0;
+    REQUIRE(VecNorm(summed.get(), NORM_INFINITY, &apart) == 0);
+    CHECK(apart == 0.0);
+
+    // The penalty is linear, so the tangent of the model times the displacement is the force.
+    fall_n::petsc::OwnedMat tangent;
+    REQUIRE(DMCreateMatrix(dm, tangent.ptr()) == 0);
+    REQUIRE(MatSetOption(tangent.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE) == 0);
+    REQUIRE(MatZeroEntries(tangent.get()) == 0);
+    model.add_K_T(u.get(), tangent.get());
+    REQUIRE(MatAssemblyBegin(tangent.get(), MAT_FINAL_ASSEMBLY) == 0);
+    REQUIRE(MatAssemblyEnd(tangent.get(), MAT_FINAL_ASSEMBLY) == 0);
+    fall_n::petsc::OwnedVec u_global;
+    fall_n::petsc::OwnedVec product;
+    REQUIRE(DMCreateGlobalVector(dm, u_global.ptr()) == 0);
+    REQUIRE(VecDuplicate(u_global.get(), product.ptr()) == 0);
+    REQUIRE(DMLocalToGlobal(dm, u.get(), INSERT_VALUES, u_global.get()) == 0);
+    REQUIRE(MatMult(tangent.get(), u_global.get(), product.get()) == 0);
+    const auto pulled = tie_force(tie, u.get(), dm);
+    REQUIRE(VecAXPY(product.get(), -1.0, pulled.get()) == 0);
+    REQUIRE(VecNorm(product.get(), NORM_INFINITY, &apart) == 0);
+    CHECK(apart <= 1.0e-9 * alpha * delta);
+}
+
+TEST_CASE("a DOF tie registered in a model holds its nodes together in every analysis")
+{
+    // One Hex8 cell clamped at z = 0 and pulled along z at one top node. Alone the top face
+    // tilts. With the z displacement of the top nodes tied to one of them, it moves as one.
+    constexpr double alpha = 1.0e6;
+    constexpr double load = 0.5;
+    enum class Solver { linear, newton };
+
+    const auto top_rise = [&](bool tied, Solver solver) {
+        auto [domain, grid] = fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                                           .height = 1.0,
+                                                                           .length = 1.0,
+                                                                           .num_cells_x = 1,
+                                                                           .num_cells_y = 1,
+                                                                           .num_cells_z = 1});
+        SolidModel model{domain, fall_n::mat::LinearElastic3D{200.0, 0.3}};
+        model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+        model.setup();
+
+        const std::array<std::size_t, 4> top{static_cast<std::size_t>(grid.node_id(0, 0, 1)),
+                                             static_cast<std::size_t>(grid.node_id(1, 0, 1)),
+                                             static_cast<std::size_t>(grid.node_id(0, 1, 1)),
+                                             static_cast<std::size_t>(grid.node_id(1, 1, 1))};
+        model.add_load(top[3], 0.0, 0.0, load);
+        if (tied) {
+            fall_n::rc::DofTie tie;
+            tie.setup(domain, top, top[0], 2, alpha);
+            REQUIRE(tie.num_ties() == 3);
+            model.add_term(tie);
+        }
+
+        if (solver == Solver::linear) {
+            fall_n::LinearAnalysis analysis{model};
+            REQUIRE(analysis.solve());
+        } else {
+            fall_n::NonlinearAnalysis analysis{model};
+            REQUIRE(analysis.solve());
+        }
+
+        std::array<double, 4> rise{};
+        for (std::size_t i = 0; i < top.size(); ++i) {
+            const PetscInt row = domain.node(top[i]).dofs()[2];
+            PetscScalar value = 0.0;
+            REQUIRE(VecGetValues(model.displacement(), 1, &row, &value) == 0);
+            rise[i] = static_cast<double>(value);
+        }
+        return rise;
+    };
+    const auto spread = [](const std::array<double, 4>& rise) {
+        const auto [low, high] = std::minmax_element(rise.begin(), rise.end());
+        return *high - *low;
+    };
+
+    const auto loose = top_rise(false, Solver::linear);
+    const auto held = top_rise(true, Solver::linear);
+    const auto iterated = top_rise(true, Solver::newton);
+
+    // Each tie carries at most the load, so its gap is at most load / α.
+    CHECK(spread(loose) > 5.0e-4);
+    CHECK(spread(held) <= 4.0 * load / alpha);
+    CHECK(spread(held) < 1.0e-2 * spread(loose));
+    for (std::size_t i = 0; i < held.size(); ++i) {
+        CHECK(held[i] > 0.0);
+        CHECK(iterated[i] == doctest::Approx(held[i]).epsilon(1.0e-8));
+    }
 }

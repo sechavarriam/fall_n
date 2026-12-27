@@ -6,7 +6,7 @@
 /// \file
 /// xfem::EnrichedRebarTie, a penalty tie between the nodes of embedded truss bars and the
 /// shifted-Heaviside field of their host solid, g = u_r − Σ N_I u_I − Σ N_I (H(x_r) − H(x_I)) a_I,
-/// assembled in the global PETSc space. It acts on plane 0 only.
+/// a residual term of the model of the host. It acts on plane 0 only.
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/dof.hh>
@@ -37,9 +37,10 @@ namespace fall_n::xfem {
 ///     g = u_r − Σ_I N_I(ξ) u_I − Σ_{I enriched} N_I(ξ) [H(x_r) − H(x_I)] a_I [L],
 /// the penalty energy ½ α |g|², the force α g ∂g/∂q and the tangent α ∂g/∂q ⊗ ∂g/∂q, one
 /// displacement component at a time. rc::RebarTie ignores the enriched DOFs, and this class is
-/// its variant for a host with a discontinuous field. Unlike rc::RebarTie::add_tangent, its
-/// add_tangent takes no displacement vector. It assembles in the global PETSc space through the
-/// local-to-global map of the DM, which leaves out the constrained components.
+/// its variant for a host with a discontinuous field. It is a residual term of the model built
+/// on the domain given to setup_longitudinal_bars() (elem::ResidualTerm), registered with
+/// Model::add_term. The tie is linear and keeps no history: add_K_T() adds the stiffness of
+/// add_K(), and commit() and revert() do nothing.
 class EnrichedRebarTie {
 public:
     /// Weights of one host node in the gap.
@@ -63,6 +64,8 @@ public:
 private:
     /// α, penalty stiffness [F/L].
     double alpha_{1.0e6};
+    /// DM of the domain given to setup_longitudinal_bars(); not owned.
+    DM dm_{nullptr};
     /// Ties, one per tied rebar node.
     std::vector<Link> entries_{};
 
@@ -128,6 +131,7 @@ public:
                                  double cut_atol = 1.0e-12)
     {
         alpha_ = alpha;
+        dm_ = domain.plex.dm;
         entries_.clear();
 
         const auto nodes_per_bar = static_cast<std::size_t>(grid.step * grid.num_cells_z + 1);
@@ -184,70 +188,71 @@ public:
         }
     }
 
-    /// Adds the tie forces α g ∂g/∂q to the global residual (ADD_VALUES).
+    /// Adds the tie forces α g ∂g/∂q at the displacement u_local into f_local
+    /// (elem::ResidualTerm).
     ///
     /// The rebar DOFs get α g, the standard host DOFs −α N_I g and the enriched host DOFs
-    /// −α N_I (H(x_r) − H(x_I)) g. A DOF whose global index is negative gets nothing.
+    /// −α N_I (H(x_r) − H(x_I)) g. A DOF without local storage gets nothing. A constrained DOF
+    /// has local storage and gets its force, as it does from an element: the scatter to a
+    /// global vector leaves it out.
     ///
-    /// \param u_local          local PETSc vector of the model DOFs, read only
-    /// \param residual_global  global residual, added to
-    /// \param dm               DM that owns the section and the local-to-global map
-    void add_internal_force(Vec u_local, Vec residual_global, DM dm) const
+    /// \param u_local  local displacement vector of the DM of the domain given to
+    ///                 setup_longitudinal_bars() [L]
+    /// \param f_local  local internal-force vector of that DM [F], added to
+    /// \pre u_local and f_local are different vectors (not checked)
+    void add_internal_force(Vec u_local, Vec f_local) const
     {
         if (entries_.empty()) {
             return;
         }
 
         PetscSection section = nullptr;
-        ISLocalToGlobalMapping ltog = nullptr;
-        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &section));
-        FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm_, &section));
 
         const PetscScalar* u = nullptr;
+        PetscScalar* f = nullptr;
         FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u));
+        FALL_N_PETSC_CHECK(VecGetArray(f_local, &f));
 
         for (const auto& entry : entries_) {
             const auto gap = gap_(entry, section, u);
             for (int d = 0; d < 3; ++d) {
-                const PetscScalar r_value = alpha_ * gap[static_cast<std::size_t>(d)];
-                const PetscInt r_global = petsc::global_dof(section, ltog, entry.bar_id, d);
-                if (r_global >= 0) {
-                    FALL_N_PETSC_CHECK(
-                        VecSetValues(residual_global, 1, &r_global, &r_value, ADD_VALUES));
+                const double r_value = alpha_ * gap[static_cast<std::size_t>(d)];
+                const PetscInt r_index = petsc::local_dof(section, entry.bar_id, d);
+                if (r_index >= 0) {
+                    f[r_index] += r_value;
                 }
 
                 for (const auto& host : entry.hosts) {
-                    const PetscScalar h_value = -host.standard * r_value;
-                    const PetscInt h_global = petsc::global_dof(section, ltog, host.plex_id, d);
-                    if (h_global >= 0) {
-                        FALL_N_PETSC_CHECK(
-                            VecSetValues(residual_global, 1, &h_global, &h_value, ADD_VALUES));
+                    const PetscInt h_index = petsc::local_dof(section, host.plex_id, d);
+                    if (h_index >= 0) {
+                        f[h_index] -= host.standard * r_value;
                     }
 
-                    const PetscScalar a_value = -host.enriched * r_value;
-                    const PetscInt a_global = petsc::global_dof(
-                        section, ltog, host.plex_id,
+                    const PetscInt a_index = petsc::local_dof(
+                        section, host.plex_id,
                         static_cast<int>(enriched_component<3>(static_cast<std::size_t>(d))));
-                    if (a_global >= 0) {
-                        FALL_N_PETSC_CHECK(
-                            VecSetValues(residual_global, 1, &a_global, &a_value, ADD_VALUES));
+                    if (a_index >= 0) {
+                        f[a_index] -= host.enriched * r_value;
                     }
                 }
             }
         }
 
+        FALL_N_PETSC_CHECK(VecRestoreArray(f_local, &f));
         FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u));
     }
 
-    /// Adds α ∂g/∂q ⊗ ∂g/∂q of every tie and component to the global Jacobian (MatSetValues,
-    /// ADD_VALUES).
+    /// Adds the linear stiffness α ∂g/∂q ⊗ ∂g/∂q of every tie and component into K
+    /// (elem::ResidualTerm).
     ///
-    /// Enriched host DOFs with |weight| ≤ 10⁻¹⁵ and DOFs with a negative global index are left
-    /// out. The tangent does not depend on u.
+    /// Enriched host DOFs with |weight| ≤ 10⁻¹⁵ and constrained DOFs, whose global index is
+    /// negative, are left out. The values enter with MatSetValues(ADD_VALUES), so the caller
+    /// assembles the matrix afterward.
     ///
-    /// \param jacobian  global Jacobian, added to
-    /// \param dm        DM that owns the section and the local-to-global map
-    void add_tangent(Mat jacobian, DM dm) const
+    /// \param K  stiffness matrix of the DM of the domain given to setup_longitudinal_bars()
+    ///           [F/L], added to
+    void add_K(Mat K) const
     {
         if (entries_.empty()) {
             return;
@@ -255,8 +260,8 @@ public:
 
         PetscSection section = nullptr;
         ISLocalToGlobalMapping ltog = nullptr;
-        FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &section));
-        FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm, &ltog));
+        FALL_N_PETSC_CHECK(DMGetLocalSection(dm_, &section));
+        FALL_N_PETSC_CHECK(DMGetLocalToGlobalMapping(dm_, &ltog));
 
         for (const auto& entry : entries_) {
             for (int d = 0; d < 3; ++d) {
@@ -285,13 +290,25 @@ public:
                 for (const auto& [row, row_coeff] : participants) {
                     for (const auto& [col, col_coeff] : participants) {
                         const PetscScalar value = alpha_ * row_coeff * col_coeff;
-                        FALL_N_PETSC_CHECK(
-                            MatSetValues(jacobian, 1, &row, 1, &col, &value, ADD_VALUES));
+                        FALL_N_PETSC_CHECK(MatSetValues(K, 1, &row, 1, &col, &value, ADD_VALUES));
                     }
                 }
             }
         }
     }
+
+    /// Adds the tie tangent into K (elem::ResidualTerm). The tie is linear, so the tangent is
+    /// the linear stiffness of add_K() and the displacement is not read.
+    ///
+    /// \param K  tangent matrix of the DM of the domain given to setup_longitudinal_bars()
+    ///           [F/L], added to
+    void add_K_T(Vec /*u_local*/, Mat K) const { add_K(K); }
+
+    /// Does nothing: a tie keeps no history (elem::ResidualTerm).
+    void commit(Vec /*u_local*/) const noexcept {}
+
+    /// Does nothing: a tie keeps no history (elem::ResidualTerm).
+    void revert() const noexcept {}
 
     /// Number of tied rebar nodes.
     [[nodiscard]] std::size_t num_ties() const noexcept { return entries_.size(); }
