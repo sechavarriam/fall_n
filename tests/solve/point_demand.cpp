@@ -4,7 +4,8 @@
 // Tests solve::PointDemand on a reinforced-concrete beam: the demand of an element is the one
 // that the criteria of the materials of its fibers gave at the last accepted step. A strain limit
 // per material gives the strain ratio of each fiber by its role, the envelope keeps the largest
-// ratio of the history, and a copy of the element carries the envelope along.
+// ratio of the history, and a copy of the element carries the envelope along. In a model, a
+// checkpoint of the analysis keeps the envelope of its step and restore brings it back.
 
 #include <algorithm>
 #include <array>
@@ -13,15 +14,20 @@
 #include <initializer_list>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
 
 #include <petsc.h>
 
+#include <fall_n/Domain.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
 #include <fall_n/Node.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/SmallRotation.hh>
@@ -274,4 +280,78 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
         }
     }
     CHECK(solve::PointDemand{}.evaluate(plain, 0, plain_model.top(0.9)).ratio == 0.0);
+}
+
+TEST_CASE("restore brings back the envelope that a checkpoint of the analysis kept")
+{
+    // A cantilever column of 3 m with the section whose fibers carry the envelope, under an
+    // axial load of 0.2 MN and a lateral force of 0.012 MN at the top, applied in 8 steps.
+    fall_n::Domain<3> domain;
+    domain.add_node(0, 0.0, 0.0, 0.0);
+    domain.add_node(1, 0.0, 0.0, 3.0);
+    std::array<PetscInt, 2> nodes{0, 1};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, nodes.data());
+    domain.build();
+
+    fall_n::FrameModel::container_type elements;
+    elements.emplace_back(Beam{&domain.cell(0), rc::make_section(column, onset)});
+    fall_n::FrameModel model{domain, std::move(elements)};
+    model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+    model.setup();
+    model.add_load(1, 0.012, 0.0, -0.2, 0.0, 0.0, 0.0);
+
+    fall_n::NonlinearAnalysis analysis{model};
+    analysis.begin_incremental({.count = 8, .max_bisections = 4});
+
+    const solve::PointDemand criterion;
+    // The demand of every fiber of the column at the state of the model.
+    const auto ratios = [&] {
+        std::vector<double> values;
+        for (const auto& fiber :
+             criterion.evaluate_fibers(model.elements()[0], 0, model.displacement())) {
+            values.push_back(fiber.ratio);
+        }
+        return values;
+    };
+    const auto largest = [&] {
+        return criterion.evaluate(model.elements()[0], 0, model.displacement()).ratio;
+    };
+    const auto advance = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            REQUIRE(analysis.step());
+        }
+    };
+
+    advance(3);
+    const std::vector<double> at_three = ratios();
+    const double largest_three = largest();
+    REQUIRE(!at_three.empty());
+    REQUIRE(largest_three > 0.0);
+    const auto kept = analysis.checkpoint();
+
+    advance(5);
+    const std::vector<double> at_eight = ratios();
+    const double largest_eight = largest();
+    REQUIRE(at_eight.size() == at_three.size());
+    CHECK(largest_eight > largest_three);
+    std::size_t grown = 0;
+    for (std::size_t i = 0; i < at_three.size(); ++i) {
+        CHECK(at_eight[i] >= at_three[i]);
+        grown += at_eight[i] > at_three[i] ? 1 : 0;
+    }
+    CHECK(grown > 0);
+
+    // After restore every fiber has the envelope of step 3, not the one of the steps undone.
+    analysis.restore(kept);
+    CHECK(largest() == largest_three);
+    CHECK(ratios() == at_three);
+
+    // The same steps from the checkpoint give the same envelope again.
+    advance(5);
+    CHECK(largest() == largest_eight);
+    CHECK(ratios() == at_eight);
+
+    // The checkpoint was not touched by the steps taken after restore.
+    analysis.restore(kept);
+    CHECK(ratios() == at_three);
 }
