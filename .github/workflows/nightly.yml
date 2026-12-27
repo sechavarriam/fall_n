@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# One group per trigger. On Sundays the sanitizer run can still be going when the coverage
+# run starts, and in a single group the second would cancel the first.
 concurrency:
-  group: nightly-${{ github.ref }}
+  group: nightly-${{ github.ref }}-${{ github.event.schedule || 'manual' }}
   cancel-in-progress: true
 
 jobs:
