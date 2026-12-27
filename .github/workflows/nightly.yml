@@ -112,11 +112,16 @@ jobs:
             gcc-14 g++-14 cmake ninja-build pkg-config make gcovr \
             libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
 
+      # -Og in place of the -O0 of the Debug type. Without optimization the instrumented test of
+      # the Ko-Bathe compression curve takes close to an hour, over the limit of a test, and with
+      # -Og it takes minutes. Lines that the optimizer merges can share a count, which a weekly
+      # summary tolerates.
       - name: Configure
         run: >-
           cmake -S . -B build-cov -G Ninja
           -DCMAKE_BUILD_TYPE=Debug
           -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+          "-DCMAKE_C_FLAGS_DEBUG=-Og -g" "-DCMAKE_CXX_FLAGS_DEBUG=-Og -g"
           -DFALL_N_COVERAGE=ON
           -DFALL_N_BUILD_EXAMPLES=OFF -DFALL_N_BUILD_BENCH=OFF -DFALL_N_BUILD_PERF=OFF
 
