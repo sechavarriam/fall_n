@@ -143,10 +143,9 @@ concept HistoryCommitting = requires(P& problem, Vec u) {
 ///            looked up
 template <typename P>
 concept StateCheckpointing =
-    HistoryCommitting<P> &&
-    requires(P& problem,
-             const P& fixed,
-             const typename std::remove_cvref_t<P>::checkpoint_type& kept) {
+    HistoryCommitting<P> && requires(P& problem,
+                                     const P& fixed,
+                                     const typename std::remove_cvref_t<P>::checkpoint_type& kept) {
         typename std::remove_cvref_t<P>::checkpoint_type;
         { fixed.checkpoint() } -> std::same_as<typename std::remove_cvref_t<P>::checkpoint_type>;
         problem.restore(kept);
