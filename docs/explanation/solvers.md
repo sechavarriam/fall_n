@@ -32,8 +32,8 @@ and the term K_fc u_c is the internal force of the elements at the field that ho
 prescribed values {cite:p}`bathe2014_FiniteElementProcedures`. Nonzero prescribed displacements
 are therefore imposed. The KSP starts with the linear part of the default profile, one direct
 LU factorization (KSPPREONLY with PCLU), and then reads the PETSc options. A converged solve
-copies the solution and the prescribed values into the displacement of the model and
-recomputes the strains of the material points. It commits nothing. The example `cube_linear`
+copies the solution and the prescribed values into the displacement of the model. It commits
+nothing, and the strains are those of that displacement when a reader asks for them. The example `cube_linear`
 compares the solution of a block in uniaxial tension with the exact one.
 
 ## Nonlinear static analysis

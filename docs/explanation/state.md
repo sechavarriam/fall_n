@@ -55,8 +55,8 @@ solve.
 
 `Model::checkpoint()` returns a `Model::checkpoint_type` with owned copies of the
 displacement, the prescribed values, the nodal loads and the elements with their material
-state. `Model::restore(checkpoint)` puts them back and recomputes the strains of the material
-points from the restored displacement. A vector that did not exist when the copy was taken
+state. `Model::restore(checkpoint)` puts them back. The material points keep no strain, so
+nothing is recomputed: a reader asks for the points at the restored displacement. A vector that did not exist when the copy was taken
 (before `setup()`) stays empty, and then `valid()` of the copy is false. `Model::snapshot()`
 gives another kind of copy, a `ModelState` with the nodal displacements and the stress and
 strain of every integration point and no PETSc handle. No member of `Model` reads it back.

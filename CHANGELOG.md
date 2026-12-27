@@ -99,9 +99,12 @@ the bits of 0.1.
   `xfem::SlipVariables`, the member `variables` of `xfem::CohesiveResponse` and
   `xfem::SlipResponse`, and `xfem::next_cohesive_variables`, which was
   `advance_cohesive_state`.
-- **Breaking.** The ten laws of the library offer `respond`, and `mat::KoBathe3D` also
-  `linearize`. The laws without internal variables keep `stress(k)`, `tangent(k)` and
-  `tangent()`.
+- **Breaking.** The ten laws of the library offer `respond`. Kent–Park, Menegotto–Pinto, the
+  two crack-band laws, `mat::KoBathe3D` and the laws without internal variables also offer
+  `linearize`, and `mat::KoBathe3D` keeps the data of its trial for it, so its tangent costs
+  no second solution of the point. J2 plasticity, the finite-strain damage laws and
+  `mat::KoBathePlaneStress` give their tangent through `respond`. The laws without internal
+  variables keep `stress(k)`, `tangent(k)` and `tangent()`.
 - **Breaking.** An element keeps the points of all its integration points in one set and stores
   no strain in them: the strain of a point is the kinematics of the displacement that the reader
   passes. `material_points(u)` replaces `material_points()`.
