@@ -22,7 +22,8 @@ join them to an apex at height $h$ on the axis. A load $P$ pushes the apex down.
 | Load | $P$ downward at the apex, 0.9 of the limit load, in 10 equal steps |
 
 By symmetry the apex descends along the axis by $v$ and every bar shortens from $L$ to $l$. With
-the engineering strain $(l - L)/L$ and a linear elastic steel {cite:p}`Crisfield1997_Vol2`,
+the engineering strain $(l - L)/L$ and a linear elastic steel
+{cite:p}`Crisfield1991_NLFEA_Vol1`,
 
 $$
 l(v) = \sqrt{r^2 + (h - v)^2}, \qquad

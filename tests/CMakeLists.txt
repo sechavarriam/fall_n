@@ -624,6 +624,8 @@ fall_n_compile_fail(elem truss_nodes
     MATCH "static assertion failed: elem::Truss supports 2-node and 3-node interpolation")
 fall_n_compile_fail(elem truss_formulation
     MATCH "fall_n/kin/truss/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy>.")
+fall_n_compile_fail(elem truss_linear
+    MATCH "fall_n/kin/truss/Formulation.hh:[0-9]+:[0-9]+:   required for the satisfaction of .Formulation<KinematicPolicy>.")
 fall_n_compile_fail(elem timoshenko_nodes
     MATCH "the expression .N >= 2 .with N = 1.. evaluated to .false")
 fall_n_compile_pass(elem ok)

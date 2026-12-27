@@ -18,9 +18,10 @@ only in the strain s(λ) that the law reads and in the stress that is conjugate 
 
 ## Decision
 
-`elem::Truss<Dim, NNodes, KinematicPolicy, PointsType>` takes a `kin::truss::Formulation`. A
+`elem::Truss<Dim, NNodes, KinematicPolicy, PointsType>` takes a `kin::truss::Formulation`. The
 linear formulation, `kin::truss::SmallStrain`, is the default and keeps the expressions of 0.1.
-Any other gives `measure(λ)`, a `kin::truss::Measure` with the strain s, its derivatives s′ and
+It is the only linear one, so a formulation of a continuum or of a beam is not accepted by
+mistake. Any other gives `measure(λ)`, a `kin::truss::Measure` with the strain s, its derivatives s′ and
 s″, and a factor c with its derivative that turns the stress of the law into the stress
 conjugate to s per unit reference area. The element builds the row of the strain, the internal
 force and the tangent with its geometric stiffness from those five numbers, with one code for

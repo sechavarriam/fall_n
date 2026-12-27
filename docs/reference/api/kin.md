@@ -149,7 +149,7 @@ formulation, `truss::SmallStrain`, uses the small strain on the reference axis. 
 `truss::Measure`, and the element builds its force and its tangent, with the geometric
 stiffness, from them. `truss::Corotational`, `truss::TotalLagrangian`, `truss::Logarithmic` and
 `truss::UpdatedLagrangian` follow the motion exactly and differ in the pair of strain and
-stress that the law works with {cite:p}`Crisfield1997_Vol2,BonetWood2008`.
+stress that the law works with {cite:p}`Crisfield1991_NLFEA_Vol1,BonetWood2008`.
 
 ```{doxygenconcept} fall_n::kin::truss::Formulation
 ```

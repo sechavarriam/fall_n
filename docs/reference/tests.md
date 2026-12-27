@@ -76,6 +76,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.rejects_timoshenko_nodes` | compile, elem, api | `tests/elem/rejects/timoshenko_nodes.cpp` |
 | `elem.rejects_truss_dim` | compile, elem, api | `tests/elem/rejects/truss_dim.cpp` |
 | `elem.rejects_truss_formulation` | compile, elem, api | `tests/elem/rejects/truss_formulation.cpp` |
+| `elem.rejects_truss_linear` | compile, elem, api | `tests/elem/rejects/truss_linear.cpp` |
 | `elem.rejects_truss_nodes` | compile, elem, api | `tests/elem/rejects/truss_nodes.cpp` |
 | `elem.section_snapshots` | unit, elem | `tests/elem/section_snapshots.cpp` |
 | `elem.shell` | unit, elem | `tests/elem/shell.cpp` |

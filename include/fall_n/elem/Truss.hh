@@ -135,9 +135,8 @@ private:
         /// c, which turns the stress of the law into the stress conjugate to the strain per
         /// unit reference area; 1 unless the formulation says otherwise.
         double stress_factor = 1.0;
-        /// c′/s′, what the stress of the law adds to the material tangent; 0 for a constant c.
-        double factor_rate = 0.0;
-        /// ∂²s/∂g∂g, the kernel of the geometric stiffness; zero for a linear formulation.
+        /// (c s′)′ n nᵀ + (c s′/λ)(I − n nᵀ), what the stress of the law multiplies in the
+        /// tangent: the geometric stiffness and the change of c. Zero for a linear formulation.
         block_type second = block_type::Zero();
         /// Length density det J = ‖J(ξ)‖ = ds/dξ of the reference axis [L].
         double detJ = 0.0;
@@ -253,11 +252,11 @@ private:
                 fall_n::mat::Stress<1> sigma;
                 require_solution(points_.respond(gp, fall_n::mat::Strain<1>{state.eps}, sigma, &C));
                 const double stress = sigma.components();
-                // dT/ds = c E_t + (c′/s′) σ on the row of the strain, and T ∂²s/∂g∂g between
-                // the translations of every pair of nodes.
-                const double material = state.stress_factor * C(0, 0) + state.factor_rate * stress;
-                K_e += (area_ * state.dV * material) * (state.B.transpose() * state.B);
-                const double conjugate = area_ * state.dV * state.stress_factor * stress;
+                // c E_t on the row of the strain, and what the stress multiplies between the
+                // translations of every pair of nodes.
+                K_e += (area_ * state.dV * state.stress_factor * C(0, 0)) *
+                       (state.B.transpose() * state.B);
+                const double conjugate = area_ * state.dV * stress;
                 for (std::size_t a = 0; a < num_nodes_; ++a) {
                     for (std::size_t b = 0; b < num_nodes_; ++b) {
                         K_e.template block<static_cast<int>(Dim), static_cast<int>(Dim)>(
@@ -395,7 +394,8 @@ private:
             // Current tangent a = t + g, stretch λ = ‖a‖ and current direction n = a/λ.
             const axis_type current = tangent + gradient;
             const double stretch = current.norm();
-            if (stretch <= 1.0e-12) {
+            // Written so that a stretch that is not a number stops here too.
+            if (!(stretch > 1.0e-12)) {
                 throw DomainError{"fall_n::elem::Truss: the axis of the bar has collapsed to a "
                                   "point at the displacement of this iteration"};
             }
@@ -413,10 +413,13 @@ private:
 
             state.eps = measure.strain;
             state.stress_factor = measure.stress_factor;
-            state.factor_rate = measure.factor_slope / measure.slope;
+            // The axial force over σ A is c s′. Its change with λ acts along n and the turn
+            // of n across it.
+            const double pull = measure.stress_factor * measure.slope;
+            const double pull_rate =
+                measure.stress_factor * measure.curvature + measure.factor_slope * measure.slope;
             const block_type along = direction * direction.transpose();
-            state.second = measure.curvature * along +
-                           (measure.slope / stretch) * (block_type::Identity() - along);
+            state.second = pull_rate * along + (pull / stretch) * (block_type::Identity() - along);
         }
         return state;
     }

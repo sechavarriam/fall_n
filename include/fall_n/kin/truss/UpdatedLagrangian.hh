@@ -19,7 +19,9 @@ namespace fall_n::kin::truss {
 /// formulation supposes that the volume of the bar does not change, a λ = A, so the axial force
 /// is N = σ A/λ. That is the usual hypothesis for the plastic flow of metals and it is not exact
 /// for an elastic bar with ν ≠ ½. The stress conjugate to e per unit reference area is then λ² σ.
-/// With the same hypothesis kin::truss::Logarithmic gives the same force from the true strain.
+/// With the same hypothesis the Kirchhoff stress of kin::truss::Logarithmic is σ, so the two
+/// formulations give the same force for the same stress. They differ in the strain that the
+/// law reads, e here and ln λ there, so one law gives two different bars.
 ///
 /// \ingroup kinematic_policies
 struct UpdatedLagrangian {

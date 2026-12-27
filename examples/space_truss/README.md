@@ -31,7 +31,7 @@ Units: m, MN, MPa.
 
 By symmetry the apex descends along the axis by v and every bar shortens from L to l. With the
 engineering strain of the corotational bar, (l − L)/L, and a linear elastic steel
-(Crisfield, Non-linear Finite Element Analysis of Solids and Structures, vol. 2):
+(Crisfield, Non-linear Finite Element Analysis of Solids and Structures, vol. 1):
 
     l(v) = √(r² + (h − v)²)
     P(v) = 3 E A (L − l)/L · (h − v)/l

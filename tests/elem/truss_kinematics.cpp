@@ -4,13 +4,15 @@
 // Tests the kinematic formulations of elem::Truss and the views of its material points: the
 // measures of kin::truss against their derivatives, a rigid motion that leaves no strain, the
 // force of a stretched bar in closed form, the tangent against the differences of the force for
-// every formulation, the views at a displacement, and a two-bar arch that a model solves through
-// its limit geometry.
+// every formulation, on a straight and on a curved axis and with a law that keeps a history,
+// the views at a displacement, and a two-bar arch whose force follows the closed form through
+// its limit point and that a model solves on its rising branch.
 
 #include <array>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -28,6 +30,7 @@
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/kin/truss/Corotational.hh>
 #include <fall_n/kin/truss/Formulation.hh>
 #include <fall_n/kin/truss/Logarithmic.hh>
@@ -64,6 +67,10 @@ struct Hencky2 {
 struct NoMeasure {
     static constexpr bool is_linear = false;
 };
+// A type that only says it is linear is not the small strain of a bar.
+struct OnlyLinear {
+    static constexpr bool is_linear = true;
+};
 
 static_assert(truss::Formulation<truss::SmallStrain>);
 static_assert(truss::Formulation<truss::Corotational>);
@@ -72,6 +79,8 @@ static_assert(truss::Formulation<truss::Logarithmic>);
 static_assert(truss::Formulation<truss::UpdatedLagrangian>);
 static_assert(truss::Formulation<Hencky2>);
 static_assert(!truss::Formulation<NoMeasure>);
+static_assert(!truss::Formulation<OnlyLinear>);
+static_assert(!truss::Formulation<kin::SmallStrain>);
 static_assert(!truss::Formulation<int>);
 
 // The default formulation is the small strain, and the set of points comes last.
@@ -211,6 +220,12 @@ void check_formulation()
           1.0e-9 * std::abs(force));
     CHECK((f.segment(last, static_cast<Eigen::Index>(Dim)) - force * n).cwiseAbs().maxCoeff() <=
           1.0e-9 * std::abs(force));
+    if constexpr (NNodes == 3) {
+        // The middle node of a bar under a uniform stretch carries no force.
+        CHECK(f.segment(static_cast<Eigen::Index>(Dim), static_cast<Eigen::Index>(Dim))
+                  .cwiseAbs()
+                  .maxCoeff() <= 1.0e-9 * std::abs(force));
+    }
     for (const auto& point : bar.material_points(stretched)) {
         CHECK(point.strain()[0] == doctest::Approx(measure.strain).epsilon(1.0e-12));
         CHECK(point.stress(point.strain())[0] ==
@@ -234,6 +249,134 @@ void check_formulation()
     const Eigen::MatrixXd K_linear = linear_bar.K_T(zero);
     CHECK((bar.K_T(zero) - K_linear).cwiseAbs().maxCoeff() <=
           1.0e-12 * K_linear.cwiseAbs().maxCoeff());
+}
+
+// A three-node bar on a curved axis, with its middle node off the centre and off the chord, so
+// that the tangent and the length density change from one integration point to the next.
+struct Curved {
+    Domain<3> domain;
+
+    Curved()
+    {
+        domain.add_node(0, 0.0, 0.0, 0.0);
+        domain.add_node(1, 1.1, 0.3, 0.1);
+        domain.add_node(2, 2.0, 0.0, 0.2);
+        std::array<PetscInt, 3> nodes{0, 1, 2};
+        domain.add_cell<mesh::Lagrange<3, 3>>(gauss::Legendre<3>{}, 0, nodes.data());
+        domain.build();
+    }
+
+    // Displacements of the nodes under the map x ↦ shift + F x.
+    [[nodiscard]] Eigen::VectorXd carried(const Eigen::Matrix3d& F) const
+    {
+        Eigen::VectorXd u(9);
+        for (std::size_t i = 0; i < 3; ++i) {
+            const auto& node = domain.node(i);
+            const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
+            u.segment<3>(static_cast<Eigen::Index>(3 * i)) =
+                Eigen::Vector3d{0.2, -0.1, 0.4} + F * x - x;
+        }
+        return u;
+    }
+};
+
+// The checks of an exact formulation on the curved bar.
+template <class Policy>
+void check_curved()
+{
+    Curved line;
+    elem::Truss<3, 3, Policy> bar{&line.domain.cell(0), steel(), area};
+    const Eigen::Matrix3d Q = rotation_3d();
+
+    // A rigid motion leaves no strain and no force.
+    const Eigen::VectorXd rigid = line.carried(Q);
+    CHECK(bar.internal_force(rigid).cwiseAbs().maxCoeff() <= 1.0e-9 * young * area);
+    for (const auto& point : bar.material_points(rigid)) {
+        CHECK(std::abs(point.strain()[0]) <= 1.0e-13);
+    }
+
+    // A rotation with a uniform dilation by λ stretches every tangent of the axis by λ.
+    const double lambda = 1.08;
+    const Eigen::VectorXd dilated = line.carried(lambda * Q);
+    for (const auto& point : bar.material_points(dilated)) {
+        CHECK(point.strain()[0] ==
+              doctest::Approx(Policy::measure(lambda).strain).epsilon(1.0e-12));
+    }
+
+    // At a state without symmetry the forces of the nodes have no resultant and no moment
+    // about the origin, the tangent is symmetric and it is the derivative of the force.
+    Eigen::VectorXd bent = dilated;
+    for (Eigen::Index i = 0; i < bent.size(); ++i) {
+        bent[i] += 0.03 * std::sin(1.7 * static_cast<double>(i + 1));
+    }
+    const Eigen::VectorXd f = bar.internal_force(bent);
+    Eigen::Vector3d resultant = Eigen::Vector3d::Zero();
+    Eigen::Vector3d moment = Eigen::Vector3d::Zero();
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto& node = line.domain.node(i);
+        const auto at = static_cast<Eigen::Index>(3 * i);
+        const Eigen::Vector3d x =
+            Eigen::Vector3d{node.coord(0), node.coord(1), node.coord(2)} + bent.segment<3>(at);
+        resultant += f.segment<3>(at);
+        moment += x.cross(Eigen::Vector3d{f.segment<3>(at)});
+    }
+    const double scale = f.cwiseAbs().maxCoeff();
+    REQUIRE(scale > 1.0e-3 * young * area);
+    CHECK(resultant.cwiseAbs().maxCoeff() <= 1.0e-12 * scale);
+    CHECK(moment.cwiseAbs().maxCoeff() <= 1.0e-11 * scale);
+    const Eigen::MatrixXd K = bar.K_T(bent);
+    CHECK((K - K.transpose()).cwiseAbs().maxCoeff() <= 1.0e-10 * K.cwiseAbs().maxCoeff());
+    CHECK(tangent_gap(bar, bent) <= 2.0e-6);
+}
+
+// A bar of steel that yields, under an exact formulation: the tangent with the tangent of
+// the law, and the three ways of reaching a committed state.
+template <class Policy>
+void check_history()
+{
+    const Eigen::Vector3d p0{0.2, 0.0, 0.0};
+    const Eigen::Vector3d p1{1.4, 0.9, -0.5};
+    Line<3, 2> line{p0, p1};
+    const Eigen::Vector3d t = (p1 - p0).normalized();
+    const Eigen::Matrix3d Q = rotation_3d();
+    const auto stretched = [&](double lambda) {
+        const Eigen::Matrix3d F =
+            Q * (Eigen::Matrix3d::Identity() + (lambda - 1.0) * (t * t.transpose()));
+        return mapped<3, 2>(line, F, Eigen::Vector3d{0.35, 0.35, 0.35});
+    };
+    const Material<mat::Uniaxial> yielding{
+        mat::MenegottoPinto{{.E = young, .fy = 420.0, .b = 0.01}}};
+    using Bar = elem::Truss<3, 2, Policy>;
+
+    // Past yield, at 1.5 % of stretch from the virgin state.
+    const Eigen::VectorXd loaded = stretched(1.015);
+    Bar accepted{&line.domain.cell(0), yielding, area};
+    const Eigen::VectorXd f_loaded = accepted.internal_force(loaded);
+    for (const auto& point : accepted.material_points(loaded)) {
+        CHECK(point.stress(point.strain())[0] > 420.0);
+    }
+    CHECK(tangent_gap(accepted, loaded) <= 2.0e-6);
+
+    // The commit that accepts the trial of the last evaluation, the commit that has to
+    // evaluate, and the commit after a discarded trial leave the same history: the force of
+    // the next displacement, an unloading, is the same to the last bit.
+    CHECK((accepted.internal_force(loaded) - f_loaded).cwiseAbs().maxCoeff() == 0.0);
+    (void)accepted.K_T(loaded);
+    accepted.commit(loaded);
+    Bar evaluated{&line.domain.cell(0), yielding, area};
+    evaluated.commit(loaded);
+    Bar reverted{&line.domain.cell(0), yielding, area};
+    (void)reverted.internal_force(stretched(1.05));
+    reverted.revert();
+    reverted.commit(loaded);
+
+    const Eigen::VectorXd unloaded = stretched(1.011);
+    const Eigen::VectorXd f_accepted = accepted.internal_force(unloaded);
+    CHECK((evaluated.internal_force(unloaded) - f_accepted).cwiseAbs().maxCoeff() == 0.0);
+    CHECK((reverted.internal_force(unloaded) - f_accepted).cwiseAbs().maxCoeff() == 0.0);
+    // The stress turned back, so the force fell below the one of the loaded state.
+    CHECK(f_accepted.cwiseAbs().maxCoeff() < f_loaded.cwiseAbs().maxCoeff());
+    CHECK(tangent_gap(accepted, unloaded) <= 2.0e-6);
 }
 
 // Reads one translation of a node of a model.
@@ -307,12 +450,114 @@ TEST_CASE("every exact formulation follows a bar through rotation and stretch")
     SUBCASE("updated Lagrangian")
     {
         check_formulation<truss::UpdatedLagrangian, 3, 2>();
+        check_formulation<truss::UpdatedLagrangian, 3, 3>();
         check_formulation<truss::UpdatedLagrangian, 2, 2>();
     }
     SUBCASE("a measure written outside the library")
     {
         check_formulation<Hencky2, 3, 2>();
     }
+}
+
+TEST_CASE("the measures of a bar have their closed-form values")
+{
+    // At λ = 1.2, written out by hand, so that a measure that is consistent with its own
+    // derivatives and is another one does not pass.
+    const double lambda = 1.2;
+    const truss::Measure nominal = truss::Corotational::measure(lambda);
+    CHECK(nominal.strain == doctest::Approx(0.2).epsilon(1.0e-14));
+    CHECK(nominal.slope == 1.0);
+    CHECK(nominal.curvature == 0.0);
+    CHECK(nominal.stress_factor == 1.0);
+    CHECK(nominal.factor_slope == 0.0);
+
+    const truss::Measure green = truss::TotalLagrangian::measure(lambda);
+    CHECK(green.strain == doctest::Approx(0.22).epsilon(1.0e-14));
+    CHECK(green.slope == doctest::Approx(1.2).epsilon(1.0e-14));
+    CHECK(green.curvature == doctest::Approx(1.0).epsilon(1.0e-14));
+    CHECK(green.stress_factor == 1.0);
+    CHECK(green.factor_slope == 0.0);
+
+    const truss::Measure hencky = truss::Logarithmic::measure(lambda);
+    CHECK(hencky.strain == doctest::Approx(0.1823215567939546).epsilon(1.0e-14));
+    CHECK(hencky.slope == doctest::Approx(0.8333333333333334).epsilon(1.0e-14));
+    CHECK(hencky.curvature == doctest::Approx(-0.6944444444444444).epsilon(1.0e-14));
+    CHECK(hencky.stress_factor == 1.0);
+    CHECK(hencky.factor_slope == 0.0);
+
+    const truss::Measure almansi = truss::UpdatedLagrangian::measure(lambda);
+    CHECK(almansi.strain == doctest::Approx(0.1527777777777778).epsilon(1.0e-14));
+    CHECK(almansi.slope == doctest::Approx(0.5787037037037037).epsilon(1.0e-14));
+    CHECK(almansi.curvature == doctest::Approx(-1.4467592592592593).epsilon(1.0e-14));
+    CHECK(almansi.stress_factor == doctest::Approx(1.44).epsilon(1.0e-14));
+    CHECK(almansi.factor_slope == doctest::Approx(2.4).epsilon(1.0e-14));
+
+    // One linear law of modulus E gives a different bar under each formulation. The axial
+    // force over the reference area, c σ s′ with σ = E s, at this stretch [MPa]:
+    const auto pull = [](const truss::Measure& m) {
+        return m.stress_factor * young * m.strain * m.slope;
+    };
+    CHECK(pull(nominal) == doctest::Approx(40000.0).epsilon(1.0e-12));
+    CHECK(pull(green) == doctest::Approx(52800.0).epsilon(1.0e-12));
+    CHECK(pull(hencky) == doctest::Approx(30386.926132325767).epsilon(1.0e-12));
+    CHECK(pull(almansi) == doctest::Approx(25462.962962962964).epsilon(1.0e-12));
+}
+
+TEST_CASE("every exact formulation follows a curved bar of three nodes")
+{
+    SUBCASE("corotational")
+    {
+        check_curved<truss::Corotational>();
+    }
+    SUBCASE("total Lagrangian")
+    {
+        check_curved<truss::TotalLagrangian>();
+    }
+    SUBCASE("logarithmic")
+    {
+        check_curved<truss::Logarithmic>();
+    }
+    SUBCASE("updated Lagrangian")
+    {
+        check_curved<truss::UpdatedLagrangian>();
+    }
+}
+
+TEST_CASE("a bar of a steel that yields keeps its history under an exact formulation")
+{
+    SUBCASE("corotational")
+    {
+        check_history<truss::Corotational>();
+    }
+    SUBCASE("total Lagrangian")
+    {
+        check_history<truss::TotalLagrangian>();
+    }
+    SUBCASE("updated Lagrangian")
+    {
+        check_history<truss::UpdatedLagrangian>();
+    }
+}
+
+TEST_CASE("an exact formulation stops at a collapsed axis and at a displacement that is not "
+          "a number")
+{
+    Line<3, 2> line{Eigen::Vector3d{0.0, 0.0, 0.0}, Eigen::Vector3d{2.0, 0.0, 0.0}};
+    elem::Truss<3, 2, truss::Corotational> bar{&line.domain.cell(0), steel(), area};
+
+    // The second node on top of the first: the axis has no direction left.
+    Eigen::VectorXd collapsed = Eigen::VectorXd::Zero(6);
+    collapsed[3] = -2.0;
+    CHECK_THROWS_AS((void)bar.internal_force(collapsed), DomainError);
+    CHECK_THROWS_AS((void)bar.K_T(collapsed), DomainError);
+
+    Eigen::VectorXd lost = Eigen::VectorXd::Zero(6);
+    lost[4] = std::numeric_limits<double>::quiet_NaN();
+    CHECK_THROWS_AS((void)bar.internal_force(lost), DomainError);
+
+    // The bar still answers afterwards.
+    const Eigen::VectorXd zero = Eigen::VectorXd::Zero(6);
+    CHECK(bar.internal_force(zero).cwiseAbs().maxCoeff() == 0.0);
 }
 
 TEST_CASE("the small strain does not follow a rotation, and the exact formulations agree with it "

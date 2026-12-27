@@ -13,7 +13,7 @@ namespace fall_n::kin::truss {
 
 /// Corotational bar kinematics: the engineering strain e = λ − 1 measured along the current
 /// axis, with the nominal stress, the axial force over the reference area
-/// [Crisfield1997_Vol2].
+/// [Crisfield1991_NLFEA_Vol1, Ch. 3].
 ///
 /// The rigid rotation of the bar leaves e unchanged, so a law calibrated at small strains gives
 /// the response of a bar under any rotation. For a bar of two nodes it is the classical

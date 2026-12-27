@@ -73,7 +73,8 @@ the bits of 0.1.
   the results of 0.1. `kin::truss::Corotational`, `kin::truss::TotalLagrangian`,
   `kin::truss::Logarithmic` and `kin::truss::UpdatedLagrangian` follow the motion exactly, with
   the geometric stiffness, for space trusses, cables and snap-through. A formulation of another
-  library is a struct with `is_linear` and `measure(λ)`, which returns a `kin::truss::Measure`.
+  library is a struct with `is_linear` set to false and `measure(λ)`, which returns a
+  `kin::truss::Measure`.
 - A bar gives views of its material points, `material_points(u)`, and `cell()`.
   `Model{domain, material, area}` makes one bar per line cell, and the constructor behind it
   serves any element that takes arguments after its cell and its material.

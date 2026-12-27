@@ -250,7 +250,7 @@ small displacements and rotations. Another dimension or node count fails a `stat
 The other formulations follow the motion exactly. With the current tangent a = t + g, the
 stretch λ = ‖a‖ and the current direction n = a/λ, a formulation chooses the strain s(λ) that
 the law reads. The law returns σ(s), and T = c(λ) σ is the stress conjugate to s per unit
-reference area. Then {cite:p}`Crisfield1997_Vol2`
+reference area. Then {cite:p}`Crisfield1991_NLFEA_Vol1`
 
 $$
 B_I = s' \frac{\mathrm{d}N_I}{\mathrm{d}s}\, n^\mathsf{T}, \qquad
@@ -276,8 +276,9 @@ law has to be calibrated in the measures of its formulation at large ones. A uni
 not give the contraction of the section. `UpdatedLagrangian` therefore supposes that the volume
 of the bar does not change, a λ = A, the usual hypothesis for the plastic flow of metals, and
 the other three work per unit reference volume and suppose nothing. A formulation of another
-library is a struct with `is_linear` and `measure(λ)`, which returns a `kin::truss::Measure`
-with s, s′, s″, c and c′ (`kin::truss::Formulation`).
+library is a struct with `is_linear` set to false and `measure(λ)`, which returns a
+`kin::truss::Measure` with s, s′, s″, c and c′ (`kin::truss::Formulation`). The small strain of
+the bar is the only linear one, so a formulation of a continuum or of a beam is rejected.
 
 A bar gives views of its material points as the other elements do, `material_points(u)`, with
 the strain of its formulation at each point. `Model{domain, material, area}` makes one bar per
