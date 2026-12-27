@@ -44,12 +44,21 @@ using PointsOf = decltype(std::declval<const MaterialType&>().points(std::size_t
 
 namespace detail {
 
+/// A material that makes points without a host, points(n).
+template <class MaterialType>
+concept MakesLoosePoints =
+    requires(const MaterialType& material, std::size_t num_points) { material.points(num_points); };
+
+/// A material that gives the tangent of its virgin state itself, initial_tangent().
+template <class MaterialType>
+concept GivesVirginTangent = requires(const MaterialType& material) { material.initial_tangent(); };
+
 /// Points of a material without a host. A material that does not make them takes an empty host.
 template <TypedMaterial MaterialType>
 [[nodiscard]] PointsOf<MaterialType> hostless_points(const MaterialType& material,
                                                      std::size_t num_points)
 {
-    if constexpr (requires { material.points(num_points); }) {
+    if constexpr (MakesLoosePoints<MaterialType>) {
         return material.points(num_points);
     } else {
         return material.points(num_points, AnyRef{});
@@ -61,7 +70,7 @@ template <TypedMaterial MaterialType>
 [[nodiscard]] SpaceTangent<typename MaterialType::space_type>
 virgin_tangent(const MaterialType& material)
 {
-    if constexpr (requires { material.initial_tangent(); }) {
+    if constexpr (GivesVirginTangent<MaterialType>) {
         return material.initial_tangent();
     } else {
         return hostless_points(material, 0).initial_tangent();

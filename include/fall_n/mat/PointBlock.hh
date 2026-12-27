@@ -40,6 +40,14 @@ concept HostContextSource =
 
 namespace detail {
 
+/// A storage that says whether its point holds a solved trial and accepts it, evaluated() and
+/// promote().
+template <class StorageType>
+concept PromotingStorage = requires(StorageType& storage) {
+    { storage.evaluated() } -> std::convertible_to<bool>;
+    storage.promote();
+};
+
 /// The points of a block, one after another.
 template <class Point, bool keeps_nothing>
 class PointArray {
@@ -300,10 +308,7 @@ public:
     {
         if constexpr (keeps_nothing) {
             return true;
-        } else if constexpr (requires(storage_type& storage) {
-                                 { storage.evaluated() } -> std::convertible_to<bool>;
-                                 storage.promote();
-                             }) {
+        } else if constexpr (detail::PromotingStorage<storage_type>) {
             for (std::size_t i = 0; i < points_.size(); ++i) {
                 if (!points_[i].storage.evaluated()) {
                     return false;
@@ -324,10 +329,7 @@ public:
     {
         if constexpr (keeps_nothing) {
             return true;
-        } else if constexpr (requires(storage_type& storage) {
-                                 { storage.evaluated() } -> std::convertible_to<bool>;
-                                 storage.promote();
-                             }) {
+        } else if constexpr (detail::PromotingStorage<storage_type>) {
             for (std::size_t i = 0; i < points_.size(); ++i) {
                 if (!points_[i].storage.evaluated()) {
                     return false;

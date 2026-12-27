@@ -453,6 +453,10 @@ inline void store_named(NamedSlot slot, const FieldEntry& entry, FieldSnapshot& 
     }
 }
 
+/// A point that writes the fields of its law into a sink, fields(sink).
+template <class Point>
+concept WritesFields = requires(const Point& point, FieldSink& sink) { point.fields(sink); };
+
 } // namespace detail
 
 /// Whether the named record has a member that a sink writes under this name.

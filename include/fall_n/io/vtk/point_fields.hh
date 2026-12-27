@@ -21,9 +21,11 @@
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include <fall_n/Error.hh>
+#include <fall_n/elem/capabilities.hh>
 
 namespace fall_n::io::vtk {
 
@@ -172,7 +174,7 @@ bool write_point_fields(const std::string& path, const ModelType& model)
         const auto snapshots = element.point_snapshots(model.displacement());
         // The open fields come in the records of the element, one per point in the order of
         // the snapshots. An element without them, or with another count, adds none.
-        if constexpr (requires { element.fields(model.displacement()); }) {
+        if constexpr (elem::FieldReporting<std::remove_reference_t<decltype(element)>>) {
             const auto records = element.fields(model.displacement());
             if (records.size() == snapshots.size()) {
                 for (std::size_t p = 0; p < records.size(); ++p) {

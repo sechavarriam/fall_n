@@ -2073,7 +2073,7 @@ public:
                     }
 
                     // ── Fields that the law writes under a name of its own ──
-                    if constexpr (requires { mp.fields(scratch); }) {
+                    if constexpr (mat::detail::WritesFields<std::remove_cvref_t<decltype(mp)>>) {
                         scratch.clear();
                         mp.fields(scratch);
                         extra.push(cloud_point, scratch);

@@ -507,7 +507,7 @@ public:
     /// The reference is valid until the point commits or takes other variables.
     [[nodiscard]] decltype(auto) variables() const
     {
-        if constexpr (requires(const PointsType& points) { points.variables(std::size_t{0}); }) {
+        if constexpr (detail::ShowsVariables<PointsType>) {
             return points_.variables(0);
         } else {
             return points_.variables_ref(0);

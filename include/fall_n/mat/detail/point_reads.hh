@@ -16,6 +16,42 @@
 
 namespace fall_n::mat::detail {
 
+/// A set whose points are sections: it gives section_snapshot(i, k).
+template <class Points, class StrainType>
+concept SectionSnapshots = requires(const Points& points, std::size_t i, const StrainType& k) {
+    points.section_snapshot(i, k);
+};
+
+/// A set with one virgin tangent per point, initial_tangent(i).
+template <class Points>
+concept PointTangents =
+    requires(const Points& points, std::size_t i) { points.initial_tangent(i); };
+
+/// A set that gives the named record of the fields of a point by value, named_fields(i).
+template <class Points>
+concept NamedFields = requires(const Points& points, std::size_t i) { points.named_fields(i); };
+
+/// A set that says whether a point takes internal variables, takes_variables(i).
+template <class Points>
+concept TakesVariables =
+    requires(const Points& points, std::size_t i) { points.takes_variables(i); };
+
+/// A set that says whether its points keep internal variables, has_memory().
+template <class Points>
+concept TellsMemory = requires(const Points& points) { points.has_memory(); };
+
+/// A set that says whether promote() would accept its trials, can_promote().
+template <class Points>
+concept TellsPromotion = requires(const Points& points) { points.can_promote(); };
+
+/// A set that accepts the trials of its points without evaluating a law, promote().
+template <class Points>
+concept PromotesTrials = requires(Points& points) { points.promote(); };
+
+/// A set that shows the internal variables of a point by their type, variables(i).
+template <class Points>
+concept ShowsVariables = requires(const Points& points) { points.variables(std::size_t{0}); };
+
 /// Section properties and fiber samples of point i at the strain k, from its committed state.
 /// A set whose points are not sections gives nothing.
 template <class Points, class StrainType>
@@ -23,7 +59,7 @@ template <class Points, class StrainType>
                                                      [[maybe_unused]] std::size_t i,
                                                      [[maybe_unused]] const StrainType& k)
 {
-    if constexpr (requires { points.section_snapshot(i, k); }) {
+    if constexpr (SectionSnapshots<Points, StrainType>) {
         return points.section_snapshot(i, k);
     } else {
         return {};
@@ -35,7 +71,7 @@ template <class Points, class StrainType>
 template <class Points>
 [[nodiscard]] auto point_initial_tangent(const Points& points, [[maybe_unused]] std::size_t i)
 {
-    if constexpr (requires { points.initial_tangent(i); }) {
+    if constexpr (PointTangents<Points>) {
         return points.initial_tangent(i);
     } else {
         return points.initial_tangent();
@@ -47,7 +83,7 @@ template <class Points>
 template <class Points>
 [[nodiscard]] FieldSnapshot point_named_fields(const Points& points, std::size_t i)
 {
-    if constexpr (requires { points.named_fields(i); }) {
+    if constexpr (NamedFields<Points>) {
         return points.named_fields(i);
     } else {
         FieldSink all;
@@ -79,7 +115,7 @@ void point_record_fields(
 template <class Points>
 [[nodiscard]] bool point_takes_variables(const Points& points, std::size_t i)
 {
-    if constexpr (requires { points.takes_variables(i); }) {
+    if constexpr (TakesVariables<Points>) {
         return points.takes_variables(i);
     } else {
         return static_cast<bool>(points.variables_ref(i));
@@ -91,7 +127,7 @@ template <class Points>
 template <class Points>
 [[nodiscard]] bool points_have_memory([[maybe_unused]] const Points& points)
 {
-    if constexpr (requires { points.has_memory(); }) {
+    if constexpr (TellsMemory<Points>) {
         return points.has_memory();
     } else {
         return true;
@@ -102,7 +138,7 @@ template <class Points>
 template <class Points>
 [[nodiscard]] bool points_can_promote([[maybe_unused]] const Points& points)
 {
-    if constexpr (requires { points.can_promote(); }) {
+    if constexpr (TellsPromotion<Points>) {
         return points.can_promote();
     } else {
         return false;
@@ -116,7 +152,7 @@ template <class Points>
 template <class Points>
 [[nodiscard]] bool promote_points([[maybe_unused]] Points& points)
 {
-    if constexpr (requires { points.promote(); }) {
+    if constexpr (PromotesTrials<Points>) {
         return points.promote();
     } else {
         return false;

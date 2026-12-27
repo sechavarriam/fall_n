@@ -276,6 +276,17 @@ template <typename E>
     }
 }
 
+namespace detail {
+
+/// An element that reads a section at the strain of given local DOFs,
+/// section_at(gp, point_strain(gp, u_loc)).
+template <typename E, typename Dofs>
+concept StrainSectioned = requires(const E& element, std::size_t gp, const Dofs& u_loc) {
+    element.section_at(gp, element.point_strain(gp, u_loc));
+};
+
+} // namespace detail
+
 /// The snapshot of the section at station gp of an element for a reader that has its local DOFs:
 /// at the strain of those DOFs when the element reads its sections at a strain, and at the
 /// strain that the section stores otherwise.
@@ -287,7 +298,7 @@ template <typename E, typename Dofs>
 [[nodiscard]] fall_n::mat::SectionSnapshot
 section_snapshot(const E& element, std::size_t gp, [[maybe_unused]] const Dofs& u_loc)
 {
-    if constexpr (requires { element.section_at(gp, element.point_strain(gp, u_loc)); }) {
+    if constexpr (detail::StrainSectioned<E, Dofs>) {
         return element.section_at(gp, element.point_strain(gp, u_loc)).snapshot();
     } else {
         return element.sections()[gp].snapshot();

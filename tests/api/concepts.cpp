@@ -44,13 +44,16 @@
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/LinearIsotropicHardening.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Newton.hh>
 #include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/PointProblem.hh>
 #include <fall_n/mat/ReturnMapping.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/sample_curve.hh>
@@ -72,6 +75,11 @@ namespace solve = fall_n::solve;
 
 /// A type with no member at all: the negative case of every capability.
 struct Bare {};
+
+// A response that says whether its local solve was accepted.
+struct Verdict {
+    bool accepted{true};
+};
 
 // ── Mocks for capabilities that no library type offers ───────────────────────────────────────────
 
@@ -340,6 +348,48 @@ static_assert(!fall_n::fe2::OutputRootSettable<ContinuumLocal>);
 static_assert(fall_n::fe2::OutputSettable<ContinuumLocal>);
 static_assert(fall_n::fe2::OutputSettable<fe2::XfemLocal>);
 static_assert(!fall_n::fe2::OutputSettable<Bare>);
+
+// The reads that a set of points may offer beyond mat::MaterialPoints, and the other members
+// that select a branch of the library. A typed set shows its variables by type and the erased
+// one does not; a closure without shear has nothing to describe.
+using TypedPoints = mat::PointBlock<mat::MenegottoPinto>;
+using ErasedPoints = mat::Block<mat::Uniaxial>;
+using SectionStrain = mat::Timoshenko3D::strain_type;
+static_assert(mat::detail::SectionSnapshots<mat::Block<mat::Timoshenko3D>, SectionStrain>);
+static_assert(!mat::detail::SectionSnapshots<Bare, SectionStrain>);
+static_assert(mat::detail::PointTangents<ErasedPoints>);
+static_assert(!mat::detail::PointTangents<Bare>);
+static_assert(mat::detail::NamedFields<ErasedPoints>);
+static_assert(!mat::detail::NamedFields<Bare>);
+static_assert(mat::detail::TakesVariables<TypedPoints>);
+static_assert(!mat::detail::TakesVariables<Bare>);
+static_assert(mat::detail::TellsMemory<TypedPoints>);
+static_assert(!mat::detail::TellsMemory<Bare>);
+static_assert(mat::detail::TellsPromotion<TypedPoints>);
+static_assert(!mat::detail::TellsPromotion<Bare>);
+static_assert(mat::detail::PromotesTrials<TypedPoints>);
+static_assert(!mat::detail::PromotesTrials<Bare>);
+static_assert(mat::detail::ShowsVariables<TypedPoints>);
+static_assert(!mat::detail::ShowsVariables<ErasedPoints>);
+static_assert(mat::detail::PromotingStorage<TypedPoints::storage_type>);
+static_assert(!mat::detail::PromotingStorage<Bare>);
+static_assert(mat::detail::MakesLoosePoints<mat::LawMaterial<mat::MenegottoPinto>>);
+static_assert(!mat::detail::MakesLoosePoints<Bare>);
+static_assert(mat::detail::GivesVirginTangent<mat::LawMaterial<mat::MenegottoPinto>>);
+static_assert(!mat::detail::GivesVirginTangent<Bare>);
+static_assert(mat::detail::ReportsAcceptance<Verdict>);
+static_assert(!mat::detail::ReportsAcceptance<Bare>);
+static_assert(mat::detail::DescribingClosure<mat::ShearTorsion>);
+static_assert(!mat::detail::DescribingClosure<mat::NoClosure>);
+static_assert(mat::detail::SampledFamily<mat::detail::FamilyData<mat::AxialFibers>,
+                                         mat::detail::FamilyPoints<mat::AxialFibers>>);
+static_assert(!mat::detail::SampledFamily<Bare, Bare>);
+static_assert(mat::detail::StrainCommitting<mat::MaterialPoint<mat::Uniaxial>, mat::Strain<1>>);
+static_assert(!mat::detail::StrainCommitting<Bare, mat::Strain<1>>);
+static_assert(mat::detail::WritesFields<mat::MaterialPoint<mat::Uniaxial>>);
+static_assert(!mat::detail::WritesFields<Bare>);
+static_assert(elem::detail::StrainSectioned<Beam3, Eigen::Vector<double, 12>>);
+static_assert(!elem::detail::StrainSectioned<Bare, Eigen::Vector<double, 12>>);
 
 TEST_CASE("the capability concepts hold at compile time")
 {

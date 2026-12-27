@@ -35,6 +35,14 @@ struct CurveSample {
     std::size_t step{0};
 };
 
+namespace detail {
+
+/// A site that advances its history through commit(k).
+template <typename MaterialType, typename StrainType>
+concept StrainCommitting = requires(MaterialType& site, const StrainType& k) { site.commit(k); };
+
+} // namespace detail
+
 /// Commits strain k on site through site.commit(k).
 ///
 /// \tparam MaterialType  instance with commit(k) (checked at compile time)
@@ -44,7 +52,7 @@ struct CurveSample {
 template <typename MaterialType, typename StrainType>
 inline void commit_protocol_step(MaterialType& site, const StrainType& k)
 {
-    if constexpr (requires { site.commit(k); }) {
+    if constexpr (detail::StrainCommitting<MaterialType, StrainType>) {
         site.commit(k);
     } else {
         static_assert(std::is_void_v<MaterialType>,

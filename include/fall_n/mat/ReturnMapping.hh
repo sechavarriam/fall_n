@@ -20,6 +20,15 @@
 
 namespace fall_n::mat {
 
+namespace detail {
+
+/// A response of a return map that says whether its local solve was accepted, the member
+/// accepted.
+template <class Response>
+concept ReportsAcceptance = requires(Response& out) { out.accepted; };
+
+} // namespace detail
+
 /// An algorithm that integrates a plasticity relation over one step.
 ///
 /// algorithm.integrate(relation, ε, α) returns the relation's response_type at total strain ε
@@ -206,7 +215,7 @@ private:
         out.tangent = relation.consistent_tangent(eff, delta_gamma, H_mod, n_hat);
         out.variables = alpha_next;
         out.plastic = true;
-        if constexpr (requires { out.accepted; }) {
+        if constexpr (detail::ReportsAcceptance<typename LawType::response_type>) {
             out.accepted = local_solve_acceptable(solve_result);
         }
         return out;

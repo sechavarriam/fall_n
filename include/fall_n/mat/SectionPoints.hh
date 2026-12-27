@@ -489,6 +489,20 @@ virgin_section_tangent(const SectionData<Space, Closure, MapTypes...>& data)
     return D;
 }
 
+/// A closure that describes its part of a beam section, describe(beam).
+template <class Closure>
+concept DescribingClosure =
+    requires(const Closure& closure, BeamSnapshot& beam) { closure.describe(beam); };
+
+/// A family whose map gives the sample of a fiber from its place, strain, stress and tangent.
+template <class Family, class Points>
+concept SampledFamily = requires(const Family& family, const Points& points, std::size_t f) {
+    {
+        family.map.sample(family.fibers[f].place, points.strain[f], points.stress[f],
+                          points.tangent[f])
+    } -> std::same_as<FiberSample>;
+};
+
 } // namespace detail
 
 /// The sections of one host, with the state of their fibers.
@@ -726,19 +740,15 @@ public:
             BeamSnapshot beam;
             beam.area = data_->measure;
             beam.young_modulus = data_->measure > 0.0 ? data_->initial(0, 0) / data_->measure : 0.0;
-            if constexpr (requires { data_->closure.describe(beam); }) {
+            if constexpr (detail::DescribingClosure<Closure>) {
                 data_->closure.describe(beam);
             }
             snapshot.beam = beam;
         }
         std::size_t first = 0;
         each_family(*this, [&](const auto& family, const auto& points) {
-            if constexpr (requires(std::size_t f) {
-                              {
-                                  family.map.sample(family.fibers[f].place, points.strain[f],
-                                                    points.stress[f], points.tangent[f])
-                              } -> std::same_as<FiberSample>;
-                          }) {
+            if constexpr (detail::SampledFamily<std::remove_cvref_t<decltype(family)>,
+                                                std::remove_cvref_t<decltype(points)>>) {
                 snapshot.fibers.reserve(snapshot.fibers.size() + family.fibers.size());
                 for (std::size_t f = 0; f < family.fibers.size(); ++f) {
                     const auto& fiber = family.fibers[f];
