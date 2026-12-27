@@ -1377,20 +1377,20 @@ public:
     /// are typed by that law, and lays out the degrees of freedom as the first constructor does.
     ///
     /// The law is shared by the points of each element and its response is called without type
-    /// erasure. The deduction guide of Model picks this element for a law that needs no source.
+    /// erasure. The deduction guide of Model picks this element for a law given without a source.
     ///
     /// \code
     /// Model model{domain, mat::KoBathe3D{30.0}};
     /// // Model<elem::Continuum<mat::Solid3D, kin::SmallStrain, mat::PointBlock<mat::KoBathe3D>>>
     /// \endcode
     ///
-    /// \tparam L  a mat::ConstitutiveLaw that reads no host context, whose mat::LawMaterial
-    ///            makes the points of element_type
+    /// \tparam L  a mat::ConstitutiveLaw whose mat::LawMaterial makes the points of element_type.
+    ///            One that reads a host context gets its neutral one at every point
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param law              law of every element, moved into the material
     /// \param dof_layout_hook  optional callback, see dof_hook_type
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
-    template <mat::detail::SourcelessLaw L>
+    template <mat::ConstitutiveLaw L>
         requires(std::constructible_from<element_type,
                                          fall_n::mesh::Cell<dim>*,
                                          const mat::LawMaterial<L>&> &&
@@ -1520,9 +1520,8 @@ Model(Domain<d>&, const Material<S>&) -> Model<elem::Continuum<S, kin::SmallStra
 /// \endcode
 ///
 /// \tparam d  spatial dimension of the domain
-/// \tparam L  a mat::ConstitutiveLaw that reads no host context, whose space_type is a
-///            continuum space of dimension d
-template <std::size_t d, mat::detail::SourcelessLaw L>
+/// \tparam L  a mat::ConstitutiveLaw whose space_type is a continuum space of dimension d
+template <std::size_t d, mat::ConstitutiveLaw L>
     requires(L::space_type::is_continuum && L::space_type::dim == d)
 Model(Domain<d>&, L) -> Model<
     elem::Continuum<typename L::space_type, kin::SmallStrain, mat::PointsOf<mat::LawMaterial<L>>>>;

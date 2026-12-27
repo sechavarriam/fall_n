@@ -113,8 +113,8 @@ static_assert(std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,
 static_assert(!std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,
                                        fall_n::Domain<3>&,
                                        const fall_n::Material<mat::Solid3D>&>);
-static_assert(mat::detail::SourcelessLaw<mat::LinearElastic3D>);
-static_assert(!mat::detail::SourcelessLaw<int>);
+static_assert(
+    !std::constructible_from<TypedSolidModel<mat::LinearElastic3D>, fall_n::Domain<3>&, int>);
 // Model(Domain<d>&, std::vector<E>) for pre-built elements that declare their space.
 static_assert(std::same_as<ModelOf<3, std::vector<TotalContinuum>>, fall_n::Model<TotalContinuum>>);
 static_assert(std::same_as<ModelOf<3, std::vector<Beam>>, BeamModel>);

@@ -75,7 +75,7 @@ private:
 
 } // namespace mat
 
-/// A material: a law and, when the law reads a host context, the source that computes it.
+/// A material: a law and, when it was given one, the source of the host context of its points.
 ///
 /// It is immutable and has no state. A copy is the same material and costs a pointer. The state
 /// belongs to the points that it makes: points(n, host) for an element or a section, and point()
@@ -94,18 +94,18 @@ public:
     /// Constitutive space of the material.
     using space_type = Space;
 
-    /// Material of a law that reads nothing from its host.
+    /// Material of a law without a source. A law that reads a host context gets its neutral one,
+    /// mat::neutral_host_context(law), at every point.
     ///
     /// \param law  the law, copied and never changed afterwards
     template <class LawType>
         requires(!std::same_as<LawType, Material> && mat::ConstitutiveLaw<LawType> &&
-                 std::same_as<typename LawType::space_type, Space> &&
-                 std::same_as<mat::HostContextOf<LawType>, mat::Absent>)
+                 std::same_as<typename LawType::space_type, Space>)
     explicit Material(LawType law) : Material{mat::LawMaterial<LawType>{std::move(law)}}
     {
     }
 
-    /// Material of a law that reads a host context.
+    /// Material of a law that reads a host context, with the source that computes it.
     ///
     /// \param law     the law, copied and never changed afterwards
     /// \param source  source(at) gives the host context of the HostPoint at
@@ -132,15 +132,14 @@ public:
     /// Material whose points keep α in a storage chosen by hand, such as mat::OneSlot.
     ///
     /// \tparam StoragePolicy  storage of α per point
-    /// \param law  a law that reads nothing from its host
+    /// \param law  the law; one that reads a host context gets its neutral one at every point
     template <template <class> class StoragePolicy, mat::ConstitutiveLaw LawType>
-        requires std::same_as<mat::HostContextOf<LawType>, mat::Absent>
     [[nodiscard]] static Material with_storage(LawType law)
     {
         return Material{mat::LawMaterial<LawType, mat::Absent, StoragePolicy>{std::move(law)}};
     }
 
-    /// The same for a law that reads a host context.
+    /// The same for a law that reads a host context, with the source that computes it.
     ///
     /// \tparam StoragePolicy  storage of α per point
     /// \param law     the law

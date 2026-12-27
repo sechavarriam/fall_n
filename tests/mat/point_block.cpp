@@ -245,15 +245,23 @@ static_assert(mat::StateStorage<mat::TwoSlots<Bilinear>, Bilinear>);
 static_assert(mat::StateStorage<mat::OneSlot<Bilinear>, Bilinear>);
 static_assert(mat::StateStorage<mat::NoSlots<Softening>, Softening>);
 static_assert(!mat::StateStorage<PlasticVariables, Bilinear>);
-// A law that needs a context has no points without a source of it.
-static_assert(!std::constructible_from<mat::PointBlock<Softening>, Softening, std::size_t>);
+// A law that reads a context has points without a source of it: they get its neutral context.
+static_assert(std::constructible_from<mat::PointBlock<Softening>, Softening, std::size_t>);
 
 static_assert(mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Uniaxial>);
 static_assert(mat::MaterialPoints<mat::PointBlock<CarrierLaw>, mat::Solid3D>);
 static_assert(!mat::MaterialPoints<mat::PointBlock<Bilinear>, mat::Solid3D>);
 static_assert(std::constructible_from<Material<mat::Uniaxial>, Bilinear>);
-// A law that reads a context is no material without the source of it.
-static_assert(!std::constructible_from<Material<mat::Uniaxial>, Softening>);
+// A law that reads a context makes a material with a source of that context or with none, and a
+// law that reads none takes no source.
+static_assert(std::constructible_from<Material<mat::Uniaxial>, Softening>);
+static_assert(std::constructible_from<mat::LawMaterial<Softening>, Softening>);
+static_assert(mat::detail::LawSource<mat::Absent, Softening>);
+static_assert(mat::detail::LawSource<BandLength (*)(const mat::HostPoint&), Softening>);
+static_assert(!mat::detail::LawSource<double (*)(const mat::HostPoint&), Softening>);
+static_assert(!mat::detail::LawSource<int, Softening>);
+static_assert(mat::detail::LawSource<mat::Absent, Bilinear>);
+static_assert(!mat::detail::LawSource<BandLength (*)(const mat::HostPoint&), Bilinear>);
 
 /// Strain reversals that a point has gone through and the damage they left.
 struct Reversals {
@@ -830,6 +838,19 @@ TEST_CASE("a material with the type of its law makes typed points, and erasing i
     CHECK(Material{concrete}.points(1, brick).stress(0, strain(0.02))[0] ==
           bricks.stress(0, strain(0.02))[0]);
     CHECK_THROWS_AS((void)concrete.points(1, mat::AnyRef{}), Error);
+
+    // Without a source, every point reads the neutral context of the law, in any host.
+    const BandLength neutral = Softening{}.neutral_host_context();
+    const mat::LawMaterial uniform{Softening{}};
+    const auto plain = uniform.points(2, mat::AnyRef::from(brick));
+    CHECK(plain.host_context(0) == neutral);
+    CHECK(plain.host_context(1) == neutral);
+    CHECK(uniform.points(1).host_context(0) == neutral);
+    CHECK((mat::PointBlock<Softening>{Softening{}, 3}.host_context(2) == neutral));
+    CHECK(plain.create(2).host_context(1) == neutral);
+    CHECK(Material{Softening{}}.points(1, brick).stress(0, strain(0.02))[0] ==
+          uniform.points(1).stress(0, strain(0.02))[0]);
+    CHECK(plain.stress(0, strain(0.02))[0] != bricks.stress(0, strain(0.02))[0]);
 }
 
 TEST_CASE("a criterion follows the accepted increments and leaves the response alone")

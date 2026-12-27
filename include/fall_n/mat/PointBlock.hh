@@ -138,14 +138,15 @@ public:
     /// State s = (K, α).
     using state_type = StateOf<LawType>;
 
-    /// n virgin points of a law that reads nothing from its host.
+    /// n virgin points without a source. A law that reads a host context gets its neutral one at
+    /// every point.
     ///
     /// \param law         the law, copied into the block and never changed afterwards
     /// \param num_points  number of points
     PointBlock(LawType law, std::size_t num_points)
-        requires std::same_as<host_context_type, Absent>
-        : law_{std::make_shared<const LawType>(std::move(law))}, points_(num_points)
+        : PointBlock{std::make_shared<const LawType>(std::move(law)), num_points}
     {
+        fill_neutral();
     }
 
     /// n virgin points whose context comes from a source, asked once per point.
@@ -160,13 +161,15 @@ public:
     {
     }
 
-    /// Virgin points of the same law, which both blocks share.
+    /// Virgin points of the same law, which both blocks share, without a source. A law that reads
+    /// a host context gets its neutral one at every point.
     ///
     /// \param num_points  number of points
     [[nodiscard]] PointBlock create(std::size_t num_points) const
-        requires std::same_as<host_context_type, Absent>
     {
-        return PointBlock{law_, num_points};
+        PointBlock block{law_, num_points};
+        block.fill_neutral();
+        return block;
     }
 
     /// Virgin points of the same law for a host, with their context from a source.
@@ -439,6 +442,17 @@ private:
     {
         for (std::size_t i = 0; i < num_points; ++i) {
             points_[i].set_context(source(HostPoint{host, i}));
+        }
+    }
+
+    // Gives every point the neutral host context of the law. Nothing to do for a law without one.
+    void fill_neutral()
+    {
+        if constexpr (!std::same_as<host_context_type, Absent>) {
+            const host_context_type neutral = neutral_host_context(*law_);
+            for (std::size_t i = 0; i < points_.size(); ++i) {
+                points_[i].set_context(neutral);
+            }
         }
     }
 

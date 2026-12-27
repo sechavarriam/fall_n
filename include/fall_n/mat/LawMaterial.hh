@@ -77,16 +77,11 @@ virgin_tangent(const MaterialType& material)
     }
 }
 
-/// What a law takes as the source of its host context: nothing when it reads none.
+/// What a law takes as the source of its host context: nothing, or a source of that context. A
+/// law that reads no host context takes nothing.
 template <class Source, class LawType>
-concept LawSource =
-    ConstitutiveLaw<LawType> &&
-    ((std::same_as<HostContextOf<LawType>, Absent> && std::same_as<Source, Absent>) ||
-     HostContextSource<Source, LawType>);
-
-/// A law that reads no host context, so its material takes the law alone, without a source.
-template <class LawType>
-concept SourcelessLaw = ConstitutiveLaw<LawType> && std::same_as<HostContextOf<LawType>, Absent>;
+concept LawSource = ConstitutiveLaw<LawType> &&
+                    (std::same_as<Source, Absent> || HostContextSource<Source, LawType>);
 
 } // namespace detail
 
@@ -160,8 +155,10 @@ private:
 
 /// The material of one law, with the type of the law in its own.
 ///
-/// It keeps the law and, when the law reads a host context, the source that computes it. Its
-/// points are a PointBlock of the law, so a host that holds them evaluates the law in line.
+/// It keeps the law and, when it was given one, the source that computes the host context of each
+/// point. Without a source, every point of a law that reads a host context gets the neutral one,
+/// neutral_host_context(law). Its points are a PointBlock of the law, so a host that holds them
+/// evaluates the law in line.
 ///
 /// \code
 /// const LawMaterial steel{MenegottoPinto{{.E = 200e3, .fy = 420.0, .b = 0.01}}};
@@ -169,7 +166,7 @@ private:
 /// \endcode
 ///
 /// \tparam LawType        the law
-/// \tparam Source         source of the host context, or Absent for a law that reads none
+/// \tparam Source         source of the host context, or Absent for none
 /// \tparam StoragePolicy  storage of α per point
 template <ConstitutiveLaw LawType,
           class Source = Absent,
@@ -184,7 +181,8 @@ public:
     /// Points that the material makes.
     using points_type = PointBlock<LawType, StoragePolicy>;
 
-    /// Material of a law that reads nothing from its host.
+    /// Material of a law without a source. A law that reads a host context gets its neutral one at
+    /// every point.
     ///
     /// \param law  the law, copied and never changed afterwards
     explicit LawMaterial(LawType law)
@@ -193,7 +191,7 @@ public:
     {
     }
 
-    /// Material of a law that reads a host context.
+    /// Material of a law that reads a host context, with the source that computes it.
     ///
     /// \param law     the law, copied and never changed afterwards
     /// \param source  source(at) gives the host context of the HostPoint at
@@ -222,14 +220,7 @@ public:
     /// \param num_points  number of points
     [[nodiscard]] points_type points(std::size_t num_points) const
     {
-        if constexpr (std::same_as<Source, Absent>) {
-            return like_.create(num_points);
-        } else {
-            const auto neutral = [this](const HostPoint&) {
-                return neutral_host_context(like_.law());
-            };
-            return like_.create(num_points, neutral, AnyRef{});
-        }
+        return like_.create(num_points);
     }
 
     /// One virgin point on its own, with the type of the law visible. It keeps its strain.
