@@ -13,12 +13,16 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/mat/Envelope.hh>
+#include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/KentPark.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/StrainLimit.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/rc/ColumnSpec.hh>
+#include <fall_n/rc/OnsetStrains.hh>
 #include <fall_n/rc/SectionProperties.hh>
 
 #include <array>
@@ -283,6 +287,44 @@ make_axial_section(const mat::ShearTorsion& closure,
             closure, std::move(fibers)}};
 }
 
+/// The uniaxial material of a law. With a limit, each of its points also carries the envelope
+/// of its strain demand against that limit, mat::Envelope of a mat::StrainLimit.
+///
+/// \param law    the law
+/// \param limit  strain limits of the material, or nothing
+template <mat::ConstitutiveLaw Law>
+[[nodiscard]] Material<mat::Uniaxial> limited(Law law, const std::optional<mat::StrainLimit>& limit)
+{
+    if (limit) {
+        return Material<mat::Uniaxial>{
+            mat::LawMaterial{std::move(law)}.with(mat::Envelope{*limit})};
+    }
+    return Material<mat::Uniaxial>{std::move(law)};
+}
+
+/// Strain limits of the unconfined concrete, the confined concrete and the steel of a section.
+struct FiberLimits {
+    std::optional<mat::StrainLimit> unconfined{}; ///< cover concrete
+    std::optional<mat::StrainLimit> confined{};   ///< core concrete
+    std::optional<mat::StrainLimit> steel{};      ///< bars
+};
+
+/// The limits that the onset strains give to each material, with the name of each.
+///
+/// \param onset  cracking, yield and compressive reference strains
+[[nodiscard]] inline FiberLimits limits_of(const OnsetStrains& onset)
+{
+    return {.unconfined = mat::StrainLimit{.tension = onset.cracking,
+                                           .compression = onset.compression,
+                                           .name = "unconfined_concrete_onset"},
+            .confined = mat::StrainLimit{.tension = onset.cracking,
+                                         .compression = onset.compression,
+                                         .name = "confined_concrete_onset"},
+            .steel = mat::StrainLimit{.tension = onset.yield,
+                                      .compression = onset.yield,
+                                      .name = "reinforcing_steel_yield"}};
+}
+
 } // namespace detail
 
 /// Nonlinear Timoshenko fiber section of a rectangular reinforced-concrete column.
@@ -301,7 +343,28 @@ make_axial_section(const mat::ShearTorsion& closure,
 /// \throws fall_n::Error of kind input if s.tension.ft_ratio is negative or not a number, or a
 ///         count of s.grid is not positive, and of kind unsupported if s.num_bars is neither 8
 ///         nor 12
-inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
+inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s);
+
+/// The section of make_section(s) whose fibers also carry the envelope of their strain demand.
+///
+/// Each material follows its strain against its onset: the bars against the yield strain, and
+/// the cover and the core against the cracking strain in tension and the reference strain in
+/// compression. The demand of a fiber is the largest ratio that it reached at an accepted step,
+/// 1 at its onset, and it is part of the state of the section: a checkpoint keeps it. The
+/// criteria are named "reinforcing_steel_yield", "unconfined_concrete_onset" and
+/// "confined_concrete_onset". solve::PointDemand reads the demand per element. The response of
+/// the section is the one of make_section(s).
+///
+/// \param s      column section, stresses in MPa
+/// \param onset  cracking, yield and compressive reference strains
+/// \return the section, with virgin fiber histories and zero demand
+/// \throws fall_n::Error as make_section(s)
+inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s, const OnsetStrains& onset);
+
+namespace detail {
+
+/// The column section of make_section, with the strain limits of its materials.
+inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s, const FiberLimits& limits)
 {
     if (!(s.tension.ft_ratio >= 0.0)) {
         throw Error{ErrorKind::input,
@@ -327,11 +390,23 @@ inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
     core.h_core = 2.0 * std::min(y_core, z_core);
     core.s_hoop = s.tie_spacing;
 
-    const Material<mat::Uniaxial> cover_concrete{mat::KentPark{cover}};
-    const Material<mat::Uniaxial> core_concrete{mat::KentPark{core}};
-    const Material<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
+    const Material<mat::Uniaxial> cover_concrete = limited(mat::KentPark{cover}, limits.unconfined);
+    const Material<mat::Uniaxial> core_concrete = limited(mat::KentPark{core}, limits.confined);
+    const Material<mat::Uniaxial> steel = limited(mat::MenegottoPinto{s.steel}, limits.steel);
     return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J},
                                       make_fibers(s, cover_concrete, core_concrete, steel));
+}
+
+} // namespace detail
+
+inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s)
+{
+    return detail::make_section(s, detail::FiberLimits{});
+}
+
+inline Material<mat::Timoshenko3D> make_section(const ColumnSpec& s, const OnsetStrains& onset)
+{
+    return detail::make_section(s, detail::limits_of(onset));
 }
 
 /// Elastic Timoshenko fiber section with the fiber layout of make_section(const ColumnSpec&).
@@ -426,7 +501,21 @@ namespace fall_n::rc {
 ///
 /// \param s  beam section, stresses in MPa
 /// \return the section, with virgin fiber histories
-inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
+inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s);
+
+/// The section of make_section(s) whose fibers also carry the envelope of their strain demand,
+/// as make_section(const ColumnSpec&, const OnsetStrains&) does for a column. Every concrete
+/// fiber of a beam is unconfined.
+///
+/// \param s      beam section, stresses in MPa
+/// \param onset  cracking, yield and compressive reference strains
+/// \return the section, with virgin fiber histories and zero demand
+inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s, const OnsetStrains& onset);
+
+namespace detail {
+
+/// The beam section of make_section, with the strain limits of its materials.
+inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s, const FiberLimits& limits)
 {
     const double Ec = kent_park_modulus(s.fpc);
     const double Gc = mat::shear_modulus(Ec, s.nu);
@@ -440,8 +529,9 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
     const double y_core = y_edge - s.cover;
     const double z_core = z_edge - s.cover;
 
-    const Material<mat::Uniaxial> unconfined{mat::KentPark{{.fc = s.fpc}}};
-    const Material<mat::Uniaxial> steel{mat::MenegottoPinto{s.steel}};
+    const Material<mat::Uniaxial> unconfined =
+        limited(mat::KentPark{{.fc = s.fpc}}, limits.unconfined);
+    const Material<mat::Uniaxial> steel = limited(mat::MenegottoPinto{s.steel}, limits.steel);
 
     // Cover and core — all unconfined for beams
     add_patch(fibers,
@@ -488,6 +578,18 @@ inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
              steel);
 
     return detail::make_axial_section({.G = Gc, .ky = s.ky, .kz = s.kz, .J = J}, std::move(fibers));
+}
+
+} // namespace detail
+
+inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s)
+{
+    return detail::make_section(s, detail::FiberLimits{});
+}
+
+inline Material<mat::Timoshenko3D> make_section(const BeamSpec& s, const OnsetStrains& onset)
+{
+    return detail::make_section(s, detail::limits_of(onset));
 }
 
 /// Elastic Timoshenko fiber section with the fiber layout of make_section(const BeamSpec&).

@@ -79,6 +79,12 @@ struct FiberSample {
     /// Internal fields of the fiber's uniaxial law. Its span members view the state of that
     /// law and are valid while the section and its state are unchanged.
     FieldSnapshot fields{};
+    /// Demand of the criteria of the fiber's material at its last commit [-], 1 at the limit
+    /// and 0 for a material without a criterion.
+    double demand{0.0};
+    /// Name of the criterion that gives the demand, empty when it declares none. It views the
+    /// criterion that the points of the section keep.
+    std::string_view criterion{};
 };
 
 /// Elastic properties of a beam section, for the reconstruction of point stresses and for

@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <string_view>
 #include <memory>
 #include <span>
 #include <tuple>
@@ -760,6 +761,8 @@ public:
                     sample.fiber_index = first + f;
                     sample.role = fiber.role;
                     sample.fields = points.blocks[block].named_fields(slot);
+                    sample.demand = points.blocks[block].demand(slot);
+                    sample.criterion = points.blocks[block].demand_name(slot);
                     snapshot.fibers.push_back(sample);
                 }
             }
@@ -822,6 +825,25 @@ public:
             }
         });
         return largest;
+    }
+
+    /// Name of the criterion that gives demand(i): the one of the fiber with the largest demand.
+    /// Empty when that criterion declares none or no fiber has a demand.
+    [[nodiscard]] std::string_view demand_name(std::size_t i) const
+    {
+        double largest = 0.0;
+        std::string_view name{};
+        each_family(*this, [&](const auto& family, const auto& points) {
+            for (std::size_t f = 0; f < family.fibers.size(); ++f) {
+                const auto [block, slot] = detail::fiber_address(family, i, f);
+                const double demand = points.blocks[block].demand(slot);
+                if (demand > largest) {
+                    largest = demand;
+                    name = points.blocks[block].demand_name(slot);
+                }
+            }
+        });
+        return name;
     }
 
 private:

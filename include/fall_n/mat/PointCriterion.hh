@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <functional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -98,12 +100,39 @@ concept PointCriterion =
         { criterion.advance(in, out) } -> std::same_as<void>;
     };
 
-/// Material points that carry a criterion and give its demand at each point.
+namespace detail {
+
+/// A criterion that declares its name: a member `name`, data or function without arguments,
+/// that reads as text.
+template <class Criterion>
+concept NamedCriterion = requires(const Criterion& criterion) {
+    { std::invoke(&Criterion::name, criterion) } -> std::convertible_to<std::string_view>;
+};
+
+} // namespace detail
+
+/// Name that a criterion declares, such as the limit it measures against: its member `name`. It
+/// is empty for a criterion without that member. The text belongs to the criterion.
+///
+/// \param criterion  the criterion
+template <PointCriterion Criterion>
+[[nodiscard]] std::string_view criterion_name(const Criterion& criterion)
+{
+    if constexpr (detail::NamedCriterion<Criterion>) {
+        return std::invoke(&Criterion::name, criterion);
+    } else {
+        return {};
+    }
+}
+
+/// Material points that carry a criterion and give, at each point, its demand and the name of
+/// the criterion that gives it.
 ///
 /// \tparam Points  type of the set of points
 template <class Points>
 concept DemandPoints = requires(const Points& points, std::size_t i) {
     { points.demand(i) } -> std::convertible_to<double>;
+    { points.demand_name(i) } -> std::convertible_to<std::string_view>;
 };
 
 /// Points of any law with a criterion that follows their accepted increments.
@@ -273,6 +302,18 @@ public:
         } else {
             return records_[i].demand;
         }
+    }
+
+    /// Name of the criterion that gives demand(i): this one, or the one below it with a larger
+    /// demand. Empty when that criterion declares no name.
+    [[nodiscard]] std::string_view demand_name(std::size_t i) const
+    {
+        if constexpr (DemandPoints<Points>) {
+            if (points_.demand(i) > records_[i].demand) {
+                return points_.demand_name(i);
+            }
+        }
+        return criterion_name(criterion_);
     }
 
     /// Committed variables of the criterion at point i.

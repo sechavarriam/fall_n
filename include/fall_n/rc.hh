@@ -11,5 +11,6 @@
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/rc/SectionProperties.hh>
 #include <fall_n/rc/ColumnSpec.hh>
+#include <fall_n/rc/OnsetStrains.hh>
 #include <fall_n/rc/modulus.hh>
 #include <fall_n/rc/sections.hh>

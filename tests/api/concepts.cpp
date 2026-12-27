@@ -55,6 +55,7 @@
 #include <fall_n/mat/ReturnMapping.hh>
 #include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/mat/StrainLimit.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -157,6 +158,8 @@ static_assert(mat::LinearizableLaw<LinearizedSpring>);
 static_assert(!mat::LinearizableLaw<Bare>);
 static_assert(mat::DemandPoints<mat::Block<mat::Uniaxial>>);
 static_assert(!mat::DemandPoints<Bare>);
+static_assert(mat::detail::NamedCriterion<mat::StrainLimit>);
+static_assert(!mat::detail::NamedCriterion<Bare>);
 static_assert(mat::FieldWriter<mat::FieldSnapshot>);
 static_assert(!mat::FieldWriter<double>);
 static_assert(mat::FieldSource<J2::variables_type>);

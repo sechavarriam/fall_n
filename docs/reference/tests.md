@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-175 tests are `unit`, 5 `integration` and 0 `slow`.
+177 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -237,6 +237,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mat.options` | unit, mat | `tests/mat/options.cpp` |
 | `mat.plasticity` | unit, mat | `tests/mat/plasticity.cpp` |
 | `mat.point_block` | unit, mat | `tests/mat/point_block.cpp` |
+| `mat.point_criteria` | unit, mat | `tests/mat/point_criteria.cpp` |
 | `mat.rejects_curve_commit` | compile, mat, api | `tests/mat/rejects/curve_commit.cpp` |
 | `mat.rejects_make_strain` | compile, mat, api | `tests/mat/rejects/make_strain.cpp` |
 | `mat.rejects_newton_iterations` | compile, mat, api | `tests/mat/rejects/newton_iterations.cpp` |
@@ -331,6 +332,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.observer` | unit, solve | `tests/solve/observer.cpp` |
 | `solve.options` | unit, solve | `tests/solve/options.cpp` |
 | `solve.plastic_cube` | integration, solve | `tests/solve/plastic_cube.cpp` |
+| `solve.point_demand` | unit, solve | `tests/solve/point_demand.cpp` |
 | `solve.profile` | unit, solve | `tests/solve/profile.cpp` |
 | `solve.regularized_deflation` | unit, solve | `tests/solve/regularized_deflation.cpp` |
 | `solve.regularized_energy` | unit, solve | `tests/solve/regularized_energy.cpp` |

@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <string_view>
 #include <utility>
 
 #include <fall_n/Error.hh>
@@ -90,6 +91,7 @@ public:
     [[nodiscard]] virtual AnyRef variables(std::size_t i) const = 0;
     virtual void set_variables(std::size_t i, AnyRef alpha) = 0;
     [[nodiscard]] virtual double demand(std::size_t i) const = 0;
+    [[nodiscard]] virtual std::string_view demand_name(std::size_t i) const = 0;
     virtual void fields(std::size_t i, FieldSink& out) const = 0;
     [[nodiscard]] virtual tangent_type initial_tangent(std::size_t i) const = 0;
     [[nodiscard]] virtual FieldSnapshot named_fields(std::size_t i) const = 0;
@@ -192,6 +194,14 @@ public:
             return points_.demand(i);
         } else {
             return 0.0;
+        }
+    }
+    [[nodiscard]] std::string_view demand_name([[maybe_unused]] std::size_t i) const override
+    {
+        if constexpr (DemandPoints<Points>) {
+            return points_.demand_name(i);
+        } else {
+            return {};
         }
     }
     void fields(std::size_t i, FieldSink& out) const override { points_.fields(i, out); }
@@ -359,6 +369,13 @@ public:
     ///
     /// It is the largest one when the material has several, and 0 when it has none.
     [[nodiscard]] double demand(std::size_t i) const { return holder_->demand(i); }
+
+    /// Name of the criterion that gives demand(i), empty when it declares none or the material
+    /// has no criterion. The text belongs to the criterion, which the points keep.
+    [[nodiscard]] std::string_view demand_name(std::size_t i) const
+    {
+        return holder_->demand_name(i);
+    }
 
     /// Writes the fields that point i exports, those of its committed variables.
     ///
@@ -549,6 +566,16 @@ public:
             return points_.demand(0);
         } else {
             return 0.0;
+        }
+    }
+
+    /// Name of the criterion that gives demand(), empty when it declares none.
+    [[nodiscard]] std::string_view demand_name() const
+    {
+        if constexpr (DemandPoints<PointsType>) {
+            return points_.demand_name(0);
+        } else {
+            return {};
         }
     }
 

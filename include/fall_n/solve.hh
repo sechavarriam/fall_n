@@ -48,3 +48,4 @@
 
 // ── 6. Failure criteria of elements and the damage tracker ──────────────
 #include <fall_n/solve/FailureCriterion.hh>
+#include <fall_n/solve/PointDemand.hh>

@@ -179,6 +179,9 @@ fall_n_test(elem section_snapshots
 fall_n_test(solve damage_criterion
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve point_demand
+    LIBS FULL  LABEL unit)
+
 fall_n_test(bc accelerogram_parsers
     LIBS FULL  LABEL unit)
 
@@ -247,6 +250,9 @@ fall_n_test(mat ko_bathe_fracture
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat band_sources
+    LIBS FULL  LABEL unit)
+
+fall_n_test(mat point_criteria
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat ko_bathe_tangent

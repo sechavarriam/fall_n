@@ -59,6 +59,7 @@
 #include <fall_n/mat/DamageProblem.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/ElasticShellSection.hh>
+#include <fall_n/mat/Envelope.hh>
 #include <fall_n/mat/StoredEnergy.hh>
 #include <fall_n/mat/Hyperelastic.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
@@ -78,6 +79,7 @@
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/ProblemLaw.hh>
 #include <fall_n/mat/SectionPoints.hh>
+#include <fall_n/mat/StrainLimit.hh>
 #include <fall_n/mat/band_sources.hh>
 #include <fall_n/mat/check_law.hh>
 #include <fall_n/mat/moduli.hh>

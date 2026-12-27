@@ -13,6 +13,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <string_view>
 #include <memory>
 #include <span>
 #include <utility>
@@ -306,6 +307,11 @@ public:
     void set_variables(std::size_t i, AnyRef alpha) { points_[i].set_variables(0, alpha); }
 
     [[nodiscard]] double demand(std::size_t i) const { return points_[i].demand(0); }
+
+    [[nodiscard]] std::string_view demand_name(std::size_t i) const
+    {
+        return points_[i].demand_name(0);
+    }
 
     void fields(std::size_t i, FieldSink& out) const { points_[i].fields(0, out); }
 
