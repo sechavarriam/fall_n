@@ -1,6 +1,6 @@
 # ADR 0023 — Two types for the two vector spaces of a model
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 

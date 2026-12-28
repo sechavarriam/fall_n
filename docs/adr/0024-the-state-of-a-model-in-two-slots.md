@@ -1,6 +1,6 @@
 # ADR 0024 — The state of a model in two slots
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 

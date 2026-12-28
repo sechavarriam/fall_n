@@ -1,6 +1,6 @@
 # ADR 0022 — A model is the sum of its residual terms
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 
