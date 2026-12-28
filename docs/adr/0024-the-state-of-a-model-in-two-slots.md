@@ -34,10 +34,11 @@ A model hosts its state in two slots, as a material point does.
   because exporters and recorders keep one, so the two `Vec` stay where they are and exchange
   the arrays under them (`VecPlaceArray` and `VecResetArray`, in `petsc::detail::FieldPair`).
   For a vector type without that exchange the trial field is copied into the accepted one.
-- The trial displacement carries a seal: the identity and the PETSc state of the unknowns it
-  was lifted from, and the state of the prescribed values. A field whose seal holds is not
-  lifted again, so the residual and the tangent of one iterate lift it once, and the commit of
-  the unknowns evaluated last lifts nothing.
+- Every evaluation through the unknowns lifts them into the trial slot, as each analysis
+  did into a work vector before. The model keeps no record of the vector it lifted. Telling
+  that a vector of a solver did not change needs the object state of PETSc, which
+  `petsc/private/petscimpl.h` declares, and the public headers of PETSc 3.22 do not reach
+  that header.
 - An analysis hands an accepted step to its model: committed with
   `solve::CommitRule::automatic`, and left as the trial state with `manual`. `LinearAnalysis` has
   the rule too and commits by default.

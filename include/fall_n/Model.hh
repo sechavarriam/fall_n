@@ -259,18 +259,6 @@ private:
     fall_n::petsc::OwnedDofField force_{}; ///< work field of the internal force [F]
     bool has_trial_{false}; ///< true from a trial displacement to its commit or revert
 
-    /// What the trial displacement was lifted from. While it holds, the trial field is the lift
-    /// of the same unknowns with the same prescribed values, and it is not lifted again.
-    struct TrialSeal {
-        PetscObjectId unknowns{0};            ///< identity of the vector of unknowns
-        PetscObjectState unknowns_state{0};   ///< PETSc state of that vector
-        PetscObjectState prescribed_state{0}; ///< PETSc state of prescribed()
-        PetscObjectState field_state{0};      ///< PETSc state of the trial field after the lift
-        /// True when the four entries agree.
-        [[nodiscard]] bool operator==(const TrialSeal&) const noexcept = default;
-    };
-    TrialSeal seal_{}; ///< seal of the trial displacement; meaningful while has_trial_
-
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
 
@@ -393,33 +381,17 @@ public:
     /// analysis calls it for a solution that it does not commit, and before it reports a failed
     /// iterate.
     ///
-    /// A trial field that is already the lift of this u with the current prescribed values is
-    /// kept as it is: the model knows it by the PETSc state of the three vectors, in constant time.
-    /// The residual and the tangent of one iterate therefore lift it once.
+    /// Every call lifts u, also when the trial field already holds the lift of the same
+    /// unknowns: the model keeps no record of the vector it lifted, and the lift is three
+    /// passes over one field, far below one evaluation of the elements.
     ///
     /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
     void set_trial(fall_n::petsc::Unknowns u)
     {
         const fall_n::petsc::DofField trial = slots_.back();
-        TrialSeal seal{};
-        FALL_N_PETSC_CHECK(
-            PetscObjectGetId(reinterpret_cast<PetscObject>(u.get()), &seal.unknowns));
-        FALL_N_PETSC_CHECK(
-            PetscObjectStateGet(reinterpret_cast<PetscObject>(u.get()), &seal.unknowns_state));
-        FALL_N_PETSC_CHECK(PetscObjectStateGet(reinterpret_cast<PetscObject>(prescribed_.get()),
-                                               &seal.prescribed_state));
-        FALL_N_PETSC_CHECK(
-            PetscObjectStateGet(reinterpret_cast<PetscObject>(trial.get()), &seal.field_state));
-        if (has_trial_ && seal == seal_) {
-            return;
-        }
-
         FALL_N_PETSC_CHECK(VecSet(trial, 0.0));
         fall_n::petsc::to_dof_field(domain_->plex.dm, u, INSERT_VALUES, trial);
         FALL_N_PETSC_CHECK(VecAXPY(trial, 1.0, prescribed_));
-        FALL_N_PETSC_CHECK(
-            PetscObjectStateGet(reinterpret_cast<PetscObject>(trial.get()), &seal.field_state));
-        seal_ = seal;
         has_trial_ = true;
     }
 
