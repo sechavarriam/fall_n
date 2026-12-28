@@ -1229,8 +1229,7 @@ public:
     /// Adds the stiffness K_e of every element, and the linear stiffness of every term, into
     /// analysis_K and assembles it (MAT_FINAL_ASSEMBLY).
     ///
-    /// It does not zero the matrix first. LinearAnalysis builds its K this way and
-    /// DynamicAnalysis its initial stiffness K_0.
+    /// It does not zero the matrix first: assemble_K does, and delivers the finished K.
     ///
     /// \param analysis_K  matrix with the layout of the DM of the model; not owned
     void add_K(Mat analysis_K)
@@ -1389,6 +1388,61 @@ public:
         add_K_T(slots_.back(), K);
     }
 
+    /// Vector in the layout of the unknowns of the model, set to zero.
+    ///
+    /// One entry per free degree of freedom, the layout of the global vectors of the DM. The
+    /// unknowns u live in it, and so do a residual, an increment and an external force.
+    ///
+    /// \pre setup() has run, so the DM has its section (not checked)
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const
+    {
+        return fall_n::petsc::make_unknowns(domain_->plex.dm);
+    }
+
+    /// Matrix with the layout of K, K_T and M, not assembled.
+    ///
+    /// Its sparsity is the one that the DM derives from the elements. The matrix takes entries
+    /// outside it, which a term that couples the degrees of freedom of two bodies writes.
+    ///
+    /// \pre setup() has run, so the DM has its section (not checked)
+    [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
+    {
+        fall_n::petsc::OwnedMat out;
+        FALL_N_PETSC_CHECK(DMCreateMatrix(domain_->plex.dm, out.ptr()));
+        FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        return out;
+    }
+
+    /// Writes the finished linear stiffness K of the model into K.
+    ///
+    /// K is zeroed, every element and every term adds its linear stiffness (add_K), and K is
+    /// assembled. It is the stiffness of the virgin model at u = 0: no history and no geometric
+    /// stiffness enter it.
+    ///
+    /// \param K  matrix of make_matrix(); not owned
+    void assemble_K(Mat K)
+    {
+        FALL_N_PETSC_CHECK(MatZeroEntries(K));
+        add_K(K);
+    }
+
+    /// Writes the finished tangent stiffness K_T(u) of the model into K.
+    ///
+    /// K is zeroed, u becomes the trial displacement of the model (set_trial), every element
+    /// and every term adds its tangent at that field (add_K_T), and K is assembled.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
+    /// \param K  matrix of make_matrix(); not owned
+    /// \throws DomainError or any other exception of an element or a term. K is then zeroed
+    ///         or half filled, and not assembled.
+    void assemble_K_T(fall_n::petsc::Unknowns u, Mat K)
+    {
+        FALL_N_PETSC_CHECK(MatZeroEntries(K));
+        add_K_T(u, K);
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
+    }
+
     /// Registers a residual term that is not an element: a tie between two bodies, a weak
     /// boundary condition, a penalty.
     ///
@@ -1413,16 +1467,17 @@ public:
     /// Number of terms registered with add_term [-].
     [[nodiscard]] std::size_t num_terms() const noexcept { return terms_.size(); }
 
-    /// Assembles the global mass matrix M = Σ_e M_e from the elements that have add_mass.
+    /// Writes the finished mass matrix M = Σ_e M_e of the model into M, from the elements that
+    /// have add_mass.
     ///
     /// It zeroes M first and assembles it at the end. Each element builds M_e in the form that
     /// its lumping() selects (elem::Lumping::consistent unless set_lumping changed it), so M is
     /// a consistent mass only when every element uses the consistent form. An element with zero
     /// density adds nothing.
     ///
-    /// \param M  matrix with the layout of the DM of the model; not owned
+    /// \param M  matrix of make_matrix(); not owned
     /// \pre the densities are set with set_density (not checked)
-    void assemble_mass(Mat M)
+    void assemble_M(Mat M)
     {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
         for (auto& element : elements_) {

@@ -463,7 +463,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
     fall_n::petsc::OwnedMat mass;
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), mass.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(mass, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-    model.assemble_mass(mass);
+    model.assemble_M(mass);
 
     fall_n::petsc::OwnedUnknowns initial;
     FALL_N_PETSC_CHECK(DMCreateGlobalVector(model.dm(), initial.ptr()));

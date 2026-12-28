@@ -105,31 +105,21 @@ public:
     /// KSP reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     [[nodiscard]] KSPConvergedReason converged_reason() const noexcept { return reason_; }
 
-    /// Creates the global vectors u and f with the layout of the DM, both zero.
+    /// Takes the vectors u and f from the model (Model::make_vector), both zero.
     ///
-    /// A stage of solve(), which builds its system afresh: reset() releases the vectors of the
-    /// previous solve before PETSc writes the handles of this one.
+    /// A stage of solve(), which builds its system afresh: the vectors of the previous solve
+    /// are released as these replace them.
     void create_vectors()
     {
-        u_.reset();
-        f_.reset();
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->dm(), u_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, f_.ptr()));
-        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
-        FALL_N_PETSC_CHECK(VecSet(f_, 0.0));
+        u_ = model_->make_vector();
+        f_ = model_->make_vector();
     }
 
-    /// Creates the matrix K with the layout of the DM, zero.
+    /// Takes the matrix K from the model (Model::make_matrix).
     ///
-    /// A stage of solve(); it releases the matrix of the previous solve first. The matrix
-    /// accepts nonzeros outside its preallocation.
-    void create_matrix()
-    {
-        K_.reset();
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K_.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(K_.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        FALL_N_PETSC_CHECK(MatZeroEntries(K_.get()));
-    }
+    /// A stage of solve(); the matrix of the previous solve is released as this one replaces
+    /// it. The matrix accepts nonzeros outside its preallocation.
+    void create_matrix() { K_ = model_->make_matrix(); }
 
     /// Adds the right-hand side f_ext − f_int(u_c) on the free degrees of freedom into f.
     ///
@@ -222,7 +212,7 @@ public:
     /// Assembles and solves K u = f on the free degrees of freedom.
     ///
     /// Stages: the model set up (Model::setup, which does nothing when it has run), fresh
-    /// vectors and matrix, right-hand side (assemble_rhs), K from the elements (Model::add_K),
+    /// vectors and matrix, right-hand side (assemble_rhs), K of the model (Model::assemble_K),
     /// optional -mat_view of K, KSP solve. On convergence the solution is committed in the
     /// model, or left as its trial displacement with solve::CommitRule::manual.
     ///
@@ -240,7 +230,7 @@ public:
         timer_.stop("setup");
 
         timer_.start("assembly");
-        model_->add_K(K_.get());
+        model_->assemble_K(K_.get());
         timer_.stop("assembly");
 
         FALL_N_PETSC_CHECK(MatViewFromOptions(K_.get(), nullptr, "-mat_view"));

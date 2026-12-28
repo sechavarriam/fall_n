@@ -316,7 +316,7 @@ private:
 
     /// Assembles J = K_T(u) + a M + v C into J_mat.
     ///
-    /// K_T is the tangent stiffness of the model (Model::add_K_T) at the local displacement
+    /// K_T is the tangent stiffness of the model (Model::assemble_K_T) at the local displacement
     /// u + u_D(t). J_mat is also
     /// the preconditioner matrix: setup() registers K_eff_ for both.
     ///
@@ -330,17 +330,11 @@ private:
 
         // ── 1. Tangent stiffness K_T(u) ─────────────────────────────
 
-        FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
-
         if (self->prescribed_function_) {
             self->prescribed_function_(t);
         }
 
-        // The elements and the terms of the model at the unknowns: Model::add_K_T.
-        model->add_K_T(U, J_mat);
-
-        FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
-        FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
+        model->assemble_K_T(U, J_mat);
 
         // ── 2. J += a M and J += v C ──
         //  SUBSET_NONZERO_PATTERN: J holds the nonzeros of the terms of the model, such as
@@ -410,21 +404,19 @@ private:
         }
     }
 
-    /// Assembles the initial stiffness K_0 into a matrix that it creates with DMCreateMatrix.
+    /// Assembles the initial stiffness K_0 into a matrix of the model (Model::make_matrix).
     ///
-    /// Model::add_K sums the linear stiffness K_e of every element, built at u = 0 with the
+    /// Model::assemble_K sums the linear stiffness K_e of every element, built at u = 0 with the
     /// tangent D₀ of the virgin material and no history. K_0 is therefore the stiffness of the
     /// structure before any preload, also when a gravity preload was committed before setup(),
     /// and it holds no geometric stiffness K_σ.
     void assemble_K_0()
     {
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), K0_.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(K0_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        FALL_N_PETSC_CHECK(MatZeroEntries(K0_));
+        K0_ = model_->make_matrix();
 
         // The elements assemble the stiffness of the virgin material at u = 0,
         // so a preload committed before setup() does not change K₀.
-        model_->add_K(K0_);
+        model_->assemble_K(K0_);
     }
 
     /// Builds the influence vector M ĝ_dir of every base excitation.
@@ -566,8 +558,7 @@ public:
                 assemble_K_0();
             }
             if (!C_) {
-                FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), C_.ptr()));
-                FALL_N_PETSC_CHECK(MatSetOption(C_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+                C_ = model_->make_matrix();
             }
             FALL_N_PETSC_CHECK(MatZeroEntries(C_));
             damping_(M_, K0_, C_);
@@ -652,7 +643,7 @@ public:
     /// at once.
     ///
     /// It sets the model up (Model::setup, which does nothing when it has run), creates u and
-    /// u̇ at zero unless set_initial_* made them, assembles M (Model::assemble_mass), assembles
+    /// u̇ at zero unless set_initial_* made them, assembles M (Model::assemble_M), assembles
     /// K_0 and C when a damping is set, builds the influence vectors of the base excitations,
     /// creates J, registers the TS callbacks with the context ctx_, hands u and u̇ to
     /// TS2SetSolution, reads the PETSc options (TSSetFromOptions) and applies the active
@@ -681,9 +672,8 @@ public:
         FALL_N_PETSC_CHECK(VecDuplicate(u_, f_ext_.ptr()));
 
         // ── Mass matrix M ────────────────────────────────────────────
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, M_.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(M_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        model_->assemble_mass(M_);
+        M_ = model_->make_matrix();
+        model_->assemble_M(M_);
 
         // ── Damping matrix C, when a damping is set ─────────────────
         if (damping_) {
@@ -691,8 +681,7 @@ public:
             if (!K0_)
                 assemble_K_0();
 
-            FALL_N_PETSC_CHECK(DMCreateMatrix(dm, C_.ptr()));
-            FALL_N_PETSC_CHECK(MatSetOption(C_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+            C_ = model_->make_matrix();
             damping_(M_, K0_, C_);
         }
 
@@ -702,8 +691,7 @@ public:
         }
 
         // ── Jacobian matrix J ────────────────────────────────────────
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, K_eff_.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(K_eff_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        K_eff_ = model_->make_matrix();
 
         // ── TS callbacks ─────────────────────────────────────────────
         ctx_ = {this, model_};

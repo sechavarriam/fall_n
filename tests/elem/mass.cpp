@@ -151,7 +151,7 @@ TEST_CASE("mass matrix assembly in the model")
     // Assemble mass matrix via Model
     Mat M_global;
     DMCreateMatrix(M.dm(), &M_global);
-    M.assemble_mass(M_global);
+    M.assemble_M(M_global);
 
     // Check that matrix is assembled and has non-zero entries
     PetscInt m, n;

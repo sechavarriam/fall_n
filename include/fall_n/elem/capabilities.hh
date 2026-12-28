@@ -149,7 +149,7 @@ concept DensitySettable = requires(E& e, double rho) { e.set_density(rho); };
 
 /// Element that adds its mass matrix M_e into a global matrix through add_mass(M).
 ///
-/// Model::assemble_mass and the handles call it on the elements that model it.
+/// Model::assemble_M and the handles call it on the elements that model it.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>

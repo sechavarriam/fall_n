@@ -1648,7 +1648,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `Array` | `coord_type` | `fall_n::geom::IntegrationPoint` |
 | `Array` | `coord_type` | `fall_n::geom::LagrangeCell` |
 | `assemble_initial_stiffness` | `assemble_K_0` | `fall_n::DynamicAnalysis` |
-| `assemble_mass_matrix` | `assemble_mass` | `fall_n::Model` |
+| `assemble_mass_matrix` | `assemble_M` | `fall_n::Model` |
 | `assemble_sieve` | `build` | `fall_n::Domain` |
 | `assemble_sparse_local_tangent_` | `assemble_K_T_` | `ReactionHomogenizer` |
 | `assemble_spatial_from_gradients` | `assemble_spatial` | `fall_n::kin::UpdatedLagrangian` |

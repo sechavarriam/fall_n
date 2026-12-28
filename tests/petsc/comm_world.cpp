@@ -340,7 +340,7 @@ TEST_CASE("consistent mass is assembled through the local-to-global mapping")
     Mat mass;
     DMCreateMatrix(dm, &mass);
 
-    M.assemble_mass(mass);
+    M.assemble_M(mass);
 
     MatInfo info;
     MatGetInfo(mass, MAT_GLOBAL_SUM, &info);

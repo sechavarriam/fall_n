@@ -136,7 +136,7 @@ static Operators assemble_operators(ModelType& model)
     model.add_K(ops.K);
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.M.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(ops.M, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-    model.assemble_mass(ops.M);
+    model.assemble_M(ops.M);
     return ops;
 }
 

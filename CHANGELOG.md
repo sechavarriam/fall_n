@@ -30,6 +30,11 @@ contributions that are not finite elements.
   `Model::add_internal_force`, `Model::add_K_T` and `Model::commit` that take `petsc::Unknowns`
   evaluate and accept the model from the vector of a solver, and write the trial slot.
 - `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
+- `Model::make_vector` and `Model::make_matrix`, which give a zero vector of unknowns and a
+  matrix in the layouts of the model, and `Model::assemble_K` and `Model::assemble_K_T`, which
+  write the finished linear and tangent stiffness: they zero the matrix, add every element and
+  every term, and assemble it. The analyses take their vectors, matrices and operators from
+  them.
 - The capabilities of a discrete problem, one concept per operation, in
   `<fall_n/solve/capabilities.hh>`: `solve::ResidualAssembling`, `solve::TangentAssembling`,
   `solve::StiffnessAssembling`, `solve::MassAssembling`, `solve::MassLumping`,
@@ -49,6 +54,8 @@ contributions that are not finite elements.
 
 ### Changed
 
+- **Breaking.** `Model::assemble_mass` is `Model::assemble_M`, the name of the operation of
+  `solve::MassAssembling`.
 - **Breaking.** The vector parameters of the library say their space. Elements, residual terms,
   element criteria (`solve::ElementCriterion`, `FailureCriterion`, `PointDemand`), the patterns of
   `bc` and the readers of `io` take `petsc::DofField` where they took a `Vec`. The analyses,
@@ -97,8 +104,8 @@ contributions that are not finite elements.
 - `rc::RebarTie::add_ghosted_force`. `add_internal_force` adds into a local vector, which is
   what it did through a global work vector.
 - `Model::K()` and the global matrix that `Model::setup` allocated and no analysis used. Each
-  analysis owns its matrices. A program that assembled into it creates one with
-  `DMCreateMatrix(model.dm(), ...)`.
+  analysis owns its matrices. A program that assembled into it takes one from
+  `Model::make_matrix()`.
 - The hooks of the analyses: `set_residual_hook`, `set_global_hook` and `set_jacobian_hook` of
   `NonlinearAnalysis` and of `solve::ArcLength`, and `set_residual_hook` and `set_jacobian_hook`
   of `DynamicAnalysis`. A contribution that is not an element is a term of the model:

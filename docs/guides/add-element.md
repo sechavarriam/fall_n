@@ -11,8 +11,9 @@ kinematic formulations, the tests an element passes and the files a contribution
 
 ## The element protocol
 
-`fall_n::FiniteElement` requires these members, with `u` and `f` local PETSc vectors of the DM
-of the model and `K` a PETSc matrix {cite:p}`PETScUsersManual2026`.
+`fall_n::FiniteElement` requires these members, with `u` and `f` of type `petsc::DofField`, a
+vector with one entry per degree of freedom of the DM of the model, and `K` a PETSc matrix
+{cite:p}`PETScUsersManual2026`. A member that takes a raw `Vec` does not model the concept.
 
 | Member | Caller | Effect |
 |---|---|---|
@@ -24,7 +25,7 @@ of the model and `K` a PETSc matrix {cite:p}`PETScUsersManual2026`.
 | `commit(u)` | the analyses, after a converged step | commits the material state at u |
 | `revert()` | the analyses, after a rejected step | returns to the last committed state |
 
-The local vector `u` includes the prescribed values. The element adds its contribution with
+The field `u` includes the prescribed values. The element adds its contribution with
 `ADD_VALUES` and does not assemble `f` or `K`. The kinematic operators B and N, the material
 points and the output stay out of the protocol, so each element type defines its own. The
 smallest model of the concept is the mock of the test `api.element_concept`.
@@ -193,9 +194,9 @@ uses a default.
 
 | Concept | Member | Caller |
 |---|---|---|
-| `elem::KernelEvaluating` | `gather(u_local)`, `internal_force(u_e)`, `K_T(u_e)`, `dofs()` | `NonlinearAnalysis` and `DynamicAnalysis` evaluate such elements in parallel and add their contributions afterward; behind a handle, an element without the kernel is added through `add_internal_force` and `add_K_T` |
+| `elem::KernelEvaluating` | `gather(u_local)`, `internal_force(u_e)`, `K_T(u_e)`, `dofs()` | `Model` evaluates such elements in parallel and adds their contributions afterward, for every analysis; behind a handle, an element without the kernel is added through `add_internal_force` and `add_K_T` |
 | `elem::Inertial`, `elem::DensitySettable` | `density()`, `set_density(ρ)` | `Model::set_density`, the handles |
-| `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_mass` |
+| `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_M` |
 | `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles |
 | `elem::FieldReporting` | `fields(u_local)`, one record per integration point | `fall_n::Element`, the VTK model exporter |
 | `elem::MaterialPointed` | `points()` and `material_points(u_local)`, views of the points at a displacement; or `material_points()` for points that keep their strain | `Model::snapshot`, `fall_n::Element`, the VTK model exporter |

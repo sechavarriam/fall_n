@@ -407,6 +407,17 @@ static_assert(!solve::HistoryCommitting<Bare>);
 static_assert(!solve::StateCheckpointing<Bare>);
 static_assert(!solve::LoadScalable<Bare>);
 static_assert(!solve::TimeDependent<Bare>);
+
+// A model offers the operators that need none of its actions: the linear stiffness, the mass,
+// and the commit and the checkpoint of its state.
+static_assert(solve::StiffnessAssembling<SolidModel>);
+static_assert(solve::MassAssembling<SolidModel>);
+static_assert(solve::HistoryCommitting<SolidModel>);
+static_assert(solve::StateCheckpointing<SolidModel>);
+static_assert(solve::StiffnessAssembling<fall_n::FrameModel>);
+static_assert(solve::MassAssembling<fall_n::FrameModel>);
+static_assert(solve::HistoryCommitting<fall_n::FrameModel>);
+static_assert(solve::StateCheckpointing<fall_n::FrameModel>);
 static_assert(solve::detail::InterfaceCriterion<solve::PointDemand, elem::StructuralElement>);
 static_assert(!solve::detail::InterfaceCriterion<solve::PointDemand, SolidElement>);
 static_assert(!solve::detail::InterfaceCriterion<Bare, elem::StructuralElement>);

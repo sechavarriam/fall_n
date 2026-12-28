@@ -711,23 +711,17 @@ private:
 
     /// Assembles the tangent stiffness K_T(u) = ∂R/∂u into J_mat.
     ///
-    /// The matrix is zeroed; the model adds the tangent of its elements and of its terms
-    /// (Model::add_K_T). Each element builds its K_T,e from the material tangent D of its
-    /// points (the elastic D of a law without internal variables, the algorithmic consistent
-    /// tangent of any other) [SimoTaylor1985_ConsistentTangent]. The matrix is then assembled
-    /// (MAT_FINAL_ASSEMBLY).
+    /// The model writes it (Model::assemble_K_T): the matrix is zeroed, the elements and the
+    /// terms add their tangents, and it is assembled (MAT_FINAL_ASSEMBLY). Each element builds
+    /// its K_T,e from the material tangent D of its points (the elastic D of a law without
+    /// internal variables, the algorithmic consistent tangent of any other)
+    /// [SimoTaylor1985_ConsistentTangent].
     ///
     /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_jacobian_(Context* ctx, petsc::Unknowns u_global, Mat J_mat)
     {
-        FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
-
-        // The elements and the terms of the model at the unknowns: Model::add_K_T.
-        ctx->model->add_K_T(u_global, J_mat);
-
-        FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
-        FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
+        ctx->model->assemble_K_T(u_global, J_mat);
     }
 
     /// Commits the solution u in the model: the history of the elements and of the terms and
@@ -962,16 +956,13 @@ public:
         return out;
     }
 
-    /// Owned matrix with the layout of K_T (DMCreateMatrix), not assembled.
+    /// Owned matrix with the layout of K_T (Model::make_matrix), not assembled.
     ///
     /// It accepts nonzeros outside its preallocation.
     [[nodiscard]] petsc::OwnedMat make_K_T()
     {
         setup();
-        petsc::OwnedMat out;
-        FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), out.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        return out;
+        return model_->make_matrix();
     }
 
     /// Replaces u and leaves it as the trial displacement of the model, without commit.
@@ -1095,11 +1086,10 @@ public:
         model_->setup();
         DM dm = model_->dm();
 
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, r_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, f_ext_.ptr()));
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, K_.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        u_ = model_->make_vector();
+        r_ = model_->make_vector();
+        f_ext_ = model_->make_vector();
+        K_ = model_->make_matrix();
 
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         FALL_N_PETSC_CHECK(VecSet(r_, 0.0));

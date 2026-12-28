@@ -161,15 +161,7 @@ private:
     ///
     /// \throws fall_n::DomainError when a trial state leaves a material's domain; the matrix is
     ///         then left half assembled.
-    void assemble_tangent()
-    {
-        FALL_N_PETSC_CHECK(MatZeroEntries(K_));
-
-        model_->add_K_T(petsc::Unknowns{u_}, K_);
-
-        FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
-        FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
-    }
+    void assemble_tangent() { model_->assemble_K_T(petsc::Unknowns{u_}, K_); }
 
     /// Commits the current u_ in the model: its displacement, prescribed values included, and
     /// the material state of every element are accepted together (Model::commit).
@@ -265,8 +257,7 @@ public:
         FALL_N_PETSC_CHECK(VecDuplicate(u_, &delta_u_step_));
         FALL_N_PETSC_CHECK(VecDuplicate(u_, &u_trial_));
 
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, &K_));
-        FALL_N_PETSC_CHECK(MatSetOption(K_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        K_ = model_->make_matrix().release();
 
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
 

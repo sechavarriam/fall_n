@@ -19,7 +19,7 @@ namespace fall_n::elem {
 /// programs whose default mass is nodal rather than consistent. TimoshenkoBeam is the element
 /// that offers the choice. The others (Beam, Truss, Shell, Continuum and xfem::Continuum)
 /// assemble the consistent form only and have no set_lumping, so they ignore it.
-/// Model::set_lumping sets it on every element that offers it and Model::assemble_mass
+/// Model::set_lumping sets it on every element that offers it and Model::assemble_M
 /// assembles the result.
 enum class Lumping {
     /// Consistent mass M_e = ∫ ρ Nᵀ N dV with the interpolation N of the element
