@@ -100,7 +100,7 @@ TEST_CASE("free vibration with Rayleigh damping")
     dyn.set_initial_conditions(bcs);
 
     // Rayleigh damping: α_M=5.0, β_K=0.001 (moderate damping)
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 5.0, .beta_K = 0.001});
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 5.0, .beta_K = 0.001});
 
     double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_modulus / rho_density);
     double T_est = 2.0 * std::numbers::pi / omega_est;
@@ -152,10 +152,10 @@ TEST_CASE("forced harmonic vibration")
         bcs.add_load(std::move(fbc));
     }
 
-    dyn.set_pattern(bcs);
+    dyn.model().set_pattern(bcs);
 
     // Light damping to reach steady state faster
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     double T_f = 2.0 * std::numbers::pi / omega_f; // forcing period
     double dt = T_f / 40.0;
@@ -264,7 +264,7 @@ Eigen::MatrixXd stiffness_damping(double P)
 
     fall_n::DynamicAnalysis dynamics{model};
     dynamics.set_density(2.4e-3);
-    dynamics.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 1.0});
+    dynamics.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 1.0});
     dynamics.setup();
 
     Mat dense = nullptr;

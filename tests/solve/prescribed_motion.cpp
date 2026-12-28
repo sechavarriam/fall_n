@@ -91,7 +91,7 @@ TEST_CASE("a dynamic step is accepted with the prescribed values of its end time
 {
     Cube cube;
     fall_n::DynamicAnalysis dyn{cube.model};
-    dyn.set_prescribed_function([&cube](double t) { cube.impose(t); });
+    cube.model.set_prescribed_function([&cube](double t) { cube.impose(t); });
     dyn.set_time_step(dt);
 
     // The default integrator evaluates its residual at the middle of the step.
@@ -106,7 +106,7 @@ TEST_CASE("the end time is also that of an integrator whose stage is the end of 
 {
     Cube cube;
     fall_n::DynamicAnalysis dyn{cube.model};
-    dyn.set_prescribed_function([&cube](double t) { cube.impose(t); });
+    cube.model.set_prescribed_function([&cube](double t) { cube.impose(t); });
     dyn.set_time_step(dt);
     REQUIRE(TSAlpha2SetRadius(dyn.ts(), 0.0) == PETSC_SUCCESS);
 
@@ -120,7 +120,7 @@ TEST_CASE("a manual commit accepts the prescribed values of the time of the inte
 {
     Cube cube;
     fall_n::DynamicAnalysis dyn{cube.model};
-    dyn.set_prescribed_function([&cube](double t) { cube.impose(t); });
+    cube.model.set_prescribed_function([&cube](double t) { cube.impose(t); });
     dyn.set_time_step(dt);
     dyn.set_commit_rule(fall_n::solve::CommitRule::manual);
 

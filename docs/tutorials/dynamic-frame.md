@@ -184,6 +184,9 @@ two top joints at zero and leaves their rotations free. A column then keeps its 
 girder, far stiffer than the columns, keeps the top joints from rotating in the sway mode, which
 makes each column fixed-guided ({doc}`../reference/api/bc`).
 
+The last two calls give the model its damping and its actions in time, which the next section
+describes.
+
 ## The dynamic analysis
 
 ```{literalinclude} ../../examples/dynamic_frame/main.cpp
@@ -207,17 +210,18 @@ equation with the SNES of the TS, here for a linear model. The analysis assemble
 once in `setup()` from the element masses ({doc}`../explanation/solvers`,
 {doc}`../reference/api/fall_n`).
 
-`set_damping` takes a `fall_n::solve::Damping`, a callable that fills $C$ from $M$ and the initial
-stiffness $K_0$ of the virgin material at $u = 0$. The analysis calls it once in `setup()`, so $C$
-stays constant during the run, and an empty callable means no damping
+The damping and the actions are of the model. `Model::set_damping` takes a
+`fall_n::solve::Damping`, a callable that fills $C$ from $M$ and the initial stiffness $K_0$ of
+the virgin material at $u = 0$. The analysis lends its $M$ and $K_0$ to the model once in
+`setup()`, so $C$ stays constant during the run, and a model without damping has no $C$
 ({doc}`../reference/api/solve`).
 
-`set_pattern` takes the actions of a `fall_n::bc::Pattern<3>`, its nodal loads, prescribed values
-and base excitations. The force and prescribed-value evaluators keep a reference to the pattern,
-so the pattern must outlive the analysis. Here it belongs to the caller of `integrate`. The nodal
-loads of `Model::add_load` do not enter a dynamic analysis, so $f_{ext}$ comes from the pattern
-alone. `set_initial_conditions` sets $u$ and $\dot u$ from the initial conditions of the pattern,
-with every node it does not list at rest at zero displacement.
+`Model::set_pattern` takes the actions in time of a `fall_n::bc::Pattern<3>`, its nodal loads,
+prescribed values and base excitations, and the model keeps a copy of it. The nodal loads of
+`Model::add_load` enter a dynamic analysis at the load factor that the model holds, which is 0
+here because no static analysis loaded the frame, so $f_{ext}$ comes from the pattern alone.
+`set_initial_conditions`, of the analysis, sets $u$ and $\dot u$ from the initial conditions of
+the pattern, with every node it does not list at rest at zero displacement.
 
 `set_monitor` registers a callback that runs after each converged step with the step number, the
 time, $u$ and $\dot u$. This one records the time and `nodal_displacement(left_top)[0]`, the

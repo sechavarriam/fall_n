@@ -352,7 +352,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay")
     dyn.set_initial_conditions(bcs);
 
     // Strong Rayleigh damping
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 10.0, .beta_K = 0.002});
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 10.0, .beta_K = 0.002});
 
     std::vector<double> times, ux_history;
 
@@ -450,9 +450,9 @@ TEST_CASE("ground motion pulse gives a seismic response")
         return (t <= t_pulse) ? A0 * std::sin(omega_g * t) : 0.0;
     };
     bcs.add_excitation(std::move(gm));
-    dyn.set_pattern(bcs);
+    dyn.model().set_pattern(bcs);
 
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     std::vector<double> times, ux_hist;
 
@@ -521,8 +521,8 @@ TEST_CASE("simultaneous x and z ground motion excites both directions")
     };
     bcs.add_excitation(std::move(gm_z));
 
-    dyn.set_pattern(bcs);
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
+    dyn.model().set_pattern(bcs);
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     double max_ux = 0.0, max_uz = 0.0;
 
@@ -574,8 +574,8 @@ TEST_CASE("harmonic nodal forces drive a forced vibration")
         fbc.components[0] = fall_n::bc::harmonic(force_per_node, omega_f);
         bcs.add_load(std::move(fbc));
     }
-    dyn.set_pattern(bcs);
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
+    dyn.model().set_pattern(bcs);
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.5, .beta_K = 0.0001});
 
     std::vector<double> t_vec, ux_vec;
 
@@ -635,7 +635,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
         bcs.add_initial_condition({nid, {u0_large, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     dyn.set_initial_conditions(bcs);
 
-    dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.0005});
+    dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.0005});
 
     int monitor_calls = 0;
     dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns /*U*/,

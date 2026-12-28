@@ -130,9 +130,11 @@ History integrate(const solve::Damping& damping, const bc::Pattern<3>& actions)
     model.fix(bc::OnPlane{.axis = 2, .at = 0.0});
     model.prescribe(bc::OnPlane{.axis = 2, .at = h}, 2);
 
+    // The damping and the actions in time are of the model, which keeps a copy of the pattern.
+    model.set_damping(damping);
+    model.set_pattern(actions);
+
     DynamicAnalysis analysis{model};
-    analysis.set_damping(damping);
-    analysis.set_pattern(actions);
     analysis.set_initial_conditions(actions);
     History history;
     analysis.set_monitor([&](PetscInt, double t, fall_n::petsc::Unknowns, fall_n::petsc::Unknowns) {

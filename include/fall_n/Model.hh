@@ -40,6 +40,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
+#include <fall_n/bc/Pattern.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/elem/Term.hh>
@@ -73,6 +74,8 @@ struct ModelCheckpoint {
     fall_n::petsc::OwnedDofField loads{};
     /// Copy of Model::load_factor(), the accepted load factor λ [-].
     double load_factor{0.0};
+    /// Copy of Model::time(), the accepted time of the actions [T].
+    double time{0.0};
     /// Copy of the elements with their material state; Model::checkpoint always fills it.
     std::optional<Container> elements{};
     /// Copy of the terms registered with Model::add_term, each with its state.
@@ -267,6 +270,24 @@ private:
     fall_n::petsc::OwnedUnknowns external_force_{};
     bool force_current_{false}; ///< true while external_force_ holds the trial load factor
 
+    double time_{0.0};       ///< accepted time of the actions [T], see time()
+    double trial_time_{0.0}; ///< trial time of the actions [T], see trial_time()
+    /// Pattern of the actions in time: loads, prescribed values and base excitations.
+    std::optional<fall_n::bc::Pattern<dim>> pattern_{};
+    std::function<void(double, fall_n::petsc::Unknowns)>
+        force_function_{};                              ///< see set_force_function
+    std::function<void(double)> prescribed_function_{}; ///< see set_prescribed_function
+    std::function<void(Mat, Mat, Mat)> damping_{};      ///< see set_damping
+    /// One uniform base excitation of the pattern, with its influence vector M ĝ.
+    struct Excitation {
+        std::size_t axis{0}; ///< degree of freedom of each node: 0 = x, 1 = y, 2 = z
+        fall_n::bc::TimeFunction acceleration;  ///< ground acceleration a_g(t) [L/T²]
+        fall_n::petsc::OwnedUnknowns influence; ///< M ĝ of the axis, see prepare_excitation
+    };
+    std::vector<Excitation> excitations_{}; ///< base excitations of the pattern, in its order
+    /// Work vector of the forces of the pattern at the trial time, in the unknowns [F].
+    fall_n::petsc::OwnedUnknowns action_force_{};
+
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
 
@@ -354,6 +375,7 @@ public:
         clone(prescribed_, checkpoint.prescribed);
         clone(loads_, checkpoint.loads);
         checkpoint.load_factor = load_factor_;
+        checkpoint.time = time_;
 
         checkpoint.elements = elements_;
         checkpoint.terms = terms_;
@@ -381,6 +403,8 @@ public:
         copy_into(checkpoint.loads, loads_);
         load_factor_ = checkpoint.load_factor;
         trial_load_factor_ = checkpoint.load_factor;
+        time_ = checkpoint.time;
+        trial_time_ = checkpoint.time;
         force_current_ = false;
         has_trial_ = false;
     }
@@ -435,6 +459,7 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(u_field, slots_.front()));
         }
         load_factor_ = trial_load_factor_;
+        time_ = trial_time_;
         has_trial_ = false;
     }
 
@@ -463,6 +488,9 @@ public:
             term.revert();
         }
         trial_load_factor_ = load_factor_;
+        if (trial_time_ != time_) {
+            set_time(time_);
+        }
         force_current_ = false;
         has_trial_ = false;
     }
@@ -1524,6 +1552,197 @@ public:
         FALL_N_PETSC_CHECK(VecAssemblyBegin(r));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(r));
         FALL_N_PETSC_CHECK(VecAXPY(r, -1.0, external_force_));
+
+        // The actions in time: the forces of the callable or of the pattern at the trial time.
+        const bool pattern_forces = pattern_ && !pattern_->loads().empty();
+        if (force_function_ || pattern_forces) {
+            if (!action_force_) {
+                action_force_ = make_vector();
+            }
+            FALL_N_PETSC_CHECK(VecSet(action_force_, 0.0));
+            if (force_function_) {
+                force_function_(trial_time_, action_force_);
+            } else {
+                fall_n::petsc::DMLocalVector f_lease{domain_->plex.dm};
+                const fall_n::petsc::DofField f_local = f_lease;
+                pattern_->evaluate_forces(trial_time_, f_local, *this);
+                fall_n::petsc::to_unknowns(domain_->plex.dm, f_local, ADD_VALUES, action_force_);
+            }
+            FALL_N_PETSC_CHECK(VecAXPY(r, -1.0, action_force_));
+        }
+
+        // The base excitations: the load −a_g(t) M ĝ, on the left side.
+        for (const auto& excitation : excitations_) {
+            if (!excitation.influence) {
+                throw Error{
+                    ErrorKind::usage,
+                    "fall_n::Model::assemble_residual: the pattern has a base excitation and "
+                    "prepare_excitation(M) has not run; an analysis with a mass matrix "
+                    "calls it"};
+            }
+            const double a_g = excitation.acceleration(trial_time_);
+            FALL_N_PETSC_CHECK(VecAXPY(r, a_g, excitation.influence));
+        }
+    }
+
+    /// Sets the pattern of the actions in time of the model: loads with a history, prescribed
+    /// values and uniform base excitations.
+    ///
+    /// The model keeps a copy. A pattern with loads replaces the force of
+    /// set_force_function, and one with prescribed values replaces set_prescribed_function, so
+    /// the last one set is the one evaluated. A second pattern replaces the first, its
+    /// excitations included. The influence vectors of the excitations are built by
+    /// prepare_excitation.
+    ///
+    /// \param pattern  the pattern; copied
+    void set_pattern(fall_n::bc::Pattern<dim> pattern)
+    {
+        if (!pattern.loads().empty()) {
+            force_function_ = {};
+        }
+        if (pattern.has_prescribed()) {
+            prescribed_function_ = {};
+        }
+        excitations_.clear();
+        for (const auto& excitation : pattern.excitations()) {
+            excitations_.push_back({excitation.axis, excitation.acceleration, {}});
+        }
+        pattern_ = std::move(pattern);
+    }
+
+    /// Sets the external force in time by a callable; an empty one removes it.
+    ///
+    /// It replaces the loads of the pattern as the force that assemble_residual subtracts.
+    ///
+    /// \param function  function(t, f) that adds f_ext(t) [F] into f, a zeroed vector of unknowns
+    void set_force_function(std::function<void(double t, fall_n::petsc::Unknowns f)> function)
+    {
+        force_function_ = std::move(function);
+    }
+
+    /// Sets the prescribed values in time by a callable; an empty one removes it.
+    ///
+    /// It replaces the prescribed values of the pattern as what set_time evaluates.
+    ///
+    /// \param function  function(t) that writes u_D(t) into prescribed()
+    void set_prescribed_function(std::function<void(double t)> function)
+    {
+        prescribed_function_ = std::move(function);
+    }
+
+    /// Sets the trial time t of the actions of the model [T] and evaluates its prescribed
+    /// values at it.
+    ///
+    /// The time is part of the state of the model, in two slots as the load factor: this call
+    /// writes the trial one, a commit accepts it, and a revert returns to the accepted one and
+    /// evaluates the prescribed values at it. The forces of the pattern and the base
+    /// excitations are evaluated at the trial time by assemble_residual. An analysis calls it
+    /// before it evaluates the model and before it commits a step.
+    ///
+    /// \param t  time [T], or the pseudo-time of a static path [-]
+    void set_time(double t)
+    {
+        trial_time_ = t;
+        if (prescribed_function_) {
+            prescribed_function_(t);
+        } else if (pattern_ && pattern_->has_prescribed()) {
+            pattern_->evaluate_prescribed(t, prescribed_, *this);
+        }
+    }
+
+    /// Accepted time of the actions [T]: the one of the last commit, 0 for a model without one.
+    [[nodiscard]] double time() const noexcept { return time_; }
+
+    /// Trial time of the actions [T]: the one that set_time left, or the accepted one after a
+    /// commit or a revert.
+    [[nodiscard]] double trial_time() const noexcept { return trial_time_; }
+
+    /// Builds the influence vector M ĝ of every base excitation of the pattern, from the mass
+    /// matrix that the caller assembled.
+    ///
+    /// ĝ holds 1 at the degree of freedom `axis` of every node that has more than `axis`
+    /// degrees of freedom, and 0 elsewhere. An analysis lends its M once it has assembled it,
+    /// and again when the mass changes. Without excitations the call does nothing.
+    ///
+    /// \param M  assembled mass matrix of the model (assemble_M); borrowed for the call
+    void prepare_excitation(Mat M)
+    {
+        DM dm = domain_->plex.dm;
+        for (auto& excitation : excitations_) {
+            // ĝ: 1 at degree of freedom `axis` of every node that has it
+            fall_n::petsc::OwnedUnknowns g_dir;
+            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, g_dir.ptr()));
+            FALL_N_PETSC_CHECK(VecSet(g_dir, 0.0));
+
+            fall_n::petsc::DMLocalVector g_lease{dm};
+            const fall_n::petsc::DofField g_local = g_lease;
+            FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
+
+            for (const auto& node : domain_->nodes()) {
+                if (node.num_dofs() > excitation.axis) {
+                    const PetscInt dof_idx = node.dofs()[excitation.axis];
+                    const PetscScalar one = 1.0;
+                    FALL_N_PETSC_CHECK(VecSetValueLocal(g_local, dof_idx, one, INSERT_VALUES));
+                }
+            }
+            FALL_N_PETSC_CHECK(VecAssemblyBegin(g_local));
+            FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
+
+            fall_n::petsc::to_unknowns(dm, g_local, INSERT_VALUES, g_dir);
+
+            excitation.influence.reset();
+            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, excitation.influence.ptr()));
+            FALL_N_PETSC_CHECK(MatMult(M, g_dir, excitation.influence));
+        }
+    }
+
+    /// Sets the physical damping of the model; an empty callable removes it.
+    ///
+    /// \param damping  damping(M, K_0, C) that writes the damping matrix C from the mass M and
+    ///                 the initial stiffness K_0, for example a solve::Rayleigh
+    void set_damping(std::function<void(Mat M, Mat K_0, Mat C)> damping)
+    {
+        damping_ = std::move(damping);
+    }
+
+    /// True when the model has a physical damping (set_damping with a callable).
+    [[nodiscard]] bool has_damping() const noexcept { return static_cast<bool>(damping_); }
+
+    /// Writes the finished damping matrix C of the model into C, from the mass M and the
+    /// initial stiffness K_0 that the caller assembled.
+    ///
+    /// C is zeroed and the damping of set_damping fills it. An analysis that has M and K_0
+    /// lends them, so nothing is assembled twice.
+    ///
+    /// \param M    assembled mass matrix of the model (assemble_M); borrowed
+    /// \param K_0  assembled initial stiffness of the model (assemble_K); borrowed
+    /// \param C    matrix of make_matrix(); not owned
+    /// \throws fall_n::Error of kind usage when the model has no damping (checked)
+    void assemble_C(Mat M, Mat K_0, Mat C)
+    {
+        if (!damping_) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::Model::assemble_C: the model has no damping; set one with "
+                        "set_damping"};
+        }
+        FALL_N_PETSC_CHECK(MatZeroEntries(C));
+        damping_(M, K_0, C);
+    }
+
+    /// Writes the finished damping matrix C of the model into C.
+    ///
+    /// The model assembles a mass matrix and an initial stiffness of its own for the call
+    /// and releases them. A caller that has them uses assemble_C(M, K_0, C).
+    ///
+    /// \param C  matrix of make_matrix(); not owned
+    /// \throws fall_n::Error of kind usage when the model has no damping (checked)
+    void assemble_C(Mat C)
+    {
+        const fall_n::petsc::OwnedMat M = make_matrix();
+        assemble_M(M);
+        const fall_n::petsc::OwnedMat K_0 = make_matrix();
+        assemble_K(K_0);
+        assemble_C(M, K_0, C);
     }
 
     /// Registers a residual term that is not an element: a tie between two bodies, a weak

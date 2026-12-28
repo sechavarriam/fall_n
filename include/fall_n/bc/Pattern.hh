@@ -261,8 +261,8 @@ struct InitialCondition {
 /// // record: an Accelerogram in g; the factor 9.81 gives m/s²
 /// pattern.add_excitation({.axis = 0, .acceleration = record.as_time_function()}, 9.81);
 /// pattern.add_initial_condition({.node_id = 7, .displacement = {0.01, 0.0, 0.0}});
-/// analysis.set_pattern(pattern);  // analysis: a DynamicAnalysis
-/// analysis.set_initial_conditions(pattern);
+/// model.set_pattern(pattern);  // the model keeps a copy
+/// analysis.set_initial_conditions(pattern);  // analysis: a DynamicAnalysis of the model
 /// \endcode
 ///
 /// \tparam dim  spatial dimension of the model, the number of components of NodalLoad and of

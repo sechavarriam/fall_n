@@ -21,11 +21,12 @@ namespace fall_n::solve {
 
 /// Callable that fills the damping matrix: damping(M, K, C) writes C from M and K.
 ///
-/// DynamicAnalysis calls it once in setup(), and again in refresh_mass_terms(), with its mass
-/// matrix M, its initial stiffness K_0 as K and a zeroed matrix C made by DMCreateMatrix on the
-/// DM of the model. C stays constant during the time integration. An empty callable means no
-/// damping: the analysis then creates no C and the residual and Jacobian have no C terms. Any
-/// callable with this signature may build C, for example a modal damping matrix.
+/// It is the physical damping of a model (Model::set_damping). DynamicAnalysis lends its mass
+/// matrix M and its initial stiffness K_0 as K to the model once in setup(), and again in
+/// refresh_mass_terms(), and the model calls it with a zeroed matrix C (Model::assemble_C). C
+/// stays constant during the time integration. A model without damping has no C, and the
+/// residual and Jacobian have no C terms. Any callable with this signature may build C, for
+/// example a modal damping matrix.
 ///
 /// Arguments: M the assembled mass matrix, K the assembled stiffness matrix and C the output
 /// matrix, all with the layout of the DM of the model and owned by the caller.

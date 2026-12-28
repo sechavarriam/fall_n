@@ -2433,7 +2433,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `gross_section_area_m2` | `gross` | `fall_n::rc::SteelArea` |
 | `ground_motions` | `excitations` | `fall_n::bc::Pattern` |
 | `ground_motions_` | `excitations_` | `fall_n::bc::Pattern` |
-| `GroundMotionInfo` | `GroundMotion` | `fall_n::DynamicAnalysis` |
 | `grow_arc_length_factor` | `grow_ratio` | `fall_n::solve::AdaptiveOptions` |
 | `grow_to` | `reallocate` | `SmallDofs` |
 | `growth_factor` | `grow_factor` | `fall_n::solve::AdaptiveOptions` |
@@ -3637,7 +3636,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `setup` | `set_up` | `fall_n::mesh::Plex` |
 | `setup_boundary_conditions` | `setup_constraints` | `fall_n::Model` |
 | `setup_embedded_nodes` | `setup` | `fall_n::rc::RebarTie` |
-| `setup_ground_motion_influence` | `setup_excitation` | `fall_n::DynamicAnalysis` |
 | `setup_matrix` | `create_matrix` | `fall_n::Model` |
 | `setup_matrix_sizes` | `create_matrix` | `fall_n::LinearAnalysis` |
 | `setup_snes` | `setup_solver` | `ContinuumLocal` |

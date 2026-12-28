@@ -82,6 +82,12 @@ displacement and the history, a revert returns to the accepted factor, and a che
 it. A model starts unloaded, with both at 0, and an analysis that follows another one on the
 same model finds the load that the first one left accepted.
 
+The time of the actions of the model follows the same rule. `Model::set_time` writes the trial
+time and evaluates the prescribed values at it, `Model::time()` is the accepted one and
+`Model::trial_time()` the trial one. A commit accepts it, and a revert returns to the accepted
+time and evaluates the prescribed values there. The state of a model is therefore the
+displacement, the history, the load factor and the time, accepted and trial.
+
 The forms of `add_internal_force`, `add_K_T` and `commit` on a `petsc::DofField` are those of a
 residual term (`elem::ResidualTerm`): they act on a field that the caller built and are what
 makes a model the sum of its terms ({doc}`../adr/0022-a-model-is-the-sum-of-its-residual-terms`).

@@ -6,9 +6,9 @@
 /// \file
 /// fall_n::DynamicAnalysis, the implicit dynamic analysis on PETSc TS: it integrates
 /// M ü + C u̇ + f_int(u) = f_ext(t) − Σ M ĝ_dir a_g(t) with the second-order TS interface, by
-/// default with the generalized-α method of Chung and Hulbert (TSALPHA2), with viscous damping
-/// from solve::Damping (Rayleigh C = a₀ M + a₁ K_0), uniform base excitations, observers, step
-/// directors and checkpoints [PETScUsersManual2026], [Hughes2000_FEMlinearStaticDynamic].
+/// default with the generalized-α method of Chung and Hulbert (TSALPHA2), with the actions and
+/// the viscous damping of the model (Rayleigh C = a₀ M + a₁ K_0), observers, step directors and
+/// checkpoints [PETScUsersManual2026], [Hughes2000_FEMlinearStaticDynamic].
 
 #include <cstddef>
 #include <cstdio>
@@ -33,6 +33,7 @@
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Damping.hh>
+#include <fall_n/solve/capabilities.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepDirector.hh>
@@ -52,11 +53,19 @@ namespace fall_n {
 /// F(t, u, u̇, ü) = M ü + C u̇ + f_int(u) − f_ext(t) + Σ_dir a_g,dir(t) M ĝ_dir, and its
 /// Jacobian is J = K_T(u) + v C + a M, with the shifts v = ∂u̇/∂u and a = ∂ü/∂u that the
 /// integrator supplies [PETScUsersManual2026]. f_int and K_T come from the elements, so their
-/// material and kinematic nonlinearity enter unchanged. The nodal loads of Model::loads() do
-/// not enter: f_ext comes only from set_force_function or set_pattern.
+/// material and kinematic nonlinearity enter unchanged.
 ///
-/// M is assembled once in setup(). When a damping is set, C is assembled once in setup() from
-/// M and the initial stiffness K_0 and stays constant; Rayleigh damping gives
+/// The actions are of the model. At every evaluation the analysis sets the time of the model
+/// (Model::set_time) and takes its residual, f_int(u) − f_ext(t) + Σ_dir a_g,dir(t) M ĝ_dir
+/// (Model::assemble_residual), to which it adds M ü and C u̇. f_ext(t) is the loads of the model
+/// at the load factor that it holds, 0 for a model that no static analysis loaded, plus the
+/// forces of its pattern (Model::set_pattern) or of its force function. Before a step is handed
+/// to the model its time is set to the time of the step.
+///
+/// M is assembled once in setup(), and lent to the model for the influence vectors of its base
+/// excitations (solve::prepare_excitation). When the model has a damping (Model::set_damping), C
+/// is assembled once in setup() from M and the initial stiffness K_0, which the analysis lends
+/// (solve::assemble_damping), and stays constant; Rayleigh damping gives
 /// C = a₀ M + a₁ K_0. K_0 is the linear stiffness Σ K_e of the elements at u = 0 with the tangent
 /// D₀ of the virgin material, so a gravity preload committed before setup() changes neither
 /// K_0 nor C: the damping uses the stiffness of the structure before the preload, without the
@@ -82,8 +91,9 @@ namespace fall_n {
 ///
 /// Two ways to run. The batch solve() calls TSSolve, and the TS monitor runs the post-step
 /// pipeline after each step. The single-step API (step, step_until, step_n) calls TSStep and runs
-/// the pipeline itself. The pipeline writes u into the model, commits the material state when
-/// the commit rule is on and notifies the observer and the monitor callback.
+/// the pipeline itself. The pipeline sets the time of the model to the time of the step, hands u
+/// to it, committed when the commit rule is on and as its trial state otherwise, and notifies
+/// the observer and the monitor callback.
 ///
 /// Every member that calls PETSc throws petsc::Error when a call fails, and raises again an
 /// exception thrown inside a TS callback (FALL_N_PETSC_CHECK).
@@ -122,23 +132,10 @@ private:
     petsc::OwnedUnknowns u_{}; ///< global displacement u, the TS solution vector [L], [rad]
     petsc::OwnedUnknowns v_{}; ///< global velocity u̇, the TS time-derivative vector [L/T], [rad/T]
     petsc::OwnedUnknowns r_{}; ///< residual vector registered with TSSetI2Function
-    petsc::OwnedUnknowns f_ext_{}; ///< work vector for f_ext(t) [F]
 
     bool is_setup_{false}; ///< true after setup(); setup() then returns at once
 
     util::Timer timer_; ///< wall-clock timers of the sections setup, solve and post
-
-    /// External force: evaluator(t, f_ext_global) writes f_ext(t) [F] into the global vector,
-    /// which the residual zeroes before the call.
-    using ForceEvaluator = std::function<void(double t, petsc::Unknowns f_ext_global)>;
-    ForceEvaluator force_evaluator_; ///< external force; empty means f_ext = 0
-
-    /// Prescribed values: evaluator(t) writes u_D(t) into Model::prescribed().
-    using PrescribedEvaluator = std::function<void(double t)>;
-    /// Prescribed values; empty keeps the values that Model::prescribed() holds.
-    PrescribedEvaluator prescribed_function_;
-
-    solve::Damping damping_; ///< damping callable; empty means no damping and no C
 
     /// Callback after each converged step: callback(step, t, u, u̇) with borrowed global vectors.
     using MonitorCallback =
@@ -159,15 +156,6 @@ private:
     /// Declared nonlinear solve profiles of the SNES inside TS; empty means the defaults.
     std::vector<solve::Profile> profiles_{};
     std::size_t profile_index_{0}; ///< requested index of the active profile, clamped when read
-
-    /// One uniform base excitation, from bc::UniformExcitation.
-    struct GroundMotion {
-        /// Index of the degree of freedom within each node: 0 = x, 1 = y, 2 = z.
-        std::size_t direction;
-        bc::TimeFunction acceleration;  ///< ground acceleration a_g(t) [L/T²]
-        petsc::OwnedUnknowns influence; ///< M ĝ_dir, built by setup_excitation()
-    };
-    std::vector<GroundMotion> ground_motions_; ///< base excitations, in the order they were set
 
 public:
     /// Copy of the state of the analysis, made by checkpoint() and put back by restore().
@@ -245,11 +233,12 @@ private:
         PetscFunctionReturn(status);
     }
 
-    /// Assembles F = f_int(u) + M ü + C u̇ − f_ext(t) + Σ a_g(t) M ĝ_dir into F.
+    /// Assembles F = f_int(u) − f_ext(t) + Σ a_g(t) M ĝ_dir + M ü + C u̇ into F.
     ///
-    /// f_int is evaluated at the local displacement u + u_D(t), with u_D the prescribed values
-    /// after the prescribed evaluator has run for time t. The model sums its elements and its
-    /// terms into a local vector (Model::add_internal_force).
+    /// The model writes its residual at the time t of the evaluation (Model::set_time, then
+    /// Model::assemble_residual): its prescribed values u_D(t), its internal force at u + u_D(t)
+    /// and its actions, the external force and the base excitations. The inertia and the
+    /// damping are added to it.
     static void assemble_residual_(Context* ctx,
                                    PetscReal t,
                                    petsc::Unknowns U,
@@ -260,35 +249,18 @@ private:
         auto* self = ctx->self;
         auto* model = ctx->model;
 
-        // ── 1. f_int(u) ─────────────────────────────────────────────
-        //  The prescribed values u_D(t), and then the internal force of the model at the
-        //  unknowns: U becomes its trial displacement (Model::add_internal_force).
-        if (self->prescribed_function_) {
-            self->prescribed_function_(t);
-        }
-        FALL_N_PETSC_CHECK(VecSet(F, 0.0));
-        model->add_internal_force(U, F);
+        // 1. The residual of the model at the time of the evaluation: its prescribed values
+        //    u_D(t), its internal force at the unknowns and its actions,
+        //    F = f_int(u) − f_ext(t) + Σ a_g(t) M ĝ (Model::set_time, Model::assemble_residual).
+        model->set_time(t);
+        model->assemble_residual(U, F);
 
-        // ── 2. F += M ü ─────────────────────────────────────────────
+        // 2. F += M ü
         FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
 
-        // ── 3. F += C u̇, when there is damping ──────────────────────
+        // 3. F += C u̇, when there is damping
         if (self->C_) {
             FALL_N_PETSC_CHECK(MatMultAdd(self->C_, Udot, F, F));
-        }
-
-        // ── 4. F −= f_ext(t), in the work vector f_ext_ ─────────────
-        if (self->force_evaluator_) {
-            FALL_N_PETSC_CHECK(VecSet(self->f_ext_, 0.0));
-            self->force_evaluator_(t, self->f_ext_);
-            FALL_N_PETSC_CHECK(VecAXPY(F, -1.0, self->f_ext_));
-        }
-
-        // ── 5. F += a_g(t) M ĝ_dir: the load −M ĝ_dir a_g(t) moved to the left side ──
-        for (const auto& gm : self->ground_motions_) {
-            double ag = gm.acceleration(t);
-            // influence already holds M ĝ_dir
-            FALL_N_PETSC_CHECK(VecAXPY(F, ag, gm.influence));
         }
     }
 
@@ -330,10 +302,7 @@ private:
 
         // ── 1. Tangent stiffness K_T(u) ─────────────────────────────
 
-        if (self->prescribed_function_) {
-            self->prescribed_function_(t);
-        }
-
+        model->set_time(t);
         model->assemble_K_T(U, J_mat);
 
         // ── 2. J += a M and J += v C ──
@@ -393,12 +362,10 @@ private:
         last_post_step_ = step;
         last_post_time_ = t;
 
-        // The prescribed values of the time of the step. The last residual of the
+        // The actions of the model at the time of the step. The last residual of the
         // integrator left those of its stage time, t_n + alpha_f dt, which is not the end
         // of the step for every integrator.
-        if (prescribed_function_) {
-            prescribed_function_(t);
-        }
+        model_->set_time(t);
         hand_over(U);
 
         if (notify_ && observer_.on_step) {
@@ -424,47 +391,6 @@ private:
         // The elements assemble the stiffness of the virgin material at u = 0,
         // so a preload committed before setup() does not change K₀.
         model_->assemble_K(K0_);
-    }
-
-    /// Builds the influence vector M ĝ_dir of every base excitation.
-    ///
-    /// ĝ_dir holds 1 at degree of freedom `direction` of every node that has more than
-    /// `direction` degrees of freedom and 0 elsewhere. It is written in the local vector and
-    /// scattered to the global one (INSERT_VALUES), so constrained degrees of freedom drop out.
-    ///
-    /// \pre M is assembled (not checked)
-    void setup_excitation()
-    {
-        DM dm = model_->dm();
-
-        for (auto& gm : ground_motions_) {
-            // ĝ_dir: 1 at degree of freedom `direction` of every node that has it
-            petsc::OwnedUnknowns g_dir;
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, g_dir.ptr()));
-            FALL_N_PETSC_CHECK(VecSet(g_dir, 0.0));
-
-            // ĝ_dir in local space
-            petsc::DMLocalVector g_lease{dm};
-            const petsc::DofField g_local = g_lease;
-            FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
-
-            for (const auto& node : model_->domain().nodes()) {
-                if (node.num_dofs() > gm.direction) {
-                    PetscInt dof_idx = node.dofs()[gm.direction];
-                    PetscScalar one = 1.0;
-                    FALL_N_PETSC_CHECK(VecSetValueLocal(g_local, dof_idx, one, INSERT_VALUES));
-                }
-            }
-            FALL_N_PETSC_CHECK(VecAssemblyBegin(g_local));
-            FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
-
-            petsc::to_unknowns(dm, g_local, INSERT_VALUES, g_dir);
-
-            // influence = M ĝ_dir
-            gm.influence.reset();
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, gm.influence.ptr()));
-            FALL_N_PETSC_CHECK(MatMult(M_, g_dir, gm.influence));
-        }
     }
 
 public:
@@ -538,20 +464,13 @@ public:
         model_->set_density(density_map, default_density);
     }
 
-    /// Sets any damping callable; setup() calls it with M and K_0, for example
-    /// set_damping(solve::Rayleigh::modal({.omega1 = w1, .omega2 = w2, .ratio = 0.05})) for
-    /// C = a₀ M + a₁ K_0.
-    ///
-    /// \param da  the damping; an empty callable means no damping
-    /// \pre called before setup(), or followed by refresh_mass_terms() (not checked)
-    void set_damping(solve::Damping da) { damping_ = std::move(da); }
-
     /// Rebuilds C and the influence vectors M ĝ_dir after the caller has edited M after setup().
     ///
-    /// When a damping is set it zeroes C, creating it if needed, and calls the damping with the
-    /// current M and K_0; K_0 is assembled only if it does not exist yet. It then rebuilds the
-    /// influence vectors of the base excitations. It does not reassemble M: an edit of M goes
-    /// through mass_matrix().
+    /// When the model has a damping it lends the current M and K_0 to the model, which writes C
+    /// (solve::assemble_damping); C is created if needed and K_0 is assembled only if it does not
+    /// exist yet. It then lends M for the influence vectors of the base excitations
+    /// (solve::prepare_excitation). It does not reassemble M: an edit of M goes through
+    /// mass_matrix().
     ///
     /// \throws fall_n::Error of kind usage when called before setup()
     void refresh_mass_terms()
@@ -560,68 +479,16 @@ public:
             throw Error{ErrorKind::usage,
                         "fall_n::DynamicAnalysis::refresh_mass_terms: requires setup()."};
         }
-        if (damping_) {
+        if (model_->has_damping()) {
             if (!K0_) {
                 assemble_K_0();
             }
             if (!C_) {
                 C_ = model_->make_matrix();
             }
-            FALL_N_PETSC_CHECK(MatZeroEntries(C_));
-            damping_(M_, K0_, C_);
+            solve::assemble_damping(*model_, M_, K0_, C_);
         }
-        if (!ground_motions_.empty()) {
-            setup_excitation();
-        }
-    }
-
-    /// Sets the external force evaluator.
-    ///
-    /// \param fe  callable fe(t, f_ext_global) that writes f_ext(t) [F] into the zeroed global
-    ///            vector; empty means f_ext = 0
-    void set_force_function(ForceEvaluator fe) { force_evaluator_ = std::move(fe); }
-
-    /// Sets the prescribed-value evaluator.
-    ///
-    /// \param pe  callable pe(t) that writes u_D(t) into Model::prescribed(); the residual and
-    ///            the Jacobian call it at every evaluation
-    void set_prescribed_function(PrescribedEvaluator pe) { prescribed_function_ = std::move(pe); }
-
-    /// Takes the loads, prescribed values and base excitations of a pattern.
-    ///
-    /// When the pattern has loads, the force evaluator becomes Pattern::evaluate_forces; when
-    /// it has prescribed values, the prescribed evaluator becomes Pattern::evaluate_prescribed.
-    /// Both keep a reference to the pattern. The excitations are copied and appended to those
-    /// already set. The initial conditions of the pattern are applied by set_initial_conditions.
-    ///
-    /// \param bcs  the pattern
-    /// \pre bcs outlives the analysis (not checked)
-    /// \pre called before setup(), which builds the influence vectors of the excitations, or
-    ///      followed by refresh_mass_terms() (not checked)
-    void set_pattern(const bc::Pattern<dim>& bcs)
-    {
-        // Force evaluator: the nodal loads at time t
-        if (!bcs.loads().empty()) {
-            force_evaluator_ = [this, &bcs](double t, petsc::Unknowns f_ext_global) {
-                DM dm = model_->dm();
-                petsc::DMLocalVector f_lease{dm};
-                const petsc::DofField f_local = f_lease;
-                bcs.evaluate_forces(t, f_local, *model_);
-                petsc::to_unknowns(dm, f_local, ADD_VALUES, f_ext_global);
-            };
-        }
-
-        // Prescribed-value evaluator
-        if (bcs.has_prescribed()) {
-            prescribed_function_ = [this, &bcs](double t) {
-                bcs.evaluate_prescribed(t, model_->prescribed(), *model_);
-            };
-        }
-
-        // Base excitations; setup_excitation() builds their influence vectors
-        for (const auto& gm : bcs.excitations()) {
-            ground_motions_.push_back({gm.axis, gm.acceleration, {}});
-        }
+        solve::prepare_excitation(*model_, M_);
     }
 
     /// Sets a callback called after each converged step with (step, t, u, u̇).
@@ -651,7 +518,8 @@ public:
     ///
     /// It sets the model up (Model::setup, which does nothing when it has run), creates u and
     /// u̇ at zero unless set_initial_* made them, assembles M (Model::assemble_M), assembles
-    /// K_0 and C when a damping is set, builds the influence vectors of the base excitations,
+    /// K_0 and C when the model has a damping, lends M to the model for the influence vectors of
+    /// its base excitations,
     /// creates J, registers the TS callbacks with the context ctx_, hands u and u̇ to
     /// TS2SetSolution, reads the PETSc options (TSSetFromOptions) and applies the active
     /// profile, with the PETSc options on top of it when it is the primary.
@@ -676,26 +544,23 @@ public:
             FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
         }
         FALL_N_PETSC_CHECK(VecDuplicate(u_, r_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, f_ext_.ptr()));
 
         // ── Mass matrix M ────────────────────────────────────────────
         M_ = model_->make_matrix();
         model_->assemble_M(M_);
 
         // ── Damping matrix C, when a damping is set ─────────────────
-        if (damping_) {
+        if (model_->has_damping()) {
             // The damping takes the initial stiffness K_0
             if (!K0_)
                 assemble_K_0();
 
             C_ = model_->make_matrix();
-            damping_(M_, K0_, C_);
+            solve::assemble_damping(*model_, M_, K0_, C_);
         }
 
         // ── Influence vectors of the base excitations ───────────────
-        if (!ground_motions_.empty()) {
-            setup_excitation();
-        }
+        solve::prepare_excitation(*model_, M_);
 
         // ── Jacobian matrix J ────────────────────────────────────────
         K_eff_ = model_->make_matrix();
@@ -955,11 +820,9 @@ public:
     {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        if (prescribed_function_) {
-            PetscReal t = 0.0;
-            FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
-            prescribed_function_(t);
-        }
+        PetscReal t = 0.0;
+        FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
+        model_->set_time(t);
         model_->commit(petsc::Unknowns{U_cur});
     }
 
@@ -1230,9 +1093,8 @@ public:
     ~DynamicAnalysis() = default;
 
     // Neither copyable nor movable. setup() registers &ctx_ (which holds
-    // `this`) as the context of the TS I2Function, I2Jacobian and monitor,
-    // and set_pattern() stores lambdas that capture `this`. Build the
-    // analysis in place from the model.
+    // `this`) as the context of the TS I2Function, I2Jacobian and monitor.
+    // Build the analysis in place from the model.
     DynamicAnalysis(const DynamicAnalysis&) = delete;
     DynamicAnalysis& operator=(const DynamicAnalysis&) = delete;
     DynamicAnalysis(DynamicAnalysis&&) = delete;

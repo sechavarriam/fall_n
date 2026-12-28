@@ -8,7 +8,8 @@
 /// solve::ResidualAssembling, solve::TangentAssembling, solve::StiffnessAssembling,
 /// solve::MassAssembling, solve::MassLumping, solve::DampingAssembling,
 /// solve::GeometricAssembling, solve::HistoryCommitting, solve::StateCheckpointing,
-/// solve::LoadScalable and solve::TimeDependent. An analysis constrains its problem with the
+/// solve::LoadScalable and solve::TimeDependent, with solve::OperatorDamped and
+/// solve::MassExcited for a problem that takes the matrices of its caller. An analysis constrains its problem with the
 /// conjunction of the capabilities it uses and with nothing else.
 
 #include <concepts>
@@ -109,6 +110,70 @@ concept MassLumping = requires(P& problem, const P& fixed, petsc::detail::AsUnkn
 /// \tparam P  problem type, used through a reference
 template <typename P>
 concept DampingAssembling = requires(P& problem, Mat C) { problem.assemble_C(C); };
+
+/// Problem whose physical damping is built from its mass and its initial stiffness.
+///
+/// - `assemble_C(M, K_0, C)` writes the finished C into C, from the mass matrix M and the
+///   initial stiffness K_0 that the caller assembled.
+///
+/// An analysis that has M and K_0 lends them, so the problem assembles neither again. A
+/// problem may offer this form, the one of DampingAssembling, or both.
+///
+/// \tparam P  problem type, used through a reference
+template <typename P>
+concept OperatorDamped =
+    requires(P& problem, Mat M, Mat K_0, Mat C) { problem.assemble_C(M, K_0, C); };
+
+/// Writes the damping matrix of a problem into C, with the mass and the initial stiffness
+/// that the caller has: the form that takes them when the problem offers it.
+///
+/// \param problem  the problem
+/// \param M        assembled mass matrix; borrowed
+/// \param K_0      assembled initial stiffness; borrowed
+/// \param C        matrix of the problem; not owned
+template <OperatorDamped P>
+void assemble_damping(P& problem, Mat M, Mat K_0, Mat C)
+{
+    problem.assemble_C(M, K_0, C);
+}
+
+/// Writes the damping matrix of a problem into C: the form of a problem that builds it by
+/// itself, which does not read M and K_0.
+///
+/// \param problem  the problem
+/// \param C        matrix of the problem; not owned
+template <DampingAssembling P>
+    requires(!OperatorDamped<P>)
+void assemble_damping(P& problem, Mat /*M*/, Mat /*K_0*/, Mat C)
+{
+    problem.assemble_C(C);
+}
+
+/// Problem with actions that need its mass matrix, such as a uniform base excitation.
+///
+/// - `prepare_excitation(M)` builds what those actions need from the mass matrix M that the
+///   caller assembled.
+///
+/// \tparam P  problem type, used through a reference
+template <typename P>
+concept MassExcited = requires(P& problem, Mat M) { problem.prepare_excitation(M); };
+
+/// Lends the mass matrix of the caller to a problem whose actions need it.
+///
+/// \param problem  the problem
+/// \param M        assembled mass matrix; borrowed for the call
+template <MassExcited P>
+void prepare_excitation(P& problem, Mat M)
+{
+    problem.prepare_excitation(M);
+}
+
+/// A problem without actions that need the mass: nothing to prepare.
+template <typename P>
+    requires(!MassExcited<P>)
+void prepare_excitation(P& /*problem*/, Mat /*M*/)
+{
+}
 
 /// Problem that assembles its geometric stiffness K_σ at a state u.
 ///

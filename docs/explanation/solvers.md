@@ -151,8 +151,16 @@ $$
 through the second-order interface of PETSc TS, whose Jacobian is J = K_T(u) + v C + a M with
 the shifts v = ∂u̇/∂u and a = ∂ü/∂u that the integrator supplies
 {cite:p}`PETScUsersManual2026`. f_int and K_T come from the elements, so their material and
-kinematic nonlinearity enter unchanged. The external force comes from a force function or a
-`bc::Pattern`, not from the nodal loads of the model.
+kinematic nonlinearity enter unchanged.
+
+The actions are of the model. At every evaluation the analysis sets the time of the model
+(`Model::set_time`) and takes its residual f_int(u) − f_ext(t) + Σ a_g(t) M ĝ
+(`Model::assemble_residual`), to which it adds M ü and C u̇. The external force is the loads of
+the model at the load factor that it holds, which is 0 for a model that no static analysis
+loaded and the accepted level after one, plus the forces of its `bc::Pattern`
+(`Model::set_pattern`) or of its force function. The time of the actions is part of the state
+of the model, so a step is committed with the prescribed values of its own time
+({doc}`state`).
 
 The integrator is TSALPHA2, the generalized-α method of Chung and Hulbert for second-order
 systems. With the spectral radius ρ∞ = 1 of the PETSc default, α_m = α_f = γ = 1/2 and β = 1/4,
@@ -162,16 +170,18 @@ without numerical dissipation {cite:p}`Hughes2000_FEMlinearStaticDynamic`. `set_
 checks the discrete solution of a linear oscillator against the closed form of the trapezoidal
 rule: second order in Δt, a period that grows by (ω Δt)²/12 and an energy conserved step by step.
 
-M is assembled once in `setup()`. A `solve::Damping` builds C once from M and the initial
-stiffness K_0. Rayleigh damping, `solve::Rayleigh{.alpha_M, .beta_K}` or
+M is assembled once in `setup()`. The damping is of the model (`Model::set_damping`): a
+`solve::Damping` builds C once from M and the initial stiffness K_0, which the analysis lends
+to the model so that neither is assembled twice. Rayleigh damping, `solve::Rayleigh{.alpha_M, .beta_K}` or
 `solve::Rayleigh::modal({.omega1, .omega2, .ratio})` from two frequencies and a ratio, gives
 C = a₀ M + a₁ K_0 {cite:p}`bathe2014_FiniteElementProcedures`. The factories
 `mass_proportional`, `stiffness_proportional` and `none` build the other cases. K_0 is the
 stiffness of the virgin material at u = 0, so a gravity preload committed before `setup()`
 changes neither K_0 nor C.
 
-Ground motion enters as uniform base excitations of a `bc::Pattern`, one acceleration record
-`a_g(t)` per direction, with the influence vector M ĝ_dir built in `setup()`. The readers of
+Ground motion enters as uniform base excitations of the `bc::Pattern` of the model, one
+acceleration record `a_g(t)` per direction. The model builds the influence vector M ĝ_dir of
+each from the M that the analysis lends it in `setup()`. The readers of
 accelerogram files are in {doc}`../reference/formats`. One profile of the list is active at a
 time and is written into the SNES of the TS. `solve(span)` runs a whole `solve::TimeSpan`, and
 `step()`, `step_until(t)` and `step_n(n)` advance one step at a time. A step that fails throws

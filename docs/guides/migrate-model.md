@@ -51,6 +51,9 @@ indices without an error.
 | a control law `void(double p, Vec f_full, Vec f_ext, Model* model)` that scaled the reference force, `VecCopy(f_full, f_ext); VecScale(f_ext, s);` | `void(double p, Model* model)` with `model->set_load_factor(s)`. The model holds the load factor and forms λ f_ref from its loads |
 | `analysis.external_force()` of `NonlinearAnalysis`, and the member `external_force` of its checkpoint | removed. `model.reference_force(f)` writes f_ref, and `model.trial_load_factor()` and `model.load_factor()` give λ. The checkpoint of the model keeps the accepted factor |
 | a second incremental run whose reference load was the external force that the first run left | the reference load of every run is `Model::loads()`. A law that held the load of a first run at full level sets `model->set_load_factor(1.0)` |
+| `dynamics.set_pattern(pattern)`, with the pattern kept alive by the program | `model.set_pattern(pattern)`. The model keeps a copy |
+| `dynamics.set_damping(damping)` | `model.set_damping(damping)` |
+| `dynamics.set_force_function(f)`, `dynamics.set_prescribed_function(f)` | `model.set_force_function(f)`, `model.set_prescribed_function(f)` |
 | a monitor `void(PetscInt step, double t, Vec u, Vec v)` of `DynamicAnalysis` | `void(PetscInt step, double t, petsc::Unknowns u, petsc::Unknowns v)` |
 | `event.displacement` and `event.velocity` of a `solve::StepEvent` as `Vec` | `petsc::Unknowns`. An observer that needs the field of the degrees of freedom reads `model.displacement()` |
 | `analysis.make_vector()` returning a `petsc::OwnedVec` | a `petsc::OwnedUnknowns` |
@@ -99,6 +102,15 @@ rank. These readings changed.
 - `Model::displacement()` shows committed states only. A program that read there the solution
   of a step under `solve::CommitRule::manual`, or the state at which a failed run stopped,
   reads `Model::trial_displacement()`.
+- A dynamic analysis carries the loads of the model at the load factor that the model holds.
+  A model that no static analysis loaded holds 0, as in 0.2, where a dynamic analysis ignored
+  `Model::loads()`. After a static analysis on the same model the dynamic one keeps the load
+  that it left accepted, so a gravity preload need not be declared again as a pattern.
+- `DynamicAnalysis` adds the inertia and the damping to the residual of the model, where 0.2
+  subtracted the external force after them. The same terms are summed in another order, so
+  the results of a dynamic run differ from those of 0.2 in the last bits.
+- A second `set_pattern` replaces the first pattern with its base excitations. In 0.2 the
+  excitations of the two patterns added up.
 - `DynamicAnalysis` accepts a step with the prescribed values of the time of the step. In 0.2,
   with the default integrator, the accepted displacement held the values of the middle of the
   step in a run with `set_prescribed_function` or with a pattern whose prescribed values

@@ -221,6 +221,12 @@ advances, and `solve::Backend` below is their forerunner.
 ```{doxygenconcept} fall_n::solve::DampingAssembling
 ```
 
+```{doxygenconcept} fall_n::solve::OperatorDamped
+```
+
+```{doxygenconcept} fall_n::solve::MassExcited
+```
+
 ```{doxygenconcept} fall_n::solve::GeometricAssembling
 ```
 
@@ -238,8 +244,9 @@ advances, and `solve::Backend` below is their forerunner.
 
 ## Damping
 
-`Damping` is the callable with which `DynamicAnalysis` fills the damping matrix C from the mass
-matrix M and its initial stiffness K_0. `Rayleigh` gives C = a₀ M + a₁ K_0, with coefficients
+`Damping` is the callable of the physical damping of a model (`Model::set_damping`): it fills
+the damping matrix C from the mass matrix M and the initial stiffness K_0, which
+`DynamicAnalysis` lends to the model through `solve::assemble_damping`. `Rayleigh` gives C = a₀ M + a₁ K_0, with coefficients
 given directly or matched to two frequencies and damping ratios of a `RayleighTarget`
 {cite:p}`bathe2014_FiniteElementProcedures`. `mass_proportional`, `stiffness_proportional` and
 `none` build the other cases.

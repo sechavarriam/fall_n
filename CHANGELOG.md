@@ -30,6 +30,19 @@ contributions that are not finite elements.
   `Model::add_internal_force`, `Model::add_K_T` and `Model::commit` that take `petsc::Unknowns`
   evaluate and accept the model from the vector of a solver, and write the trial slot.
 - `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
+- The actions in time of a model. `Model::set_pattern` keeps a copy of a `bc::Pattern`, and
+  `Model::set_force_function` and `Model::set_prescribed_function` take a callable.
+  `Model::set_time` writes the trial time of the actions and evaluates the prescribed values at
+  it, `Model::time()` is the accepted time and `Model::trial_time()` the trial one, in the two
+  slots of the state. `Model::assemble_residual` subtracts the forces of the pattern at the
+  trial time and adds the base excitations. `Model` models `solve::TimeDependent`.
+- The physical damping of a model: `Model::set_damping`, `Model::has_damping`, and
+  `Model::assemble_C` in two forms, `assemble_C(M, K_0, C)` with the matrices of the caller and
+  `assemble_C(C)`, which assembles its own. `solve::OperatorDamped` is the concept of the first
+  form, and `solve::assemble_damping(problem, M, K_0, C)` takes it when the problem offers it.
+- `Model::prepare_excitation(M)`, which builds the influence vectors M ĝ of the base
+  excitations from the mass matrix of the caller, with the concept `solve::MassExcited` and the
+  function `solve::prepare_excitation(problem, M)`.
 - The load factor λ of a model, in the two slots of its state. `Model::set_load_factor` writes
   the trial one, `Model::load_factor()` is the accepted one and `Model::trial_load_factor()` the
   trial one. A commit accepts it with the displacement and the history, a revert returns to the
@@ -61,6 +74,18 @@ contributions that are not finite elements.
 
 ### Changed
 
+- **Breaking.** The actions of a dynamic analysis are of the model. `set_pattern`,
+  `set_force_function`, `set_prescribed_function` and `set_damping` of `DynamicAnalysis` are
+  removed: call them on the model. The model keeps a copy of the pattern, where the analysis
+  kept a reference. A second `set_pattern` replaces the first pattern with its excitations,
+  which added up.
+- **Changes results.** `DynamicAnalysis` takes the residual of the model at the time of the
+  evaluation, f_int − f_ext + Σ a_g M ĝ, and adds M ü and C u̇ to it. It added the inertia and
+  the damping to the internal force and subtracted the external force last. The same terms
+  are summed in another order, so a dynamic run differs in the last bits.
+- **Changes behaviour.** A dynamic analysis carries the loads of the model at the load factor
+  that the model holds: 0 for a model that no static analysis loaded, as before, and the
+  accepted level after one. It ignored `Model::loads()`.
 - **Breaking.** A control law acts on the model: `solve::Control` asks for `apply(p, model)`,
   which sets the load factor and the prescribed values, and no longer for
   `apply(p, f_full, f_ext, model)`. `solve::LoadControl` sets λ = p, `solve::DisplacementControl`

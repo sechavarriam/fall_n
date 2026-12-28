@@ -417,8 +417,19 @@ static_assert(solve::LoadScalable<SolidModel>);
 static_assert(solve::ResidualAssembling<fall_n::FrameModel>);
 static_assert(solve::TangentAssembling<fall_n::FrameModel>);
 static_assert(solve::LoadScalable<fall_n::FrameModel>);
-static_assert(!solve::TimeDependent<SolidModel>);
-static_assert(!solve::DampingAssembling<SolidModel>);
+// Its actions in time, its damping in the two forms and its base excitations.
+static_assert(solve::TimeDependent<SolidModel>);
+static_assert(solve::DampingAssembling<SolidModel>);
+static_assert(solve::OperatorDamped<SolidModel>);
+static_assert(solve::MassExcited<SolidModel>);
+static_assert(solve::OperatorDamped<fall_n::FrameModel>);
+static_assert(solve::MassExcited<fall_n::FrameModel>);
+// A problem that builds its damping by itself offers one form and not the other.
+static_assert(solve::DampingAssembling<InertialProblem>);
+static_assert(!solve::OperatorDamped<InertialProblem>);
+static_assert(!solve::MassExcited<InertialProblem>);
+static_assert(!solve::OperatorDamped<Bare>);
+static_assert(!solve::MassExcited<Bare>);
 static_assert(solve::StiffnessAssembling<SolidModel>);
 static_assert(solve::MassAssembling<SolidModel>);
 static_assert(solve::HistoryCommitting<SolidModel>);
