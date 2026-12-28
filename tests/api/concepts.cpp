@@ -63,6 +63,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/solve/FailureCriterion.hh>
@@ -346,28 +347,28 @@ static_assert(!solve::ElementCriterion<Bare, SolidElement>);
 // whose members it has, and an analysis asks only for the ones it uses.
 struct StaticProblem {
     using checkpoint_type = int;
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const;
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const;
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const;
-    void assemble_residual(Vec u, Vec r);
-    void assemble_K_T(Vec u, Mat K);
-    void commit(Vec u);
+    void assemble_residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r);
+    void assemble_K_T(fall_n::petsc::Unknowns u, Mat K);
+    void commit(fall_n::petsc::Unknowns u);
     void revert();
     [[nodiscard]] checkpoint_type checkpoint() const;
     void restore(const checkpoint_type& kept);
     void set_load_factor(double lambda);
     [[nodiscard]] double load_factor() const;
-    void reference_force(Vec f) const;
+    void reference_force(fall_n::petsc::Unknowns f) const;
 };
 struct InertialProblem {
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const;
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const;
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const;
-    void assemble_residual(Vec u, Vec r);
+    void assemble_residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r);
     void assemble_K(Mat K);
     void assemble_M(Mat M);
-    void lumped_mass(Vec m);
+    void lumped_mass(fall_n::petsc::Unknowns m);
     void assemble_C(Mat C);
-    void assemble_K_sigma(Vec u, Mat K);
-    void commit(Vec u);
+    void assemble_K_sigma(fall_n::petsc::Unknowns u, Mat K);
+    void commit(fall_n::petsc::Unknowns u);
     void revert();
     void set_time(double t);
 };

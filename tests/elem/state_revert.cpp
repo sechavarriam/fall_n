@@ -33,6 +33,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 
 #include <fall_n/LinearAnalysis.hh>
+#include <fall_n/petsc/vec.hh>
 
 // ── Helper: create unit cube domain ──────────────────────────────────────────
 
@@ -64,9 +65,9 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 struct MockElement {
     void declare_dofs() {}
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) {}
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
     void revert() {}
 
     std::size_t num_nodes() const { return 4; }
@@ -77,9 +78,9 @@ struct MockElement {
 struct IncompleteElement {
     void declare_dofs() {}
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) {}
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
     // Missing: revert()
 
     std::size_t num_nodes() const { return 4; }
@@ -116,9 +117,9 @@ struct TrackingElement {
 
     void declare_dofs() {}
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) { committed = true; }
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) { committed = true; }
     void revert() { reverted = true; }
 
     std::size_t num_nodes() const { return 2; }
@@ -133,16 +134,16 @@ private:
 public:
     void declare_dofs() {}
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) {}
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
     void revert() {}
 
     std::size_t num_nodes() const { return 2; }
     std::size_t num_points() const { return 1; }
     PetscInt plex_id() const { return 1; }
 
-    Eigen::VectorXd gather(Vec)
+    Eigen::VectorXd gather(fall_n::petsc::DofField)
     {
         Eigen::VectorXd u(2);
         u << 1.0, 2.0;
@@ -159,12 +160,12 @@ TEST_CASE("wrappers forward revert")
     fall_n::Element fe(tracker);
 
     // Element deep-copies, so only the call itself is checked.
-    CHECK_NOTHROW(fe.commit(nullptr));
+    CHECK_NOTHROW(fe.commit({}));
     CHECK_NOTHROW(fe.revert());
 
     // Same for StructuralElement
     fall_n::elem::StructuralElement se(TrackingElement{});
-    CHECK_NOTHROW(se.commit(nullptr));
+    CHECK_NOTHROW(se.commit({}));
     CHECK_NOTHROW(se.revert());
 }
 
@@ -172,7 +173,7 @@ TEST_CASE("Element forwards the local linearization API")
 {
     fall_n::Element fe(LinearizationElement{});
 
-    const auto u_e = fe.gather(nullptr);
+    const auto u_e = fe.gather({});
     const auto f_e = fe.internal_force(u_e);
     const auto K_e = fe.K_T(u_e);
     const auto& dofs = fe.dofs();
@@ -217,7 +218,7 @@ TEST_CASE("a model of Element holds and iterates heterogeneous elements")
     // Both are iterated uniformly.
     CHECK_NOTHROW([&] {
         for (auto& elem : heterogeneous) {
-            elem.commit(nullptr);
+            elem.commit({});
             elem.revert();
         }
     }());
@@ -397,7 +398,7 @@ TEST_CASE("elem::Continuum commit and revert chain")
 
     CHECK_NOTHROW([&] {
         for (auto& elem : M.elements()) {
-            elem.commit(u_local);
+            elem.commit(fall_n::petsc::DofField{u_local});
         }
     }());
 

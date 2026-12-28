@@ -9,6 +9,7 @@
 // default (NoDeflation) path and the checkpoint()/restore() round trip are
 // checked as well.
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
@@ -50,12 +51,12 @@ double cubic(double u)
 // Toy 1-DOF continuation backend: a fixed cubic residual (control is inert, so
 // advance() is a root find). Models solve::Backend.
 struct CubicBackend {
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const
     {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return fall_n::petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedUnknowns(v);
     }
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
@@ -65,8 +66,11 @@ struct CubicBackend {
         return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
-    void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }
-    void K_T(Vec u, Mat k) const
+    void residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r) const
+    {
+        set1(r, cubic(get1(u)));
+    }
+    void K_T(fall_n::petsc::Unknowns u, Mat k) const
     {
         const double uu = get1(u);
         const double d = 3.0 * uu * uu - 14.0 * uu + 14.0; // R'(u)
@@ -74,7 +78,7 @@ struct CubicBackend {
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    void commit(Vec, double) const {}
+    void commit(fall_n::petsc::Unknowns, double) const {}
 };
 
 // Set the solver's current iterate to a scalar value.
@@ -84,7 +88,7 @@ void seed(Solver& s, double value)
     Vec v = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &v);
     set1(v, value);
-    s.set_solution(v);
+    s.set_solution(fall_n::petsc::Unknowns{v});
     VecDestroy(&v);
 }
 
@@ -121,7 +125,7 @@ TEST_CASE("deflation escapes a registered spurious root")
     Vec root4 = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &root4);
     set1(root4, 4.0);
-    solver.add_root(root4);
+    solver.add_root(fall_n::petsc::Unknowns{root4});
     VecDestroy(&root4);
     CHECK(solver.num_roots() == 1);
 
@@ -154,7 +158,7 @@ namespace {
 // The cubic backend, counting the steps it is asked to commit.
 struct CountingCubicBackend : CubicBackend {
     int accepts{0};
-    void commit(Vec, double) { ++accepts; }
+    void commit(fall_n::petsc::Unknowns, double) { ++accepts; }
 };
 
 } // namespace

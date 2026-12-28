@@ -18,6 +18,7 @@
 #include <fall_n/Element.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 
 namespace fall_n::solve {
@@ -50,7 +51,7 @@ public:
     /// of its criterion. u_local gives the strains at which the sections are read.
     [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
                                          std::size_t elem_index,
-                                         Vec u_local) const override
+                                         petsc::DofField u_local) const override
     {
         ElementDemand info{.element = elem_index};
 
@@ -74,7 +75,7 @@ public:
     /// of its criterion as the trigger label.
     [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const elem::StructuralElement& elem,
                                                            std::size_t elem_index,
-                                                           Vec u_local) const override
+                                                           petsc::DofField u_local) const override
     {
         std::vector<FiberDemand> result;
 
@@ -116,7 +117,7 @@ public:
     template <class E>
         requires elem::DemandReporting<const E>
     [[nodiscard]] ElementDemand
-    evaluate(const E& element, std::size_t elem_index, Vec /*u_local*/) const
+    evaluate(const E& element, std::size_t elem_index, petsc::DofField /*u_local*/) const
     {
         ElementDemand info{.element = elem_index};
 

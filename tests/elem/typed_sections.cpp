@@ -38,6 +38,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/SectionProperties.hh>
 #include <fall_n/rc/sections.hh>
 
@@ -142,7 +143,7 @@ Dofs displacement(std::size_t num_nodes, double s)
     return s * u;
 }
 
-fall_n::petsc::OwnedVec as_vector(const Dofs& u)
+fall_n::petsc::OwnedDofField as_vector(const Dofs& u)
 {
     Vec v = nullptr;
     REQUIRE(VecCreateSeq(PETSC_COMM_SELF, static_cast<PetscInt>(u.size()), &v) == PETSC_SUCCESS);
@@ -150,7 +151,7 @@ fall_n::petsc::OwnedVec as_vector(const Dofs& u)
         REQUIRE(VecSetValue(v, static_cast<PetscInt>(i), u[i], INSERT_VALUES) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyBegin(v) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyEnd(v) == PETSC_SUCCESS);
-    return fall_n::petsc::OwnedVec{v};
+    return fall_n::petsc::OwnedDofField{v};
 }
 
 // True when two arrays of double have the same length and the same bytes.
@@ -182,7 +183,7 @@ struct Routes {
     {
     }
 
-    void commit(Vec u)
+    void commit(fall_n::petsc::DofField u)
     {
         handle.commit(u);
         block.commit(u);
@@ -232,7 +233,7 @@ void compare_section(const SectionA& a, const SectionB& b)
 }
 
 template <class Erased, class Typed>
-void compare_sections(const Routes<Erased, Typed>& r, Vec u)
+void compare_sections(const Routes<Erased, Typed>& r, fall_n::petsc::DofField u)
 {
     const auto a = r.handle.sections(u);
     const auto b = r.block.sections(u);
@@ -271,15 +272,15 @@ void follow()
         if (step % 2 == 0)
             compare_response(r, u, "before the commit");
         const auto u_vec = as_vector(u);
-        r.commit(u_vec.get());
-        compare_sections(r, u_vec.get());
+        r.commit(u_vec);
+        compare_sections(r, u_vec);
         compare_response(r, u, "after the commit");
         ++step;
     }
 
     // The path left the elastic range: the tangent at rest differs from the virgin one.
     const auto rest_vec = as_vector(rest);
-    r.commit(rest_vec.get());
+    r.commit(rest_vec);
     compare_response(r, rest, "back at rest");
     CHECK(!same_bits(r.typed.K_T(rest), virgin));
 }

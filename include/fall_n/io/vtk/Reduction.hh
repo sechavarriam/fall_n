@@ -24,6 +24,7 @@
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::io::vtk::detail {
 
@@ -197,7 +198,7 @@ struct Reduction<elem::Beam<Space, 3, KinematicPolicy>> {
     /// policy they are the deformational DOFs in the corotated frame.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state)
+    static dofs_type local_state(const element_type& element, petsc::DofField state)
     {
         return element.local_dofs(state);
     }
@@ -320,7 +321,7 @@ struct Reduction<elem::TimoshenkoBeam<N, Space>> {
     /// Local DOFs u_loc = T u_e of the element for the configuration in state.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state)
+    static dofs_type local_state(const element_type& element, petsc::DofField state)
     {
         return element.local_dofs(state);
     }
@@ -462,7 +463,7 @@ struct Reduction<elem::Shell<NNodes, Space, MITCPolicy, KinematicPolicy>> {
     /// frame of the last evaluation; the corotational policy removes the rigid motion.
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned
-    static dofs_type local_state(const element_type& element, Vec state)
+    static dofs_type local_state(const element_type& element, petsc::DofField state)
     {
         return element.local_dofs(state);
     }

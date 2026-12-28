@@ -47,6 +47,7 @@
 #include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/detail/invariants.hh>
 #include <fall_n/io/vtk/output_options.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::io::vtk::detail {
@@ -1822,7 +1823,7 @@ public:
     /// \param u_local  local PETSc vector of the model DM, indexed by the degree-of-freedom
     ///                 indices of the nodes (not owned; read only) [L]
     /// \pre node ids run 0, …, num_nodes − 1; nodes with larger ids are skipped
-    void set_displacement(Vec u_local)
+    void set_displacement(petsc::DofField u_local)
     {
         PetscInt local_size = 0;
         FALL_N_PETSC_CHECK(VecGetLocalSize(u_local, &local_size));

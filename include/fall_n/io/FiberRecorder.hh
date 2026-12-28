@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/Element.hh>
@@ -271,7 +272,7 @@ public:
 
 private:
     /// Creates one track per fiber of every station of the target elements and classifies it.
-    void discover_fibers(const auto& elements, Vec u_local)
+    void discover_fibers(const auto& elements, petsc::DofField u_local)
     {
         for (std::size_t idx : target_elements_) {
             if (idx >= elements.size())
@@ -298,7 +299,7 @@ private:
 
     /// Appends the time and the strain and stress of every tracked fiber; a fiber whose
     /// element, station or fiber is not found records 0 for both.
-    void record_step(double time, const auto& elements, Vec u_local)
+    void record_step(double time, const auto& elements, petsc::DofField u_local)
     {
         // Section snapshots of each target element, taken once per step.
         struct ElementSnapshot {
@@ -339,7 +340,7 @@ private:
 
     /// Sets the peak of every track to the ratio that the criterion gives for its fiber at
     /// the current state; a track without a matching fiber ratio keeps its value.
-    void update_peak_damage(const auto& elements, Vec u_local)
+    void update_peak_damage(const auto& elements, petsc::DofField u_local)
     {
         for (auto& track : all_tracks_) {
             if (track.element >= elements.size())

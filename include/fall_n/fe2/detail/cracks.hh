@@ -19,6 +19,7 @@
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/CrackSnapshot.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::fe2 {
 
@@ -62,17 +63,17 @@ public:
     ///      one snapshot per integration point (not checked)
     [[nodiscard]] static fe2::CrackSnapshot collect(ModelType& model,
                                                     const LocalDomain& sub,
-                                                    Vec displacement,
+                                                    petsc::Unknowns displacement,
                                                     double min_crack_opening,
                                                     bool retain_detail)
     {
         fe2::CrackSnapshot state;
 
         DM dm = model.dm();
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_lease{dm};
+        const petsc::DofField u_local = u_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, displacement, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model.prescribed()));
 
         auto& domain = model.domain();
@@ -159,7 +160,6 @@ public:
             }
         }
 
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         return state;
     }
 };

@@ -44,6 +44,9 @@ fall_n_test(petsc guard
 fall_n_test(petsc session
     LIBS CORE  LABEL unit  LEGACY_MAIN)
 
+fall_n_test(petsc vec
+    LIBS FULL  LABEL unit)
+
 fall_n_test(api version
     LIBS NONE  LABEL unit)
 
@@ -701,6 +704,19 @@ fall_n_compile_fail(solve control_run
 fall_n_compile_fail(solve control_begin
     MATCH "static assertion failed: CS must satisfy solve::Control<CS, ModelType>")
 fall_n_compile_pass(solve ok)
+
+# The two vector spaces of a model, petsc::Unknowns and petsc::DofField.
+fall_n_compile_fail(petsc field_as_unknowns
+    MATCH "use of deleted function .fall_n::petsc::Unknowns::Unknowns.const fall_n::petsc::DofField&.")
+fall_n_compile_fail(petsc raw_vec_as_field
+    MATCH "could not convert .raw. from .Vec. .aka ._p_Vec... to .fall_n::petsc::DofField.")
+fall_n_compile_fail(petsc passage_backwards
+    MATCH "could not convert .field. from .fall_n::petsc::DofField. to .fall_n::petsc::Unknowns.")
+fall_n_compile_fail(petsc raw_term
+    MATCH "fall_n/elem/Term.hh:[0-9]+:[0-9]+: note: the required expression .t.add_internal_force.u, f.. is invalid")
+fall_n_compile_fail(petsc raw_gather
+    MATCH "static assertion failed: a member of the element takes a raw Vec where fall_n 0.3 passes a petsc::DofField")
+fall_n_compile_pass(petsc ok)
 
 # Constitutive laws and material points.
 fall_n_compile_fail(mat plasticity_plane

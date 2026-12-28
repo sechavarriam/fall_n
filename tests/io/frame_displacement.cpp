@@ -39,6 +39,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace {
 
@@ -80,7 +81,7 @@ struct SingleBeamModel {
     using element_type = fall_n::elem::StructuralElement;
     std::vector<fall_n::elem::StructuralElement> items{};
     const auto& elements() const noexcept { return items; }
-    Vec displacement() const noexcept { return nullptr; }
+    fall_n::petsc::DofField displacement() const noexcept { return {}; }
 };
 
 // Local state of a rigid-body motion u(x) = t + w x (x - x_ref), theta = w.

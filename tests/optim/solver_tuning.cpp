@@ -12,6 +12,7 @@
 // (genome = solver config, objective = a replay of one continuation step,
 // fitness = -|R|).
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/optim/BoxSpace.hh>
 #include <fall_n/optim/CulturalAlgorithm.hh>
@@ -59,12 +60,12 @@ double cubic(double u)
 }
 
 struct CubicBackend {
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const
     {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return fall_n::petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedUnknowns(v);
     }
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
@@ -74,15 +75,18 @@ struct CubicBackend {
         return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
-    void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }
-    void K_T(Vec u, Mat k) const
+    void residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r) const
+    {
+        set1(r, cubic(get1(u)));
+    }
+    void K_T(fall_n::petsc::Unknowns u, Mat k) const
     {
         const double uu = get1(u);
         MatSetValue(k, 0, 0, 3.0 * uu * uu - 14.0 * uu + 14.0, INSERT_VALUES);
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    void commit(Vec, double) const {}
+    void commit(fall_n::petsc::Unknowns, double) const {}
 };
 
 // Run one continuation step from u0=3.5 with the given (cfg, lm) and return |R|.
@@ -93,7 +97,7 @@ double step_residual(const fall_n::solve::RegularizedOptions& cfg,
     Vec s = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &s);
     set1(s, 3.5);
-    solver.set_solution(s);
+    solver.set_solution(fall_n::petsc::Unknowns{s});
     VecDestroy(&s);
     solver.advance(0.0);
     return std::abs(cubic(get1(solver.solution())));

@@ -39,6 +39,7 @@
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/log.hh>
 
 #include <fall_n/mat/spaces.hh>
@@ -269,7 +270,10 @@ class ContinuumLocal {
     bool reseed_engine_{true};
 
     /// State operations on the model at the solution U_.
-    [[nodiscard]] StateOps make_state_ops_() noexcept { return StateOps{model_.get(), U_}; }
+    [[nodiscard]] StateOps make_state_ops_() noexcept
+    {
+        return StateOps{model_.get(), petsc::Unknowns{U_}};
+    }
 
     /// Face writer that, in layers mode, also writes the interior level values.
     [[nodiscard]] DirichletWriter make_bc_applicator_() noexcept
@@ -454,9 +458,9 @@ class ContinuumLocal {
     {
         return LocalHomogenizer{{.model = model_.get(),
                                  .domain = sub_,
-                                 .u = U_,
-                                 .u_work = U_work_,
-                                 .imposed_work = imp_work_,
+                                 .u = petsc::Unknowns{U_},
+                                 .u_work = petsc::Unknowns{U_work_},
+                                 .imposed_work = petsc::DofField{imp_work_},
                                  .snes = snes_,
                                  .bonds = &penalty_couplings_,
                                  .penalty = options_.bond.penalty,
@@ -484,8 +488,8 @@ class ContinuumLocal {
     static void add_tie_forces_(const std::vector<rc::Tie>& couplings,
                                 double alpha,
                                 const rc::BondSlip& law,
-                                Vec u_local,
-                                Vec f_int_local,
+                                petsc::DofField u_local,
+                                petsc::DofField f_int_local,
                                 DM dm)
     {
         if (couplings.empty()) {
@@ -567,13 +571,13 @@ class ContinuumLocal {
             }
         }
         /// Adds the tie forces at u_local into f_local.
-        void add_internal_force(Vec u_local, Vec f_local) const
+        void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const
         {
             add_tie_forces_(*ctx_->penalty_couplings, ctx_->options->bond.penalty,
                             ctx_->options->bond.law, u_local, f_local, ctx_->model->dm());
         }
         /// Adds the tie stiffness at u_local into K.
-        void add_K_T(Vec u_local, Mat K) const
+        void add_K_T(petsc::DofField u_local, Mat K) const
         {
             if (!ctx_->penalty_couplings->empty()) {
                 rc::detail::add_stiffness(*ctx_->penalty_couplings, ctx_->options->bond.penalty,
@@ -581,7 +585,7 @@ class ContinuumLocal {
             }
         }
         /// The ties keep no history.
-        void commit(Vec /*u_local*/) const noexcept {}
+        void commit(petsc::DofField /*u_local*/) const noexcept {}
         /// The ties keep no history.
         void revert() const noexcept {}
     };
@@ -603,10 +607,11 @@ class ContinuumLocal {
         engine_nl_->set_commit_rule(solve::CommitRule::manual);
         //  This class writes the imposed vector itself; the control law of the inner analysis
         //  only zeroes the external forces.
-        engine_nl_->begin_incremental({.count = 1, .max_bisections = 0},
-                                      solve::make_control([](double, Vec, Vec f_ext, MixedModel*) {
-                                          FALL_N_PETSC_CHECK(VecSet(f_ext, 0.0));
-                                      }));
+        engine_nl_->begin_incremental(
+            {.count = 1, .max_bisections = 0},
+            solve::make_control([](double, petsc::Unknowns, petsc::Unknowns f_ext, MixedModel*) {
+                FALL_N_PETSC_CHECK(VecSet(f_ext, 0.0));
+            }));
 
         engine_lm_ = std::make_unique<LocalEnergyEngine>(solve::EnergyAdapter<LocalNL>{*engine_nl_},
                                                          make_engine_options_());
@@ -647,7 +652,7 @@ class ContinuumLocal {
         }
         if (options_.engine == LocalEngine::regularized && engine_lm_) {
             if (reseed_engine_) {
-                engine_lm_->set_solution(U_);
+                engine_lm_->set_solution(petsc::Unknowns{U_});
                 engine_lm_->set_options(make_engine_options_());
                 reseed_engine_ = false;
             }
@@ -1071,13 +1076,13 @@ class ContinuumLocal {
         DM dm = m->dm();
 
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->prescribed()));
 
         petsc::DMLocalVector f_int_lease{dm};
-        Vec f_int_local = f_int_lease;
+        const petsc::DofField f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         for (auto& elem : m->elements())
@@ -1121,7 +1126,7 @@ class ContinuumLocal {
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->prescribed()));
@@ -1631,9 +1636,9 @@ public:
 
         last_solve_result_ = result;
         if (model_ready_ && model_ && U_) {
-            trial_cracks_ =
-                CrackReport<MixedModel>::collect(*model_, *sub_, U_, options_.min_opening, false)
-                    .report;
+            trial_cracks_ = CrackReport<MixedModel>::collect(*model_, *sub_, petsc::Unknowns{U_},
+                                                             options_.min_opening, false)
+                                .report;
         } else {
             trial_cracks_ = {};
         }
@@ -2516,8 +2521,8 @@ private:
 
         {
             DM dm = model_->dm();
-            Vec u_local;
-            FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+            petsc::DMLocalVector u_lease{dm};
+            const petsc::DofField u_local = u_lease;
             FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
             FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local));
             FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
@@ -2545,8 +2550,6 @@ private:
                     ++result.num_points;
                 }
             }
-
-            FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         }
 
         if (result.num_points > 0) {
@@ -2579,7 +2582,7 @@ private:
             return;
         }
         const auto crack_state = CrackReport<MixedModel>::collect(
-            *model_, *sub_, U_, options_.min_opening, retain_detail);
+            *model_, *sub_, petsc::Unknowns{U_}, options_.min_opening, retain_detail);
         latest_cracks_ = crack_state.cracks;
         crack_report_ = crack_state.report;
         trial_cracks_ = crack_state.report;
@@ -2592,10 +2595,10 @@ private:
     /// \param step  index that names the files
     void write_files_(double time, int step)
     {
-        output_writer_.write_snapshot(time, step, *model_, U_, *sub_, options_.vtk.axes[0],
-                                      options_.vtk.axes[1], options_.vtk.axes[2], latest_cracks_,
-                                      options_.min_opening, &penalty_couplings_,
-                                      options_.bond.penalty, options_.bond.law);
+        output_writer_.write_snapshot(
+            time, step, *model_, petsc::Unknowns{U_}, *sub_, options_.vtk.axes[0],
+            options_.vtk.axes[1], options_.vtk.axes[2], latest_cracks_, options_.min_opening,
+            &penalty_couplings_, options_.bond.penalty, options_.bond.law);
     }
 
 public:
@@ -2639,8 +2642,8 @@ public:
             return {};
 
         DM dm = model_->dm();
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_lease{dm};
+        const petsc::DofField u_local = u_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, U_, INSERT_VALUES, u_local));
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
@@ -2660,7 +2663,6 @@ public:
             }
         }
 
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         return bar_strains;
     }
 };

@@ -52,6 +52,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/Session.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/Control.hh>
@@ -106,7 +107,8 @@ void load_column(ColumnModel& model)
 // max_drift L.
 auto loading()
 {
-    return solve::make_control([](double p, Vec f_full, Vec f_ext, ColumnModel* column) {
+    return solve::make_control([](double p, fall_n::petsc::Unknowns f_full,
+                                  fall_n::petsc::Unknowns f_ext, ColumnModel* column) {
         const double p_preload = static_cast<double>(preload_steps) / total_steps;
         FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
         FALL_N_PETSC_CHECK(VecScale(f_ext, std::min(p / p_preload, 1.0)));

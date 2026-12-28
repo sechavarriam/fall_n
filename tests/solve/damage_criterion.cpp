@@ -25,6 +25,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/FailureCriterion.hh>
@@ -46,7 +47,7 @@ struct BeamFixture3D {
 
 /// A zero displacement vector for some nodes, whose six DOFs each are numbered here in order.
 /// An element that keeps its sections in one set reads them at a displacement.
-fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
+fall_n::petsc::OwnedDofField zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
 {
     PetscInt next = 0;
     for (auto* node : nodes) {
@@ -58,7 +59,7 @@ fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*
     Vec u = nullptr;
     REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &u) == PETSC_SUCCESS);
     REQUIRE(VecSet(u, 0.0) == PETSC_SUCCESS);
-    return fall_n::petsc::OwnedVec{u};
+    return fall_n::petsc::OwnedDofField{u};
 }
 
 } // namespace
@@ -88,12 +89,12 @@ TEST_CASE("PointDemand reports no demand for a section whose materials carry no 
     CHECK(criterion.name() == "point_demand");
 
     const auto u = zero_displacement({&fix.n0, &fix.n1});
-    auto info = criterion.evaluate(se, 0, u.get());
+    auto info = criterion.evaluate(se, 0, u);
     CHECK(info.ratio == 0.0);
     CHECK(info.trigger == "unknown");
 
     // Every fiber is listed, each with no demand.
-    auto fibers = criterion.evaluate_fibers(se, 0, u.get());
+    auto fibers = criterion.evaluate_fibers(se, 0, u);
     CHECK(!fibers.empty());
     for (const auto& fiber : fibers) {
         CHECK(fiber.ratio == 0.0);
@@ -106,8 +107,8 @@ TEST_CASE("PointDemand reports no demand for a section whose materials carry no 
 TEST_CASE("CallableDamageCriterion injects a user criterion")
 {
     auto custom = fall_n::solve::make_damage_criterion(
-        "AlwaysHalf",
-        [](const fall_n::elem::StructuralElement& /*elem*/, std::size_t idx, Vec /*u*/) {
+        "AlwaysHalf", [](const fall_n::elem::StructuralElement& /*elem*/, std::size_t idx,
+                         fall_n::petsc::DofField /*u*/) {
             return fall_n::solve::ElementDemand{.element = idx, .ratio = 0.5};
         });
 
@@ -127,12 +128,12 @@ TEST_CASE("CallableDamageCriterion injects a user criterion")
         &fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
-    auto info = custom.evaluate(se, 42, nullptr);
+    auto info = custom.evaluate(se, 42, {});
     CHECK(std::abs(info.ratio - 0.5) < 1e-10);
     CHECK(info.element == 42);
 
     // A clone evaluates the same criterion.
     auto cloned = custom.clone();
-    auto info2 = cloned->evaluate(se, 7, nullptr);
+    auto info2 = cloned->evaluate(se, 7, {});
     CHECK(std::abs(info2.ratio - 0.5) < 1e-10);
 }

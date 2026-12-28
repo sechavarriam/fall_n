@@ -39,6 +39,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace {
 
@@ -78,7 +79,7 @@ struct MockBeamModel {
     std::vector<BeamElement> items{};
 
     const auto& elements() const noexcept { return items; }
-    Vec displacement() const noexcept { return nullptr; }
+    fall_n::petsc::DofField displacement() const noexcept { return {}; }
 };
 
 struct ShellFixture {
@@ -109,7 +110,7 @@ struct MockShellModel {
     std::vector<ShellElement> items{};
 
     const auto& elements() const noexcept { return items; }
-    Vec displacement() const noexcept { return nullptr; }
+    fall_n::petsc::DofField displacement() const noexcept { return {}; }
 };
 
 // The values of a field-data string array; empty when the array is absent.

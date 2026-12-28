@@ -22,6 +22,7 @@
 #include <petscvec.h>
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/Error.hh>
@@ -111,7 +112,8 @@ private:
     /// Model the solver drives; not owned, never null, must outlive the solver.
     ModelType* model_;
 
-    // PETSc objects, owned and destroyed by destroy().
+    // PETSc objects, owned and destroyed by destroy(). The vectors are raw handles in the
+    // layout of the unknowns; they take their type, petsc::Unknowns, where they meet the model.
     Vec u_{nullptr};     ///< global displacement u on the free DOFs [L]
     Vec R_{nullptr};     ///< residual R = f_int − λ f_ref; also holds −R before a solve [F]
     Vec f_ref_{nullptr}; ///< reference external force f_ref, unscaled [F]
@@ -151,19 +153,19 @@ private:
         DM dm = model_->dm();
 
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, petsc::Unknowns{u_}, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         petsc::DMLocalVector f_int_lease{dm};
-        Vec f_int_local = f_int_lease;
+        const petsc::DofField f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         model_->add_internal_force(u_local, f_int_local);
 
         FALL_N_PETSC_CHECK(VecSet(R_, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_));
+        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, petsc::Unknowns{R_});
         FALL_N_PETSC_CHECK(VecAssemblyBegin(R_));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(R_));
         FALL_N_PETSC_CHECK(VecAXPY(R_, -1.0, f_ext_)); // R = f_int − λ·f_ref
@@ -179,9 +181,9 @@ private:
         FALL_N_PETSC_CHECK(MatZeroEntries(K_));
 
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, petsc::Unknowns{u_}, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         model_->add_K_T(u_local, K_);
@@ -196,16 +198,15 @@ private:
     {
         DM dm = model_->dm();
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, petsc::Unknowns{u_}, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         model_->commit(u_local);
 
         FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
     /// Destroys the owned PETSc objects and sets their handles to null.
@@ -305,7 +306,7 @@ public:
 
         // The reference force is the model's local load vector summed into the global layout.
         FALL_N_PETSC_CHECK(VecSet(f_ref_, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ref_));
+        petsc::to_unknowns(dm, model_->loads(), ADD_VALUES, petsc::Unknowns{f_ref_});
         FALL_N_PETSC_CHECK(VecDot(f_ref_, f_ref_, &f_ref_sq_));
 
         // Direct solve: preonly with LU.
@@ -324,7 +325,7 @@ public:
     /// \param f_ref  global vector in the layout of the model's DM [F]; copied, not owned
     /// \pre setup() has run (not checked). Before it the copy is skipped and setup() then takes
     ///      f_ref from the model's loads.
-    void set_reference_force(Vec f_ref)
+    void set_reference_force(petsc::Unknowns f_ref)
     {
         if (f_ref_)
             FALL_N_PETSC_CHECK(VecCopy(f_ref, f_ref_));
@@ -562,10 +563,13 @@ public:
 
     /// Global displacement vector u on the free DOFs [L]; owned by the solver, null before
     /// setup(). Prescribed values are not in it.
-    [[nodiscard]] Vec solution() const noexcept { return u_; }
+    [[nodiscard]] petsc::Unknowns solution() const noexcept { return petsc::Unknowns{u_}; }
     /// Reference external force f_ref in the global layout [F]; owned by the solver, null
     /// before setup().
-    [[nodiscard]] Vec reference_force() const noexcept { return f_ref_; }
+    [[nodiscard]] petsc::Unknowns reference_force() const noexcept
+    {
+        return petsc::Unknowns{f_ref_};
+    }
 };
 
 } // namespace fall_n::solve

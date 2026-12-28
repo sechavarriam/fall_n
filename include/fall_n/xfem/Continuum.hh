@@ -11,6 +11,7 @@
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/surface.hh>
 #include <fall_n/xfem/Formulation.hh>
@@ -417,7 +418,7 @@ private:
     /// Element DOFs read from u_local.
     ///
     /// \throws fall_n::Error of kind usage when u_local is null
-    [[nodiscard]] Eigen::VectorXd reader_displacement_(Vec u_local) const
+    [[nodiscard]] Eigen::VectorXd reader_displacement_(petsc::DofField u_local) const
     {
         if (u_local == nullptr) {
             throw Error{ErrorKind::usage,
@@ -1701,7 +1702,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \throws fall_n::Error of kind usage when u_local is null
-    [[nodiscard]] elem::HostedPoints<Continuum> material_points(Vec u_local) const
+    [[nodiscard]] elem::HostedPoints<Continuum> material_points(petsc::DofField u_local) const
     {
         return elem::HostedPoints<Continuum>{*this, reader_displacement_(u_local)};
     }
@@ -1871,7 +1872,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \return the records, empty when no node is enriched
-    [[nodiscard]] std::vector<mat::CrackRecord> crack_records(Vec u_local) const
+    [[nodiscard]] std::vector<mat::CrackRecord> crack_records(petsc::DofField u_local) const
     {
         std::vector<mat::CrackRecord> records;
         if (!has_enrichment_()) {
@@ -1985,7 +1986,7 @@ public:
     /// Model::setup() whenever the call comes, and concurrent calls share no state.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
-    [[nodiscard]] Eigen::VectorXd gather(Vec u_local) const
+    [[nodiscard]] Eigen::VectorXd gather(petsc::DofField u_local) const
     {
         const auto indices = read_dof_indices_();
         Eigen::VectorXd u_e(static_cast<Eigen::Index>(indices.size()));
@@ -2096,7 +2097,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, read only
     /// \param f_local  local PETSc force vector, added to
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local)
     {
         auto u_e = gather(u_local);
         auto f_e = internal_force(u_e);
@@ -2108,7 +2109,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, read only
     /// \param J_mat    tangent matrix of the model, added to
-    void add_K_T(Vec u_local, Mat J_mat)
+    void add_K_T(petsc::DofField u_local, Mat J_mat)
     {
         auto u_e = gather(u_local);
         auto K_e = K_T(u_e);
@@ -2210,7 +2211,7 @@ public:
     /// When u_local holds the element DOFs of the last residual or tangent, every bulk point
     /// accepts the trial it holds and no law is evaluated. Otherwise each point commits at its
     /// strain. Points without internal variables have nothing to commit.
-    void commit(Vec u_local)
+    void commit(petsc::DofField u_local)
     {
         auto u_e = gather(u_local);
         if (mat::detail::points_have_memory(points_)) {
@@ -2245,7 +2246,7 @@ public:
     /// The strain is the one of the formulation, with the shears halved into a tensor. The
     /// plane passes through the Gauss point with the largest eigenvalue, normal to its
     /// eigenvector.
-    [[nodiscard]] CrackCandidate propose_crack(Vec u_local)
+    [[nodiscard]] CrackCandidate propose_crack(petsc::DofField u_local)
     {
         CrackCandidate best{};
         const auto u_e = gather(u_local);

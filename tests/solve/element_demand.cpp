@@ -41,6 +41,7 @@
 #include <fall_n/mat/PointCriterion.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/OnsetStrains.hh>
 #include <fall_n/rc/sections.hh>
@@ -142,7 +143,7 @@ struct ShareOver {
     [[nodiscard]] std::string name() const { return "share_over"; }
 
     [[nodiscard]] solve::ElementDemand
-    evaluate(const Solid& element, std::size_t index, Vec /*u_local*/) const
+    evaluate(const Solid& element, std::size_t index, fall_n::petsc::DofField /*u_local*/) const
     {
         std::size_t over = 0;
         for (std::size_t i = 0; i < element.num_points(); ++i) {
@@ -256,7 +257,7 @@ TEST_CASE("PointDemand gives the demand of a continuum element and of the Elemen
     pull_bar(model);
 
     const solve::PointDemand criterion;
-    Vec u = model.displacement();
+    fall_n::petsc::DofField u = model.displacement();
 
     // Before any step no point has a demand.
     const auto virgin = criterion.evaluate(model.elements()[0], 0, u);
@@ -367,7 +368,7 @@ TEST_CASE("a criterion of the user is written for the element type of the model"
     REQUIRE(trigger->fired);
     CHECK(trigger->value > 0.5);
     CHECK(trigger->value ==
-          criterion.evaluate(model.elements()[trigger->element], trigger->element, nullptr).ratio);
+          criterion.evaluate(model.elements()[trigger->element], trigger->element, {}).ratio);
 
     // The tracker ranked the elements with the same criterion at that step.
     const auto ranking = tracker.ranking();
@@ -435,7 +436,7 @@ TEST_CASE("DamageTracker gives a criterion the displacement of the model")
     // in another layout does not give the same number.
     const auto criterion = solve::make_damage_criterion(
         "weighted_displacement",
-        [](const elem::StructuralElement& element, std::size_t index, Vec u) {
+        [](const elem::StructuralElement& element, std::size_t index, fall_n::petsc::DofField u) {
             const Eigen::VectorXd u_e = element.gather(u);
             double sum = 0.0;
             for (Eigen::Index k = 0; k < u_e.size(); ++k) {

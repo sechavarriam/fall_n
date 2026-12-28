@@ -18,6 +18,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Profile.hh>
 
@@ -70,7 +71,7 @@ class LinearAnalysis {
     /// Solution u_f [L] and right-hand side f_f − K_fc u_c [F] on the free degrees of freedom.
     ///
     /// For frames, rotations are in [rad] and moments in [F·L].
-    petsc::OwnedVec u_{}, f_{};
+    petsc::OwnedUnknowns u_{}, f_{};
 
     /// KSP convergence reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
@@ -106,9 +107,9 @@ public:
         u_.reset();
         f_.reset();
         FALL_N_PETSC_CHECK(DMCreateGlobalVector(model_->dm(), u_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), f_.ptr()));
-        FALL_N_PETSC_CHECK(VecSet(u_.get(), 0.0));
-        FALL_N_PETSC_CHECK(VecSet(f_.get(), 0.0));
+        FALL_N_PETSC_CHECK(VecDuplicate(u_, f_.ptr()));
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(f_, 0.0));
     }
 
     /// Creates the matrix K with the layout of the DM, zero.
@@ -134,26 +135,25 @@ public:
     void assemble_rhs()
     {
         DM dm = model_->dm();
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_.get()));
+        petsc::to_unknowns(dm, model_->loads(), ADD_VALUES, f_);
 
         if (!has_imposed_values())
             return;
 
         // Internal forces of the elements at the prescribed field into a local vector, then
         // a scatter that keeps only the free degrees of freedom.
-        Vec f_int_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_int_local));
+        petsc::DMLocalVector f_int_lease{dm};
+        const petsc::DofField f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
         model_->add_internal_force(model_->prescribed(), f_int_local);
 
         Vec f_int;
         FALL_N_PETSC_CHECK(DMGetGlobalVector(dm, &f_int));
         FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, f_int));
-        FALL_N_PETSC_CHECK(VecAXPY(f_.get(), -1.0, f_int));
+        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, petsc::Unknowns{f_int});
+        FALL_N_PETSC_CHECK(VecAXPY(f_, -1.0, f_int));
 
         FALL_N_PETSC_CHECK(DMRestoreGlobalVector(dm, &f_int));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_int_local));
     }
 
     /// True when any rank holds a non-zero prescribed value.
@@ -204,8 +204,7 @@ public:
     void sync_model()
     {
         FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
-        FALL_N_PETSC_CHECK(
-            DMGlobalToLocal(model_->dm(), u_.get(), INSERT_VALUES, model_->displacement()));
+        petsc::to_dof_field(model_->dm(), u_, INSERT_VALUES, model_->displacement());
         FALL_N_PETSC_CHECK(VecAXPY(model_->displacement(), 1.0, model_->prescribed()));
     }
 
@@ -237,7 +236,7 @@ public:
 
         timer_.start("solve");
         FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K_.get(), K_.get()));
-        FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), f_.get(), u_.get()));
+        FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), f_, u_));
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(solver_.get(), &reason_));
         timer_.stop("solve");
         if (reason_ < 0)

@@ -22,8 +22,10 @@
 
 #include <petscvec.h>
 
+#include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/elem/capabilities.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 
@@ -136,7 +138,7 @@ auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
         if (report->fired)
             return StepVerdict::proceed;
 
-        Vec u_local = model.displacement();
+        petsc::DofField u_local = model.displacement();
 
         double max_damage = 0.0;
         ElementDemand worst{};
@@ -207,7 +209,7 @@ auto pause_on_damage(const C& criterion, double damage_limit)
             return StepVerdict::proceed;
         }
 
-        Vec u_local = model.displacement();
+        petsc::DofField u_local = model.displacement();
         const auto& elements = model.elements();
         ElementDemand worst{};
         for (std::size_t e = 0; e < elements.size(); ++e) {
@@ -263,7 +265,7 @@ struct Exceedance {
 /// \param u_threshold  threshold on the nodal norm [L]
 /// \return the exceeding nodes and the threshold
 template <typename DomainType>
-Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_threshold)
+Exceedance find_exceedance(const DomainType& domain, petsc::Unknowns u_global, double u_threshold)
 {
     Exceedance report;
     report.threshold = u_threshold;
@@ -272,10 +274,10 @@ Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_thre
     DM dm;
     FALL_N_PETSC_CHECK(VecGetDM(u_global, &dm));
 
-    Vec u_local;
-    FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+    petsc::DMLocalVector u_local_lease{dm};
+    const petsc::DofField u_local = u_local_lease;
     FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-    FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+    petsc::to_dof_field(dm, u_global, INSERT_VALUES, u_local);
 
     const PetscScalar* u_array;
     FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_array));
@@ -298,7 +300,6 @@ Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_thre
     }
 
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_array));
-    FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
 
     // By decreasing norm
     std::sort(report.nodes.begin(), report.nodes.end(),
@@ -327,15 +328,19 @@ Exceedance find_exceedance(const DomainType& domain, Vec u_global, double u_thre
 /// }
 /// \endcode
 ///
-/// \tparam Analysis  a DynamicAnalysis, or a type with set_initial_displacement(Vec),
-///                           set_initial_velocity(Vec) and ts()
+/// \tparam Analysis  a DynamicAnalysis, or a type with
+///                   set_initial_displacement(petsc::Unknowns),
+///                   set_initial_velocity(petsc::Unknowns) and ts()
 /// \param target    the analysis that continues the run
 /// \param u_global  global displacement vector [L], [rad] on the DM layout of the target; not owned
 /// \param v_global  global velocity vector [L/T], [rad/T] on the DM layout of the target; not owned
 /// \param t         time to start from [T]; 0 leaves the TS time of the target unchanged
 /// \pre the source and target models share the DM layout (not checked)
 template <typename Analysis>
-void inject_dynamic_state(Analysis& target, Vec u_global, Vec v_global, double t = 0.0)
+void inject_dynamic_state(Analysis& target,
+                          petsc::Unknowns u_global,
+                          petsc::Unknowns v_global,
+                          double t = 0.0)
 {
     // Both setters create the vector before setup() and copy into the live TS vector after it.
     target.set_initial_displacement(u_global);

@@ -63,7 +63,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
 
     auto initial = analysis.copy_solution();
     const auto result = fall_n::solve::bordered::newton(
-        fall_n::solve::bordered::State{.u = initial.get(), .lambda = 1.0},
+        fall_n::solve::bordered::State{.u = initial, .lambda = 1.0},
         [&](const fall_n::solve::bordered::State& state) {
             return fall_n::solve::bordered::linearize(
                 analysis, state, 1.0, fall_n::solve::bordered::FdOptions{.h = 1.0e-7});
@@ -79,8 +79,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
 
     // The residual is small at the accepted state.
     auto residual_check = fall_n::solve::bordered::linearize(
-        analysis, fall_n::solve::bordered::State{.u = result.u.get(), .lambda = result.lambda},
-        1.0);
+        analysis, fall_n::solve::bordered::State{.u = result.u, .lambda = result.lambda}, 1.0);
     PetscReal residual_norm = 0.0;
     VecNorm(residual_check.residual.get(), NORM_2, &residual_norm);
     CHECK(residual_norm < 1.0e-8);
@@ -88,7 +87,7 @@ TEST_CASE("fixed-control bordered adapter closes an elastic load step")
     // The accepted state synchronizes back to the model and advances the clock.
     analysis.apply_control(result.lambda);
     analysis.accept(
-        result.u.get(), result.lambda,
+        result.u, result.lambda,
         fall_n::solve::StepReport{.num_iter = result.num_iter,
                                   .last = {.residual_norm = result.residual_norm,
                                            .profile = {.label = "bordered-fixed-control-test"}}});
@@ -136,8 +135,8 @@ TEST_CASE("arc-length bordered adapter evaluates the sphere about its center")
     const double lambda0 = 0.25;
     const double lambda = 0.5;
     fall_n::solve::bordered::ArcSphere sphere{
-        .center = {.u = center.get(), .lambda = lambda0}, .radius = radius, .load_scaling = psi};
-    const fall_n::solve::bordered::State state{.u = point.get(), .lambda = lambda};
+        .center = {.u = center, .lambda = lambda0}, .radius = radius, .load_scaling = psi};
+    const fall_n::solve::bordered::State state{.u = point, .lambda = lambda};
     const auto plain = fall_n::solve::bordered::linearize(analysis, state, sphere);
 
     // c = ‖u − u₀‖₂² + ψ² (λ − λ₀)² − Δs², ∂c/∂u = 2 (u − u₀), ∂c/∂λ = 2 ψ² (λ − λ₀)

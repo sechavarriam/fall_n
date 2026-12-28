@@ -17,6 +17,13 @@ contributions that are not finite elements.
 
 ### Added
 
+- Two types for the two vector spaces of a model, in `<fall_n/petsc/vec.hh>`: `petsc::Unknowns`,
+  a vector with one entry per unknown, and `petsc::DofField`, a vector with one entry per
+  degree of freedom, the constrained and the ghost ones included. Each is a handle built from a
+  raw `Vec` only explicitly, which converts to `Vec` for the PETSc C API and is never built from
+  a vector of the other space. `petsc::OwnedUnknowns` and `petsc::OwnedDofField` own one.
+  `petsc::make_unknowns`, `petsc::make_dof_field` and `petsc::duplicate` create them, and
+  `petsc::to_dof_field` and `petsc::to_unknowns` pass a vector from one space to the other.
 - The capabilities of a discrete problem, one concept per operation, in
   `<fall_n/solve/capabilities.hh>`: `solve::ResidualAssembling`, `solve::TangentAssembling`,
   `solve::StiffnessAssembling`, `solve::MassAssembling`, `solve::MassLumping`,
@@ -36,6 +43,19 @@ contributions that are not finite elements.
 
 ### Changed
 
+- **Breaking.** The vector parameters of the library say their space. Elements, residual terms,
+  element criteria (`solve::ElementCriterion`, `FailureCriterion`, `PointDemand`), the patterns of
+  `bc` and the readers of `io` take `petsc::DofField` where they took a `Vec`. The analyses,
+  `solve::RegularizedNewton`, `solve::EnergyMinimizer`, the bordered Newton solver, the control
+  laws (`solve::Control`) and the monitors take `petsc::Unknowns`, and `make_vector` returns a
+  `petsc::OwnedUnknowns`. `Model::displacement`, `Model::prescribed` and `Model::loads` return a
+  `petsc::DofField`. The concepts ask for the member with the handle type: a term, an element,
+  a criterion or a control law that kept a raw `Vec` no longer models them, and `Model` rejects
+  with a message an element whose `gather`, `fields`, `material_points`, `sections` or
+  `section_snapshots` kept one. A vector made by a raw PETSc call enters the library through an
+  explicit `petsc::Unknowns{v}` or `petsc::DofField{v}`.
+- `petsc::DMLocalVector` converts to `petsc::DofField`. The analyses borrow their local work
+  vectors through it everywhere, so the vector goes back to the DM also when an element throws.
 - `fall_n::FiniteElement` is defined as an `elem::ResidualTerm` with the topology of a cell and
   `declare_dofs`. The types that modelled it still do.
 - `LinearAnalysis`, `NonlinearAnalysis`, `DynamicAnalysis` and `solve::ArcLength` assemble the

@@ -26,6 +26,7 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/io/query.hh>
@@ -297,7 +298,8 @@ TEST_CASE("custom control from a lambda")
     fall_n::NonlinearAnalysis nl{M};
 
     // Custom: sqrt ramping of the load
-    auto scheme = fall_n::solve::make_control([](double p, Vec f_full, Vec f_ext, auto* /*model*/) {
+    auto scheme = fall_n::solve::make_control([](double p, fall_n::petsc::Unknowns f_full,
+                                                 fall_n::petsc::Unknowns f_ext, auto* /*model*/) {
         VecCopy(f_full, f_ext);
         VecScale(f_ext, std::sqrt(p));
     });
@@ -366,8 +368,8 @@ TEST_CASE("trial residual and tangent evaluation")
     auto tangent = nl.make_K_T();
 
     nl.apply_control(0.5);
-    nl.assemble_residual(trial_u.get(), residual.get());
-    nl.assemble_K_T(trial_u.get(), tangent.get());
+    nl.assemble_residual(trial_u, residual);
+    nl.assemble_K_T(trial_u, tangent.get());
 
     PetscReal residual_norm = 0.0;
     PetscReal tangent_norm = 0.0;
@@ -399,7 +401,7 @@ TEST_CASE("control schemes satisfy the incremental control concept")
                   "DisplacementControl must satisfy Control");
 
     // CustomControl with lambda
-    auto lam = [](double, Vec, Vec, auto*) {};
+    auto lam = [](double, fall_n::petsc::Unknowns, fall_n::petsc::Unknowns, auto*) {};
     using CC = fall_n::solve::CustomControl<decltype(lam)>;
     static_assert(fall_n::solve::Control<CC, ModelType>,
                   "CustomControl<lambda> must satisfy Control");

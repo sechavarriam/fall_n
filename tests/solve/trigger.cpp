@@ -31,6 +31,7 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/AnalysisDirector.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/Steppable.hh>
@@ -90,7 +91,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis")
     dyn.set_time_step(0.01);
 
     // Force evaluator: constant load
-    dyn.set_force_function([&](double /*t*/, Vec f_ext) {
+    dyn.set_force_function([&](double /*t*/, fall_n::petsc::Unknowns f_ext) {
         DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
@@ -140,7 +141,7 @@ TEST_CASE("transition report captures the trigger details")
     dyn.set_time_step(0.005);
 
     // Apply force to get measurable displacement
-    dyn.set_force_function([&](double /*t*/, Vec f_ext) {
+    dyn.set_force_function([&](double /*t*/, fall_n::petsc::Unknowns f_ext) {
         DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
@@ -200,7 +201,7 @@ TEST_CASE("state transfer between two models")
     // Phase A: run soft model for 10 steps
     DynA dyn_a{*model_a};
     dyn_a.set_time_step(0.01);
-    dyn_a.set_force_function([&](double /*t*/, Vec f_ext) {
+    dyn_a.set_force_function([&](double /*t*/, fall_n::petsc::Unknowns f_ext) {
         DM dm = model_a->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
@@ -283,7 +284,7 @@ TEST_CASE("analysis director pipeline with a threshold transition")
     // Phase A: elastic dynamic with displacement threshold
     director.add_phase("elastic_dynamic", [&](const fall_n::solve::Handoff&) {
         dyn_a.set_time_step(0.01);
-        dyn_a.set_force_function([&](double /*t*/, Vec f_ext) {
+        dyn_a.set_force_function([&](double /*t*/, fall_n::petsc::Unknowns f_ext) {
             DM dm = raw->dm();
             Vec f_local;
             DMGetLocalVector(dm, &f_local);
@@ -351,7 +352,7 @@ TEST_CASE("exceedance report identifies the affected nodes")
     DynA dyn{*model};
     dyn.set_time_step(0.01);
 
-    dyn.set_force_function([&](double /*t*/, Vec f_ext) {
+    dyn.set_force_function([&](double /*t*/, fall_n::petsc::Unknowns f_ext) {
         DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
@@ -505,7 +506,7 @@ TEST_CASE("analysis completes when the threshold is not reached")
     dyn.set_time_step(0.01);
 
     // Very small force — displacement will stay tiny
-    dyn.set_force_function([&](double /*t*/, Vec f_ext) {
+    dyn.set_force_function([&](double /*t*/, fall_n::petsc::Unknowns f_ext) {
         DM dm = model->dm();
         Vec f_local;
         DMGetLocalVector(dm, &f_local);
@@ -552,7 +553,7 @@ TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
         return model;
     };
     const auto constant_load = [](ModelType& model, fall_n::Domain<dim>& domain) {
-        return [&model, &domain](double /*t*/, Vec f_ext) {
+        return [&model, &domain](double /*t*/, fall_n::petsc::Unknowns f_ext) {
             DM dm = model.dm();
             Vec f_local;
             DMGetLocalVector(dm, &f_local);

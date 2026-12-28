@@ -33,6 +33,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/StepDirector.hh>
 
 namespace {
@@ -60,7 +61,7 @@ struct Ground {
             REQUIRE(MatSetValuesLocal(K, 1, &row, 1, &row, &k, ADD_VALUES) == PETSC_SUCCESS);
         }
     }
-    void add_internal_force(Vec u, Vec f) const
+    void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField f) const
     {
         std::array<PetscScalar, 4> values{};
         REQUIRE(VecGetValues(u, 4, rows.data(), values.data()) == PETSC_SUCCESS);
@@ -72,14 +73,14 @@ struct Ground {
             ++*forces;
         }
     }
-    void add_K_T(Vec /*u*/, Mat K) const
+    void add_K_T(fall_n::petsc::DofField /*u*/, Mat K) const
     {
         add_K(K);
         if (tangents != nullptr) {
             ++*tangents;
         }
     }
-    void commit(Vec /*u*/) const {}
+    void commit(fall_n::petsc::DofField /*u*/) const {}
     void revert() const {}
 };
 static_assert(elem::ResidualTerm<Ground>);

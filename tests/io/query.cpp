@@ -30,6 +30,7 @@
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace {
 
@@ -51,9 +52,12 @@ public:
     [[nodiscard]] PetscInt plex_id() const { return bar_.plex_id(); }
     void declare_dofs() { bar_.declare_dofs(); }
     void add_K(Mat K) { bar_.add_K(K); }
-    void add_internal_force(Vec u, Vec f) { bar_.add_internal_force(u, f); }
-    void add_K_T(Vec u, Mat K) { bar_.add_K_T(u, K); }
-    void commit(Vec u) { bar_.commit(u); }
+    void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField f)
+    {
+        bar_.add_internal_force(u, f);
+    }
+    void add_K_T(fall_n::petsc::DofField u, Mat K) { bar_.add_K_T(u, K); }
+    void commit(fall_n::petsc::DofField u) { bar_.commit(u); }
     void revert() { bar_.revert(); }
 
 private:

@@ -32,6 +32,7 @@
 #include <concepts>
 #include <Eigen/Dense>
 #include <fall_n/mat/SectionSnapshot.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
 
@@ -122,11 +123,11 @@ class Element {
         /// Adds the element stiffness K_e into the global matrix K (FiniteElement).
         virtual void add_K(Mat K) = 0;
         /// Adds the element internal force at the displacement u into the vector f (FiniteElement).
-        virtual void add_internal_force(Vec u, Vec f) = 0;
+        virtual void add_internal_force(petsc::DofField u, petsc::DofField f) = 0;
         /// Adds the element tangent stiffness K_T at the displacement u into K (FiniteElement).
-        virtual void add_K_T(Vec u, Mat K) = 0;
+        virtual void add_K_T(petsc::DofField u, Mat K) = 0;
         /// Commits the material state at the converged displacement u (FiniteElement).
-        virtual void commit(Vec u) = 0;
+        virtual void commit(petsc::DofField u) = 0;
         /// Returns the material state to the last committed state (FiniteElement).
         virtual void revert() = 0;
 
@@ -147,7 +148,7 @@ class Element {
         virtual bool evaluates_kernel() const noexcept = 0;
 
         /// Element displacement vector u_e read from a local vector; empty by default.
-        virtual Eigen::VectorXd gather(Vec /*u_local*/) { return {}; }
+        virtual Eigen::VectorXd gather(petsc::DofField /*u_local*/) { return {}; }
         /// Element internal force for the element displacements u_e; empty by default.
         virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
@@ -171,14 +172,17 @@ class Element {
         virtual elem::Lumping lumping() const { return elem::Lumping::consistent; }
 
         /// Output record of every integration point, for VTK export; empty by default.
-        virtual std::vector<elem::PointRecord> fields(Vec /*u_local*/) const { return {}; }
+        virtual std::vector<elem::PointRecord> fields(petsc::DofField /*u_local*/) const
+        {
+            return {};
+        }
 
         /// Internal fields of every material point, read without recomputing the stress;
         /// empty by default.
         virtual std::vector<fall_n::mat::FieldSnapshot> field_snapshots() const { return {}; }
 
         /// Crack and damage state of every material point; empty by default.
-        virtual std::vector<elem::PointSnapshot> point_snapshots(Vec /*u_local*/) const
+        virtual std::vector<elem::PointSnapshot> point_snapshots(petsc::DofField /*u_local*/) const
         {
             return {};
         }
@@ -212,11 +216,14 @@ class Element {
         /// Forwards to T::add_K.
         void add_K(Mat K) override { element_.add_K(K); }
         /// Forwards to T::add_internal_force.
-        void add_internal_force(Vec u, Vec f) override { element_.add_internal_force(u, f); }
+        void add_internal_force(petsc::DofField u, petsc::DofField f) override
+        {
+            element_.add_internal_force(u, f);
+        }
         /// Forwards to T::add_K_T.
-        void add_K_T(Vec u, Mat K) override { element_.add_K_T(u, K); }
+        void add_K_T(petsc::DofField u, Mat K) override { element_.add_K_T(u, K); }
         /// Forwards to T::commit.
-        void commit(Vec u) override { element_.commit(u); }
+        void commit(petsc::DofField u) override { element_.commit(u); }
         /// Forwards to T::revert.
         void revert() override { element_.revert(); }
 
@@ -251,7 +258,7 @@ class Element {
         bool evaluates_kernel() const noexcept override { return elem::KernelEvaluating<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
-        Eigen::VectorXd gather(Vec u_local) override
+        Eigen::VectorXd gather(petsc::DofField u_local) override
         {
             if constexpr (elem::Gathering<T>)
                 return element_.gather(u_local);
@@ -321,7 +328,7 @@ class Element {
         }
 
         /// Forwards to T::fields when T has it; empty otherwise.
-        std::vector<elem::PointRecord> fields(Vec u_local) const override
+        std::vector<elem::PointRecord> fields(petsc::DofField u_local) const override
         {
             if constexpr (elem::FieldReporting<const T>)
                 return element_.fields(u_local);
@@ -371,7 +378,7 @@ class Element {
         ///                 element whose points keep their strain and that has no
         ///                 reported_stress
         std::vector<elem::PointSnapshot>
-        point_snapshots([[maybe_unused]] Vec u_local) const override
+        point_snapshots([[maybe_unused]] petsc::DofField u_local) const override
         {
             if constexpr (elem::MaterialPointed<const T>) {
                 std::vector<elem::PointSnapshot> out;
@@ -510,15 +517,18 @@ public:
     ///
     /// \param u  local displacement vector of the DM, prescribed values included; only read
     /// \param f  local force vector of the DM, which receives the contribution
-    void add_internal_force(Vec u, Vec f) { impl_->add_internal_force(u, f); }
+    void add_internal_force(petsc::DofField u, petsc::DofField f)
+    {
+        impl_->add_internal_force(u, f);
+    }
     /// Adds the element tangent stiffness K_T at the displacement u into K (ADD_VALUES).
     ///
     /// \param u  local displacement vector of the DM, prescribed values included; only read
     /// \param K  global matrix with the layout of the DM; not owned
-    void add_K_T(Vec u, Mat K) { impl_->add_K_T(u, K); }
+    void add_K_T(petsc::DofField u, Mat K) { impl_->add_K_T(u, K); }
     /// Commits the state of every integration point at the converged displacement u, so that
     /// revert returns to it.
-    void commit(Vec u) { impl_->commit(u); }
+    void commit(petsc::DofField u) { impl_->commit(u); }
     /// Returns every integration point to its last committed state.
     void revert() { impl_->revert(); }
 
@@ -551,7 +561,7 @@ public:
     /// The analyses use gather, internal_force or K_T and dofs to compute the elements whose
     /// evaluates_kernel() is true in parallel and add their contributions afterwards; they add
     /// the other elements through add_internal_force and add_K_T.
-    Eigen::VectorXd gather(Vec u_local) { return impl_->gather(u_local); }
+    Eigen::VectorXd gather(petsc::DofField u_local) { return impl_->gather(u_local); }
     /// Element internal force for the element displacements u_e, computed without writing to
     /// PETSc; empty when the element does not provide it.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
@@ -582,14 +592,14 @@ public:
     ///
     /// \param u_local  local displacement vector of the DM, read by elements that report the
     ///                 stress from the current configuration
-    auto fields(Vec u_local) const -> std::vector<elem::PointRecord>
+    auto fields(petsc::DofField u_local) const -> std::vector<elem::PointRecord>
     {
         return impl_->fields(u_local);
     }
 
     /// Crack and damage state of every material point; empty for an element without material
     /// points. See Holder::point_snapshots.
-    auto point_snapshots(Vec u_local) const -> std::vector<elem::PointSnapshot>
+    auto point_snapshots(petsc::DofField u_local) const -> std::vector<elem::PointSnapshot>
     {
         return impl_->point_snapshots(u_local);
     }
@@ -666,11 +676,11 @@ class StructuralElement {
         /// Adds the element stiffness K_e into the global matrix K (FiniteElement).
         virtual void add_K(Mat K) = 0;
         /// Adds the element internal force at the displacement u into the vector f (FiniteElement).
-        virtual void add_internal_force(Vec u, Vec f) = 0;
+        virtual void add_internal_force(petsc::DofField u, petsc::DofField f) = 0;
         /// Adds the element tangent stiffness K_T at the displacement u into K (FiniteElement).
-        virtual void add_K_T(Vec u, Mat K) = 0;
+        virtual void add_K_T(petsc::DofField u, Mat K) = 0;
         /// Commits the material state at the converged displacement u (FiniteElement).
-        virtual void commit(Vec u) = 0;
+        virtual void commit(petsc::DofField u) = 0;
         /// Returns the material state to the last committed state (FiniteElement).
         virtual void revert() = 0;
 
@@ -684,7 +694,7 @@ class StructuralElement {
         virtual bool evaluates_kernel() const noexcept = 0;
 
         /// Element displacement vector u_e read from a local vector; empty by default.
-        virtual Eigen::VectorXd gather(Vec /*u_local*/) const { return {}; }
+        virtual Eigen::VectorXd gather(petsc::DofField /*u_local*/) const { return {}; }
         /// Element internal force for the element displacements u_e; empty by default.
         virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
@@ -717,7 +727,8 @@ class StructuralElement {
 
         /// Snapshot of every material section of the element at the displacement u_local;
         /// empty by default.
-        virtual std::vector<fall_n::mat::SectionSnapshot> section_snapshots(Vec /*u_local*/) const
+        virtual std::vector<fall_n::mat::SectionSnapshot>
+        section_snapshots(petsc::DofField /*u_local*/) const
         {
             return {};
         }
@@ -748,11 +759,14 @@ class StructuralElement {
         /// Forwards to T::add_K.
         void add_K(Mat K) override { element_.add_K(K); }
         /// Forwards to T::add_internal_force.
-        void add_internal_force(Vec u, Vec f) override { element_.add_internal_force(u, f); }
+        void add_internal_force(petsc::DofField u, petsc::DofField f) override
+        {
+            element_.add_internal_force(u, f);
+        }
         /// Forwards to T::add_K_T.
-        void add_K_T(Vec u, Mat K) override { element_.add_K_T(u, K); }
+        void add_K_T(petsc::DofField u, Mat K) override { element_.add_K_T(u, K); }
         /// Forwards to T::commit.
-        void commit(Vec u) override { element_.commit(u); }
+        void commit(petsc::DofField u) override { element_.commit(u); }
         /// Forwards to T::revert.
         void revert() override { element_.revert(); }
 
@@ -766,7 +780,7 @@ class StructuralElement {
         bool evaluates_kernel() const noexcept override { return KernelEvaluating<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
-        Eigen::VectorXd gather(Vec u_local) const override
+        Eigen::VectorXd gather(petsc::DofField u_local) const override
         {
             if constexpr (Gathering<const T>)
                 return element_.gather(u_local);
@@ -845,7 +859,7 @@ class StructuralElement {
         /// The mat::SectionSnapshot of every section of T, in order; empty when T has no
         /// sections. An element that stores the strain of its sections does not read u_local.
         std::vector<fall_n::mat::SectionSnapshot>
-        section_snapshots([[maybe_unused]] Vec u_local) const override
+        section_snapshots([[maybe_unused]] petsc::DofField u_local) const override
         {
             if constexpr (Sectioned<const T>) {
                 const auto& secs = hosted_sections(element_, u_local);
@@ -907,15 +921,18 @@ public:
     ///
     /// \param u  local displacement vector of the DM, prescribed values included; only read
     /// \param f  local force vector of the DM, which receives the contribution
-    void add_internal_force(Vec u, Vec f) { impl_->add_internal_force(u, f); }
+    void add_internal_force(petsc::DofField u, petsc::DofField f)
+    {
+        impl_->add_internal_force(u, f);
+    }
     /// Adds the element tangent stiffness K_T at the displacement u into K (ADD_VALUES).
     ///
     /// \param u  local displacement vector of the DM, prescribed values included; only read
     /// \param K  global matrix with the layout of the DM; not owned
-    void add_K_T(Vec u, Mat K) { impl_->add_K_T(u, K); }
+    void add_K_T(petsc::DofField u, Mat K) { impl_->add_K_T(u, K); }
     /// Commits the state of every integration point at the converged displacement u, so that
     /// revert returns to it.
-    void commit(Vec u) { impl_->commit(u); }
+    void commit(petsc::DofField u) { impl_->commit(u); }
     /// Returns every integration point to its last committed state.
     void revert() { impl_->revert(); }
 
@@ -936,7 +953,7 @@ public:
     /// The analyses use gather, internal_force or K_T and dofs to compute the elements whose
     /// evaluates_kernel() is true in parallel and add their contributions afterwards; they add
     /// the other elements through add_internal_force and add_K_T.
-    Eigen::VectorXd gather(Vec u_local) const { return impl_->gather(u_local); }
+    Eigen::VectorXd gather(petsc::DofField u_local) const { return impl_->gather(u_local); }
     /// Element internal force for the element displacements u_e, computed without writing to
     /// PETSc; empty when the element does not provide it.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
@@ -971,7 +988,8 @@ public:
     ///
     /// \param u_local  local displacement vector of the model, not owned. An element that
     ///                 stores the strain of its sections does not read it
-    [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot> section_snapshots(Vec u_local) const
+    [[nodiscard]] std::vector<fall_n::mat::SectionSnapshot>
+    section_snapshots(petsc::DofField u_local) const
     {
         return impl_->section_snapshots(u_local);
     }

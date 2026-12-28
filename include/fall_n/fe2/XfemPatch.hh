@@ -33,6 +33,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/solve/Profile.hh>
@@ -762,7 +763,8 @@ public:
                 // Control law of the transition: no external force, and the boundary
                 // interpolated between start and target at the load parameter p ∈ [0, 1].
                 auto scheme = solve::make_control(
-                    [this, start, target](double p, Vec f_full, Vec f_ext, model_type* model) {
+                    [this, start, target](double p, petsc::Unknowns f_full, petsc::Unknowns f_ext,
+                                          model_type* model) {
                         FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
                         FALL_N_PETSC_CHECK(VecScale(f_ext, 0.0));
                         (void)model;
@@ -2485,8 +2487,7 @@ private:
             return out;
         }
 
-        Vec f_int = nullptr;
-        FALL_N_PETSC_CHECK(VecDuplicate(model_->displacement(), &f_int));
+        const petsc::OwnedDofField f_int = petsc::duplicate(model_->displacement());
         FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
 
         auto& mutable_model = const_cast<model_type&>(*model_);
@@ -2519,8 +2520,6 @@ private:
             M_y += x * static_cast<double>(value_z);
             M_z += y * static_cast<double>(value_z);
         }
-
-        FALL_N_PETSC_CHECK(VecDestroy(&f_int));
 
         out.resultants[0] = axial_force_mn;
         out.resultants[1] = M_y;

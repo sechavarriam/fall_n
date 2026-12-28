@@ -25,6 +25,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace {
 
@@ -148,15 +149,15 @@ struct Link {
         REQUIRE(MatSetValuesLocal(K, 2, rows.data(), 2, rows.data(), block.data(), ADD_VALUES) ==
                 PETSC_SUCCESS);
     }
-    void add_internal_force(Vec u, Vec f) const
+    void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField f) const
     {
         const double n = k * (gap(u) - committed);
         const std::array<PetscInt, 2> rows{a, b};
         const std::array<PetscScalar, 2> force{-n, n};
         REQUIRE(VecSetValues(f, 2, rows.data(), force.data(), ADD_VALUES) == PETSC_SUCCESS);
     }
-    void add_K_T(Vec /*u*/, Mat K) const { add_K(K); }
-    void commit(Vec u) { committed = gap(u); }
+    void add_K_T(fall_n::petsc::DofField /*u*/, Mat K) const { add_K(K); }
+    void commit(fall_n::petsc::DofField u) { committed = gap(u); }
     void revert() {}
 };
 static_assert(elem::ResidualTerm<Link>);

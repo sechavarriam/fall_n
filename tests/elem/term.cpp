@@ -17,6 +17,7 @@
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/elem/Term.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace {
 
@@ -44,7 +45,7 @@ struct Spring {
         REQUIRE(MatSetValues(K, 2, rows.data(), 2, rows.data(), block.data(), ADD_VALUES) ==
                 PETSC_SUCCESS);
     }
-    void add_internal_force(Vec u, Vec f)
+    void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField f)
     {
         trial = stretch(u);
         const std::array<PetscInt, 2> rows{0, 1};
@@ -52,8 +53,8 @@ struct Spring {
         const std::array<PetscScalar, 2> force{-n, n};
         REQUIRE(VecSetValues(f, 2, rows.data(), force.data(), ADD_VALUES) == PETSC_SUCCESS);
     }
-    void add_K_T(Vec /*u*/, Mat K) const { add_K(K); }
-    void commit(Vec u)
+    void add_K_T(fall_n::petsc::DofField /*u*/, Mat K) const { add_K(K); }
+    void commit(fall_n::petsc::DofField u)
     {
         committed = stretch(u);
         ++commits;
@@ -69,9 +70,9 @@ struct Pinned {
     Pinned() = default;
     Pinned(const Pinned&) = delete;
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) {}
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
     void revert() {}
 };
 
@@ -94,11 +95,11 @@ static_assert(std::is_copy_constructible_v<elem::Term>);
 static_assert(std::is_nothrow_move_constructible_v<elem::Term>);
 
 /// A vector of two entries with the given values.
-fall_n::petsc::OwnedVec pair(double first, double second)
+fall_n::petsc::OwnedDofField pair(double first, double second)
 {
     Vec raw = nullptr;
     REQUIRE(VecCreateSeq(PETSC_COMM_SELF, 2, &raw) == PETSC_SUCCESS);
-    fall_n::petsc::OwnedVec v{raw};
+    fall_n::petsc::OwnedDofField v{raw};
     REQUIRE(VecSetValue(v.get(), 0, first, INSERT_VALUES) == PETSC_SUCCESS);
     REQUIRE(VecSetValue(v.get(), 1, second, INSERT_VALUES) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyBegin(v.get()) == PETSC_SUCCESS);
@@ -122,12 +123,12 @@ TEST_CASE("a term handle forwards the five operations of the term it holds")
 
     // The internal force adds into the vector: twice the call, twice the force.
     auto f = pair(0.0, 0.0);
-    term.add_internal_force(u.get(), f.get());
+    term.add_internal_force(u, f);
     REQUIRE(VecAssemblyBegin(f.get()) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyEnd(f.get()) == PETSC_SUCCESS);
     CHECK(entry(f.get(), 0) == -3.0);
     CHECK(entry(f.get(), 1) == 3.0);
-    term.add_internal_force(u.get(), f.get());
+    term.add_internal_force(u, f);
     REQUIRE(VecAssemblyBegin(f.get()) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyEnd(f.get()) == PETSC_SUCCESS);
     CHECK(entry(f.get(), 1) == 6.0);
@@ -137,7 +138,7 @@ TEST_CASE("a term handle forwards the five operations of the term it holds")
     REQUIRE(MatCreateSeqDense(PETSC_COMM_SELF, 2, 2, nullptr, &raw) == PETSC_SUCCESS);
     const fall_n::petsc::OwnedMat K{raw};
     term.add_K(K.get());
-    term.add_K_T(u.get(), K.get());
+    term.add_K_T(u, K.get());
     REQUIRE(MatAssemblyBegin(K.get(), MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
     REQUIRE(MatAssemblyEnd(K.get(), MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
     PetscScalar diagonal = 0.0, off = 0.0;
@@ -152,17 +153,17 @@ TEST_CASE("a copy of a term handle keeps a history of its own")
     elem::Term first{Spring{.k = 1.0}};
     const auto u = pair(0.0, 0.5);
     const auto v = pair(0.0, 2.0);
-    first.commit(u.get());
+    first.commit(u);
 
     // The copy starts from the committed state of the original and then goes its own way.
     elem::Term second{first};
-    second.commit(v.get());
+    second.commit(v);
 
     // The force at v is measured from the stretch that each handle committed itself.
     auto f_first = pair(0.0, 0.0);
     auto f_second = pair(0.0, 0.0);
-    first.add_internal_force(v.get(), f_first.get());
-    second.add_internal_force(v.get(), f_second.get());
+    first.add_internal_force(v, f_first);
+    second.add_internal_force(v, f_second);
     CHECK(entry(f_first.get(), 1) == 1.5);
     CHECK(entry(f_second.get(), 1) == 0.0);
 
@@ -170,11 +171,11 @@ TEST_CASE("a copy of a term handle keeps a history of its own")
     // a moved handle carries the term along.
     first = second;
     auto f_assigned = pair(0.0, 0.0);
-    first.add_internal_force(v.get(), f_assigned.get());
+    first.add_internal_force(v, f_assigned);
     CHECK(entry(f_assigned.get(), 1) == 0.0);
 
     elem::Term moved{std::move(second)};
     auto f_moved = pair(0.0, 0.0);
-    moved.add_internal_force(u.get(), f_moved.get());
+    moved.add_internal_force(u, f_moved);
     CHECK(entry(f_moved.get(), 1) == -1.5);
 }

@@ -17,6 +17,7 @@
 #include <petsc.h>
 
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::solve {
 
@@ -38,10 +39,11 @@ namespace fall_n::solve {
 ///
 /// \tparam P  problem type, used through a reference
 template <typename P>
-concept ResidualAssembling = requires(P& problem, const P& fixed, Vec u, Vec r) {
-    { fixed.make_vector() } -> std::convertible_to<petsc::OwnedVec>;
-    problem.assemble_residual(u, r);
-};
+concept ResidualAssembling =
+    requires(P& problem, const P& fixed, petsc::detail::AsUnknowns u, petsc::detail::AsUnknowns r) {
+        { fixed.make_vector() } -> std::convertible_to<petsc::OwnedUnknowns>;
+        problem.assemble_residual(u, r);
+    };
 
 /// Problem that also assembles its tangent stiffness K_T(u) = ∂r/∂u as a matrix.
 ///
@@ -54,7 +56,8 @@ concept ResidualAssembling = requires(P& problem, const P& fixed, Vec u, Vec r) 
 /// \tparam P  problem type, used through a reference
 template <typename P>
 concept TangentAssembling =
-    ResidualAssembling<P> && requires(P& problem, const P& fixed, Vec u, Mat K) {
+    ResidualAssembling<P> &&
+    requires(P& problem, const P& fixed, petsc::detail::AsUnknowns u, Mat K) {
         { fixed.make_matrix() } -> std::convertible_to<petsc::OwnedMat>;
         problem.assemble_K_T(u, K);
     };
@@ -92,8 +95,8 @@ concept MassAssembling = requires(P& problem, const P& fixed, Mat M) {
 ///
 /// \tparam P  problem type, used through a reference
 template <typename P>
-concept MassLumping = requires(P& problem, const P& fixed, Vec m) {
-    { fixed.make_vector() } -> std::convertible_to<petsc::OwnedVec>;
+concept MassLumping = requires(P& problem, const P& fixed, petsc::detail::AsUnknowns m) {
+    { fixed.make_vector() } -> std::convertible_to<petsc::OwnedUnknowns>;
     problem.lumped_mass(m);
 };
 
@@ -117,7 +120,7 @@ concept DampingAssembling = requires(P& problem, Mat C) { problem.assemble_C(C);
 /// \tparam P  problem type, used through a reference
 template <typename P>
 concept GeometricAssembling =
-    requires(P& problem, Vec u, Mat K) { problem.assemble_K_sigma(u, K); };
+    requires(P& problem, petsc::detail::AsUnknowns u, Mat K) { problem.assemble_K_sigma(u, K); };
 
 /// Problem with a history: it accepts a converged state and discards a trial one.
 ///
@@ -128,7 +131,7 @@ concept GeometricAssembling =
 ///
 /// \tparam P  problem type, used through a reference
 template <typename P>
-concept HistoryCommitting = requires(P& problem, Vec u) {
+concept HistoryCommitting = requires(P& problem, petsc::detail::AsUnknowns u) {
     problem.commit(u);
     problem.revert();
 };
@@ -163,11 +166,12 @@ concept StateCheckpointing =
 ///
 /// \tparam P  problem type, used through a reference
 template <typename P>
-concept LoadScalable = requires(P& problem, const P& fixed, double lambda, Vec f) {
-    problem.set_load_factor(lambda);
-    { fixed.load_factor() } -> std::convertible_to<double>;
-    fixed.reference_force(f);
-};
+concept LoadScalable =
+    requires(P& problem, const P& fixed, double lambda, petsc::detail::AsUnknowns f) {
+        problem.set_load_factor(lambda);
+        { fixed.load_factor() } -> std::convertible_to<double>;
+        fixed.reference_force(f);
+    };
 
 /// Problem whose actions depend on the time: loads with a history, prescribed motions, a base
 /// excitation.

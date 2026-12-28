@@ -39,6 +39,7 @@
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/ArcLength.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/StepDirector.hh>
@@ -436,7 +437,7 @@ TEST_CASE("dynamic analysis state snapshot")
     DMLocalToGlobal(dm, u_local, INSERT_VALUES, u_global);
     DMRestoreLocalVector(dm, &u_local);
 
-    dyn.set_initial_displacement(u_global);
+    dyn.set_initial_displacement(fall_n::petsc::Unknowns{u_global});
     VecDestroy(&u_global);
 
     // Step a few times
@@ -462,9 +463,12 @@ struct CountingTerm {
     int* tangents;
 
     void add_K(Mat /*K*/) const {}
-    void add_internal_force(Vec /*u*/, Vec /*f*/) const { ++*forces; }
-    void add_K_T(Vec /*u*/, Mat /*K*/) const { ++*tangents; }
-    void commit(Vec /*u*/) const {}
+    void add_internal_force(fall_n::petsc::DofField /*u*/, fall_n::petsc::DofField /*f*/) const
+    {
+        ++*forces;
+    }
+    void add_K_T(fall_n::petsc::DofField /*u*/, Mat /*K*/) const { ++*tangents; }
+    void commit(fall_n::petsc::DofField /*u*/) const {}
     void revert() const {}
 };
 

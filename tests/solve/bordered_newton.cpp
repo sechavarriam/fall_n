@@ -3,6 +3,7 @@
 
 // Tests for the PETSc bordered mixed-control Newton kernel: displacement, load and arc-length constraints.
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/bordered/newton.hh>
 
 #include "doctest.h"
@@ -21,9 +22,9 @@
 
 namespace {
 
-fall_n::petsc::OwnedVec make_seq_vec(std::vector<double> values)
+fall_n::petsc::OwnedUnknowns make_seq_vec(std::vector<double> values)
 {
-    fall_n::petsc::OwnedVec v;
+    fall_n::petsc::OwnedUnknowns v;
     VecCreateSeq(PETSC_COMM_SELF, static_cast<PetscInt>(values.size()), v.ptr());
     for (PetscInt i = 0; i < static_cast<PetscInt>(values.size()); ++i) {
         VecSetValue(v.get(), i, values[static_cast<std::size_t>(i)], INSERT_VALUES);
@@ -160,7 +161,7 @@ void check_limit_point(bool with_regularization)
         auto u_pred_vec = make_seq_vec({u_pred});
 
         const auto res = fall_n::solve::bordered::newton(
-            fall_n::solve::bordered::State{.u = u_pred_vec.get(), .lambda = lam_pred},
+            fall_n::solve::bordered::State{.u = u_pred_vec, .lambda = lam_pred},
             [&](const fall_n::solve::bordered::State& st) {
                 return make_parabola_arc(st, u_ref, lam_ref, ds, psi);
             },
@@ -212,7 +213,7 @@ TEST_CASE("bordered Newton enforces a linear displacement constraint")
 {
     auto u0 = make_seq_vec({0.0});
     const auto result = fall_n::solve::bordered::newton(
-        fall_n::solve::bordered::State{.u = u0.get(), .lambda = 0.0}, make_linear_eval,
+        fall_n::solve::bordered::State{.u = u0, .lambda = 0.0}, make_linear_eval,
         fall_n::solve::bordered::NewtonOptions{.atol = 1.0e-12, .constraint_atol = 1.0e-12});
 
     REQUIRE(result.is_converged());
@@ -227,7 +228,7 @@ TEST_CASE("fixed-control residual line search damps a bad Newton step")
 {
     auto u0 = make_seq_vec({0.1});
     const auto result = fall_n::solve::bordered::newton(
-        fall_n::solve::bordered::State{.u = u0.get(), .lambda = 1.0}, make_fixed_lambda,
+        fall_n::solve::bordered::State{.u = u0, .lambda = 1.0}, make_fixed_lambda,
         fall_n::solve::bordered::NewtonOptions{.max_iter = 20,
                                                .atol = 1.0e-12,
                                                .constraint_atol = 1.0e-12,
@@ -247,7 +248,7 @@ TEST_CASE("bordered Newton closes a nonlinear constraint problem")
 {
     auto u0 = make_seq_vec({1.0});
     const auto result = fall_n::solve::bordered::newton(
-        fall_n::solve::bordered::State{.u = u0.get(), .lambda = 1.0}, make_nonlinear_eval,
+        fall_n::solve::bordered::State{.u = u0, .lambda = 1.0}, make_nonlinear_eval,
         fall_n::solve::bordered::NewtonOptions{
             .atol = 1.0e-12, .constraint_atol = 1.0e-12, .line_search_enabled = true});
 
@@ -273,7 +274,7 @@ TEST_CASE("invalid evaluation is rejected")
     };
 
     const auto result = fall_n::solve::bordered::newton(
-        fall_n::solve::bordered::State{.u = u0.get(), .lambda = 0.0}, invalid);
+        fall_n::solve::bordered::State{.u = u0, .lambda = 0.0}, invalid);
     CHECK(result.status == fall_n::solve::bordered::NewtonStatus::invalid_input);
 }
 
@@ -309,7 +310,7 @@ TEST_CASE("bordered line search requires a sufficient decrease of the merit")
 
     auto u0 = make_seq_vec({1.35});
     const auto result = fall_n::solve::bordered::newton(
-        fall_n::solve::bordered::State{.u = u0.get(), .lambda = 0.0}, evaluator,
+        fall_n::solve::bordered::State{.u = u0, .lambda = 0.0}, evaluator,
         fall_n::solve::bordered::NewtonOptions{.atol = 1.0e-12,
                                                .constraint_atol = 1.0e-12,
                                                .line_search_enabled = true,

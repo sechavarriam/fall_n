@@ -50,6 +50,58 @@ that creation functions fill. The aliases bind each handle type to its destroy f
 :members:
 ```
 
+## The two vector spaces
+
+A model works with vectors of two layouts, and `<fall_n/petsc/vec.hh>` gives each its type.
+`Unknowns` is a vector with one entry per unknown, the space of a solver: the unknowns, a
+residual, an external force. `DofField` is a vector with one entry per degree of freedom that a
+rank sees, the constrained and the ghost ones included: the field that an element or a term
+reads, and the internal force before its assembly. PETSc calls them the global and the local
+vector of a DM and gives both the type `Vec`.
+
+Each type is a handle that owns nothing. It is built from a raw `Vec` only explicitly, converts
+to `Vec` implicitly for the PETSc C API, and cannot be built from a vector of the other space.
+`OwnedUnknowns` and `OwnedDofField` are the move-only owners, which convert to their handle,
+and a `DMLocalVector` converts to a `DofField`.
+
+```{doxygenclass} fall_n::petsc::Unknowns
+:members:
+```
+
+```{doxygenclass} fall_n::petsc::DofField
+:members:
+```
+
+```{doxygenclass} fall_n::petsc::OwnedUnknowns
+:members:
+```
+
+```{doxygenclass} fall_n::petsc::OwnedDofField
+:members:
+```
+
+`make_unknowns` and `make_dof_field` create a zero vector of a DM, and `duplicate` one with
+the layout and the space of another. `to_dof_field` and `to_unknowns` pass a vector from one
+space to the other, each in one direction.
+
+```{doxygenfunction} fall_n::petsc::make_unknowns
+```
+
+```{doxygenfunction} fall_n::petsc::make_dof_field
+```
+
+```{doxygenfunction} fall_n::petsc::duplicate(Unknowns)
+```
+
+```{doxygenfunction} fall_n::petsc::duplicate(DofField)
+```
+
+```{doxygenfunction} fall_n::petsc::to_dof_field
+```
+
+```{doxygenfunction} fall_n::petsc::to_unknowns
+```
+
 ## Errors and callbacks
 
 `FALL_N_PETSC_CHECK` checks the error code of a PETSc call. A nonzero code throws

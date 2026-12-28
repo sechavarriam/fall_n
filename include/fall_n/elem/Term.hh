@@ -10,6 +10,8 @@
 /// bodies, a weak boundary condition or a term on the face between two cells is a residual
 /// term without a cell of its own.
 
+#include <fall_n/petsc/vec.hh>
+
 #include <concepts>
 #include <memory>
 #include <type_traits>
@@ -43,13 +45,14 @@ namespace fall_n::elem {
 ///
 /// \tparam T  term type; in the requirements t is a mutable term
 template <typename T>
-concept ResidualTerm = requires(T t, Mat K, Vec u, Vec f) {
-    t.add_K(K);
-    t.add_internal_force(u, f);
-    t.add_K_T(u, K);
-    t.commit(u);
-    t.revert();
-};
+concept ResidualTerm =
+    requires(T t, Mat K, petsc::detail::AsDofField u, petsc::detail::AsDofField f) {
+        t.add_K(K);
+        t.add_internal_force(u, f);
+        t.add_K_T(u, K);
+        t.commit(u);
+        t.revert();
+    };
 
 /// Type-erased handle of a residual term, a value that owns the term it holds.
 ///
@@ -71,11 +74,11 @@ class Term {
         /// Adds the linear stiffness of the term into K (ResidualTerm).
         virtual void add_K(Mat K) = 0;
         /// Adds the internal force of the term at u into f (ResidualTerm).
-        virtual void add_internal_force(Vec u, Vec f) = 0;
+        virtual void add_internal_force(petsc::DofField u, petsc::DofField f) = 0;
         /// Adds the tangent stiffness of the term at u into K (ResidualTerm).
-        virtual void add_K_T(Vec u, Mat K) = 0;
+        virtual void add_K_T(petsc::DofField u, Mat K) = 0;
         /// Commits the history of the term at the converged u (ResidualTerm).
-        virtual void commit(Vec u) = 0;
+        virtual void commit(petsc::DofField u) = 0;
         /// Returns the term to its last committed state (ResidualTerm).
         virtual void revert() = 0;
     };
@@ -100,11 +103,14 @@ class Term {
         /// Forwards to T::add_K.
         void add_K(Mat K) override { term_.add_K(K); }
         /// Forwards to T::add_internal_force.
-        void add_internal_force(Vec u, Vec f) override { term_.add_internal_force(u, f); }
+        void add_internal_force(petsc::DofField u, petsc::DofField f) override
+        {
+            term_.add_internal_force(u, f);
+        }
         /// Forwards to T::add_K_T.
-        void add_K_T(Vec u, Mat K) override { term_.add_K_T(u, K); }
+        void add_K_T(petsc::DofField u, Mat K) override { term_.add_K_T(u, K); }
         /// Forwards to T::commit.
-        void commit(Vec u) override { term_.commit(u); }
+        void commit(petsc::DofField u) override { term_.commit(u); }
         /// Forwards to T::revert.
         void revert() override { term_.revert(); }
     };
@@ -148,18 +154,21 @@ public:
     ///
     /// \param u  local displacement vector of the DM, prescribed values included
     /// \param f  local force vector of the DM; the term adds into it
-    void add_internal_force(Vec u, Vec f) { impl_->add_internal_force(u, f); }
+    void add_internal_force(petsc::DofField u, petsc::DofField f)
+    {
+        impl_->add_internal_force(u, f);
+    }
 
     /// Adds the tangent stiffness of the term at u into K.
     ///
     /// \param u  local displacement vector of the DM, prescribed values included
     /// \param K  matrix of the DM of the model; not assembled here
-    void add_K_T(Vec u, Mat K) { impl_->add_K_T(u, K); }
+    void add_K_T(petsc::DofField u, Mat K) { impl_->add_K_T(u, K); }
 
     /// Commits the history of the term at the converged u.
     ///
     /// \param u  local displacement vector of the DM, prescribed values included
-    void commit(Vec u) { impl_->commit(u); }
+    void commit(petsc::DofField u) { impl_->commit(u); }
 
     /// Returns the term to its last committed state.
     void revert() { impl_->revert(); }

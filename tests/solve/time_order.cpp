@@ -40,6 +40,7 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/petsc/vec.hh>
 
 #include "check.hh"
 #include "doctest.h"
@@ -202,13 +203,14 @@ Run integrate(double dt)
     const double k = run.system.stiffness;
     const double m = run.system.mass;
     const double initial_energy = 0.5 * k * amplitude * amplitude;
-    analysis.set_monitor([&](PetscInt, double, Vec U, Vec V) {
-        const double u = first_entry(U);
-        const double v = first_entry(V);
-        run.history.push_back(u);
-        const double energy = 0.5 * (m * v * v + k * u * u);
-        run.energy_drift = std::max(run.energy_drift, std::abs(energy / initial_energy - 1.0));
-    });
+    analysis.set_monitor(
+        [&](PetscInt, double, fall_n::petsc::Unknowns U, fall_n::petsc::Unknowns V) {
+            const double u = first_entry(U);
+            const double v = first_entry(V);
+            run.history.push_back(u);
+            const double energy = 0.5 * (m * v * v + k * u * u);
+            run.energy_drift = std::max(run.energy_drift, std::abs(energy / initial_energy - 1.0));
+        });
 
     REQUIRE(analysis.solve({.end = final_time, .dt = dt}));
 
@@ -463,7 +465,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
     FALL_N_PETSC_CHECK(MatSetOption(mass, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     model.assemble_mass(mass);
 
-    fall_n::petsc::OwnedVec initial;
+    fall_n::petsc::OwnedUnknowns initial;
     FALL_N_PETSC_CHECK(DMCreateGlobalVector(model.dm(), initial.ptr()));
     PetscInt n = 0;
     VecGetSize(initial, &n);
@@ -490,7 +492,8 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
     double continuous_gap = 0.0;
     double discrete_gap = 0.0;
     PetscInt last_step = 0;
-    analysis.set_monitor([&](PetscInt step, double t, Vec U, Vec) {
+    analysis.set_monitor([&](PetscInt step, double t, fall_n::petsc::Unknowns U,
+                             fall_n::petsc::Unknowns) {
         const Eigen::VectorXd u = to_vector(U);
         continuous_gap =
             std::max(continuous_gap, (u - phi * std::cos(omega * t)).cwiseAbs().maxCoeff());

@@ -10,6 +10,7 @@
 #include <petscdm.h>
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::petsc {
 
@@ -20,6 +21,9 @@ namespace fall_n::petsc {
 /// makes a later borrow allocate another one. This guard returns the vector when the
 /// scope ends, also when an exception leaves it, for instance a `DomainError` that
 /// the solver survives. It is neither copyable nor movable.
+///
+/// The borrowed vector is a DOF field of the DM: the guard converts to `petsc::DofField`,
+/// and never to `petsc::Unknowns`.
 class DMLocalVector {
     DM dm_{nullptr}; ///< DM that lent the vector. Not owned.
     Vec v_{nullptr}; ///< Borrowed local vector.
@@ -46,6 +50,8 @@ public:
     [[nodiscard]] Vec get() const noexcept { return v_; }
     /// Converts to the borrowed vector for direct use in PETSc calls.
     operator Vec() const noexcept { return v_; }
+    /// Converts to the handle of the borrowed vector, a DOF field of the DM.
+    operator DofField() const noexcept { return DofField{v_}; }
 };
 
 } // namespace fall_n::petsc

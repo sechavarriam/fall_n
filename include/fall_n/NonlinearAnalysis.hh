@@ -30,6 +30,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Observer.hh>
@@ -134,9 +135,9 @@ private:
     ModelType* model_;        ///< model being solved; not owned, never null
     petsc::OwnedSNES snes_{}; ///< nonlinear solver, created by the constructor
 
-    petsc::OwnedVec u_{};     ///< unknown u on the free degrees of freedom [L] (rotations [rad])
-    petsc::OwnedVec r_{};     ///< residual R that SNES evaluates into, in the units of R
-    petsc::OwnedVec f_ext_{}; ///< external force f_ext at the current p [F] (moments [F·L])
+    petsc::OwnedUnknowns u_{}; ///< unknown u on the free degrees of freedom [L] (rotations [rad])
+    petsc::OwnedUnknowns r_{}; ///< residual R that SNES evaluates into, in the units of R
+    petsc::OwnedUnknowns f_ext_{}; ///< external force f_ext at the current p [F] (moments [F·L])
     /// Global tangent stiffness K_T; SNES uses it as Jacobian and as preconditioning matrix.
     petsc::OwnedMat K_{};
 
@@ -163,10 +164,10 @@ private:
     /// Type-erased control law (p, f_ref, f_ext, model).
     ///
     /// It sets f_ext and the prescribed values of the model for the control parameter p.
-    using control_type = std::function<void(double, Vec, Vec, ModelType*)>;
+    using control_type = std::function<void(double, petsc::Unknowns, petsc::Unknowns, ModelType*)>;
     control_type apply_fn_{}; ///< control law of begin_incremental; empty before
     /// Reference external force f_ref [F] (moments [F·L]), copied by begin_incremental.
-    petsc::OwnedVec f_ref_{};
+    petsc::OwnedUnknowns f_ref_{};
     double time_{0.0};      ///< control parameter p reached [-]
     int step_{0};           ///< steps taken since begin_incremental
     double dt_{0.0};        ///< increment Δp of the next requested step [-]
@@ -185,12 +186,12 @@ private:
     std::vector<profile_type> profiles_{};
     predictor_options_type predictor_{}; ///< predictor settings
     /// u_prior: the solution at the start of the last accepted sub-increment.
-    petsc::OwnedVec u_prior_{};
-    petsc::OwnedVec du_pred_{}; ///< work vector of the secant predictor, u_n − u_prior
+    petsc::OwnedUnknowns u_prior_{};
+    petsc::OwnedUnknowns du_pred_{}; ///< work vector of the secant predictor, u_n − u_prior
     /// Work vector of the tangent predictor: R(u_n), then the solution Δu.
-    petsc::OwnedVec r_pred_{};
+    petsc::OwnedUnknowns r_pred_{};
     /// Work vector of the tangent predictor: the right-hand side −R(u_n).
-    petsc::OwnedVec du_lin_{};
+    petsc::OwnedUnknowns du_lin_{};
     /// KSP of the tangent predictor, configured with the profile of the attempt; its options
     /// prefix is that of the analysis, then solve::predictor_options_prefix, then the prefix
     /// of the profile.
@@ -210,10 +211,10 @@ public:
     struct Checkpoint {
         /// Model::checkpoint: displacement, prescribed values, loads, elements and materials.
         typename ModelType::checkpoint_type model{};
-        petsc::OwnedVec displacement{};   ///< copy of u; empty before setup()
-        petsc::OwnedVec external_force{}; ///< copy of f_ext; empty before setup()
+        petsc::OwnedUnknowns displacement{};   ///< copy of u; empty before setup()
+        petsc::OwnedUnknowns external_force{}; ///< copy of f_ext; empty before setup()
         /// Copy of u_prior; empty without secant history.
-        petsc::OwnedVec prior_displacement{};
+        petsc::OwnedUnknowns prior_displacement{};
         double time{0.0};       ///< control parameter p reached [-]
         double prior_time{0.0}; ///< p of prior_displacement [-]
         int num_steps{0};       ///< steps taken since begin_incremental
@@ -298,10 +299,10 @@ private:
     /// The secant history and the previous report are cleared.
     void reset_predictor()
     {
-        u_prior_ = petsc::OwnedVec{};
-        du_pred_ = petsc::OwnedVec{};
-        r_pred_ = petsc::OwnedVec{};
-        du_lin_ = petsc::OwnedVec{};
+        u_prior_ = petsc::OwnedUnknowns{};
+        du_pred_ = petsc::OwnedUnknowns{};
+        r_pred_ = petsc::OwnedUnknowns{};
+        du_lin_ = petsc::OwnedUnknowns{};
         ksp_pred_ = petsc::OwnedKSP{};
         time_prior_ = 0.0;
         has_prior_ = false;
@@ -312,7 +313,7 @@ private:
     ///
     /// \param u_previous  solution at the start of the sub-increment; nothing happens when null
     /// \param p_previous  its control parameter [-]
-    void store_prior(Vec u_previous, double p_previous)
+    void store_prior(petsc::Unknowns u_previous, double p_previous)
     {
         if (!u_previous) {
             return;
@@ -320,7 +321,7 @@ private:
         if (!u_prior_) {
             FALL_N_PETSC_CHECK(VecDuplicate(u_previous, u_prior_.ptr()));
         }
-        FALL_N_PETSC_CHECK(VecCopy(u_previous, u_prior_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(u_previous, u_prior_));
         time_prior_ = p_previous;
         has_prior_ = true;
     }
@@ -339,7 +340,7 @@ private:
     /// \param primary        profile is the first of the list
     /// \return true when u holds the prediction; false, with u = u_n, when R is zero or not
     ///         finite (a domain error), the KSP diverged or Δu is zero
-    bool predict_tangent(Vec current_state, const profile_type& profile, bool primary)
+    bool predict_tangent(petsc::Unknowns current_state, const profile_type& profile, bool primary)
     {
         if (!current_state) {
             return false;
@@ -356,17 +357,17 @@ private:
         }
 
         FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
-        FALL_N_PETSC_CHECK(SNESComputeFunction(snes_.get(), u_.get(), r_pred_.get()));
+        FALL_N_PETSC_CHECK(SNESComputeFunction(snes_.get(), u_, r_pred_));
 
         PetscReal norm = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(r_pred_.get(), NORM_2, &norm));
+        FALL_N_PETSC_CHECK(VecNorm(r_pred_, NORM_2, &norm));
         // A state outside a material's domain comes back as a SNES domain
         // error, which leaves a residual that is not finite: no predictor.
         if (!(norm > 0.0) || !std::isfinite(static_cast<double>(norm))) {
             return false;
         }
 
-        FALL_N_PETSC_CHECK(SNESComputeJacobian(snes_.get(), u_.get(), K_.get(), K_.get()));
+        FALL_N_PETSC_CHECK(SNESComputeJacobian(snes_.get(), u_, K_.get(), K_.get()));
         const char* snes_prefix{nullptr};
         FALL_N_PETSC_CHECK(SNESGetOptionsPrefix(snes_.get(), &snes_prefix));
         const std::string predictor_prefix =
@@ -379,10 +380,10 @@ private:
         FALL_N_PETSC_CHECK(KSPSetOperators(ksp_pred_.get(), K_.get(), K_.get()));
 
         // du_lin_ = −R(u_n) is the right-hand side; the solution Δu goes into r_pred_.
-        FALL_N_PETSC_CHECK(VecCopy(r_pred_.get(), du_lin_.get()));
-        FALL_N_PETSC_CHECK(VecScale(du_lin_.get(), -1.0));
-        FALL_N_PETSC_CHECK(VecSet(r_pred_.get(), 0.0));
-        FALL_N_PETSC_CHECK(KSPSolve(ksp_pred_.get(), du_lin_.get(), r_pred_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(r_pred_, du_lin_));
+        FALL_N_PETSC_CHECK(VecScale(du_lin_, -1.0));
+        FALL_N_PETSC_CHECK(VecSet(r_pred_, 0.0));
+        FALL_N_PETSC_CHECK(KSPSolve(ksp_pred_.get(), du_lin_, r_pred_));
 
         KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(ksp_pred_.get(), &ksp_reason));
@@ -392,13 +393,13 @@ private:
         }
 
         PetscReal correction_norm = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(r_pred_.get(), NORM_2, &correction_norm));
+        FALL_N_PETSC_CHECK(VecNorm(r_pred_, NORM_2, &correction_norm));
         if (!(correction_norm > 0.0)) {
             FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
             return false;
         }
 
-        FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, r_pred_.get()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, r_pred_));
         return true;
     }
 
@@ -422,7 +423,7 @@ private:
     /// \param profile          profile of the attempt, for the linear solve of the tangent
     /// \param primary          profile is the first of the list
     /// \return true when u holds a prediction, false when u = u_n
-    bool predict(Vec current_state,
+    bool predict(petsc::Unknowns current_state,
                  double p_current,
                  double p_target,
                  int bisection_level,
@@ -488,16 +489,16 @@ private:
         if (!du_pred_) {
             FALL_N_PETSC_CHECK(VecDuplicate(current_state, du_pred_.ptr()));
         }
-        FALL_N_PETSC_CHECK(VecCopy(current_state, du_pred_.get()));
-        FALL_N_PETSC_CHECK(VecAXPY(du_pred_.get(), -1.0, u_prior_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(current_state, du_pred_));
+        FALL_N_PETSC_CHECK(VecAXPY(du_pred_, -1.0, u_prior_));
 
         PetscReal du_norm = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(du_pred_.get(), NORM_2, &du_norm));
+        FALL_N_PETSC_CHECK(VecNorm(du_pred_, NORM_2, &du_norm));
         if (!(du_norm > 0.0)) {
             return false;
         }
 
-        FALL_N_PETSC_CHECK(VecAXPY(u_, scale, du_pred_.get()));
+        FALL_N_PETSC_CHECK(VecAXPY(u_, scale, du_pred_));
         return true;
     }
 
@@ -635,9 +636,9 @@ private:
     ///
     /// SNES keeps its address, which is why the analysis cannot be copied or moved.
     struct Context {
-        ModelType* model; ///< model being solved; not owned
-        Vec f_ext;        ///< f_ext of the analysis; borrowed handle
-    } ctx_{};             ///< context of the SNES callbacks
+        ModelType* model;      ///< model being solved; not owned
+        petsc::Unknowns f_ext; ///< f_ext of the analysis; borrowed handle
+    } ctx_{};                  ///< context of the SNES callbacks
 
     /// SNES residual callback: R(u) = f_int(u) − f_ext into R_out (assemble_residual_).
     ///
@@ -655,8 +656,10 @@ private:
     static PetscErrorCode FormResidual(SNES snes, Vec u_global, Vec R_out, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard(
-            snes, [&] { assemble_residual_(static_cast<Context*>(ctx_ptr), u_global, R_out); });
+        const PetscErrorCode status = petsc::guard(snes, [&] {
+            assemble_residual_(static_cast<Context*>(ctx_ptr), petsc::Unknowns{u_global},
+                               petsc::Unknowns{R_out});
+        });
         PetscFunctionReturn(status);
     }
 
@@ -670,7 +673,7 @@ private:
     ///
     /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
-    static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
+    static void assemble_residual_(Context* ctx, petsc::Unknowns u_global, petsc::Unknowns R_out)
     {
         auto* model = ctx->model;
         DM dm = model->dm();
@@ -678,13 +681,13 @@ private:
         // Scatter global → local (+ add imposed BCs). The local vectors go
         // back to the DM also when a material update throws.
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, u_global, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
         petsc::DMLocalVector f_int_lease{dm};
-        Vec f_int_local = f_int_lease;
+        const petsc::DofField f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
 
         // The elements and the terms of the model: Model::add_internal_force.
@@ -692,7 +695,7 @@ private:
 
         // Scatter local f_int → global residual
         FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out));
+        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, R_out);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(R_out));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(R_out));
@@ -720,7 +723,7 @@ private:
     {
         PetscFunctionBeginUser;
         const PetscErrorCode status = petsc::guard(snes, J_mat, P_mat, [&] {
-            assemble_jacobian_(static_cast<Context*>(ctx_ptr), u_global, J_mat);
+            assemble_jacobian_(static_cast<Context*>(ctx_ptr), petsc::Unknowns{u_global}, J_mat);
         });
         PetscFunctionReturn(status);
     }
@@ -735,7 +738,7 @@ private:
     ///
     /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
-    static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
+    static void assemble_jacobian_(Context* ctx, petsc::Unknowns u_global, Mat J_mat)
     {
         auto* model = ctx->model;
         DM dm = model->dm();
@@ -744,9 +747,9 @@ private:
 
         // Scatter global → local (+ imposed BCs)
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, u_global, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
         // The elements and the terms of the model: Model::add_K_T.
@@ -761,43 +764,39 @@ private:
     /// The displacement of the model becomes u scattered to the local vector plus the
     /// prescribed values.
     ///
-    /// It commits no material state. The PETSc calls are not checked.
+    /// It commits no material state.
     void sync_model()
     {
         DM dm = model_->dm();
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, u_, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
         FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
     /// Commits the material state of every element at u and copies u into the model.
     ///
     /// The model commits every element at the local field, u plus the prescribed values
-    /// (Model::commit). The PETSc calls are not checked, and the local vector is not returned to
-    /// the DM when an element throws.
+    /// (Model::commit). The local vector goes back to the DM also when an element throws.
     void commit_materials()
     {
         DM dm = model_->dm();
 
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_local_lease{dm};
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, u_, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         model_->commit(u_local);
 
         FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
         FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
     }
 
 public:
@@ -837,17 +836,17 @@ public:
         checkpoint_type checkpoint;
 
         if (u_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), checkpoint.displacement.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(u_.get(), checkpoint.displacement.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, checkpoint.displacement.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(u_, checkpoint.displacement));
         }
 
         if (f_ext_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(f_ext_.get(), checkpoint.external_force.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(f_ext_.get(), checkpoint.external_force.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(f_ext_, checkpoint.external_force.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(f_ext_, checkpoint.external_force));
         }
         if (has_prior_ && u_prior_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(u_prior_.get(), checkpoint.prior_displacement.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(u_prior_.get(), checkpoint.prior_displacement.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_prior_, checkpoint.prior_displacement.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(u_prior_, checkpoint.prior_displacement));
         }
 
         checkpoint.model = model_->checkpoint();
@@ -877,11 +876,11 @@ public:
         model_->revert();
 
         if (checkpoint.displacement && u_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), u_.get()));
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement, u_));
         }
 
         if (checkpoint.external_force && f_ext_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.external_force.get(), f_ext_.get()));
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.external_force, f_ext_));
         }
 
         ctx_.f_ext = f_ext_;
@@ -893,10 +892,10 @@ public:
         active_ = checkpoint.active;
         has_prior_ = checkpoint.has_prior;
         prior_report_ = checkpoint.prior_report;
-        u_prior_ = petsc::OwnedVec{};
+        u_prior_ = petsc::OwnedUnknowns{};
         if (checkpoint.prior_displacement) {
-            FALL_N_PETSC_CHECK(VecDuplicate(checkpoint.prior_displacement.get(), u_prior_.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.prior_displacement.get(), u_prior_.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(checkpoint.prior_displacement, u_prior_.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.prior_displacement, u_prior_));
         }
         model_->restore(checkpoint.model);
     }
@@ -967,7 +966,7 @@ public:
         Vec residual = nullptr;
         FALL_N_PETSC_CHECK(SNESGetFunction(snes_, &residual, nullptr, nullptr));
         if (!residual) {
-            residual = r_.get();
+            residual = r_;
         }
         if (residual) {
             FALL_N_PETSC_CHECK(VecNorm(residual, NORM_2, &norm));
@@ -979,17 +978,17 @@ public:
     ///
     /// Continuation kernels outside SNES seed their own algebra from it. The handle is not
     /// owned and stays valid while the analysis lives. It sets the analysis up if needed.
-    [[nodiscard]] Vec solution()
+    [[nodiscard]] petsc::Unknowns solution()
     {
         setup();
-        return u_.get();
+        return u_;
     }
 
     /// Borrowed handle of the external force f_ext at the current p, a global vector [F].
-    [[nodiscard]] Vec external_force()
+    [[nodiscard]] petsc::Unknowns external_force()
     {
         setup();
-        return f_ext_.get();
+        return f_ext_;
     }
 
     /// Borrowed handle of the tangent K_T that SNES fills and solves with.
@@ -1000,22 +999,20 @@ public:
     }
 
     /// Owned copy of the unknown u.
-    [[nodiscard]] petsc::OwnedVec copy_solution()
+    [[nodiscard]] petsc::OwnedUnknowns copy_solution()
     {
         setup();
-        petsc::OwnedVec out;
-        FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), out.ptr()));
-        FALL_N_PETSC_CHECK(VecCopy(u_.get(), out.get()));
+        petsc::OwnedUnknowns out = petsc::duplicate(u_);
+        FALL_N_PETSC_CHECK(VecCopy(u_, out));
         return out;
     }
 
     /// Owned global vector with the layout of u, zero.
-    [[nodiscard]] petsc::OwnedVec make_vector()
+    [[nodiscard]] petsc::OwnedUnknowns make_vector()
     {
         setup();
-        petsc::OwnedVec out;
-        FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), out.ptr()));
-        FALL_N_PETSC_CHECK(VecSet(out.get(), 0.0));
+        petsc::OwnedUnknowns out = petsc::duplicate(u_);
+        FALL_N_PETSC_CHECK(VecSet(out, 0.0));
         return out;
     }
 
@@ -1027,7 +1024,7 @@ public:
         setup();
         petsc::OwnedMat out;
         FALL_N_PETSC_CHECK(DMCreateMatrix(model_->dm(), out.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(out.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
         return out;
     }
 
@@ -1037,10 +1034,10 @@ public:
     /// not accepted yet.
     ///
     /// \param source  global vector with the layout of u; not owned
-    void set_solution(Vec source)
+    void set_solution(petsc::Unknowns source)
     {
         setup();
-        FALL_N_PETSC_CHECK(VecCopy(source, u_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(source, u_));
         sync_model();
     }
 
@@ -1075,7 +1072,7 @@ public:
     /// \param residual_out  residual, same layout; not owned
     /// \throws DomainError for a trial state outside a material's domain, which the
     ///         continuation kernels treat as a failed step; petsc::Error when PETSc fails
-    void assemble_residual(Vec u_global, Vec residual_out)
+    void assemble_residual(petsc::Unknowns u_global, petsc::Unknowns residual_out)
     {
         setup();
         FALL_N_PETSC_CHECK(FormResidual(nullptr, u_global, residual_out, &ctx_));
@@ -1086,7 +1083,7 @@ public:
     /// \param u_global     unknown with the layout of u; not owned
     /// \param tangent_out  matrix with the layout of K_T (make_K_T); not owned
     /// \throws DomainError as assemble_residual does; petsc::Error when PETSc fails
-    void assemble_K_T(Vec u_global, Mat tangent_out)
+    void assemble_K_T(petsc::Unknowns u_global, Mat tangent_out)
     {
         setup();
         FALL_N_PETSC_CHECK(FormJacobian(nullptr, u_global, tangent_out, tangent_out, &ctx_));
@@ -1120,10 +1117,10 @@ public:
     ///                           num_substeps (at least 1) and converged are overwritten
     /// \pre the control law was applied at accepted_p (apply_control), so f_ext and the
     ///      prescribed values match the solution (not checked)
-    void accept(Vec accepted_solution, double accepted_p, solve::StepReport report = {})
+    void accept(petsc::Unknowns accepted_solution, double accepted_p, solve::StepReport report = {})
     {
         setup();
-        FALL_N_PETSC_CHECK(VecCopy(accepted_solution, u_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(accepted_solution, u_));
         sync_model();
         if (commit_rule_) {
             commit_materials();
@@ -1166,7 +1163,7 @@ public:
 
         // Assemble global external forces
         FALL_N_PETSC_CHECK(VecSet(f_ext_, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, model_->loads(), ADD_VALUES, f_ext_));
+        petsc::to_unknowns(dm, model_->loads(), ADD_VALUES, f_ext_);
 
         ctx_ = {model_, f_ext_};
 
@@ -1368,7 +1365,7 @@ private:
         report_.last.p_start = p_current;
         report_.last.p_target = p_target;
 
-        petsc::OwnedVec U_snap{};
+        petsc::OwnedUnknowns U_snap{};
         FALL_N_PETSC_CHECK(VecDuplicate(u_, U_snap.ptr()));
         FALL_N_PETSC_CHECK(VecCopy(u_, U_snap));
 
@@ -1383,7 +1380,7 @@ private:
             apply_fn_(p_target, f_ref_, f_ext_, model_);
             ctx_.f_ext = f_ext_;
             const bool used_predictor =
-                predict(U_snap.get(), p_current, p_target, bisection_level, profile, primary);
+                predict(U_snap, p_current, p_target, bisection_level, profile, primary);
             apply_solve_profile_(profile, primary);
 
             trace(util::Level::debug, "trying solver profile '{}' at p={:.6f} ({} guess)",
@@ -1403,7 +1400,7 @@ private:
                     commit_materials();
                 else
                     sync_model();
-                store_prior(U_snap.get(), p_current);
+                store_prior(U_snap, p_current);
                 report_.num_substeps += 1;
                 report_.num_iter += static_cast<int>(its);
                 report_.converged = true;
@@ -1466,7 +1463,7 @@ private:
             step_callback_(step_, time_, *model_);
         }
         if (commit_rule_ && observer_.on_step) {
-            solve::StepEvent ev{static_cast<PetscInt>(step_), time_, u_.get(), nullptr};
+            solve::StepEvent ev{static_cast<PetscInt>(step_), time_, u_, {}};
             observer_.on_step(ev, *model_);
         }
     }
@@ -1587,14 +1584,13 @@ public:
         if (start == solve::Start::converged) {
             // The global vector holds the free degrees of freedom only, so the constrained
             // entries of the local displacement are left out.
-            FALL_N_PETSC_CHECK(
-                DMLocalToGlobal(model_->dm(), model_->displacement(), INSERT_VALUES, u_));
+            petsc::to_unknowns(model_->dm(), model_->displacement(), INSERT_VALUES, u_);
         } else {
             FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         }
 
         // Capture reference force at p = 1.0
-        f_ref_ = petsc::OwnedVec{};
+        f_ref_ = petsc::OwnedUnknowns{};
         FALL_N_PETSC_CHECK(VecDuplicate(f_ext_, f_ref_.ptr()));
         FALL_N_PETSC_CHECK(VecCopy(f_ext_, f_ref_));
 
@@ -1608,9 +1604,8 @@ public:
         reset_predictor();
 
         // Type-erase the scheme into a std::function
-        apply_fn_ = [s = std::move(scheme)](double p, Vec ff, Vec fe, ModelType* m) mutable {
-            s.apply(p, ff, fe, m);
-        };
+        apply_fn_ = [s = std::move(scheme)](double p, petsc::Unknowns ff, petsc::Unknowns fe,
+                                            ModelType* m) mutable { s.apply(p, ff, fe, m); };
 
         active_ = true;
 
@@ -1678,8 +1673,7 @@ public:
 
             if (director) {
                 solve::StepEvent ev{
-                    static_cast<PetscInt>(step_), time_, u_,
-                    nullptr // no velocity in static analysis
+                    static_cast<PetscInt>(step_), time_, u_, {} // no velocity in static analysis
                 };
                 auto verdict = director(ev, *model_);
                 if (verdict != solve::StepVerdict::proceed) {
@@ -1710,7 +1704,7 @@ public:
             }
 
             if (director) {
-                solve::StepEvent ev{static_cast<PetscInt>(step_), time_, u_, nullptr};
+                solve::StepEvent ev{static_cast<PetscInt>(step_), time_, u_, {}};
                 auto verdict = director(ev, *model_);
                 if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
@@ -1780,7 +1774,7 @@ public:
     solve::Handoff handoff() const
     {
         return solve::Handoff{.displacement = u_,
-                              .velocity = nullptr,
+                              .velocity = {},
                               .time = time_,
                               .step = static_cast<PetscInt>(step_)};
     }

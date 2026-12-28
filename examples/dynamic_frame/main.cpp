@@ -44,6 +44,7 @@
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/Session.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Damping.hh>
 
 using namespace fall_n;
@@ -134,7 +135,7 @@ History integrate(const solve::Damping& damping, const bc::Pattern<3>& actions)
     analysis.set_pattern(actions);
     analysis.set_initial_conditions(actions);
     History history;
-    analysis.set_monitor([&](PetscInt, double t, Vec, Vec) {
+    analysis.set_monitor([&](PetscInt, double t, fall_n::petsc::Unknowns, fall_n::petsc::Unknowns) {
         history.time.push_back(t);
         history.drift.push_back(analysis.nodal_displacement(left_top)[0]);
     });

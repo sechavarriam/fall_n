@@ -743,13 +743,10 @@ TEST_CASE("stress queries without a displacement vector")
     build_hex(D, distorted_corners());
 
     SolidElement<fall_n::kin::TotalLagrangian> tl{&D.cell(0), material};
-    CHECK_THROWS_KIND(static_cast<void>(tl.reported_stress_input(nullptr)),
-                      fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(static_cast<void>(tl.reported_stress_input({})), fall_n::ErrorKind::usage);
     const fall_n::Element wrapped{tl};
-    CHECK_THROWS_KIND(static_cast<void>(wrapped.point_snapshots(nullptr)),
-                      fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(static_cast<void>(wrapped.point_snapshots({})), fall_n::ErrorKind::usage);
 
     SolidElement<fall_n::kin::UpdatedLagrangian> ul{&D.cell(0), material};
-    CHECK_THROWS_KIND(static_cast<void>(ul.reported_stress_input(nullptr)),
-                      fall_n::ErrorKind::usage);
+    CHECK_THROWS_KIND(static_cast<void>(ul.reported_stress_input({})), fall_n::ErrorKind::usage);
 }

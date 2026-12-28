@@ -22,6 +22,7 @@
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::io {
 
@@ -137,7 +138,8 @@ Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
 ///      held by this process (not checked); a global vector of an analysis, such as
 ///      StepEvent::velocity, has another layout
 template <typename ModelType>
-double nodal_dof_value(const ModelType& model, Vec vec, std::size_t node_id, std::size_t dof)
+double
+nodal_dof_value(const ModelType& model, petsc::DofField vec, std::size_t node_id, std::size_t dof)
 {
     const auto& node = model.domain().node(node_id);
     const auto dofs = node.dofs();

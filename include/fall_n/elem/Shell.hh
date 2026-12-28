@@ -34,6 +34,7 @@
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/detail/point_reads.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
 
@@ -416,7 +417,7 @@ public:
     /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    Eigen::VectorXd gather(Vec u_local) const
+    Eigen::VectorXd gather(petsc::DofField u_local) const
     {
         const auto indices = collect_dof_indices();
         const auto n = static_cast<PetscInt>(indices.size());
@@ -485,7 +486,7 @@ public:
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     /// \throws fall_n::Error of kind usage when u_local is null
-    [[nodiscard]] HostedSections<Shell> sections(Vec u_local) const
+    [[nodiscard]] HostedSections<Shell> sections(petsc::DofField u_local) const
     {
         if (u_local == nullptr) {
             throw Error{ErrorKind::usage,
@@ -501,7 +502,7 @@ public:
 
     /// Local DOFs of the configuration in u_local [L, rad], extracted with the frame of the
     /// last evaluation.
-    auto local_dofs(Vec u_local) const
+    auto local_dofs(petsc::DofField u_local) const
     {
         Eigen::VectorXd u_e = gather(u_local);
         auto T = transformation_matrix();
@@ -557,7 +558,8 @@ public:
     ///
     /// \param xi             natural coordinates (ξ, η) [-]
     /// \param u_petsc_local  local PETSc vector of the model DOFs, not owned
-    Eigen::Vector3d global_displacement(const std::array<double, 2>& xi, Vec u_petsc_local) const
+    Eigen::Vector3d global_displacement(const std::array<double, 2>& xi,
+                                        petsc::DofField u_petsc_local) const
     {
         const auto indices = collect_dof_indices();
         const auto n = static_cast<PetscInt>(indices.size());
@@ -750,7 +752,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local)
     {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_glob = internal_force(u_e);
@@ -764,7 +766,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
-    void add_K_T(Vec u_local, Mat J_mat)
+    void add_K_T(petsc::DofField u_local, Mat J_mat)
     {
         Eigen::VectorXd u_e = gather(u_local);
         auto K_glob = K_T(u_e);
@@ -777,7 +779,7 @@ public:
     /// it, and every section commits at its generalized strain. When u_local is the
     /// displacement of the last evaluation of every section, their trials are accepted and no
     /// law is evaluated. Sections without internal variables have nothing to commit.
-    void commit(Vec u_local)
+    void commit(petsc::DofField u_local)
     {
         Eigen::VectorXd u_e = gather(u_local);
 

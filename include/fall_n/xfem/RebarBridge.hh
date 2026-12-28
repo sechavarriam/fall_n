@@ -12,6 +12,7 @@
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -641,7 +642,7 @@ public:
     /// Element DOFs u_e read from a local PETSc vector, in slot order [L].
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
-    [[nodiscard]] Eigen::VectorXd gather(Vec u_local)
+    [[nodiscard]] Eigen::VectorXd gather(petsc::DofField u_local)
     {
         ensure_dof_cache_();
         Eigen::VectorXd u_e(dof_indices_.size());
@@ -703,7 +704,7 @@ public:
     }
 
     /// Adds f(u_e) to the local vector f_local at the element DOFs (ADD_VALUES).
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local)
     {
         const auto u_e = gather(u_local);
         const auto f_e = internal_force(u_e);
@@ -714,7 +715,7 @@ public:
     }
 
     /// Adds K_T(u_e) to K with local indices (MatSetValuesLocal, ADD_VALUES).
-    void add_K_T(Vec u_local, Mat K)
+    void add_K_T(petsc::DofField u_local, Mat K)
     {
         const auto u_e = gather(u_local);
         const auto K_e = K_T(u_e);
@@ -743,7 +744,7 @@ public:
     }
 
     /// Commits the state at u_local: the bounded-slip state, or the material at ε = s/l_g.
-    void commit(Vec u_local)
+    void commit(petsc::DofField u_local)
     {
         const auto u_e = gather(u_local);
         if (law_kind_ == BridgeLaw::bounded_slip) {
@@ -791,7 +792,7 @@ public:
     }
 
     /// fields for the element DOFs read from a local PETSc vector.
-    [[nodiscard]] std::vector<elem::PointRecord> fields(Vec u_local) const
+    [[nodiscard]] std::vector<elem::PointRecord> fields(petsc::DofField u_local) const
     {
         auto& self = const_cast<RebarBridge&>(*this);
         return fields(self.gather(u_local));

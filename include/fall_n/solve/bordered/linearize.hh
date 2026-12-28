@@ -17,6 +17,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/bordered/newton.hh>
 
 namespace fall_n::solve::bordered {
@@ -98,8 +99,11 @@ namespace detail {
 /// \pre the control law accepts p − 2h (not checked)
 /// \throws fall_n::Error of kind input from choose_h; exceptions of the residual assembly propagate
 template <typename Analysis>
-[[nodiscard]] petsc::OwnedVec
-estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, FdOptions options)
+[[nodiscard]] petsc::OwnedUnknowns estimate_column(Analysis& analysis,
+                                                   petsc::Unknowns unknowns,
+                                                   petsc::Unknowns residual_at_p,
+                                                   double p,
+                                                   FdOptions options)
 {
     const double h = choose_h(p, options);
     auto column = analysis.make_vector();
@@ -112,7 +116,7 @@ estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, F
     if (order == 2 && !options.central)
         order = 1;
 
-    auto eval_at = [&](double pp, Vec out) {
+    auto eval_at = [&](double pp, petsc::Unknowns out) {
         analysis.revert();
         analysis.apply_control(pp);
         analysis.assemble_residual(unknowns, out);
@@ -125,30 +129,30 @@ estimate_column(Analysis& analysis, Vec unknowns, Vec residual_at_p, double p, F
         auto rp = analysis.make_vector();
         auto rm = analysis.make_vector();
         auto rmm = analysis.make_vector();
-        eval_at(p + 2.0 * h, rpp.get());
-        eval_at(p + h, rp.get());
-        eval_at(p - h, rm.get());
-        eval_at(p - 2.0 * h, rmm.get());
-        FALL_N_PETSC_CHECK(VecSet(column.get(), 0.0));
-        FALL_N_PETSC_CHECK(VecAXPY(column.get(), -1.0, rpp.get()));
-        FALL_N_PETSC_CHECK(VecAXPY(column.get(), 8.0, rp.get()));
-        FALL_N_PETSC_CHECK(VecAXPY(column.get(), -8.0, rm.get()));
-        FALL_N_PETSC_CHECK(VecAXPY(column.get(), 1.0, rmm.get()));
-        FALL_N_PETSC_CHECK(VecScale(column.get(), 1.0 / (12.0 * h)));
+        eval_at(p + 2.0 * h, rpp);
+        eval_at(p + h, rp);
+        eval_at(p - h, rm);
+        eval_at(p - 2.0 * h, rmm);
+        FALL_N_PETSC_CHECK(VecSet(column, 0.0));
+        FALL_N_PETSC_CHECK(VecAXPY(column, -1.0, rpp));
+        FALL_N_PETSC_CHECK(VecAXPY(column, 8.0, rp));
+        FALL_N_PETSC_CHECK(VecAXPY(column, -8.0, rm));
+        FALL_N_PETSC_CHECK(VecAXPY(column, 1.0, rmm));
+        FALL_N_PETSC_CHECK(VecScale(column, 1.0 / (12.0 * h)));
     } else if (order == 2) {
         auto r_plus = analysis.make_vector();
         auto r_minus = analysis.make_vector();
-        eval_at(p + h, r_plus.get());
-        eval_at(p - h, r_minus.get());
-        FALL_N_PETSC_CHECK(VecCopy(r_plus.get(), column.get()));
-        FALL_N_PETSC_CHECK(VecAXPY(column.get(), -1.0, r_minus.get()));
-        FALL_N_PETSC_CHECK(VecScale(column.get(), 0.5 / h));
+        eval_at(p + h, r_plus);
+        eval_at(p - h, r_minus);
+        FALL_N_PETSC_CHECK(VecCopy(r_plus, column));
+        FALL_N_PETSC_CHECK(VecAXPY(column, -1.0, r_minus));
+        FALL_N_PETSC_CHECK(VecScale(column, 0.5 / h));
     } else { // order == 1, forward difference
         auto r_plus = analysis.make_vector();
-        eval_at(p + h, r_plus.get());
-        FALL_N_PETSC_CHECK(VecCopy(r_plus.get(), column.get()));
-        FALL_N_PETSC_CHECK(VecAXPY(column.get(), -1.0, residual_at_p));
-        FALL_N_PETSC_CHECK(VecScale(column.get(), 1.0 / h));
+        eval_at(p + h, r_plus);
+        FALL_N_PETSC_CHECK(VecCopy(r_plus, column));
+        FALL_N_PETSC_CHECK(VecAXPY(column, -1.0, residual_at_p));
+        FALL_N_PETSC_CHECK(VecScale(column, 1.0 / h));
     }
 
     analysis.revert();
@@ -193,13 +197,13 @@ template <typename Analysis>
 
     analysis.revert();
     analysis.apply_control(state.lambda);
-    analysis.assemble_residual(state.u, eval.residual.get());
+    analysis.assemble_residual(state.u, eval.residual);
     analysis.assemble_K_T(state.u, eval.K_T.get());
     eval.dr_dlambda =
-        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, options);
+        detail::estimate_column(analysis, state.u, eval.residual, state.lambda, options);
 
     // c(lambda) = lambda - target_control_parameter, independent of u.
-    FALL_N_PETSC_CHECK(VecSet(eval.dc_du.get(), 0.0));
+    FALL_N_PETSC_CHECK(VecSet(eval.dc_du, 0.0));
     eval.constraint = state.lambda - target_control_parameter;
     eval.dc_dlambda = 1.0;
     return eval;
@@ -251,30 +255,30 @@ linearize(Analysis& analysis, const State& state, const ArcSphere& sphere, FdOpt
 
     analysis.revert();
     analysis.apply_control(state.lambda);
-    analysis.assemble_residual(state.u, eval.residual.get());
+    analysis.assemble_residual(state.u, eval.residual);
     analysis.assemble_K_T(state.u, eval.K_T.get());
     // Diagonal shift of the K_T block, K_T <- K_T + mu I with mu = shift ||diag K_T||. It
     // keeps the bordered matrix solvable near a limit point, where K_T is nearly singular.
     if (sphere.shift > 0.0) {
-        petsc::OwnedVec diag = analysis.make_vector();
-        FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag.get()));
+        petsc::OwnedUnknowns diag = analysis.make_vector();
+        FALL_N_PETSC_CHECK(MatGetDiagonal(eval.K_T.get(), diag));
         PetscReal dn = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(diag.get(), NORM_2, &dn));
+        FALL_N_PETSC_CHECK(VecNorm(diag, NORM_2, &dn));
         const double mu = sphere.shift * std::max<double>(static_cast<double>(dn), 1.0e-30);
         FALL_N_PETSC_CHECK(MatShift(eval.K_T.get(), mu));
     }
     eval.dr_dlambda =
-        detail::estimate_column(analysis, state.u, eval.residual.get(), state.lambda, options);
+        detail::estimate_column(analysis, state.u, eval.residual, state.lambda, options);
 
     // u - u0 is stored in dc_du, used for the constraint value, then scaled by 2.
-    FALL_N_PETSC_CHECK(VecWAXPY(eval.dc_du.get(), -1.0, sphere.center.u, state.u));
+    FALL_N_PETSC_CHECK(VecWAXPY(eval.dc_du, -1.0, sphere.center.u, state.u));
     PetscReal du_norm = 0.0;
-    FALL_N_PETSC_CHECK(VecNorm(eval.dc_du.get(), NORM_2, &du_norm));
+    FALL_N_PETSC_CHECK(VecNorm(eval.dc_du, NORM_2, &du_norm));
     const double dl = state.lambda - sphere.center.lambda;
     eval.constraint = static_cast<double>(du_norm) * static_cast<double>(du_norm) +
                       sphere.load_scaling * sphere.load_scaling * dl * dl -
                       sphere.radius * sphere.radius;
-    FALL_N_PETSC_CHECK(VecScale(eval.dc_du.get(), 2.0));
+    FALL_N_PETSC_CHECK(VecScale(eval.dc_du, 2.0));
     eval.dc_dlambda = 2.0 * sphere.load_scaling * sphere.load_scaling * dl;
     return eval;
 }

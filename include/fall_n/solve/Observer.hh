@@ -10,6 +10,8 @@
 /// type-erased triple of on_start, on_step and on_end that an analysis stores. Observer and
 /// Composite patterns of [Gamma1995_GoFDesignPatterns].
 
+#include <fall_n/petsc/vec.hh>
+
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -36,10 +38,10 @@ struct StepEvent {
     double time;
     /// Global displacement vector u of the engine, displacements [L] and rotations [rad];
     /// prescribed values are not in it. Borrowed, valid only during the call.
-    Vec displacement;
+    petsc::Unknowns displacement;
     /// Global velocity vector u̇ [L/T], [rad/T] of DynamicAnalysis; null for a static engine.
     /// Borrowed, valid only during the call.
-    Vec velocity;
+    petsc::Unknowns velocity;
 };
 
 /// Virtual base of an observer held by an ObserverList.

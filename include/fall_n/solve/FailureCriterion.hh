@@ -26,6 +26,7 @@
 
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/Element.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/util/log.hh>
 
@@ -92,16 +93,19 @@ public:
     ///                    and io::DamageTracker pass the local vector Model::displacement(),
     ///                    with the prescribed values in it.
     /// \return the demand of the element; ratio 0 and indices 0 when no fiber has demand
-    [[nodiscard]] virtual ElementDemand
-    evaluate(const elem::StructuralElement& elem, std::size_t elem_index, Vec u_local) const = 0;
+    [[nodiscard]] virtual ElementDemand evaluate(const elem::StructuralElement& elem,
+                                                 std::size_t elem_index,
+                                                 petsc::DofField u_local) const = 0;
 
     /// Demand of every fiber of every section station of one element.
     ///
     /// The default returns an empty vector, for criteria without a fiber-level measure.
     ///
     /// \return one FiberDemand per fiber, by station and then by fiber
-    [[nodiscard]] virtual std::vector<FiberDemand> evaluate_fibers(
-        const elem::StructuralElement& /*elem*/, std::size_t /*elem_index*/, Vec /*u_local*/) const
+    [[nodiscard]] virtual std::vector<FiberDemand>
+    evaluate_fibers(const elem::StructuralElement& /*elem*/,
+                    std::size_t /*elem_index*/,
+                    petsc::DofField /*u_local*/) const
     {
         return {};
     }
@@ -123,7 +127,8 @@ public:
 /// evaluate_fibers keeps the default of FailureCriterion (empty).
 class CustomCriterion : public FailureCriterion {
     /// Signature of the callable: (element, index in model.elements(), displacement vector).
-    using EvalFn = std::function<ElementDemand(const elem::StructuralElement&, std::size_t, Vec)>;
+    using EvalFn =
+        std::function<ElementDemand(const elem::StructuralElement&, std::size_t, petsc::DofField)>;
     std::string name_; ///< name returned by name()
     EvalFn fn_;        ///< the callable that evaluate forwards to
 
@@ -141,7 +146,7 @@ public:
     /// Forwards the three arguments to the callable and returns its result.
     [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
                                          std::size_t elem_index,
-                                         Vec u_local) const override
+                                         petsc::DofField u_local) const override
     {
         return fn_(elem, elem_index, u_local);
     }
@@ -185,7 +190,7 @@ auto make_damage_criterion(std::string name, Fn&& fn)
 template <class C, class E>
 concept ElementCriterion = requires(const C& criterion) {
     { criterion.name() } -> std::convertible_to<std::string>;
-    static_cast<ElementDemand (C::*)(const E&, std::size_t, Vec) const>(&C::evaluate);
+    static_cast<ElementDemand (C::*)(const E&, std::size_t, petsc::DofField) const>(&C::evaluate);
 };
 
 namespace detail {

@@ -44,6 +44,7 @@
 #include <fall_n/elem/Term.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/petsc/element_matrix.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/parallel_for.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/bc/selector.hh>
@@ -64,11 +65,11 @@ namespace fall_n {
 template <std::size_t dim, typename Container>
 struct ModelCheckpoint {
     /// Copy of Model::displacement(), the local displacement vector u of the DM.
-    fall_n::petsc::OwnedVec displacement{};
+    fall_n::petsc::OwnedDofField displacement{};
     /// Copy of Model::prescribed(), the local vector of prescribed values.
-    fall_n::petsc::OwnedVec prescribed{};
+    fall_n::petsc::OwnedDofField prescribed{};
     /// Copy of Model::loads(), the local vector of nodal loads.
-    fall_n::petsc::OwnedVec loads{};
+    fall_n::petsc::OwnedDofField loads{};
     /// Copy of the elements with their material state; Model::checkpoint always fills it.
     std::optional<Container> elements{};
     /// Copy of the terms registered with Model::add_term, each with its state.
@@ -186,6 +187,10 @@ template <typename ElementType,
           typename Space = typename ElementType::space_type,
           std::size_t Ndof = ElementType::ndof>
 class Model {
+    static_assert(!elem::detail::RawVecMembered<ElementType>,
+                  "a member of the element takes a raw Vec where fall_n 0.3 passes a "
+                  "petsc::DofField: gather, fields, material_points, sections or "
+                  "section_snapshots");
 
 public:
     /// Constitutive space of the model, Space.
@@ -245,9 +250,9 @@ private:
     std::vector<Eigen::VectorXd> kernel_f_{}; ///< element internal forces f_e
     std::vector<Eigen::MatrixXd> kernel_K_{}; ///< element tangents K_T,e
 
-    fall_n::petsc::OwnedVec loads_{};      ///< local vector of nodal loads, see loads()
-    fall_n::petsc::OwnedVec prescribed_{}; ///< local vector of prescribed values, see prescribed()
-    fall_n::petsc::OwnedVec state_{};      ///< local displacement vector u, see displacement()
+    fall_n::petsc::OwnedDofField loads_{};      ///< nodal loads, see loads()
+    fall_n::petsc::OwnedDofField prescribed_{}; ///< prescribed values, see prescribed()
+    fall_n::petsc::OwnedDofField state_{};      ///< displacement u, see displacement()
 
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
@@ -271,7 +276,7 @@ private:
     ///
     /// \pre dst is empty (not checked); a filled dst leaks its vector, see
     ///      petsc::OwnedHandle::ptr
-    static void clone(const fall_n::petsc::OwnedVec& src, fall_n::petsc::OwnedVec& dst)
+    static void clone(const fall_n::petsc::OwnedDofField& src, fall_n::petsc::OwnedDofField& dst)
     {
         if (src) {
             FALL_N_PETSC_CHECK(VecDuplicate(src.get(), dst.ptr()));
@@ -279,7 +284,8 @@ private:
         }
     }
     /// Copies the values of src into the existing vector dst; no effect when either is null.
-    static void copy_into(const fall_n::petsc::OwnedVec& src, const fall_n::petsc::OwnedVec& dst)
+    static void copy_into(const fall_n::petsc::OwnedDofField& src,
+                          const fall_n::petsc::OwnedDofField& dst)
     {
         if (src && dst) {
             FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
@@ -298,13 +304,13 @@ public:
     /// Local displacement vector u of the DM, constrained entries included: translations [L]
     /// and rotations [rad]. The analyses write it after a converged step. Null before setup();
     /// the model keeps ownership.
-    Vec displacement() const noexcept { return state_.get(); }
+    fall_n::petsc::DofField displacement() const noexcept { return state_; }
     /// Local vector of prescribed values: the value at every prescribed degree of freedom and
     /// zero elsewhere. Null before setup(); the model keeps ownership.
-    Vec prescribed() const noexcept { return prescribed_.get(); }
+    fall_n::petsc::DofField prescribed() const noexcept { return prescribed_; }
     /// Local vector of nodal loads: forces [F] at translations and moments [F·L] at rotations.
     /// Null before setup(); the model keeps ownership.
-    Vec loads() const noexcept { return loads_.get(); }
+    fall_n::petsc::DofField loads() const noexcept { return loads_; }
     /// The domain of the model.
     auto& domain() { return *domain_; }
     /// The domain of the model, read only.
@@ -364,7 +370,7 @@ public:
     ///
     /// \param u_local  local vector of the DM with the total displacement, prescribed values
     ///                 included; borrowed
-    void commit(Vec u_local)
+    void commit(fall_n::petsc::DofField u_local)
     {
         for (auto& element : elements_) {
             element.commit(u_local);
@@ -502,12 +508,9 @@ private:
     /// all zero.
     void create_vectors()
     {
-        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, loads_.ptr()));
-        FALL_N_PETSC_CHECK(DMCreateLocalVector(domain_->plex.dm, prescribed_.ptr()));
-        FALL_N_PETSC_CHECK(VecDuplicate(prescribed_.get(), state_.ptr()));
-
-        FALL_N_PETSC_CHECK(VecSet(loads_.get(), 0.0));
-        FALL_N_PETSC_CHECK(VecSet(prescribed_.get(), 0.0));
+        loads_ = fall_n::petsc::make_dof_field(domain_->plex.dm);
+        prescribed_ = fall_n::petsc::make_dof_field(domain_->plex.dm);
+        state_ = fall_n::petsc::duplicate(prescribed_);
         FALL_N_PETSC_CHECK(VecSet(state_.get(), 0.0));
     };
 
@@ -746,7 +749,7 @@ public:
             } else {
                 const auto& traction = std::get<QueuedTraction>(queued);
                 fall_n::bc::apply_traction<dim>(domain_->faces(traction.group), traction.traction,
-                                                loads_.get());
+                                                loads_);
             }
         }
         queued_loads_.clear();
@@ -995,7 +998,7 @@ public:
             queued_loads_.emplace_back(QueuedTraction{group_name, traction});
             return;
         }
-        fall_n::bc::apply_traction<dim>(surf_elems, traction, loads_.get());
+        fall_n::bc::apply_traction<dim>(surf_elems, traction, loads_);
     }
 
     /// Copy of the solved state without PETSc handles: nodal displacements and the stress and
@@ -1044,7 +1047,7 @@ public:
             for (std::size_t e = 0; e < elements_.size(); ++e) {
                 typename ModelState<dim>::ElementValues ed;
                 ed.element = e;
-                const auto& mps = elem::hosted_points(elements_[e], state_.get());
+                const auto& mps = elem::hosted_points(elements_[e], displacement());
                 ed.points.reserve(mps.size());
                 // Elements that know their reported stress (the updated Lagrangian
                 // continuum reports σ from the current configuration) read it from the
@@ -1052,7 +1055,7 @@ public:
                 constexpr bool reports = elem::StressReporting<const element_type>;
                 Eigen::VectorXd u_e;
                 if constexpr (reports)
-                    u_e = elements_[e].reported_stress_input(state_.get());
+                    u_e = elements_[e].reported_stress_input(displacement());
                 std::size_t gp = 0;
                 for (const auto& mp : mps) {
                     typename ModelState<dim>::PointValues gpd;
@@ -1079,13 +1082,14 @@ public:
                 }
                 state.elements.push_back(std::move(ed));
             }
-        } else if constexpr (requires(const element_type& element, Vec u) {
+        } else if constexpr (requires(const element_type& element,
+                                      fall_n::petsc::detail::AsDofField u) {
                                  element.point_snapshots(u);
                              }) {
             // A type-erased handle gives the same values in the three-dimensional Voigt order,
             // where a plane point keeps its shear in entry 5.
             for (std::size_t e = 0; e < elements_.size(); ++e) {
-                const auto snaps = elements_[e].point_snapshots(state_.get());
+                const auto snaps = elements_[e].point_snapshots(displacement());
                 if (snaps.empty())
                     continue;
                 typename ModelState<dim>::ElementValues ed;
@@ -1200,7 +1204,7 @@ public:
     /// \param f_local  local force vector of the DM; the model adds into it
     /// \throws DomainError or any other exception of an element or a term, raised again on the
     ///         calling thread after the parallel pass
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(fall_n::petsc::DofField u_local, fall_n::petsc::DofField f_local)
     {
         if constexpr (elem::KernelEvaluating<element_type>) {
             const auto num_elems = elements_.size();
@@ -1253,7 +1257,7 @@ public:
     /// \param u_local  local displacement vector of the DM, prescribed values included; borrowed
     /// \param K        matrix with the layout of the DM of the model; not owned
     /// \throws DomainError or any other exception of an element or a term
-    void add_K_T(Vec u_local, Mat K)
+    void add_K_T(fall_n::petsc::DofField u_local, Mat K)
     {
         if constexpr (elem::KernelEvaluating<element_type>) {
             const auto num_elems = elements_.size();

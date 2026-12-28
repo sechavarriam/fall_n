@@ -49,6 +49,7 @@
 #include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/io/vtk/legend.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::io::vtk {
 
@@ -394,7 +395,7 @@ BeamPoint reconstruct_beam_point(const ElementType& element,
                                  double y,
                                  double z,
                                  const mat::SectionSnapshot& snapshot,
-                                 Vec u_petsc = nullptr)
+                                 petsc::DofField u_petsc = {})
 {
     BeamPoint out;
     const auto& geom = element.geometry();
@@ -472,7 +473,7 @@ class FrameExporterBase {
     OutlineType beam_profile_;        ///< outline drawn when no fit applies
     ThicknessType thickness_profile_; ///< samples of the shell sections block
     /// Local PETSc vector of the model DOFs that write() reads; not owned.
-    Vec displacement_{nullptr};
+    petsc::DofField displacement_{};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
 
@@ -505,7 +506,7 @@ public:
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned; null selects the
     ///               displacement vector of the model
-    void set_displacement(Vec state = nullptr) noexcept
+    void set_displacement(petsc::DofField state = {}) noexcept
     {
         displacement_ = state != nullptr ? state : model_->displacement();
     }
@@ -1534,7 +1535,7 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     OutlineType beam_profile_{};        ///< outline drawn when no fit applies
     ThicknessType thickness_profile_{}; ///< samples of the shell sections
     /// Local PETSc vector of the model DOFs that write() reads; not owned.
-    Vec displacement_{nullptr};
+    petsc::DofField displacement_{};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
 
@@ -2322,7 +2323,7 @@ public:
     ///
     /// \param state  local PETSc vector of the model DOFs, not owned; null selects the
     ///               displacement vector of the model
-    void set_displacement(Vec state = nullptr) noexcept
+    void set_displacement(petsc::DofField state = {}) noexcept
     {
         displacement_ = state != nullptr ? state : model_->displacement();
     }

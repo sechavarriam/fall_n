@@ -10,6 +10,7 @@
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/dof.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/xfem/DofLayout.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
@@ -200,7 +201,7 @@ public:
     ///                 setup_longitudinal_bars() [L]
     /// \param f_local  local internal-force vector of that DM [F], added to
     /// \pre u_local and f_local are different vectors (not checked)
-    void add_internal_force(Vec u_local, Vec f_local) const
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const
     {
         if (entries_.empty()) {
             return;
@@ -302,10 +303,10 @@ public:
     ///
     /// \param K  tangent matrix of the DM of the domain given to setup_longitudinal_bars()
     ///           [F/L], added to
-    void add_K_T(Vec /*u_local*/, Mat K) const { add_K(K); }
+    void add_K_T(petsc::DofField /*u_local*/, Mat K) const { add_K(K); }
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
-    void commit(Vec /*u_local*/) const noexcept {}
+    void commit(petsc::DofField /*u_local*/) const noexcept {}
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}

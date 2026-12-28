@@ -20,6 +20,7 @@
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/mat/spaces.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/xfem/Continuum.hh>
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -33,9 +34,9 @@ struct MockContinuum {
 
     void declare_dofs() {}
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) {}
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
     void revert() {}
 
     std::size_t num_nodes() const { return static_cast<std::size_t>(nodes); }
@@ -46,9 +47,9 @@ struct MockContinuum {
 struct MockBeam {
     void declare_dofs() {}
     void add_K(Mat) {}
-    void add_internal_force(Vec, Vec) {}
-    void add_K_T(Vec, Mat) {}
-    void commit(Vec) {}
+    void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
     void revert() {}
 
     std::size_t num_nodes() const { return 2; }
@@ -146,9 +147,9 @@ TEST_CASE("FEM_Element forwards the assembly methods")
     // The mock ignores the PETSc arguments.
     CHECK_NOTHROW(fe.declare_dofs());
     CHECK_NOTHROW(fe.add_K(nullptr));
-    CHECK_NOTHROW(fe.add_internal_force(nullptr, nullptr));
-    CHECK_NOTHROW(fe.add_K_T(nullptr, nullptr));
-    CHECK_NOTHROW(fe.commit(nullptr));
+    CHECK_NOTHROW(fe.add_internal_force({}, {}));
+    CHECK_NOTHROW(fe.add_K_T({}, nullptr));
+    CHECK_NOTHROW(fe.commit({}));
 }
 
 TEST_CASE("FEM_Element copy keeps the values")
@@ -224,9 +225,9 @@ TEST_CASE("the container of a model of FEM_Element holds heterogeneous elements"
     for (auto& e : elements) {
         e.declare_dofs();
         e.add_K(nullptr);
-        e.add_internal_force(nullptr, nullptr);
-        e.add_K_T(nullptr, nullptr);
-        e.commit(nullptr);
+        e.add_internal_force({}, {});
+        e.add_K_T({}, nullptr);
+        e.commit({});
     }
 }
 
@@ -244,7 +245,7 @@ TEST_CASE("the container of a model of one element type holds that type")
 
     for (auto& e : elements) {
         e.add_K(nullptr);
-        e.add_internal_force(nullptr, nullptr);
+        e.add_internal_force({}, {});
     }
 }
 
@@ -279,9 +280,9 @@ TEST_CASE("StructuralElement wraps a structural element")
     // The assembly loop works through type erasure.
     se.declare_dofs();
     se.add_K(nullptr);
-    se.add_internal_force(nullptr, nullptr);
-    se.add_K_T(nullptr, nullptr);
-    se.commit(nullptr);
+    se.add_internal_force({}, {});
+    se.add_K_T({}, nullptr);
+    se.commit({});
 }
 
 TEST_CASE("StructuralElement copy and move")
@@ -310,6 +311,6 @@ TEST_CASE("the container of a FrameModel holds mixed element kinds")
 
     for (auto& e : elements) {
         e.add_K(nullptr);
-        e.add_internal_force(nullptr, nullptr);
+        e.add_internal_force({}, {});
     }
 }

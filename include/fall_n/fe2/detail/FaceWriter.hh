@@ -14,6 +14,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::fe2::detail {
 
@@ -130,7 +131,7 @@ public:
             return;
         }
 
-        Vec imposed = model_->prescribed();
+        petsc::DofField imposed = model_->prescribed();
         DM dm = model_->dm();
 
         PetscSection section;

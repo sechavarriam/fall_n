@@ -47,6 +47,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Control.hh>
 
 namespace {
@@ -230,8 +231,9 @@ public:
     Pull(ModelType& model, double stretch, int steps) : analysis_{model}
     {
         analysis_.set_log(fall_n::solve::Trace::off);
-        auto control = fall_n::solve::make_control(
-            [stretch](double p, Vec f_full, Vec f_ext, ModelType* pair) {
+        auto control =
+            fall_n::solve::make_control([stretch](double p, fall_n::petsc::Unknowns f_full,
+                                                  fall_n::petsc::Unknowns f_ext, ModelType* pair) {
                 FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
                 for (std::size_t j = 0; j < 2; ++j)
                     for (std::size_t i = 0; i < stations.size(); ++i)

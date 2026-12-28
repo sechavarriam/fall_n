@@ -26,6 +26,7 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/kin/Corotational.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
 
@@ -70,7 +71,7 @@ template <typename E>
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept Gathering = requires(E& e, Vec u_local) { e.gather(u_local); };
+concept Gathering = requires(E& e, petsc::detail::AsDofField u_local) { e.gather(u_local); };
 
 /// Element that computes its internal force f_e from its displacements u_e through
 /// internal_force(u_e), without writing to PETSc.
@@ -111,12 +112,13 @@ concept DofIndexed = requires(E& e) { e.dofs(); };
 ///
 /// \tparam E  element type
 template <typename E>
-concept KernelEvaluating = requires(E& e, Vec u_local, const Eigen::VectorXd& u_e) {
-    { e.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
-    { e.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
-    { e.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
-    e.dofs();
-};
+concept KernelEvaluating =
+    requires(E& e, petsc::detail::AsDofField u_local, const Eigen::VectorXd& u_e) {
+        { e.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
+        { e.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
+        { e.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
+        e.dofs();
+    };
 
 /// Whether element has the local kernel of the parallel assembly: KernelEvaluating<E>, the same
 /// for every element of the type. fall_n::Element and elem::StructuralElement have overloads
@@ -179,7 +181,7 @@ concept LumpingReadable = requires(E& e) { e.lumping(); };
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept FieldReporting = requires(E& e, Vec u_local) { e.fields(u_local); };
+concept FieldReporting = requires(E& e, petsc::detail::AsDofField u_local) { e.fields(u_local); };
 
 /// Element whose material points are read at a displacement: material_points(u_local) gives
 /// a range of views with the strain of each point at that displacement, and points() the
@@ -187,7 +189,7 @@ concept FieldReporting = requires(E& e, Vec u_local) { e.fields(u_local); };
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept DisplacementPointed = requires(E& e, Vec u_local) {
+concept DisplacementPointed = requires(E& e, petsc::detail::AsDofField u_local) {
     e.material_points(u_local);
     e.points();
 };
@@ -203,6 +205,33 @@ concept DisplacementPointed = requires(E& e, Vec u_local) {
 template <typename E>
 concept MaterialPointed = requires(E& e) { e.material_points(); } || DisplacementPointed<E>;
 
+namespace detail {
+
+/// Element with an optional member that takes a raw `Vec` where the library passes a local
+/// field: gather, fields, material_points, sections or section_snapshots with the signature of
+/// fall_n 0.2.
+///
+/// The concepts of this header ask for petsc::DofField, so they do not see such a member,
+/// and the element would lose the capability without a diagnostic. fall_n::Model rejects the
+/// element with a message instead. A member that accepts both, such as a template, is not
+/// counted.
+///
+/// \tparam E  element type
+template <typename E>
+concept RawVecMembered =
+    (requires(E& e, petsc::detail::AsRawVec u) { e.gather(u); } &&
+     !requires(E& e, petsc::detail::AsDofField u) { e.gather(u); }) ||
+    (requires(E& e, petsc::detail::AsRawVec u) { e.fields(u); } &&
+     !requires(E& e, petsc::detail::AsDofField u) { e.fields(u); }) ||
+    (requires(E& e, petsc::detail::AsRawVec u) { e.material_points(u); } &&
+     !requires(E& e, petsc::detail::AsDofField u) { e.material_points(u); }) ||
+    (requires(E& e, petsc::detail::AsRawVec u) { e.sections(u); } &&
+     !requires(E& e, petsc::detail::AsDofField u) { e.sections(u); }) ||
+    (requires(E& e, petsc::detail::AsRawVec u) { e.section_snapshots(u); } &&
+     !requires(E& e, petsc::detail::AsDofField u) { e.section_snapshots(u); });
+
+} // namespace detail
+
 /// The material points of an element for a reader that has the displacement of the model:
 /// those at that displacement when the element reads them so, and its own ones otherwise.
 ///
@@ -211,7 +240,8 @@ concept MaterialPointed = requires(E& e) { e.material_points(); } || Displacemen
 /// \return  a range of points with size(), in the order of the quadrature rule
 template <typename E>
     requires MaterialPointed<const E>
-[[nodiscard]] decltype(auto) hosted_points(const E& element, [[maybe_unused]] Vec u_local)
+[[nodiscard]] decltype(auto) hosted_points(const E& element,
+                                           [[maybe_unused]] petsc::DofField u_local)
 {
     if constexpr (DisplacementPointed<const E>) {
         return element.material_points(u_local);
@@ -248,7 +278,8 @@ concept StressReporting =
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept HostedSectioned = requires(E& e, Vec u_local) { e.sections(u_local); };
+concept HostedSectioned =
+    requires(E& e, petsc::detail::AsDofField u_local) { e.sections(u_local); };
 
 /// Element that exposes its material sections, through sections() when each section stores its
 /// strain or through sections(u_local) when they are read at a displacement.
@@ -268,7 +299,8 @@ concept Sectioned = requires(E& e) { e.sections(); } || HostedSectioned<E>;
 /// \return  a range of sections with size(), in the order of the stations
 template <typename E>
     requires Sectioned<const E>
-[[nodiscard]] decltype(auto) hosted_sections(const E& element, [[maybe_unused]] Vec u_local)
+[[nodiscard]] decltype(auto) hosted_sections(const E& element,
+                                             [[maybe_unused]] petsc::DofField u_local)
 {
     if constexpr (HostedSectioned<const E>) {
         return element.sections(u_local);
@@ -313,7 +345,8 @@ section_snapshot(const E& element, std::size_t gp, [[maybe_unused]] const Dofs& 
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
-concept SectionReporting = requires(E& e, Vec u_local) { e.section_snapshots(u_local); };
+concept SectionReporting =
+    requires(E& e, petsc::detail::AsDofField u_local) { e.section_snapshots(u_local); };
 
 namespace detail {
 
@@ -393,8 +426,9 @@ template <typename E>
 /// \tparam E   element type, const-qualified for a const element
 /// \tparam Xi  natural coordinate type
 template <typename E, typename Xi>
-concept DisplacementSource =
-    requires(E& e, const Xi& xi, Vec u_local) { e.global_displacement(xi, u_local); };
+concept DisplacementSource = requires(E& e, const Xi& xi, petsc::detail::AsDofField u_local) {
+    e.global_displacement(xi, u_local);
+};
 
 /// Element that names the physical group of its cell through group().
 ///

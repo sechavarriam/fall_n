@@ -17,6 +17,7 @@
 #include <petscvec.h>
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::solve {
 
@@ -35,9 +36,11 @@ namespace fall_n::solve {
 /// \tparam S      control law type
 /// \tparam ModelType model type passed by pointer to apply
 template <typename S, typename ModelType>
-concept Control = requires(S& scheme, double p, Vec f_full, Vec f_ext, ModelType* model) {
-    scheme.apply(p, f_full, f_ext, model);
-};
+concept Control = requires(S& scheme,
+                           double p,
+                           petsc::detail::AsUnknowns f_full,
+                           petsc::detail::AsUnknowns f_ext,
+                           ModelType* model) { scheme.apply(p, f_full, f_ext, model); };
 
 /// Proportional load control, f_ext = p f_full; the default law of NonlinearAnalysis.
 struct LoadControl {
@@ -47,7 +50,10 @@ struct LoadControl {
     /// \param f_full  reference external force [F], read only
     /// \param f_ext   external force [F], overwritten
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelType*) const
+    void apply(double p,
+               petsc::Unknowns f_full,
+               petsc::Unknowns f_ext,
+               [[maybe_unused]] ModelType*) const
     {
         FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
         FALL_N_PETSC_CHECK(VecScale(f_ext, p));
@@ -116,7 +122,7 @@ struct DisplacementControl {
     /// \throws fall_n::Error of kind usage from Model::queue_prescribed when a target was not
     ///         constrained before Model::setup()
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext, ModelType* model)
+    void apply(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, ModelType* model)
     {
         // Scale the external force; it is zero when load_scale is 0.
         FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
@@ -148,7 +154,7 @@ struct CustomControl {
 
     /// Calls function(p, f_full, f_ext, model).
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext, ModelType* model)
+    void apply(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, ModelType* model)
     {
         function(p, f_full, f_ext, model);
     }
@@ -231,7 +237,10 @@ struct ArcLengthControl {
     /// \param f_full  reference external force f [F], read only
     /// \param f_ext   external force [F], overwritten
     template <typename ModelType>
-    void apply(double p, Vec f_full, Vec f_ext, [[maybe_unused]] ModelType* model)
+    void apply(double p,
+               petsc::Unknowns f_full,
+               petsc::Unknowns f_ext,
+               [[maybe_unused]] ModelType* model)
     {
         if (first_call) {
             // Store ||f||^2 and allocate the accumulated increment.
@@ -272,9 +281,9 @@ struct ArcLengthControl {
     /// \param delta_lambda_accum  Δλ accumulated in the step [-]
     /// \return δλ [-]
     /// \pre for spherical, a > 0 (not checked)
-    double compute_delta_lambda(Vec delta_u_R,
-                                Vec delta_u_f,
-                                Vec delta_u_accum,
+    double compute_delta_lambda(petsc::Unknowns delta_u_R,
+                                petsc::Unknowns delta_u_f,
+                                petsc::Unknowns delta_u_accum,
                                 double delta_lambda_accum) const
     {
         double du_f_sq;
@@ -342,7 +351,7 @@ struct ArcLengthControl {
     ///
     /// \param delta_u_f  δu_f, solution of K_T δu_f = f [L]
     /// \return signed predictor Δλ [-]
-    double predictor_delta_lambda(Vec delta_u_f) const
+    double predictor_delta_lambda(petsc::Unknowns delta_u_f) const
     {
         double duf_dot_duf;
         FALL_N_PETSC_CHECK(VecDot(delta_u_f, delta_u_f, &duf_dot_duf));

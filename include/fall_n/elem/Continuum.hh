@@ -41,6 +41,7 @@
 #include <fall_n/mat/make_strain.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/PointRecord.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
 
@@ -223,7 +224,7 @@ public:
     /// The vector and the element are only read, so concurrent calls on one element are safe.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    Eigen::VectorXd gather(Vec u_local) const
+    Eigen::VectorXd gather(petsc::DofField u_local) const
     {
         const auto indices = collect_dof_indices();
         const auto n = static_cast<PetscInt>(indices.size());
@@ -282,7 +283,7 @@ public:
     ///
     /// \param u_local  local displacement vector, with the ghost values of the element nodes
     /// \throws fall_n::Error of kind usage when u_local is null
-    [[nodiscard]] HostedPoints<Continuum> material_points(Vec u_local) const
+    [[nodiscard]] HostedPoints<Continuum> material_points(petsc::DofField u_local) const
     {
         return HostedPoints<Continuum>{*this, reported_stress_input(u_local)};
     }
@@ -337,7 +338,7 @@ public:
     ///
     /// \param u_local  local displacement vector, with the ghost values of the element nodes
     /// \throws fall_n::Error of kind usage when `u_local` is null
-    [[nodiscard]] Eigen::VectorXd reported_stress_input(Vec u_local) const
+    [[nodiscard]] Eigen::VectorXd reported_stress_input(petsc::DofField u_local) const
     {
         if (u_local == nullptr)
             throw Error{ErrorKind::usage,
@@ -352,7 +353,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned; read only under the
     ///                 updated Lagrangian policy, and may be null otherwise
-    std::vector<PointRecord> fields(Vec u_local) const
+    std::vector<PointRecord> fields(petsc::DofField u_local) const
     {
         std::vector<PointRecord> records;
         records.reserve(num_points());
@@ -641,7 +642,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local)
     {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_e = internal_force(u_e);
@@ -660,7 +661,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
-    void add_K_T(Vec u_local, Mat J_mat)
+    void add_K_T(petsc::DofField u_local, Mat J_mat)
     {
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::MatrixXd K_e = K_T(u_e);
@@ -676,7 +677,7 @@ public:
     /// and one whose last trial was at them keeps it without evaluating its law again. The points keep no strain:
     /// the strain of the formulation (ε, E, e or the corotated ε) is read with a displacement,
     /// through material_points(u_local).
-    void commit(Vec u_local)
+    void commit(petsc::DofField u_local)
     {
         // Points without internal variables have nothing to accept.
         if (!fall_n::mat::detail::points_have_memory(points_)) {

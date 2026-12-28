@@ -28,6 +28,7 @@
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/dof.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/rc/reinforced_box.hh>
 
@@ -51,26 +52,22 @@ PetscInt global_index(DM dm, const fall_n::Node<3>& node, int c)
     return fall_n::petsc::global_dof(section, ltog, node.plex_id.value(), c);
 }
 
-// Tie forces of a tie term at the local displacement u, in a local vector of dm.
+// Tie forces of a tie term at the displacement u, in a DOF field of dm.
 template <typename T>
-fall_n::petsc::OwnedVec local_tie_force(const T& tie, Vec u, DM dm)
+fall_n::petsc::OwnedDofField local_tie_force(const T& tie, fall_n::petsc::DofField u, DM dm)
 {
-    fall_n::petsc::OwnedVec force;
-    REQUIRE(DMCreateLocalVector(dm, force.ptr()) == 0);
-    REQUIRE(VecSet(force.get(), 0.0) == 0);
-    tie.add_internal_force(u, force.get());
+    auto force = fall_n::petsc::make_dof_field(dm);
+    tie.add_internal_force(u, force);
     return force;
 }
 
-// The same forces scattered to a global vector of dm, which leaves out the constrained DOFs.
+// The same forces passed to the unknowns of dm, which leaves out the constrained DOFs.
 template <typename T>
-fall_n::petsc::OwnedVec tie_force(const T& tie, Vec u, DM dm)
+fall_n::petsc::OwnedUnknowns tie_force(const T& tie, fall_n::petsc::DofField u, DM dm)
 {
     const auto force = local_tie_force(tie, u, dm);
-    fall_n::petsc::OwnedVec residual;
-    REQUIRE(DMCreateGlobalVector(dm, residual.ptr()) == 0);
-    REQUIRE(VecSet(residual.get(), 0.0) == 0);
-    REQUIRE(DMLocalToGlobal(dm, force.get(), ADD_VALUES, residual.get()) == 0);
+    auto residual = fall_n::petsc::make_unknowns(dm);
+    fall_n::petsc::to_unknowns(dm, force, ADD_VALUES, residual);
     return residual;
 }
 
@@ -226,17 +223,17 @@ TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative o
         tie.setup(domain, slaves, anchor, 0, alpha);
         REQUIRE(tie.num_ties() == 1);
 
-        fall_n::petsc::OwnedVec u;
+        fall_n::petsc::OwnedDofField u;
         REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
         REQUIRE(VecSet(u.get(), 0.0) == 0);
         REQUIRE(VecSetValue(u.get(), free_local, 2.0e-3, INSERT_VALUES) == 0);
         REQUIRE(VecAssemblyBegin(u.get()) == 0);
         REQUIRE(VecAssemblyEnd(u.get()) == 0);
-        const auto r0 = tie_force(tie, u.get(), dm);
+        const auto r0 = tie_force(tie, u, dm);
         REQUIRE(VecSetValue(u.get(), free_local, 2.0e-3 + h, INSERT_VALUES) == 0);
         REQUIRE(VecAssemblyBegin(u.get()) == 0);
         REQUIRE(VecAssemblyEnd(u.get()) == 0);
-        const auto r1 = tie_force(tie, u.get(), dm);
+        const auto r1 = tie_force(tie, u, dm);
 
         // The force acts on the free DOF, so its derivative there is α.
         CHECK(std::abs(entry(r0.get(), free_dof)) > 0.0);
@@ -247,7 +244,7 @@ TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative o
         REQUIRE(DMCreateMatrix(dm, jacobian.ptr()) == 0);
         REQUIRE(MatSetOption(jacobian.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE) == 0);
         REQUIRE(MatZeroEntries(jacobian.get()) == 0);
-        tie.add_K_T(u.get(), jacobian.get());
+        tie.add_K_T(u, jacobian.get());
         REQUIRE(MatAssemblyBegin(jacobian.get(), MAT_FINAL_ASSEMBLY) == 0);
         REQUIRE(MatAssemblyEnd(jacobian.get(), MAT_FINAL_ASSEMBLY) == 0);
         PetscScalar diagonal = 0.0;
@@ -297,7 +294,7 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     Eigen::Matrix3d A;
     A << 1.0e-3, -2.0e-4, 5.0e-4, 3.0e-4, 2.0e-3, -1.0e-4, -6.0e-4, 4.0e-4, 1.5e-3;
     const Eigen::Vector3d c{2.0e-3, -1.0e-3, 4.0e-3};
-    fall_n::petsc::OwnedVec u;
+    fall_n::petsc::OwnedDofField u;
     REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
     PetscScalar* values = nullptr;
     REQUIRE(VecGetArray(u.get(), &values) == 0);
@@ -311,7 +308,7 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     }
     REQUIRE(VecRestoreArray(u.get(), &values) == 0);
 
-    const auto residual = tie_force(tie, u.get(), dm);
+    const auto residual = tie_force(tie, u, dm);
     PetscReal largest = 0.0;
     REQUIRE(VecNorm(residual.get(), NORM_INFINITY, &largest) == 0);
     CHECK(largest <= 1.0e-12 * alpha);
@@ -327,7 +324,7 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     REQUIRE(VecAssemblyBegin(u.get()) == 0);
     REQUIRE(VecAssemblyEnd(u.get()) == 0);
 
-    const auto force = local_tie_force(tie, u.get(), dm);
+    const auto force = local_tie_force(tie, u, dm);
     PetscScalar on_bar = 0.0;
     REQUIRE(VecGetValues(force.get(), 1, &moved_row, &on_bar) == 0);
     CHECK(static_cast<double>(on_bar) == doctest::Approx(alpha * delta).epsilon(1.0e-9));
@@ -339,10 +336,10 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     // force is the force of the tie, entry by entry.
     model.add_term(tie);
     REQUIRE(model.num_terms() == 1);
-    fall_n::petsc::OwnedVec summed;
+    fall_n::petsc::OwnedDofField summed;
     REQUIRE(VecDuplicate(force.get(), summed.ptr()) == 0);
     REQUIRE(VecSet(summed.get(), 0.0) == 0);
-    model.add_internal_force(u.get(), summed.get());
+    model.add_internal_force(u, summed);
     REQUIRE(VecAXPY(summed.get(), -1.0, force.get()) == 0);
     PetscReal apart = 0.0;
     REQUIRE(VecNorm(summed.get(), NORM_INFINITY, &apart) == 0);
@@ -353,16 +350,14 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     REQUIRE(DMCreateMatrix(dm, tangent.ptr()) == 0);
     REQUIRE(MatSetOption(tangent.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE) == 0);
     REQUIRE(MatZeroEntries(tangent.get()) == 0);
-    model.add_K_T(u.get(), tangent.get());
+    model.add_K_T(u, tangent.get());
     REQUIRE(MatAssemblyBegin(tangent.get(), MAT_FINAL_ASSEMBLY) == 0);
     REQUIRE(MatAssemblyEnd(tangent.get(), MAT_FINAL_ASSEMBLY) == 0);
-    fall_n::petsc::OwnedVec u_global;
-    fall_n::petsc::OwnedVec product;
-    REQUIRE(DMCreateGlobalVector(dm, u_global.ptr()) == 0);
-    REQUIRE(VecDuplicate(u_global.get(), product.ptr()) == 0);
-    REQUIRE(DMLocalToGlobal(dm, u.get(), INSERT_VALUES, u_global.get()) == 0);
+    const auto u_global = fall_n::petsc::make_unknowns(dm);
+    const auto product = fall_n::petsc::duplicate(u_global);
+    fall_n::petsc::to_unknowns(dm, u, INSERT_VALUES, u_global);
     REQUIRE(MatMult(tangent.get(), u_global.get(), product.get()) == 0);
-    const auto pulled = tie_force(tie, u.get(), dm);
+    const auto pulled = tie_force(tie, u, dm);
     REQUIRE(VecAXPY(product.get(), -1.0, pulled.get()) == 0);
     REQUIRE(VecNorm(product.get(), NORM_INFINITY, &apart) == 0);
     CHECK(apart <= 1.0e-9 * alpha * delta);

@@ -25,6 +25,7 @@
 #include <petsc.h>
 
 #include <fall_n/fe2/tangent_floor.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/LocalModel.hh>
@@ -83,11 +84,11 @@ public:
         DomainType* domain{nullptr};
         /// Solution vector of the local nonlinear solver, global layout without the imposed
         /// values.
-        Vec u{nullptr};
+        petsc::Unknowns u{};
         /// Scratch vector of the layout of u, overwritten.
-        Vec u_work{nullptr};
+        petsc::Unknowns u_work{};
         /// Scratch vector of the layout of the imposed values, overwritten.
-        Vec imposed_work{nullptr};
+        petsc::DofField imposed_work{};
         /// Nonlinear solver of the block, used for the perturbed solves.
         SNES snes{nullptr};
         /// Rebar–host ties of the block; may be null.
@@ -156,10 +157,11 @@ private:
     DomainType* sub_{nullptr};  ///< local domain with the face data (not owned)
     /// Solution vector of the local nonlinear solver, global layout without the imposed values
     /// (PETSc handle, not owned).
-    Vec displacement_{nullptr};
-    Vec displacement_work_{nullptr}; ///< scratch copy of displacement_ (not owned, overwritten)
+    petsc::Unknowns displacement_{};
+    petsc::Unknowns
+        displacement_work_{}; ///< scratch copy of displacement_ (not owned, overwritten)
     /// Scratch copy of the imposed values of the model (not owned, overwritten).
-    Vec imposed_work_{nullptr};
+    petsc::DofField imposed_work_{};
     SNES snes_{nullptr}; ///< nonlinear solver of the block, used for the perturbed solves
     /// Correction applied to every symmetrized tangent (finalize_tangent_).
     Correction correction_{Correction::diagonal_floor};
@@ -474,7 +476,7 @@ private:
     /// \param u_local     total local displacement at which the gaps are read
     void append_tie_triplets_(std::vector<Eigen::Triplet<double>>& triplets,
                               Eigen::Index local_size,
-                              Vec u_local) const
+                              petsc::DofField u_local) const
     {
         if (!model_ || !penalty_couplings_ || penalty_couplings_->empty()) {
             return;
@@ -591,7 +593,7 @@ private:
         }
 
         std::vector<Eigen::Triplet<double>> triplets;
-        Vec u_local = model_->displacement();
+        petsc::DofField u_local = model_->displacement();
 
         for (auto& elem : model_->elements()) {
             auto u_e = elem.gather(u_local);
@@ -1090,20 +1092,18 @@ public:
 
         DM dm = model_->dm();
 
-        Vec u_loc;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_loc));
+        petsc::DMLocalVector u_lease{dm};
+        const petsc::DofField u_loc = u_lease;
         FALL_N_PETSC_CHECK(VecSet(u_loc, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement_, INSERT_VALUES, u_loc));
+        petsc::to_dof_field(dm, displacement_, INSERT_VALUES, u_loc);
         FALL_N_PETSC_CHECK(VecAXPY(u_loc, 1.0, model_->prescribed()));
 
-        Vec f_loc;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_loc));
+        petsc::DMLocalVector f_lease{dm};
+        const petsc::DofField f_loc = f_lease;
         FALL_N_PETSC_CHECK(VecSet(f_loc, 0.0));
         for (auto& elem : model_->elements()) {
             elem.add_internal_force(u_loc, f_loc);
         }
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_loc));
 
         PetscSection sec;
         FALL_N_PETSC_CHECK(DMGetLocalSection(dm, &sec));
@@ -1139,7 +1139,6 @@ public:
         }
 
         FALL_N_PETSC_CHECK(VecRestoreArrayRead(f_loc, &f_arr));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_loc));
 
         const Eigen::Vector3d F_local = rotation * F_sum;
         const Eigen::Vector3d M_local = rotation * M_sum;

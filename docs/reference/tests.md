@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-181 tests are `unit`, 5 `integration` and 0 `slow`.
+182 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -299,7 +299,14 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `petsc.comm_world` | unit, petsc | `tests/petsc/comm_world.cpp` |
 | `petsc.element_matrix` | unit, petsc | `tests/petsc/element_matrix.cpp` |
 | `petsc.guard` | unit, petsc | `tests/petsc/guard.cpp` |
+| `petsc.rejects_field_as_unknowns` | compile, petsc, api | `tests/petsc/rejects/field_as_unknowns.cpp` |
+| `petsc.rejects_ok` | compile, petsc, api | `tests/petsc/rejects/ok.cpp` |
+| `petsc.rejects_passage_backwards` | compile, petsc, api | `tests/petsc/rejects/passage_backwards.cpp` |
+| `petsc.rejects_raw_gather` | compile, petsc, api | `tests/petsc/rejects/raw_gather.cpp` |
+| `petsc.rejects_raw_term` | compile, petsc, api | `tests/petsc/rejects/raw_term.cpp` |
+| `petsc.rejects_raw_vec_as_field` | compile, petsc, api | `tests/petsc/rejects/raw_vec_as_field.cpp` |
 | `petsc.session` | unit, petsc | `tests/petsc/session.cpp` |
+| `petsc.vec` | unit, petsc | `tests/petsc/vec.cpp` |
 
 ## rc
 

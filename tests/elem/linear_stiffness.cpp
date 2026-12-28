@@ -113,8 +113,8 @@ void commit_at(ElementType& element, const Eigen::VectorXd& u)
     }
     VecAssemblyBegin(v);
     VecAssemblyEnd(v);
-    (void)element.K_T(element.gather(v));
-    element.commit(v);
+    (void)element.K_T(element.gather(fall_n::petsc::DofField{v}));
+    element.commit(fall_n::petsc::DofField{v});
     VecDestroy(&v);
 }
 

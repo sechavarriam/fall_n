@@ -26,6 +26,7 @@
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/fe2/Coordinator.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/io/vtk/cells.hh>
@@ -310,7 +311,7 @@ class VtkWriter {
     template <typename ModelType>
     void write_rebar_vtu_(const std::string& filename,
                           ModelType& model,
-                          Vec displacement,
+                          petsc::Unknowns displacement,
                           const LocalDomain& sub) const
     {
         if (!sub.has_rebar()) {
@@ -318,10 +319,10 @@ class VtkWriter {
         }
 
         DM dm = model.dm();
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_lease{dm};
+        const petsc::DofField u_local = u_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, displacement, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model.prescribed()));
 
         const PetscScalar* u_arr;
@@ -417,7 +418,6 @@ class VtkWriter {
         }
 
         FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
 
         grid->SetPoints(pts);
         if (disp_arr->GetNumberOfTuples() > 0) {
@@ -467,7 +467,7 @@ class VtkWriter {
     template <typename ModelType>
     void write_tubes_(const std::string& filename,
                       ModelType& model,
-                      Vec displacement,
+                      petsc::Unknowns displacement,
                       const LocalDomain& sub,
                       const std::vector<rc::Tie>* penalty_couplings = nullptr,
                       double penalty_alpha = 0.0,
@@ -478,10 +478,10 @@ class VtkWriter {
         }
 
         DM dm = model.dm();
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_lease{dm};
+        const petsc::DofField u_local = u_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, displacement, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, displacement, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model.prescribed()));
 
         const PetscScalar* u_arr;
@@ -752,7 +752,6 @@ class VtkWriter {
         }
 
         FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_arr));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
 
         grid->SetPoints(pts);
         if (disp_arr->GetNumberOfTuples() > 0) {
@@ -909,7 +908,7 @@ public:
     void write_snapshot(double time,
                         int step_count,
                         ModelType& model,
-                        Vec displacement,
+                        petsc::Unknowns displacement,
                         const LocalDomain& sub,
                         const std::array<double, 3>& local_ex,
                         const std::array<double, 3>& local_ey,

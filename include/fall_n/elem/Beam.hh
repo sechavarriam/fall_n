@@ -41,6 +41,7 @@
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/detail/point_reads.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
 
@@ -436,7 +437,7 @@ public:
     /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    Eigen::VectorXd gather(Vec u_local) const
+    Eigen::VectorXd gather(petsc::DofField u_local) const
     {
         const auto indices = collect_dof_indices();
         const auto n = static_cast<PetscInt>(indices.size());
@@ -507,7 +508,7 @@ public:
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
     /// \throws fall_n::Error of kind usage when u_local is null
-    [[nodiscard]] HostedSections<Beam> sections(Vec u_local) const
+    [[nodiscard]] HostedSections<Beam> sections(petsc::DofField u_local) const
     {
         if (u_local == nullptr) {
             throw Error{ErrorKind::usage,
@@ -584,7 +585,8 @@ public:
 
     /// Generalized strain at ξ = 0 for the configuration in u_local, which is the element
     /// average of the linear interpolation.
-    [[nodiscard]] Eigen::Vector<double, num_components> midpoint_strain(Vec u_local) const
+    [[nodiscard]] Eigen::Vector<double, num_components>
+    midpoint_strain(petsc::DofField u_local) const
     {
         auto u_loc = local_dofs(u_local);
         auto sv = strain_at(0.0, u_loc);
@@ -594,7 +596,10 @@ public:
     /// Local DOFs u_loc of the configuration in u_local [L, rad]. The frame is computed from
     /// u_local at the committed kinematic state, so the result does not depend on the last
     /// evaluation.
-    vector_type local_dofs(Vec u_local) const { return kinematics_of(gather(u_local)).local; }
+    vector_type local_dofs(petsc::DofField u_local) const
+    {
+        return kinematics_of(gather(u_local)).local;
+    }
 
     /// Generalized strain B(ξ) u_loc at the natural coordinate ξ for the local DOFs u_loc.
     strain_type strain_at(double xi, const Eigen::Vector<double, num_dofs>& u_loc) const
@@ -648,7 +653,7 @@ public:
     ///
     /// \param xi             natural coordinate ξ [-]
     /// \param u_petsc_local  local PETSc vector of the model DOFs, not owned
-    Eigen::Vector3d global_displacement(double xi, Vec u_petsc_local) const
+    Eigen::Vector3d global_displacement(double xi, petsc::DofField u_petsc_local) const
     {
         Eigen::VectorXd u_e = gather(u_petsc_local);
         const double n1 = N1(xi);
@@ -762,7 +767,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local)
     {
         const vector_type f = internal_force(gather(u_local));
         const auto indices = collect_dof_indices();
@@ -774,7 +779,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param J_mat    assembled tangent (Jacobian) matrix, not owned
-    void add_K_T(Vec u_local, Mat J_mat)
+    void add_K_T(petsc::DofField u_local, Mat J_mat)
     {
         const matrix_type K_e = K_T(gather(u_local));
         const auto indices = collect_dof_indices();
@@ -786,7 +791,7 @@ public:
     /// the displacement of the last evaluation of every section, their trials are accepted and
     /// no law is evaluated. Sections without internal variables have nothing to commit. An
     /// imposed response does not take part: the law commits its own response.
-    void commit(Vec u_local)
+    void commit(petsc::DofField u_local)
     {
         const Eigen::VectorXd u_e = gather(u_local);
         const auto k = kinematics(u_e);

@@ -24,6 +24,7 @@
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/dof.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/log.hh>
 
 #include <fall_n/rc/reinforced_box.hh>
@@ -357,8 +358,8 @@ namespace fall_n::rc::detail {
 inline void add_force(const std::vector<Tie>& couplings,
                       double alpha,
                       const BondSlip& law,
-                      Vec u_local,
-                      Vec f_local,
+                      petsc::DofField u_local,
+                      petsc::DofField f_local,
                       DM dm)
 {
     if (couplings.empty()) {
@@ -414,7 +415,7 @@ inline void add_force(const std::vector<Tie>& couplings,
 inline void add_stiffness(const std::vector<Tie>& couplings,
                           double alpha,
                           const BondSlip& law,
-                          Vec u_local,
+                          petsc::DofField u_local,
                           Mat jacobian,
                           DM dm)
 {
@@ -683,7 +684,7 @@ public:
     ///
     /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
     /// \param f_local  local internal-force vector of that DM [F], added to
-    void add_internal_force(Vec u_local, Vec f_local) const
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const
     {
         detail::add_force(couplings_, alpha_, law_, u_local, f_local, dm_);
     }
@@ -695,13 +696,13 @@ public:
     ///
     /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
     /// \param K        tangent matrix of that DM [F/L], added to
-    void add_K_T(Vec u_local, Mat K) const
+    void add_K_T(petsc::DofField u_local, Mat K) const
     {
         detail::add_stiffness(couplings_, alpha_, law_, u_local, K, dm_);
     }
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
-    void commit(Vec /*u_local*/) const noexcept {}
+    void commit(petsc::DofField /*u_local*/) const noexcept {}
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}
@@ -764,8 +765,11 @@ namespace fall_n::rc::detail {
 /// \param f_local  local internal-force vector of dm [F], added to
 /// \param dm       DM that lays out both vectors
 /// \pre u_local and f_local are different vectors (not checked)
-inline void
-add_force(const std::vector<DofPair>& ties, double alpha, Vec u_local, Vec f_local, DM dm)
+inline void add_force(const std::vector<DofPair>& ties,
+                      double alpha,
+                      petsc::DofField u_local,
+                      petsc::DofField f_local,
+                      DM dm)
 {
     if (ties.empty()) {
         return;
@@ -925,7 +929,7 @@ public:
     ///
     /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
     /// \param f_local  local internal-force vector of that DM [F], added to
-    void add_internal_force(Vec u_local, Vec f_local) const
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const
     {
         detail::add_force(ties_, alpha_, u_local, f_local, dm_);
     }
@@ -934,10 +938,10 @@ public:
     /// the linear stiffness of add_K() and the displacement is not read.
     ///
     /// \param K  tangent matrix of the DM of the domain given to setup() [F/L], added to
-    void add_K_T(Vec /*u_local*/, Mat K) const { add_K(K); }
+    void add_K_T(petsc::DofField /*u_local*/, Mat K) const { add_K(K); }
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
-    void commit(Vec /*u_local*/) const noexcept {}
+    void commit(petsc::DofField /*u_local*/) const noexcept {}
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}

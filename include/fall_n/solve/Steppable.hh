@@ -15,6 +15,7 @@
 #include <petsc.h>
 #include <type_traits>
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/StepDirector.hh>
 
 namespace fall_n::solve {
@@ -148,10 +149,10 @@ concept StepSizeControllable = StepSizeReadable<S> && StepSizeSettable<S>;
 /// longer copies the vectors (VecDuplicate, then VecCopy). Both vectors are global vectors
 /// of the DM of the model, so they hold the free degrees of freedom only.
 struct Handoff {
-    Vec displacement{nullptr}; ///< displacement u [L] (rotations in [rad]); borrowed
-    Vec velocity{nullptr};     ///< velocity [L/T]; borrowed; null for a static engine
-    double time{0.0};          ///< control parameter p [-] or physical time t [T]
-    PetscInt step{0};          ///< number of steps the engine had taken
+    petsc::Unknowns displacement{}; ///< displacement u [L] (rotations in [rad]); borrowed
+    petsc::Unknowns velocity{};     ///< velocity [L/T]; borrowed; null for a static engine
+    double time{0.0};               ///< control parameter p [-] or physical time t [T]
+    PetscInt step{0};               ///< number of steps the engine had taken
 };
 
 } // namespace fall_n::solve

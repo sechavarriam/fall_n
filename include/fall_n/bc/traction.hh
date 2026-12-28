@@ -20,6 +20,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/mesh/Cell.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::bc::detail {
 
@@ -105,7 +106,7 @@ namespace fall_n::bc {
 template <std::size_t dim>
 void apply_traction(std::span<fall_n::mesh::Cell<dim>> surface_elements,
                     const std::array<double, dim>& traction,
-                    Vec nodal_forces_local)
+                    petsc::DofField nodal_forces_local)
 {
     for (auto& surf_geo : surface_elements) {
         Eigen::VectorXd f_e = detail::integrate_traction<dim>(surf_geo, traction);

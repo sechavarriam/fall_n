@@ -40,6 +40,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/OnsetStrains.hh>
 #include <fall_n/rc/sections.hh>
@@ -77,7 +78,7 @@ struct Column {
     fall_n::mesh::Lagrange<3, 2> line{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
-    fall_n::petsc::OwnedVec u{};
+    fall_n::petsc::OwnedDofField u{};
 
     Column()
     {
@@ -92,11 +93,11 @@ struct Column {
         Vec vector = nullptr;
         REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &vector) == PETSC_SUCCESS);
         REQUIRE(VecSet(vector, 0.0) == PETSC_SUCCESS);
-        u = fall_n::petsc::OwnedVec{vector};
+        u = fall_n::petsc::OwnedDofField{vector};
     }
 
     /// The displacement of the top node scaled by a factor: sway, shortening and rotations.
-    Vec top(double factor)
+    fall_n::petsc::DofField top(double factor)
     {
         constexpr std::array<double, 6> shape{6.0e-3, -3.0e-3, -4.0e-4, 1.5e-3, 2.5e-3, 0.0};
         for (PetscInt i = 0; i < 6; ++i) {
@@ -105,7 +106,7 @@ struct Column {
         }
         REQUIRE(VecAssemblyBegin(u.get()) == PETSC_SUCCESS);
         REQUIRE(VecAssemblyEnd(u.get()) == PETSC_SUCCESS);
-        return u.get();
+        return u;
     }
 };
 
@@ -162,7 +163,7 @@ TEST_CASE("the demand of an element is the strain ratio of its fibers, each agai
     bool concrete_led = false;
     for (const double factor : history) {
         CAPTURE(factor);
-        Vec u = model.top(factor);
+        const fall_n::petsc::DofField u = model.top(factor);
         element.commit(u);
 
         // Fiber by fiber: the ratio of the strain of the fiber to the limit of its role and sign.
@@ -216,7 +217,7 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     double kept_demand = 0.0;
     for (std::size_t step = 0; step < history.size(); ++step) {
         CAPTURE(step);
-        Vec u = model.top(history[step]);
+        const fall_n::petsc::DofField u = model.top(history[step]);
         element.commit(u);
 
         // The envelope of a fiber is the running maximum of its strain ratio.
@@ -251,7 +252,7 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     }
 
     // The copy kept the envelope of its own history, not the one of the steps after it.
-    Vec u = model.top(history[1]);
+    const fall_n::petsc::DofField u = model.top(history[1]);
     REQUIRE(kept.has_value());
     CHECK(criterion.evaluate(*kept, 0, u).ratio == kept_demand);
     CHECK(kept_demand < largest);
@@ -264,8 +265,8 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     Beam limited_beam{&limited_model.cell, rc::make_section(column, onset)};
     fall_n::elem::StructuralElement limited{limited_beam};
     for (const double factor : history) {
-        Vec a = plain_model.top(factor);
-        Vec b = limited_model.top(factor);
+        const fall_n::petsc::DofField a = plain_model.top(factor);
+        const fall_n::petsc::DofField b = limited_model.top(factor);
         plain.commit(a);
         limited.commit(b);
         const auto plain_fibers = plain.section_snapshots(a);

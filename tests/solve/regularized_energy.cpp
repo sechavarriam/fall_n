@@ -11,6 +11,7 @@
 // and with the gate off an energy-capable backend reproduces the plain backend
 // bit-exactly.
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
@@ -58,12 +59,12 @@ double cubic_pi(double u)
 
 // Toy 1-DOF backends (control inert -> advance() is a root find / descent).
 struct OneDofBackend {
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const
     {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return fall_n::petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedUnknowns(v);
     }
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
@@ -73,24 +74,25 @@ struct OneDofBackend {
         return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
-    void commit(Vec, double) const {}
+    void commit(fall_n::petsc::Unknowns, double) const {}
 };
 
 // Pi = (u^2-1)^2, R = 4u(u^2-1), K = 12u^2-4. The root u=0 is a maximum of Pi.
 struct DoubleWellBackend : OneDofBackend {
-    void residual(Vec u, Vec r) const
+    void residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r) const
     {
         const double x = get1(u);
         set1(r, 4.0 * x * (x * x - 1.0));
     }
-    void K_T(Vec u, Mat k) const
+    void K_T(fall_n::petsc::Unknowns u, Mat k) const
     {
         const double x = get1(u);
         MatSetValue(k, 0, 0, 12.0 * x * x - 4.0, INSERT_VALUES);
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    [[nodiscard]] double incremental_energy(Vec u, Vec uref) const
+    [[nodiscard]] double incremental_energy(fall_n::petsc::Unknowns u,
+                                            fall_n::petsc::Unknowns uref) const
     {
         return well_pi(get1(u)) - well_pi(get1(uref));
     }
@@ -98,8 +100,11 @@ struct DoubleWellBackend : OneDofBackend {
 
 // The cubic (u-1)(u-2)(u-4), without and with analytic energy.
 struct CubicBackend : OneDofBackend {
-    void residual(Vec u, Vec r) const { set1(r, cubic(get1(u))); }
-    void K_T(Vec u, Mat k) const
+    void residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r) const
+    {
+        set1(r, cubic(get1(u)));
+    }
+    void K_T(fall_n::petsc::Unknowns u, Mat k) const
     {
         const double uu = get1(u);
         MatSetValue(k, 0, 0, 3.0 * uu * uu - 14.0 * uu + 14.0, INSERT_VALUES);
@@ -108,7 +113,8 @@ struct CubicBackend : OneDofBackend {
     }
 };
 struct CubicEnergyBackend : CubicBackend {
-    [[nodiscard]] double incremental_energy(Vec u, Vec uref) const
+    [[nodiscard]] double incremental_energy(fall_n::petsc::Unknowns u,
+                                            fall_n::petsc::Unknowns uref) const
     {
         return cubic_pi(get1(u)) - cubic_pi(get1(uref));
     }
@@ -120,7 +126,7 @@ void seed(Solver& s, double value)
     Vec v = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &v);
     set1(v, value);
-    s.set_solution(v);
+    s.set_solution(fall_n::petsc::Unknowns{v});
     VecDestroy(&v);
 }
 

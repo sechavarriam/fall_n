@@ -27,6 +27,7 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::solve {
 
@@ -109,23 +110,31 @@ static_assert(ShiftSchedule<NoShift>);
 /// a scratch vector of the layout of u.
 /// \tparam D  deflation type
 template <typename D>
-concept Deflation =
-    requires(const D d, Vec u, Vec du, const std::vector<petsc::OwnedVec>& roots, Vec work) {
-        { D::enabled } -> std::convertible_to<bool>;
-        { d.factor(u, du, roots, work) } -> std::convertible_to<double>;
-        { d.multiplier(u, roots, work) } -> std::convertible_to<double>;
-    };
+concept Deflation = requires(const D d,
+                             petsc::detail::AsUnknowns u,
+                             petsc::detail::AsUnknowns du,
+                             const std::vector<petsc::OwnedUnknowns>& roots,
+                             petsc::detail::AsUnknowns work) {
+    { D::enabled } -> std::convertible_to<bool>;
+    { d.factor(u, du, roots, work) } -> std::convertible_to<double>;
+    { d.multiplier(u, roots, work) } -> std::convertible_to<double>;
+};
 
 /// No deflation: enabled is false and both members return 1.
 struct NoDeflation {
     static constexpr bool enabled = false; ///< the solver compiles no deflation branch
     /// τ = 1.
-    [[nodiscard]] double factor(Vec, Vec, const std::vector<petsc::OwnedVec>&, Vec) const noexcept
+    [[nodiscard]] double factor(petsc::Unknowns,
+                                petsc::Unknowns,
+                                const std::vector<petsc::OwnedUnknowns>&,
+                                petsc::Unknowns) const noexcept
     {
         return 1.0;
     }
     /// η = 1.
-    [[nodiscard]] double multiplier(Vec, const std::vector<petsc::OwnedVec>&, Vec) const noexcept
+    [[nodiscard]] double multiplier(petsc::Unknowns,
+                                    const std::vector<petsc::OwnedUnknowns>&,
+                                    petsc::Unknowns) const noexcept
     {
         return 1.0;
     }
@@ -150,8 +159,9 @@ struct PowerDeflation {
     /// \param work   scratch vector of the layout of u; overwritten
     /// \return η(u), 1 without roots
     /// \throws petsc::Error when a PETSc call fails
-    [[nodiscard]] double
-    multiplier(Vec u, const std::vector<petsc::OwnedVec>& roots, Vec work) const
+    [[nodiscard]] double multiplier(petsc::Unknowns u,
+                                    const std::vector<petsc::OwnedUnknowns>& roots,
+                                    petsc::Unknowns work) const
     {
         double e = 1.0;
         for (const auto& ri : roots) {
@@ -176,8 +186,10 @@ struct PowerDeflation {
     /// \param work   scratch vector of the layout of u; overwritten
     /// \return τ, 1 without roots
     /// \throws petsc::Error when a PETSc call fails
-    [[nodiscard]] double
-    factor(Vec u, Vec du_N, const std::vector<petsc::OwnedVec>& roots, Vec work) const
+    [[nodiscard]] double factor(petsc::Unknowns u,
+                                petsc::Unknowns du_N,
+                                const std::vector<petsc::OwnedUnknowns>& roots,
+                                petsc::Unknowns work) const
     {
         if (roots.empty())
             return 1.0;
@@ -223,14 +235,15 @@ static_assert(Deflation<PowerDeflation>);
 /// over NonlinearAnalysis.
 /// \tparam B  backend type, used through a non-const reference
 template <typename B>
-concept Backend = requires(B& b, Vec u, Vec r, Mat k, double p) {
-    { b.make_vector() } -> std::convertible_to<petsc::OwnedVec>;
-    { b.make_matrix() } -> std::convertible_to<petsc::OwnedMat>;
-    b.apply_control(p);
-    b.residual(u, r);
-    b.K_T(u, k);
-    b.commit(u, p);
-};
+concept Backend =
+    requires(B& b, petsc::detail::AsUnknowns u, petsc::detail::AsUnknowns r, Mat k, double p) {
+        { b.make_vector() } -> std::convertible_to<petsc::OwnedUnknowns>;
+        { b.make_matrix() } -> std::convertible_to<petsc::OwnedMat>;
+        b.apply_control(p);
+        b.residual(u, r);
+        b.K_T(u, k);
+        b.commit(u, p);
+    };
 
 /// A solve::Backend that also reports the incremental potential between two states.
 ///
@@ -239,9 +252,10 @@ concept Backend = requires(B& b, Vec u, Vec r, Mat k, double p) {
 /// requires it, and solve::RegularizedNewton runs its energy line search over such a backend.
 /// \tparam B  backend type, used through a non-const reference
 template <typename B>
-concept EnergyBackend = Backend<B> && requires(B& b, Vec u, Vec u_ref) {
-    { b.incremental_energy(u, u_ref) } -> std::convertible_to<double>;
-};
+concept EnergyBackend =
+    Backend<B> && requires(B& b, petsc::detail::AsUnknowns u, petsc::detail::AsUnknowns u_ref) {
+        { b.incremental_energy(u, u_ref) } -> std::convertible_to<double>;
+    };
 
 /// Options of solve::RegularizedNewton.
 struct RegularizedOptions {
@@ -370,7 +384,7 @@ public:
         PC pc{};
         FALL_N_PETSC_CHECK(KSPGetPC(ksp_.get(), &pc));
         FALL_N_PETSC_CHECK(PCSetType(pc, PCLU));
-        FALL_N_PETSC_CHECK(VecSet(u_.get(), 0.0));
+        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
     }
 
     /// Advances the path to the control parameter p, warm-started from the current solution.
@@ -399,15 +413,15 @@ public:
             // Nothing is committed and the secant history is left as it was:
             //  u_ goes back to the state the step started from, and u_hold_
             //  keeps the rejected iterate for last_iterate().
-            FALL_N_PETSC_CHECK(VecSwap(u_.get(), u_hold_.get()));
+            FALL_N_PETSC_CHECK(VecSwap(u_, u_hold_));
             return result;
         }
 
-        backend_.commit(u_.get(), p);
+        backend_.commit(u_, p);
 
         // Shift the secant history: the state we started from (u_hold_ = u_k)
         //  becomes u_{k-1}; the just-accepted u_ becomes u_k at p.
-        FALL_N_PETSC_CHECK(VecCopy(u_hold_.get(), u_prev_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(u_hold_, u_prev_));
         p_prev_ = p_curr_;
         p_curr_ = p;
         if (accepted_ < 2)
@@ -427,7 +441,7 @@ private:
     {
         // The step start u_k: u_{k-1} of the next secant, and the fallback when the secant
         //  guess is worse than the plain warm start.
-        FALL_N_PETSC_CHECK(VecCopy(u_.get(), u_hold_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(u_, u_hold_));
 
         backend_.apply_control(p);
 
@@ -437,25 +451,25 @@ private:
         if (cfg_.secant && accepted_ >= 2 && std::abs(p_curr_ - p_prev_) > 1.0e-30) {
             double s = (p - p_curr_) / (p_curr_ - p_prev_);
             s = std::clamp(s, -cfg_.secant_cap, cfg_.secant_cap);
-            FALL_N_PETSC_CHECK(VecWAXPY(du_.get(), -1.0, u_prev_.get(), u_.get())); // u_k-u_{k-1}
-            backend_.residual(u_.get(), R_.get());
-            const double r_warm = norm_(R_.get());
-            FALL_N_PETSC_CHECK(VecAXPY(u_.get(), s, du_.get())); // u_k + s*(Δ)
-            backend_.residual(u_.get(), R_.get());
-            if (norm_(R_.get()) > r_warm) { // the guess did not help
-                FALL_N_PETSC_CHECK(VecCopy(u_hold_.get(), u_.get()));
+            FALL_N_PETSC_CHECK(VecWAXPY(du_, -1.0, u_prev_, u_)); // u_k-u_{k-1}
+            backend_.residual(u_, R_);
+            const double r_warm = norm_(R_);
+            FALL_N_PETSC_CHECK(VecAXPY(u_, s, du_)); // u_k + s*(Δ)
+            backend_.residual(u_, R_);
+            if (norm_(R_) > r_warm) { // the guess did not help
+                FALL_N_PETSC_CHECK(VecCopy(u_hold_, u_));
             }
         }
 
         // mu_max from the stiffness scale ||diag(K_T)||_2 at the warm-start.
-        backend_.K_T(u_.get(), K_.get());
-        FALL_N_PETSC_CHECK(MatGetDiagonal(K_.get(), dg_.get()));
+        backend_.K_T(u_, K_.get());
+        FALL_N_PETSC_CHECK(MatGetDiagonal(K_.get(), dg_));
         PetscReal diagn = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(dg_.get(), NORM_2, &diagn));
+        FALL_N_PETSC_CHECK(VecNorm(dg_, NORM_2, &diagn));
         const double mu_max = cfg_.shift_cap * std::max<double>(diagn, 1.0e-30);
 
-        backend_.residual(u_.get(), R_.get());
-        const double r0 = std::max(norm_(R_.get()), 1.0e-30);
+        backend_.residual(u_, R_);
+        const double r0 = std::max(norm_(R_), 1.0e-30);
         double mu = reg_.initial();
         int it = 0;
         bool converged = false;
@@ -470,7 +484,7 @@ private:
         //  not run. kappa scales with the RMS of diag(K_T), a per-DOF stiffness; the full
         //  2-norm grows with sqrt(N). mu_max keeps the 2-norm scale.
         PetscInt prox_n = 1;
-        FALL_N_PETSC_CHECK(VecGetSize(dg_.get(), &prox_n));
+        FALL_N_PETSC_CHECK(VecGetSize(dg_, &prox_n));
         const double diag_rms =
             diagn / std::sqrt(static_cast<double>(std::max<PetscInt>(prox_n, 1)));
         const double kappa_full =
@@ -479,25 +493,25 @@ private:
         //  flow u' = -grad Pi with step 1/kappa): one proximal step anchored at the warm start
         //  stops halfway when the basin is far, and the flow walks the rest.
         if (kappa_full > 0.0) {
-            FALL_N_PETSC_CHECK(VecCopy(u_.get(), pa_.get()));
-            FALL_N_PETSC_CHECK(VecCopy(u_.get(), p0_.get())); // restore point
+            FALL_N_PETSC_CHECK(VecCopy(u_, pa_));
+            FALL_N_PETSC_CHECK(VecCopy(u_, p0_)); // restore point
         }
         // Residual at x, plus the proximal term kappa (x - a) when kappa > 0.
-        const auto eval_residual = [&](Vec x, Vec r, double kappa) {
+        const auto eval_residual = [&](petsc::Unknowns x, petsc::Unknowns r, double kappa) {
             backend_.residual(x, r);
             if (kappa > 0.0) {
-                FALL_N_PETSC_CHECK(VecWAXPY(pv_.get(), -1.0, pa_.get(), x)); // x - a
-                FALL_N_PETSC_CHECK(VecAXPY(r, kappa, pv_.get()));
+                FALL_N_PETSC_CHECK(VecWAXPY(pv_, -1.0, pa_, x)); // x - a
+                FALL_N_PETSC_CHECK(VecAXPY(r, kappa, pv_));
             }
         };
         // Proximal part of the stage-A energy merit, kappa/2 (||xt - a||^2 - ||x - a||^2).
-        const auto prox_energy_delta = [&](Vec xt, Vec x, double kappa) {
-            FALL_N_PETSC_CHECK(VecWAXPY(pv_.get(), -1.0, pa_.get(), xt));
+        const auto prox_energy_delta = [&](petsc::Unknowns xt, petsc::Unknowns x, double kappa) {
+            FALL_N_PETSC_CHECK(VecWAXPY(pv_, -1.0, pa_, xt));
             PetscReal nt = 0.0;
-            FALL_N_PETSC_CHECK(VecNorm(pv_.get(), NORM_2, &nt));
-            FALL_N_PETSC_CHECK(VecWAXPY(pv_.get(), -1.0, pa_.get(), x));
+            FALL_N_PETSC_CHECK(VecNorm(pv_, NORM_2, &nt));
+            FALL_N_PETSC_CHECK(VecWAXPY(pv_, -1.0, pa_, x));
             PetscReal nx = 0.0;
-            FALL_N_PETSC_CHECK(VecNorm(pv_.get(), NORM_2, &nx));
+            FALL_N_PETSC_CHECK(VecNorm(pv_, NORM_2, &nx));
             return 0.5 * kappa *
                    (static_cast<double>(nt) * static_cast<double>(nt) -
                     static_cast<double>(nx) * static_cast<double>(nx));
@@ -509,18 +523,18 @@ private:
             const double kappa = (phase == 0) ? kappa_full : 0.0;
             const int it_cap = (phase == 0) ? std::max(10, cfg_.max_iter / 2) : cfg_.max_iter;
             if (phase == 0) {
-                eval_residual(u_.get(), R_.get(), kappa);
+                eval_residual(u_, R_, kappa);
             } else if (kappa_full > 0.0) {
-                eval_residual(u_.get(), R_.get(), 0.0); // true residual
+                eval_residual(u_, R_, 0.0); // true residual
             }
             bool phase_conv = false;
             bool flow_stationary = false;
             for (;;) { // proximal flow loop; a single pass when kappa = 0
-                double r_best = std::max(norm_(R_.get()), 1.0e-30);
+                double r_best = std::max(norm_(R_), 1.0e-30);
                 int stag = 0;
                 phase_conv = false;
                 for (; it < it_cap; ++it) {
-                    const double rn = norm_(R_.get());
+                    const double rn = norm_(R_);
                     if (rn <= cfg_.atol || rn <= cfg_.rtol * r0) {
                         phase_conv = true;
                         break;
@@ -531,27 +545,27 @@ private:
                     } else if (++stag > cfg_.max_stall)
                         break; // stalled: stop here
 
-                    backend_.K_T(u_.get(), K_.get());
+                    backend_.K_T(u_, K_.get());
                     mu = std::min(mu, mu_max);
                     if (mu + kappa > 0.0) {
                         FALL_N_PETSC_CHECK(MatShift(K_.get(), mu + kappa)); // K + (mu+kappa) I
                     }
                     FALL_N_PETSC_CHECK(KSPSetOperators(ksp_.get(), K_.get(), K_.get()));
-                    FALL_N_PETSC_CHECK(VecScale(R_.get(), -1.0)); // -R
-                    FALL_N_PETSC_CHECK(KSPSolve(ksp_.get(), R_.get(), du_.get()));
+                    FALL_N_PETSC_CHECK(VecScale(R_, -1.0)); // -R
+                    FALL_N_PETSC_CHECK(KSPSolve(ksp_.get(), R_, du_));
                     if constexpr (Defl::enabled) {
                         if (!roots_.empty()) {
                             // The factor scales the shifted direction, so the step solves
                             //  (eta (K_T + (mu + kappa) I) + R grad(eta)^T) du_G = -eta R, with
                             //  R the residual of the stage: the shifted system of the deflated
                             //  residual with the shift scaled by eta.
-                            const double tau = defl_.factor(u_.get(), du_.get(), roots_, w_.get());
-                            FALL_N_PETSC_CHECK(VecScale(du_.get(), tau)); // du_G = tau du_N
+                            const double tau = defl_.factor(u_, du_, roots_, w_);
+                            FALL_N_PETSC_CHECK(VecScale(du_, tau)); // du_G = tau du_N
                         }
                     }
-                    FALL_N_PETSC_CHECK(VecWAXPY(ut_.get(), 1.0, du_.get(), u_.get())); // u+du
-                    eval_residual(ut_.get(), R_.get(), kappa);
-                    double rnew = norm_(R_.get());
+                    FALL_N_PETSC_CHECK(VecWAXPY(ut_, 1.0, du_, u_)); // u+du
+                    eval_residual(ut_, R_, kappa);
+                    double rnew = norm_(R_);
                     // Residual test of the trial iterate against the current one.
                     const auto residual_accept = [&](double rnew_) {
                         if constexpr (Defl::enabled) {
@@ -559,8 +573,8 @@ private:
                                 // Compare the DEFLATED residual so LM keeps the
                                 //  step that escapes a spurious basin even if
                                 //  ||F|| ticks up locally.
-                                const double eu = defl_.multiplier(u_.get(), roots_, w_.get());
-                                const double et = defl_.multiplier(ut_.get(), roots_, w_.get());
+                                const double eu = defl_.multiplier(u_, roots_, w_);
+                                const double et = defl_.multiplier(ut_, roots_, w_);
                                 return (rnew_ * et) < (rn * eu);
                             }
                             return rnew_ < rn;
@@ -574,31 +588,31 @@ private:
                     if constexpr (EnergyBackend<Physics>) {
                         if (cfg_.energy_search && accept_step) {
                             double alpha = 1.0;
-                            double e = backend_.incremental_energy(ut_.get(), u_.get());
+                            double e = backend_.incremental_energy(ut_, u_);
                             if (kappa > 0.0) {
-                                e += prox_energy_delta(ut_.get(), u_.get(), kappa);
+                                e += prox_energy_delta(ut_, u_, kappa);
                             }
                             int bt = 0;
                             while (e > 0.0 && bt < cfg_.max_cuts) {
                                 alpha *= 0.5;
-                                FALL_N_PETSC_CHECK(VecWAXPY(ut_.get(), alpha, du_.get(), u_.get()));
-                                eval_residual(ut_.get(), R_.get(), kappa);
-                                rnew = norm_(R_.get());
+                                FALL_N_PETSC_CHECK(VecWAXPY(ut_, alpha, du_, u_));
+                                eval_residual(ut_, R_, kappa);
+                                rnew = norm_(R_);
                                 ++bt;
-                                e = backend_.incremental_energy(ut_.get(), u_.get());
+                                e = backend_.incremental_energy(ut_, u_);
                                 if (kappa > 0.0) {
-                                    e += prox_energy_delta(ut_.get(), u_.get(), kappa);
+                                    e += prox_energy_delta(ut_, u_, kappa);
                                 }
                             }
                             accept_step = (e <= 0.0) && residual_accept(rnew);
                         }
                     }
                     if (accept_step) {
-                        FALL_N_PETSC_CHECK(VecCopy(ut_.get(), u_.get()));
+                        FALL_N_PETSC_CHECK(VecCopy(ut_, u_));
                         mu = reg_.on_accept(mu);
                     } else {
                         mu = reg_.on_reject(mu, mu_max);
-                        eval_residual(u_.get(), R_.get(), kappa); // R back at u
+                        eval_residual(u_, R_, kappa); // R back at u
                     }
                 }
                 if (phase != 0 || !phase_conv || it >= it_cap)
@@ -608,24 +622,24 @@ private:
                 //  or saddle (those repel the iteration); otherwise the anchor advances (backward
                 //  Euler) and the next sub-step is solved.
                 {
-                    FALL_N_PETSC_CHECK(VecWAXPY(pv_.get(), -1.0, pa_.get(), u_.get()));
+                    FALL_N_PETSC_CHECK(VecWAXPY(pv_, -1.0, pa_, u_));
                     PetscReal step_n = 0.0, u_n = 0.0;
-                    FALL_N_PETSC_CHECK(VecNorm(pv_.get(), NORM_2, &step_n));
-                    FALL_N_PETSC_CHECK(VecNorm(u_.get(), NORM_2, &u_n));
+                    FALL_N_PETSC_CHECK(VecNorm(pv_, NORM_2, &step_n));
+                    FALL_N_PETSC_CHECK(VecNorm(u_, NORM_2, &u_n));
                     if (static_cast<double>(step_n) <=
                         1.0e-8 * std::max(1.0, static_cast<double>(u_n))) {
                         flow_stationary = true;
                         break; // stationary: the flow reached a minimum
                     }
-                    FALL_N_PETSC_CHECK(VecCopy(u_.get(), pa_.get()));
-                    eval_residual(u_.get(), R_.get(), kappa); // re-anchored
+                    FALL_N_PETSC_CHECK(VecCopy(u_, pa_));
+                    eval_residual(u_, R_, kappa); // re-anchored
                 }
             }
             if (phase == 0 && !flow_stationary) {
                 // Fallback: the flow ran out of budget or stalled halfway. That intermediate
                 //  state is biased by kappa and must not be committed, so the warm start is
                 //  restored and stage B runs as a plain solve with the full budget.
-                FALL_N_PETSC_CHECK(VecCopy(p0_.get(), u_.get()));
+                FALL_N_PETSC_CHECK(VecCopy(p0_, u_));
                 it = 0;
                 mu = reg_.initial();
                 continue;
@@ -635,9 +649,9 @@ private:
         // The acceptance floor and the reported residual always use the true residual
         //  (stage A converges on the proximal one).
         if (kappa_full > 0.0) {
-            backend_.residual(u_.get(), R_.get());
+            backend_.residual(u_, R_);
         }
-        const double rfinal = norm_(R_.get());
+        const double rfinal = norm_(R_);
         // Known limitation: a stalled or budget-limited step below accept_atol counts as
         //  converged, and advance commits it.
         if (!converged && rfinal <= cfg_.accept_atol)
@@ -648,13 +662,13 @@ private:
 public:
     /// Current solution u in the backend's global layout [L]: the last committed state, or the
     /// state injected by set_solution() or restore(). Owned by the solver.
-    [[nodiscard]] Vec solution() const noexcept { return u_.get(); }
+    [[nodiscard]] petsc::Unknowns solution() const noexcept { return u_; }
     /// Iterate the last advance ended at: the committed solution after a converged step,
     /// the rejected iterate after a failed one [L]. Read it before any other call that changes
     /// the solver. Owned by the solver.
-    [[nodiscard]] Vec last_iterate() const noexcept
+    [[nodiscard]] petsc::Unknowns last_iterate() const noexcept
     {
-        return last_converged_ ? u_.get() : u_hold_.get();
+        return last_converged_ ? u_ : u_hold_;
     }
     /// The backend the solver drives.
     [[nodiscard]] Physics& backend() noexcept { return backend_; }
@@ -666,10 +680,10 @@ public:
     /// Registers a root to deflate.
     /// \param r  state to repel [L]; copied into a vector made by the backend
     /// \throws petsc::Error when a PETSc call fails
-    void add_root(Vec r)
+    void add_root(petsc::Unknowns r)
     {
-        petsc::OwnedVec v = backend_.make_vector();
-        FALL_N_PETSC_CHECK(VecCopy(r, v.get()));
+        petsc::OwnedUnknowns v = backend_.make_vector();
+        FALL_N_PETSC_CHECK(VecCopy(r, v));
         roots_.push_back(std::move(v));
     }
     /// Drops every registered root.
@@ -681,9 +695,9 @@ public:
     /// warm-starts from u without extrapolation. The backend is not touched.
     /// \param u  state to start from [L]; copied
     /// \throws petsc::Error when a PETSc call fails
-    void set_solution(Vec u)
+    void set_solution(petsc::Unknowns u)
     {
-        FALL_N_PETSC_CHECK(VecCopy(u, u_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(u, u_));
         accepted_ = 0;
     }
 
@@ -698,7 +712,7 @@ public:
         ///@{
         /// u: the solution; u_prev: the second-last accepted state of the secant history [L].
         /// Both are owned copies.
-        petsc::OwnedVec u{}, u_prev{};
+        petsc::OwnedUnknowns u{}, u_prev{};
         ///@}
         double time{0.0};       ///< control parameter p_k of the last accepted state
         double prior_time{0.0}; ///< control parameter p_{k−1} of the state before it
@@ -711,8 +725,8 @@ public:
         NewtonCheckpoint s;
         s.u = backend_.make_vector();
         s.u_prev = backend_.make_vector();
-        FALL_N_PETSC_CHECK(VecCopy(u_.get(), s.u.get()));
-        FALL_N_PETSC_CHECK(VecCopy(u_prev_.get(), s.u_prev.get()));
+        FALL_N_PETSC_CHECK(VecCopy(u_, s.u));
+        FALL_N_PETSC_CHECK(VecCopy(u_prev_, s.u_prev));
         s.time = p_curr_;
         s.prior_time = p_prev_;
         s.num_accepted = accepted_;
@@ -726,8 +740,8 @@ public:
     /// \throws petsc::Error when a PETSc call fails
     void restore(const NewtonCheckpoint& s)
     {
-        FALL_N_PETSC_CHECK(VecCopy(s.u.get(), u_.get()));
-        FALL_N_PETSC_CHECK(VecCopy(s.u_prev.get(), u_prev_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(s.u, u_));
+        FALL_N_PETSC_CHECK(VecCopy(s.u_prev, u_prev_));
         p_curr_ = s.time;
         p_prev_ = s.prior_time;
         accepted_ = s.num_accepted;
@@ -735,7 +749,7 @@ public:
 
 private:
     /// ‖v‖₂; the PETSc return code is not checked.
-    [[nodiscard]] double norm_(Vec v) const
+    [[nodiscard]] double norm_(petsc::Unknowns v) const
     {
         PetscReal n = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(v, NORM_2, &n));
@@ -750,15 +764,15 @@ private:
     /// of K_T, u_prev_ second-last accepted state, u_hold_ step start (then rejected iterate),
     /// w_ deflation scratch, pv_ proximal scratch, pa_ proximal anchor, p0_ warm start kept by
     /// the proximal pass.
-    petsc::OwnedVec u_{}, R_{}, du_{}, ut_{}, dg_{}, u_prev_{}, u_hold_{}, w_{}, pv_{}, pa_{},
+    petsc::OwnedUnknowns u_{}, R_{}, du_{}, ut_{}, dg_{}, u_prev_{}, u_hold_{}, w_{}, pv_{}, pa_{},
         p0_{};
     petsc::OwnedMat K_{};   ///< tangent stiffness K_T, shifted in place before each solve
     petsc::OwnedKSP ksp_{}; ///< direct LU solver
-    std::vector<petsc::OwnedVec> roots_{}; // registered spurious roots (deflation)
-    double p_curr_{0.0};                   // control of the last accepted state (secant u_k)
-    double p_prev_{0.0};                   // control of the state before that (secant u_{k-1})
-    int accepted_{0};                      // number of accepted steps (capped at 2)
-    bool last_converged_{true};            // outcome of the last advance
+    std::vector<petsc::OwnedUnknowns> roots_{}; // registered spurious roots (deflation)
+    double p_curr_{0.0};                        // control of the last accepted state (secant u_k)
+    double p_prev_{0.0};                        // control of the state before that (secant u_{k-1})
+    int accepted_{0};                           // number of accepted steps (capped at 2)
+    bool last_converged_{true};                 // outcome of the last advance
 };
 
 /// Adapts a NonlinearAnalysis to solve::Backend, header-only and without a virtual layer.
@@ -779,19 +793,22 @@ public:
     explicit AnalysisAdapter(Analysis& analysis) noexcept : analysis_(&analysis) {}
 
     /// Global vector of the analysis's unknown layout, set to 0.
-    [[nodiscard]] petsc::OwnedVec make_vector() const { return analysis_->make_vector(); }
+    [[nodiscard]] petsc::OwnedUnknowns make_vector() const { return analysis_->make_vector(); }
     /// Matrix for K_T in the layout of the analysis's DM.
     [[nodiscard]] petsc::OwnedMat make_matrix() const { return analysis_->make_K_T(); }
     /// Applies the analysis's control law at p without committing anything.
     void apply_control(double p) const { analysis_->apply_control(p); }
     /// Writes R(u) at the applied control into r [F].
     /// \throws fall_n::DomainError for a trial state outside a material's domain
-    void residual(Vec u, Vec r) const { analysis_->assemble_residual(u, r); }
+    void residual(petsc::Unknowns u, petsc::Unknowns r) const
+    {
+        analysis_->assemble_residual(u, r);
+    }
     /// Writes K_T(u) into k [F/L].
     /// \throws fall_n::DomainError for a trial state outside a material's domain
-    void K_T(Vec u, Mat k) const { analysis_->assemble_K_T(u, k); }
+    void K_T(petsc::Unknowns u, Mat k) const { analysis_->assemble_K_T(u, k); }
     /// Accepts u at p through NonlinearAnalysis::accept (see the class description).
-    void commit(Vec u, double p) const { analysis_->accept(u, p); }
+    void commit(petsc::Unknowns u, double p) const { analysis_->accept(u, p); }
 
 private:
     Analysis* analysis_; ///< analysis driven; not owned

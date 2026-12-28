@@ -48,6 +48,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Damping.hh>
 
 // =============================================================================
@@ -218,7 +219,8 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
     // Track displacement via monitor
     std::vector<double> times, ux_history;
 
-    dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
+    dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
+                        fall_n::petsc::Unknowns /*V*/) {
         auto u = dyn.nodal_displacement(1);
         times.push_back(t);
         ux_history.push_back(u[0]);
@@ -298,13 +300,14 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy")
     REQUIRE(E0 > 0.0);
 
     double max_ux = 0.0, min_ux = 0.0, drift = 0.0;
-    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec U, Vec V) {
-        auto u = dyn.nodal_displacement(1);
-        max_ux = std::max(max_ux, u[0]);
-        min_ux = std::min(min_ux, u[0]);
-        const double energy = 0.5 * (quadratic_form(ops.M, V) + quadratic_form(ops.K, U));
-        drift = std::max(drift, std::abs(energy / E0 - 1.0));
-    });
+    dyn.set_monitor(
+        [&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns U, fall_n::petsc::Unknowns V) {
+            auto u = dyn.nodal_displacement(1);
+            max_ux = std::max(max_ux, u[0]);
+            min_ux = std::min(min_ux, u[0]);
+            const double energy = 0.5 * (quadratic_form(ops.M, V) + quadratic_form(ops.K, U));
+            drift = std::max(drift, std::abs(energy / E0 - 1.0));
+        });
 
     const double dt = T_analytical / 100.0;
     REQUIRE(dyn.solve({.end = 10.0 * T_h, .dt = dt}));
@@ -353,7 +356,8 @@ TEST_CASE("Rayleigh damping makes the amplitude decay")
 
     std::vector<double> times, ux_history;
 
-    dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
+    dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
+                        fall_n::petsc::Unknowns /*V*/) {
         auto u = dyn.nodal_displacement(1);
         times.push_back(t);
         ux_history.push_back(u[0]);
@@ -452,7 +456,8 @@ TEST_CASE("ground motion pulse gives a seismic response")
 
     std::vector<double> times, ux_hist;
 
-    dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
+    dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
+                        fall_n::petsc::Unknowns /*V*/) {
         auto u = dyn.nodal_displacement(1);
         times.push_back(t);
         ux_hist.push_back(u[0]);
@@ -521,7 +526,8 @@ TEST_CASE("simultaneous x and z ground motion excites both directions")
 
     double max_ux = 0.0, max_uz = 0.0;
 
-    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
+    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns /*U*/,
+                        fall_n::petsc::Unknowns /*V*/) {
         auto u = dyn.nodal_displacement(1);
         max_ux = std::max(max_ux, std::abs(u[0]));
         max_uz = std::max(max_uz, std::abs(u[2]));
@@ -573,7 +579,8 @@ TEST_CASE("harmonic nodal forces drive a forced vibration")
 
     std::vector<double> t_vec, ux_vec;
 
-    dyn.set_monitor([&](PetscInt /*step*/, double t, Vec /*U*/, Vec /*V*/) {
+    dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
+                        fall_n::petsc::Unknowns /*V*/) {
         auto u = dyn.nodal_displacement(1);
         t_vec.push_back(t);
         ux_vec.push_back(u[0]);
@@ -631,8 +638,8 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
     dyn.set_damping(fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.0005});
 
     int monitor_calls = 0;
-    dyn.set_monitor(
-        [&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) { ++monitor_calls; });
+    dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns /*U*/,
+                        fall_n::petsc::Unknowns /*V*/) { ++monitor_calls; });
 
     double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_soft / rho);
     double T_est = 2.0 * std::numbers::pi / omega_est;
@@ -677,7 +684,8 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0")
 
         double max_amp = 0.0;
 
-        dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, Vec /*U*/, Vec /*V*/) {
+        dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns /*U*/,
+                            fall_n::petsc::Unknowns /*V*/) {
             auto u = dyn.nodal_displacement(1);
             max_amp = std::max(max_amp, std::abs(u[0]));
         });

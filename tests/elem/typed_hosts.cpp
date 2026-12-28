@@ -117,7 +117,7 @@ struct CutCube {
     ElementType& element() { return model.elements().front(); }
 
     // The element DOFs u_e in a vector of the model, for a commit.
-    fall_n::petsc::OwnedVec as_vector(const Eigen::VectorXd& u_e)
+    fall_n::petsc::OwnedDofField as_vector(const Eigen::VectorXd& u_e)
     {
         Vec v = nullptr;
         REQUIRE(VecDuplicate(model.displacement(), &v) == PETSC_SUCCESS);
@@ -128,7 +128,7 @@ struct CutCube {
                              INSERT_VALUES) == PETSC_SUCCESS);
         REQUIRE(VecAssemblyBegin(v) == PETSC_SUCCESS);
         REQUIRE(VecAssemblyEnd(v) == PETSC_SUCCESS);
-        return fall_n::petsc::OwnedVec{v};
+        return fall_n::petsc::OwnedDofField{v};
     }
 
 private:
@@ -208,8 +208,8 @@ TEST_CASE("an enriched solid gives the same bits with typed and with type-erased
         compare(cube_displacement(size, 1.3 * scale));
         if (step % 2 == 0)
             compare(u);
-        typed.element().commit(typed.as_vector(u).get());
-        erased.element().commit(erased.as_vector(u).get());
+        typed.element().commit(typed.as_vector(u));
+        erased.element().commit(erased.as_vector(u));
         compare(u);
         ++step;
     }
@@ -224,7 +224,7 @@ TEST_CASE("an enriched solid gives the same bits with typed and with type-erased
     const Eigen::VectorXd u_check = cube_displacement(size, 0.8);
     const Eigen::VectorXd before = typed.element().internal_force(u_check);
     const auto saved = typed.element().checkpoint();
-    typed.element().commit(typed.as_vector(cube_displacement(size, 3.0)).get());
+    typed.element().commit(typed.as_vector(cube_displacement(size, 3.0)));
     CHECK(!same_bits(typed.element().internal_force(u_check), before));
     typed.element().restore(saved);
     CHECK(same_bits(typed.element().internal_force(u_check), before));

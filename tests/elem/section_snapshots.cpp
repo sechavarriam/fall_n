@@ -59,7 +59,7 @@ struct ShellFixture3D {
 
 /// A zero displacement vector for some nodes, whose six DOFs each are numbered here in order.
 /// An element that keeps its sections in one set reads them at a displacement.
-fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
+fall_n::petsc::OwnedDofField zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
 {
     PetscInt next = 0;
     for (auto* node : nodes) {
@@ -71,7 +71,7 @@ fall_n::petsc::OwnedVec zero_displacement(std::initializer_list<fall_n::Node<3>*
     Vec u = nullptr;
     REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &u) == PETSC_SUCCESS);
     REQUIRE(VecSet(u, 0.0) == PETSC_SUCCESS);
-    return fall_n::petsc::OwnedVec{u};
+    return fall_n::petsc::OwnedDofField{u};
 }
 
 } // namespace
@@ -97,7 +97,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers")
     fall_n::elem::StructuralElement se{beam};
 
     const auto u = zero_displacement({&fix.n0, &fix.n1});
-    auto snapshots = se.section_snapshots(u.get());
+    auto snapshots = se.section_snapshots(u);
     CHECK(!snapshots.empty());
     auto ngp = fix.geom.num_points();
     // One snapshot per Gauss point.
@@ -130,7 +130,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
     fall_n::elem::StructuralElement se{beam};
 
     const auto u = zero_displacement({&fix.n0, &fix.n1});
-    auto snapshots = se.section_snapshots(u.get());
+    auto snapshots = se.section_snapshots(u);
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
         CHECK(snapshots[0].has_beam());
@@ -150,7 +150,7 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
     fall_n::elem::StructuralElement se{shell};
 
     const auto u = zero_displacement({&fix.n0, &fix.n1, &fix.n2, &fix.n3});
-    auto snapshots = se.section_snapshots(u.get());
+    auto snapshots = se.section_snapshots(u);
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
         CHECK(snapshots[0].has_shell());

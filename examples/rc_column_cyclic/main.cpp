@@ -35,6 +35,7 @@
 #include <fall_n/gauss/Lobatto.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/Control.hh>
@@ -163,7 +164,8 @@ bool run()
     // absolute in the pseudo-time p of the run as solve::Control asks, holds the load that the
     // first run left, P, and drives u_x through the protocol.
     if (converged) {
-        auto cycles = solve::make_control([](double p, Vec f_full, Vec f_ext, ColumnModel* column) {
+        auto cycles = solve::make_control([](double p, fall_n::petsc::Unknowns f_full,
+                                             fall_n::petsc::Unknowns f_ext, ColumnModel* column) {
             FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
             column->set_prescribed(top, 0, lateral_drift(p));
         });

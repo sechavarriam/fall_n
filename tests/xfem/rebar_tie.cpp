@@ -19,6 +19,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/reinforced_box.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/xfem/EnrichedRebarTie.hh>
@@ -28,13 +29,12 @@ namespace {
 using SolidModel =
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>>;
 
-// Tie forces of `tie` at the local displacement u, in a local vector of dm.
-fall_n::petsc::OwnedVec tie_force(const fall_n::xfem::EnrichedRebarTie& tie, Vec u, DM dm)
+// Tie forces of `tie` at the displacement u, in a DOF field of dm.
+fall_n::petsc::OwnedDofField
+tie_force(const fall_n::xfem::EnrichedRebarTie& tie, fall_n::petsc::DofField u, DM dm)
 {
-    fall_n::petsc::OwnedVec force;
-    REQUIRE(DMCreateLocalVector(dm, force.ptr()) == 0);
-    REQUIRE(VecSet(force.get(), 0.0) == 0);
-    tie.add_internal_force(u, force.get());
+    auto force = fall_n::petsc::make_dof_field(dm);
+    tie.add_internal_force(u, force);
     return force;
 }
 
@@ -47,7 +47,7 @@ double largest(Vec v)
 }
 
 // Largest tie force of `tie` at the local displacement u.
-double largest_force(const fall_n::xfem::EnrichedRebarTie& tie, Vec u, DM dm)
+double largest_force(const fall_n::xfem::EnrichedRebarTie& tie, fall_n::petsc::DofField u, DM dm)
 {
     return largest(tie_force(tie, u, dm).get());
 }
@@ -88,7 +88,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     // coordinate of x = 0.13 in the cell (N of the face x = 0.5 minus N of the face x = −0.5).
     const Eigen::Vector3d c{1.0e-3, -2.0e-3, 5.0e-4};
     const Eigen::Vector3d bar_value = -0.26 * c;
-    fall_n::petsc::OwnedVec u;
+    fall_n::petsc::OwnedDofField u;
     REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
     PetscScalar* values = nullptr;
     REQUIRE(VecGetArray(u.get(), &values) == 0);
@@ -110,17 +110,17 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     tie.setup_longitudinal_bars(box.domain, box.grid, box.embeddings, 1, alpha, plane,
                                 fall_n::rc::BarEnds::free, cut_atol);
     REQUIRE(tie.num_ties() == 1);
-    CHECK(largest_force(tie, u.get(), dm) <= 1.0e-10 * alpha * c.norm());
+    CHECK(largest_force(tie, u, dm) <= 1.0e-10 * alpha * c.norm());
 
     // With the default band the bar is on the negative side, H(x_r) = −1, and the same field
     // pulls on it.
     fall_n::xfem::EnrichedRebarTie narrow;
     narrow.setup_longitudinal_bars(box.domain, box.grid, box.embeddings, 1, alpha, plane);
-    CHECK(largest_force(narrow, u.get(), dm) > 0.1 * alpha * c.norm());
+    CHECK(largest_force(narrow, u, dm) > 0.1 * alpha * c.norm());
 
     // The tie is linear: its stiffness times the displacement is its force. No DOF of this
     // model is constrained, so the global vectors hold every entry of the local ones.
-    const auto pulled = tie_force(narrow, u.get(), dm);
+    const auto pulled = tie_force(narrow, u, dm);
     fall_n::petsc::OwnedMat stiffness;
     REQUIRE(DMCreateMatrix(dm, stiffness.ptr()) == 0);
     REQUIRE(MatSetOption(stiffness.get(), MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE) == 0);
@@ -128,24 +128,21 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     narrow.add_K(stiffness.get());
     REQUIRE(MatAssemblyBegin(stiffness.get(), MAT_FINAL_ASSEMBLY) == 0);
     REQUIRE(MatAssemblyEnd(stiffness.get(), MAT_FINAL_ASSEMBLY) == 0);
-    fall_n::petsc::OwnedVec u_global;
-    fall_n::petsc::OwnedVec product;
-    fall_n::petsc::OwnedVec f_global;
-    REQUIRE(DMCreateGlobalVector(dm, u_global.ptr()) == 0);
-    REQUIRE(VecDuplicate(u_global.get(), product.ptr()) == 0);
-    REQUIRE(VecDuplicate(u_global.get(), f_global.ptr()) == 0);
-    REQUIRE(DMLocalToGlobal(dm, u.get(), INSERT_VALUES, u_global.get()) == 0);
-    REQUIRE(DMLocalToGlobal(dm, pulled.get(), INSERT_VALUES, f_global.get()) == 0);
+    const auto u_global = fall_n::petsc::make_unknowns(dm);
+    const auto product = fall_n::petsc::duplicate(u_global);
+    const auto f_global = fall_n::petsc::duplicate(u_global);
+    fall_n::petsc::to_unknowns(dm, u, INSERT_VALUES, u_global);
+    fall_n::petsc::to_unknowns(dm, pulled, INSERT_VALUES, f_global);
     REQUIRE(MatMult(stiffness.get(), u_global.get(), product.get()) == 0);
     REQUIRE(VecAXPY(product.get(), -1.0, f_global.get()) == 0);
     CHECK(largest(product.get()) <= 1.0e-10 * alpha * c.norm());
 
     // Registered in the model, which has no elements, the tie is its whole internal force.
     model.add_term(narrow);
-    fall_n::petsc::OwnedVec summed;
+    fall_n::petsc::OwnedDofField summed;
     REQUIRE(VecDuplicate(pulled.get(), summed.ptr()) == 0);
     REQUIRE(VecSet(summed.get(), 0.0) == 0);
-    model.add_internal_force(u.get(), summed.get());
+    model.add_internal_force(u, summed);
     REQUIRE(VecAXPY(summed.get(), -1.0, pulled.get()) == 0);
     CHECK(largest(summed.get()) == 0.0);
 }

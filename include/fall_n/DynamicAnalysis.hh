@@ -29,6 +29,7 @@
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Damping.hh>
@@ -118,10 +119,10 @@ private:
     /// Initial stiffness K_0 at u = 0 with the virgin tangent D₀, input of the damping; owned.
     petsc::OwnedMat K0_{};
 
-    petsc::OwnedVec u_{};     ///< global displacement u, the TS solution vector [L], [rad]
-    petsc::OwnedVec v_{};     ///< global velocity u̇, the TS time-derivative vector [L/T], [rad/T]
-    petsc::OwnedVec r_{};     ///< residual vector registered with TSSetI2Function
-    petsc::OwnedVec f_ext_{}; ///< work vector for f_ext(t) [F]
+    petsc::OwnedUnknowns u_{}; ///< global displacement u, the TS solution vector [L], [rad]
+    petsc::OwnedUnknowns v_{}; ///< global velocity u̇, the TS time-derivative vector [L/T], [rad/T]
+    petsc::OwnedUnknowns r_{}; ///< residual vector registered with TSSetI2Function
+    petsc::OwnedUnknowns f_ext_{}; ///< work vector for f_ext(t) [F]
 
     bool is_setup_{false}; ///< true after setup(); setup() then returns at once
 
@@ -129,7 +130,7 @@ private:
 
     /// External force: evaluator(t, f_ext_global) writes f_ext(t) [F] into the global vector,
     /// which the residual zeroes before the call.
-    using ForceEvaluator = std::function<void(double t, Vec f_ext_global)>;
+    using ForceEvaluator = std::function<void(double t, petsc::Unknowns f_ext_global)>;
     ForceEvaluator force_evaluator_; ///< external force; empty means f_ext = 0
 
     /// Prescribed values: evaluator(t) writes u_D(t) into Model::prescribed().
@@ -140,7 +141,8 @@ private:
     solve::Damping damping_; ///< damping callable; empty means no damping and no C
 
     /// Callback after each converged step: callback(step, t, u, u̇) with borrowed global vectors.
-    using MonitorCallback = std::function<void(PetscInt step, double t, Vec u, Vec v)>;
+    using MonitorCallback =
+        std::function<void(PetscInt step, double t, petsc::Unknowns u, petsc::Unknowns v)>;
     MonitorCallback monitor_callback_; ///< monitor callback; empty means none
 
     solve::detail::Callbacks<ModelType> observer_; ///< observer; empty members are skipped
@@ -162,8 +164,8 @@ private:
     struct GroundMotion {
         /// Index of the degree of freedom within each node: 0 = x, 1 = y, 2 = z.
         std::size_t direction;
-        bc::TimeFunction acceleration; ///< ground acceleration a_g(t) [L/T²]
-        petsc::OwnedVec influence;     ///< M ĝ_dir, built by setup_excitation()
+        bc::TimeFunction acceleration;  ///< ground acceleration a_g(t) [L/T²]
+        petsc::OwnedUnknowns influence; ///< M ĝ_dir, built by setup_excitation()
     };
     std::vector<GroundMotion> ground_motions_; ///< base excitations, in the order they were set
 
@@ -171,8 +173,8 @@ public:
     /// Copy of the state of the analysis, made by checkpoint() and put back by restore().
     struct Checkpoint {
         typename ModelType::checkpoint_type model{}; ///< copy of the model and its material state
-        petsc::OwnedVec displacement{};              ///< copy of u; empty when u did not exist
-        petsc::OwnedVec velocity{};                  ///< copy of u̇; empty when u̇ did not exist
+        petsc::OwnedUnknowns displacement{};         ///< copy of u; empty when u did not exist
+        petsc::OwnedUnknowns velocity{};             ///< copy of u̇; empty when u̇ did not exist
         double time{0.0};                            ///< TS time [T]
         PetscInt step{0};                            ///< TS step number [-]
         double time_step{0.0};                       ///< TS time step Δt [T]
@@ -237,7 +239,8 @@ private:
     {
         PetscFunctionBeginUser;
         const PetscErrorCode status = petsc::guard(stage_solver_(ts), [&] {
-            assemble_residual_(static_cast<Context*>(ctx_ptr), t, U, Udot, Uddot, F);
+            assemble_residual_(static_cast<Context*>(ctx_ptr), t, petsc::Unknowns{U},
+                               petsc::Unknowns{Udot}, petsc::Unknowns{Uddot}, petsc::Unknowns{F});
         });
         PetscFunctionReturn(status);
     }
@@ -247,7 +250,12 @@ private:
     /// f_int is evaluated at the local displacement u + u_D(t), with u_D the prescribed values
     /// after the prescribed evaluator has run for time t. The model sums its elements and its
     /// terms into a local vector (Model::add_internal_force).
-    static void assemble_residual_(Context* ctx, PetscReal t, Vec U, Vec Udot, Vec Uddot, Vec F)
+    static void assemble_residual_(Context* ctx,
+                                   PetscReal t,
+                                   petsc::Unknowns U,
+                                   petsc::Unknowns Udot,
+                                   petsc::Unknowns Uddot,
+                                   petsc::Unknowns F)
     {
         auto* self = ctx->self;
         auto* model = ctx->model;
@@ -258,10 +266,9 @@ private:
         //  throws.
 
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, U, INSERT_VALUES, u_local);
 
         // Add the prescribed values u_D(t)
         if (self->prescribed_function_) {
@@ -272,13 +279,13 @@ private:
         // The elements and the terms of the model, into a local vector:
         // Model::add_internal_force.
         petsc::DMLocalVector f_int_lease{dm};
-        Vec f_int_local = f_int_lease;
+        const petsc::DofField f_int_local = f_int_lease;
         FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
         model->add_internal_force(u_local, f_int_local);
 
         // F = f_int
         FALL_N_PETSC_CHECK(VecSet(F, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, F));
+        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, F);
 
         // ── 2. F += M ü ─────────────────────────────────────────────
         FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
@@ -320,7 +327,7 @@ private:
     {
         PetscFunctionBeginUser;
         const PetscErrorCode status = petsc::guard(stage_solver_(ts), J_mat, P_mat, [&] {
-            assemble_jacobian_(static_cast<Context*>(ctx_ptr), t, U, v, a, J_mat);
+            assemble_jacobian_(static_cast<Context*>(ctx_ptr), t, petsc::Unknowns{U}, v, a, J_mat);
         });
         PetscFunctionReturn(status);
     }
@@ -333,8 +340,8 @@ private:
     ///
     /// \param v  shift ∂u̇/∂u of the integrator [1/T]
     /// \param a  shift ∂ü/∂u of the integrator [1/T²]
-    static void
-    assemble_jacobian_(Context* ctx, PetscReal t, Vec U, PetscReal v, PetscReal a, Mat J_mat)
+    static void assemble_jacobian_(
+        Context* ctx, PetscReal t, petsc::Unknowns U, PetscReal v, PetscReal a, Mat J_mat)
     {
         auto* self = ctx->self;
         auto* model = ctx->model;
@@ -345,10 +352,9 @@ private:
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
         petsc::DMLocalVector u_local_lease{dm};
-        Vec u_local = u_local_lease;
+        const petsc::DofField u_local = u_local_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, U, INSERT_VALUES, u_local);
 
         if (self->prescribed_function_) {
             self->prescribed_function_(t);
@@ -379,31 +385,29 @@ private:
             auto* self = static_cast<Context*>(ctx_ptr)->self;
             Vec V;
             FALL_N_PETSC_CHECK(TS2GetSolution(ts, &U, &V));
-            self->post_step(step, t, U, V);
+            self->post_step(step, t, petsc::Unknowns{U}, petsc::Unknowns{V});
         });
         PetscFunctionReturn(status);
     }
 
     /// Writes the full displacement u + u_D into Model::displacement(): scatters the global U to
     /// a local vector and adds Model::prescribed().
-    void sync_model(Vec U)
+    void sync_model(petsc::Unknowns U)
     {
         DM dm = model_->dm();
 
-        Vec scratch;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &scratch));
+        petsc::DMLocalVector scratch_lease{dm};
+        const petsc::DofField scratch = scratch_lease;
         FALL_N_PETSC_CHECK(VecSet(scratch, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, U, INSERT_VALUES, scratch));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, U, INSERT_VALUES, scratch));
+        petsc::to_dof_field(dm, U, INSERT_VALUES, scratch);
 
         FALL_N_PETSC_CHECK(VecAXPY(scratch, 1.0, model_->prescribed()));
         FALL_N_PETSC_CHECK(VecCopy(scratch, model_->displacement()));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &scratch));
     }
 
     /// Writes U into the model (sync_model) and commits the material state of every element at
     /// that displacement (Model::commit).
-    void commit_materials(Vec U)
+    void commit_materials(petsc::Unknowns U)
     {
         sync_model(U);
         model_->commit(model_->displacement());
@@ -420,7 +424,7 @@ private:
     /// \param t     TS time [T]
     /// \param U     global displacement of the TS; borrowed
     /// \param V     global velocity of the TS; borrowed
-    void post_step(PetscInt step, double t, Vec U, Vec V)
+    void post_step(PetscInt step, double t, petsc::Unknowns U, petsc::Unknowns V)
     {
 
         if (step == last_post_step_ && std::abs(t - last_post_time_) < 1e-14) {
@@ -476,13 +480,13 @@ private:
 
         for (auto& gm : ground_motions_) {
             // ĝ_dir: 1 at degree of freedom `direction` of every node that has it
-            petsc::OwnedVec g_dir;
+            petsc::OwnedUnknowns g_dir;
             FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, g_dir.ptr()));
             FALL_N_PETSC_CHECK(VecSet(g_dir, 0.0));
 
             // ĝ_dir in local space
-            Vec g_local;
-            FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &g_local));
+            petsc::DMLocalVector g_lease{dm};
+            const petsc::DofField g_local = g_lease;
             FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
 
             for (const auto& node : model_->domain().nodes()) {
@@ -495,8 +499,7 @@ private:
             FALL_N_PETSC_CHECK(VecAssemblyBegin(g_local));
             FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
 
-            FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, g_local, INSERT_VALUES, g_dir));
-            FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &g_local));
+            petsc::to_unknowns(dm, g_local, INSERT_VALUES, g_dir);
 
             // influence = M ĝ_dir
             gm.influence.reset();
@@ -641,13 +644,12 @@ public:
     {
         // Force evaluator: the nodal loads at time t
         if (!bcs.loads().empty()) {
-            force_evaluator_ = [this, &bcs](double t, Vec f_ext_global) {
+            force_evaluator_ = [this, &bcs](double t, petsc::Unknowns f_ext_global) {
                 DM dm = model_->dm();
-                Vec f_local;
-                FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &f_local));
+                petsc::DMLocalVector f_lease{dm};
+                const petsc::DofField f_local = f_lease;
                 bcs.evaluate_forces(t, f_local, *model_);
-                FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_local, ADD_VALUES, f_ext_global));
-                FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &f_local));
+                petsc::to_unknowns(dm, f_local, ADD_VALUES, f_ext_global);
             };
         }
 
@@ -768,7 +770,7 @@ public:
     /// solution, without restarting the integrator.
     ///
     /// \param u0_global  global vector on the DM of the model [L], [rad]; copied, not owned
-    void set_initial_displacement(Vec u0_global)
+    void set_initial_displacement(petsc::Unknowns u0_global)
     {
         model_->setup();
         if (!u_) {
@@ -782,7 +784,7 @@ public:
     /// set_initial_displacement.
     ///
     /// \param v0_global  global vector on the DM of the model [L/T], [rad/T]; copied, not owned
-    void set_initial_velocity(Vec v0_global)
+    void set_initial_velocity(petsc::Unknowns v0_global)
     {
         model_->setup();
         if (!v_) {
@@ -813,19 +815,17 @@ public:
         FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
 
         // Write the initial conditions in local space, then scatter to global
-        Vec u_local, v_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &v_local));
+        petsc::DMLocalVector u_lease{dm};
+        petsc::DMLocalVector v_lease{dm};
+        const petsc::DofField u_local = u_lease;
+        const petsc::DofField v_local = v_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
         FALL_N_PETSC_CHECK(VecSet(v_local, 0.0));
 
         bcs.fill_initial(u_local, v_local, *model_);
 
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, u_local, INSERT_VALUES, u_));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, v_local, INSERT_VALUES, v_));
-
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &v_local));
+        petsc::to_unknowns(dm, u_local, INSERT_VALUES, u_);
+        petsc::to_unknowns(dm, v_local, INSERT_VALUES, v_);
     }
 
     /// Advances one time step with TSStep and runs the post-step pipeline.
@@ -857,7 +857,7 @@ public:
         FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &sn));
         FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        post_step(sn, static_cast<double>(t), U_cur, V_cur);
+        post_step(sn, static_cast<double>(t), petsc::Unknowns{U_cur}, petsc::Unknowns{V_cur});
 
         TSConvergedReason reason;
         FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
@@ -904,7 +904,8 @@ public:
 
             // The director sees the converged step
             if (director) {
-                solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
+                solve::StepEvent ev{sn, static_cast<double>(t), petsc::Unknowns{U_cur},
+                                    petsc::Unknowns{V_cur}};
                 auto verdict = director(ev, *model_);
                 if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
@@ -942,7 +943,8 @@ public:
             FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
 
             if (director) {
-                solve::StepEvent ev{sn, static_cast<double>(t), U_cur, V_cur};
+                solve::StepEvent ev{sn, static_cast<double>(t), petsc::Unknowns{U_cur},
+                                    petsc::Unknowns{V_cur}};
                 auto verdict = director(ev, *model_);
                 if (verdict != solve::StepVerdict::proceed) {
                     return verdict;
@@ -997,8 +999,8 @@ public:
     {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        sync_model(U_cur);
-        commit_materials(U_cur);
+        sync_model(petsc::Unknowns{U_cur});
+        commit_materials(petsc::Unknowns{U_cur});
     }
 
     /// Copy of the state: u, u̇, the model with its material state, time, step number and Δt.
@@ -1009,13 +1011,13 @@ public:
         checkpoint_type checkpoint;
 
         if (u_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(u_.get(), checkpoint.displacement.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(u_.get(), checkpoint.displacement.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, checkpoint.displacement.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(u_, checkpoint.displacement));
         }
 
         if (v_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(v_.get(), checkpoint.velocity.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(v_.get(), checkpoint.velocity.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(v_, checkpoint.velocity.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(v_, checkpoint.velocity));
         }
 
         checkpoint.model = model_->checkpoint();
@@ -1040,11 +1042,11 @@ public:
         model_->restore(checkpoint.model);
 
         if (checkpoint.displacement && u_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement.get(), u_.get()));
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement, u_));
         }
 
         if (checkpoint.velocity && v_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity.get(), v_.get()));
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity, v_));
         }
 
         FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
@@ -1115,8 +1117,7 @@ public:
         {
             DM dm = model_->dm();
             FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, model_->displacement()));
-            FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, model_->displacement()));
+            petsc::to_dof_field(dm, u_, INSERT_VALUES, model_->displacement());
             FALL_N_PETSC_CHECK(VecAXPY(model_->displacement(), 1.0, model_->prescribed()));
         }
         timer_.stop("post");
@@ -1129,9 +1130,9 @@ public:
     }
 
     /// Global displacement u, the TS solution; borrowed, null before setup().
-    Vec solution() const { return u_; }
+    petsc::Unknowns solution() const { return u_; }
     /// Global velocity u̇; borrowed, null before setup().
-    Vec velocity() const { return v_; }
+    petsc::Unknowns velocity() const { return v_; }
     /// Mass matrix M; borrowed, null before setup().
     Mat mass_matrix() const { return M_; }
     /// Damping matrix C; borrowed, null without damping or before setup().
@@ -1146,10 +1147,10 @@ public:
         if (!v_ || !M_)
             return 0.0;
         Vec tmp = nullptr;
-        FALL_N_PETSC_CHECK(VecDuplicate(v_.get(), &tmp));
-        FALL_N_PETSC_CHECK(MatMult(M_, v_.get(), tmp));
+        FALL_N_PETSC_CHECK(VecDuplicate(v_, &tmp));
+        FALL_N_PETSC_CHECK(MatMult(M_, v_, tmp));
         PetscScalar ke = 0.0;
-        FALL_N_PETSC_CHECK(VecDot(v_.get(), tmp, &ke));
+        FALL_N_PETSC_CHECK(VecDot(v_, tmp, &ke));
         FALL_N_PETSC_CHECK(VecDestroy(&tmp));
         return 0.5 * PetscRealPart(ke);
     }
@@ -1160,7 +1161,7 @@ public:
         if (!v_)
             return 0.0;
         PetscReal n = 0.0;
-        FALL_N_PETSC_CHECK(VecNorm(v_.get(), NORM_2, &n));
+        FALL_N_PETSC_CHECK(VecNorm(v_, NORM_2, &n));
         return static_cast<double>(n);
     }
 
@@ -1174,10 +1175,10 @@ public:
         setup();
         Vec U_cur = nullptr, V_cur = nullptr;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        if (U_cur != u_.get())
-            FALL_N_PETSC_CHECK(VecCopy(U_cur, u_.get()));
-        FALL_N_PETSC_CHECK(VecZeroEntries(v_.get()));
-        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_.get(), v_.get()));
+        if (U_cur != u_)
+            FALL_N_PETSC_CHECK(VecCopy(U_cur, u_));
+        FALL_N_PETSC_CHECK(VecZeroEntries(v_));
+        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
@@ -1188,12 +1189,12 @@ public:
     /// continuous branch and does not settle on another equilibrium at load reversals.
     ///
     /// \param U_ext  global displacement on the DM of the model [L], [rad]; copied, not owned
-    void set_displacement(Vec U_ext)
+    void set_displacement(petsc::Unknowns U_ext)
     {
         setup();
-        FALL_N_PETSC_CHECK(VecCopy(U_ext, u_.get()));
-        FALL_N_PETSC_CHECK(VecZeroEntries(v_.get()));
-        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_.get(), v_.get()));
+        FALL_N_PETSC_CHECK(VecCopy(U_ext, u_));
+        FALL_N_PETSC_CHECK(VecZeroEntries(v_));
+        FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
     }
 
@@ -1226,11 +1227,10 @@ public:
     std::vector<double> nodal_displacement(std::size_t node_id) const
     {
         DM dm = model_->dm();
-        Vec u_local;
-        FALL_N_PETSC_CHECK(DMGetLocalVector(dm, &u_local));
+        petsc::DMLocalVector u_lease{dm};
+        const petsc::DofField u_local = u_lease;
         FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalBegin(dm, u_, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(DMGlobalToLocalEnd(dm, u_, INSERT_VALUES, u_local));
+        petsc::to_dof_field(dm, u_, INSERT_VALUES, u_local);
         FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
 
         const auto& node = model_->domain().node(node_id);
@@ -1240,7 +1240,6 @@ public:
         FALL_N_PETSC_CHECK(
             VecGetValues(u_local, static_cast<PetscInt>(num_dofs), idx.data(), u.data()));
 
-        FALL_N_PETSC_CHECK(DMRestoreLocalVector(dm, &u_local));
         return u;
     }
 

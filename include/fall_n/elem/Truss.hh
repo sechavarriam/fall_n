@@ -44,6 +44,7 @@
 #include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
 
@@ -329,7 +330,7 @@ private:
     /// Element displacements u_e [L] read from a local PETSc vector, as a fixed-size vector.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    [[nodiscard]] vector_type gather_fixed(Vec u_local) const
+    [[nodiscard]] vector_type gather_fixed(petsc::DofField u_local) const
     {
         const auto indices = collect_dof_indices();
         vector_type u_e = vector_type::Zero();
@@ -559,7 +560,7 @@ public:
     /// The material points at the displacement u_local of the model.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    [[nodiscard]] HostedPoints<Truss> material_points(Vec u_local) const
+    [[nodiscard]] HostedPoints<Truss> material_points(petsc::DofField u_local) const
     {
         return HostedPoints<Truss>{*this, gather(u_local)};
     }
@@ -576,7 +577,7 @@ public:
     /// Element displacements u_e [L] read from a local PETSc vector, in node order.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    [[nodiscard]] Eigen::VectorXd gather(Vec u_local) const
+    [[nodiscard]] Eigen::VectorXd gather(petsc::DofField u_local) const
     {
         const auto u_e_fixed = gather_fixed(u_local);
         Eigen::VectorXd u_e(num_dofs);
@@ -616,7 +617,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param f_local  local PETSc vector of the internal forces, not owned
-    void add_internal_force(Vec u_local, Vec f_local)
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local)
     {
         const vector_type u_e = gather_fixed(u_local);
         const vector_type f_e = force_fixed(u_e);
@@ -647,7 +648,7 @@ public:
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
     /// \param K        assembled tangent (Jacobian) matrix, not owned
-    void add_K_T(Vec u_local, Mat K)
+    void add_K_T(petsc::DofField u_local, Mat K)
     {
         const vector_type u_e = gather_fixed(u_local);
         const matrix_type K_e = tangent_fixed(u_e);
@@ -683,7 +684,7 @@ public:
     /// Commits every law at the axial strain of the converged displacements in u_local.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
-    void commit(Vec u_local)
+    void commit(petsc::DofField u_local)
     {
         const vector_type u_e = gather_fixed(u_local);
         commit_fixed(u_e);
@@ -737,7 +738,7 @@ public:
     /// fields_fixed.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
-    [[nodiscard]] std::vector<PointRecord> fields(Vec u_local) const
+    [[nodiscard]] std::vector<PointRecord> fields(petsc::DofField u_local) const
     {
         const vector_type u_e = gather_fixed(u_local);
         return fields_fixed(u_e);

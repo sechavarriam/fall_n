@@ -60,7 +60,7 @@ struct BlockSpan {
 /// fe2::BeamBridge<FrameModel, elem::Beam<mat::Timoshenko3D, 3>> frame_bridge{frame};
 /// \endcode
 ///
-/// \tparam ModelType  model with elements() and displacement() (Vec of the model DOFs):
+/// \tparam ModelType  model with elements() and displacement() (petsc::DofField of the model):
 ///                      a Model of Beam, built from (domain, material) like any
 ///                      other model, or a model of type-erased elements with as<T>(), such
 ///                      as FrameModel

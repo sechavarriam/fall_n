@@ -47,6 +47,7 @@
 #include <fall_n/mat/YieldFunction.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/Steps.hh>
@@ -372,14 +373,14 @@ struct Observation {
 Observation observe(TrussSolver& solver)
 {
     Observation out;
-    Vec u = solver.solution();
+    const fall_n::petsc::Unknowns u = solver.solution();
     out.displacement = values(u);
     auto trial_u = solver.make_vector();
     auto residual = solver.make_vector();
     for (const double factor : {1.0, 0.5, -1.0, 1.5}) {
         VecCopy(u, trial_u.get());
         VecScale(trial_u.get(), factor);
-        solver.assemble_residual(trial_u.get(), residual.get());
+        solver.assemble_residual(trial_u, residual);
         const auto r = values(residual.get());
         out.residuals.insert(out.residuals.end(), r.begin(), r.end());
     }

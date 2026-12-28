@@ -29,6 +29,7 @@
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Steppable.hh>
 
 #include <fall_n/elem/Truss.hh>
@@ -215,7 +216,7 @@ TEST_CASE("quadratic three-node truss stiffness and force")
     Vec f;
     VecDuplicate(u, &f);
     VecSet(f, 0.0);
-    truss.add_internal_force(u, f);
+    truss.add_internal_force(fall_n::petsc::DofField{u}, fall_n::petsc::DofField{f});
 
     const double expected_force = Es * A * 0.001;
     PetscScalar f_vals[9];
@@ -420,7 +421,7 @@ TEST_CASE("internal forces under axial extension")
     VecDuplicate(u, &f);
     VecSet(f, 0.0);
 
-    truss.add_internal_force(u, f);
+    truss.add_internal_force(fall_n::petsc::DofField{u}, fall_n::petsc::DofField{f});
 
     // Axial strain: ε = δ/L
     // Axial stress: σ = E · ε
@@ -492,7 +493,7 @@ TEST_CASE("tangent stiffness equals the linear stiffness for an elastic material
     Mat K_tan;
     MatDuplicate(K_lin, MAT_DO_NOT_COPY_VALUES, &K_tan);
     MatZeroEntries(K_tan);
-    truss.add_K_T(u, K_tan);
+    truss.add_K_T(fall_n::petsc::DofField{u}, K_tan);
     MatAssemblyBegin(K_tan, MAT_FINAL_ASSEMBLY);
     MatAssemblyEnd(K_tan, MAT_FINAL_ASSEMBLY);
 
@@ -628,10 +629,10 @@ TEST_CASE("commit and revert of the material state")
     VecAssemblyBegin(u1);
     VecAssemblyEnd(u1);
 
-    truss.commit(u1);
+    truss.commit(fall_n::petsc::DofField{u1});
 
     // The points store no strain: it is the kinematics of the element at a displacement.
-    auto state1 = truss.fields(u1).front().strain;
+    auto state1 = truss.fields(fall_n::petsc::DofField{u1}).front().strain;
     CHECK(approx_eq(state1[0], 0.001, 1e-8));
 
     // Step 2: commit with ε = 0.005
@@ -639,13 +640,13 @@ TEST_CASE("commit and revert of the material state")
     VecAssemblyBegin(u1);
     VecAssemblyEnd(u1);
 
-    truss.commit(u1);
-    auto state2 = truss.fields(u1).front().strain;
+    truss.commit(fall_n::petsc::DofField{u1});
+    auto state2 = truss.fields(fall_n::petsc::DofField{u1}).front().strain;
     CHECK(approx_eq(state2[0], 0.005, 1e-8));
 
     // Step 3: revert discards a trial and undoes no commit, and the strain at u1 is the same.
     truss.revert();
-    auto state3 = truss.fields(u1).front().strain;
+    auto state3 = truss.fields(fall_n::petsc::DofField{u1}).front().strain;
     CHECK(approx_eq(state3[0], 0.005, 1e-8));
 
     VecDestroy(&u1);
@@ -712,9 +713,12 @@ struct ProtocolOnlyTruss {
 
     void declare_dofs() { truss.declare_dofs(); }
     void add_K(Mat K) { truss.add_K(K); }
-    void add_internal_force(Vec u, Vec f) { truss.add_internal_force(u, f); }
-    void add_K_T(Vec u, Mat K) { truss.add_K_T(u, K); }
-    void commit(Vec u) { truss.commit(u); }
+    void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField f)
+    {
+        truss.add_internal_force(u, f);
+    }
+    void add_K_T(fall_n::petsc::DofField u, Mat K) { truss.add_K_T(u, K); }
+    void commit(fall_n::petsc::DofField u) { truss.commit(u); }
     void revert() { truss.revert(); }
     std::size_t num_nodes() const { return truss.num_nodes(); }
     std::size_t num_points() const { return truss.num_points(); }

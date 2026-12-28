@@ -42,6 +42,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace {
 
@@ -95,7 +96,7 @@ Eigen::VectorXd displacement(const fall_n::mesh::Cell<3>& cell, const Gradient& 
     return u;
 }
 
-fall_n::petsc::OwnedVec as_vector(const Eigen::VectorXd& u)
+fall_n::petsc::OwnedDofField as_vector(const Eigen::VectorXd& u)
 {
     Vec v = nullptr;
     REQUIRE(VecCreateSeq(PETSC_COMM_SELF, static_cast<PetscInt>(u.size()), &v) == PETSC_SUCCESS);
@@ -103,7 +104,7 @@ fall_n::petsc::OwnedVec as_vector(const Eigen::VectorXd& u)
         REQUIRE(VecSetValue(v, static_cast<PetscInt>(i), u[i], INSERT_VALUES) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyBegin(v) == PETSC_SUCCESS);
     REQUIRE(VecAssemblyEnd(v) == PETSC_SUCCESS);
-    return fall_n::petsc::OwnedVec{v};
+    return fall_n::petsc::OwnedDofField{v};
 }
 
 // True when two arrays of double have the same length and the same bytes.
@@ -141,7 +142,7 @@ struct Routes {
     {
     }
 
-    void commit(Vec u)
+    void commit(fall_n::petsc::DofField u)
     {
         handle.commit(u);
         block.commit(u);
@@ -169,7 +170,7 @@ void compare_response(Routes<Law, Policy>& r, const Eigen::VectorXd& u, const ch
 }
 
 template <class Law, class Policy>
-void compare_points(const Routes<Law, Policy>& r, Vec u)
+void compare_points(const Routes<Law, Policy>& r, fall_n::petsc::DofField u)
 {
     const auto a = r.handle.fields(u);
     const auto b = r.block.fields(u);
@@ -225,8 +226,8 @@ void follow(const Law& law,
         if (step % 2 == 0)
             compare_response(r, u, "before the commit");
         const auto u_vec = as_vector(u);
-        r.commit(u_vec.get());
-        compare_points(r, u_vec.get());
+        r.commit(u_vec);
+        compare_points(r, u_vec);
         compare_response(r, u, "after the commit");
         ++step;
     }

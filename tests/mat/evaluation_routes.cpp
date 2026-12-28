@@ -53,6 +53,7 @@
 #include <fall_n/math/Tensor2.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mat/KoBathePlaneStress.hh>
+#include <fall_n/petsc/vec.hh>
 
 using namespace fall_n;
 
@@ -384,7 +385,7 @@ drive_element(const Material<Space>& material, double amplitude, const std::vect
         }
         VecAssemblyBegin(u);
         VecAssemblyEnd(u);
-        return element.gather(u);
+        return element.gather(fall_n::petsc::DofField{u});
     };
 
     CycleResult result;
@@ -412,7 +413,7 @@ drive_element(const Material<Space>& material, double amplitude, const std::vect
         result.work += 0.5 * (f + previous_f).dot(u_e - previous_u);
         result.reference_work += 0.5 * (stress + previous_stress).dot(strain - previous_strain);
 
-        element.commit(u);
+        element.commit(fall_n::petsc::DofField{u});
         REQUIRE(point.commit(k) == mat::LawStatus::solved);
         previous_u = u_e;
         previous_f = f;

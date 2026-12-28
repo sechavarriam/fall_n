@@ -26,15 +26,16 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/Error.hh>
 
 namespace fall_n::solve::bordered {
 
 /// Point (u, λ) at which the evaluator linearizes; a view that does not own u.
 struct State {
-    Vec u{nullptr};     ///< borrowed vector of the free unknowns, [L] and [rad]
-    double lambda{0.0}; ///< continuation unknown λ; for the analysis adapter the control
-                        ///< parameter p of the control law [-]
+    petsc::Unknowns u{}; ///< borrowed vector of the free unknowns, [L] and [rad]
+    double lambda{0.0};  ///< continuation unknown λ; for the analysis adapter the control
+                         ///< parameter p of the control law [-]
 };
 
 /// Residual, constraint and their derivatives at a state, the blocks of the bordered system.
@@ -47,12 +48,12 @@ struct State {
 /// with the column ∂r/∂λ as given, so for load control (r = f_int − λ f) it is −f. Every member
 /// is owned. newton shifts K_T in place when its diagonal shift is on.
 struct System {
-    petsc::OwnedVec residual{};   ///< residual r(u, λ) = f_int − f_ext over the free unknowns [F]
-    petsc::OwnedMat K_T{};        ///< tangent stiffness ∂r/∂u, n × n [F/L]
-    petsc::OwnedVec dr_dlambda{}; ///< column ∂r/∂λ [F]
-    petsc::OwnedVec dc_du{};      ///< row ∂c/∂u of the constraint
-    double constraint{0.0};       ///< scalar constraint c(u, λ) of the control, zero on the path
-    double dc_dlambda{0.0};       ///< corner entry ∂c/∂λ
+    petsc::OwnedUnknowns residual{};   ///< residual r(u, λ) = f_int − f_ext, free unknowns [F]
+    petsc::OwnedMat K_T{};             ///< tangent stiffness ∂r/∂u, n × n [F/L]
+    petsc::OwnedUnknowns dr_dlambda{}; ///< column ∂r/∂λ [F]
+    petsc::OwnedUnknowns dc_du{};      ///< row ∂c/∂u of the constraint
+    double constraint{0.0}; ///< scalar constraint c(u, λ) of the control, zero on the path
+    double dc_dlambda{0.0}; ///< corner entry ∂c/∂λ
 };
 
 /// Merit function that the line search of newton must decrease.
@@ -116,7 +117,7 @@ struct NewtonOptions {
 /// Result of newton: status, final state, last norms, solver counters and iteration history.
 struct NewtonReport {
     NewtonStatus status{NewtonStatus::invalid_input}; ///< outcome of the solve
-    petsc::OwnedVec u{};                              ///< owned copy of the final unknowns
+    petsc::OwnedUnknowns u{};                         ///< owned copy of the final unknowns
     double lambda{0.0};                               ///< final continuation unknown λ [-]
     /// Index of the pass that stopped the loop, or the passes up to the last applied update when
     /// the budget ran out.
@@ -219,19 +220,11 @@ template <typename Evaluator>
     }
 }
 
-/// New vector with the layout of prototype; its values are not set.
-[[nodiscard]] inline petsc::OwnedVec duplicate(Vec prototype)
+/// New vector of unknowns with the layout and the values of source.
+[[nodiscard]] inline petsc::OwnedUnknowns clone(petsc::Unknowns source)
 {
-    petsc::OwnedVec out;
-    FALL_N_PETSC_CHECK(VecDuplicate(prototype, out.ptr()));
-    return out;
-}
-
-/// New vector with the layout and the values of source.
-[[nodiscard]] inline petsc::OwnedVec clone(Vec source)
-{
-    auto out = duplicate(source);
-    FALL_N_PETSC_CHECK(VecCopy(source, out.get()));
+    auto out = petsc::duplicate(source);
+    FALL_N_PETSC_CHECK(VecCopy(source, out));
     return out;
 }
 
@@ -357,7 +350,7 @@ inline void assemble_matrix(const System& e, Mat augmented)
 /// \param alpha           step fraction α [-]
 /// \pre the entries that unknowns owns on this rank are also local to augmented_step, which holds
 ///      on one rank (not checked); VecGetValues reads local entries only
-inline void add_step(Vec unknowns, Vec augmented_step, double alpha)
+inline void add_step(petsc::Unknowns unknowns, Vec augmented_step, double alpha)
 {
     PetscInt u0 = 0;
     PetscInt u1 = 0;
@@ -381,16 +374,17 @@ inline void add_step(Vec unknowns, Vec augmented_step, double alpha)
 }
 
 /// New vector u + α Δu, with Δu the first n entries of the bordered step; current is unchanged.
-[[nodiscard]] inline petsc::OwnedVec
-make_trial_unknowns(Vec current, Vec augmented_step, double alpha)
+[[nodiscard]] inline petsc::OwnedUnknowns
+make_trial_unknowns(petsc::Unknowns current, Vec augmented_step, double alpha)
 {
     auto trial = clone(current);
-    add_step(trial.get(), augmented_step, alpha);
+    add_step(trial, augmented_step, alpha);
     return trial;
 }
 
 /// Writes u + α Δu into the preallocated vector trial, with the layout of current.
-inline void make_trial(Vec current, Vec augmented_step, double alpha, Vec trial)
+inline void
+make_trial(petsc::Unknowns current, Vec augmented_step, double alpha, petsc::Unknowns trial)
 {
     FALL_N_PETSC_CHECK(VecCopy(current, trial));
     add_step(trial, augmented_step, alpha);
@@ -543,8 +537,8 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
     auto augmented = detail::create_augmented_mat(solve_comm, n);
     auto rhs = detail::create_augmented_vec(solve_comm, n);
     auto step = detail::create_augmented_vec(solve_comm, n);
-    auto trial_unknowns = detail::duplicate(result.u.get());
-    auto diag_vec = detail::duplicate(result.u.get());
+    auto trial_unknowns = petsc::duplicate(result.u);
+    auto diag_vec = petsc::duplicate(result.u);
     result.num_allocations = 4;
 
     // Diagonal shift state: mu is the shift applied to the K_T block, raised after a failure
@@ -558,7 +552,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
         // An iterate outside a material's domain has no evaluation: the solve stops with
         // invalid_input, a failed step for the caller.
         auto evaluated =
-            detail::try_evaluate(evaluator, State{.u = result.u.get(), .lambda = result.lambda});
+            detail::try_evaluate(evaluator, State{.u = result.u, .lambda = result.lambda});
         ++result.num_evals;
         if (!evaluated || !detail::is_valid(*evaluated, n)) {
             result.status = NewtonStatus::invalid_input;
@@ -643,12 +637,12 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
                     trial_alpha > 1.0) {
                     return false;
                 }
-                detail::make_trial(result.u.get(), step.get(), trial_alpha, trial_unknowns.get());
+                detail::make_trial(result.u, step.get(), trial_alpha, trial_unknowns);
                 // A trial point outside a material's domain is rejected like one that does
                 // not decrease the merit: the step is cut.
                 const auto trial_eval = detail::try_evaluate(
-                    evaluator, State{.u = trial_unknowns.get(),
-                                     .lambda = result.lambda + trial_alpha * dlambda});
+                    evaluator,
+                    State{.u = trial_unknowns, .lambda = result.lambda + trial_alpha * dlambda});
                 ++result.num_evals;
                 if (!trial_eval || !detail::is_valid(*trial_eval, n)) {
                     return false;
@@ -712,7 +706,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
             }
         }
 
-        detail::add_step(result.u.get(), step.get(), alpha);
+        detail::add_step(result.u, step.get(), alpha);
         result.lambda += alpha * dlambda;
         // After an applied step: lower mu after a full step, raise it after a damped one, and
         // reset the count of raises.
@@ -744,7 +738,7 @@ newton(State initial_state, Evaluator&& evaluator, NewtonOptions options = {})
     }
 
     const auto final_eval =
-        detail::try_evaluate(evaluator, State{.u = result.u.get(), .lambda = result.lambda});
+        detail::try_evaluate(evaluator, State{.u = result.u, .lambda = result.lambda});
     ++result.num_evals;
     if (final_eval && detail::is_valid(*final_eval, n)) {
         result.residual_norm = detail::norm2(final_eval->residual.get());

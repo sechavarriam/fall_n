@@ -20,6 +20,7 @@
 #include <petscvec.h>
 
 #include <fall_n/Element.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/util/log.hh>
@@ -36,8 +37,8 @@ namespace fall_n::io {
 /// on_end, at util::Level::info.
 ///
 /// It is not derived from Observer, so it goes in an Observers composite or directly to
-/// set_observer, not in an ObserverList. It gives the criterion Model::displacement(), the local
-/// vector with the prescribed values in it, which the analysis brings up to date before it calls
+/// set_observer, not in an ObserverList. It gives the criterion Model::displacement(), the DOF
+/// field with the prescribed values in it, which the analysis brings up to date before it calls
 /// the observer. The vector of unknowns of the step, StepEvent::displacement, has another layout
 /// as soon as a degree of freedom is fixed.
 ///
@@ -64,7 +65,7 @@ public:
                            std::size_t top_n = 10)
         requires std::convertible_to<const element_type&, const elem::StructuralElement&>
         : evaluate_{[kept = std::shared_ptr<const solve::FailureCriterion>{criterion.clone()}](
-                        const element_type& element, std::size_t index, Vec u) {
+                        const element_type& element, std::size_t index, petsc::DofField u) {
               return kept->evaluate(element, index, u);
           }},
           name_{criterion.name()},
@@ -87,7 +88,7 @@ public:
                      (!solve::detail::InterfaceCriterion<C, element_type>) &&
                      std::copy_constructible<C>
     explicit DamageTracker(const C& criterion, int interval = 1, std::size_t top_n = 10)
-        : evaluate_{[criterion](const element_type& element, std::size_t index, Vec u) {
+        : evaluate_{[criterion](const element_type& element, std::size_t index, petsc::DofField u) {
               return criterion.evaluate(element, index, u);
           }},
           name_{criterion.name()},
@@ -159,7 +160,8 @@ public:
 
 private:
     /// The demand of one element: (element, index in model.elements(), displacement vector).
-    using EvalFn = std::function<solve::ElementDemand(const element_type&, std::size_t, Vec)>;
+    using EvalFn =
+        std::function<solve::ElementDemand(const element_type&, std::size_t, petsc::DofField)>;
     EvalFn evaluate_;  ///< the criterion, kept as the demand of one element
     std::string name_; ///< name of the criterion, for the log
     int interval_;     ///< steps between evaluations [-]

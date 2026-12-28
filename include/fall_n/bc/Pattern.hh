@@ -24,6 +24,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 
 namespace fall_n::bc {
 
@@ -341,7 +342,7 @@ public:
     /// The bc records hold one value per spatial direction, so on a node that also carries
     /// rotations (a frame or shell node) they set the translations and leave the rotations.
     template <typename NodeType>
-    static void write_translations(Vec v,
+    static void write_translations(petsc::DofField v,
                                    const NodeType& node,
                                    const std::array<double, dim>& values,
                                    InsertMode mode)
@@ -370,7 +371,7 @@ public:
     /// \param model    the model whose nodes the loads name; only read
     /// \pre every load names an existing node (not checked)
     template <typename ModelType>
-    void evaluate_forces(double t, Vec f_local, ModelType& model) const
+    void evaluate_forces(double t, petsc::DofField f_local, ModelType& model) const
     {
         FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
@@ -398,7 +399,7 @@ public:
     /// \pre every entry names an existing node, and a dof below its num_dofs() that the Model
     ///      constrains (not checked)
     template <typename ModelType>
-    void evaluate_prescribed(double t, Vec u_imposed, ModelType& model) const
+    void evaluate_prescribed(double t, petsc::DofField u_imposed, ModelType& model) const
     {
         FALL_N_PETSC_CHECK(VecSet(u_imposed, 0.0));
 
@@ -428,7 +429,7 @@ public:
     /// \param model    the model whose nodes the conditions name; only read
     /// \pre every condition names an existing node (not checked)
     template <typename ModelType>
-    void fill_initial(Vec u_local, Vec v_local, ModelType& model) const
+    void fill_initial(petsc::DofField u_local, petsc::DofField v_local, ModelType& model) const
     {
         for (const auto& ic : initial_conditions_)
             write_translations(u_local, model.domain().node(ic.node_id), ic.displacement,

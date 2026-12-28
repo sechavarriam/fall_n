@@ -154,7 +154,7 @@ TEST_CASE("a nodal load on a node with rotations sets only the translations")
     bcs.add_initial_condition({0, {0.1, 0.2, 0.3}, {0.0, 0.0, 0.0}});
 
     SixDofModel model;
-    bcs.evaluate_forces(0.0, f, model);
+    bcs.evaluate_forces(0.0, fall_n::petsc::DofField{f}, model);
     const PetscScalar* a;
     REQUIRE(VecGetArrayRead(f, &a) == 0);
     for (int k = 0; k < 3; ++k)
@@ -167,7 +167,7 @@ TEST_CASE("a nodal load on a node with rotations sets only the translations")
     Vec v;
     REQUIRE(VecDuplicate(f, &v) == 0);
     REQUIRE(VecSet(v, 7.0) == 0);
-    bcs.fill_initial(f, v, model);
+    bcs.fill_initial(fall_n::petsc::DofField{f}, fall_n::petsc::DofField{v}, model);
     REQUIRE(VecGetArrayRead(f, &a) == 0);
     for (int k = 0; k < 3; ++k)
         CHECK(a[k] == doctest::Approx(0.1 * (k + 1)));

@@ -22,6 +22,7 @@
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Steps.hh>
 
@@ -62,9 +63,10 @@ double largest_gap(Vec a, Vec b)
 // Control law that holds the reference load of the run at every p.
 auto hold_load()
 {
-    return fall_n::solve::make_control([](double, Vec f_full, Vec f_ext, CubeModel*) {
-        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-    });
+    return fall_n::solve::make_control(
+        [](double, fall_n::petsc::Unknowns f_full, fall_n::petsc::Unknowns f_ext, CubeModel*) {
+            FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+        });
 }
 
 } // namespace

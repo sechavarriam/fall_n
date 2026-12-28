@@ -9,6 +9,7 @@
 //   is a residual zero (R = 4u(u^2-1) = 0 there). This is what an energy-driven
 //   step gains over a residual-driven one at a softening reversal.
 
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
@@ -42,12 +43,12 @@ void set1(Vec v, double val)
 // Pi(u) = 1/2 (2 u0^2 + 3 u1^2) - (2 u0 + 3 u1);  A = diag(2,3), b = (2,3).
 struct QuadraticBackend {
     static constexpr PetscInt N = 2;
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const
     {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, N, &v);
         VecSet(v, 0.0);
-        return fall_n::petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedUnknowns(v);
     }
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
@@ -57,7 +58,7 @@ struct QuadraticBackend {
         return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
-    void residual(Vec u, Vec r) const
+    void residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r) const
     {
         const PetscScalar* a = nullptr;
         VecGetArrayRead(u, &a);
@@ -68,7 +69,7 @@ struct QuadraticBackend {
         VecAssemblyBegin(r);
         VecAssemblyEnd(r);
     }
-    void K_T(Vec, Mat k) const
+    void K_T(fall_n::petsc::Unknowns, Mat k) const
     {
         MatSetValue(k, 0, 0, 2.0, INSERT_VALUES);
         MatSetValue(k, 1, 1, 3.0, INSERT_VALUES);
@@ -77,8 +78,12 @@ struct QuadraticBackend {
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    void commit(Vec, double) const {}
-    [[nodiscard]] double incremental_energy(Vec u, Vec uref) const { return pi(u) - pi(uref); }
+    void commit(fall_n::petsc::Unknowns, double) const {}
+    [[nodiscard]] double incremental_energy(fall_n::petsc::Unknowns u,
+                                            fall_n::petsc::Unknowns uref) const
+    {
+        return pi(u) - pi(uref);
+    }
     static double pi(Vec u)
     {
         const PetscScalar* a = nullptr;
@@ -91,12 +96,12 @@ struct QuadraticBackend {
 
 // Pi(u) = (u^2 - 1)^2 ;  R = 4u(u^2-1) ;  K = 12u^2 - 4.
 struct DoubleWellBackend {
-    [[nodiscard]] fall_n::petsc::OwnedVec make_vector() const
+    [[nodiscard]] fall_n::petsc::OwnedUnknowns make_vector() const
     {
         Vec v = nullptr;
         VecCreateSeq(PETSC_COMM_SELF, 1, &v);
         VecSet(v, 0.0);
-        return fall_n::petsc::OwnedVec(v);
+        return fall_n::petsc::OwnedUnknowns(v);
     }
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
@@ -106,20 +111,21 @@ struct DoubleWellBackend {
         return fall_n::petsc::OwnedMat(k);
     }
     void apply_control(double) const {}
-    void residual(Vec u, Vec r) const
+    void residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r) const
     {
         const double x = get1(u);
         set1(r, 4.0 * x * (x * x - 1.0));
     }
-    void K_T(Vec u, Mat k) const
+    void K_T(fall_n::petsc::Unknowns u, Mat k) const
     {
         const double x = get1(u);
         MatSetValue(k, 0, 0, 12.0 * x * x - 4.0, INSERT_VALUES);
         MatAssemblyBegin(k, MAT_FINAL_ASSEMBLY);
         MatAssemblyEnd(k, MAT_FINAL_ASSEMBLY);
     }
-    void commit(Vec, double) const {}
-    [[nodiscard]] double incremental_energy(Vec u, Vec uref) const
+    void commit(fall_n::petsc::Unknowns, double) const {}
+    [[nodiscard]] double incremental_energy(fall_n::petsc::Unknowns u,
+                                            fall_n::petsc::Unknowns uref) const
     {
         const double a = get1(u), b = get1(uref);
         return (a * a - 1.0) * (a * a - 1.0) - (b * b - 1.0) * (b * b - 1.0);
@@ -150,7 +156,7 @@ TEST_CASE("double well from 0.1 reaches a minimiser and not the maximum")
     Vec s = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 1, &s);
     set1(s, 0.1);
-    solver.set_solution(s);
+    solver.set_solution(fall_n::petsc::Unknowns{s});
     VecDestroy(&s);
 
     const auto r = solver.advance(0.0);
