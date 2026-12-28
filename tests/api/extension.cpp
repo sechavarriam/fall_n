@@ -231,15 +231,13 @@ public:
     Pull(ModelType& model, double stretch, int steps) : analysis_{model}
     {
         analysis_.set_log(fall_n::solve::Trace::off);
-        auto control =
-            fall_n::solve::make_control([stretch](double p, fall_n::petsc::Unknowns f_full,
-                                                  fall_n::petsc::Unknowns f_ext, ModelType* pair) {
-                FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-                for (std::size_t j = 0; j < 2; ++j)
-                    for (std::size_t i = 0; i < stations.size(); ++i)
-                        pair->queue_prescribed(node_id(i, j, 1), 2, p * stretch);
-                pair->flush_prescribed();
-            });
+        auto control = fall_n::solve::make_control([stretch](double p, ModelType* pair) {
+            pair->set_load_factor(1.0);
+            for (std::size_t j = 0; j < 2; ++j)
+                for (std::size_t i = 0; i < stations.size(); ++i)
+                    pair->queue_prescribed(node_id(i, j, 1), 2, p * stretch);
+            pair->flush_prescribed();
+        });
         analysis_.begin_incremental({.count = steps, .max_bisections = 4}, std::move(control));
     }
 

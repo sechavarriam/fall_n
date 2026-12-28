@@ -609,9 +609,7 @@ class ContinuumLocal {
         //  only zeroes the external forces.
         engine_nl_->begin_incremental(
             {.count = 1, .max_bisections = 0},
-            solve::make_control([](double, petsc::Unknowns, petsc::Unknowns f_ext, MixedModel*) {
-                FALL_N_PETSC_CHECK(VecSet(f_ext, 0.0));
-            }));
+            solve::make_control([](double, MixedModel* model) { model->set_load_factor(0.0); }));
 
         engine_lm_ = std::make_unique<LocalEnergyEngine>(solve::EnergyAdapter<LocalNL>{*engine_nl_},
                                                          make_engine_options_());

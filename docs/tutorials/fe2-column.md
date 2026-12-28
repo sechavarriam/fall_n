@@ -95,8 +95,7 @@ give it other values, and sets the reference load $-P$ along $z$ after `setup()`
 `loading` builds the control law with `fall_n::solve::make_control` from a lambda that is absolute
 in the pseudo-time $p$, as {doc}`the reinforced-concrete column tutorial <rc-column>` explains. Over
 the first two of the 42 steps it scales the reference load up to $P$, then it holds $P$ and moves
-$u_x$ of the top node linearly from 0 to 1 % of $L$. `FALL_N_PETSC_CHECK` throws a
-`fall_n::petsc::Error` when a PETSc call fails ({doc}`../reference/api/petsc`). `base_shear` reads
+$u_x$ of the top node linearly from 0 to 1 % of $L$. `base_shear` reads
 the reaction of the top node with `io::reaction`.
 
 ```{literalinclude} ../../examples/fe2_column/main.cpp

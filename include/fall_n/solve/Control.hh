@@ -21,42 +21,33 @@
 
 namespace fall_n::solve {
 
-/// An incremental control law: scheme.apply(p, f_full, f_ext, model) sets the loads and the
-/// prescribed displacements of pseudo-time p.
+/// An incremental control law: scheme.apply(p, model) sets the load factor and the prescribed
+/// displacements of the model for the pseudo-time p.
 ///
 /// The concept checks only that the call compiles. Its semantic requirement, not checked, is
 /// that apply is absolute: the state it sets depends on p alone, never on earlier calls, so a
 /// step can be retried from a checkpoint by calling apply again with any p.
 ///
 /// The arguments are p, the pseudo-time [-], 0 at the start and 1 at the full reference load
-/// or target displacement; f_full, the reference external force vector [F], read only; f_ext,
-/// the external force vector [F] to fill, which the residual r = f_int − f_ext reads; and
-/// model, the Model whose prescribed values the law may change (borrowed).
+/// or target displacement, and model, the Model whose trial load factor
+/// (Model::set_load_factor) and prescribed values the law sets (borrowed). The residual of
+/// the model is r = f_int − λ f_ref with that load factor.
 ///
 /// \tparam S      control law type
 /// \tparam ModelType model type passed by pointer to apply
 template <typename S, typename ModelType>
-concept Control = requires(S& scheme,
-                           double p,
-                           petsc::detail::AsUnknowns f_full,
-                           petsc::detail::AsUnknowns f_ext,
-                           ModelType* model) { scheme.apply(p, f_full, f_ext, model); };
+concept Control = requires(S& scheme, double p, ModelType* model) { scheme.apply(p, model); };
 
-/// Proportional load control, f_ext = p f_full; the default law of NonlinearAnalysis.
+/// Proportional load control, λ = p; the default law of NonlinearAnalysis.
 struct LoadControl {
-    /// Sets f_ext = p f_full; the model is not touched.
+    /// Sets the load factor of the model to p.
     ///
-    /// \param p       pseudo-time [-]
-    /// \param f_full  reference external force [F], read only
-    /// \param f_ext   external force [F], overwritten
+    /// \param p      pseudo-time [-]
+    /// \param model  model whose trial load factor is set (borrowed)
     template <typename ModelType>
-    void apply(double p,
-               petsc::Unknowns f_full,
-               petsc::Unknowns f_ext,
-               [[maybe_unused]] ModelType*) const
+    void apply(double p, ModelType* model) const
     {
-        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-        FALL_N_PETSC_CHECK(VecScale(f_ext, p));
+        model->set_load_factor(p);
     }
 };
 
@@ -64,7 +55,7 @@ struct LoadControl {
 ///
 /// At pseudo-time p the law sets
 ///
-///     prescribed value of target i = p · value_i,     f_ext = p · load_scale · f_full.
+///     prescribed value of target i = p · value_i,     λ = p · load_scale.
 ///
 /// The law changes values only, not the section of the DMPlex, so each controlled degree of
 /// freedom must have been constrained (Model::fix or Model::prescribe) before Model::setup().
@@ -111,22 +102,19 @@ struct DisplacementControl {
     {
     }
 
-    /// Sets f_ext = p · load_scale · f_full and the prescribed value p · value of every target.
+    /// Sets the load factor p · load_scale and the prescribed value p · value of every target.
     ///
     /// The values go through Model::queue_prescribed and one Model::flush_prescribed.
     ///
-    /// \param p       pseudo-time [-]
-    /// \param f_full  reference external force [F], read only
-    /// \param f_ext   external force [F], overwritten
-    /// \param model   model whose prescribed values change (borrowed)
+    /// \param p      pseudo-time [-]
+    /// \param model  model whose load factor and prescribed values change (borrowed)
     /// \throws fall_n::Error of kind usage from Model::queue_prescribed when a target was not
     ///         constrained before Model::setup()
     template <typename ModelType>
-    void apply(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, ModelType* model)
+    void apply(double p, ModelType* model)
     {
-        // Scale the external force; it is zero when load_scale is 0.
-        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-        FALL_N_PETSC_CHECK(VecScale(f_ext, p * load_scale));
+        // The external force is zero when load_scale is 0.
+        model->set_load_factor(p * load_scale);
 
         // Move each controlled degree of freedom to p times its target.
         for (const auto& [node, dof, target] : targets) {
@@ -136,27 +124,26 @@ struct DisplacementControl {
     }
 };
 
-/// Control law given by a callable, called as function(p, f_full, f_ext, model).
+/// Control law given by a callable, called as function(p, model).
 ///
 /// \code
-/// auto scheme = make_control([](double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, auto* m) {
-///     VecCopy(f_full, f_ext);
-///     VecScale(f_ext, std::sqrt(p));
+/// auto scheme = make_control([](double p, auto* m) {
+///     m->set_load_factor(std::sqrt(p));
 ///     m->set_prescribed(42, 0, p * 0.01);
 /// });
 /// \endcode
 ///
-/// \tparam F callable with signature void(double, petsc::Unknowns, petsc::Unknowns, ModelType*);
-///           it should be absolute in p, as the Control concept asks
+/// \tparam F callable with signature void(double, ModelType*); it should be absolute in p, as
+///           the Control concept asks
 template <typename F>
 struct CustomControl {
     F function; ///< the wrapped control law
 
-    /// Calls function(p, f_full, f_ext, model).
+    /// Calls function(p, model).
     template <typename ModelType>
-    void apply(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, ModelType* model)
+    void apply(double p, ModelType* model)
     {
-        function(p, f_full, f_ext, model);
+        function(p, model);
     }
 };
 
@@ -166,8 +153,7 @@ CustomControl(F) -> CustomControl<F>;
 
 /// Wraps a callable as a CustomControl, storing a decayed copy (or the moved callable).
 ///
-/// \param f  control law callable as void(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext,
-///           ModelType* model)
+/// \param f  control law callable as void(double p, ModelType* model)
 /// \return CustomControl<std::decay_t<F>> holding f
 template <typename F>
 auto make_control(F&& f)
@@ -232,36 +218,30 @@ struct ArcLengthControl {
     /// True until the first apply has run.
     bool first_call{true};
 
-    /// Sets λ = p and f_ext = λ f_full; the first call also stores ‖f‖² and allocates delta_u.
+    /// Sets λ = p in the model; the first call also stores ‖f‖² of its reference force and
+    /// allocates delta_u.
     ///
-    /// \param p       pseudo-time, taken as the load factor [-]
-    /// \param f_full  reference external force f [F], read only
-    /// \param f_ext   external force [F], overwritten
+    /// \param p      pseudo-time, taken as the load factor [-]
+    /// \param model  model whose trial load factor is set (borrowed)
     template <typename ModelType>
-    void apply(double p,
-               petsc::Unknowns f_full,
-               petsc::Unknowns f_ext,
-               [[maybe_unused]] ModelType* model)
+    void apply(double p, ModelType* model)
     {
         if (first_call) {
             // Store ||f||^2 and allocate the accumulated increment.
-            FALL_N_PETSC_CHECK(VecDot(f_full, f_full, &f_ref_sq));
+            const petsc::OwnedUnknowns f_ref = model->make_vector();
+            model->reference_force(f_ref);
+            FALL_N_PETSC_CHECK(VecDot(f_ref, f_ref, &f_ref_sq));
 
             if (!delta_u) {
-                FALL_N_PETSC_CHECK(VecDuplicate(f_full, &delta_u));
+                FALL_N_PETSC_CHECK(VecDuplicate(f_ref, &delta_u));
                 FALL_N_PETSC_CHECK(VecSet(delta_u, 0.0));
             }
-
-            lambda = p;
             first_call = false;
-        } else {
-            // The load factor follows p on every call.
-            lambda = p;
         }
 
-        // f_ext = lambda f_full
-        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-        FALL_N_PETSC_CHECK(VecScale(f_ext, lambda));
+        // The load factor follows p on every call.
+        lambda = p;
+        model->set_load_factor(lambda);
     }
 
     /// Load correction δλ of one arc-length iteration; the caller forms δu = δu_r + δλ δu_f.

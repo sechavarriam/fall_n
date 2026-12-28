@@ -157,7 +157,8 @@ concept StateCheckpointing =
 /// Problem whose reference actions scale with a load factor λ, which is part of its state.
 ///
 /// - `set_load_factor(lambda)` sets the trial factor;
-/// - `load_factor()`, on a const problem, returns the factor in use, convertible to double;
+/// - `load_factor()`, on a const problem, returns the accepted factor, convertible to double;
+/// - `trial_load_factor()`, on a const problem, returns the trial one;
 /// - `reference_force(f)`, on a const problem, writes the reference force f_ref into f, a vector
 ///   of make_vector(), so that f_ext = λ f_ref.
 ///
@@ -170,6 +171,7 @@ concept LoadScalable =
     requires(P& problem, const P& fixed, double lambda, petsc::detail::AsUnknowns f) {
         problem.set_load_factor(lambda);
         { fixed.load_factor() } -> std::convertible_to<double>;
+        { fixed.trial_load_factor() } -> std::convertible_to<double>;
         fixed.reference_force(f);
     };
 

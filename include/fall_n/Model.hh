@@ -71,6 +71,8 @@ struct ModelCheckpoint {
     fall_n::petsc::OwnedDofField prescribed{};
     /// Copy of Model::loads(), the local vector of nodal loads.
     fall_n::petsc::OwnedDofField loads{};
+    /// Copy of Model::load_factor(), the accepted load factor λ [-].
+    double load_factor{0.0};
     /// Copy of the elements with their material state; Model::checkpoint always fills it.
     std::optional<Container> elements{};
     /// Copy of the terms registered with Model::add_term, each with its state.
@@ -259,6 +261,12 @@ private:
     fall_n::petsc::OwnedDofField force_{}; ///< work field of the internal force [F]
     bool has_trial_{false}; ///< true from a trial displacement to its commit or revert
 
+    double load_factor_{0.0};       ///< accepted load factor λ [-], see load_factor()
+    double trial_load_factor_{0.0}; ///< trial load factor [-], see trial_load_factor()
+    /// External force λ f_ref at the trial load factor, in the unknowns [F].
+    fall_n::petsc::OwnedUnknowns external_force_{};
+    bool force_current_{false}; ///< true while external_force_ holds the trial load factor
+
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
 
@@ -331,8 +339,8 @@ public:
     /// The DMPlex of the domain; the domain keeps ownership.
     auto dm() { return domain_->plex.dm; };
 
-    /// Copy of the state of the model: the three vectors, the elements with their material
-    /// state and the terms with theirs.
+    /// Copy of the state of the model: the three vectors, the accepted load factor, the
+    /// elements with their material state and the terms with theirs.
     ///
     /// A vector that does not exist yet (before setup()) stays empty in the copy, and then
     /// checkpoint_type::valid() is false.
@@ -345,6 +353,7 @@ public:
         clone(slots_.front(), checkpoint.displacement);
         clone(prescribed_, checkpoint.prescribed);
         clone(loads_, checkpoint.loads);
+        checkpoint.load_factor = load_factor_;
 
         checkpoint.elements = elements_;
         checkpoint.terms = terms_;
@@ -370,6 +379,9 @@ public:
         copy_into(checkpoint.displacement, slots_.front());
         copy_into(checkpoint.prescribed, prescribed_);
         copy_into(checkpoint.loads, loads_);
+        load_factor_ = checkpoint.load_factor;
+        trial_load_factor_ = checkpoint.load_factor;
+        force_current_ = false;
         has_trial_ = false;
     }
 
@@ -399,8 +411,9 @@ public:
     /// of every term is committed at it, and it becomes displacement().
     ///
     /// Each element advances its material history to the state at u_field (commit(u_field) of
-    /// the element), and each term registered with add_term does the same. The displacement and
-    /// the history are accepted together, and the trial displacement is gone. This is the
+    /// the element), and each term registered with add_term does the same. The displacement,
+    /// the history and the trial load factor are accepted together, and the trial displacement
+    /// is gone. This is the
     /// commit of elem::ResidualTerm, on a field that the caller built; an analysis commits the
     /// unknowns with commit(petsc::Unknowns).
     ///
@@ -421,6 +434,7 @@ public:
         } else if (u_field.get() != slots_.front().get()) {
             FALL_N_PETSC_CHECK(VecCopy(u_field, slots_.front()));
         }
+        load_factor_ = trial_load_factor_;
         has_trial_ = false;
     }
 
@@ -437,8 +451,9 @@ public:
         commit(slots_.back());
     }
 
-    /// Discards the trial state of the model: the trial displacement, and the trial history of
-    /// every element and of every term (revert() of each). It does not undo a commit.
+    /// Discards the trial state of the model: the trial displacement, the trial history of
+    /// every element and of every term (revert() of each), and the trial load factor, which
+    /// goes back to the accepted one. It does not undo a commit.
     void revert()
     {
         for (auto& element : elements_) {
@@ -447,6 +462,8 @@ public:
         for (auto& term : terms_) {
             term.revert();
         }
+        trial_load_factor_ = load_factor_;
+        force_current_ = false;
         has_trial_ = false;
     }
 
@@ -642,6 +659,7 @@ private:
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(loads_.get()));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(loads_.get()));
+        force_current_ = false;
     }
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the degree of
@@ -1059,6 +1077,7 @@ public:
             return;
         }
         fall_n::bc::apply_traction<dim>(surf_elems, traction, loads_);
+        force_current_ = false;
     }
 
     /// Copy of the solved state without PETSc handles: nodal displacements and the stress and
@@ -1441,6 +1460,70 @@ public:
         add_K_T(u, K);
         FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
+    }
+
+    /// Sets the trial load factor λ of the model [-].
+    ///
+    /// The loads of the model, loads(), are its reference force f_ref, and the external force
+    /// of a residual is λ f_ref. The load factor is part of the state of the model, in two
+    /// slots: this call writes the trial one, a commit accepts it with the displacement and
+    /// the history, and a revert returns to the accepted one. A model starts with both at 0.
+    /// A control law of a static path calls it (solve::LoadControl sets λ = p).
+    ///
+    /// The external force is formed here, from the loads that the model holds at this call.
+    ///
+    /// \param lambda  load factor λ [-]
+    /// \pre setup() has run (not checked)
+    void set_load_factor(double lambda)
+    {
+        trial_load_factor_ = lambda;
+        if (!external_force_) {
+            external_force_ = make_vector();
+        }
+        reference_force(external_force_);
+        FALL_N_PETSC_CHECK(VecScale(external_force_, lambda));
+        force_current_ = true;
+    }
+
+    /// Accepted load factor λ [-]: the one of the last commit, 0 for a model without one.
+    [[nodiscard]] double load_factor() const noexcept { return load_factor_; }
+
+    /// Trial load factor [-]: the one that set_load_factor left, or the accepted one after a
+    /// commit or a revert.
+    [[nodiscard]] double trial_load_factor() const noexcept { return trial_load_factor_; }
+
+    /// Writes the reference force f_ref of the model into f, a vector of unknowns.
+    ///
+    /// f_ref is loads() passed to the unknowns: the nodal loads and the surface tractions of
+    /// the model on its free degrees of freedom. The external force of a residual is λ f_ref.
+    ///
+    /// \param f  vector of unknowns [F], overwritten; borrowed
+    void reference_force(fall_n::petsc::Unknowns f) const
+    {
+        FALL_N_PETSC_CHECK(VecSet(f, 0.0));
+        fall_n::petsc::to_unknowns(domain_->plex.dm, loads_, ADD_VALUES, f);
+    }
+
+    /// Writes the finished residual r(u) = f_int(u) − λ f_ref of the model into r, with λ the
+    /// trial load factor.
+    ///
+    /// r is zeroed, u becomes the trial displacement of the model, every element and every
+    /// term adds its internal force at that field (add_internal_force), r is assembled and
+    /// the external force is subtracted.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
+    /// \param r  vector of unknowns [F], overwritten; borrowed
+    /// \throws DomainError or any other exception of an element or a term
+    void assemble_residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r)
+    {
+        if (!force_current_) {
+            set_load_factor(trial_load_factor_);
+        }
+        FALL_N_PETSC_CHECK(VecSet(r, 0.0));
+        add_internal_force(u, r);
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(r));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(r));
+        FALL_N_PETSC_CHECK(VecAXPY(r, -1.0, external_force_));
     }
 
     /// Registers a residual term that is not an element: a tie between two bodies, a weak

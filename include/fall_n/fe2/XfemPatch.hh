@@ -762,12 +762,9 @@ public:
                 const int max_bisections = std::max(0, options_.max_cuts);
                 // Control law of the transition: no external force, and the boundary
                 // interpolated between start and target at the load parameter p ∈ [0, 1].
-                auto scheme = solve::make_control(
-                    [this, start, target](double p, petsc::Unknowns f_full, petsc::Unknowns f_ext,
-                                          model_type* model) {
-                        FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
-                        FALL_N_PETSC_CHECK(VecScale(f_ext, 0.0));
-                        (void)model;
+                auto scheme =
+                    solve::make_control([this, start, target](double p, model_type* model) {
+                        model->set_load_factor(0.0);
                         const auto boundary = interpolate_boundary_(start, target, p);
                         if (!this->write_boundary(boundary)) {
                             throw Error{

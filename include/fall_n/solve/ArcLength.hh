@@ -309,6 +309,9 @@ public:
         // 1. Tangent at the last converged state.
         FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
         FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
+        // The model holds the load factor of its state; the residual of this solver reads its own
+        // f_ext, whose reference force set_reference_force may have replaced.
+        model_->set_load_factor(lambda_);
         assemble_tangent();
         FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
 
@@ -352,6 +355,9 @@ public:
         // External force at the predicted λ.
         FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
         FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
+        // The model holds the load factor of its state; the residual of this solver reads its own
+        // f_ext, whose reference force set_reference_force may have replaced.
+        model_->set_load_factor(lambda_);
 
         // 4. Corrector.
         bool converged = false;

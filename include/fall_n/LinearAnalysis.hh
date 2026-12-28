@@ -132,7 +132,7 @@ public:
     void assemble_rhs()
     {
         DM dm = model_->dm();
-        petsc::to_unknowns(dm, model_->loads(), ADD_VALUES, f_);
+        model_->reference_force(f_);
 
         if (!has_imposed_values())
             return;
@@ -244,6 +244,8 @@ public:
             return false;
 
         timer_.start("commit");
+        // A linear analysis applies the whole load of the model.
+        model_->set_load_factor(1.0);
         if (commit_rule_ == solve::CommitRule::automatic) {
             model_->commit(u_);
         } else {

@@ -17,7 +17,7 @@ in {doc}`../../explanation/solvers`.
 steps and `StepSizing` splits each requested step adaptively. `Start` chooses the displacement
 at p = 0: zero, the default, or the displacement that the model holds after the run before, so
 that a run continues a preload. A control law maps p to the
-external force and the prescribed displacements: `LoadControl` (f_ext = p f_full, the default),
+load factor and the prescribed displacements of the model: `LoadControl` (λ = p, the default),
 `DisplacementControl` of one or more degrees of freedom, and `CustomControl` for a callable,
 built by `make_control`. `TimeSpan` is the time interval and time step of a run of
 `DynamicAnalysis`.

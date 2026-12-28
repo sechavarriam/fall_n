@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // NonlinearAnalysis::solve_incremental takes its control law through solve::Control; a law
-// without apply(p, f_full, f_ext, model) is rejected.
+// without apply(p, model) is rejected.
 
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>

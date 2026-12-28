@@ -75,6 +75,13 @@ An analysis works on the unknowns.
 - `Model::revert()` discards the trial displacement and the trial history. It does not undo a
   commit.
 
+The load factor λ of the model is in the same two slots. `Model::set_load_factor` writes the
+trial one, which the control law of a static path calls, `Model::load_factor()` is the
+accepted one and `Model::trial_load_factor()` the trial one. A commit accepts it with the
+displacement and the history, a revert returns to the accepted factor, and a checkpoint keeps
+it. A model starts unloaded, with both at 0, and an analysis that follows another one on the
+same model finds the load that the first one left accepted.
+
 The forms of `add_internal_force`, `add_K_T` and `commit` on a `petsc::DofField` are those of a
 residual term (`elem::ResidualTerm`): they act on a field that the caller built and are what
 makes a model the sum of its terms ({doc}`../adr/0022-a-model-is-the-sum-of-its-residual-terms`).

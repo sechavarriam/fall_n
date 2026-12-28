@@ -298,11 +298,8 @@ TEST_CASE("custom control from a lambda")
     fall_n::NonlinearAnalysis nl{M};
 
     // Custom: sqrt ramping of the load
-    auto scheme = fall_n::solve::make_control([](double p, fall_n::petsc::Unknowns f_full,
-                                                 fall_n::petsc::Unknowns f_ext, auto* /*model*/) {
-        VecCopy(f_full, f_ext);
-        VecScale(f_ext, std::sqrt(p));
-    });
+    auto scheme = fall_n::solve::make_control(
+        [](double p, auto* model) { model->set_load_factor(std::sqrt(p)); });
 
     bool ok = nl.solve_incremental({.count = 5, .max_bisections = 4}, scheme);
     CHECK(ok);

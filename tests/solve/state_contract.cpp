@@ -157,6 +157,9 @@ TEST_CASE("a step that the analysis rejects leaves no trace in the model")
     // accepted step.
     CHECK(analysis.time() == p_kept);
     CHECK(analysis.num_steps() == steps_kept);
+    // The load factor of the model is the accepted one, that of load control at p.
+    CHECK(model.load_factor() == p_kept);
+    CHECK(model.trial_load_factor() == p_kept);
     CHECK(same(analysis.solution(), u_kept));
     CHECK(same(model.displacement(), field_kept));
 
@@ -232,6 +235,7 @@ TEST_CASE("a restore brings back the displacement and the history across several
 
     analysis.restore(kept);
     CHECK(analysis.time() == doctest::Approx(0.25));
+    CHECK(model.load_factor() == doctest::Approx(0.25));
     CHECK(same(analysis.solution(), u_kept));
     CHECK(same(model.displacement(), field_kept));
     // No trial state survives the restore.

@@ -30,6 +30,13 @@ contributions that are not finite elements.
   `Model::add_internal_force`, `Model::add_K_T` and `Model::commit` that take `petsc::Unknowns`
   evaluate and accept the model from the vector of a solver, and write the trial slot.
 - `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
+- The load factor λ of a model, in the two slots of its state. `Model::set_load_factor` writes
+  the trial one, `Model::load_factor()` is the accepted one and `Model::trial_load_factor()` the
+  trial one. A commit accepts it with the displacement and the history, a revert returns to the
+  accepted one, and a checkpoint keeps it. `Model::reference_force(f)` writes the reference
+  force f_ref, the loads of the model on its unknowns, and `Model::assemble_residual(u, r)` the
+  finished residual f_int(u) − λ f_ref. With them `Model` models `solve::ResidualAssembling`,
+  `solve::TangentAssembling` and `solve::LoadScalable`.
 - `Model::make_vector` and `Model::make_matrix`, which give a zero vector of unknowns and a
   matrix in the layouts of the model, and `Model::assemble_K` and `Model::assemble_K_T`, which
   write the finished linear and tangent stiffness: they zero the matrix, add every element and
@@ -54,6 +61,19 @@ contributions that are not finite elements.
 
 ### Changed
 
+- **Breaking.** A control law acts on the model: `solve::Control` asks for `apply(p, model)`,
+  which sets the load factor and the prescribed values, and no longer for
+  `apply(p, f_full, f_ext, model)`. `solve::LoadControl` sets λ = p, `solve::DisplacementControl`
+  λ = p · load_scale, and a callable given to `solve::make_control` takes `(p, model)`.
+  `solve::LoadScalable` also asks for `trial_load_factor()`.
+- **Breaking.** `NonlinearAnalysis` has no external force of its own. Its residual is
+  `Model::assemble_residual`, and `external_force()` and the member `external_force` of its
+  checkpoint are removed. The reference load of every incremental run is `Model::loads()`; in a
+  run that followed another one it was the external force that the first run had left, which
+  was zero after a displacement control without load. `solve()` without an incremental run
+  applies the whole load, λ = 1. `LinearAnalysis` leaves λ = 1 accepted with its solution.
+- **Changes behaviour.** A load added to a model after an analysis was set up reaches the next
+  control step. The analysis read `Model::loads()` once, in its setup.
 - **Breaking.** `Model::assemble_mass` is `Model::assemble_M`, the name of the operation of
   `solve::MassAssembling`.
 - **Breaking.** The vector parameters of the library say their space. Elements, residual terms,

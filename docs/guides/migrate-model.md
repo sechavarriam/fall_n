@@ -48,7 +48,9 @@ indices without an error.
 | `model.displacement()` after a failed `NonlinearAnalysis::solve()` or a dynamic run that diverged, as the state where the run stopped | the last accepted state |
 | `analysis.set_residual_hook(f)`, `set_jacobian_hook(f)`, `set_global_hook(f)` | removed. An object with the five members of `elem::ResidualTerm` registered with `model.add_term(term)`, which every analysis evaluates with the elements |
 | `tie.add_ghosted_force(...)` and `tie.add_tangent(...)` called from two hooks | `model.add_term(tie)`. A tie is a residual term with `add_internal_force(u_local, f_local)` and `add_K_T(u_local, K)` |
-| a control law `void(double p, Vec f_full, Vec f_ext, Model* model)` | `void(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, Model* model)`. A callable given to `solve::make_control` may keep `Vec` parameters, which the handles convert to |
+| a control law `void(double p, Vec f_full, Vec f_ext, Model* model)` that scaled the reference force, `VecCopy(f_full, f_ext); VecScale(f_ext, s);` | `void(double p, Model* model)` with `model->set_load_factor(s)`. The model holds the load factor and forms λ f_ref from its loads |
+| `analysis.external_force()` of `NonlinearAnalysis`, and the member `external_force` of its checkpoint | removed. `model.reference_force(f)` writes f_ref, and `model.trial_load_factor()` and `model.load_factor()` give λ. The checkpoint of the model keeps the accepted factor |
+| a second incremental run whose reference load was the external force that the first run left | the reference load of every run is `Model::loads()`. A law that held the load of a first run at full level sets `model->set_load_factor(1.0)` |
 | a monitor `void(PetscInt step, double t, Vec u, Vec v)` of `DynamicAnalysis` | `void(PetscInt step, double t, petsc::Unknowns u, petsc::Unknowns v)` |
 | `event.displacement` and `event.velocity` of a `solve::StepEvent` as `Vec` | `petsc::Unknowns`. An observer that needs the field of the degrees of freedom reads `model.displacement()` |
 | `analysis.make_vector()` returning a `petsc::OwnedVec` | a `petsc::OwnedUnknowns` |
@@ -87,6 +89,10 @@ not model them.
 On the reference toolchain the recorded traces of the library have the bits of 0.2 on one
 rank. These readings changed.
 
+- The model holds its load factor λ, in two slots as its displacement. `LinearAnalysis` and
+  `NonlinearAnalysis::solve()` apply the whole load and leave λ = 1 accepted, and an
+  incremental run leaves the λ of its last accepted step. A load added to the model after an
+  analysis was set up reaches the next step, where 0.2 read the loads once.
 - `LinearAnalysis` commits its solution. A model with a law without memory is as it was. A
   model with a law with memory has its history committed at the linear solution, where 0.2
   left the displacement in the model and the history untouched.

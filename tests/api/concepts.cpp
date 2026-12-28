@@ -357,6 +357,7 @@ struct StaticProblem {
     void restore(const checkpoint_type& kept);
     void set_load_factor(double lambda);
     [[nodiscard]] double load_factor() const;
+    [[nodiscard]] double trial_load_factor() const;
     void reference_force(fall_n::petsc::Unknowns f) const;
 };
 struct InertialProblem {
@@ -408,8 +409,16 @@ static_assert(!solve::StateCheckpointing<Bare>);
 static_assert(!solve::LoadScalable<Bare>);
 static_assert(!solve::TimeDependent<Bare>);
 
-// A model offers the operators that need none of its actions: the linear stiffness, the mass,
-// and the commit and the checkpoint of its state.
+// A model offers the operators of a static problem: the linear stiffness, the mass, the
+// residual and the tangent at its load factor, and the commit and the checkpoint of its state.
+static_assert(solve::ResidualAssembling<SolidModel>);
+static_assert(solve::TangentAssembling<SolidModel>);
+static_assert(solve::LoadScalable<SolidModel>);
+static_assert(solve::ResidualAssembling<fall_n::FrameModel>);
+static_assert(solve::TangentAssembling<fall_n::FrameModel>);
+static_assert(solve::LoadScalable<fall_n::FrameModel>);
+static_assert(!solve::TimeDependent<SolidModel>);
+static_assert(!solve::DampingAssembling<SolidModel>);
 static_assert(solve::StiffnessAssembling<SolidModel>);
 static_assert(solve::MassAssembling<SolidModel>);
 static_assert(solve::HistoryCommitting<SolidModel>);

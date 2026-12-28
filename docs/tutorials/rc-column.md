@@ -164,10 +164,10 @@ iterations of the step.
 ```
 
 A nonlinear analysis advances a pseudo-time $p$ from 0 to 1 in each incremental run, and a control
-law sets the external force and the prescribed displacements for each $p$. `begin_incremental`
-starts a run with $p = 0$ and the step $\Delta p = 1/4$, copies the current external force, the
-load of `add_load`, as the reference load, and installs the control law, here the default
-`fall_n::solve::LoadControl`, which scales the reference load by $p$. The top stays at the
+law sets the load factor and the prescribed displacements of the model for each $p$.
+`begin_incremental` starts a run with $p = 0$ and the step $\Delta p = 1/4$ and installs the
+control law, here the default `fall_n::solve::LoadControl`, which sets the load factor
+$\lambda = p$. The reference load that $\lambda$ scales is the load of `add_load`. The top stays at the
 prescribed $u_x = 0$. A sub-increment that fails is bisected, here up to 4 levels, before the step
 fails. Every accepted step commits the material state of every element, which is the default commit
 rule ({doc}`../explanation/solvers`, {doc}`../explanation/state`).
@@ -193,12 +193,12 @@ accepted one, so its row gives the target displacement, a shear of 0 and the fla
 ```
 
 The second run starts with a second call of `begin_incremental`. `fall_n::solve::make_control`
-wraps a callable `(p, f_full, f_ext, model)` as a control law. `f_full` is the reference load of the
-run, the external force that the first run left, which is $P$, and `f_ext` the external force that
-the residual $\mathbf r = \mathbf f_{int} - \mathbf f_{ext}$ reads. A law must be absolute in $p$,
+wraps a callable `(p, model)` as a control law. The law sets the load factor $\lambda$ of the
+model, whose residual is $\mathbf r = \mathbf f_{int} - \lambda\,\mathbf f_{ref}$ with
+$\mathbf f_{ref}$ the load of `add_load`. A law must be absolute in $p$,
 which means that the state it sets depends on $p$ alone and never on earlier calls. The analysis can
 then retry a step from a checkpoint by calling the law again ({doc}`../reference/api/solve`). This
-one copies $P$ and writes `lateral_drift(p)` into $u_x$ of the top node with
+one holds $P$ with $\lambda = 1$ and writes `lateral_drift(p)` into $u_x$ of the top node with
 `Model::set_prescribed`, so step $k$ of the run, at $p = k / 384$, takes lateral step $k$ of the
 protocol.
 

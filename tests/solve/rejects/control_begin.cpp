@@ -3,7 +3,7 @@
 
 // NonlinearAnalysis::begin_incremental, which starts a run stepped by the caller, checks its
 // control law through solve::Control as solve_incremental does; a law without
-// apply(p, f_full, f_ext, model) is rejected.
+// apply(p, model) is rejected.
 
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>

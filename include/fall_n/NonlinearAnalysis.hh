@@ -83,7 +83,7 @@ namespace fall_n {
 /// Use. solve() takes the whole load in one step from u = 0. The incremental path
 /// (begin_incremental, then step, step_until or step_n; or solve_incremental) advances p from 0
 /// to 1 through a control law that models solve::Control (load control by default) and sets
-/// f_ext and the prescribed values for each p. A sub-increment whose profiles all fail is
+/// the load factor and the prescribed values of the model for each p. A sub-increment whose profiles all fail is
 /// bisected up to max_bisections levels; with solve::StepSizing, a requested step is also cut
 /// back; a requested step that still fails is undone as a whole. Continuation kernels outside
 /// SNES (regularized Newton, energy minimization, bordered Newton) reuse the assembly through
@@ -138,7 +138,6 @@ private:
 
     petsc::OwnedUnknowns u_{}; ///< unknown u on the free degrees of freedom [L] (rotations [rad])
     petsc::OwnedUnknowns r_{}; ///< residual R that SNES evaluates into, in the units of R
-    petsc::OwnedUnknowns f_ext_{}; ///< external force f_ext at the current p [F] (moments [F·L])
     /// Global tangent stiffness K_T; SNES uses it as Jacobian and as preconditioning matrix.
     petsc::OwnedMat K_{};
 
@@ -162,18 +161,17 @@ private:
     /// on_start and on_end run around solve_incremental, on_step after every accepted step.
     solve::detail::Callbacks<ModelType> observer_{};
 
-    /// Type-erased control law (p, f_ref, f_ext, model).
+    /// Type-erased control law (p, model).
     ///
-    /// It sets f_ext and the prescribed values of the model for the control parameter p.
-    using control_type = std::function<void(double, petsc::Unknowns, petsc::Unknowns, ModelType*)>;
+    /// It sets the load factor and the prescribed values of the model for the control
+    /// parameter p.
+    using control_type = std::function<void(double, ModelType*)>;
     control_type apply_fn_{}; ///< control law of begin_incremental; empty before
-    /// Reference external force f_ref [F] (moments [F·L]), copied by begin_incremental.
-    petsc::OwnedUnknowns f_ref_{};
-    double time_{0.0};      ///< control parameter p reached [-]
-    int step_{0};           ///< steps taken since begin_incremental
-    double dt_{0.0};        ///< increment Δp of the next requested step [-]
-    int max_bisections_{4}; ///< bisection levels allowed per sub-increment
-    bool active_{false};    ///< begin_incremental has run
+    double time_{0.0};        ///< control parameter p reached [-]
+    int step_{0};             ///< steps taken since begin_incremental
+    double dt_{0.0};          ///< increment Δp of the next requested step [-]
+    int max_bisections_{4};   ///< bisection levels allowed per sub-increment
+    bool active_{false};      ///< begin_incremental has run
     /// true: accepted steps commit the material state; false: they only update the model.
     bool commit_rule_{true};
     bool log_{true}; ///< emit the step trace through util::log
@@ -206,14 +204,12 @@ public:
     /// Copy of the state of the analysis and its model, for checkpoint() and restore().
     ///
     /// Every member is an owned copy. It does not hold the configuration (profiles,
-    /// predictor, step options, commit rule, callbacks, director), the control law and
-    /// f_ref, the initial increment Δp₀ or the easy-step streak: restore() leaves those as
-    /// they are.
+    /// predictor, step options, commit rule, callbacks, director), the control law, the
+    /// initial increment Δp₀ or the easy-step streak: restore() leaves those as they are.
     struct Checkpoint {
         /// Model::checkpoint: displacement, prescribed values, loads, elements and materials.
         typename ModelType::checkpoint_type model{};
-        petsc::OwnedUnknowns displacement{};   ///< copy of u; empty before setup()
-        petsc::OwnedUnknowns external_force{}; ///< copy of f_ext; empty before setup()
+        petsc::OwnedUnknowns displacement{}; ///< copy of u; empty before setup()
         /// Copy of u_prior; empty without secant history.
         petsc::OwnedUnknowns prior_displacement{};
         double time{0.0};       ///< control parameter p reached [-]
@@ -637,9 +633,8 @@ private:
     ///
     /// SNES keeps its address, which is why the analysis cannot be copied or moved.
     struct Context {
-        ModelType* model;      ///< model being solved; not owned
-        petsc::Unknowns f_ext; ///< f_ext of the analysis; borrowed handle
-    } ctx_{};                  ///< context of the SNES callbacks
+        ModelType* model; ///< model being solved; not owned
+    } ctx_{};             ///< context of the SNES callbacks
 
     /// SNES residual callback: R(u) = f_int(u) − f_ext into R_out (assemble_residual_).
     ///
@@ -664,25 +659,17 @@ private:
         PetscFunctionReturn(status);
     }
 
-    /// Assembles R(u) = f_int(u) − f_ext into R_out.
+    /// Assembles R(u) = f_int(u) − f_ext into R_out, with f_ext = λ f_ref of the model.
     ///
-    /// The model adds its internal force at the unknowns u into the zeroed R_out
-    /// (Model::add_internal_force): u becomes the trial displacement of the model, the elements
-    /// and the terms add their forces at it, and the sum passes to the unknowns. Then R_out is
-    /// assembled and f_ext is subtracted.
+    /// The model writes it (Model::assemble_residual): u becomes its trial displacement, the
+    /// elements and the terms add their forces at it, and the external force of its trial
+    /// load factor is subtracted.
     ///
     /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_residual_(Context* ctx, petsc::Unknowns u_global, petsc::Unknowns R_out)
     {
-        FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
-        ctx->model->add_internal_force(u_global, R_out);
-
-        FALL_N_PETSC_CHECK(VecAssemblyBegin(R_out));
-        FALL_N_PETSC_CHECK(VecAssemblyEnd(R_out));
-
-        // R = f_int − f_ext
-        FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
+        ctx->model->assemble_residual(u_global, R_out);
     }
 
     /// SNES Jacobian callback: K_T(u) into J_mat (assemble_jacobian_).
@@ -780,10 +767,6 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(u_, checkpoint.displacement));
         }
 
-        if (f_ext_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(f_ext_, checkpoint.external_force.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(f_ext_, checkpoint.external_force));
-        }
         if (has_prior_ && u_prior_) {
             FALL_N_PETSC_CHECK(VecDuplicate(u_prior_, checkpoint.prior_displacement.ptr()));
             FALL_N_PETSC_CHECK(VecCopy(u_prior_, checkpoint.prior_displacement));
@@ -819,11 +802,6 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement, u_));
         }
 
-        if (checkpoint.external_force && f_ext_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.external_force, f_ext_));
-        }
-
-        ctx_.f_ext = f_ext_;
         time_ = checkpoint.time;
         time_prior_ = checkpoint.prior_time;
         step_ = checkpoint.num_steps;
@@ -924,13 +902,6 @@ public:
         return u_;
     }
 
-    /// Borrowed handle of the external force f_ext at the current p, a global vector [F].
-    [[nodiscard]] petsc::Unknowns external_force()
-    {
-        setup();
-        return f_ext_;
-    }
-
     /// Borrowed handle of the tangent K_T that SNES fills and solves with.
     [[nodiscard]] Mat K_T()
     {
@@ -980,7 +951,7 @@ public:
 
     /// Applies the control law of begin_incremental at a trial p.
     ///
-    /// f_ext and the prescribed values of the model take their values at p.
+    /// The load factor and the prescribed values of the model take their values at p.
     ///
     /// time() does not change, nothing is committed and SNESSolve is not called. The law is
     /// the same absolute law the SNES path applies, so a kernel that calls this sees exactly
@@ -991,17 +962,16 @@ public:
     void apply_control(double p)
     {
         setup();
-        if (!active_ || !apply_fn_ || !f_ref_) {
+        if (!active_ || !apply_fn_) {
             throw Error{ErrorKind::usage, "fall_n::NonlinearAnalysis::apply_control: "
                                           "requires begin_incremental(...) first"};
         }
-        apply_fn_(p, f_ref_, f_ext_, model_);
-        ctx_.f_ext = f_ext_;
+        apply_fn_(p, model_);
     }
 
     /// Evaluates R(u) = f_int(u) − f_ext with the assembly that SNES uses.
     ///
-    /// f_ext and the prescribed values are those that apply_control left. Nothing is
+    /// The load factor and the prescribed values are those that apply_control left. Nothing is
     /// committed: a kernel that tries states checkpoints and restores around the ones it
     /// rejects, as the incremental path does.
     ///
@@ -1052,8 +1022,8 @@ public:
     /// \param accepted_p         control parameter of the solution [-]
     /// \param report             report of the kernel; time_target, last.p_target,
     ///                           num_substeps (at least 1) and converged are overwritten
-    /// \pre the control law was applied at accepted_p (apply_control), so f_ext and the
-    ///      prescribed values match the solution (not checked)
+    /// \pre the control law was applied at accepted_p (apply_control), so the load factor and
+    ///      the prescribed values match the solution (not checked)
     void accept(petsc::Unknowns accepted_solution, double accepted_p, solve::StepReport report = {})
     {
         setup();
@@ -1071,34 +1041,26 @@ public:
     }
 
     /// Sets the model up (Model::setup, which does nothing when it has run), creates the
-    /// vectors and the matrix, assembles f_ext and registers the SNES callbacks.
+    /// vectors and the matrix and registers the SNES callbacks.
     ///
-    /// It runs once; each further call returns at once.
-    ///
-    /// f_ext is assembled here from Model::loads(), once: loads added to the model after the
-    /// first setup() do not reach f_ext, which from then on changes only through the control
-    /// law and restore(). Every public operation that needs the vectors calls it.
+    /// It runs once; each further call returns at once. Every public operation that needs the
+    /// vectors calls it. The external force is of the model: λ f_ref, formed from
+    /// Model::loads() when a control law sets the load factor.
     void setup()
     {
         if (is_setup_)
             return;
 
         model_->setup();
-        DM dm = model_->dm();
 
         u_ = model_->make_vector();
         r_ = model_->make_vector();
-        f_ext_ = model_->make_vector();
         K_ = model_->make_matrix();
 
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         FALL_N_PETSC_CHECK(VecSet(r_, 0.0));
 
-        // Assemble global external forces
-        FALL_N_PETSC_CHECK(VecSet(f_ext_, 0.0));
-        petsc::to_unknowns(dm, model_->loads(), ADD_VALUES, f_ext_);
-
-        ctx_ = {model_, f_ext_};
+        ctx_ = {model_};
 
         FALL_N_PETSC_CHECK(SNESSetFunction(snes_, r_, FormResidual, &ctx_));
         FALL_N_PETSC_CHECK(SNESSetJacobian(snes_, K_, K_, FormJacobian, &ctx_));
@@ -1141,8 +1103,9 @@ public:
     /// solution in the model (or leaves it as its trial displacement, with commit_rule()
     /// false). When every profile fails, the trial state of the model is reverted, so the
     /// model shows its last committed state, and u keeps the last SNES iterate. time(), num_steps(), the callbacks and
-    /// the observer are not involved. f_ext is used as it stands: the loads assembled by the first
-    /// setup(), or what an incremental run or apply_control left in it.
+    /// the observer are not involved. Without an incremental run the whole load of the model is
+    /// applied (load factor 1). After begin_incremental the load factor is used as the control
+    /// law left it.
     ///
     /// \return true when an attempt was accepted, also by the small-residual rule (see
     ///         report().by_residual); false otherwise
@@ -1154,6 +1117,10 @@ public:
 
         report_ = solve::StepReport{};
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
+        // Without a control law the whole load of the model is applied.
+        if (!active_) {
+            model_->set_load_factor(1.0);
+        }
 
         timer_.start("solve");
         SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
@@ -1207,7 +1174,7 @@ public:
     ///
     /// It calls begin_incremental with start, then the observer's on_start, then advances to
     /// p_k = k / num_steps for k = 1, …, num_steps, and calls on_end. At each p the law sets
-    /// f_ext and the prescribed values, and SNES solves R(u) = 0 from the previous accepted
+    /// the load factor and the prescribed values, and SNES solves R(u) = 0 from the previous accepted
     /// u [Crisfield1991_NLFEA_Vol1]. A sub-increment [p_a, p_b] whose profiles all fail is
     /// undone and split into [p_a, p_m] and [p_m, p_b], p_m = (p_a + p_b)/2, recursively up to
     /// max_bisections levels; with an adaptive increment, the step is also cut back. The run
@@ -1308,8 +1275,7 @@ private:
         for (const auto& profile : profiles) {
             const bool primary = &profile == &profiles.front();
             model_->revert();
-            apply_fn_(p_target, f_ref_, f_ext_, model_);
-            ctx_.f_ext = f_ext_;
+            apply_fn_(p_target, model_);
             const bool used_predictor =
                 predict(U_snap, p_current, p_target, bisection_level, profile, primary);
             apply_solve_profile_(profile, primary);
@@ -1352,8 +1318,7 @@ private:
         model_->revert();
 
         // The control and the trial displacement go back to the start of the sub-increment.
-        apply_fn_(p_current, f_ref_, f_ext_, model_);
-        ctx_.f_ext = f_ext_;
+        apply_fn_(p_current, model_);
         model_->set_trial(u_);
 
         trace(util::Level::info, "p={:.6f}  DIVERGED   (profile={}, reason={}, {} iterations)",
@@ -1477,12 +1442,11 @@ public:
 
     /// Starts the incremental path: p = 0, Δp = 1 / num_steps, and the control law installed.
     ///
-    /// It sets the analysis up, sets u by start, copies f_ext into f_ref (the reference load
-    /// that the law scales), resets the step counter, the easy-step streak, the report and the
-    /// predictor history, and stores the law. It does not reset the model, its committed
-    /// material state or the configuration, and it does not apply the law at p = 0. f_ref is
-    /// the f_ext found at the call: after the first setup() that is Model::loads(), but after
-    /// an earlier incremental run it is what the control law of that run left in f_ext.
+    /// It sets the analysis up, sets u by start, resets the step counter, the easy-step streak,
+    /// the report and the predictor history, and stores the law. It does not reset the model,
+    /// its committed material state or the configuration, and it does not apply the law at
+    /// p = 0. The reference load that the law scales is Model::loads(), also in a run that
+    /// follows another one.
     ///
     /// With solve::Start::zero, the default, u = 0, so the first step of a run that follows
     /// another one starts its iterations from zero displacement over the committed material
@@ -1518,11 +1482,6 @@ public:
             FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         }
 
-        // Capture reference force at p = 1.0
-        f_ref_ = petsc::OwnedUnknowns{};
-        FALL_N_PETSC_CHECK(VecDuplicate(f_ext_, f_ref_.ptr()));
-        FALL_N_PETSC_CHECK(VecCopy(f_ext_, f_ref_));
-
         dt_ = 1.0 / num_steps;
         dt0_ = dt_;
         max_bisections_ = max_bisections;
@@ -1533,8 +1492,7 @@ public:
         reset_predictor();
 
         // Type-erase the scheme into a std::function
-        apply_fn_ = [s = std::move(scheme)](double p, petsc::Unknowns ff, petsc::Unknowns fe,
-                                            ModelType* m) mutable { s.apply(p, ff, fe, m); };
+        apply_fn_ = [s = std::move(scheme)](double p, ModelType* m) mutable { s.apply(p, m); };
 
         active_ = true;
 

@@ -35,12 +35,10 @@
 #include <fall_n/gauss/Lobatto.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/mesh/Lagrange.hh>
-#include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/ColumnSpec.hh>
 #include <fall_n/rc/sections.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/petsc/Session.hh>
-#include <fall_n/petsc/check.hh>
 
 using namespace fall_n;
 
@@ -161,12 +159,11 @@ bool run()
     record(0);
 
     // Second run, from the preloaded equilibrium (solve::Start::converged). Its control law,
-    // absolute in the pseudo-time p of the run as solve::Control asks, holds the load that the
-    // first run left, P, and drives u_x through the protocol.
+    // absolute in the pseudo-time p of the run as solve::Control asks, holds the whole load of
+    // the model, P, and drives u_x through the protocol.
     if (converged) {
-        auto cycles = solve::make_control([](double p, fall_n::petsc::Unknowns f_full,
-                                             fall_n::petsc::Unknowns f_ext, ColumnModel* column) {
-            FALL_N_PETSC_CHECK(VecCopy(f_full, f_ext));
+        auto cycles = solve::make_control([](double p, ColumnModel* column) {
+            column->set_load_factor(1.0);
             column->set_prescribed(top, 0, lateral_drift(p));
         });
         analysis.begin_incremental({.count = lateral_steps, .max_bisections = 4}, std::move(cycles),

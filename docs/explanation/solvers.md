@@ -108,24 +108,29 @@ the options of the user included.
 
 ### Controls
 
-A control law models `solve::Control`. Its `apply(p, f_full, f_ext, model)` sets the loads and
-the prescribed values of pseudo-time p. The law must be absolute in p, with a state that
-depends on p alone, so that a step can be retried from a checkpoint by calling it again.
+A control law models `solve::Control`. Its `apply(p, model)` sets the load factor λ and the
+prescribed values of the model for the pseudo-time p. The loads of the model are its reference
+force f_ref, and its residual is r = f_int − λ f_ref (`Model::assemble_residual`). The load
+factor is part of the state of the model: the law writes the trial one
+(`Model::set_load_factor`), an accepted step commits it with the displacement and the history,
+and a rejected one returns to the accepted factor ({doc}`state`). The law must be absolute in
+p, with a state that depends on p alone, so that a step can be retried from a checkpoint by
+calling it again.
 
 | Control | At pseudo-time p |
 |---|---|
-| `solve::LoadControl` (the default) | f_ext = p f_full |
-| `solve::DisplacementControl` | prescribed value i = p · value_i of each target degree of freedom, and f_ext = p · load_scale · f_full |
+| `solve::LoadControl` (the default) | λ = p |
+| `solve::DisplacementControl` | prescribed value i = p · value_i of each target degree of freedom, and λ = p · load_scale |
 | `solve::make_control(callable)` | whatever the callable sets, through `solve::CustomControl` |
-| `solve::ArcLengthControl` (experimental) | λ = p and f_ext = λ f_full |
+| `solve::ArcLengthControl` (experimental) | λ = p |
 
 A degree of freedom that `DisplacementControl` or a custom law moves must be fixed or prescribed
 before `Model::setup()`, since the law changes values and not the section of the DMPlex.
 `ArcLengthControl` holds the data and the corrector formulas of an arc-length step. It never
 updates its accumulated increment, so as a `Control` it acts as load control. The
 example `rc_column_cyclic` raises the axial load of a column under load control in a first run,
-then drives the column from that equilibrium with a custom law that holds the load and follows a
-lateral displacement protocol:
+then drives the column from that equilibrium with a custom law that holds the whole load
+(λ = 1) and follows a lateral displacement protocol:
 
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp

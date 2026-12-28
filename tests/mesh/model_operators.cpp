@@ -41,6 +41,10 @@ static_assert(solve::StiffnessAssembling<SolidModel>);
 static_assert(solve::MassAssembling<SolidModel>);
 static_assert(solve::HistoryCommitting<SolidModel>);
 static_assert(solve::StateCheckpointing<SolidModel>);
+// With its load factor a model also delivers the finished residual of a static problem.
+static_assert(solve::ResidualAssembling<SolidModel>);
+static_assert(solve::TangentAssembling<SolidModel>);
+static_assert(solve::LoadScalable<SolidModel>);
 
 constexpr double density = 2.5;
 constexpr double spring = 7.0;
@@ -234,4 +238,91 @@ TEST_CASE("a matrix of the model takes the entry of a term outside the sparsity 
     entry = 0.0;
     REQUIRE(MatGetValues(K_T, 1, &row, 1, &last, &entry) == PETSC_SUCCESS);
     CHECK(static_cast<double>(entry) == spring);
+}
+
+TEST_CASE("the load factor of a model is a trial value until a commit accepts it")
+{
+    Bar bar;
+    auto& model = bar.model;
+    const petsc::OwnedUnknowns u = model.make_vector();
+
+    // A model starts unloaded.
+    CHECK(model.load_factor() == 0.0);
+    CHECK(model.trial_load_factor() == 0.0);
+
+    model.set_load_factor(0.4);
+    CHECK(model.trial_load_factor() == 0.4);
+    CHECK(model.load_factor() == 0.0);
+
+    // A revert returns to the accepted factor.
+    model.revert();
+    CHECK(model.trial_load_factor() == 0.0);
+
+    // A commit accepts the trial factor with the displacement.
+    model.set_load_factor(0.7);
+    model.commit(u);
+    CHECK(model.load_factor() == 0.7);
+    CHECK(model.trial_load_factor() == 0.7);
+
+    // A checkpoint keeps the accepted factor across later commits.
+    const auto kept = model.checkpoint();
+    model.set_load_factor(1.0);
+    model.commit(u);
+    CHECK(model.load_factor() == 1.0);
+    model.restore(kept);
+    CHECK(model.load_factor() == 0.7);
+    CHECK(model.trial_load_factor() == 0.7);
+}
+
+TEST_CASE("the residual of a model is its internal force less the load factor times its loads")
+{
+    Bar bar;
+    auto& model = bar.model;
+    const auto top = static_cast<std::size_t>(bar.mesh.second.node_id(1, 1, 4));
+    const auto side = static_cast<std::size_t>(bar.mesh.second.node_id(0, 1, 4));
+    model.add_load(top, 0.0, 0.0, 1.5);
+
+    const petsc::OwnedUnknowns f_ref = model.make_vector();
+    model.reference_force(f_ref);
+    PetscReal largest = 0.0;
+    REQUIRE(VecNorm(f_ref, NORM_INFINITY, &largest) == PETSC_SUCCESS);
+    CHECK(largest == 1.5);
+
+    const petsc::OwnedUnknowns u = model.make_vector();
+    REQUIRE(VecSet(u, 1.0e-3) == PETSC_SUCCESS);
+
+    model.set_load_factor(0.6);
+    const petsc::OwnedUnknowns r = model.make_vector();
+    model.assemble_residual(u, r);
+
+    // The reference: the internal force by the form that adds, less 0.6 f_ref.
+    const petsc::OwnedUnknowns expected = model.make_vector();
+    model.add_internal_force(u, expected);
+    const petsc::OwnedUnknowns scaled = petsc::duplicate(f_ref);
+    REQUIRE(VecCopy(f_ref, scaled) == PETSC_SUCCESS);
+    REQUIRE(VecScale(scaled, 0.6) == PETSC_SUCCESS);
+    REQUIRE(VecAXPY(expected, -1.0, scaled) == PETSC_SUCCESS);
+    PetscBool equal = PETSC_FALSE;
+    REQUIRE(VecEqual(r, expected, &equal) == PETSC_SUCCESS);
+    CHECK(equal == PETSC_TRUE);
+
+    // A load that enters the model afterwards reaches the next residual.
+    model.add_load(side, 0.0, 0.0, 0.5);
+    const petsc::OwnedUnknowns later = model.make_vector();
+    model.assemble_residual(u, later);
+    const petsc::OwnedUnknowns gap = petsc::duplicate(r);
+    REQUIRE(VecWAXPY(gap, -1.0, r, later) == PETSC_SUCCESS);
+    REQUIRE(VecNorm(gap, NORM_INFINITY, &largest) == PETSC_SUCCESS);
+    CHECK(largest == doctest::Approx(0.6 * 0.5));
+
+    // After a revert the trial factor is the accepted one, 0, and the residual is the internal
+    // force alone.
+    model.revert();
+    const petsc::OwnedUnknowns unloaded = model.make_vector();
+    model.assemble_residual(u, unloaded);
+    const petsc::OwnedUnknowns force = model.make_vector();
+    model.add_internal_force(u, force);
+    REQUIRE(VecWAXPY(gap, -1.0, unloaded, force) == PETSC_SUCCESS);
+    REQUIRE(VecNorm(gap, NORM_INFINITY, &largest) == PETSC_SUCCESS);
+    CHECK(largest == 0.0);
 }
