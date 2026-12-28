@@ -93,6 +93,10 @@ rank. These readings changed.
 - `Model::displacement()` shows committed states only. A program that read there the solution
   of a step under `solve::CommitRule::manual`, or the state at which a failed run stopped,
   reads `Model::trial_displacement()`.
+- `io::DamageTracker` evaluates its criterion at `Model::displacement()`. In 0.2 it passed the
+  vector of unknowns of the step event where the criterion reads a field of the degrees of
+  freedom, so a criterion that reads its vector got values at other indices in a model with
+  constrained degrees of freedom. The ranking of `solve::PointDemand` is as it was.
 - In `DynamicAnalysis` a term of the model enters the Jacobian before the mass and the damping
   are added. A hook of 0.2 added after them.
 - A constrained degree of freedom receives the force of a tie in the field of the internal

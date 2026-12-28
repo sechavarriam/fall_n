@@ -113,6 +113,16 @@ contributions that are not finite elements.
   the elements. In `DynamicAnalysis` such a term now enters the Jacobian before the mass and
   the damping are added, and no longer after them.
 
+### Fixed
+
+- **Changes results.** `io::DamageTracker` gives its criterion `Model::displacement()`, the
+  field of the degrees of freedom with the prescribed values in it. It gave the vector of
+  unknowns of the step, which has another layout as soon as a degree of freedom is fixed, so a
+  criterion that read the displacements or the strains of an element through that vector read
+  other entries, some of them past its end. The ranking of `solve::PointDemand` does not
+  change: its demand is part of the state of the points. `solve::pause_on_damage` already
+  gave the displacement of the model. The two vector types do not let the mix compile.
+
 ## [0.2.0] - Unreleased
 
 The materials are rebuilt around the state of a material point: the pair of its strain and its
@@ -321,16 +331,6 @@ the bits of 0.1.
   chosen in the options given to the constructor. The field `tangent` of
   `rc::detail::KoBatheConcrete` is in its `options`.
 - `mat::Plasticity::yield_stress()` and `hardening_modulus()` without the variables.
-
-### Fixed
-
-- **Changes results.** `io::DamageTracker` gives its criterion `Model::displacement()`, the
-  local vector with the prescribed values in it. It gave the vector of unknowns of the step,
-  which has another layout as soon as a degree of freedom is fixed, so a criterion that read
-  the displacements or the strains of an element through that vector read other entries, some
-  of them past its end. The ranking of `solve::PointDemand` does not change: its demand is
-  part of the state of the points. `solve::pause_on_damage` already gave the displacement of
-  the model.
 
 ## [0.1.0] - Unreleased
 
