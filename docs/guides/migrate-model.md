@@ -93,6 +93,10 @@ rank. These readings changed.
 - `Model::displacement()` shows committed states only. A program that read there the solution
   of a step under `solve::CommitRule::manual`, or the state at which a failed run stopped,
   reads `Model::trial_displacement()`.
+- `DynamicAnalysis` accepts a step with the prescribed values of the time of the step. In 0.2,
+  with the default integrator, the accepted displacement held the values of the middle of the
+  step in a run with `set_prescribed_function` or with a pattern whose prescribed values
+  change in time.
 - `io::DamageTracker` evaluates its criterion at `Model::displacement()`. In 0.2 it passed the
   vector of unknowns of the step event where the criterion reads a field of the degrees of
   freedom, so a criterion that reads its vector got values at other indices in a model with

@@ -115,6 +115,13 @@ contributions that are not finite elements.
 
 ### Fixed
 
+- **Changes results.** `DynamicAnalysis` accepts a step with the prescribed values of the time
+  of the step. The residual of a generalized-alpha integrator is evaluated at a stage time,
+  the middle of the step for the default integrator, and the step was committed with the
+  prescribed values that the last evaluation left: the accepted displacement, every output
+  and the history of the materials held the prescribed degrees of freedom half a step back.
+  Only a run with `set_prescribed_function` or a `bc::Pattern` with prescribed values that
+  change in time is affected. A base excitation given as an acceleration is not.
 - **Changes results.** `io::DamageTracker` gives its criterion `Model::displacement()`, the
   field of the degrees of freedom with the prescribed values in it. It gave the vector of
   unknowns of the step, which has another layout as soon as a degree of freedom is fixed, so a

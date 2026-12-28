@@ -503,6 +503,9 @@ fall_n_test(solve steppable
 fall_n_test(solve state_contract
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve prescribed_motion
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 xfem_patch
     LIBS FULL  LABEL unit)
 

@@ -374,7 +374,8 @@ private:
     /// Post-step pipeline, run after every converged step by Monitor and by step().
     ///
     /// It returns at once when step equals the last processed step and t is within 10⁻¹⁴ of its
-    /// time, so a step reported twice is processed once. Otherwise it hands U to the model,
+    /// time, so a step reported twice is processed once. Otherwise it evaluates the prescribed
+    /// values at t, the time of the step, and hands U to the model,
     /// committed when the commit rule is on and as its trial displacement otherwise, and, when
     /// notifications are on, calls the on_step of the observer and then the monitor callback.
     ///
@@ -392,6 +393,12 @@ private:
         last_post_step_ = step;
         last_post_time_ = t;
 
+        // The prescribed values of the time of the step. The last residual of the
+        // integrator left those of its stage time, t_n + alpha_f dt, which is not the end
+        // of the step for every integrator.
+        if (prescribed_function_) {
+            prescribed_function_(t);
+        }
         hand_over(U);
 
         if (notify_ && observer_.on_step) {
@@ -942,11 +949,17 @@ public:
     }
 
     /// Commits the current TS solution in the model: its displacement and the material state
-    /// of every element are accepted together (Model::commit).
+    /// of every element are accepted together (Model::commit), with the prescribed values of
+    /// the time of the TS.
     void commit()
     {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
+        if (prescribed_function_) {
+            PetscReal t = 0.0;
+            FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
+            prescribed_function_(t);
+        }
         model_->commit(petsc::Unknowns{U_cur});
     }
 
