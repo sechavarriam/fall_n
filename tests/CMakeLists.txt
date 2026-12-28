@@ -366,6 +366,9 @@ fall_n_test(mesh model_state
 fall_n_test(mesh model_operators
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh model_threads
+    LIBS FULL  LABEL unit)
+
 fall_n_test(math condense
     LIBS EIGEN  LABEL unit)
 
