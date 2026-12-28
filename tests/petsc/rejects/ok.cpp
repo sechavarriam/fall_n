@@ -21,14 +21,6 @@ namespace {
 
 void read(fall_n::petsc::DofField) {}
 
-void pass(Vec raw, DM dm, fall_n::petsc::Unknowns unknowns, fall_n::petsc::DofField field)
-{
-    read(fall_n::petsc::DofField{raw});
-    [[maybe_unused]] const fall_n::petsc::Unknowns stated{raw};
-    fall_n::petsc::to_dof_field(dm, unknowns, INSERT_VALUES, field);
-    fall_n::petsc::to_unknowns(dm, field, ADD_VALUES, unknowns);
-}
-
 struct TypedTerm {
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
@@ -44,6 +36,15 @@ struct TypedGatherer {
 };
 
 } // namespace
+
+// With external linkage, so that the compiler keeps it without a caller.
+void pass(Vec raw, DM dm, fall_n::petsc::Unknowns unknowns, fall_n::petsc::DofField field)
+{
+    read(fall_n::petsc::DofField{raw});
+    [[maybe_unused]] const fall_n::petsc::Unknowns stated{raw};
+    fall_n::petsc::to_dof_field(dm, unknowns, INSERT_VALUES, field);
+    fall_n::petsc::to_unknowns(dm, field, ADD_VALUES, unknowns);
+}
 
 static_assert(fall_n::elem::ResidualTerm<TypedTerm>);
 
