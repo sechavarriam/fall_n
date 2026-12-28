@@ -132,17 +132,22 @@ continuum formulation, the first call of `setup()` logs one warning.
 
 | Rule | An accepted step |
 |---|---|
-| `automatic` (the default) | is committed in the model (`Model::commit`), its displacement and its history together, and the step callbacks and the observers are called |
+| `automatic` (the default) | is committed in the model (`Model::commit`), its displacement and its history together |
 | `manual` | stays as the trial state of the model: its solution is `Model::trial_displacement()` and the history is a trial one; the caller commits with `commit()` |
 
 `set_commit_rule` of `LinearAnalysis`, `NonlinearAnalysis` and `DynamicAnalysis` chooses it.
 `LinearAnalysis` commits its solution by default, which does nothing to a law without memory,
-and the manual rule saves that commit for a solution that the program only reads. With
-`manual`, `NonlinearAnalysis` calls no step callback and no `on_step` of the observer. Every
-attempt of its incremental path starts by reverting the trial state, so the sub-increments
-of a requested step are not committed between one another and the material update spans the
-whole requested step from the last committed state. The two-scale analysis uses the manual
-rule for the macro solver and the local models while a coupled step is still a trial.
+and the manual rule saves that commit for a solution that the program only reads. Under
+`manual`, every attempt of the incremental path of `NonlinearAnalysis` starts by reverting
+the trial state, so the sub-increments of a requested step are not committed between one
+another and the material update spans the whole requested step from the last committed
+state.
+
+The rule decides who commits and nothing else. Whether an accepted step calls the step
+callback and the `on_step` of the observer is the switch `set_notifications` of
+`NonlinearAnalysis` and of `DynamicAnalysis`, on by default. The two-scale analysis uses the
+manual rule for the macro solver and the local models while a coupled step is still a
+trial, and switches the notifications of the macro solver off for that time.
 
 ## What a failed step does
 

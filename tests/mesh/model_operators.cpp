@@ -142,10 +142,12 @@ TEST_CASE("assemble_K writes the finished stiffness whatever the matrix held")
     Bar bar;
     auto& model = bar.model;
 
-    // The reference: add_K into a zero matrix of the caller.
+    // The reference: add_K into a zero matrix of the caller, assembled by the caller.
     const petsc::OwnedMat added = model.make_matrix();
     REQUIRE(MatZeroEntries(added) == PETSC_SUCCESS);
     model.add_K(added);
+    REQUIRE(MatAssemblyBegin(added, MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
+    REQUIRE(MatAssemblyEnd(added, MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
     const double norm = frobenius(added);
     CHECK(norm > 0.0);
 

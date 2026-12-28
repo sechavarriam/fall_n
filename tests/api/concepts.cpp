@@ -482,7 +482,8 @@ static_assert(fe2::StepCounting<FrameSolver>);
 static_assert(fe2::StepCounting<DynamicSolver>);
 static_assert(!fe2::StepCounting<Bare>);
 static_assert(fe2::Silenceable<DynamicSolver>);
-static_assert(!fe2::Silenceable<FrameSolver>);
+static_assert(fe2::Silenceable<FrameSolver>);
+static_assert(!fe2::Silenceable<Bare>);
 
 static_assert(fe2::ProfileBridge<FrameBridge>);
 static_assert(!fe2::ProfileBridge<Bare>);

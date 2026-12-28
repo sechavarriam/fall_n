@@ -42,6 +42,9 @@ indices without an error.
 |---|---|
 | `model.K()` | removed. `model.make_matrix()` gives a matrix and `model.assemble_K(K)` writes the linear stiffness into it |
 | `model.assemble_mass(M)` | `model.assemble_M(M)` |
+| `analysis.set_commit_rule(solve::CommitRule::manual)` on a `NonlinearAnalysis`, to keep its step callback and its observer silent | also `analysis.set_notifications(solve::Notification::off)`. The commit rule decides who commits and nothing else |
+| `model.assemble_M(M)` of a model whose element type has no `add_mass`, which gave a zero matrix | does not compile. Give the element an `add_mass(Mat)`, or do not ask the model for its mass |
+| `model.add_K(K)` followed by a use of K | `model.assemble_K(K)`, which zeroes K, adds and assembles. `add_K` adds only, and its caller assembles |
 | the solution of a `LinearAnalysis` in `model.displacement()`, with the history untouched | the same displacement, committed: the history of a law with memory is committed at it. `analysis.set_commit_rule(solve::CommitRule::manual)` leaves the solution in `model.trial_displacement()` |
 | the solution of a step with `solve::CommitRule::manual` in `model.displacement()` | `model.trial_displacement()`. `model.displacement()` shows committed states only |
 | the failed iterate in `model.displacement()` inside a failure callback | `model.trial_displacement()` |

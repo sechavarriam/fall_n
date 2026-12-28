@@ -21,6 +21,7 @@
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/capabilities.hh>
 #include <fall_n/xfem/Continuum.hh>
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -126,6 +127,19 @@ static_assert(std::same_as<fall_n::FrameModel::element_type, fall_n::elem::Struc
 
 // 7. StructuralElement satisfies FiniteElement
 static_assert(fall_n::FiniteElement<fall_n::elem::StructuralElement>);
+
+// 8. A model offers a mass only when its element type assembles one. The mock has no
+//    add_mass, so its model does not model the capability of a mass, nor the damping that
+//    the model builds from its own mass. The damping from the matrices of the caller stays.
+using MockModel = fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>;
+static_assert(!fall_n::elem::MassAssembling<MockContinuum>);
+static_assert(!fall_n::solve::MassAssembling<MockModel>);
+static_assert(!fall_n::solve::DampingAssembling<MockModel>);
+static_assert(fall_n::solve::OperatorDamped<MockModel>);
+static_assert(fall_n::solve::StiffnessAssembling<MockModel>);
+static_assert(fall_n::solve::MassAssembling<SolidModel>);
+static_assert(fall_n::solve::DampingAssembling<SolidModel>);
+static_assert(fall_n::solve::MassAssembling<fall_n::FrameModel>);
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  Runtime tests

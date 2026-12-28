@@ -121,6 +121,20 @@ contributions that are not finite elements.
   of its solve accepted with its solution: 1 in every case, or those of its combination.
 - **Changes behaviour.** A load added to a model after an analysis was set up reaches the next
   control step. The analysis read `Model::loads()` once, in its setup.
+- **Changes behaviour.** `NonlinearAnalysis` has `set_notifications`, as `DynamicAnalysis`, and
+  its commit rule does not silence the step callback nor the observer. A program that used
+  `solve::CommitRule::manual` with a step callback or an observer is notified of every
+  accepted step, with the step as the trial state of the model, unless it calls
+  `set_notifications(solve::Notification::off)`. `fe2::Analysis` silences a macro solver of
+  either kind while a coupled step stays a trial.
+- **Breaking.** `Model::assemble_M` and `Model::assemble_C(C)` exist only for an element type
+  that assembles a mass (`elem::MassAssembling`). A model of an element without `add_mass`
+  delivered a zero mass matrix and modelled `solve::MassAssembling`. It does not model it,
+  and an analysis that needs a mass does not compile with it.
+- **Breaking.** `Model::add_K` adds the linear stiffness and does not assemble the matrix, as
+  `Model::add_K_T` and as a residual term. It called the final assembly. A caller that wants the
+  finished operator calls `Model::assemble_K`, and one that adds into its own matrix assembles
+  it.
 - **Breaking.** `Model::assemble_mass` is `Model::assemble_M`, the name of the operation of
   `solve::MassAssembling`.
 - **Breaking.** The vector parameters of the library say their space. Elements, residual terms,

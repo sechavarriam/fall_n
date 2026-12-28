@@ -118,6 +118,40 @@ TEST_CASE("explicit load control solves the load steps")
 //  DisplacementControl
 // =============================================================================
 
+TEST_CASE("the step notifications of a nonlinear analysis have their own switch")
+{
+    fall_n::Domain<dim> D;
+    create_unit_cube(D);
+
+    fall_n::mat::LinearElastic3D elastic{200.0, 0.3};
+    fall_n::Material<Space> mat{elastic};
+    fall_n::Model<fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>> M{D, mat};
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
+    M.prescribe(1, 0, 0.0);
+    M.setup();
+
+    fall_n::NonlinearAnalysis nl{M};
+    nl.set_log(fall_n::solve::Trace::off);
+    int calls = 0;
+    nl.set_step_callback([&](int /*step*/, double /*p*/, const auto& /*model*/) { ++calls; });
+
+    // The commit rule does not silence the callback: a step under the manual rule notifies,
+    // with its solution as the trial state of the model.
+    nl.set_commit_rule(fall_n::solve::CommitRule::manual);
+    nl.begin_incremental({.count = 4},
+                         fall_n::solve::DisplacementControl{{.node = 1, .dof = 0, .value = 0.005}});
+    REQUIRE(nl.step());
+    CHECK(calls == 1);
+
+    // The switch does.
+    nl.set_notifications(fall_n::solve::Notification::off);
+    REQUIRE(nl.step());
+    CHECK(calls == 1);
+    nl.set_notifications(fall_n::solve::Notification::on);
+    REQUIRE(nl.step());
+    CHECK(calls == 2);
+}
+
 TEST_CASE("displacement control on a single dof")
 {
     fall_n::Domain<dim> D;

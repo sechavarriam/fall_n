@@ -1426,21 +1426,18 @@ public:
         return 0.0;
     }
 
-    /// Adds the stiffness K_e of every element, and the linear stiffness of every term, into
-    /// analysis_K and assembles it (MAT_FINAL_ASSEMBLY).
+    /// Adds the stiffness K_e of every element, and the linear stiffness of every term, into K.
     ///
-    /// It does not zero the matrix first: assemble_K does, and delivers the finished K.
+    /// It does not zero the matrix and does not assemble it, as add_K_T and as a term:
+    /// assemble_K does both, and delivers the finished K.
     ///
-    /// \param analysis_K  matrix with the layout of the DM of the model; not owned
-    void add_K(Mat analysis_K)
+    /// \param K  matrix with the layout of the DM of the model; not owned
+    void add_K(Mat K)
     {
         for (auto& element : elements_)
-            element.add_K(analysis_K);
+            element.add_K(K);
         for (auto& term : terms_)
-            term.add_K(analysis_K);
-
-        FALL_N_PETSC_CHECK(MatAssemblyBegin(analysis_K, MAT_FINAL_ASSEMBLY));
-        FALL_N_PETSC_CHECK(MatAssemblyEnd(analysis_K, MAT_FINAL_ASSEMBLY));
+            term.add_K(K);
     }
 
     /// Adds the internal force of every element and of every term at u_local into f_local.
@@ -1624,6 +1621,8 @@ public:
     {
         FALL_N_PETSC_CHECK(MatZeroEntries(K));
         add_K(K);
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
     }
 
     /// Writes the finished tangent stiffness K_T(u) of the model into K.
@@ -1999,11 +1998,13 @@ public:
     /// Writes the finished damping matrix C of the model into C.
     ///
     /// The model assembles a mass matrix and an initial stiffness of its own for the call
-    /// and releases them. A caller that has them uses assemble_C(M, K_0, C).
+    /// and releases them. A caller that has them uses assemble_C(M, K_0, C). The member
+    /// exists for an element type that assembles a mass, as assemble_M.
     ///
     /// \param C  matrix of make_matrix(); not owned
     /// \throws fall_n::Error of kind usage when the model has no damping (checked)
     void assemble_C(Mat C)
+        requires elem::MassAssembling<element_type>
     {
         const fall_n::petsc::OwnedMat M = make_matrix();
         assemble_M(M);
@@ -2036,8 +2037,11 @@ public:
     /// Number of terms registered with add_term [-].
     [[nodiscard]] std::size_t num_terms() const noexcept { return terms_.size(); }
 
-    /// Writes the finished mass matrix M = Σ_e M_e of the model into M, from the elements that
-    /// have add_mass.
+    /// Writes the finished mass matrix M = Σ_e M_e of the model into M.
+    ///
+    /// The member exists for an element type that assembles a mass (elem::MassAssembling).
+    /// A model of an element without add_mass does not model solve::MassAssembling, and an
+    /// analysis that needs a mass does not compile with it.
     ///
     /// It zeroes M first and assembles it at the end. Each element builds M_e in the form that
     /// its lumping() selects (elem::Lumping::consistent unless set_lumping changed it), so M is
@@ -2047,12 +2051,11 @@ public:
     /// \param M  matrix of make_matrix(); not owned
     /// \pre the densities are set with set_density (not checked)
     void assemble_M(Mat M)
+        requires elem::MassAssembling<element_type>
     {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
         for (auto& element : elements_) {
-            if constexpr (elem::MassAssembling<element_type>) {
-                element.add_mass(M);
-            }
+            element.add_mass(M);
         }
         FALL_N_PETSC_CHECK(MatAssemblyBegin(M, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(M, MAT_FINAL_ASSEMBLY));

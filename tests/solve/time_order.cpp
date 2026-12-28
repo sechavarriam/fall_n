@@ -175,7 +175,7 @@ Run integrate(double dt)
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), stiffness.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(stiffness, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));
-    model.add_K(stiffness);
+    model.assemble_K(stiffness);
 
     fall_n::DynamicAnalysis analysis(model);
     fall_n::bc::Pattern<3> conditions;
@@ -459,7 +459,7 @@ TEST_CASE("free vibration from the first discrete mode follows u0 cos(w_h t)")
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), stiffness.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(stiffness, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     FALL_N_PETSC_CHECK(MatZeroEntries(stiffness));
-    model.add_K(stiffness);
+    model.assemble_K(stiffness);
     fall_n::petsc::OwnedMat mass;
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), mass.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(mass, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));

@@ -223,7 +223,7 @@ TEST_CASE("a term registered in the model adds its share and follows commit, rev
     model.add_K_T(u, K_bare.get());
     assemble(K_bare.get());
     petsc::OwnedMat K_0_bare = bar.matrix();
-    model.add_K(K_0_bare.get());
+    model.assemble_K(K_0_bare.get());
 
     model.add_term(link);
     REQUIRE(model.num_terms() == 1);
@@ -252,7 +252,7 @@ TEST_CASE("a term registered in the model adds its share and follows commit, rev
     CHECK(!same(K_linked.get(), K_bare.get()));
 
     petsc::OwnedMat K_0_linked = bar.matrix();
-    model.add_K(K_0_linked.get());
+    model.assemble_K(K_0_linked.get());
     CHECK(!same(K_0_linked.get(), K_0_bare.get()));
 
     // commit reaches the term: its force at the committed displacement is then zero.

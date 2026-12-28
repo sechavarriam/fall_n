@@ -133,7 +133,7 @@ static Operators assemble_operators(ModelType& model)
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.K.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(ops.K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     FALL_N_PETSC_CHECK(MatZeroEntries(ops.K));
-    model.add_K(ops.K);
+    model.assemble_K(ops.K);
     FALL_N_PETSC_CHECK(DMCreateMatrix(model.dm(), ops.M.ptr()));
     FALL_N_PETSC_CHECK(MatSetOption(ops.M, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
     model.assemble_M(ops.M);

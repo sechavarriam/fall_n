@@ -174,7 +174,8 @@ private:
     bool active_{false};      ///< begin_incremental has run
     /// true: accepted steps commit the material state; false: they only update the model.
     bool commit_rule_{true};
-    bool log_{true}; ///< emit the step trace through util::log
+    bool notify_{true}; ///< true: an accepted step calls the step callback and on_step
+    bool log_{true};    ///< emit the step trace through util::log
     /// Adaptive increment of the requested steps; empty, the default, for none.
     std::optional<solve::StepSizing> step_sizing_{};
     double dt0_{0.0};    ///< increment set by begin_incremental, Δp₀ [-]
@@ -735,13 +736,15 @@ public:
     /// Chooses whether accepted steps commit the material state.
     ///
     /// \param rule  solve::CommitRule::automatic (the default): every accepted step commits the
-    ///              material state of every element and calls the step callbacks.
+    ///              material state of every element.
     ///              solve::CommitRule::manual: an accepted step leaves its solution as the
-    ///              trial displacement of the model, the trial state stays uncommitted, no step callback or observer
-    ///              on_step runs, and the caller commits with commit(). As every attempt of the
-    ///              incremental path first reverts the trial state, the sub-increments of a
-    ///              requested step are then not committed between one another, and the
-    ///              material update of the step spans it whole from the last committed state.
+    ///              trial displacement of the model, the trial state stays uncommitted, and
+    ///              the caller commits with commit(). As every attempt of the incremental
+    ///              path first reverts the trial state, the sub-increments of a requested
+    ///              step are then not committed between one another, and the material
+    ///              update of the step spans it whole from the last committed state. The
+    ///              rule does not silence the step callback nor the observer:
+    ///              set_notifications does.
     void set_commit_rule(solve::CommitRule rule)
     {
         commit_rule_ = (rule == solve::CommitRule::automatic);
@@ -750,6 +753,15 @@ public:
     [[nodiscard]] solve::CommitRule commit_rule() const noexcept
     {
         return commit_rule_ ? solve::CommitRule::automatic : solve::CommitRule::manual;
+    }
+
+    /// Chooses whether an accepted step calls the step callback and the observer's on_step
+    /// (solve::Notification::on, the default); on_start and on_end of solve_incremental are
+    /// not affected. A caller that keeps steps as trial states, such as fe2::Analysis,
+    /// switches them off until it commits.
+    void set_notifications(solve::Notification notification)
+    {
+        notify_ = (notification == solve::Notification::on);
     }
 
     /// Commits the trial state of the materials at u; the commit of solve::CommitRule::manual.
@@ -1348,15 +1360,15 @@ private:
         return true;
     }
 
-    /// Calls the step callback and the observer's on_step, when commit_rule() is true.
+    /// Calls the step callback and the observer's on_step, when the notifications are on.
     ///
     /// They receive the step count, p and u.
     void notify_step()
     {
-        if (commit_rule_ && step_callback_) {
+        if (notify_ && step_callback_) {
             step_callback_(step_, time_, *model_);
         }
-        if (commit_rule_ && observer_.on_step) {
+        if (notify_ && observer_.on_step) {
             solve::StepEvent ev{static_cast<PetscInt>(step_), time_, u_, {}};
             observer_.on_step(ev, *model_);
         }
