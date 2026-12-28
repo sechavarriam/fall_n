@@ -1815,7 +1815,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `commit_material_state` | `commit` | `fall_n::xfem::RebarBridge` |
 | `commit_material_state_` | `commit_fixed` | `fall_n::elem::Truss` |
 | `commit_material_state_from_solution_` | `commit_materials` | `fall_n::DynamicAnalysis` |
-| `commit_model_state` | `sync_model` | `fall_n::LinearAnalysis` |
 | `commit_state` | `commit_materials` | `fall_n::NonlinearAnalysis` |
 | `commit_state` | `commit` | `fall_n::fe2::AffineLocal` |
 | `commit_state` | `commit` | `fall_n::fe2::ConjugateLocal` |
@@ -2067,7 +2066,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `current_state` | `strain` | `fall_n::Material` |
 | `current_state` | `strain` | `fall_n::elem::MaterialPoint` |
 | `current_state` | `strain` | `fall_n::mat::detail::Holder` |
-| `current_state_` | `state_` | `fall_n::Model` |
 | `current_step` | `num_steps` | `fall_n::DynamicAnalysis` |
 | `current_step` | `num_steps` | `fall_n::NonlinearAnalysis` |
 | `current_time` | `time` | `fall_n::DynamicAnalysis` |
@@ -2197,7 +2195,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `embedded_rebar_elements` | `segments` | `fall_n::rc::ReinforcedBox` |
 | `embedded_rebar_embeddings` | `path_embeddings` | `fall_n::rc::ReinforcedBox` |
 | `embedded_rebar_range` | `path_range` | `fall_n::rc::ReinforcedBox` |
-| `embedded_state_` | `state_` | `fall_n::mat::FiniteStrainDamage` |
 | `emit_requested_step_callbacks_` | `notify_step` | `fall_n::NonlinearAnalysis` |
 | `emit_volume_fields` | `volume_fields` | `fall_n::fe2::detail::VtkWriter` |
 | `empty` | `is_empty` | `fall_n::solve::ObserverList` |
@@ -3877,8 +3874,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `symmetric_eigen_bounds_` | `eigenvalue_bounds_` | `Analysis` |
 | `symmetrize_sieve` | `symmetrize` | `fall_n::mesh::Plex` |
 | `sync_local_runtime_report_` | `sync_runtime_` | `Analysis` |
-| `sync_model_state_from_solution_` | `sync_model` | `fall_n::DynamicAnalysis` |
-| `sync_model_state_from_solution_` | `sync_model` | `fall_n::NonlinearAnalysis` |
 | `sync_state_vector` | `sync` | `fall_n::fe2::detail::StateOps` |
 | `sync_state_vector_` | `sync` | `fall_n::fe2::ContinuumLocal` |
 | `tag_` | `id_` | `fall_n::mesh::Lagrange` |
@@ -4110,7 +4105,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `weight` | `reference_weight` | `fall_n::geom::IntegrationPoint` |
 | `weight_` | `reference_weight_` | `fall_n::geom::IntegrationPoint` |
 | `weights_` | `weights` | `fall_n::gauss::detail::PointTable` |
-| `with_total_local_displacement_` | `with_total_u_` | `StateOps` |
 | `work_gap` | `force_jump` | `fall_n::fe2::CouplingReport` |
 | `work_gap_limit` | `limit` | `fall_n::fe2::JumpLimit` |
 | `work_gap_tolerance` | `jump_rtol` | `fall_n::fe2::Recovery` |

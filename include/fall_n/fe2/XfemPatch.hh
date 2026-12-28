@@ -1255,7 +1255,7 @@ private:
             return records;
         }
         for (auto& element : model_->elements()) {
-            auto element_records = element.crack_records(model_->displacement());
+            auto element_records = element.crack_records(model_->trial_displacement());
             records.insert(records.end(), element_records.begin(), element_records.end());
         }
         return records;
@@ -1452,9 +1452,9 @@ private:
         };
 
         PetscInt local_size = 0;
-        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &local_size));
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->trial_displacement(), &local_size));
         const PetscScalar* u_arr = nullptr;
-        FALL_N_PETSC_CHECK(VecGetArrayRead(model_->displacement(), &u_arr));
+        FALL_N_PETSC_CHECK(VecGetArrayRead(model_->trial_displacement(), &u_arr));
 
         // Index of the cell along one axis that contains `value`, by a scan of the cell ends
         // with a tolerance of 1e-12 m; clamped to the first and the last cell.
@@ -1655,7 +1655,7 @@ private:
         tube_grid->GetCellData()->AddArray(slip_valid_arr);
         tube_grid->GetCellData()->AddArray(site_arr);
         tube_grid->GetCellData()->AddArray(parent_arr);
-        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model_->displacement(), &u_arr));
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model_->trial_displacement(), &u_arr));
         io::vtk::write_grid(tube_grid, filename);
     }
 
@@ -2015,7 +2015,7 @@ private:
             if (dofs.empty()) {
                 continue;
             }
-            FALL_N_PETSC_CHECK(VecGetValues(model_->displacement(),
+            FALL_N_PETSC_CHECK(VecGetValues(model_->trial_displacement(),
                                             static_cast<PetscInt>(dofs.size()), dofs.data(),
                                             state.values[node_id].data()));
         }
@@ -2178,7 +2178,7 @@ private:
 
         xfem::CrackCandidate best{};
         for (auto& element : model_->elements()) {
-            const auto candidate = element.propose_crack(model_->displacement());
+            const auto candidate = element.propose_crack(model_->trial_displacement());
             if (candidate.valid &&
                 (!best.valid || candidate.principal_strain > best.principal_strain)) {
                 best = candidate;
@@ -2487,12 +2487,12 @@ private:
             return out;
         }
 
-        const petsc::OwnedDofField f_int = petsc::duplicate(model_->displacement());
+        const petsc::OwnedDofField f_int = petsc::duplicate(model_->trial_displacement());
         FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
 
         auto& mutable_model = const_cast<model_type&>(*model_);
         for (auto& element : mutable_model.elements()) {
-            element.add_internal_force(model_->displacement(), f_int);
+            element.add_internal_force(model_->trial_displacement(), f_int);
         }
         FALL_N_PETSC_CHECK(VecAssemblyBegin(f_int));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(f_int));

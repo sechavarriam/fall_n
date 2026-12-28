@@ -171,7 +171,7 @@ public:
     [[nodiscard]] BeamEnds extract_ends(std::size_t element_id) const
     {
         auto& beam = beam_at(element_id);
-        const auto u_loc = beam.local_dofs(model_->displacement());
+        const auto u_loc = beam.local_dofs(model_->trial_displacement());
 
         BeamEnds ek;
         ek.element_id = element_id;
@@ -198,7 +198,7 @@ public:
     extract_profile(std::size_t element_id, std::span<const double> stations) const
     {
         auto& beam = beam_at(element_id);
-        const auto u_loc = beam.local_dofs(model_->displacement());
+        const auto u_loc = beam.local_dofs(model_->trial_displacement());
 
         std::vector<SectionKinematics> kins;
         kins.reserve(stations.size());
@@ -222,7 +222,7 @@ public:
     [[nodiscard]] SectionState extract(const Site& site) const
     {
         auto& beam = beam_at(site.element_id);
-        const auto u_loc = beam.local_dofs(model_->displacement());
+        const auto u_loc = beam.local_dofs(model_->trial_displacement());
 
         SectionState state;
         state.site = site;

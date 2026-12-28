@@ -47,6 +47,9 @@ fall_n_test(petsc session
 fall_n_test(petsc vec
     LIBS FULL  LABEL unit)
 
+fall_n_test(petsc field_pair
+    LIBS CORE  LABEL unit)
+
 fall_n_test(api version
     LIBS NONE  LABEL unit)
 
@@ -355,6 +358,9 @@ fall_n_test(mesh model_life_cycle
     LIBS FULL  LABEL unit)
 
 fall_n_test(mesh model_terms
+    LIBS FULL  LABEL unit)
+
+fall_n_test(mesh model_state
     LIBS FULL  LABEL unit)
 
 fall_n_test(math condense

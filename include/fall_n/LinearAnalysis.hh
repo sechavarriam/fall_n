@@ -21,6 +21,7 @@
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/Steppable.hh>
 
 namespace fall_n {
 
@@ -45,9 +46,12 @@ namespace fall_n {
 /// operator nor its vectors from it (petsc::ignore_dm).
 ///
 /// Every solve() builds its vectors and matrix afresh from the current loads and prescribed
-/// values. A converged solve copies u_f plus the prescribed values into the displacement of
-/// the model. It calls no commit() on the elements, so the committed material state does not
-/// change.
+/// values. A converged solve commits its solution in the model (Model::commit): the field u_f
+/// plus the prescribed values becomes Model::displacement(), and the elements commit their
+/// history at it, which does nothing for a law without memory. With
+/// solve::CommitRule::manual the solution stays as the trial displacement of the model
+/// (Model::trial_displacement) and commit() accepts it later, which saves the commit of a
+/// solution that the program only reads.
 ///
 /// The analysis is built in place from a reference to the model, keeps its address, and is
 /// neither default-constructible, copyable nor movable. The model must outlive it (not
@@ -75,6 +79,9 @@ class LinearAnalysis {
 
     /// KSP convergence reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
+
+    /// Who commits a converged solution in the model, see set_commit_rule().
+    solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
     /// Wall-clock time of the stages "setup", "assembly", "solve" and "commit" of solve().
     util::Timer timer_;
@@ -193,30 +200,34 @@ public:
         FALL_N_PETSC_CHECK(petsc::ignore_dm(solver_.get()));
     }
 
-    /// Copies the solution into the model, adding the prescribed values.
+    /// Chooses who commits a converged solution in the model.
     ///
-    /// The displacement of the model becomes u_f scattered to the local vector plus the
-    /// prescribed values.
+    /// \param rule  solve::CommitRule::automatic (the default): solve() commits its solution,
+    ///              so Model::displacement() shows it and the elements commit their history at
+    ///              it. solve::CommitRule::manual: solve() leaves the solution as the trial
+    ///              displacement of the model and the caller commits it with commit(), or
+    ///              never does.
+    void set_commit_rule(solve::CommitRule rule) noexcept { commit_rule_ = rule; }
+    /// Who commits a converged solution in the model; see set_commit_rule.
+    [[nodiscard]] solve::CommitRule commit_rule() const noexcept { return commit_rule_; }
+
+    /// Commits the solution of the last solve in the model (Model::commit): its displacement
+    /// and the history of the elements are accepted together. The commit of
+    /// solve::CommitRule::manual.
     ///
-    /// It commits no material state.
-    ///
-    /// \throws petsc::Error when a PETSc call fails
-    void sync_model()
-    {
-        FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
-        petsc::to_dof_field(model_->dm(), u_, INSERT_VALUES, model_->displacement());
-        FALL_N_PETSC_CHECK(VecAXPY(model_->displacement(), 1.0, model_->prescribed()));
-    }
+    /// \pre solve() has run and converged (not checked)
+    /// \throws petsc::Error when a PETSc call fails, or the exception of an element
+    void commit() { model_->commit(u_); }
 
     /// Assembles and solves K u = f on the free degrees of freedom.
     ///
     /// Stages: the model set up (Model::setup, which does nothing when it has run), fresh
     /// vectors and matrix, right-hand side (assemble_rhs), K from the elements (Model::add_K),
-    /// optional -mat_view of K, KSP solve. On convergence the solution goes into the model
-    /// (sync_model).
+    /// optional -mat_view of K, KSP solve. On convergence the solution is committed in the
+    /// model, or left as its trial displacement with solve::CommitRule::manual.
     ///
     /// \return true when the KSP converged; false when it reported divergence, and then the
-    ///         model keeps the displacement and strains it had (see converged_reason())
+    ///         model keeps the state it had (see converged_reason())
     /// \throws petsc::Error when a checked PETSc call fails, or the exception that an element
     ///         raised during the assembly
     bool solve()
@@ -243,7 +254,11 @@ public:
             return false;
 
         timer_.start("commit");
-        sync_model();
+        if (commit_rule_ == solve::CommitRule::automatic) {
+            model_->commit(u_);
+        } else {
+            model_->set_trial(u_);
+        }
         timer_.stop("commit");
         return true;
     }

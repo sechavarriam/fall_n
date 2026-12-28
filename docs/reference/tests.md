@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-182 tests are `unit`, 5 `integration` and 0 `slow`.
+184 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -276,6 +276,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.dof_storage` | unit, mesh | `tests/mesh/dof_storage.cpp` |
 | `mesh.domain_vertices` | unit, mesh | `tests/mesh/domain_vertices.cpp` |
 | `mesh.model_life_cycle` | unit, mesh | `tests/mesh/model_life_cycle.cpp` |
+| `mesh.model_state` | unit, mesh | `tests/mesh/model_state.cpp` |
 | `mesh.model_terms` | unit, mesh | `tests/mesh/model_terms.cpp` |
 | `mesh.msh_reader` | unit, mesh | `tests/mesh/msh_reader.cpp` |
 | `mesh.plex` | unit, mesh | `tests/mesh/plex.cpp` |
@@ -298,6 +299,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 |---|---|---|
 | `petsc.comm_world` | unit, petsc | `tests/petsc/comm_world.cpp` |
 | `petsc.element_matrix` | unit, petsc | `tests/petsc/element_matrix.cpp` |
+| `petsc.field_pair` | unit, petsc | `tests/petsc/field_pair.cpp` |
 | `petsc.guard` | unit, petsc | `tests/petsc/guard.cpp` |
 | `petsc.rejects_field_as_unknowns` | compile, petsc, api | `tests/petsc/rejects/field_as_unknowns.cpp` |
 | `petsc.rejects_ok` | compile, petsc, api | `tests/petsc/rejects/ok.cpp` |

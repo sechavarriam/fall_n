@@ -27,7 +27,6 @@
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
@@ -90,9 +89,11 @@ namespace fall_n {
 /// SNES (regularized Newton, energy minimization, bordered Newton) reuse the assembly through
 /// apply_control, assemble_residual, assemble_K_T, revert and accept.
 ///
-/// Material history. With commit_rule() true, an accepted step commits the material state of
-/// every element. With false, it only copies the solution into the model, leaves the trial
-/// state, and the caller commits it with commit(). Every attempt of the incremental path
+/// State of the model. With commit_rule() true, an accepted step is committed in the model:
+/// its displacement and the material history of every element are accepted together
+/// (Model::commit). With false, the solution stays as the trial displacement of the model
+/// (Model::trial_displacement), with the trial history, and the caller commits it with
+/// commit(). Model::displacement() shows committed states only. Every attempt of the incremental path
 /// starts by reverting the trial state to the committed one, so no trial state of a failed
 /// attempt survives.
 ///
@@ -665,37 +666,17 @@ private:
 
     /// Assembles R(u) = f_int(u) − f_ext into R_out.
     ///
-    /// Stages: the local field, u scattered to the local vector plus the prescribed values;
-    /// the internal force of the model into a local vector (Model::add_internal_force, which
-    /// sums the elements and the terms of the model); the scatter to the global vector; the
-    /// assembly of R_out; the subtraction of f_ext.
-    /// The local vectors go back to the DM also when an element throws.
+    /// The model adds its internal force at the unknowns u into the zeroed R_out
+    /// (Model::add_internal_force): u becomes the trial displacement of the model, the elements
+    /// and the terms add their forces at it, and the sum passes to the unknowns. Then R_out is
+    /// assembled and f_ext is subtracted.
     ///
     /// \throws DomainError or any other exception of an element or a term, and
     ///         petsc::Error when a PETSc call fails
     static void assemble_residual_(Context* ctx, petsc::Unknowns u_global, petsc::Unknowns R_out)
     {
-        auto* model = ctx->model;
-        DM dm = model->dm();
-
-        // Scatter global → local (+ add imposed BCs). The local vectors go
-        // back to the DM also when a material update throws.
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, u_global, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
-
-        petsc::DMLocalVector f_int_lease{dm};
-        const petsc::DofField f_int_local = f_int_lease;
-        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
-
-        // The elements and the terms of the model: Model::add_internal_force.
-        model->add_internal_force(u_local, f_int_local);
-
-        // Scatter local f_int → global residual
         FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
-        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, R_out);
+        ctx->model->add_internal_force(u_global, R_out);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(R_out));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(R_out));
@@ -740,63 +721,28 @@ private:
     ///         petsc::Error when a PETSc call fails
     static void assemble_jacobian_(Context* ctx, petsc::Unknowns u_global, Mat J_mat)
     {
-        auto* model = ctx->model;
-        DM dm = model->dm();
-
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
-        // Scatter global → local (+ imposed BCs)
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, u_global, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
-
-        // The elements and the terms of the model: Model::add_K_T.
-        model->add_K_T(u_local, J_mat);
+        // The elements and the terms of the model at the unknowns: Model::add_K_T.
+        ctx->model->add_K_T(u_global, J_mat);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
     }
 
-    /// Copies u into the model, adding the prescribed values.
-    ///
-    /// The displacement of the model becomes u scattered to the local vector plus the
-    /// prescribed values.
-    ///
-    /// It commits no material state.
-    void sync_model()
+    /// Commits the solution u in the model: the history of the elements and of the terms and
+    /// the displacement are accepted together (Model::commit).
+    void commit_materials() { model_->commit(u_); }
+
+    /// Hands the solution u of an accepted step to the model: committed when the commit rule is
+    /// automatic, and left as its trial displacement when the rule is manual (Model::set_trial).
+    void hand_over()
     {
-        DM dm = model_->dm();
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, u_, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
-
-        FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
-        FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
-    }
-
-    /// Commits the material state of every element at u and copies u into the model.
-    ///
-    /// The model commits every element at the local field, u plus the prescribed values
-    /// (Model::commit). The local vector goes back to the DM also when an element throws.
-    void commit_materials()
-    {
-        DM dm = model_->dm();
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, u_, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
-
-        model_->commit(u_local);
-
-        FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
-        FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
+        if (commit_rule_) {
+            commit_materials();
+        } else {
+            model_->set_trial(u_);
+        }
     }
 
 public:
@@ -809,8 +755,8 @@ public:
     ///
     /// \param rule  solve::CommitRule::automatic (the default): every accepted step commits the
     ///              material state of every element and calls the step callbacks.
-    ///              solve::CommitRule::manual: an accepted step only copies its solution into
-    ///              the model, the trial state stays uncommitted, no step callback or observer
+    ///              solve::CommitRule::manual: an accepted step leaves its solution as the
+    ///              trial displacement of the model, the trial state stays uncommitted, no step callback or observer
     ///              on_step runs, and the caller commits with commit(). As every attempt of the
     ///              incremental path first reverts the trial state, the sub-increments of a
     ///              requested step are then not committed between one another, and the
@@ -1028,7 +974,7 @@ public:
         return out;
     }
 
-    /// Replaces u and copies it into the model, without commit or strain update.
+    /// Replaces u and leaves it as the trial displacement of the model, without commit.
     ///
     /// For an external continuation kernel that wants the model to show a correction it has
     /// not accepted yet.
@@ -1038,7 +984,7 @@ public:
     {
         setup();
         FALL_N_PETSC_CHECK(VecCopy(source, u_));
-        sync_model();
+        model_->set_trial(u_);
     }
 
     /// Applies the control law of begin_incremental at a trial p.
@@ -1099,8 +1045,8 @@ public:
     ///
     /// The seam of the continuation kernels that reuse this assembly without SNESSolve:
     /// solve::RegularizedNewton and the energy minimizer call it through their adapters. It
-    /// copies the solution into u and into the model, commits the material state when
-    /// commit_rule() is true, sets time() to accepted_p, counts one step, stores report
+    /// copies the solution into u, commits it in the model when commit_rule() is true and
+    /// leaves it as its trial displacement otherwise, sets time() to accepted_p, counts one step, stores report
     /// as report() and as the previous report, and calls the step callbacks (when
     /// commit_rule() is true).
     ///
@@ -1121,10 +1067,7 @@ public:
     {
         setup();
         FALL_N_PETSC_CHECK(VecCopy(accepted_solution, u_));
-        sync_model();
-        if (commit_rule_) {
-            commit_materials();
-        }
+        hand_over();
         time_ = accepted_p;
         ++step_;
         report.time_target = accepted_p;
@@ -1205,9 +1148,9 @@ public:
     /// options on top (see the class description). The first starts from
     /// u = 0, and each following one starts from the iterate where the previous one stopped,
     /// without reverting the material trial state in between. An accepted attempt commits the
-    /// material state (or only copies the solution, with commit_rule() false). When every
-    /// profile fails, the material trial state is reverted, u keeps the last SNES iterate and
-    /// the displacement of the model is left as it was. time(), num_steps(), the callbacks and
+    /// solution in the model (or leaves it as its trial displacement, with commit_rule()
+    /// false). When every profile fails, the trial state of the model is reverted, so the
+    /// model shows its last committed state, and u keeps the last SNES iterate. time(), num_steps(), the callbacks and
     /// the observer are not involved. f_ext is used as it stands: the loads assembled by the first
     /// setup(), or what an incremental run or apply_control left in it.
     ///
@@ -1243,10 +1186,7 @@ public:
         if (acceptance.accepted) {
             // Accepted (converged, or by the small-residual rule): commit
             timer_.start("commit");
-            if (commit_rule_)
-                commit_materials();
-            else
-                sync_model();
+            hand_over();
             timer_.stop("commit");
             report_.converged = true;
             if (acceptance.by_residual) {
@@ -1347,9 +1287,10 @@ private:
     /// For each profile: revert the trial state, apply the control law at p_target, set the
     /// initial guess (predict), write the profile (with the PETSc options on top for the
     /// primary, see the class description), run SNESSolve, record the attempt. The first
-    /// accepted attempt commits (or only syncs, with commit_rule() false), stores the secant
-    /// history and adds its iterations to the report. When all fail: the failed iterate goes
-    /// into the model for the failure callback; then u, the trial state and the control law
+    /// accepted attempt commits (or leaves the solution as the trial displacement of the
+    /// model, with commit_rule() false), stores the secant history and adds its iterations to
+    /// the report. When all fail: the failed iterate becomes the trial displacement of the
+    /// model for the failure callback; then u, the trial state and the control law
     /// return to p_current. With budget left, [p_current, p_target] is split at its midpoint
     /// and each half is advanced with one level less; a failed first half stops the recursion.
     /// The halves already accepted stay committed; advance undoes them on failure.
@@ -1396,10 +1337,7 @@ private:
             report_.bisection_depth = std::max(report_.bisection_depth, bisection_level);
 
             if (acceptance.accepted) {
-                if (commit_rule_)
-                    commit_materials();
-                else
-                    sync_model();
+                hand_over();
                 store_prior(U_snap, p_current);
                 report_.num_substeps += 1;
                 report_.num_iter += static_cast<int>(its);
@@ -1412,10 +1350,10 @@ private:
             }
         }
 
-        // Put the failed trial state into the model before the rollback, so that the
-        // failure callback can inspect the section and fiber state that exhausted this
-        // sub-increment.
-        sync_model();
+        // Leave the failed iterate as the trial displacement of the model before the rollback,
+        // so that the failure callback can inspect the section and fiber state that exhausted
+        // this sub-increment through Model::trial_displacement().
+        model_->set_trial(u_);
         if (failure_callback_) {
             failure_callback_(*model_, report_);
         }
@@ -1423,9 +1361,10 @@ private:
         FALL_N_PETSC_CHECK(VecCopy(U_snap, u_));
         model_->revert();
 
+        // The control and the trial displacement go back to the start of the sub-increment.
         apply_fn_(p_current, f_ref_, f_ext_, model_);
         ctx_.f_ext = f_ext_;
-        sync_model();
+        model_->set_trial(u_);
 
         trace(util::Level::info, "p={:.6f}  DIVERGED   (profile={}, reason={}, {} iterations)",
               p_target, report_.last.profile.label, static_cast<int>(reason),

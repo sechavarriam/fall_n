@@ -21,6 +21,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/FieldPair.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <array>
@@ -252,7 +253,23 @@ private:
 
     fall_n::petsc::OwnedDofField loads_{};      ///< nodal loads, see loads()
     fall_n::petsc::OwnedDofField prescribed_{}; ///< prescribed values, see prescribed()
-    fall_n::petsc::OwnedDofField state_{};      ///< displacement u, see displacement()
+    /// The two slots of the displacement: the accepted one in front, see displacement(), and
+    /// the trial one behind, see trial_displacement(). A commit exchanges them.
+    fall_n::petsc::detail::FieldPair slots_{};
+    fall_n::petsc::OwnedDofField force_{}; ///< work field of the internal force [F]
+    bool has_trial_{false}; ///< true from a trial displacement to its commit or revert
+
+    /// What the trial displacement was lifted from. While it holds, the trial field is the lift
+    /// of the same unknowns with the same prescribed values, and it is not lifted again.
+    struct TrialSeal {
+        PetscObjectId unknowns{0};            ///< identity of the vector of unknowns
+        PetscObjectState unknowns_state{0};   ///< PETSc state of that vector
+        PetscObjectState prescribed_state{0}; ///< PETSc state of prescribed()
+        PetscObjectState field_state{0};      ///< PETSc state of the trial field after the lift
+        /// True when the four entries agree.
+        [[nodiscard]] bool operator==(const TrialSeal&) const noexcept = default;
+    };
+    TrialSeal seal_{}; ///< seal of the trial displacement; meaningful while has_trial_
 
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
@@ -276,19 +293,18 @@ private:
     ///
     /// \pre dst is empty (not checked); a filled dst leaks its vector, see
     ///      petsc::OwnedHandle::ptr
-    static void clone(const fall_n::petsc::OwnedDofField& src, fall_n::petsc::OwnedDofField& dst)
+    static void clone(fall_n::petsc::DofField src, fall_n::petsc::OwnedDofField& dst)
     {
         if (src) {
-            FALL_N_PETSC_CHECK(VecDuplicate(src.get(), dst.ptr()));
-            FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
+            FALL_N_PETSC_CHECK(VecDuplicate(src, dst.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(src, dst));
         }
     }
     /// Copies the values of src into the existing vector dst; no effect when either is null.
-    static void copy_into(const fall_n::petsc::OwnedDofField& src,
-                          const fall_n::petsc::OwnedDofField& dst)
+    static void copy_into(fall_n::petsc::DofField src, fall_n::petsc::DofField dst)
     {
         if (src && dst) {
-            FALL_N_PETSC_CHECK(VecCopy(src.get(), dst.get()));
+            FALL_N_PETSC_CHECK(VecCopy(src, dst));
         }
     }
 
@@ -301,10 +317,19 @@ public:
     /// Number of elements.
     std::size_t num_elements() const noexcept { return elements_.size(); }
 
-    /// Local displacement vector u of the DM, constrained entries included: translations [L]
-    /// and rotations [rad]. The analyses write it after a converged step. Null before setup();
-    /// the model keeps ownership.
-    fall_n::petsc::DofField displacement() const noexcept { return state_; }
+    /// The accepted displacement u of the model, constrained entries included: translations [L]
+    /// and rotations [rad]. Only commit() and restore() write it, so a step that an analysis
+    /// has not accepted never shows in it. Null before setup(); the model keeps ownership, and
+    /// the handle stays the same vector for the life of the model.
+    fall_n::petsc::DofField displacement() const noexcept { return slots_.front(); }
+    /// The trial displacement of the model: the field at which it was evaluated last through
+    /// the unknowns, or the one that set_trial() left. A commit accepts it and a revert
+    /// discards it, and without a trial it is displacement(). An analysis that converged and
+    /// has not committed leaves its solution here. Null before setup().
+    fall_n::petsc::DofField trial_displacement() const noexcept
+    {
+        return has_trial_ ? slots_.back() : slots_.front();
+    }
     /// Local vector of prescribed values: the value at every prescribed degree of freedom and
     /// zero elsewhere. Null before setup(); the model keeps ownership.
     fall_n::petsc::DofField prescribed() const noexcept { return prescribed_; }
@@ -329,7 +354,7 @@ public:
     {
         checkpoint_type checkpoint;
 
-        clone(state_, checkpoint.displacement);
+        clone(slots_.front(), checkpoint.displacement);
         clone(prescribed_, checkpoint.prescribed);
         clone(loads_, checkpoint.loads);
 
@@ -354,34 +379,94 @@ public:
             terms_ = checkpoint.terms;
         }
 
-        copy_into(checkpoint.displacement, state_);
+        copy_into(checkpoint.displacement, slots_.front());
         copy_into(checkpoint.prescribed, prescribed_);
         copy_into(checkpoint.loads, loads_);
+        has_trial_ = false;
     }
 
-    /// Commits the material state of every element, and the state of every term, at the local
-    /// field u_local.
+    /// Leaves u as the trial displacement of the model, without evaluating anything.
     ///
-    /// Each element advances its material history to the state at u_local (commit(u_local) of
-    /// the element), and each term registered with add_term does the same. The vectors of the
-    /// model do not change; an analysis that accepts a step
-    /// builds u_local from its solution and prescribed(), and copies it into displacement()
-    /// itself.
+    /// The trial field is u passed to the degrees of freedom plus the prescribed values that
+    /// the model holds. The trial history of the points does not change: each element knows by
+    /// the displacement it was evaluated at whether its trial state belongs to this field. An
+    /// analysis calls it for a solution that it does not commit, and before it reports a failed
+    /// iterate.
     ///
-    /// \param u_local  local vector of the DM with the total displacement, prescribed values
-    ///                 included; borrowed
-    void commit(fall_n::petsc::DofField u_local)
+    /// A trial field that is already the lift of this u with the current prescribed values is
+    /// kept as it is: the model knows it by the PETSc state of the three vectors, in constant time.
+    /// The residual and the tangent of one iterate therefore lift it once.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
+    void set_trial(fall_n::petsc::Unknowns u)
+    {
+        const fall_n::petsc::DofField trial = slots_.back();
+        TrialSeal seal{};
+        FALL_N_PETSC_CHECK(
+            PetscObjectGetId(reinterpret_cast<PetscObject>(u.get()), &seal.unknowns));
+        FALL_N_PETSC_CHECK(
+            PetscObjectStateGet(reinterpret_cast<PetscObject>(u.get()), &seal.unknowns_state));
+        FALL_N_PETSC_CHECK(PetscObjectStateGet(reinterpret_cast<PetscObject>(prescribed_.get()),
+                                               &seal.prescribed_state));
+        FALL_N_PETSC_CHECK(
+            PetscObjectStateGet(reinterpret_cast<PetscObject>(trial.get()), &seal.field_state));
+        if (has_trial_ && seal == seal_) {
+            return;
+        }
+
+        FALL_N_PETSC_CHECK(VecSet(trial, 0.0));
+        fall_n::petsc::to_dof_field(domain_->plex.dm, u, INSERT_VALUES, trial);
+        FALL_N_PETSC_CHECK(VecAXPY(trial, 1.0, prescribed_));
+        FALL_N_PETSC_CHECK(
+            PetscObjectStateGet(reinterpret_cast<PetscObject>(trial.get()), &seal.field_state));
+        seal_ = seal;
+        has_trial_ = true;
+    }
+
+    /// Accepts the field u_field as the state of the model: the history of every element and
+    /// of every term is committed at it, and it becomes displacement().
+    ///
+    /// Each element advances its material history to the state at u_field (commit(u_field) of
+    /// the element), and each term registered with add_term does the same. The displacement and
+    /// the history are accepted together, and the trial displacement is gone. This is the
+    /// commit of elem::ResidualTerm, on a field that the caller built; an analysis commits the
+    /// unknowns with commit(petsc::Unknowns).
+    ///
+    /// \param u_field  DOF field of the DM with the total displacement, prescribed values
+    ///                 included; borrowed. It may be displacement() or trial_displacement()
+    void commit(fall_n::petsc::DofField u_field)
     {
         for (auto& element : elements_) {
-            element.commit(u_local);
+            element.commit(u_field);
         }
         for (auto& term : terms_) {
-            term.commit(u_local);
+            term.commit(u_field);
         }
+        // The trial field becomes the accepted one by an exchange of the two slots, which
+        // copies nothing. A field of the caller is copied into the accepted slot.
+        if (u_field.get() == slots_.back().get()) {
+            slots_.exchange();
+        } else if (u_field.get() != slots_.front().get()) {
+            FALL_N_PETSC_CHECK(VecCopy(u_field, slots_.front()));
+        }
+        has_trial_ = false;
     }
 
-    /// Returns the material state of every element, and the state of every term, to its last
-    /// commit (revert() of each). The vectors of the model do not change.
+    /// Accepts the unknowns u as the state of the model, whatever state was evaluated last.
+    ///
+    /// u becomes the trial displacement (set_trial) and that field is committed: the history
+    /// of the elements and of the terms and the displacement are accepted together. An element
+    /// whose trial state was computed at another displacement evaluates this one first.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
+    void commit(fall_n::petsc::Unknowns u)
+    {
+        set_trial(u);
+        commit(slots_.back());
+    }
+
+    /// Discards the trial state of the model: the trial displacement, and the trial history of
+    /// every element and of every term (revert() of each). It does not undo a commit.
     void revert()
     {
         for (auto& element : elements_) {
@@ -390,6 +475,7 @@ public:
         for (auto& term : terms_) {
             term.revert();
         }
+        has_trial_ = false;
     }
 
 private:
@@ -504,14 +590,16 @@ private:
         index_dofs();
     }
 
-    /// Creates the load, prescribed-value and displacement vectors as local vectors of the DM,
-    /// all zero.
+    /// Creates the load and prescribed-value fields, the accepted and the trial displacement
+    /// and the work field of the internal force as DOF fields of the DM, all zero.
     void create_vectors()
     {
         loads_ = fall_n::petsc::make_dof_field(domain_->plex.dm);
         prescribed_ = fall_n::petsc::make_dof_field(domain_->plex.dm);
-        state_ = fall_n::petsc::duplicate(prescribed_);
-        FALL_N_PETSC_CHECK(VecSet(state_.get(), 0.0));
+        slots_ = fall_n::petsc::detail::FieldPair{prescribed_};
+        force_ = fall_n::petsc::duplicate(prescribed_);
+        FALL_N_PETSC_CHECK(VecSet(force_.get(), 0.0));
+        has_trial_ = false;
     };
 
     /// Writes the nonzero prescribed values of the constraints into prescribed() and assembles
@@ -1027,7 +1115,7 @@ public:
 
         // Nodal displacements.
         const PetscScalar* u_arr;
-        FALL_N_PETSC_CHECK(VecGetArrayRead(state_.get(), &u_arr));
+        FALL_N_PETSC_CHECK(VecGetArrayRead(slots_.front(), &u_arr));
 
         state.nodes.reserve(domain_->nodes().size());
         for (const auto& node : domain_->nodes()) {
@@ -1039,7 +1127,7 @@ public:
             state.nodes.push_back(nd);
         }
 
-        FALL_N_PETSC_CHECK(VecRestoreArrayRead(state_.get(), &u_arr));
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(slots_.front(), &u_arr));
 
         // Stress and strain at the material points.
         if constexpr (elem::MaterialPointed<const element_type>) {
@@ -1296,6 +1384,37 @@ public:
         for (auto& term : terms_) {
             term.add_K_T(u_local, K);
         }
+    }
+
+    /// Adds the internal force of the model at the unknowns u into f, a vector of unknowns.
+    ///
+    /// u becomes the trial displacement of the model (set_trial), the elements and the terms
+    /// add their forces at that field, which writes their trial state, and the sum passes to
+    /// the unknowns, where the constrained entries drop out. The function does not zero f.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
+    /// \param f  vector of unknowns [F], added to; borrowed
+    /// \throws DomainError or any other exception of an element or a term
+    void add_internal_force(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns f)
+    {
+        set_trial(u);
+        FALL_N_PETSC_CHECK(VecSet(force_, 0.0));
+        add_internal_force(slots_.back(), fall_n::petsc::DofField{force_});
+        fall_n::petsc::to_unknowns(domain_->plex.dm, force_, ADD_VALUES, f);
+    }
+
+    /// Adds the tangent stiffness of the model at the unknowns u into K.
+    ///
+    /// u becomes the trial displacement of the model (set_trial) and the elements and the terms
+    /// add their tangents at that field. The function does not zero K and does not assemble it.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad]; borrowed
+    /// \param K  matrix with the layout of the DM of the model; not owned
+    /// \throws DomainError or any other exception of an element or a term
+    void add_K_T(fall_n::petsc::Unknowns u, Mat K)
+    {
+        set_trial(u);
+        add_K_T(slots_.back(), K);
     }
 
     /// Registers a residual term that is not an element: a tie between two bodies, a weak

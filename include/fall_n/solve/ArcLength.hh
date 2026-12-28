@@ -24,7 +24,6 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/solve/Control.hh>
@@ -150,22 +149,9 @@ private:
     ///         vectors go back to the DM all the same.
     void assemble_residual()
     {
-        DM dm = model_->dm();
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, petsc::Unknowns{u_}, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
-
-        petsc::DMLocalVector f_int_lease{dm};
-        const petsc::DofField f_int_local = f_int_lease;
-        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
-
-        model_->add_internal_force(u_local, f_int_local);
-
+        // The internal force of the model at the unknowns: u_ becomes its trial displacement.
         FALL_N_PETSC_CHECK(VecSet(R_, 0.0));
-        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, petsc::Unknowns{R_});
+        model_->add_internal_force(petsc::Unknowns{u_}, petsc::Unknowns{R_});
         FALL_N_PETSC_CHECK(VecAssemblyBegin(R_));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(R_));
         FALL_N_PETSC_CHECK(VecAXPY(R_, -1.0, f_ext_)); // R = f_int − λ·f_ref
@@ -177,37 +163,17 @@ private:
     ///         then left half assembled.
     void assemble_tangent()
     {
-        DM dm = model_->dm();
         FALL_N_PETSC_CHECK(MatZeroEntries(K_));
 
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, petsc::Unknowns{u_}, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
-
-        model_->add_K_T(u_local, K_);
+        model_->add_K_T(petsc::Unknowns{u_}, K_);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
     }
 
-    /// Commits the material state of every element at the current u_ (Model::commit) and copies
-    /// the local displacement, prescribed values included, into the model's displacement vector.
-    void commit_materials()
-    {
-        DM dm = model_->dm();
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, petsc::Unknowns{u_}, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
-
-        model_->commit(u_local);
-
-        FALL_N_PETSC_CHECK(VecCopy(u_local, model_->displacement()));
-    }
+    /// Commits the current u_ in the model: its displacement, prescribed values included, and
+    /// the material state of every element are accepted together (Model::commit).
+    void commit_materials() { model_->commit(petsc::Unknowns{u_}); }
 
     /// Destroys the owned PETSc objects and sets their handles to null.
     void destroy()

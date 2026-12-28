@@ -259,33 +259,15 @@ private:
     {
         auto* self = ctx->self;
         auto* model = ctx->model;
-        DM dm = model->dm();
 
         // ── 1. f_int(u) ─────────────────────────────────────────────
-        //  The local vectors go back to the DM also when a material update
-        //  throws.
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, U, INSERT_VALUES, u_local);
-
-        // Add the prescribed values u_D(t)
+        //  The prescribed values u_D(t), and then the internal force of the model at the
+        //  unknowns: U becomes its trial displacement (Model::add_internal_force).
         if (self->prescribed_function_) {
             self->prescribed_function_(t);
         }
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
-
-        // The elements and the terms of the model, into a local vector:
-        // Model::add_internal_force.
-        petsc::DMLocalVector f_int_lease{dm};
-        const petsc::DofField f_int_local = f_int_lease;
-        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
-        model->add_internal_force(u_local, f_int_local);
-
-        // F = f_int
         FALL_N_PETSC_CHECK(VecSet(F, 0.0));
-        petsc::to_unknowns(dm, f_int_local, ADD_VALUES, F);
+        model->add_internal_force(U, F);
 
         // ── 2. F += M ü ─────────────────────────────────────────────
         FALL_N_PETSC_CHECK(MatMultAdd(self->M_, Uddot, F, F));
@@ -345,24 +327,17 @@ private:
     {
         auto* self = ctx->self;
         auto* model = ctx->model;
-        DM dm = model->dm();
 
         // ── 1. Tangent stiffness K_T(u) ─────────────────────────────
 
         FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
 
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, U, INSERT_VALUES, u_local);
-
         if (self->prescribed_function_) {
             self->prescribed_function_(t);
         }
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model->prescribed()));
 
-        // The elements and the terms of the model: Model::add_K_T.
-        model->add_K_T(u_local, J_mat);
+        // The elements and the terms of the model at the unknowns: Model::add_K_T.
+        model->add_K_T(U, J_mat);
 
         FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
@@ -390,35 +365,24 @@ private:
         PetscFunctionReturn(status);
     }
 
-    /// Writes the full displacement u + u_D into Model::displacement(): scatters the global U to
-    /// a local vector and adds Model::prescribed().
-    void sync_model(petsc::Unknowns U)
+    /// Hands the solution U of a converged step to the model: committed when the commit rule
+    /// is automatic (Model::commit), and left as its trial displacement when the rule is manual
+    /// (Model::set_trial). The field is U plus the prescribed values that the model holds.
+    void hand_over(petsc::Unknowns U)
     {
-        DM dm = model_->dm();
-
-        petsc::DMLocalVector scratch_lease{dm};
-        const petsc::DofField scratch = scratch_lease;
-        FALL_N_PETSC_CHECK(VecSet(scratch, 0.0));
-        petsc::to_dof_field(dm, U, INSERT_VALUES, scratch);
-
-        FALL_N_PETSC_CHECK(VecAXPY(scratch, 1.0, model_->prescribed()));
-        FALL_N_PETSC_CHECK(VecCopy(scratch, model_->displacement()));
-    }
-
-    /// Writes U into the model (sync_model) and commits the material state of every element at
-    /// that displacement (Model::commit).
-    void commit_materials(petsc::Unknowns U)
-    {
-        sync_model(U);
-        model_->commit(model_->displacement());
+        if (commit_rule_) {
+            model_->commit(U);
+        } else {
+            model_->set_trial(U);
+        }
     }
 
     /// Post-step pipeline, run after every converged step by Monitor and by step().
     ///
     /// It returns at once when step equals the last processed step and t is within 10⁻¹⁴ of its
-    /// time, so a step reported twice is processed once. Otherwise it writes U into the model,
-    /// commits the material state when the commit rule is on, and, when notifications are on,
-    /// calls the on_step of the observer and then the monitor callback.
+    /// time, so a step reported twice is processed once. Otherwise it hands U to the model,
+    /// committed when the commit rule is on and as its trial displacement otherwise, and, when
+    /// notifications are on, calls the on_step of the observer and then the monitor callback.
     ///
     /// \param step  TS step number [-]
     /// \param t     TS time [T]
@@ -434,11 +398,7 @@ private:
         last_post_step_ = step;
         last_post_time_ = t;
 
-        sync_model(U);
-
-        if (commit_rule_) {
-            commit_materials(U);
-        }
+        hand_over(U);
 
         if (notify_ && observer_.on_step) {
             solve::StepEvent ev{step, t, U, V};
@@ -993,14 +953,13 @@ public:
         notify_ = (notification == solve::Notification::on);
     }
 
-    /// Commits the current TS solution: writes it into the model and commits the material state
-    /// of every element.
+    /// Commits the current TS solution in the model: its displacement and the material state
+    /// of every element are accepted together (Model::commit).
     void commit()
     {
         Vec U_cur, V_cur;
         FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        sync_model(petsc::Unknowns{U_cur});
-        commit_materials(petsc::Unknowns{U_cur});
+        model_->commit(petsc::Unknowns{U_cur});
     }
 
     /// Copy of the state: u, u̇, the model with its material state, time, step number and Δt.
@@ -1112,13 +1071,11 @@ public:
                                   static_cast<int>(reason)));
         }
 
-        // Write the final state into the model
+        // Every converged step is already in the model. The state at which a run diverged is
+        // not an accepted one: it stays as the trial displacement of the model.
         timer_.start("post");
-        {
-            DM dm = model_->dm();
-            FALL_N_PETSC_CHECK(VecSet(model_->displacement(), 0.0));
-            petsc::to_dof_field(dm, u_, INSERT_VALUES, model_->displacement());
-            FALL_N_PETSC_CHECK(VecAXPY(model_->displacement(), 1.0, model_->prescribed()));
+        if (reason < 0) {
+            model_->set_trial(u_);
         }
         timer_.stop("post");
 

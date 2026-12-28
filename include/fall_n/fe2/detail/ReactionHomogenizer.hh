@@ -345,7 +345,7 @@ private:
         }
 
         PetscInt n_local = 0;
-        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &n_local));
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->trial_displacement(), &n_local));
         if (n_local <= 0) {
             return partition;
         }
@@ -586,14 +586,14 @@ private:
         state_ops_.sync();
 
         PetscInt n_local = 0;
-        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &n_local));
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->trial_displacement(), &n_local));
         if (n_local <= 0) {
             result.status = CondensationStatus::assembly_failed;
             return result;
         }
 
         std::vector<Eigen::Triplet<double>> triplets;
-        petsc::DofField u_local = model_->displacement();
+        petsc::DofField u_local = model_->trial_displacement();
 
         for (auto& elem : model_->elements()) {
             auto u_e = elem.gather(u_local);

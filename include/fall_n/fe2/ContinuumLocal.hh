@@ -2508,11 +2508,11 @@ private:
         // Largest |u| of the model's displacement vector.
         const PetscScalar* arr;
         PetscInt n;
-        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->displacement(), &n));
-        FALL_N_PETSC_CHECK(VecGetArrayRead(model_->displacement(), &arr));
+        FALL_N_PETSC_CHECK(VecGetLocalSize(model_->trial_displacement(), &n));
+        FALL_N_PETSC_CHECK(VecGetArrayRead(model_->trial_displacement(), &arr));
         for (PetscInt i = 0; i < n; ++i)
             result.max_displacement = std::max(result.max_displacement, std::abs(arr[i]));
-        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model_->displacement(), &arr));
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model_->trial_displacement(), &arr));
 
         // Unweighted point means of stress and strain, and the largest von Mises stress.
         Eigen::Vector<double, 6> sum_stress = Eigen::Vector<double, 6>::Zero();

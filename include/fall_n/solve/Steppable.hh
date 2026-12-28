@@ -69,12 +69,13 @@ concept Checkpointable =
         { solver.restore(checkpoint) } -> std::same_as<void>;
     };
 
-/// Who commits the material state of an accepted step of an analysis engine.
+/// Who commits an accepted step of an analysis engine in its model.
 enum class CommitRule {
-    /// The engine commits the material state of every accepted step. The default.
+    /// The engine commits every accepted step in the model: its displacement and the history
+    /// of the elements are accepted together. The default.
     automatic,
-    /// An accepted step only copies its solution into the model and leaves the material state
-    /// as a trial state; the caller commits it.
+    /// An accepted step stays as the trial state of the model, its trial displacement and the
+    /// trial history of the elements; the caller commits it.
     manual
 };
 

@@ -24,6 +24,12 @@ contributions that are not finite elements.
   a vector of the other space. `petsc::OwnedUnknowns` and `petsc::OwnedDofField` own one.
   `petsc::make_unknowns`, `petsc::make_dof_field` and `petsc::duplicate` create them, and
   `petsc::to_dof_field` and `petsc::to_unknowns` pass a vector from one space to the other.
+- The state of a model in two slots. `Model::displacement()` is the accepted displacement,
+  which only a commit writes. `Model::trial_displacement()` is the trial one: the field of the
+  last evaluation through the unknowns, or the one that `Model::set_trial(u)` left. The forms of
+  `Model::add_internal_force`, `Model::add_K_T` and `Model::commit` that take `petsc::Unknowns`
+  evaluate and accept the model from the vector of a solver, and write the trial slot.
+- `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
 - The capabilities of a discrete problem, one concept per operation, in
   `<fall_n/solve/capabilities.hh>`: `solve::ResidualAssembling`, `solve::TangentAssembling`,
   `solve::StiffnessAssembling`, `solve::MassAssembling`, `solve::MassLumping`,
@@ -54,6 +60,19 @@ contributions that are not finite elements.
   with a message an element whose `gather`, `fields`, `material_points`, `sections` or
   `section_snapshots` kept one. A vector made by a raw PETSc call enters the library through an
   explicit `petsc::Unknowns{v}` or `petsc::DofField{v}`.
+- **Breaking.** `Model::commit` accepts the displacement with the history: the form on a field,
+  `commit(petsc::DofField)`, writes `Model::displacement()` too, and `Model::revert` discards
+  the trial displacement. An analysis with `solve::CommitRule::manual` leaves its solution in
+  `Model::trial_displacement()`, and `Model::displacement()` shows committed states only.
+  `fe2::BeamBridge` reads the trial displacement of the macro model.
+- **Changes results.** `LinearAnalysis` commits its solution in the model. With a law without
+  memory nothing changes. A law with memory has its history committed at the linear solution,
+  where the analysis left the displacement in the model and the history untouched.
+  `set_commit_rule(solve::CommitRule::manual)` keeps the solution as the trial state.
+- **Changes behaviour.** After a dynamic run that diverged, and after a failed
+  `NonlinearAnalysis::solve()`, `Model::displacement()` shows the last accepted state. It showed
+  the state at which the run stopped. The failure callback of `NonlinearAnalysis` reads the
+  failed iterate in `Model::trial_displacement()`.
 - `petsc::DMLocalVector` converts to `petsc::DofField`. The analyses borrow their local work
   vectors through it everywhere, so the vector goes back to the DM also when an element throws.
 - `fall_n::FiniteElement` is defined as an `elem::ResidualTerm` with the topology of a cell and
