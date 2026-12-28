@@ -219,6 +219,16 @@ the bits of 0.1.
   `rc::detail::KoBatheConcrete` is in its `options`.
 - `mat::Plasticity::yield_stress()` and `hardening_modulus()` without the variables.
 
+### Fixed
+
+- **Changes results.** `io::DamageTracker` gives its criterion `Model::displacement()`, the
+  local vector with the prescribed values in it. It gave the vector of unknowns of the step,
+  which has another layout as soon as a degree of freedom is fixed, so a criterion that read
+  the displacements or the strains of an element through that vector read other entries, some
+  of them past its end. The ranking of `solve::PointDemand` does not change: its demand is
+  part of the state of the points. `solve::pause_on_damage` already gave the displacement of
+  the model.
+
 ## [0.1.0] - Unreleased
 
 The first release. This section compares it with the research snapshot tagged

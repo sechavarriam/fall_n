@@ -6,6 +6,7 @@
 // step whose demand exceeds the limit and io::DamageTracker ranks the elements. A type-erased
 // fall_n::Element forwards the demand of the element it holds, a criterion of the user is written
 // for the element type of the model, and a model of fiber columns keeps its fibers in the result.
+// The tracker gives a criterion the displacement of the model, with the prescribed values in it.
 
 #include <array>
 #include <cmath>
@@ -16,6 +17,7 @@
 #include <string_view>
 #include <utility>
 
+#include <Eigen/Dense>
 #include <petsc.h>
 
 #include "doctest.h"
@@ -425,4 +427,37 @@ TEST_CASE("pause_on_damage and DamageTracker read the fibers of a model of fiber
     CHECK(ranking[0].fiber == demand.fiber);
     CHECK(ranking[0].trigger == demand.trigger);
     CHECK(ranking[0].trigger != "unknown");
+}
+
+TEST_CASE("DamageTracker gives a criterion the displacement of the model")
+{
+    // A measure that reads the displacements of the element, each with its own weight: a vector
+    // in another layout does not give the same number.
+    const auto criterion = solve::make_damage_criterion(
+        "weighted_displacement",
+        [](const elem::StructuralElement& element, std::size_t index, Vec u) {
+            const Eigen::VectorXd u_e = element.gather(u);
+            double sum = 0.0;
+            for (Eigen::Index k = 0; k < u_e.size(); ++k) {
+                sum += static_cast<double>(k + 1) * u_e[k];
+            }
+            return solve::ElementDemand{.element = index, .ratio = std::abs(sum)};
+        });
+
+    // The base of the column is fixed: the vector of unknowns of the analysis has six entries
+    // and the displacement of the model twelve.
+    Cantilever frame;
+    fall_n::FrameModel& model = *frame.model;
+    fall_n::NonlinearAnalysis analysis{model};
+    io::DamageTracker<fall_n::FrameModel> tracker{criterion};
+    analysis.set_observer(tracker);
+    REQUIRE(analysis.solve_incremental({.count = 4, .max_bisections = 4}));
+
+    const double expected = criterion.evaluate(model.elements()[0], 0, model.displacement()).ratio;
+    REQUIRE(expected > 0.0);
+
+    // The last ranking is the one of the last accepted step, the state the model is left in.
+    const auto ranking = tracker.ranking();
+    REQUIRE(ranking.size() == 1);
+    CHECK(ranking[0].ratio == expected);
 }

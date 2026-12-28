@@ -36,8 +36,10 @@ namespace fall_n::io {
 /// on_end, at util::Level::info.
 ///
 /// It is not derived from Observer, so it goes in an Observers composite or directly to
-/// set_observer, not in an ObserverList. It passes StepEvent::displacement, a global vector,
-/// as u_local of the criterion.
+/// set_observer, not in an ObserverList. It gives the criterion Model::displacement(), the local
+/// vector with the prescribed values in it, which the analysis brings up to date before it calls
+/// the observer. The vector of unknowns of the step, StepEvent::displacement, has another layout
+/// as soon as a degree of freedom is fixed.
 ///
 /// The criterion is any solve::ElementCriterion of the element type of the model: with
 /// solve::PointDemand the tracker serves a model of fiber beams, of continuum elements, of bars
@@ -102,7 +104,8 @@ public:
         ranking_.clear();
     }
 
-    /// At steps whose number is a multiple of interval, ranks the elements.
+    /// At steps whose number is a multiple of interval, ranks the elements by the demand that
+    /// the criterion gives at the displacement of the model.
     void on_step(const solve::StepEvent& ev, const ModelType& model)
     {
         if (ev.step % interval_ != 0)
@@ -111,7 +114,7 @@ public:
         ranking_.clear();
         const auto& elements = model.elements();
         for (std::size_t i = 0; i < elements.size(); ++i) {
-            auto info = evaluate_(elements[i], i, ev.displacement);
+            auto info = evaluate_(elements[i], i, model.displacement());
             if (info.ratio > 0.0)
                 ranking_.push_back(info);
         }
