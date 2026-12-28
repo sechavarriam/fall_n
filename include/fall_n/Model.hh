@@ -40,6 +40,7 @@
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/Element.hh>
+#include <fall_n/bc/LoadCombination.hh>
 #include <fall_n/bc/Pattern.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Lumping.hh>
@@ -76,6 +77,9 @@ struct ModelCheckpoint {
     double load_factor{0.0};
     /// Copy of Model::time(), the accepted time of the actions [T].
     double time{0.0};
+    /// Copy of the loads of every named load case with its accepted load factor, in the order
+    /// of Model::load_cases().
+    std::vector<std::pair<fall_n::petsc::OwnedDofField, double>> load_cases{};
     /// Copy of the elements with their material state; Model::checkpoint always fills it.
     std::optional<Container> elements{};
     /// Copy of the terms registered with Model::add_term, each with its state.
@@ -288,6 +292,17 @@ private:
     /// Work vector of the forces of the pattern at the trial time, in the unknowns [F].
     fall_n::petsc::OwnedUnknowns action_force_{};
 
+    /// A load case with a name: its loads and its load factor, in the two slots of the state.
+    struct NamedCase {
+        std::string name;                     ///< name of the case, never empty
+        fall_n::petsc::OwnedDofField loads{}; ///< loads of the case; null before setup()
+        double factor{0.0};                   ///< accepted load factor [-]
+        double trial_factor{0.0};             ///< trial load factor [-]
+    };
+    std::vector<NamedCase> cases_{}; ///< load cases with a name, in order of creation
+    /// Work vector of the loads of one named case, in the unknowns [F].
+    fall_n::petsc::OwnedUnknowns case_force_{};
+
     /// True once setup() has run: the section holds the constraints and the vectors exist.
     bool is_set_up_{false};
 
@@ -295,11 +310,13 @@ private:
     struct QueuedNodalLoad {
         std::size_t node;               ///< user id of the node
         std::vector<PetscScalar> force; ///< one component per degree of freedom of the node
+        std::size_t slot;               ///< load case: 0 the default one, k the k-th named one
     };
     /// A surface traction applied before setup().
     struct QueuedTraction {
         std::string group;                ///< physical group of the faces
         std::array<double, dim> traction; ///< the dim components of t̄ in global axes
+        std::size_t slot;                 ///< load case: 0 the default one, k the k-th named one
     };
     /// Nodal loads and surface tractions added before setup(), in call order. setup() adds them
     /// into loads() and empties the list.
@@ -353,6 +370,14 @@ public:
     /// Local vector of nodal loads: forces [F] at translations and moments [F·L] at rotations.
     /// Null before setup(); the model keeps ownership.
     fall_n::petsc::DofField loads() const noexcept { return loads_; }
+    /// Loads of the load case `name`, as loads() of the default case; the empty name is the
+    /// default case. Null before setup(); the model keeps ownership.
+    ///
+    /// \throws fall_n::Error of kind usage when the model has no load case of that name
+    fall_n::petsc::DofField loads(std::string_view name) const
+    {
+        return load_vector(find_case("loads", name));
+    }
     /// The domain of the model.
     auto& domain() { return *domain_; }
     /// The domain of the model, read only.
@@ -376,6 +401,11 @@ public:
         clone(loads_, checkpoint.loads);
         checkpoint.load_factor = load_factor_;
         checkpoint.time = time_;
+        for (const auto& named : cases_) {
+            auto& kept = checkpoint.load_cases.emplace_back();
+            clone(named.loads, kept.first);
+            kept.second = named.factor;
+        }
 
         checkpoint.elements = elements_;
         checkpoint.terms = terms_;
@@ -405,6 +435,15 @@ public:
         trial_load_factor_ = checkpoint.load_factor;
         time_ = checkpoint.time;
         trial_time_ = checkpoint.time;
+        // A case created after the copy keeps its loads and goes back to factor 0.
+        for (std::size_t k = 0; k < cases_.size(); ++k) {
+            const bool kept = k < checkpoint.load_cases.size();
+            if (kept) {
+                copy_into(checkpoint.load_cases[k].first, cases_[k].loads);
+            }
+            cases_[k].factor = kept ? checkpoint.load_cases[k].second : 0.0;
+            cases_[k].trial_factor = cases_[k].factor;
+        }
         force_current_ = false;
         has_trial_ = false;
     }
@@ -459,6 +498,9 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(u_field, slots_.front()));
         }
         load_factor_ = trial_load_factor_;
+        for (auto& named : cases_) {
+            named.factor = named.trial_factor;
+        }
         time_ = trial_time_;
         has_trial_ = false;
     }
@@ -488,6 +530,9 @@ public:
             term.revert();
         }
         trial_load_factor_ = load_factor_;
+        for (auto& named : cases_) {
+            named.trial_factor = named.factor;
+        }
         if (trial_time_ != time_) {
             set_time(time_);
         }
@@ -612,6 +657,9 @@ private:
     void create_vectors()
     {
         loads_ = fall_n::petsc::make_dof_field(domain_->plex.dm);
+        for (auto& named : cases_) {
+            named.loads = fall_n::petsc::make_dof_field(domain_->plex.dm);
+        }
         prescribed_ = fall_n::petsc::make_dof_field(domain_->plex.dm);
         slots_ = fall_n::petsc::detail::FieldPair{prescribed_};
         force_ = fall_n::petsc::duplicate(prescribed_);
@@ -661,8 +709,9 @@ private:
     /// \param force     one component per degree of freedom of the node
     /// \throws fall_n::Error of kind usage when the number of components differs from the DOF count
     ///         of the node
-    void add_load_now(std::size_t node_idx, std::span<const PetscScalar> force)
+    void add_load_now(std::size_t slot, std::size_t node_idx, std::span<const PetscScalar> force)
     {
+        const fall_n::petsc::DofField target = load_vector(slot);
         PetscSection local_section = nullptr;
         PetscInt num_dofs = 0;
         PetscInt offset = 0;
@@ -683,11 +732,63 @@ private:
         }
 
         FALL_N_PETSC_CHECK(
-            VecSetValuesLocal(loads_.get(), num_dofs, dofs.data(), force.data(), ADD_VALUES));
+            VecSetValuesLocal(target, num_dofs, dofs.data(), force.data(), ADD_VALUES));
 
-        FALL_N_PETSC_CHECK(VecAssemblyBegin(loads_.get()));
-        FALL_N_PETSC_CHECK(VecAssemblyEnd(loads_.get()));
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(target));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(target));
         force_current_ = false;
+    }
+
+    /// Loads of the case in a slot: 0 the default case, k the k-th named one.
+    [[nodiscard]] fall_n::petsc::DofField load_vector(std::size_t slot) const
+    {
+        return slot == 0 ? fall_n::petsc::DofField{loads_}
+                         : fall_n::petsc::DofField{cases_[slot - 1].loads};
+    }
+
+    /// Slot of the load case `name`; the empty name is the default case.
+    ///
+    /// \param call  name of the member that asks, for the message
+    /// \throws fall_n::Error of kind usage when the model has no load case of that name
+    [[nodiscard]] std::size_t find_case(std::string_view call, std::string_view name) const
+    {
+        if (name.empty()) {
+            return 0;
+        }
+        for (std::size_t k = 0; k < cases_.size(); ++k) {
+            if (cases_[k].name == name) {
+                return k + 1;
+            }
+        }
+        throw Error{ErrorKind::usage,
+                    std::format("fall_n::Model::{}: the model has no load case named '{}'; "
+                                "Model::load_case creates one",
+                                call, name)};
+    }
+
+    /// Forms the external force Σ λ_c f_c of the trial load factors, in the unknowns.
+    ///
+    /// The default case comes first, as its loads passed to the unknowns and scaled, and each
+    /// named case with a load factor other than 0 is added to it.
+    void form_external_force()
+    {
+        if (!external_force_) {
+            external_force_ = make_vector();
+        }
+        reference_force(external_force_);
+        FALL_N_PETSC_CHECK(VecScale(external_force_, trial_load_factor_));
+        for (const auto& named : cases_) {
+            if (named.trial_factor == 0.0) {
+                continue;
+            }
+            if (!case_force_) {
+                case_force_ = make_vector();
+            }
+            FALL_N_PETSC_CHECK(VecSet(case_force_, 0.0));
+            fall_n::petsc::to_unknowns(domain_->plex.dm, named.loads, ADD_VALUES, case_force_);
+            FALL_N_PETSC_CHECK(VecAXPY(external_force_, named.trial_factor, case_force_));
+        }
+        force_current_ = true;
     }
 
     /// Throws fall_n::Error of kind usage naming call when setup() has run and the degree of
@@ -851,11 +952,11 @@ public:
 
         for (const auto& queued : queued_loads_) {
             if (const auto* load = std::get_if<QueuedNodalLoad>(&queued)) {
-                add_load_now(load->node, load->force);
+                add_load_now(load->slot, load->node, load->force);
             } else {
                 const auto& traction = std::get<QueuedTraction>(queued);
                 fall_n::bc::apply_traction<dim>(domain_->faces(traction.group), traction.traction,
-                                                loads_);
+                                                load_vector(traction.slot));
             }
         }
         queued_loads_.clear();
@@ -1039,6 +1140,87 @@ public:
         }
     }
 
+    /// A load case of the model: the handle through which loads enter one of its cases.
+    ///
+    /// Model::load_case gives it. Its add_load and apply_surface_traction are those of the
+    /// model, and add into the loads of the case. The handle keeps the address of the model:
+    /// it is valid while the model lives at that address.
+    class LoadCase {
+        Model* model_;     ///< model of the case; not owned, never null
+        std::size_t slot_; ///< 0 for the default case, k for the k-th named case
+
+        friend Model;
+        LoadCase(Model& model, std::size_t slot) noexcept
+            : model_{std::addressof(model)}, slot_{slot}
+        {
+        }
+
+    public:
+        /// Name of the case; empty for the default case.
+        [[nodiscard]] std::string_view name() const noexcept
+        {
+            return slot_ == 0 ? std::string_view{}
+                              : std::string_view{model_->cases_[slot_ - 1].name};
+        }
+
+        /// Loads of the case, a field of the degrees of freedom; null before Model::setup().
+        [[nodiscard]] fall_n::petsc::DofField loads() const { return model_->load_vector(slot_); }
+
+        /// Adds a nodal load to the case; see Model::add_load.
+        ///
+        /// \param node_idx          user id of the node
+        /// \param force_components  one component per degree of freedom of the node
+        /// \throws fall_n::Error of kind usage when the number of components differs from the DOF
+        ///         count of the node
+        void add_load(std::size_t node_idx, auto... force_components) const
+            requires(std::is_convertible_v<decltype(force_components), PetscScalar> && ...)
+        {
+            const PetscScalar force[] = {static_cast<PetscScalar>(force_components)...};
+
+            if (!model_->is_set_up_) {
+                // The section of the constructor holds the DOF count of every node.
+                PetscInt num_dofs = 0;
+                const auto plex_id = model_->domain_->node(node_idx).plex_id.value();
+                FALL_N_PETSC_CHECK(
+                    PetscSectionGetDof(model_->dof_section_.get(), plex_id, &num_dofs));
+                if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
+                    throw Error{ErrorKind::usage,
+                                "fall_n::Model::add_load: Force components size mismatch."};
+
+                model_->queued_loads_.emplace_back(QueuedNodalLoad{
+                    node_idx, std::vector<PetscScalar>(std::begin(force), std::end(force)), slot_});
+                return;
+            }
+
+            model_->add_load_now(slot_, node_idx, force);
+        }
+
+        /// Adds to the case the consistent nodal forces of a uniform traction on a group of
+        /// faces; see Model::apply_surface_traction.
+        ///
+        /// \param group_name           physical group of the faces
+        /// \param traction_components  the dim components of the traction in global axes [F/L²]
+        void apply_surface_traction(const std::string& group_name,
+                                    auto... traction_components) const
+            requires(sizeof...(traction_components) == dim &&
+                     (std::is_convertible_v<decltype(traction_components), double> && ...))
+        {
+            auto surf_elems = model_->domain_->faces(group_name);
+            if (surf_elems.empty()) {
+                util::warning("Model", "No boundary elements found for group '{}'", group_name);
+                return;
+            }
+
+            const std::array<double, dim> traction = {static_cast<double>(traction_components)...};
+            if (!model_->is_set_up_) {
+                model_->queued_loads_.emplace_back(QueuedTraction{group_name, traction, slot_});
+                return;
+            }
+            fall_n::bc::apply_traction<dim>(surf_elems, traction, model_->load_vector(slot_));
+            model_->force_current_ = false;
+        }
+    };
+
     /// Adds a nodal load into loads(), one component per degree of freedom of the node.
     ///
     /// The components add (ADD_VALUES) to what the vector holds, so loads on one node sum.
@@ -1054,24 +1236,7 @@ public:
     void add_load(std::size_t node_idx, auto... force_components)
         requires(std::is_convertible_v<decltype(force_components), PetscScalar> && ...)
     {
-
-        const PetscScalar force[] = {static_cast<PetscScalar>(force_components)...};
-
-        if (!is_set_up_) {
-            // The section of the constructor holds the DOF count of every node.
-            PetscInt num_dofs = 0;
-            const auto plex_id = domain_->node(node_idx).plex_id.value();
-            FALL_N_PETSC_CHECK(PetscSectionGetDof(dof_section_.get(), plex_id, &num_dofs));
-            if (sizeof...(force_components) != static_cast<std::size_t>(num_dofs))
-                throw Error{ErrorKind::usage,
-                            "fall_n::Model::add_load: Force components size mismatch."};
-
-            queued_loads_.emplace_back(QueuedNodalLoad{
-                node_idx, std::vector<PetscScalar>(std::begin(force), std::end(force))});
-            return;
-        }
-
-        add_load_now(node_idx, force);
+        LoadCase{*this, 0}.add_load(node_idx, force_components...);
     }
 
     /// Adds into loads() the consistent nodal forces of a uniform traction t̄ on a group of
@@ -1093,19 +1258,7 @@ public:
         requires(sizeof...(traction_components) == dim &&
                  (std::is_convertible_v<decltype(traction_components), double> && ...))
     {
-        auto surf_elems = domain_->faces(group_name);
-        if (surf_elems.empty()) {
-            util::warning("Model", "No boundary elements found for group '{}'", group_name);
-            return;
-        }
-
-        const std::array<double, dim> traction = {static_cast<double>(traction_components)...};
-        if (!is_set_up_) {
-            queued_loads_.emplace_back(QueuedTraction{group_name, traction});
-            return;
-        }
-        fall_n::bc::apply_traction<dim>(surf_elems, traction, loads_);
-        force_current_ = false;
+        LoadCase{*this, 0}.apply_surface_traction(group_name, traction_components...);
     }
 
     /// Copy of the solved state without PETSc handles: nodal displacements and the stress and
@@ -1498,19 +1651,133 @@ public:
     /// the history, and a revert returns to the accepted one. A model starts with both at 0.
     /// A control law of a static path calls it (solve::LoadControl sets λ = p).
     ///
-    /// The external force is formed here, from the loads that the model holds at this call.
+    /// This form sets the factor of the default case, the one of the loads added without a
+    /// case. The external force Σ λ_c f_c is formed at the next residual, from the loads that
+    /// the model holds then.
     ///
     /// \param lambda  load factor λ [-]
-    /// \pre setup() has run (not checked)
     void set_load_factor(double lambda)
     {
         trial_load_factor_ = lambda;
-        if (!external_force_) {
-            external_force_ = make_vector();
+        force_current_ = false;
+    }
+
+    /// Sets the trial load factor of the load case `name` [-]; the empty name is the default
+    /// case.
+    ///
+    /// \param name    name of a load case of the model
+    /// \param lambda  load factor λ of the case [-]
+    /// \throws fall_n::Error of kind usage when the model has no load case of that name
+    void set_load_factor(std::string_view name, double lambda)
+    {
+        const std::size_t slot = find_case("set_load_factor", name);
+        if (slot == 0) {
+            trial_load_factor_ = lambda;
+        } else {
+            cases_[slot - 1].trial_factor = lambda;
         }
-        reference_force(external_force_);
-        FALL_N_PETSC_CHECK(VecScale(external_force_, lambda));
-        force_current_ = true;
+        force_current_ = false;
+    }
+
+    /// Sets the trial load factor of every case of a combination to p times its coefficient,
+    /// and leaves the cases that the combination does not name as they are.
+    ///
+    /// \param combination  load cases of the model with their coefficients
+    /// \param p            level of the combination [-], 1 by default
+    /// \throws fall_n::Error of kind usage when the combination names a case that the model
+    ///         does not have
+    void set_load_factors(const fall_n::bc::LoadCombination& combination, double p = 1.0)
+    {
+        for (const auto& [name, coefficient] : combination.factors) {
+            set_load_factor(std::string_view{name}, p * coefficient);
+        }
+    }
+
+    /// The load case `name` of the model, created when the model has none of that name.
+    ///
+    /// A model keeps one vector of loads and one load factor per load case, and its external
+    /// force is Σ λ_c f_c. The loads added through the model itself (add_load,
+    /// apply_surface_traction) enter the default case, which the empty name gives. A case
+    /// starts with its two load factors at 0.
+    ///
+    /// \param name  name of the case; empty for the default case
+    /// \return the handle of the case, valid while the model lives at its address. A call that
+    ///         only creates the case may drop it
+    LoadCase load_case(std::string_view name)
+    {
+        if (name.empty()) {
+            return LoadCase{*this, 0};
+        }
+        for (std::size_t k = 0; k < cases_.size(); ++k) {
+            if (cases_[k].name == name) {
+                return LoadCase{*this, k + 1};
+            }
+        }
+        auto& created = cases_.emplace_back();
+        created.name = std::string{name};
+        if (is_set_up_) {
+            created.loads = fall_n::petsc::make_dof_field(domain_->plex.dm);
+        }
+        return LoadCase{*this, cases_.size()};
+    }
+
+    /// Names of the load cases created with load_case, in the order of creation. The default
+    /// case has no name and is not listed.
+    [[nodiscard]] std::vector<std::string_view> load_cases() const
+    {
+        std::vector<std::string_view> names;
+        names.reserve(cases_.size());
+        for (const auto& named : cases_) {
+            names.emplace_back(named.name);
+        }
+        return names;
+    }
+
+    /// True when the model has a load case of that name; the empty name is the default case.
+    [[nodiscard]] bool has_load_case(std::string_view name) const noexcept
+    {
+        if (name.empty()) {
+            return true;
+        }
+        for (const auto& named : cases_) {
+            if (named.name == name) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Accepted load factor of the load case `name` [-].
+    ///
+    /// \throws fall_n::Error of kind usage when the model has no load case of that name
+    [[nodiscard]] double load_factor(std::string_view name) const
+    {
+        const std::size_t slot = find_case("load_factor", name);
+        return slot == 0 ? load_factor_ : cases_[slot - 1].factor;
+    }
+
+    /// Trial load factor of the load case `name` [-].
+    ///
+    /// \throws fall_n::Error of kind usage when the model has no load case of that name
+    [[nodiscard]] double trial_load_factor(std::string_view name) const
+    {
+        const std::size_t slot = find_case("trial_load_factor", name);
+        return slot == 0 ? trial_load_factor_ : cases_[slot - 1].trial_factor;
+    }
+
+    /// Writes the external force Σ λ_c f_c of the model at its trial load factors into f, a
+    /// vector of unknowns.
+    ///
+    /// It is the force of the load cases alone: the forces of the pattern in time and the base
+    /// excitations enter the residual (assemble_residual) and not this vector.
+    ///
+    /// \param f  vector of unknowns [F], overwritten; borrowed
+    void external_force(fall_n::petsc::Unknowns f)
+    {
+        if (!force_current_) {
+            form_external_force();
+        }
+        FALL_N_PETSC_CHECK(VecCopy(external_force_, f));
     }
 
     /// Accepted load factor λ [-]: the one of the last commit, 0 for a model without one.
@@ -1545,7 +1812,7 @@ public:
     void assemble_residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r)
     {
         if (!force_current_) {
-            set_load_factor(trial_load_factor_);
+            form_external_force();
         }
         FALL_N_PETSC_CHECK(VecSet(r, 0.0));
         add_internal_force(u, r);

@@ -3,7 +3,8 @@
 `fall_n::bc` describes the actions on a model: scalar time histories, nodal loads, prescribed
 values, uniform base excitations and initial conditions gathered in a pattern, recorded ground
 accelerations, the selectors that pick the nodes to constrain, the displacement protocols of
-quasi-static cyclic tests and the consistent nodal forces of a surface traction. It is layer 7
+quasi-static cyclic tests, the consistent nodal forces of a surface traction and the load
+combinations of the load cases of a model. It is layer 7
 of the layer table of {doc}`../../dev/style`. The umbrella header is `<fall_n/bc.hh>`.
 
 ## Time histories and patterns
@@ -125,4 +126,15 @@ a set of boundary cells into a PETSc force vector {cite:p}`Hughes2000_FEMlinearS
 `Model::apply_surface_traction` applies a traction to a named group of faces through it.
 
 ```{doxygenfunction} fall_n::bc::apply_traction
+```
+
+## Load combinations
+
+`LoadCombination` is a list of load cases of a model with their coefficients, such as
+1.2 D + 1.6 L. It is a value without a model: `Model::set_load_factors` applies it,
+`solve::LoadControl` and `solve::DisplacementControl` scale it along a path and
+`LinearAnalysis::solve` takes one ({doc}`../../explanation/solvers`).
+
+```{doxygenstruct} fall_n::bc::LoadCombination
+:members:
 ```

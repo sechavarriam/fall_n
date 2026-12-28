@@ -1119,7 +1119,7 @@ public:
         FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         // Without a control law the whole load of the model is applied.
         if (!active_) {
-            model_->set_load_factor(1.0);
+            solve::detail::load_every_case(*model_, 1.0);
         }
 
         timer_.start("solve");

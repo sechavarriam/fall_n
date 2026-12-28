@@ -80,7 +80,9 @@ trial one, which the control law of a static path calls, `Model::load_factor()` 
 accepted one and `Model::trial_load_factor()` the trial one. A commit accepts it with the
 displacement and the history, a revert returns to the accepted factor, and a checkpoint keeps
 it. A model starts unloaded, with both at 0, and an analysis that follows another one on the
-same model finds the load that the first one left accepted.
+same model finds the load that the first one left accepted. A model with load cases
+(`Model::load_case`) has one load factor per case, each in the two slots, and the forms of
+the three members that take the name of a case write and read it.
 
 The time of the actions of the model follows the same rule. `Model::set_time` writes the trial
 time and evaluates the prescribed values at it, `Model::time()` is the accepted one and

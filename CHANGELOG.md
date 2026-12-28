@@ -50,6 +50,20 @@ contributions that are not finite elements.
   force f_ref, the loads of the model on its unknowns, and `Model::assemble_residual(u, r)` the
   finished residual f_int(u) − λ f_ref. With them `Model` models `solve::ResidualAssembling`,
   `solve::TangentAssembling` and `solve::LoadScalable`.
+- Load cases with a name. `Model::load_case(name)` gives the handle of a case,
+  `Model::LoadCase`, and creates the case at the first call. The handle has the `add_load`
+  and the `apply_surface_traction` of the model. A model keeps one vector of loads and one
+  load factor per case, accepted and trial, and its external force is Σ λ_c f_c. A load added
+  through the model itself enters the default case, as before. `Model::load_cases()`,
+  `Model::has_load_case(name)` and `Model::loads(name)` read the cases, `set_load_factor`,
+  `load_factor` and `trial_load_factor` take the name of a case, and
+  `Model::external_force(f)` writes the external force at the trial factors.
+- `bc::LoadCombination`, in `<fall_n/bc/LoadCombination.hh>`: load cases with their
+  coefficients, such as 1.2 D + 1.6 L. `Model::set_load_factors(combination, p)` sets each of
+  its cases to p times its coefficient and leaves the other cases as they are.
+  `solve::LoadControl` and `solve::DisplacementControl` take one, and
+  `LinearAnalysis::solve(combination)` solves the model under it alone, with every other case
+  at 0.
 - `Model::make_vector` and `Model::make_matrix`, which give a zero vector of unknowns and a
   matrix in the layouts of the model, and `Model::assemble_K` and `Model::assemble_K_T`, which
   write the finished linear and tangent stiffness: they zero the matrix, add every element and
@@ -88,15 +102,23 @@ contributions that are not finite elements.
   accepted level after one. It ignored `Model::loads()`.
 - **Breaking.** A control law acts on the model: `solve::Control` asks for `apply(p, model)`,
   which sets the load factor and the prescribed values, and no longer for
-  `apply(p, f_full, f_ext, model)`. `solve::LoadControl` sets λ = p, `solve::DisplacementControl`
-  λ = p · load_scale, and a callable given to `solve::make_control` takes `(p, model)`.
-  `solve::LoadScalable` also asks for `trial_load_factor()`.
+  `apply(p, f_full, f_ext, model)`. `solve::LoadControl` sets the load factor of every load
+  case to p, or those of its combination to p times their coefficients, and a callable given
+  to `solve::make_control` takes `(p, model)`. `solve::LoadScalable` also asks for
+  `trial_load_factor()`.
+- **Changes results.** `solve::DisplacementControl` holds the accepted load. It moves its
+  target degrees of freedom and leaves the load factors as the run before left them, so a
+  run under displacement control that follows a loaded one keeps that load. It set the load
+  to p · `load_scale`, 0 by default, and such a run lost the load. With a
+  `bc::LoadCombination` it also moves those cases to p times their coefficients. Its
+  parameter `load_scale` is removed.
 - **Breaking.** `NonlinearAnalysis` has no external force of its own. Its residual is
   `Model::assemble_residual`, and `external_force()` and the member `external_force` of its
   checkpoint are removed. The reference load of every incremental run is `Model::loads()`; in a
   run that followed another one it was the external force that the first run had left, which
   was zero after a displacement control without load. `solve()` without an incremental run
-  applies the whole load, λ = 1. `LinearAnalysis` leaves λ = 1 accepted with its solution.
+  applies the whole load, every load case at λ = 1. `LinearAnalysis` leaves the load factors
+  of its solve accepted with its solution: 1 in every case, or those of its combination.
 - **Changes behaviour.** A load added to a model after an analysis was set up reaches the next
   control step. The analysis read `Model::loads()` once, in its setup.
 - **Breaking.** `Model::assemble_mass` is `Model::assemble_M`, the name of the operation of
@@ -148,6 +170,8 @@ contributions that are not finite elements.
 
 - `rc::RebarTie::add_ghosted_force`. `add_internal_force` adds into a local vector, which is
   what it did through a global work vector.
+- The parameter `load_scale` of `solve::DisplacementControl`. A law that grows a load with the
+  displacement takes a `bc::LoadCombination` of the cases that grow.
 - `Model::K()` and the global matrix that `Model::setup` allocated and no analysis used. Each
   analysis owns its matrices. A program that assembled into it takes one from
   `Model::make_matrix()`.

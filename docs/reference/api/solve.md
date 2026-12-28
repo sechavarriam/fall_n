@@ -17,9 +17,10 @@ in {doc}`../../explanation/solvers`.
 steps and `StepSizing` splits each requested step adaptively. `Start` chooses the displacement
 at p = 0: zero, the default, or the displacement that the model holds after the run before, so
 that a run continues a preload. A control law maps p to the
-load factor and the prescribed displacements of the model: `LoadControl` (λ = p, the default),
-`DisplacementControl` of one or more degrees of freedom, and `CustomControl` for a callable,
-built by `make_control`. `TimeSpan` is the time interval and time step of a run of
+load factors and the prescribed displacements of the model: `LoadControl` (every load case at
+λ = p, the default), `DisplacementControl` of one or more degrees of freedom, which holds the
+accepted load, and `CustomControl` for a callable, built by `make_control`. The first two
+take a `bc::LoadCombination` of the cases that they move. `TimeSpan` is the time interval and time step of a run of
 `DynamicAnalysis`.
 
 ```{doxygenstruct} fall_n::solve::Steps

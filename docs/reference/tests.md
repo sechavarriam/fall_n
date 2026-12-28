@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-189 tests are `unit`, 5 `integration` and 0 `slow`.
+191 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -277,6 +277,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.domain_vertices` | unit, mesh | `tests/mesh/domain_vertices.cpp` |
 | `mesh.model_actions` | unit, mesh | `tests/mesh/model_actions.cpp` |
 | `mesh.model_life_cycle` | unit, mesh | `tests/mesh/model_life_cycle.cpp` |
+| `mesh.model_load_cases` | unit, mesh | `tests/mesh/model_load_cases.cpp` |
 | `mesh.model_operators` | unit, mesh | `tests/mesh/model_operators.cpp` |
 | `mesh.model_state` | unit, mesh | `tests/mesh/model_state.cpp` |
 | `mesh.model_terms` | unit, mesh | `tests/mesh/model_terms.cpp` |
@@ -342,6 +343,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.energy_minimizer` | unit, solve | `tests/solve/energy_minimizer.cpp` |
 | `solve.hyperelastic` | unit, solve | `tests/solve/hyperelastic.cpp` |
 | `solve.linear_analysis` | unit, solve | `tests/solve/linear_analysis.cpp` |
+| `solve.load_cases` | unit, solve | `tests/solve/load_cases.cpp` |
 | `solve.mms` | integration, solve | `tests/solve/mms.cpp` |
 | `solve.nonlinear_cube` | integration, solve | `tests/solve/nonlinear_cube.cpp` |
 | `solve.observer` | unit, solve | `tests/solve/observer.cpp` |

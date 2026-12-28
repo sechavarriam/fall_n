@@ -108,21 +108,59 @@ the options of the user included.
 
 ### Controls
 
-A control law models `solve::Control`. Its `apply(p, model)` sets the load factor λ and the
-prescribed values of the model for the pseudo-time p. The loads of the model are its reference
-force f_ref, and its residual is r = f_int − λ f_ref (`Model::assemble_residual`). The load
-factor is part of the state of the model: the law writes the trial one
-(`Model::set_load_factor`), an accepted step commits it with the displacement and the history,
-and a rejected one returns to the accepted factor ({doc}`state`). The law must be absolute in
-p, with a state that depends on p alone, so that a step can be retried from a checkpoint by
-calling it again.
+A control law models `solve::Control`. Its `apply(p, model)` sets the load factors and the
+prescribed values of the model for the pseudo-time p. A model keeps its loads in load cases,
+each a vector f_c with a load factor λ_c, and its residual is r = f_int − Σ λ_c f_c
+(`Model::assemble_residual`). The load factors are part of the state of the model: the law
+writes the trial ones (`Model::set_load_factor`, `Model::set_load_factors`), an accepted step
+commits them with the displacement and the history, and a rejected one returns to the
+accepted factors ({doc}`state`). The law must be absolute in p, with a state that depends on
+p alone, so that a step can be retried from a checkpoint by calling it again.
 
 | Control | At pseudo-time p |
 |---|---|
-| `solve::LoadControl` (the default) | λ = p |
-| `solve::DisplacementControl` | prescribed value i = p · value_i of each target degree of freedom, and λ = p · load_scale |
+| `solve::LoadControl` (the default) | λ_c = p in every load case |
+| `solve::LoadControl{combination}` | λ_c = p · γ_c in each case of the combination. The other cases keep their accepted factor |
+| `solve::DisplacementControl` | prescribed value i = p · value_i of each target degree of freedom. The load factors keep their accepted values |
+| `solve::DisplacementControl{targets, combination}` | the same prescribed values, and λ_c = p · γ_c in each case of the combination |
 | `solve::make_control(callable)` | whatever the callable sets, through `solve::CustomControl` |
-| `solve::ArcLengthControl` (experimental) | λ = p |
+| `solve::ArcLengthControl` (experimental) | λ = p in the default case |
+
+### Load cases and combinations
+
+A load added through the model (`Model::add_load`, `Model::apply_surface_traction`) enters its
+default case. `Model::load_case(name)` gives the handle of a case with a name, created at the
+first call, and the same two operations on the handle add to that case. A
+`bc::LoadCombination` is a value, a list of cases with their coefficients γ_c, and it is what
+a design code calls a load combination:
+
+```cpp
+model.load_case("dead").apply_surface_traction("slab", 0.0, 0.0, -q_dead);
+model.load_case("live").apply_surface_traction("slab", 0.0, 0.0, -q_live);
+model.load_case("push").add_load(roof, h, 0.0, 0.0);
+
+const fall_n::bc::LoadCombination strength{{"dead", 1.2}, {"live", 1.6}};
+
+fall_n::LinearAnalysis linear{model};
+linear.solve(strength); // 1.2 D + 1.6 L and nothing else
+```
+
+`LinearAnalysis::solve(combination)` solves the model under the combination alone, with every
+other case at 0, and `LinearAnalysis::solve()` under every case at 1. A control law with a
+combination moves the cases that it names and holds the others at their accepted factor, so
+a staged analysis sustains the load of an earlier stage without a law of its own:
+
+```cpp
+fall_n::NonlinearAnalysis analysis{model};
+analysis.solve_incremental({.count = 10}, // dead grows from 0 to 1
+                           fall_n::solve::LoadControl{{{"dead", 1.0}}});
+analysis.solve_incremental({.count = 50}, // push grows, dead stays at 1
+                           fall_n::solve::LoadControl{{{"push", 1.0}}},
+                           fall_n::solve::Start::converged);
+```
+
+The empty name is the default case, so `bc::LoadCombination{{"", 0.5}}` names the loads added
+through the model itself.
 
 A degree of freedom that `DisplacementControl` or a custom law moves must be fixed or prescribed
 before `Model::setup()`, since the law changes values and not the section of the DMPlex.

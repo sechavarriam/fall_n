@@ -20,6 +20,8 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/util/Timer.hh>
+#include <fall_n/bc/LoadCombination.hh>
+#include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/Steppable.hh>
 
@@ -132,7 +134,7 @@ public:
     void assemble_rhs()
     {
         DM dm = model_->dm();
-        model_->reference_force(f_);
+        model_->external_force(f_);
 
         if (!has_imposed_values())
             return;
@@ -209,12 +211,8 @@ public:
     /// \throws petsc::Error when a PETSc call fails, or the exception of an element
     void commit() { model_->commit(u_); }
 
-    /// Assembles and solves K u = f on the free degrees of freedom.
-    ///
-    /// Stages: the model set up (Model::setup, which does nothing when it has run), fresh
-    /// vectors and matrix, right-hand side (assemble_rhs), K of the model (Model::assemble_K),
-    /// optional -mat_view of K, KSP solve. On convergence the solution is committed in the
-    /// model, or left as its trial displacement with solve::CommitRule::manual.
+    /// Assembles and solves K u = f on the free degrees of freedom, under the whole load of the
+    /// model: every load case at the load factor 1.
     ///
     /// \return true when the KSP converged; false when it reported divergence, and then the
     ///         model keeps the state it had (see converged_reason())
@@ -222,8 +220,42 @@ public:
     ///         raised during the assembly
     bool solve()
     {
-        timer_.start("setup");
         model_->setup();
+        solve::detail::load_every_case(*model_, 1.0);
+        return solve_system();
+    }
+
+    /// Assembles and solves K u = f under a load combination and nothing else: each of its
+    /// cases at its coefficient, and every case that it does not name at the load factor 0.
+    ///
+    /// A linear solution has no path, so the load that an earlier solve left in the model does
+    /// not enter this one, and one analysis solves a list of combinations one after another.
+    ///
+    /// \param combination  load cases of the model with their coefficients
+    /// \return true when the KSP converged; false when it reported divergence, and then the
+    ///         model keeps the state it had (see converged_reason())
+    /// \throws fall_n::Error of kind usage when the combination names a load case that the
+    ///         model does not have; petsc::Error when a checked PETSc call fails
+    bool solve(const bc::LoadCombination& combination)
+    {
+        model_->setup();
+        solve::detail::load_every_case(*model_, 0.0);
+        model_->set_load_factors(combination);
+        return solve_system();
+    }
+
+    /// Assembles and solves K u = f at the trial load factors of the model.
+    ///
+    /// Stages: fresh vectors and matrix, right-hand side (assemble_rhs), K of the model
+    /// (Model::assemble_K), optional -mat_view of K, KSP solve. On convergence the solution is
+    /// committed in the model with its load factors, or left as its trial state with
+    /// solve::CommitRule::manual. On divergence the trial state of the model is reverted.
+    ///
+    /// \pre the model is set up and its trial load factors are those of the solve (solve())
+    /// \return true when the KSP converged
+    bool solve_system()
+    {
+        timer_.start("setup");
         create_vectors();
         create_matrix();
         assemble_rhs();
@@ -240,12 +272,12 @@ public:
         FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), f_, u_));
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(solver_.get(), &reason_));
         timer_.stop("solve");
-        if (reason_ < 0)
+        if (reason_ < 0) {
+            model_->revert();
             return false;
+        }
 
         timer_.start("commit");
-        // A linear analysis applies the whole load of the model.
-        model_->set_load_factor(1.0);
         if (commit_rule_ == solve::CommitRule::automatic) {
             model_->commit(u_);
         } else {

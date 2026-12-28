@@ -51,6 +51,8 @@ indices without an error.
 | a control law `void(double p, Vec f_full, Vec f_ext, Model* model)` that scaled the reference force, `VecCopy(f_full, f_ext); VecScale(f_ext, s);` | `void(double p, Model* model)` with `model->set_load_factor(s)`. The model holds the load factor and forms λ f_ref from its loads |
 | `analysis.external_force()` of `NonlinearAnalysis`, and the member `external_force` of its checkpoint | removed. `model.reference_force(f)` writes f_ref, and `model.trial_load_factor()` and `model.load_factor()` give λ. The checkpoint of the model keeps the accepted factor |
 | a second incremental run whose reference load was the external force that the first run left | the reference load of every run is `Model::loads()`. A law that held the load of a first run at full level sets `model->set_load_factor(1.0)` |
+| `solve::DisplacementControl{targets, s}` with a load scale s | `solve::DisplacementControl{targets, bc::LoadCombination{{"", s}}}`, which grows the loads of the default case to s, or the name of the case that grows. Without a combination the law holds the accepted load |
+| a custom law that only held the load of a first run while a displacement moved | `solve::DisplacementControl{targets}`, or the same custom law without its `set_load_factor` |
 | `dynamics.set_pattern(pattern)`, with the pattern kept alive by the program | `model.set_pattern(pattern)`. The model keeps a copy |
 | `dynamics.set_damping(damping)` | `model.set_damping(damping)` |
 | `dynamics.set_force_function(f)`, `dynamics.set_prescribed_function(f)` | `model.set_force_function(f)`, `model.set_prescribed_function(f)` |
@@ -96,6 +98,10 @@ rank. These readings changed.
   `NonlinearAnalysis::solve()` apply the whole load and leave λ = 1 accepted, and an
   incremental run leaves the λ of its last accepted step. A load added to the model after an
   analysis was set up reaches the next step, where 0.2 read the loads once.
+- `solve::DisplacementControl` leaves the load factors as the run before left them. In 0.2 it
+  set the external force to p · `load_scale` of the reference force, 0 by default, so a run
+  under displacement control that followed a loaded run dropped that load, and it now keeps
+  it. A run on a model that no analysis loaded is as it was.
 - `LinearAnalysis` commits its solution. A model with a law without memory is as it was. A
   model with a law with memory has its history committed at the linear solution, where 0.2
   left the displacement in the model and the history untouched.

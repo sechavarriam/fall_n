@@ -86,6 +86,9 @@ def final_names(root: pathlib.Path):
         if e["scope"]:
             _, _, name = e["scope"].partition(":")
             owner = types.get(name, name)
+        if e["kind"] in SCOPED and "::" in e["new"]:
+            # A member that moved to another type names its owner in the release.
+            owner = e["new"].rpartition("::")[0]
         yield e["kind"], e["old"], e["new"], owner
 
 

@@ -372,6 +372,9 @@ fall_n_test(mesh model_threads
 fall_n_test(mesh model_actions
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh model_load_cases
+    LIBS FULL  LABEL unit)
+
 fall_n_test(math condense
     LIBS EIGEN  LABEL unit)
 
@@ -504,6 +507,9 @@ fall_n_test(solve steppable
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve state_contract
+    LIBS FULL  LABEL unit)
+
+fall_n_test(solve load_cases
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve prescribed_motion

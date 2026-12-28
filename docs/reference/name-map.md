@@ -2264,6 +2264,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `evaluator_calls` | `num_evals` | `fall_n::solve::bordered::NewtonReport` |
 | `evolve_internal_variables` | `evolve_variables` | `fall_n::mat::Plasticity` |
 | `evolve_locals_in_hybrid` | `evolve_locals` | `fall_n::fe2::Recovery` |
+| `external_force_vector` | `external_force` | `fall_n::Model` |
 | `extract_element_dofs` | `gather` | `FEM_Element::Concept` |
 | `extract_element_dofs` | `gather` | `FEM_Element::Model` |
 | `extract_element_dofs` | `gather` | `ShellElement` |

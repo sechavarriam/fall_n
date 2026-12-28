@@ -203,10 +203,7 @@ TEST_CASE("displacement control on several dofs")
     M.setup();
 
     const double target = 0.003;
-    fall_n::solve::DisplacementControl dc{
-        {{1, 0, target}, {3, 0, target}},
-        0.0 // no proportional load
-    };
+    fall_n::solve::DisplacementControl dc{{{1, 0, target}, {3, 0, target}}};
 
     fall_n::NonlinearAnalysis nl{M};
     bool ok = nl.solve_incremental({.count = 4, .max_bisections = 4}, dc);

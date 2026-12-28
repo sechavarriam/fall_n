@@ -41,7 +41,7 @@ TEST_CASE("TimeSpan defaults start from the current time")
           fall_n::solve::TimeSpan{.end = 0.0, .dt = 0.0, .start = std::nullopt});
 }
 
-TEST_CASE("a displacement target defaults to node 0, dof 0 and no load")
+TEST_CASE("a displacement target defaults to node 0, dof 0 and no load combination")
 {
     const fall_n::solve::DisplacementControl::Target target{};
     CHECK(target.node == 0);
@@ -53,12 +53,15 @@ TEST_CASE("a displacement target defaults to node 0, dof 0 and no load")
     CHECK(one.targets[0].node == 42);
     CHECK(one.targets[0].dof == 1);
     CHECK(one.targets[0].value == 0.01);
-    CHECK(one.load_scale == 0.0);
+    CHECK(one.combination.empty());
 
     const fall_n::solve::DisplacementControl two{
-        {{.node = 10, .dof = 0, .value = 0.01}, {.node = 11, .dof = 0, .value = 0.02}}, 0.5};
+        {{.node = 10, .dof = 0, .value = 0.01}, {.node = 11, .dof = 0, .value = 0.02}},
+        fall_n::bc::LoadCombination{{"live", 0.5}}};
     CHECK(two.targets.size() == 2);
-    CHECK(two.load_scale == 0.5);
+    REQUIRE(two.combination.factors.size() == 1);
+    CHECK(two.combination.factors[0].first == "live");
+    CHECK(two.combination.factors[0].second == 0.5);
 }
 
 TEST_CASE("Rayleigh coefficients default to no damping and follow the modal closed forms")

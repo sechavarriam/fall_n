@@ -428,6 +428,12 @@ static_assert(solve::MassExcited<fall_n::FrameModel>);
 static_assert(solve::DampingAssembling<InertialProblem>);
 static_assert(!solve::OperatorDamped<InertialProblem>);
 static_assert(!solve::MassExcited<InertialProblem>);
+// A model has load cases with a name, which the default load control moves all together. A
+// problem with one load factor does not.
+static_assert(solve::detail::CaseLoaded<SolidModel>);
+static_assert(solve::detail::CaseLoaded<fall_n::FrameModel>);
+static_assert(!solve::detail::CaseLoaded<StaticProblem>);
+static_assert(!solve::detail::CaseLoaded<Bare>);
 static_assert(!solve::OperatorDamped<Bare>);
 static_assert(!solve::MassExcited<Bare>);
 static_assert(solve::StiffnessAssembling<SolidModel>);
