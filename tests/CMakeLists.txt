@@ -497,6 +497,9 @@ fall_n_test(solve dynamic_stepping
 fall_n_test(solve steppable
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve state_contract
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 xfem_patch
     LIBS FULL  LABEL unit)
 

@@ -1,0 +1,241 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
+// Tests the contract of the state of a model under a nonlinear analysis, with a law that has a
+// history. A step that the analysis rejects leaves no trace in the model: its displacement and
+// its history are the accepted ones. The same increment taken twice from a checkpoint gives the
+// same state. A restore brings back the displacement and the history across several accepted
+// steps.
+//
+// The body is a block of J2 plasticity under a traction that takes it past yield. The checks
+// compare vectors entry by entry, bit for bit, wherever the contract says "the same state".
+
+#include <cstddef>
+#include <utility>
+
+#include <petsc.h>
+
+#include "doctest.h"
+
+#include <fall_n/Domain.hh>
+#include <fall_n/Error.hh>
+#include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
+#include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/bc/selector.hh>
+#include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/Term.hh>
+#include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/box.hh>
+#include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/Steppable.hh>
+#include <fall_n/solve/Steps.hh>
+
+namespace {
+
+namespace petsc = fall_n::petsc;
+namespace solve = fall_n::solve;
+
+using Space = fall_n::mat::Solid3D;
+using Solid = fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>;
+using SolidModel = fall_n::Model<Solid>;
+using Analysis = fall_n::NonlinearAnalysis<SolidModel>;
+
+constexpr double yield = 0.25;
+constexpr double traction = 0.50; // twice the yield stress at p = 1
+
+/// A term without force that throws a DomainError from its force while it is armed, which
+/// makes the analysis reject the step.
+struct Tripwire {
+    const bool* armed{nullptr};
+
+    void add_K(Mat /*K*/) const {}
+    void add_internal_force(petsc::DofField /*u*/, petsc::DofField /*f*/) const
+    {
+        if (*armed)
+            throw fall_n::DomainError{"tripwire: the test rejects this evaluation"};
+    }
+    void add_K_T(petsc::DofField /*u*/, Mat /*K*/) const {}
+    void commit(petsc::DofField /*u*/) const {}
+    void revert() const {}
+};
+static_assert(fall_n::elem::ResidualTerm<Tripwire>);
+
+/// A unit block of 2 × 2 × 2 cells of J2 plasticity, clamped at z = 0 and pulled along z on its
+/// top face.
+struct Block {
+    std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> mesh; ///< domain and grid of the block
+    SolidModel model;
+    bool armed{false}; ///< while true, an evaluation of the model throws
+
+    Block()
+        : mesh{fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
+                                                            .height = 1.0,
+                                                            .length = 1.0,
+                                                            .num_cells_x = 2,
+                                                            .num_cells_y = 2,
+                                                            .num_cells_z = 2})},
+          model{mesh.first, fall_n::mat::J2Plasticity<Space>{
+                                {.E = 200.0, .nu = 0.3, .sigma_y = yield, .H = 10.0}}}
+    {
+        model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+        model.setup();
+        mesh.first.add_plane_faces("top", 2, 1.0);
+        model.apply_surface_traction("top", 0.0, 0.0, traction);
+        model.add_term(Tripwire{&armed});
+    }
+
+    /// Internal force of the model at the unknowns u, with the history it holds. The trial
+    /// state that the evaluation leaves is discarded.
+    [[nodiscard]] petsc::OwnedUnknowns internal_force(petsc::Unknowns u)
+    {
+        petsc::OwnedUnknowns f = model.make_vector();
+        model.add_internal_force(u, f);
+        model.revert();
+        return f;
+    }
+};
+
+/// A copy of a field of the model.
+petsc::OwnedDofField copy_of(petsc::DofField field)
+{
+    petsc::OwnedDofField out = petsc::duplicate(field);
+    REQUIRE(VecCopy(field, out) == PETSC_SUCCESS);
+    return out;
+}
+
+/// True when the two vectors hold the same values, entry by entry.
+bool same(Vec a, Vec b)
+{
+    PetscBool equal = PETSC_FALSE;
+    REQUIRE(VecEqual(a, b, &equal) == PETSC_SUCCESS);
+    return equal == PETSC_TRUE;
+}
+
+double largest(Vec v)
+{
+    PetscReal norm = 0.0;
+    REQUIRE(VecNorm(v, NORM_INFINITY, &norm) == PETSC_SUCCESS);
+    return static_cast<double>(norm);
+}
+
+/// Largest difference between two vectors of unknowns.
+double apart(petsc::Unknowns a, petsc::Unknowns b)
+{
+    const petsc::OwnedUnknowns gap = petsc::duplicate(a);
+    REQUIRE(VecWAXPY(gap, -1.0, a, b) == PETSC_SUCCESS);
+    return largest(gap);
+}
+
+} // namespace
+
+TEST_CASE("a step that the analysis rejects leaves no trace in the model")
+{
+    Block block;
+    auto& model = block.model;
+    Analysis analysis{model};
+    analysis.set_log(solve::Trace::off);
+    analysis.begin_incremental({.count = 4});
+
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step()); // p = 0.75, past yield
+
+    const double p_kept = analysis.time();
+    const PetscInt steps_kept = analysis.num_steps();
+    const petsc::OwnedUnknowns u_kept = analysis.copy_solution();
+    const petsc::OwnedDofField field_kept = copy_of(model.displacement());
+    const petsc::OwnedUnknowns force_kept = block.internal_force(analysis.solution());
+
+    block.armed = true;
+    CHECK_FALSE(analysis.step());
+    block.armed = false;
+
+    // The parameter, the unknowns and the accepted displacement are those of the last
+    // accepted step.
+    CHECK(analysis.time() == p_kept);
+    CHECK(analysis.num_steps() == steps_kept);
+    CHECK(same(analysis.solution(), u_kept));
+    CHECK(same(model.displacement(), field_kept));
+
+    // The history is the accepted one: the internal force at the accepted unknowns is the same.
+    const petsc::OwnedUnknowns force_again = block.internal_force(analysis.solution());
+    CHECK(same(force_again, force_kept));
+
+    // The analysis goes on from there to the state that a run without the rejected step reaches.
+    analysis.set_time_step(0.25);
+    REQUIRE(analysis.step());
+    CHECK(analysis.time() == doctest::Approx(1.0));
+
+    Block clean;
+    Analysis reference{clean.model};
+    reference.set_log(solve::Trace::off);
+    reference.begin_incremental({.count = 4});
+    for (int i = 0; i < 4; ++i)
+        REQUIRE(reference.step());
+    const double scale = largest(reference.solution());
+    CHECK(scale > 0.0);
+    CHECK(apart(analysis.solution(), reference.solution()) <= 1.0e-9 * scale);
+}
+
+TEST_CASE("the same increment taken twice from a checkpoint gives the same state")
+{
+    Block block;
+    auto& model = block.model;
+    Analysis analysis{model};
+    analysis.set_log(solve::Trace::off);
+    analysis.begin_incremental({.count = 4});
+
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step()); // p = 0.5, at yield
+    const auto kept = analysis.checkpoint();
+
+    REQUIRE(analysis.step()); // p = 0.75, plastic
+    const petsc::OwnedUnknowns u_first = analysis.copy_solution();
+    const petsc::OwnedDofField field_first = copy_of(model.displacement());
+    const petsc::OwnedUnknowns force_first = block.internal_force(analysis.solution());
+
+    analysis.restore(kept);
+    CHECK(analysis.time() == doctest::Approx(0.5));
+    REQUIRE(analysis.step());
+
+    CHECK(same(analysis.solution(), u_first));
+    CHECK(same(model.displacement(), field_first));
+    const petsc::OwnedUnknowns force_second = block.internal_force(analysis.solution());
+    CHECK(same(force_second, force_first));
+}
+
+TEST_CASE("a restore brings back the displacement and the history across several steps")
+{
+    Block block;
+    auto& model = block.model;
+    Analysis analysis{model};
+    analysis.set_log(solve::Trace::off);
+    analysis.begin_incremental({.count = 4});
+
+    REQUIRE(analysis.step()); // p = 0.25, elastic
+    const auto kept = analysis.checkpoint();
+    const petsc::OwnedUnknowns u_kept = analysis.copy_solution();
+    const petsc::OwnedDofField field_kept = copy_of(model.displacement());
+    const petsc::OwnedUnknowns force_kept = block.internal_force(u_kept);
+
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step()); // p = 1, plastic
+
+    // With the plastic history the internal force at the kept unknowns is another one, so the
+    // comparison below does tell the two histories apart.
+    const petsc::OwnedUnknowns force_plastic = block.internal_force(u_kept);
+    CHECK_FALSE(same(force_plastic, force_kept));
+
+    analysis.restore(kept);
+    CHECK(analysis.time() == doctest::Approx(0.25));
+    CHECK(same(analysis.solution(), u_kept));
+    CHECK(same(model.displacement(), field_kept));
+    // No trial state survives the restore.
+    CHECK(model.trial_displacement().get() == model.displacement().get());
+    const petsc::OwnedUnknowns force_again = block.internal_force(u_kept);
+    CHECK(same(force_again, force_kept));
+}
