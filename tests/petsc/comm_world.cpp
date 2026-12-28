@@ -20,6 +20,7 @@
 
 #include "doctest.h"
 
+#include <fall_n/io/query.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Material.hh>
@@ -58,6 +59,23 @@ void create_unit_cube(fall_n::Domain<dim>& D)
     D.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{}, 0,
                                                    conn.data());
     D.build();
+}
+
+} // namespace
+
+namespace {
+
+/// The degrees of freedom of one node in the accepted displacement of a model, prescribed
+/// values included.
+template <typename ModelType>
+std::vector<double> nodal_displacement(const ModelType& model, std::size_t node_id)
+{
+    const std::size_t count = model.domain().node(node_id).num_dofs();
+    std::vector<double> values(count);
+    for (std::size_t dof = 0; dof < count; ++dof) {
+        values[dof] = fall_n::io::nodal_dof_value(model, model.displacement(), node_id, dof);
+    }
+    return values;
 }
 
 } // namespace
@@ -299,7 +317,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD")
     fall_n::bc::Pattern<dim> bcs;
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul})
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
 
     double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_mod / rho);
     double T_est = 2.0 * std::numbers::pi / omega_est;
@@ -308,7 +326,7 @@ TEST_CASE("TS solve on PETSC_COMM_WORLD")
     bool ok = dyn.solve({.end = 0.5 * T_est, .dt = dt});
     REQUIRE(ok);
 
-    auto u = dyn.nodal_displacement(1);
+    auto u = nodal_displacement(dyn.model(), 1);
     INFO("u_x(node 1, t = T/2) = " << u[0]);
     CHECK(std::abs(u[0]) > 1e-10);
 

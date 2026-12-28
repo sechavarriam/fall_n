@@ -19,6 +19,7 @@
 
 #include "doctest.h"
 
+#include <fall_n/io/query.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Material.hh>
@@ -93,8 +94,25 @@ static void apply_ic(fall_n::DynamicAnalysis<fall_n::Model<fall_n::elem::Continu
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
 }
+
+namespace {
+
+/// The degrees of freedom of one node in the accepted displacement of a model, prescribed
+/// values included.
+template <typename ModelType>
+std::vector<double> nodal_displacement(const ModelType& model, std::size_t node_id)
+{
+    const std::size_t count = model.domain().node(node_id).num_dofs();
+    std::vector<double> values(count);
+    for (std::size_t dof = 0; dof < count; ++dof) {
+        values[dof] = fall_n::io::nodal_dof_value(model, model.displacement(), node_id, dof);
+    }
+    return values;
+}
+
+} // namespace
 
 TEST_CASE("step advances a single time step")
 {
@@ -112,7 +130,7 @@ TEST_CASE("step advances a single time step")
     CHECK(dyn.time() > 0.0);
     CHECK(dyn.num_steps() == 1);
 
-    auto u = dyn.nodal_displacement(1);
+    auto u = nodal_displacement(dyn.model(), 1);
     CHECK(std::abs(u[0]) > 1e-12);
 }
 
@@ -149,7 +167,7 @@ TEST_CASE("step_until advances to the target time")
     CHECK(dyn.time() >= t_target - 1e-10);
 
     // Non-zero displacement at half a period
-    auto u = dyn.nodal_displacement(1);
+    auto u = nodal_displacement(dyn.model(), 1);
     CHECK(std::abs(u[0]) > 1e-12);
 }
 
@@ -215,7 +233,7 @@ TEST_CASE("pause_on pauses on a custom condition")
     auto dir = fall_n::solve::pause_on(
         [&dyn, threshold](const fall_n::solve::StepEvent&,
                           [[maybe_unused]] const fall_n::Model<fall_n::elem::Continuum<Space>>&) {
-            auto u = dyn.nodal_displacement(1);
+            auto u = nodal_displacement(dyn.model(), 1);
             return std::abs(u[0]) > threshold;
         });
 
@@ -223,7 +241,7 @@ TEST_CASE("pause_on pauses on a custom condition")
     auto v = dyn.step_until(T_est, typed_dir);
     CHECK(v == fall_n::solve::StepVerdict::pause);
 
-    auto u = dyn.nodal_displacement(1);
+    auto u = nodal_displacement(dyn.model(), 1);
     CHECK(std::abs(u[0]) > threshold);
 }
 
@@ -289,7 +307,7 @@ TEST_CASE("step-by-step and batch solve agree")
     fall_n::DynamicAnalysis dyn1(*fix1.model);
     apply_ic(dyn1);
     dyn1.solve({.end = t_final, .dt = dt});
-    auto u_batch = dyn1.nodal_displacement(1);
+    auto u_batch = nodal_displacement(dyn1.model(), 1);
 
     // step_until solve
     TestFixture fix2;
@@ -297,7 +315,7 @@ TEST_CASE("step-by-step and batch solve agree")
     apply_ic(dyn2);
     dyn2.set_time_step(dt);
     dyn2.step_until(t_final);
-    auto u_step = dyn2.nodal_displacement(1);
+    auto u_step = nodal_displacement(dyn2.model(), 1);
 
     INFO("batch u_x = " << u_batch[0] << ", step_until u_x = " << u_step[0]);
 

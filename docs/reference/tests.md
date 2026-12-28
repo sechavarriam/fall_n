@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-191 tests are `unit`, 5 `integration` and 0 `slow`.
+192 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -351,12 +351,16 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.plastic_cube` | integration, solve | `tests/solve/plastic_cube.cpp` |
 | `solve.point_demand` | unit, solve | `tests/solve/point_demand.cpp` |
 | `solve.prescribed_motion` | unit, solve | `tests/solve/prescribed_motion.cpp` |
+| `solve.problem_handle` | unit, solve | `tests/solve/problem_handle.cpp` |
 | `solve.profile` | unit, solve | `tests/solve/profile.cpp` |
 | `solve.regularized_deflation` | unit, solve | `tests/solve/regularized_deflation.cpp` |
 | `solve.regularized_energy` | unit, solve | `tests/solve/regularized_energy.cpp` |
 | `solve.rejects_control_begin` | compile, solve, api | `tests/solve/rejects/control_begin.cpp` |
 | `solve.rejects_control_run` | compile, solve, api | `tests/solve/rejects/control_run.cpp` |
+| `solve.rejects_dynamic_no_mass` | compile, solve, api | `tests/solve/rejects/dynamic_no_mass.cpp` |
+| `solve.rejects_nonlinear_no_tangent` | compile, solve, api | `tests/solve/rejects/nonlinear_no_tangent.cpp` |
 | `solve.rejects_ok` | compile, solve, api | `tests/solve/rejects/ok.cpp` |
+| `solve.rejects_problem_temporary` | compile, solve, api | `tests/solve/rejects/problem_temporary.cpp` |
 | `solve.state_contract` | unit, solve | `tests/solve/state_contract.cpp` |
 | `solve.steppable` | unit, solve | `tests/solve/steppable.cpp` |
 | `solve.terms` | unit, solve | `tests/solve/terms.cpp` |

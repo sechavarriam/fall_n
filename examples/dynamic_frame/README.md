@@ -19,7 +19,7 @@ damping. A short base excitation follows, reported but not checked.
   trapezoidal rule), initial velocities from a `bc::Pattern` (`add_initial_condition`),
   Rayleigh damping from `solve::Rayleigh::modal`, a uniform base excitation
   (`bc::UniformExcitation` through `add_excitation`), and a monitor callback that reads
-  `nodal_displacement` after every step.
+  the accepted displacement of the model (`io::nodal_dof_value`) after every step.
 
 ## Problem
 

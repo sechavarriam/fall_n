@@ -8,6 +8,7 @@
 // Mesh: single hex8 element, unit cube [0,1]³, 2×2×2 Gauss points.
 // BCs: x=0 face clamped (12 DOFs fixed), x=1 face free (4 nodes).
 
+#include <vector>
 #include <cmath>
 #include <numbers>
 #include <cstring>
@@ -23,6 +24,7 @@
 
 // ── Project headers ───────────────────────────────────────────────────────────
 
+#include <fall_n/io/query.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Material.hh>
@@ -78,6 +80,23 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 //  damping. The final amplitude must be below the initial displacement. The undamped
 //  free vibration is checked against its discrete mode in solve.time_order.
 
+namespace {
+
+/// The degrees of freedom of one node in the accepted displacement of a model, prescribed
+/// values included.
+template <typename ModelType>
+std::vector<double> nodal_displacement(const ModelType& model, std::size_t node_id)
+{
+    const std::size_t count = model.domain().node(node_id).num_dofs();
+    std::vector<double> values(count);
+    for (std::size_t dof = 0; dof < count; ++dof) {
+        values[dof] = fall_n::io::nodal_dof_value(model, model.displacement(), node_id, dof);
+    }
+    return values;
+}
+
+} // namespace
+
 TEST_CASE("free vibration with Rayleigh damping")
 {
     fall_n::Domain<dim> D;
@@ -97,7 +116,7 @@ TEST_CASE("free vibration with Rayleigh damping")
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
 
     // Rayleigh damping: α_M=5.0, β_K=0.001 (moderate damping)
     dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 5.0, .beta_K = 0.001});
@@ -110,7 +129,7 @@ TEST_CASE("free vibration with Rayleigh damping")
     bool ok = dyn.solve({.end = t_final, .dt = dt});
     REQUIRE(ok);
 
-    auto u_final = dyn.nodal_displacement(1);
+    auto u_final = nodal_displacement(dyn.model(), 1);
     double u_x_final = u_final[0];
 
     // After 3 periods with moderate damping, amplitude should be
@@ -164,7 +183,7 @@ TEST_CASE("forced harmonic vibration")
     bool ok = dyn.solve({.end = t_final, .dt = dt});
     REQUIRE(ok);
 
-    auto u_final = dyn.nodal_displacement(1);
+    auto u_final = nodal_displacement(dyn.model(), 1);
     double u_x = u_final[0];
 
     // Displacement should be non-zero (response to forcing)
@@ -263,7 +282,7 @@ Eigen::MatrixXd stiffness_damping(double P)
     }
 
     fall_n::DynamicAnalysis dynamics{model};
-    dynamics.set_density(2.4e-3);
+    dynamics.model().set_density(2.4e-3);
     dynamics.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 0.0, .beta_K = 1.0});
     dynamics.setup();
 

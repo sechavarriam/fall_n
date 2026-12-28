@@ -20,6 +20,7 @@
 #include <fall_n/bc/LoadCombination.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/capabilities.hh>
 
 namespace fall_n::solve {
 
@@ -39,36 +40,6 @@ namespace fall_n::solve {
 /// \tparam ModelType model type passed by pointer to apply
 template <typename S, typename ModelType>
 concept Control = requires(S& scheme, double p, ModelType* model) { scheme.apply(p, model); };
-
-namespace detail {
-
-/// Problem with load cases that have a name: it lists them and takes the load factor of each.
-template <typename M>
-concept CaseLoaded = requires(M& model, const M& fixed, std::string_view name, double lambda) {
-    fixed.load_cases();
-    model.set_load_factor(name, lambda);
-};
-
-/// Sets the trial load factor of every load case of a model to p: the default case and each
-/// case with a name.
-template <CaseLoaded M>
-void load_every_case(M& model, double p)
-{
-    model.set_load_factor(p);
-    for (const std::string_view name : model.load_cases()) {
-        model.set_load_factor(name, p);
-    }
-}
-
-/// A problem with one load factor: that factor is set to p.
-template <typename M>
-    requires(!CaseLoaded<M>)
-void load_every_case(M& model, double p)
-{
-    model.set_load_factor(p);
-}
-
-} // namespace detail
 
 /// Load control; the default law of NonlinearAnalysis.
 ///
@@ -97,7 +68,7 @@ struct LoadControl {
         if (combination.empty()) {
             detail::load_every_case(*model, p);
         } else {
-            model->set_load_factors(combination, p);
+            detail::load_combination(*model, combination, p);
         }
     }
 };
@@ -174,7 +145,7 @@ struct DisplacementControl {
     {
         // Without a combination the load factors stay as the model holds them.
         if (!combination.empty()) {
-            model->set_load_factors(combination, p);
+            detail::load_combination(*model, combination, p);
         }
 
         // Move each controlled degree of freedom to p times its target.

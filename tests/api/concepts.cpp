@@ -351,8 +351,10 @@ struct StaticProblem {
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const;
     void assemble_residual(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns r);
     void assemble_K_T(fall_n::petsc::Unknowns u, Mat K);
+    void set_trial(fall_n::petsc::Unknowns u);
     void commit(fall_n::petsc::Unknowns u);
     void revert();
+    void unknowns(fall_n::petsc::Unknowns u) const;
     [[nodiscard]] checkpoint_type checkpoint() const;
     void restore(const checkpoint_type& kept);
     void set_load_factor(double lambda);
@@ -369,9 +371,22 @@ struct InertialProblem {
     void lumped_mass(fall_n::petsc::Unknowns m);
     void assemble_C(Mat C);
     void assemble_K_sigma(fall_n::petsc::Unknowns u, Mat K);
+    void set_trial(fall_n::petsc::Unknowns u);
     void commit(fall_n::petsc::Unknowns u);
     void revert();
+    void unknowns(fall_n::petsc::Unknowns u) const;
     void set_time(double t);
+    void initial_state(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns v);
+    void setup();
+    [[nodiscard]] DM dm() const;
+    [[nodiscard]] bool has_damping() const;
+    [[nodiscard]] bool offers(solve::Capability capability) const;
+};
+/// A problem that commits and reverts and does not report its accepted state: the state in
+/// two slots asks for the four operations.
+struct HalfState {
+    void commit(fall_n::petsc::Unknowns u);
+    void revert();
 };
 static_assert(solve::ResidualAssembling<StaticProblem>);
 static_assert(solve::TangentAssembling<StaticProblem>);
@@ -384,6 +399,24 @@ static_assert(!solve::MassLumping<StaticProblem>);
 static_assert(!solve::DampingAssembling<StaticProblem>);
 static_assert(!solve::GeometricAssembling<StaticProblem>);
 static_assert(!solve::TimeDependent<StaticProblem>);
+static_assert(!solve::StateInitializing<StaticProblem>);
+static_assert(!solve::HistoryCommitting<HalfState>);
+
+// What an analysis treats as optional: the setup, the DM, the damping set at run time and the
+// capabilities that a problem of erased type reports.
+static_assert(solve::detail::Preparable<InertialProblem>);
+static_assert(!solve::detail::Preparable<StaticProblem>);
+static_assert(solve::detail::DMHosted<InertialProblem>);
+static_assert(!solve::detail::DMHosted<StaticProblem>);
+static_assert(solve::detail::Damped<InertialProblem>);
+static_assert(!solve::detail::Damped<StaticProblem>);
+static_assert(solve::detail::DampingReporting<InertialProblem>);
+static_assert(!solve::detail::DampingReporting<StaticProblem>);
+static_assert(solve::detail::CapabilityReporting<InertialProblem>);
+static_assert(!solve::detail::CapabilityReporting<StaticProblem>);
+static_assert(solve::StateInitializing<InertialProblem>);
+static_assert(solve::detail::LoadReporting<SolidModel>);
+static_assert(!solve::detail::LoadReporting<StaticProblem>);
 
 static_assert(solve::ResidualAssembling<InertialProblem>);
 static_assert(solve::StiffnessAssembling<InertialProblem>);
@@ -408,6 +441,7 @@ static_assert(!solve::HistoryCommitting<Bare>);
 static_assert(!solve::StateCheckpointing<Bare>);
 static_assert(!solve::LoadScalable<Bare>);
 static_assert(!solve::TimeDependent<Bare>);
+static_assert(!solve::StateInitializing<Bare>);
 
 // A model offers the operators of a static problem: the linear stiffness, the mass, the
 // residual and the tangent at its load factor, and the commit and the checkpoint of its state.

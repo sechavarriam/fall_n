@@ -180,7 +180,7 @@ Run integrate(double dt)
     fall_n::DynamicAnalysis analysis(model);
     fall_n::bc::Pattern<3> conditions;
     conditions.add_initial_condition({free_node, {amplitude, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    analysis.set_initial_conditions(conditions);
+    analysis.model().set_pattern(conditions);
     analysis.setup();
 
     PetscInt size = 0;

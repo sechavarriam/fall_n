@@ -15,8 +15,8 @@ acceleration. The factories `constant`, `linear_ramp`, `harmonic`, `cosine`, `st
 time-dependent actions of one analysis: `NodalLoad` (a Neumann datum), `Prescribed` (a
 Dirichlet datum u_D(t)), `UniformExcitation` (a rigid ground acceleration a_g(t) along one
 global axis) and `InitialCondition`. A model keeps a copy of a pattern (`Model::set_pattern`)
-and evaluates it at its time, and `fall_n::DynamicAnalysis` applies its initial conditions
-once through `set_initial_conditions`.
+and evaluates it at its time, and a `fall_n::DynamicAnalysis` of the model starts from its
+initial conditions (`Model::initial_state`).
 
 ```{doxygentypedef} fall_n::bc::TimeFunction
 ```

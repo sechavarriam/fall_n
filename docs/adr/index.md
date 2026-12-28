@@ -51,4 +51,5 @@ to the toctree below.
 0022-a-model-is-the-sum-of-its-residual-terms
 0023-two-types-for-the-two-vector-spaces
 0024-the-state-of-a-model-in-two-slots
+0025-an-analysis-asks-its-problem-for-capabilities
 ```

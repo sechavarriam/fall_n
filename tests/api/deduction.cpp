@@ -169,7 +169,7 @@ static_assert(std::same_as<decltype(fall_n::solve::ArcLength{std::declval<SolidM
                            fall_n::solve::ArcLength<SolidModel>>);
 static_assert(std::same_as<decltype(fall_n::NonlinearAnalysis{std::declval<fall_n::FrameModel&>()}),
                            fall_n::NonlinearAnalysis<fall_n::FrameModel>>);
-static_assert(std::same_as<fall_n::NonlinearAnalysis<BeamModel>::element_type, Beam>);
+static_assert(std::same_as<fall_n::NonlinearAnalysis<BeamModel>::model_type::element_type, Beam>);
 
 /// True when A is built only from a model reference: no default constructor, no pointer
 /// constructor, neither copyable nor movable.

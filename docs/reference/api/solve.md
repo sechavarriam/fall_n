@@ -194,15 +194,19 @@ which adds into an object that its caller zeroes and assembles.
 
 | Analysis | Capabilities it asks for |
 |---|---|
-| linear static | `StiffnessAssembling`, `ResidualAssembling` |
-| nonlinear static, with load, displacement or arc-length control | `TangentAssembling`, `HistoryCommitting`, `LoadScalable` |
-| implicit dynamic | `TangentAssembling`, `HistoryCommitting`, `MassAssembling`, `TimeDependent`, optionally `DampingAssembling` |
-| explicit dynamic | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent` |
-| modal | `StiffnessAssembling`, `MassAssembling` |
-| linearized buckling | `StiffnessAssembling`, `GeometricAssembling` |
+| `LinearAnalysis` | `ResidualAssembling`, `StiffnessAssembling`, `HistoryCommitting`, `LoadScalable` |
+| `NonlinearAnalysis`, with load or displacement control | `TangentAssembling`, `StateCheckpointing`, `LoadScalable` |
+| `DynamicAnalysis` | `TangentAssembling`, `MassAssembling`, `StateCheckpointing`, `TimeDependent`, optionally `OperatorDamped` or `DampingAssembling` with `StiffnessAssembling`, `MassExcited` and `StateInitializing` |
+| explicit dynamic (planned) | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent` |
+| modal (planned) | `StiffnessAssembling`, `MassAssembling` |
+| linearized buckling (planned) | `StiffnessAssembling`, `GeometricAssembling` |
 
-The table states the design of version 0.3. The analyses adopt the concepts as the version
-advances, and `solve::Backend` below is their forerunner.
+The three analyses of the library are constrained by their rows. `TangentAssembling` includes
+`ResidualAssembling`, and `StateCheckpointing` includes `HistoryCommitting`, the state in two
+slots. Nothing else is asked of a problem: one with a `setup()` is set up before it is used,
+and one with a `dm()` lends it to the PETSc solver. `Model` offers every capability that its
+element type allows, and a type written outside the library enters an analysis by offering
+the operations of its row. `solve::Backend` below is the forerunner of these concepts.
 
 ```{doxygenconcept} fall_n::solve::ResidualAssembling
 ```
@@ -241,6 +245,35 @@ advances, and `solve::Backend` below is their forerunner.
 ```
 
 ```{doxygenconcept} fall_n::solve::TimeDependent
+```
+
+```{doxygenconcept} fall_n::solve::StateInitializing
+```
+
+### A problem whose type is erased
+
+`solve::Problem`, in `<fall_n/solve/Problem.hh>`, is the handle of a problem whose type the
+caller does not know when it compiles: a program that chooses between problems at run time,
+or the boundary of an interpreter. It borrows the problem and has the operations of every
+capability, with one virtual call each. `offers` tells which of the optional ones, listed by
+`solve::Capability`, the problem behind it has. An analysis over the handle asks in its setup
+for the ones of its row and throws a `fall_n::Error` of kind `usage` that names the missing
+one, where a problem of a concrete type is rejected at compile time.
+
+```cpp
+fall_n::Model model{domain, material};
+fall_n::solve::Problem problem{model}; // borrows model
+fall_n::NonlinearAnalysis<fall_n::solve::Problem> analysis{problem};
+if (problem.offers(fall_n::solve::Capability::mass)) {
+    // a dynamic analysis of this problem is possible
+}
+```
+
+```{doxygenclass} fall_n::solve::Problem
+:members:
+```
+
+```{doxygenenum} fall_n::solve::Capability
 ```
 
 ## Damping

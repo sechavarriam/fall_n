@@ -231,8 +231,8 @@ struct UniformExcitation {
 /// Initial displacement and velocity of the first dim degrees of freedom of one node.
 ///
 /// Pattern::fill_initial writes these values. Nodes without an InitialCondition start from
-/// rest at zero displacement, because DynamicAnalysis::set_initial_conditions zeroes both
-/// vectors before it writes them.
+/// rest at zero displacement, because Model::initial_state zeroes both vectors before it
+/// writes them.
 ///
 /// \tparam dim  number of components, the spatial dimension of the model
 template <std::size_t dim>
@@ -251,9 +251,10 @@ struct InitialCondition {
 /// and the evaluators write in that order. Loads on one node add (ADD_VALUES). For prescribed
 /// values and initial conditions the last entry of a degree of freedom wins (INSERT_VALUES).
 ///
-/// DynamicAnalysis::set_pattern keeps a reference to the pattern in its load and prescribed-value
-/// evaluators, so the pattern must outlive the analysis; it copies the excitations.
-/// DynamicAnalysis::set_initial_conditions applies the initial conditions once.
+/// A model keeps a copy of the pattern (Model::set_pattern) and evaluates its loads, its
+/// prescribed values and its excitations at its time. Model::initial_state writes the initial
+/// conditions, and a dynamic analysis of the model starts from them unless the program set
+/// its initial displacement or velocity.
 ///
 /// \code
 /// fall_n::bc::Pattern<3> pattern;
@@ -261,8 +262,7 @@ struct InitialCondition {
 /// // record: an Accelerogram in g; the factor 9.81 gives m/s²
 /// pattern.add_excitation({.axis = 0, .acceleration = record.as_time_function()}, 9.81);
 /// pattern.add_initial_condition({.node_id = 7, .displacement = {0.01, 0.0, 0.0}});
-/// model.set_pattern(pattern);  // the model keeps a copy
-/// analysis.set_initial_conditions(pattern);  // analysis: a DynamicAnalysis of the model
+/// model.set_pattern(pattern);  // the model keeps a copy, initial conditions included
 /// \endcode
 ///
 /// \tparam dim  spatial dimension of the model, the number of components of NodalLoad and of

@@ -38,6 +38,7 @@
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/solve/ArcLength.hh>
+#include <fall_n/solve/Problem.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/RegularizedNewton.hh>

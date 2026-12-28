@@ -56,6 +56,10 @@ indices without an error.
 | a second incremental run whose reference load was the external force that the first run left | the reference load of every run is `Model::loads()`. A law that held the load of a first run at full level sets `model->set_load_factor(1.0)` |
 | `solve::DisplacementControl{targets, s}` with a load scale s | `solve::DisplacementControl{targets, bc::LoadCombination{{"", s}}}`, which grows the loads of the default case to s, or the name of the case that grows. Without a combination the law holds the accepted load |
 | a custom law that only held the load of a first run while a displacement moved | `solve::DisplacementControl{targets}`, or the same custom law without its `set_load_factor` |
+| `dynamics.set_initial_conditions(pattern)` | `model.set_pattern(pattern)`. The analysis starts from the initial conditions of the pattern of its model. A pattern that is already in the model needs no other call |
+| `dynamics.nodal_displacement(node)` | `io::nodal_dof_value(model, model.displacement(), node, dof)`, one degree of freedom at a time, on the accepted displacement |
+| `dynamics.set_density(rho)` | `model.set_density(rho)` |
+| `Analysis<M>::element_type` | `M::element_type`, or `Analysis<M>::model_type::element_type` |
 | `dynamics.set_pattern(pattern)`, with the pattern kept alive by the program | `model.set_pattern(pattern)`. The model keeps a copy |
 | `dynamics.set_damping(damping)` | `model.set_damping(damping)` |
 | `dynamics.set_force_function(f)`, `dynamics.set_prescribed_function(f)` | `model.set_force_function(f)`, `model.set_prescribed_function(f)` |
@@ -80,6 +84,17 @@ struct Spring {
 model.add_term(Spring{.dof = 12, .k = 3.0e4});
 ```
 
+## A problem of your own
+
+A type that an analysis of 0.2 could solve had to look like a `Model`. In 0.3 it offers the
+capabilities that the analysis asks for and nothing else ({doc}`../reference/api/solve`).
+
+| 0.2 | 0.3 |
+|---|---|
+| a type with `commit(u)` and `revert()` as `solve::HistoryCommitting` | also `set_trial(u)`, which leaves u as the trial state, and `unknowns(u)` on a const problem, which writes the accepted unknowns |
+| a type that had to offer `setup()`, `dm()`, `prescribed()` or `domain()` to enter an analysis | none of them is asked. `setup()` is called when it exists, and `dm()` is lent to the PETSc solver when it exists |
+| choosing between problem types at run time by a `std::variant` of analyses | `solve::Problem problem{model};` and `NonlinearAnalysis<solve::Problem>`. The handle borrows the problem, which must outlive it |
+
 ## An element, a criterion or a term of your own
 
 The concepts ask for the member with the handle type, so a member that kept a raw `Vec` does
@@ -101,6 +116,16 @@ rank. These readings changed.
   `NonlinearAnalysis::solve()` apply the whole load and leave λ = 1 accepted, and an
   incremental run leaves the λ of its last accepted step. A load added to the model after an
   analysis was set up reaches the next step, where 0.2 read the loads once.
+- `LinearAnalysis` takes the finished residual of its model, so a model with a pattern of loads
+  in time, or with a force function, is solved under them at the time that the model holds. In
+  0.2 a linear analysis read `Model::loads()` and the prescribed values alone. A model with a
+  base excitation needs its influence vectors (`Model::prepare_excitation`), as a nonlinear
+  static analysis of it does.
+- A dynamic analysis starts from the initial conditions of the pattern of its model. In 0.2
+  they applied only after `set_initial_conditions(pattern)`. The analysis takes them in its
+  `setup()`, which the stepping and solve members call, so `solution()` and `velocity()` hold
+  the initial state after it. A program that read them before the first step calls
+  `setup()` first.
 - `solve::DisplacementControl` leaves the load factors as the run before left them. In 0.2 it
   set the external force to p · `load_scale` of the reference force, 0 by default, so a run
   under displacement control that followed a loaded run dropped that load, and it now keeps

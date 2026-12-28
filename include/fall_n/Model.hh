@@ -383,7 +383,7 @@ public:
     /// The domain of the model, read only.
     const auto& domain() const { return *domain_; }
     /// The DMPlex of the domain; the domain keeps ownership.
-    auto dm() { return domain_->plex.dm; };
+    [[nodiscard]] DM dm() const { return domain_->plex.dm; }
 
     /// Copy of the state of the model: the three vectors, the accepted load factor, the
     /// elements with their material state and the terms with theirs.
@@ -468,6 +468,18 @@ public:
         fall_n::petsc::to_dof_field(domain_->plex.dm, u, INSERT_VALUES, trial);
         FALL_N_PETSC_CHECK(VecAXPY(trial, 1.0, prescribed_));
         has_trial_ = true;
+    }
+
+    /// Writes the accepted unknowns of the model into u: displacement() on the free degrees
+    /// of freedom.
+    ///
+    /// An analysis that starts from the state of the model reads it here.
+    ///
+    /// \param u  vector of unknowns of the DM of the model [L], [rad], overwritten; borrowed
+    /// \pre setup() has run (not checked)
+    void unknowns(fall_n::petsc::Unknowns u) const
+    {
+        fall_n::petsc::to_unknowns(domain_->plex.dm, displacement(), INSERT_VALUES, u);
     }
 
     /// Accepts the field u_field as the state of the model: the history of every element and
@@ -1876,6 +1888,36 @@ public:
         pattern_ = std::move(pattern);
     }
 
+    /// Writes the initial state of the actions of the model into u and v, two vectors of
+    /// unknowns: the displacement and the velocity of the initial conditions of its pattern,
+    /// and zero at every other degree of freedom.
+    ///
+    /// The values are written in fields of the degrees of freedom and passed to the unknowns,
+    /// so a value at a constrained degree of freedom drops out. A dynamic analysis calls it
+    /// in its setup for the vectors that the program did not set.
+    ///
+    /// \param u  initial displacement [L], [rad], overwritten; borrowed
+    /// \param v  initial velocity [L/T], [rad/T], overwritten; borrowed
+    /// \pre setup() has run (not checked)
+    void initial_state(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns v)
+    {
+        FALL_N_PETSC_CHECK(VecSet(u, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(v, 0.0));
+        if (!pattern_ || pattern_->initial_conditions().empty()) {
+            return;
+        }
+        DM dm = domain_->plex.dm;
+        fall_n::petsc::DMLocalVector u_lease{dm};
+        fall_n::petsc::DMLocalVector v_lease{dm};
+        const fall_n::petsc::DofField u_local = u_lease;
+        const fall_n::petsc::DofField v_local = v_lease;
+        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(v_local, 0.0));
+        pattern_->fill_initial(u_local, v_local, *this);
+        fall_n::petsc::to_unknowns(dm, u_local, INSERT_VALUES, u);
+        fall_n::petsc::to_unknowns(dm, v_local, INSERT_VALUES, v);
+    }
+
     /// Sets the external force in time by a callable; an empty one removes it.
     ///
     /// It replaces the loads of the pattern as the force that assemble_residual subtracts.
@@ -1973,6 +2015,32 @@ public:
 
     /// True when the model has a physical damping (set_damping with a callable).
     [[nodiscard]] bool has_damping() const noexcept { return static_cast<bool>(damping_); }
+
+    /// True when the load cases are the only action of the model: no prescribed value other
+    /// than zero, no force in time (a pattern with loads, set_force_function) and no base
+    /// excitation.
+    ///
+    /// The residual at zero unknowns is then minus external_force(f), so an analysis that
+    /// needs that residual takes the force and does not evaluate the elements, as
+    /// LinearAnalysis does. The largest prescribed value is reduced over the communicator of
+    /// the DM, so every rank gets the same answer.
+    ///
+    /// \pre setup() has run (not checked)
+    [[nodiscard]] bool load_driven() const
+    {
+        const bool forced_in_time = force_function_ || (pattern_ && !pattern_->loads().empty());
+        if (forced_in_time || !excitations_.empty()) {
+            return false;
+        }
+        PetscReal local_max = 0.0;
+        FALL_N_PETSC_CHECK(VecNorm(prescribed_, NORM_INFINITY, &local_max));
+        const PetscReal local_range[2] = {local_max, local_max};
+        PetscReal global_range[2] = {0.0, 0.0};
+        FALL_N_PETSC_CHECK(
+            PetscGlobalMinMaxReal(PetscObjectComm(reinterpret_cast<PetscObject>(domain_->plex.dm)),
+                                  local_range, global_range));
+        return !(global_range[1] > 0.0);
+    }
 
     /// Writes the finished damping matrix C of the model into C, from the mass M and the
     /// initial stiffness K_0 that the caller assembled.

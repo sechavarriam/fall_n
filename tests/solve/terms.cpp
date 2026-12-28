@@ -202,7 +202,6 @@ TEST_CASE("the dynamic analysis feels the terms of the model in its residual and
         }
         fall_n::DynamicAnalysis dynamics{*cube.model};
         dynamics.model().set_pattern(actions);
-        dynamics.set_initial_conditions(actions);
         dynamics.set_time_step(0.01);
         REQUIRE(dynamics.step_n(8) == fall_n::solve::StepVerdict::proceed);
         return cube.tip();

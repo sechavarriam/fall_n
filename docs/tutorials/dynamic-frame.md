@@ -220,12 +220,15 @@ the virgin material at $u = 0$. The analysis lends its $M$ and $K_0$ to the mode
 prescribed values and base excitations, and the model keeps a copy of it. The nodal loads of
 `Model::add_load` enter a dynamic analysis at the load factor that the model holds, which is 0
 here because no static analysis loaded the frame, so $f_{ext}$ comes from the pattern alone.
-`set_initial_conditions`, of the analysis, sets $u$ and $\dot u$ from the initial conditions of
-the pattern, with every node it does not list at rest at zero displacement.
+The analysis starts from the initial conditions of that pattern, which give $u$ and $\dot u$ at
+the nodes they list, with every other node at rest at zero displacement
+(`Model::initial_state`). A program that calls `set_initial_displacement` or
+`set_initial_velocity` replaces them.
 
 `set_monitor` registers a callback that runs after each converged step with the step number, the
-time, $u$ and $\dot u$. This one records the time and `nodal_displacement(left_top)[0]`, the
-translation $u_x$ of the left top joint, prescribed values included. The program keeps one sample
+time, $u$ and $\dot u$. This one records the time and the translation $u_x$ of the left top joint
+in the accepted displacement of the model (`fall_n::io::nodal_dof_value`), prescribed values
+included. The program keeps one sample
 per time level of the run, the initial state included.
 
 `solve` integrates over a `fall_n::solve::TimeSpan`, here from $t = 0$ to $5T$ with

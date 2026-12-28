@@ -18,6 +18,15 @@ trial state reaches the committed history until a step is accepted.
 The settings of each solver are values, and the options of the user apply on top of the first
 of them. {doc}`../guides/solver-options` lists the PETSc options, the prefixes and the rules.
 
+The three analyses solve a discrete problem, and a `Model` is the one that the library
+provides. Each analysis is a template of its problem, constrained by the capabilities that it
+uses: the operations with which a problem assembles its residual, its tangent stiffness, its
+mass, and keeps its state in two slots ({doc}`../reference/api/solve`). An analysis names no
+element, node or pattern, so a type that offers those operations is solved as a model is,
+without a mesh or a DM. `solve::Problem` is the handle of a problem whose type is not known
+at compile time, with one virtual call per operation; decision record
+{doc}`../adr/0025-an-analysis-asks-its-problem-for-capabilities` gives the reasons.
+
 ## Linear analysis
 
 `LinearAnalysis` assembles the stiffness K and the load vector once and solves on the free
@@ -30,7 +39,9 @@ $$
 
 and the term K_fc u_c is the internal force of the elements at the field that holds only the
 prescribed values {cite:p}`bathe2014_FiniteElementProcedures`. Nonzero prescribed displacements
-are therefore imposed. The KSP starts with the linear part of the default profile, one direct
+are therefore imposed. The analysis takes the right-hand side from the residual of its problem
+at zero unknowns, r(0) = f_int(u_c) − f_ext, so the external force is the one of the model: its
+load cases at their load factors and its actions in time at the time that it holds. The KSP starts with the linear part of the default profile, one direct
 LU factorization (KSPPREONLY with PCLU), and then reads the PETSc options. A converged solve
 is committed in the model (`Model::commit`): the solution with the prescribed values becomes
 `Model::displacement()`, and the elements commit their history at it, which does nothing for a
@@ -190,6 +201,10 @@ through the second-order interface of PETSc TS, whose Jacobian is J = K_T(u) + v
 the shifts v = ∂u̇/∂u and a = ∂ü/∂u that the integrator supplies
 {cite:p}`PETScUsersManual2026`. f_int and K_T come from the elements, so their material and
 kinematic nonlinearity enter unchanged.
+
+The analysis starts from the initial state of its problem: the initial conditions of the
+pattern of a model (`Model::initial_state`), or zero, unless the program gave it a
+displacement or a velocity (`set_initial_displacement`, `set_initial_velocity`).
 
 The actions are of the model. At every evaluation the analysis sets the time of the model
 (`Model::set_time`) and takes its residual f_int(u) − f_ext(t) + Σ a_g(t) M ĝ

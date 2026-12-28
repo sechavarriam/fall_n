@@ -39,6 +39,7 @@
 #include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/Steps.hh>
+#include <fall_n/solve/capabilities.hh>
 
 namespace fall_n {
 
@@ -110,19 +111,16 @@ namespace fall_n {
 /// NonlinearAnalysis nl{model};  // NonlinearAnalysis<decltype(model)>
 /// \endcode
 ///
-/// \tparam ModelType  model that the analysis solves, a Model; its element type, space,
-///                    dimension and DOF count fix the analysis
+/// \tparam ModelType  problem that the analysis solves: a Model, a solve::Problem, or any
+///                    type with the capabilities of the requires clause
 template <typename ModelType>
+    requires solve::ResidualAssembling<ModelType> && solve::TangentAssembling<ModelType> &&
+             solve::HistoryCommitting<ModelType> && solve::StateCheckpointing<ModelType> &&
+             solve::LoadScalable<ModelType>
 class NonlinearAnalysis {
-private:
-    /// Spatial dimension of the model, ModelType::dim.
-    static constexpr auto dim = ModelType::dim;
-
 public:
-    /// Model type that the analysis solves, ModelType.
+    /// Problem type that the analysis solves, ModelType.
     using model_type = ModelType;
-    /// Element type stored by the model.
-    using element_type = typename ModelType::element_type;
     /// Solver profile type, solve::Profile.
     using profile_type = solve::Profile;
     /// Predictor kind, solve::Predictor.
@@ -1063,7 +1061,9 @@ public:
         if (is_setup_)
             return;
 
-        model_->setup();
+        solve::detail::prepare(*model_);
+        solve::detail::require_capabilities(
+            *model_, "NonlinearAnalysis", {solve::Capability::checkpoint, solve::Capability::load});
 
         u_ = model_->make_vector();
         r_ = model_->make_vector();
@@ -1487,9 +1487,8 @@ public:
 
         setup();
         if (start == solve::Start::converged) {
-            // The global vector holds the free degrees of freedom only, so the constrained
-            // entries of the local displacement are left out.
-            petsc::to_unknowns(model_->dm(), model_->displacement(), INSERT_VALUES, u_);
+            // The accepted unknowns of the problem: its free degrees of freedom only.
+            std::as_const(*model_).unknowns(u_);
         } else {
             FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
         }
@@ -1704,7 +1703,9 @@ public:
                 SNESSetOptionsPrefix(snes_.get(), std::string{options_prefix}.c_str()));
         }
         FALL_N_PETSC_CHECK(SNESSetFromOptions(snes_.get()));
-        FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), model_->dm()));
+        if (const DM dm = solve::detail::dm_of(std::as_const(*model_)); dm != nullptr) {
+            FALL_N_PETSC_CHECK(SNESSetDM(snes_.get(), dm));
+        }
     }
 
     /// An analysis needs a model.

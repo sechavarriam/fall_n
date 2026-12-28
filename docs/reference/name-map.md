@@ -2410,7 +2410,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `get_model` | `model` | `fall_n::DynamicAnalysis` |
 | `get_model` | `model` | `fall_n::LinearAnalysis` |
 | `get_model` | `model` | `fall_n::NonlinearAnalysis` |
-| `get_nodal_displacement` | `nodal_displacement` | `fall_n::DynamicAnalysis` |
 | `get_or_create_` | `phase_index` | `Timer` |
 | `get_plex` | `dm` | `fall_n::Model` |
 | `get_point_coords` | `xi` | `CellRule` |

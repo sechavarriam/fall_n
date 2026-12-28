@@ -512,6 +512,9 @@ fall_n_test(solve state_contract
 fall_n_test(solve load_cases
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve problem_handle
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve prescribed_motion
     LIBS FULL  LABEL unit)
 
@@ -730,6 +733,13 @@ fall_n_compile_fail(solve control_run
     MATCH "static assertion failed: CS must satisfy solve::Control<CS, ModelType>")
 fall_n_compile_fail(solve control_begin
     MATCH "static assertion failed: CS must satisfy solve::Control<CS, ModelType>")
+# The analyses ask their problem for capabilities, and solve::Problem borrows its problem.
+fall_n_compile_fail(solve dynamic_no_mass
+    MATCH "fall_n/solve/capabilities.hh:[0-9]+:[0-9]+:   required for the satisfaction of .MassAssembling<ModelType>. .with ModelType = .unnamed.::Massless.")
+fall_n_compile_fail(solve nonlinear_no_tangent
+    MATCH "fall_n/solve/capabilities.hh:[0-9]+:[0-9]+:   required for the satisfaction of .TangentAssembling<ModelType>. .with ModelType = .unnamed.::ResidualOnly.")
+fall_n_compile_fail(solve problem_temporary
+    MATCH "use of deleted function .fall_n::solve::Problem::Problem.P&&. .with P = .anonymous.::Small.")
 fall_n_compile_pass(solve ok)
 
 # The two vector spaces of a model, petsc::Unknowns and petsc::DofField.

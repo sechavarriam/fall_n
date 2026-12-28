@@ -41,6 +41,7 @@
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/io/query.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/Session.hh>
@@ -131,15 +132,16 @@ History integrate(const solve::Damping& damping, const bc::Pattern<3>& actions)
     model.prescribe(bc::OnPlane{.axis = 2, .at = h}, 2);
 
     // The damping and the actions in time are of the model, which keeps a copy of the pattern.
+    // The analysis starts from the initial conditions of that pattern.
     model.set_damping(damping);
     model.set_pattern(actions);
 
     DynamicAnalysis analysis{model};
-    analysis.set_initial_conditions(actions);
     History history;
     analysis.set_monitor([&](PetscInt, double t, fall_n::petsc::Unknowns, fall_n::petsc::Unknowns) {
         history.time.push_back(t);
-        history.drift.push_back(analysis.nodal_displacement(left_top)[0]);
+        history.drift.push_back(
+            fall_n::io::nodal_dof_value(model, model.displacement(), left_top, 0));
     });
     if (!analysis.solve(
             {.end = periods * natural_period, .dt = natural_period / steps_per_period})) {

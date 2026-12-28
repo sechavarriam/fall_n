@@ -16,17 +16,15 @@
 #include <functional>
 #include <limits>
 #include <vector>
-#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include <petscts.h>
 
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/bc/Pattern.hh>
-#include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
@@ -106,16 +104,15 @@ namespace fall_n {
 /// DynamicAnalysis dyn{model};  // DynamicAnalysis<decltype(model)>
 /// \endcode
 ///
-/// \tparam ModelType  model that the analysis integrates, a Model; its element type, space,
-///                    dimension and DOF count fix the analysis
+/// \tparam ModelType  problem that the analysis integrates: a Model, a solve::Problem, or any
+///                    type with the capabilities of the requires clause
 template <typename ModelType>
+    requires solve::ResidualAssembling<ModelType> && solve::TangentAssembling<ModelType> &&
+             solve::MassAssembling<ModelType> && solve::HistoryCommitting<ModelType> &&
+             solve::StateCheckpointing<ModelType> && solve::TimeDependent<ModelType>
 class DynamicAnalysis {
-private:
-    static constexpr auto dim = ModelType::dim; ///< spatial dimension of the model
-
 public:
-    using model_type = ModelType;                          ///< model type, ModelType
-    using element_type = typename ModelType::element_type; ///< element type of the model
+    using model_type = ModelType; ///< problem type, ModelType
 
 private:
     ModelType* model_;    ///< the model; not owned, never null, it must outlive the analysis
@@ -378,6 +375,23 @@ private:
         }
     }
 
+    /// Assembles C, with the initial stiffness K_0 that it takes, when the problem has a damping
+    /// set. A problem that assembles no damping, or that has none set, leaves C empty.
+    void assemble_damping()
+    {
+        if constexpr (solve::detail::Damped<ModelType>) {
+            if (solve::detail::damped(std::as_const(*model_))) {
+                if (!K0_) {
+                    assemble_K_0();
+                }
+                if (!C_) {
+                    C_ = model_->make_matrix();
+                }
+                solve::assemble_damping(*model_, M_, K0_, C_);
+            }
+        }
+    }
+
     /// Assembles the initial stiffness K_0 into a matrix of the model (Model::make_matrix).
     ///
     /// Model::assemble_K sums the linear stiffness K_e of every element, built at u = 0 with the
@@ -386,6 +400,9 @@ private:
     /// and it holds no geometric stiffness K_σ.
     void assemble_K_0()
     {
+        static_assert(solve::StiffnessAssembling<ModelType>,
+                      "the damping of DynamicAnalysis takes the initial stiffness K_0: the "
+                      "problem must model solve::StiffnessAssembling");
         K0_ = model_->make_matrix();
 
         // The elements assemble the stiffness of the virgin material at u = 0,
@@ -445,25 +462,6 @@ public:
     /// The active profile.
     [[nodiscard]] const solve::Profile& profile() const noexcept { return active_profile(); }
 
-    /// Sets the mass density ρ of every element (Model::set_density).
-    ///
-    /// \param rho  mass density [M/L³]
-    /// \pre called before setup(), which assembles M once (not checked)
-    void set_density(double rho) { model_->set_density(rho); }
-
-    /// Sets the mass density per physical group (Model::set_density).
-    ///
-    /// \param density_map      physical-group name → ρ [M/L³]
-    /// \param default_density  ρ of the elements whose group is not in the map, or that have
-    ///                         no group [M/L³]
-    /// \pre called before setup() (not checked)
-    /// \throws fall_n::Error of kind usage when density_map has entries and the elements do not
-    ///         name their group (elem::Grouped)
-    void set_density(const std::map<std::string, double>& density_map, double default_density = 0.0)
-    {
-        model_->set_density(density_map, default_density);
-    }
-
     /// Rebuilds C and the influence vectors M ĝ_dir after the caller has edited M after setup().
     ///
     /// When the model has a damping it lends the current M and K_0 to the model, which writes C
@@ -479,15 +477,7 @@ public:
             throw Error{ErrorKind::usage,
                         "fall_n::DynamicAnalysis::refresh_mass_terms: requires setup()."};
         }
-        if (model_->has_damping()) {
-            if (!K0_) {
-                assemble_K_0();
-            }
-            if (!C_) {
-                C_ = model_->make_matrix();
-            }
-            solve::assemble_damping(*model_, M_, K0_, C_);
-        }
+        assemble_damping();
         solve::prepare_excitation(*model_, M_);
     }
 
@@ -516,8 +506,10 @@ public:
     /// Prepares the analysis; the stepping and solve members call it, and later calls return
     /// at once.
     ///
-    /// It sets the model up (Model::setup, which does nothing when it has run), creates u and
-    /// u̇ at zero unless set_initial_* made them, assembles M (Model::assemble_M), assembles
+    /// It sets the problem up when it has a setup (Model::setup, which does nothing when it has
+    /// run), gives u and u̇ the initial state of the problem (solve::StateInitializing, the
+    /// initial conditions of the pattern of a model) unless set_initial_* made them, or zero
+    /// for a problem without one, assembles M (Model::assemble_M), assembles
     /// K_0 and C when the model has a damping, lends M to the model for the influence vectors of
     /// its base excitations,
     /// creates J, registers the TS callbacks with the context ctx_, hands u and u̇ to
@@ -531,17 +523,23 @@ public:
             return;
         timer_.start("setup");
 
-        model_->setup();
-        DM dm = model_->dm();
+        solve::detail::prepare(*model_);
+        solve::detail::require_capabilities(*model_, "DynamicAnalysis",
+                                            {solve::Capability::mass, solve::Capability::time});
 
-        // ── Vectors, unless set_initial_conditions made them ──
-        if (!u_) {
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
-            FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
-        }
-        if (!v_) {
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
-            FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
+        // ── Initial state: what the program set, and the one of the problem for the rest ──
+        if (!u_ || !v_) {
+            petsc::OwnedUnknowns u_start = model_->make_vector();
+            petsc::OwnedUnknowns v_start = model_->make_vector();
+            if constexpr (solve::StateInitializing<ModelType>) {
+                model_->initial_state(u_start, v_start);
+            }
+            if (!u_) {
+                u_ = std::move(u_start);
+            }
+            if (!v_) {
+                v_ = std::move(v_start);
+            }
         }
         FALL_N_PETSC_CHECK(VecDuplicate(u_, r_.ptr()));
 
@@ -550,14 +548,7 @@ public:
         model_->assemble_M(M_);
 
         // ── Damping matrix C, when a damping is set ─────────────────
-        if (model_->has_damping()) {
-            // The damping takes the initial stiffness K_0
-            if (!K0_)
-                assemble_K_0();
-
-            C_ = model_->make_matrix();
-            solve::assemble_damping(*model_, M_, K0_, C_);
-        }
+        assemble_damping();
 
         // ── Influence vectors of the base excitations ───────────────
         solve::prepare_excitation(*model_, M_);
@@ -592,10 +583,9 @@ public:
     /// \param u0_global  global vector on the DM of the model [L], [rad]; copied, not owned
     void set_initial_displacement(petsc::Unknowns u0_global)
     {
-        model_->setup();
+        solve::detail::prepare(*model_);
         if (!u_) {
-            DM dm = model_->dm();
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
+            u_ = model_->make_vector();
         }
         FALL_N_PETSC_CHECK(VecCopy(u0_global, u_));
     }
@@ -606,46 +596,11 @@ public:
     /// \param v0_global  global vector on the DM of the model [L/T], [rad/T]; copied, not owned
     void set_initial_velocity(petsc::Unknowns v0_global)
     {
-        model_->setup();
+        solve::detail::prepare(*model_);
         if (!v_) {
-            DM dm = model_->dm();
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
+            v_ = model_->make_vector();
         }
         FALL_N_PETSC_CHECK(VecCopy(v0_global, v_));
-    }
-
-    /// Sets u and u̇ from the initial conditions of a pattern; it sets the model up first
-    /// (Model::setup).
-    ///
-    /// Both vectors are zeroed; Pattern::fill_initial writes the listed nodes in local vectors,
-    /// which are scattered to u and u̇ (INSERT_VALUES), so values at constrained degrees of
-    /// freedom drop out.
-    ///
-    /// \param bcs  the pattern; only read during the call
-    void set_initial_conditions(const bc::Pattern<dim>& bcs)
-    {
-        model_->setup();
-        DM dm = model_->dm();
-
-        if (!u_)
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, u_.ptr()));
-        if (!v_)
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, v_.ptr()));
-        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
-        FALL_N_PETSC_CHECK(VecSet(v_, 0.0));
-
-        // Write the initial conditions in local space, then scatter to global
-        petsc::DMLocalVector u_lease{dm};
-        petsc::DMLocalVector v_lease{dm};
-        const petsc::DofField u_local = u_lease;
-        const petsc::DofField v_local = v_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(VecSet(v_local, 0.0));
-
-        bcs.fill_initial(u_local, v_local, *model_);
-
-        petsc::to_unknowns(dm, u_local, INSERT_VALUES, u_);
-        petsc::to_unknowns(dm, v_local, INSERT_VALUES, v_);
     }
 
     /// Advances one time step with TSStep and runs the post-step pipeline.
@@ -1040,30 +995,6 @@ public:
         return s;
     }
 
-    /// Values of all degrees of freedom of one node in the current u, prescribed values
-    /// included.
-    ///
-    /// \param node_id  id of the node, the key of Domain::node(id)
-    /// \return one value per degree of freedom of the node, in node order [L], [rad]
-    std::vector<double> nodal_displacement(std::size_t node_id) const
-    {
-        DM dm = model_->dm();
-        petsc::DMLocalVector u_lease{dm};
-        const petsc::DofField u_local = u_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        petsc::to_dof_field(dm, u_, INSERT_VALUES, u_local);
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, model_->prescribed()));
-
-        const auto& node = model_->domain().node(node_id);
-        auto num_dofs = node.num_dofs();
-        std::vector<double> u(num_dofs);
-        std::vector<PetscInt> idx(node.dofs().begin(), node.dofs().end());
-        FALL_N_PETSC_CHECK(
-            VecGetValues(u_local, static_cast<PetscInt>(num_dofs), idx.data(), u.data()));
-
-        return u;
-    }
-
     /// State handed to the next analysis phase: u, u̇, time and step number.
     ///
     /// \return a Handoff whose vectors are borrowed from this analysis and valid while it lives
@@ -1080,7 +1011,9 @@ public:
     explicit DynamicAnalysis(ModelType& model) : model_{std::addressof(model)}
     {
         FALL_N_PETSC_CHECK(TSCreate(PETSC_COMM_WORLD, ts_.ptr()));
-        FALL_N_PETSC_CHECK(TSSetDM(ts_, model_->dm()));
+        if (const DM dm = solve::detail::dm_of(std::as_const(*model_)); dm != nullptr) {
+            FALL_N_PETSC_CHECK(TSSetDM(ts_, dm));
+        }
 
         // Default: generalized-α
         FALL_N_PETSC_CHECK(TSSetType(ts_, TSALPHA2));

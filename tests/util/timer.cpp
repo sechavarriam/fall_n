@@ -335,7 +335,7 @@ TEST_CASE("dynamic analysis records its timer phases")
     for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
         bcs.add_initial_condition({id, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
     }
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
 
     // Very short simulation (a few steps)
     double omega_est = (std::numbers::pi / 2.0) * std::sqrt(E_modulus / rho_density);

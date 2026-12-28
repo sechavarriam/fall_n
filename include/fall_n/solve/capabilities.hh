@@ -8,17 +8,26 @@
 /// solve::ResidualAssembling, solve::TangentAssembling, solve::StiffnessAssembling,
 /// solve::MassAssembling, solve::MassLumping, solve::DampingAssembling,
 /// solve::GeometricAssembling, solve::HistoryCommitting, solve::StateCheckpointing,
-/// solve::LoadScalable and solve::TimeDependent, with solve::OperatorDamped and
-/// solve::MassExcited for a problem that takes the matrices of its caller. An analysis constrains its problem with the
-/// conjunction of the capabilities it uses and with nothing else.
+/// solve::LoadScalable, solve::TimeDependent and solve::StateInitializing, with
+/// solve::OperatorDamped and solve::MassExcited for a problem that takes the matrices of its
+/// caller. An analysis constrains its problem with the conjunction of the capabilities it
+/// uses and with nothing else. solve::Capability names the optional ones for a problem whose
+/// type is erased (solve::Problem), which answers at run time.
 
+#include <array>
 #include <concepts>
+#include <format>
+#include <initializer_list>
+#include <string_view>
 #include <type_traits>
 
 #include <petsc.h>
 
+#include <fall_n/Error.hh>
+#include <fall_n/bc/LoadCombination.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/util/Label.hh>
 
 namespace fall_n::solve {
 
@@ -187,18 +196,24 @@ template <typename P>
 concept GeometricAssembling =
     requires(P& problem, petsc::detail::AsUnknowns u, Mat K) { problem.assemble_K_sigma(u, K); };
 
-/// Problem with a history: it accepts a converged state and discards a trial one.
+/// Problem with a state in two slots, the accepted one and the trial one: it takes a trial
+/// state, accepts it, discards it and reports the accepted one.
 ///
+/// - `set_trial(u)` leaves u as the trial state, without evaluating anything. An analysis
+///   calls it for a solution that it does not commit and for a failed iterate;
 /// - `commit(u)` accepts u as the converged state, whatever state was evaluated last, and
 ///   commits the history of the problem;
 /// - `revert()` discards the trial state and returns to the last committed one. It does not
-///   undo a commit.
+///   undo a commit;
+/// - `unknowns(u)`, on a const problem, writes the accepted unknowns into u.
 ///
 /// \tparam P  problem type, used through a reference
 template <typename P>
-concept HistoryCommitting = requires(P& problem, petsc::detail::AsUnknowns u) {
+concept HistoryCommitting = requires(P& problem, const P& fixed, petsc::detail::AsUnknowns u) {
+    problem.set_trial(u);
     problem.commit(u);
     problem.revert();
+    fixed.unknowns(u);
 };
 
 /// Problem whose state can be copied and put back, across any number of commits.
@@ -248,5 +263,234 @@ concept LoadScalable =
 /// \tparam P  problem type, used through a reference
 template <typename P>
 concept TimeDependent = requires(P& problem, double t) { problem.set_time(t); };
+
+/// Problem whose actions fix the state at the start of a dynamic analysis.
+///
+/// - `initial_state(u, v)` writes the initial unknowns and their rates into u and v, both
+///   overwritten, with zero where the problem fixes nothing.
+///
+/// DynamicAnalysis calls it in its setup for the vectors that the program did not set.
+///
+/// \tparam P  problem type, used through a reference
+template <typename P>
+concept StateInitializing =
+    requires(P& problem, petsc::detail::AsUnknowns u, petsc::detail::AsUnknowns v) {
+        problem.initial_state(u, v);
+    };
+
+/// The optional capabilities of a discrete problem, one per concept of this header.
+///
+/// A problem of a concrete type shows them in its type, and an analysis rejects at compile
+/// time one that lacks a capability it uses. A problem whose type is erased, solve::Problem,
+/// answers at run time through offers(capability).
+enum class Capability {
+    stiffness,   ///< StiffnessAssembling: assemble_K
+    mass,        ///< MassAssembling: assemble_M
+    lumped_mass, ///< MassLumping: lumped_mass
+    damping,     ///< OperatorDamped or DampingAssembling: assemble_C, with a damping set
+    geometric,   ///< GeometricAssembling: assemble_K_sigma
+    checkpoint,  ///< StateCheckpointing: checkpoint and restore
+    load,        ///< LoadScalable: set_load_factor and its readers
+    time         ///< TimeDependent: set_time
+};
+
+/// Labels of the capabilities, one per enumerator, equal to the enumerator names.
+[[nodiscard]] constexpr std::array<util::Label<Capability>, 8> labels(Capability) noexcept
+{
+    using enum Capability;
+    return {{{stiffness, "stiffness"},
+             {mass, "mass"},
+             {lumped_mass, "lumped_mass"},
+             {damping, "damping"},
+             {geometric, "geometric"},
+             {checkpoint, "checkpoint"},
+             {load, "load"},
+             {time, "time"}}};
+}
+static_assert(util::is_complete(labels(Capability{})));
+
+/// Label of a capability, as labels(Capability) lists it.
+[[nodiscard]] constexpr std::string_view to_string(Capability capability) noexcept
+{
+    return util::to_string(capability);
+}
+
+namespace detail {
+
+/// Problem with a setup of its own, which an analysis runs before it uses the problem.
+template <typename P>
+concept Preparable = requires(P& problem) { problem.setup(); };
+
+/// Sets the problem up.
+template <Preparable P>
+void prepare(P& problem)
+{
+    problem.setup();
+}
+
+/// A problem without a setup is ready as it is.
+template <typename P>
+    requires(!Preparable<P>)
+void prepare(P& /*problem*/)
+{
+}
+
+/// Problem that lives on a DM, which it lends to the PETSc solver of an analysis.
+template <typename P>
+concept DMHosted = requires(const P& fixed) {
+    { fixed.dm() } -> std::convertible_to<DM>;
+};
+
+/// The DM of the problem. It is null for a handle of a problem without one.
+template <DMHosted P>
+[[nodiscard]] DM dm_of(const P& problem)
+{
+    return problem.dm();
+}
+
+/// A problem without a DM: null, and the solver works with the vectors and the matrices
+/// that the analysis gives it.
+template <typename P>
+    requires(!DMHosted<P>)
+[[nodiscard]] DM dm_of(const P& /*problem*/)
+{
+    return nullptr;
+}
+
+/// Problem that assembles a damping matrix, in either form.
+template <typename P>
+concept Damped = OperatorDamped<P> || DampingAssembling<P>;
+
+/// Problem that tells at run time whether a damping is set.
+template <typename P>
+concept DampingReporting = requires(const P& fixed) {
+    { fixed.has_damping() } -> std::convertible_to<bool>;
+};
+
+/// True when the problem has a damping to assemble: the answer of a problem that reports it.
+template <typename P>
+    requires Damped<P> && DampingReporting<P>
+[[nodiscard]] bool damped(const P& problem)
+{
+    return problem.has_damping();
+}
+
+/// A problem that assembles a damping and does not report: it always has one.
+template <typename P>
+    requires Damped<P> && (!DampingReporting<P>)
+[[nodiscard]] bool damped(const P& /*problem*/)
+{
+    return true;
+}
+
+/// A problem that assembles no damping has none.
+template <typename P>
+    requires(!Damped<P>)
+[[nodiscard]] bool damped(const P& /*problem*/)
+{
+    return false;
+}
+
+/// Problem that tells at run time which optional capabilities it offers: solve::Problem.
+template <typename P>
+concept CapabilityReporting = requires(const P& fixed, Capability capability) {
+    { fixed.offers(capability) } -> std::convertible_to<bool>;
+};
+
+/// Checks that a problem of erased type offers the capabilities that an analysis needs.
+///
+/// \param problem   the problem
+/// \param analysis  name of the analysis, for the message
+/// \param needed    capabilities that the analysis uses
+/// \throws fall_n::Error of kind usage, naming the first capability that the problem does
+///         not offer
+template <CapabilityReporting P>
+void require_capabilities(const P& problem,
+                          std::string_view analysis,
+                          std::initializer_list<Capability> needed)
+{
+    for (const Capability capability : needed) {
+        if (!problem.offers(capability)) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::{}: the problem does not offer the capability '{}'",
+                                    analysis, to_string(capability))};
+        }
+    }
+}
+
+/// A problem of a concrete type was checked at compile time by the concepts of the analysis.
+template <typename P>
+    requires(!CapabilityReporting<P>)
+void require_capabilities(const P& /*problem*/,
+                          std::string_view /*analysis*/,
+                          std::initializer_list<Capability> /*needed*/)
+{
+}
+
+/// Problem that tells whether its load cases are its only action and writes their force, so
+/// that its residual at zero unknowns need not be evaluated: load_driven() and
+/// external_force(f).
+template <typename P>
+concept LoadReporting = requires(P& problem, const P& fixed, petsc::detail::AsUnknowns f) {
+    { fixed.load_driven() } -> std::convertible_to<bool>;
+    problem.external_force(f);
+};
+
+/// Problem with load cases that have a name: it lists them and takes the load factor of each.
+template <typename M>
+concept CaseLoaded = requires(M& model, const M& fixed, std::string_view name, double lambda) {
+    fixed.load_cases();
+    model.set_load_factor(name, lambda);
+};
+
+/// Sets the trial load factor of every load case of a model to p: the default case and each
+/// case with a name.
+template <CaseLoaded M>
+void load_every_case(M& model, double p)
+{
+    model.set_load_factor(p);
+    for (const std::string_view name : model.load_cases()) {
+        model.set_load_factor(name, p);
+    }
+}
+
+/// A problem with one load factor: that factor is set to p.
+template <typename M>
+    requires(!CaseLoaded<M>)
+void load_every_case(M& model, double p)
+{
+    model.set_load_factor(p);
+}
+
+/// Sets the trial load factor of every case of a combination to p times its coefficient.
+///
+/// \throws fall_n::Error of kind usage when the combination names a case that the model does
+///         not have
+template <CaseLoaded M>
+void load_combination(M& model, const bc::LoadCombination& combination, double p)
+{
+    for (const auto& [name, coefficient] : combination.factors) {
+        model.set_load_factor(std::string_view{name}, p * coefficient);
+    }
+}
+
+/// A problem with one load factor has the default case alone, which the empty name gives.
+///
+/// \throws fall_n::Error of kind usage when the combination names a case
+template <typename M>
+    requires(!CaseLoaded<M>)
+void load_combination(M& model, const bc::LoadCombination& combination, double p)
+{
+    for (const auto& [name, coefficient] : combination.factors) {
+        if (!name.empty()) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::solve: the problem has no load case named '{}'", name)};
+        }
+        model.set_load_factor(p * coefficient);
+    }
+}
+
+} // namespace detail
 
 } // namespace fall_n::solve

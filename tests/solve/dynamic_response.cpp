@@ -34,6 +34,7 @@
 #include "doctest.h"
 #include "paths.hh"
 
+#include <fall_n/io/query.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Material.hh>
@@ -188,6 +189,23 @@ static ModalFrequency modal_frequency(const Operators& ops, Vec u)
 //  2 pi / w_h, and within 1e-5 of the discrete period, the error of locating each crossing by
 //  linear interpolation between steps (largest measured 1.1e-6).
 
+namespace {
+
+/// The degrees of freedom of one node in the accepted displacement of a model, prescribed
+/// values included.
+template <typename ModelType>
+std::vector<double> nodal_displacement(const ModelType& model, std::size_t node_id)
+{
+    const std::size_t count = model.domain().node(node_id).num_dofs();
+    std::vector<double> values(count);
+    for (std::size_t dof = 0; dof < count; ++dof) {
+        values[dof] = fall_n::io::nodal_dof_value(model, model.displacement(), node_id, dof);
+    }
+    return values;
+}
+
+} // namespace
+
 TEST_CASE("free vibration oscillates with the period of its discrete mode")
 {
     using Space = fall_n::mat::Solid3D;
@@ -209,7 +227,9 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
     fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {0.001, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
+    // The analysis takes the initial state of the model in its setup.
+    dyn.setup();
 
     const ModalFrequency mode = modal_frequency(ops, dyn.solution());
     INFO("w_h = " << mode.omega << " rad/s, modal residual " << mode.residual);
@@ -221,7 +241,7 @@ TEST_CASE("free vibration oscillates with the period of its discrete mode")
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
                         fall_n::petsc::Unknowns /*V*/) {
-        auto u = dyn.nodal_displacement(1);
+        auto u = nodal_displacement(dyn.model(), 1);
         times.push_back(t);
         ux_history.push_back(u[0]);
     });
@@ -291,7 +311,9 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy")
     fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
+    // The analysis takes the initial state of the model in its setup.
+    dyn.setup();
 
     const ModalFrequency mode = modal_frequency(ops, dyn.solution());
     REQUIRE(mode.residual <= 1e-12);
@@ -302,7 +324,7 @@ TEST_CASE("undamped free vibration conserves the amplitude and the energy")
     double max_ux = 0.0, min_ux = 0.0, drift = 0.0;
     dyn.set_monitor(
         [&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns U, fall_n::petsc::Unknowns V) {
-            auto u = dyn.nodal_displacement(1);
+            auto u = nodal_displacement(dyn.model(), 1);
             max_ux = std::max(max_ux, u[0]);
             min_ux = std::min(min_ux, u[0]);
             const double energy = 0.5 * (quadratic_form(ops.M, V) + quadratic_form(ops.K, U));
@@ -349,7 +371,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay")
     fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
 
     // Strong Rayleigh damping
     dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 10.0, .beta_K = 0.002});
@@ -358,7 +380,7 @@ TEST_CASE("Rayleigh damping makes the amplitude decay")
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
                         fall_n::petsc::Unknowns /*V*/) {
-        auto u = dyn.nodal_displacement(1);
+        auto u = nodal_displacement(dyn.model(), 1);
         times.push_back(t);
         ux_history.push_back(u[0]);
     });
@@ -458,7 +480,7 @@ TEST_CASE("ground motion pulse gives a seismic response")
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
                         fall_n::petsc::Unknowns /*V*/) {
-        auto u = dyn.nodal_displacement(1);
+        auto u = nodal_displacement(dyn.model(), 1);
         times.push_back(t);
         ux_hist.push_back(u[0]);
     });
@@ -528,7 +550,7 @@ TEST_CASE("simultaneous x and z ground motion excites both directions")
 
     dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns /*U*/,
                         fall_n::petsc::Unknowns /*V*/) {
-        auto u = dyn.nodal_displacement(1);
+        auto u = nodal_displacement(dyn.model(), 1);
         max_ux = std::max(max_ux, std::abs(u[0]));
         max_uz = std::max(max_uz, std::abs(u[2]));
     });
@@ -581,7 +603,7 @@ TEST_CASE("harmonic nodal forces drive a forced vibration")
 
     dyn.set_monitor([&](PetscInt /*step*/, double t, fall_n::petsc::Unknowns /*U*/,
                         fall_n::petsc::Unknowns /*V*/) {
-        auto u = dyn.nodal_displacement(1);
+        auto u = nodal_displacement(dyn.model(), 1);
         t_vec.push_back(t);
         ux_vec.push_back(u[0]);
     });
@@ -633,7 +655,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
     fall_n::bc::Pattern<dim> bcs;
     for (auto nid : X1_NODES)
         bcs.add_initial_condition({nid, {u0_large, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-    dyn.set_initial_conditions(bcs);
+    dyn.model().set_pattern(bcs);
 
     dyn.model().set_damping(fall_n::solve::Rayleigh{.alpha_M = 1.0, .beta_K = 0.0005});
 
@@ -649,7 +671,7 @@ TEST_CASE("J2 plasticity under dynamic loading stays bounded")
     // The monitor runs, so the state is committed.
     CHECK(monitor_calls > 0);
 
-    auto u_tip = dyn.nodal_displacement(1);
+    auto u_tip = nodal_displacement(dyn.model(), 1);
     CHECK(std::abs(u_tip[0]) < 10.0 * u0_large);
 }
 
@@ -680,20 +702,20 @@ TEST_CASE("generalized-alpha runs with spectral radius 1 and 0")
         fall_n::bc::Pattern<dim> bcs;
         for (auto nid : X1_NODES)
             bcs.add_initial_condition({nid, {u0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
-        dyn.set_initial_conditions(bcs);
+        dyn.model().set_pattern(bcs);
 
         double max_amp = 0.0;
 
         dyn.set_monitor([&](PetscInt /*step*/, double /*t*/, fall_n::petsc::Unknowns /*U*/,
                             fall_n::petsc::Unknowns /*V*/) {
-            auto u = dyn.nodal_displacement(1);
+            auto u = nodal_displacement(dyn.model(), 1);
             max_amp = std::max(max_amp, std::abs(u[0]));
         });
 
         double dt = T_analytical / 100.0;
         bool ok = dyn.solve({.end = 1.5 * T_analytical, .dt = dt});
 
-        auto u_final = dyn.nodal_displacement(1);
+        auto u_final = nodal_displacement(dyn.model(), 1);
         return std::make_tuple(ok, u_final[0], max_amp);
     };
 

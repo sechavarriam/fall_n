@@ -50,6 +50,22 @@ contributions that are not finite elements.
   force f_ref, the loads of the model on its unknowns, and `Model::assemble_residual(u, r)` the
   finished residual f_int(u) − λ f_ref. With them `Model` models `solve::ResidualAssembling`,
   `solve::TangentAssembling` and `solve::LoadScalable`.
+- `solve::Problem`, in `<fall_n/solve/Problem.hh>`: the type-erased handle of a discrete
+  problem, for a program that chooses its problem at run time and for the boundary of an
+  interpreter. It borrows the problem, has the operations of every capability with one
+  virtual call each, and `offers(solve::Capability)` tells which optional ones the problem
+  behind it has. An analysis over the handle asks for the ones it needs in its setup, and
+  fails there with a usage error that names the missing one. `solve::Capability` lists them:
+  `stiffness`, `mass`, `lumped_mass`, `damping`, `geometric`, `checkpoint`, `load` and `time`.
+- A problem that is not a `Model` enters the analyses: `LinearAnalysis`, `NonlinearAnalysis`
+  and `DynamicAnalysis` use the capabilities of `<fall_n/solve/capabilities.hh>` and nothing
+  else. A problem without a `setup()` or without a `dm()` is solved with the vectors and the
+  matrices that it makes.
+- `Model::load_driven()`, true when the load cases are the only action of the model: no
+  prescribed value other than zero, no force in time and no base excitation.
+- `Model::unknowns(u)`, which writes the accepted unknowns, and `Model::initial_state(u, v)`,
+  which writes the initial conditions of the pattern of the model, with the concept
+  `solve::StateInitializing`.
 - Load cases with a name. `Model::load_case(name)` gives the handle of a case,
   `Model::LoadCase`, and creates the case at the first call. The handle has the `add_load`
   and the `apply_surface_traction` of the model. A model keeps one vector of loads and one
@@ -121,6 +137,25 @@ contributions that are not finite elements.
   of its solve accepted with its solution: 1 in every case, or those of its combination.
 - **Changes behaviour.** A load added to a model after an analysis was set up reaches the next
   control step. The analysis read `Model::loads()` once, in its setup.
+- **Breaking.** The analyses are constrained by the capabilities of their problem.
+  `LinearAnalysis` asks for `solve::ResidualAssembling`, `StiffnessAssembling`,
+  `HistoryCommitting` and `LoadScalable`; `NonlinearAnalysis` for `TangentAssembling`,
+  `StateCheckpointing` and `LoadScalable`; `DynamicAnalysis` for `TangentAssembling`,
+  `MassAssembling`, `StateCheckpointing` and `TimeDependent`. A problem that lacks one does
+  not compile with the analysis, and the message names the capability. `Model` offers them
+  all, so a program that solves models compiles as before.
+- **Breaking.** `solve::HistoryCommitting` asks for the four operations of a state in two
+  slots: `set_trial(u)`, `commit(u)`, `revert()` and `unknowns(u)`. It asked for `commit` and
+  `revert`.
+- **Changes behaviour.** `LinearAnalysis` forms its right-hand side as minus the residual of
+  its problem at zero unknowns, so it solves with the actions in time of a model at the time
+  that the model holds, as `NonlinearAnalysis` does. It read the loads of the model and its
+  prescribed values alone. The numbers of a model without a pattern do not change. A model
+  whose load cases are its only action (`Model::load_driven`) still gives its external force
+  without evaluating its elements.
+- **Changes behaviour.** A dynamic analysis of a model starts from the initial conditions of
+  the pattern that the model holds (`Model::set_pattern`), without a call.
+  `set_initial_displacement` and `set_initial_velocity` replace them.
 - **Changes behaviour.** `NonlinearAnalysis` has `set_notifications`, as `DynamicAnalysis`, and
   its commit rule does not silence the step callback nor the observer. A program that used
   `solve::CommitRule::manual` with a step callback or an observer is notified of every
@@ -184,6 +219,12 @@ contributions that are not finite elements.
 
 - `rc::RebarTie::add_ghosted_force`. `add_internal_force` adds into a local vector, which is
   what it did through a global work vector.
+- `DynamicAnalysis::set_initial_conditions`, `nodal_displacement` and `set_density`. An analysis
+  names no pattern, node or element. The initial conditions are those of the pattern of the
+  model, a nodal value is read from `Model::displacement()` (`io::nodal_dof_value`), and the
+  densities are set on the model (`Model::set_density`).
+- The member alias `element_type` of the three analyses, and `LinearAnalysis::has_imposed_values`.
+  The element type of a model is `Model::element_type`.
 - The parameter `load_scale` of `solve::DisplacementControl`. A law that grows a load with the
   displacement takes a `bc::LoadCombination` of the cases that grow.
 - `Model::K()` and the global matrix that `Model::setup` allocated and no analysis used. Each
