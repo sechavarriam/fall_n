@@ -302,11 +302,12 @@ the result.
 
 `pause_on_damage` and the observer `io::DamageTracker` ({doc}`io`) take any `ElementCriterion`
 of the element type of their model: an object with `name()` and
-`evaluate(element, index, u_local)`. `FailureCriterion` is the interface of the criteria of
-`elem::StructuralElement`, and `CustomCriterion`, built by `make_damage_criterion`, wraps a
-callable behind it, for a measure of a frame element that is not of a point. A criterion of
-another element type is a class of the user with those two members, and its `evaluate` takes
-that element type itself.
+`evaluate(element, index, u_local)`. Both give it `Model::displacement()` as `u_local`, the
+local vector with the prescribed values in it. `FailureCriterion` is the interface of the
+criteria of `elem::StructuralElement`, and `CustomCriterion`, built by `make_damage_criterion`,
+wraps a callable behind it, for a measure of a frame element that is not of a point. A
+criterion of another element type is a class of the user with those two members, and its
+`evaluate` takes that element type itself.
 
 ```cpp
 using ModelType = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;

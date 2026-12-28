@@ -89,8 +89,8 @@ public:
     /// \param elem        the element, type-erased
     /// \param elem_index  index of the element in model.elements(), copied into the result
     /// \param u_local     displacement vector of the current state; not owned. pause_on_damage
-    ///                    passes the local vector Model::displacement(), DamageTracker the
-    ///                    global vector of the step.
+    ///                    and io::DamageTracker pass the local vector Model::displacement(),
+    ///                    with the prescribed values in it.
     /// \return the demand of the element; ratio 0 and indices 0 when no fiber has demand
     [[nodiscard]] virtual ElementDemand
     evaluate(const elem::StructuralElement& elem, std::size_t elem_index, Vec u_local) const = 0;
