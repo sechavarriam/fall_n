@@ -1,0 +1,99 @@
+# Migrate models and analyses from 0.2 to 0.3
+
+Version 0.3 makes the model the discrete problem that an analysis solves. A vector says which
+of two spaces it lives in, the model keeps its displacement in two slots, as a material point
+keeps its variables, and a contribution that is not an element is a term of the model. The
+release has no compatibility aliases for the names of 0.2. A program, an element or a
+criterion written for 0.2 is ported with the tables below. {doc}`../explanation/state`
+describes the state of a model, and the decision records
+{doc}`../adr/0022-a-model-is-the-sum-of-its-residual-terms`,
+{doc}`../adr/0023-two-types-for-the-two-vector-spaces` and
+{doc}`../adr/0024-the-state-of-a-model-in-two-slots` give the reasons.
+
+## The two vector types
+
+A model has two vector spaces, and 0.2 passed both as a raw `Vec`.
+
+| Type | One entry per | What lives in it |
+|---|---|---|
+| `petsc::Unknowns` | unknown, the layout of the global vectors of the DM | the unknowns u of a solver, a residual, an increment, an external force |
+| `petsc::DofField` | degree of freedom, the constrained ones included, the layout of the local vectors of the DM | the displacement that an element reads, the internal force that it adds, the prescribed values, the nodal loads |
+
+Each is a handle that owns nothing, and `petsc::OwnedUnknowns` and `petsc::OwnedDofField` own
+one. A handle converts to `Vec`, so every call of the PETSc C API takes it as before. It is
+built from a `Vec` only explicitly, and never from a vector of the other space: an element
+given the vector of a solver does not compile, where in 0.2 it read values at the wrong
+indices without an error.
+
+| 0.2 | 0.3 |
+|---|---|
+| `Vec u; DMCreateGlobalVector(model.dm(), &u);` | `auto u = model.make_vector();`, a `petsc::OwnedUnknowns` set to zero. `petsc::make_unknowns(dm)` does the same from a DM |
+| `DMCreateLocalVector(dm, &v)` | `petsc::make_dof_field(dm)`, a `petsc::OwnedDofField` set to zero |
+| `VecDuplicate(u, &w)` | `petsc::duplicate(u)`, which keeps the type and copies no value |
+| `DMGlobalToLocal(dm, u, INSERT_VALUES, u_local)` | `petsc::to_dof_field(dm, u, INSERT_VALUES, u_local)` |
+| `DMLocalToGlobal(dm, f_local, ADD_VALUES, r)` | `petsc::to_unknowns(dm, f_local, ADD_VALUES, r)` |
+| a `Vec` that a PETSc callback hands to the program | `petsc::Unknowns{v}` or `petsc::DofField{v}`, said once where the vector enters |
+| `Vec u = model.displacement();` | `petsc::DofField u = model.displacement();`. `Model::prescribed()` and `Model::loads()` return one too |
+| `DMCreateMatrix(model.dm(), &K)` and `MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE)` | `auto K = model.make_matrix();` |
+
+## A program that builds and solves models
+
+| 0.2 | 0.3 |
+|---|---|
+| `model.K()` | removed. `model.make_matrix()` gives a matrix and `model.assemble_K(K)` writes the linear stiffness into it |
+| `model.assemble_mass(M)` | `model.assemble_M(M)` |
+| the solution of a `LinearAnalysis` in `model.displacement()`, with the history untouched | the same displacement, committed: the history of a law with memory is committed at it. `analysis.set_commit_rule(solve::CommitRule::manual)` leaves the solution in `model.trial_displacement()` |
+| the solution of a step with `solve::CommitRule::manual` in `model.displacement()` | `model.trial_displacement()`. `model.displacement()` shows committed states only |
+| the failed iterate in `model.displacement()` inside a failure callback | `model.trial_displacement()` |
+| `model.displacement()` after a failed `NonlinearAnalysis::solve()` or a dynamic run that diverged, as the state where the run stopped | the last accepted state |
+| `analysis.set_residual_hook(f)`, `set_jacobian_hook(f)`, `set_global_hook(f)` | removed. An object with the five members of `elem::ResidualTerm` registered with `model.add_term(term)`, which every analysis evaluates with the elements |
+| `tie.add_ghosted_force(...)` and `tie.add_tangent(...)` called from two hooks | `model.add_term(tie)`. A tie is a residual term with `add_internal_force(u_local, f_local)` and `add_K_T(u_local, K)` |
+| a control law `void(double p, Vec f_full, Vec f_ext, Model* model)` | `void(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, Model* model)`. A callable given to `solve::make_control` may keep `Vec` parameters, which the handles convert to |
+| a monitor `void(PetscInt step, double t, Vec u, Vec v)` of `DynamicAnalysis` | `void(PetscInt step, double t, petsc::Unknowns u, petsc::Unknowns v)` |
+| `event.displacement` and `event.velocity` of a `solve::StepEvent` as `Vec` | `petsc::Unknowns`. An observer that needs the field of the degrees of freedom reads `model.displacement()` |
+| `analysis.make_vector()` returning a `petsc::OwnedVec` | a `petsc::OwnedUnknowns` |
+
+A term adds into the objects of its caller and assembles nothing. The model calls it after
+the elements, commits and reverts it with them, and keeps a copy of it in a checkpoint.
+
+```cpp
+struct Spring {
+    PetscInt dof;
+    double k;
+    void add_K(Mat K) const;
+    void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const;
+    void add_K_T(petsc::DofField u_local, Mat K) const;
+    void commit(petsc::DofField u_local) const;
+    void revert() const;
+};
+
+model.add_term(Spring{.dof = 12, .k = 3.0e4});
+```
+
+## An element, a criterion or a term of your own
+
+The concepts ask for the member with the handle type, so a member that kept a raw `Vec` does
+not model them.
+
+| 0.2 | 0.3 |
+|---|---|
+| `add_internal_force(Vec u, Vec f)`, `add_K_T(Vec u, Mat K)`, `commit(Vec u)` of an element | the same members with `petsc::DofField` |
+| `gather(Vec u)`, `fields(Vec u)`, `material_points(Vec u)`, `sections(Vec u)`, `section_snapshots(Vec u)` | the same members with `petsc::DofField`. `Model` rejects with a message an element type that kept a raw `Vec` in one of them |
+| `ElementDemand evaluate(const E& element, std::size_t index, Vec u_local) const` of a criterion | `ElementDemand evaluate(const E& element, std::size_t index, petsc::DofField u_local) const` |
+| `add_tangent(...)` of a tie written after `rc::RebarTie` | `add_K_T(petsc::DofField u_local, Mat K)`, with `add_K`, `commit` and `revert` to complete `elem::ResidualTerm` |
+
+## Behavior to check
+
+On the reference toolchain the recorded traces of the library have the bits of 0.2 on one
+rank. These readings changed.
+
+- `LinearAnalysis` commits its solution. A model with a law without memory is as it was. A
+  model with a law with memory has its history committed at the linear solution, where 0.2
+  left the displacement in the model and the history untouched.
+- `Model::displacement()` shows committed states only. A program that read there the solution
+  of a step under `solve::CommitRule::manual`, or the state at which a failed run stopped,
+  reads `Model::trial_displacement()`.
+- In `DynamicAnalysis` a term of the model enters the Jacobian before the mass and the damping
+  are added. A hook of 0.2 added after them.
+- A constrained degree of freedom receives the force of a tie in the field of the internal
+  force, as it does from an element. The passage to the unknowns leaves it out as before.

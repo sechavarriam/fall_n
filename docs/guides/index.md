@@ -14,6 +14,7 @@ Each guide answers one practical question.
 | {doc}`cite` | How do I cite fall_n? |
 | {doc}`migrate` | How do I port a program written against the snapshot names? |
 | {doc}`migrate-materials` | How do I port a program or a law from the materials of 0.1 to 0.2? |
+| {doc}`migrate-model` | How do I port a program, an element or a criterion from the models and analyses of 0.2 to 0.3? |
 
 ```{toctree}
 :maxdepth: 1
@@ -29,4 +30,5 @@ add-element
 cite
 migrate
 migrate-materials
+migrate-model
 ```

@@ -175,7 +175,7 @@ auto make_damage_criterion(std::string name, Fn&& fn)
 ///
 /// \code
 /// std::string name() const;
-/// ElementDemand evaluate(const E& element, std::size_t index, Vec u_local) const;
+/// ElementDemand evaluate(const E& element, std::size_t index, petsc::DofField u_local) const;
 /// \endcode
 ///
 /// evaluate takes the element type itself. A criterion written for elem::StructuralElement is a

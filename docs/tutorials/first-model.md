@@ -192,9 +192,10 @@ $$
 
 and here every prescribed value is zero. The KSP starts as a direct LU factorization. Options of the
 PETSc options database (`-ksp_type`, `-pc_type`) replace it ({doc}`../guides/solver-options`).
-`solve()` returns false when the KSP reports divergence. On convergence it copies the solution into
-the displacement of the model. It commits no material state, and the points give their strain at
-that displacement when they are read ({doc}`../explanation/solvers`).
+`solve()` returns false when the KSP reports divergence. On convergence it commits the solution in
+the model, where it becomes `Model::displacement()`. For an elastic law the commit changes no
+material state, and the points give their strain at that displacement when they are read
+({doc}`../explanation/solvers`).
 
 ## Reading the result
 

@@ -46,17 +46,45 @@ solve.
 
 ## The model
 
-`fall_n::Model` passes the two members to its elements.
+`fall_n::Model` is to its displacement and its history what a material point is to its strain
+and its variables. It keeps the displacement in two slots.
 
-- `Model::commit(u_local)` commits every element at the local field `u_local`, the
-  displacement with the prescribed values included. The vectors of the model do not change.
-  An analysis that accepts a step copies the solution into `displacement()` itself.
-- `Model::revert()` returns every element to its last commit. The vectors do not change.
+- `Model::displacement()` is the accepted displacement, with the prescribed values included.
+  Only a commit and a restore write it, so a recorder or an exporter that reads it never sees
+  a step that was not accepted.
+- `Model::trial_displacement()` is the trial one: the field of the last evaluation, or the
+  field that `Model::set_trial(u)` left without evaluating anything. Without a trial state it
+  is the accepted displacement.
 
-`Model::checkpoint()` returns a `Model::checkpoint_type` with owned copies of the
-displacement, the prescribed values, the nodal loads and the elements with their material
-state. `Model::restore(checkpoint)` puts them back. The material points keep no strain, so
-nothing is recomputed: a reader asks for the points at the restored displacement. A vector that did not exist when the copy was taken
+A vector of the library says which of two spaces it lives in ({doc}`../adr/0023-two-types-for-the-two-vector-spaces`).
+A `petsc::Unknowns` has one entry per unknown, the layout of the vector of a solver: the
+unknowns u, a residual and an external force live in it. A `petsc::DofField` has one entry per
+degree of freedom, the constrained ones included, and is what an element reads. Neither is
+built from a vector of the other space, and `petsc::to_dof_field` and `petsc::to_unknowns`
+pass from one to the other.
+
+An analysis works on the unknowns.
+
+- `Model::add_internal_force(u, f)`, `Model::add_K_T(u, K)` and `Model::assemble_K_T(u, K)`
+  evaluate the model at the unknowns u. They lift u into the trial slot, with the prescribed
+  values, and the elements and the terms write their trial state there.
+- `Model::commit(u)` accepts u, whatever state was evaluated last. The history of every
+  element and of every term and the displacement are accepted together. The trial slot
+  becomes the accepted one by an exchange of the arrays of the two vectors, which copies
+  nothing and keeps every handle taken from `displacement()` valid.
+- `Model::revert()` discards the trial displacement and the trial history. It does not undo a
+  commit.
+
+The forms of `add_internal_force`, `add_K_T` and `commit` on a `petsc::DofField` are those of a
+residual term (`elem::ResidualTerm`): they act on a field that the caller built and are what
+makes a model the sum of its terms ({doc}`../adr/0022-a-model-is-the-sum-of-its-residual-terms`).
+Decision record {doc}`../adr/0024-the-state-of-a-model-in-two-slots` states the two slots.
+
+`Model::checkpoint()` returns a `Model::checkpoint_type` with owned copies of the accepted
+displacement, the prescribed values, the nodal loads, the elements with their material state
+and the terms. `Model::restore(checkpoint)` puts them back and leaves no trial state. The
+material points keep no strain, so nothing is recomputed: a reader asks for the points at the
+restored displacement. A vector that did not exist when the copy was taken
 (before `setup()`) stays empty, and then `valid()` of the copy is false. `Model::snapshot()`
 gives another kind of copy, a `ModelState` with the nodal displacements and the stress and
 strain of every integration point and no PETSc handle. No member of `Model` reads it back.
@@ -68,8 +96,8 @@ A `Model` is built on a domain that `Domain::build()` has completed, and it thro
 degrees of freedom of their nodes and lays out the PETSc section on the DMPlex. The caller
 then fixes and prescribes degrees of freedom.
 
-`Model::setup()` adds the constraints to the section, creates the vectors and the matrix and
-writes the prescribed values. It runs once, and a later call does nothing. `LinearAnalysis`,
+`Model::setup()` adds the constraints to the section, creates the vectors and writes the
+prescribed values. It runs once, and a later call does nothing. `LinearAnalysis`,
 `NonlinearAnalysis`, `DynamicAnalysis` and `solve::ArcLength` call it before they first use
 the model, so a model that its caller did not set up is set up there. After it the
 constrained degrees of freedom are final. `fix` and `prescribe` change values only, and a
@@ -85,14 +113,16 @@ continuum formulation, the first call of `setup()` logs one warning.
 
 ## The commit rule of the analyses
 
-`solve::CommitRule` says who commits the material state of an accepted step.
+`solve::CommitRule` says who commits an accepted step in the model.
 
 | Rule | An accepted step |
 |---|---|
-| `automatic` (the default) | commits the material state of every element and calls the step callbacks and the observers |
-| `manual` | copies its solution into the model and leaves the material state as a trial state; the caller commits with `commit()` |
+| `automatic` (the default) | is committed in the model (`Model::commit`), its displacement and its history together, and the step callbacks and the observers are called |
+| `manual` | stays as the trial state of the model: its solution is `Model::trial_displacement()` and the history is a trial one; the caller commits with `commit()` |
 
-`NonlinearAnalysis::set_commit_rule` and `DynamicAnalysis::set_commit_rule` choose it. With
+`set_commit_rule` of `LinearAnalysis`, `NonlinearAnalysis` and `DynamicAnalysis` chooses it.
+`LinearAnalysis` commits its solution by default, which does nothing to a law without memory,
+and the manual rule saves that commit for a solution that the program only reads. With
 `manual`, `NonlinearAnalysis` calls no step callback and no `on_step` of the observer. Every
 attempt of its incremental path starts by reverting the trial state, so the sub-increments
 of a requested step are not committed between one another and the material update spans the
@@ -107,10 +137,11 @@ The incremental path of `NonlinearAnalysis` (`begin_incremental`, then `step`, `
 1. Before a requested step the analysis takes its own `checkpoint()`.
 2. For every solver profile of its list, in order, it reverts the trial state of the
    materials, applies the control law at the target, predicts the start, writes the profile
-   and runs SNES. The first accepted attempt commits (or only copies the solution, with the
-   manual rule) and ends the sub-increment.
-3. When every profile fails, the failure callback sees the failed iterate. Then the unknowns,
-   the trial state and the control law return to the start of the sub-increment. With
+   and runs SNES. The first accepted attempt is committed in the model (or left as its trial
+   state, with the manual rule) and ends the sub-increment.
+3. When every profile fails, the failure callback reads the failed iterate in
+   `Model::trial_displacement()`. Then the unknowns, the trial state and the control law
+   return to the start of the sub-increment. With
    bisection levels left (`solve::Steps::max_bisections`), the interval is split at its
    midpoint and each half is advanced with one level less.
 4. With a `solve::StepSizing`, a sub-increment that still fails is retried with its size
@@ -152,8 +183,8 @@ sequenceDiagram
 ```
 
 `NonlinearAnalysis::solve()` takes the whole load in one step and tries the profiles one after
-the other without reverting in between. When every profile fails it reverts the trial state
-and leaves the displacement of the model as it was.
+the other without reverting in between. When every profile fails it reverts the trial state,
+and `Model::displacement()` still shows the last accepted state.
 
 A step of `DynamicAnalysis` that fails stops the PETSc TS, and the analysis throws
 `petsc::Error` while `TSSetErrorIfStepFails` is on, as it is by default in PETSc. With that
@@ -174,6 +205,12 @@ the tangent must equal bitwise those of the run in two half steps:
 :dedent: 4
 ```
 
+The test `solve.state_contract` checks the same contract on a model, with a block of J2
+plasticity under a traction past yield. After a step that the analysis rejects, the accepted
+displacement and the internal force at it equal bitwise those before the step. The same
+increment taken twice from a checkpoint gives bitwise the same state, and a restore brings
+back the displacement and the history across several accepted steps.
+
 ## Checkpoints of the analyses
 
 The analyses that advance one step at a time model `solve::Checkpointable`: a nested
@@ -183,8 +220,7 @@ The analyses that advance one step at a time model `solve::Checkpointable`: a ne
 - `NonlinearAnalysis::Checkpoint` holds the model checkpoint, the unknowns, the external
   force, the secant history of the predictor, the control parameter p reached, the step count,
   the increment Δp, the bisection levels and the report of the previous step. It leaves out
-  the configuration (profiles, predictor, step options, commit rule, callbacks, hooks,
-  director), the control law and its reference force, which `restore()` keeps as they are.
+  the configuration (profiles, predictor, step options, commit rule, callbacks, director), the control law and its reference force, which `restore()` keeps as they are.
   `restore()` sets the analysis up if needed, reverts the trial state, copies the vectors and
   counters back and restores the model.
 - `DynamicAnalysis::Checkpoint` holds the model checkpoint, u, u̇, the time, the step number

@@ -14,7 +14,7 @@ They hold no state and change nothing in the model.
 | Function | Returns |
 |---|---|
 | `fall_n::io::translation(model, node_id)` | the translation u = (u_x, u_y, u_z) of a node as an `Eigen::Vector3d` [L], with zeros in the components that the node lacks |
-| `io::nodal_dof_value(model, vec, node_id, dof)` | one degree of freedom of a node in a vector laid out as the local vector of the DM, such as `Model::displacement()` or `Model::prescribed()`, and 0 when the node has no such degree of freedom |
+| `io::nodal_dof_value(model, vec, node_id, dof)` | one degree of freedom of a node in a `petsc::DofField`, such as `Model::displacement()` or `Model::prescribed()`, and 0 when the node has no such degree of freedom |
 | `io::max_translation(model)` | the largest norm ‖u‖ over all nodes [L] |
 | `io::max_component(model, comp)` | the largest \|u_x\|, \|u_y\| or \|u_z\| over all nodes for `comp` 0, 1 or 2 [L] |
 

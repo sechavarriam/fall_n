@@ -23,7 +23,7 @@ The files are written in ASCII. Values are in the units of the model ({doc}`../r
 analysis. The model must outlive the exporter. A snapshot takes four calls.
 
 1. `set_displacement()` records `Model::displacement()` as the nodal field `displacement`.
-   `set_displacement(u)` reads another local vector of the DM.
+   `set_displacement(u)` reads another `petsc::DofField` of the model.
 2. `compute_material_fields()` collects the strain, the stress and the internal fields of every
    material point and projects the main ones to the nodes.
 3. `write_mesh(path)` writes the cells of the domain with the nodal fields.
@@ -158,7 +158,7 @@ missing value.
 `set_yield_strain(eps_y)` adds the yield measures `yield_ratio`, `max_fiber_strain`,
 `min_fiber_strain` and `num_yielded_fibers` to the material sites, and `yield_ratio`, `yielded`,
 `element_id` and `integration_point_id` to the fibers. Every fiber, concrete included, is
-compared with that one strain ε_y. `set_displacement(u)` selects the local vector that `write`
+compared with that one strain ε_y. `set_displacement(u)` selects the `petsc::DofField` that `write`
 reads, and `write(path, accessor)` takes the local degrees of freedom of each element from a
 callable instead.
 

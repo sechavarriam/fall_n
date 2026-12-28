@@ -139,15 +139,15 @@ struct DisplacementControl {
 /// Control law given by a callable, called as function(p, f_full, f_ext, model).
 ///
 /// \code
-/// auto scheme = make_control([](double p, Vec f_full, Vec f_ext, auto* m) {
+/// auto scheme = make_control([](double p, petsc::Unknowns f_full, petsc::Unknowns f_ext, auto* m) {
 ///     VecCopy(f_full, f_ext);
 ///     VecScale(f_ext, std::sqrt(p));
 ///     m->set_prescribed(42, 0, p * 0.01);
 /// });
 /// \endcode
 ///
-/// \tparam F callable with signature void(double, Vec, Vec, ModelType*); it should be absolute in
-///           p, as the Control concept asks
+/// \tparam F callable with signature void(double, petsc::Unknowns, petsc::Unknowns, ModelType*);
+///           it should be absolute in p, as the Control concept asks
 template <typename F>
 struct CustomControl {
     F function; ///< the wrapped control law
@@ -166,7 +166,8 @@ CustomControl(F) -> CustomControl<F>;
 
 /// Wraps a callable as a CustomControl, storing a decayed copy (or the moved callable).
 ///
-/// \param f  control law callable as void(double p, Vec f_full, Vec f_ext, ModelType* model)
+/// \param f  control law callable as void(double p, petsc::Unknowns f_full, petsc::Unknowns f_ext,
+///           ModelType* model)
 /// \return CustomControl<std::decay_t<F>> holding f
 template <typename F>
 auto make_control(F&& f)
