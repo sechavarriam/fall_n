@@ -151,3 +151,10 @@ building its operator, right-hand side and initial guess from it.
 
 ```{doxygenfunction} fall_n::petsc::ignore_dm
 ```
+
+`Sparsity`, in `<fall_n/petsc/Sparsity.hh>`, is the nonzero pattern of a matrix. `Model::make_matrix`
+fills it with the unknowns that the elements and the terms list.
+
+```{doxygenclass} fall_n::petsc::Sparsity
+:members:
+```

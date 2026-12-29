@@ -58,6 +58,7 @@ The unknowns are of the model, in `model.dof_map()`, and a node carries fields w
 | `xfem::enriched_component(...)`, `xfem::num_node_dofs(...)` | `map.position<xfem::EnrichedDisplacement<3>>(node, plane)`, `map.num_dofs(node)` |
 | `element.dofs()` before `model.setup()` | a usage error. The indices exist after it |
 | a term that looked for the indices of its nodes when it was built | the term offers `index_dofs(const DofMap& map)`, which the model calls (`elem::DofIndexing`) |
+| an element with a `dofs()` that is not const | the same member, const. The handles reject the other one with a message |
 
 ## A program that builds and solves models
 

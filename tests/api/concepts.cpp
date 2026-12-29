@@ -321,6 +321,12 @@ static_assert(elem::DofIndexing<fall_n::rc::DofTie>);
 static_assert(elem::DofIndexing<fall_n::xfem::EnrichedRebarTie>);
 static_assert(elem::DofIndexing<elem::Term>);
 static_assert(!elem::DofIndexing<Bare>);
+// A tie lists the unknowns that each of its couplings relates, for the pattern of the matrix.
+static_assert(elem::DofCoupling<fall_n::rc::RebarTie>);
+static_assert(elem::DofCoupling<fall_n::rc::DofTie>);
+static_assert(elem::DofCoupling<fall_n::xfem::EnrichedRebarTie>);
+static_assert(elem::DofCoupling<elem::Term>);
+static_assert(!elem::DofCoupling<Bare>);
 static_assert(!fall_n::FiniteElement<fall_n::rc::RebarTie>);
 // The fields of unknowns: a type with a name and a positive number of components.
 struct NamelessField {

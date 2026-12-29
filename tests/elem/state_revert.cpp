@@ -155,7 +155,7 @@ public:
     }
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) { return 2.0 * u_e; }
     Eigen::MatrixXd K_T(const Eigen::VectorXd&) { return Eigen::Matrix2d::Identity(); }
-    const std::vector<PetscInt>& dofs() { return dofs_; }
+    const std::vector<PetscInt>& dofs() const { return dofs_; }
 };
 
 TEST_CASE("wrappers forward revert")

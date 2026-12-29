@@ -41,6 +41,11 @@ contributions that are not finite elements.
 - `Domain::has_vertex(id)` and `Domain::vertex_plex_id(id)`.
 - `elem::DofIndexing`, the capability of a term that reads the indices of its unknowns from the
   map of the model (`index_dofs(map)`).
+- `elem::DofCoupling`, the capability of a term that lists the unknowns that it couples
+  (`num_couplings()` and `dofs(i)`), so the matrices of the model have room for them. The ties of
+  the library offer it.
+- `petsc::Sparsity`, the nonzero pattern of a matrix of a DM built from lists of coupled degrees
+  of freedom.
 - The example `meshfree_efg`, a plane solid discretized by the element-free Galerkin method. It
   is a problem written with public interfaces only, without a `Domain` or a `Model`, which
   `LinearAnalysis` and `NonlinearAnalysis` solve with the laws of `mat`. The guide
@@ -191,6 +196,15 @@ contributions that are not finite elements.
   domain, which has vertices alone. `Domain::vertex(id)` and `Domain::vertices()` give the
   positions, read-only. The cells bind to vertices: their constructors take
   `const geom::Vertex<dim>*`.
+- `Model::make_matrix` takes the nonzero pattern from the elements and the terms instead of the
+  cells of the mesh. A tie between two bodies that lists its couplings costs no allocation when
+  it enters a matrix. A solid keeps its pattern entry by entry. In a model that mixes elements
+  with different unknowns the pattern is smaller, so a direct solver may order the unknowns in
+  another way and the solution may differ in the last bits.
+- **Breaking.** `dofs()` of an element is a const member (`elem::DofIndexed`), as in every
+  element of the library.
+- `solve::Rayleigh` accepts a mass and a stiffness with different nonzero patterns. Its
+  documentation asked for equal ones, and with others it gave a wrong matrix without a warning.
 - **Breaking.** `bc::apply_traction` takes the map of the unknowns of the model, and
   `solve::find_exceedance` takes the model in place of the domain.
 - **Changes behaviour.** `Domain::vertex(id)` reports an id that no vertex has as a usage error.

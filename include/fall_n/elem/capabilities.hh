@@ -93,13 +93,14 @@ template <typename E>
 concept TangentEvaluating = requires(E& e, const Eigen::VectorXd& u_e) { e.K_T(u_e); };
 
 /// Element that lists the local indices of its degrees of freedom, the rows of u_e, through
-/// dofs().
+/// dofs(), a const member.
 ///
-/// The handles forward dofs when the held element models it.
+/// The handles forward dofs when the held element models it. Model::make_matrix takes the
+/// nonzero pattern of the matrices from these lists.
 ///
-/// \tparam E  element type, const-qualified for a const element
+/// \tparam E  element type
 template <typename E>
-concept DofIndexed = requires(E& e) { e.dofs(); };
+concept DofIndexed = requires(const E& e) { e.dofs(); };
 
 /// Element with the whole local kernel of the parallel assembly: gather(u_local) and
 /// internal_force(u_e) return an Eigen::VectorXd, K_T(u_e) an Eigen::MatrixXd, and dofs()
@@ -118,8 +119,7 @@ concept KernelEvaluating =
         { e.gather(u_local) } -> std::same_as<Eigen::VectorXd>;
         { e.internal_force(u_e) } -> std::same_as<Eigen::VectorXd>;
         { e.K_T(u_e) } -> std::same_as<Eigen::MatrixXd>;
-        e.dofs();
-    };
+    } && DofIndexed<E>;
 
 /// Whether element has the local kernel of the parallel assembly: KernelEvaluating<E>, the same
 /// for every element of the type. fall_n::Element and elem::StructuralElement have overloads

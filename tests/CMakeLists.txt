@@ -357,6 +357,12 @@ fall_n_test(mesh dof_map
 fall_n_test(mesh node
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh matrix_pattern
+    LIBS FULL  LABEL unit)
+
+fall_n_test(solve damping
+    LIBS FULL  LABEL unit)
+
 fall_n_test(mesh msh_reader
     LIBS FULL  LABEL unit)
 

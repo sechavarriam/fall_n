@@ -689,6 +689,28 @@ public:
         }
     }
 
+    /// Number of couplings, one per tie and displacement component (elem::DofCoupling).
+    [[nodiscard]] std::size_t num_couplings() const noexcept { return 3 * couplings_.size(); }
+
+    /// Local indices of the component i mod 3 of the bar node and of the host nodes of the tie
+    /// i / 3 (elem::DofCoupling).
+    ///
+    /// \param i  coupling, i < num_couplings() (not checked)
+    /// \throws fall_n::Error of kind usage before index_dofs()
+    [[nodiscard]] std::vector<PetscInt> dofs(std::size_t i) const
+    {
+        PetscSection section = nullptr;
+        FALL_N_PETSC_CHECK(DMGetLocalSection(bound_dm(), &section));
+        const Tie& tie = couplings_[i / 3];
+        const int component = static_cast<int>(i % 3);
+        std::vector<PetscInt> dofs{petsc::local_dof(section, tie.bar_id, component)};
+        dofs.reserve(1 + tie.weights.size());
+        for (const auto& weight : tie.weights) {
+            dofs.push_back(petsc::local_dof(section, weight.first, component));
+        }
+        return dofs;
+    }
+
     /// Adds the linear stiffness of the ties, their tangent at zero gap, into K
     /// (elem::ResidualTerm).
     ///
@@ -956,6 +978,23 @@ public:
                 "Penalty DOF tie: {} slave nodes tied to anchor {} on component {}, alpha = {:.1e}",
                 ties_.size(), anchor_node_id_, component_, alpha_);
         }
+    }
+
+    /// Number of couplings, one per tie (elem::DofCoupling).
+    [[nodiscard]] std::size_t num_couplings() const noexcept { return ties_.size(); }
+
+    /// Local indices of the tied component of the slave node and of the anchor of tie i
+    /// (elem::DofCoupling).
+    ///
+    /// \param i  coupling, i < num_couplings() (not checked)
+    /// \throws fall_n::Error of kind usage before index_dofs()
+    [[nodiscard]] std::vector<PetscInt> dofs(std::size_t i) const
+    {
+        PetscSection section = nullptr;
+        FALL_N_PETSC_CHECK(DMGetLocalSection(bound_dm(), &section));
+        const DofPair& tie = ties_[i];
+        return {petsc::local_dof(section, tie.slave_plex_id, tie.component),
+                petsc::local_dof(section, tie.anchor_plex_id, tie.component)};
     }
 
     /// Adds the linear stiffness of the ties, α per tie, into K (elem::ResidualTerm).

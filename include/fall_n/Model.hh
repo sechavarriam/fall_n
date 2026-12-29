@@ -25,6 +25,7 @@
 #include <fall_n/petsc/detail/FieldPair.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/Sparsity.hh>
 #include <array>
 #include <vector>
 #include <concepts>
@@ -618,6 +619,26 @@ private:
     {
         for (auto& element : elements_) {
             element.declare_dofs(map_);
+        }
+    }
+
+    /// Adds the block of every element to a nonzero pattern.
+    ///
+    /// \param pattern  pattern over the map of the model
+    /// \return false when an element lists no degree of freedom, and the pattern is incomplete
+    [[nodiscard]] bool couple_elements(fall_n::petsc::Sparsity& pattern) const
+    {
+        if constexpr (elem::DofIndexed<element_type>) {
+            for (const auto& element : elements_) {
+                const auto& dofs = element.dofs();
+                if (dofs.empty()) {
+                    return false;
+                }
+                pattern.couple(dofs);
+            }
+            return true;
+        } else {
+            return false;
         }
     }
 
@@ -1942,16 +1963,29 @@ public:
 
     /// Matrix with the layout of K, K_T and M, not assembled.
     ///
-    /// Its sparsity is the one that the DM derives from the elements. The matrix takes entries
-    /// outside it, which a term that couples the degrees of freedom of two bodies writes.
+    /// Its nonzero pattern is the union of the blocks that the elements and the terms write: the
+    /// lists dofs() of the elements (elem::DofIndexed) and those of the couplings of the terms
+    /// (elem::DofCoupling), with the diagonal. K, K_T, M and C share it, so an assembly
+    /// allocates nothing. The matrix also takes entries outside the pattern, which a term
+    /// without lists writes, at the cost of an allocation each. If an element lists nothing, the
+    /// pattern of the elements is the one that the DM derives from the cells of the mesh.
     ///
     /// \pre setup() has run, so the DM has its section (not checked)
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
-        fall_n::petsc::OwnedMat out;
-        FALL_N_PETSC_CHECK(DMCreateMatrix(map_.dm(), out.ptr()));
-        FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
-        return out;
+        fall_n::petsc::Sparsity pattern{map_.dm()};
+        if (!couple_elements(pattern)) {
+            fall_n::petsc::OwnedMat out;
+            FALL_N_PETSC_CHECK(DMCreateMatrix(map_.dm(), out.ptr()));
+            FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+            return out;
+        }
+        for (const auto& term : terms_) {
+            for (std::size_t i = 0; i < term.num_couplings(); ++i) {
+                pattern.couple(term.dofs(i));
+            }
+        }
+        return pattern.make_matrix();
     }
 
     /// Writes the finished linear stiffness K of the model into K.
@@ -2457,9 +2491,9 @@ public:
     /// add_internal_force and add_K_T add its share after the elements, commit and revert reach
     /// it, and a checkpoint keeps its state. A term decides by itself which degrees of freedom
     /// it touches. One that models elem::DofIndexing reads their indices from dof_map(): at
-    /// setup(), or in this call when setup() has run. The matrices of the model take entries
-    /// outside the sparsity of the DM, so a term may couple degrees of freedom that no element
-    /// couples.
+    /// setup(), or in this call when setup() has run. A term may couple degrees of freedom that
+    /// no element couples. One that lists them (elem::DofCoupling) has room in the matrices made
+    /// after this call (make_matrix), and the entries of the others are allocated one by one.
     ///
     /// \tparam T    term type, a copy-constructible elem::ResidualTerm
     /// \param term  the term; the model keeps it by value

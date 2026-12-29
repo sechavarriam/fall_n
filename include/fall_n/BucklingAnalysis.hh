@@ -120,7 +120,7 @@ class BucklingAnalysis {
                 const petsc::OwnedUnknowns zero = std::as_const(*model_).make_vector();
                 model_->assemble_K_T(zero, K_0);
                 model_->assemble_K_T(u, K_g);
-                FALL_N_PETSC_CHECK(MatAXPY(K_g, -1.0, K_0.get(), SAME_NONZERO_PATTERN));
+                FALL_N_PETSC_CHECK(MatAXPY(K_g, -1.0, K_0.get(), UNKNOWN_NONZERO_PATTERN));
             } else {
                 throw Error{
                     ErrorKind::usage,

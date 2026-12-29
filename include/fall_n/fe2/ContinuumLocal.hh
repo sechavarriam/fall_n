@@ -1990,8 +1990,7 @@ private:
         FALL_N_PETSC_CHECK(VecDuplicate(U_, &U_saved_));
         FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_work_));
         FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_checkpoint_));
-        FALL_N_PETSC_CHECK(DMCreateMatrix(dm, &J_));
-        FALL_N_PETSC_CHECK(MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+        J_ = std::as_const(*model_).make_matrix().release();
 
         FALL_N_PETSC_CHECK(VecSet(U_, 0.0));
 

@@ -54,10 +54,9 @@ struct RayleighTarget {
 /// Rayleigh damping C = a₀ M + a₁ K with given coefficients [bathe2014_FiniteElementProcedures].
 ///
 /// The modal damping ratio of a mode of circular frequency ω is ξ(ω) = a₀ / (2ω) + a₁ ω / 2.
-/// A Rayleigh object is a Damping callable: it copies K into C (DIFFERENT_NONZERO_PATTERN),
-/// scales it by a₁ and adds a₀ M with MatAXPY and SAME_NONZERO_PATTERN. M and K must be
-/// assembled and have the same nonzero pattern, as matrices made by DMCreateMatrix on one DM do
-/// (not checked).
+/// A Rayleigh object is a Damping callable: it copies K into C, scales it by a₁ and adds a₀ M.
+/// M and K must be assembled. Their nonzero patterns may differ: K holds the entries of a tie
+/// between two bodies, and M need not.
 struct Rayleigh {
     /// Mass-proportional coefficient a₀ [1/T]; 0 by default.
     double alpha_M{0.0};
@@ -111,8 +110,10 @@ struct Rayleigh {
         // C = a₁ K
         FALL_N_PETSC_CHECK(MatCopy(K, C, DIFFERENT_NONZERO_PATTERN));
         FALL_N_PETSC_CHECK(MatScale(C, beta_K));
-        // C += a₀ M
-        FALL_N_PETSC_CHECK(MatAXPY(C, alpha_M, M, SAME_NONZERO_PATTERN));
+        // C += a₀ M. PETSc compares the two patterns and adds value by value when they agree. With
+        // SAME_NONZERO_PATTERN it would do so without the comparison, and give a wrong C when
+        // K holds an entry that M does not hold.
+        FALL_N_PETSC_CHECK(MatAXPY(C, alpha_M, M, UNKNOWN_NONZERO_PATTERN));
     }
 
     /// Memberwise equality.

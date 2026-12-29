@@ -126,6 +126,33 @@ private:
         return dofs.empty() ? PetscInt{-1} : dofs.front();
     }
 
+    /// Unknowns q that the component d of the gap of one tie depends on, and ∂g/∂q.
+    ///
+    /// Enriched host DOFs with |weight| ≤ 10⁻¹⁵ are left out.
+    ///
+    /// \param entry     the tie
+    /// \param d         component of the gap
+    /// \param dofs      local indices, overwritten
+    /// \param gradient  ∂g/∂q in the order of dofs [-], overwritten
+    static void differentiate_gap_(const Link& entry,
+                                   int d,
+                                   std::vector<PetscInt>& dofs,
+                                   std::vector<double>& gradient)
+    {
+        dofs.assign(1, component_(entry.displacement, d));
+        gradient.assign(1, 1.0);
+        for (const auto& host : entry.hosts) {
+            if (host.displacement >= 0) {
+                dofs.push_back(component_(host.displacement, d));
+                gradient.push_back(-host.standard);
+            }
+            if (host.enrichment >= 0 && std::abs(host.enriched) > 1.0e-15) {
+                dofs.push_back(component_(host.enrichment, d));
+                gradient.push_back(-host.enriched);
+            }
+        }
+    }
+
 public:
     /// Builds the ties of the longitudinal bars of a box grid from their embeddings.
     ///
@@ -228,6 +255,23 @@ public:
         indexed_ = true;
     }
 
+    /// Number of couplings, one per tie and displacement component (elem::DofCoupling).
+    [[nodiscard]] std::size_t num_couplings() const noexcept { return 3 * entries_.size(); }
+
+    /// Local indices of the unknowns that the component i mod 3 of the gap of the tie i / 3
+    /// depends on (elem::DofCoupling).
+    ///
+    /// \param i  coupling, i < num_couplings() (not checked)
+    /// \throws fall_n::Error of kind usage before index_dofs()
+    [[nodiscard]] std::vector<PetscInt> dofs(std::size_t i) const
+    {
+        require_indexed_();
+        std::vector<PetscInt> dofs;
+        std::vector<double> gradient;
+        differentiate_gap_(entries_[i / 3], static_cast<int>(i % 3), dofs, gradient);
+        return dofs;
+    }
+
     /// Adds the tie forces α g ∂g/∂q at the displacement u_local into f_local
     /// (elem::ResidualTerm).
     ///
@@ -295,18 +339,7 @@ public:
         std::vector<PetscScalar> block;
         for (const auto& entry : entries_) {
             for (int d = 0; d < 3; ++d) {
-                dofs.assign(1, component_(entry.displacement, d));
-                gradient.assign(1, 1.0);
-                for (const auto& host : entry.hosts) {
-                    if (host.displacement >= 0) {
-                        dofs.push_back(component_(host.displacement, d));
-                        gradient.push_back(-host.standard);
-                    }
-                    if (host.enrichment >= 0 && std::abs(host.enriched) > 1.0e-15) {
-                        dofs.push_back(component_(host.enrichment, d));
-                        gradient.push_back(-host.enriched);
-                    }
-                }
+                differentiate_gap_(entry, d, dofs, gradient);
 
                 block.clear();
                 for (const double row : gradient) {

@@ -156,7 +156,7 @@ class Element {
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
         virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Local indices of the element degrees of freedom, the rows of u_e; empty by default.
-        virtual const std::vector<PetscInt>& dofs()
+        [[nodiscard]] virtual const std::vector<PetscInt>& dofs() const
         {
             static const std::vector<PetscInt> empty;
             return empty;
@@ -292,8 +292,11 @@ class Element {
                 return {};
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
-        const std::vector<PetscInt>& dofs() override
+        [[nodiscard]] const std::vector<PetscInt>& dofs() const override
         {
+            static_assert(
+                elem::DofIndexed<T> || !requires(T& element) { element.dofs(); },
+                "dofs() of an element must be a const member");
             if constexpr (elem::DofIndexed<T>)
                 return element_.dofs();
             else {
@@ -624,7 +627,7 @@ public:
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) { return impl_->K_T(u_e); }
     /// Local indices of the element degrees of freedom, node by node, the rows of u_e; empty
     /// when the element does not provide them.
-    const std::vector<PetscInt>& dofs() { return impl_->dofs(); }
+    [[nodiscard]] const std::vector<PetscInt>& dofs() const { return impl_->dofs(); }
 
     /// Mass density ρ of the element [M/L³]; 0 for an element without mass.
     auto density() const -> double { return impl_->density(); }
@@ -774,7 +777,7 @@ class StructuralElement {
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
         virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Local indices of the element degrees of freedom, the rows of u_e; empty by default.
-        virtual const std::vector<PetscInt>& dofs()
+        [[nodiscard]] virtual const std::vector<PetscInt>& dofs() const
         {
             static const std::vector<PetscInt> empty;
             return empty;
@@ -886,8 +889,11 @@ class StructuralElement {
                 return {};
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
-        const std::vector<PetscInt>& dofs() override
+        [[nodiscard]] const std::vector<PetscInt>& dofs() const override
         {
+            static_assert(
+                DofIndexed<T> || !requires(T& element) { element.dofs(); },
+                "dofs() of an element must be a const member");
             if constexpr (DofIndexed<T>)
                 return element_.dofs();
             else {
@@ -1090,7 +1096,7 @@ public:
     Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) { return impl_->K_T(u_e); }
     /// Local indices of the element degrees of freedom, node by node, the rows of u_e; empty
     /// when the element does not provide them.
-    const std::vector<PetscInt>& dofs() { return impl_->dofs(); }
+    [[nodiscard]] const std::vector<PetscInt>& dofs() const { return impl_->dofs(); }
 
     /// Mass density ρ of the element [M/L³]; 0 for an element without mass.
     auto density() const -> double { return impl_->density(); }

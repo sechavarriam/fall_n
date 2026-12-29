@@ -14,9 +14,11 @@
 #include <fall_n/petsc/vec.hh>
 
 #include <concepts>
+#include <cstddef>
 #include <memory>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include <petsc.h>
 
@@ -65,6 +67,25 @@ concept ResidualTerm =
 template <typename T>
 concept DofIndexing = requires(T t, const DofMap& map) { t.index_dofs(map); };
 
+/// A term that lists the degrees of freedom that it couples.
+///
+/// The stiffness of the term is a sum of couplings, each one a dense block:
+///
+/// - `num_couplings()` is their number;
+/// - `dofs(i)` lists the local indices of the DM that coupling i relates to each other.
+///
+/// Both are asked after `index_dofs(map)`. The operation is optional. Model::make_matrix gives
+/// the matrices of the model room for the listed blocks. A term without lists works too, and
+/// each of its entries outside the blocks of the elements costs an allocation when it is
+/// inserted.
+///
+/// \tparam T  term type
+template <typename T>
+concept DofCoupling = requires(const T& t, std::size_t i) {
+    { t.num_couplings() } -> std::convertible_to<std::size_t>;
+    { t.dofs(i) } -> std::convertible_to<std::vector<PetscInt>>;
+};
+
 /// Type-erased handle of a residual term, a value that owns the term it holds.
 ///
 /// Model keeps the terms registered with Model::add_term in handles of this type, so that
@@ -75,8 +96,8 @@ concept DofIndexing = requires(T t, const DofMap& map) { t.index_dofs(map); };
 /// The constructor is explicit: a function that takes an elem::Term is never called with a
 /// term of another type by an implicit conversion.
 class Term {
-    /// Virtual interface of the held term: the five operations of ResidualTerm, the optional one
-    /// of DofIndexing and the copy.
+    /// Virtual interface of the held term: the five operations of ResidualTerm, the optional ones
+    /// of DofIndexing and DofCoupling and the copy.
     class Interface {
     public:
         /// Virtual, so that the handle deletes the term through the interface.
@@ -85,6 +106,10 @@ class Term {
         [[nodiscard]] virtual std::unique_ptr<Interface> clone() const = 0;
         /// Reads the indices of the unknowns of the term, when it is DofIndexing.
         virtual void index_dofs(const DofMap& map) = 0;
+        /// Number of couplings that the term lists, when it is DofCoupling.
+        [[nodiscard]] virtual std::size_t num_couplings() const = 0;
+        /// The degrees of freedom of coupling i, when the term is DofCoupling.
+        [[nodiscard]] virtual std::vector<PetscInt> dofs(std::size_t i) const = 0;
         /// Adds the linear stiffness of the term into K (ResidualTerm).
         virtual void add_K(Mat K) = 0;
         /// Adds the internal force of the term at u into f (ResidualTerm).
@@ -119,6 +144,24 @@ class Term {
         {
             if constexpr (DofIndexing<T>) {
                 term_.index_dofs(map);
+            }
+        }
+        /// Forwards to T::num_couplings when T is DofCoupling; 0 otherwise.
+        [[nodiscard]] std::size_t num_couplings() const override
+        {
+            if constexpr (DofCoupling<T>) {
+                return term_.num_couplings();
+            } else {
+                return 0;
+            }
+        }
+        /// Forwards to T::dofs when T is DofCoupling; empty otherwise.
+        [[nodiscard]] std::vector<PetscInt> dofs([[maybe_unused]] std::size_t i) const override
+        {
+            if constexpr (DofCoupling<T>) {
+                return term_.dofs(i);
+            } else {
+                return {};
             }
         }
         /// Forwards to T::add_K.
@@ -171,6 +214,14 @@ public:
     ///
     /// \param map  map of the model, after DofMap::set_up()
     void index_dofs(const DofMap& map) { impl_->index_dofs(map); }
+
+    /// Number of couplings that the term lists; 0 for a term that is not DofCoupling.
+    [[nodiscard]] std::size_t num_couplings() const { return impl_->num_couplings(); }
+
+    /// Local indices of the DM that one coupling of the term relates to each other.
+    ///
+    /// \param i  coupling, i < num_couplings() (not checked)
+    [[nodiscard]] std::vector<PetscInt> dofs(std::size_t i) const { return impl_->dofs(i); }
 
     /// Adds the linear stiffness of the term into K.
     ///

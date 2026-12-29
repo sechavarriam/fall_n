@@ -228,6 +228,7 @@ uses a default.
 | Concept | Member | Caller |
 |---|---|---|
 | `elem::KernelEvaluating` | `gather(u_local)`, `internal_force(u_e)`, `K_T(u_e)`, `dofs()` | `Model` evaluates such elements in parallel and adds their contributions afterward, for every analysis; behind a handle, an element without the kernel is added through `add_internal_force` and `add_K_T` |
+| `elem::DofIndexed` | `dofs()`, const | `Model::make_matrix`, which takes the nonzero pattern from the lists of the elements; without them it takes the one of the cells of the mesh |
 | `elem::Inertial`, `elem::DensitySettable` | `density()`, `set_density(ρ)` | `Model::set_density`, the handles |
 | `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_M` |
 | `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles |

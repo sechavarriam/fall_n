@@ -36,6 +36,11 @@ A model is the sum of its residual terms, and the analyses ask the model.
 - The penalty ties of the library, `rc::RebarTie`, `rc::DofTie` and `xfem::EnrichedRebarTie`,
   model the concept, so they are registered like any term written outside it.
 - The analyses call the model and name no element. Their hooks are removed, without an adapter.
+- The nonzero pattern of the matrices of a model is the union of the blocks that its terms write.
+  An element lists its unknowns, `dofs()`, and a term that is no element may list its couplings,
+  `num_couplings()` and `dofs(i)` (`elem::DofCoupling`). `Model::make_matrix` builds the pattern
+  with `petsc::Sparsity`. A term without lists stays valid, and its entries are allocated one
+  by one when they are inserted.
 
 ## Consequences
 
@@ -45,6 +50,8 @@ A model is the sum of its residual terms, and the analyses ask the model.
   place that a method other than finite elements needs.
 - **Easier:** a model can be a term of another model, which is what a two-scale analysis does
   with its local models.
+- **Easier:** a tie between two bodies, a term on a face and an element of a method without a mesh
+  have room in the matrix from the start. The topology of the cells shows none of them.
 - **Harder:** a program that set hooks on an analysis registers a term in the model instead.
 - **Harder:** in `DynamicAnalysis` a term enters the Jacobian before the mass and the damping
   are added. A hook entered after them, so the last bit of an entry shared by a term and the
@@ -58,5 +65,8 @@ A model is the sum of its residual terms, and the analyses ask the model.
   problem, outside the checkpoint, and every analysis repeats the hooks.
 - **Keep the hooks as a layer over the terms during 0.3.** Rejected: two forms of the same
   thing through the whole version, one of them with two meanings.
+- **The pattern of the cells, with the entries of the terms added to it.** The smallest change.
+  Rejected by the author: two sources for one pattern, and the couplings through faces would need
+  a third.
 - **Name the concept after a capability, `elem::Contributing`.** Rejected: a term is a kind of
   thing, as an element or a law is, and the concepts of kinds are nouns.

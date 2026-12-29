@@ -155,6 +155,13 @@ more operation, `index_dofs(map)`.
 ```{doxygenconcept} fall_n::elem::DofIndexing
 ```
 
+A term that lists the unknowns that it couples has room in the matrices of the model from the
+start. The ties of the library do. The entries of a term without lists are allocated one by one
+when they are inserted.
+
+```{doxygenconcept} fall_n::elem::DofCoupling
+```
+
 ## Fields
 
 The unknowns of the elements of the library on a node, as fields of the `fall_n::DofMap` of the

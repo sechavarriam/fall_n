@@ -12,6 +12,7 @@
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/Session.hh>
+#include <fall_n/petsc/Sparsity.hh>
 #include <fall_n/petsc/dof.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/ksp.hh>
