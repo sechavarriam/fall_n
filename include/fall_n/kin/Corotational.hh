@@ -309,7 +309,7 @@ struct Corotational {
 
 } // namespace detail
 
-/// Corotational continuum formulation, experimental in fall_n 0.1.
+/// Corotational continuum formulation, experimental.
 ///
 /// Known limitation: this formulation has no verification against a reference solution, and
 /// its tangent freezes the rotation R during the linearization. Every use of this name raises a
@@ -317,10 +317,11 @@ struct Corotational {
 /// verified results use kin::SmallStrain, kin::TotalLagrangian or kin::UpdatedLagrangian. The
 /// implementation is kin::detail::Corotational, which the library uses internally so that only a
 /// request for the formulation warns.
-using Corotational [[deprecated(
-    "experimental: the continuum corotational formulation is not verified in fall_n 0.1 "
-    "(see Known limitations in CHANGELOG.md); use kin::SmallStrain, "
-    "kin::TotalLagrangian or kin::UpdatedLagrangian for verified results")]] = detail::Corotational;
+using Corotational
+    [[deprecated("experimental: the continuum corotational formulation is not verified "
+                 "(see Known limitations in the documentation); use kin::SmallStrain, "
+                 "kin::TotalLagrangian or kin::UpdatedLagrangian for verified results")]] =
+        detail::Corotational;
 
 /// Record of the corotational formulation: pair (ε̂, σ̂) in the corotated frame.
 template <>

@@ -110,7 +110,7 @@ TEST_CASE("a model of corotational continuum elements warns once, at setup")
     CHECK(message.level == util::Level::warning);
     CHECK(message.source == "Model");
     CHECK(message.text.find("experimental") != std::string::npos);
-    CHECK(message.text.find("not verified in fall_n 0.1") != std::string::npos);
+    CHECK(message.text.find("experimental and not verified") != std::string::npos);
     CHECK(message.text.find("Known limitations in CHANGELOG.md") != std::string::npos);
 }
 

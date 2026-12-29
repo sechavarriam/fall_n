@@ -197,7 +197,7 @@ stress that the law works with {cite:p}`Crisfield1991_NLFEA_Vol1,BonetWood2008`.
 
 `kin::shell::Formulation` lists the members that the flat shell `fall_n::elem::Shell` calls.
 `shell::SmallRotation` keeps the element frame at the reference configuration.
-`shell::Corotational` is a tag that is not available in fall_n 0.1. The assumed transverse
+`shell::Corotational` is a tag that a shell element rejects. The assumed transverse
 shear interpolations `MITC4Shear`, `MITC9Shear` and `MITC16Shear` replace only the transverse
 shear strains of the 4-, 9- and 16-node elements {cite:p}`bathe2014_FiniteElementProcedures`.
 The four-node interpolation is the one of {cite:t}`DvorkinBathe1984`. `in_plane_jacobian`

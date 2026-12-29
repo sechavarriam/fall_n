@@ -5,7 +5,7 @@
 
 /// \file
 /// geom::Vertex, a geometric node of a mesh: a geom::Point with a tag. A Vertex carries no degrees
-/// of freedom or constraints, which belong to Node, so Domain owns the geometry and topology of
+/// of freedom or constraints, which belong to the DofMap of a model, so Domain owns the geometry and topology of
 /// a mesh without the analysis layer. Domain stores every geometric node of a mesh as a Vertex,
 /// the mid-edge and interior nodes of quadratic cells included.
 
@@ -20,10 +20,9 @@ namespace fall_n::geom {
 
 /// Geometric node of a mesh: a geom::Point plus the tag id() that identifies it in a Domain.
 ///
-/// Three types of the mesh carry a position. Point holds the coordinates of a point of the affine
-/// space. Vertex adds to Point the identity of a node of the mesh geometry. Node also derives from
-/// Point, not from Vertex, and adds an id, the degrees of freedom, the constraints and the PETSc
-/// indices of the analysis.
+/// Three types of the mesh give a position. Point holds the coordinates of a point of the affine
+/// space. Vertex adds to Point the identity of a node of the mesh geometry. Node, which a model
+/// gives, is a view of a vertex and of its degrees of freedom in that model, and stores neither.
 ///
 /// Vertex names any geometric node of the mesh, not only a corner of a cell. The mid-edge nodes
 /// of a Hex20 and the face and center nodes of a Hex27 are vertices too. Vertex models

@@ -1,8 +1,8 @@
 # Known limitations
 
-The limitations of fall_n 0.1.0, from the section "Known limitations" of the
-{doc}`../reference/changelog`, which is their authoritative list. Each entry says what does not
-work or is not verified, and what to use instead where there is an alternative.
+What this version of fall_n does not do or does not verify. Each entry says what to use instead
+where there is an alternative. The section "Known limitations" of a release in the
+{doc}`../reference/changelog` says which entries came or went with it.
 
 ## Experimental parts
 
@@ -20,8 +20,7 @@ These parts compile and run, and the release does not claim them as verified
 
 - **Corotational shell.** The geometric stiffness of `kin::shell::Corotational` is a
   tension-only heuristic whose units do not match the element tangent. A shell element that
-  names it fails to compile. Use `kin::shell::SmallRotation`. A consistent linearization is
-  planned for 0.2.
+  names it fails to compile. Use `kin::shell::SmallRotation`.
 - **Continuum elements in one dimension.** `elem::Continuum` with the uniaxial space
   `mat::Uniaxial` does not compile its internal force. Its interpolation and mass work. A
   one-dimensional model uses the truss element `elem::Truss`.
@@ -35,9 +34,9 @@ These parts compile and run, and the release does not claim them as verified
   non-identity ordering has a position that disagrees with its shape functions and its
   Jacobian.
 - **Deduction of the model type.** Class template argument deduction of `Model` covers a
-  domain with a material or a law of a continuum space, and a domain with a vector of
-  elements. No guide takes a map of materials by physical group, so such a model names its
-  type, for example
+  domain with a material or a law of a continuum space, with a uniaxial material and the area of
+  its bars, with a vector of elements, and with `elem::ElementBlocks`. No guide takes a map of
+  materials by physical group, so such a model names its type, for example
   `Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>`.
 - **History of a failure criterion between two models.** `transfer_state` passes the variables of
   a failure criterion with its point when the criterion has a demand. A criterion of a program
@@ -65,11 +64,12 @@ These parts compile and run, and the release does not claim them as verified
   on the orientation of the global axes and not only on the crack normal and the strain
   ({doc}`materials`).
 - **State verbs.** The material points offer `commit`, `revert`, `variables` and
-  `set_variables`. A revert drops a pending trial, and `DynamicAnalysis` has no `revert`. The
-  state of a fiber section is the state of its fibers, read fiber by fiber, and the points of
-  a section accept no injected variables as a whole. The elements other than
-  `xfem::Continuum` have no checkpoint, and `fe2::Analysis` and `fe2::XfemPatch` do not expose
-  `commit` and `revert`. One name carries a verb with another meaning:
+  `set_variables`. The state of a fiber section is the state of its fibers, read fiber by fiber,
+  and the points of a section accept no injected variables as a whole. The checkpoint belongs to
+  the model and covers its elements, and `xfem::Continuum` is the only element with one of its
+  own. `DynamicAnalysis` has no `revert`, which its model has, and `fe2::Analysis` and
+  `fe2::XfemPatch` do not expose `commit` and `revert`. One name carries a verb with another
+  meaning:
   `mat::commit_protocol_step` commits one step of a strain path.
 - **Section rigidities by index.** `mat::SectionLayout` and the type-erased `Material` of a beam
   space have no named accessor for the section rigidities, unlike
@@ -101,7 +101,6 @@ These parts compile and run, and the release does not claim them as verified
   ({doc}`../guides/ranks`). Every rank reads the description of the whole mesh before it keeps its
   part. A two-scale analysis runs on one rank. Threads work inside one rank, for example the local
   models of a two-scale analysis with `fe2::OpenMPExecutor` ({doc}`two-scales`).
-- **Coordinates.** `Domain` stores each coordinate twice.
 - **Degree-of-freedom section.** The section of the degrees of freedom spans the whole DMPlex
   chart, cells included. This works around a defect of `PetscSectionSetConstraintIndices` in
   PETSc up to 3.24, which indexes its storage with the point instead of its offset from the

@@ -73,7 +73,7 @@ inline constexpr std::size_t element_dim = [] {
 
 } // namespace detail
 
-/// Element type whose kinematic formulation fall_n 0.1 ships as experimental: a continuum
+/// Element type whose kinematic formulation is experimental: a continuum
 /// element, elem::Continuum or xfem::Continuum, whose kinematics_type is the corotational
 /// formulation kin::detail::Corotational, the type that kin::Corotational names (known
 /// limitation).
@@ -84,7 +84,7 @@ inline constexpr std::size_t element_dim = [] {
 template <typename E>
 concept Experimental = std::same_as<typename E::kinematics_type, fall_n::kin::detail::Corotational>;
 
-/// Whether element uses a kinematic formulation that fall_n 0.1 ships as experimental:
+/// Whether element uses an experimental kinematic formulation:
 /// Experimental<E>, the same for every element of the type. fall_n::Element has an overload
 /// that asks the element it holds.
 ///

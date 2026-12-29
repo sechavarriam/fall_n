@@ -567,6 +567,24 @@ contributions that are not finite elements.
   change: its demand is part of the state of the points. `solve::pause_on_damage` already
   gave the displacement of the model. The two vector types do not let the mix compile.
 
+### Known limitations
+
+The page "Known limitations" of the documentation has all those of this version. Of the ones of
+0.1.0, these are gone:
+
+- A model lives on one MPI rank.
+- `Domain` stores each coordinate twice.
+- `solve::ArcLength` is experimental.
+- `xfem::EnrichedRebarTie` and `xfem::RebarBridge` act on the crack plane 0 only.
+
+These are new:
+
+- A two-scale analysis runs on one rank.
+- The diagonal mass of a cut `xfem::Continuum` moves a separated part with an inertia that is off by
+  a fraction of the mass of the cut cells.
+- `transfer_state` does not pass the variables that a failure criterion of a program keeps while its
+  demand is zero.
+
 ## [0.2.0] - Unreleased
 
 The materials are rebuilt around the state of a material point: the pair of its strain and its

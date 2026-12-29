@@ -91,11 +91,10 @@ class Shell {
 
     // The public tag kin::shell::Corotational is rejected (known limitation); the
     // implementation kin::shell::detail::Corotational stays usable for tests.
-    static_assert(
-        !std::same_as<KinematicPolicy, fall_n::kin::shell::Corotational>,
-        "kin::shell::Corotational is not available in fall_n 0.1 (see Known limitations in "
-        "CHANGELOG.md): its tension stiffness is a tension-only heuristic whose "
-        "units do not match the element tangent; use kin::shell::SmallRotation");
+    static_assert(!std::same_as<KinematicPolicy, fall_n::kin::shell::Corotational>,
+                  "kin::shell::Corotational is not available (see Known limitations in the "
+                  "documentation): its tension stiffness is a tension-only heuristic whose "
+                  "units do not match the element tangent; use kin::shell::SmallRotation");
 
     // ========================= Constants & Types =============================
 

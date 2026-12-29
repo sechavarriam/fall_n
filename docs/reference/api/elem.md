@@ -89,8 +89,8 @@ elements of a structural model from the physical groups of a `fall_n::Domain`: e
 is registered with a frame or a shell material, and `build_elements` makes one element per cell
 of the group. By default the frame element is `Beam` with corotational kinematics and the shell
 element is `MITC4`. `PointSnapshot` copies the state of one integration point, and
-`experimental` tells whether an element uses a formulation that fall_n 0.1 ships as
-experimental.
+`experimental` tells whether an element uses an experimental
+formulation.
 
 ```{doxygenclass} fall_n::elem::FrameBuilder
 :members:

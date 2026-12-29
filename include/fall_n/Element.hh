@@ -491,9 +491,8 @@ public:
     }
     /// DMPlex point id of the cell of the element.
     auto plex_id() const -> PetscInt { return impl_->plex_id(); }
-    /// Whether the held element uses a kinematic formulation that fall_n 0.1 ships as
-    /// experimental (it models Experimental): the corotational continuum formulation, known
-    /// limitation.
+    /// Whether the held element uses an experimental kinematic formulation (it models
+    /// Experimental): the corotational continuum formulation, known limitation.
     [[nodiscard]] bool experimental() const noexcept { return impl_->experimental(); }
     /// Whether the held element has the local kernel of the parallel assembly, gather,
     /// internal_force, K_T and dofs (it models elem::KernelEvaluating). The handle offers the
@@ -643,9 +642,9 @@ static_assert(Inertial<const Element<3>> && DensitySettable<Element<3>> &&
 static_assert(LumpingSettable<Element<3>> && LumpingReadable<const Element<3>>);
 static_assert(FieldReporting<const Element<3>> && SectionReporting<const Element<3>>);
 
-/// Whether the element held by handle uses a kinematic formulation that fall_n 0.1 ships as
-/// experimental, Element::experimental. It takes the place of the template experimental,
-/// which a type-erased handle does not answer.
+/// Whether the element held by handle uses an experimental kinematic formulation,
+/// Element::experimental. It takes the place of the template experimental, which a type-erased
+/// handle does not answer.
 template <std::size_t dim>
 [[nodiscard]] bool experimental(const Element<dim>& handle) noexcept
 {

@@ -28,7 +28,8 @@ Removed, Fixed and Known limitations.
 - An entry marked **Changes results** can change the numbers that a program computes or
   writes. A user who compares results across releases reads those entries first.
 - **Known limitations** lists what the release does not support or supports in part, with the
-  experimental parts. {doc}`limitations` explains them.
+  experimental parts. After 0.1.0 it lists the ones that came or went with the release.
+  {doc}`limitations` has all those of this version.
 
 The section of 0.1.0 compares the release with the snapshot that precedes it, described below.
 
@@ -78,9 +79,8 @@ The continuous integration runs these lanes on every pull request and every push
 | Linux, Clang, Debug | Clang with the assertions of libstdc++, unit tests | yes |
 
 No lane compares the outputs of a change with those of the commit before it. The maintainers
-make that comparison before a change lands ({doc}`verification`), and a weekly lane that does
-it is planned for 0.2. No test of 0.1.0 takes longer than 60 s, so no lane runs the label
-`slow`.
+make that comparison before a change lands ({doc}`verification`). No test takes longer than 60 s, so
+no lane runs the label `slow`.
 
 The Linux lane builds against PETSc 3.22, the oldest version that fall_n supports, and the
 Windows lane takes the version that MSYS2 ships. A separate scheduled workflow runs the unit and integration tests

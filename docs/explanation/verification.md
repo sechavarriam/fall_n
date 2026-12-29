@@ -255,9 +255,8 @@ Some parts of the release are experimental or have only minimal tests. The
 
 The tests carry a cost label and the label of their namespace. A `unit` test takes under 3 s
 on its own in a Release build, an `integration` test 3 to 60 s, and a `slow` test longer. No
-test of 0.1.0 takes longer than 60 s, so the label `slow` and the target `fall_n_slow_tests`
-are empty. The compile checks carry `compile`, the examples `example` and the reference
-benchmarks `bench`.
+test takes longer than 60 s, so the label `slow` and the target `fall_n_slow_tests` are empty. The
+compile checks carry `compile`, the examples `example` and the reference benchmarks `bench`.
 The tests that run on two and three ranks with `mpiexec` carry `mpi`, and the consumer project of
 `tests/consumer` carries `consumer`. The aggregate targets `fall_n_unit_tests`,
 `fall_n_integration_tests` and `fall_n_slow_tests` build the executables of their label.
@@ -289,7 +288,6 @@ commit before it. The maintainers make that comparison before a change lands. Th
 tests and the examples on both commits and compare the two output trees with
 `tools/golden/compare.py`, which masks only the fields that `tools/golden/volatile.json` lists,
 each with its reason. A change that moves a number is declared in the changelog as
-**Changes results**. A weekly lane of the continuous integration that builds the base and the
-tip and compares their outputs is planned for 0.2.
+**Changes results**.
 
 `CONTRIBUTING.md` gives the same steps for Windows and the rules for adding a test.
