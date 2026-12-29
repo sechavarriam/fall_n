@@ -10,6 +10,25 @@ minor release may change the public interface.
 
 An entry marked **Changes results** can change the numbers that a program computes or writes.
 
+## [0.3.0] - Unreleased
+
+### Added
+
+- `mat::History`, the accepted history of a set of material points as a value: the committed
+  internal variables of each point and the variables and the demand of each of its failure
+  criteria. `points.history()` gives it, for `mat::Block`, `mat::PointBlock`,
+  `mat::CriterionPoints` and `mat::SectionPoints`, and `points.take_history(history)` puts it
+  in the same points or in others, which keep their own law, limits and host context.
+  `history(out)` uses the memory of `out` again, and `can_take_history` tells beforehand.
+- `History::write(util::ByteWriter&)` and `History::read(util::ByteReader&)`, the history as
+  bytes to resume a run with the same bits. `History::unwritable_law()` names a law whose variables
+  have no form as bytes, and `read` refuses the bytes of other points.
+- `each_variable(visit)`, an optional member of the internal variables of a law that lists their
+  fields, for the variables that are not plain numbers, and the concept `mat::Archivable`. The
+  variables of the Ko–Bathe, crack-band and plasticity laws have it. `mat::check_law` checks the
+  list with a new rule, `mat::LawRule::archived`.
+- `util::ByteWriter` and `util::ByteReader`, values as bytes in memory, and `util::type_name`.
+
 ## [0.2.0] - Unreleased
 
 The materials are rebuilt around the state of a material point: the pair of its strain and its

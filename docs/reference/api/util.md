@@ -2,7 +2,8 @@
 
 `fall_n::util` holds the utilities that every other namespace may use: the message log,
 the label tables that write enumerators as text, wall-clock timers and PETSc log stages, the
-index maps of tensor-product grids and an OpenMP loop. It is layer 0 of the layer table of
+index maps of tensor-product grids, an OpenMP loop, and values as bytes. It is layer 0 of the
+layer table of
 {doc}`../../dev/style`, so its headers include no other header of fall_n outside `util`.
 The umbrella header is `<fall_n/util.hh>`. The error type `fall_n::Error` and the version
 belong to the same layer and live at the root of the library ({doc}`fall_n`).
@@ -138,4 +139,25 @@ parallel region and raises it again on the calling thread. Without OpenMP it run
 ```
 
 ```{doxygenfunction} fall_n::util::parallel_for
+```
+
+## Bytes and type names
+
+`ByteWriter` appends the bytes of values to a buffer in memory, and `ByteReader` takes them back
+in the same order and throws at the end of the bytes. They hold the state of a run that will
+resume on the same machine, such as a `mat::History` ({doc}`mat`). `type_name` gives the name of
+a type for the text of an error.
+
+```{doxygenclass} fall_n::util::ByteWriter
+:members:
+```
+
+```{doxygenclass} fall_n::util::ByteReader
+:members:
+```
+
+```{doxygenconcept} fall_n::util::ByteCopyable
+```
+
+```{doxygenfunction} fall_n::util::type_name
 ```

@@ -486,6 +486,20 @@ points of an element.
 ```{doxygenfunction} fall_n::mat::criterion_name
 ```
 
+The accepted history of a set of points is a value. `points.history()` gives a `History` with the
+committed variables of each point and what each of its criteria keeps, and `take_history` gives
+it to these points or to others, which keep their own law, limits and host context. A `History`
+is written as bytes with `write` and read with `read`, to resume a run. The variables of a law
+have that form when they are `Archivable`: plain numbers, or a type that lists its fields in a
+member `each_variable`. {doc}`../../adr/0029-the-history-of-points-as-a-value` gives the reasons.
+
+```{doxygenclass} fall_n::mat::History
+:members:
+```
+
+```{doxygenconcept} fall_n::mat::Archivable
+```
+
 `ProblemLaw` is a law answered by solving a local problem of another law at a continuum point,
 with a solver such as `Newton`. It is a law like any other, so a material is built from it.
 
@@ -500,8 +514,8 @@ smeared cracks, fracturing history, uniaxial concrete history), returned by valu
 under a name, through a function `fields(variables, sink)` next to them. A name that
 `is_named_field` accepts is a field of the snapshot, and `named_record` reads the snapshot
 back from a sink. Any other name is free, and `extra_fields` copies those fields. `AnyRef` carries a reference to the internal variables of a
-point for state injection, and `serialize` and `deserialize` write and read a trivially
-copyable state with a checked header for checkpoints. `CrackRecord` and `CrackReport` collect
+point for state injection, and `serialize` and `deserialize` write and read one trivially
+copyable state with a checked header. `CrackRecord` and `CrackReport` collect
 the cracks of a local model. `sample_curve` drives an instance along a prescribed strain path
 and records one `CurveSample` per strain. `uniaxial_stress` loads a 3D point in uniaxial stress
 at one axial strain: it solves the five other strain components that make their stresses
