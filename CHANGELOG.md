@@ -465,6 +465,8 @@ contributions that are not finite elements.
   analysis at each staggered iteration and at each cutback, and `solve::adapt_steps` restores
   the analysis at a cutback. With the default radius 1 the acceleration cancels in the method and
   the results do not change.
+- `Domain::add_plane_faces` works in a mesh of solids and bars. A bar that ended on the plane made
+  the call fail, so the range had to leave the bars out.
 - `DynamicAnalysis::solve` after `step()` integrates to its end. The single step left a budget of
   steps in the TS, and `solve` returned true at once without integrating.
 - **Changes results.** The SNES driver of `fe2::ContinuumLocal` reads the current bond options of

@@ -503,8 +503,8 @@ public:
     /// \param tol         absolute tolerance on |x_d − val| [L]. It must be smaller than half the
     ///                    node spacing normal to the plane and larger than the rounding error of
     ///                    the coordinates; the default 1e-6 suits meshes in meters or millimeters.
-    /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
-    ///         belongs to a one-dimensional cell (its faces are single nodes)
+    /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face in a domain of one
+    ///         dimension, where the faces are single nodes
     void add_plane_faces(const std::string& group_name, int d, double val, double tol = 1.0e-6)
     {
         add_plane_faces(group_name, d, val, tol, 0, cells_.size());
@@ -526,7 +526,9 @@ public:
     /// order that the first cell gives it, and a face that the group already holds is not added
     /// again, so a traction on the group acts once. Two faces that coincide and have nodes of
     /// their own, as on the lips of a slit, are two faces. face_sides gives the cells of each
-    /// one. When nothing matches, no group is created and has_faces(group_name) stays false.
+    /// one. The faces of a bar are its end nodes, so a bar that ends on the plane, such as the
+    /// reinforcement of a solid, adds none. When nothing matches, no group is created and
+    /// has_faces(group_name) stays false.
     ///
     /// \param group_name     physical group name of the faces it adds
     /// \param d              axis normal to the plane, 0 ≤ d < dim (not checked)
@@ -536,9 +538,8 @@ public:
     /// \param element_end    index one past the last cell to search; both bounds are clamped to
     ///                       num_cells()
     /// \pre every node id of the searched cells is a vertex id (not checked)
-    /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face when a matching face
-    ///         belongs to a one-dimensional cell; restrict the range to cells of dimension 2 or
-    ///         more
+    /// \throws fall_n::Error of kind unsupported from mesh::Cell::make_face in a domain of one
+    ///         dimension, where the faces are single nodes
     void add_plane_faces(const std::string& group_name,
                          int d,
                          double val,
@@ -571,6 +572,9 @@ public:
 
         for (std::size_t e = safe_begin; e < safe_end; ++e) {
             auto& elem = cells_[e];
+            if (dim > 1 && elem.tdim() == 1) {
+                continue;
+            }
             const auto nf = elem.num_faces();
 
             for (std::size_t f = 0; f < nf; ++f) {

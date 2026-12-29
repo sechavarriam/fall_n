@@ -4,8 +4,8 @@
 // The faces of a plane inside a mesh and the sides of a face.
 //
 // Domain::add_plane_faces adds a face that two cells share once, so a traction on an interior
-// plane acts once. Domain::face_sides gives the cells of a face with the number that the face
-// has in each one, for a face of any origin.
+// plane acts once, and none for a bar that ends on the plane. Domain::face_sides gives the cells of
+// a face with the number that the face has in each one, for a face of any origin.
 
 #include <algorithm>
 #include <array>
@@ -108,6 +108,41 @@ TEST_CASE("a face of an interior plane enters its group once and has two sides")
 
     CHECK_THROWS_AS((void)domain.face_sides("floor", 4), fall_n::Error);
     CHECK_THROWS_AS((void)domain.face_sides("roof", 0), fall_n::Error);
+}
+
+TEST_CASE("a bar that ends on the plane adds no face")
+{
+    // A column of two cubes with a bar along each of two edges, as in reinforced concrete.
+    fall_n::Domain<3> domain;
+    std::size_t id = 0;
+    for (int k = 0; k < 3; ++k) {
+        for (int j = 0; j < 2; ++j) {
+            for (int i = 0; i < 2; ++i) {
+                domain.add_node(id++, 1.0 * i, 1.0 * j, 1.0 * k);
+            }
+        }
+    }
+    std::size_t tag = 0;
+    for (PetscInt first : {0, 4}) {
+        std::array<PetscInt, 8> nodes{};
+        for (PetscInt a = 0; a < 8; ++a) {
+            nodes[static_cast<std::size_t>(a)] = first + a;
+        }
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2, 2>>(fall_n::gauss::Legendre<2, 2, 2>{},
+                                                            tag++, nodes.data());
+        for (PetscInt corner : {0, 3}) {
+            std::array<PetscInt, 2> ends{first + corner, first + corner + 4};
+            domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{}, tag++,
+                                                          ends.data());
+        }
+    }
+    domain.add_plane_faces("top", 2, 2.0);
+    domain.add_plane_faces("middle", 2, 1.0);
+    domain.build();
+    REQUIRE(domain.faces("top").size() == 1);
+    CHECK(domain.faces("top")[0].num_nodes() == 4);
+    REQUIRE(domain.faces("middle").size() == 1);
+    CHECK(domain.face_sides("middle", 0).size() == 2);
 }
 
 TEST_CASE("a traction on an interior plane acts once")
