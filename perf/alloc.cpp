@@ -266,8 +266,8 @@ int main(int argc, char** argv)
 
     reset();
     {
-        Element fe{elem};
-        Element fe2{fe};
+        Element<3> fe{elem};
+        Element<3> fe2{fe};
         if (fe2.num_nodes() == 12345)
             std::println("");
     }

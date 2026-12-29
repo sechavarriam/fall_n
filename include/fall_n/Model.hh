@@ -1797,10 +1797,7 @@ public:
                 }
                 state.elements.push_back(std::move(ed));
             }
-        } else if constexpr (requires(const element_type& element,
-                                      fall_n::petsc::detail::AsDofField u) {
-                                 element.point_snapshots(u);
-                             }) {
+        } else if constexpr (fall_n::elem::detail::SnapshotReporting<const element_type>) {
             // A type-erased handle gives the same values in the three-dimensional Voigt order,
             // where a plane point keeps its shear in entry 5.
             for (std::size_t e = 0; e < elements_.size(); ++e) {

@@ -433,6 +433,14 @@ concept SectionReporting =
 
 namespace detail {
 
+/// Element that reports the stress and the strain of each material point itself, through
+/// point_snapshots(u_local), as the type-erased fall_n::Element does for the element it holds.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept SnapshotReporting =
+    requires(E& e, petsc::detail::AsDofField u_local) { e.point_snapshots(u_local); };
+
 /// Element that keeps its material points in a set that gives the demand of each one:
 /// points().demand(i) and points().demand_name(i), the members of mat::DemandPoints.
 ///

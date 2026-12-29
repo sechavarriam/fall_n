@@ -679,7 +679,7 @@ TEST_CASE("a bar gives views of its material points, with their history")
     }
 
     // Behind the handle the bar gives the fields of its points as any other element.
-    const Element handle{bar};
+    const Element<3> handle{bar};
     const auto fields = handle.field_snapshots();
     CHECK(fields.size() == bar.num_points());
 

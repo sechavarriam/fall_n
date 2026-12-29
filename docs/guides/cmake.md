@@ -71,18 +71,21 @@ analyses, the error type and the version) and the umbrellas of `util`, `petsc`, 
 `gauss`, `geom`, `mesh`, `bc`, `kin`, `mat`, `elem`, `solve` and `io`. The namespaces `rc`,
 `xfem`, `fe2` and `optim` have their own umbrellas, such as `<fall_n/fe2.hh>`, which a program
 includes apart. Each header also compiles on its own, so a program may include only the
-headers it uses. The program of the consumer test includes four of them, checks the version
-and evaluates one material point against Hooke's law:
+headers it uses. The program of the consumer test checks the version and three small problems
+against their closed form. The first is a material point under Hooke's law. The second is a
+problem written in the program, with one unknown and no mesh, that `fall_n::NonlinearAnalysis`
+solves. The third puts two models on one domain, and one of them carries a spring written in
+the program as a term:
 
 ```{literalinclude} ../../tests/consumer/main.cpp
 :language: cpp
-:start-at: "#include <fall_n/Material.hh>"
+:start-at: "#include <fall_n/Domain.hh>"
 ```
 
-This program needs no PETSc session, because a material point creates no PETSc object. A
-program that builds a `fall_n::Domain` or a `fall_n::Model` starts PETSc with a
-`fall_n::petsc::Session` declared first in `main` and keeps every object that owns a PETSc
-handle in a scope that ends before the session does ({doc}`../tutorials/first-model`).
+A program that builds a `fall_n::Domain`, a `fall_n::Model` or a PETSc object of its own starts
+PETSc with a `fall_n::petsc::Session` declared first in `main` and keeps every object that owns
+a PETSc handle in a scope that ends before the session does ({doc}`../tutorials/first-model`).
+A program that only evaluates material points needs no session.
 
 ## The consumer test
 

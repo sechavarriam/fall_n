@@ -44,6 +44,18 @@ concept Field = requires {
     requires(F::num_components > 0);
 };
 
+namespace detail {
+
+/// Field that says its place among the fields of a node, through a static member `order`.
+///
+/// \tparam F  field type
+template <typename F>
+concept OrderedField = Field<F> && requires {
+    { F::order } -> std::convertible_to<int>;
+};
+
+} // namespace detail
+
 /// Place of a field among the fields of a node: its member `order`, or the largest int without
 /// one. The unknowns of a node follow increasing order.
 ///
@@ -51,9 +63,7 @@ concept Field = requires {
 template <Field F>
 [[nodiscard]] consteval int field_order() noexcept
 {
-    if constexpr (requires {
-                      { F::order } -> std::convertible_to<int>;
-                  }) {
+    if constexpr (detail::OrderedField<F>) {
         return F::order;
     } else {
         return std::numeric_limits<int>::max();

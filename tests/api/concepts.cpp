@@ -305,6 +305,8 @@ static_assert(!elem::HostedSectioned<const SolidElement>);
 static_assert(!elem::Sectioned<const SolidElement>);
 static_assert(elem::SectionReporting<const fall_n::Element<3>>);
 static_assert(!elem::SectionReporting<const SolidElement>);
+static_assert(elem::detail::SnapshotReporting<const fall_n::Element<3>>);
+static_assert(!elem::detail::SnapshotReporting<const SolidElement>);
 
 // A finite element is a residual term bound to a cell. The type-erased handle of an element is
 // a residual term too, and the handle of a term is no finite element.
@@ -341,11 +343,20 @@ struct EmptyField {
     static constexpr std::string_view name = "empty";
     static constexpr std::size_t num_components = 0;
 };
+struct PlainField {
+    static constexpr std::string_view name = "plain";
+    static constexpr std::size_t num_components = 1;
+};
 static_assert(fall_n::mesh::Field<elem::Displacement<2>>);
 static_assert(fall_n::mesh::Field<elem::Rotation<3>>);
 static_assert(fall_n::mesh::Field<fall_n::xfem::EnrichedDisplacement<3>>);
 static_assert(!fall_n::mesh::Field<NamelessField>);
 static_assert(!fall_n::mesh::Field<EmptyField>);
+static_assert(fall_n::mesh::Field<PlainField>);
+static_assert(fall_n::mesh::detail::OrderedField<elem::Rotation<3>>);
+static_assert(!fall_n::mesh::detail::OrderedField<PlainField>);
+static_assert(fall_n::mesh::field_order<elem::Rotation<3>>() <
+              fall_n::mesh::field_order<PlainField>());
 static_assert(fall_n::mesh::field_order<elem::Displacement<3>>() <
               fall_n::mesh::field_order<elem::Rotation<3>>());
 static_assert(fall_n::mesh::field_order<elem::Rotation<3>>() <
