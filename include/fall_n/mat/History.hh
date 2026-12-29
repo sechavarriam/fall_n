@@ -17,6 +17,7 @@
 #include <memory>
 #include <span>
 #include <string_view>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -286,11 +287,10 @@ public:
     }
     [[nodiscard]] bool assign(const HistoryInterface& other) override
     {
-        const auto* const same = dynamic_cast<const HistoryHolder*>(&other);
-        if (same == nullptr) {
+        if (typeid(other) != typeid(HistoryHolder)) {
             return false;
         }
-        kept = same->kept;
+        kept = static_cast<const HistoryHolder&>(other).kept;
         return true;
     }
     [[nodiscard]] std::size_t num_points() const override { return kept.num_points(); }
@@ -300,6 +300,17 @@ public:
 
     Kept kept{};
 };
+
+/// True when a history is there and is one of type Kept.
+template <KeptHistory Kept>
+[[nodiscard]] bool is_holder_of(const HistoryInterface* history) noexcept
+{
+    if (history == nullptr) {
+        return false;
+    }
+    const HistoryInterface& held = *history;
+    return typeid(held) == typeid(HistoryHolder<Kept>);
+}
 
 } // namespace detail
 
@@ -404,8 +415,8 @@ public:
     template <detail::KeptHistory Kept>
     [[nodiscard]] Kept& hold()
     {
-        if (auto* const same = dynamic_cast<detail::HistoryHolder<Kept>*>(holder_.get())) {
-            return same->kept;
+        if (detail::is_holder_of<Kept>(holder_.get())) {
+            return static_cast<detail::HistoryHolder<Kept>&>(*holder_).kept;
         }
         auto fresh = std::make_unique<detail::HistoryHolder<Kept>>();
         Kept& kept = fresh->kept;
@@ -419,8 +430,9 @@ public:
     template <detail::KeptHistory Kept>
     [[nodiscard]] const Kept* find() const noexcept
     {
-        const auto* const same = dynamic_cast<const detail::HistoryHolder<Kept>*>(holder_.get());
-        return same != nullptr ? &same->kept : nullptr;
+        return detail::is_holder_of<Kept>(holder_.get())
+                   ? &static_cast<const detail::HistoryHolder<Kept>&>(*holder_).kept
+                   : nullptr;
     }
 
 private:
