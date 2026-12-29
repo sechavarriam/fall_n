@@ -15,6 +15,7 @@
 #include <format>
 #include <functional>
 #include <limits>
+#include <optional>
 #include <vector>
 #include <memory>
 #include <string>
@@ -35,8 +36,10 @@
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
+#include <fall_n/solve/detail/record_attempt.hh>
 
 namespace fall_n {
 
@@ -87,6 +90,22 @@ namespace fall_n {
 /// fallback resets what solve::Profile::write writes and leaves the rest as
 /// the profile before left it, as NonlinearAnalysis describes.
 ///
+/// A step that fails. The attempt of a step fails when the SNES of its stage does not converge or
+/// a trial state leaves the domain of a material (DomainError). The analysis then follows the
+/// protocol of NonlinearAnalysis: it tries the profiles after the active one in the order of the
+/// list, over the same Δt, and when all fail it calls the failure callback with the failed
+/// iterate as the trial displacement of the model, returns the model to the start of the step and
+/// splits the step in two halves, each of them with every profile and with halves of its own, up
+/// to set_max_bisections levels. The material commits at the end of each half and the observers
+/// hear of the requested instants alone. A step that still fails is undone as a whole: u, u̇, ü,
+/// the model, the time, the step number and Δt are those of its start, and the call returns
+/// false. Δt keeps its value after a step that was split.
+///
+/// The integrator keeps no state between two steps but u, u̇ and ü. The analysis holds ü too and
+/// hands it to TSALPHA2 through its predictor (TSAlpha2SetPredictor), whose own copy is the one of
+/// the last iterate after a failed attempt. A step tried again therefore starts from the state of
+/// the first attempt, bit by bit, and so does the first step after restore().
+///
 /// Two ways to run. The batch solve() calls TSSolve, and the TS monitor runs the post-step
 /// pipeline after each step. The single-step API (step, step_until, step_n) calls TSStep and runs
 /// the pipeline itself. The pipeline sets the time of the model to the time of the step, hands u
@@ -130,6 +149,34 @@ private:
     petsc::OwnedUnknowns v_{}; ///< global velocity u̇, the TS time-derivative vector [L/T], [rad/T]
     petsc::OwnedUnknowns r_{}; ///< residual vector registered with TSSetI2Function
 
+    petsc::OwnedUnknowns a_{};       ///< acceleration ü of the state u, u̇ [L/T²], see has_a_
+    petsc::OwnedUnknowns u_start_{}; ///< u at the start of the attempt in course [L]
+    petsc::OwnedUnknowns v_start_{}; ///< u̇ at the start of the attempt in course [L/T]
+    double attempt_dt_{0.0};         ///< Δt of the attempt in course [T]
+    /// True when a_ is the acceleration of u and u̇. It is false before the first step and after a
+    /// restart, where TSALPHA2 estimates it.
+    bool has_a_{false};
+    /// True from restore() to the next accepted attempt: a_ then wins over the estimate of a TS
+    /// that restarts.
+    bool holds_a_{false};
+    bool primed_{false};    ///< true when the predictor ran in the attempt in course
+    bool estimated_{false}; ///< true when a_ is the estimate of the attempt in course
+
+    /// Start of a requested step.
+    struct StepStart {
+        double time{0.0};      ///< time [T]
+        PetscInt step{0};      ///< step number [-]
+        double time_step{0.0}; ///< Δt that the step was asked with [T]
+    };
+    StepStart start_{};             ///< start of the requested step in course
+    solve::StepReport report_{};    ///< report of the last requested step
+    int max_bisections_{4};         ///< levels of halves of a step that fails
+    std::size_t written_profile_{}; ///< index of the profile that the SNES holds
+
+    /// Failure callback, run when every profile failed on an interval.
+    using FailureCallback = std::function<void(const ModelType&, const solve::StepReport&)>;
+    FailureCallback failure_callback_{}; ///< failure callback; empty for none
+
     bool is_setup_{false}; ///< true after setup(); setup() then returns at once
 
     util::Timer timer_; ///< wall-clock timers of the sections setup, solve and post
@@ -160,6 +207,7 @@ public:
         typename ModelType::checkpoint_type model{}; ///< copy of the model and its material state
         petsc::OwnedUnknowns displacement{};         ///< copy of u; empty when u did not exist
         petsc::OwnedUnknowns velocity{};             ///< copy of u̇; empty when u̇ did not exist
+        petsc::OwnedUnknowns acceleration{};         ///< copy of ü; empty before the first step
         double time{0.0};                            ///< TS time [T]
         PetscInt step{0};                            ///< TS step number [-]
         double time_step{0.0};                       ///< TS time step Δt [T]
@@ -192,16 +240,304 @@ private:
     ///
     /// The options reach the SNES, its KSP, PC and line search; the TS settings that
     /// TSSetFromOptions already read are not read again.
-    void apply_profile()
+    void apply_profile() { apply_profile(profile_index()); }
+
+    /// Applies the profile at index in the same way, for an attempt with a fallback.
+    /// \pre index is below the number of profiles
+    void apply_profile(std::size_t index)
     {
         SNES snes{nullptr};
         FALL_N_PETSC_CHECK(TSGetSNES(ts_, &snes));
         if (snes != nullptr) {
-            active_profile().write(snes);
-            if (profile_index() == 0) {
+            active_profiles()[index].write(snes);
+            if (index == 0) {
                 solve::detail::apply_user_options(snes);
             }
         }
+        written_profile_ = index;
+    }
+
+    /// Hands the acceleration of the state to TSALPHA2 through its predictor, when the TS has that
+    /// type; TSSetType drops it.
+    void install_predictor()
+    {
+        PetscBool alpha = PETSC_FALSE;
+        FALL_N_PETSC_CHECK(
+            PetscObjectTypeCompare(reinterpret_cast<PetscObject>(ts_.get()), TSALPHA2, &alpha));
+        if (alpha == PETSC_TRUE) {
+            const auto predictor = [](TS ts, Vec u_start, Vec v_start, Vec a_start, Vec guess,
+                                      void* ctx_ptr) -> PetscErrorCode {
+                PetscFunctionBeginUser;
+                const PetscErrorCode status = petsc::guard([&] {
+                    static_cast<Context*>(ctx_ptr)->self->prime(ts, u_start, v_start, a_start,
+                                                                guess);
+                });
+                PetscFunctionReturn(status);
+            };
+            FALL_N_PETSC_CHECK(TSAlpha2SetPredictor(ts_, predictor, &ctx_));
+        }
+    }
+
+    /// Gives the first iterate of an attempt, u at its start, which is the guess that PETSc takes
+    /// without a predictor, and settles the acceleration at its start.
+    ///
+    /// The acceleration of the analysis goes into the one of the integrator when the analysis has
+    /// it, and the other way when the integrator has just estimated it. The two half steps with
+    /// which a TS that restarts makes its estimate (backward Euler, α_m = α_f = γ = 1 and
+    /// β = 1/2) use no acceleration and pass by.
+    void prime(TS ts, Vec u_start, Vec v_start, Vec a_start, Vec guess)
+    {
+        FALL_N_PETSC_CHECK(VecCopy(u_start, guess));
+        PetscReal alpha_m{0.0};
+        PetscReal alpha_f{0.0};
+        PetscReal gamma{0.0};
+        PetscReal beta{0.0};
+        FALL_N_PETSC_CHECK(TSAlpha2GetParams(ts, &alpha_m, &alpha_f, &gamma, &beta));
+        if (alpha_m == 1.0 && alpha_f == 1.0 && gamma == 1.0 && beta == 0.5) {
+            has_a_ = has_a_ && holds_a_;
+            return;
+        }
+        if (!a_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, a_.ptr()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, u_start_.ptr()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, v_start_.ptr()));
+        }
+        if (has_a_) {
+            FALL_N_PETSC_CHECK(VecCopy(a_, a_start));
+        } else {
+            FALL_N_PETSC_CHECK(VecCopy(a_start, a_));
+            has_a_ = true;
+            estimated_ = true;
+        }
+        FALL_N_PETSC_CHECK(VecCopy(u_start, u_start_));
+        FALL_N_PETSC_CHECK(VecCopy(v_start, v_start_));
+        attempt_dt_ = time_step();
+        primed_ = true;
+    }
+
+    /// Takes a_ from the start to the end of an attempt that converged, with the update of the
+    /// generalized-α method in the operations and the order of TSALPHA2:
+    /// ü₁ = (u₁ − u₀ − Δt u̇₀) / (β Δt²) − (1 − 2β)/(2β) ü₀.
+    void advance_acceleration()
+    {
+        if (!primed_) {
+            has_a_ = false; // an integrator that calls no predictor
+            return;
+        }
+        PetscReal beta{0.0};
+        FALL_N_PETSC_CHECK(TSAlpha2GetParams(ts_, nullptr, nullptr, nullptr, &beta));
+        const double dt = attempt_dt_;
+        FALL_N_PETSC_CHECK(VecAYPX(u_start_, -1.0, u_));
+        FALL_N_PETSC_CHECK(VecAXPY(u_start_, -dt, v_start_));
+        FALL_N_PETSC_CHECK(
+            VecAXPBY(u_start_, -(1 - 2 * beta) / (2 * beta), 1 / (dt * dt * beta), a_));
+        std::swap(a_, u_start_);
+    }
+
+    /// Takes note of the start of a requested step, the state that the TS holds, and opens its
+    /// report.
+    void open_step()
+    {
+        start_ = {.time = time(), .step = num_steps(), .time_step = time_step()};
+        report_ = solve::StepReport{
+            .time_start = start_.time,
+            .time_target = start_.time + start_.time_step,
+        };
+        report_.last.p_start = report_.time_start;
+        report_.last.p_target = report_.time_target;
+        primed_ = false;
+        estimated_ = false;
+    }
+
+    /// Reason of the TS after an attempt; a negative one is a failure.
+    [[nodiscard]] TSConvergedReason ts_reason() const
+    {
+        TSConvergedReason reason{TS_CONVERGED_ITERATING};
+        FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
+        return reason;
+    }
+
+    /// Records in the report the attempt that has just run with the profile that the SNES holds.
+    /// \return the iterations of its SNES
+    int record_attempt(bool accepted)
+    {
+        SNES snes{nullptr};
+        FALL_N_PETSC_CHECK(TSGetSNES(ts_, &snes));
+        SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
+        PetscInt its{0};
+        PetscReal norm{0.0};
+        FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes, &reason));
+        FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes, &its));
+        FALL_N_PETSC_CHECK(SNESGetFunctionNorm(snes, &norm));
+        solve::detail::record_attempt(snes, report_, active_profiles()[written_profile_], reason,
+                                      static_cast<double>(norm), {.accepted = accepted});
+        return static_cast<int>(its);
+    }
+
+    /// Closes an attempt that converged: its report and the acceleration at its end.
+    void accept_attempt()
+    {
+        report_.num_iter += record_attempt(true);
+        report_.num_substeps += 1;
+        report_.converged = true;
+        advance_acceleration();
+        holds_a_ = false;
+        primed_ = false;
+        estimated_ = false;
+    }
+
+    /// Closes an attempt that failed: its report, the trial state of the model, and the estimate
+    /// of the acceleration, which the next attempt makes with its own profile and Δt.
+    void reject_attempt()
+    {
+        record_attempt(false);
+        has_a_ = has_a_ && !estimated_;
+        primed_ = false;
+        estimated_ = false;
+        model_->revert();
+    }
+
+    /// Runs TSStep over [t, t + dt] from the state that the TS holds.
+    /// \return true when it converged
+    bool attempt(double t, double dt)
+    {
+        FALL_N_PETSC_CHECK(TSSetTime(ts_, t));
+        FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, dt));
+        FALL_N_PETSC_CHECK(TSSetConvergedReason(ts_, TS_CONVERGED_ITERATING));
+        report_.last.p_start = t;
+        report_.last.p_target = t + dt;
+        FALL_N_PETSC_CHECK(TSStep(ts_));
+        return ts_reason() >= 0;
+    }
+
+    /// Closes an interval on which every profile failed: shows the failed iterate to the failure
+    /// callback, as the trial displacement of the model at the end t + dt of the interval, and
+    /// returns the model to its start t. The TS leaves u and u̇ as they were.
+    void roll_back(double t, double dt)
+    {
+        report_.num_failures += 1;
+        report_.converged = false;
+        if (failure_callback_) {
+            SNES snes{nullptr};
+            FALL_N_PETSC_CHECK(TSGetSNES(ts_, &snes));
+            Vec iterate{nullptr};
+            FALL_N_PETSC_CHECK(SNESGetSolution(snes, &iterate));
+            if (iterate != nullptr) {
+                model_->set_time(t + dt);
+                model_->set_trial(petsc::Unknowns{iterate});
+            }
+            failure_callback_(*model_, report_);
+        }
+        model_->revert();
+        if (!commit_rule_) {
+            model_->set_time(t);
+            model_->set_trial(u_);
+        }
+    }
+
+    /// Integrates [t, t + dt] with the profiles in their order, from the active one on, and by
+    /// halves when all of them fail.
+    ///
+    /// The first half is handed to the model at its end. The caller hands over the whole interval.
+    ///
+    /// \param t      start of the interval, the time of the state that the TS holds [T]
+    /// \param dt     length of the interval [T]
+    /// \param level  depth of this call; 0 for the requested step, whose attempt with the active
+    ///               profile has run and failed
+    /// \param kept   state at the start of the requested step, made before its first half
+    /// \return true when the whole interval converged
+    bool advance(double t, double dt, int level, std::optional<Checkpoint>& kept)
+    {
+        report_.bisection_depth = std::max(report_.bisection_depth, level);
+        for (std::size_t k = profile_index(); k < active_profiles().size(); ++k) {
+            if (level > 0 || k > profile_index()) {
+                if (written_profile_ != k) {
+                    apply_profile(k);
+                }
+                if (attempt(t, dt)) {
+                    accept_attempt();
+                    return true;
+                }
+            }
+            reject_attempt();
+        }
+        roll_back(t, dt);
+        if (level >= max_bisections_) {
+            util::info("DynamicAnalysis", "the step at t={:.6e} did not converge with dt={:.3e}", t,
+                       dt);
+            return false;
+        }
+        const double half = 0.5 * dt;
+        util::info("DynamicAnalysis",
+                   "the step at t={:.6e} did not converge with dt={:.3e}: two steps of {:.3e}", t,
+                   dt, half);
+        if (!kept) {
+            kept = checkpoint();
+        }
+        if (!advance(t, half, level + 1, kept)) {
+            return false;
+        }
+        model_->set_time(t + half);
+        hand_over(u_);
+        return advance(t + half, half, level + 1, kept);
+    }
+
+    /// Completes the requested step of start_ after its attempt with the active profile failed.
+    ///
+    /// \return true when the step reached its end, which the caller hands to the model; false when
+    ///         it was undone, with the analysis and the model at its start
+    bool rescue()
+    {
+        const StepStart start = start_;
+        std::optional<Checkpoint> kept{};
+        const bool done = advance(start.time, start.time_step, 0, kept);
+        if (!done && kept) {
+            put_back(*kept);
+        }
+        if (!done && !commit_rule_) {
+            model_->set_time(start.time);
+            model_->set_trial(u_);
+        }
+        FALL_N_PETSC_CHECK(TSSetTime(ts_, done ? start.time + start.time_step : start.time));
+        FALL_N_PETSC_CHECK(TSSetStepNumber(ts_, done ? start.step + 1 : start.step));
+        FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, start.time_step));
+        if (written_profile_ != profile_index()) {
+            apply_profile();
+        }
+        report_.converged = done;
+        return done;
+    }
+
+    /// Puts back the model, u, u̇ and ü of a checkpoint. The integrator restarts when the
+    /// checkpoint has no acceleration.
+    void put_back(const Checkpoint& checkpoint)
+    {
+        model_->revert();
+        model_->restore(checkpoint.model);
+        if (checkpoint.displacement && u_) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement, u_));
+        }
+        if (checkpoint.velocity && v_) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity, v_));
+        }
+        has_a_ = static_cast<bool>(checkpoint.acceleration) && static_cast<bool>(a_);
+        holds_a_ = has_a_;
+        if (has_a_) {
+            FALL_N_PETSC_CHECK(VecCopy(checkpoint.acceleration, a_));
+        } else {
+            FALL_N_PETSC_CHECK(TSRestartStep(ts_));
+        }
+    }
+
+    /// Time step after a step that ended at a distance left from the final time, by the rule of
+    /// TS_EXACTFINALTIME_MATCHSTEP: dt, or what is left when dt reaches it or falls short of it by
+    /// 1 %, or half of what is left when two steps cover it.
+    [[nodiscard]] static double match_end(double dt, double left)
+    {
+        if (1.01 * dt >= left) {
+            return left;
+        }
+        return 2.0 * dt > left ? 0.5 * left : dt;
     }
 
     /// SNES of the implicit stage of ts, or nullptr when ts is null or has none.
@@ -315,7 +651,9 @@ private:
         }
     }
 
-    /// TS monitor callback: reads u and u̇ of the TS (TS2GetSolution) and runs post_step.
+    /// TS monitor callback, which TSSolve calls before each step and after the last one: it closes
+    /// the step that has just converged, runs post_step with u and u̇ of the TS (TS2GetSolution) and
+    /// opens the next step.
     static PetscErrorCode Monitor(TS ts, PetscInt step, PetscReal t, Vec U, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
@@ -323,7 +661,14 @@ private:
             auto* self = static_cast<Context*>(ctx_ptr)->self;
             Vec V;
             FALL_N_PETSC_CHECK(TS2GetSolution(ts, &U, &V));
+            const bool advanced = step > self->start_.step;
+            if (advanced) {
+                self->accept_attempt();
+            }
             self->post_step(step, t, petsc::Unknowns{U}, petsc::Unknowns{V});
+            if (advanced && self->ts_reason() == TS_CONVERGED_ITERATING) {
+                self->open_step();
+            }
         });
         PetscFunctionReturn(status);
     }
@@ -420,8 +765,46 @@ public:
     [[nodiscard]] const ModelType& model() const noexcept { return *model_; }
 
     /// The PETSc TS, owned by the analysis, for settings this class does not expose
-    /// (TSAlpha2SetRadius, TSSetErrorIfStepFails, ...).
+    /// (TSAlpha2SetRadius, ...).
+    ///
+    /// The analysis uses the predictor of TSALPHA2 (TSAlpha2SetPredictor) to keep the acceleration
+    /// of the state, and setup() sets two switches, on which the PETSc options win. It turns
+    /// TSSetErrorIfStepFails off, so that a step that fails comes back to the analysis; with it on,
+    /// TSStep throws petsc::Error at the first failed attempt. And without an adaptive scheme it
+    /// sets TSSetMaxStepRejections to zero: PETSc otherwise answers a DomainError by itself with a
+    /// quarter of Δt, which it then keeps for the rest of the run.
     TS ts() const { return ts_; }
+
+    /// Sets how many times a step that fails with every profile is split in halves.
+    ///
+    /// It holds for step(), step_until(), step_n() and solve(). With n levels the smallest step is
+    /// Δt / 2ⁿ; with 0 a step that fails returns false at once.
+    ///
+    /// \param levels  levels of halves, 4 by default
+    /// \throws fall_n::Error of kind usage when levels is negative
+    void set_max_bisections(int levels)
+    {
+        if (levels < 0) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::DynamicAnalysis::set_max_bisections: a negative number of levels"};
+        }
+        max_bisections_ = levels;
+    }
+
+    /// Levels of halves of a step that fails.
+    [[nodiscard]] int max_bisections() const noexcept { return max_bisections_; }
+
+    /// Sets the failure callback; an empty function removes it.
+    ///
+    /// It runs when every profile failed on an interval, the requested step or one of its halves,
+    /// before the model returns to the start of the interval. The model shows the failed iterate
+    /// in trial_displacement(), at the end of the interval, and the report has the attempts so
+    /// far.
+    void set_failure_callback(FailureCallback cb) { failure_callback_ = std::move(cb); }
+
+    /// Report of the last requested step: its interval in time, its attempts, its halves and
+    /// whether it converged.
+    [[nodiscard]] const solve::StepReport& report() const noexcept { return report_; }
 
     /// Declares the nonlinear solve profiles of the SNES inside TS.
     ///
@@ -516,8 +899,9 @@ public:
     /// K_0 and C when the model has a damping, lends M to the model for the influence vectors of
     /// its base excitations,
     /// creates J, registers the TS callbacks with the context ctx_, hands u and u̇ to
-    /// TS2SetSolution, reads the PETSc options (TSSetFromOptions) and applies the active
-    /// profile, with the PETSc options on top of it when it is the primary.
+    /// TS2SetSolution, sets how the TS answers a failed step (see ts()), reads the PETSc options
+    /// (TSSetFromOptions) and applies the active profile, with the PETSc options on top of it when
+    /// it is the primary.
     ///
     /// \pre the densities are set (not checked; a zero density gives a zero M)
     void setup()
@@ -570,13 +954,37 @@ public:
         FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
 
         // ── PETSc options ────────────────────────────────────────────
+        FALL_N_PETSC_CHECK(TSSetErrorIfStepFails(ts_, PETSC_FALSE));
         FALL_N_PETSC_CHECK(TSSetFromOptions(ts_));
+        limit_rejections();
+        install_predictor();
         apply_profile();
 
         is_setup_ = true;
         timer_.stop("setup");
     }
 
+private:
+    /// Makes the TS fail at the first rejected step instead of cutting Δt by itself, when it has no
+    /// adaptive scheme and the PETSc options give no number of rejections.
+    void limit_rejections()
+    {
+        TSAdapt adapt{nullptr};
+        FALL_N_PETSC_CHECK(TSGetAdapt(ts_, &adapt));
+        PetscBool fixed = PETSC_FALSE;
+        FALL_N_PETSC_CHECK(
+            PetscObjectTypeCompare(reinterpret_cast<PetscObject>(adapt), TSADAPTNONE, &fixed));
+        PetscBool given = PETSC_FALSE;
+        PetscBool renamed = PETSC_FALSE; // the name of the option since PETSc 3.25
+        FALL_N_PETSC_CHECK(PetscOptionsHasName(nullptr, nullptr, "-ts_max_reject", &given));
+        FALL_N_PETSC_CHECK(
+            PetscOptionsHasName(nullptr, nullptr, "-ts_max_step_rejections", &renamed));
+        if (fixed == PETSC_TRUE && given == PETSC_FALSE && renamed == PETSC_FALSE) {
+            FALL_N_PETSC_CHECK(TSSetMaxStepRejections(ts_, 0));
+        }
+    }
+
+public:
     /// Sets the displacement u from a global vector, creating u if needed; it sets the model
     /// up first (Model::setup).
     ///
@@ -608,41 +1016,25 @@ public:
 
     /// Advances one time step with TSStep and runs the post-step pipeline.
     ///
-    /// Before the step it resets the converged reason of the TS, allows one more step and
-    /// raises the maximum time to time() + 100 Δt, so that neither limit blocks the step. After
-    /// it, it runs post_step on the state the TS holds, whatever the outcome; post_step skips a
-    /// step it has already processed.
+    /// Before the step it raises the maximum time of the TS to time() + 100 Δt, so that it does not
+    /// block the step. A step whose first attempt fails goes through the other profiles and through
+    /// halves (see the class description).
     ///
-    /// \return true when the converged reason of the TS is not negative
-    /// \throws petsc::Error when the step fails and the TS stops on failed steps
-    ///         (TSSetErrorIfStepFails, on by default in PETSc); with that option off, a failed
-    ///         step returns false
+    /// \return true when the step converged; false when it failed and was undone
+    /// \throws petsc::Error when a PETSc call fails, and at the first failed attempt when the
+    ///         program or the options turned TSSetErrorIfStepFails on
     bool step()
     {
         setup();
-
-        // TSStep needs a step budget and does not advance a TS whose reason is already
-        // converged (from an earlier step): reset the reason, allow one more step and keep
-        // the maximum time out of the way.
-        FALL_N_PETSC_CHECK(TSSetConvergedReason(ts_, TS_CONVERGED_ITERATING));
-        FALL_N_PETSC_CHECK(TSSetMaxSteps(ts_, num_steps() + 1));
         FALL_N_PETSC_CHECK(TSSetMaxTime(ts_, time() + 100.0 * time_step()));
-        FALL_N_PETSC_CHECK(TSStep(ts_));
-
-        PetscInt sn;
-        PetscReal t;
-        Vec U_cur, V_cur;
-        FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &sn));
-        FALL_N_PETSC_CHECK(TSGetTime(ts_, &t));
-        FALL_N_PETSC_CHECK(TS2GetSolution(ts_, &U_cur, &V_cur));
-        post_step(sn, static_cast<double>(t), petsc::Unknowns{U_cur}, petsc::Unknowns{V_cur});
-
-        TSConvergedReason reason;
-        FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
-
-        // TS_CONVERGED_ITS (maximum steps reached) is expected, since the
-        // budget was one step; only a negative reason is a divergence.
-        return (reason >= 0);
+        open_step();
+        if (attempt(start_.time, start_.time_step)) {
+            accept_attempt();
+        } else if (!rescue()) {
+            return false;
+        }
+        post_step(num_steps(), time(), u_, v_);
+        return true;
     }
 
     /// Advances until time() ≥ t_target with the director of set_director, if any.
@@ -744,8 +1136,17 @@ public:
     }
 
     /// Sets the TS type, such as TSALPHA2. Only second-order types work, because the analysis
-    /// registers only I2Function and I2Jacobian; PETSc sets the type up at the next step.
-    void set_integrator(TSType type) { FALL_N_PETSC_CHECK(TSSetType(ts_, type)); }
+    /// registers only I2Function and I2Jacobian; PETSc sets the type up at the next step. With a
+    /// type other than TSALPHA2 the analysis does not have the acceleration of the state, and
+    /// restore() restarts the integrator.
+    void set_integrator(TSType type)
+    {
+        FALL_N_PETSC_CHECK(TSSetType(ts_, type));
+        has_a_ = false;
+        if (is_setup_) {
+            install_predictor();
+        }
+    }
 
     /// Sets the director that step_until(t) and step_n(n) use.
     void set_director(solve::StepDirector<ModelType> dir) { director_ = std::move(dir); }
@@ -784,7 +1185,7 @@ public:
         model_->commit(petsc::Unknowns{U_cur});
     }
 
-    /// Copy of the state: u, u̇, the model with its material state, time, step number and Δt.
+    /// Copy of the state: u, u̇, ü, the model with its material state, time, step number and Δt.
     ///
     /// \return the checkpoint, which owns its copies; a vector not created yet stays empty
     [[nodiscard]] checkpoint_type checkpoint() const
@@ -801,6 +1202,11 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(v_, checkpoint.velocity));
         }
 
+        if (has_a_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(a_, checkpoint.acceleration.ptr()));
+            FALL_N_PETSC_CHECK(VecCopy(a_, checkpoint.acceleration));
+        }
+
         checkpoint.model = model_->checkpoint();
         checkpoint.time = time();
         checkpoint.step = num_steps();
@@ -808,34 +1214,25 @@ public:
         return checkpoint;
     }
 
-    /// Puts back a state made by checkpoint() and restarts the integrator from it.
+    /// Puts back a state made by checkpoint().
     ///
-    /// It reverts the material state, restores the model, copies u and u̇, hands them to the TS,
-    /// sets the TS time, step number and Δt, resets the converged reason, calls TSRestartStep,
-    /// and sets the last processed step to the one before the checkpoint, so the next step is
-    /// processed.
+    /// It reverts the material state, restores the model, copies u, u̇ and ü, hands u and u̇ to the
+    /// TS, sets the TS time, step number and Δt, resets the converged reason, and sets the last
+    /// processed step to the one before the checkpoint, so the next step is processed. The run
+    /// that follows is the one that followed the checkpoint, bit by bit. A checkpoint made before
+    /// the first step has no acceleration, and the integrator restarts from it (TSRestartStep) as
+    /// it started then.
     ///
     /// \param checkpoint  copy taken from this analysis (not checked)
     void restore(const checkpoint_type& checkpoint)
     {
         setup();
-        model_->revert();
-        model_->restore(checkpoint.model);
-
-        if (checkpoint.displacement && u_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.displacement, u_));
-        }
-
-        if (checkpoint.velocity && v_) {
-            FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity, v_));
-        }
-
+        put_back(checkpoint);
         FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
         FALL_N_PETSC_CHECK(TSSetTime(ts_, checkpoint.time));
         FALL_N_PETSC_CHECK(TSSetStepNumber(ts_, checkpoint.step));
         FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, checkpoint.time_step));
         FALL_N_PETSC_CHECK(TSSetConvergedReason(ts_, TS_CONVERGED_ITERATING));
-        FALL_N_PETSC_CHECK(TSRestartStep(ts_));
         last_post_step_ = checkpoint.step - 1;
         last_post_time_ = checkpoint.time - checkpoint.time_step;
     }
@@ -844,14 +1241,16 @@ public:
     ///
     /// It sets the TS time to span.start when given, logs the interval (util::Level::info),
     /// calls the observer's on_start, runs TSSolve (the TS monitor runs the post-step pipeline),
-    /// logs the outcome (info, or warning when the TS diverged), writes the final u + u_D into
-    /// the model and calls on_end. The time step is matched at span.end
-    /// (TS_EXACTFINALTIME_MATCHSTEP).
+    /// logs the outcome (info, or warning when a step failed) and calls on_end. The time step is
+    /// matched at span.end (TS_EXACTFINALTIME_MATCHSTEP). A step whose first attempt fails leaves
+    /// TSSolve, goes through the other profiles and through halves (see the class description),
+    /// and TSSolve goes on from its end.
     ///
     /// \param span  final time, time step and, optionally, initial time [T]
-    /// \return true when the converged reason of the TS is not negative
-    /// \throws petsc::Error when a step fails and the TS stops on failed steps (the PETSc
-    ///         default); on_end is not called then
+    /// \return true when every step converged; false when one failed, with the analysis and the
+    ///         model at the last step that converged
+    /// \throws petsc::Error when a PETSc call fails, and at the first failed attempt when the
+    ///         program or the options turned TSSetErrorIfStepFails on; on_end is not called then
     bool solve(const solve::TimeSpan& span)
     {
         setup();
@@ -873,41 +1272,49 @@ public:
             observer_.on_start(*model_);
 
         timer_.start("solve");
-        FALL_N_PETSC_CHECK(TSSolve(ts_, u_));
+        const bool completed = integrate(span.end);
         timer_.stop("solve");
 
-        TSConvergedReason reason;
-        FALL_N_PETSC_CHECK(TSGetConvergedReason(ts_, &reason));
-
-        PetscInt steps;
-        PetscReal final_time;
-        FALL_N_PETSC_CHECK(TSGetStepNumber(ts_, &steps));
-        FALL_N_PETSC_CHECK(TSGetTime(ts_, &final_time));
-
-        const auto level = (reason >= 0) ? util::Level::info : util::Level::warning;
+        const auto level = completed ? util::Level::info : util::Level::warning;
         if (util::enabled(level)) {
             util::log(level, "DynamicAnalysis",
-                      std::format("{} at t={:.6f} after {} steps (reason={})",
-                                  (reason >= 0) ? "COMPLETED" : "DIVERGED",
-                                  static_cast<double>(final_time), static_cast<int>(steps),
-                                  static_cast<int>(reason)));
+                      std::format("{} at t={:.6f} after {} steps",
+                                  completed ? "COMPLETED" : "FAILED", time(),
+                                  static_cast<int>(num_steps())));
         }
-
-        // Every converged step is already in the model. The state at which a run diverged is
-        // not an accepted one: it stays as the trial displacement of the model.
-        timer_.start("post");
-        if (reason < 0) {
-            model_->set_trial(u_);
-        }
-        timer_.stop("post");
 
         // ── Observer: on_end ─────────────────────────────────────────
         if (observer_.on_end)
             observer_.on_end(*model_);
 
-        return (reason >= 0);
+        return completed;
     }
 
+private:
+    /// Runs TSSolve to the final time end, which the TS holds, and takes it up again after each
+    /// step that rescue() completed.
+    /// \return false when a step failed for good
+    bool integrate(double end)
+    {
+        for (;;) {
+            open_step();
+            FALL_N_PETSC_CHECK(TSSolve(ts_, u_));
+            if (ts_reason() >= 0) {
+                return true;
+            }
+            if (!rescue()) {
+                return false;
+            }
+            post_step(num_steps(), time(), u_, v_);
+            const double left = end - time();
+            if (left <= 1.0e-10 * start_.time_step) {
+                return true;
+            }
+            FALL_N_PETSC_CHECK(TSSetTimeStep(ts_, match_end(start_.time_step, left)));
+        }
+    }
+
+public:
     /// Global displacement u, the TS solution; borrowed, null before setup().
     petsc::Unknowns solution() const { return u_; }
     /// Global velocity u̇; borrowed, null before setup().
@@ -959,6 +1366,8 @@ public:
         FALL_N_PETSC_CHECK(VecZeroEntries(v_));
         FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
+        has_a_ = false;
+        holds_a_ = false;
     }
 
     /// Overwrites u with U_ext, sets the velocity to zero and restarts the integrator.
@@ -975,6 +1384,8 @@ public:
         FALL_N_PETSC_CHECK(VecZeroEntries(v_));
         FALL_N_PETSC_CHECK(TS2SetSolution(ts_, u_, v_));
         FALL_N_PETSC_CHECK(TSRestartStep(ts_));
+        has_a_ = false;
+        holds_a_ = false;
     }
 
     /// Timers of the sections setup, solve and post, read only.

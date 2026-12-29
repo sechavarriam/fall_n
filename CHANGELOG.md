@@ -142,6 +142,9 @@ contributions that are not finite elements.
 - `elem::ResidualTerm`, the concept of an object that contributes to the residual and to the
   tangent of a model with `add_K`, `add_internal_force`, `add_K_T`, `commit` and `revert`, and
   `elem::Term`, its type-erased handle, in `<fall_n/elem/Term.hh>`.
+- `DynamicAnalysis::set_max_bisections`, `max_bisections`, `set_failure_callback` and `report()`,
+  with which a dynamic step that fails is treated as a static one: the profiles in their order,
+  then halves of Δt, and the step undone as a whole if it still fails.
 - `Model::add_internal_force(u_local, f_local)` and `Model::add_K_T(u_local, K)`, which add the
   internal force and the tangent stiffness of every element, evaluated in parallel and summed
   in element order. With `add_K`, `commit` and `revert` they make `Model` an
@@ -161,6 +164,10 @@ contributions that are not finite elements.
   evaluation, f_int − f_ext + Σ a_g M ĝ, and adds M ü and C u̇ to it. It added the inertia and
   the damping to the internal force and subtracted the external force last. The same terms
   are summed in another order, so a dynamic run differs in the last bits.
+- **Changes behaviour.** `DynamicAnalysis::step()`, `step_until()`, `step_n()` and `solve()`
+  return false for a step that fails, after the profiles and the halves of the step, with the
+  analysis and the model at its start. They threw `petsc::Error` from the first failure, with the
+  model at the failed state.
 - **Changes behaviour.** A dynamic analysis carries the loads of the model at the load factor
   that the model holds: 0 for a model that no static analysis loaded, as before, and the
   accepted level after one. It ignored `Model::loads()`.
@@ -308,6 +315,16 @@ contributions that are not finite elements.
 
 ### Fixed
 
+- **Changes results.** A `DomainError` of a material inside a dynamic step does not change the
+  time step of the run. PETSc answered it by itself with a quarter of Δt, up to ten times, and the
+  steps after it kept that Δt.
+- **Changes results.** `DynamicAnalysis::restore` puts back the acceleration too. It restarted
+  the integrator, which estimated the acceleration again, so with numerical dissipation (a
+  spectral radius below 1) the run after a restore was not the run that followed the
+  checkpoint. A cutback of `fe2::Analysis` and `solve::adapt_steps` restore the analysis. With
+  the default radius 1 the acceleration cancels in the method and the results do not change.
+- `DynamicAnalysis::solve` after `step()` integrates to its end. The single step left a budget of
+  steps in the TS, and `solve` returned true at once without integrating.
 - **Changes results.** The SNES driver of `fe2::ContinuumLocal` reads the current bond options of
   its bars. It kept a copy made when the model was built, so a later `set_options` reached the
   regularized driver and not this one. Both drivers now evaluate the model through

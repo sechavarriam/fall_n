@@ -135,8 +135,8 @@ enum class Seed {
 /// local models run concurrently. The responses do not depend on the number of threads.
 ///
 /// Failed macro steps: the cutback, backtracking and fallback branches react to a macro step
-/// that returns false. DynamicAnalysis throws petsc::Error from a failed step instead while
-/// TSSetErrorIfStepFails is on (the PETSc default); the analysis does not catch it.
+/// that returns false. NonlinearAnalysis and DynamicAnalysis return it after they have tried their
+/// own profiles and halves of the step, with the macro model back at the start of the step.
 ///
 /// Deviation from [FeyelChaboche2000_FE2]: the local model is a domain of the size of the member
 /// driven by the kinematics of the beam, not an RVE driven by the strain of one material
@@ -2242,9 +2242,8 @@ public:
     ///
     /// \return true when the step was accepted; num_steps() then grows by one. In the two-way
     ///         mode an acceptance in the hybrid regime also returns true.
-    /// \throws whatever the macro solver or the bridge throws outside the local solves, such as
-    ///         the petsc::Error of a failed DynamicAnalysis step while TSSetErrorIfStepFails is
-    ///         on; exceptions of the local solves are caught and reported as failed sites
+    /// \throws whatever the macro solver or the bridge throws outside the local solves; exceptions
+    ///         of the local solves are caught and reported as failed sites
     bool step()
     {
         if (!can_couple_()) {

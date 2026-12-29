@@ -127,6 +127,14 @@ rank. These readings changed.
 - `Model::set_lumping` with a lumped form changes the mass matrix of a model of continuum
   elements or bars, which 0.2 left consistent, and throws in a model of `elem::Beam` or of
   shells.
+- `DynamicAnalysis::step()` and `solve()` return false when a step fails, where 0.2 threw
+  `petsc::Error`. Check the value, or turn `TSSetErrorIfStepFails(dynamics.ts(), PETSC_TRUE)` on
+  after `setup()` to have the exception back. Before that the analysis tries the rest of the
+  profiles and splits the step in up to 16 parts; `set_max_bisections(0)` turns the halves off.
+- A dynamic step with a `DomainError` of a material went on in 0.2 with a quarter of Δt, which
+  the rest of the run kept. It is now split in halves and Δt does not change.
+- A dynamic run with a spectral radius below 1 that restores a checkpoint, or that a cutback
+  undoes, goes on with the acceleration of the checkpoint. 0.2 estimated it again.
 - `Domain::add_plane_faces` on a plane inside the mesh adds each face once, so a traction on
   that group is half of what 0.2 applied. Remove a factor that made up for it.
 - A dynamic run with prescribed values that change in time has the inertia and the damping of

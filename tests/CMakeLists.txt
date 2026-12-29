@@ -622,6 +622,9 @@ fall_n_test(solve nonlinear_cube
 fall_n_test(solve dynamic_response
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve dynamic_failure
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve plastic_cube
     LIBS FULL  LABEL integration)
 

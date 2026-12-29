@@ -256,10 +256,33 @@ has none. The model builds the influence vector M ĝ_dir of
 each from the M that the analysis lends it in `setup()`. The readers of
 accelerogram files are in {doc}`../reference/formats`. One profile of the list is active at a
 time and is written into the SNES of the TS. `solve(span)` runs a whole `solve::TimeSpan`, and
-`step()`, `step_until(t)` and `step_n(n)` advance one step at a time. A step that fails throws
-`petsc::Error` while `TSSetErrorIfStepFails` is on, the PETSc default. The test
+`step()`, `step_until(t)` and `step_n(n)` advance one step at a time. The test
 `solve.dynamic_response` checks free vibration, Rayleigh decay, ground-motion pulses in one and
 two directions, forced vibration and plasticity under dynamic loading.
+
+A step whose Newton iteration does not converge, or whose trial state leaves the domain of a
+material, is tried again as in a static analysis. The profiles after the active one run in their
+order over the same Δt. When all fail, the failure callback sees the failed iterate as the trial
+displacement of the model, the model returns to the start of the step, and the step is split in
+two halves with the same treatment, up to `set_max_bisections(levels)` levels, 4 by default.
+The materials commit at the end of each half, and the observers hear of the requested instants
+alone, so the records keep their uniform Δt. `step()` and `solve()` return false for a step that
+still fails, with the analysis and the model at its start, and `report()` tells the attempts and
+the halves:
+
+```cpp
+dynamics.set_profiles({newton, line_search});
+dynamics.set_max_bisections(6);
+if (!dynamics.solve({.end = 20.0, .dt = 0.01})) {
+    dynamics.time();     // the last instant that converged
+    dynamics.report();   // what was tried after it
+}
+```
+
+A step tried again starts from the accepted u, u̇ and ü. The generalized-α integrator of PETSc
+keeps ü to itself and holds the one of the failed iterate after a failure, so the analysis keeps
+its own and hands it over through the predictor of the integrator. The test
+`solve.dynamic_failure` compares each path with the direct one bit by bit.
 
 ### Explicit integration
 

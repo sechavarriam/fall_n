@@ -37,6 +37,7 @@
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/StepReport.hh>
+#include <fall_n/solve/detail/record_attempt.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/Steps.hh>
 #include <fall_n/solve/capabilities.hh>
@@ -561,12 +562,7 @@ private:
         }
     }
 
-    /// Records one attempt in report_.
-    ///
-    /// It counts the attempt; reads the SNES, line-search, KSP and PC types, the SNES
-    /// tolerances and the reason and iterations of the last KSP solve back from PETSc; and
-    /// copies the label and the other settings of its profile, the SNES reason, ‖R‖₂ and the
-    /// verdict.
+    /// Records one attempt in report_ (solve::detail::record_attempt).
     ///
     /// \param profile     profile of the attempt
     /// \param reason      SNES reason at the end of the attempt
@@ -577,55 +573,7 @@ private:
                         double norm,
                         const solve::Acceptance& acceptance)
     {
-        // A type that PETSc has not set reads as an empty string.
-        const auto name = [](const char* type) {
-            return type != nullptr ? std::string{type} : std::string{};
-        };
-        auto& diag = report_;
-        diag.num_attempts += 1;
-        diag.last.profile = profile;
-
-        SNESType snes_type{nullptr};
-        FALL_N_PETSC_CHECK(SNESGetType(snes_.get(), &snes_type));
-        diag.last.snes_type = name(snes_type);
-        SNESLineSearch line_search{nullptr};
-        FALL_N_PETSC_CHECK(SNESGetLineSearch(snes_.get(), &line_search));
-        SNESLineSearchType line_search_type{nullptr};
-        FALL_N_PETSC_CHECK(SNESLineSearchGetType(line_search, &line_search_type));
-        diag.last.line_search_type = name(line_search_type);
-        PetscReal snes_atol{0.0};
-        PetscReal snes_rtol{0.0};
-        PetscReal snes_stol{0.0};
-        PetscInt snes_max_iter{0};
-        PetscInt snes_max_evals{0};
-        FALL_N_PETSC_CHECK(SNESGetTolerances(snes_.get(), &snes_atol, &snes_rtol, &snes_stol,
-                                             &snes_max_iter, &snes_max_evals));
-        diag.last.atol = static_cast<double>(snes_atol);
-        diag.last.rtol = static_cast<double>(snes_rtol);
-        diag.last.step_rtol = static_cast<double>(snes_stol);
-        diag.last.max_iter = static_cast<int>(snes_max_iter);
-        diag.last.max_evals = static_cast<int>(snes_max_evals);
-
-        KSP ksp{nullptr};
-        FALL_N_PETSC_CHECK(SNESGetKSP(snes_.get(), &ksp));
-        KSPType ksp_type{nullptr};
-        FALL_N_PETSC_CHECK(KSPGetType(ksp, &ksp_type));
-        diag.last.ksp_type = name(ksp_type);
-        PC pc{nullptr};
-        FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
-        PCType pc_type{nullptr};
-        FALL_N_PETSC_CHECK(PCGetType(pc, &pc_type));
-        diag.last.pc_type = name(pc_type);
-        KSPConvergedReason ksp_reason{KSP_CONVERGED_ITERATING};
-        PetscInt ksp_iterations{0};
-        FALL_N_PETSC_CHECK(KSPGetConvergedReason(ksp, &ksp_reason));
-        FALL_N_PETSC_CHECK(KSPGetIterationNumber(ksp, &ksp_iterations));
-        diag.last.ksp_reason = static_cast<int>(ksp_reason);
-        diag.last.ksp_num_iter = static_cast<int>(ksp_iterations);
-        diag.last.reason = static_cast<int>(reason);
-        diag.last.residual_norm = norm;
-        diag.by_residual = acceptance.by_residual;
-        diag.residual_limit = acceptance.residual_limit;
+        solve::detail::record_attempt(snes_.get(), report_, profile, reason, norm, acceptance);
     }
 
     /// Context that SNES passes to FormResidual and FormJacobian; setup() fills it.

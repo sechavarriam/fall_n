@@ -4,9 +4,9 @@
 #pragma once
 
 /// \file
-/// Report of one requested step of a nonlinear analysis, solve::StepReport, with the settings
-/// and outcome of its last profile attempt, solve::StepReport::Attempt. NonlinearAnalysis
-/// fills one per requested step and returns it from report().
+/// Report of one requested step of an analysis that iterates, solve::StepReport, with the
+/// settings and outcome of its last profile attempt, solve::StepReport::Attempt.
+/// NonlinearAnalysis and DynamicAnalysis fill one per requested step and return it from report().
 
 #include <string>
 
@@ -14,10 +14,12 @@
 
 namespace fall_n::solve {
 
-/// Record of one requested step of a NonlinearAnalysis, of solve() or of accept().
+/// Record of one requested step of a NonlinearAnalysis, of its solve() or of its accept(), or of
+/// one time step of a DynamicAnalysis.
 ///
 /// It holds the interval, the work the step took, and the settings and outcome of its
-/// last attempt (last).
+/// last attempt (last). The interval is in the progress p of a static path [-], and in the time
+/// t of a dynamic one [T].
 ///
 /// NonlinearAnalysis::step(), step_until() and solve_incremental() reset it at the start of
 /// every requested step, NonlinearAnalysis::solve() at its start, and
@@ -30,8 +32,8 @@ struct StepReport {
     /// PETSc after the attempt, so they show what ran, the PETSc options included; the
     /// tolerances carry the names of the Profile fields they correspond to.
     struct Attempt {
-        double p_start{0.0};       ///< start of the interval [-]
-        double p_target{0.0};      ///< end of the interval [-]
+        double p_start{0.0};       ///< start of the interval, p [-] or t [T]
+        double p_target{0.0};      ///< end of the interval, p [-] or t [T]
         int reason{0};             ///< SNESConvergedReason
         double residual_norm{0.0}; ///< ‖R‖₂ at the end, in the units of R
         Profile profile{};         ///< profile of the attempt, as given
@@ -53,8 +55,8 @@ struct StepReport {
         int ksp_num_iter{0};   ///< iterations of the last linear solve
     };
 
-    double time_start{0.0};  ///< p at the start of the requested step [-]
-    double time_target{0.0}; ///< p requested for the step [-]
+    double time_start{0.0};  ///< p [-] or t [T] at the start of the requested step
+    double time_target{0.0}; ///< p [-] or t [T] requested for the step
     int num_substeps{0};     ///< accepted sub-increments (bisection halves, cut pieces)
     int bisection_depth{0};  ///< deepest bisection level of any attempt; 0 without bisection
     int num_iter{0};         ///< SNES iterations summed over the accepted sub-increments

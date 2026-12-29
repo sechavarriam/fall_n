@@ -208,9 +208,11 @@ sequenceDiagram
 the other without reverting in between. When every profile fails it reverts the trial state,
 and `Model::displacement()` still shows the last accepted state.
 
-A step of `DynamicAnalysis` that fails stops the PETSc TS, and the analysis throws
-`petsc::Error` while `TSSetErrorIfStepFails` is on, as it is by default in PETSc. With that
-option off, `step()` returns false. The continuation engines `solve::ArcLength`,
+`DynamicAnalysis` follows the same protocol over its time step: the profiles in order, the
+failure callback, and halves of Δt up to `set_max_bisections` levels, with the first half
+committed before the second one is tried. A step that still fails is undone as a whole, with u,
+u̇, ü, the history of the materials, the time and Δt back at its start, and `step()` and
+`solve()` return false. The continuation engines `solve::ArcLength`,
 `solve::RegularizedNewton`, `solve::EnergyMinimizer` and the bordered Newton kernel commit
 converged steps only and roll the others back ({doc}`solvers`).
 
@@ -245,9 +247,11 @@ The analyses that advance one step at a time model `solve::Checkpointable`: a ne
   the configuration (profiles, predictor, step options, commit rule, callbacks, director), the control law and its reference force, which `restore()` keeps as they are.
   `restore()` sets the analysis up if needed, reverts the trial state, copies the vectors and
   counters back and restores the model.
-- `DynamicAnalysis::Checkpoint` holds the model checkpoint, u, u̇, the time, the step number
-  and Δt. `restore()` reverts the trial state, restores the model, hands u and u̇ to the TS,
-  sets its time, step and Δt and restarts the integrator from that state.
+- `DynamicAnalysis::Checkpoint` holds the model checkpoint, u, u̇, ü, the time, the step number
+  and Δt. `restore()` reverts the trial state, restores the model, hands u and u̇ to the TS and
+  sets its time, step and Δt. The integrator takes ü with the next step, so the run follows the
+  path that it followed after the checkpoint, bit by bit. A checkpoint made before the first
+  step has no ü, and the integrator estimates it again as it did then.
 
 A checkpoint copies every element with its material state. `NonlinearAnalysis` takes one
 per requested step, and a program takes others where it wants to come back.
