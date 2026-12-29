@@ -20,11 +20,11 @@ namespace fall_n::elem {
 ///
 /// The form is chosen apart from the kinematics: the same Timoshenko interpolation can carry a
 /// consistent mass or one of two diagonal masses. This matters when results are compared with
-/// programs whose default mass is nodal rather than consistent. TimoshenkoBeam is the element
-/// that offers the choice. The others (Beam, Truss, Shell, Continuum and xfem::Continuum)
-/// assemble the consistent form only and have no set_lumping, so they ignore it.
-/// Model::set_lumping sets it on every element that offers it and Model::assemble_M
-/// assembles the result.
+/// programs whose default mass is nodal rather than consistent. TimoshenkoBeam offers the three
+/// forms. Continuum and Truss offer the consistent mass and one diagonal mass, that of their
+/// add_lumped_mass, which both lumped forms give. The others (Beam, Shell, xfem::Continuum)
+/// assemble the consistent form only. Model::set_lumping sets it on every element, and is a
+/// usage error for a lumped form in a model with an element of one form.
 enum class Lumping {
     /// Consistent mass M_e = ∫ ρ Nᵀ N dV with the interpolation N of the element
     /// [Hughes2000_FEMlinearStaticDynamic]; for TimoshenkoBeam, ∫ ρ A Nᵀ N ds over the

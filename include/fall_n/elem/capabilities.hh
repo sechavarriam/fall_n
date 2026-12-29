@@ -183,7 +183,8 @@ concept GeometricAssembling =
 /// Element whose form of the mass matrix is chosen through set_lumping(policy), an
 /// elem::Lumping.
 ///
-/// Model::set_lumping and the handles set it on the elements that model it.
+/// Model::set_lumping and the handles set it on the elements that model it, and refuse a
+/// lumped form for the others.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>

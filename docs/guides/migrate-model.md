@@ -124,6 +124,9 @@ rank. These readings changed.
 - A base excitation of a model with a consistent mass has the mass that couples the unknowns
   with the supports, which 0.2 left out. The results change by the order of the size of the
   elements next to the base.
+- `Model::set_lumping` with a lumped form changes the mass matrix of a model of continuum
+  elements or bars, which 0.2 left consistent, and throws in a model of `elem::Beam` or of
+  shells.
 - A dynamic run with prescribed values that change in time has the inertia and the damping of
   that motion, which 0.2 left out, so its results change. Give the velocity and the
   acceleration of a measured record in `bc::Prescribed`: without them the model takes central

@@ -146,6 +146,43 @@ TEST_CASE("a linear analysis solves a combination, the combination of the soluti
     CHECK(apart(whole.model.displacement(), sum) <= 1.0e-12 * largest(sum));
 }
 
+TEST_CASE("a linear analysis that keeps its stiffness factorizes it once")
+{
+    // A term that counts how many times the linear stiffness is assembled.
+    struct Counter {
+        int* calls;
+        void add_K(Mat /*K*/) const { ++*calls; }
+        void add_internal_force(petsc::DofField /*u*/, petsc::DofField /*f*/) const {}
+        void add_K_T(petsc::DofField /*u*/, Mat /*K*/) const {}
+        void commit(petsc::DofField /*u*/) const {}
+        void revert() const {}
+    };
+    const std::array<bc::LoadCombination, 3> combinations{
+        bc::LoadCombination{{"gravity", 1.2}, {"push", 1.6}}, bc::LoadCombination{{"gravity", 1.4}},
+        bc::LoadCombination{{"push", 1.0}}};
+    int kept_calls = 0;
+    int fresh_calls = 0;
+    Bar kept;
+    Bar fresh;
+    kept.model.add_term(Counter{&kept_calls});
+    fresh.model.add_term(Counter{&fresh_calls});
+    fall_n::LinearAnalysis once{kept.model};
+    fall_n::LinearAnalysis always{fresh.model};
+    once.keep_stiffness(true);
+    for (const auto& combination : combinations) {
+        REQUIRE(once.solve(combination));
+        REQUIRE(always.solve(combination));
+        CHECK(apart(kept.model.displacement(), fresh.model.displacement()) == 0.0);
+    }
+    CHECK(kept_calls == 1);
+    CHECK(fresh_calls == 3);
+
+    // The same call again drops the stiffness that was kept.
+    once.keep_stiffness(true);
+    REQUIRE(once.solve(combinations[0]));
+    CHECK(kept_calls == 2);
+}
+
 TEST_CASE("a load control moves the cases of its combination and holds the others")
 {
     Bar bar;

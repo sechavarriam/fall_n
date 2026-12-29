@@ -162,7 +162,9 @@ linear.solve(strength); // 1.2 D + 1.6 L and nothing else
 `LinearAnalysis::solve(combination)` solves the model under the combination alone, with every
 other case at 0, and `LinearAnalysis::solve()` under every case at 1. A control law with a
 combination moves the cases that it names and holds the others at their accepted factor, so
-a staged analysis sustains the load of an earlier stage without a law of its own:
+a staged analysis sustains the load of an earlier stage without a law of its own.
+`LinearAnalysis::keep_stiffness(true)` keeps the factorized stiffness between solves, so a
+list of combinations costs one factorization. The staged analysis reads:
 
 ```cpp
 fall_n::NonlinearAnalysis analysis{model};

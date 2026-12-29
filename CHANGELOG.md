@@ -60,7 +60,9 @@ contributions that are not finite elements.
   `elem::Continuum`, `elem::Truss`, `elem::Beam` and the MITC shells have for every kinematic
   policy, and `Model::assemble_K_sigma(u, K)` sums the elements. The tangent stiffness of the
   elements does not change.
-- `LinearAnalysis::solution()`, the solution of the last solve.
+- `LinearAnalysis::solution()`, the solution of the last solve, and
+  `LinearAnalysis::keep_stiffness(true)`, with which a list of load combinations costs one
+  factorization.
 - `fall_n::ModalAnalysis`, in `<fall_n/ModalAnalysis.hh>`: the modes of lowest frequency of a
   problem with a stiffness and a mass, by the Krylov-Schur method of SLEPc. `angular_frequency`,
   `frequency`, `period`, `eigenvalue` and `shape` take the number of the mode, and
@@ -186,6 +188,10 @@ contributions that are not finite elements.
   mass of the elements next to the base, an error of first order in their size, and the same
   motion imposed as a displacement gave another answer. A lumped mass has no such coupling and
   its results do not change.
+- **Changes results.** `Model::set_lumping` is not ignored. `elem::Continuum` and `elem::Truss`
+  give for a lumped form the diagonal mass of `add_lumped_mass`, where they gave the
+  consistent one, and a model with an element that has the consistent mass alone throws a
+  usage error.
 - **Changes results.** `elem::Continuum::lumped_mass()` follows the rule of `add_lumped_mass`:
   on a cell where a row sum of the consistent mass is not positive it returns the scaled
   diagonal. It returned the row sums, zero or negative entries included. On the Lagrange

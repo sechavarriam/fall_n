@@ -8,6 +8,7 @@
 // direction otherwise. An element that lumps its mass models elem::MassLumping, and
 // Model::lumped_mass sums the elements into a vector of unknowns without forming a matrix.
 
+#include <array>
 #include <cstddef>
 #include <utility>
 
@@ -18,6 +19,7 @@
 
 #include <fall_n/Domain.hh>
 #include <fall_n/Element.hh>
+#include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/elem/Beam.hh>
@@ -26,9 +28,12 @@
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/elem/capabilities.hh>
+#include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/ElasticSection3D.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/spaces.hh>
+#include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/vec.hh>
@@ -44,8 +49,8 @@ using Solid = elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 using SolidModel = fall_n::Model<Solid>;
 
 // The continuum, the bar and the Timoshenko beam lump their mass, and a model of them offers
-// the lumped mass of an explicit analysis. The type-erased handles forward it. A beam of
-// Euler-Bernoulli does not lump its mass.
+// the lumped mass of an explicit analysis. The type-erased handles forward it. The two-node
+// elem::Beam does not lump its mass.
 static_assert(elem::MassLumping<Solid>);
 static_assert(elem::MassLumping<elem::Truss<3>>);
 static_assert(elem::MassLumping<elem::TimoshenkoBeam<2>>);
@@ -76,6 +81,21 @@ TEST_CASE("the row sums are the lumped mass where every one is positive")
     for (Eigen::Index i = 0; i < 4; ++i) {
         CHECK(mass[i] == 3.0);
     }
+}
+
+TEST_CASE("a model of elements with one mass form refuses a lumped one")
+{
+    fall_n::Domain<3> domain;
+    domain.add_node(0, 0.0, 0.0, 0.0);
+    domain.add_node(1, 1.0, 0.0, 0.0);
+    std::array<PetscInt, 2> conn{0, 1};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{}, 0, conn.data());
+    domain.build();
+    const fall_n::Material<fall_n::mat::Timoshenko3D> section{fall_n::mat::ElasticSection3D{
+        {.E = 1.0, .G = 1.0, .A = 1.0, .Iy = 1.0, .Iz = 1.0, .J = 1.0, .ky = 1.0, .kz = 1.0}}};
+    fall_n::Model<elem::Beam<fall_n::mat::Timoshenko3D, 3>> model{domain, section};
+    CHECK_THROWS_AS(model.set_lumping(elem::Lumping::row_sum), fall_n::Error);
+    CHECK_NOTHROW(model.set_lumping(elem::Lumping::consistent));
 }
 
 TEST_CASE("the scaled diagonal replaces row sums that are not positive")
@@ -146,6 +166,21 @@ TEST_CASE("a model lumps the mass of its elements without a matrix")
     PetscReal gap = 0.0;
     REQUIRE(VecNorm(row_sums, NORM_INFINITY, &gap) == PETSC_SUCCESS);
     CHECK(gap <= 1.0e-13 * rho);
+
+    // The matrix takes the same diagonal when the model is asked for a lumped form.
+    model.set_lumping(elem::Lumping::row_sum);
+    model.assemble_M(M);
+    const petsc::OwnedUnknowns diagonal = model.make_vector();
+    REQUIRE(MatGetDiagonal(M, diagonal) == PETSC_SUCCESS);
+    REQUIRE(VecAXPY(diagonal, -1.0, m) == PETSC_SUCCESS);
+    REQUIRE(VecNorm(diagonal, NORM_INFINITY, &gap) == PETSC_SUCCESS);
+    CHECK(gap == 0.0);
+    PetscReal frobenius = 0.0;
+    PetscReal norm = 0.0;
+    REQUIRE(MatNorm(M, NORM_FROBENIUS, &frobenius) == PETSC_SUCCESS);
+    REQUIRE(VecNorm(m, NORM_2, &norm) == PETSC_SUCCESS);
+    CHECK(frobenius == doctest::Approx(norm).epsilon(1.0e-14)); // nothing off the diagonal
+    model.set_lumping(elem::Lumping::consistent);
 
     // Without a density there is no mass.
     model.set_density(0.0);

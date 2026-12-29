@@ -879,7 +879,7 @@ public:
     /// when it has two or more points, and the two-point Gauss–Legendre rule otherwise, so a
     /// one-point stiffness rule still gives the full-rank mass ρ A L₀/6 [2 1; 1 2] per
     /// direction. It is the only mass of the element: Beam has no set_lumping, so
-    /// Model::set_lumping leaves it consistent (TimoshenkoBeam offers the lumped forms).
+    /// Model::set_lumping refuses a lumped form (TimoshenkoBeam offers them).
     matrix_type consistent_mass() const
     {
         matrix_type M_e = matrix_type::Zero();

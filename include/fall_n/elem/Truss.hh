@@ -163,6 +163,7 @@ private:
     double reference_length_{0.0};
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
+    Lumping lumping_{Lumping::consistent}; ///< form of the matrix of add_mass
 
     /// Global indices of the translational DOFs of the element in node order, as dofs() last
     /// read them from the nodes.
@@ -803,6 +804,12 @@ public:
     /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
+    /// Selects the form of the matrix of add_mass: the consistent mass, the default, or for
+    /// either lumped form the diagonal mass of add_lumped_mass.
+    void set_lumping(Lumping policy) noexcept { lumping_ = policy; }
+    /// Form of the matrix of add_mass.
+    [[nodiscard]] Lumping lumping() const noexcept { return lumping_; }
+
     /// Consistent mass M_IJ = ρ A Σ_g w_g ‖J(ξ_g)‖ N_I N_J I of the element [F·T²/L]; zero
     /// when ρ ≤ 0.
     ///
@@ -840,7 +847,7 @@ public:
         return M_e;
     }
 
-    /// Adds consistent_mass() into M; nothing when ρ ≤ 0.
+    /// Adds the mass matrix in the form of lumping() into M; nothing when ρ ≤ 0.
     ///
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
@@ -849,7 +856,10 @@ public:
             return;
         }
         const auto indices = collect_dof_indices();
-        const matrix_type M_e = consistent_mass();
+        matrix_type M_e = consistent_mass();
+        if (is_lumped(lumping_)) {
+            M_e = matrix_type{detail::lump(M_e, ndof).asDiagonal()};
+        }
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
     }
 

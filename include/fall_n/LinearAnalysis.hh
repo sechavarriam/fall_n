@@ -83,6 +83,8 @@ class LinearAnalysis {
     /// KSP convergence reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     KSPConvergedReason reason_{KSP_CONVERGED_ITERATING};
 
+    bool keep_{false};  ///< see keep_stiffness()
+    bool ready_{false}; ///< true when the solver holds the stiffness of the model
     /// Who commits a converged solution in the model, see set_commit_rule().
     solve::CommitRule commit_rule_{solve::CommitRule::automatic};
 
@@ -184,6 +186,21 @@ public:
     /// Who commits a converged solution in the model; see set_commit_rule.
     [[nodiscard]] solve::CommitRule commit_rule() const noexcept { return commit_rule_; }
 
+    /// Keeps the stiffness and its factorization between solves.
+    ///
+    /// By default every solve assembles K and factorizes it. With `on` the next solve does, and
+    /// the ones after it only form their right-hand side and substitute, so a list of load
+    /// combinations costs one factorization. The linear stiffness of a model does not change
+    /// after its setup unless the program edits an element or adds a term: call this again
+    /// after that, which drops the stiffness that was kept.
+    ///
+    /// \param on  true to keep the stiffness of the next solve, false for the default
+    void keep_stiffness(bool on)
+    {
+        keep_ = on;
+        ready_ = false;
+    }
+
     /// Commits the solution of the last solve in the model (Model::commit): its displacement
     /// and the history of the elements are accepted together. The commit of
     /// solve::CommitRule::manual.
@@ -249,19 +266,26 @@ public:
     bool solve_system()
     {
         timer_.start("setup");
+        const bool kept = keep_ && ready_;
         create_vectors();
-        create_matrix();
+        if (!kept) {
+            ready_ = false;
+            create_matrix();
+        }
         assemble_rhs();
         timer_.stop("setup");
 
         timer_.start("assembly");
-        model_->assemble_K(K_.get());
+        if (!kept) {
+            model_->assemble_K(K_.get());
+            FALL_N_PETSC_CHECK(MatViewFromOptions(K_.get(), nullptr, "-mat_view"));
+            FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K_.get(), K_.get()));
+            ready_ = true;
+        }
         timer_.stop("assembly");
 
-        FALL_N_PETSC_CHECK(MatViewFromOptions(K_.get(), nullptr, "-mat_view"));
-
+        // A KSP whose operator did not change keeps its factorization.
         timer_.start("solve");
-        FALL_N_PETSC_CHECK(KSPSetOperators(solver_.get(), K_.get(), K_.get()));
         FALL_N_PETSC_CHECK(KSPSolve(solver_.get(), f_, u_));
         FALL_N_PETSC_CHECK(KSPGetConvergedReason(solver_.get(), &reason_));
         timer_.stop("solve");

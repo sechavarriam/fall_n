@@ -2455,14 +2455,23 @@ public:
         }
     }
 
-    /// Selects the form of the mass matrix of every element that offers a choice; the others
-    /// keep their single form. See elem::Lumping.
+    /// Selects the form of the mass matrix of every element (elem::Lumping).
+    ///
+    /// It is the form of assemble_M. lumped_mass(m) gives the diagonal mass of an explicit
+    /// analysis whatever the form.
+    ///
+    /// \throws fall_n::Error of kind usage for a lumped form when an element of the model has
+    ///         the consistent mass alone; the elements before it keep the new form
     void set_lumping(elem::Lumping policy)
     {
-        for (auto& element : elements_) {
-            if constexpr (elem::LumpingSettable<element_type>) {
+        if constexpr (elem::LumpingSettable<element_type>) {
+            for (auto& element : elements_) {
                 element.set_lumping(policy);
             }
+        } else if (elem::is_lumped(policy)) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::Model::set_lumping: the elements of the model have the "
+                        "consistent mass alone"};
         }
     }
 

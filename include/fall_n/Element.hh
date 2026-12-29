@@ -170,8 +170,8 @@ class Element {
         virtual void add_lumped_mass(petsc::DofField /*m*/) {}
         /// Adds the geometric stiffness of the linear stress of u into K.
         virtual void add_K_sigma(petsc::DofField u, Mat K) = 0;
-        /// Selects the form of the element mass matrix; no operation by default.
-        virtual void set_lumping(elem::Lumping /*policy*/) {}
+        /// Selects the form of the element mass matrix.
+        virtual void set_lumping(elem::Lumping policy) = 0;
         /// Form of the element mass matrix; Lumping::consistent by default.
         virtual elem::Lumping lumping() const { return elem::Lumping::consistent; }
 
@@ -333,11 +333,16 @@ class Element {
                     "fall_n::Element::add_K_sigma: the held element has no geometric stiffness"};
             }
         }
-        /// Forwards to T::set_lumping when T has it; no operation otherwise.
+        /// Forwards to T::set_lumping when T has it, and refuses a lumped form otherwise.
         void set_lumping(elem::Lumping policy) override
         {
-            if constexpr (elem::LumpingSettable<T>)
+            if constexpr (elem::LumpingSettable<T>) {
                 element_.set_lumping(policy);
+            } else if (elem::is_lumped(policy)) {
+                throw Error{ErrorKind::usage,
+                            "fall_n::Element::set_lumping: the held element has the consistent "
+                            "mass alone"};
+            }
         }
         /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
         elem::Lumping lumping() const override
@@ -612,7 +617,10 @@ public:
     /// \throws fall_n::Error of kind usage when the held element has none
     ///         (elem::GeometricAssembling): a share left out would raise the buckling load
     void add_K_sigma(petsc::DofField u, Mat K) { impl_->add_K_sigma(u, K); }
-    /// Selects the form of the element mass matrix; no effect on an element with one form.
+    /// Selects the form of the element mass matrix.
+    ///
+    /// \throws fall_n::Error of kind usage for a lumped form when the held element has the
+    ///         consistent mass alone
     void set_lumping(elem::Lumping policy) { impl_->set_lumping(policy); }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.
     auto lumping() const -> elem::Lumping { return impl_->lumping(); }
@@ -746,8 +754,8 @@ class StructuralElement {
         virtual void add_lumped_mass(petsc::DofField /*m*/) {}
         /// Adds the geometric stiffness of the linear stress of u into K.
         virtual void add_K_sigma(petsc::DofField u, Mat K) = 0;
-        /// Selects the form of the element mass matrix; no operation by default.
-        virtual void set_lumping(Lumping /*policy*/) {}
+        /// Selects the form of the element mass matrix.
+        virtual void set_lumping(Lumping policy) = 0;
         /// Form of the element mass matrix; Lumping::consistent by default.
         virtual Lumping lumping() const { return Lumping::consistent; }
 
@@ -885,11 +893,17 @@ class StructuralElement {
                     "fall_n::elem::StructuralElement::add_K_sigma: the held element has no geometric stiffness"};
             }
         }
-        /// Forwards to T::set_lumping when T has it; no operation otherwise.
+        /// Forwards to T::set_lumping when T has it, and refuses a lumped form otherwise.
         void set_lumping(Lumping policy) override
         {
-            if constexpr (LumpingSettable<T>)
+            if constexpr (LumpingSettable<T>) {
                 element_.set_lumping(policy);
+            } else if (is_lumped(policy)) {
+                throw Error{
+                    ErrorKind::usage,
+                    "fall_n::elem::StructuralElement::set_lumping: the held element has the consistent "
+                    "mass alone"};
+            }
         }
         /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
         Lumping lumping() const override
@@ -1034,7 +1048,10 @@ public:
     /// \throws fall_n::Error of kind usage when the held element has none
     ///         (elem::GeometricAssembling): a share left out would raise the buckling load
     void add_K_sigma(petsc::DofField u, Mat K) { impl_->add_K_sigma(u, K); }
-    /// Selects the form of the element mass matrix; no effect on an element with one form.
+    /// Selects the form of the element mass matrix.
+    ///
+    /// \throws fall_n::Error of kind usage for a lumped form when the held element has the
+    ///         consistent mass alone
     void set_lumping(Lumping policy) { impl_->set_lumping(policy); }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.
     auto lumping() const -> Lumping { return impl_->lumping(); }
