@@ -433,7 +433,9 @@ struct SelfWeightSpec {
 ///
 /// The loops visit the members that make_building creates from the same grid, active nodes and
 /// bays only. Slab weight is added for every active bay even when the domain has no slab cells
-/// (empty slab_group). The interior nodes of line4 members get no load. Each call applies six
+/// (empty slab_group), and the density is that of sw. Model::add_self_weight gives instead the
+/// weight of the elements that the model has, with their densities and sections, for any mesh.
+/// The interior nodes of line4 members get no load. Each call applies six
 /// components (0, 0, −w, 0, 0, 0): three forces and three moments.
 ///
 /// \tparam ModelType  type with a member add_load(id, fx, fy, fz, mx, my, mz) that adds a

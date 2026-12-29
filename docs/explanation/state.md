@@ -120,8 +120,10 @@ call that would constrain another degree of freedom throws an `Error` of kind `u
 `set_prescribed` and `queue_prescribed` throw before `setup()` and on a degree of freedom
 without a constraint.
 
-A load added with `add_load` or a traction applied with `apply_surface_traction` before
-`setup()` waits in a queue, and `setup()` adds the queued loads in the order of the calls.
+A load added with `add_load`, a traction applied with `apply_surface_traction`, a body force
+of `add_body_force` or a self weight of `add_self_weight` before `setup()` waits in a queue,
+and `setup()` adds the queued loads in the order of the calls. A queued self weight takes the
+densities that the elements have at `setup()`.
 `loads()` then holds the same sum as the same calls made after `setup()`. `snapshot()` throws an
 `Error` of kind `usage` before `setup()`. When an element uses the experimental corotational
 continuum formulation, the first call of `setup()` logs one warning.

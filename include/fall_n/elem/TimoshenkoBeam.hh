@@ -30,6 +30,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/HostedSection.hh>
+#include <fall_n/elem/detail/body_force.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/FiniteElement.hh>
 
@@ -912,6 +913,28 @@ public:
             return;
         }
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
+    }
+
+    /// Adds into f the consistent nodal forces of a uniform force per volume, f_a = b ∫ N_a dV
+    /// (elem::BodyLoadable).
+    ///
+    /// The volume is that of the reference configuration, dV = A dS with A the area that the
+    /// first section reports. The interpolation of the translations is that of the element, so
+    /// the rotations receive no moment.
+    ///
+    /// \param b  force per volume in global axes [F/L³]
+    /// \param f  field of the degrees of freedom of the model [F]; the element adds into it
+    /// \throws fall_n::Error of kind usage when the first section reports no area
+    void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
+    {
+        const auto snap = first_section_properties();
+        const double size = snap.beam ? snap.beam->area : 0.0;
+        if (!(size > 0.0)) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::elem::TimoshenkoBeam::add_body_force: the section reports no "
+                        "area"};
+        }
+        detail::add_body_force<dim>(*geometry_, size, b, collect_dof_indices(), f);
     }
 
     /// Adds the lumped mass of the beam into m at its DOFs; nothing when ρ ≤ 0 or the section

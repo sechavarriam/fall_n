@@ -42,6 +42,7 @@
 #include <fall_n/kin.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/detail/body_force.hh>
 #include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
@@ -705,6 +706,19 @@ public:
         if (M_e.isZero())
             return; // skip if no density
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
+    }
+
+    /// Adds into f the consistent nodal forces of a uniform force per volume, f_a = b ∫ N_a dV
+    /// (elem::BodyLoadable).
+    ///
+    /// The volume is that of the reference configuration; a plane element uses the first two
+    /// components of b and takes a unit thickness.
+    ///
+    /// \param b  force per volume in global axes [F/L³]
+    /// \param f  field of the degrees of freedom of the model [F]; the element adds into it
+    void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
+    {
+        detail::add_body_force<dim>(*geometry_, 1.0, b, collect_dof_indices(), f);
     }
 
     // ── Nonlinear element operations (FiniteElement interface) ────────────

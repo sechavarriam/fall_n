@@ -168,6 +168,8 @@ class Element {
         virtual void add_mass(Mat /*M*/) {}
         /// Adds the lumped mass of the element into m; no operation by default.
         virtual void add_lumped_mass(petsc::DofField /*m*/) {}
+        /// Adds the consistent nodal forces of a uniform force per volume b into f.
+        virtual void add_body_force(const std::array<double, 3>& b, petsc::DofField f) = 0;
         /// Adds the geometric stiffness of the linear stress of u into K.
         virtual void add_K_sigma(petsc::DofField u, Mat K) = 0;
         /// Selects the form of the element mass matrix.
@@ -321,6 +323,16 @@ class Element {
         {
             if constexpr (elem::MassLumping<T>)
                 element_.add_lumped_mass(m);
+        }
+        /// Forwards to T::add_body_force when T has it, and refuses otherwise.
+        void add_body_force(const std::array<double, 3>& b, petsc::DofField f) override
+        {
+            if constexpr (elem::BodyLoadable<T>) {
+                element_.add_body_force(b, f);
+            } else {
+                throw Error{ErrorKind::usage, "fall_n::Element::add_body_force: the held element "
+                                              "takes no body force"};
+            }
         }
         /// Forwards to T::add_K_sigma when T has it, and refuses otherwise.
         void add_K_sigma(petsc::DofField u, Mat K) override
@@ -612,6 +624,15 @@ public:
     /// effect on an element that does not lump its mass, whose degrees of freedom stay
     /// without mass.
     void add_lumped_mass(petsc::DofField m) { impl_->add_lumped_mass(m); }
+    /// Adds the consistent nodal forces of a uniform force per volume b, in global axes
+    /// [F/L³], into f, a field of the degrees of freedom.
+    ///
+    /// \throws fall_n::Error of kind usage when the held element takes none
+    ///         (elem::BodyLoadable), since its weight would be missing from the load
+    void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
+    {
+        impl_->add_body_force(b, f);
+    }
     /// Adds the geometric stiffness of the linear stress of u into K.
     ///
     /// \throws fall_n::Error of kind usage when the held element has none
@@ -752,6 +773,8 @@ class StructuralElement {
         virtual void add_mass(Mat /*M*/) {}
         /// Adds the lumped mass of the element into m; no operation by default.
         virtual void add_lumped_mass(petsc::DofField /*m*/) {}
+        /// Adds the consistent nodal forces of a uniform force per volume b into f.
+        virtual void add_body_force(const std::array<double, 3>& b, petsc::DofField f) = 0;
         /// Adds the geometric stiffness of the linear stress of u into K.
         virtual void add_K_sigma(petsc::DofField u, Mat K) = 0;
         /// Selects the form of the element mass matrix.
@@ -881,6 +904,17 @@ class StructuralElement {
         {
             if constexpr (MassLumping<T>)
                 element_.add_lumped_mass(m);
+        }
+        /// Forwards to T::add_body_force when T has it, and refuses otherwise.
+        void add_body_force(const std::array<double, 3>& b, petsc::DofField f) override
+        {
+            if constexpr (BodyLoadable<T>) {
+                element_.add_body_force(b, f);
+            } else {
+                throw Error{ErrorKind::usage,
+                            "fall_n::elem::StructuralElement::add_body_force: the held element "
+                            "takes no body force"};
+            }
         }
         /// Forwards to T::add_K_sigma when T has it, and refuses otherwise.
         void add_K_sigma(petsc::DofField u, Mat K) override
@@ -1043,6 +1077,15 @@ public:
     /// effect on an element that does not lump its mass, whose degrees of freedom stay
     /// without mass.
     void add_lumped_mass(petsc::DofField m) { impl_->add_lumped_mass(m); }
+    /// Adds the consistent nodal forces of a uniform force per volume b, in global axes
+    /// [F/L³], into f, a field of the degrees of freedom.
+    ///
+    /// \throws fall_n::Error of kind usage when the held element takes none
+    ///         (elem::BodyLoadable), since its weight would be missing from the load
+    void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
+    {
+        impl_->add_body_force(b, f);
+    }
     /// Adds the geometric stiffness of the linear stress of u into K.
     ///
     /// \throws fall_n::Error of kind usage when the held element has none

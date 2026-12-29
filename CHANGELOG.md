@@ -55,6 +55,12 @@ contributions that are not finite elements.
   combination, which `critical_factor` and `shape` read by the number of the mode.
   `set_geometric_stiffness(solve::GeometricStiffness::difference)` takes the geometric stiffness
   from the difference of two tangents in place of the elements.
+- Body forces. `Model::add_body_force(b)` adds the consistent nodal forces of a uniform force
+  per volume and `Model::add_self_weight(g)` those of ρ g with the density of each element, in
+  the default case or in the case of a `Model::LoadCase`. `elem::BodyLoadable` is the concept
+  of an element with `add_body_force(b, f)`, which `elem::Continuum`, `elem::Truss`,
+  `elem::Beam`, `elem::TimoshenkoBeam` and the MITC shells have. A self weight without a
+  density, or on an element that takes no body force, is a usage error.
 - The geometric stiffness of the linear stress as a capability of the element.
   `elem::GeometricAssembling` is the concept of an element with `add_K_sigma(u, K)`, which
   `elem::Continuum`, `elem::Truss`, `elem::Beam` and the MITC shells have for every kinematic

@@ -294,6 +294,9 @@ fall_n_test(elem truss_kinematics
 fall_n_test(elem mass_lumping
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem body_force
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 continuum_local
     LIBS FULL  LABEL unit)
 

@@ -329,9 +329,15 @@ private:
         std::array<double, dim> traction; ///< the dim components of t̄ in global axes
         std::size_t slot;                 ///< load case: 0 the default one, k the k-th named one
     };
-    /// Nodal loads and surface tractions added before setup(), in call order. setup() adds them
-    /// into loads() and empties the list.
-    std::vector<std::variant<QueuedNodalLoad, QueuedTraction>> queued_loads_{};
+    /// A body force or a self weight added before setup().
+    struct QueuedBodyForce {
+        std::array<double, 3> b; ///< force per volume, or acceleration when by_density
+        bool by_density;         ///< true to multiply by the density of each element
+        std::size_t slot;        ///< load case: 0 the default one, k the k-th named one
+    };
+    /// Nodal loads, surface tractions and body forces added before setup(), in call order.
+    /// setup() adds them into loads() and empties the list.
+    std::vector<std::variant<QueuedNodalLoad, QueuedTraction, QueuedBodyForce>> queued_loads_{};
 
     /// Duplicates src into the empty owner dst (VecDuplicate, then VecCopy); no effect when src
     /// is null.
@@ -762,6 +768,50 @@ private:
         force_current_ = false;
     }
 
+    /// Adds the nodal forces of a uniform force per volume on every element into the loads of
+    /// a case, or keeps the request until setup().
+    ///
+    /// \throws fall_n::Error of kind usage for a self weight when no element has a density
+    void add_volume_load(const QueuedBodyForce& load)
+        requires elem::BodyLoadable<element_type>
+    {
+        if (!is_set_up_) {
+            queued_loads_.emplace_back(load);
+            return;
+        }
+        // The forces are summed apart, so an element that refuses leaves the case as it was.
+        const fall_n::petsc::DofField target = load_vector(load.slot);
+        const fall_n::petsc::OwnedDofField share = fall_n::petsc::duplicate(target);
+        FALL_N_PETSC_CHECK(VecSet(share, 0.0));
+        bool loaded = !load.by_density;
+        for (auto& element : elements_) {
+            std::array<double, 3> b = load.b;
+            if (load.by_density) {
+                double rho = 0.0;
+                if constexpr (elem::Inertial<element_type>) {
+                    rho = element.density();
+                }
+                if (!(rho > 0.0)) {
+                    continue;
+                }
+                loaded = true;
+                for (double& component : b) {
+                    component *= rho;
+                }
+            }
+            element.add_body_force(b, share);
+        }
+        if (!loaded) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::Model::add_self_weight: no element has a density; call "
+                        "Model::set_density before it"};
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(share));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(share));
+        FALL_N_PETSC_CHECK(VecAXPY(target, 1.0, share));
+        force_current_ = false;
+    }
+
     /// Loads of the case in a slot: 0 the default case, k the k-th named one.
     [[nodiscard]] fall_n::petsc::DofField load_vector(std::size_t slot) const
     {
@@ -1130,8 +1180,8 @@ private:
 
 public:
     /// Completes the model once its constraints are set: constraints in the section, vectors,
-    /// prescribed values and matrix, then the nodal loads and surface tractions added before
-    /// it, in call order.
+    /// prescribed values and matrix, then the nodal loads, surface tractions and body forces
+    /// added before it, in call order.
     ///
     /// The first call does the work and a later call does nothing. LinearAnalysis,
     /// NonlinearAnalysis, DynamicAnalysis and solve::ArcLength call it before they first use
@@ -1156,10 +1206,11 @@ public:
         for (const auto& queued : queued_loads_) {
             if (const auto* load = std::get_if<QueuedNodalLoad>(&queued)) {
                 add_load_now(load->slot, load->node, load->force);
-            } else {
-                const auto& traction = std::get<QueuedTraction>(queued);
-                fall_n::bc::apply_traction<dim>(domain_->faces(traction.group), traction.traction,
-                                                load_vector(traction.slot));
+            } else if (const auto* traction = std::get_if<QueuedTraction>(&queued)) {
+                fall_n::bc::apply_traction<dim>(domain_->faces(traction->group), traction->traction,
+                                                load_vector(traction->slot));
+            } else if constexpr (elem::BodyLoadable<element_type>) {
+                add_volume_load(std::get<QueuedBodyForce>(queued));
             }
         }
         queued_loads_.clear();
@@ -1345,9 +1396,9 @@ public:
 
     /// A load case of the model: the handle through which loads enter one of its cases.
     ///
-    /// Model::load_case gives it. Its add_load and apply_surface_traction are those of the
-    /// model, and add into the loads of the case. The handle keeps the address of the model:
-    /// it is valid while the model lives at that address.
+    /// Model::load_case gives it. Its add_load, apply_surface_traction, add_body_force and
+    /// add_self_weight are those of the model, and add into the loads of the case. The handle
+    /// keeps the address of the model: it is valid while the model lives at that address.
     class LoadCase {
         Model* model_;     ///< model of the case; not owned, never null
         std::size_t slot_; ///< 0 for the default case, k for the k-th named case
@@ -1422,6 +1473,29 @@ public:
             fall_n::bc::apply_traction<dim>(surf_elems, traction, model_->load_vector(slot_));
             model_->force_current_ = false;
         }
+
+        /// Adds to the case a uniform force per volume; see Model::add_body_force.
+        ///
+        /// \param components  the dim components of the force in global axes [F/L³]
+        void add_body_force(auto... components) const
+            requires(elem::BodyLoadable<element_type> && sizeof...(components) == dim &&
+                     (std::is_convertible_v<decltype(components), double> && ...))
+        {
+            model_->add_volume_load(
+                QueuedBodyForce{{static_cast<double>(components)...}, false, slot_});
+        }
+
+        /// Adds to the case the weight of the elements; see Model::add_self_weight.
+        ///
+        /// \param gravity  the dim components of the acceleration in global axes [L/T²]
+        /// \throws fall_n::Error of kind usage when no element has a density
+        void add_self_weight(auto... gravity) const
+            requires(elem::BodyLoadable<element_type> && sizeof...(gravity) == dim &&
+                     (std::is_convertible_v<decltype(gravity), double> && ...))
+        {
+            model_->add_volume_load(
+                QueuedBodyForce{{static_cast<double>(gravity)...}, true, slot_});
+        }
     };
 
     /// Adds a nodal load into loads(), one component per degree of freedom of the node.
@@ -1462,6 +1536,44 @@ public:
                  (std::is_convertible_v<decltype(traction_components), double> && ...))
     {
         LoadCase{*this, 0}.apply_surface_traction(group_name, traction_components...);
+    }
+
+    /// Adds into loads() the consistent nodal forces of a uniform force per volume b on every
+    /// element, f_a = ∫ N_a b dV [Hughes2000_FEMlinearStaticDynamic].
+    ///
+    /// The volume is that of the reference configuration, with the area of the section of a
+    /// bar or of a beam and the thickness of a shell, so the force does not follow a finite
+    /// deformation. The member exists for an element type that takes a body force
+    /// (elem::BodyLoadable). Before setup() the force waits with the other loads, and enters
+    /// in call order.
+    ///
+    /// \param components  the dim components of b in global axes [F/L³]
+    /// \throws fall_n::Error of kind usage when a type-erased element holds one that takes no
+    ///         body force, or a section reports no area or no thickness; at setup() when the
+    ///         force waited for it
+    void add_body_force(auto... components)
+        requires(elem::BodyLoadable<element_type> && sizeof...(components) == dim &&
+                 (std::is_convertible_v<decltype(components), double> && ...))
+    {
+        LoadCase{*this, 0}.add_body_force(components...);
+    }
+
+    /// Adds into loads() the weight of the elements in a field of gravity g: the body force
+    /// b = ρ g with the density ρ of each element, see add_body_force.
+    ///
+    /// An element without a density has no weight. The densities are read when the forces enter
+    /// loads(): at once after setup(), and at setup() for a call before it. A later
+    /// set_density does not change them.
+    ///
+    /// \param gravity  the dim components of g in global axes [L/T²], (0, 0, −9.81) for a
+    ///                 vertical z axis in SI
+    /// \throws fall_n::Error of kind usage when no element has a density, and as
+    ///         add_body_force
+    void add_self_weight(auto... gravity)
+        requires(elem::BodyLoadable<element_type> && sizeof...(gravity) == dim &&
+                 (std::is_convertible_v<decltype(gravity), double> && ...))
+    {
+        LoadCase{*this, 0}.add_self_weight(gravity...);
     }
 
     /// Copy of the solved state without PETSc handles: nodal displacements and the stress and

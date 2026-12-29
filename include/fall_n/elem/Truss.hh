@@ -45,6 +45,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/detail/body_force.hh>
 #include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
@@ -861,6 +862,18 @@ public:
             M_e = matrix_type{detail::lump(M_e, ndof).asDiagonal()};
         }
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
+    }
+
+    /// Adds into f the consistent nodal forces of a uniform force per volume, f_a = b ∫ N_a dV
+    /// (elem::BodyLoadable).
+    ///
+    /// The volume is that of the reference configuration, dV = A dS with A the area of the bar.
+    ///
+    /// \param b  force per volume in global axes [F/L³]
+    /// \param f  field of the degrees of freedom of the model [F]; the element adds into it
+    void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
+    {
+        detail::add_body_force<Dim>(*geometry_, area_, b, collect_dof_indices(), f);
     }
 
     /// Adds the lumped mass of the bar into m at its DOFs: the row sums of consistent_mass(),

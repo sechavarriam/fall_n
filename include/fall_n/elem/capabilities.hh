@@ -15,6 +15,7 @@
 /// const-qualified type, so that the concept sees the overloads the caller can call:
 /// elem::Inertial<const T> for a density read on a const element.
 
+#include <array>
 #include <concepts>
 #include <cstddef>
 #include <string_view>
@@ -179,6 +180,19 @@ concept MassLumping = requires(E& e, petsc::detail::AsDofField m) { e.add_lumped
 template <typename E>
 concept GeometricAssembling =
     requires(E& e, petsc::detail::AsDofField u, Mat K) { e.add_K_sigma(u, K); };
+
+/// Element that adds the consistent nodal forces of a uniform force per volume b, in global
+/// axes, into a field of the degrees of freedom through add_body_force(b, f).
+///
+/// The volume is that of the reference configuration, with the area of the section of a bar
+/// or of a beam and the thickness of a shell. A plane element uses the first two components
+/// of b and takes a unit thickness. Model::add_body_force and Model::add_self_weight call it.
+///
+/// \tparam E  element type
+template <typename E>
+concept BodyLoadable = requires(E& e, const std::array<double, 3>& b, petsc::detail::AsDofField f) {
+    e.add_body_force(b, f);
+};
 
 /// Element whose form of the mass matrix is chosen through set_lumping(policy), an
 /// elem::Lumping.

@@ -142,13 +142,17 @@ p alone, so that a step can be retried from a checkpoint by calling it again.
 
 ### Load cases and combinations
 
-A load added through the model (`Model::add_load`, `Model::apply_surface_traction`) enters its
-default case. `Model::load_case(name)` gives the handle of a case with a name, created at the
-first call, and the same two operations on the handle add to that case. A
+A load added through the model (`Model::add_load`, `Model::apply_surface_traction`,
+`Model::add_body_force`, `Model::add_self_weight`) enters its default case.
+`Model::load_case(name)` gives the handle of a case with a name, created at the first call,
+and the same four operations on the handle add to that case. The self weight takes the
+acceleration of gravity and the density of each element, over the volume of a solid, the area
+of the section of a bar or of a beam and the thickness of a shell. A
 `bc::LoadCombination` is a value, a list of cases with their coefficients γ_c, and it is what
 a design code calls a load combination:
 
 ```cpp
+model.load_case("dead").add_self_weight(0.0, 0.0, -9.81);
 model.load_case("dead").apply_surface_traction("slab", 0.0, 0.0, -q_dead);
 model.load_case("live").apply_surface_traction("slab", 0.0, 0.0, -q_live);
 model.load_case("push").add_load(roof, h, 0.0, 0.0);

@@ -270,6 +270,8 @@ static_assert(elem::MassAssembling<SolidElement>);
 static_assert(elem::GeometricAssembling<SolidElement>);
 static_assert(!elem::MassAssembling<Bare>);
 static_assert(!elem::GeometricAssembling<Bare>);
+static_assert(elem::BodyLoadable<SolidElement>);
+static_assert(!elem::BodyLoadable<Bare>);
 static_assert(elem::LumpingSettable<elem::TimoshenkoBeam<3>>);
 static_assert(!elem::LumpingSettable<Bare>);
 static_assert(elem::LumpingReadable<const elem::TimoshenkoBeam<3>>);
