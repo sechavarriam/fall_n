@@ -549,7 +549,9 @@ public:
 
     /// Discards the trial state of the model: the trial displacement, the trial history of
     /// every element and of every term (revert() of each), and the trial load factor, which
-    /// goes back to the accepted one. It does not undo a commit.
+    /// goes back to the accepted one. It does not undo a commit. The prescribed values are data
+    /// of the problem, as loads() is, and stay as they were set, except those that depend on the
+    /// time of the model, which return to their values at the accepted time.
     void revert()
     {
         for (auto& element : elements_) {

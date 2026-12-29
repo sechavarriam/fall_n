@@ -5,7 +5,8 @@
 // history. A step that the analysis rejects leaves no trace in the model: its displacement and
 // its history are the accepted ones. The same increment taken twice from a checkpoint gives the
 // same state. A restore brings back the displacement and the history across several accepted
-// steps.
+// steps. A rejected step under displacement control leaves the imposed values of the last
+// accepted one.
 //
 // The body is a block of J2 plasticity under a traction that takes it past yield. The checks
 // compare vectors entry by entry, bit for bit, wherever the contract says "the same state".
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <utility>
+#include <vector>
 
 #include <petsc.h>
 
@@ -31,6 +33,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/Steps.hh>
 
@@ -88,7 +91,9 @@ struct Block {
     SolidModel model;
     bool armed{false}; ///< while true, an evaluation of the model throws
 
-    Block()
+    /// \param grip  the displacement of the top face along z is prescribed, at zero, in place
+    ///              of the traction
+    explicit Block(bool grip = false)
         : mesh{fall_n::mesh::make_box(fall_n::mesh::BoxSpec{.width = 1.0,
                                                             .height = 1.0,
                                                             .length = 1.0,
@@ -99,9 +104,14 @@ struct Block {
                                 {.E = 200.0, .nu = 0.3, .sigma_y = yield, .H = 10.0}}}
     {
         model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
+        if (grip) {
+            model.prescribe(fall_n::bc::OnPlane{.axis = 2, .at = 1.0}, 2, 0.0);
+        }
         model.setup();
-        mesh.first.add_plane_faces("top", 2, 1.0);
-        model.apply_surface_traction("top", 0.0, 0.0, traction);
+        if (!grip) {
+            mesh.first.add_plane_faces("top", 2, 1.0);
+            model.apply_surface_traction("top", 0.0, 0.0, traction);
+        }
         model.add_term(Tripwire{&armed});
     }
 
@@ -232,6 +242,47 @@ TEST_CASE("a requested step that fails after accepted sub-increments is undone a
     CHECK(same(model.displacement(), clean.model.displacement()));
     CHECK(same(block.internal_force(analysis.solution()),
                clean.internal_force(reference.solution())));
+}
+
+TEST_CASE("a rejected step of displacement control leaves the accepted imposed values")
+{
+    constexpr double pull = 0.01; // of the top face at p = 1, past yield
+    Block block{true};
+    auto& model = block.model;
+    std::vector<solve::DisplacementControl::Target> targets;
+    for (const auto& node : block.mesh.first.nodes()) {
+        if (fall_n::bc::OnPlane{.axis = 2, .at = 1.0}(node)) {
+            targets.push_back({.node = node.id(), .dof = 2, .value = pull});
+        }
+    }
+    REQUIRE(targets.size() == 9);
+    const std::size_t held = targets.front().node;
+
+    Analysis analysis{model};
+    analysis.set_log(solve::Trace::off);
+    analysis.begin_incremental({.count = 4}, solve::DisplacementControl{targets});
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step());
+    const petsc::OwnedDofField imposed = copy_of(model.prescribed());
+    CHECK(largest(imposed) == doctest::Approx(0.5 * pull));
+
+    block.armed = true;
+    CHECK_FALSE(analysis.step());
+    block.armed = false;
+    CHECK(same(model.prescribed(), imposed));
+
+    // A value that the program sets is data, and a revert does not take it back.
+    model.set_prescribed(held, 2, 0.25 * pull);
+    const petsc::OwnedDofField edited = copy_of(model.prescribed());
+    CHECK_FALSE(same(edited, imposed));
+    model.revert();
+    CHECK(same(model.prescribed(), edited));
+
+    // The control writes its values again, and the run goes on to its end.
+    analysis.set_time_step(0.25);
+    REQUIRE(analysis.step());
+    REQUIRE(analysis.step());
+    CHECK(largest(model.prescribed()) == doctest::Approx(pull));
 }
 
 TEST_CASE("the same increment taken twice from a checkpoint gives the same state")

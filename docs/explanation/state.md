@@ -90,6 +90,14 @@ time and evaluates the prescribed values at it, `Model::time()` is the accepted 
 time and evaluates the prescribed values there. The state of a model is therefore the
 displacement, the history, the load factor and the time, accepted and trial.
 
+The prescribed values and the nodal loads are data of the problem and have one slot. A value
+given with `Model::set_prescribed` stays through any number of commits and reverts. The values
+that a control law or a pattern writes are functions of p or of t, and it is p, λ and t that
+an analysis takes back: after a rejected step `NonlinearAnalysis` applies its control at the
+accepted p, and `DynamicAnalysis` returns to the accepted time, so `Model::prescribed()` holds
+again the values of the last accepted step. The test `solve.state_contract` checks it bit by
+bit.
+
 The forms of `add_internal_force`, `add_K_T` and `commit` on a `petsc::DofField` are those of a
 residual term (`elem::ResidualTerm`): they act on a field that the caller built and are what
 makes a model the sum of its terms ({doc}`../adr/0022-a-model-is-the-sum-of-its-residual-terms`).
