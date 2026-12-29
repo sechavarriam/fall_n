@@ -621,7 +621,13 @@ private:
         void push(std::size_t point, const mat::FieldSnapshot& snap)
         {
             if (snap.plastic_strain) {
-                put(plastic_strain, point, std::span{*snap.plastic_strain});
+                const mat::VoigtComponents& strain = *snap.plastic_strain;
+                if (num_components == 3 && strain.size() == 6) {
+                    // A plane law that keeps the six components of the solid: xx, yy and xy.
+                    put(plastic_strain, point, std::array{strain[0], strain[1], strain[5]});
+                } else {
+                    put(plastic_strain, point, std::span{strain});
+                }
             }
             if (snap.eps_bar_p) {
                 put(eps_bar_p, point, *snap.eps_bar_p);

@@ -514,6 +514,10 @@ contributions that are not finite elements.
   the accumulated history were written one after another without the points that lack them, so they
   slid to other points of the file. A point without the field now holds 0, and 1 in the closure
   flag of a crack. A model of one law gives the same file.
+- **Changes output.** `io::vtk::ModelExporter` writes the plastic strain of the Ko–Bathe plane-stress
+  law as ε_xx, ε_yy and γ_xy. The law reports the six components of the solid, and the exporter
+  wrote them all in an array of three, so the values of a point spread over its neighbors in the
+  file and in the nodal fields.
 - `io::vtk::ModelExporter` accepts a mesh whose node ids have gaps, as `Domain` allows. It took the
   id of a node as its position in the file.
 - **Changes results.** A `DomainError` of a material inside a dynamic step does not change the

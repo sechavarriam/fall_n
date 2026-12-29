@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // io::vtk::ModelExporter keeps every value on its node and on its point: in a mesh whose node ids
-// have gaps, and in a model where only some of the materials have a field.
+// have gaps, and in a model where only some of the materials have a field. A plane model with a law
+// that keeps the six components of the solid gets those of its plane.
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <span>
@@ -32,10 +34,12 @@
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/HostedPoint.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/KoBathePlaneStress.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/spaces.hh>
@@ -172,4 +176,51 @@ TEST_CASE("the exporter keeps each value on its node and its point")
     {
         check_files<fall_n::Element<3>>("handles");
     }
+}
+
+TEST_CASE("a plane model gets the plastic strain of its plane from a law of the solid")
+{
+    using Plane = fall_n::elem::Continuum<mat::Plane2D, fall_n::kin::SmallStrain>;
+
+    // A square of concrete, crushed along y and sheared.
+    fall_n::Domain<2> domain;
+    for (PetscInt n = 0; n < 4; ++n) {
+        domain.add_node(static_cast<std::size_t>(n), 100.0 * (n % 2), 100.0 * (n / 2));
+    }
+    std::array<PetscInt, 4> nodes{0, 1, 2, 3};
+    domain.add_cell<fall_n::mesh::Lagrange<2, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0,
+                                                     nodes.data());
+    domain.build();
+    fall_n::Model<Plane> model{domain, fall_n::Material{mat::KoBathePlaneStress{30.0}}};
+    model.fix(bc::OnPlane{.axis = 1, .at = 0.0});
+    model.prescribe(bc::OnPlane{.axis = 1, .at = 100.0}, 0, 0.03);
+    model.prescribe(bc::OnPlane{.axis = 1, .at = 100.0}, 1, -0.10);
+    fall_n::NonlinearAnalysis analysis{model};
+    REQUIRE(analysis.solve_incremental({.count = 10}));
+
+    const auto dir = fall_n::test::out_dir("io.model_exporter");
+    fall_n::io::vtk::ModelExporter exporter{model};
+    exporter.compute_material_fields();
+    exporter.write_gauss_points((dir / "plane_points.vtu").string());
+    vtkNew<vtkXMLUnstructuredGridReader> reader;
+    auto* cloud = read(reader, dir / "plane_points.vtu");
+    REQUIRE(cloud->GetNumberOfPoints() == 4);
+    auto* written = cloud->GetPointData()->GetArray("qp_plastic_strain_voigt");
+    REQUIRE(written != nullptr);
+    REQUIRE(written->GetNumberOfTuples() == 4);
+    REQUIRE(written->GetNumberOfComponents() == 3);
+
+    vtkIdType p = 0;
+    for (const auto& point :
+         fall_n::elem::hosted_points(model.elements()[0], model.displacement())) {
+        const auto strain = point.snapshot().plastic_strain;
+        REQUIRE(strain.has_value());
+        REQUIRE(strain->size() == 6);
+        CHECK(std::abs((*strain)[5]) > 1.0e-7);
+        CHECK(written->GetComponent(p, 0) == (*strain)[0]);
+        CHECK(written->GetComponent(p, 1) == (*strain)[1]);
+        CHECK(written->GetComponent(p, 2) == (*strain)[5]);
+        ++p;
+    }
+    CHECK(p == 4);
 }
