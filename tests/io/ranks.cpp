@@ -120,7 +120,7 @@ struct Cantilever {
     std::pair<fall_n::Domain<3>, mesh::BoxGrid> mesh;
     SolidModel model;
 
-    static constexpr std::size_t tip = 62; // the last node, at (2, 2, 6)
+    static constexpr std::size_t tip = 62; // the last node, at (1, 1, 6)
 
     explicit Cantilever(MPI_Comm comm)
         : mesh{mesh::make_box({.width = 2.0,
@@ -346,7 +346,7 @@ TEST_CASE("a director reads a mesh with fewer cells than ranks")
         auto [director, trigger] = solve::pause_on_damage<SolidModel>(Height{}, 0.1);
         CHECK(analysis.step_until(1.0, director) == solve::StepVerdict::pause);
         CHECK(trigger->element == 0);
-        CHECK(close(trigger->value, 0.55));
+        CHECK(close(trigger->value, 0.5)); // the box is centered on the z axis
     }
     SUBCASE("no demand at all")
     {
@@ -393,10 +393,11 @@ TEST_CASE("the VTK files of the ranks add up to the model")
         vtkIdType num_cells = 0;
         for (const auto& grid : parts) {
             num_cells += grid->GetNumberOfCells();
-            // The node of a point follows from its position, x + 3 y + 9 z.
+            // The node of a point follows from its position in the box, whose axis is z.
             for (vtkIdType p = 0; p < grid->GetNumberOfPoints(); ++p) {
                 const double* x = grid->GetPoint(p);
-                const auto id = static_cast<vtkIdType>(std::lround(x[0] + 3.0 * x[1] + 9.0 * x[2]));
+                const auto id = static_cast<vtkIdType>(
+                    std::lround((x[0] + 1.0) + 3.0 * (x[1] + 1.0) + 9.0 * x[2]));
                 for (const char* name :
                      {"displacement", "nodal_stress_voigt", "nodal_equivalent_plastic_strain"}) {
                     auto* values = grid->GetPointData()->GetArray(name);
