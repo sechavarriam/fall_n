@@ -313,11 +313,17 @@ jobs:
           fi
 
       # VERIFY_INTERFACE_HEADER_SETS compiles every header of fall_n::fall_n on its own,
-      # without the precompiled header. The header set exists once include/fall_n/ does.
+      # without the precompiled header. The header set exists once include/fall_n/ does. An
+      # annotation names each header that fails, since the job log needs admin rights.
       - name: Compile every published header on its own
         run: |
           if cmake --build build-ci --target help | grep -q '^all_verify_interface_header_sets'; then
-            cmake --build build-ci --parallel 4 --target all_verify_interface_header_sets
+            status=0
+            cmake --build build-ci --parallel 4 --target all_verify_interface_header_sets \
+              > build-ci/headers.log 2>&1 || status=$?
+            cat build-ci/headers.log
+            [ "$status" -eq 0 ] || sh tools/ci/annotate_headers.sh build-ci/headers.log
+            exit "$status"
           else
             echo "No published headers yet."
           fi
