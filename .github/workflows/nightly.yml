@@ -33,6 +33,7 @@ jobs:
       options: --shm-size=2g
     env:
       PETSC_DIR: /usr/lib/petsc
+      SLEPC_DIR: /usr/lib/slepc
       OMP_NUM_THREADS: "1"
       OMPI_MCA_rmaps_base_oversubscribe: "1"
       OMPI_ALLOW_RUN_AS_ROOT: "1"
@@ -52,7 +53,7 @@ jobs:
         run: |
           apt-get install -y --no-install-recommends \
             gcc-14 g++-14 cmake ninja-build pkg-config make \
-            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev slepc-dev
 
       - name: Configure
         run: >-
@@ -106,6 +107,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Without SLEPc on purpose: this job checks that the library builds and passes its tests
+      # without its optional dependency.
       - name: Install the toolchain and the dependencies
         run: |
           apt-get install -y --no-install-recommends \

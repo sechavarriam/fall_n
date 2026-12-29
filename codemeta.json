@@ -24,6 +24,7 @@
     "GCC 14 or later",
     "MPI",
     "PETSc (with TAO)",
+    "SLEPc (optional, for the modal and buckling analyses)",
     "Eigen3",
     "VTK"
   ],

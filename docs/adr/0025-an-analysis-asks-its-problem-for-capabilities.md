@@ -1,6 +1,6 @@
 # ADR 0025 — An analysis asks its problem for capabilities
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 
@@ -68,7 +68,8 @@ for a program that chooses its problem at run time and for the boundary of an in
   admits.
 - **Easier:** a discretization that is not a finite element mesh needs to offer the
   operations, and no analysis changes.
-- **Easier:** a new analysis states its row of capabilities and is done. `ExplicitAnalysis`,
+- **Easier:** a new analysis states its row of capabilities and is done. `ModalAnalysis` asks for
+  a stiffness and a mass, and `BucklingAnalysis` for a geometric stiffness. `ExplicitAnalysis`,
   the central difference method, asks for the residual, the state in two slots, the lumped
   mass and the time, and is solved over a model, over a handle or over a chain of springs
   with the same code.
