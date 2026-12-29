@@ -136,10 +136,8 @@ setback plans. `add_self_weight` adds the self-weight of the members as lumped
 nodal loads computed from the grid and the member sizes. `Model::add_self_weight` takes the
 weight from the elements of any model.
 
-```{doxygenfunction} fall_n::mesh::make_box(const BoxSpec &spec, MPI_Comm comm)
-```
-
-```{doxygenfunction} fall_n::mesh::make_box<C>(const BoxSpec &spec, MPI_Comm comm)
+```{doxygengroup} box_builders
+:content-only:
 ```
 
 ```{doxygenconcept} fall_n::mesh::BoxCell

@@ -7,6 +7,9 @@
 /// Umbrella header of fall_n::mesh, cells bound to nodes, the PETSc DMPlex mesh, the Gmsh
 /// reader and the mesh generators. It declares nothing itself.
 
+/// \defgroup box_builders Box builders
+/// Builders of the structured hexahedral mesh of a box, by the kind or by the type of its cells.
+
 #include <fall_n/mesh/BoundCell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>

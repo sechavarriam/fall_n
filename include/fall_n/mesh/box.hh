@@ -636,6 +636,7 @@ inline void add_box_nodes(Domain<3>& domain, const BoxGrid& grid, const BoxSpec&
 namespace fall_n::mesh {
 
 /// Builds the Domain<3> of a structured hexahedral box mesh and the grid that indexes its nodes.
+/// \ingroup box_builders
 ///
 /// Steps: the corner levels across the section (x_levels and y_levels, or equal cells), the
 /// graded corner levels along z (bias_axis), the node levels (refine_axis); one node per grid
@@ -794,6 +795,7 @@ concept BoxCell = Latticed<C> && C::dim == 3 && C::tdim == 3 && C::cell_type::ex
                   fall_n::gauss::Rule<typename C::rule_type>;
 
 /// Builds the structured mesh of a box with the cells of a given type, such as mesh::Spectral.
+/// \ingroup box_builders
 ///
 /// The box, its levels, the numbering of nodes and cells and the group are those of
 /// make_box(spec). Each cell interval holds the nodes of the cell type, at the image of the
