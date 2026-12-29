@@ -41,3 +41,15 @@ path = "examples/dg_interior_penalty/main.cpp"
 rule = "ARGS"
 text = "gauss::Legendre<2, 2, 2>"
 reason = "The 2 x 2 x 2 Gauss-Legendre rule of the same hand-built Hex8 cell, one count of points per direction."
+
+[[exception]]
+path = "examples/column_stability/main.cpp"
+rule = "ARGS"
+text = "elem::Beam<mat::Timoshenko3D, 3, kin::beam::Corotational>"
+reason = "The kinematic formulation of a beam is its third template argument, after the space and the dimension; the example needs the corotational one, whose tangent holds the axial force."
+
+[[exception]]
+path = "examples/pile_wave/main.cpp"
+rule = "ARGS"
+text = "mesh::Spectral<3, 5, 5, 5>"
+reason = "A spectral cell names the dimension and the nodes per axis, as mesh::Lagrange, and make_box takes the cell type as its argument."

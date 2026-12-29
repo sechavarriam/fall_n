@@ -442,6 +442,10 @@ fall_n_test(api extension
 fall_n_test(api element_concept
     LIBS FULL  LABEL unit)
 
+# A term and an analysis of a program, which the guides add-term and add-analysis show.
+fall_n_test(api own_analysis
+    LIBS FULL  LABEL unit)
+
 fall_n_test(api deduction
     LIBS FULL  LABEL unit)
 

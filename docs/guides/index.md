@@ -12,7 +12,9 @@ Each guide answers one practical question.
 | {doc}`ranks` | How do I run a model on several MPI ranks? |
 | {doc}`add-material` | How do I add a constitutive law? |
 | {doc}`add-element` | How do I add an element? |
+| {doc}`add-term` | How do I add a spring, a tie or another contribution that is not an element? |
 | {doc}`add-problem` | How do I solve a discretization of my own with the analyses? |
+| {doc}`add-analysis` | How do I write an analysis of my own? |
 | {doc}`cite` | How do I cite fall_n? |
 | {doc}`migrate` | How do I port a program written against the snapshot names? |
 | {doc}`migrate-materials` | How do I port a program or a law from the materials of 0.1 to 0.2? |
@@ -30,7 +32,9 @@ solver-options
 ranks
 add-material
 add-element
+add-term
 add-problem
+add-analysis
 cite
 migrate
 migrate-materials

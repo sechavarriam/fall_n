@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-214 tests are `unit`, 5 `integration` and 0 `slow`.
+215 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -29,6 +29,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `api.element_concept` | unit, api | `tests/api/element_concept.cpp` |
 | `api.extension` | unit, api | `tests/api/extension.cpp` |
 | `api.instantiation` | unit, api | `tests/api/instantiation.cpp` |
+| `api.own_analysis` | unit, api | `tests/api/own_analysis.cpp` |
 | `api.version` | unit, api | `tests/api/version.cpp` |
 
 ## bc
@@ -97,6 +98,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | Test | Labels | Source |
 |---|---|---|
 | `example.cantilever_beam` | example | `examples/cantilever_beam/main.cpp` |
+| `example.column_stability` | example | `examples/column_stability/main.cpp` |
 | `example.cube_linear` | example | `examples/cube_linear/main.cpp` |
 | `example.dg_interior_penalty` | example | `examples/dg_interior_penalty/main.cpp` |
 | `example.dynamic_frame` | example | `examples/dynamic_frame/main.cpp` |
@@ -105,6 +107,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `example.fiber_section` | example | `examples/fiber_section/main.cpp` |
 | `example.material_point` | example | `examples/material_point/main.cpp` |
 | `example.meshfree_efg` | example | `examples/meshfree_efg/main.cpp` |
+| `example.pile_wave` | example | `examples/pile_wave/main.cpp` |
 | `example.rc_column_cyclic` | example | `examples/rc_column_cyclic/main.cpp` |
 | `example.solver_tuner` | example | `examples/solver_tuner/main.cpp` |
 | `example.space_truss` | example | `examples/space_truss/main.cpp` |

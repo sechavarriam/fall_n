@@ -9,7 +9,7 @@ discipline of the state, and {doc}`../reference/api/solve` documents each concep
 
 A new kind of element is a smaller step than a new problem, and {doc}`add-element` covers it. A
 contribution that is not an element, such as a spring or a tie, is a term of a `Model`
-(`Model::add_term`).
+({doc}`add-term`). {doc}`add-analysis` writes the other side, an analysis.
 
 ## What an analysis asks for
 

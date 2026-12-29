@@ -28,8 +28,9 @@ mass, and keeps its state in two slots ({doc}`../reference/api/solve`). An analy
 element, node or pattern, so a type that offers those operations is solved as a model is,
 without a mesh or a DM. `solve::Problem` is the handle of a problem whose type is not known
 at compile time, with one virtual call per operation; decision record
-{doc}`../adr/0025-an-analysis-asks-its-problem-for-capabilities` gives the reasons, and
-{doc}`../guides/add-problem` writes a problem of its own.
+{doc}`../adr/0025-an-analysis-asks-its-problem-for-capabilities` gives the reasons.
+{doc}`../guides/add-problem` writes a problem of its own and {doc}`../guides/add-analysis` an
+analysis.
 
 ## Linear analysis
 

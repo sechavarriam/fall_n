@@ -98,6 +98,14 @@ contributions that are not finite elements.
 - The example `dg_interior_penalty`, an elastic solid discretized by a discontinuous Galerkin
   method. The cells are elements of the library that share no node, and the faces are one term of
   the program, registered with `Model::add_term`.
+- The example `column_stability`, a slender column with its buckling load from `BucklingAnalysis`
+  and its natural frequency under growing compression from `ModalAnalysis`, against the closed
+  forms. It is built when the library has SLEPc.
+- The example `pile_wave`, the stress wave of a hammer blow in a pile, by `ExplicitAnalysis` on
+  spectral cells of degree four, against the solution of d'Alembert. It runs on one rank or on
+  several.
+- Tutorials for the four examples of this release: `docs/tutorials/column-stability.md`,
+  `pile-wave.md`, `discontinuous-galerkin.md` and `meshfree-solid.md`.
 - `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
 - The actions in time of a model. `Model::set_pattern` keeps a copy of a `bc::Pattern`, and
   `Model::set_force_function` and `Model::set_prescribed_function` take a callable.
@@ -218,8 +226,8 @@ contributions that are not finite elements.
   `<fall_n/solve/capabilities.hh>`: `solve::ResidualAssembling`, `solve::TangentAssembling`,
   `solve::StiffnessAssembling`, `solve::MassAssembling`, `solve::MassLumping`,
   `solve::DampingAssembling`, `solve::GeometricAssembling`, `solve::HistoryCommitting`,
-  `solve::StateCheckpointing`, `solve::LoadScalable` and `solve::TimeDependent`. An analysis
-  will constrain its problem with the ones it uses.
+  `solve::StateCheckpointing`, `solve::LoadScalable` and `solve::TimeDependent`. Each analysis
+  constrains its problem with the ones it uses.
 - `elem::ResidualTerm`, the concept of an object that contributes to the residual and to the
   tangent of a model with `add_K`, `add_internal_force`, `add_K_T`, `commit` and `revert`, and
   `elem::Term`, its type-erased handle, in `<fall_n/elem/Term.hh>`.
@@ -233,7 +241,6 @@ contributions that are not finite elements.
 - `Model::add_term`, which registers a residual term that is not an element, such as a tie
   between two bodies. The model adds its share after the elements, commits and reverts it,
   and keeps its state in a checkpoint. `Model::terms` and `Model::num_terms` list them.
-
 - Spectral cells, `mesh::Spectral<Dim, n...>`: tensor-product cells of 2 to 10 nodes per axis at
   the Gauss–Lobatto points. The rule of the cell has its points at the nodes, so the consistent
   mass of a continuum element is diagonal, and an explicit analysis of wave propagation takes
@@ -247,6 +254,8 @@ contributions that are not finite elements.
   cells of its faces (`face_type<f>`, concept `mesh::FaceTyped`) and the rule of a cell when the
   program names none (`rule_type`), so `Domain::add_plane_faces` works with a family of a program.
 - `mesh::Cell::lattice()`, the number of nodes along each axis of a tensor-product cell.
+- The guides `docs/guides/add-term.md` and `docs/guides/add-analysis.md`. The test
+  `api.own_analysis` compiles and runs what they show.
 
 ### Changed
 
