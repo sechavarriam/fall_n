@@ -381,6 +381,9 @@ fall_n_test(mesh model_actions
 fall_n_test(mesh model_load_cases
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh face_sides
+    LIBS FULL  LABEL unit)
+
 fall_n_test(math condense
     LIBS EIGEN  LABEL unit)
 

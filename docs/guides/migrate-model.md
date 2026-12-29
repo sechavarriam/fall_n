@@ -127,6 +127,8 @@ rank. These readings changed.
 - `Model::set_lumping` with a lumped form changes the mass matrix of a model of continuum
   elements or bars, which 0.2 left consistent, and throws in a model of `elem::Beam` or of
   shells.
+- `Domain::add_plane_faces` on a plane inside the mesh adds each face once, so a traction on
+  that group is half of what 0.2 applied. Remove a factor that made up for it.
 - A dynamic run with prescribed values that change in time has the inertia and the damping of
   that motion, which 0.2 left out, so its results change. Give the velocity and the
   acceleration of a measured record in `bc::Prescribed`: without them the model takes central

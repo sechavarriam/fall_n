@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <utility>
 #include <optional>
 #include <format>
@@ -41,6 +42,7 @@
 #include <fall_n/Node.hh>
 
 #include <fall_n/mesh/Cell.hh>
+#include <fall_n/mesh/FaceSide.hh>
 
 namespace fall_n {
 
@@ -94,6 +96,15 @@ class Domain {
     /// faces(name). They are bound to the same vertices as the cells; their binding to nodes
     /// happens only when the node cache exists. They are not entities of the plex.
     std::map<std::string, std::vector<mesh::Cell<dim>>> faces_;
+
+    /// Sides of the faces of one group, one face after the other.
+    struct SideList {
+        std::vector<std::size_t> offsets;  ///< face i has sides offsets[i] … offsets[i + 1] − 1
+        std::vector<mesh::FaceSide> sides; ///< the sides, by face and then by cell
+    };
+    /// Sides of the groups that face_sides has read. A new cell empties it and a new face
+    /// drops its group.
+    std::map<std::string, SideList> face_sides_;
 
     /// Direct-address table: vertex_by_id_[id] is the vertex with that id, or null.
     std::vector<geom::Vertex<dim>*> vertex_by_id_;
@@ -453,6 +464,68 @@ public:
         invalidate_node_cache();
     }
 
+private:
+    /// Node ids of a cell in increasing order. They identify a face, whatever the cell that
+    /// it is seen from.
+    [[nodiscard]] static std::vector<PetscInt> sorted_nodes(const mesh::Cell<dim>& cell)
+    {
+        std::vector<PetscInt> ids(cell.num_nodes());
+        for (std::size_t k = 0; k < ids.size(); ++k) {
+            ids[k] = cell.node_id(k);
+        }
+        std::ranges::sort(ids);
+        return ids;
+    }
+
+    /// Finds the sides of the faces of a group among the cells, by their nodes.
+    ///
+    /// A cell with fewer nodes on the group than the smallest face has is skipped without
+    /// reading its faces.
+    [[nodiscard]] SideList find_sides(const std::vector<mesh::Cell<dim>>& faces) const
+    {
+        std::map<std::vector<PetscInt>, std::vector<mesh::FaceSide>> found;
+        std::unordered_set<PetscInt> touched;
+        std::size_t fewest = std::numeric_limits<std::size_t>::max();
+        for (const auto& face : faces) {
+            const auto key = sorted_nodes(face);
+            touched.insert(key.begin(), key.end());
+            fewest = std::min(fewest, key.size());
+            found.try_emplace(key);
+        }
+
+        std::vector<PetscInt> key;
+        for (std::size_t e = 0; e < cells_.size(); ++e) {
+            const auto& cell = cells_[e];
+            std::size_t shared = 0;
+            for (std::size_t k = 0; k < cell.num_nodes(); ++k) {
+                shared += touched.count(cell.node_id(k));
+            }
+            if (shared < fewest) {
+                continue;
+            }
+            for (std::size_t f = 0; f < cell.num_faces(); ++f) {
+                key.clear();
+                for (const std::size_t k : cell.face_nodes(f)) {
+                    key.push_back(cell.node_id(k));
+                }
+                std::ranges::sort(key);
+                if (const auto match = found.find(key); match != found.end()) {
+                    match->second.push_back({.cell = e, .face = f});
+                }
+            }
+        }
+
+        SideList list;
+        list.offsets.push_back(0);
+        for (const auto& face : faces) {
+            const auto& sides = found.at(sorted_nodes(face));
+            list.sides.insert(list.sides.end(), sides.begin(), sides.end());
+            list.offsets.push_back(list.sides.size());
+        }
+        return list;
+    }
+
+public:
     /// Tells whether a face group with this name exists.
     ///
     /// \param name  physical group name of the faces
@@ -469,6 +542,45 @@ public:
         if (it == faces_.end())
             return {};
         return std::span<mesh::Cell<dim>>(it->second);
+    }
+
+    /// The sides of one face of a group: the cells that it bounds, each with the number that
+    /// the face has in it.
+    ///
+    /// A face on the boundary has one side and a face between two cells has two. An edge of a
+    /// mesh of shells may have more, and a face whose nodes are not those of a face of any
+    /// cell has none. A side is found by its nodes, whatever added the face: add_face,
+    /// add_plane_faces or the mesh reader. The first call for a group searches the cells
+    /// that touch it and keeps the result until a cell, or a face of the group, is added.
+    ///
+    /// \code
+    /// const auto sides = domain.face_sides("joint", i); // of domain.faces("joint")[i]
+    /// if (sides.size() == 2) {
+    ///     auto& below = domain.cell(sides[0].cell);
+    ///     auto& above = domain.cell(sides[1].cell);
+    /// }
+    /// \endcode
+    ///
+    /// \param name  physical group name of the faces
+    /// \param i     index of the face in faces(name)
+    /// \return the sides in the order of the cells; the view is invalidated by the next cell,
+    ///         or face of the group, that is added
+    /// \throws fall_n::Error of kind usage when the group has no face i
+    [[nodiscard]] std::span<const mesh::FaceSide> face_sides(const std::string& name, std::size_t i)
+    {
+        const auto group = faces_.find(name);
+        if (group == faces_.end() || i >= group->second.size()) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::Domain::face_sides: the group '{}' has no face {}", name, i)};
+        }
+        auto known = face_sides_.find(name);
+        if (known == face_sides_.end()) {
+            known = face_sides_.emplace(name, find_sides(group->second)).first;
+        }
+        const SideList& list = known->second;
+        return std::span<const mesh::FaceSide>{list.sides}.subspan(
+            list.offsets[i], list.offsets[i + 1] - list.offsets[i]);
     }
 
     /// Names of the face groups, in lexicographic order.
@@ -501,6 +613,7 @@ public:
                    std::size_t tag,
                    PetscInt node_ids[])
     {
+        face_sides_.erase(group_name);
         auto& vec = faces_[group_name];
         vec.emplace_back(
             mesh::Cell<dim>(ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes)),
@@ -536,9 +649,12 @@ public:
     ///
     /// Face cells get the ids 900000, 900001, … in the order found. Known limitation: the
     /// numbering restarts at 900000 on every call, so faces of different calls share ids, and
-    /// an id can equal a cell id when the mesh has 900000 cells or more. Known limitation: a
-    /// face shared by two cells of the range, which happens on an interior plane, is added
-    /// twice. When nothing matches, no group is created and has_faces(group_name) stays false.
+    /// an id can equal a cell id when the mesh has 900000 cells or more. A face that two cells
+    /// share, which happens on an interior plane, is added once, with the type and the node
+    /// order that the first cell gives it, and a face that the group already holds is not added
+    /// again, so a traction on the group acts once. Two faces that coincide and have nodes of
+    /// their own, as on the lips of a slit, are two faces. face_sides gives the cells of each
+    /// one. When nothing matches, no group is created and has_faces(group_name) stays false.
     ///
     /// \param group_name     physical group name of the faces it adds
     /// \param d              axis normal to the plane, 0 ≤ d < dim (not checked)
@@ -574,6 +690,12 @@ public:
 
         // 2. Every face of every cell in the range, from the subentity tables of its
         //    reference cell.
+        std::set<std::vector<PetscInt>> present; // the faces of the group, by their nodes
+        if (const auto group = faces_.find(group_name); group != faces_.end()) {
+            for (const auto& face : group->second) {
+                present.insert(sorted_nodes(face));
+            }
+        }
         std::size_t surf_tag = 900000;
         const auto safe_begin = std::min(element_begin, cells_.size());
         const auto safe_end = std::min(element_end, cells_.size());
@@ -602,6 +724,12 @@ public:
                     for (std::size_t k = 0; k < fn; ++k) {
                         face_node_ids[k] = elem.node_id(local_indices[k]);
                     }
+                    std::vector<PetscInt> key = face_node_ids;
+                    std::ranges::sort(key);
+                    if (!present.insert(std::move(key)).second) {
+                        continue; // the neighbor added it, or an earlier call
+                    }
+                    face_sides_.erase(group_name);
 
                     // The face cell, of the type and rule that make_face chooses.
                     auto& vec = faces_[group_name];
@@ -801,6 +929,7 @@ public:
             mesh::Cell<dim>(ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes)),
                             std::forward<IntegrationStrategy>(integrator)));
         num_gauss_points_.reset();
+        face_sides_.clear();
 
         return cells_.back();
     }
@@ -835,6 +964,7 @@ public:
                         std::span<PetscInt>(local_ordering, ElementType::num_nodes)),
             std::forward<IntegrationStrategy>(integrator)));
         num_gauss_points_.reset();
+        face_sides_.clear();
         return cells_.back();
     }
 

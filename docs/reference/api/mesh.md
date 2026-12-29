@@ -32,6 +32,12 @@ bound cells have the same members (the serendipity and simplex cells add `degree
 ```{doxygenclass} fall_n::mesh::Simplex
 ```
 
+`Domain::face_sides` gives the cells that a face of a group bounds, each as a `FaceSide`.
+
+```{doxygenstruct} fall_n::mesh::FaceSide
+:members:
+```
+
 ```{doxygenconcept} fall_n::mesh::Parametric
 ```
 

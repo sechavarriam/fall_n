@@ -61,6 +61,8 @@ contributions that are not finite elements.
   of an element with `add_body_force(b, f)`, which `elem::Continuum`, `elem::Truss`,
   `elem::Beam`, `elem::TimoshenkoBeam` and the MITC shells have. A self weight without a
   density, or on an element that takes no body force, is a usage error.
+- `Domain::face_sides(name, i)`, the cells that face i of a group bounds, each with the number
+  that the face has in it, as `mesh::FaceSide`: one on the boundary and two inside the mesh.
 - The geometric stiffness of the linear stress as a capability of the element.
   `elem::GeometricAssembling` is the concept of an element with `add_K_sigma(u, K)`, which
   `elem::Continuum`, `elem::Truss`, `elem::Beam` and the MITC shells have for every kinematic
@@ -198,6 +200,8 @@ contributions that are not finite elements.
   give for a lumped form the diagonal mass of `add_lumped_mass`, where they gave the
   consistent one, and a model with an element that has the consistent mass alone throws a
   usage error.
+- **Changes results.** `Domain::add_plane_faces` adds a face once. On a plane inside the mesh
+  it added the face of each of the two cells, and a traction on the group acted twice.
 - **Changes results.** `elem::Continuum::lumped_mass()` follows the rule of `add_lumped_mass`:
   on a cell where a row sum of the consistent mass is not positive it returns the scaled
   diagonal. It returned the row sums, zero or negative entries included. On the Lagrange
