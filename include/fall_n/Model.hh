@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <span>

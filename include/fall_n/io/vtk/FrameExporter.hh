@@ -10,6 +10,7 @@
 /// specialization serves mixed models of the handle Element<3>. The point fields come from
 /// Reduction.hh and the beam solids from the outlines of Outline.hh.
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cmath>

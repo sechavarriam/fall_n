@@ -11,6 +11,7 @@
 /// Timoshenko kinematics [Timoshenko1921], FE² [FeyelChaboche2000_FE2].
 
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <limits>

@@ -19,6 +19,9 @@
 #include <ranges>
 #include <type_traits>
 #include <concepts>
+#include <utility>
+
+#include <petscsys.h>
 
 #include <fall_n/math/Embeddable.hh>
 #include <fall_n/geom/SimplexCell.hh>

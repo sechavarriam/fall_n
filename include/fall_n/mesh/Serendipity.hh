@@ -18,8 +18,10 @@
 #include <ranges>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 #include <Eigen/Dense>
+#include <petscsys.h>
 
 #include <fall_n/geom/SerendipityCell.hh>
 #include <fall_n/geom/Vertex.hh>

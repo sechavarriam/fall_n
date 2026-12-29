@@ -16,6 +16,10 @@
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/petsc/vec.hh>
 
+#include <cstddef>
+#include <utility>
+#include <vector>
+
 namespace fall_n::fe2::detail {
 
 /// Writer of the Dirichlet values of the end faces of a local block.

@@ -9,6 +9,7 @@
 /// 1993) [bathe2014_FiniteElementProcedures], a drilling penalty and one section per
 /// integration point, with the aliases MITC4, MITC9 and MITC16.
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cmath>

@@ -8,6 +8,7 @@
 /// of the cells of a Domain: a frame element on every cell of a group registered with a frame
 /// material and a shell element on every cell of a group registered with a shell material.
 
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>

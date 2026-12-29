@@ -11,10 +11,12 @@
 /// and the PointRecord export of its integration points.
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <array>
 #include <format>
 #include <span>
+#include <utility>
 #include <vector>
 
 #ifdef __clang__
