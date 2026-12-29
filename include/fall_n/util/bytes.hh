@@ -8,6 +8,7 @@
 /// them back in the same order. The bytes are those of the machine that wrote them, with its byte
 /// order and its layout, so they serve to resume a program and not to exchange data.
 
+#include <concepts>
 #include <cstddef>
 #include <cstring>
 #include <span>
@@ -23,9 +24,32 @@ namespace fall_n::util {
 ///
 /// \tparam T  value type
 template <class T>
-concept ByteCopyable = std::is_trivially_copyable_v<T> && !std::is_pointer_v<T>;
+concept ByteCopyable =
+    std::is_trivially_copyable_v<T> && std::copy_constructible<T> && !std::is_pointer_v<T>;
+
+namespace detail {
+
+/// Whether every byte of a T belongs to its value. A struct with a double says no, padded or not.
+template <class T>
+inline constexpr bool has_no_padding = std::has_unique_object_representations_v<T> ||
+                                       std::same_as<T, float> || std::same_as<T, double>;
+
+/// Sets to zero the bytes of a value that belong to none of its members, where the compiler can.
+template <class T>
+void clear_padding([[maybe_unused]] T& value) noexcept
+{
+#if __has_builtin(__builtin_clear_padding)
+    __builtin_clear_padding(&value);
+#endif
+}
+
+} // namespace detail
 
 /// Appends the bytes of values to a buffer that it owns.
+///
+/// The bytes between the members of a struct are written as zeros, so that equal members give equal
+/// bytes. GCC can clear them. A compiler that cannot, such as Clang 21, writes what they hold, and
+/// two writes of one struct may then differ there. A reader gets the same values either way.
 class ByteWriter {
 public:
     /// Appends the bytes of a value.
@@ -37,14 +61,21 @@ public:
         write_all(std::span<const T>{&value, 1});
     }
 
-    /// Appends the bytes of values that are contiguous in memory, in one copy.
+    /// Appends the bytes of values that are contiguous in memory.
     ///
     /// \param values  the values
     template <ByteCopyable T>
     void write_all(std::span<const T> values)
     {
-        const auto source = std::as_bytes(values);
-        bytes_.insert(bytes_.end(), source.begin(), source.end());
+        if constexpr (detail::has_no_padding<T>) {
+            append(std::as_bytes(values));
+        } else {
+            for (const T& value : values) {
+                T copy = value;
+                detail::clear_padding(copy);
+                append(std::as_bytes(std::span<const T>{&copy, 1}));
+            }
+        }
     }
 
     /// The bytes written so far. The view is valid until the next write or clear.
@@ -54,6 +85,11 @@ public:
     void clear() noexcept { bytes_.clear(); }
 
 private:
+    void append(std::span<const std::byte> source)
+    {
+        bytes_.insert(bytes_.end(), source.begin(), source.end());
+    }
+
     std::vector<std::byte> bytes_{};
 };
 

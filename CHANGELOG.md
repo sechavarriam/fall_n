@@ -28,7 +28,8 @@ An entry marked **Changes results** can change the numbers that a program comput
   fields, for the variables that are not plain numbers, and the concept `mat::Archivable`. The
   variables of the Ko–Bathe, crack-band and plasticity laws have it. `mat::check_law` checks the
   list with a new rule, `mat::LawRule::archived`.
-- `util::ByteWriter` and `util::ByteReader`, values as bytes in memory, and `util::type_name`.
+- `util::ByteWriter` and `util::ByteReader`, values as bytes in memory, and `util::type_name`. With
+  GCC the padding of a struct is written as zeros, so equal values give equal bytes.
 
 ## [0.2.0] - Unreleased
 
