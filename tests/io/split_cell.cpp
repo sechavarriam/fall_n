@@ -39,7 +39,6 @@
 namespace {
 
 namespace mesh = fall_n::mesh;
-namespace vtk = fall_n::io::vtk;
 
 /// The connectivities that split_cell writes for a cell of type C with node ids 0, 1, …
 template <class C>
@@ -51,7 +50,7 @@ std::vector<std::vector<vtkIdType>> split()
     const mesh::Cell<3> cell{C{0, ids}, typename C::rule_type{}};
     std::vector<std::vector<vtkIdType>> parts;
     const std::size_t count =
-        vtk::split_cell(cell, [&](unsigned int, std::span<const vtkIdType> part) {
+        fall_n::io::vtk::split_cell(cell, [&](unsigned int, std::span<const vtkIdType> part) {
             parts.emplace_back(part.begin(), part.end());
         });
     CHECK(count == parts.size());
@@ -89,7 +88,7 @@ TEST_CASE("the mesh file of a spectral model")
     fall_n::Model<Solid> model{box.first, fall_n::mat::LinearElastic3D{200.0, 0.3}};
     model.setup();
 
-    vtk::ModelExporter exporter{model};
+    fall_n::io::vtk::ModelExporter exporter{model};
     exporter.set_local_axes({1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {0.0, 0.0, 1.0});
     const auto path = fall_n::test::out_dir("io.split_cell") / "spectral.vtu";
     exporter.write_mesh(path.string());
