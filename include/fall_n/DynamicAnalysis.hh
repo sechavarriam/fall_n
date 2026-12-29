@@ -1275,6 +1275,7 @@ public:
         const bool completed = integrate(span.end);
         timer_.stop("solve");
 
+        timer_.start("post");
         const auto level = completed ? util::Level::info : util::Level::warning;
         if (util::enabled(level)) {
             util::log(level, "DynamicAnalysis",
@@ -1286,6 +1287,7 @@ public:
         // ── Observer: on_end ─────────────────────────────────────────
         if (observer_.on_end)
             observer_.on_end(*model_);
+        timer_.stop("post");
 
         return completed;
     }
@@ -1388,7 +1390,8 @@ public:
         holds_a_ = false;
     }
 
-    /// Timers of the sections setup, solve and post, read only.
+    /// Timers of the sections setup, solve and post, read only. The last one is the end of
+    /// solve(): its closing message and on_end of the observer.
     const util::Timer& timer() const { return timer_; }
     /// Timers of the sections setup, solve and post.
     util::Timer& timer() { return timer_; }

@@ -353,4 +353,5 @@ TEST_CASE("dynamic analysis records its timer phases")
     CHECK(timer.elapsed("post") > 0.0);
     CHECK(timer.num_calls("setup") == 1);
     CHECK(timer.num_calls("solve") == 1);
+    CHECK(timer.num_calls("post") == 1);
 }
