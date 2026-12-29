@@ -360,6 +360,9 @@ fall_n_test(mesh node
 fall_n_test(mesh matrix_pattern
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh transfer_state
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve damping
     LIBS FULL  LABEL unit)
 

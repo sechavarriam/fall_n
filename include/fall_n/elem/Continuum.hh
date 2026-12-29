@@ -43,6 +43,7 @@
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/elem/detail/NodeFields.hh>
+#include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/elem/detail/body_force.hh>
 #include <fall_n/elem/fields.hh>
 #include <fall_n/petsc/vec.hh>
@@ -762,6 +763,22 @@ public:
     {
         has_trial_u_ = false;
         points_.revert();
+    }
+
+    /// Takes the committed history of another element of this type (elem::HistoryTaking), and
+    /// discards the trial. The points keep the law of this element when they take internal
+    /// variables, and a set of sections is copied with its laws.
+    ///
+    /// \param other  element that gives its history, on a cell of any domain
+    /// \return false when the points differ in number or in kind; nothing has then changed
+    /// \throws fall_n::Error of kind usage when the laws keep variables of different types
+    [[nodiscard]] bool take_history(const Continuum& other)
+    {
+        if (!detail::take_history(points_, other.points_)) {
+            return false;
+        }
+        has_trial_u_ = false;
+        return true;
     }
 
     /// Replaces the internal variables of the material point at integration point gp, for the

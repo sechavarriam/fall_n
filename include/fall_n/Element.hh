@@ -155,6 +155,8 @@ class Element {
         virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
         virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) { return {}; }
+        /// Takes the history of the element behind another interface; false by default.
+        [[nodiscard]] virtual bool take_history(const Interface& /*other*/) { return false; }
         /// Local indices of the element degrees of freedom, the rows of u_e; empty by default.
         [[nodiscard]] virtual const std::vector<PetscInt>& dofs() const
         {
@@ -290,6 +292,16 @@ class Element {
                 return element_.K_T(u_e);
             else
                 return {};
+        }
+        /// Forwards to T::take_history when T has it and other holds a T; false otherwise.
+        [[nodiscard]] bool take_history([[maybe_unused]] const Interface& other) override
+        {
+            if constexpr (elem::HistoryTaking<T>) {
+                const auto* const source = dynamic_cast<const Holder*>(&other);
+                return source != nullptr && element_.take_history(source->element_);
+            } else {
+                return false;
+            }
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
         [[nodiscard]] const std::vector<PetscInt>& dofs() const override
@@ -629,6 +641,17 @@ public:
     /// when the element does not provide them.
     [[nodiscard]] const std::vector<PetscInt>& dofs() const { return impl_->dofs(); }
 
+    /// Gives the held element the committed history of the one that other holds, and discards
+    /// its trial.
+    ///
+    /// \return false when the two hold elements of different types or of a type without
+    ///         take_history (elem::HistoryTaking), or when the element refuses the history; the
+    ///         held element has then not changed
+    [[nodiscard]] bool take_history(const Element& other)
+    {
+        return impl_->take_history(*other.impl_);
+    }
+
     /// Mass density ρ of the element [M/L³]; 0 for an element without mass.
     auto density() const -> double { return impl_->density(); }
     /// Sets the mass density ρ [M/L³]; no effect on an element without mass.
@@ -776,6 +799,8 @@ class StructuralElement {
         virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
         virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) { return {}; }
+        /// Takes the history of the element behind another interface; false by default.
+        [[nodiscard]] virtual bool take_history(const Interface& /*other*/) { return false; }
         /// Local indices of the element degrees of freedom, the rows of u_e; empty by default.
         [[nodiscard]] virtual const std::vector<PetscInt>& dofs() const
         {
@@ -887,6 +912,16 @@ class StructuralElement {
                 return element_.K_T(u_e);
             else
                 return {};
+        }
+        /// Forwards to T::take_history when T has it and other holds a T; false otherwise.
+        [[nodiscard]] bool take_history([[maybe_unused]] const Interface& other) override
+        {
+            if constexpr (HistoryTaking<T>) {
+                const auto* const source = dynamic_cast<const Holder*>(&other);
+                return source != nullptr && element_.take_history(source->element_);
+            } else {
+                return false;
+            }
         }
         /// Forwards to T::dofs when T has it; a static empty vector otherwise.
         [[nodiscard]] const std::vector<PetscInt>& dofs() const override
@@ -1097,6 +1132,17 @@ public:
     /// Local indices of the element degrees of freedom, node by node, the rows of u_e; empty
     /// when the element does not provide them.
     [[nodiscard]] const std::vector<PetscInt>& dofs() const { return impl_->dofs(); }
+
+    /// Gives the held element the committed history of the one that other holds, and discards
+    /// its trial.
+    ///
+    /// \return false when the two hold elements of different types or of a type without
+    ///         take_history (elem::HistoryTaking), or when the element refuses the history; the
+    ///         held element has then not changed
+    [[nodiscard]] bool take_history(const StructuralElement& other)
+    {
+        return impl_->take_history(*other.impl_);
+    }
 
     /// Mass density ρ of the element [M/L³]; 0 for an element without mass.
     auto density() const -> double { return impl_->density(); }

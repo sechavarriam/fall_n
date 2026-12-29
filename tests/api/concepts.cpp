@@ -262,6 +262,10 @@ static_assert(fall_n::elem::TangentEvaluating<SolidElement>);
 static_assert(!fall_n::elem::TangentEvaluating<Bare>);
 static_assert(elem::DofIndexed<SolidElement>);
 static_assert(!elem::DofIndexed<Bare>);
+static_assert(elem::HistoryTaking<SolidElement>);
+static_assert(elem::HistoryTaking<Beam3>);
+static_assert(elem::HistoryTaking<elem::StructuralElement>);
+static_assert(!elem::HistoryTaking<Bare>);
 
 static_assert(elem::Inertial<const SolidElement>);
 static_assert(!elem::Inertial<const Bare>);

@@ -102,6 +102,22 @@ concept TangentEvaluating = requires(E& e, const Eigen::VectorXd& u_e) { e.K_T(u
 template <typename E>
 concept DofIndexed = requires(const E& e) { e.dofs(); };
 
+/// Element that takes the committed history of another element of its type through
+/// take_history(other), which returns false when that history cannot pass to it and then
+/// changes nothing.
+///
+/// The two elements may stand on cells of two domains, so the element keeps its cell, its
+/// unknowns and its data, and takes the history alone. transfer_state uses it.
+///
+/// The handles forward take_history when the two of them hold elements of one type that models
+/// it, and return false otherwise.
+///
+/// \tparam E  element type
+template <typename E>
+concept HistoryTaking = requires(E& e, const E& other) {
+    { e.take_history(other) } -> std::same_as<bool>;
+};
+
 /// Element with the whole local kernel of the parallel assembly: gather(u_local) and
 /// internal_force(u_e) return an Eigen::VectorXd, K_T(u_e) an Eigen::MatrixXd, and dofs()
 /// lists the indices.

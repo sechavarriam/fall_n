@@ -109,6 +109,17 @@ step rolls back to, and `ModelState` a copy of the solved state without PETSc ha
 :members:
 ```
 
+`transfer_state` passes the accepted state of one model to another whose discretization
+differs, such as a model with one more crack plane or with the elements of the next construction
+stage.
+
+```{doxygenfunction} fall_n::transfer_state
+```
+
+```{doxygenstruct} fall_n::TransferReport
+:members:
+```
+
 ## Analyses
 
 `LinearAnalysis` assembles K and the load vector on the free degrees of freedom and solves

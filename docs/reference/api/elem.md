@@ -162,6 +162,12 @@ when they are inserted.
 ```{doxygenconcept} fall_n::elem::DofCoupling
 ```
 
+An element that takes the history of another element of its type passes it along when a state
+moves between two models (`fall_n::transfer_state`).
+
+```{doxygenconcept} fall_n::elem::HistoryTaking
+```
+
 ## Fields
 
 The unknowns of the elements of the library on a node, as fields of the `fall_n::DofMap` of the

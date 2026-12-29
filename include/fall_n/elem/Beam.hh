@@ -32,6 +32,7 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/elem/HostedSection.hh>
 #include <fall_n/elem/detail/NodeFields.hh>
+#include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/elem/detail/body_force.hh>
 #include <fall_n/elem/fields.hh>
 #include <fall_n/geom/SectionShape.hh>
@@ -844,6 +845,24 @@ public:
     {
         points_.revert();
         has_trial_u_ = false;
+    }
+
+    /// Takes the committed history of another element of this type (elem::HistoryTaking), and
+    /// discards the trial. The points keep the law of this element when they take internal
+    /// variables, and a set of sections is copied with its laws. The history of
+    /// the kinematic policy passes too.
+    ///
+    /// \param other  element that gives its history, on a cell of any domain
+    /// \return false when the points differ in number or in kind; nothing has then changed
+    /// \throws fall_n::Error of kind usage when the laws keep variables of different types
+    [[nodiscard]] bool take_history(const Beam& other)
+    {
+        if (!detail::take_history(points_, other.points_)) {
+            return false;
+        }
+        kinematic_state_ = other.kinematic_state_;
+        has_trial_u_ = false;
+        return true;
     }
 
     // ── Mass (dynamic analysis) ─────────────────────────────────────────

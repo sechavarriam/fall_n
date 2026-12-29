@@ -25,6 +25,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/elem/HostedPoint.hh>
+#include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/LawMaterial.hh>
@@ -1529,6 +1530,26 @@ private:
         return scales;
     }
 
+    /// Gives each plane of the element the cohesive states of the plane with the same id among
+    /// `planes`. A plane without a match, or one without states, gets none.
+    ///
+    /// \param planes  planes of the source
+    /// \param states  cohesive states of the source, in the order of its planes; it may be
+    ///                shorter
+    void match_cohesive_(const std::vector<CrackPlane>& planes,
+                         const std::vector<std::vector<CohesiveCrackVariables>>& states)
+    {
+        std::vector<std::vector<CohesiveCrackVariables>> matched(crack_planes_.size());
+        for (std::size_t p = 0; p < crack_planes_.size(); ++p) {
+            const auto source = std::ranges::find(planes, crack_planes_[p].id, &CrackPlane::id);
+            const auto place = static_cast<std::size_t>(source - planes.begin());
+            if (place < planes.size() && place < states.size()) {
+                matched[p] = states[place];
+            }
+        }
+        cohesive_states_ = std::move(matched);
+    }
+
 public:
     /// An element needs a cell, a material and at least one plane.
     Continuum() = delete;
@@ -1800,19 +1821,24 @@ public:
         }
         points_ = state.points;
         has_trial_u_ = false;
+        match_cohesive_(state.planes, state.cohesive);
+    }
 
-        std::vector<std::vector<CohesiveCrackVariables>> restored(crack_planes_.size());
-        for (std::size_t target_plane = 0; target_plane < crack_planes_.size(); ++target_plane) {
-            for (std::size_t prior_plane = 0; prior_plane < state.planes.size(); ++prior_plane) {
-                if (state.planes[prior_plane].id == crack_planes_[target_plane].id) {
-                    if (prior_plane < state.cohesive.size()) {
-                        restored[target_plane] = state.cohesive[prior_plane];
-                    }
-                    break;
-                }
-            }
+    /// Takes the committed history of another element (elem::HistoryTaking): the internal
+    /// variables of its bulk points and the cohesive states of the planes with the same id. A
+    /// plane that the other element does not have starts without history.
+    ///
+    /// \param other  element that gives its history, on a cell of any domain
+    /// \return false when the bulk points differ in number or in kind; nothing has then changed
+    /// \throws fall_n::Error of kind usage when the bulk laws keep variables of different types
+    [[nodiscard]] bool take_history(const Continuum& other)
+    {
+        if (!elem::detail::take_history(points_, other.points_)) {
+            return false;
         }
-        cohesive_states_ = std::move(restored);
+        has_trial_u_ = false;
+        match_cohesive_(other.crack_planes_, other.cohesive_states_);
+        return true;
     }
 
     /// Number of active planes of the element.

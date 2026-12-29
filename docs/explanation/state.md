@@ -283,6 +283,21 @@ writes the internal variables of a law with a type tag (`mat::serialize`), and
 and checks that the seeded bar continues the hysteretic branch of the macro fiber, while a
 virgin bar does not.
 
+## Transfer between two models
+
+A model is set up once. When the discretization changes along an analysis, a second model takes
+the place of the first and starts where it stands. `fall_n::transfer_state(from, to)` passes the
+accepted state: the fields of the common nodes, paired by name and tag, the load factors by name,
+the time, and α of the elements on common cells. A field, a node or an element that only the
+second model has starts at zero. The loads, the prescribed values and the terms are data of each
+model and do not pass.
+
+An element of the second model keeps its own material parameters and takes the internal variables
+of its counterpart, point by point. A fiber section passes whole, and only between sections with
+the same initial tangent. The test `mesh.transfer_state` moves a plastic bar to another model in
+the middle of its load path and compares the end of the path bit by bit with the bar that
+stayed.
+
 ## Local models of a two-scale analysis
 
 The local models of {doc}`two-scales` follow the same discipline through the concept

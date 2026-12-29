@@ -330,6 +330,28 @@ public:
         }
     }
 
+    /// A field of the map as a value, for a program that knows its fields at run time only.
+    struct FieldEntry {
+        std::string name;              ///< name of the field
+        int tag{0};                    ///< tag that tells repeated fields apart
+        std::size_t num_components{0}; ///< unknowns of the field on a node [-]
+
+        /// Memberwise equality.
+        [[nodiscard]] bool operator==(const FieldEntry&) const = default;
+    };
+
+    /// The fields that some node carries, with their tags, in their order on a node.
+    [[nodiscard]] std::vector<FieldEntry> fields() const
+    {
+        std::vector<FieldEntry> out;
+        out.reserve(entries_.size());
+        for (const Entry& entry : entries_) {
+            out.push_back(FieldEntry{
+                .name = entry.name, .tag = entry.tag, .num_components = entry.num_components});
+        }
+        return out;
+    }
+
     /// True once set_up() has numbered the unknowns.
     [[nodiscard]] bool is_set_up() const noexcept { return static_cast<bool>(section_); }
 
@@ -407,9 +429,21 @@ public:
     template <mesh::Field F>
     [[nodiscard]] mesh::DofRange dofs(std::size_t node, int tag = 0) const
     {
+        return dofs(node, std::string_view{F::name}, tag);
+    }
+
+    /// Local indices of the components of a field of a node, found by the name of the field;
+    /// empty when the node does not carry it.
+    ///
+    /// \param node  id of the node
+    /// \param name  name of the field, one of fields()
+    /// \param tag   tag of the field, 0 for a field that does not repeat
+    /// \throws fall_n::Error of kind usage before set_up() and for an unknown node
+    [[nodiscard]] mesh::DofRange dofs(std::size_t node, std::string_view name, int tag = 0) const
+    {
         require_set_up();
         const PetscInt point = point_of(node);
-        const auto f = find(F::name, tag);
+        const auto f = find(name, tag);
         if (!f || !carries(node, *f)) {
             return mesh::DofRange{0, 0};
         }

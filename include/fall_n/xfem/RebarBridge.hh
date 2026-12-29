@@ -747,6 +747,22 @@ public:
         }
     }
 
+    /// Takes the committed history of another bridge (elem::HistoryTaking): the internal
+    /// variables of its material point. The bounded slip law keeps none.
+    ///
+    /// \param other  bridge that gives its history, on a cell of any domain
+    /// \return false when only one of the two has internal variables to pass
+    /// \throws fall_n::Error of kind usage when the materials keep variables of different types
+    [[nodiscard]] bool take_history(const RebarBridge& other)
+    {
+        const bool takes = material_.has_value() && material_->takes_variables();
+        const bool gives = other.material_.has_value() && other.material_->takes_variables();
+        if (takes && gives) {
+            material_->set_variables(other.material_->variables_ref());
+        }
+        return takes == gives;
+    }
+
     /// Local PETSc indices of the element DOFs, in slot order.
     ///
     /// \throws fall_n::Error of kind usage before index_dofs(map)

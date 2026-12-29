@@ -28,6 +28,7 @@
 #include <fall_n/ModalAnalysis.hh>
 #endif
 #include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/transfer_state.hh>
 #include <fall_n/util.hh>
 #include <fall_n/petsc.hh>
 #include <fall_n/math.hh>

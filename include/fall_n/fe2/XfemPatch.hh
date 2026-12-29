@@ -51,6 +51,7 @@
 #include <fall_n/fe2/PatchSpec.hh>
 #include <fall_n/fe2/VtkOptions.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/transfer_state.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/jump.hh>
@@ -1979,45 +1980,6 @@ private:
         return false;
     }
 
-    /// State captured before a rebuild of the model, to be carried over to the rebuilt one.
-    struct NodalComponentState {
-        /// Values of the DOFs of each node, by node id: 3 standard components, then 3 per
-        /// plane when the node is enriched [L].
-        std::vector<std::vector<double>> values{};
-        /// Plane list of the patch at the capture, by which the enriched blocks are matched.
-        std::vector<PlaneSpec> planes{};
-        /// Checkpoints of the elements, in element order.
-        std::vector<element_type::Checkpoint> element_states{};
-    };
-
-    /// Captures the nodal DOF values, the plane list and the element checkpoints of the live
-    /// model; only the plane list when the model is not built.
-    [[nodiscard]] NodalComponentState capture_state_() const
-    {
-        NodalComponentState state{};
-        state.planes = patch_.crack_planes;
-        if (!model_ || !domain_) {
-            return state;
-        }
-        state.element_states.reserve(model_->elements().size());
-        for (const auto& element : model_->elements()) {
-            state.element_states.push_back(element.checkpoint());
-        }
-        state.values.resize(domain_->num_nodes());
-        for (std::size_t node_id = 0; node_id < domain_->num_nodes(); ++node_id) {
-            const auto dofs = model_->node(node_id).dofs();
-            state.values[node_id].assign(dofs.size(), 0.0);
-            if (dofs.empty()) {
-                continue;
-            }
-            const std::vector<PetscInt> indices(dofs.begin(), dofs.end());
-            FALL_N_PETSC_CHECK(VecGetValues(model_->trial_displacement(),
-                                            static_cast<PetscInt>(indices.size()), indices.data(),
-                                            state.values[node_id].data()));
-        }
-        return state;
-    }
-
     /// Position of the first plane with id `plane_id` in `planes`; empty when there is none.
     [[nodiscard]] static std::optional<std::size_t>
     plane_index_(const std::vector<PlaneSpec>& planes, int plane_id) noexcept
@@ -2030,89 +1992,18 @@ private:
         return std::nullopt;
     }
 
-    /// Writes the captured nodal values into the rebuilt model.
-    ///
-    /// The three standard components of every node are copied. The enriched block of each
-    /// plane p of the rebuilt list, components 3 + 3p to 3 + 3p + 2, takes the block of the
-    /// plane with the same id in the captured list. A block missing on either side is skipped,
-    /// so an added plane starts with zero enriched DOFs.
-    ///
-    /// \param prior_state  state captured before the rebuild
-    /// \pre the rebuilt mesh has the node numbering of the captured one (not checked)
-    void restore_dofs_(const NodalComponentState& prior_state)
-    {
-        if (!model_ || !domain_) {
-            return;
-        }
-        std::vector<PetscInt> indices;
-        std::vector<PetscScalar> values;
-        for (std::size_t node_id = 0; node_id < domain_->num_nodes(); ++node_id) {
-            const auto dofs = model_->node(node_id).dofs();
-            if (node_id >= prior_state.values.size()) {
-                continue;
-            }
-            const auto& prior_values = prior_state.values[node_id];
-            for (std::size_t c = 0; c < 3 && c < dofs.size() && c < prior_values.size(); ++c) {
-                indices.push_back(dofs[static_cast<PetscInt>(c)]);
-                values.push_back(static_cast<PetscScalar>(prior_values[c]));
-            }
-            for (std::size_t target_plane = 0; target_plane < patch_.crack_planes.size();
-                 ++target_plane) {
-                const auto prior_plane =
-                    plane_index_(prior_state.planes, patch_.crack_planes[target_plane].id);
-                if (!prior_plane) {
-                    continue;
-                }
-                for (std::size_t c = 0; c < 3; ++c) {
-                    const std::size_t prior_component = 3 + (*prior_plane) * 3 + c;
-                    const std::size_t target_component = 3 + target_plane * 3 + c;
-                    if (prior_component >= prior_values.size() || target_component >= dofs.size()) {
-                        continue;
-                    }
-                    indices.push_back(dofs[static_cast<PetscInt>(target_component)]);
-                    values.push_back(static_cast<PetscScalar>(prior_values[prior_component]));
-                }
-            }
-        }
-        if (!indices.empty()) {
-            FALL_N_PETSC_CHECK(VecSetValues(model_->displacement(),
-                                            static_cast<PetscInt>(indices.size()), indices.data(),
-                                            values.data(), INSERT_VALUES));
-            FALL_N_PETSC_CHECK(VecAssemblyBegin(model_->displacement()));
-            FALL_N_PETSC_CHECK(VecAssemblyEnd(model_->displacement()));
-        }
-    }
-
-    /// Restores the captured element checkpoints into the rebuilt elements, in element order.
-    ///
-    /// xfem::Continuum::restore matches the cohesive states by plane id, so the planes kept
-    /// across the rebuild keep their histories and an added plane starts without one.
-    ///
-    /// \param prior_state  state captured before the rebuild
-    void restore_elements_(const NodalComponentState& prior_state)
-    {
-        if (!model_) {
-            return;
-        }
-        const std::size_t count =
-            std::min(model_->elements().size(), prior_state.element_states.size());
-        for (std::size_t e = 0; e < count; ++e) {
-            model_->elements()[e].restore(prior_state.element_states[e]);
-        }
-    }
-
     /// Rebuilds the model with the plane list `rebuilt_planes` and carries the state over.
     ///
-    /// Captures the state, rebuilds with initialize while keeping the plane
-    /// records, restores the element states and the nodal values, puts back the samples, the
-    /// last report and the responses, and writes the pending (else the accepted) boundary
-    /// again.
+    /// Rebuilds with initialize while keeping the plane records, passes the accepted state of
+    /// the prior model to the rebuilt one (transfer_state), puts back the samples, the last
+    /// report and the responses, and writes the pending (else the accepted) boundary again. The
+    /// planes kept across the rebuild keep their enriched displacements and their cohesive
+    /// histories by id, and an added plane starts closed.
     ///
     /// \param rebuilt_planes  plane list of the rebuilt model
     /// \return false when the rebuild fails, which leaves the patch without a model
     [[nodiscard]] bool rebuild_model_(std::vector<PlaneSpec> rebuilt_planes)
     {
-        const auto prior_state = capture_state_();
         const auto saved_sample = last_boundary_;
         const auto saved_target = pending_boundary_;
         const auto saved_accepted = accepted_boundary_;
@@ -2124,12 +2015,16 @@ private:
 
         auto next_patch = patch_;
         next_patch.crack_planes = std::move(rebuilt_planes);
+        // The prior model points into its domain, so the domain is declared first.
+        const std::unique_ptr<Domain<3>> prior_domain = std::move(domain_);
+        const std::unique_ptr<model_type> prior_model = std::move(model_);
         if (!initialize(next_patch, false)) {
             return false;
         }
 
-        restore_elements_(prior_state);
-        restore_dofs_(prior_state);
+        if (prior_model) {
+            transfer_state(*prior_model, *model_);
+        }
         last_boundary_ = saved_sample;
         pending_boundary_ = saved_target;
         accepted_boundary_ = saved_accepted;

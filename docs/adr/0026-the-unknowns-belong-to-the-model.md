@@ -47,6 +47,13 @@ The unknowns belong to the problem posed on the mesh, and the model owns their m
   removed. A program that needs an unknown that no element declares calls
   `model.dof_map().declare<Field>(node)` between the constructor and `setup()`.
 
+- `fall_n::transfer_state(from, to)` passes the accepted state between two models whose
+  discretizations differ. It pairs nodes by id, fields by name and tag, load cases by name and
+  elements by the id of their cell. An element takes the history of its counterpart through the
+  optional capability `elem::HistoryTaking`, and the report counts those that could not. It is a
+  free function, so a program adds another rule, such as a projection between meshes, as an
+  overload.
+
 ## Consequences
 
 - **Easier:** any number of models share one domain, each with its own unknowns.
@@ -79,5 +86,9 @@ The unknowns belong to the problem posed on the mesh, and the model owns their m
   misspelled name shows at run time, and two libraries could use one name with two sizes. The
   type carries the name, so a caller at run time can still use it.
 - **The section on the DM of the domain, as before.** Rejected: one model per domain.
+- **A transfer as a member of the model.** Easier to find. Rejected by the author: another rule
+  of transfer would change `Model`.
+- **A transfer of the unknowns alone.** Rejected by the author: a caller that forgets the second
+  step gets a displaced model with virgin material and no notice.
 - **A node stored in the domain without unknowns, next to the vertex.** Rejected: two objects for
   one position, and a name that would mean the mesh in one place and the problem in another.

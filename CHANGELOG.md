@@ -46,6 +46,15 @@ contributions that are not finite elements.
   the library offer it.
 - `petsc::Sparsity`, the nonzero pattern of a matrix of a DM built from lists of coupled degrees
   of freedom.
+- `fall_n::transfer_state(from, to)`, in `<fall_n/transfer_state.hh>`, passes the accepted state
+  of one model to another: the fields of the common nodes by name and tag, the load factors by
+  name, the time, and the history of the elements on common cells. What only the second model
+  has starts at zero. It returns a `TransferReport` with the counts. A crack plane that adds
+  unknowns and a construction stage that adds elements use it.
+- `elem::HistoryTaking`, the capability of an element that takes the accepted history of another
+  element of its type (`take_history(source)`). Every element of the library offers it.
+- `DofMap::fields()`, and `DofMap::dofs(node, name, tag)` for a caller that knows its fields at
+  run time.
 - The example `meshfree_efg`, a plane solid discretized by the element-free Galerkin method. It
   is a problem written with public interfaces only, without a `Domain` or a `Model`, which
   `LinearAnalysis` and `NonlinearAnalysis` solve with the laws of `mat`. The guide

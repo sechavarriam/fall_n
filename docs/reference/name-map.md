@@ -1744,7 +1744,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `capture_checkpoint` | `checkpoint` | `fall_n::fe2::XfemPatch` |
 | `capture_internal_state` | `checkpoint` | `fall_n::xfem::Continuum` |
 | `capture_macro_solver_diagnostics_` | `record_macro_solve_` | `Analysis` |
-| `capture_nodal_component_state_` | `capture_state_` | `XfemPatch` |
 | `capture_previous_converged_state_` | `store_prior` | `fall_n::NonlinearAnalysis` |
 | `capture_restart_bundle` | `checkpoint` | `fall_n::fe2::Analysis` |
 | `capture_state` | `snapshot` | `fall_n::Model` |
@@ -3391,9 +3390,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `restore_checkpoint` | `restore` | `fall_n::fe2::LocalVariant` |
 | `restore_checkpoint` | `restore` | `fall_n::fe2::XfemLocal` |
 | `restore_checkpoint` | `restore` | `fall_n::fe2::XfemPatch` |
-| `restore_element_internal_state_` | `restore_elements_` | `XfemPatch` |
 | `restore_existing_plane_internal_state` | `restore` | `fall_n::xfem::Continuum` |
-| `restore_nodal_component_state_` | `restore_dofs_` | `XfemPatch` |
 | `restore_previous_injection_` | `restore_injection_` | `Analysis` |
 | `restore_restart_bundle` | `restore` | `fall_n::fe2::Analysis` |
 | `restore_seed_before_solve` | `restore_seed` | `fall_n::fe2::detail::Runtime` |
