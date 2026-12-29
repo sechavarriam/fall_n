@@ -118,6 +118,15 @@ private:
     }(std::make_index_sequence<num_nodes>{})};
 
 public:
+    /// Reference node of local node a: the index in cell_type of the node and of the shape
+    /// function that it takes. It is a unless the cell was built with a node ordering.
+    ///
+    /// \param a  local node index, a < num_nodes (assumed, not checked)
+    constexpr std::size_t reference_node(std::size_t a) const noexcept
+    {
+        return static_cast<std::size_t>(ordering_[a]);
+    }
+
     /// Identifier of the cell given at construction, id_.
     auto id() const noexcept { return id_; }
     /// Sets the identifier of the cell.

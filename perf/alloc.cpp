@@ -218,6 +218,8 @@ int main(int argc, char** argv)
         for (std::size_t k = 0; k < DIM; ++k)
             Xi0[k] = xi[k];
     }
+    mesh::Cell<DIM>::gradient_type dN_dX(static_cast<Eigen::Index>(nn),
+                                         static_cast<Eigen::Index>(DIM));
 
     {
         reset();
@@ -228,14 +230,21 @@ int main(int argc, char** argv)
     }
     {
         reset();
-        auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi0);
+        (void)geo.gradients(0, dN_dX);
+        report("Cell::gradients in the memory of the caller, one Gauss point");
+        if (dN_dX(0, 0) == 12345.0)
+            std::println("");
+    }
+    {
+        reset();
+        auto B = kin::SmallStrain::b_matrix<DIM>(dN_dX, DIM);
         report("compute_B, one Gauss point");
         if (B(0, 0) == 12345.0)
             std::println("");
     }
     {
         reset();
-        auto kin = kin::SmallStrain::evaluate<DIM>(&geo, nn, DIM, Xi0, u_e);
+        auto kin = kin::SmallStrain::evaluate<DIM>(dN_dX, DIM, u_e);
         report("SmallStrain::evaluate, one Gauss point");
         if (kin.detF == 12345.0)
             std::println("");

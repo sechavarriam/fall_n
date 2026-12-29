@@ -502,9 +502,11 @@ private:
         return static_cast<Eigen::Index>(dof_slots_.size());
     }
 
+    /// Gradients ∂N/∂X of the shape functions at one point, one row per node [1/L].
+    using gradient_type = typename mesh::Cell<dim>::gradient_type;
+
     /// Material gradients ∂N/∂X at ξ, one row per node [1/L].
-    [[nodiscard]] Eigen::Matrix<double, Eigen::Dynamic, 3>
-    physical_gradients_(const std::array<double, 3>& xi) const
+    [[nodiscard]] gradient_type physical_gradients_(const std::array<double, 3>& xi) const
     {
         return kin::material_gradients<dim>(geometry_, num_nodes(), xi);
     }
@@ -513,8 +515,24 @@ private:
     [[nodiscard]] kin::Evaluation<dim> kinematics_(const std::array<double, 3>& xi,
                                                    const Eigen::VectorXd& u_e) const
     {
-        const auto grad = physical_gradients_(xi);
-        const auto x = mapped_point_(xi);
+        return kinematics_(physical_gradients_(xi), mapped_point_(xi), u_e);
+    }
+
+    /// Kinematic state of the enriched field at Gauss point gp for the element DOFs u_e.
+    [[nodiscard]] kin::Evaluation<dim> point_kinematics_(std::size_t gp,
+                                                         const Eigen::VectorXd& u_e) const
+    {
+        gradient_type grad;
+        (void)geometry_->gradients(gp, grad);
+        return kinematics_(grad, gauss_position_(gp), u_e);
+    }
+
+    /// Kinematic state of the enriched field for the element DOFs u_e at the point of reference
+    /// position x with the material gradients grad, under KinematicPolicy.
+    [[nodiscard]] kin::Evaluation<dim> kinematics_(const gradient_type& grad,
+                                                   const Eigen::Vector3d& x,
+                                                   const Eigen::VectorXd& u_e) const
+    {
         auto slot_at = [&](std::size_t local_col) {
             const auto& slot = dof_slots_[local_col];
             double scale = 1.0;
@@ -558,6 +576,13 @@ private:
     [[nodiscard]] Eigen::Vector3d mapped_point_(const std::array<double, 3>& xi) const
     {
         const auto p = geometry_->position(std::span<const double>{xi.data(), xi.size()});
+        return {p[0], p[1], p[2]};
+    }
+
+    /// Reference position x(ξ_g) of Gauss point gp [L].
+    [[nodiscard]] Eigen::Vector3d gauss_position_(std::size_t gp) const
+    {
+        const auto p = geometry_->position(geometry_->xi(gp));
         return {p[0], p[1], p[2]};
     }
 
@@ -1282,11 +1307,9 @@ private:
         const auto bulk_scales = bulk_scales_();
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
-            const auto ref_pt = geometry_->xi(gp);
-            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
-            const double Jdet = geometry_->measure_density(ref_pt);
-            const auto kin = kinematics_(xi, u_e);
+            const double Jdet = geometry_->measure_density(geometry_->xi(gp));
+            const auto kin = point_kinematics_(gp, u_e);
             const auto strain = strain_state_(kin.strain);
             const auto C = bulk_tangent(gp, strain);
             const auto C_hat = kin::assembly_tangent_matrix<KinematicPolicy, dim>(C, kin);
@@ -1295,7 +1318,7 @@ private:
             if constexpr (KinematicPolicy::has_geometric_stiffness) {
                 if (initial_stress) {
                     K_e += bulk_scales[gp] * w * Jdet * volume_factor *
-                           stress_stiffness_(gp, xi, strain, kin);
+                           stress_stiffness_(gp, strain, kin);
                 }
             }
         }
@@ -1304,21 +1327,19 @@ private:
         return K_e;
     }
 
-    /// Initial-stress stiffness K_σ of Gauss point gp at natural coordinates xi, with the
-    /// stress of its material point at `strain` in the frame of assembly [F/L⁴].
+    /// Initial-stress stiffness K_σ of Gauss point gp, with the stress of its material point at
+    /// `strain` in the frame of assembly [F/L⁴].
     ///
     /// Material gradients ∂N/∂X with S under the total Lagrangian formulation, spatial
     /// gradients ∂N/∂x = ∂N/∂X F⁻¹ with σ under the updated Lagrangian one.
-    [[nodiscard]] Eigen::MatrixXd stress_stiffness_(std::size_t gp,
-                                                    const std::array<double, 3>& xi,
-                                                    const strain_type& strain,
-                                                    const kin::Evaluation<dim>& kin)
+    [[nodiscard]] Eigen::MatrixXd
+    stress_stiffness_(std::size_t gp, const strain_type& strain, const kin::Evaluation<dim>& kin)
     {
         const auto sigma = points_.stress(gp, strain);
         const Eigen::Vector<double, 6> stress_voigt =
             kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
         const auto stress = kin::TotalLagrangian::stress_voigt_to_matrix<dim>(stress_voigt);
-        const auto x = mapped_point_(xi);
+        const auto x = gauss_position_(gp);
         auto slot_at = [&](std::size_t local_col) {
             const auto& slot = dof_slots_[local_col];
             double scale = 1.0;
@@ -1329,7 +1350,8 @@ private:
             }
             return xfem::DofSlot{.node = slot.node, .component = slot.component, .scale = scale};
         };
-        const auto grad_X = physical_gradients_(xi);
+        gradient_type grad_X;
+        (void)geometry_->gradients(gp, grad_X);
         if constexpr (KinematicPolicy::is_spatial) {
             const Eigen::Matrix<double, Eigen::Dynamic, 3> grad_x =
                 kin::UpdatedLagrangian::spatial_gradients<dim>(grad_X, kin.F);
@@ -1661,9 +1683,7 @@ public:
     /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] strain_type strain_at(std::size_t gp, const Eigen::VectorXd& u_e) const
     {
-        const auto ref_pt = geometry_->xi(gp);
-        const std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
-        return strain_state_(kinematics_(xi, u_e).strain);
+        return strain_state_(point_kinematics_(gp, u_e).strain);
     }
 
     /// View of the bulk point of Gauss point i at the element DOFs u_e.
@@ -2029,11 +2049,9 @@ public:
         has_trial_u_ = false;
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
-            const auto ref_pt = geometry_->xi(gp);
-            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
             const double w = geometry_->weight(gp);
-            const double Jdet = geometry_->measure_density(ref_pt);
-            const auto kin = kinematics_(xi, u_e);
+            const double Jdet = geometry_->measure_density(geometry_->xi(gp));
+            const auto kin = point_kinematics_(gp, u_e);
             const auto strain = strain_state_(kin.strain);
             typename Space::stress_type sigma;
             require_solution_(points_.respond(gp, strain, sigma));
@@ -2257,9 +2275,7 @@ public:
         CrackCandidate best{};
         const auto u_e = gather(u_local);
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
-            const auto ref_pt = geometry_->xi(gp);
-            std::array<double, 3> xi{ref_pt[0], ref_pt[1], ref_pt[2]};
-            const auto kin = kinematics_(xi, u_e);
+            const auto kin = point_kinematics_(gp, u_e);
             const Eigen::Matrix3d eps = strain_tensor_(kin.strain);
             Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver{eps};
             if (solver.info() != Eigen::Success) {
@@ -2276,7 +2292,7 @@ public:
                 }
                 best.valid = true;
                 best.principal_strain = value;
-                best.point = mapped_point_(xi);
+                best.point = gauss_position_(gp);
                 best.normal = normal.normalized();
             }
         }

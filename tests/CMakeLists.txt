@@ -32,6 +32,9 @@ fall_n_test(support self_test SOURCE support/test_support.cpp
 fall_n_test(mesh cell
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh cell_gradients
+    LIBS FULL  LABEL unit)
+
 fall_n_test(mesh simplex
     LIBS FULL  LABEL unit)
 
@@ -468,6 +471,9 @@ fall_n_test(kin formulations
     LIBS FULL  LABEL unit)
 
 fall_n_test(mat hyperelastic
+    LIBS FULL  LABEL unit)
+
+fall_n_test(kin formulation_forms
     LIBS FULL  LABEL unit)
 
 fall_n_test(kin measures

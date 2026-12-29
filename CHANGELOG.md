@@ -63,6 +63,11 @@ contributions that are not finite elements.
   element of its type (`take_history(source)`). Every element of the library offers it.
 - `DofMap::fields()`, and `DofMap::dofs(node, name, tag)` for a caller that knows its fields at
   run time.
+- `mesh::Cell::gradients(g, dN_dX)` writes the gradients ∂N/∂X of the shape functions at an
+  integration point in the memory of the caller and returns the volume w |det J| of the point.
+  The natural derivatives are computed once for each cell type and rule, for the bound cells that
+  model the new concept `mesh::BasisMapped`. `elem::Continuum` and `xfem::Continuum` use it. The
+  geometry of a Hex27 with 27 points takes 6.5 µs in place of 167 µs, with the same bits.
 - The example `meshfree_efg`, a plane solid discretized by the element-free Galerkin method. It
   is a problem written with public interfaces only, without a `Domain` or a `Model`, which
   `LinearAnalysis` and `NonlinearAnalysis` solve with the laws of `mat`. The guide
@@ -208,6 +213,11 @@ contributions that are not finite elements.
 
 ### Changed
 
+- `kin::Formulation` accepts a formulation in one of two forms. `kin::GradientFormulation` is
+  new: `b_matrix(dN_dX, ndof)`, `evaluate(dN_dX, ndof, u_e)` and
+  `geometric_stiffness(dN_dX, ndof, S)`, on the gradients of the shape functions at the point.
+  `kin::CellFormulation` is the form on a cell and a natural point, as before. An element takes
+  the first when a formulation offers both, as those of the library do.
 - **Breaking.** The unknowns of the nodes are of the model and not of the domain.
   `fall_n::FiniteElement` asks for `declare_dofs(map)` and `index_dofs(map)`, with the
   `fall_n::DofMap` of the model, in place of `declare_dofs()`. The indices `dofs()` of an element

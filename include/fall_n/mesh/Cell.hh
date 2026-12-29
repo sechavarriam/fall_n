@@ -70,6 +70,22 @@ concept Parametric = requires { typename C::cell_type; };
 template <typename C>
 concept Faceted = Parametric<C> && requires { C::cell_type::num_faces; };
 
+/// Parametric cell type whose shape functions are those of the basis of its reference cell:
+/// local node a takes function reference_node(a) of C::cell_type::basis.
+///
+/// The natural derivatives at the points of a rule are then the same in every cell of the type,
+/// and detail::Holder computes them once per cell type and rule. Any other cell type evaluates
+/// its own shape_derivative at each call of Cell::gradients. mesh::Lagrange, mesh::Serendipity
+/// and mesh::Simplex model it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept BasisMapped =
+    Parametric<C> && requires(const C& cell, std::size_t a, const std::array<double, C::tdim>& xi) {
+        { cell.reference_node(a) } -> std::convertible_to<std::size_t>;
+        { C::cell_type::basis.shape_derivative(a, a, xi) } -> std::convertible_to<double>;
+    };
+
 namespace detail { // Implementation details of mesh::Cell.
 
 /// Virtual interface of a bound cell with its quadrature rule, the hidden side of Cell.
@@ -94,6 +110,8 @@ public:
     /// Jacobian matrix J = ∂x/∂ξ, dim rows and tdim columns [L]. The column count is dynamic
     /// with capacity dim, so the matrix lives inside the object and needs no heap memory.
     using jacobian_type = Eigen::Matrix<double, dim, Eigen::Dynamic, Eigen::ColMajor, dim, dim>;
+    /// Gradients ∂N/∂X of the shape functions at one point, one row per node [1/L].
+    using gradient_type = Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>;
 
     /// Destroys the held cell and rule. The bound nodes are not destroyed.
     virtual ~Interface() = default;
@@ -151,6 +169,10 @@ public:
     constexpr virtual xi_type xi(std::size_t i) const = 0;
     /// Reference weight w_g of integration point g = i (Cell::weight).
     constexpr virtual double weight(std::size_t i) const = 0;
+
+    /// Gradients ∂N/∂X at integration point g, written into dN_dX, and its volume w_g |det J_g|
+    /// (Cell::gradients).
+    virtual double gradients(std::size_t g, gradient_type& dN_dX) const = 0;
 
     // Faces (codim-1 subentities).
 
@@ -214,6 +236,9 @@ class Holder : public Interface<ElementType::dim> {
     /// Number n_q of integration points of the rule, IntegrationStrategy::num_points.
     static constexpr auto num_integration_points_ = IntegrationStrategy::num_points;
 
+    /// Natural derivatives ∂N_a/∂ξ_j at one point, one row per node and one column per axis [-].
+    using NaturalGradient = Eigen::Matrix<double, ElementType::num_nodes, topological_dim>;
+
     /// The bound cell, owned by value. It holds non-owning pointers to its nodes.
     ElementType element_;
     /// The quadrature rule on the reference cell, owned by value.
@@ -234,6 +259,31 @@ class Holder : public Interface<ElementType::dim> {
         for (std::size_t k = 0; k < topological_dim; ++k)
             xi_p[k] = xi[k];
         return xi_p;
+    }
+
+    /// Natural derivatives of the basis of the reference cell at the points of the rule, one
+    /// matrix per point with one row per reference node.
+    ///
+    /// They depend on the cell type and on the rule only, so the program holds one table for
+    /// each such pair, filled at the first call.
+    static const std::array<NaturalGradient, num_integration_points_>& rule_gradients()
+        requires BasisMapped<ElementType>
+    {
+        static const auto table = [] {
+            std::array<NaturalGradient, num_integration_points_> dN_dxi;
+            for (std::size_t g = 0; g < num_integration_points_; ++g) {
+                const LocalCoordView point{IntegrationStrategy::xi(g)};
+                NaturalArray xi{};
+                for (std::size_t k = 0; k < topological_dim; ++k)
+                    xi[k] = point[k];
+                for (std::size_t b = 0; b < ElementType::num_nodes; ++b)
+                    for (std::size_t j = 0; j < topological_dim; ++j)
+                        dN_dxi[g](static_cast<Eigen::Index>(b), static_cast<Eigen::Index>(j)) =
+                            ElementType::cell_type::basis.shape_derivative(b, j, xi);
+            }
+            return dN_dxi;
+        }();
+        return table;
     }
 
 public:
@@ -328,6 +378,50 @@ public: // Overrides of the virtual operations of Interface.
     constexpr LocalCoordView xi(std::size_t i) const override { return integrator_.xi(i); };
     /// Returns w_g = integrator_.weight(i).
     constexpr double weight(std::size_t i) const override { return integrator_.weight(i); };
+
+    /// Gradients type of Interface, one row per node.
+    using GradientMatrix = typename Interface<dim>::gradient_type;
+
+    /// Writes ∂N/∂X = (∂N/∂ξ) J⁻¹ at point g and returns w_g |det J_g|. The natural derivatives
+    /// come from rule_gradients() when the cell type is BasisMapped.
+    double gradients(std::size_t g, GradientMatrix& dN_dX) const override
+    {
+        if constexpr (topological_dim == dim) {
+            NaturalGradient dN_dxi; // In the order of the nodes of this cell.
+            if constexpr (BasisMapped<ElementType>) {
+                const NaturalGradient& table = rule_gradients()[g];
+                for (std::size_t a = 0; a < ElementType::num_nodes; ++a)
+                    dN_dxi.row(static_cast<Eigen::Index>(a)) =
+                        table.row(static_cast<Eigen::Index>(element_.reference_node(a)));
+            } else {
+                const NaturalArray xi = to_natural(integrator_.xi(g));
+                for (std::size_t a = 0; a < ElementType::num_nodes; ++a)
+                    for (std::size_t j = 0; j < dim; ++j)
+                        dN_dxi(static_cast<Eigen::Index>(a), static_cast<Eigen::Index>(j)) =
+                            element_.shape_derivative(a, j, xi);
+            }
+
+            // J_ij = Σ_a x_{a,i} ∂N_a/∂ξ_j, summed node by node as jacobian() does.
+            Eigen::Matrix<double, dim, dim> J = Eigen::Matrix<double, dim, dim>::Zero();
+            for (std::size_t a = 0; a < ElementType::num_nodes; ++a) {
+                const geom::Point<dim>& x = element_.node_point(a);
+                for (std::size_t i = 0; i < dim; ++i)
+                    for (std::size_t j = 0; j < dim; ++j)
+                        J(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j)) +=
+                            x.coord(i) *
+                            dN_dxi(static_cast<Eigen::Index>(a), static_cast<Eigen::Index>(j));
+            }
+            dN_dX.noalias() = dN_dxi * J.inverse();
+            return integrator_.weight(g) * std::abs(J.determinant());
+        } else {
+            (void)g;
+            (void)dN_dX;
+            throw Error{ErrorKind::usage,
+                        "fall_n::mesh::Cell::gradients: a cell of topological dimension " +
+                            std::to_string(topological_dim) + " in " + std::to_string(dim) +
+                            " dimensions has no inverse Jacobian."};
+        }
+    }
 
     // Face topology.
     //
@@ -706,6 +800,30 @@ public:
     /// \param i  integration point index, i < num_points() (not checked)
     /// \return w_g [-]
     constexpr double weight(std::size_t i) const { return pimpl_->weight(i); };
+
+    /// Gradients ∂N/∂X of the shape functions at one point, num_nodes() rows and dim columns
+    /// [1/L]: the argument of gradients() and of the formulations of fall_n::kin.
+    using gradient_type = typename detail::Interface<dim>::gradient_type;
+
+    /// Gradients of the shape functions at integration point g, and the volume of the point.
+    ///
+    ///     ∂N_a/∂X_j = Σ_k ∂N_a/∂ξ_k (J⁻¹)_kj,    dV_g = w_g |det J(ξ_g)|
+    ///
+    /// It is the geometry that an element needs at a point of the rule, in one call. The
+    /// natural derivatives ∂N_a/∂ξ_k are computed once for each cell type and rule, so a call
+    /// costs the Jacobian, its inverse and one product. At any other natural point ξ,
+    /// kin::material_gradients gives the gradients.
+    ///
+    /// \param g      integration point index, g < num_points() (not checked)
+    /// \param dN_dX  memory of the caller, resized to num_nodes() rows; row a is (∂N_a/∂X)ᵀ. A
+    ///               loop over the points gives the same matrix, which then allocates once
+    /// \pre          every node is bound and det J(ξ_g) ≠ 0 (not checked)
+    /// \return dV_g [L^dim]
+    /// \throws fall_n::Error of kind usage when tdim() < dim, where J has no inverse
+    double gradients(std::size_t g, gradient_type& dN_dX) const
+    {
+        return pimpl_->gradients(g, dN_dX);
+    }
 
     // Faces (codim-1 subentities of the reference cell).
 

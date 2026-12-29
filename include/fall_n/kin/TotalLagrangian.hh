@@ -114,6 +114,20 @@ struct TotalLagrangian {
         return SmallStrain::b_matrix<dim>(geo, num_nodes, ndof, Xi);
     }
 
+    /// The matrix B₀ of b_matrix() from material gradients (SmallStrain::b_matrix).
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param ndof  displacement DOFs per node, equal to dim (not checked)
+    /// \return      N × ndof·num_nodes matrix B₀ [1/L]
+    template <std::size_t dim>
+    static auto b_matrix(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                         std::size_t ndof)
+        -> Eigen::Matrix<double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>
+    {
+        return SmallStrain::b_matrix<dim>(grad, ndof);
+    }
+
     /// Green–Lagrange strain–displacement matrix B(F), with δE = B(F) δu in engineering Voigt form.
     ///
     /// For node I and displacement component a, row E_ii holds F_ai ∂N_I/∂X_i and row 2E_ij

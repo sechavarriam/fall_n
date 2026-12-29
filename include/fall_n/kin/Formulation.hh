@@ -6,7 +6,8 @@
 /// \file
 /// Compile-time interface of a continuum kinematic formulation: the primary template
 /// kin::FormulationTraits that records a formulation's measure pair and
-/// configurations, the concept kin::Formulation of the members that elem::Continuum calls.
+/// configurations, the concept kin::Formulation of the members that elem::Continuum calls, and
+/// its two forms, kin::GradientFormulation and kin::CellFormulation.
 
 #include <array>
 #include <concepts>
@@ -27,43 +28,63 @@ namespace fall_n::kin {
 template <typename Policy>
 struct FormulationTraits;
 
-/// Continuum kinematic formulation in dim dimensions: the members that elem::Continuum calls on
-/// P, with the types it gives them.
+/// Continuum formulation whose members read a point through the gradients ∂N/∂X of the shape
+/// functions there, a matrix with one row per node.
 ///
-/// - `P::is_spatial` and `P::has_geometric_stiffness`, convertible to bool: the element
-///   multiplies the integrand by det F when the first is true and adds K_σ when the second is.
-/// - `P::b_matrix<dim>(cell, n, ndof, ξ)`: the small-strain matrix B₀ at a natural point.
-/// - `P::evaluate<dim>(cell, n, ndof, ξ, u_e)`: the kin::Evaluation of the point.
-/// - `P::geometric_stiffness<dim>(cell, n, ndof, ξ, S)`, convertible to Eigen::MatrixXd, when
-///   has_geometric_stiffness is true.
-/// - A FormulationTraits<P> specialization with kind, description_kind, work_configuration,
-///   volume_measure, compatibility and conjugate_pair, which make_measures reads.
+/// It knows neither the cell nor its rule, so a discretization without cells uses it too. An
+/// element gives it the gradients of mesh::Cell::gradients, which take the natural derivatives
+/// from a table.
 ///
-/// kin::SmallStrain, kin::TotalLagrangian, kin::UpdatedLagrangian and kin::detail::Corotational
-/// model it in 1, 2 and 3 dimensions. A beam or shell formulation does not.
+/// - `P::b_matrix<dim>(∂N/∂X, ndof)`: the small-strain matrix B₀ of the point.
+/// - `P::evaluate<dim>(∂N/∂X, ndof, u_e)`: the kin::Evaluation of the point.
+/// - `P::geometric_stiffness<dim>(∂N/∂X, ndof, S)`, convertible to Eigen::MatrixXd, when
+///   P::has_geometric_stiffness is true.
 ///
 /// \tparam P    candidate formulation type
 /// \tparam dim  spatial dimension of the element, 1 ≤ dim ≤ 3 (default 3)
 template <typename P, std::size_t dim = 3>
-concept Formulation =
+concept GradientFormulation =
+    fall_n::math::Embeddable<dim> &&
+    requires(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& dN_dX,
+             std::size_t ndof,
+             const Eigen::VectorXd& u_e) {
+        {
+            P::template b_matrix<dim>(dN_dX, ndof)
+        } -> std::convertible_to<Eigen::Matrix<
+            double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>>;
+        { P::template evaluate<dim>(dN_dX, ndof, u_e) } -> std::same_as<Evaluation<dim>>;
+    } &&
+    (!P::has_geometric_stiffness ||
+     requires(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& dN_dX,
+              std::size_t ndof,
+              const Eigen::Matrix<double, static_cast<int>(dim), static_cast<int>(dim)>& S) {
+         {
+             P::template geometric_stiffness<dim>(dN_dX, ndof, S)
+         } -> std::convertible_to<Eigen::MatrixXd>;
+     });
+
+/// Continuum formulation whose members read a point through its cell and its natural coordinates
+/// ξ, so it can use whatever the cell offers there.
+///
+/// - `P::b_matrix<dim>(cell, n, ndof, ξ)`: the small-strain matrix B₀ of the point.
+/// - `P::evaluate<dim>(cell, n, ndof, ξ, u_e)`: the kin::Evaluation of the point.
+/// - `P::geometric_stiffness<dim>(cell, n, ndof, ξ, S)`, convertible to Eigen::MatrixXd, when
+///   P::has_geometric_stiffness is true.
+///
+/// \tparam P    candidate formulation type
+/// \tparam dim  spatial dimension of the element, 1 ≤ dim ≤ 3 (default 3)
+template <typename P, std::size_t dim = 3>
+concept CellFormulation =
     fall_n::math::Embeddable<dim> &&
     requires(fall_n::mesh::Cell<dim>* cell,
              std::size_t count,
              const std::array<double, dim>& xi,
              const Eigen::VectorXd& u_e) {
-        { P::is_spatial } -> std::convertible_to<bool>;
-        { P::has_geometric_stiffness } -> std::convertible_to<bool>;
         {
             P::template b_matrix<dim>(cell, count, count, xi)
         } -> std::convertible_to<Eigen::Matrix<
             double, static_cast<int>(fall_n::math::voigt_size<dim>()), Eigen::Dynamic>>;
         { P::template evaluate<dim>(cell, count, count, xi, u_e) } -> std::same_as<Evaluation<dim>>;
-        { FormulationTraits<P>::kind } -> std::convertible_to<FormulationKind>;
-        { FormulationTraits<P>::description_kind } -> std::convertible_to<DescriptionKind>;
-        { FormulationTraits<P>::work_configuration } -> std::convertible_to<ConfigurationKind>;
-        { FormulationTraits<P>::volume_measure } -> std::convertible_to<VolumeMeasureKind>;
-        { FormulationTraits<P>::compatibility } -> std::convertible_to<CompatibilityKind>;
-        { FormulationTraits<P>::conjugate_pair } -> std::convertible_to<MeasurePair>;
     } &&
     (!P::has_geometric_stiffness ||
      requires(fall_n::mesh::Cell<dim>* cell,
@@ -74,5 +95,32 @@ concept Formulation =
              P::template geometric_stiffness<dim>(cell, count, count, xi, S)
          } -> std::convertible_to<Eigen::MatrixXd>;
      });
+
+/// Continuum kinematic formulation in dim dimensions: the members that elem::Continuum calls on
+/// P, with the types it gives them.
+///
+/// - `P::is_spatial` and `P::has_geometric_stiffness`, convertible to bool: the element
+///   multiplies the integrand by det F when the first is true and adds K_σ when the second is.
+/// - The kinematics of a point in one of two forms, on its gradients (kin::GradientFormulation) or
+///   on its cell (kin::CellFormulation). An element takes the first when P offers both.
+/// - A FormulationTraits<P> specialization with kind, description_kind, work_configuration,
+///   volume_measure, compatibility and conjugate_pair, which make_measures reads.
+///
+/// kin::SmallStrain, kin::TotalLagrangian, kin::UpdatedLagrangian and kin::detail::Corotational
+/// model it in 1, 2 and 3 dimensions, with the two forms. A beam or shell formulation does not.
+///
+/// \tparam P    candidate formulation type
+/// \tparam dim  spatial dimension of the element, 1 ≤ dim ≤ 3 (default 3)
+template <typename P, std::size_t dim = 3>
+concept Formulation = fall_n::math::Embeddable<dim> && requires {
+    { P::is_spatial } -> std::convertible_to<bool>;
+    { P::has_geometric_stiffness } -> std::convertible_to<bool>;
+    { FormulationTraits<P>::kind } -> std::convertible_to<FormulationKind>;
+    { FormulationTraits<P>::description_kind } -> std::convertible_to<DescriptionKind>;
+    { FormulationTraits<P>::work_configuration } -> std::convertible_to<ConfigurationKind>;
+    { FormulationTraits<P>::volume_measure } -> std::convertible_to<VolumeMeasureKind>;
+    { FormulationTraits<P>::compatibility } -> std::convertible_to<CompatibilityKind>;
+    { FormulationTraits<P>::conjugate_pair } -> std::convertible_to<MeasurePair>;
+} && (GradientFormulation<P, dim> || CellFormulation<P, dim>);
 
 } // namespace fall_n::kin

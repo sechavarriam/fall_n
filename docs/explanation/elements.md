@@ -43,6 +43,14 @@ with the first axis fastest. Their placement is fixed, and no Gauss–Lobatto no
 chosen. The name `Lagrange` refers to the interpolation, not to a Lagrangian description of the
 motion.
 
+`mesh::Cell::gradients(g, dN_dX)` gives an element the geometry of integration point g in one
+call: it writes the gradients ∂N_a/∂X in the memory of the caller and returns the volume
+$w_g \lvert\det J(\xi_g)\rvert$ of the point. The natural derivatives ∂N_a/∂ξ at the points of a
+rule are the same in every cell of a type, so the program computes them once for each pair of
+cell type and rule, and a call costs J, its inverse and one product. A bound cell type gets the
+table by modeling `mesh::BasisMapped`, that is, by naming the function of its reference basis
+that each node takes. At any other natural point, `kin::material_gradients` gives ∂N/∂X.
+
 ## Quadrature
 
 A quadrature rule models the concept `gauss::Rule`: a static number of points, the reference
@@ -88,14 +96,22 @@ Hex27 take `gauss::Legendre<3, 3, 3>`, Tet4 takes `gauss::SimplexRule<3, 1>` and
 ### The concept and its record
 
 A continuum formulation is a type `P` that models `kin::Formulation<P, dim>`. The element
-calls `P::b_matrix` (the small-strain matrix B₀ at a natural point), `P::evaluate` (the
-kinematic state of the point as a `kin::Evaluation`, with B, the strain, F, det F and R) and,
-when `P::has_geometric_stiffness` is true, `P::geometric_stiffness`. `P::is_spatial` asks the
-element to multiply the integrand by det F. A specialization of `kin::FormulationTraits<P>`
-records the strain and stress measures of the formulation, the configuration over which it
-integrates the internal virtual work and how that work relates to the exact one.
-`kin::make_measures` copies the record into the `kin::Measures` that a finite-strain law
-reads.
+calls `P::b_matrix` (the small-strain matrix B₀ of a point), `P::evaluate` (the kinematic state
+of the point as a `kin::Evaluation`, with B, the strain, F, det F and R) and, when
+`P::has_geometric_stiffness` is true, `P::geometric_stiffness`. `P::is_spatial` asks the element
+to multiply the integrand by det F.
+
+A formulation reads the point in one of two forms. A `kin::GradientFormulation` receives the
+gradients ∂N/∂X of the shape functions there, a matrix with one row per node. It knows neither
+the cell nor its rule, so a discretization without cells uses it too, and the element gives it
+the gradients of `mesh::Cell::gradients`. A `kin::CellFormulation` receives the cell and the
+natural coordinates ξ, and can use whatever the cell offers there. The formulations of the
+library have the two forms, and an element takes the first when it finds both.
+
+A specialization of `kin::FormulationTraits<P>` records the strain and stress measures of the
+formulation, the configuration over which it integrates the internal virtual work and how that
+work relates to the exact one. `kin::make_measures` copies the record into the `kin::Measures`
+that a finite-strain law reads.
 
 Strains are Voigt vectors with engineering shear. The order is {ε₁₁, ε₂₂, ε₃₃, γ₂₃, γ₁₃, γ₁₂}
 with γ = 2ε in 3D, {ε₁₁, ε₂₂, γ₁₂} in 2D and {ε₁₁} in 1D. The rows of B follow the same order,

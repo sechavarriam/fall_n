@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-205 tests are `unit`, 5 `integration` and 0 `slow`.
+207 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -195,6 +195,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `kin.beam_corotational` | unit, kin | `tests/kin/beam_corotational.cpp` |
 | `kin.experimental_warning` | unit, kin | `tests/kin/experimental_warning.cpp` |
 | `kin.finite_strain` | unit, kin | `tests/kin/finite_strain.cpp` |
+| `kin.formulation_forms` | unit, kin | `tests/kin/formulation_forms.cpp` |
 | `kin.formulations` | unit, kin | `tests/kin/formulations.cpp` |
 | `kin.measures` | unit, kin | `tests/kin/measures.cpp` |
 | `kin.newton_convergence` | unit, kin | `tests/kin/newton_convergence.cpp` |
@@ -276,6 +277,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 |---|---|---|
 | `mesh.building` | unit, mesh | `tests/mesh/building.cpp` |
 | `mesh.cell` | unit, mesh | `tests/mesh/cell.cpp` |
+| `mesh.cell_gradients` | unit, mesh | `tests/mesh/cell_gradients.cpp` |
 | `mesh.cell_size` | unit, mesh | `tests/mesh/cell_size.cpp` |
 | `mesh.dof_map` | unit, mesh | `tests/mesh/dof_map.cpp` |
 | `mesh.domain_vertices` | unit, mesh | `tests/mesh/domain_vertices.cpp` |

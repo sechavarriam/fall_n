@@ -18,9 +18,11 @@
 //    (4) the algebraic kernel  B^T C B  and its accumulation
 //
 //  For a small-strain analysis on a fixed mesh, (1) and (2) are CONSTANT over
-//  the whole analysis and are nevertheless recomputed at every Gauss point of
-//  every element at every Newton iteration.  The benchmark measures what that
-//  costs and what caching them would save.
+//  the whole analysis.  mesh::Cell::gradients takes the derivatives of (1) from
+//  a table per cell type and rule, and computes (2) at every Gauss point of
+//  every element at every Newton iteration.  The benchmark measures what (1)
+//  costs when each derivative is a call to the cell, and what storing B in the
+//  element would save.
 //
 //  Build:  cmake --build --preset release --target fall_n_perf_hotpath
 //  Run:    build-release/fall_n_perf_hotpath [repetitions]
@@ -110,14 +112,11 @@ int main(int argc, char** argv)
     });
 
     // ── (2) Jacobian + determinant + B, as the element loop does it ────────
+    mesh::Cell<DIM>::gradient_type dN_dX;
     const double t_geom = time_it(reps, [&] {
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi = geo.xi(gp);
-            sink += geo.measure_density(xi);
-            std::array<double, DIM> Xi{};
-            for (std::size_t k = 0; k < DIM; ++k)
-                Xi[k] = xi[k];
-            auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi);
+            sink += geo.gradients(gp, dN_dX);
+            auto B = kin::SmallStrain::b_matrix<DIM>(dN_dX, DIM);
             sink += B(0, 0);
         }
     });
@@ -128,12 +127,8 @@ int main(int argc, char** argv)
     B_cache.reserve(ngp);
     wJ_cache.reserve(ngp);
     for (std::size_t gp = 0; gp < ngp; ++gp) {
-        const auto xi = geo.xi(gp);
-        std::array<double, DIM> Xi{};
-        for (std::size_t k = 0; k < DIM; ++k)
-            Xi[k] = xi[k];
-        B_cache.push_back(kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi));
-        wJ_cache.push_back(geo.weight(gp) * geo.measure_density(xi));
+        wJ_cache.push_back(geo.gradients(gp, dN_dX));
+        B_cache.push_back(kin::SmallStrain::b_matrix<DIM>(dN_dX, DIM));
     }
     Eigen::Matrix<double, 6, 6> C = Eigen::Matrix<double, 6, 6>::Identity() * 3.0e4;
     Eigen::MatrixXd K_e(ndof, ndof);
@@ -150,14 +145,9 @@ int main(int argc, char** argv)
         Eigen::MatrixXd K(ndof, ndof);
         K.setZero();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
-            const auto xi = geo.xi(gp);
-            const double w = geo.weight(gp);
-            const double Jdet = geo.measure_density(xi);
-            std::array<double, DIM> Xi{};
-            for (std::size_t k = 0; k < DIM; ++k)
-                Xi[k] = xi[k];
-            auto B = kin::SmallStrain::b_matrix<DIM>(&geo, nn, DIM, Xi);
-            K += w * Jdet * (B.transpose() * C * B);
+            const double dV = geo.gradients(gp, dN_dX);
+            auto B = kin::SmallStrain::b_matrix<DIM>(dN_dX, DIM);
+            K += dV * (B.transpose() * C * B);
         }
         sink += K(0, 0);
     });

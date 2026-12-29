@@ -44,8 +44,8 @@ carry.
 ## Continuum formulations
 
 A continuum formulation is a policy type that `fall_n::elem::Continuum` takes as a template
-argument. The concept `Formulation` lists the members that the element calls, and
-`FormulationTraits` records the measure pair and the configurations of each formulation at
+argument. The concept `Formulation` lists the members that the element calls, in one of the two
+forms `GradientFormulation` and `CellFormulation`, and `FormulationTraits` records the measure pair and the configurations of each formulation at
 compile time. `SmallStrain` computes ε = sym(∇u) with the linear matrix B₀ on Ω₀.
 `TotalLagrangian` pairs E with S on Ω₀, with B(F) and the initial-stress stiffness K_σ.
 `UpdatedLagrangian` pairs e with σ on the current domain Ω, with the spatial B and K_σ
@@ -53,6 +53,12 @@ compile time. `SmallStrain` computes ε = sym(∇u) with the linear matrix B₀ 
 engineering shear in the Voigt order (11, 22, 33, 23, 13, 12).
 
 ```{doxygenconcept} fall_n::kin::Formulation
+```
+
+```{doxygenconcept} fall_n::kin::GradientFormulation
+```
+
+```{doxygenconcept} fall_n::kin::CellFormulation
 ```
 
 ```{doxygenstruct} fall_n::kin::FormulationTraits
@@ -86,8 +92,9 @@ finite-strain constitutive law reads, with the active strain measure, its work c
 the tensors ε, E and e. `assembly_stress_voigt` and `assembly_tangent_matrix` give the stress
 and the tangent D (a `VoigtTangent`) that the element contracts with B. They rotate the
 corotated stress and tangent to the assembly frame and return those of the other formulations
-unchanged. `material_gradients` computes the reference gradients ∂N/∂X from which every
-continuum formulation starts.
+unchanged. Every continuum formulation starts from the reference gradients ∂N/∂X.
+`mesh::Cell::gradients` gives them at a point of the rule of a cell, and `material_gradients` at
+any natural point.
 
 ```{doxygenstruct} fall_n::kin::Evaluation
 :members:

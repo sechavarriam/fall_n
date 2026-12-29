@@ -215,7 +215,7 @@ formulation that lacks one, or belongs to another element family, fails to compi
 
 | Element | Concept of its formulation | Formulations |
 |---|---|---|
-| `elem::Continuum<Space, KinematicPolicy>` | `kin::Formulation<P, dim>`: `is_spatial`, `has_geometric_stiffness`, `b_matrix`, `evaluate` returning a `kin::Evaluation`, `geometric_stiffness` when K_σ is added, and a `kin::FormulationTraits<P>` specialization | `kin::SmallStrain`, `kin::TotalLagrangian`, `kin::UpdatedLagrangian`, `kin::Corotational` |
+| `elem::Continuum<Space, KinematicPolicy>` | `kin::Formulation<P, dim>`: `is_spatial`, `has_geometric_stiffness`, `b_matrix`, `evaluate` returning a `kin::Evaluation`, `geometric_stiffness` when K_σ is added, on the gradients ∂N/∂X of a point or on its cell, and a `kin::FormulationTraits<P>` specialization | `kin::SmallStrain`, `kin::TotalLagrangian`, `kin::UpdatedLagrangian`, `kin::Corotational` |
 | `elem::Beam<Space, Dim, KinematicPolicy>` | `kin::beam::Formulation<P, Dim>`: `is_linear`, `State`, `Kinematics`, `make_axes`, `evaluate`, `global_force`, `global_tangent`, `commit` | `kin::beam::SmallRotation`, `kin::beam::Corotational` |
 | `elem::Shell<NNodes, ...>` | `kin::shell::Formulation<P, 6 NNodes>`: `is_linear`, `make_axes`, `extract_local_dofs`, and for a nonlinear formulation `update_frame` and `tension_stiffness` | `kin::shell::SmallRotation` |
 

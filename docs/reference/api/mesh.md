@@ -15,7 +15,7 @@ of its nodes and map it into the physical space as x(ξ) = Σ_a N_a(ξ) x_a
 together with its quadrature rule of {doc}`gauss`, and adds its integration points, its plex
 id and its physical group {cite:p}`Cleeland1997_ExternalPolymorphism`. A `fall_n::Domain`
 stores its cells as `Cell` values, so one domain mixes cell families. The concepts
-`Parametric`, `Manifold` and `Faceted` describe what a bound cell type declares. The three
+`Parametric`, `Manifold`, `Faceted` and `BasisMapped` describe what a bound cell type declares. The three
 bound cells have the same members (the serendipity and simplex cells add `degree`), so only
 `Cell` is rendered with its members below.
 

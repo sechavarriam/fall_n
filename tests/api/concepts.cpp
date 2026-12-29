@@ -155,10 +155,20 @@ static_assert(mesh::Parametric<mesh::Serendipity<3, 3, 2>>);
 static_assert(!mesh::Parametric<Bare>);
 static_assert(mesh::Faceted<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(!mesh::Faceted<Bare>);
+static_assert(mesh::BasisMapped<mesh::Lagrange<3, 2, 2, 2>>);
+static_assert(mesh::BasisMapped<mesh::Serendipity<3, 3, 2>>);
+static_assert(mesh::BasisMapped<mesh::Simplex<3, 2, 1>>);
+static_assert(!mesh::BasisMapped<Bare>);
 static_assert(mesh::detail::SerendipityFamily<mesh::Serendipity<3, 3, 2>>);
 static_assert(!mesh::detail::SerendipityFamily<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(mesh::detail::SimplexFamily<mesh::Simplex<3, 2, 1>>);
 static_assert(!mesh::detail::SimplexFamily<mesh::Lagrange<3, 2, 2, 2>>);
+
+// The formulations of the library read a point through its gradients and through its cell.
+static_assert(fall_n::kin::GradientFormulation<fall_n::kin::SmallStrain>);
+static_assert(!fall_n::kin::GradientFormulation<Bare>);
+static_assert(fall_n::kin::CellFormulation<fall_n::kin::SmallStrain>);
+static_assert(!fall_n::kin::CellFormulation<Bare>);
 
 // ── mat: laws and points ─────────────────────────────────────────────────────────────────────────
 
