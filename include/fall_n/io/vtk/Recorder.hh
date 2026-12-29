@@ -26,6 +26,7 @@
 #include <Eigen/Dense>
 
 #include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/capabilities.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -116,7 +117,7 @@ public:
         auto exporter = factory_(model);
         exporter.write(filename);
 
-        pvd_.write();
+        pvd_.write(solve::detail::comm_of(model));
         util::info("io::vtk::Recorder", "vtk::Recorder: {} snapshots written, PVD at {}/{}.pvd",
                    pvd_.num_steps(), output_dir_, base_name_);
     }

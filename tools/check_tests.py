@@ -2,7 +2,11 @@
 # SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
-"""Find test programs whose only failure signal is assert().
+"""Find test sources that CMake does not register and programs whose only signal is assert().
+
+A source of tests/ that no CMake file registers is never built, so nothing it checks can fail.
+Every .cpp of tests/ must be named by fall_n_test(<ns> <topic>), by fall_n_compile_fail or
+fall_n_compile_pass(<ns> <case>), or by its path in a CMake file of tests/ or of cmake/.
 
 A Release build without FALL_N_ASSERTS defines NDEBUG, which removes every assert(). A test
 program that reports a failure only through assert() then passes whatever it computes, as on
@@ -98,11 +102,37 @@ def scan(root: pathlib.Path):
         yield rel, asserts, [why for rx, why in SIGNALS if rx.search(body)]
 
 
+def registered(root: pathlib.Path) -> set[str]:
+    """Paths of the sources that the CMake files name, relative to tests/ where they can be."""
+    files = [*(root / "tests").rglob("CMakeLists.txt"), *(root / "cmake").rglob("*.cmake")]
+    text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in files)
+    text = re.sub(r"#[^\n]*", "", text)
+    topics = re.findall(r"\bfall_n_test\(\s*(\w+)\s+(\w+)", text)
+    cases = re.findall(r"\bfall_n_compile_(?:fail|pass)\(\s*(\w+)\s+(\w+)", text)
+    named = {f"{ns}/{topic}.cpp" for ns, topic in topics}
+    named |= {f"{ns}/rejects/{case}.cpp" for ns, case in cases}
+    return named | set(re.findall(r"[\w/]+\.cpp", text))
+
+
+def unregistered(root: pathlib.Path) -> list[str]:
+    """The sources of tests/ that no CMake file registers. The program of tests/consumer is a
+    project of its own and names its source without the directory."""
+    named = registered(root)
+    return [rel for rel in sorted(p.relative_to(root / "tests").as_posix()
+                                  for p in (root / "tests").rglob("*.cpp"))
+            if rel not in named and not (rel.startswith("consumer/")
+                                         and rel.removeprefix("consumer/") in named)]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[1]))
     ap.add_argument("--list", action="store_true", help="also list the tests with a signal")
     args = ap.parse_args(argv)
+    missing = unregistered(pathlib.Path(args.root))
+    print(f"test sources that no CMake file registers: {len(missing)}")
+    for rel in missing:
+        print(f"  tests/{rel}")
     rows = list(scan(pathlib.Path(args.root)))
     vacuous = [r for r in rows if not r[2]]
     print(f"test programs with main() that use assert(): {len(rows)}")
@@ -113,7 +143,7 @@ def main(argv=None) -> int:
         for rel, n, signals in rows:
             if signals:
                 print(f"  {rel}: {n} assert(), also {', '.join(signals[:2])}")
-    return 1 if vacuous else 0
+    return 1 if vacuous or missing else 0
 
 
 if __name__ == "__main__":

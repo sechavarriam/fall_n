@@ -14,14 +14,29 @@
 #include <utility>
 #include <fstream>
 #include <filesystem>
+#include <format>
 #include <iomanip>
 #include <sstream>
 
 #include <petscsys.h>
 
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/util/log.hh>
 
 namespace fall_n::io::vtk {
+
+/// Name of the file that one rank writes for a snapshot of a model on several ranks.
+///
+/// \param filename  path of the snapshot, such as `out/dam_000010.vtu`
+/// \param rank      rank that writes it [-]
+/// \return the path with `_r<rank>` before the extension, such as `out/dam_000010_r3.vtu`
+[[nodiscard]] inline std::string part_filename(const std::string& filename, int rank)
+{
+    const std::filesystem::path path{filename};
+    const std::string name =
+        std::format("{}_r{}{}", path.stem().string(), rank, path.extension().string());
+    return (path.parent_path() / name).string();
+}
 
 /// Writer of a ParaView data collection: snapshot files registered with their times, written
 /// in one .pvd file.
@@ -39,6 +54,10 @@ namespace fall_n::io::vtk {
 /// A snapshot may be any VTK XML file (.vtu, .vtp, .vtm). Typical use: build a writer with a
 /// base path, write each snapshot at snapshot_filename(step) and register it with add, and
 /// call write once after the last step.
+///
+/// On a model with several ranks the exporters write one file per rank (part_filename). The
+/// writer registers the snapshots by their own names, on every rank, and write(comm) lists the
+/// files of the ranks as the parts of each time.
 class PvdWriter {
 public:
     /// Writer of the collection `<base_path>.pvd`.
@@ -75,10 +94,16 @@ public:
     /// later call rewrites the file. Known limitation: when the file cannot be opened it
     /// logs an error (util::Level::error) and returns without throwing.
     ///
+    /// \param comm  communicator of the model of the snapshots. On several ranks its rank 0 writes
+    ///              the file, with one `part` per rank for each time, and the others return
     /// \throws std::filesystem::filesystem_error when the directory cannot be created or a
     ///         relative path cannot be formed
-    void write() const
+    void write(MPI_Comm comm = PETSC_COMM_SELF) const
     {
+        const int num_ranks = petsc::detail::num_ranks(comm);
+        if (!petsc::detail::is_first_rank(comm)) {
+            return;
+        }
         std::string pvd_path = base_path_ + ".pvd";
 
         // Create parent directory if needed
@@ -97,14 +122,24 @@ public:
             << "<VTKFile type=\"Collection\" version=\"0.1\">\n"
             << "  <Collection>\n";
 
+        // The path of a file relative to the directory of the .pvd
+        const auto relative = [&parent](const std::string& filename) {
+            return std::filesystem::relative(std::filesystem::path(filename),
+                                             parent.empty() ? std::filesystem::current_path()
+                                                            : parent)
+                .string();
+        };
         for (const auto& [t, filename] : entries_) {
-            // Path relative to the directory of the .pvd
-            auto rel = std::filesystem::relative(std::filesystem::path(filename),
-                                                 parent.empty() ? std::filesystem::current_path()
-                                                                : parent);
-
-            ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t
-                << "\" file=\"" << rel.string() << "\"/>\n";
+            if (num_ranks == 1) {
+                ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t
+                    << "\" file=\"" << relative(filename) << "\"/>\n";
+                continue;
+            }
+            for (int rank = 0; rank < num_ranks; ++rank) {
+                ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t
+                    << "\" part=\"" << rank << "\" file=\""
+                    << relative(part_filename(filename, rank)) << "\"/>\n";
+            }
         }
 
         ofs << "  </Collection>\n"
@@ -123,5 +158,30 @@ private:
     std::string base_path_; ///< path of the collection without extension
     std::vector<std::pair<double, std::string>> entries_; ///< (time, file) in registration order
 };
+
+namespace detail {
+
+/// Name of the file of this rank for a snapshot, and on rank 0 the index of those of all.
+///
+/// On one rank it is the name itself and nothing is written. On several, rank 0 writes next to
+/// the snapshot `<stem>.pvd`, which ParaView opens as one data set.
+///
+/// \param filename  path of the snapshot
+/// \param comm      communicator of the exported model
+/// \return the path that this rank writes
+[[nodiscard]] inline std::string open_part(const std::string& filename, MPI_Comm comm)
+{
+    if (petsc::detail::num_ranks(comm) == 1) {
+        return filename;
+    }
+    PvdWriter index{std::filesystem::path{filename}.replace_extension().string()};
+    index.add(0.0, filename);
+    index.write(comm);
+    int rank = 0;
+    MPI_Comm_rank(comm, &rank);
+    return part_filename(filename, rank);
+}
+
+} // namespace detail
 
 } // namespace fall_n::io::vtk

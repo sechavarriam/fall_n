@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-212 tests are `unit`, 5 `integration` and 0 `slow`.
+214 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -175,9 +175,13 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `io.frame_displacement` | unit, io | `tests/io/frame_displacement.cpp` |
 | `io.frame_exporter` | unit, io | `tests/io/frame_exporter.cpp` |
 | `io.frame_exporter_mixed` | unit, io | `tests/io/frame_exporter_mixed.cpp` |
+| `io.model_exporter` | unit, io | `tests/io/model_exporter.cpp` |
 | `io.point_fields` | unit, io | `tests/io/point_fields.cpp` |
 | `io.pvd_writer` | unit, io | `tests/io/pvd_writer.cpp` |
 | `io.query` | unit, io | `tests/io/query.cpp` |
+| `io.ranks` | unit, io | `tests/io/ranks.cpp` |
+| `io.ranks_np2` | mpi | `tests/io/ranks.cpp` |
+| `io.ranks_np3` | mpi | `tests/io/ranks.cpp` |
 | `io.reduction` | unit, io | `tests/io/reduction.cpp` |
 | `io.rejects_mixed_outline` | compile, io, api | `tests/io/rejects/mixed_outline.cpp` |
 | `io.rejects_mixed_thickness` | compile, io, api | `tests/io/rejects/mixed_thickness.cpp` |
@@ -327,6 +331,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `petsc.rejects_raw_term` | compile, petsc, api | `tests/petsc/rejects/raw_term.cpp` |
 | `petsc.rejects_raw_vec_as_field` | compile, petsc, api | `tests/petsc/rejects/raw_vec_as_field.cpp` |
 | `petsc.session` | unit, petsc | `tests/petsc/session.cpp` |
+| `petsc.session_np2` | mpi | `tests/petsc/session.cpp` |
 | `petsc.vec` | unit, petsc | `tests/petsc/vec.cpp` |
 
 ## rc

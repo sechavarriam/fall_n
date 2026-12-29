@@ -128,6 +128,27 @@ TEST_CASE("set_level(off) silences every message")
     CHECK(capture.messages.empty());
 }
 
+TEST_CASE("the floor drops what the level lets through")
+{
+    Capture capture;
+    util::set_level(util::Level::debug);
+    CHECK(util::floor() == util::Level::debug);
+    util::set_floor(util::Level::warning);
+
+    CHECK_FALSE(util::enabled(util::Level::info));
+    util::info("test", "a");
+    util::warning("test", "b");
+    util::set_level(util::Level::error); // the higher of the two rules
+    util::warning("test", "c");
+
+    util::set_floor(util::Level::debug);
+    util::set_level(util::Level::info);
+    util::info("test", "d");
+    REQUIRE(capture.messages.size() == 2);
+    CHECK(capture.messages[0].text == "b");
+    CHECK(capture.messages[1].text == "d");
+}
+
 TEST_CASE("the arguments are formatted only when the level passes")
 {
     Capture capture;

@@ -9,20 +9,28 @@
 /// one degree of freedom of a node in a vector; and the envelopes over all nodes max_translation
 /// and max_component. The observers of fall_n::io and post-processing code call them; they hold
 /// no state and commit nothing.
+///
+/// On a model with several ranks every rank makes the call and receives the same value. The last
+/// argument of each function, a petsc::Scope, asks for the part of the calling rank instead.
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 #include <petsc.h>
 #include <Eigen/Dense>
 
 #include <fall_n/elem/capabilities.hh>
+#include <fall_n/mesh/detail/node_ranks.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/Scope.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/capabilities.hh>
 
 namespace fall_n::io {
 
@@ -39,22 +47,30 @@ namespace fall_n::io {
 /// \tparam ModelType   model type with node(id) and displacement(), as fall_n::Model
 /// \param model     the model, read only
 /// \param node_id   user id of the node, the key of Model::node(id)
+/// \param scope     all_ranks gives every rank the value that the owner of the node reads;
+///                  this_rank reads it on a rank that has the node
 /// \return the translation of the node [L]
-/// \pre the node exists and displacement() is not null, that is, the model is set up
-///      (not checked)
+/// \throws fall_n::Error of kind usage when the mesh has no node with the id, or the rank in the
+///         scope this_rank
+/// \pre displacement() is not null, that is, the model is set up (not checked)
 template <typename ModelType>
-Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
+Eigen::Vector3d translation(const ModelType& model,
+                            std::size_t node_id,
+                            petsc::Scope scope = petsc::Scope::all_ranks)
 {
-    const auto dofs = model.node(node_id).dofs();
-
-    const PetscScalar* values = nullptr;
-    FALL_N_PETSC_CHECK(VecGetArrayRead(model.displacement(), &values));
-
     Eigen::Vector3d u = Eigen::Vector3d::Zero();
-    for (std::size_t d = 0; d < 3 && d < dofs.size(); ++d)
-        u[static_cast<Eigen::Index>(d)] = values[dofs[d]];
+    if (scope == petsc::Scope::this_rank || mesh::detail::owns_node(model, node_id)) {
+        const auto dofs = model.node(node_id).dofs();
 
-    FALL_N_PETSC_CHECK(VecRestoreArrayRead(model.displacement(), &values));
+        const PetscScalar* values = nullptr;
+        FALL_N_PETSC_CHECK(VecGetArrayRead(model.displacement(), &values));
+        for (std::size_t d = 0; d < 3 && d < dofs.size(); ++d)
+            u[static_cast<Eigen::Index>(d)] = values[dofs[d]];
+        FALL_N_PETSC_CHECK(VecRestoreArrayRead(model.displacement(), &values));
+    }
+    if (scope == petsc::Scope::all_ranks) {
+        petsc::detail::sum_ranks(solve::detail::comm_of(model), std::span<double>{u.data(), 3});
+    }
     return u;
 }
 
@@ -79,13 +95,33 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
 ///                    whose elements model FiniteElement, as fall_n::Model
 /// \param model    the model; not const because its elements evaluate their internal force
 /// \param node_id  user id of the node, the key of Model::node(id)
+/// \param scope    all_ranks adds the forces of the elements of every rank; this_rank gives those
+///                 of the elements of the rank, a part of r at a node that several ranks share
 /// \return one entry per degree of freedom of the node, in the order of Node::dofs(): forces
 ///         [F] at translations and moments [F·L] at rotations
-/// \pre the node exists and displacement() is not null, that is, the model is set up
-///      (not checked)
+/// \throws fall_n::Error of kind usage when the mesh has no node with the id, or the rank in the
+///         scope this_rank
+/// \pre displacement() is not null, that is, the model is set up (not checked)
 template <typename ModelType>
-Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
+Eigen::VectorXd
+reaction(ModelType& model, std::size_t node_id, petsc::Scope scope = petsc::Scope::all_ranks)
 {
+    if (scope == petsc::Scope::all_ranks) {
+        const MPI_Comm comm = solve::detail::comm_of(std::as_const(model));
+        const bool has_node = mesh::detail::has_node(model, node_id);
+        const Eigen::VectorXd own =
+            has_node ? reaction(model, node_id, petsc::Scope::this_rank) : Eigen::VectorXd{};
+        if (petsc::detail::num_ranks(comm) == 1) {
+            return own;
+        }
+        // A rank without the node learns the number of its degrees of freedom from the others.
+        const double count = petsc::detail::max_ranks(comm, static_cast<double>(own.size()));
+        Eigen::VectorXd r = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(count));
+        r.head(own.size()) = own;
+        petsc::detail::sum_ranks(comm, {r.data(), static_cast<std::size_t>(r.size())});
+        return r;
+    }
+
     const auto dofs = model.node(node_id).dofs();
     const auto holds_node = [dofs](auto& element) {
         if constexpr (elem::DofIndexed<std::remove_reference_t<decltype(element)>>) {
@@ -131,23 +167,35 @@ Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
 ///                  2, rotations 3 to 5. On a node that xfem::Continuum enriches the indices
 ///                  from 3 on are the components of the enriched vectors, three per crack
 ///                  plane (xfem::EnrichedDisplacement), and not rotations
+/// \param scope     all_ranks gives every rank the value that the owner of the node reads;
+///                  this_rank reads it on a rank that has the node
 /// \return the entry: [L] or [rad] for a displacement vector; 0 when the node has no degree of
 ///         freedom with index dof
-/// \pre the node exists, and vec has the layout of the local vector of the DM with the entry
-///      held by this process (not checked); a global vector of an analysis, such as
-///      StepEvent::velocity, has another layout
+/// \throws fall_n::Error of kind usage when the mesh has no node with the id, or the rank in the
+///         scope this_rank
+/// \pre vec has the layout of the local vector of the DM (not checked); a global vector of an
+///      analysis, such as StepEvent::velocity, has another layout
 template <typename ModelType>
-double
-nodal_dof_value(const ModelType& model, petsc::DofField vec, std::size_t node_id, std::size_t dof)
+double nodal_dof_value(const ModelType& model,
+                       petsc::DofField vec,
+                       std::size_t node_id,
+                       std::size_t dof,
+                       petsc::Scope scope = petsc::Scope::all_ranks)
 {
-    const auto dofs = model.node(node_id).dofs();
-    if (dof >= dofs.size())
-        return 0.0;
-
-    PetscScalar val;
-    PetscInt idx = dofs[dof];
-    FALL_N_PETSC_CHECK(VecGetValues(vec, 1, &idx, &val));
-    return static_cast<double>(val);
+    double value = 0.0;
+    if (scope == petsc::Scope::this_rank || mesh::detail::owns_node(model, node_id)) {
+        const auto dofs = model.node(node_id).dofs();
+        if (dof < dofs.size()) {
+            PetscScalar entry = 0.0;
+            const PetscInt index = dofs[dof];
+            FALL_N_PETSC_CHECK(VecGetValues(vec, 1, &index, &entry));
+            value = static_cast<double>(entry);
+        }
+    }
+    if (scope == petsc::Scope::all_ranks) {
+        petsc::detail::sum_ranks(solve::detail::comm_of(model), {&value, 1});
+    }
+    return value;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -161,15 +209,18 @@ nodal_dof_value(const ModelType& model, petsc::DofField vec, std::size_t node_id
 /// \tparam ModelType  model type with nodes(), node(id) and displacement(), as
 ///                 fall_n::Model
 /// \param model    the model, read only
+/// \param scope    the nodes of every rank, or those of this rank
 /// \return the largest norm, ≥ 0; 0 for a model without nodes
 /// \pre the model is set up (not checked)
 template <typename ModelType>
-double max_translation(const ModelType& model)
+double max_translation(const ModelType& model, petsc::Scope scope = petsc::Scope::all_ranks)
 {
     double max_u = 0.0;
     for (const auto& node : model.nodes())
-        max_u = std::max(max_u, translation(model, node.id()).norm());
-    return max_u;
+        max_u = std::max(max_u, translation(model, node.id(), petsc::Scope::this_rank).norm());
+    return scope == petsc::Scope::this_rank
+               ? max_u
+               : petsc::detail::max_ranks(solve::detail::comm_of(model), max_u);
 }
 
 /// Largest magnitude of one translation component over all nodes of the model, in the current
@@ -181,17 +232,22 @@ double max_translation(const ModelType& model)
 ///                 fall_n::Model
 /// \param model    the model, read only
 /// \param comp     component: 0 for x, 1 for y, 2 for z
+/// \param scope    the nodes of every rank, or those of this rank
 /// \return the largest magnitude, ≥ 0; 0 for a model without nodes
 /// \pre comp < 3 and the model is set up (not checked)
 template <typename ModelType>
-double max_component(const ModelType& model, std::size_t comp)
+double max_component(const ModelType& model,
+                     std::size_t comp,
+                     petsc::Scope scope = petsc::Scope::all_ranks)
 {
     double max_u = 0.0;
     for (const auto& node : model.nodes()) {
-        max_u = std::max(max_u,
-                         std::abs(translation(model, node.id())[static_cast<Eigen::Index>(comp)]));
+        const Eigen::Vector3d u = translation(model, node.id(), petsc::Scope::this_rank);
+        max_u = std::max(max_u, std::abs(u[static_cast<Eigen::Index>(comp)]));
     }
-    return max_u;
+    return scope == petsc::Scope::this_rank
+               ? max_u
+               : petsc::detail::max_ranks(solve::detail::comm_of(model), max_u);
 }
 
 } // namespace fall_n::io

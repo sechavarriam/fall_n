@@ -63,15 +63,20 @@ public:
     };
 
 private:
-    Peaks peak_;   ///< envelope recorded so far
-    int interval_; ///< sampling period in steps [-]
+    Peaks peak_;         ///< envelope recorded so far
+    int interval_;       ///< sampling period in steps [-]
+    petsc::Scope scope_; ///< whose nodes the envelope covers
 
 public:
     /// Tracker sampled every interval steps.
     ///
     /// \param interval  sampling period in steps [-]
+    /// \param scope     the nodes of every rank of the model, or those of this rank
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit PeakTracker(int interval = 1) noexcept : interval_{interval} {}
+    explicit PeakTracker(int interval = 1, petsc::Scope scope = petsc::Scope::all_ranks) noexcept
+        : interval_{interval}, scope_{scope}
+    {
+    }
 
     /// Updates the envelope when the step number is a multiple of interval. The analyses call
     /// it after every converged step, once the model holds the converged state.
@@ -84,10 +89,10 @@ public:
         if (ev.step % interval_ != 0)
             return;
 
-        const double u_norm = max_translation(model);
-        const double ux = max_component(model, 0);
-        const double uy = max_component(model, 1);
-        const double uz = max_component(model, 2);
+        const double u_norm = max_translation(model, scope_);
+        const double ux = max_component(model, 0, scope_);
+        const double uy = max_component(model, 1, scope_);
+        const double uz = max_component(model, 2, scope_);
 
         if (u_norm > peak_.norm)
             peak_.norm = u_norm;

@@ -80,6 +80,7 @@
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 #include <fall_n/xfem/EnrichedRebarTie.hh>
 
 namespace {
@@ -512,6 +513,8 @@ static_assert(solve::detail::DMHosted<InertialProblem>);
 static_assert(!solve::detail::DMHosted<StaticProblem>);
 static_assert(fall_n::mesh::detail::NodeHosting<SolidModel>);
 static_assert(!fall_n::mesh::detail::NodeHosting<StaticProblem>);
+static_assert(solve::detail::ElementNumbering<SolidModel>);
+static_assert(!solve::detail::ElementNumbering<StaticProblem>);
 static_assert(solve::detail::CommHosted<InertialProblem>);
 static_assert(!solve::detail::CommHosted<StaticProblem>);
 static_assert(solve::detail::Damped<InertialProblem>);

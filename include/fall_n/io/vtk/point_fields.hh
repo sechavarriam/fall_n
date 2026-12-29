@@ -25,9 +25,31 @@
 #include <vector>
 
 #include <fall_n/Error.hh>
+#include <fall_n/elem/PointSnapshot.hh>
 #include <fall_n/elem/capabilities.hh>
+#include <fall_n/elem/detail/element_reads.hh>
+#include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/petsc/Scope.hh>
+#include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 
 namespace fall_n::io::vtk {
+
+namespace detail {
+
+/// Point snapshots of an element of a model, a handle or of its own type.
+template <typename E>
+[[nodiscard]] std::vector<elem::PointSnapshot> snapshots_of(const E& element, petsc::DofField u)
+{
+    if constexpr (elem::detail::SnapshotReporting<const E>) {
+        return element.point_snapshots(u);
+    } else {
+        return elem::detail::read_point_snapshots(element, u);
+    }
+}
+
+} // namespace detail
 
 /// Schema id of the file of write_point_fields. It equals model_schema_id of
 /// fall_n/io/vtk/legend.hh because the array names follow the quadrature-point cloud of
@@ -38,7 +60,7 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 /// Writes one vertex per integration point of the model, with its constitutive state, to an
 /// ASCII .vtu file.
 ///
-/// The points are the elem::PointSnapshot of Element::point_snapshots(model.displacement()),
+/// The points are the elem::PointSnapshot of each element at model.displacement(),
 /// element by element in the order of model.elements(); an element that exposes no material
 /// points adds none. Every vertex is its own VTK_VERTEX cell and carries the point data
 ///
@@ -50,7 +72,8 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 ///   largest one it has reached [-];
 /// - qp_stress_principal_max and qp_stress_principal_min: extreme principal stresses [F/L²];
 /// - qp_strain_principal_max and qp_strain_principal_min: extreme principal strains [-];
-/// - element_id: position of the element in model.elements();
+/// - element_id: position of the element in model.elements(). On several ranks it is the
+///   position in the whole model, as Model::global_element_index gives it;
 /// - qp_crack_normal_1: unit normal of the first crack, zero without a crack;
 /// - qp_stress_voigt: σ in the Voigt order (σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy) [F/L²];
 /// - qp_strain_voigt: ε in the same order, with engineering shear [-];
@@ -64,16 +87,20 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 /// element lies in the plane z = 0 and fills the in-plane Voigt entries
 /// (elem::PointSnapshot).
 ///
-/// \tparam ModelType  model type with elements() whose entries have point_snapshots(Vec), and
-///                 with displacement(), as fall_n::Model
+/// \tparam ModelType  model type with elements() and displacement(), as fall_n::Model
 /// \param path     path of the .vtu file; its directory must exist
 /// \param model    the model, read only
+/// \param scope    on several ranks, all_ranks makes each rank write its points beside `path`
+///                 (part_filename) and rank 0 the .pvd of the same stem that lists the files;
+///                 this_rank writes the points of the calling rank at `path`
 /// \return true when the file was opened and every write succeeded, false otherwise
 /// \throws fall_n::Error of kind usage when a field that a law names has no components, has
 ///         another number of them at another point, or would take the name of an array of
 ///         the list above
 template <typename ModelType>
-bool write_point_fields(const std::string& path, const ModelType& model)
+bool write_point_fields(const std::string& path,
+                        const ModelType& model,
+                        petsc::Scope scope = petsc::Scope::all_ranks)
 {
     /// State of one integration point, as written.
     struct Row {
@@ -169,9 +196,10 @@ bool write_point_fields(const std::string& path, const ModelType& model)
         }
     };
 
-    int element_id = 0;
+    std::size_t position = 0;
     for (const auto& element : model.elements()) {
-        const auto snapshots = element.point_snapshots(model.displacement());
+        const auto element_id = static_cast<int>(solve::detail::element_place(model, position++));
+        const auto snapshots = detail::snapshots_of(element, model.displacement());
         // The open fields come in the records of the element, one per point in the order of
         // the snapshots. An element without them, or with another count, adds none.
         if constexpr (elem::FieldReporting<std::remove_reference_t<decltype(element)>>) {
@@ -201,10 +229,11 @@ bool write_point_fields(const std::string& path, const ModelType& model)
                                .damage_available = gp.has_damage ? 1 : 0,
                                .element_id = element_id});
         }
-        ++element_id;
     }
 
-    std::ofstream out(path);
+    std::ofstream out(scope == petsc::Scope::this_rank
+                          ? path
+                          : detail::open_part(path, solve::detail::comm_of(model)));
     if (!out) {
         return false;
     }

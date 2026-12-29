@@ -13,18 +13,25 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <functional>
+#include <map>
+#include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
-#include <memory>
 
+#include <fall_n/petsc/Scope.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/FailureCriterion.hh>
+#include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
 #include <fall_n/util/log.hh>
@@ -106,6 +113,12 @@ using FiberClassifier = std::function<FiberMaterialClass(std::size_t element_ind
 /// protocol, so it can be a part of solve::Observers or be wrapped by
 /// solve::detail::make_callbacks, but solve::ObserverList does not accept it.
 ///
+/// On a model with several ranks the elements are named by their place in the whole model,
+/// Model::global_element_index. Each rank records the fibers of its elements and on_end gives
+/// every rank the tracks of all, so top() and tracks() are those of the whole model after the run,
+/// and rank 0 writes the files. With the scope petsc::Scope::this_rank the elements are those of
+/// the rank, named by their index in model.elements(), and each rank writes what it is asked for.
+///
 /// \tparam ModelType  model type of the analysis whose elements() are Element<3>, the handle
 ///                 with section_snapshots() that FailureCriterion::evaluate_fibers takes
 template <typename ModelType>
@@ -115,7 +128,7 @@ class FiberRecorder {
 
     /// Position, class, ratio and history of one tracked fiber.
     struct FiberTrack {
-        std::size_t element{0};           ///< position of the element in model.elements()
+        std::size_t element{0};           ///< the element, named as the class says
         std::size_t point_id{0};          ///< index of the section station in the element
         std::size_t fiber{0};             ///< index of the fiber in the station
         double y{0.0}, z{0.0}, area{0.0}; ///< centroid y, z [L] and area [L²] at discovery
@@ -131,58 +144,62 @@ class FiberRecorder {
     std::unique_ptr<solve::FailureCriterion>
         criterion_;                            ///< the demand criterion, a clone owned here
     FiberClassifier classifier_;               ///< assigns the class of each fiber
-    std::vector<std::size_t> target_elements_; ///< positions in model.elements() to monitor
+    std::vector<std::size_t> target_elements_; ///< elements to monitor; empty for every one
     std::size_t top_n_;                        ///< fibers per class reported and written [-]
     int interval_;                             ///< recording period in steps [-]
+    petsc::Scope scope_;                       ///< whose elements are named
 
     // ── State ────────────────────────────────────────────────────
 
-    std::vector<FiberTrack> all_tracks_; ///< every discovered fiber, in discovery order
-    bool tracks_frozen_{false};          ///< true once the fibers of the run are known
+    /// An element that this rank records.
+    struct Target {
+        std::size_t position; ///< index in model.elements()
+        std::size_t name;     ///< the element in the tracks
+    };
+
+    std::vector<Target> targets_;             ///< the monitored elements of this rank
+    std::vector<FiberTrack> all_tracks_;      ///< every fiber found on this rank, in that order
+    std::vector<FiberTrack> gathered_tracks_; ///< those of every rank after a run on several
+    bool tracks_frozen_{false};               ///< true once the fibers of the run are known
+    bool is_writer_{true};                    ///< this rank writes the files
 
 public:
     /// Recorder that ranks the fibers of the target elements with a clone of criterion.
     ///
     /// \param criterion        demand criterion that ranks the fibers; the recorder keeps a clone
     /// \param classifier       callable that assigns the material class of each fiber
-    /// \param target_elements  positions in model.elements() of the monitored elements; empty
-    ///                         selects every element, and an element without fibers adds no
-    ///                         track
+    /// \param target_elements  the monitored elements, by their index in model.elements() or, on
+    ///                         several ranks, by their place in the whole model; empty selects
+    ///                         every element, and an element without fibers adds no track
     /// \param top_n            number of fibers per material class reported and written [-]
     /// \param interval         recording period in steps [-]
+    /// \param scope            the elements of every rank of the model, or those of this rank
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
     FiberRecorder(const solve::FailureCriterion& criterion,
                   FiberClassifier classifier,
                   std::vector<std::size_t> target_elements = {},
                   std::size_t top_n = 5,
-                  int interval = 1)
+                  int interval = 1,
+                  petsc::Scope scope = petsc::Scope::all_ranks)
         : criterion_{criterion.clone()},
           classifier_{std::move(classifier)},
           target_elements_{std::move(target_elements)},
           top_n_{top_n},
-          interval_{interval}
+          interval_{interval},
+          scope_{scope}
     {
     }
 
-    /// Logs a header line at util::Level::info, drops the tracks of an earlier run and, when
-    /// no target element was given, selects every element of the model; that selection
-    /// persists for later runs. The batch entry points of the analyses call it once before the first step.
+    /// Logs a header line at util::Level::info and drops the tracks of an earlier run. The batch entry points of the analyses call it once before the first step.
     ///
     /// \param model  the model of the analysis, read only
-    void on_start(const ModelType& model)
+    void on_start([[maybe_unused]] const ModelType& model)
     {
         util::info("io::FiberRecorder", "Observer: FiberRecorder (top-{}/material, every {} steps)",
                    top_n_, interval_);
         all_tracks_.clear();
+        gathered_tracks_.clear();
         tracks_frozen_ = false;
-
-        // If no target elements specified, consider all elements
-        if (target_elements_.empty()) {
-            const auto& elements = model.elements();
-            target_elements_.reserve(elements.size());
-            for (std::size_t i = 0; i < elements.size(); ++i)
-                target_elements_.push_back(i);
-        }
     }
 
     /// When the step number is a multiple of interval, discovers the fibers if this is the
@@ -199,8 +216,10 @@ public:
 
         const auto& elements = model.elements();
 
+        gathered_tracks_.clear(); // a run that goes on after on_end
         if (!tracks_frozen_) {
             // First recorded step of the run: enumerate and classify the fibers.
+            find_targets(model);
             discover_fibers(elements, model.displacement());
             tracks_frozen_ = true;
         }
@@ -218,12 +237,13 @@ public:
     {
         // Ratio of each fiber at the final state
         update_peak_damage(model.elements(), model.displacement());
+        gather_tracks(model);
 
         auto top_concrete = top(FiberMaterialClass::concrete);
         auto top_steel = top(FiberMaterialClass::steel);
 
         util::info("io::FiberRecorder", "FiberRecorder: final report");
-        util::info("io::FiberRecorder", "Tracked {} fibers total", all_tracks_.size());
+        util::info("io::FiberRecorder", "Tracked {} fibers total", tracks().size());
         log_top_fibers("Concrete", top_concrete);
         log_top_fibers("Steel", top_steel);
     }
@@ -237,7 +257,7 @@ public:
     [[nodiscard]] std::vector<const FiberTrack*> top(FiberMaterialClass mat) const
     {
         std::vector<const FiberTrack*> result;
-        for (const auto& t : all_tracks_)
+        for (const auto& t : tracks())
             if (t.role == mat)
                 result.push_back(&t);
 
@@ -251,7 +271,10 @@ public:
     }
 
     /// Every tracked fiber, in discovery order: by target element, then station, then fiber.
-    [[nodiscard]] const std::vector<FiberTrack>& tracks() const noexcept { return all_tracks_; }
+    [[nodiscard]] const std::vector<FiberTrack>& tracks() const noexcept
+    {
+        return gathered_tracks_.empty() ? all_tracks_ : gathered_tracks_;
+    }
 
     // ── CSV export ───────────────────────────────────────────────
 
@@ -267,6 +290,9 @@ public:
     /// \param basename  path prefix of the two files; its directory must exist
     void write_hysteresis_csv(const std::string& basename) const
     {
+        if (!is_writer_) {
+            return;
+        }
         write_material_csv(basename + "_concrete.csv", FiberMaterialClass::concrete);
         write_material_csv(basename + "_steel.csv", FiberMaterialClass::steel);
     }
@@ -275,11 +301,8 @@ private:
     /// Creates one track per fiber of every station of the target elements and classifies it.
     void discover_fibers(const auto& elements, petsc::DofField u_local)
     {
-        for (std::size_t idx : target_elements_) {
-            if (idx >= elements.size())
-                continue;
-
-            auto snapshots = elements[idx].section_snapshots(u_local);
+        for (const auto& [position, idx] : targets_) {
+            auto snapshots = elements[position].section_snapshots(u_local);
             for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
                 const auto& fibers = snapshots[gp].fibers;
                 for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
@@ -304,14 +327,13 @@ private:
     {
         // Section snapshots of each target element, taken once per step.
         struct ElementSnapshot {
-            std::size_t elem_idx;                    ///< position in model.elements()
+            std::size_t elem_idx;                    ///< the element in the tracks
             std::vector<mat::SectionSnapshot> snaps; ///< one snapshot per section station
         };
         std::vector<ElementSnapshot> snap_cache;
-        snap_cache.reserve(target_elements_.size());
-        for (auto idx : target_elements_) {
-            if (idx < elements.size())
-                snap_cache.push_back({idx, elements[idx].section_snapshots(u_local)});
+        snap_cache.reserve(targets_.size());
+        for (const auto& [position, idx] : targets_) {
+            snap_cache.push_back({idx, elements[position].section_snapshots(u_local)});
         }
 
         for (auto& track : all_tracks_) {
@@ -343,20 +365,116 @@ private:
     /// the current state; a track without a matching fiber ratio keeps its value.
     void update_peak_damage(const auto& elements, petsc::DofField u_local)
     {
-        for (auto& track : all_tracks_) {
-            if (track.element >= elements.size())
-                continue;
-
-            auto fiber_infos =
-                criterion_->evaluate_fibers(elements[track.element], track.element, u_local);
-
-            for (const auto& fi : fiber_infos) {
-                if (fi.point_id == track.point_id && fi.fiber == track.fiber) {
-                    track.peak = fi.ratio;
-                    break;
+        for (const auto& [position, idx] : targets_) {
+            const auto demands = criterion_->evaluate_fibers(elements[position], idx, u_local);
+            for (auto& track : all_tracks_) {
+                if (track.element != idx) {
+                    continue;
+                }
+                const auto match = std::ranges::find_if(demands, [&track](const auto& demand) {
+                    return demand.point_id == track.point_id && demand.fiber == track.fiber;
+                });
+                if (match != demands.end()) {
+                    track.peak = match->ratio;
                 }
             }
         }
+    }
+
+    /// Finds the elements of this rank to record, in the order of the target elements or, without
+    /// them, in that of the model.
+    void find_targets(const ModelType& model)
+    {
+        const auto name_of = [&](std::size_t i) {
+            return scope_ == petsc::Scope::all_ranks ? solve::detail::element_place(model, i) : i;
+        };
+        targets_.clear();
+        const std::size_t count = model.elements().size();
+        if (target_elements_.empty()) {
+            for (std::size_t i = 0; i < count; ++i) {
+                targets_.push_back({i, name_of(i)});
+            }
+            return;
+        }
+        std::map<std::size_t, std::size_t> position;
+        for (std::size_t i = 0; i < count; ++i) {
+            position.emplace(name_of(i), i);
+        }
+        for (const std::size_t name : target_elements_) {
+            if (const auto found = position.find(name); found != position.end()) {
+                targets_.push_back({found->second, name});
+            }
+        }
+    }
+
+    /// Position, class and length of a track, which travel among the ranks as bytes.
+    struct TrackHead {
+        std::uint64_t element;
+        std::uint64_t point_id;
+        std::uint64_t fiber;
+        double y;
+        double z;
+        double area;
+        double peak;
+        FiberMaterialClass role;
+        std::uint64_t num_samples;
+    };
+
+    /// Gives every rank the tracks of all, in the order of the target elements or of the whole
+    /// model, and the files to rank 0. Nothing on one rank or in the scope this_rank.
+    void gather_tracks(const ModelType& model)
+    {
+        const MPI_Comm comm = solve::detail::comm_of(model);
+        if (scope_ == petsc::Scope::this_rank || petsc::detail::num_ranks(comm) == 1) {
+            return;
+        }
+        is_writer_ = petsc::detail::is_first_rank(comm);
+
+        std::vector<TrackHead> heads;
+        std::vector<double> samples;
+        for (const auto& t : all_tracks_) {
+            heads.push_back({.element = t.element,
+                             .point_id = t.point_id,
+                             .fiber = t.fiber,
+                             .y = t.y,
+                             .z = t.z,
+                             .area = t.area,
+                             .peak = t.peak,
+                             .role = t.role,
+                             .num_samples = t.times.size()});
+            for (const auto* series : {&t.times, &t.strains, &t.stresses}) {
+                samples.insert(samples.end(), series->begin(), series->end());
+            }
+        }
+        const auto all_heads = petsc::detail::gather_ranks(comm, std::span<const TrackHead>{heads});
+        const auto values = petsc::detail::gather_ranks(comm, std::span<const double>{samples});
+
+        gathered_tracks_.clear();
+        auto next = values.values.begin();
+        for (const auto& head : all_heads.values) {
+            FiberTrack track;
+            track.element = static_cast<std::size_t>(head.element);
+            track.point_id = static_cast<std::size_t>(head.point_id);
+            track.fiber = static_cast<std::size_t>(head.fiber);
+            track.y = head.y;
+            track.z = head.z;
+            track.area = head.area;
+            track.peak = head.peak;
+            track.role = head.role;
+            for (auto* series : {&track.times, &track.strains, &track.stresses}) {
+                const auto end = next + static_cast<std::ptrdiff_t>(head.num_samples);
+                series->assign(next, end);
+                next = end;
+            }
+            gathered_tracks_.push_back(std::move(track));
+        }
+        const auto place = [this](const FiberTrack& track) {
+            const auto found = std::ranges::find(target_elements_, track.element);
+            return target_elements_.empty()
+                       ? track.element
+                       : static_cast<std::size_t>(found - target_elements_.begin());
+        };
+        std::ranges::stable_sort(gathered_tracks_, {}, place);
     }
 
     /// Logs the rank, element, station, fiber, centroid and peak of each fiber in the list at

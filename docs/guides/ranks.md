@@ -71,6 +71,50 @@ analysis.set_profiles({solve::Profile::newton_gmres_gamg()});
 
 {doc}`solver-options` lists the profiles.
 
+## Read the results
+
+A reading of a model gives the same value on every rank. The queries of `io` (`io::translation`,
+`io::reaction`, `io::nodal_dof_value`, `io::max_translation`, `io::max_component`), the recorders,
+the trackers and the directors of `solve` take it from the rank that has it, so a condition that
+stops an analysis stops it at the same step everywhere. Every rank makes the call:
+
+```cpp
+const Eigen::Vector3d u = io::translation(model, 120); // the same on every rank
+const Eigen::VectorXd r = io::reaction(model, 3);      // of the elements of all the ranks
+```
+
+Each of them takes a `petsc::Scope` as its last argument. With `petsc::Scope::this_rank` a rank
+reads its own part and nothing is communicated, which suits a program that makes thousands of
+readings in a step and gathers them itself. A node that the rank does not have is then a usage
+error, so ask first:
+
+```cpp
+if (model.owns_node(120)) {
+    const Eigen::Vector3d u = io::translation(model, 120, petsc::Scope::this_rank);
+}
+```
+
+An error reaches every rank. When an element, a term or a criterion throws on one rank, the others
+throw as well, with the rank and the message of that one, so a step that a law refuses is cut or
+undone everywhere. A callback of the program, such as an observer or a director of its own, has to
+do the same: one that throws on a single rank leaves the others waiting, and `mpiexec` stops them
+only when the program ends.
+
+- **Text files** (those of `io::NodeRecorder` and `io::FiberRecorder`) are written once, by rank 0.
+  An element is named by its place in the whole model, `Model::global_element_index(i)`, also in
+  `solve::Trigger::element` and in the ranking of `io::DamageTracker`. That place is not an index
+  into `model.elements()`, which holds the elements of the rank.
+- **VTK files** are written in parts, one per rank, with `_r<rank>` before the extension. Rank 0
+  adds a `.pvd` of the same name, and that is the file to open in ParaView. `io::vtk::Recorder`
+  writes one `.pvd` with every time and every part. A nodal field that is projected from the
+  integration points takes the points of all the ranks around a shared node, so it has no step at
+  the border of two parts.
+- **Messages.** `petsc::Session` leaves the progress messages to rank 0. The warnings and the
+  errors of every rank are printed.
+
+An observer attached to a model that every rank repeats on `PETSC_COMM_SELF` writes the same file
+from all of them. Attach it on one rank.
+
 ## What to expect of the numbers
 
 The displacements of one rank and of several agree to rounding times the conditioning of the

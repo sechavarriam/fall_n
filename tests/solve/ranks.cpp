@@ -4,7 +4,8 @@
 // A model and its analyses on several ranks. Every rank solves one problem twice: whole, on a
 // domain of its own, and with the mesh spread over all of them. The displacements agree at every
 // node. The constraints, the loads and the fields of a node that two ranks share are those of the
-// whole model, and a call that only one of them makes is an error on all.
+// whole model, and a call that only one of them makes is an error on all. A term that throws on one
+// rank stops the step on every rank.
 //
 // CTest runs the program on one rank and, when mpiexec is available, on two and on three.
 
@@ -21,6 +22,7 @@
 #include "check.hh"
 #include "doctest.h"
 
+#include <fall_n/DofMap.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Element.hh>
@@ -43,6 +45,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Profile.hh>
 
 namespace {
@@ -150,6 +153,31 @@ void load(SolidModel& model, const Box& box)
     model.setup();
     model.add_load(box.node(2, 2, 5), 0.0, 0.03, 0.0); // after setup(), at once
 }
+
+/// A term without stiffness that throws once the displacement of a node along x passes a limit.
+struct Fuse {
+    std::size_t node{0};
+    double limit{0.0};
+    fall_n::ErrorKind kind{fall_n::ErrorKind::domain};
+    PetscInt dof{0};
+
+    void index_dofs(const fall_n::DofMap& map) { dof = map.dofs(node)[0]; }
+    void add_K(Mat) {}
+    void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField)
+    {
+        PetscScalar value = 0.0;
+        FALL_N_PETSC_CHECK(VecGetValues(u, 1, &dof, &value));
+        if (value > limit) {
+            if (kind == fall_n::ErrorKind::domain) {
+                throw fall_n::DomainError{"the fuse is gone"};
+            }
+            throw fall_n::Error{kind, "the fuse is gone"};
+        }
+    }
+    void add_K_T(fall_n::petsc::DofField, Mat) {}
+    void commit(fall_n::petsc::DofField) {}
+    void revert() {}
+};
 
 mat::J2Plasticity<mat::Solid3D> plastic()
 {
@@ -291,6 +319,55 @@ TEST_CASE("a plastic path on several ranks follows that of the whole model")
         SolidModel part{box.domain(), plastic()};
         run(part, box, {solve::Profile::newton_gmres_gamg()});
         CHECK(difference(part, whole) < 1.0e-6);
+    }
+}
+
+TEST_CASE("a term that throws on one rank stops the step on every rank")
+{
+    const auto displace = [](SolidModel& model) {
+        model.fix(bc::OnPlane{.axis = 2, .at = 0.0});
+        model.apply_surface_traction("top", 0.004, 0.0, 0.0);
+    };
+    Box whole_box{PETSC_COMM_SELF};
+    const std::size_t tip = whole_box.node(2, 2, 5);
+    double full = 0.0;
+    {
+        SolidModel model{whole_box.domain(), mat::LinearElastic3D{200.0, 0.3}};
+        displace(model);
+        REQUIRE(fall_n::LinearAnalysis{model}.solve());
+        const PetscInt dof = model.node(tip).dofs()[0];
+        FALL_N_PETSC_CHECK(VecGetValues(model.displacement(), 1, &dof, &full));
+        REQUIRE(full > 0.0);
+    }
+    Box box{PETSC_COMM_WORLD};
+    SolidModel part{box.domain(), mat::LinearElastic3D{200.0, 0.3}};
+    displace(part);
+
+    SUBCASE("outside its domain, the step is cut and then undone")
+    {
+        SolidModel whole{whole_box.domain(), mat::LinearElastic3D{200.0, 0.3}};
+        displace(whole);
+        whole.add_term(Fuse{.node = tip, .limit = 0.6 * full});
+        if (part.owns_node(tip)) {
+            part.add_term(Fuse{.node = tip, .limit = 0.6 * full});
+        }
+        const auto reach = [](SolidModel& model) {
+            fall_n::NonlinearAnalysis analysis{model};
+            CHECK_FALSE(analysis.solve_incremental({.count = 4, .max_bisections = 1}));
+            return analysis.time();
+        };
+        const double expected = reach(whole);
+        CHECK(expected == 0.5);
+        CHECK(reach(part) == expected);
+        CHECK(difference(part, whole) < 1.0e-9);
+    }
+    SUBCASE("for another reason, the error leaves the analysis")
+    {
+        if (part.owns_node(tip)) {
+            part.add_term(Fuse{.node = tip, .limit = 0.6 * full, .kind = fall_n::ErrorKind::usage});
+        }
+        fall_n::NonlinearAnalysis analysis{part};
+        CHECK_THROWS_AS(analysis.solve_incremental({.count = 1}), fall_n::Error);
     }
 }
 

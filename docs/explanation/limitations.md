@@ -98,9 +98,8 @@ These parts compile and run, and the release does not claim them as verified
 
 - **Several MPI ranks.** A mesh is divided among the ranks of its communicator
   ({doc}`../guides/ranks`). Every rank reads the description of the whole mesh before it keeps its
-  part. The recorders, the triggers, the queries of `io` and the VTK exporters see the part of
-  their rank only, and a two-scale analysis runs on one rank. Threads work inside one rank, for
-  example the local models of a two-scale analysis with `fe2::OpenMPExecutor` ({doc}`two-scales`).
+  part. A two-scale analysis runs on one rank. Threads work inside one rank, for example the local
+  models of a two-scale analysis with `fe2::OpenMPExecutor` ({doc}`two-scales`).
 - **Coordinates.** `Domain` stores each coordinate twice.
 - **Degree-of-freedom section.** The section of the degrees of freedom spans the whole DMPlex
   chart, cells included. This works around a defect of `PetscSectionSetConstraintIndices` in

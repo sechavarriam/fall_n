@@ -480,8 +480,22 @@ public:
     /// model of several types binds them with auto&&.
     container_type& elements() noexcept { return elements_; }
 
-    /// Number of elements.
+    /// Number of elements, those of this rank.
     std::size_t num_elements() const noexcept { return elements_.size(); }
+
+    /// Place in the whole model of an element of this rank, which the readings of all the ranks
+    /// report: that of its cell in the whole mesh, in the order of Domain::add_cell. On one rank
+    /// it is i. The two agree when the elements come in the order of the cells, as those that the
+    /// model builds do, and not in a model that is given its elements in another order.
+    ///
+    /// \param i  index into elements()
+    /// \pre i < num_elements() (not checked)
+    [[nodiscard]] std::size_t global_element_index(std::size_t i) const
+    {
+        return domain_->is_distributed()
+                   ? domain_->global_cell_index(static_cast<std::size_t>(elements_[i].plex_id()))
+                   : i;
+    }
 
     /// Chooses the order in which the contributions of elements of several types are added to a
     /// global vector or matrix (elem::AssemblyOrder); arrival unless it is called.
@@ -697,12 +711,14 @@ public:
     ///                 included; borrowed. It may be displacement() or trial_displacement()
     void commit(fall_n::petsc::DofField u_field)
     {
-        for (auto&& element : elements_) {
-            element.commit(u_field);
-        }
-        for (auto& term : terms_) {
-            term.commit(u_field);
-        }
+        petsc::detail::run_on_ranks(comm(), [&] {
+            for (auto&& element : elements_) {
+                element.commit(u_field);
+            }
+            for (auto& term : terms_) {
+                term.commit(u_field);
+            }
+        });
         // The trial field becomes the accepted one by an exchange of the two slots, which
         // copies nothing. A field of the caller is copied into the accepted slot.
         if (u_field.get() == slots_.back().get()) {
@@ -2250,7 +2266,8 @@ public:
     {
         set_trial(u);
         FALL_N_PETSC_CHECK(VecSet(force_, 0.0));
-        add_internal_force(slots_.back(), fall_n::petsc::DofField{force_});
+        petsc::detail::run_on_ranks(
+            comm(), [this] { add_internal_force(slots_.back(), fall_n::petsc::DofField{force_}); });
         fall_n::petsc::to_unknowns(map_.dm(), force_, ADD_VALUES, f);
     }
 
@@ -2265,7 +2282,7 @@ public:
     void add_K_T(fall_n::petsc::Unknowns u, Mat K)
     {
         set_trial(u);
-        add_K_T(slots_.back(), K);
+        petsc::detail::run_on_ranks(comm(), [&] { add_K_T(slots_.back(), K); });
     }
 
     /// Vector in the layout of the unknowns of the model, set to zero.
@@ -2320,7 +2337,7 @@ public:
     void assemble_K(Mat K)
     {
         FALL_N_PETSC_CHECK(MatZeroEntries(K));
-        add_K(K);
+        petsc::detail::run_on_ranks(comm(), [&] { add_K(K); });
         FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
     }
@@ -2856,7 +2873,9 @@ public:
         requires elem::MassAssembling<element_type>
     {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
-        for_each_element([&](auto& element, std::size_t /*e*/) { element.add_mass(M); });
+        petsc::detail::run_on_ranks(comm(), [&] {
+            for_each_element([&](auto& element, std::size_t /*e*/) { element.add_mass(M); });
+        });
         FALL_N_PETSC_CHECK(MatAssemblyBegin(M, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(M, MAT_FINAL_ASSEMBLY));
     }
@@ -2878,8 +2897,10 @@ public:
     {
         set_trial(u);
         FALL_N_PETSC_CHECK(MatZeroEntries(K));
-        for_each_element([&](auto& element, std::size_t /*e*/) {
-            element.add_K_sigma(trial_displacement(), K);
+        petsc::detail::run_on_ranks(comm(), [&] {
+            for_each_element([&](auto& element, std::size_t /*e*/) {
+                element.add_K_sigma(trial_displacement(), K);
+            });
         });
         FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
@@ -2902,8 +2923,10 @@ public:
         fall_n::petsc::DMLocalVector lease{dm};
         const fall_n::petsc::DofField m_local = lease;
         FALL_N_PETSC_CHECK(VecSet(m_local, 0.0));
-        for_each_element(
-            [&](auto& element, std::size_t /*e*/) { element.add_lumped_mass(m_local); });
+        petsc::detail::run_on_ranks(comm(), [&] {
+            for_each_element(
+                [&](auto& element, std::size_t /*e*/) { element.add_lumped_mass(m_local); });
+        });
         FALL_N_PETSC_CHECK(VecAssemblyBegin(m_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(m_local));
         FALL_N_PETSC_CHECK(VecSet(m, 0.0));

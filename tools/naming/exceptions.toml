@@ -153,12 +153,6 @@ rule = "LEN"
 reason = "Finite-element term; the enumerator spells its frozen label integration_point (fall_n.vtk.frame/1)."
 
 [[exception]]
-name = "eps_bar_p_buf"
-kind = "local"
-rule = "WORDS"
-reason = "eps_bar_p is the notation symbol of mat::FieldSnapshot::eps_bar_p; the checker counts its letters as words."
-
-[[exception]]
 name = "has_eps_bar_p"
 rule = "WORDS"
 reason = "The symbol eps_bar_p (equivalent plastic strain) that the checker splits into words: FieldSnapshot::has_eps_bar_p and the locals of the VTK exporter."

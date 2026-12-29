@@ -52,8 +52,16 @@ namespace fall_n::io {
 ///                 fall_n::Model (the requirements of max_component)
 template <typename ModelType>
 class Progress : public solve::Observer<ModelType> {
-    int interval_;     ///< print period in steps [-]
-    std::ostream* os_; ///< stream that receives the lines; not owned
+    int interval_;       ///< print period in steps [-]
+    std::ostream* os_;   ///< stream that receives the lines; not owned
+    petsc::Scope scope_; ///< whose nodes the maxima cover
+
+    /// True on the ranks that print: the first of the model, or every one in the scope this_rank.
+    [[nodiscard]] bool prints(const ModelType& model) const
+    {
+        return scope_ == petsc::Scope::this_rank ||
+               petsc::detail::is_first_rank(solve::detail::comm_of(model));
+    }
 
 public:
     /// Observer that prints at every step whose number is a multiple of interval.
@@ -61,16 +69,23 @@ public:
     /// \param interval  print period in steps [-]
     /// \param os        stream that receives the lines, std::cout by default; not owned, it
     ///                  outlives the observer (not checked)
+    /// \param scope     the nodes of every rank of the model, printed by its first rank, or those
+    ///                  of each rank, printed by each
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit Progress(int interval = 10, std::ostream& os = std::cout) noexcept
-        : interval_{interval}, os_{&os}
+    explicit Progress(int interval = 10,
+                      std::ostream& os = std::cout,
+                      petsc::Scope scope = petsc::Scope::all_ranks) noexcept
+        : interval_{interval}, os_{&os}, scope_{scope}
     {
     }
 
     /// Prints a header line with the interval. The batch entry points of the analyses call it
     /// once before the first step.
-    void on_start([[maybe_unused]] const ModelType& model) override
+    void on_start(const ModelType& model) override
     {
+        if (!prints(model)) {
+            return;
+        }
         std::println(*os_, "  ── Observer: Progress (every {} steps) ──", interval_);
     }
 
@@ -84,8 +99,11 @@ public:
         if (ev.step % interval_ != 0)
             return;
 
-        const double max_ux = max_component(model, 0);
-        const double max_uz = max_component(model, 2);
+        const double max_ux = max_component(model, 0, scope_);
+        const double max_uz = max_component(model, 2, scope_);
+        if (!prints(model)) {
+            return;
+        }
 
         std::println(*os_,
                      "  [step {:4d}]  t = {:8.4f} s   max|ux| = {:10.4e} m   max|uz| = {:10.4e} m",
@@ -94,8 +112,11 @@ public:
 
     /// Prints a closing line. The batch entry points of the analyses call it once when the run
     /// ends.
-    void on_end([[maybe_unused]] const ModelType& model) override
+    void on_end(const ModelType& model) override
     {
+        if (!prints(model)) {
+            return;
+        }
         std::println(*os_, "  ── Progress: analysis finished ──");
     }
 };

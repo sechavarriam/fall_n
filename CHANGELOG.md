@@ -60,6 +60,14 @@ contributions that are not finite elements.
   model, its matrices and the analyses then work on all the ranks, with ids of the whole mesh and
   the same calls on each: `Model::has_node(id)` and `Model::owns_node(id)` say which nodes a rank
   has and which it counts. The guide is `docs/guides/ranks.md`.
+- `petsc::Scope`, whose part of a model on several ranks a reading covers. The queries of `io`, the
+  recorders, the trackers, `solve::find_exceedance` and the VTK exporters give every rank the
+  reading of the whole model, and that of the calling rank with `petsc::Scope::this_rank`. A
+  director stops the analysis at the same step on every rank. The text files are written once and
+  the VTK files in parts, with a `.pvd` that opens them as one (`io::vtk::part_filename`).
+- `Model::global_element_index(i)`, the place of an element in the whole model.
+- `util::set_floor(level)` and `util::floor()`, a level below which no message passes whatever
+  `util::set_level` asks for. `petsc::Session` leaves the progress messages to rank 0 with it.
 - `petsc::set_factorization`, a direct solver on any number of ranks, MUMPS when PETSc has it, and
   `solve::Profile::newton_gmres_gamg()`, GMRES with algebraic multigrid.
 - `elem::DofIndexing`, the capability of a term that reads the indices of its unknowns from the
@@ -492,6 +500,13 @@ contributions that are not finite elements.
 - The mesh file of a model with Lagrange cells of 4 or more nodes per axis, or with unequal counts,
   joined the wrong nodes. `io::vtk::ModelExporter` writes such a cell as the linear cells between
   its nodes.
+- **Changes output.** `io::vtk::ModelExporter` keeps each value on its integration point in a model
+  whose materials do not all report the same fields. The plastic strain, the damage, the cracks and
+  the accumulated history were written one after another without the points that lack them, so they
+  slid to other points of the file. A point without the field now holds 0, and 1 in the closure
+  flag of a crack. A model of one law gives the same file.
+- `io::vtk::ModelExporter` accepts a mesh whose node ids have gaps, as `Domain` allows. It took the
+  id of a node as its position in the file.
 - **Changes results.** A `DomainError` of a material inside a dynamic step does not change the
   time step of the run. PETSc answered it by itself with a quarter of Δt, up to ten times, and the
   steps after it kept that Δt.

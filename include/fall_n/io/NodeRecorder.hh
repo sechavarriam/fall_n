@@ -26,8 +26,12 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include <fall_n/mesh/detail/node_ranks.hh>
+#include <fall_n/petsc/Scope.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/capabilities.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -82,6 +86,10 @@ static_assert(util::is_complete(labels(NodalComponent{})));
 /// channels `{{42, 0}, {42, 2}, {99, 0}}` with interval 1 record u_x and u_z of node 42 and
 /// u_x of node 99 at every step.
 ///
+/// On a model with several ranks every rank holds the samples of every channel and rank 0 writes
+/// the file. With the scope petsc::Scope::this_rank each rank records the nodes that it has, and
+/// writes the file that it is asked for.
+///
 /// \tparam ModelType  model type of the analysis with node(id) and displacement(), as
 ///                 fall_n::Model
 template <typename ModelType>
@@ -98,15 +106,23 @@ private:
     std::vector<std::vector<double>> data_; ///< data_[c][s], channel c at sample s, [L] or [rad]
     std::vector<double> times_;             ///< time of each sample, [T] or [-]
     int interval_;                          ///< recording period in steps [-]
+    petsc::Scope scope_;                    ///< whose nodes the channels name
+    bool is_writer_{true};                  ///< this rank writes the file
 
 public:
     /// Recorder of the given channels, sampled every interval steps.
     ///
     /// \param channels  the channels, in column order
     /// \param interval  recording period in steps [-]
+    /// \param scope     the nodes of every rank, or those of this rank
     /// \pre interval > 0 (not checked): on_step takes the step number modulo interval
-    explicit NodeRecorder(std::vector<Channel> channels, int interval = 1)
-        : channels_(std::move(channels)), data_(channels_.size()), interval_{interval}
+    explicit NodeRecorder(std::vector<Channel> channels,
+                          int interval = 1,
+                          petsc::Scope scope = petsc::Scope::all_ranks)
+        : channels_(std::move(channels)),
+          data_(channels_.size()),
+          interval_{interval},
+          scope_{scope}
     {
     }
 
@@ -138,7 +154,8 @@ public:
     ///
     /// \param ev     step number and time of the step
     /// \param model  the model at the converged state, read only
-    /// \pre the node of every channel exists in the domain (not checked)
+    /// \throws fall_n::Error of kind usage when the mesh has no node of a channel, or the rank in
+    ///         the scope this_rank
     void on_step(const solve::StepEvent& ev, const ModelType& model) override
     {
         if (ev.step % interval_ != 0)
@@ -146,23 +163,33 @@ public:
 
         times_.push_back(ev.time);
 
-        // Read the model's localized state vector so node-local DOF indices
-        // map to the correct entries regardless of PETSc global layout.
+        // The entries of the field of the model at the local indices of each node. One rank reads
+        // each channel, and one sum tells the sample to all.
         const PetscScalar* u_arr = nullptr;
         FALL_N_PETSC_CHECK(VecGetArrayRead(model.displacement(), &u_arr));
 
+        const bool is_shared = scope_ == petsc::Scope::all_ranks;
+        std::vector<double> sample(channels_.size(), 0.0);
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
-            const auto node = model.node(ch.node);
-
-            double val = 0.0;
-            if (ch.dof < node.num_dofs()) {
-                val = static_cast<double>(u_arr[node.dof(ch.dof)]);
+            if (is_shared && !mesh::detail::owns_node(model, ch.node)) {
+                continue;
             }
-            data_[i].push_back(val);
+            const auto node = model.node(ch.node);
+            if (ch.dof < node.num_dofs()) {
+                sample[i] = static_cast<double>(u_arr[node.dof(ch.dof)]);
+            }
         }
-
         FALL_N_PETSC_CHECK(VecRestoreArrayRead(model.displacement(), &u_arr));
+
+        if (is_shared) {
+            const MPI_Comm comm = solve::detail::comm_of(model);
+            petsc::detail::sum_ranks(comm, sample);
+            is_writer_ = petsc::detail::is_first_rank(comm);
+        }
+        for (std::size_t i = 0; i < channels_.size(); ++i) {
+            data_[i].push_back(sample[i]);
+        }
     }
 
     /// Logs the number of samples and channels at util::Level::info. The batch entry points of
@@ -201,11 +228,15 @@ public:
     /// The header is `time` followed by node_recorder_column of every channel; each row holds
     /// the time and the channel values of one sample, in the format {:.8e}. Known limitation:
     /// when the file cannot be opened the function returns without writing and without an
-    /// error.
+    /// error. In the scope all_ranks only rank 0 of the model writes, and the call returns on the
+    /// others without waiting for it.
     ///
     /// \param filename  path of the file; its directory must exist
     void write_csv(const std::string& filename) const
     {
+        if (!is_writer_) {
+            return;
+        }
         std::ofstream ofs(filename);
         if (!ofs)
             return;

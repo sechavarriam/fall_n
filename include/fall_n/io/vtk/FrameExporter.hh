@@ -50,8 +50,12 @@
 #include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/elem/ElementRef.hh>
+#include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/io/vtk/legend.hh>
+#include <fall_n/petsc/Scope.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 
 namespace fall_n::io::vtk {
 
@@ -292,6 +296,16 @@ inline std::string escape_xml(std::string_view value)
     return out;
 }
 
+/// The file that a rank writes for a file of its model: filename in the scope this_rank, and the
+/// one of open_part otherwise.
+template <typename ModelType>
+[[nodiscard]] std::string
+rank_file(const std::string& filename, const ModelType& model, petsc::Scope scope)
+{
+    return scope == petsc::Scope::this_rank ? filename
+                                            : open_part(filename, solve::detail::comm_of(model));
+}
+
 /// Writes the blocks as .vtp files and the .vtm index filename that lists them in order.
 ///
 /// Block k named n is written in ASCII as the file stem + "_" + sanitize(n) + ".vtp" in the
@@ -478,6 +492,8 @@ class FrameExporterBase {
     petsc::DofField displacement_{};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
+    /// Whose elements the files hold on several ranks.
+    petsc::Scope scope_{petsc::Scope::all_ranks};
 
     static_assert(is_beam_model || is_shell_model,
                   "io::vtk::FrameExporter supports 3D beam and shell elements only.");
@@ -522,6 +538,13 @@ public:
     /// \param eps_y  yield strain ε_y [-]
     void set_yield_strain(double eps_y) noexcept { yield_strain_ = eps_y; }
 
+    /// Chooses whose cells the files hold when the model is on several ranks.
+    ///
+    /// \param scope  all_ranks, the default, makes each rank write its part of the model beside the
+    ///               given name (part_filename), and rank 0 the .pvd of the same stem that lists
+    ///               them; this_rank writes the part of the calling rank at the given name
+    void set_scope(petsc::Scope scope) noexcept { scope_ = scope; }
+
     /// Writes the .vtm index filename and its five .vtp blocks, with the local DOFs of every
     /// element taken from the selected displacement vector.
     ///
@@ -557,7 +580,7 @@ public:
              {"sections", build_sections_block(accessor)},
              {"material_sites", build_points_block(accessor)},
              {"fibers", build_fibers_block(accessor)}}};
-        write_index(filename, blocks);
+        write_index(rank_file(filename, *model_, scope_), blocks);
     }
 
 protected:
@@ -1103,7 +1126,8 @@ protected:
                         const double di = std::abs(fiber.strain_xx) / yield_strain_;
                         push(yield_ratio, di);
                         push(yielded, di >= 1.0 ? 1.0 : 0.0);
-                        push(element_id, static_cast<double>(elem_counter));
+                        push(element_id, static_cast<double>(
+                                             solve::detail::element_place(*model_, elem_counter)));
                         push(point_id, static_cast<double>(gp));
                     }
                 }
@@ -1565,6 +1589,8 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
     petsc::DofField displacement_{};
     /// Yield strain ε_y of the yield measures [-]; 0 omits them.
     double yield_strain_{0.0};
+    /// Whose elements the files hold on several ranks.
+    petsc::Scope scope_{petsc::Scope::all_ranks};
 
     static_assert(Outline<OutlineType>, "OutlineType must satisfy io::vtk::Outline.");
     static_assert(Thickness<ThicknessType>, "ThicknessType must satisfy io::vtk::Thickness.");
@@ -2295,7 +2321,9 @@ class FrameExporter<ModelType, OutlineType, ThicknessType> {
                                 const double di = std::abs(fiber.strain_xx) / yield_strain_;
                                 detail::push(yield_ratio, di);
                                 detail::push(yielded, di >= 1.0 ? 1.0 : 0.0);
-                                detail::push(element_id, static_cast<double>(elem_counter));
+                                detail::push(element_id,
+                                             static_cast<double>(solve::detail::element_place(
+                                                 *model_, elem_counter)));
                                 detail::push(point_id, static_cast<double>(gp));
                             }
                         }
@@ -2362,6 +2390,13 @@ public:
     /// \param eps_y  yield strain ε_y [-]
     void set_yield_strain(double eps_y) noexcept { yield_strain_ = eps_y; }
 
+    /// Chooses whose cells the files hold when the model is on several ranks.
+    ///
+    /// \param scope  all_ranks, the default, makes each rank write its part of the model beside the
+    ///               given name (part_filename), and rank 0 the .pvd of the same stem that lists
+    ///               them; this_rank writes the part of the calling rank at the given name
+    void set_scope(petsc::Scope scope) noexcept { scope_ = scope; }
+
     /// Writes the .vtm index filename and its five .vtp blocks, with the local DOFs of every
     /// element taken from the selected displacement vector.
     ///
@@ -2423,7 +2458,7 @@ public:
              {"sections", sections},
              {"material_sites", material_sites},
              {"fibers", fibers}}};
-        detail::write_index(filename, blocks);
+        detail::write_index(detail::rank_file(filename, *model_, scope_), blocks);
     }
 };
 

@@ -2341,7 +2341,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `fracture_history_available` | `has_history` | `fall_n::mat::CrackRecord` |
 | `fracture_history_measure` | `peak_measure` | `FieldSnapshot` |
 | `fracture_history_measure` | `peak_measure` | `fall_n::mat::KoBatheVariables3D` |
-| `FractureHistoryBuffers` | `FractureBuffers` | `ModelExporter` |
 | `free_dims` | `free_extents` | `Subentities` |
 | `FreeDims` | `FreeExtents` | `Subentities` |
 | `frobenius_residual` | `residual_norm` | `fall_n::fe2::HomogenizedResponse` |

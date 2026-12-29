@@ -15,14 +15,19 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <petscvec.h>
 
 #include <fall_n/Element.hh>
+#include <fall_n/petsc/Scope.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 #include <fall_n/util/log.hh>
 
 namespace fall_n::io {
@@ -46,6 +51,11 @@ namespace fall_n::io {
 /// solve::PointDemand the tracker serves a model of fiber beams, of continuum elements, of bars
 /// or of shells alike.
 ///
+/// On a model with several ranks every rank holds the ranking of the whole model, whose elements
+/// are named by Model::global_element_index. The ranks exchange the demand of each element at each
+/// evaluated step; with the scope petsc::Scope::this_rank a rank ranks its own and nothing is
+/// exchanged.
+///
 /// \tparam ModelType  model type; the criterion evaluates its elements, read only
 template <typename ModelType>
 class DamageTracker {
@@ -61,9 +71,11 @@ public:
     /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
     ///                   step 0 included, are evaluated. Must be > 0 (not checked)
     /// \param top_n      number of elements logged by on_end and returned by top_elements [-]
+    /// \param scope      the elements of every rank of the model, or those of this rank
     explicit DamageTracker(const solve::FailureCriterion& criterion,
                            int interval = 1,
-                           std::size_t top_n = 10)
+                           std::size_t top_n = 10,
+                           petsc::Scope scope = petsc::Scope::all_ranks)
         requires std::same_as<element_type, Element<3>>
         : evaluate_{[kept = std::shared_ptr<const solve::FailureCriterion>{criterion.clone()}](
                         const element_type& element, std::size_t index, petsc::DofField u) {
@@ -71,7 +83,8 @@ public:
           }},
           name_{criterion.name()},
           interval_{interval},
-          top_n_{top_n}
+          top_n_{top_n},
+          scope_{scope}
     {
     }
 
@@ -84,17 +97,22 @@ public:
     /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
     ///                   step 0 included, are evaluated. Must be > 0 (not checked)
     /// \param top_n      number of elements logged by on_end and returned by top_elements [-]
+    /// \param scope      the elements of every rank of the model, or those of this rank
     template <class C>
         requires solve::ElementCriterion<C, element_type> &&
                      (!solve::detail::InterfaceCriterion<C, element_type>) &&
                      std::copy_constructible<C>
-    explicit DamageTracker(const C& criterion, int interval = 1, std::size_t top_n = 10)
+    explicit DamageTracker(const C& criterion,
+                           int interval = 1,
+                           std::size_t top_n = 10,
+                           petsc::Scope scope = petsc::Scope::all_ranks)
         : evaluate_{[criterion](const element_type& element, std::size_t index, petsc::DofField u) {
               return criterion.evaluate(element, index, u);
           }},
           name_{criterion.name()},
           interval_{interval},
-          top_n_{top_n}
+          top_n_{top_n},
+          scope_{scope}
     {
     }
 
@@ -115,14 +133,24 @@ public:
 
         ranking_.clear();
         const auto& elements = model.elements();
-        for (std::size_t i = 0; i < elements.size(); ++i) {
-            auto info = evaluate_(elements[i], i, model.displacement());
-            if (info.ratio > 0.0)
-                ranking_.push_back(info);
+        const auto rank_elements = [&] {
+            for (std::size_t i = 0; i < elements.size(); ++i) {
+                auto info = evaluate_(elements[i], i, model.displacement());
+                if (info.ratio > 0.0) {
+                    ranking_.push_back(std::move(info));
+                }
+            }
+        };
+        if (scope_ == petsc::Scope::all_ranks) {
+            petsc::detail::run_on_ranks(solve::detail::comm_of(model), rank_elements);
+        } else {
+            rank_elements();
         }
 
-        // By decreasing ratio
-        std::sort(ranking_.begin(), ranking_.end(), std::greater<>{});
+        std::ranges::sort(ranking_, solve::detail::DemandOrder{});
+        if (scope_ == petsc::Scope::all_ranks) {
+            ranking_ = solve::detail::share_demands(model, std::move(ranking_));
+        }
     }
 
     /// Logs the top_n elements of the last ranking with their ratio, station, fiber and trigger
@@ -148,7 +176,8 @@ public:
         return ranking_;
     }
 
-    /// Indices in model.elements() of the first top_n elements of the ranking.
+    /// Indices in model.elements() of the first top_n elements of the ranking; their places in the
+    /// whole model when the ranking is that of several ranks.
     [[nodiscard]] std::vector<std::size_t> top_elements() const
     {
         std::vector<std::size_t> indices;
@@ -168,6 +197,7 @@ private:
     int interval_;     ///< steps between evaluations [-]
     /// Length of the logged and returned top list [-].
     std::size_t top_n_;
+    petsc::Scope scope_;                        ///< whose elements the ranking holds
     std::vector<solve::ElementDemand> ranking_; ///< ranking of the last evaluated step
 };
 

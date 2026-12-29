@@ -75,6 +75,7 @@ namespace detail {
 /// Shared state of the log: the level, the sink and the lock that serializes deliveries.
 struct LogState {
     std::atomic<Level> level{Level::warning}; ///< Lowest level that passes.
+    std::atomic<Level> floor{Level::debug};   ///< Level below which nothing passes.
     std::mutex mutex;                         ///< Serializes the sink calls and `set_sink`.
     Sink sink;                                ///< Sink of the program; empty for the default.
 };
@@ -123,17 +124,39 @@ inline void set_level(Level threshold) noexcept
     return detail::log_state().level.load(std::memory_order_relaxed);
 }
 
+/// Drops the messages below a level, whatever `set_level` asks for.
+///
+/// The process of a parallel program that repeats the work of another one raises the floor, so
+/// that a program sets the same level on all of them and reads each message once.
+/// `petsc::Session` sets it to `Level::warning` on every rank but the first.
+///
+/// \param threshold Lowest level that passes with any `set_level`; `Level::debug` drops nothing.
+/// \note Thread-safe: the floor is atomic.
+inline void set_floor(Level threshold) noexcept
+{
+    detail::log_state().floor.store(threshold, std::memory_order_relaxed);
+}
+
+/// Level below which nothing passes, `Level::debug` until `set_floor` changes it.
+///
+/// \return The current floor.
+/// \note Thread-safe: the floor is atomic.
+[[nodiscard]] inline Level floor() noexcept
+{
+    return detail::log_state().floor.load(std::memory_order_relaxed);
+}
+
 /// Tells whether a message of a given level reaches the sink.
 ///
 /// Code that builds an expensive message checks it first; the formatting functions
 /// `debug`, `info`, `warning` and `error` check it themselves.
 ///
 /// \param severity Level of the message.
-/// \return `true` when `severity` is not `Level::off` and not below `level()`.
-/// \note Thread-safe: it reads the atomic level only.
+/// \return `true` when `severity` is not `Level::off` and not below `level()` nor `floor()`.
+/// \note Thread-safe: it reads atomic levels only.
 [[nodiscard]] inline bool enabled(Level severity) noexcept
 {
-    return severity != Level::off && severity >= level();
+    return severity != Level::off && severity >= level() && severity >= floor();
 }
 
 /// Replaces the sink. An empty sink restores the default one, which writes to std::cerr.

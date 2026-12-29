@@ -9,6 +9,7 @@
 /// declaration at the start of `main`.
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/util/log.hh>
 
 #include <petscsys.h>
 
@@ -34,6 +35,9 @@ namespace fall_n::petsc {
 /// executable whose `main` started PETSc) owns nothing: it neither initializes nor
 /// finalizes. Only the session that started PETSc finalizes it.
 ///
+/// On several ranks the session that starts PETSc raises `util::set_floor` to warnings on every
+/// rank but the first, so the progress of the analyses is told once.
+///
 /// A session is neither copyable nor movable.
 class Session {
 public:
@@ -48,6 +52,7 @@ public:
         if (!running()) {
             FALL_N_PETSC_CHECK(PetscInitialize(&argc, &argv, nullptr, help));
             owner_ = true;
+            quiet_ranks();
         }
     }
 
@@ -59,6 +64,7 @@ public:
         if (!running()) {
             FALL_N_PETSC_CHECK(PetscInitializeNoArguments());
             owner_ = true;
+            quiet_ranks();
         }
     }
 
@@ -93,6 +99,17 @@ public:
     }
 
 private:
+    /// Leaves the progress messages of the library to rank 0. The warnings and the errors of
+    /// every rank still pass.
+    static void quiet_ranks()
+    {
+        int rank = 0;
+        MPI_Comm_rank(PETSC_COMM_WORLD, &rank);
+        if (rank != 0) {
+            util::set_floor(util::Level::warning);
+        }
+    }
+
     bool owner_{false}; ///< This session started PETSc.
 };
 

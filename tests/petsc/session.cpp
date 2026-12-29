@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // petsc::Session starts PETSc, a nested session owns nothing, and the owning session
-// finalizes PETSc when it ends. This executable has its own main, because the common test
-// main would start PETSc first.
+// finalizes PETSc when it ends. On several ranks the first one tells the progress. This
+// executable has its own main, because the common test main would start PETSc first.
 
 #include <fall_n/petsc/Session.hh>
+#include <fall_n/util/log.hh>
 
 #include <cstdio>
 
@@ -30,6 +31,12 @@ int main()
         fall_n::petsc::Session session;
         check(session.owns_petsc(), "the first session owns PETSc");
         check(fall_n::petsc::Session::running(), "PETSc runs inside the session");
+        int rank = 0;
+        MPI_Comm_rank(PETSC_COMM_WORLD, &rank);
+        fall_n::util::set_level(fall_n::util::Level::info);
+        check(fall_n::util::enabled(fall_n::util::Level::info) == (rank == 0),
+              "the first rank tells the progress");
+        check(fall_n::util::enabled(fall_n::util::Level::warning), "every rank warns");
         {
             fall_n::petsc::Session nested;
             check(!nested.owns_petsc(), "a nested session owns nothing");

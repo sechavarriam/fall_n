@@ -9,12 +9,16 @@
 /// record what fired in a Trigger; find_exceedance, which lists the nodes whose displacement
 /// exceeds a threshold (Exceedance, NodeExceedance); and inject_dynamic_state, which starts
 /// another DynamicAnalysis from the displacement, velocity and time of the pause.
+///
+/// On a model with several ranks a director is called on every rank and gives the same verdict on
+/// all of them, so the analysis stops at the same step everywhere.
 
 #include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,12 +26,16 @@
 
 #include <petscvec.h>
 
+#include <fall_n/mesh/detail/node_ranks.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/Scope.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/FailureCriterion.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 
 namespace fall_n::solve {
 
@@ -45,7 +53,9 @@ struct Trigger {
     /// Name of the measure: "displacement_threshold" or FailureCriterion::name().
     std::string criterion;
 
-    /// Index into model.elements() of the element with the largest ratio.
+    /// Index into model.elements() of the element with the largest ratio. On a model with several
+    /// ranks, its place in the whole model (Model::global_element_index), which is not an index
+    /// into the elements of a rank.
     std::size_t element{0};
     /// Index of the section station of that element with the largest ratio.
     std::size_t point_id{0};
@@ -139,22 +149,22 @@ auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
 
         petsc::DofField u_local = model.displacement();
 
-        double max_damage = 0.0;
         ElementDemand worst{};
-
-        for (std::size_t e = 0; e < model.elements().size(); ++e) {
-            auto info = crit->evaluate(model.elements()[e], e, u_local);
-            if (info.ratio > max_damage) {
-                max_damage = info.ratio;
-                worst = info;
+        petsc::detail::run_on_ranks(detail::comm_of(model), [&] {
+            for (std::size_t e = 0; e < model.elements().size(); ++e) {
+                auto info = crit->evaluate(model.elements()[e], e, u_local);
+                if (info.ratio > worst.ratio) {
+                    worst = std::move(info);
+                }
             }
-        }
+        });
+        worst = detail::worst_of_ranks(model, std::move(worst));
 
-        if (max_damage > damage_limit) {
+        if (worst.ratio > damage_limit) {
             report->fired = true;
             report->time = ev.time;
             report->step = ev.step;
-            report->value = max_damage;
+            report->value = worst.ratio;
             report->element = worst.element;
             report->point_id = worst.point_id;
             report->fiber = worst.fiber;
@@ -207,12 +217,15 @@ auto pause_on_damage(const C& criterion, double damage_limit)
         petsc::DofField u_local = model.displacement();
         const auto& elements = model.elements();
         ElementDemand worst{};
-        for (std::size_t e = 0; e < elements.size(); ++e) {
-            ElementDemand info = criterion.evaluate(elements[e], e, u_local);
-            if (info.ratio > worst.ratio) {
-                worst = std::move(info);
+        petsc::detail::run_on_ranks(detail::comm_of(model), [&] {
+            for (std::size_t e = 0; e < elements.size(); ++e) {
+                ElementDemand info = criterion.evaluate(elements[e], e, u_local);
+                if (info.ratio > worst.ratio) {
+                    worst = std::move(info);
+                }
             }
-        }
+        });
+        worst = detail::worst_of_ranks(model, std::move(worst));
 
         if (worst.ratio > damage_limit) {
             report->fired = true;
@@ -257,9 +270,14 @@ struct Exceedance {
 /// \param u_global     global displacement vector with its DM attached (one made by
 ///                     DMCreateGlobalVector); not owned
 /// \param u_threshold  threshold on the nodal norm [L]
+/// \param scope        the nodes of every rank, the same list on all of them, or those of this
+///                     rank. The function communicates in both cases
 /// \return the exceeding nodes and the threshold
 template <typename ModelType>
-Exceedance find_exceedance(const ModelType& model, petsc::Unknowns u_global, double u_threshold)
+Exceedance find_exceedance(const ModelType& model,
+                           petsc::Unknowns u_global,
+                           double u_threshold,
+                           petsc::Scope scope = petsc::Scope::all_ranks)
 {
     Exceedance report;
     report.threshold = u_threshold;
@@ -276,7 +294,12 @@ Exceedance find_exceedance(const ModelType& model, petsc::Unknowns u_global, dou
     const PetscScalar* u_array;
     FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_array));
 
+    const MPI_Comm comm = PetscObjectComm(reinterpret_cast<PetscObject>(dm));
+    const bool gathers = scope == petsc::Scope::all_ranks && petsc::detail::num_ranks(comm) > 1;
     for (const auto& node : model.nodes()) {
+        if (gathers && !mesh::detail::owns_node(model, node.id())) {
+            continue; // its owner lists it
+        }
         double norm_sq = 0.0;
         for (const PetscInt idx : node.dofs()) {
             const double val = u_array[idx];
@@ -289,6 +312,11 @@ Exceedance find_exceedance(const ModelType& model, petsc::Unknowns u_global, dou
     }
 
     FALL_N_PETSC_CHECK(VecRestoreArrayRead(u_local, &u_array));
+
+    if (gathers) {
+        report.nodes =
+            petsc::detail::gather_ranks(comm, std::span<const NodeExceedance>{report.nodes}).values;
+    }
 
     // By decreasing norm
     std::sort(report.nodes.begin(), report.nodes.end(),

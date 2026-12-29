@@ -49,6 +49,7 @@ fall_n_test(petsc guard
 
 fall_n_test(petsc session
     LIBS CORE  LABEL unit  LEGACY_MAIN)
+fall_n_mpi_test(petsc session RANKS 2)
 
 fall_n_test(petsc vec
     LIBS FULL  LABEL unit)
@@ -173,6 +174,14 @@ fall_n_test(io frame_exporter_mixed
 
 fall_n_test(io point_fields
     LIBS FULL  LABEL unit)
+
+fall_n_test(io model_exporter
+    LIBS FULL  LABEL unit)
+
+# The readings and the files of a model on several ranks.
+fall_n_test(io ranks
+    LIBS FULL  LABEL unit)
+fall_n_mpi_test(io ranks RANKS 2 3)
 
 fall_n_test(io split_cell
     LIBS FULL  LABEL unit)
