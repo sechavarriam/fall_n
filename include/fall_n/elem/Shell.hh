@@ -167,6 +167,8 @@ private:
     Eigen::Matrix3d R_ref_ = Eigen::Matrix3d::Identity();
     /// Frame of the last evaluation; equal to R_ref_ for a linear policy.
     Eigen::Matrix3d R_ = Eigen::Matrix3d::Identity();
+    /// Frame of the accepted configuration, which revert puts back in R_.
+    Eigen::Matrix3d accepted_frame_ = Eigen::Matrix3d::Identity();
 
     /// Ratio α of the drilling stiffness to the largest diagonal entry of the in-plane rotations
     /// θ₁ and θ₂ in the reference local stiffness, a small fraction so that the spring removes
@@ -197,12 +199,13 @@ private:
 
     // ========================= Local frame ===================================
 
-    /// Builds the reference frame R₀ from the cell with KinematicPolicy::make_axes and copies
-    /// it to R_.
+    /// Builds the reference frame R₀ from the cell with KinematicPolicy::make_axes, which is also
+    /// the frame of the last evaluation and the accepted one.
     void compute_frame() noexcept
     {
         R_ref_ = KinematicPolicy::make_axes(geometry_);
         R_ = R_ref_;
+        accepted_frame_ = R_ref_;
     }
 
     /// Rebuilds R_ from the global element DOFs under a nonlinear policy; no effect under a
@@ -492,7 +495,8 @@ public:
     }
     /// Cell of the element.
     const auto& geometry() const noexcept { return *geometry_; }
-    /// Frame R of the last evaluation; row i is the local axis e_i in global components [-].
+    /// Frame R of the last evaluation, the accepted one after revert; row i is the local axis e_i in
+    /// global components [-].
     const auto& rotation() const noexcept { return R_; }
 
     /// Local DOFs of the configuration in u_local [L, rad], extracted with the frame of the
@@ -843,6 +847,7 @@ public:
 
         if constexpr (!KinematicPolicy::is_linear) {
             update_frame(u_e);
+            accepted_frame_ = R_;
         }
 
         if (!fall_n::mat::detail::points_have_memory(points_)) {
@@ -870,10 +875,12 @@ public:
         }
     }
 
-    /// Discards the trial of every section. It does not undo a commit.
+    /// Discards the trial of every section and the frame of the last evaluation. It does not undo
+    /// a commit.
     void revert()
     {
         points_.revert();
+        R_ = accepted_frame_;
         has_trial_u_ = false;
     }
 
@@ -889,6 +896,8 @@ public:
         if (!detail::take_history(points_, other.points_)) {
             return false;
         }
+        accepted_frame_ = other.accepted_frame_;
+        R_ = accepted_frame_;
         has_trial_u_ = false;
         return true;
     }

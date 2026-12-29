@@ -152,6 +152,8 @@ private:
     fall_n::kin::beam::Axes<Dim> frame0_{};
     /// Frame of the last evaluated configuration; the same as frame0_ under SmallRotation.
     fall_n::kin::beam::Axes<Dim> frame_n_{};
+    /// Frame of the accepted configuration, which revert puts back in frame_n_.
+    fall_n::kin::beam::Axes<Dim> accepted_frame_{};
 
     /// Result of KinematicPolicy::evaluate: current frame, local DOFs and the data of the
     /// global force and tangent.
@@ -188,12 +190,14 @@ private:
         return std::make_pair(x0, x1);
     }
 
-    /// Builds the reference frame frame0_ from the node positions and copies it to frame_n_.
+    /// Builds the reference frame frame0_ from the node positions, which is also the frame of the
+    /// last evaluation and the accepted one.
     void compute_frame() noexcept
     {
         auto [x0, x1] = node_coords();
         frame0_ = KinematicPolicy::template make_axes<Dim>(x0, x1);
         frame_n_ = frame0_;
+        accepted_frame_ = frame0_;
     }
 
     /// Kinematics of the policy for the global element DOFs u_e at the committed kinematic
@@ -518,14 +522,14 @@ public:
 
     /// Chord length of the last evaluated configuration [L]: L₀ under SmallRotation, the
     /// current chord length under Corotational. internal_force, K_T and commit update it,
-    /// also at trial configurations.
+    /// also at trial configurations, and revert puts back the accepted one.
     double length() const noexcept { return frame_n_.length; }
-    /// Rotation R of the last evaluated configuration; row i is the local axis e_i in global
-    /// components [-].
+    /// Rotation R of the last evaluated configuration, the accepted one after revert; row i is the
+    /// local axis e_i in global components [-].
     const auto& rotation() const noexcept { return frame_n_.R; }
     /// Reference frame (R₀, L₀).
     const auto& reference_frame() const noexcept { return frame0_; }
-    /// Frame of the last evaluated configuration (R, length).
+    /// Frame of the last evaluated configuration (R, length), the accepted one after revert.
     const auto& current_frame() const noexcept { return frame_n_; }
 
     // ── FE² coupling: homogenized section response ──────────────────
@@ -832,6 +836,7 @@ public:
     {
         const Eigen::VectorXd u_e = gather(u_local);
         const auto k = kinematics(u_e);
+        accepted_frame_ = frame_n_;
         if (fall_n::mat::detail::points_have_memory(points_)) {
             const bool at_trial = is_trial(u_e);
             has_trial_u_ = false;
@@ -849,11 +854,12 @@ public:
         KinematicPolicy::template commit<Dim>(kinematic_state_, u);
     }
 
-    /// Discards the trial of every section. It does not undo a commit. The kinematic history
-    /// changes only in commit, so it needs no restore.
+    /// Discards the trial of every section and the frame of the last evaluation. It does not undo
+    /// a commit. The kinematic history changes only in commit, so it needs no restore.
     void revert()
     {
         points_.revert();
+        frame_n_ = accepted_frame_;
         has_trial_u_ = false;
     }
 
@@ -871,6 +877,8 @@ public:
             return false;
         }
         kinematic_state_ = other.kinematic_state_;
+        accepted_frame_ = other.accepted_frame_;
+        frame_n_ = accepted_frame_;
         has_trial_u_ = false;
         return true;
     }
