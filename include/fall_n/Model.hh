@@ -2421,8 +2421,8 @@ public:
     [[nodiscard]] bool has_damping() const noexcept { return static_cast<bool>(damping_); }
 
     /// True when the load cases are the only action of the model: no prescribed value other
-    /// than zero, no force in time (a pattern with loads, set_force_function) and no base
-    /// excitation.
+    /// than zero, no force in time (a pattern with loads, set_force_function), no base
+    /// excitation and no term, which may have a force at zero displacement.
     ///
     /// The residual at zero unknowns is then minus external_force(f), so an analysis that
     /// needs that residual takes the force and does not evaluate the elements, as
@@ -2433,7 +2433,7 @@ public:
     [[nodiscard]] bool load_driven() const
     {
         const bool forced_in_time = force_function_ || (pattern_ && !pattern_->loads().empty());
-        if (forced_in_time || !excitations_.empty()) {
+        if (forced_in_time || !excitations_.empty() || !terms_.empty()) {
             return false;
         }
         PetscReal local_max = 0.0;

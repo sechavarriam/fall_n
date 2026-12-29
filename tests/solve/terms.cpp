@@ -4,7 +4,8 @@
 // Tests that a residual term registered in a model (Model::add_term) is part of the problem that
 // every analysis solves. A set of springs to the ground on the loaded face of an elastic cube
 // stiffens it: the linear and the nonlinear analysis reach the equilibrium of the elements plus
-// the springs, and the dynamic analysis feels them in its residual and in its Jacobian.
+// the springs, and the dynamic analysis feels them in its residual and in its Jacobian. Springs
+// to a ground that moved have a force at rest, and the linear analysis carries it.
 
 #include <algorithm>
 #include <array>
@@ -52,6 +53,7 @@ constexpr double nodal_load = 0.25;
 struct Ground {
     std::array<PetscInt, 4> rows{};
     double k{0.0};
+    double shift{0.0}; ///< displacement of the ground [L]
     int* forces{nullptr};
     int* tangents{nullptr};
 
@@ -66,7 +68,7 @@ struct Ground {
         std::array<PetscScalar, 4> values{};
         REQUIRE(VecGetValues(u, 4, rows.data(), values.data()) == PETSC_SUCCESS);
         for (auto& value : values) {
-            value *= k;
+            value = k * (value - shift);
         }
         REQUIRE(VecSetValues(f, 4, rows.data(), values.data(), ADD_VALUES) == PETSC_SUCCESS);
         if (forces != nullptr) {
@@ -185,6 +187,31 @@ TEST_CASE("the linear and the nonlinear analysis solve the model with its terms"
     CHECK(tangents > 0);
     CHECK(nonlinear.unbalance() < 1.0e-10);
     CHECK(nonlinear.tip() == doctest::Approx(linear.tip()).epsilon(1.0e-10));
+}
+
+TEST_CASE("the force that a term has at rest is an action of the linear analysis")
+{
+    constexpr double shift = 0.01;
+    const auto moved_ground = [](Cube& cube) {
+        Ground ground = cube.springs(40.0);
+        ground.shift = shift;
+        cube.model->add_term(ground);
+        CHECK_FALSE(cube.model->load_driven());
+    };
+    Cube still;
+    still.model->add_term(still.springs(40.0));
+    REQUIRE(fall_n::LinearAnalysis{*still.model}.solve());
+
+    Cube linear;
+    moved_ground(linear);
+    REQUIRE(fall_n::LinearAnalysis{*linear.model}.solve());
+    CHECK(linear.tip() > still.tip());
+    CHECK(linear.unbalance() < 1.0e-10);
+
+    Cube nonlinear;
+    moved_ground(nonlinear);
+    REQUIRE(fall_n::NonlinearAnalysis{*nonlinear.model}.solve());
+    CHECK(linear.tip() == doctest::Approx(nonlinear.tip()).epsilon(1.0e-10));
 }
 
 TEST_CASE("the dynamic analysis feels the terms of the model in its residual and its Jacobian")
