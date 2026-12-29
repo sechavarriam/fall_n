@@ -31,6 +31,18 @@ text = "gauss::Legendre<2, 2, 2>"
 reason = "The 2 x 2 x 2 Gauss-Legendre rule of the same hand-built Hex8 cell, one count of points per direction."
 
 [[exception]]
+path = "examples/dg_interior_penalty/main.cpp"
+rule = "ARGS"
+text = "add_cell<mesh::Lagrange<3, 2, 2, 2>>"
+reason = "A hand-built Hex8 cell, as in xfem_notched_beam; the cells of the example share no node, which the box meshers of mesh do not do."
+
+[[exception]]
+path = "examples/dg_interior_penalty/main.cpp"
+rule = "ARGS"
+text = "gauss::Legendre<2, 2, 2>"
+reason = "The 2 x 2 x 2 Gauss-Legendre rule of the same hand-built Hex8 cell, one count of points per direction."
+
+[[exception]]
 path = "tests/elem/patch.cpp"
 rule = "ARGS"
 text = "fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>"

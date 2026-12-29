@@ -59,6 +59,9 @@ contributions that are not finite elements.
   is a problem written with public interfaces only, without a `Domain` or a `Model`, which
   `LinearAnalysis` and `NonlinearAnalysis` solve with the laws of `mat`. The guide
   `docs/guides/add-problem.md` goes through it.
+- The example `dg_interior_penalty`, an elastic solid discretized by a discontinuous Galerkin
+  method. The cells are elements of the library that share no node, and the faces are one term of
+  the program, registered with `Model::add_term`.
 - `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
 - The actions in time of a model. `Model::set_pattern` keeps a copy of a `bc::Pattern`, and
   `Model::set_force_function` and `Model::set_prescribed_function` take a callable.

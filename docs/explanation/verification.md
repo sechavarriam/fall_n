@@ -158,6 +158,8 @@ measure the discretization error of a fixed problem and show how such a study re
   $\phi = \kappa L/(2N)$, so twenty elements stay within 0.08 % of L of the exact tip.
 - The `meshfree_efg` example measures the $L^2$ error of a meshfree discretization on three
   clouds of nodes, and the observed order.
+- The `dg_interior_penalty` example measures the $L^2$ error of a discontinuous Galerkin
+  discretization on three meshes, and the observed order.
 - The `cantilever_beam` and `fe2_cantilever` examples give the discretization error of the
   two-node beam in closed form. With one integration point per element it is $1/(4n^2)$ of the
   bending part of the tip deflection for n elements.
@@ -225,6 +227,8 @@ reference values.
 | `meshfree_efg` | Displacement and stress of a patch of irregular nodes discretized by the element-free Galerkin method {cite:p}`Belytschko1994_ElementFreeGalerkin`, a problem without a mesh | The linear field on its boundary | relative $10^{-10}$ |
 | `meshfree_efg` | Tip deflection of an elastic cantilever in plane strain, and the order of the $L^2$ error of its displacement | The closed form of the theory of elasticity, order 2 | relative $2 \times 10^{-3}$, order above 1.8 |
 | `meshfree_efg` | Deflection that the tip of an elastoplastic cantilever recovers when it is unloaded | The deflection of the elastic body | relative $10^{-6}$ |
+| `dg_interior_penalty` | Displacement of a patch of distorted cells that share no node, discretized by the symmetric interior penalty method {cite:p}`Arnold1982_InteriorPenalty` | The linear field on its boundary, without jumps | relative $10^{-10}$ |
+| `dg_interior_penalty` | Order of the $L^2$ error of the displacement of an elastic cube {cite:p}`Riviere2003_DiscontinuousElasticity` | The gradient of a harmonic function, order 2 | order above 1.9 |
 | `fe2_cantilever` | EA, EI_y and EI_z homogenized from the local prisms | E A, E I_y, E I_z | 1 %, 2 %, 2 % |
 | `fe2_cantilever` | N, M_y and M_z of each local model against the macro section forces | Equilibrium | 1 % |
 | `fe2_cantilever` | Tip deflections of the two-way run | $PL^3/(3EI) + PL/(\kappa G A)$ | 2 % |
