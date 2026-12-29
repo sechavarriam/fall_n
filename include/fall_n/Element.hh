@@ -276,8 +276,8 @@ class Element {
         [[nodiscard]] bool take_history([[maybe_unused]] const Interface& other) override
         {
             if constexpr (elem::HistoryTaking<T>) {
-                const auto* const source = dynamic_cast<const Holder*>(&other);
-                return source != nullptr && element_.take_history(source->element_);
+                return other.concrete_type() == typeid(T) &&
+                       element_.take_history(static_cast<const Holder&>(other).element_);
             } else {
                 return false;
             }

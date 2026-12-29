@@ -19,6 +19,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
 
@@ -325,13 +326,12 @@ private:
         void restore(const Kept& kept) override
         {
             if constexpr (StateCheckpointing<P>) {
-                const auto* own = dynamic_cast<const KeptAs<P>*>(std::addressof(kept));
-                if (own == nullptr) {
+                if (typeid(kept) != typeid(KeptAs<P>)) {
                     throw Error{ErrorKind::usage,
                                 "fall_n::solve::Problem::restore: the checkpoint was made by a "
                                 "problem of another type"};
                 }
-                problem_->restore(own->state);
+                problem_->restore(static_cast<const KeptAs<P>&>(kept).state);
             } else {
                 refuse(Capability::checkpoint);
             }
