@@ -308,6 +308,11 @@ contributions that are not finite elements.
 
 ### Fixed
 
+- **Changes results.** The SNES driver of `fe2::ContinuumLocal` reads the current bond options of
+  its bars. It kept a copy made when the model was built, so a later `set_options` reached the
+  regularized driver and not this one. Both drivers now evaluate the model through
+  `Model::assemble_residual` and `Model::assemble_K_T`. A program that never replaces the bond
+  options after the first solve gets the same numbers.
 - **Changes results.** `DynamicAnalysis` accepts a step with the prescribed values of the time
   of the step. The residual of a generalized-alpha integrator is evaluated at a stage time,
   the middle of the step for the default integrator, and the step was committed with the

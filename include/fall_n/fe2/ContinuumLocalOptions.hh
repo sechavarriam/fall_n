@@ -24,7 +24,7 @@ namespace fall_n::fe2 {
 
 /// Nonlinear driver of each sub-increment of the local solve of ContinuumLocal.
 ///
-/// Both drivers solve the same residual R(u) = f_int(u) + f_tie(u) − f_ext, bar ties included,
+/// Both drivers solve the same residual R(u) = f_int(u) + f_tie(u), bar ties included,
 /// to the tolerances of NewtonLimits. Acceptance, commit and rollback stay in ContinuumLocal and
 /// do not depend on the driver. The finite-difference columns of the section tangent are always
 /// solved with the SNES driver.
@@ -210,8 +210,8 @@ struct LocalTangent {
 
 /// Ties of the interior bar nodes to their host cells.
 ///
-/// Each tie component carries the force law.evaluate(g, penalty) of its gap g. The SNES driver
-/// receives both when the model is built; the regularized driver and D read the current ones.
+/// Each tie component carries the force law.evaluate(g, penalty) of its gap g. Both drivers and D
+/// read the current stiffness and law, so a change between two steps acts from the next solve.
 /// The fields follow the order of the arguments of rc::BondSlip::evaluate.
 struct BondOptions {
     /// Tie stiffness α [F/L]; 10⁶ by default. It should be large compared with the stiffness of

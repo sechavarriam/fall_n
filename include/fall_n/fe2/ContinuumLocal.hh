@@ -110,7 +110,7 @@ struct Materials {
 ///
 /// Rebar. Each interior bar node b is tied to its host cell by a penalty tie with the gap
 /// g = u_b − Σ_a N_a u_a per Cartesian component and the force f(g) of rc::BondSlip, a linear
-/// α g by default. The local residual is R(u) = f_int(u) + f_tie(u) − f_ext with f_ext = 0 and u
+/// α g by default. The local residual is R(u) = f_int(u) + f_tie(u), without external force, and u
 /// the free solution plus the imposed values.
 ///
 /// Response. s = [N, M_y, M_z, V_y, V_z, M_t] are the face_b reactions in the beam frame and D =
@@ -181,16 +181,11 @@ class ContinuumLocal {
     /// SNES keeps the raw pointer it received in setup_solver(). The object is a value type that
     /// std::vector and std::variant relocate, so the context sits on the heap: a move hands over
     /// the unique_ptr, the address SNES holds stays valid, and the move re-points
-    /// penalty_couplings to the destination. alpha_penalty and penalty_coupling_law are copies
-    /// of ContinuumLocalOptions::bond taken by setup_solver(), so a later set_options does not
-    /// reach the SNES residual and Jacobian.
+    /// penalty_couplings and options to the destination.
     struct Context {
         MixedModel* model; ///< model whose residual and Jacobian SNES evaluates (not owned)
-        Vec f_ext;         ///< external force vector, zero for the local model (not owned)
         /// Bar ties of the model (not owned; points to penalty_couplings_).
         const std::vector<rc::Tie>* penalty_couplings{nullptr};
-        double alpha_penalty{0.0};           ///< tie stiffness α [F/L]
-        rc::BondSlip penalty_coupling_law{}; ///< force law of the ties
         /// Options of the local model (not owned; points to options_). TieTerm reads the tie
         /// stiffness and law from it at every evaluation.
         const ContinuumLocalOptions* options{nullptr};
@@ -200,10 +195,9 @@ class ContinuumLocal {
 
     /// Persistent SNES of the local solve (owned).
     SNES snes_{nullptr};
-    Vec U_{nullptr};     ///< free-DOF solution [L], kept between steps as the next guess
-    Vec R_{nullptr};     ///< residual vector of SNES [F]
-    Vec f_ext_{nullptr}; ///< external forces, zero for the local model [F]
-    Mat J_{nullptr};     ///< SNES Jacobian matrix, the local K_T [F/L]
+    Vec U_{nullptr}; ///< free-DOF solution [L], kept between steps as the next guess
+    Vec R_{nullptr}; ///< residual vector of SNES [F]
+    Mat J_{nullptr}; ///< SNES Jacobian matrix, the local K_T [F/L]
     /// Copy of U_ taken before a full-step attempt or a finite-difference tangent [L].
     Vec U_work_{nullptr};
     /// Copy of the imposed vector taken before a full-step attempt or a finite-difference
@@ -550,8 +544,9 @@ class ContinuumLocal {
 
     /// The ties of the bars to their host as a residual term of the model (elem::ResidualTerm).
     ///
-    /// The regularized driver evaluates the model through NonlinearAnalysis, which sums the
-    /// elements and the terms of the model. This term adds the tie forces and their stiffness
+    /// Both drivers evaluate the model, which sums its elements and its terms (the SNES driver
+    /// in FormResidual and FormJacobian, the regularized one through NonlinearAnalysis). This
+    /// term adds the tie forces and their stiffness
     /// after the elements, with the tie stiffness and the law that the options hold at each
     /// evaluation. It reads them through the heap Context, whose address survives a move of the
     /// local model. The ties keep no history, so commit and revert do nothing.
@@ -595,7 +590,7 @@ class ContinuumLocal {
     /// The inner analysis does not commit, so the driver only solves the imposed state and the
     /// ramps of this class keep commit, revert and checkpoint. The tie forces and their
     /// stiffness, with the current α and tie law, are a term of the model (TieTerm), and the
-    /// control law of the analysis only zeroes f_ext.
+    /// control law of the analysis only holds the load factor at zero.
     void ensure_local_engine_()
     {
         if (engine_lm_ || options_.engine != LocalEngine::regularized || !model_) {
@@ -1048,8 +1043,9 @@ class ContinuumLocal {
         trial_cracks_ = {};
     }
 
-    /// SNES residual callback: R(u) = f_int(u) + f_tie(u) − f_ext, with u the free part plus the
-    /// imposed values.
+    /// SNES residual callback: R(u) = f_int(u) + f_tie(u), with u the free part plus the imposed
+    /// values. It is the residual of the model (Model::assemble_residual), whose load factor
+    /// stays at zero, and the ties are its term TieTerm.
     ///
     /// A trial state outside a material's domain (DomainError) is reported to SNES as a
     /// domain error through petsc::guard, and the local vectors go back to the DM.
@@ -1062,43 +1058,15 @@ class ContinuumLocal {
     static PetscErrorCode FormResidual(SNES snes, Vec u_global, Vec R_out, void* ctx_ptr)
     {
         PetscFunctionBeginUser;
-        const PetscErrorCode status = petsc::guard(
-            snes, [&] { assemble_residual_(static_cast<Context*>(ctx_ptr), u_global, R_out); });
+        const PetscErrorCode status = petsc::guard(snes, [&] {
+            static_cast<Context*>(ctx_ptr)->model->assemble_residual(petsc::Unknowns{u_global},
+                                                                     petsc::Unknowns{R_out});
+        });
         PetscFunctionReturn(status);
     }
 
-    /// Assembles the residual of FormResidual: element internal forces, tie forces, minus f_ext.
-    static void assemble_residual_(Context* ctx, Vec u_global, Vec R_out)
-    {
-        auto* m = ctx->model;
-        DM dm = m->dm();
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->prescribed()));
-
-        petsc::DMLocalVector f_int_lease{dm};
-        const petsc::DofField f_int_local = f_int_lease;
-        FALL_N_PETSC_CHECK(VecSet(f_int_local, 0.0));
-
-        for (auto& elem : m->elements())
-            elem.add_internal_force(u_local, f_int_local);
-
-        // Tie forces of the bars, with the same helper as the tie term of the model.
-        if (ctx->penalty_couplings && !ctx->penalty_couplings->empty()) {
-            add_tie_forces_(*ctx->penalty_couplings, ctx->alpha_penalty, ctx->penalty_coupling_law,
-                            u_local, f_int_local, dm);
-        }
-
-        FALL_N_PETSC_CHECK(VecSet(R_out, 0.0));
-        FALL_N_PETSC_CHECK(DMLocalToGlobal(dm, f_int_local, ADD_VALUES, R_out));
-        FALL_N_PETSC_CHECK(VecAXPY(R_out, -1.0, ctx->f_ext));
-    }
-
     /// SNES Jacobian callback: K_T(u) = Σ_e K_T,e(u) plus the tie stiffness, each tie component
-    /// with the tangent of its force law at the current gap.
+    /// with the tangent of its force law at the current gap (Model::assemble_K_T).
     ///
     /// \param snes     solver that calls back
     /// \param u_global free-DOF iterate [L]
@@ -1110,36 +1078,9 @@ class ContinuumLocal {
     {
         PetscFunctionBeginUser;
         const PetscErrorCode status = petsc::guard(snes, J_mat, P_mat, [&] {
-            assemble_jacobian_(static_cast<Context*>(ctx_ptr), u_global, J_mat);
+            static_cast<Context*>(ctx_ptr)->model->assemble_K_T(petsc::Unknowns{u_global}, J_mat);
         });
         PetscFunctionReturn(status);
-    }
-
-    /// Assembles the Jacobian of FormJacobian.
-    static void assemble_jacobian_(Context* ctx, Vec u_global, Mat J_mat)
-    {
-        auto* m = ctx->model;
-        DM dm = m->dm();
-
-        FALL_N_PETSC_CHECK(MatZeroEntries(J_mat));
-
-        petsc::DMLocalVector u_local_lease{dm};
-        const petsc::DofField u_local = u_local_lease;
-        FALL_N_PETSC_CHECK(VecSet(u_local, 0.0));
-        FALL_N_PETSC_CHECK(DMGlobalToLocal(dm, u_global, INSERT_VALUES, u_local));
-        FALL_N_PETSC_CHECK(VecAXPY(u_local, 1.0, m->prescribed()));
-
-        for (auto& elem : m->elements())
-            elem.add_K_T(u_local, J_mat);
-
-        // Tie stiffness of the bars.
-        if (ctx->penalty_couplings && !ctx->penalty_couplings->empty()) {
-            rc::detail::add_stiffness(*ctx->penalty_couplings, ctx->alpha_penalty,
-                                      ctx->penalty_coupling_law, u_local, J_mat, dm);
-        }
-
-        FALL_N_PETSC_CHECK(MatAssemblyBegin(J_mat, MAT_FINAL_ASSEMBLY));
-        FALL_N_PETSC_CHECK(MatAssemblyEnd(J_mat, MAT_FINAL_ASSEMBLY));
     }
 
     /// Passes the VTK settings of the options to the writer.
@@ -1235,9 +1176,10 @@ public:
     /// The new options are normalized and take effect from the next use of each field. The
     /// current sub-step rule restarts from SubstepOptions::when, and the first sub-step of the
     /// next sub-stepped solve from SubstepOptions::first_fraction, only when that field changes.
-    /// A change of driver drops the regularized driver, which is rebuilt when needed. The SNES
-    /// driver keeps the tolerances and the tie law it received when the model was built, and the
-    /// constrained DOFs of Interior::layers and of FaceRestraint are fixed then too.
+    /// A change of driver drops the regularized driver, which is rebuilt when needed. Both
+    /// drivers read the tie stiffness and law at every evaluation. The SNES driver keeps the
+    /// tolerances it received when the model was built, and the constrained DOFs of
+    /// Interior::layers and of FaceRestraint are fixed then too.
     ///
     /// \param options  new options
     /// \throws fall_n::Error of kind unsupported, before anything changes, for Interior::layers
@@ -1292,7 +1234,6 @@ public:
           snes_{std::exchange(o.snes_, nullptr)},
           U_{std::exchange(o.U_, nullptr)},
           R_{std::exchange(o.R_, nullptr)},
-          f_ext_{std::exchange(o.f_ext_, nullptr)},
           J_{std::exchange(o.J_, nullptr)},
           U_work_{std::exchange(o.U_work_, nullptr)},
           imp_work_{std::exchange(o.imp_work_, nullptr)},
@@ -1318,8 +1259,8 @@ public:
         if (!condensed_workspace_) {
             condensed_workspace_ = std::make_unique<Workspace>();
         }
-        //  SNES still holds ctx_.get(): only the pointer back into this object changes. The
-        //  model, f_ext and tie values stay as setup_solver() left them.
+        //  SNES still holds ctx_.get(): only the pointers back into this object change. The
+        //  model stays as setup_solver() left it.
         repoint_context_();
         //  The regularized driver is not moved; the destination rebuilds its own.
         o.reset_local_engine_();
@@ -1343,7 +1284,6 @@ public:
             snes_ = std::exchange(o.snes_, nullptr);
             U_ = std::exchange(o.U_, nullptr);
             R_ = std::exchange(o.R_, nullptr);
-            f_ext_ = std::exchange(o.f_ext_, nullptr);
             J_ = std::exchange(o.J_, nullptr);
             U_work_ = std::exchange(o.U_work_, nullptr);
             imp_work_ = std::exchange(o.imp_work_, nullptr);
@@ -1881,10 +1821,6 @@ private:
             FALL_N_PETSC_CHECK(VecDestroy(&R_));
             R_ = nullptr;
         }
-        if (f_ext_) {
-            FALL_N_PETSC_CHECK(VecDestroy(&f_ext_));
-            f_ext_ = nullptr;
-        }
         if (U_work_) {
             FALL_N_PETSC_CHECK(VecDestroy(&U_work_));
             U_work_ = nullptr;
@@ -1911,8 +1847,8 @@ private:
         }
     }
 
-    /// Re-points the SNES context to this object's ties after a move; the heap Context and its
-    /// SNES came along, but its tie pointer still named the source member.
+    /// Re-points the SNES context to this object's ties and options after a move; the heap
+    /// Context and its SNES came along, but those pointers still named the source members.
     void repoint_context_() noexcept
     {
         if (ctx_) {
@@ -2039,8 +1975,8 @@ private:
     /// Creates the persistent solver: U_ (zero), the work and rollback vectors, the Jacobian
     /// matrix, the heap Context and the SNES with its callbacks.
     ///
-    /// The Context takes copies of α and the tie law, and SNES takes the tolerances and the
-    /// iteration cap, at this call only. The SNES has the options prefix
+    /// SNES takes the tolerances and the iteration cap at this call only. The SNES has the
+    /// options prefix
     /// solve::local_options_prefix ("local_"), so the unprefixed options meant for the macro
     /// solver do not reach it. The settings below are written first and SNESSetFromOptions
     /// runs after them, so an option with that prefix (-local_snes_type, -local_snes_rtol,
@@ -2051,7 +1987,6 @@ private:
 
         FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, &U_));
         FALL_N_PETSC_CHECK(VecDuplicate(U_, &R_));
-        FALL_N_PETSC_CHECK(VecDuplicate(U_, &f_ext_));
         FALL_N_PETSC_CHECK(VecDuplicate(U_, &U_work_));
         FALL_N_PETSC_CHECK(VecDuplicate(U_, &U_saved_));
         FALL_N_PETSC_CHECK(VecDuplicate(model_->prescribed(), &imp_work_));
@@ -2060,13 +1995,11 @@ private:
         FALL_N_PETSC_CHECK(MatSetOption(J_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
 
         FALL_N_PETSC_CHECK(VecSet(U_, 0.0));
-        FALL_N_PETSC_CHECK(VecSet(f_ext_, 0.0));
 
         if (!ctx_) {
             ctx_ = std::make_unique<Context>();
         }
-        *ctx_ = Context{model_.get(),      f_ext_,   &penalty_couplings_, options_.bond.penalty,
-                        options_.bond.law, &options_};
+        *ctx_ = Context{model_.get(), &penalty_couplings_, &options_};
 
         FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_SELF, &snes_));
         FALL_N_PETSC_CHECK(
@@ -2190,7 +2123,7 @@ private:
         condensed_workspace_->reset();
 
         // 4. Persistent solver and, when selected, the regularized driver. The ties enter the
-        //    model as one term, which the regularized driver evaluates with the elements.
+        //    model as one term, which both drivers evaluate with the elements.
         setup_solver();
         model_->add_term(TieTerm{ctx_.get()});
         ensure_local_engine_();

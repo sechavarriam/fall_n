@@ -165,6 +165,60 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced local model is stiffer than plain co
     CHECK(r_rebar.E_eff > 0.0);
 }
 
+TEST_CASE_FIXTURE(QuietSolvers, "both drivers read the tie stiffness that the options hold")
+{
+    // Curvature with one end fixed: the axial strain of the concrete varies along the bars, so a
+    // bar slips inside its host cells and the end moment depends on the tie stiffness α.
+    const double W = 0.30;
+    const double H = 0.40;
+    const auto ends = make_ek(0, Eigen::Vector3d::Zero(), Eigen::Vector3d{0.0, 5.0e-5, 0.0});
+
+    fe2::LocalSpec spec{W, H, 2, 2, 4};
+    spec.bars = {
+        {-W / 2 + 0.04, -H / 2 + 0.04, 3.14e-4},
+        {W / 2 - 0.04, -H / 2 + 0.04, 3.14e-4},
+        {-W / 2 + 0.04, H / 2 - 0.04, 3.14e-4},
+        {W / 2 - 0.04, H / 2 - 0.04, 3.14e-4},
+    };
+
+    // Forces at the same imposed state: solved with the ties of the constructor, and solved again
+    // after set_options has replaced their stiffness.
+    struct Forces {
+        Eigen::Vector<double, 6> stiff;
+        Eigen::Vector<double, 6> soft;
+    };
+    const auto solve_both = [&](fe2::LocalEngine engine) {
+        fe2::Coordinator coord;
+        coord.add(fe2::BeamEnds{ends});
+        coord.build(spec);
+
+        auto options = plain_options();
+        options.engine = engine;
+        options.newton = {.max_iter = 60, .atol = 1.0e-10, .rtol = 1.0e-10};
+        fe2::ContinuumLocal<> local(coord.domains()[0], 30.0, options);
+        REQUIRE(local.solve_step(0.0).converged);
+        Forces out;
+        out.stiff = local.response(W, H, 1.0e-6).forces;
+
+        options.bond.penalty = 1.0e-3;
+        local.set_options(options);
+        REQUIRE(local.solve_step(1.0).converged);
+        out.soft = local.response(W, H, 1.0e-6).forces;
+        return out;
+    };
+
+    const Forces snes = solve_both(fe2::LocalEngine::snes);
+    const Forces regularized = solve_both(fe2::LocalEngine::regularized);
+
+    const double change = (snes.stiff - snes.soft).norm() / snes.stiff.norm();
+    INFO("relative change of the forces = " << change);
+    // the softer ties change the response of the SNES driver
+    CHECK(change > 1.0e-4);
+    // the two drivers agree before and after the change
+    CHECK((snes.stiff - regularized.stiff).norm() < 1.0e-6 * snes.stiff.norm());
+    CHECK((snes.soft - regularized.soft).norm() < 1.0e-6 * snes.stiff.norm());
+}
+
 TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping converges for larger increments")
 {
     const double W = 0.20;
