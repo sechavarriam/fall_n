@@ -14,19 +14,24 @@
 /// uses and with nothing else. solve::Capability names the optional ones for a problem whose
 /// type is erased (solve::Problem), which answers at run time.
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <format>
 #include <initializer_list>
+#include <optional>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 #include <petsc.h>
 
 #include <fall_n/Error.hh>
 #include <fall_n/bc/LoadCombination.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/util/Label.hh>
 
@@ -243,8 +248,8 @@ concept StateCheckpointing =
 /// - `reference_force(f)`, on a const problem, writes the reference force f_ref into f, a vector
 ///   of make_vector(), so that f_ext = λ f_ref.
 ///
-/// The controls of a static path act through it: load control sets λ, and an arc-length
-/// control solves for it together with u.
+/// The analyses of a static path act through it: load control sets λ, and solve::ArcLength
+/// solves for it together with u.
 ///
 /// \tparam P  problem type, used through a reference
 template <typename P>
@@ -470,11 +475,13 @@ concept LoadReporting = requires(P& problem, const P& fixed, petsc::detail::AsUn
     problem.external_force(f);
 };
 
-/// Problem with load cases that have a name: it lists them and takes the load factor of each.
+/// Problem with load cases that have a name: it lists them, takes the trial load factor of each
+/// and gives the accepted one.
 template <typename M>
 concept CaseLoaded = requires(M& model, const M& fixed, std::string_view name, double lambda) {
     fixed.load_cases();
     model.set_load_factor(name, lambda);
+    { fixed.load_factor(name) } -> std::convertible_to<double>;
 };
 
 /// Sets the trial load factor of every load case of a model to p: the default case and each
@@ -523,6 +530,92 @@ void load_combination(M& model, const bc::LoadCombination& combination, double p
         }
         model.set_load_factor(p * coefficient);
     }
+}
+
+/// Level p at which the accepted state of a problem holds the loads of a combination: the one
+/// for which load_combination(problem, combination, p) gives its accepted load factors.
+///
+/// \param model        the problem
+/// \param combination  cases and coefficients; empty for every case, each with coefficient 1
+/// \return the level [-]; 0 when no case has a coefficient other than 0
+/// \throws fall_n::Error of kind usage when the accepted factors are not in the proportion of
+///         the combination, or when it names a case that the problem does not have
+template <typename M>
+[[nodiscard]] double accepted_level(const M& model, const bc::LoadCombination& combination)
+{
+    std::optional<double> level;
+    const auto read = [&level](std::string_view name, double factor, double coefficient) {
+        if (factor == 0.0 && coefficient == 0.0) {
+            return;
+        }
+        // A coefficient of 0 with a load that is not at 0 gives an infinite level.
+        const double here = factor / coefficient;
+        const double tol = 1.0e-12 * std::max(1.0, std::abs(level.value_or(here)));
+        if (!std::isfinite(here) || std::abs(here - level.value_or(here)) > tol) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::solve: the load case '{}' is held at {:.6g}, which "
+                                    "is not in the proportion of the loads that grow together; "
+                                    "name the cases that grow in a combination",
+                                    name, factor)};
+        }
+        level = level.value_or(here);
+    };
+
+    if constexpr (CaseLoaded<M>) {
+        if (combination.empty()) {
+            read("", model.load_factor(), 1.0);
+            for (const std::string_view name : model.load_cases()) {
+                read(name, model.load_factor(name), 1.0);
+            }
+        } else {
+            for (const auto& [name, coefficient] : combination.factors) {
+                read(name, model.load_factor(std::string_view{name}), coefficient);
+            }
+        }
+    } else {
+        double coefficient = 1.0;
+        for (const auto& [name, value] : combination.factors) {
+            if (!name.empty()) {
+                throw Error{
+                    ErrorKind::usage,
+                    std::format("fall_n::solve: the problem has no load case named '{}'", name)};
+            }
+            coefficient = value;
+        }
+        read("", model.load_factor(), coefficient);
+    }
+    return level.value_or(0.0);
+}
+
+/// Writes into f the force that the loads of a combination gain per unit of their level,
+/// Σ γ_c f_c.
+///
+/// The trial state of the problem is discarded.
+///
+/// \param model        the problem
+/// \param combination  cases and coefficients; empty for every case, each with coefficient 1
+/// \param f            vector of unknowns [F], overwritten; borrowed
+/// \throws fall_n::Error of kind usage when the combination names a case that the problem does
+///         not have
+template <typename M>
+void reference_force(M& model, const bc::LoadCombination& combination, petsc::Unknowns f)
+{
+    if constexpr (CaseLoaded<M> && LoadReporting<M>) {
+        if (!std::as_const(model).load_cases().empty()) {
+            // The force of the named cases at level 1, with every other case at 0.
+            load_every_case(model, combination.empty() ? 1.0 : 0.0);
+            load_combination(model, combination, 1.0);
+            model.external_force(f);
+            model.revert();
+            return;
+        }
+    }
+    // The default case alone, which the empty name gives.
+    std::as_const(model).reference_force(f);
+    if (!combination.empty()) {
+        FALL_N_PETSC_CHECK(VecScale(f, combination.factors.back().second));
+    }
+    model.revert();
 }
 
 } // namespace detail

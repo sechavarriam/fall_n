@@ -34,7 +34,7 @@ namespace fall_n::solve {
 struct StepEvent {
     PetscInt step; ///< number of the step as the engine counts it [-]
     /// Position after the step: physical time [T] for DynamicAnalysis, load parameter [-] for
-    /// NonlinearAnalysis.
+    /// NonlinearAnalysis, length travelled along the path for ArcLength.
     double time;
     /// Global displacement vector u of the engine, displacements [L] and rotations [rad];
     /// prescribed values are not in it. Borrowed, valid only during the call.

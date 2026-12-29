@@ -56,6 +56,11 @@ indices without an error.
 | a second incremental run whose reference load was the external force that the first run left | the reference load of every run is `Model::loads()`. A law that held the load of a first run at full level sets `model->set_load_factor(1.0)` |
 | `solve::DisplacementControl{targets, s}` with a load scale s | `solve::DisplacementControl{targets, bc::LoadCombination{{"", s}}}`, which grows the loads of the default case to s, or the name of the case that grows. Without a combination the law holds the accepted load |
 | a custom law that only held the load of a first run while a displacement moved | `solve::DisplacementControl{targets}`, or the same custom law without its `set_load_factor` |
+| `arc.set_reference_force(f)` and `arc.reference_force()` of `solve::ArcLength` | removed. λ scales the loads of the model, or the cases of `arc.set_combination(combination)` |
+| `const solve::ArcReport r = arc.step()` | `arc.step()` returns true when the step was accepted, and `arc.report()` gives the report |
+| `arc.solve_n_steps(n)`, a vector of reports | `arc.solve(n)`, false when a step failed. An observer collects what the program needs of each step |
+| `arc.lambda()` and `arc.set_variant(constraint)` | `arc.load_factor()` and `arc.set_constraint(constraint)` |
+| `solve::ArcLengthControl` | removed. `solve::ArcLength` is the arc-length analysis |
 | `dynamics.set_initial_conditions(pattern)` | `model.set_pattern(pattern)`. The analysis starts from the initial conditions of the pattern of its model. A pattern that is already in the model needs no other call |
 | `dynamics.nodal_displacement(node)` | `io::nodal_dof_value(model, model.displacement(), node, dof)`, one degree of freedom at a time, on the accepted displacement |
 | `dynamics.set_density(rho)` | `model.set_density(rho)` |
@@ -135,6 +140,10 @@ rank. These readings changed.
   the rest of the run kept. It is now split in halves and Δt does not change.
 - A dynamic run with a spectral radius below 1 that restores a checkpoint, or that a cutback
   undoes, goes on with the acceleration of the checkpoint. 0.2 estimated it again.
+- `solve::ArcLength` measures the arc length in displacements alone (ψ = 0) on the sphere of
+  Crisfield. In 0.2 it had ψ = 1 and the normal plane, which `set_psi(1.0)` and
+  `set_constraint(solve::ArcConstraint::normal_plane)` give. A step that fails is split in
+  halves of its length, and one that still fails is undone.
 - `Domain::add_plane_faces` on a plane inside the mesh adds each face once, so a traction on
   that group is half of what 0.2 applied. Remove a factor that made up for it.
 - A dynamic run with prescribed values that change in time has the inertia and the damping of

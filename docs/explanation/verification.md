@@ -106,6 +106,8 @@ Compile-time rejection
 | `solve.time_order` | Observed order in Δt | 2 | at least 1.9 |
 | `solve.time_order` | Relative period elongation, and energy drift | $\omega\,\Delta t/\theta - 1$, and zero | $10^{-10}$, and $10^{-12}$ |
 | `solve.time_order` | Free vibration of a cube from its first discrete mode φ | $u_0 \varphi \cos(\omega_h t)$, and $u_0 \varphi \cos(n\theta)$ | $10^{-3} u_0$, and $10^{-12} u_0$ |
+| `solve.arc_length` | Load factor at every step of the path of a shallow arch of two bars, through its two limit points and back, with the two constraints | $E A\,(h^2 - z^2)\,z / L^3$ at the height z of the apex | $10^{-7}$ of the limit load |
+| `solve.arc_length` | The same arch under a soft column, whose path snaps back | The same force, and that of the column | $10^{-7}$ of the limit load |
 | `kin.finite_strain` | S (total Lagrangian) and σ (updated Lagrangian) at every integration point of a distorted Hex8 under uniaxial stress and simple shear, with and without a superposed rotation, for the Saint Venant–Kirchhoff and neo-Hookean laws | Closed forms {cite:p}`Holzapfel2000,BonetWood2008` | relative $10^{-9}$ |
 | `kin.finite_strain` | Internal force and tangent of the two formulations for the same motion, and the force on a box element | Each other, and the nodal reaction $P a_I$ with $P = F S$ | relative $10^{-9}$ |
 | `kin.finite_strain` | Stress and internal force under rigid rotations of 30 and 90 degrees about a skew axis | Zero | $10^{-12} E$ |
@@ -235,7 +237,6 @@ Some parts of the release are experimental or have only minimal tests. The
   holds such an element.
 - `kin::shell::Corotational` fails to compile on a shell element, which
   `kin.rejects_shell_corotational` checks. Shells use `kin::shell::SmallRotation`.
-- `solve::ArcLength` is experimental and has a minimal test.
 - `xfem::Continuum` beyond small strain is experimental.
 - The section tangent that a continuum local model returns to the macro scale is the condensed
   stiffness in chord coordinates. `fe2.consistency` checks it in those coordinates on an

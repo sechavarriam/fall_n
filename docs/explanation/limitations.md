@@ -13,7 +13,6 @@ These parts compile and run, and the release does not claim them as verified
   warns at compile time through `[[deprecated]]`, and `Model::setup` logs a warning for a
   model that holds such an element. `util::set_level(util::Level::error)` silences the log
   message.
-- **Arc length.** `solve::ArcLength` is experimental and has a minimal test.
 - **XFEM beyond small strain.** `xfem::Continuum` with a finite-strain formulation is
   experimental.
 
@@ -48,8 +47,9 @@ These parts compile and run, and the release does not claim them as verified
   axial and transverse components is exact only where the axis is parallel to the first axis
   of the frame ({doc}`elements`).
 - **Mass of the two-node beam.** `elem::Beam` has no `set_lumping`: it always assembles the
-  consistent mass, and `Model::set_lumping` leaves it so. `elem::TimoshenkoBeam` is the beam
-  with row-sum and nodal lumped masses ({doc}`elements`).
+  consistent mass, and `Model::set_lumping` with a lumped form is a usage error in a model that
+  holds one. `elem::TimoshenkoBeam` is the beam with row-sum and nodal lumped masses
+  ({doc}`elements`).
 
 ## Materials
 
@@ -75,6 +75,9 @@ These parts compile and run, and the release does not claim them as verified
 
 ## Solvers
 
+- **Branches of an equilibrium path.** `solve::ArcLength` stays on its branch at a bifurcation
+  point, and it cannot start exactly at a limit point, where the tangent is singular. An
+  imperfection of the geometry or of the load leads it to a secondary branch.
 - **Initial shift of the regularized engine.** `solve::LevenbergMarquardt::start`, the shift
   μ₀ at the start of every step of `solve::RegularizedNewton`, is absolute, in the units of
   the stiffness, while `RegularizedOptions::shift_cap` is relative to ‖diag K_T‖₂. The default

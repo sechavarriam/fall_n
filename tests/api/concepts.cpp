@@ -65,6 +65,7 @@
 #include <fall_n/mesh/Simplex.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
+#include <fall_n/solve/ArcLength.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/PointDemand.hh>
@@ -486,6 +487,14 @@ static_assert(solve::StiffnessAssembling<fall_n::FrameModel>);
 static_assert(solve::MassAssembling<fall_n::FrameModel>);
 static_assert(solve::HistoryCommitting<fall_n::FrameModel>);
 static_assert(solve::StateCheckpointing<fall_n::FrameModel>);
+// An arc-length analysis takes a problem with a tangent, a checkpoint and a load factor.
+template <typename P>
+inline constexpr bool has_path_v = requires { typename solve::ArcLength<P>; };
+static_assert(has_path_v<StaticProblem>);
+static_assert(has_path_v<SolidModel>);
+static_assert(has_path_v<fall_n::FrameModel>);
+static_assert(!has_path_v<InertialProblem>);
+static_assert(!has_path_v<Bare>);
 static_assert(solve::detail::InterfaceCriterion<solve::PointDemand, elem::StructuralElement>);
 static_assert(!solve::detail::InterfaceCriterion<solve::PointDemand, SolidElement>);
 static_assert(!solve::detail::InterfaceCriterion<Bare, elem::StructuralElement>);

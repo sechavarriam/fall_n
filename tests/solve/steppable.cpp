@@ -190,6 +190,10 @@ TEST_CASE("the incremental analyses satisfy Steppable")
     // DynamicAnalysis
     static_assert(fall_n::solve::Steppable<DynA>, "DynamicAnalysis must satisfy Steppable");
     CHECK(true);
+
+    // solve::ArcLength, whose position is the length travelled
+    static_assert(fall_n::solve::Steppable<TotalArcLength>, "ArcLength must satisfy Steppable");
+    CHECK(true);
 }
 
 // =============================================================================
@@ -487,10 +491,10 @@ TEST_CASE("arc-length solver evaluates the terms of the model")
     arc.set_max_iterations(20);
     arc.set_tolerances(1.0e-8, 1.0e-10);
 
-    const auto result = arc.step();
-    // The step converges on the elastic TL cube and advances the load parameter.
-    CHECK(result.converged);
-    CHECK(std::abs(result.lambda) > 0.0);
+    // The step converges on the elastic TL cube and advances the load factor.
+    CHECK(arc.step());
+    CHECK(arc.report().converged);
+    CHECK(arc.load_factor() > 0.0);
     // The residual and the tangent of the step went through the term.
     CHECK(forces > 0);
     CHECK(tangents > 0);

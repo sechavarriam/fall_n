@@ -103,9 +103,9 @@ template class fall_n::mat::detail::MaterialHolder<
     fall_n::mat::LawMaterial<fall_n::mat::MenegottoPinto>>;
 
 // Analyses, solvers and observers. Several of their members have no caller in the library or
-// its tests (the three-argument DynamicAnalysis::solve, ArcLength::solve_n_steps, the beam
-// recovery that the frame exporter does not use), so a name a rename leaves stale in them fails
-// here and not at the first user.
+// its tests (the three-argument DynamicAnalysis::solve, the beam recovery that the frame
+// exporter does not use), so a name a rename leaves stale in them fails here and not at the
+// first user.
 using FrameModel = fall_n::FrameModel;
 using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 using TotalSolidModel =

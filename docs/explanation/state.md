@@ -212,9 +212,10 @@ and `Model::displacement()` still shows the last accepted state.
 failure callback, and halves of Δt up to `set_max_bisections` levels, with the first half
 committed before the second one is tried. A step that still fails is undone as a whole, with u,
 u̇, ü, the history of the materials, the time and Δt back at its start, and `step()` and
-`solve()` return false. The continuation engines `solve::ArcLength`,
-`solve::RegularizedNewton`, `solve::EnergyMinimizer` and the bordered Newton kernel commit
-converged steps only and roll the others back ({doc}`solvers`).
+`solve()` return false. `solve::ArcLength` does the same over the arc length of its step. The
+continuation engines `solve::RegularizedNewton` and `solve::EnergyMinimizer` commit converged
+steps only and roll the others back, and the bordered Newton kernel leaves the commit to its
+caller ({doc}`solvers`).
 
 The second case of the test `mat.state` shows that a failed attempt leaves no trace. Two
 bilinear J2 bars in parallel take one load step with a profile limited to two Newton

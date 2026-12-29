@@ -161,6 +161,8 @@ private:
         [[nodiscard]] virtual std::vector<std::string_view> load_cases() const = 0;
         /// Accepted load factor of the default case (LoadScalable).
         [[nodiscard]] virtual double load_factor() const = 0;
+        /// Accepted load factor of a load case with a name.
+        [[nodiscard]] virtual double load_factor(std::string_view name) const = 0;
         /// Trial load factor of the default case (LoadScalable).
         [[nodiscard]] virtual double trial_load_factor() const = 0;
         /// Writes the reference force into f (LoadScalable).
@@ -369,6 +371,22 @@ private:
                 return std::as_const(*problem_).load_factor();
             } else {
                 refuse(Capability::load);
+            }
+        }
+        /// Forwards to the load case of P; as set_load_factor for a problem without load cases
+        /// with a name.
+        [[nodiscard]] double load_factor(std::string_view name) const override
+        {
+            if constexpr (detail::CaseLoaded<P>) {
+                return std::as_const(*problem_).load_factor(name);
+            } else {
+                if (!name.empty()) {
+                    throw Error{ErrorKind::usage,
+                                std::format("fall_n::solve::Problem::load_factor: the problem has "
+                                            "no load case named '{}'",
+                                            name)};
+                }
+                return load_factor();
             }
         }
         /// Forwards to P::trial_load_factor, or refuses.
@@ -596,6 +614,13 @@ public:
     [[nodiscard]] std::vector<std::string_view> load_cases() const { return impl_->load_cases(); }
     /// Accepted load factor of the default load case [-].
     [[nodiscard]] double load_factor() const { return impl_->load_factor(); }
+    /// Accepted load factor of the load case `name` [-]; the empty name is the default case.
+    ///
+    /// \throws fall_n::Error of kind usage when the problem has no load case of that name
+    [[nodiscard]] double load_factor(std::string_view name) const
+    {
+        return impl_->load_factor(name);
+    }
     /// Trial load factor of the default load case [-].
     [[nodiscard]] double trial_load_factor() const { return impl_->trial_load_factor(); }
     /// Writes the reference force of the default load case into f.

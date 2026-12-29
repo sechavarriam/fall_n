@@ -327,7 +327,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `AnalysisStages` | `fall_n::util::AnalysisStages` |
 | `AnalysisState` | `fall_n::solve::Handoff` |
 | `AnalysisTimer` | `fall_n::util::Timer` |
-| `ArcLengthControl` | `fall_n::solve::ArcLengthControl` |
 | `ArcLengthResult` | `fall_n::solve::ArcReport` |
 | `ArcLengthSolver` | `fall_n::solve::ArcLength` |
 | `AssociatedFlow` | `fall_n::mat::AssociatedFlow` |
@@ -2096,7 +2095,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `delta0` | `delta_0` | `fall_n::xfem::CohesiveEnvelope` |
 | `delta_kink` | `delta_k` | `fall_n::xfem::CohesiveEnvelope` |
 | `delta_lambda` | `dlambda` | `fall_n::solve::ArcReport` |
-| `delta_u_R_` | `du_R_` | `ArcLength` |
 | `deltaf` | `delta_f` | `fall_n::xfem::CohesiveEnvelope` |
 | `destroy_petsc_objects` | `destroy_handles` | `ContinuumLocal` |
 | `detach_gauss_exported_arrays` | `detach_gauss_arrays` | `ModelExporter` |
@@ -2285,12 +2283,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `extract_rebar_strains` | `rebar_strains` | `fall_n::fe2::ContinuumLocal` |
 | `extract_section_state` | `extract` | `fall_n::fe2::BeamBridge` |
 | `F` | `f_` | `fall_n::LinearAnalysis` |
-| `f_ext` | `f_ext_` | `fall_n::NonlinearAnalysis` |
-| `f_ext_work_` | `f_ext_` | `fall_n::DynamicAnalysis` |
-| `f_full_` | `f_ref_` | `fall_n::NonlinearAnalysis` |
 | `f_hom` | `resultants` | `fall_n::fe2::HomogenizedResponse` |
-| `f_ref_norm_sq` | `f_ref_sq` | `fall_n::solve::ArcLengthControl` |
-| `f_ref_norm_sq_` | `f_ref_sq_` | `ArcLength` |
 | `F_work_` | `r_` | `fall_n::DynamicAnalysis` |
 | `face_free_dims` | `face_extents` | `LagrangeCell` |
 | `face_max_z_ids` | `nodes_b` | `fall_n::fe2::LocalDomain` |
@@ -2707,6 +2700,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `lambda` | `lam` | `fall_n::mat::NeoHookean` |
 | `lambda` | `lam` | `fall_n::mat::SaintVenantKirchhoff` |
 | `lambda` | `num_offspring` | `fall_n::optim::CmaEsOptions` |
+| `lambda` | `load_factor` | `fall_n::solve::ArcLength` |
 | `lambda_` | `lam_` | `fall_n::mat::NeoHookean` |
 | `lambda_` | `lam_` | `fall_n::mat::Plasticity` |
 | `lambda_` | `lam_` | `fall_n::mat::SaintVenantKirchhoff` |
@@ -3615,6 +3609,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_tangent_computation_mode` | `set_tangent_mode` | `fall_n::fe2::ContinuumLocal` |
 | `set_tangent_computation_mode` | `set_tangent_mode` | `fall_n::fe2::LocalVariant` |
 | `set_tangent_computation_mode` | `set_tangent_mode` | `fall_n::fe2::XfemLocal` |
+| `set_variant` | `set_constraint` | `fall_n::solve::ArcLength` |
 | `set_vtk` | `set_output` | `ContinuumLocal` |
 | `set_vtk` | `set_output` | `LocalVariant` |
 | `set_vtk` | `set_output` | `XfemLocal` |
@@ -3734,6 +3729,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `solve_calls` | `num_solves` | `AffineSectionSubscaleModel::checkpoint_type` |
 | `solve_calls` | `num_solves` | `fall_n::fe2::AffineLocal` |
 | `solve_current_pseudo_time_step` | `solve_sample` | `fall_n::fe2::XfemPatch` |
+| `solve_n_steps` | `solve` | `fall_n::solve::ArcLength` |
 | `solve_profiles` | `profiles` | `fall_n::NonlinearAnalysis` |
 | `solve_profiles_` | `profiles_` | `fall_n::NonlinearAnalysis` |
 | `solve_ramp_with_tail_rescue_` | `solve_rescued_ramp_` | `ContinuumLocal` |

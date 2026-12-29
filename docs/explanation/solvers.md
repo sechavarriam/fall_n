@@ -13,7 +13,7 @@ trial state reaches the committed history until a step is accepted.
 | `fall_n::ExplicitAnalysis` | M_L ü + f_int(u) = f_ext(t), with the lumped mass M_L | none: vectors only |
 | `fall_n::ModalAnalysis` | K φ = ω² M φ, the modes of lowest frequency | EPS of SLEPc, shifted and inverted at 0 |
 | `fall_n::BucklingAnalysis` | (K + λ K_σ) φ = 0, the smallest load factors | KSP for the reference load, EPS of SLEPc |
-| `fall_n::solve::ArcLength` (experimental) | (u, λ) on the equilibrium path under an arc-length constraint | KSP |
+| `fall_n::solve::ArcLength` | r(u, λ) = 0 along its path, in steps of a given arc length | KSP, direct LU by default |
 | `fall_n::solve::bordered::newton` | r(u, λ) = 0 together with a constraint c(u, λ) = 0 | AIJ matrix and KSP |
 | `fall_n::solve::RegularizedNewton` | (K_T + μI) δu = −R at each control value | KSP, direct LU |
 | `fall_n::solve::EnergyMinimizer` | argmin Π at each control value | TAO |
@@ -138,7 +138,6 @@ p alone, so that a step can be retried from a checkpoint by calling it again.
 | `solve::DisplacementControl` | prescribed value i = p · value_i of each target degree of freedom. The load factors keep their accepted values |
 | `solve::DisplacementControl{targets, combination}` | the same prescribed values, and λ_c = p · γ_c in each case of the combination |
 | `solve::make_control(callable)` | whatever the callable sets, through `solve::CustomControl` |
-| `solve::ArcLengthControl` (experimental) | λ = p in the default case |
 
 ### Load cases and combinations
 
@@ -184,11 +183,10 @@ through the model itself.
 
 A degree of freedom that `DisplacementControl` or a custom law moves must be fixed or prescribed
 before `Model::setup()`, since the law changes values and not the section of the DMPlex.
-`ArcLengthControl` holds the data and the corrector formulas of an arc-length step. It never
-updates its accumulated increment, so as a `Control` it acts as load control. The
-example `rc_column_cyclic` raises the axial load of a column under load control in a first run,
-then drives the column from that equilibrium with a custom law that holds the whole load
-(λ = 1) and follows a lateral displacement protocol:
+A path along which the load falls has no law λ(p) known beforehand. `solve::ArcLength`, below,
+takes λ as an unknown. The example `rc_column_cyclic` raises the axial load of a column under
+load control in a first run, then drives the column from that equilibrium with a custom law that
+holds the whole load (λ = 1) and follows a lateral displacement protocol:
 
 ```{literalinclude} ../../examples/rc_column_cyclic/main.cpp
 :language: cpp
@@ -411,23 +409,51 @@ followed by a dynamic run, and passes the state of each analysis to the next thr
 ## Continuation
 
 A softening reinforced-concrete response has limit points where the tangent is singular and
-plain Newton under load control stalls. Four kernels address it. The arc-length solver, the
-regularized Newton kernel and the energy minimizer commit converged steps only and roll the
-others back. The bordered Newton kernel returns its report and leaves the commit to its caller.
+plain Newton under load control stalls. An analysis and three kernels address it. The
+arc-length analysis, the regularized Newton kernel and the energy minimizer commit converged
+steps only and roll the others back. The bordered Newton kernel returns its report and leaves
+the commit to its caller.
 
-### Arc-length solver
+### Arc-length analysis
 
-`solve::ArcLength` traces the path of R(u, λ) = f_int(u) − λ f_ref = 0 through limit points.
-Each step adds an increment (Δu, Δλ) measured in ‖Δu‖² + ψ² Δλ² ‖f_ref‖², with the normal-plane
-constraint of {cite:t}`Riks1979_IncrementalSnappingBuckling`, updated after each correction, or
-the spherical constraint of {cite:t}`Crisfield1991_NLFEA_Vol1` (`solve::ArcConstraint`). Each
-correction solves K_T δu_R = −R and K_T δu_f = f_ref with one factorization and sets
-δu = δu_R + δλ δu_f. From the two roots of the spherical constraint it takes the one with the
-smaller |δλ|, a deviation from Crisfield.
+`solve::ArcLength` traces the path of r(u, λ) = f_int(u) − λ f − f₀ = 0, with f the loads that λ
+scales and f₀ the actions that stay as they are. It advances in the length of the path, as a
+dynamic analysis advances in time, and solves for u and λ together. The path can then go through
+a limit point, where the load falls, and through a snap-back, where the displacement under the
+load falls too.
 
-The solver is experimental. It has a single smoke test, runs its linear solver on one rank, and
-does not include the constraint in its convergence test.
-The bordered Newton kernel below is the checked alternative.
+```cpp
+fall_n::NonlinearAnalysis gravity{model};
+gravity.solve_incremental({.count = 5}, fall_n::solve::LoadControl{{{"dead", 1.0}}});
+
+fall_n::solve::ArcLength push{model};
+push.set_combination({{"push", 1.0}}); // λ scales "push", and "dead" stays at 1
+push.set_arc_length(0.002);
+push.set_observer(recorder);
+push.solve(80);                        // through the peak and down the other side
+```
+
+The length of an increment (Δu, Δλ) is measured in ‖Δu‖² + ψ² ‖f‖² Δλ². The weight ψ is 0 by
+default, the cylindrical form, which measures displacements alone and does not depend on the
+unit of force. A step starts along the tangent of the path, in the direction of the step before,
+and `reverse()` turns it around. Each correction solves K_T δu_r = −r and K_T δu_f = f with one
+factorization and sets δu = δu_r + δλ δu_f, with δλ from the constraint of
+`solve::ArcConstraint`: the sphere of {cite:t}`Crisfield1991_NLFEA_Vol1`, the default, with the
+root that keeps the smaller angle to the increment, or the plane of
+{cite:t}`Riks1979_IncrementalSnappingBuckling`, updated after each correction. An iterate is
+accepted when it fulfills the constraint and its residual is below the tolerance.
+
+A step that fails follows the protocol of the other analyses ({doc}`state`): the failure callback
+sees the failed iterate, the step is split in halves of its length, and a step that still fails
+is undone as a whole, with `step()` returning false. The analysis takes its load factor from the
+accepted state of its problem at every step, so it goes on from where another analysis left the
+model. It asks for the tangent, the checkpoint and the load factor of the problem and for
+nothing else, so it also traces the path of a problem without a mesh.
+
+The test `solve.arc_length` follows the closed form of a shallow arch of two bars through its two
+limit points and back, and a snap-back of the same arch under a soft column. The tangent must be
+regular at an accepted state, so an analysis cannot start exactly at a limit point, and at a
+bifurcation it stays on its branch.
 
 ### Bordered Newton
 

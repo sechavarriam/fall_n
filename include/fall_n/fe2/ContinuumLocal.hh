@@ -56,7 +56,6 @@
 #include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/fe2/detail/VtkWriter.hh>
 #include <fall_n/fe2/detail/StateOps.hh>
-#include <fall_n/solve/ArcLength.hh>
 
 #include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>

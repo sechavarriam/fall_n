@@ -5,15 +5,17 @@
 //
 // Springs is a problem written here, without a domain, a mesh or a DM: three unknowns joined by
 // springs, with a cubic hardening. It offers the operations of the capabilities and nothing
-// else, and the three analyses solve it. Behind solve::Problem it gives the same numbers, and a
+// else, and the analyses solve it. Behind solve::Problem it gives the same numbers, and a
 // model behind the handle gives the numbers of the model. The handle answers at run time for
 // the optional capabilities, and an analysis asks it in its setup.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 #include <petsc.h>
 
@@ -34,6 +36,7 @@
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/ArcLength.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Problem.hh>
 #include <fall_n/solve/Steppable.hh>
@@ -365,6 +368,45 @@ TEST_CASE("a problem behind the handle gives the numbers of the problem")
     const petsc::OwnedUnknowns u = copy.make_vector();
     copy.unknowns(u);
     CHECK(values(u) == typed.accepted());
+}
+
+TEST_CASE("an arc-length analysis solves a problem that has no mesh")
+{
+    // The chain softens, with c < 0, and its path has a limit point. The analysis goes past it.
+    StaticSprings typed{100.0, -4.0e5};
+    solve::ArcLength direct{typed};
+    direct.set_arc_length(1.0e-3);
+
+    StaticSprings behind{100.0, -4.0e5};
+    solve::Problem problem{behind};
+    solve::ArcLength<solve::Problem> erased{problem};
+    erased.set_arc_length(1.0e-3);
+
+    const petsc::OwnedUnknowns u = typed.make_vector();
+    const petsc::OwnedUnknowns r = typed.make_vector();
+    double highest = 0.0;
+    for (int i = 0; i < 20; ++i) {
+        REQUIRE(direct.step());
+        std::as_const(typed).unknowns(u);
+        typed.assemble_residual(u, r);
+        PetscReal norm = 0.0;
+        REQUIRE(VecNorm(r, NORM_INFINITY, &norm) == PETSC_SUCCESS);
+        CHECK(norm <= 1.0e-8);
+        CHECK(typed.load_factor() == direct.load_factor());
+        highest = std::max(highest, direct.load_factor());
+
+        // Behind the handle it is the same path, bit by bit.
+        REQUIRE(erased.step());
+        CHECK(behind.accepted() == typed.accepted());
+        CHECK(erased.load_factor() == direct.load_factor());
+        CHECK(problem.load_factor("") == direct.load_factor());
+    }
+    CHECK(direct.load_factor() < 0.9 * highest);
+
+    // The problem has one load, without a name.
+    direct.set_combination({{"wind", 1.0}});
+    CHECK_THROWS_AS(direct.step(), fall_n::Error);
+    CHECK_THROWS_AS(static_cast<void>(problem.load_factor("wind")), fall_n::Error);
 }
 
 TEST_CASE("a model behind the handle gives the numbers of the model")

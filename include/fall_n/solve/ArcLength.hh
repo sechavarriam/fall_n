@@ -4,534 +4,807 @@
 #pragma once
 
 /// \file
-/// Experimental arc-length continuation under a load-proportional force f_ext = λ f_ref:
-/// solve::ArcLength traces an equilibrium path through limit points with the normal-plane or
-/// the spherical constraint of solve::ArcConstraint, and solve::ArcReport records one step
-/// [Riks1979_IncrementalSnappingBuckling] [Crisfield1991_NLFEA_Vol1]. The arc-length system of
-/// solve::bordered::linearize, solved by solve::bordered::newton, is the checked alternative.
+/// Arc-length continuation of a discrete problem: solve::ArcLength traces an equilibrium path
+/// under a proportional load through limit points and snap-back, with the spherical or the
+/// normal-plane constraint of solve::ArcConstraint, and solve::ArcReport tells what a step took
+/// [Riks1979_IncrementalSnappingBuckling] [Crisfield1991_NLFEA_Vol1].
 
+#include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
-#include <vector>
 
 #include <petscksp.h>
 #include <petscmat.h>
 #include <petscvec.h>
 
+#include <fall_n/Error.hh>
+#include <fall_n/bc/LoadCombination.hh>
+#include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
-#include <fall_n/Model.hh>
-#include <fall_n/Error.hh>
-#include <fall_n/util/log.hh>
-#include <fall_n/solve/Control.hh>
+#include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/StepDirector.hh>
+#include <fall_n/solve/capabilities.hh>
 
 namespace fall_n::solve {
 
-/// Outcome of one arc-length step of solve::ArcLength.
-///
-/// A failed step is rolled back before the report is filled, so lambda is then the load
-/// parameter of the last converged state and dlambda is 0.
-struct ArcReport {
-    /// True when the corrector met the residual tolerance; only such a step is committed.
-    bool converged{false};
-    double lambda{0.0};  ///< load parameter λ after the step, or after the rollback [-]
-    double dlambda{0.0}; ///< load increment Δλ of the step; 0 after a failed step [-]
-    /// √(‖Δu‖² + ψ²Δλ²‖f_ref‖²) of the step, [L] when ψ is in [L/F]. With the spherical
-    /// constraint and a converged step it equals the requested Δℓ unless a negative
-    /// discriminant was set to 0; with the normal plane it may differ. After a failed step it
-    /// combines the displacement increment of the failed attempt with Δλ = 0, so it measures no
-    /// state the solver holds (known limitation).
-    double arc_length{0.0};
-    /// Corrector iterations whose residual and tangent were assembled, the predicted state
-    /// included. A converged step applied one correction fewer; 0 when the first assembly threw
-    /// fall_n::DomainError.
-    int num_iter{0};
-    double residual_norm{0.0}; ///< ‖R‖₂ at the last evaluated iterate [F]
+/// Constraint that closes the system of an arc-length step, with (Δu, Δλ) the increment of the
+/// step, f the reference force, ψ the load weight and Δℓ the arc length.
+enum class ArcConstraint {
+    /// Every iterate lies on the sphere ‖Δu‖² + ψ² ‖f‖² Δλ² = Δℓ² [Crisfield1991_NLFEA_Vol1].
+    /// The default.
+    spherical,
+    /// Every correction is orthogonal to the increment accumulated so far,
+    /// Δu · δu + ψ² ‖f‖² Δλ δλ = 0. Deviation from [Riks1979_IncrementalSnappingBuckling]: the
+    /// plane is normal to the accumulated increment and not to the predictor, the updated normal
+    /// plane attributed to Ramm. Δℓ enters through the predictor, so the chord of the step is
+    /// not exactly Δℓ.
+    normal_plane
 };
 
-/// Experimental arc-length solver for a Model under a load-proportional external force.
+/// What one requested step of solve::ArcLength took.
 ///
-/// \warning Experimental. It has no driver and a single smoke test, and its linear solver lives
-/// on PETSC_COMM_SELF (one rank only).
+/// A step that is not accepted leaves the analysis and its problem at the start of the step, so
+/// lambda is then the load factor there, and dlambda and arc_length are 0.
+struct ArcReport {
+    bool converged{false}; ///< the step was accepted
+    double lambda{0.0};    ///< load factor λ after the step [-]
+    double dlambda{0.0};   ///< load increment of the step [-]
+    /// Chord of the step in the metric of the path, summed over its accepted parts [L]. It is
+    /// the arc length asked for with ArcConstraint::spherical.
+    double arc_length{0.0};
+    int num_substeps{0};    ///< accepted parts: 1 for a step that needed no halves
+    int bisection_depth{0}; ///< deepest level of halves of any attempt; 0 without halves
+    int num_iter{0};        ///< corrections summed over the accepted parts
+    int num_failures{0};    ///< attempts that failed
+    /// ‖r‖₂ at the last iterate evaluated, in the units of the residual.
+    double residual_norm{0.0};
+};
+
+/// Arc-length analysis of a discrete problem under a proportional load.
 ///
-/// The external force is f_ext = λ f_ref with f_ref the nodal loads of the model (or the vector
-/// given to set_reference_force()); prescribed displacements enter at their full value and are
-/// not scaled by λ. The residual is R(u, λ) = f_int(u) − λ f_ref. Each step adds one increment
-/// (Δu, Δλ) measured in the scaled norm ‖(Δu, Δλ)‖² = ‖Δu‖² + ψ²Δλ²‖f_ref‖², where ψ [L/F]
-/// weighs the load term (ψ = 0 leaves a displacement-only norm, the cylindrical form)
-/// [Crisfield1991_NLFEA_Vol1].
+/// The equilibrium path is the curve (u, λ) with r(u, λ) = f_int(u) − λ f − f₀ = 0, where f is
+/// the reference force of the loads that λ scales and f₀ the actions that stay as they are. The
+/// analysis advances in the length of that curve, as a dynamic analysis advances in time, and
+/// solves for u and λ together. The path can then go through a limit point, where the load
+/// falls, and through a snap-back, where the displacement falls too. The length of an increment
+/// is measured in
 ///
-/// Predictor: K_T δu_f = f_ref at the last converged state, Δλ₀ = s Δℓ / √(δu_f·δu_f +
-/// ψ²‖f_ref‖²), Δu₀ = Δλ₀ δu_f, so the predictor lies on the sphere of radius Δℓ. The sign s
-/// is +1 on the first step and the sign of Δu_prev·δu_f afterwards, with Δu_prev the
-/// displacement increment of the previous call.
+///     ‖(Δu, Δλ)‖² = ‖Δu‖² + ψ² ‖f‖² Δλ² ,
 ///
-/// Corrector: each iteration solves the two systems K_T δu_R = −R and K_T δu_f = f_ref with the
-/// same factorization (the two-right-hand-side split of Batoz and Dhatt, 1979), sets
-/// δu = δu_R + δλ δu_f and takes δλ from the constraint of solve::ArcConstraint:
-/// - normal_plane: Δu·δu + ψ²Δλ δλ ‖f_ref‖² = 0, that is
-///   δλ = −Δu·δu_R / (Δu·δu_f + ψ²Δλ‖f_ref‖²), with (Δu, Δλ) the increment accumulated so far
-///   in the step. The plane is updated after every correction (the updated normal plane of
-///   Ramm, 1981); Δℓ enters only through the predictor.
-/// - spherical: ‖Δu + δu‖² + ψ²(Δλ + δλ)²‖f_ref‖² = Δℓ², the quadratic a δλ² + b δλ + c = 0
-///   with a = δu_f·δu_f + ψ²‖f_ref‖², b = 2 v·δu_f + 2ψ²Δλ‖f_ref‖²,
-///   c = v·v + ψ²Δλ²‖f_ref‖² − Δℓ² and v = Δu + δu_R [Crisfield1991_NLFEA_Vol1].
-///   Deviation from [Crisfield1991_NLFEA_Vol1]: the root with the smaller |δλ| is taken instead
-///   of the one closest in angle to the previous increment, and a negative discriminant is set
-///   to 0 without notice, so the step then leaves the sphere.
+/// with ψ = 0 by default, the cylindrical form, which measures displacements only and does not
+/// depend on the unit of force [Crisfield1991_NLFEA_Vol1]. ‖Δu‖ mixes the displacements and the
+/// rotations of a problem that has both, each in its own unit.
 ///
-/// The step converges when ‖R‖₂ < atol or ‖R‖₂ / ‖R₀‖₂ < rtol, with R₀ the residual at the
-/// predicted state; the constraint is not part of the test. The residual is tested before each
-/// correction, so the last correction of a step that runs out of iterations is never tested.
-/// Only a converged step commits the material state; a failed one rolls back u and λ and
-/// reverts the trial state of the elements.
+/// Predictor. At the accepted state K_T δu_f = f, and the increment along the tangent of the
+/// path is Δλ = ± Δℓ / ‖(δu_f, 1)‖, Δu = Δλ δu_f. The sign keeps the direction of travel: the
+/// inner product with the increment of the step before is positive. The first step goes towards
+/// a growing λ, and reverse() turns the path around.
 ///
-/// The solver is built in place from a reference to the model, keeps its address, and is
-/// neither default-constructible, copyable nor movable. The model must outlive it (not
-/// checked). The template argument deduces from the model:
+/// Corrector. Each iteration solves K_T δu_r = −r and K_T δu_f = f with one factorization, sets
+/// δu = δu_r + δλ δu_f and takes δλ from the constraint of ArcConstraint. The spherical one is
+/// a quadratic equation in δλ. Of its two roots the analysis takes the one that keeps the
+/// smaller angle between the increment before the correction and after it, as
+/// [Crisfield1991_NLFEA_Vol1] does. Without a real root the attempt fails.
+///
+/// Convergence. An iterate is accepted when it fulfills the constraint and
+///
+///     ‖r‖₂ ≤ max(atol, rtol · max(‖r₀‖₂, |Δλ₀| ‖f‖₂)) ,
+///
+/// with r₀ and Δλ₀ the residual and the load increment of the predictor.
+///
+/// Failure. An attempt fails when the corrector runs out of iterations, a linear solve fails,
+/// the sphere has no real root, a value is not finite, or a trial state leaves the domain of a
+/// material (fall_n::DomainError). The failure callback then sees the failed iterate as the
+/// trial state of the problem, the problem goes back, and the step is split in two halves of its
+/// length, up to set_max_bisections levels. The first half is committed before the second one is
+/// tried. A step that still fails is undone as a whole, and step() returns false with the
+/// analysis and the problem at the start of the step. The observers hear of the requested steps
+/// alone. This is the protocol of NonlinearAnalysis and DynamicAnalysis.
+///
+/// Loads. λ scales every load case of the problem, or the cases of set_combination, each with
+/// its coefficient; the other cases hold their accepted factor. Every step starts from the
+/// accepted state of the problem and reads λ there, so a path can follow a preload that another
+/// analysis solved:
 ///
 /// \code
-/// solve::ArcLength arc{model};  // solve::ArcLength<decltype(model)>
+/// NonlinearAnalysis gravity{model};
+/// gravity.solve_incremental({.count = 5}, solve::LoadControl{{{"dead", 1.0}}});
+///
+/// solve::ArcLength push{model};
+/// push.set_combination({{"push", 1.0}});   // "dead" stays at 1
+/// push.set_arc_length(0.002);
+/// push.set_observer(recorder);
+/// push.solve(80);                          // through the peak and down the other side
 /// \endcode
 ///
-/// \tparam ModelType  model that the solver drives, a Model; its element type, space,
-///                    dimension and DOF count fix the solver
+/// Imposed displacements and loads in time keep the value that the problem holds. The start must
+/// be an equilibrium state (not checked): the first corrector would otherwise take up its
+/// residual inside the constraint.
+///
+/// Known limitations. The tangent at the accepted state must be regular, so an analysis cannot
+/// start exactly at a limit point. The analysis goes past a bifurcation point on the path it is
+/// on and does not switch to another branch.
+///
+/// The analysis asks its problem for its tangent (solve::TangentAssembling), its state in two
+/// slots with a checkpoint (solve::StateCheckpointing) and a load factor (solve::LoadScalable).
+/// It is built in place from a reference to the problem, keeps its address, and is neither
+/// default-constructible, copyable nor movable. The problem must outlive it (not checked). The
+/// template argument deduces from the problem.
+///
+/// \tparam ModelType  problem whose path the analysis traces: a Model, a solve::Problem, or any
+///                    type with the capabilities of the requires clause
 template <typename ModelType>
+    requires TangentAssembling<ModelType> && StateCheckpointing<ModelType> &&
+             LoadScalable<ModelType>
 class ArcLength {
 public:
-    /// Model type that the solver drives, ModelType.
+    /// Problem type whose path the analysis traces, ModelType.
     using model_type = ModelType;
-    /// Element type stored by the model.
-    using element_type = typename ModelType::element_type;
+    /// Failure callback: the problem at the failed iterate, and the report so far.
+    using FailureCallback = std::function<void(const ModelType&, const ArcReport&)>;
+
+    /// Copy of the state of the analysis and of its problem.
+    struct Checkpoint {
+        /// State of the problem, its load factors included.
+        typename ModelType::checkpoint_type model{};
+        petsc::OwnedUnknowns increment{}; ///< Δu of the last accepted part; null before one
+        double dlambda{0.0};              ///< Δλ of the last accepted part [-]
+        double direction{1.0};            ///< sense of λ in the first step, 1 or −1
+        double path_length{0.0};          ///< length travelled [L]
+        double arc_length{0.0};           ///< arc length of a step [L]
+        PetscInt num_steps{0};            ///< steps taken
+    };
+    /// Type of the checkpoint, as solve::Checkpointable asks.
+    using checkpoint_type = Checkpoint;
 
 private:
-    /// Model the solver drives; not owned, never null, must outlive the solver.
-    ModelType* model_;
+    ModelType* model_; ///< problem whose path is traced; not owned, never null
 
-    // PETSc objects, owned and destroyed by destroy(). The vectors are raw handles in the
-    // layout of the unknowns; they take their type, petsc::Unknowns, where they meet the model.
-    Vec u_{nullptr};     ///< global displacement u on the free DOFs [L]
-    Vec R_{nullptr};     ///< residual R = f_int − λ f_ref; also holds −R before a solve [F]
-    Vec f_ref_{nullptr}; ///< reference external force f_ref, unscaled [F]
-    Vec f_ext_{nullptr}; ///< current external force λ f_ref [F]
-    Mat K_{nullptr};     ///< tangent stiffness K_T [F/L]
-    KSP ksp_{nullptr};   ///< direct LU solver for K_T x = b
+    petsc::OwnedUnknowns u_{};        ///< iterate u; the accepted one between steps [L], [rad]
+    petsc::OwnedUnknowns r_{};        ///< residual r(u, λ), and −r as a right-hand side [F]
+    petsc::OwnedUnknowns f_{};        ///< reference force f of the loads that λ scales [F]
+    petsc::OwnedUnknowns du_{};       ///< increment Δu of the attempt [L]
+    petsc::OwnedUnknowns du_r_{};     ///< residual correction δu_r = −K_T⁻¹ r [L]
+    petsc::OwnedUnknowns du_f_{};     ///< load sensitivity δu_f = K_T⁻¹ f [L]
+    petsc::OwnedUnknowns du_prior_{}; ///< Δu of the last accepted part; read with has_prior_
+    petsc::OwnedMat K_{};             ///< tangent stiffness K_T [F/L]
+    petsc::OwnedKSP ksp_{};           ///< linear solver of the two systems
 
-    // Work vectors of the corrector.
-    Vec du_R_{nullptr};         ///< residual correction δu_R = −K_T⁻¹ R [L]
-    Vec delta_u_f_{nullptr};    ///< load sensitivity δu_f = K_T⁻¹ f_ref [L]
-    Vec delta_u_step_{nullptr}; ///< displacement increment Δu accumulated in the step [L]
-    Vec u_trial_{nullptr};      ///< u at the start of the step, restored on failure [L]
+    double lambda_{0.0};        ///< load factor λ of the iterate [-]
+    double dlambda_{0.0};       ///< increment Δλ of the attempt [-]
+    double prior_dlambda_{0.0}; ///< Δλ of the last accepted part [-]
+    bool has_prior_{false};     ///< a part was accepted, and du_prior_ holds its increment
+    double direction_{1.0};     ///< sense of λ in the first step: 1 grows, −1 falls
+    double path_{0.0};          ///< length travelled [L]
+    PetscInt steps_{0};         ///< steps taken
 
-    // Path state.
-    double lambda_{0.0};            ///< current load parameter λ [-]
-    double delta_lambda_step_{0.0}; ///< load increment Δλ accumulated in the step [-]
-    double delta_lambda_prev_{0.0}; ///< Δλ of the last converged step; 0 until one converges [-]
+    bc::LoadCombination combination_{};                  ///< loads that λ scales; empty for all
+    ArcConstraint constraint_{ArcConstraint::spherical}; ///< constraint of the corrector
+    double length_{0.0};                                 ///< arc length Δℓ of a step [L]
+    double psi_{0.0};                                    ///< load weight ψ of the metric [L/F]
+    double f_sq_{0.0};                                   ///< ‖f‖² of the attempt [F²]
+    double rtol_{1.0e-8};                                ///< relative residual tolerance [-]
+    double atol_{1.0e-10};                               ///< absolute residual tolerance [F]
+    int max_iter_{50};                                   ///< corrections of an attempt
+    int max_bisections_{4};                              ///< levels of halves of a step
+    bool is_setup_{false};                               ///< setup() has run
 
-    // Configuration.
-    ArcConstraint variant_{ArcConstraint::normal_plane}; ///< constraint of the corrector
-    double delta_ell_{1.0};                              ///< arc length Δℓ of a step [L]
-    double psi_{1.0};                                    ///< load scaling ψ of the arc norm [L/F]
-    double f_ref_sq_{0.0}; ///< ‖f_ref‖², cached by setup() and set_reference_force() [F²]
+    ArcReport report_{};                      ///< report of the last requested step
+    FailureCallback failure_callback_{};      ///< failure callback; empty for none
+    detail::Callbacks<ModelType> observer_{}; ///< observer; empty callbacks for none
+    StepDirector<ModelType> director_{};      ///< director of step_until, step_n and solve
 
-    int max_iter_{50};   ///< maximum residual evaluations of the corrector per step
-    double rtol_{1e-6};  ///< tolerance on ‖R‖₂ / ‖R₀‖₂ [-]
-    double atol_{1e-10}; ///< tolerance on ‖R‖₂ [F]
-
-    bool is_setup_{false}; ///< true once setup() has created the PETSc objects
-
-    /// Assembles R(u, λ) = f_int(u) − λ f_ref into R_ at the current u_ and f_ext_.
-    ///
-    /// \throws fall_n::DomainError when a trial state leaves a material's domain; the local
-    ///         vectors go back to the DM all the same.
-    void assemble_residual()
+    /// Inner product of two vectors of unknowns.
+    [[nodiscard]] static double dot(petsc::Unknowns a, petsc::Unknowns b)
     {
-        // The internal force of the model at the unknowns: u_ becomes its trial displacement.
-        FALL_N_PETSC_CHECK(VecSet(R_, 0.0));
-        model_->add_internal_force(petsc::Unknowns{u_}, petsc::Unknowns{R_});
-        FALL_N_PETSC_CHECK(VecAssemblyBegin(R_));
-        FALL_N_PETSC_CHECK(VecAssemblyEnd(R_));
-        FALL_N_PETSC_CHECK(VecAXPY(R_, -1.0, f_ext_)); // R = f_int − λ·f_ref
+        PetscScalar value = 0.0;
+        FALL_N_PETSC_CHECK(VecDot(a, b, &value));
+        return static_cast<double>(value);
     }
 
-    /// Assembles the tangent stiffness K_T(u) into K_ at the current u_.
-    ///
-    /// \throws fall_n::DomainError when a trial state leaves a material's domain; the matrix is
-    ///         then left half assembled.
-    void assemble_tangent() { model_->assemble_K_T(petsc::Unknowns{u_}, K_); }
-
-    /// Commits the current u_ in the model: its displacement, prescribed values included, and
-    /// the material state of every element are accepted together (Model::commit).
-    void commit_materials() { model_->commit(petsc::Unknowns{u_}); }
-
-    /// Destroys the owned PETSc objects and sets their handles to null.
-    void destroy()
+    /// Inner product a · b + ψ² ‖f‖² p q of two increments (a, p) and (b, q) in the metric of
+    /// the path.
+    [[nodiscard]] double inner(petsc::Unknowns a, double p, petsc::Unknowns b, double q) const
     {
-        auto safe_destroy = [](auto& obj, auto fn) {
-            if (obj) {
-                fn(&obj);
-                obj = nullptr;
+        return dot(a, b) + psi_ * psi_ * f_sq_ * p * q;
+    }
+
+    /// Sets the trial load factors of the problem for the level λ of the iterate.
+    void apply_load()
+    {
+        if (combination_.empty()) {
+            detail::load_every_case(*model_, lambda_);
+        } else {
+            detail::load_combination(*model_, combination_, lambda_);
+        }
+    }
+
+    /// Reads the accepted state of the problem into u and λ.
+    void read_state()
+    {
+        const ModelType& fixed = *model_;
+        lambda_ = detail::accepted_level(fixed, combination_);
+        fixed.unknowns(u_);
+    }
+
+    /// Solves K_T x = b with the current factorization.
+    ///
+    /// \return true when the solver reported convergence
+    [[nodiscard]] bool back_solve(petsc::Unknowns b, petsc::Unknowns x)
+    {
+        KSPConvergedReason reason = KSP_CONVERGED_ITERATING;
+        FALL_N_PETSC_CHECK(KSPSolve(ksp_, b, x));
+        FALL_N_PETSC_CHECK(KSPGetConvergedReason(ksp_, &reason));
+        return reason > 0;
+    }
+
+    /// Adds δλ δu_f to the iterate and to the increment of the attempt, with δλ.
+    void add_load_part(double dlambda)
+    {
+        FALL_N_PETSC_CHECK(VecAXPY(u_, dlambda, du_f_));
+        FALL_N_PETSC_CHECK(VecAXPY(du_, dlambda, du_f_));
+        lambda_ += dlambda;
+        dlambda_ += dlambda;
+    }
+
+    /// Moves the iterate along the tangent of the path at the accepted state.
+    ///
+    /// \param length  arc length of the attempt [L]
+    /// \return false when the linear solve failed or gave a value that is not finite
+    [[nodiscard]] bool predict(double length)
+    {
+        apply_load();
+        model_->assemble_K_T(u_, K_);
+        if (!back_solve(f_, du_f_)) {
+            return false;
+        }
+        const double norm = std::sqrt(inner(du_f_, 1.0, du_f_, 1.0));
+        if (!std::isfinite(norm) || !(norm > 0.0)) {
+            return false;
+        }
+        const double along = has_prior_ ? inner(du_prior_, prior_dlambda_, du_f_, 1.0) : direction_;
+        add_load_part(std::copysign(length / norm, along));
+        return true;
+    }
+
+    /// δλ of one correction, from δu_r, δu_f and the increment so far.
+    ///
+    /// \param length  arc length of the attempt [L]
+    /// \return the load correction; empty when the constraint has no solution
+    [[nodiscard]] std::optional<double> constrain(double length) const
+    {
+        // Growth of the inner product with the increment so far, per unit of δλ.
+        const double slope = inner(du_, dlambda_, du_f_, 1.0);
+
+        if (constraint_ == ArcConstraint::normal_plane) {
+            const double dlambda = -dot(du_, du_r_) / slope;
+            return std::isfinite(dlambda) ? std::optional{dlambda} : std::nullopt;
+        }
+
+        // a δλ² + 2 b δλ + c = 0, the sphere at Δu + δu_r + δλ δu_f.
+        const double a = inner(du_f_, 1.0, du_f_, 1.0);
+        const double b = slope + dot(du_r_, du_f_);
+        const double c = inner(du_, dlambda_, du_, dlambda_) + 2.0 * dot(du_, du_r_) +
+                         dot(du_r_, du_r_) - length * length;
+        const double disc = b * b - a * c;
+        if (!(disc >= 0.0) || !(a > 0.0)) {
+            return std::nullopt;
+        }
+        // The two roots without the cancellation of −b + √disc.
+        const double q = -(b + std::copysign(std::sqrt(disc), b));
+        const double one = q / a;
+        const double other = q != 0.0 ? c / q : 0.0;
+        if (slope == 0.0) {
+            return std::abs(one) < std::abs(other) ? one : other;
+        }
+        // The inner product of the increments before and after the correction is linear in δλ,
+        // so the smaller angle is at the larger root when the slope is positive.
+        return slope > 0.0 ? std::max(one, other) : std::min(one, other);
+    }
+
+    /// True when the increment fulfills the constraint: always on the normal plane, where the
+    /// correction solves a linear equation.
+    [[nodiscard]] bool on_path(double length) const
+    {
+        constexpr double tol = 1.0e-8;
+        const double target = length * length;
+        return constraint_ == ArcConstraint::normal_plane ||
+               std::abs(inner(du_, dlambda_, du_, dlambda_) - target) <= tol * target;
+    }
+
+    /// Corrects the iterate until it converges.
+    ///
+    /// \param length  arc length of the attempt [L]
+    /// \return true when the iterate converged
+    [[nodiscard]] bool correct(double length)
+    {
+        double scale = std::abs(dlambda_) * std::sqrt(f_sq_);
+        for (int iter = 0;; ++iter) {
+            apply_load();
+            model_->assemble_residual(u_, r_);
+            PetscReal norm = 0.0;
+            FALL_N_PETSC_CHECK(VecNorm(r_, NORM_2, &norm));
+            report_.residual_norm = static_cast<double>(norm);
+            if (!std::isfinite(report_.residual_norm)) {
+                return false;
             }
-        };
-        safe_destroy(u_, VecDestroy);
-        safe_destroy(R_, VecDestroy);
-        safe_destroy(f_ref_, VecDestroy);
-        safe_destroy(f_ext_, VecDestroy);
-        safe_destroy(du_R_, VecDestroy);
-        safe_destroy(delta_u_f_, VecDestroy);
-        safe_destroy(delta_u_step_, VecDestroy);
-        safe_destroy(u_trial_, VecDestroy);
-        safe_destroy(K_, MatDestroy);
-        safe_destroy(ksp_, KSPDestroy);
+            if (iter == 0) {
+                scale = std::max(scale, report_.residual_norm);
+            }
+            if (report_.residual_norm <= std::max(atol_, rtol_ * scale) && on_path(length)) {
+                report_.num_iter += iter;
+                return true;
+            }
+            if (iter >= max_iter_) {
+                return false;
+            }
+
+            // K_T δu_r = −r and K_T δu_f = f with one factorization.
+            model_->assemble_K_T(u_, K_);
+            FALL_N_PETSC_CHECK(VecScale(r_, -1.0));
+            if (!back_solve(r_, du_r_) || !back_solve(f_, du_f_)) {
+                return false;
+            }
+            const std::optional<double> dlambda = constrain(length);
+            if (!dlambda) {
+                return false;
+            }
+            FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, du_r_));
+            FALL_N_PETSC_CHECK(VecAXPY(du_, 1.0, du_r_));
+            add_load_part(*dlambda);
+        }
+    }
+
+    /// Travels an arc length from the accepted state and leaves the converged iterate in u and
+    /// λ, without accepting it.
+    ///
+    /// \param length  arc length of the attempt [L]
+    /// \return true when the iterate converged
+    /// \throws fall_n::Error of kind usage when no load grows with λ, or when the accepted
+    ///         factors of the loads are not in the proportion of the combination
+    [[nodiscard]] bool attempt(double length)
+    {
+        read_state();
+        detail::reference_force(*model_, combination_, f_);
+        f_sq_ = dot(f_, f_);
+        if (!(f_sq_ > 0.0)) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::solve::ArcLength: the load that the load factor scales is zero; "
+                        "add a load, or name its load case with set_combination"};
+        }
+        FALL_N_PETSC_CHECK(VecSet(du_, 0.0));
+        dlambda_ = 0.0;
+        try {
+            return predict(length) && correct(length);
+        } catch (const DomainError&) {
+            // A trial state left the domain of a material, with K_T possibly half assembled.
+            FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
+            FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
+            return false;
+        }
+    }
+
+    /// Accepts the converged iterate: the problem commits it, and its increment gives the
+    /// direction of the next predictor.
+    ///
+    /// \param length  arc length of the attempt [L]
+    void accept_attempt(double length)
+    {
+        model_->commit(u_);
+        path_ += length;
+        report_.num_substeps += 1;
+        report_.dlambda += dlambda_;
+        report_.arc_length += std::sqrt(inner(du_, dlambda_, du_, dlambda_));
+        std::swap(du_, du_prior_);
+        prior_dlambda_ = dlambda_;
+        has_prior_ = true;
+        read_state();
+    }
+
+    /// Shows the failed iterate to the failure callback and returns to the accepted state.
+    void reject_attempt()
+    {
+        report_.num_failures += 1;
+        model_->set_trial(u_);
+        if (failure_callback_) {
+            failure_callback_(*model_, report_);
+        }
+        model_->revert();
+        read_state();
+    }
+
+    /// Travels an arc length, in halves when it fails.
+    ///
+    /// The halves already accepted stay committed; advance undoes them on failure.
+    ///
+    /// \param length  arc length to travel [L]
+    /// \param level   depth of this call, 1 for a half of a step
+    /// \return true when the whole length was accepted
+    [[nodiscard]] bool travel(double length, int level)
+    {
+        report_.bisection_depth = std::max(report_.bisection_depth, level);
+        if (attempt(length)) {
+            accept_attempt(length);
+            return true;
+        }
+        reject_attempt();
+        const double half = 0.5 * length;
+        return level < max_bisections_ && travel(half, level + 1) && travel(half, level + 1);
+    }
+
+    /// Advances one requested step of a given arc length and notifies it.
+    ///
+    /// \param length  arc length of the step [L]
+    /// \return true when the step was accepted
+    bool advance(double length)
+    {
+        report_ = ArcReport{};
+        bool done = attempt(length);
+        if (done) {
+            accept_attempt(length);
+        } else {
+            reject_attempt();
+            if (max_bisections_ > 0) {
+                // The state is still the one at the start of the step.
+                const checkpoint_type start = checkpoint();
+                const double half = 0.5 * length;
+                done = travel(half, 1) && travel(half, 1);
+                if (!done) {
+                    restore(start);
+                }
+            }
+        }
+        report_.converged = done;
+        report_.lambda = lambda_;
+        if (!done) {
+            report_.dlambda = 0.0;
+            report_.arc_length = 0.0;
+            return false;
+        }
+        ++steps_;
+        if (observer_.on_step) {
+            observer_.on_step(event(), *model_);
+        }
+        return true;
+    }
+
+    /// Event of the last accepted step, with the length travelled as its position.
+    [[nodiscard]] StepEvent event() const { return {steps_, path_, petsc::Unknowns{u_}, {}}; }
+
+    /// Verdict of a director on the last accepted step; proceed without one.
+    [[nodiscard]] StepVerdict consult(const StepDirector<ModelType>& director) const
+    {
+        return director ? director(event(), *model_) : StepVerdict::proceed;
+    }
+
+    /// Checks that a step has an arc length.
+    void require_length() const
+    {
+        if (!(length_ > 0.0)) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::solve::ArcLength: no arc length; call set_arc_length"};
+        }
     }
 
 public:
-    /// Binds the solver to a model; PETSc objects are created by setup().
+    /// The problem whose path the analysis traces.
+    [[nodiscard]] ModelType& model() noexcept { return *model_; }
+    /// The problem whose path the analysis traces, read only.
+    [[nodiscard]] const ModelType& model() const noexcept { return *model_; }
+
+    /// Keeps the address of the problem; nothing else happens until setup().
     ///
-    /// \param model  model to drive; not owned, must outlive the solver
+    /// \param model  problem to trace; not owned, it must outlive the analysis
     explicit ArcLength(ModelType& model) : model_{std::addressof(model)} {}
 
-    /// A solver needs a model.
+    /// An analysis needs a problem.
     ArcLength() = delete;
+    /// Releases the vectors, the matrix and the linear solver.
+    ~ArcLength() = default;
 
-    /// Destroys the owned PETSc objects.
-    ~ArcLength() { destroy(); }
-
-    /// Not copyable: the solver owns PETSc objects.
+    // Built in place from the problem, like the other analyses.
     ArcLength(const ArcLength&) = delete;
-    /// Not copyable: the solver owns PETSc objects.
     ArcLength& operator=(const ArcLength&) = delete;
-
-    /// Not movable, like the other analyses: built in place from the model.
     ArcLength(ArcLength&&) = delete;
-    /// Not movable, like the other analyses: built in place from the model.
     ArcLength& operator=(ArcLength&&) = delete;
 
-    /// Sets the arc length Δℓ of each step.
-    /// \param dell  arc length in the scaled norm ‖Δu‖² + ψ²Δλ²‖f_ref‖² [L]; not checked
-    void set_arc_length(double dell) { delta_ell_ = dell; }
-    /// Sets the load scaling ψ of the arc norm.
-    /// \param p  ψ [L/F]; 0 gives a displacement-only norm; default 1
-    void set_psi(double p) { psi_ = p; }
-    /// Selects the corrector constraint, ArcConstraint::normal_plane by default.
-    void set_variant(ArcConstraint v) { variant_ = v; }
-    /// Sets the maximum number of residual evaluations of the corrector per step (default 50).
-    void set_max_iterations(int n) { max_iter_ = n; }
-    /// Sets the convergence tolerances of the corrector.
-    /// \param rtol  bound on ‖R‖₂ / ‖R₀‖₂, R₀ the residual of the predicted state [-]
-    /// \param atol  bound on ‖R‖₂ [F]
+    // =================================================================
+    //  Configuration
+    // =================================================================
+
+    /// Sets the arc length Δℓ of a step.
+    ///
+    /// \param length  arc length in the metric of the path [L], positive
+    /// \throws fall_n::Error of kind usage when length is not positive
+    void set_arc_length(double length)
+    {
+        if (!(length > 0.0)) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::solve::ArcLength::set_arc_length: the arc length must be "
+                        "positive; reverse() turns the path around"};
+        }
+        length_ = length;
+    }
+    /// Arc length Δℓ of a step [L]; 0 before it is set.
+    [[nodiscard]] double arc_length() const noexcept { return length_; }
+
+    /// Sets the load weight ψ of the metric of the path.
+    ///
+    /// \param psi  ψ [L/F]; 0, the default, measures displacements only
+    void set_psi(double psi) { psi_ = psi; }
+
+    /// Chooses the constraint of the corrector, ArcConstraint::spherical by default.
+    void set_constraint(ArcConstraint constraint) { constraint_ = constraint; }
+
+    /// Chooses the load cases that λ scales, each times its coefficient.
+    ///
+    /// The other cases hold their accepted factor. The accepted factors of the cases that are
+    /// named must be in the proportion of the combination, which a step checks: all at zero, or
+    /// as a run of solve::LoadControl with the same combination leaves them.
+    ///
+    /// \param combination  cases and coefficients; empty, the default, for every case
+    void set_combination(bc::LoadCombination combination) { combination_ = std::move(combination); }
+
+    /// Sets the tolerances of the residual.
+    ///
+    /// \param rtol  bound relative to the residual and to the load increment of the predictor [-]
+    /// \param atol  absolute bound, in the units of the residual
     void set_tolerances(double rtol, double atol)
     {
         rtol_ = rtol;
         atol_ = atol;
     }
 
-    /// Current load parameter λ [-].
-    [[nodiscard]] double lambda() const noexcept { return lambda_; }
+    /// Sets the largest number of corrections of an attempt, 50 by default.
+    void set_max_iterations(int count) { max_iter_ = count; }
 
-    /// Sets the model up (Model::setup, which does nothing when it has run), creates the
-    /// vectors, the tangent and the LU solver on the model's DM, sets u = 0 and takes f_ref
-    /// from the model's nodal loads. Does nothing when already set up; step() and
-    /// solve_n_steps() call it.
+    /// Sets the levels of halves of a step that fails, 4 by default: a step is split in up to
+    /// 2^levels parts. 0 turns the halves off.
     ///
-    /// The KSP is created on PETSC_COMM_SELF with type preonly and an LU preconditioner, then
-    /// reads the PETSc options database without a prefix, so -ksp_* and -pc_* options apply.
-    /// \pre the loads of the model are added, since f_ref is read here (not checked)
+    /// \throws fall_n::Error of kind usage when levels is negative
+    void set_max_bisections(int levels)
+    {
+        if (levels < 0) {
+            throw Error{ErrorKind::usage, "fall_n::solve::ArcLength::set_max_bisections: a "
+                                          "negative number of levels"};
+        }
+        max_bisections_ = levels;
+    }
+    /// Levels of halves of a step that fails.
+    [[nodiscard]] int max_bisections() const noexcept { return max_bisections_; }
+
+    /// Turns the path around: the next step goes back towards where the last one came from.
+    /// Before the first step it makes that step go towards a falling λ.
+    void reverse()
+    {
+        direction_ = -direction_;
+        if (has_prior_) {
+            FALL_N_PETSC_CHECK(VecScale(du_prior_, -1.0));
+            prior_dlambda_ = -prior_dlambda_;
+        }
+    }
+
+    /// Sets an observer of the path: on_step after every accepted step, with the length
+    /// travelled as the time of the event, and on_start and on_end around solve().
+    ///
+    /// \tparam Obs  type with on_start(const ModelType&), on_step(const StepEvent&, const
+    ///              ModelType&) and on_end(const ModelType&), such as solve::Observers or
+    ///              solve::ObserverList (checked at compile time)
+    /// \param obs   observer, kept by reference; it must outlive the analysis or the next call
+    ///              of set_observer (not checked)
+    template <typename Obs>
+    void set_observer(Obs& obs)
+    {
+        observer_ = detail::make_callbacks<ModelType>(obs);
+    }
+
+    /// Sets the failure callback; an empty function removes it.
+    ///
+    /// It runs when an attempt failed, before the problem goes back, with the failed iterate as
+    /// the trial state of the problem and the report so far.
+    void set_failure_callback(FailureCallback callback) { failure_callback_ = std::move(callback); }
+
+    /// Sets the director that step_until, step_n and solve evaluate after every step; empty for
+    /// none.
+    ///
+    /// A path has no natural end, and a director gives it one:
+    ///
+    /// \code
+    /// path.set_director(solve::stop_on([](const auto&, const auto& model) {
+    ///     return model.load_factor() >= 1.0;
+    /// }));
+    /// \endcode
+    void set_director(StepDirector<ModelType> director) { director_ = std::move(director); }
+
+    // =================================================================
+    //  Path
+    // =================================================================
+
+    /// Prepares the analysis; the stepping members call it, and later calls return at once.
+    ///
+    /// It sets the problem up when it has a setup, creates the vectors, the tangent and the
+    /// linear solver, and reads the accepted state of the problem. The solver is a direct LU
+    /// factorization, and the PETSc options database is read after it, without a prefix, so
+    /// -ksp_type, -pc_type and the KSP tolerances given there replace it.
+    ///
+    /// \throws fall_n::Error of kind usage when a problem of erased type does not offer the
+    ///         checkpoint or the load factor, or when the accepted factors of the loads are not
+    ///         in the proportion of the combination
     void setup()
     {
-        if (is_setup_)
+        if (is_setup_) {
             return;
+        }
+        detail::prepare(*model_);
+        detail::require_capabilities(*model_, "solve::ArcLength",
+                                     {Capability::checkpoint, Capability::load});
 
-        model_->setup();
-        DM dm = model_->dm();
+        const ModelType& fixed = *model_;
+        u_ = fixed.make_vector();
+        r_ = fixed.make_vector();
+        f_ = fixed.make_vector();
+        du_ = fixed.make_vector();
+        du_r_ = fixed.make_vector();
+        du_f_ = fixed.make_vector();
+        du_prior_ = fixed.make_vector();
+        K_ = fixed.make_matrix();
 
-        FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, &u_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &R_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &f_ref_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &f_ext_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &du_R_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &delta_u_f_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &delta_u_step_));
-        FALL_N_PETSC_CHECK(VecDuplicate(u_, &u_trial_));
-
-        K_ = model_->make_matrix().release();
-
-        FALL_N_PETSC_CHECK(VecSet(u_, 0.0));
-
-        // The reference force is the model's local load vector summed into the global layout.
-        FALL_N_PETSC_CHECK(VecSet(f_ref_, 0.0));
-        petsc::to_unknowns(dm, model_->loads(), ADD_VALUES, petsc::Unknowns{f_ref_});
-        FALL_N_PETSC_CHECK(VecDot(f_ref_, f_ref_, &f_ref_sq_));
-
-        // Direct solve: preonly with LU.
-        FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_SELF, &ksp_));
-        KSPSetType(ksp_, KSPPREONLY);
-        PC pc;
+        MPI_Comm comm = MPI_COMM_NULL;
+        FALL_N_PETSC_CHECK(PetscObjectGetComm(reinterpret_cast<PetscObject>(K_.get()), &comm));
+        FALL_N_PETSC_CHECK(KSPCreate(comm, ksp_.ptr()));
+        FALL_N_PETSC_CHECK(KSPSetType(ksp_, KSPPREONLY));
+        PC pc = nullptr;
         FALL_N_PETSC_CHECK(KSPGetPC(ksp_, &pc));
-        PCSetType(pc, PCLU);
+        FALL_N_PETSC_CHECK(PCSetType(pc, PCLU));
         FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp_));
+        FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
 
+        read_state();
         is_setup_ = true;
     }
 
-    /// Replaces f_ref by a given global vector, for models whose loads are not in loads().
+    /// Advances one step of the arc length that was set.
     ///
-    /// \param f_ref  global vector in the layout of the model's DM [F]; copied, not owned
-    /// \pre setup() has run (not checked). Before it the copy is skipped and setup() then takes
-    ///      f_ref from the model's loads.
-    void set_reference_force(petsc::Unknowns f_ref)
-    {
-        if (f_ref_)
-            FALL_N_PETSC_CHECK(VecCopy(f_ref, f_ref_));
-        FALL_N_PETSC_CHECK(VecDot(f_ref_, f_ref_, &f_ref_sq_));
-    }
-
-    /// Advances the path by one arc-length step: predictor, then the corrector of the class
-    /// description.
-    ///
-    /// u and λ are updated in place. On convergence the material state is committed at the
-    /// converged u, the model's displacement is updated and Δλ is kept for the sign of the next
-    /// predictor.
-    /// On failure u and λ go back to the start of the step and the elements revert their trial
-    /// state; a fall_n::DomainError from the corrector counts as a failure and is not raised.
-    /// \return the report of the step
-    /// \throws fall_n::DomainError when the tangent at the start of the step leaves a material's
-    ///         domain; this happens before the predictor, so u and λ are unchanged
-    ArcReport step()
+    /// \return true when the step was accepted; false when it failed, with the analysis and the
+    ///         problem at the start of the step
+    /// \throws fall_n::Error of kind usage when no arc length is set, when the load that λ
+    ///         scales is zero, or when the accepted factors of the loads are not in the
+    ///         proportion of the combination
+    bool step()
     {
         setup();
-
-        ArcReport result;
-
-        // 1. Tangent at the last converged state.
-        FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
-        FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
-        // The model holds the load factor of its state; the residual of this solver reads its own
-        // f_ext, whose reference force set_reference_force may have replaced.
-        model_->set_load_factor(lambda_);
-        assemble_tangent();
-        FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
-
-        // 2. Load sensitivity K_T δu_f = f_ref.
-        FALL_N_PETSC_CHECK(KSPSolve(ksp_, f_ref_, delta_u_f_));
-
-        // 3. Predictor on the sphere of radius Δℓ.
-        double duf_dot_duf;
-        FALL_N_PETSC_CHECK(VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf));
-
-        double denom = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
-        double abs_dlam = (denom > 1e-30) ? delta_ell_ / std::sqrt(denom) : delta_ell_;
-
-        // Sign of the predictor. delta_u_step_ is never null after setup(), so the else
-        // branch does not run; the test reads the displacement increment of the previous call,
-        // which after a failed step is the failed attempt's (known limitation).
-        double sign = 1.0;
-        if (delta_lambda_prev_ != 0.0) {
-            if (delta_u_step_) {
-                double dot;
-                FALL_N_PETSC_CHECK(VecDot(delta_u_step_, delta_u_f_, &dot));
-                sign = (dot >= 0.0) ? 1.0 : -1.0;
-            } else {
-                sign = (delta_lambda_prev_ > 0.0) ? 1.0 : -1.0;
-            }
-        }
-
-        double dlambda_pred = sign * abs_dlam;
-
-        // Start of the step, restored on failure.
-        FALL_N_PETSC_CHECK(VecCopy(u_, u_trial_));
-        double lambda_snapshot = lambda_;
-
-        // Predicted increment Δu₀ = Δλ₀ δu_f.
-        FALL_N_PETSC_CHECK(VecSet(delta_u_step_, 0.0));
-        FALL_N_PETSC_CHECK(VecAXPY(delta_u_step_, dlambda_pred, delta_u_f_));
-        FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, delta_u_step_));
-        delta_lambda_step_ = dlambda_pred;
-        lambda_ += dlambda_pred;
-
-        // External force at the predicted λ.
-        FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
-        FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
-        // The model holds the load factor of its state; the residual of this solver reads its own
-        // f_ext, whose reference force set_reference_force may have replaced.
-        model_->set_load_factor(lambda_);
-
-        // 4. Corrector.
-        bool converged = false;
-        try {
-            converged = correct_(result);
-        } catch (const DomainError&) {
-            // A trial state left a material's domain: the step fails and is
-            // rolled back below. The tangent may be half assembled.
-            FALL_N_PETSC_CHECK(MatAssemblyBegin(K_, MAT_FINAL_ASSEMBLY));
-            FALL_N_PETSC_CHECK(MatAssemblyEnd(K_, MAT_FINAL_ASSEMBLY));
-        }
-
-        // 5. Commit or roll back.
-        if (converged) {
-            commit_materials();
-            delta_lambda_prev_ = delta_lambda_step_;
-        } else {
-            FALL_N_PETSC_CHECK(VecCopy(u_trial_, u_));
-            lambda_ = lambda_snapshot;
-            delta_lambda_step_ = 0.0;
-            model_->revert();
-        }
-
-        result.converged = converged;
-        result.lambda = lambda_;
-        result.dlambda = delta_lambda_step_;
-
-        // Length of the increment in the scaled norm (see ArcReport::arc_length).
-        double du_norm;
-        FALL_N_PETSC_CHECK(VecNorm(delta_u_step_, NORM_2, &du_norm));
-        result.arc_length = std::sqrt(du_norm * du_norm + psi_ * psi_ * delta_lambda_step_ *
-                                                              delta_lambda_step_ * f_ref_sq_);
-
-        return result;
+        require_length();
+        return advance(length_);
     }
 
-private:
-    /// Corrector of step(): Newton on R under the arc constraint, from the predicted state.
+    /// Advances until the length travelled reaches a target, with the director that was set.
+    StepVerdict step_until(double target) { return step_until(target, director_); }
+
+    /// Advances until the length travelled reaches a target; the last step is shortened to it.
     ///
-    /// Fills result.residual_norm and result.num_iter at every residual evaluation.
-    /// \return true when ‖R‖₂ < atol or ‖R‖₂ / ‖R₀‖₂ < rtol within max_iter evaluations
-    /// \throws fall_n::DomainError when a trial state leaves a material's domain
-    bool correct_(ArcReport& result)
-    {
-        bool converged = false;
-        double R_norm0 = 0.0;
-        double duf_dot_duf = 0.0;
-
-        for (int iter = 0; iter < max_iter_; ++iter) {
-            // Residual and tangent at the current iterate.
-            assemble_residual();
-            assemble_tangent();
-            FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
-
-            // Convergence test, relative to the residual of the predicted state.
-            double R_norm;
-            FALL_N_PETSC_CHECK(VecNorm(R_, NORM_2, &R_norm));
-            if (iter == 0)
-                R_norm0 = R_norm;
-
-            result.residual_norm = R_norm;
-            result.num_iter = iter + 1;
-
-            if (R_norm < atol_ || (R_norm0 > 0.0 && R_norm / R_norm0 < rtol_)) {
-                converged = true;
-                break;
-            }
-
-            // Two solves with the same factorization:
-            //   K_T δu_R = −R,   K_T δu_f = f_ref.
-            FALL_N_PETSC_CHECK(VecScale(R_, -1.0));
-            FALL_N_PETSC_CHECK(KSPSolve(ksp_, R_, du_R_));
-            FALL_N_PETSC_CHECK(KSPSolve(ksp_, f_ref_, delta_u_f_));
-
-            // δλ from the constraint.
-            double dlambda_corr = 0.0;
-
-            if (variant_ == ArcConstraint::normal_plane) {
-                // Δu·(δu_R + δλ δu_f) + ψ²Δλ δλ ‖f_ref‖² = 0; δλ stays 0 when the
-                // denominator vanishes.
-                double dU_dot_duR, dU_dot_duf;
-                FALL_N_PETSC_CHECK(VecDot(delta_u_step_, du_R_, &dU_dot_duR));
-                FALL_N_PETSC_CHECK(VecDot(delta_u_step_, delta_u_f_, &dU_dot_duf));
-
-                double den = dU_dot_duf + psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
-                if (std::abs(den) > 1e-30)
-                    dlambda_corr = -dU_dot_duR / den;
-            } else {
-                // Spherical: a δλ² + b δλ + c = 0 (see the class description).
-                FALL_N_PETSC_CHECK(VecDot(delta_u_f_, delta_u_f_, &duf_dot_duf));
-
-                // v = Δu + δu_R, in a vector created and destroyed in each iteration.
-                Vec v;
-                FALL_N_PETSC_CHECK(VecDuplicate(du_R_, &v));
-                FALL_N_PETSC_CHECK(VecCopy(delta_u_step_, v));
-                FALL_N_PETSC_CHECK(VecAXPY(v, 1.0, du_R_));
-
-                double v_dot_v, v_dot_duf;
-                FALL_N_PETSC_CHECK(VecDot(v, v, &v_dot_v));
-                FALL_N_PETSC_CHECK(VecDot(v, delta_u_f_, &v_dot_duf));
-                FALL_N_PETSC_CHECK(VecDestroy(&v));
-
-                double a = duf_dot_duf + psi_ * psi_ * f_ref_sq_;
-                double b = 2.0 * v_dot_duf + 2.0 * psi_ * psi_ * delta_lambda_step_ * f_ref_sq_;
-                double c = v_dot_v +
-                           psi_ * psi_ * delta_lambda_step_ * delta_lambda_step_ * f_ref_sq_ -
-                           delta_ell_ * delta_ell_;
-
-                // Deviation from [Crisfield1991_NLFEA_Vol1]: a negative discriminant is set to
-                // 0 and the root with the smaller |δλ| is kept (see the class description).
-                double disc = b * b - 4.0 * a * c;
-                if (disc < 0.0)
-                    disc = 0.0;
-                double sq = std::sqrt(disc);
-                double s1 = (-b + sq) / (2.0 * a);
-                double s2 = (-b - sq) / (2.0 * a);
-                dlambda_corr = (std::abs(s1) < std::abs(s2)) ? s1 : s2;
-            }
-
-            // u += δu_R + δλ δu_f, and the same for the step increment.
-            FALL_N_PETSC_CHECK(VecAXPY(u_, 1.0, du_R_));
-            FALL_N_PETSC_CHECK(VecAXPY(u_, dlambda_corr, delta_u_f_));
-
-            FALL_N_PETSC_CHECK(VecAXPY(delta_u_step_, 1.0, du_R_));
-            FALL_N_PETSC_CHECK(VecAXPY(delta_u_step_, dlambda_corr, delta_u_f_));
-
-            delta_lambda_step_ += dlambda_corr;
-            lambda_ += dlambda_corr;
-
-            // External force at the corrected λ.
-            FALL_N_PETSC_CHECK(VecCopy(f_ref_, f_ext_));
-            FALL_N_PETSC_CHECK(VecScale(f_ext_, lambda_));
-        }
-
-        return converged;
-    }
-
-public:
-    /// Runs up to n_steps calls of step(), logging one line per step (util::Level::info), and
-    /// stops at the first step that does not converge, which it logs as a warning.
-    ///
-    /// \param n_steps  number of steps to attempt
-    /// \return the reports of the attempted steps, the failed one included
-    std::vector<ArcReport> solve_n_steps(int n_steps)
+    /// \param target    length to reach [L]
+    /// \param director  evaluated after every accepted step; empty for none
+    /// \return proceed when the target was reached, pause or stop when the director returned it,
+    ///         stop when a step failed
+    StepVerdict step_until(double target, const StepDirector<ModelType>& director)
     {
         setup();
-        std::vector<ArcReport> results;
-        results.reserve(n_steps);
-
-        for (int i = 0; i < n_steps; ++i) {
-            auto r = step();
-            results.push_back(r);
-
-            util::info("solve::ArcLength",
-                       "Arc-length step {}/{}: λ={:.6f}  Δλ={:.3e}  iter={}  converged={}", i + 1,
-                       n_steps, r.lambda, r.dlambda, r.num_iter, r.converged ? "yes" : "no");
-
-            if (!r.converged) {
-                util::warning("solve::ArcLength", "Arc-length diverged at step {} — stopping.",
-                              i + 1);
-                break;
+        require_length();
+        while (path_ < target - 1.0e-12 * length_) {
+            if (!advance(std::min(length_, target - path_))) {
+                return StepVerdict::stop;
+            }
+            const StepVerdict verdict = consult(director);
+            if (verdict != StepVerdict::proceed) {
+                return verdict;
             }
         }
-        return results;
+        return StepVerdict::proceed;
     }
 
-    /// Global displacement vector u on the free DOFs [L]; owned by the solver, null before
-    /// setup(). Prescribed values are not in it.
-    [[nodiscard]] petsc::Unknowns solution() const noexcept { return petsc::Unknowns{u_}; }
-    /// Reference external force f_ref in the global layout [F]; owned by the solver, null
-    /// before setup().
-    [[nodiscard]] petsc::Unknowns reference_force() const noexcept
+    /// Advances n steps with the director that was set.
+    StepVerdict step_n(int n) { return step_n(n, director_); }
+
+    /// Advances n steps, evaluating a director after each one.
+    ///
+    /// \param n         number of steps
+    /// \param director  evaluated after every accepted step; empty for none
+    /// \return proceed after n steps, pause or stop when the director returned it, stop when a
+    ///         step failed
+    StepVerdict step_n(int n, const StepDirector<ModelType>& director)
     {
-        return petsc::Unknowns{f_ref_};
+        for (int i = 0; i < n; ++i) {
+            if (!step()) {
+                return StepVerdict::stop;
+            }
+            const StepVerdict verdict = consult(director);
+            if (verdict != StepVerdict::proceed) {
+                return verdict;
+            }
+        }
+        return StepVerdict::proceed;
+    }
+
+    /// Runs up to n steps, with on_start and on_end of the observer around them.
+    ///
+    /// The director that was set can end the run before.
+    ///
+    /// \param n  number of steps
+    /// \return false when a step failed; true otherwise, also when the director ended the run
+    bool solve(int n)
+    {
+        setup();
+        if (observer_.on_start) {
+            observer_.on_start(*model_);
+        }
+        const StepVerdict verdict = step_n(n);
+        if (observer_.on_end) {
+            observer_.on_end(*model_);
+        }
+        return verdict == StepVerdict::proceed || report_.converged;
+    }
+
+    /// Load factor λ of the accepted state [-]; 0 before setup().
+    [[nodiscard]] double load_factor() const noexcept { return lambda_; }
+    /// Length travelled along the path [L], the sum of the arc lengths of the accepted steps. It
+    /// grows with every step, also after reverse().
+    [[nodiscard]] double path_length() const noexcept { return path_; }
+    /// Position of the analysis as solve::Steppable reads it, path_length().
+    [[nodiscard]] double time() const noexcept { return path_; }
+    /// Number of steps taken.
+    [[nodiscard]] PetscInt num_steps() const noexcept { return steps_; }
+    /// Report of the last requested step.
+    [[nodiscard]] const ArcReport& report() const noexcept { return report_; }
+
+    /// Accepted unknowns u, a vector owned by the analysis; null before setup(). Prescribed
+    /// values are not in it.
+    [[nodiscard]] petsc::Unknowns solution() const { return u_; }
+
+    // =================================================================
+    //  State
+    // =================================================================
+
+    /// Copy of the state of the analysis and of its problem.
+    [[nodiscard]] checkpoint_type checkpoint() const
+    {
+        checkpoint_type kept;
+        kept.model = std::as_const(*model_).checkpoint();
+        if (has_prior_) {
+            kept.increment = petsc::duplicate(petsc::Unknowns{du_prior_});
+            FALL_N_PETSC_CHECK(VecCopy(du_prior_, kept.increment));
+        }
+        kept.dlambda = prior_dlambda_;
+        kept.direction = direction_;
+        kept.path_length = path_;
+        kept.arc_length = length_;
+        kept.num_steps = steps_;
+        return kept;
+    }
+
+    /// Puts back a state made by checkpoint(). The path then goes on as it did after the
+    /// checkpoint, bit by bit. The configuration is kept, except the arc length.
+    ///
+    /// \param kept  copy taken from this analysis, or from one on the same layout of unknowns
+    ///              (not checked)
+    void restore(const checkpoint_type& kept)
+    {
+        setup();
+        model_->revert();
+        model_->restore(kept.model);
+        has_prior_ = static_cast<bool>(kept.increment);
+        if (has_prior_) {
+            FALL_N_PETSC_CHECK(VecCopy(kept.increment, du_prior_));
+        }
+        prior_dlambda_ = kept.dlambda;
+        direction_ = kept.direction;
+        path_ = kept.path_length;
+        length_ = kept.arc_length;
+        steps_ = kept.num_steps;
+        read_state();
     }
 };
 

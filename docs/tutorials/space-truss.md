@@ -121,4 +121,4 @@ space_truss: three bars, r = 2 m, h = 0.4 m, E A = 100 MN
 
 At nine tenths of the limit load the truss has descended 0.113 m, 60 % more than the 0.071 m that
 small-strain bars give. Past the limit load the equilibrium path turns back, and following it
-needs displacement or arc-length control ({doc}`../reference/api/solve`).
+needs displacement control or `solve::ArcLength` ({doc}`../explanation/solvers`).

@@ -50,6 +50,18 @@ contributions that are not finite elements.
   force f_ref, the loads of the model on its unknowns, and `Model::assemble_residual(u, r)` the
   finished residual f_int(u) − λ f_ref. With them `Model` models `solve::ResidualAssembling`,
   `solve::TangentAssembling` and `solve::LoadScalable`.
+- `solve::ArcLength` is an analysis as the others, and no longer experimental. It follows the
+  stepping protocol (`step`, `step_until`, `step_n`, `solve`, `checkpoint`, `restore`), with the
+  length travelled, `path_length()`, as its position, and takes an observer, a director and a
+  failure callback. A step that fails is split in halves of its arc length
+  (`set_max_bisections`) and undone as a whole when it still fails. `set_combination` names the
+  load cases that λ scales, the others stay at their accepted factor, and the path goes on from
+  the accepted state of the model. `reverse()` turns it around. The convergence test includes
+  the constraint, and a sphere without a real root fails the attempt. It asks its problem for
+  `solve::TangentAssembling`, `StateCheckpointing` and `LoadScalable`, so it traces a problem
+  without a mesh and one behind `solve::Problem`. The test `solve.arc_length` follows the closed
+  form of a two-bar arch through its two limit points and back, and through a snap-back.
+- `solve::Problem::load_factor(name)`, the accepted load factor of a load case.
 - `fall_n::BucklingAnalysis`, in `<fall_n/BucklingAnalysis.hh>`: the linearized buckling loads of
   a problem, by SLEPc. `solve(n, combination)` finds the n smallest positive factors of a load
   combination, which `critical_factor` and `shape` read by the number of the mode.
@@ -168,6 +180,14 @@ contributions that are not finite elements.
   return false for a step that fails, after the profiles and the halves of the step, with the
   analysis and the model at its start. They threw `petsc::Error` from the first failure, with the
   model at the failed state.
+- **Breaking.** `solve::ArcLength::step()` returns whether the step was accepted, and
+  `report()` gives its `solve::ArcReport`. `lambda()` is `load_factor()`, `set_variant` is
+  `set_constraint`, and `solve_n_steps(n)`, which returned a vector of reports, is `solve(n)`.
+- **Changes results.** `solve::ArcLength` uses by default the spherical constraint, with the
+  root that keeps the smaller angle to the increment, and a load weight ψ = 0. It used the
+  normal plane and ψ = 1, with which the length of a step depended on the unit of force. From
+  the two roots of the sphere it took the one of smaller magnitude, which can turn the path
+  back near a limit point, and a negative discriminant was set to zero.
 - **Changes behaviour.** A dynamic analysis carries the loads of the model at the load factor
   that the model holds: 0 for a model that no static analysis loaded, as before, and the
   accepted level after one. It ignored `Model::loads()`.
@@ -301,6 +321,10 @@ contributions that are not finite elements.
   densities are set on the model (`Model::set_density`).
 - The member alias `element_type` of the three analyses, and `LinearAnalysis::has_imposed_values`.
   The element type of a model is `Model::element_type`.
+- `solve::ArcLengthControl`. As a control law it acted as load control, since it never updated
+  its increment. `solve::ArcLength` solves for the load factor.
+- `solve::ArcLength::set_reference_force` and `reference_force`. The load factor scales the loads
+  of the model.
 - The parameter `load_scale` of `solve::DisplacementControl`. A law that grows a load with the
   displacement takes a `bc::LoadCombination` of the cases that grow.
 - `Model::K()` and the global matrix that `Model::setup` allocated and no analysis used. Each
@@ -321,8 +345,10 @@ contributions that are not finite elements.
 - **Changes results.** `DynamicAnalysis::restore` puts back the acceleration too. It restarted
   the integrator, which estimated the acceleration again, so with numerical dissipation (a
   spectral radius below 1) the run after a restore was not the run that followed the
-  checkpoint. A cutback of `fe2::Analysis` and `solve::adapt_steps` restore the analysis. With
-  the default radius 1 the acceleration cancels in the method and the results do not change.
+  checkpoint. A two-scale run is affected at every step: `fe2::Analysis` restores its macro
+  analysis at each staggered iteration and at each cutback, and `solve::adapt_steps` restores
+  the analysis at a cutback. With the default radius 1 the acceleration cancels in the method and
+  the results do not change.
 - `DynamicAnalysis::solve` after `step()` integrates to its end. The single step left a budget of
   steps in the TS, and `solve` returned true at once without integrating.
 - **Changes results.** The SNES driver of `fe2::ContinuumLocal` reads the current bond options of

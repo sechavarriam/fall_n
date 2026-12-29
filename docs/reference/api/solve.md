@@ -450,9 +450,9 @@ works over a `Backend`, such as `AnalysisAdapter` for a `NonlinearAnalysis`. `En
 solves each step as the minimum of the incremental potential Π with PETSc TAO, with R = ∇Π and
 K_T = ∇²Π, over an `EnergyBackend` such as `EnergyAdapter`
 {cite:p}`OrtizStainier1999_VariationalUpdates,ConnGouldToint2000_TrustRegion`. Both record a step
-in a `ContinuationReport` and do not read the PETSc options database. `ArcLength` traces an
-equilibrium path through limit points under a load-proportional force. It is experimental and
-has a minimal test {cite:p}`Riks1979_IncrementalSnappingBuckling`.
+in a `ContinuationReport` and do not read the PETSc options database. `ArcLength` is an analysis
+that traces an equilibrium path through limit points and snap-back under a proportional load
+{cite:p}`Crisfield1991_NLFEA_Vol1,Riks1979_IncrementalSnappingBuckling`.
 
 ```{doxygenclass} fall_n::solve::RegularizedNewton
 :members:
@@ -481,8 +481,12 @@ has a minimal test {cite:p}`Riks1979_IncrementalSnappingBuckling`.
 ```
 
 ```{doxygenclass} fall_n::solve::ArcLength
+:members:
 ```
 
 ```{doxygenstruct} fall_n::solve::ArcReport
 :members:
+```
+
+```{doxygenenum} fall_n::solve::ArcConstraint
 ```

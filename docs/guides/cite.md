@@ -46,7 +46,7 @@ cited by a key. The table gives the main works by topic.
 | MITC shells | `kin/shell/MITC4Shear.hh`, `kin/shell/MITC16Shear.hh` | {cite:p}`bathe2014_FiniteElementProcedures` |
 | bond–slip of bars | `rc/BondSlip.hh` | {cite:p}`Eligehausen1983_LocalBondStressSlip` |
 | XFEM and cohesive cracks | `xfem/Continuum.hh`, `xfem/cohesive_law.hh` | {cite:p}`XFEM_Moes2000`, {cite:p}`HillerborgModeerPetersson1976_FictitiousCrack` |
-| arc-length continuation | `solve/ArcLength.hh` | {cite:p}`Riks1979_IncrementalSnappingBuckling` |
+| arc-length continuation | `solve/ArcLength.hh` | {cite:p}`Crisfield1991_NLFEA_Vol1`, {cite:p}`Riks1979_IncrementalSnappingBuckling` |
 | two-scale (FE²) analysis | `fe2/Analysis.hh` | {cite:p}`FeyelChaboche2000_FE2`, {cite:p}`KuttlerWall2008_FixedPointFSI` |
 | cultural algorithm | `optim/CulturalAlgorithm.hh` | {cite:p}`Reynolds1994_CulturalAlgorithms` |
 | PETSc solvers and DMPlex meshes | `LinearAnalysis.hh`, `mesh/Plex.hh` | {cite:p}`PETScUsersManual2026`, {cite:p}`KnepleyKarpeev2009_DMPlex` |
