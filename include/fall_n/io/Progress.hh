@@ -48,8 +48,8 @@ namespace fall_n::io {
 /// not printed. Known limitation: the units "s" and "m" are fixed text. The values are in the
 /// units of the model, and under NonlinearAnalysis the time is the load parameter [-].
 ///
-/// \tparam ModelType  model type of the analysis with domain().nodes(), domain().node(id) and
-///                 displacement(), as fall_n::Model (the requirements of max_component)
+/// \tparam ModelType  model type of the analysis with nodes(), node(id) and displacement(), as
+///                 fall_n::Model (the requirements of max_component)
 template <typename ModelType>
 class Progress : public solve::Observer<ModelType> {
     int interval_;     ///< print period in steps [-]

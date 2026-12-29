@@ -28,7 +28,7 @@
 
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/Evaluation.hh>
@@ -174,7 +174,7 @@ int main(int argc, char** argv)
     using Quadrature = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 60.0; // mm — the local models work in mm/MPa
-    std::vector<Node<DIM>> nodes;
+    std::vector<geom::Vertex<DIM>> nodes;
     nodes.reserve(27);
     std::size_t id = 0;
     for (std::size_t k = 0; k < 3; ++k)
@@ -186,7 +186,7 @@ int main(int argc, char** argv)
 
     Hex27 cell{};
     for (std::size_t n = 0; n < 27; ++n)
-        cell.bind_node(n, &nodes[n]);
+        cell.bind_point(n, &nodes[n]);
     mesh::Cell<DIM> geo{Hex27{cell}, Quadrature{}};
     geo.setup_integration_points(0);
 

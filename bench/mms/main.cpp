@@ -145,7 +145,7 @@ Errors solve_cube(fall_n::mesh::Hex hex, int n)
 
     // The builder places the faces exactly at 0 and 1.
     constexpr double face_tol = 1.0e-12;
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : model.nodes()) {
         if (node.num_dofs() == 0)
             continue; // Hex20 grids keep the unused face and body centers
         const Vec3 x(node.coord(0), node.coord(1), node.coord(2));
@@ -161,7 +161,7 @@ Errors solve_cube(fall_n::mesh::Hex hex, int n)
         throw std::runtime_error("the linear solve did not converge");
 
     std::vector<Vec3> uh(domain.num_nodes(), Vec3::Zero());
-    for (const auto& node : domain.nodes())
+    for (const auto& node : domain.vertices())
         uh[node.id()] = fall_n::io::translation(model, node.id());
 
     // 4-point Gauss-Legendre rule, exact to degree 7 per direction; on boxes the squared errors
@@ -186,7 +186,7 @@ Errors solve_cube(fall_n::mesh::Hex hex, int n)
                     Vec3 u = Vec3::Zero();
                     Mat3 G = Mat3::Zero();
                     for (std::size_t i = 0; i < n_nodes; ++i) {
-                        const Vec3& u_i = uh[cell->node(i).id()];
+                        const Vec3& u_i = uh[static_cast<std::size_t>(cell->node_id(i))];
                         const Vec3 dN_xi(cell->shape_derivative(i, 0, xi),
                                          cell->shape_derivative(i, 1, xi),
                                          cell->shape_derivative(i, 2, xi));

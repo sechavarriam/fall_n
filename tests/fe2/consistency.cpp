@@ -338,7 +338,7 @@ void load_tip(StructModel& model, const std::array<double, 6>& tip_load)
 [[nodiscard]] std::array<double, 6> node_dofs(const StructModel& model, std::size_t node_id)
 {
     std::array<double, 6> out{};
-    const auto& node = model.domain().node(node_id);
+    const auto node = model.node(node_id);
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
     std::size_t k = 0;

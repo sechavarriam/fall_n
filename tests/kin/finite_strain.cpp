@@ -304,7 +304,7 @@ Eigen::VectorXd nodal_motion(const fall_n::mesh::Cell<3>& g, const Mat3& F, cons
 {
     Eigen::VectorXd u(static_cast<Eigen::Index>(3 * g.num_nodes()));
     for (std::size_t i = 0; i < g.num_nodes(); ++i) {
-        const auto& node = g.node(i);
+        const auto& node = g.node_point(i);
         const Vec3 X(node.coord(0), node.coord(1), node.coord(2));
         u.segment<3>(static_cast<Eigen::Index>(3 * i)) = (F - Mat3::Identity()) * X + c;
     }
@@ -570,7 +570,7 @@ BlockResult solve_block(Law law, const Mat3& F)
         return (F - Mat3::Identity()) * X + translation;
     };
     constexpr std::size_t centre = 13;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (node.id() == centre)
             continue;
         const Vec3 u = motion(Vec3(node.coord(0), node.coord(1), node.coord(2)));
@@ -589,7 +589,7 @@ BlockResult solve_block(Law law, const Mat3& F)
     REQUIRE(solver.solve());
 
     BlockResult r;
-    const auto& node = D.node(centre);
+    const auto node = model.node(centre);
     const Vec3 u = motion(Vec3(node.coord(0), node.coord(1), node.coord(2)));
     const auto dofs = node.dofs();
     REQUIRE(dofs.size() == 3);

@@ -13,7 +13,7 @@
 
 // Headers of the beam elements, their cells, sections and quadrature rules.
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -39,13 +39,13 @@
 
 // Section properties:
 //   E=200, G=80, A=0.01, Iy=8.33e-6, Iz=8.33e-6, J=1.41e-5, ky=5/6, kz=5/6
-//   → EA=2, EIy=EIz≈1.666e-3, kyGA=80·0.01·5/6≈0.6667, GJ≈1.128e-3
+//   which give EA=2, EIy=EIz≈1.666e-3, kyGA=80·0.01·5/6≈0.6667, GJ≈1.128e-3
 
 namespace {
 
 // 2-node fixture
 struct BeamN2Fixture {
-    fall_n::Node<3> n0, n1;
+    fall_n::geom::Vertex<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<1> integrator; // N-1 = 1 GP
     fall_n::mesh::Cell<3> geom;
@@ -63,7 +63,7 @@ struct BeamN2Fixture {
     BeamN2Fixture(double x0, double y0, double z0, double x1, double y1, double z1)
         : n0{0, x0, y0, z0},
           n1{1, x1, y1, z1},
-          element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -74,7 +74,7 @@ struct BeamN2Fixture {
 
 // Reference 2-node elem::Beam with 1 GP, matching TimoshenkoBeam<2>.
 struct RefBeamFixture {
-    fall_n::Node<3> n0, n1;
+    fall_n::geom::Vertex<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<1> integrator; // 1 GP (same as TimoshenkoBeam<2>)
     fall_n::mesh::Cell<3> geom;
@@ -92,7 +92,7 @@ struct RefBeamFixture {
     RefBeamFixture(double x0, double y0, double z0, double x1, double y1, double z1)
         : n0{0, x0, y0, z0},
           n1{1, x1, y1, z1},
-          element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -103,7 +103,7 @@ struct RefBeamFixture {
 
 // 3-node fixture (quadratic beam)
 struct BeamN3Fixture {
-    fall_n::Node<3> n0, n1, n2;
+    fall_n::geom::Vertex<3> n0, n1, n2;
     fall_n::mesh::Lagrange<3, 3> element;
     fall_n::gauss::Legendre<2> integrator; // N-1 = 2 GPs
     fall_n::mesh::Cell<3> geom;
@@ -123,7 +123,7 @@ struct BeamN3Fixture {
         : n0{0, 0.0, 0.0, 0.0},
           n1{1, L / 2.0, 0.0, 0.0},
           n2{2, L, 0.0, 0.0},
-          element{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 3>{&n0, &n1, &n2}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -142,7 +142,7 @@ struct BeamN3Fixture {
         : n0{0, x0, y0, z0},
           n1{1, x1, y1, z1},
           n2{2, x2, y2, z2},
-          element{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 3>{&n0, &n1, &n2}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -153,7 +153,7 @@ struct BeamN3Fixture {
 
 // 4-node fixture (cubic beam)
 struct BeamN4Fixture {
-    fall_n::Node<3> n0, n1, n2, n3;
+    fall_n::geom::Vertex<3> n0, n1, n2, n3;
     fall_n::mesh::Lagrange<3, 4> element;
     fall_n::gauss::Legendre<3> integrator; // N-1 = 3 GPs
     fall_n::mesh::Cell<3> geom;
@@ -174,7 +174,7 @@ struct BeamN4Fixture {
           n1{1, L / 3.0, 0.0, 0.0},
           n2{2, 2.0 * L / 3.0, 0.0, 0.0},
           n3{3, L, 0.0, 0.0},
-          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -488,9 +488,9 @@ TEST_CASE("N=2 topology queries")
 
 TEST_CASE("N=2 element rejects a quadrature with the wrong point count")
 {
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 5.0, 0.0, 0.0};
-    fall_n::mesh::Lagrange<3, 2> element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 5.0, 0.0, 0.0};
+    fall_n::mesh::Lagrange<3, 2> element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom{element, integrator};
 
@@ -520,11 +520,12 @@ TEST_CASE("the element rejects a cell that is not a line with N nodes")
     CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::TimoshenkoBeam<3>{&two_nodes, line.mat}),
                       fall_n::ErrorKind::usage);
 
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 1.0, 1.0, 0.0};
-    fall_n::mesh::Cell<3> surface{fall_n::mesh::Lagrange<3, 2, 2>{std::array<fall_n::Node<3>*, 4>{
-                                      &line.n0, &line.n1, &n2, &n3}},
-                                  fall_n::gauss::Legendre<3, 1>{}};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 1.0, 1.0, 0.0};
+    fall_n::mesh::Cell<3> surface{
+        fall_n::mesh::Lagrange<3, 2, 2>{
+            std::array<const fall_n::geom::Vertex<3>*, 4>{&line.n0, &line.n1, &n2, &n3}},
+        fall_n::gauss::Legendre<3, 1>{}};
     CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::TimoshenkoBeam<4>{&surface, line.mat}),
                       fall_n::ErrorKind::usage);
 }

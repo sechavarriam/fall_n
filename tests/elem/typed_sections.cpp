@@ -24,7 +24,7 @@
 #include "doctest.h"
 
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -90,10 +90,10 @@ Layout make_layout()
 // A quadratic beam along z with two Gauss sections.
 struct QuadraticLine {
     static constexpr std::size_t num_nodes = 3;
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 0.0, 0.0, 0.5 * length};
-    fall_n::Node<3> n2{2, 0.0, 0.0, length};
-    fall_n::mesh::Lagrange<3, 3> line{std::array<fall_n::Node<3>*, 3>{&n0, &n1, &n2}};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 0.0, 0.0, 0.5 * length};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 0.0, length};
+    fall_n::mesh::Lagrange<3, 3> line{std::array<const fall_n::geom::Vertex<3>*, 3>{&n0, &n1, &n2}};
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
 
@@ -103,9 +103,9 @@ struct QuadraticLine {
 // A two-node beam along z with two Gauss sections.
 struct StraightLine {
     static constexpr std::size_t num_nodes = 2;
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 0.0, 0.0, length};
-    fall_n::mesh::Lagrange<3, 2> line{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 0.0, 0.0, length};
+    fall_n::mesh::Lagrange<3, 2> line{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
 

@@ -79,12 +79,12 @@ struct Bar {
     void fill(Vec u_local, double scale)
     {
         REQUIRE(VecSet(u_local, 0.0) == PETSC_SUCCESS);
-        for (const auto& node : domain.nodes()) {
-            const auto dofs = node.dofs();
+        for (const auto& node : model.nodes()) {
+            const std::array<PetscInt, 3> rows{node.dof(0), node.dof(1), node.dof(2)};
             const std::array<PetscScalar, 3> value{scale * 2.0e-3 * node.coord(0),
                                                    scale * 3.0e-4 * node.coord(0) * node.coord(2),
                                                    scale * -1.0e-4 * node.coord(1)};
-            REQUIRE(VecSetValues(u_local, 3, dofs.data(), value.data(), INSERT_VALUES) ==
+            REQUIRE(VecSetValues(u_local, 3, rows.data(), value.data(), INSERT_VALUES) ==
                     PETSC_SUCCESS);
         }
     }
@@ -212,8 +212,8 @@ TEST_CASE("a term registered in the model adds its share and follows commit, rev
 
     // The x displacements of the nodes 1 and 11, on the planes x = 1 and x = 2: the displacement
     // of fill() opens a gap between them.
-    const PetscInt a = bar.domain.node(1).dofs()[0];
-    const PetscInt b = bar.domain.node(11).dofs()[0];
+    const PetscInt a = model.node(1).dof(0);
+    const PetscInt b = model.node(11).dof(0);
     const Link link{.a = a, .b = b, .k = 7.0};
 
     petsc::DMLocalVector bare{model.dm()};

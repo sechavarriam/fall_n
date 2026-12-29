@@ -328,7 +328,7 @@ Eigen::Vector<double, 6> reconstruct_3d_stress(
 /// of the downscaling: FaceWriter calls it with face_a and face_b and their cached face nodes,
 /// and interior planes use it with the kinematics of interior stations.
 ///
-/// \tparam DomainType  domain with num_nodes() and node(id).coord(d)
+/// \tparam DomainType  domain with num_nodes() and vertex(id).coord(d)
 /// \param kin                state of the section
 /// \param domain             continuum domain that owns the nodes
 /// \param boundary_node_ids  ids of the nodes in the domain [-]
@@ -358,7 +358,7 @@ boundary_values(const SectionKinematics& kin,
                         "fall_n::fe2::boundary_values: boundary-node id is outside "
                         "the owning domain."};
         }
-        const auto& node = domain.node(static_cast<std::size_t>(nid));
+        const auto& node = domain.vertex(static_cast<std::size_t>(nid));
         const Eigen::Vector3d pos(node.coord(0), node.coord(1), node.coord(2));
         const auto u_global = displacement_at(kin, pos);
         result.emplace_back(static_cast<std::size_t>(nid), u_global);

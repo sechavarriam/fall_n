@@ -22,7 +22,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -420,8 +420,8 @@ TEST_CASE("field transfer in a rotated beam frame")
 
 TEST_CASE("section kinematics take E and G from the section and derive nu for one material only")
 {
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0}, n1{1, 2.0, 0.0, 0.0};
-    fall_n::mesh::Lagrange<3, 2> segment{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0}, n1{1, 2.0, 0.0, 0.0};
+    fall_n::mesh::Lagrange<3, 2> segment{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> rule;
     fall_n::mesh::Cell<3> cell{segment, rule};
     cell.set_plex_id(0);

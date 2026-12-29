@@ -237,7 +237,7 @@ Deflection solve_plate(int cells, double t)
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
     for (std::size_t node = 0; node < w.size(); ++node) {
-        w[node] = static_cast<double>(values[model.domain().node(node).dofs()[2]]);
+        w[node] = static_cast<double>(values[model.node(node).dofs()[2]]);
     }
     VecRestoreArrayRead(model.displacement(), &values);
 
@@ -371,10 +371,10 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     fall_n::Material<fall_n::mat::Shell3D> material{section};
     ModelType model{D, material};
     model.setup();
-    REQUIRE(D.node(0).dofs().size() == 6);
+    REQUIRE(model.node(0).dofs().size() == 6);
 
     fall_n::bc::apply_traction<3>(D.cells(), std::array<double, 3>{0.0, 0.0, pressure},
-                                  model.loads());
+                                  model.dof_map(), model.loads());
 
     std::vector<double> expected(static_cast<std::size_t>(count * count), 0.0);
     for (std::size_t e = 0; e < D.num_cells(); ++e) {
@@ -389,7 +389,7 @@ TEST_CASE("surface traction on six-DOF shell nodes loads only the translations")
     VecGetArrayRead(model.loads(), &values);
     double total = 0.0, worst_w = 0.0, worst_other = 0.0;
     for (std::size_t node = 0; node < expected.size(); ++node) {
-        const auto dofs = D.node(node).dofs();
+        const auto dofs = model.node(node).dofs();
         const double fz = static_cast<double>(values[dofs[2]]);
         total += fz;
         worst_w = std::max(worst_w, std::abs(fz - expected[node]));

@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -35,6 +36,7 @@
 #include <string>
 #include <fall_n/DofMap.hh>
 #include <fall_n/Domain.hh>
+#include <fall_n/Node.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/spaces.hh>
@@ -397,6 +399,28 @@ public:
     auto& domain() { return *domain_; }
     /// The domain of the model, read only.
     const auto& domain() const { return *domain_; }
+    /// One node of the model: a vertex of the domain with its unknowns in this model.
+    ///
+    /// \param id  user id of the node, the tag of Domain::add_node
+    /// \return a view of the node, valid while the model stays at its address
+    /// \throws fall_n::Error of kind usage when the domain has no node with the id
+    [[nodiscard]] fall_n::Node<dim> node(std::size_t id) const
+    {
+        static_cast<void>(map_.plex_id(id));
+        return fall_n::Node<dim>{std::as_const(*domain_).vertex(id), map_};
+    }
+
+    /// The nodes of the model, one per vertex of the domain in the order of Domain::vertices().
+    ///
+    /// \return a random-access range of Node<dim>, valid while the model stays at its address
+    [[nodiscard]] auto nodes() const
+    {
+        return std::as_const(*domain_).vertices() |
+               std::views::transform([map = std::addressof(map_)](const auto& vertex) {
+                   return fall_n::Node<dim>{vertex, *map};
+               });
+    }
+
     /// The DM of the degrees of freedom of the model, a clone of the DMPlex of the domain; the
     /// model keeps ownership. It has a local section after setup().
     [[nodiscard]] DM dm() const { return map_.dm(); }
@@ -595,9 +619,6 @@ private:
         for (auto& element : elements_) {
             element.declare_dofs(map_);
         }
-        for (auto& node : domain_->nodes()) {
-            node.set_num_dof(map_.num_dofs(node.id()));
-        }
     }
 
     /// Gives every element and every term the indices of its degrees of freedom.
@@ -612,8 +633,8 @@ private:
         }
     }
 
-    /// Numbers the degrees of freedom with the constraints, and gives the elements, the terms
-    /// and the nodes their indices. setup() calls it once.
+    /// Numbers the degrees of freedom with the constraints, and gives the elements and the terms
+    /// their indices. setup() calls it once.
     ///
     /// First it drops every constrained position that is not below the DOF count of its node
     /// (the array overloads of prescribe write ndof positions, which may exceed it), and a node
@@ -650,10 +671,6 @@ private:
         }
         map_.set_up();
         index_dofs();
-        for (auto& node : domain_->nodes()) {
-            node.set_num_dof(map_.num_dofs(node.id()));
-            node.set_dof_index(map_.dofs(node.id()));
-        }
     }
 
     /// Creates the load and prescribed-value fields, the accepted and the trial displacement
@@ -856,8 +873,8 @@ private:
         if ((!in_time && excitations_.empty()) || diagonal == PETSC_TRUE) {
             return;
         }
-        for (const auto& node : domain_->nodes()) {
-            const mesh::DofRange dofs = map_.dofs(node.id());
+        for (const auto& node : nodes()) {
+            const mesh::DofRange dofs = node.dofs();
             for (std::size_t d = 0; d < dofs.size(); ++d) {
                 if (is_constrained(node.id(), d)) {
                     motion_.dofs.push_back(dofs[static_cast<PetscInt>(d)]);
@@ -960,8 +977,8 @@ private:
     void write_translation(std::size_t axis, fall_n::petsc::DofField g) const
     {
         FALL_N_PETSC_CHECK(VecSet(g, 0.0));
-        for (const auto& node : domain_->nodes()) {
-            const mesh::DofRange dofs = map_.dofs(node.id());
+        for (const auto& node : nodes()) {
+            const mesh::DofRange dofs = node.dofs();
             if (dofs.size() > axis) {
                 FALL_N_PETSC_CHECK(
                     VecSetValueLocal(g, dofs[static_cast<PetscInt>(axis)], 1.0, INSERT_VALUES));
@@ -1102,13 +1119,10 @@ private:
 
     /// The domain, after a check that Domain::build has run on it.
     ///
-    /// \throws fall_n::Error of kind usage when Domain::is_built() is false or a node has no plex
-    ///         id
+    /// \throws fall_n::Error of kind usage when Domain::is_built() is false
     static fall_n::Domain<dim>* require_built(fall_n::Domain<dim>& domain)
     {
-        const auto has_plex_id = [](const auto& node) { return node.plex_id.has_value(); };
-        if (!domain.is_built() ||
-            !std::ranges::all_of(std::as_const(domain).nodes(), has_plex_id)) {
+        if (!domain.is_built()) {
             throw Error{
                 ErrorKind::usage,
                 "fall_n::Model: the domain is not built; call Domain::build() after its last "
@@ -1164,7 +1178,7 @@ public:
                 add_load_now(load->slot, load->node, load->force);
             } else if (const auto* traction = std::get_if<QueuedTraction>(&queued)) {
                 fall_n::bc::apply_traction<dim>(domain_->faces(traction->group), traction->traction,
-                                                load_vector(traction->slot));
+                                                map_, load_vector(traction->slot));
             } else if constexpr (elem::BodyLoadable<element_type>) {
                 add_volume_load(std::get<QueuedBodyForce>(queued));
             }
@@ -1349,7 +1363,7 @@ public:
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
     void prescribe(Predicate&& where, std::size_t local_dof, double value = 0.0)
     {
-        for (const auto& node : domain_->nodes()) {
+        for (const auto& node : nodes()) {
             if (where(node)) {
                 prescribe(node.id(), local_dof, value);
             }
@@ -1368,7 +1382,7 @@ public:
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
     void fix(Predicate&& where)
     {
-        for (const auto& node : domain_->nodes()) {
+        for (const auto& node : nodes()) {
             if (where(node)) {
                 fix(node.id());
             }
@@ -1389,8 +1403,8 @@ public:
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
     void fix(Predicate&& where, int tag = 0)
     {
-        for (const auto& node : domain_->nodes()) {
-            if (where(node) && map_.has<F>(node.id(), tag)) {
+        for (const auto& node : nodes()) {
+            if (where(node) && node.template has<F>(tag)) {
                 fix<F>(node.id(), tag);
             }
         }
@@ -1405,7 +1419,7 @@ public:
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
     void prescribe(Predicate&& where, const std::array<double, ndof>& values)
     {
-        for (const auto& node : domain_->nodes()) {
+        for (const auto& node : nodes()) {
             if (where(node)) {
                 prescribe(node.id(), values);
             }
@@ -1484,7 +1498,8 @@ public:
                 model_->queued_loads_.emplace_back(QueuedTraction{group_name, traction, slot_});
                 return;
             }
-            fall_n::bc::apply_traction<dim>(surf_elems, traction, model_->load_vector(slot_));
+            fall_n::bc::apply_traction<dim>(surf_elems, traction, model_->map_,
+                                            model_->load_vector(slot_));
             model_->force_current_ = false;
         }
 
@@ -1618,11 +1633,11 @@ public:
         const PetscScalar* u_arr;
         FALL_N_PETSC_CHECK(VecGetArrayRead(slots_.front(), &u_arr));
 
-        state.nodes.reserve(domain_->nodes().size());
-        for (const auto& node : domain_->nodes()) {
+        state.nodes.reserve(domain_->num_nodes());
+        for (const auto& node : nodes()) {
             typename ModelState<dim>::NodeValues nd;
             nd.node = node.id();
-            const mesh::DofRange dofs = map_.dofs(node.id());
+            const mesh::DofRange dofs = node.dofs();
             for (std::size_t d = 0; d < dim && d < dofs.size(); ++d)
                 nd.displacement[d] = u_arr[dofs[static_cast<PetscInt>(d)]];
             state.nodes.push_back(nd);

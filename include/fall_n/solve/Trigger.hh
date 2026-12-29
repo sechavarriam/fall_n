@@ -254,18 +254,17 @@ struct Exceedance {
 ///
 /// It scatters u_global to a zeroed local vector of the DM attached to u_global, so the
 /// constrained degrees of freedom read zero: prescribed values are not added. For each node
-/// of the domain it takes the Euclidean norm of the entries at the node's degrees of freedom
-/// that fall inside the local vector, and keeps the node when the norm is strictly above
-/// u_threshold.
+/// of the model it takes the Euclidean norm of the entries at the node's degrees of freedom
+/// and keeps the node when the norm is strictly above u_threshold.
 ///
-/// \tparam DomainType     domain type with nodes(), whose nodes have dofs() and id()
-/// \param domain       the domain of the model of u_global
+/// \tparam ModelType    model type with nodes(), whose nodes have dofs() and id(), as Model
+/// \param model        the model of u_global, after its setup()
 /// \param u_global     global displacement vector with its DM attached (one made by
 ///                     DMCreateGlobalVector); not owned
 /// \param u_threshold  threshold on the nodal norm [L]
 /// \return the exceeding nodes and the threshold
-template <typename DomainType>
-Exceedance find_exceedance(const DomainType& domain, petsc::Unknowns u_global, double u_threshold)
+template <typename ModelType>
+Exceedance find_exceedance(const ModelType& model, petsc::Unknowns u_global, double u_threshold)
 {
     Exceedance report;
     report.threshold = u_threshold;
@@ -282,16 +281,11 @@ Exceedance find_exceedance(const DomainType& domain, petsc::Unknowns u_global, d
     const PetscScalar* u_array;
     FALL_N_PETSC_CHECK(VecGetArrayRead(u_local, &u_array));
 
-    PetscInt vec_size;
-    FALL_N_PETSC_CHECK(VecGetLocalSize(u_local, &vec_size));
-
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : model.nodes()) {
         double norm_sq = 0.0;
-        for (auto idx : node.dofs()) {
-            if (idx >= 0 && idx < vec_size) {
-                double val = u_array[idx];
-                norm_sq += val * val;
-            }
+        for (const PetscInt idx : node.dofs()) {
+            const double val = u_array[idx];
+            norm_sq += val * val;
         }
         double norm = std::sqrt(norm_sq);
         if (norm > u_threshold) {

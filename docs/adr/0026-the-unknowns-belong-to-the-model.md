@@ -30,6 +30,10 @@ The unknowns belong to the problem posed on the mesh, and the model owns their m
   `elem::Rotation<dim>` and `xfem::EnrichedDisplacement<dim>`. A program adds its own.
 - A field may repeat on a node under an integer tag. The enriched vectors of a crack plane carry
   the id of the plane as their tag.
+- A node is a vertex seen from one model. `Model::node(id)` returns a `fall_n::Node`, a view of
+  the vertex and of the map with the position, the fields and the indices, and `Model::nodes()`
+  goes through all of them. The domain has vertices alone, and a cell gives the ids and the
+  positions of its nodes.
 - An element declares the fields that it uses, `declare_dofs(map)`, and reads the indices of its
   unknowns once, `index_dofs(map)`. A node carries the union of what its elements declare,
   whatever their order.
@@ -53,6 +57,9 @@ The unknowns belong to the problem posed on the mesh, and the model owns their m
 - **Easier:** a state moves between two models field by field, which a rediscretization needs.
 - **Easier:** a program that knows its fields at run time only, such as an interpreter or a
   graphical interface, finds them by name.
+- **Easier:** a domain changes in `add_node`, `add_cell` and `build()` alone. Its const members
+  change nothing, except the search of the sides of a face group.
+- **Harder:** a program that read the unknowns of `domain.node(id)` asks the model for them.
 - **Harder:** an element written for 0.2 changes two members. `declare_dofs()` takes the map and
   `index_dofs(map)` is new.
 - **Harder:** `element.dofs()` before `Model::setup()` is a usage error, where 0.2 returned
@@ -72,3 +79,5 @@ The unknowns belong to the problem posed on the mesh, and the model owns their m
   misspelled name shows at run time, and two libraries could use one name with two sizes. The
   type carries the name, so a caller at run time can still use it.
 - **The section on the DM of the domain, as before.** Rejected: one model per domain.
+- **A node stored in the domain without unknowns, next to the vertex.** Rejected: two objects for
+  one position, and a name that would mean the mesh in one place and the problem in another.

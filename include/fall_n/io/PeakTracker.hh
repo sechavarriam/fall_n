@@ -47,8 +47,8 @@ namespace fall_n::io {
 /// the default of solve::Observer and does nothing, so a tracker reused for a second run keeps
 /// the peaks of the first.
 ///
-/// \tparam ModelType  model type of the analysis with domain().nodes(), domain().node(id) and
-///                 displacement(), as fall_n::Model (the requirements of max_component)
+/// \tparam ModelType  model type of the analysis with nodes(), node(id) and displacement(), as
+///                 fall_n::Model (the requirements of max_component)
 template <typename ModelType>
 class PeakTracker : public solve::Observer<ModelType> {
 public:

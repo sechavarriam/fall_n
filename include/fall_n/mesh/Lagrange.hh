@@ -24,11 +24,10 @@
 #include <utility>
 #include <vector>
 
-#include <fall_n/Node.hh>
-
 #include <fall_n/math/Embeddable.hh>
 #include <fall_n/geom/LagrangeCell.hh>
 #include <fall_n/geom/Point.hh>
+#include <fall_n/geom/Vertex.hh>
 
 #include <fall_n/gauss/Legendre.hh>
 
@@ -48,9 +47,8 @@ namespace fall_n::mesh {
 /// reference node a of cell_type, whose flat index runs fastest along the first axis
 /// (fall_n::util::unflatten).
 ///
-/// The cell has two bindings. bind_point stores the position of a node (geometry only), and
-/// bind_node also stores the analysis node that carries its degrees of freedom. Both store
-/// non-owning pointers, so the bound objects must outlive the cell and must stay at the same
+/// bind_point binds a node to its position, a geom::Vertex of the domain or any other point. The
+/// cell stores a non-owning pointer, so the point must outlive the cell and stay at the same
 /// address. mesh::Cell erases the type of this class together with a quadrature rule.
 ///
 /// \tparam Dim  dimension of the physical space; models math::Embeddable (1..3)
@@ -88,28 +86,20 @@ public:
     using points_type = std::array<const geom::Point<dim>*, num_nodes>;
     /// Non-owning pointers to the coordinate arrays of the bound node positions, one per node.
     using coords_type = std::array<const double*, num_nodes>;
-    /// Non-owning pointers to the bound analysis nodes, one per local node. The binding
-    /// constructor takes an array of this type.
-    using nodes_type = std::array<Node<dim>*, num_nodes>;
+    /// Non-owning pointers to vertices, one per local node, for the constructor that binds the
+    /// cell to them.
+    using vertices_type = std::array<const geom::Vertex<dim>*, num_nodes>;
 
 private:
     /// Identifier of the cell, the tag given at construction, 0 by
     /// default. It is not the DMPlex point of the cell (mesh::Cell::plex_id).
     std::size_t id_{0};
-    /// Position of each local node, set by bind_point or bind_node and null until then. The
+    /// Position of each local node, set by bind_point and null until then. The
     /// cell does not own the points.
     points_type points_{};
     /// Coordinates of each bound position, coords_[a] = points_[a]->data(), so coords_[a][k] is
     /// x_{a,k} [L]. position(), coords() and jacobian() read the node coordinates through it.
     coords_type coords_{};
-    /// Analysis node of each local node, set by bind_node and null until then. The analysis
-    /// layer reads degrees of freedom, constraints and the PETSc layout through it. The cell
-    /// does not own the nodes.
-    nodes_type node_ptrs_{};
-    /// True once bind_node has bound at least one node, not necessarily all of them. No member
-    /// of the class reads it.
-    bool has_nodes_{false};
-
     /// Node id of each local node, in local order. A node id is the identifier the domain gives
     /// the node (the tag the node was created with), under which the domain binds the node to the
     /// cell. It is neither a DMPlex point nor a degree-of-freedom index.
@@ -133,7 +123,7 @@ public:
     /// \param id  identifier stored in id_
     void set_id(std::size_t id) noexcept { id_ = id; };
 
-    /// Node id of local node i (see node_ids_): an id, not the Node, which node(i) returns.
+    /// Node id of local node i, entry i of node_ids_.
     ///
     /// \param i  local node index, i < num_nodes (assumed, not checked)
     PetscInt node_id(std::size_t i) const noexcept { return node_ids_[i]; };
@@ -144,7 +134,7 @@ public:
     {
         return std::span<const PetscInt>(node_ids_);
     };
-    /// Position x_i of local node i, the point bound by bind_point or bind_node.
+    /// Position x_i of local node i, the point bound by bind_point.
     ///
     /// \param i  local node index, i < num_nodes (assumed, not checked)
     /// \pre   node i is bound (not checked; an unbound node dereferences a null pointer)
@@ -156,14 +146,6 @@ public:
             std::unreachable();
         return *points_[i];
     };
-    /// Analysis Node bound to local node i by bind_node, the node whose id is node_id(i).
-    ///
-    /// The member is const and returns a mutable reference because the cell only refers to the
-    /// node and does not own it.
-    ///
-    /// \param i  local node index, i < num_nodes (assumed, not checked)
-    /// \pre   bind_node(i, …) was called (not checked; otherwise a null pointer is dereferenced)
-    Node<dim>& node(std::size_t i) const noexcept { return *node_ptrs_[i]; };
 
     /// Binds the position of local node i to point, for the geometry only.
     ///
@@ -175,21 +157,6 @@ public:
     {
         points_[i] = point;
         coords_[i] = point->data();
-    };
-
-    /// Binds local node i to an analysis node, both as its position and as its node.
-    ///
-    /// Node<dim> derives from geom::Point<dim>, so the node is also the position of node i.
-    ///
-    /// \param i     local node index, i < num_nodes (assumed, not checked)
-    /// \param node  non-owning pointer to the node. It must be non-null (not checked), outlive
-    ///              the cell and stay at the same address.
-    /// \post  node_point(i) and node(i) both refer to *node, and has_nodes_ is true
-    void bind_node(std::size_t i, Node<dim>* node) noexcept
-    {
-        bind_point(i, node);
-        node_ptrs_[i] = node;
-        has_nodes_ = true;
     };
 
     /// Value N_i(ξ) of the shape function of local node i at the natural point ξ.
@@ -305,18 +272,17 @@ public:
     /// Unbound cell with id 0, every node id 0 and the identity ordering.
     constexpr Lagrange() = default;
 
-    /// Cell bound to the given analysis nodes, local node a to nodes[a].
+    /// Cell bound to the given vertices, local node a to vertices[a].
     ///
-    /// It binds every node, coordinates for the geometry and pointers for the analysis layer,
-    /// and node_id(a) is the id of nodes[a]. The id of the cell stays 0.
+    /// node_id(a) is the id of vertices[a]. The id of the cell stays 0.
     ///
-    /// \param nodes  non-owning pointers to num_nodes nodes. Each must be non-null (not checked),
-    ///               outlive the cell and stay at the same address.
-    constexpr explicit Lagrange(const nodes_type& nodes)
+    /// \param vertices  non-owning pointers to num_nodes vertices. Each must be non-null (not
+    ///                  checked), outlive the cell and stay at the same address.
+    constexpr explicit Lagrange(const vertices_type& vertices)
     {
         for (std::size_t i = 0; i < num_nodes; ++i) {
-            node_ids_[i] = static_cast<PetscInt>(nodes[i]->id());
-            bind_node(i, nodes[i]);
+            node_ids_[i] = static_cast<PetscInt>(vertices[i]->id());
+            bind_point(i, vertices[i]);
         }
     };
 

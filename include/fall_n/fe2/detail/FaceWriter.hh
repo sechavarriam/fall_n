@@ -144,7 +144,7 @@ public:
 
         auto write_bc = [&](const auto& bc_list) {
             for (const auto& [nid, u] : bc_list) {
-                const PetscInt plex_pt = sub_->domain.node(nid).plex_id.value();
+                const PetscInt plex_pt = sub_->domain.vertex_plex_id(nid);
                 PetscInt offset;
                 FALL_N_PETSC_CHECK(PetscSectionGetOffset(section, plex_pt, &offset));
                 for (PetscInt d = 0; d < 3; ++d) {

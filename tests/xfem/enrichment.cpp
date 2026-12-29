@@ -442,8 +442,8 @@ TEST_CASE("shifted Heaviside DOF layout in a model")
 
     PetscInt node0_dof = 0;
     PetscInt node2_dof = 0;
-    PetscSectionGetDof(section, domain.node(0).plex_id.value(), &node0_dof);
-    PetscSectionGetDof(section, domain.node(2).plex_id.value(), &node2_dof);
+    PetscSectionGetDof(section, domain.vertex_plex_id(0), &node0_dof);
+    PetscSectionGetDof(section, domain.vertex_plex_id(2), &node2_dof);
     // PETSc section stores six DOFs for an enriched node.
     CHECK(node0_dof == 6);
     // PETSc section stores three DOFs for a standard node.
@@ -451,9 +451,9 @@ TEST_CASE("shifted Heaviside DOF layout in a model")
 
     const auto enriched_x = static_cast<int>(map.position<EnrichedDisplacement<3>>(0, 1));
     CHECK(enriched_x == 3);
-    const PetscInt local_index = local_dof(section, domain.node(0).plex_id.value(), enriched_x);
+    const PetscInt local_index = local_dof(section, domain.vertex_plex_id(0), enriched_x);
     const PetscInt global_index =
-        global_dof(section, global_map, domain.node(0).plex_id.value(), enriched_x);
+        global_dof(section, global_map, domain.vertex_plex_id(0), enriched_x);
     // The section and the map give the enriched component the same local index.
     CHECK(local_index == map.dofs<EnrichedDisplacement<3>>(0, 1).front());
     // XFEM helper maps enriched component to a PETSc global index.
@@ -906,7 +906,7 @@ TEST_CASE("corotational crack-crossing rebar bridge")
 
     Eigen::VectorXd u = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(bridge.dofs().size()));
     for (std::size_t node = 0; node < domain.num_nodes(); ++node) {
-        const auto& p = domain.node(node);
+        const auto& p = domain.vertex(node);
         const Eigen::Vector3d X{p.coord(0), p.coord(1), p.coord(2)};
         const Eigen::Vector3d ui = R * X - X;
         for (std::size_t c = 0; c < 3; ++c) {

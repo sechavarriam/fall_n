@@ -156,7 +156,7 @@ Eigen::VectorXd axial_field(const Domain<3>& domain, int dofs_per_node, double e
     Eigen::VectorXd u =
         Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dofs_per_node * domain.num_nodes()));
     for (std::size_t i = 0; i < domain.num_nodes(); ++i) {
-        u[dofs_per_node * static_cast<Eigen::Index>(i) + 2] = e * domain.node(i).coord(2);
+        u[dofs_per_node * static_cast<Eigen::Index>(i) + 2] = e * domain.vertex(i).coord(2);
     }
     return u;
 }
@@ -167,7 +167,7 @@ Eigen::VectorXd rigid_rotation(const Domain<3>& domain, const Eigen::Vector3d& w
     const Eigen::Matrix3d R = Eigen::AngleAxisd{w.norm(), w.normalized()}.toRotationMatrix();
     Eigen::VectorXd u(static_cast<Eigen::Index>(6 * domain.num_nodes()));
     for (std::size_t i = 0; i < domain.num_nodes(); ++i) {
-        const auto& node = domain.node(i);
+        const auto& node = domain.vertex(i);
         const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
         u.segment<3>(6 * static_cast<Eigen::Index>(i)) = R * x - x;
         u.segment<3>(6 * static_cast<Eigen::Index>(i) + 3) = w;

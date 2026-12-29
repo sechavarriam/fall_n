@@ -44,6 +44,14 @@ The unknowns are of the model, in `model.dof_map()`, and a node carries fields w
 | 0.2 | 0.3 |
 |---|---|
 | an element with `void declare_dofs()` that calls `node.set_num_dof(n)` | `void declare_dofs(DofMap& map) const` that calls `map.declare<elem::Displacement<3>>(node_id)`, and `void index_dofs(const DofMap& map)` that keeps `map.dofs<elem::Displacement<3>>(node_id)` |
+| `domain.node(id)` and `domain.nodes()`, for a position | `domain.vertex(id)` and `domain.vertices()` |
+| `domain.node(id).dofs()`, `num_dofs()` | `model.node(id).dofs()`, `num_dofs()`. A node is a view of a vertex with its unknowns in one model, passed by value |
+| `for (const auto& node : domain.nodes())` that reads indices | `for (const auto& node : model.nodes())` |
+| `domain.node(id).plex_id.value()` | `domain.vertex_plex_id(id)`, or `model.node(id).plex_id()` |
+| `cell.node(a)`, `cell.bind_node(a, &node)` | `cell.node_point(a)` and `cell.node_id(a)`, `cell.bind_point(a, &vertex)` |
+| `Node<3> n0{0, 0.0, 0.0, 0.0}` for a cell on its own | `geom::Vertex<3> n0{0, 0.0, 0.0, 0.0}`. The constructor of a cell takes `std::array<const geom::Vertex<3>*, num_nodes>` |
+| `bc::apply_traction(faces, traction, f)` | `bc::apply_traction(faces, traction, model.dof_map(), f)`. `Model::apply_surface_traction` does not change |
+| `solve::find_exceedance(domain, u, threshold)` | `solve::find_exceedance(model, u, threshold)` |
 | `Model model{domain, material, hook}`, with a hook that raised the unknowns of some nodes | `Model model{domain, material};` and `model.dof_map().declare<Field>(node)` before `model.setup()` |
 | `xfem::enrich(domain, mask)` | `xfem::enrich<3>(model.dof_map(), mask, plane)` |
 | `xfem::is_enriched(node, 3)` | `map.has<xfem::EnrichedDisplacement<3>>(node, plane)` |

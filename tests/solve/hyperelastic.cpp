@@ -79,8 +79,7 @@ std::vector<double> extract_solution(auto& model)
 /// Extract displacement of a specific node from a model's current_state.
 std::array<double, dim> node_displacement(auto& model, std::size_t node_idx)
 {
-    auto& node = model.domain().node(node_idx);
-    auto dof_idx = node.dofs();
+    const auto dof_idx = model.node(node_idx).dofs();
     std::array<double, dim> u{};
     PetscInt idx[dim];
     for (std::size_t i = 0; i < dim; ++i)

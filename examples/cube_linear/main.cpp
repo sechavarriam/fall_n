@@ -92,7 +92,7 @@ int run()
 
     // Largest difference from the exact field over every node and component [m].
     double max_error = 0.0;
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : domain.vertices()) {
         const auto u = fall_n::io::translation(model, node.id());
         const auto u_exact = exact_displacement(node.coord(0), node.coord(1), node.coord(2));
         max_error = std::max(max_error, (u - u_exact).cwiseAbs().maxCoeff());
@@ -103,7 +103,7 @@ int run()
     std::ofstream csv{"cube_linear.csv"};
     csv << "node,x,y,z,ux,uy,uz,ux_exact,uy_exact,uz_exact\n" << std::setprecision(12);
     for (const auto id : loaded_face) {
-        const auto& node = domain.node(static_cast<std::size_t>(id));
+        const auto& node = domain.vertex(static_cast<std::size_t>(id));
         const auto u = fall_n::io::translation(model, node.id());
         const auto u_exact = exact_displacement(node.coord(0), node.coord(1), node.coord(2));
         csv << node.id() << ',' << node.coord(0) << ',' << node.coord(1) << ',' << node.coord(2)

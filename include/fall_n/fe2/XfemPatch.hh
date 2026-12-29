@@ -697,7 +697,7 @@ public:
         const double curvature_z = imposed_curvature_z_(sample);
         for (PetscInt node_id : top_face_nodes_) {
             const auto id = static_cast<std::size_t>(node_id);
-            const auto& node = domain_->node(id);
+            const auto& node = domain_->vertex(id);
             const double uz =
                 top_displacement(sample.top_translation.z(), patch_.length_m, curvature_y,
                                  curvature_z, node.coord(0), node.coord(1));
@@ -1481,12 +1481,11 @@ private:
             if (node_id < 0 || static_cast<std::size_t>(node_id) >= domain_->num_nodes()) {
                 return Eigen::Vector3d::Zero();
             }
-            const auto& node = domain_->node(static_cast<std::size_t>(node_id));
-            const auto dofs = node.dofs();
+            const auto dofs = model_->node(static_cast<std::size_t>(node_id)).dofs();
             Eigen::Vector3d u = Eigen::Vector3d::Zero();
             for (std::size_t d = 0; d < 3 && d < dofs.size(); ++d) {
-                const PetscInt idx = dofs[d];
-                if (idx >= 0 && idx < local_size) {
+                const PetscInt idx = dofs[static_cast<PetscInt>(d)];
+                if (idx < local_size) {
                     u[static_cast<Eigen::Index>(d)] = static_cast<double>(u_arr[idx]);
                 }
             }
@@ -2006,14 +2005,14 @@ private:
         }
         state.values.resize(domain_->num_nodes());
         for (std::size_t node_id = 0; node_id < domain_->num_nodes(); ++node_id) {
-            const auto& node = domain_->node(node_id);
-            const auto dofs = node.dofs();
+            const auto dofs = model_->node(node_id).dofs();
             state.values[node_id].assign(dofs.size(), 0.0);
             if (dofs.empty()) {
                 continue;
             }
+            const std::vector<PetscInt> indices(dofs.begin(), dofs.end());
             FALL_N_PETSC_CHECK(VecGetValues(model_->trial_displacement(),
-                                            static_cast<PetscInt>(dofs.size()), dofs.data(),
+                                            static_cast<PetscInt>(indices.size()), indices.data(),
                                             state.values[node_id].data()));
         }
         return state;
@@ -2048,14 +2047,13 @@ private:
         std::vector<PetscInt> indices;
         std::vector<PetscScalar> values;
         for (std::size_t node_id = 0; node_id < domain_->num_nodes(); ++node_id) {
-            const auto& node = domain_->node(node_id);
-            const auto dofs = node.dofs();
+            const auto dofs = model_->node(node_id).dofs();
             if (node_id >= prior_state.values.size()) {
                 continue;
             }
             const auto& prior_values = prior_state.values[node_id];
             for (std::size_t c = 0; c < 3 && c < dofs.size() && c < prior_values.size(); ++c) {
-                indices.push_back(dofs[c]);
+                indices.push_back(dofs[static_cast<PetscInt>(c)]);
                 values.push_back(static_cast<PetscScalar>(prior_values[c]));
             }
             for (std::size_t target_plane = 0; target_plane < patch_.crack_planes.size();
@@ -2071,7 +2069,7 @@ private:
                     if (prior_component >= prior_values.size() || target_component >= dofs.size()) {
                         continue;
                     }
-                    indices.push_back(dofs[target_component]);
+                    indices.push_back(dofs[static_cast<PetscInt>(target_component)]);
                     values.push_back(static_cast<PetscScalar>(prior_values[prior_component]));
                 }
             }
@@ -2499,14 +2497,14 @@ private:
         double M_z = 0.0;
         for (PetscInt node_id : top_face_nodes_) {
             const auto id = static_cast<std::size_t>(node_id);
-            const auto& node = domain_->node(id);
+            const auto node = model_->node(id);
             const auto dofs = node.dofs();
             if (dofs.size() < 3) {
                 continue;
             }
 
             PetscScalar value_z{};
-            const PetscInt iz = static_cast<PetscInt>(dofs[2]);
+            const PetscInt iz = dofs[2];
             FALL_N_PETSC_CHECK(VecGetValues(f_int, 1, &iz, &value_z));
 
             const double x = node.coord(0);

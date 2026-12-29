@@ -126,7 +126,7 @@ void check_worst(const Worst& w, double limit, const char* what)
 template <typename ModelType>
 std::vector<double> nodal_values(const ModelType& model, std::size_t node_id)
 {
-    const auto dofs = model.domain().node(node_id).dofs();
+    const auto dofs = model.node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
     std::vector<double> out(dofs.size());
@@ -419,7 +419,7 @@ void run_continuum_patch(fall_n::Domain<3>& D, const MeshNodes& mesh)
     double u_scale = 0.0;
     for (std::size_t id = 0; id < mesh.x.size(); ++id) {
         // Grid points outside every element carry no DOFs.
-        if (D.node(id).num_dofs() == 0)
+        if (model.node(id).num_dofs() == 0)
             continue;
         const Vec3 u = field(mesh.x[id]);
         u_scale = std::max(u_scale, u.cwiseAbs().maxCoeff());
@@ -1044,7 +1044,7 @@ TEST_CASE("Hex20 elements reproduce a linear field on a graded prismatic mesh")
     MeshNodes mesh;
     mesh.x.resize(D.num_nodes());
     mesh.on_boundary.resize(D.num_nodes());
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         const Vec3 x(node.coord(0), node.coord(1), node.coord(2));
         mesh.x[node.id()] = x;
         mesh.on_boundary[node.id()] = std::abs(std::abs(x[0]) - 0.4) < tol ||

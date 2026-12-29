@@ -21,7 +21,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin.hh>
@@ -53,11 +53,12 @@ bool same_bits(const Eigen::MatrixXd& a, const Eigen::MatrixXd& b)
 
 // A four-node shell cell that is sheared, tilted and warped.
 struct ShellPatch {
-    fall_n::Node<3> n0{0, 0.00, 0.00, 0.00};
-    fall_n::Node<3> n1{1, 1.00, 0.08, 0.20};
-    fall_n::Node<3> n2{2, 0.10, 1.00, 0.10};
-    fall_n::Node<3> n3{3, 1.15, 1.08, 0.45};
-    fall_n::mesh::Lagrange<3, 2, 2> shape{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}};
+    fall_n::geom::Vertex<3> n0{0, 0.00, 0.00, 0.00};
+    fall_n::geom::Vertex<3> n1{1, 1.00, 0.08, 0.20};
+    fall_n::geom::Vertex<3> n2{2, 0.10, 1.00, 0.10};
+    fall_n::geom::Vertex<3> n3{3, 1.15, 1.08, 0.45};
+    fall_n::mesh::Lagrange<3, 2, 2> shape{
+        std::array<const fall_n::geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}};
     fall_n::gauss::Legendre<2, 2> rule{};
     fall_n::mesh::Cell<3> cell{shape, rule};
 

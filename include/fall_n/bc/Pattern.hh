@@ -373,11 +373,11 @@ public:
                                    const std::array<double, dim>& values,
                                    InsertMode mode)
     {
-        const auto n = std::min(static_cast<PetscInt>(dim), static_cast<PetscInt>(node.num_dofs()));
-        std::array<PetscScalar, dim> vals{};
-        for (std::size_t i = 0; i < dim; ++i)
-            vals[i] = values[i];
-        FALL_N_PETSC_CHECK(VecSetValuesLocal(v, n, node.dofs().data(), vals.data(), mode));
+        const auto dofs = node.dofs();
+        for (std::size_t i = 0; i < dim && i < dofs.size(); ++i) {
+            FALL_N_PETSC_CHECK(
+                VecSetValueLocal(v, dofs[static_cast<PetscInt>(i)], values[i], mode));
+        }
     }
 
     /// Writes the nodal loads at time t into a local force vector, f = Σ f_load(t).
@@ -390,8 +390,8 @@ public:
     ///
     /// \throws petsc::Error when a PETSc call fails
     ///
-    /// \tparam ModelType  model type whose domain().node(id) returns a Node, such as Model; no
-    ///                 concept constrains it
+    /// \tparam ModelType  model type whose node(id) returns a Node, such as Model; no concept
+    ///                 constrains it
     /// \param t        time [T]
     /// \param f_local  local vector of the DM of the model, overwritten with forces [F]; not owned
     /// \param model    the model whose nodes the loads name; only read
@@ -402,8 +402,7 @@ public:
         FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
         for (const auto& bc : loads_)
-            write_translations(f_local, model.domain().node(bc.node_id), bc.evaluate(t),
-                               ADD_VALUES);
+            write_translations(f_local, model.node(bc.node_id), bc.evaluate(t), ADD_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(f_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(f_local));
@@ -417,7 +416,7 @@ public:
     /// the reset, an imposed value set by other means, such as Model::prescribe with a nonzero
     /// value, is lost: every nonzero imposed value must come from this pattern.
     ///
-    /// \tparam ModelType    model type whose domain().node(id) returns a Node, such as Model
+    /// \tparam ModelType    model type whose node(id) returns a Node, such as Model
     /// \param t          time [T]
     /// \param u_imposed  Model::prescribed(), a local vector of the DM of the model,
     ///                   overwritten with displacements [L] and rotations [rad]; not owned
@@ -430,8 +429,7 @@ public:
         FALL_N_PETSC_CHECK(VecSet(u_imposed, 0.0));
 
         for (const auto& bc : prescribed_) {
-            const auto& node = model.domain().node(bc.node_id);
-            PetscInt dof_idx = node.dofs()[bc.dof];
+            const PetscInt dof_idx = model.node(bc.node_id).dof(bc.dof);
             PetscScalar val = bc.value ? bc.value(t) : 0.0;
 
             FALL_N_PETSC_CHECK(VecSetValueLocal(u_imposed, dof_idx, val, INSERT_VALUES));
@@ -457,7 +455,7 @@ public:
         FALL_N_PETSC_CHECK(VecSet(v, 0.0));
         FALL_N_PETSC_CHECK(VecSet(a, 0.0));
         for (const auto& bc : prescribed_) {
-            const PetscInt dof = model.domain().node(bc.node_id).dofs()[bc.dof];
+            const PetscInt dof = model.node(bc.node_id).dof(bc.dof);
             FALL_N_PETSC_CHECK(VecSetValueLocal(v, dof, bc.velocity_at(t, h), INSERT_VALUES));
             FALL_N_PETSC_CHECK(VecSetValueLocal(a, dof, bc.acceleration_at(t, h), INSERT_VALUES));
         }
@@ -475,7 +473,7 @@ public:
     /// velocity and assembles v_local. Entries of other nodes keep their values; the caller
     /// zeroes the vectors first.
     ///
-    /// \tparam ModelType   model type whose domain().node(id) returns a Node, such as Model
+    /// \tparam ModelType   model type whose node(id) returns a Node, such as Model
     /// \param u_local  local vector of the DM of the model [L]; modified, not owned
     /// \param v_local  local vector of the DM of the model [L/T]; modified, not owned
     /// \param model    the model whose nodes the conditions name; only read
@@ -484,15 +482,13 @@ public:
     void fill_initial(petsc::DofField u_local, petsc::DofField v_local, ModelType& model) const
     {
         for (const auto& ic : initial_conditions_)
-            write_translations(u_local, model.domain().node(ic.node_id), ic.displacement,
-                               INSERT_VALUES);
+            write_translations(u_local, model.node(ic.node_id), ic.displacement, INSERT_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(u_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(u_local));
 
         for (const auto& ic : initial_conditions_)
-            write_translations(v_local, model.domain().node(ic.node_id), ic.velocity,
-                               INSERT_VALUES);
+            write_translations(v_local, model.node(ic.node_id), ic.velocity, INSERT_VALUES);
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(v_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(v_local));

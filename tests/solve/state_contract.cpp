@@ -250,7 +250,7 @@ TEST_CASE("a rejected step of displacement control leaves the accepted imposed v
     Block block{true};
     auto& model = block.model;
     std::vector<solve::DisplacementControl::Target> targets;
-    for (const auto& node : block.mesh.first.nodes()) {
+    for (const auto& node : block.mesh.first.vertices()) {
         if (fall_n::bc::OnPlane{.axis = 2, .at = 1.0}(node)) {
             targets.push_back({.node = node.id(), .dof = 2, .value = pull});
         }

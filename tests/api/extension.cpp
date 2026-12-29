@@ -148,11 +148,11 @@ struct SofteningSolid {
 BandLength cell_width(const mat::HostPoint& at)
 {
     const auto& cell = at.host<mesh::Cell<3>>();
-    double low = cell.node(0).coord(0);
+    double low = cell.node_point(0).coord(0);
     double high = low;
     for (std::size_t i = 1; i < cell.num_nodes(); ++i) {
-        low = std::min(low, cell.node(i).coord(0));
-        high = std::max(high, cell.node(i).coord(0));
+        low = std::min(low, cell.node_point(i).coord(0));
+        high = std::max(high, cell.node_point(i).coord(0));
     }
     return {high - low};
 }

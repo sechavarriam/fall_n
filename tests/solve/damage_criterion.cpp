@@ -16,7 +16,7 @@
 
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/beam/Corotational.hh>
@@ -36,10 +36,10 @@ namespace {
 
 // Beam fixture without a Domain.
 struct BeamFixture3D {
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 0.0, 0.0, 3.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 0.0, 0.0, 3.0};
 
-    fall_n::mesh::Lagrange<3, 2> element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::mesh::Lagrange<3, 2> element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> integrator{};
     fall_n::mesh::Cell<3> geom{element, integrator};
 

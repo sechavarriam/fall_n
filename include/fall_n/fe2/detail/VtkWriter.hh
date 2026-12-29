@@ -373,12 +373,13 @@ class VtkWriter {
             const std::size_t vtk_nn = io::vtk::node_ordering_into(1, nn, local_perm.data());
             std::vector<vtkIdType> ids(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
-                auto& nd = domain.node(geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
+                const auto nd = model.node(static_cast<std::size_t>(
+                    geom.node_id(static_cast<std::size_t>(local_perm[vtk_k]))));
                 ids[vtk_k] = pts->InsertNextPoint(nd.coord(0), nd.coord(1), nd.coord(2));
 
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < 3; ++d) {
-                    disp[d] = u_arr[nd.dofs()[d]];
+                    disp[d] = u_arr[nd.dof(d)];
                 }
                 disp_arr->InsertNextTuple3(disp[0], disp[1], disp[2]);
             }
@@ -719,16 +720,15 @@ class VtkWriter {
             std::vector<Eigen::Vector3d> disps(vtk_nn);
             std::vector<BondSample> bond_slips(vtk_nn);
             for (std::size_t vtk_k = 0; vtk_k < vtk_nn; ++vtk_k) {
-                auto& nd = domain.node(geom.node_id(static_cast<std::size_t>(local_perm[vtk_k])));
+                const auto nd = model.node(static_cast<std::size_t>(
+                    geom.node_id(static_cast<std::size_t>(local_perm[vtk_k]))));
                 coords[vtk_k] = Eigen::Vector3d{nd.coord(0), nd.coord(1), nd.coord(2)};
                 Eigen::Vector3d disp = Eigen::Vector3d::Zero();
                 for (std::size_t d = 0; d < 3; ++d) {
-                    disp[d] = u_arr[nd.dofs()[d]];
+                    disp[d] = u_arr[nd.dof(d)];
                 }
                 disps[vtk_k] = disp;
-                if (nd.plex_id.has_value()) {
-                    bond_slips[vtk_k] = node_bond_slip_sample(nd.plex_id.value());
-                }
+                bond_slips[vtk_k] = node_bond_slip_sample(nd.plex_id());
             }
 
             auto& elem = model.elements()[i];

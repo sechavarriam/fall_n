@@ -277,7 +277,6 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.cell` | unit, mesh | `tests/mesh/cell.cpp` |
 | `mesh.cell_size` | unit, mesh | `tests/mesh/cell_size.cpp` |
 | `mesh.dof_map` | unit, mesh | `tests/mesh/dof_map.cpp` |
-| `mesh.dof_storage` | unit, mesh | `tests/mesh/dof_storage.cpp` |
 | `mesh.domain_vertices` | unit, mesh | `tests/mesh/domain_vertices.cpp` |
 | `mesh.face_sides` | unit, mesh | `tests/mesh/face_sides.cpp` |
 | `mesh.model_actions` | unit, mesh | `tests/mesh/model_actions.cpp` |
@@ -288,6 +287,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.model_terms` | unit, mesh | `tests/mesh/model_terms.cpp` |
 | `mesh.model_threads` | unit, mesh | `tests/mesh/model_threads.cpp` |
 | `mesh.msh_reader` | unit, mesh | `tests/mesh/msh_reader.cpp` |
+| `mesh.node` | unit, mesh | `tests/mesh/node.cpp` |
 | `mesh.plex` | unit, mesh | `tests/mesh/plex.cpp` |
 | `mesh.rank_guard` | unit, mesh | `tests/mesh/rank_guard.cpp` |
 | `mesh.rank_guard_two_ranks` | mpi | `tests/mesh/rank_guard.cpp` |

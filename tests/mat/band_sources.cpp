@@ -22,7 +22,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin.hh>
@@ -45,11 +45,11 @@
 namespace {
 
 namespace elem = fall_n::elem;
+namespace geom = fall_n::geom;
 namespace kin = fall_n::kin;
 namespace mat = fall_n::mat;
 namespace mesh = fall_n::mesh;
 using fall_n::Material;
-using fall_n::Node;
 
 // The four laws with a crack band read a mat::BandLength from their host, and every band source
 // of the library serves them.
@@ -180,9 +180,9 @@ public:
     Brick(double a, double b, double c)
         : nodes_{corner(0, a, b, c), corner(1, a, b, c), corner(2, a, b, c), corner(3, a, b, c),
                  corner(4, a, b, c), corner(5, a, b, c), corner(6, a, b, c), corner(7, a, b, c)},
-          cell_{mesh::Lagrange<3, 2, 2, 2>{
-                    std::array<Node<3>*, 8>{&nodes_[0], &nodes_[1], &nodes_[2], &nodes_[3],
-                                            &nodes_[4], &nodes_[5], &nodes_[6], &nodes_[7]}},
+          cell_{mesh::Lagrange<3, 2, 2, 2>{std::array<const geom::Vertex<3>*, 8>{
+                    &nodes_[0], &nodes_[1], &nodes_[2], &nodes_[3], &nodes_[4], &nodes_[5],
+                    &nodes_[6], &nodes_[7]}},
                 fall_n::gauss::Legendre<2, 2, 2>{}}
     {
     }
@@ -192,13 +192,14 @@ public:
     [[nodiscard]] const mesh::Cell<3>& cell() const noexcept { return cell_; }
 
 private:
-    static Node<3> corner(std::size_t n, double a, double b, double c)
+    static geom::Vertex<3> corner(std::size_t n, double a, double b, double c)
     {
-        return Node<3>{n, a * static_cast<double>(n & 1U), b * static_cast<double>((n >> 1U) & 1U),
-                       c * static_cast<double>((n >> 2U) & 1U)};
+        return geom::Vertex<3>{n, a * static_cast<double>(n & 1U),
+                               b * static_cast<double>((n >> 1U) & 1U),
+                               c * static_cast<double>((n >> 2U) & 1U)};
     }
 
-    std::array<Node<3>, 8> nodes_;
+    std::array<geom::Vertex<3>, 8> nodes_;
     mesh::Cell<3> cell_;
 };
 
@@ -232,12 +233,13 @@ TEST_CASE("a band source measures the cell of the point in the length unit of th
 
 TEST_CASE("a band source on a plane cell reads the first two components of its axis")
 {
-    Node<2> n1{0, 0.0, 0.0};
-    Node<2> n2{1, 2.0, 0.0};
-    Node<2> n3{2, 0.0, 3.0};
-    Node<2> n4{3, 2.0, 3.0};
-    const mesh::Cell<2> cell{mesh::Lagrange<2, 2, 2>{std::array<Node<2>*, 4>{&n1, &n2, &n3, &n4}},
-                             fall_n::gauss::Legendre<2, 2>{}};
+    geom::Vertex<2> n1{0, 0.0, 0.0};
+    geom::Vertex<2> n2{1, 2.0, 0.0};
+    geom::Vertex<2> n3{2, 0.0, 3.0};
+    geom::Vertex<2> n4{3, 2.0, 3.0};
+    const mesh::Cell<2> cell{
+        mesh::Lagrange<2, 2, 2>{std::array<const geom::Vertex<2>*, 4>{&n1, &n2, &n3, &n4}},
+        fall_n::gauss::Legendre<2, 2>{}};
     const mat::HostPoint at{mat::AnyRef::from(cell), 0};
 
     CHECK(mat::LargestSideBand{1.0}(at).value == doctest::Approx(3.0).epsilon(1.0e-14));

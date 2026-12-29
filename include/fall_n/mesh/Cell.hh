@@ -30,7 +30,6 @@
 #include <vector>
 
 #include <fall_n/Error.hh>
-#include <fall_n/Node.hh>
 
 #include <fall_n/geom/IntegrationPoint.hh>
 #include <fall_n/geom/Point.hh>
@@ -80,7 +79,7 @@ namespace detail { // Implementation details of mesh::Cell.
 /// [Cleeland1997_ExternalPolymorphism]. The physical dimension dim is a template
 /// parameter. The topological dimension is a runtime value, so cells of different
 /// topological dimension share one interface. As in Cell, node_id(i) is the id of local
-/// node i and node(i) the Node bound to it, num_points counts integration points and not
+/// node i and node_point(i) its position, num_points counts integration points and not
 /// nodes, xi(i) and weight(i) give ξ_g and w_g of point g = i, and shape_derivative
 /// differentiates with respect to ξ.
 ///
@@ -114,18 +113,13 @@ public:
     /// Identifier of the cell given at construction (Cell::id).
     constexpr virtual std::size_t id() const = 0;
 
-    /// Node id of local node i, the key of the node in the domain and not the Node itself
-    /// (Cell::node_id).
+    /// Node id of local node i, the key of its vertex in the domain (Cell::node_id).
     constexpr virtual PetscInt node_id(std::size_t i) const = 0;
     /// Position x_i of local node i (Cell::node_point).
     constexpr virtual const geom::Point<dim>& node_point(std::size_t i) const = 0;
-    /// Analysis Node bound to local node i, the node whose id is node_id(i) (Cell::node).
-    constexpr virtual Node<dim>& node(std::size_t i) const = 0;
 
     /// Binds the position of local node i to a non-owning point (Cell::bind_point).
     constexpr virtual void bind_point(std::size_t i, const geom::Point<dim>* point) = 0;
-    /// Binds local node i to a non-owning analysis node (Cell::bind_node).
-    constexpr virtual void bind_node(std::size_t i, Node<dim>* node) = 0;
 
     /// Number n_q of integration points of the rule, not of nodes (Cell::num_points).
     constexpr virtual std::size_t num_points() const = 0;
@@ -190,8 +184,8 @@ public:
 ///
 /// \tparam ElementType          bound cell type: mesh::Lagrange, mesh::Serendipity or
 ///                              mesh::Simplex. No concept checks it. It must provide dim,
-///                              num_nodes, id, node_id, node_point, node, bind_point,
-///                              bind_node, position, jacobian, shape and shape_derivative,
+///                              num_nodes, id, node_id, node_point, bind_point,
+///                              position, jacobian, shape and shape_derivative,
 ///                              and may provide tdim (Manifold) and cell_type
 ///                              (Parametric).
 /// \tparam IntegrationStrategy  quadrature rule; models gauss::Rule. Its reference cell
@@ -269,26 +263,18 @@ public: // Overrides of the virtual operations of Interface.
     constexpr std::size_t num_nodes() const override { return ElementType::num_nodes; };
     /// Returns the identifier of the bound cell.
     constexpr std::size_t id() const override { return element_.id(); };
-    /// Returns the node id of local node i, element_.node_id(i). The value is an id, the key
-    /// of the node in the domain, and not a Node object (node returns the Node).
+    /// Returns the node id of local node i, element_.node_id(i).
     constexpr PetscInt node_id(std::size_t i) const override { return element_.node_id(i); };
     /// Returns the position of local node i, element_.node_point(i).
     constexpr const geom::Point<dim>& node_point(std::size_t i) const override
     {
         return element_.node_point(i);
     };
-    /// Returns the analysis Node bound to local node i, element_.node(i).
-    constexpr Node<dim>& node(std::size_t i) const override { return element_.node(i); };
 
     /// Forwards to element_.bind_point.
     constexpr void bind_point(std::size_t i, const geom::Point<dim>* point) override
     {
         element_.bind_point(i, point);
-    };
-    /// Forwards to element_.bind_node.
-    constexpr void bind_node(std::size_t i, Node<dim>* node) override
-    {
-        element_.bind_node(i, node);
     };
 
     /// Returns num_integration_points_, the number n_q of points of the rule.
@@ -570,8 +556,8 @@ private:
 /// DMPlex point of the cell (plex_id) and the name of its physical group (group).
 ///
 /// Vocabulary of the members. A node is a geometric node of the cell with local index
-/// a = 0, …, num_nodes() − 1: node_id(a) is its node id, node(a) the analysis Node bound to it
-/// and node_point(a) its position. A point without qualifier is an integration point
+/// a = 0, …, num_nodes() − 1: node_id(a) is its node id, the id of its vertex in the
+/// domain, and node_point(a) its position. A point without qualifier is an integration point
 /// g = 0, …, num_points() − 1: xi(g) gives ξ_g and weight(g) gives w_g. A plex id numbers a
 /// topological entity of the DMPlex, not a geometric point. A parameter named xi holds the
 /// natural coordinates ξ.
@@ -626,14 +612,6 @@ public:
     {
         pimpl_->bind_point(i, point);
     };
-    /// Binds local node i to an analysis node, as its position and as the carrier of its
-    /// degrees of freedom.
-    ///
-    /// \param i     local node index, i < num_nodes() (not checked)
-    /// \param node  non-owning pointer to the node. It must be non-null (not checked), outlive
-    ///              the cell and stay at the same address.
-    /// \post  node_point(i) and node(i) both refer to *node
-    constexpr void bind_node(std::size_t i, Node<dim>* node) { pimpl_->bind_node(i, node); };
 
     /// Topological dimension of the cell: 1 line, 2 surface, 3 volume, with tdim() ≤ dim.
     constexpr std::size_t tdim() const { return pimpl_->tdim(); };
@@ -644,9 +622,9 @@ public:
     /// Number of nodes of the cell.
     constexpr std::size_t num_nodes() const { return pimpl_->num_nodes(); };
 
-    /// Node id of local node i: the identifier the domain gives the node, under which it binds
-    /// the node to the cell. It is an id and not the Node, which node(i) returns, and it is
-    /// neither a DMPlex point nor a degree-of-freedom index.
+    /// Node id of local node i: the id of its vertex in the domain, under which the domain binds
+    /// the node to the cell and a model finds its unknowns (Model::node). It is neither a DMPlex
+    /// point nor a degree-of-freedom index.
     ///
     /// \param i  local node index, i < num_nodes() (not checked)
     constexpr PetscInt node_id(std::size_t i) const { return pimpl_->node_id(i); };
@@ -659,13 +637,6 @@ public:
     {
         return pimpl_->node_point(i);
     };
-    /// Analysis Node bound to local node i, which carries its degrees of freedom; its id is
-    /// node_id(i).
-    ///
-    /// \param i  local node index, i < num_nodes() (not checked)
-    /// \pre   bind_node(i, …) was called (not checked)
-    /// \return a reference to a node that the cell does not own, mutable through a const cell
-    constexpr Node<dim>& node(std::size_t i) const { return pimpl_->node(i); };
 
     /// Number n_q of integration points of the rule. It does not count nodes.
     constexpr std::size_t num_points() const { return pimpl_->num_points(); };

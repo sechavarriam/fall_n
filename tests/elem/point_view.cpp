@@ -102,7 +102,7 @@ TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep th
     const auto map = fall_n::test::number_dofs(fall_n::DofMap{domain}, quad);
     Vec u = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 8, &u);
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : domain.vertices()) {
         const PetscInt first = map.dofs(node.id()).front();
         const double x = node.coord(0);
         const double y = node.coord(1);

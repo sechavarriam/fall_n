@@ -170,7 +170,7 @@ void check_dof_numbering(ModelType& model, fall_n::Domain<3>& domain)
         std::vector<PetscInt> expected;
         const auto& cell = domain.cell(e);
         for (std::size_t i = 0; i < cell.num_nodes(); ++i)
-            for (const auto idx : model.dof_map().dofs(cell.node(i).id()))
+            for (const auto idx : model.node(static_cast<std::size_t>(cell.node_id(i))).dofs())
                 expected.push_back(idx);
         const auto& dofs = model.elements()[e].dofs();
         CHECK(std::vector<PetscInt>(dofs.begin(), dofs.end()) == expected);
@@ -197,9 +197,9 @@ TEST_CASE("the constructors of Model require a built domain")
     CHECK_THROWS_WITH_KIND((SolidModel{domain, steel()}), message.c_str(),
                            fall_n::ErrorKind::usage);
 
-    // Nodes made on first use are not a built domain: they have no plex id.
-    CHECK(domain.nodes().size() == 8);
-    CHECK(domain.is_built());
+    // The binding of the cells to their vertices alone does not build the domain.
+    domain.bind_points();
+    CHECK_FALSE(domain.is_built());
     CHECK_THROWS_WITH_KIND((SolidModel{domain, steel()}), message.c_str(),
                            fall_n::ErrorKind::usage);
 
@@ -278,7 +278,7 @@ TEST_CASE("after setup a call that constrains another degree of freedom throws")
     CHECK(model.prescribed_value(tip, 0) == 0.2);
     CHECK_NOTHROW(model.set_prescribed(tip, 0, 0.3));
     CHECK(model.prescribed_value(tip, 0) == 0.3);
-    CHECK(values(model.prescribed())[static_cast<std::size_t>(domain.node(tip).dofs()[0])] == 0.3);
+    CHECK(values(model.prescribed())[static_cast<std::size_t>(model.node(tip).dof(0))] == 0.3);
     CHECK_NOTHROW(model.fix(base));
     CHECK_NOTHROW(model.prescribe(base, std::array{0.0, 0.0, 0.0}));
     CHECK_NOTHROW(model.fix(base_plane));
@@ -591,7 +591,7 @@ TEST_CASE("ModelState capture after a linear solve")
     // Node IDs are sequential and match the domain.
     bool ids_match = true;
     for (std::size_t i = 0; i < state.nodes.size(); ++i) {
-        if (state.nodes[i].node != D.nodes()[i].id()) {
+        if (state.nodes[i].node != D.vertices()[i].id()) {
             ids_match = false;
             break;
         }

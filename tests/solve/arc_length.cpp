@@ -150,7 +150,7 @@ static_assert(fall_n::elem::ResidualTerm<Barrier>);
 /// Vertical displacement of a node, positive downward, in a field of the model.
 double descent(const BarModel& model, petsc::DofField u, std::size_t node)
 {
-    const PetscInt dof = model.domain().node(node).dofs()[1];
+    const PetscInt dof = model.node(node).dofs()[1];
     PetscScalar value = 0.0;
     REQUIRE(VecGetValues(u, 1, &dof, &value) == PETSC_SUCCESS);
     return -static_cast<double>(value);

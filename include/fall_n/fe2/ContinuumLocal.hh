@@ -359,7 +359,7 @@ class ContinuumLocal {
         offsets.reserve(num_concrete);
         double extent = 0.0;
         for (std::size_t k = 0; k < num_concrete; ++k) {
-            const auto& node = sub_->domain.node(values[k].first);
+            const auto& node = sub_->domain.vertex(values[k].first);
             const Eigen::Vector3d position{node.coord(0), node.coord(1), node.coord(2)};
             offsets.push_back(face.R * (position - face.centroid));
             extent = std::max({extent, std::abs(offsets.back()[1]), std::abs(offsets.back()[2])});
@@ -1920,7 +1920,7 @@ private:
                 const std::size_t idx = b * rpb + iz_sub;
                 const auto& emb = sub_->rebar_embeddings[idx];
 
-                PetscInt bar_id = domain.node(static_cast<std::size_t>(emb.node)).plex_id.value();
+                const PetscInt bar_id = domain.vertex_plex_id(static_cast<std::size_t>(emb.node));
 
                 rc::Tie pc;
                 pc.bar_id = bar_id;
@@ -1934,7 +1934,7 @@ private:
 
                             PetscInt hnid = grid.node_id(gix, giy, giz);
                             PetscInt host_id =
-                                domain.node(static_cast<std::size_t>(hnid)).plex_id.value();
+                                domain.vertex_plex_id(static_cast<std::size_t>(hnid));
 
                             double Ni = shape_value_1d(n_per, i0, emb.xi) *
                                         shape_value_1d(n_per, i1, emb.eta) *

@@ -170,7 +170,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
     constexpr double face_tol = 1.0e-12;
     Errors e;
     std::vector<std::size_t> interior;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : model.nodes()) {
         if (node.num_dofs() == 0)
             continue; // Hex20 grids keep unused face and body centres
         const Vec3 x(node.coord(0), node.coord(1), node.coord(2));
@@ -191,7 +191,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
     std::vector<Vec3> uh(D.num_nodes(), Vec3::Zero());
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : model.nodes()) {
         const auto dofs = node.dofs();
         if (dofs.size() < 3)
             continue;
@@ -201,7 +201,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
 
     double sum = 0.0;
     for (const auto id : interior) {
-        const auto& node = D.node(id);
+        const auto& node = D.vertex(id);
         const Vec3 d = uh[id] - field(Vec3(node.coord(0), node.coord(1), node.coord(2)));
         for (Eigen::Index c = 0; c < 3; ++c)
             keep_largest(e.nodal_max, std::abs(d[c]));
@@ -225,7 +225,7 @@ Errors solve_cube(fall_n::mesh::Hex order, int n, Field field, bool graded)
                     const auto x = g->position(xi);
                     Vec3 u_h = Vec3::Zero();
                     for (std::size_t i = 0; i < g->num_nodes(); ++i) {
-                        u_h += g->shape(i, xi) * uh[g->node(i).id()];
+                        u_h += g->shape(i, xi) * uh[static_cast<std::size_t>(g->node_id(i))];
                     }
                     const Vec3 d = u_h - field(Vec3(x[0], x[1], x[2]));
                     l2 += weight[a] * weight[b] * weight[c] * g->measure_density(xi) *

@@ -217,12 +217,12 @@ public:
         FALL_N_PETSC_CHECK(DMSetBasicAdjacency(dm_.get(), PETSC_FALSE, PETSC_TRUE));
 
         std::size_t count = 0;
-        for (const auto& node : domain.nodes()) {
-            count = std::max(count, node.id() + 1);
+        for (const auto& vertex : domain.vertices()) {
+            count = std::max(count, vertex.id() + 1);
         }
         points_.assign(count, PetscInt{-1});
-        for (const auto& node : domain.nodes()) {
-            points_[node.id()] = node.plex_id.value();
+        for (const auto& vertex : domain.vertices()) {
+            points_[vertex.id()] = domain.vertex_plex_id(vertex.id());
         }
     }
 

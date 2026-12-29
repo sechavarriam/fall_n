@@ -136,7 +136,7 @@ use these names.
 
 | Member | Value |
 |---|---|
-| `node(a)`, `node_id(a)`, `node_point(a)` | node of the domain of local node a, its id, its position |
+| `node_id(a)`, `node_point(a)` | id and position of local node a |
 | `num_points()`, `xi(g)`, `weight(g)` | number of integration points, natural coordinates ξ_g and weight w_g of point g |
 | `shape(i, ξ)`, `shape_derivative(i, j, ξ)` | N_i(ξ) and ∂N_i/∂ξ_j, a derivative with respect to the natural coordinate |
 | `jacobian(ξ)`, `measure_density(ξ)` | J = ∂x/∂ξ (dim × tdim) and the density J_e with dV = J_e dV̂ |

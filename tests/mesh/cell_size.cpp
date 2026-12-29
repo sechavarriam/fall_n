@@ -13,7 +13,7 @@
 #include "doctest.h"
 
 #include <fall_n/Error.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/SimplexRule.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -23,8 +23,8 @@
 
 namespace {
 
+namespace geom = fall_n::geom;
 namespace mesh = fall_n::mesh;
-using fall_n::Node;
 
 std::array<double, 3> to_array(const Eigen::Vector3d& v)
 {
@@ -38,9 +38,9 @@ public:
         : nodes_{corner(0, a, b, c, turn), corner(1, a, b, c, turn), corner(2, a, b, c, turn),
                  corner(3, a, b, c, turn), corner(4, a, b, c, turn), corner(5, a, b, c, turn),
                  corner(6, a, b, c, turn), corner(7, a, b, c, turn)},
-          cell_{mesh::Lagrange<3, 2, 2, 2>{
-                    std::array<Node<3>*, 8>{&nodes_[0], &nodes_[1], &nodes_[2], &nodes_[3],
-                                            &nodes_[4], &nodes_[5], &nodes_[6], &nodes_[7]}},
+          cell_{mesh::Lagrange<3, 2, 2, 2>{std::array<const geom::Vertex<3>*, 8>{
+                    &nodes_[0], &nodes_[1], &nodes_[2], &nodes_[3], &nodes_[4], &nodes_[5],
+                    &nodes_[6], &nodes_[7]}},
                 fall_n::gauss::Legendre<2, 2, 2>{}}
     {
     }
@@ -51,16 +51,17 @@ public:
 
 private:
     // Tensor-product order: the first index runs fastest.
-    static Node<3> corner(std::size_t n, double a, double b, double c, const Eigen::Matrix3d& turn)
+    static geom::Vertex<3>
+    corner(std::size_t n, double a, double b, double c, const Eigen::Matrix3d& turn)
     {
         const Eigen::Vector3d local{a * static_cast<double>(n & 1U),
                                     b * static_cast<double>((n >> 1U) & 1U),
                                     c * static_cast<double>((n >> 2U) & 1U)};
         const Eigen::Vector3d x = turn * local + Eigen::Vector3d{0.3, -1.1, 2.0};
-        return Node<3>{n, x[0], x[1], x[2]};
+        return geom::Vertex<3>{n, x[0], x[1], x[2]};
     }
 
-    std::array<Node<3>, 8> nodes_;
+    std::array<geom::Vertex<3>, 8> nodes_;
     mesh::Cell<3> cell_;
 };
 
@@ -120,12 +121,13 @@ TEST_CASE("the sides of a brick do not depend on its orientation")
 
 TEST_CASE("a rectangle in the plane")
 {
-    Node<2> n1{0, 0.0, 0.0};
-    Node<2> n2{1, 2.0, 0.0};
-    Node<2> n3{2, 0.0, 3.0};
-    Node<2> n4{3, 2.0, 3.0};
-    const mesh::Cell<2> cell{mesh::Lagrange<2, 2, 2>{std::array<Node<2>*, 4>{&n1, &n2, &n3, &n4}},
-                             fall_n::gauss::Legendre<2, 2>{}};
+    geom::Vertex<2> n1{0, 0.0, 0.0};
+    geom::Vertex<2> n2{1, 2.0, 0.0};
+    geom::Vertex<2> n3{2, 0.0, 3.0};
+    geom::Vertex<2> n4{3, 2.0, 3.0};
+    const mesh::Cell<2> cell{
+        mesh::Lagrange<2, 2, 2>{std::array<const geom::Vertex<2>*, 4>{&n1, &n2, &n3, &n4}},
+        fall_n::gauss::Legendre<2, 2>{}};
 
     CHECK(mesh::extent_along(cell, {1.0, 0.0}) == 2.0);
     CHECK(mesh::extent_along(cell, {0.0, 1.0}) == 3.0);
@@ -137,12 +139,13 @@ TEST_CASE("a rectangle in the plane")
 
 TEST_CASE("a tetrahedron with three edges along the axes")
 {
-    Node<3> n0{0, 0.0, 0.0, 0.0};
-    Node<3> n1{1, 2.0, 0.0, 0.0};
-    Node<3> n2{2, 0.0, 3.0, 0.0};
-    Node<3> n3{3, 0.0, 0.0, 5.0};
-    const mesh::Cell<3> cell{mesh::Simplex<3, 3, 1>{std::array<Node<3>*, 4>{&n0, &n1, &n2, &n3}},
-                             fall_n::gauss::SimplexRule<3, 1>{}};
+    geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    geom::Vertex<3> n1{1, 2.0, 0.0, 0.0};
+    geom::Vertex<3> n2{2, 0.0, 3.0, 0.0};
+    geom::Vertex<3> n3{3, 0.0, 0.0, 5.0};
+    const mesh::Cell<3> cell{
+        mesh::Simplex<3, 3, 1>{std::array<const geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}},
+        fall_n::gauss::SimplexRule<3, 1>{}};
 
     CHECK(mesh::extent_along(cell, {0.0, 1.0, 0.0}) == 3.0);
     for (std::size_t g = 0; g < cell.num_points(); ++g) {

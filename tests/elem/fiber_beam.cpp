@@ -128,8 +128,7 @@ fall_n::Material<fall_n::mat::Timoshenko3D> make_rc_material()
 
 double tip_uz(const BeamModel& model, std::size_t node_id)
 {
-    const auto& node = model.domain().node(node_id);
-    const auto dofs = node.dofs();
+    const auto dofs = model.node(node_id).dofs();
 
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);

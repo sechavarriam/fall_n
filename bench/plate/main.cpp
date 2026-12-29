@@ -175,7 +175,8 @@ double solve_plate(int cells)
     model.setup();
 
     // Consistent nodal forces of the pressure; those at the edge nodes go into the supports.
-    fall_n::bc::apply_traction<3>(domain.cells(), {0.0, 0.0, pressure}, model.loads());
+    fall_n::bc::apply_traction<3>(domain.cells(), {0.0, 0.0, pressure}, model.dof_map(),
+                                  model.loads());
 
     fall_n::LinearAnalysis analysis{model};
     if (!analysis.solve())

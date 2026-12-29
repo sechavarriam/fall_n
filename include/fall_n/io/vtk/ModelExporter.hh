@@ -1836,15 +1836,15 @@ public:
         fb.num_components = static_cast<int>(dim);
         fb.data.assign(model_->domain().num_nodes() * dim, 0.0);
 
-        for (const auto& node : model_->domain().nodes()) {
+        for (const auto& node : model_->nodes()) {
             const auto node_id = node.id();
             if (node_id >= model_->domain().num_nodes()) {
                 continue;
             }
             const auto dofs = node.dofs();
             for (std::size_t d = 0; d < dim && d < dofs.size(); ++d) {
-                const PetscInt idx = dofs[d];
-                if (idx < 0 || idx >= local_size) {
+                const PetscInt idx = dofs[static_cast<PetscInt>(d)];
+                if (idx >= local_size) {
                     continue;
                 }
                 fb.data[node_id * dim + d] = static_cast<double>(u[idx]);

@@ -138,7 +138,7 @@ Eigen::VectorXd mapped(const Line<Dim, NNodes>& line,
 {
     Eigen::VectorXd u(static_cast<Eigen::Index>(Dim * NNodes));
     for (std::size_t i = 0; i < NNodes; ++i) {
-        const auto& node = line.domain.node(i);
+        const auto& node = line.domain.vertex(i);
         Eigen::Vector<double, static_cast<int>(Dim)> x;
         for (std::size_t c = 0; c < Dim; ++c) {
             x[static_cast<Eigen::Index>(c)] = node.coord(c);
@@ -278,7 +278,7 @@ struct Curved {
     {
         Eigen::VectorXd u(9);
         for (std::size_t i = 0; i < 3; ++i) {
-            const auto& node = domain.node(i);
+            const auto& node = domain.vertex(i);
             const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
             u.segment<3>(static_cast<Eigen::Index>(3 * i)) =
                 Eigen::Vector3d{0.2, -0.1, 0.4} + F * x - x;
@@ -320,7 +320,7 @@ void check_curved()
     Eigen::Vector3d resultant = Eigen::Vector3d::Zero();
     Eigen::Vector3d moment = Eigen::Vector3d::Zero();
     for (std::size_t i = 0; i < 3; ++i) {
-        const auto& node = line.domain.node(i);
+        const auto& node = line.domain.vertex(i);
         const auto at = static_cast<Eigen::Index>(3 * i);
         const Eigen::Vector3d x =
             Eigen::Vector3d{node.coord(0), node.coord(1), node.coord(2)} + bent.segment<3>(at);
@@ -415,7 +415,7 @@ std::pair<double, double> at_rest()
 template <class ModelType>
 double displacement(const ModelType& model, std::size_t node, std::size_t component)
 {
-    const PetscInt dof = model.domain().node(node).dofs()[component];
+    const PetscInt dof = model.node(node).dofs()[component];
     PetscScalar value = 0.0;
     REQUIRE(VecGetValues(model.displacement(), 1, &dof, &value) == 0);
     return value;

@@ -120,7 +120,7 @@ struct Cube {
     {
         Ground ground{.k = k, .forces = forces, .tangents = tangents};
         for (std::size_t i = 0; i < loaded.size(); ++i) {
-            ground.rows[i] = domain.node(loaded[i]).dofs()[0];
+            ground.rows[i] = model->node(loaded[i]).dof(0);
         }
         return ground;
     }
@@ -128,7 +128,7 @@ struct Cube {
     /// The x displacement of node 7 in the displacement of the model.
     [[nodiscard]] double tip() const
     {
-        const PetscInt row = domain.node(7).dofs()[0];
+        const PetscInt row = model->node(7).dof(0);
         PetscScalar value = 0.0;
         REQUIRE(VecGetValues(model->displacement(), 1, &row, &value) == PETSC_SUCCESS);
         return value;
@@ -143,7 +143,7 @@ struct Cube {
         model->add_internal_force(model->displacement(), force);
         double largest = 0.0;
         for (const std::size_t node : loaded) {
-            const PetscInt row = domain.node(node).dofs()[0];
+            const PetscInt row = model->node(node).dof(0);
             PetscScalar value = 0.0;
             REQUIRE(VecGetValues(force, 1, &row, &value) == PETSC_SUCCESS);
             largest = std::max(largest, std::abs(value - nodal_load));

@@ -26,7 +26,7 @@
 //  Run:    build-release/fall_n_perf_hotpath [repetitions]
 // =============================================================================
 
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mesh/Cell.hh>
@@ -71,7 +71,7 @@ int main(int argc, char** argv)
     using Quadrature = gauss::Legendre<3, 3, 3>;
 
     constexpr double h = 0.06;
-    std::vector<Node<DIM>> nodes;
+    std::vector<geom::Vertex<DIM>> nodes;
     nodes.reserve(27);
     std::size_t id = 0;
     for (std::size_t k = 0; k < 3; ++k) {
@@ -86,7 +86,7 @@ int main(int argc, char** argv)
 
     Hex27 cell{};
     for (std::size_t n = 0; n < 27; ++n) {
-        cell.bind_node(n, &nodes[n]);
+        cell.bind_point(n, &nodes[n]);
     }
     mesh::Cell<DIM> geo{Hex27{cell}, Quadrature{}};
 

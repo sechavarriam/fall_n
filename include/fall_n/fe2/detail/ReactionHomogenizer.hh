@@ -353,11 +353,10 @@ private:
         partition.constrained_position.assign(static_cast<std::size_t>(n_local), -1);
         partition.free_position.assign(static_cast<std::size_t>(n_local), -1);
 
-        for (const auto& node : sub_->domain.nodes()) {
+        for (const auto& node : model_->nodes()) {
             const auto dofs = node.dofs();
-            for (std::size_t local_dof = 0; local_dof < dofs.size() && local_dof < node.num_dofs();
-                 ++local_dof) {
-                const auto idx = static_cast<Eigen::Index>(dofs[local_dof]);
+            for (std::size_t local_dof = 0; local_dof < dofs.size(); ++local_dof) {
+                const auto idx = static_cast<Eigen::Index>(dofs[static_cast<PetscInt>(local_dof)]);
                 if (idx < 0 || idx >= static_cast<Eigen::Index>(n_local)) {
                     continue;
                 }
@@ -404,7 +403,7 @@ private:
 
         for (const auto nid_raw : sub_->nodes_b) {
             const auto nid = static_cast<std::size_t>(nid_raw);
-            const auto& node = sub_->domain.node(nid);
+            const auto node = model_->node(nid);
             if (node.num_dofs() == 0) {
                 continue;
             }
@@ -429,7 +428,7 @@ private:
                     continue;
                 }
 
-                const auto idx = static_cast<Eigen::Index>(dofs[local_dof]);
+                const auto idx = static_cast<Eigen::Index>(dofs[static_cast<PetscInt>(local_dof)]);
                 if (idx < 0 ||
                     idx >= static_cast<Eigen::Index>(partition.constrained_position.size())) {
                     continue;
@@ -1119,7 +1118,7 @@ public:
 
         for (const auto& [nid, ignored_u] : sub_->bc_b) {
             (void)ignored_u;
-            const PetscInt plex_pt = sub_->domain.node(nid).plex_id.value();
+            const PetscInt plex_pt = sub_->domain.vertex_plex_id(nid);
             PetscInt off;
             FALL_N_PETSC_CHECK(PetscSectionGetOffset(sec, plex_pt, &off));
 
@@ -1130,7 +1129,7 @@ public:
                 }
             }
 
-            const auto& nd = sub_->domain.node(nid);
+            const auto& nd = sub_->domain.vertex(nid);
             const Eigen::Vector3d pos{nd.coord(0), nd.coord(1), nd.coord(2)};
             const Eigen::Vector3d r = pos - centroid;
 

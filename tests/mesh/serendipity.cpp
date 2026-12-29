@@ -20,7 +20,7 @@
 #include "doctest.h"
 #include "paths.hh"
 
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/SimplexRule.hh>
 #include <fall_n/geom/LagrangeCell.hh>
@@ -56,7 +56,7 @@ struct Hex20Fixture {
     using element_type = fall_n::mesh::Serendipity<3, 3, 2>;
     using integrator_type = fall_n::gauss::Legendre<3, 3, 3>;
 
-    std::array<fall_n::Node<dim>, element_type::num_nodes> nodes;
+    std::array<fall_n::geom::Vertex<dim>, element_type::num_nodes> nodes;
     std::array<PetscInt, element_type::num_nodes> ids;
     element_type element;
     integrator_type integrator;
@@ -65,22 +65,32 @@ struct Hex20Fixture {
     static auto make_nodes()
     {
         constexpr auto ref_nodes = fall_n::geom::SerendipityCell<3, 2>::reference_nodes;
-        std::array<fall_n::Node<dim>, element_type::num_nodes> result{
-            {fall_n::Node<dim>{0, 0.0, 0.0, 0.0},  fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{2, 0.0, 0.0, 0.0},  fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{4, 0.0, 0.0, 0.0},  fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{6, 0.0, 0.0, 0.0},  fall_n::Node<dim>{7, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{8, 0.0, 0.0, 0.0},  fall_n::Node<dim>{9, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{10, 0.0, 0.0, 0.0}, fall_n::Node<dim>{11, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{12, 0.0, 0.0, 0.0}, fall_n::Node<dim>{13, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{14, 0.0, 0.0, 0.0}, fall_n::Node<dim>{15, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{16, 0.0, 0.0, 0.0}, fall_n::Node<dim>{17, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{18, 0.0, 0.0, 0.0}, fall_n::Node<dim>{19, 0.0, 0.0, 0.0}}};
+        std::array<fall_n::geom::Vertex<dim>, element_type::num_nodes> result{
+            {fall_n::geom::Vertex<dim>{0, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{1, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{2, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{3, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{4, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{5, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{6, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{7, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{8, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{9, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{10, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{11, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{12, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{13, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{14, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{15, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{16, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{17, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{18, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{19, 0.0, 0.0, 0.0}}};
 
         for (std::size_t i = 0; i < result.size(); ++i) {
             const auto xi = ref_nodes[i].coord();
-            result[i] =
-                fall_n::Node<dim>{i, 0.5 * (xi[0] + 1.0), 0.5 * (xi[1] + 1.0), 0.5 * (xi[2] + 1.0)};
+            result[i] = fall_n::geom::Vertex<dim>{i, 0.5 * (xi[0] + 1.0), 0.5 * (xi[1] + 1.0),
+                                                  0.5 * (xi[2] + 1.0)};
         }
         return result;
     }
@@ -92,7 +102,7 @@ struct Hex20Fixture {
           geom(element, integrator)
     {
         for (std::size_t i = 0; i < nodes.size(); ++i) {
-            geom.bind_node(i, &nodes[i]);
+            geom.bind_point(i, &nodes[i]);
         }
         geom.setup_integration_points(0);
     }
@@ -103,7 +113,7 @@ struct Tet10Fixture {
     using element_type = fall_n::mesh::Simplex<3, 3, 2>;
     using integrator_type = fall_n::gauss::SimplexRule<3, 2>;
 
-    std::array<fall_n::Node<dim>, 10> nodes;
+    std::array<fall_n::geom::Vertex<dim>, 10> nodes;
     std::array<PetscInt, 10> ids;
     element_type element;
     integrator_type integrator;
@@ -112,16 +122,21 @@ struct Tet10Fixture {
     static auto make_nodes()
     {
         constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
-        std::array<fall_n::Node<dim>, 10> result{
-            {fall_n::Node<dim>{0, 0.0, 0.0, 0.0}, fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{2, 0.0, 0.0, 0.0}, fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{4, 0.0, 0.0, 0.0}, fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{6, 0.0, 0.0, 0.0}, fall_n::Node<dim>{7, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{8, 0.0, 0.0, 0.0}, fall_n::Node<dim>{9, 0.0, 0.0, 0.0}}};
+        std::array<fall_n::geom::Vertex<dim>, 10> result{
+            {fall_n::geom::Vertex<dim>{0, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{1, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{2, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{3, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{4, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{5, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{6, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{7, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{8, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{9, 0.0, 0.0, 0.0}}};
 
         for (std::size_t i = 0; i < result.size(); ++i) {
             const auto xi = ref_nodes[i].coord();
-            result[i] = fall_n::Node<dim>{i, xi[0], xi[1], xi[2]};
+            result[i] = fall_n::geom::Vertex<dim>{i, xi[0], xi[1], xi[2]};
         }
         return result;
     }
@@ -133,7 +148,7 @@ struct Tet10Fixture {
           geom(element, integrator)
     {
         for (std::size_t i = 0; i < nodes.size(); ++i) {
-            geom.bind_node(i, &nodes[i]);
+            geom.bind_point(i, &nodes[i]);
         }
         geom.setup_integration_points(0);
     }
@@ -144,7 +159,7 @@ struct Hex27Fixture {
     using element_type = fall_n::mesh::Lagrange<3, 3, 3, 3>;
     using integrator_type = fall_n::gauss::Legendre<3, 3, 3>;
 
-    std::array<fall_n::Node<dim>, element_type::num_nodes> nodes;
+    std::array<fall_n::geom::Vertex<dim>, element_type::num_nodes> nodes;
     std::array<PetscInt, element_type::num_nodes> ids;
     element_type element;
     integrator_type integrator;
@@ -153,26 +168,39 @@ struct Hex27Fixture {
     static auto make_nodes()
     {
         constexpr auto ref_nodes = fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes;
-        std::array<fall_n::Node<dim>, element_type::num_nodes> result{
-            {fall_n::Node<dim>{0, 0.0, 0.0, 0.0},  fall_n::Node<dim>{1, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{2, 0.0, 0.0, 0.0},  fall_n::Node<dim>{3, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{4, 0.0, 0.0, 0.0},  fall_n::Node<dim>{5, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{6, 0.0, 0.0, 0.0},  fall_n::Node<dim>{7, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{8, 0.0, 0.0, 0.0},  fall_n::Node<dim>{9, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{10, 0.0, 0.0, 0.0}, fall_n::Node<dim>{11, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{12, 0.0, 0.0, 0.0}, fall_n::Node<dim>{13, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{14, 0.0, 0.0, 0.0}, fall_n::Node<dim>{15, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{16, 0.0, 0.0, 0.0}, fall_n::Node<dim>{17, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{18, 0.0, 0.0, 0.0}, fall_n::Node<dim>{19, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{20, 0.0, 0.0, 0.0}, fall_n::Node<dim>{21, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{22, 0.0, 0.0, 0.0}, fall_n::Node<dim>{23, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{24, 0.0, 0.0, 0.0}, fall_n::Node<dim>{25, 0.0, 0.0, 0.0},
-             fall_n::Node<dim>{26, 0.0, 0.0, 0.0}}};
+        std::array<fall_n::geom::Vertex<dim>, element_type::num_nodes> result{
+            {fall_n::geom::Vertex<dim>{0, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{1, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{2, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{3, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{4, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{5, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{6, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{7, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{8, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{9, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{10, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{11, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{12, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{13, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{14, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{15, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{16, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{17, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{18, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{19, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{20, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{21, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{22, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{23, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{24, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{25, 0.0, 0.0, 0.0},
+             fall_n::geom::Vertex<dim>{26, 0.0, 0.0, 0.0}}};
 
         for (std::size_t i = 0; i < result.size(); ++i) {
             const auto xi = ref_nodes[i].coord();
-            result[i] =
-                fall_n::Node<dim>{i, 0.5 * (xi[0] + 1.0), 0.5 * (xi[1] + 1.0), 0.5 * (xi[2] + 1.0)};
+            result[i] = fall_n::geom::Vertex<dim>{i, 0.5 * (xi[0] + 1.0), 0.5 * (xi[1] + 1.0),
+                                                  0.5 * (xi[2] + 1.0)};
         }
         return result;
     }
@@ -184,7 +212,7 @@ struct Hex27Fixture {
           geom(element, integrator)
     {
         for (std::size_t i = 0; i < nodes.size(); ++i) {
-            geom.bind_node(i, &nodes[i]);
+            geom.bind_point(i, &nodes[i]);
         }
     }
 };
@@ -367,7 +395,7 @@ TEST_CASE("Hex20 face geometry is an 8-node unit square")
 
     auto face = fx.geom.make_face(0, 100, std::span<PetscInt>(face_ids));
     for (std::size_t i = 0; i < face_indices.size(); ++i) {
-        face.bind_node(i, &fx.nodes[face_indices[i]]);
+        face.bind_point(i, &fx.nodes[face_indices[i]]);
     }
 
     CHECK(face.tdim() == 2);
@@ -432,13 +460,13 @@ TEST_CASE("repeated integration over the serendipity family accumulates exact vo
     Hex27Fixture hex27;
     Tet10Fixture tet_ser;
 
-    std::array<fall_n::Node<3>, 10> tet_nodes = tet_ser.nodes;
+    std::array<fall_n::geom::Vertex<3>, 10> tet_nodes = tet_ser.nodes;
     auto tet_ids = consecutive_ids<10>();
     fall_n::mesh::Simplex<3, 3, 2> tet_lagrange(std::size_t{0}, std::span<PetscInt>(tet_ids));
     fall_n::gauss::SimplexRule<3, 2> tet_integrator;
     fall_n::mesh::Cell<3> tet_geom(tet_lagrange, tet_integrator);
     for (std::size_t i = 0; i < tet_nodes.size(); ++i) {
-        tet_geom.bind_node(i, &tet_nodes[i]);
+        tet_geom.bind_point(i, &tet_nodes[i]);
     }
 
     constexpr int repeats = 4000;

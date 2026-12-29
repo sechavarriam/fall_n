@@ -35,6 +35,10 @@ contributions that are not finite elements.
   `elem::Rotation<dim>`, `xfem::EnrichedDisplacement<dim>` and those that a program adds. The PETSc
   section of the model names them. `Model::fix<Field>` and `Model::prescribe<Field>` constrain a
   field by name.
+- `Model::node(id)` and `Model::nodes()`, the nodes of a model. A `fall_n::Node` is a view of a
+  vertex of the domain with its unknowns in the model: `coord`, `num_dofs`, `dofs`, `dof(i)`, and
+  `has<Field>` and `dofs<Field>` by name.
+- `Domain::has_vertex(id)` and `Domain::vertex_plex_id(id)`.
 - `elem::DofIndexing`, the capability of a term that reads the indices of its unknowns from the
   map of the model (`index_dofs(map)`).
 - The example `meshfree_efg`, a plane solid discretized by the element-free Galerkin method. It
@@ -183,6 +187,15 @@ contributions that are not finite elements.
   `fall_n::FiniteElement` asks for `declare_dofs(map)` and `index_dofs(map)`, with the
   `fall_n::DofMap` of the model, in place of `declare_dofs()`. The indices `dofs()` of an element
   exist after `Model::setup()`, and asking for them before is a usage error.
+- **Breaking.** `fall_n::Node` is a view that the model gives and no longer an object of the
+  domain, which has vertices alone. `Domain::vertex(id)` and `Domain::vertices()` give the
+  positions, read-only. The cells bind to vertices: their constructors take
+  `const geom::Vertex<dim>*`.
+- **Breaking.** `bc::apply_traction` takes the map of the unknowns of the model, and
+  `solve::find_exceedance` takes the model in place of the domain.
+- **Changes behaviour.** `Domain::vertex(id)` reports an id that no vertex has as a usage error.
+  It read out of the range of its table. `Domain::is_built()` is true after `build()` alone, and
+  false again after a new vertex or cell.
 - **Changes results.** A node shared by elements with different unknowns carries the union of
   them. In 0.2 the last element that was created decided the number of unknowns of the node, so a
   beam that shared a node with a bar created after it read indices that did not exist.
@@ -342,6 +355,9 @@ contributions that are not finite elements.
 - The hook of the constructors of `Model` that edited the domain before the numbering, and its
   type `dof_hook_type`. A program that needs an unknown that no element declares calls
   `model.dof_map().declare<Field>(node)` before `Model::setup()`.
+- `Domain::node`, `node_p`, `nodes`, `bind_nodes`, `vertex_p` and the functions that rebuilt their
+  tables, `mesh::Cell::node` and `bind_node`, and the header `<fall_n/mesh/DofStorage.hh>` with
+  `mesh::DofStorage`, `SmallDofs`, `InlineDofs` and `DynamicDofs`. A node stores no index.
 - The header `<fall_n/xfem/DofLayout.hh>`, with `xfem::DofLayout`, `is_enriched`, `num_node_dofs` and
   `enriched_component`. `DofMap::has`, `num_dofs` and `position` answer the same questions for any
   field. `xfem::enrich` takes the map of the model.

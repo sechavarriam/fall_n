@@ -20,7 +20,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/elem/Beam.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -42,10 +42,10 @@
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-// Build a 2-node line mesh::Cell<2> from two Node<2>* with given coords.
+// Build a 2-node line mesh::Cell<2> from two geom::Vertex<2>* with given coords.
 // Caller owns the returned mesh::Cell.
 struct Beam2DFixture {
-    fall_n::Node<2> n0, n1;
+    fall_n::geom::Vertex<2> n0, n1;
     fall_n::mesh::Lagrange<2, 2> element; // 2-node line in 2D
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<2> geom;
@@ -60,7 +60,7 @@ struct Beam2DFixture {
     Beam2DFixture(double x0, double y0, double x1, double y1)
         : n0{0, x0, y0},
           n1{1, x1, y1},
-          element{std::array<fall_n::Node<2>*, 2>{&n0, &n1}},
+          element{std::array<const fall_n::geom::Vertex<2>*, 2>{&n0, &n1}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -71,7 +71,7 @@ struct Beam2DFixture {
 
 // Build a 2-node line mesh::Cell<3> for 3D beams.
 struct Beam3DFixture {
-    fall_n::Node<3> n0, n1;
+    fall_n::geom::Vertex<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element; // 2-node line in 3D
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
@@ -91,7 +91,7 @@ struct Beam3DFixture {
     Beam3DFixture(double x0, double y0, double z0, double x1, double y1, double z1)
         : n0{0, x0, y0, z0},
           n1{1, x1, y1, z1},
-          element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -563,15 +563,16 @@ TEST_CASE("a beam rejects a cell that is not a line with two nodes")
     fall_n::Material<fall_n::mat::Timoshenko2D> material{law};
     using Beam2 = fall_n::elem::Beam<fall_n::mat::Timoshenko2D, 2>;
 
-    fall_n::Node<2> n0{0, 0.0, 0.0};
-    fall_n::Node<2> n1{1, 1.0, 0.0};
-    fall_n::Node<2> n2{2, 0.0, 1.0};
-    fall_n::Node<2> n3{3, 1.0, 1.0};
+    fall_n::geom::Vertex<2> n0{0, 0.0, 0.0};
+    fall_n::geom::Vertex<2> n1{1, 1.0, 0.0};
+    fall_n::geom::Vertex<2> n2{2, 0.0, 1.0};
+    fall_n::geom::Vertex<2> n3{3, 1.0, 1.0};
     fall_n::mesh::Cell<2> quadratic_line{
-        fall_n::mesh::Lagrange<2, 3>{std::array<fall_n::Node<2>*, 3>{&n0, &n1, &n3}},
+        fall_n::mesh::Lagrange<2, 3>{std::array<const fall_n::geom::Vertex<2>*, 3>{&n0, &n1, &n3}},
         fall_n::gauss::Legendre<2>{}};
     fall_n::mesh::Cell<2> surface{
-        fall_n::mesh::Lagrange<2, 2, 2>{std::array<fall_n::Node<2>*, 4>{&n0, &n1, &n2, &n3}},
+        fall_n::mesh::Lagrange<2, 2, 2>{
+            std::array<const fall_n::geom::Vertex<2>*, 4>{&n0, &n1, &n2, &n3}},
         fall_n::gauss::Legendre<2, 2>{}};
 
     CHECK_THROWS_KIND(static_cast<void>(Beam2{&quadratic_line, material}),
@@ -586,9 +587,9 @@ TEST_CASE("the consistent mass of a beam on a one-point rule has full rank")
     constexpr double length = 2.0;
     constexpr double area = 0.01;
     constexpr double density = 7.85;
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, length, 0.0, 0.0};
-    fall_n::mesh::Lagrange<3, 2> element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, length, 0.0, 0.0};
+    fall_n::mesh::Lagrange<3, 2> element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<1> integrator;
     fall_n::mesh::Cell<3> geom{element, integrator};
     geom.set_plex_id(0);

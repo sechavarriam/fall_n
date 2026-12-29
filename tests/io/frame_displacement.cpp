@@ -30,7 +30,7 @@
 
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/gauss/Lobatto.hh>
 #include <fall_n/io/vtk/FrameExporter.hh>
@@ -46,7 +46,7 @@ namespace {
 using BeamN4 = fall_n::elem::TimoshenkoBeam<4>;
 
 struct InclinedFixture {
-    fall_n::Node<3> n0, n1, n2, n3;
+    fall_n::geom::Vertex<3> n0, n1, n2, n3;
     fall_n::mesh::Lagrange<3, 4> element;
     fall_n::gauss::Lobatto<3> integrator; // xi = -1, 0, +1, as in the building
     fall_n::mesh::Cell<3> geom;
@@ -68,7 +68,7 @@ struct InclinedFixture {
           n1{1, x0 + dx / 3.0, y0 + dy / 3.0, z0 + dz / 3.0},
           n2{2, x0 + 2.0 * dx / 3.0, y0 + 2.0 * dy / 3.0, z0 + 2.0 * dz / 3.0},
           n3{3, x0 + dx, y0 + dy, z0 + dz},
-          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);

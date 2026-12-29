@@ -373,7 +373,7 @@ drive_element(const Material<Space>& material, double amplitude, const std::vect
     Vec u = nullptr;
     VecDuplicate(model.displacement(), &u);
     const auto impose = [&](double factor) {
-        for (const auto& node : model.domain().nodes()) {
+        for (const auto& node : model.nodes()) {
             Eigen::Vector<double, static_cast<int>(dim)> x;
             for (std::size_t k = 0; k < dim; ++k)
                 x[static_cast<Eigen::Index>(k)] = node.coord(k);

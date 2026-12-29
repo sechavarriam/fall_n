@@ -174,7 +174,7 @@ public:
                 }
 
                 const auto& embedding = embeddings.at(bar * nodes_per_bar + iz);
-                const auto& rebar_node = domain.node(static_cast<std::size_t>(embedding.node));
+                const auto& rebar_node = domain.vertex(static_cast<std::size_t>(embedding.node));
 
                 const auto host_index = static_cast<std::size_t>(
                     embedding.host_elem_iz * grid.num_cells_x * grid.num_cells_y +
@@ -195,12 +195,13 @@ public:
                         continue;
                     }
 
-                    const auto& host_node = geometry.node(a);
-                    const Eigen::Vector3d host_point{host_node.coord(0), host_node.coord(1),
-                                                     host_node.coord(2)};
+                    const auto& at = geometry.node_point(a);
+                    const Eigen::Vector3d host_point{at.coord(0), at.coord(1), at.coord(2)};
                     const double h_host = heaviside(crack.signed_distance(host_point), cut_atol);
-                    entry.hosts.push_back(HostWeight{
-                        .node = host_node.id(), .standard = N, .enriched = N * (h_rebar - h_host)});
+                    entry.hosts.push_back(
+                        HostWeight{.node = static_cast<std::size_t>(geometry.node_id(a)),
+                                   .standard = N,
+                                   .enriched = N * (h_rebar - h_host)});
                 }
 
                 if (!entry.hosts.empty()) {

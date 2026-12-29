@@ -87,7 +87,7 @@ namespace {
 template <typename ModelType>
 std::vector<double> nodal_displacement(const ModelType& model, std::size_t node_id)
 {
-    const std::size_t count = model.domain().node(node_id).num_dofs();
+    const std::size_t count = model.node(node_id).num_dofs();
     std::vector<double> values(count);
     for (std::size_t dof = 0; dof < count; ++dof) {
         values[dof] = fall_n::io::nodal_dof_value(model, model.displacement(), node_id, dof);

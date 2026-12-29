@@ -191,7 +191,7 @@ mesh/gmsh/ReadGmsh.hh,mesh/msh/detail/Reader.hh,mesh,detail
 mesh/gmsh/ReadNumber.hh,mesh/msh/detail/read_number.hh,mesh,detail
 model/BoundaryCondition.hh,bc/Pattern.hh,bc,public
 model/BuildingDomainBuilder.hh,mesh/building.hh,mesh,public
-model/DoFStorage.hh,mesh/DofStorage.hh,mesh,public
+model/DoFStorage.hh,mesh/Field.hh,mesh,merge
 model/GroundMotionRecord.hh,bc/Accelerogram.hh,bc,public
 model/LoadUtilities.hh,-,-,delete
 model/MaterialPoint.hh,elem/MaterialPoint.hh,elem,public

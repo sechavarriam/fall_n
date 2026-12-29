@@ -151,7 +151,7 @@ $K_T + \mu \mathbf I$ with a direct LU and does not read the PETSc options datab
 ```{literalinclude} ../../examples/solver_tuner/main.cpp
 :language: cpp
 :start-at: '// Equal steps of the load factor p'
-:end-before: 'for (const auto& node : domain.nodes())'
+:end-before: 'for (const auto& node : domain.vertices())'
 :dedent: 4
 ```
 
@@ -163,7 +163,7 @@ keeps the last converged state, so the loop halves the increment and retries fro
 
 ```{literalinclude} ../../examples/solver_tuner/main.cpp
 :language: cpp
-:start-at: 'for (const auto& node : domain.nodes())'
+:start-at: 'for (const auto& node : domain.vertices())'
 :end-at: 'return path;'
 :dedent: 4
 ```

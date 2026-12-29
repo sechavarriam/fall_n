@@ -11,7 +11,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/LinearAnalysis.hh>
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
@@ -77,7 +77,7 @@ double max_abs_displacement(ModelType& M)
 std::size_t first_fixed_node(const fall_n::Domain<dim>& D)
 {
     std::size_t nid = 0;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             nid = node.id();
             break;
@@ -94,9 +94,9 @@ std::size_t first_fixed_node(const fall_n::Domain<dim>& D)
 
 TEST_CASE("plane selector")
 {
-    fall_n::Node<3> n1{0, 0.0, 1.0, 2.0};
-    fall_n::Node<3> n2{1, 5.0, 1.0, 2.0};
-    fall_n::Node<3> n3{2, 0.0, 3.0, 2.0};
+    fall_n::geom::Vertex<3> n1{0, 0.0, 1.0, 2.0};
+    fall_n::geom::Vertex<3> n2{1, 5.0, 1.0, 2.0};
+    fall_n::geom::Vertex<3> n3{2, 0.0, 3.0, 2.0};
 
     fall_n::bc::OnPlane sel{0, 0.0}; // x = 0 plane
 
@@ -107,8 +107,8 @@ TEST_CASE("plane selector")
 
 TEST_CASE("plane selector tolerance")
 {
-    fall_n::Node<3> n1{0, 1e-7, 0.0, 0.0}; // within default tol (1e-6)
-    fall_n::Node<3> n2{0, 2e-6, 0.0, 0.0}; // outside default tol
+    fall_n::geom::Vertex<3> n1{0, 1e-7, 0.0, 0.0}; // within default tol (1e-6)
+    fall_n::geom::Vertex<3> n2{0, 2e-6, 0.0, 0.0}; // outside default tol
 
     fall_n::bc::OnPlane sel{0, 0.0};
 
@@ -122,7 +122,7 @@ TEST_CASE("plane selector tolerance")
 
 TEST_CASE("plane selector on each axis")
 {
-    fall_n::Node<3> n{0, 1.0, 2.0, 3.0};
+    fall_n::geom::Vertex<3> n{0, 1.0, 2.0, 3.0};
 
     CHECK(fall_n::bc::OnPlane{0, 1.0}(n) == true);
     CHECK(fall_n::bc::OnPlane{1, 2.0}(n) == true);
@@ -132,10 +132,10 @@ TEST_CASE("plane selector on each axis")
 
 TEST_CASE("box selector")
 {
-    fall_n::Node<3> inside{0, 1.0, 1.0, 1.0};
-    fall_n::Node<3> outside{1, 5.0, 5.0, 5.0};
-    fall_n::Node<3> corner{2, 0.0, 0.0, 0.0};
-    fall_n::Node<3> edge{3, 2.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> inside{0, 1.0, 1.0, 1.0};
+    fall_n::geom::Vertex<3> outside{1, 5.0, 5.0, 5.0};
+    fall_n::geom::Vertex<3> corner{2, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> edge{3, 2.0, 1.0, 0.0};
 
     fall_n::bc::BoxSelector<3> box{{0.0, 0.0, 0.0}, {2.0, 2.0, 2.0}};
 
@@ -147,10 +147,10 @@ TEST_CASE("box selector")
 
 TEST_CASE("sphere selector")
 {
-    fall_n::Node<3> center{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> on{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> inside{2, 0.5, 0.5, 0.0};
-    fall_n::Node<3> out{3, 1.0, 1.0, 0.0}; // sqrt(2) ≈ 1.414 > 1
+    fall_n::geom::Vertex<3> center{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> on{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> inside{2, 0.5, 0.5, 0.0};
+    fall_n::geom::Vertex<3> out{3, 1.0, 1.0, 0.0}; // sqrt(2) ≈ 1.414 > 1
 
     fall_n::bc::SphereSelector<3> sphere{{0.0, 0.0, 0.0}, 1.0};
 
@@ -162,9 +162,9 @@ TEST_CASE("sphere selector")
 
 TEST_CASE("node id selector")
 {
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n5{5, 5.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n5{5, 5.0, 0.0, 0.0};
 
     fall_n::bc::Ids sel{0ul, 5ul}; // size_t literals
 
@@ -175,8 +175,8 @@ TEST_CASE("node id selector")
 
 TEST_CASE("selector combinators")
 {
-    fall_n::Node<3> n{0, 0.0, 0.0, 0.0}; // at origin
-    fall_n::Node<3> m{1, 5.0, 5.0, 5.0}; // far away
+    fall_n::geom::Vertex<3> n{0, 0.0, 0.0, 0.0}; // at origin
+    fall_n::geom::Vertex<3> m{1, 5.0, 5.0, 5.0}; // far away
 
     auto on_x0 = fall_n::bc::OnPlane{0, 0.0};
     auto on_y0 = fall_n::bc::OnPlane{1, 0.0};
@@ -187,7 +187,7 @@ TEST_CASE("selector combinators")
     CHECK(corner(m) == false);
 
     // OR: either plane
-    fall_n::Node<3> on_x_only{2, 0.0, 5.0, 5.0};
+    fall_n::geom::Vertex<3> on_x_only{2, 0.0, 5.0, 5.0};
     auto either = fall_n::bc::select_or(on_x0, on_y0);
     CHECK(either(on_x_only) == true);
     CHECK(either(m) == false);
@@ -200,7 +200,7 @@ TEST_CASE("selector combinators")
 
 TEST_CASE("lambda as a selector")
 {
-    fall_n::Node<3> n{0, 3.0, 4.0, 5.0};
+    fall_n::geom::Vertex<3> n{0, 3.0, 4.0, 5.0};
 
     auto high_z = [](const auto& node) { return node.coord(2) > 4.0; };
     CHECK(high_z(n) == true);
@@ -211,8 +211,8 @@ TEST_CASE("lambda as a selector")
 
 TEST_CASE("two-dimensional selectors")
 {
-    fall_n::Node<2> n{0, 1.0, 2.0};
-    fall_n::Node<2> m{1, 5.0, 5.0};
+    fall_n::geom::Vertex<2> n{0, 1.0, 2.0};
+    fall_n::geom::Vertex<2> m{1, 5.0, 5.0};
 
     fall_n::bc::OnPlane sel{0, 1.0};
     CHECK(sel(n) == true);
@@ -263,7 +263,7 @@ TEST_CASE("constrain a single DOF")
     // A node at x=0 exists in the beam mesh.
     std::size_t test_node_id = 0;
     bool found = false;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             test_node_id = node.id();
             found = true;
@@ -357,7 +357,7 @@ TEST_CASE("constrain_dof_where on a plane")
     BeamModel M{D, mat};
 
     std::size_t n_on_plane = 0;
-    for (const auto& node : D.nodes())
+    for (const auto& node : D.vertices())
         if (std::abs(node.coord(0) - x_fixed) < 1e-6)
             ++n_on_plane;
 
@@ -368,7 +368,7 @@ TEST_CASE("constrain_dof_where on a plane")
 
     // DOF 0 constrained, DOFs 1 and 2 free on every node of the plane
     bool all_correct = true;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             if (!M.is_constrained(node.id(), 0))
                 all_correct = false;
@@ -392,7 +392,7 @@ TEST_CASE("fix on a selector fixes all DOFs")
     BeamModel M{D, mat};
 
     std::size_t n_on_plane = 0;
-    for (const auto& node : D.nodes())
+    for (const auto& node : D.vertices())
         if (std::abs(node.coord(0) - x_fixed) < 1e-6)
             ++n_on_plane;
 
@@ -403,7 +403,7 @@ TEST_CASE("fix on a selector fixes all DOFs")
     CHECK(M.num_constraints() == n_on_plane * 3);
 
     bool all_correct = true;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(0) - x_fixed) < 1e-6) {
             if (!M.is_constrained(node.id(), 0))
                 all_correct = false;
@@ -431,7 +431,7 @@ TEST_CASE("prescribe on a selector with one value per DOF")
     M.prescribe(fall_n::bc::OnPlane{0, x_tip}, imposed);
 
     bool all_correct = true;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(0) - x_tip) < 1e-6) {
             if (!approx(M.prescribed_value(node.id(), 0), 0.01))
                 all_correct = false;
@@ -462,7 +462,7 @@ TEST_CASE("lambda selector constraint")
 
     // No constraint off the bottom face
     bool bottom_only = true;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(2)) > 1e-6) {
             if (M.is_constrained(node.id())) {
                 bottom_only = false;
@@ -490,7 +490,7 @@ TEST_CASE("composite selector constraint")
     M.fix(corner_selector);
 
     std::size_t expected = 0;
-    for (const auto& node : D.nodes()) {
+    for (const auto& node : D.vertices()) {
         if (std::abs(node.coord(0)) < 1e-6 && std::abs(node.coord(1)) < 1e-6)
             ++expected;
     }
@@ -609,7 +609,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
         for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
             for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
                 const auto id = static_cast<std::size_t>(grid.node_id(ix, iy, iz));
-                const auto u = field(D.node(id));
+                const auto u = field(D.vertex(id));
                 for (const double c : u)
                     u_scale = std::max(u_scale, std::abs(c));
                 const bool on_boundary =
@@ -637,7 +637,7 @@ TEST_CASE("LinearAnalysis reproduces a linear field prescribed on the whole boun
     const PetscScalar* uh = nullptr;
     VecGetArrayRead(M.displacement(), &uh);
     for (const std::size_t id : interior) {
-        const auto& node = D.node(id);
+        const auto node = M.node(id);
         const auto u = field(node);
         const auto dofs = node.dofs();
         for (std::size_t c = 0; c < 3; ++c) {

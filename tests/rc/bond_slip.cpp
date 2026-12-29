@@ -50,7 +50,7 @@ PetscInt global_index(DM dm, const fall_n::Node<3>& node, int c)
     ISLocalToGlobalMapping ltog = nullptr;
     REQUIRE(DMGetLocalSection(dm, &section) == 0);
     REQUIRE(DMGetLocalToGlobalMapping(dm, &ltog) == 0);
-    return fall_n::petsc::global_dof(section, ltog, node.plex_id.value(), c);
+    return fall_n::petsc::global_dof(section, ltog, node.plex_id(), c);
 }
 
 // Tie forces of a tie term at the displacement u, in a DOF field of dm.
@@ -208,10 +208,10 @@ TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative o
 
     const auto base = static_cast<std::size_t>(grid.node_id(0, 0, 0));
     const auto top = static_cast<std::size_t>(grid.node_id(1, 1, 1));
-    REQUIRE(global_index(dm, domain.node(base), 0) < 0);
-    const PetscInt free_dof = global_index(dm, domain.node(top), 0);
+    REQUIRE(global_index(dm, model.node(base), 0) < 0);
+    const PetscInt free_dof = global_index(dm, model.node(top), 0);
     REQUIRE(free_dof >= 0);
-    const PetscInt free_local = domain.node(top).dofs()[0];
+    const PetscInt free_local = model.node(top).dof(0);
 
     constexpr double alpha = 1.0e3;
     constexpr double h = 1.0e-6;
@@ -275,7 +275,7 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     SolidModel model{box.domain, SolidModel::container_type{}};
     const int nx = grid.num_nodes_x();
     const int ny = grid.num_nodes_y();
-    for (const auto& node : box.domain.nodes()) {
+    for (const auto& node : box.domain.vertices()) {
         const auto id = static_cast<int>(node.id());
         const bool host = id < grid.num_nodes();
         if (!host || grid.is_active(id % nx, (id / nx) % ny, id / (nx * ny))) {
@@ -301,7 +301,7 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
     PetscScalar* values = nullptr;
     REQUIRE(VecGetArray(u.get(), &values) == 0);
-    for (const auto& node : box.domain.nodes()) {
+    for (const auto& node : model.nodes()) {
         const auto dofs = node.dofs();
         const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
         const Eigen::Vector3d value = c + A * x;
@@ -319,8 +319,8 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
     // Moving the middle bar node by δ along x opens its gap by δ. The node gets α δ and its
     // host the opposite force, shared by the basis, so the forces of the tie add up to zero.
     constexpr double delta = 1.0e-3;
-    const auto& moved = box.domain.node(static_cast<std::size_t>(box.embeddings.at(2).node));
-    const PetscInt moved_row = moved.dofs()[0];
+    const auto moved = model.node(static_cast<std::size_t>(box.embeddings.at(2).node));
+    const PetscInt moved_row = moved.dof(0);
     PetscScalar at_rest = 0.0;
     REQUIRE(VecGetValues(u.get(), 1, &moved_row, &at_rest) == 0);
     REQUIRE(VecSetValue(u.get(), moved_row, at_rest + delta, INSERT_VALUES) == 0);
@@ -407,7 +407,7 @@ TEST_CASE("a DOF tie registered in a model holds its nodes together in every ana
 
         std::array<double, 4> rise{};
         for (std::size_t i = 0; i < top.size(); ++i) {
-            const PetscInt row = domain.node(top[i]).dofs()[2];
+            const PetscInt row = model.node(top[i]).dof(2);
             PetscScalar value = 0.0;
             REQUIRE(VecGetValues(model.displacement(), 1, &row, &value) == 0);
             rise[i] = static_cast<double>(value);

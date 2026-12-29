@@ -200,8 +200,7 @@ TEST_CASE("displacement control on a single dof")
     const PetscScalar* vals;
     VecGetArrayRead(M.prescribed(), &vals);
 
-    auto& node = D.node(1);
-    auto dof_idx = node.dofs();
+    const auto dof_idx = M.node(1).dofs();
     double imposed_x = std::abs(vals[dof_idx[0]]);
 
     VecRestoreArrayRead(M.prescribed(), &vals);

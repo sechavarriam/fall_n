@@ -20,7 +20,7 @@
 
 #include "doctest.h"
 
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/gauss/ConicalProduct.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/SimplexRule.hh>
@@ -614,12 +614,12 @@ TEST_CASE("reference tet4 has an identity Jacobian")
 {
     // Physical tetrahedron = reference tetrahedron
     // J should be the 3x3 identity, |J| = 1
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
 
@@ -646,12 +646,12 @@ TEST_CASE("scaled tet4 Jacobian")
     // Scale the reference tet by factor 2 in each direction
     // Vertices: (0,0,0), (2,0,0), (0,2,0), (0,0,2)
     // J = 2I, det(J) = 8
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 2.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 2.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 2.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 2.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 2.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 2.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
 
@@ -667,12 +667,12 @@ TEST_CASE("scaled tet4 Jacobian")
 TEST_CASE("tet4 maps local points")
 {
     // Translated tet: (1,1,1), (2,1,1), (1,2,1), (1,1,2)
-    fall_n::Node<3> n0{0, 1.0, 1.0, 1.0};
-    fall_n::Node<3> n1{1, 2.0, 1.0, 1.0};
-    fall_n::Node<3> n2{2, 1.0, 2.0, 1.0};
-    fall_n::Node<3> n3{3, 1.0, 1.0, 2.0};
+    fall_n::geom::Vertex<3> n0{0, 1.0, 1.0, 1.0};
+    fall_n::geom::Vertex<3> n1{1, 2.0, 1.0, 1.0};
+    fall_n::geom::Vertex<3> n2{2, 1.0, 2.0, 1.0};
+    fall_n::geom::Vertex<3> n3{3, 1.0, 1.0, 2.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
 
@@ -702,12 +702,12 @@ TEST_CASE("tet4 maps local points")
 TEST_CASE("tet4 geometry volume")
 {
     // Reference tet has volume 1/6
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
@@ -726,12 +726,12 @@ TEST_CASE("tet4 geometry volume")
 TEST_CASE("scaled tet4 geometry volume")
 {
     // Tet with edge length 2, vol = 8/6 = 4/3
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 2.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 2.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 2.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 2.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 2.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 2.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
@@ -745,11 +745,11 @@ TEST_CASE("scaled tet4 geometry volume")
 TEST_CASE("tri3 geometry area")
 {
     // Triangle in 2D: (0,0), (1,0), (0,1) → area = 0.5
-    fall_n::Node<2> n0{0, 0.0, 0.0};
-    fall_n::Node<2> n1{1, 1.0, 0.0};
-    fall_n::Node<2> n2{2, 0.0, 1.0};
+    fall_n::geom::Vertex<2> n0{0, 0.0, 0.0};
+    fall_n::geom::Vertex<2> n1{1, 1.0, 0.0};
+    fall_n::geom::Vertex<2> n2{2, 0.0, 1.0};
 
-    std::array<fall_n::Node<2>*, 3> nodes{&n0, &n1, &n2};
+    std::array<const fall_n::geom::Vertex<2>*, 3> nodes{&n0, &n1, &n2};
 
     fall_n::mesh::Simplex<2, 2, 1> elem(nodes);
     fall_n::gauss::SimplexRule<2, 1> integrator;
@@ -766,11 +766,11 @@ TEST_CASE("tri3 geometry area")
 TEST_CASE("tri3 embedded in 3D area")
 {
     // Triangle embedded in 3D: (0,0,0), (1,0,0), (0,1,0) → area = 0.5
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
 
-    std::array<fall_n::Node<3>*, 3> nodes{&n0, &n1, &n2};
+    std::array<const fall_n::geom::Vertex<3>*, 3> nodes{&n0, &n1, &n2};
 
     fall_n::mesh::Simplex<3, 2, 1> elem(nodes);
     fall_n::gauss::SimplexRule<2, 1> integrator;
@@ -786,11 +786,11 @@ TEST_CASE("tri3 embedded in 3D area")
 TEST_CASE("inclined triangle area")
 {
     // Equilateral-ish triangle in 3D: area = ‖(v₁ − v₀) × (v₂ − v₀)‖/2
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 1.0};
 
-    std::array<fall_n::Node<3>*, 3> nodes{&n0, &n1, &n2};
+    std::array<const fall_n::geom::Vertex<3>*, 3> nodes{&n0, &n1, &n2};
 
     fall_n::mesh::Simplex<3, 2, 1> elem(nodes);
     fall_n::gauss::SimplexRule<2, 1> integrator;
@@ -807,19 +807,20 @@ TEST_CASE("straight-edged tet10 volume")
 {
     // Quadratic tet with straight edges = same as linear tet
     // Volume of reference tet = 1/6
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
     // Edge midpoints
-    fall_n::Node<3> n4{4, 0.5, 0.0, 0.0}; // (0,1)
-    fall_n::Node<3> n5{5, 0.0, 0.5, 0.0}; // (0,2)
-    fall_n::Node<3> n6{6, 0.0, 0.0, 0.5}; // (0,3)
-    fall_n::Node<3> n7{7, 0.5, 0.5, 0.0}; // (1,2)
-    fall_n::Node<3> n8{8, 0.5, 0.0, 0.5}; // (1,3)
-    fall_n::Node<3> n9{9, 0.0, 0.5, 0.5}; // (2,3)
+    fall_n::geom::Vertex<3> n4{4, 0.5, 0.0, 0.0}; // (0,1)
+    fall_n::geom::Vertex<3> n5{5, 0.0, 0.5, 0.0}; // (0,2)
+    fall_n::geom::Vertex<3> n6{6, 0.0, 0.0, 0.5}; // (0,3)
+    fall_n::geom::Vertex<3> n7{7, 0.5, 0.5, 0.0}; // (1,2)
+    fall_n::geom::Vertex<3> n8{8, 0.5, 0.0, 0.5}; // (1,3)
+    fall_n::geom::Vertex<3> n9{9, 0.0, 0.5, 0.5}; // (2,3)
 
-    std::array<fall_n::Node<3>*, 10> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8, &n9};
+    std::array<const fall_n::geom::Vertex<3>*, 10> nodes{&n0, &n1, &n2, &n3, &n4,
+                                                         &n5, &n6, &n7, &n8, &n9};
 
     fall_n::mesh::Simplex<3, 3, 2> elem(nodes);
     fall_n::gauss::SimplexRule<3, 2> integrator;
@@ -837,12 +838,12 @@ TEST_CASE("tet4 integrates a linear field")
 {
     // ∫ (x + y + z) dV over reference tet = 1/8
     // (since the tet is identity-mapped, x = ξ₁, y = ξ₂, z = ξ₃)
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
@@ -861,12 +862,12 @@ TEST_CASE("tet4 integrates a linear field")
 TEST_CASE("tet4 integrates a matrix-valued function")
 {
     // Integrate identity matrix over the reference tet → I · (vol = 1/6)
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
@@ -937,9 +938,9 @@ TEST_CASE("tet10 lumped weights are signed even with positive quadrature weights
 
     constexpr auto ref_nodes = fall_n::geom::SimplexCell<3, 2>::reference_nodes;
 
-    std::vector<fall_n::Node<3>> nodes;
+    std::vector<fall_n::geom::Vertex<3>> nodes;
     nodes.reserve(10);
-    std::array<fall_n::Node<3>*, 10> node_ptrs{};
+    std::array<const fall_n::geom::Vertex<3>*, 10> node_ptrs{};
     for (std::size_t i = 0; i < node_ptrs.size(); ++i) {
         nodes.emplace_back(static_cast<PetscInt>(i), ref_nodes[i].coord(0), ref_nodes[i].coord(1),
                            ref_nodes[i].coord(2));
@@ -998,9 +999,9 @@ TEST_CASE("hex27 lumped projection weights are positive")
 
     constexpr auto ref_nodes = fall_n::geom::LagrangeCell<3, 3, 3>::reference_nodes;
 
-    std::vector<fall_n::Node<3>> nodes;
+    std::vector<fall_n::geom::Vertex<3>> nodes;
     nodes.reserve(27);
-    std::array<fall_n::Node<3>*, 27> node_ptrs{};
+    std::array<const fall_n::geom::Vertex<3>*, 27> node_ptrs{};
     for (std::size_t i = 0; i < node_ptrs.size(); ++i) {
         nodes.emplace_back(static_cast<PetscInt>(i), ref_nodes[i].coord(0), ref_nodes[i].coord(1),
                            ref_nodes[i].coord(2));
@@ -1037,9 +1038,9 @@ TEST_CASE("tet10 patch recovery reproduces a linear field on one element")
         {0.0, 0.0, 1.0},
     }};
 
-    std::vector<fall_n::Node<3>> nodes;
+    std::vector<fall_n::geom::Vertex<3>> nodes;
     nodes.reserve(10);
-    std::array<fall_n::Node<3>*, 10> node_ptrs{};
+    std::array<const fall_n::geom::Vertex<3>*, 10> node_ptrs{};
     for (std::size_t i = 0; i < ref_nodes.size(); ++i) {
         const auto& xi = ref_nodes[i].coord();
         const double l0 = 1.0 - xi[0] - xi[1] - xi[2];
@@ -1106,7 +1107,7 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch")
         {{{0.0, 0.0, 0.0}, {0.0, 1.0, 0.0}, {1.0, 0.0, 0.0}, {0.0, 0.0, -1.0}}},
     }};
 
-    std::vector<std::vector<fall_n::Node<3>>> storage;
+    std::vector<std::vector<fall_n::geom::Vertex<3>>> storage;
     storage.reserve(patch_tets.size());
     std::vector<fall_n::mesh::Cell<3>> geometries;
     geometries.reserve(patch_tets.size());
@@ -1144,7 +1145,7 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch")
             nodes.emplace_back(static_cast<PetscInt>(next_node_id++), x[0], x[1], x[2]);
         }
 
-        std::array<fall_n::Node<3>*, 10> node_ptrs{};
+        std::array<const fall_n::geom::Vertex<3>*, 10> node_ptrs{};
         for (std::size_t i = 0; i < node_ptrs.size(); ++i) {
             node_ptrs[i] = &nodes[i];
         }
@@ -1181,12 +1182,12 @@ TEST_CASE("tet10 patch recovery reproduces a quadratic field on a patch")
 TEST_CASE("tet4 face topology through the geometry")
 {
     // Create a tet4 element and verify that faces are created correctly
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;
@@ -1212,10 +1213,10 @@ TEST_CASE("tet4 face topology through the geometry")
 TEST_CASE("tet4 face geometry integrates the face area")
 {
     // Actually create a face geometry and integrate over it
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 1.0};
 
     // Build global node ID array as PetscInt
     std::array<PetscInt, 4> plex_ids = {0, 1, 2, 3};
@@ -1239,9 +1240,9 @@ TEST_CASE("tet4 face geometry integrates the face area")
     CHECK(face_geom.num_nodes() == 3);
 
     // Bind physical nodes to the face
-    face_geom.bind_node(0, &n1);
-    face_geom.bind_node(1, &n2);
-    face_geom.bind_node(2, &n3);
+    face_geom.bind_point(0, &n1);
+    face_geom.bind_point(1, &n2);
+    face_geom.bind_point(2, &n3);
 
     // Face (1,0,0)-(0,1,0)-(0,0,1) has area = √3/2
     double expected_area = std::sqrt(3.0) / 2.0;
@@ -1260,12 +1261,12 @@ TEST_CASE("general tetrahedron volume")
     //        = |det([-1,2,0], [-1,0,3], [-1,0,0])| / 6
     //        = |(-1)(0·0 - 3·0) - 2((-1)·0 - 3·(-1)) + 0| / 6
     //        = |0 - 2(3) + 0| / 6 = 6/6 = 1
-    fall_n::Node<3> n0{0, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 0.0, 2.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 0.0, 3.0};
-    fall_n::Node<3> n3{3, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n0{0, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 0.0, 2.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 0.0, 3.0};
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.0, 0.0};
 
-    std::array<fall_n::Node<3>*, 4> nodes{&n0, &n1, &n2, &n3};
+    std::array<const fall_n::geom::Vertex<3>*, 4> nodes{&n0, &n1, &n2, &n3};
 
     fall_n::mesh::Simplex<3, 3, 1> elem(nodes);
     fall_n::gauss::SimplexRule<3, 1> integrator;

@@ -13,7 +13,7 @@
 
 #include "doctest.h"
 
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
@@ -31,11 +31,11 @@ TEST_CASE("type erasure accepts an embedded topological dimension")
 {
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0, 0.0};
 
     // Line element (topological_dim = 1) embedded in 3D.
-    std::array<fall_n::Node<dim>*, 2> nodes{&n1, &n2};
+    std::array<const fall_n::geom::Vertex<dim>*, 2> nodes{&n1, &n2};
     fall_n::mesh::Lagrange<3, 2> element(nodes);
     fall_n::gauss::Legendre<2> integrator;
 
@@ -59,16 +59,16 @@ TEST_CASE("integrating a constant over the unit square")
 {
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0};
 
     // Q4 element in 2D (topological_dim = dim = 2)
     // Node ordering must follow tensor-product convention of geom::LagrangeCell<2,2>:
     //   Node 0 = (-1,-1), Node 1 = (+1,-1), Node 2 = (-1,+1), Node 3 = (+1,+1)
     // i.e. bottom-left, bottom-right, top-left, top-right  (ξ varies fastest)
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<2, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2> integrator;
 
@@ -98,13 +98,13 @@ TEST_CASE("reference integration point span refers to stable storage")
 {
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0};
 
     // Tensor-product ordering: BL, BR, TL, TR → {n1, n2, n4, n3}
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<2, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -127,12 +127,12 @@ TEST_CASE("copy and assignment preserve geometry metadata")
 {
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0};
 
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<2, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -181,10 +181,10 @@ TEST_CASE("length of a line embedded in 3D")
     // ∫ 1 ds = L = 1.0 (using measure_density = ‖J‖ = L/2).
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0, 0.0};
 
-    std::array<fall_n::Node<dim>*, 2> nodes{&n1, &n2};
+    std::array<const fall_n::geom::Vertex<dim>*, 2> nodes{&n1, &n2};
     fall_n::mesh::Lagrange<3, 2> element(nodes);
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -193,8 +193,8 @@ TEST_CASE("length of a line embedded in 3D")
     CHECK(approx(length, 1.0, 1e-10));
 
     // Diagonal line: length = sqrt(3)
-    fall_n::Node<dim> n3{2, 1.0, 1.0, 1.0};
-    std::array<fall_n::Node<dim>*, 2> diag{&n1, &n3};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0, 1.0};
+    std::array<const fall_n::geom::Vertex<dim>*, 2> diag{&n1, &n3};
     fall_n::mesh::Lagrange<3, 2> elem_diag(diag);
     fall_n::mesh::Cell<dim> geom_diag(elem_diag, integrator);
 
@@ -237,13 +237,13 @@ TEST_CASE("area of an inclined plane in 3D")
     //
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0, 1.0};
 
     // Tensor-product: BL=n1, BR=n2, TL=n4, TR=n3
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<3, 2, 2> element(nodes); // 2D surface in 3D
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -274,13 +274,13 @@ TEST_CASE("scaled rectangle in 2D")
     // Area = 6.
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 2.0, 0.0};
-    fall_n::Node<dim> n3{2, 2.0, 3.0};
-    fall_n::Node<dim> n4{3, 0.0, 3.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 2.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 2.0, 3.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 3.0};
 
     // Tensor-product: BL=n1, BR=n2, TL=n4, TR=n3
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<2, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -315,12 +315,12 @@ TEST_CASE("quadrature order on a quadratic field in 2D")
     // GL 3×3: also exact.
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0};
 
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<2, 2, 2> element(nodes);
 
     auto integrand = [](fall_n::mesh::Cell<dim>& g, std::span<const double> xi) {
@@ -365,10 +365,10 @@ TEST_CASE("quadrature order on a quartic along a line")
     static constexpr std::size_t dim = 2;
 
     // A 1D element embedded in 2D, from (0,0) to (1,0).
-    fall_n::Node<dim> a{0, 0.0, 0.0};
-    fall_n::Node<dim> b{1, 1.0, 0.0};
+    fall_n::geom::Vertex<dim> a{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> b{1, 1.0, 0.0};
 
-    std::array<fall_n::Node<dim>*, 2> nodes{&a, &b};
+    std::array<const fall_n::geom::Vertex<dim>*, 2> nodes{&a, &b};
     fall_n::mesh::Lagrange<2, 2> element(nodes);
 
     // n=2: not exact
@@ -419,12 +419,12 @@ TEST_CASE("surface integral of a scalar field on an inclined plane")
     //         = (√2/4) · 1 · 2 = √2/2
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0, 1.0};
 
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<3, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -449,16 +449,16 @@ TEST_CASE("volume and first moment of a hexahedron")
     //   2: (-1,+1,-1)→(0,2,0), 3: (+1,+1,-1)→(2,2,0)
     //   4: (-1,-1,+1)→(0,0,2), 5: (+1,-1,+1)→(2,0,2)
     //   6: (-1,+1,+1)→(0,2,2), 7: (+1,+1,+1)→(2,2,2)
-    fall_n::Node<dim> n0{0, 0., 0., 0.};
-    fall_n::Node<dim> n1{1, 2., 0., 0.};
-    fall_n::Node<dim> n2{2, 0., 2., 0.};
-    fall_n::Node<dim> n3{3, 2., 2., 0.};
-    fall_n::Node<dim> n4{4, 0., 0., 2.};
-    fall_n::Node<dim> n5{5, 2., 0., 2.};
-    fall_n::Node<dim> n6{6, 0., 2., 2.};
-    fall_n::Node<dim> n7{7, 2., 2., 2.};
+    fall_n::geom::Vertex<dim> n0{0, 0., 0., 0.};
+    fall_n::geom::Vertex<dim> n1{1, 2., 0., 0.};
+    fall_n::geom::Vertex<dim> n2{2, 0., 2., 0.};
+    fall_n::geom::Vertex<dim> n3{3, 2., 2., 0.};
+    fall_n::geom::Vertex<dim> n4{4, 0., 0., 2.};
+    fall_n::geom::Vertex<dim> n5{5, 2., 0., 2.};
+    fall_n::geom::Vertex<dim> n6{6, 0., 2., 2.};
+    fall_n::geom::Vertex<dim> n7{7, 2., 2., 2.};
 
-    std::array<fall_n::Node<dim>*, 8> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7};
+    std::array<const fall_n::geom::Vertex<dim>*, 8> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7};
     fall_n::mesh::Lagrange<3, 2, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -488,16 +488,16 @@ TEST_CASE("hexahedron quadrature on a product of quadratics")
     // 1×1×1 Gauss: NOT exact.
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n0{0, 0., 0., 0.};
-    fall_n::Node<dim> n1{1, 1., 0., 0.};
-    fall_n::Node<dim> n2{2, 0., 1., 0.};
-    fall_n::Node<dim> n3{3, 1., 1., 0.};
-    fall_n::Node<dim> n4{4, 0., 0., 1.};
-    fall_n::Node<dim> n5{5, 1., 0., 1.};
-    fall_n::Node<dim> n6{6, 0., 1., 1.};
-    fall_n::Node<dim> n7{7, 1., 1., 1.};
+    fall_n::geom::Vertex<dim> n0{0, 0., 0., 0.};
+    fall_n::geom::Vertex<dim> n1{1, 1., 0., 0.};
+    fall_n::geom::Vertex<dim> n2{2, 0., 1., 0.};
+    fall_n::geom::Vertex<dim> n3{3, 1., 1., 0.};
+    fall_n::geom::Vertex<dim> n4{4, 0., 0., 1.};
+    fall_n::geom::Vertex<dim> n5{5, 1., 0., 1.};
+    fall_n::geom::Vertex<dim> n6{6, 0., 1., 1.};
+    fall_n::geom::Vertex<dim> n7{7, 1., 1., 1.};
 
-    std::array<fall_n::Node<dim>*, 8> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7};
+    std::array<const fall_n::geom::Vertex<dim>*, 8> nodes{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7};
     fall_n::mesh::Lagrange<3, 2, 2, 2> element(nodes);
 
     const double exact = 1.0 / 27.0;
@@ -538,10 +538,10 @@ TEST_CASE("line length under increasing quadrature order")
     // Integrate f(s)=1 → length=5 for any order ≥ 1 (since linear element, dm is constant).
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> a{0, 1.0, 2.0, 3.0};
-    fall_n::Node<dim> b{1, 4.0, 6.0, 3.0};
+    fall_n::geom::Vertex<dim> a{0, 1.0, 2.0, 3.0};
+    fall_n::geom::Vertex<dim> b{1, 4.0, 6.0, 3.0};
 
-    std::array<fall_n::Node<dim>*, 2> nodes{&a, &b};
+    std::array<const fall_n::geom::Vertex<dim>*, 2> nodes{&a, &b};
     fall_n::mesh::Lagrange<3, 2> element(nodes);
 
     // n=1
@@ -577,12 +577,12 @@ TEST_CASE("matrix integration over an inclined plane")
     // Result should be √2 · I₃.
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0, 1.0};
 
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<3, 2, 2> element(nodes);
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -604,10 +604,10 @@ TEST_CASE("line embedded in 2D")
     // Line from (0,0) to (3,4) in 2D. Length = 5.
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> a{0, 0.0, 0.0};
-    fall_n::Node<dim> b{1, 3.0, 4.0};
+    fall_n::geom::Vertex<dim> a{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> b{1, 3.0, 4.0};
 
-    std::array<fall_n::Node<dim>*, 2> nodes{&a, &b};
+    std::array<const fall_n::geom::Vertex<dim>*, 2> nodes{&a, &b};
     fall_n::mesh::Lagrange<2, 2> element(nodes);
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<dim> geom(element, integrator);
@@ -635,12 +635,12 @@ TEST_CASE("anisotropic quadrature orders")
     // Can use 1 point in y-direction (constant in y).
     static constexpr std::size_t dim = 2;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0};
 
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<2, 2, 2> element(nodes);
 
     auto f = [](fall_n::mesh::Cell<dim>& g, std::span<const double> xi) {
@@ -682,12 +682,12 @@ TEST_CASE("inclined plane area under increasing quadrature order")
     // Integrate with 1×1, 2×2, 3×3 — should all be exact (constant integrand on affine element).
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n1{0, 0.0, 0.0, 0.0};
-    fall_n::Node<dim> n2{1, 1.0, 0.0, 0.0};
-    fall_n::Node<dim> n3{2, 1.0, 1.0, 1.0};
-    fall_n::Node<dim> n4{3, 0.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n1{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n2{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<dim> n3{2, 1.0, 1.0, 1.0};
+    fall_n::geom::Vertex<dim> n4{3, 0.0, 1.0, 1.0};
 
-    std::array<fall_n::Node<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
+    std::array<const fall_n::geom::Vertex<dim>*, 4> nodes{&n1, &n2, &n4, &n3};
     fall_n::mesh::Lagrange<3, 2, 2> element(nodes);
     const double exact_area = std::sqrt(2.0);
 

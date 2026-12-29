@@ -71,7 +71,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     const int num_host_nodes = box.grid.num_nodes();
     // Every node carries its displacement, and every host node the enriched vector of plane 1.
     SolidModel model{box.domain, SolidModel::container_type{}};
-    for (const auto& node : box.domain.nodes()) {
+    for (const auto& node : box.domain.vertices()) {
         model.dof_map().declare<fall_n::elem::Displacement<3>>(node.id());
         if (static_cast<int>(node.id()) < num_host_nodes) {
             model.dof_map().declare<fall_n::xfem::EnrichedDisplacement<3>>(node.id(), 1);
@@ -93,7 +93,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     REQUIRE(VecDuplicate(model.displacement(), u.ptr()) == 0);
     PetscScalar* values = nullptr;
     REQUIRE(VecGetArray(u.get(), &values) == 0);
-    for (const auto& node : box.domain.nodes()) {
+    for (const auto& node : model.nodes()) {
         const auto dofs = node.dofs();
         for (std::size_t d = 0; d < 3; ++d) {
             if (dofs.size() == 6) {

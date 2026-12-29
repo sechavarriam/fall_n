@@ -22,7 +22,7 @@
 
 #include <fall_n/Domain.hh>
 #include <fall_n/Error.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -610,9 +610,8 @@ TEST_CASE("a model of handles assembles an element without the local kernel")
     REQUIRE(analysis.solve());
 
     // u = F L / (E A) at the free end.
-    const auto& node = model.domain().node(1);
     PetscScalar u = 0.0;
-    const PetscInt dof = node.dofs()[0];
+    const PetscInt dof = model.node(1).dof(0);
     REQUIRE(VecGetValues(model.displacement(), 1, &dof, &u) == 0);
     CHECK(u == doctest::Approx(F * L / (Es * A)).epsilon(1e-10));
 }
@@ -668,7 +667,7 @@ namespace {
 // A straight bar of NNodes nodes along x in a cell that carries the rule Rule.
 template <std::size_t NNodes, typename Rule>
 struct FreeBar {
-    std::array<fall_n::Node<3>, NNodes> nodes;
+    std::array<fall_n::geom::Vertex<3>, NNodes> nodes;
     fall_n::mesh::Lagrange<3, NNodes> element;
     Rule integrator;
     fall_n::mesh::Cell<3> geom;
@@ -681,17 +680,17 @@ struct FreeBar {
     FreeBar(const FreeBar&) = delete;
     FreeBar& operator=(const FreeBar&) = delete;
 
-    [[nodiscard]] static std::array<fall_n::Node<3>, NNodes> make_nodes(double length)
+    [[nodiscard]] static std::array<fall_n::geom::Vertex<3>, NNodes> make_nodes(double length)
     {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
-            return std::array<fall_n::Node<3>, NNodes>{fall_n::Node<3>{
+            return std::array<fall_n::geom::Vertex<3>, NNodes>{fall_n::geom::Vertex<3>{
                 I, length * static_cast<double>(I) / static_cast<double>(NNodes - 1), 0.0, 0.0}...};
         }(std::make_index_sequence<NNodes>{});
     }
 
-    [[nodiscard]] std::array<fall_n::Node<3>*, NNodes> node_pointers()
+    [[nodiscard]] std::array<const fall_n::geom::Vertex<3>*, NNodes> node_pointers()
     {
-        std::array<fall_n::Node<3>*, NNodes> pointers{};
+        std::array<const fall_n::geom::Vertex<3>*, NNodes> pointers{};
         for (std::size_t i = 0; i < NNodes; ++i) {
             pointers[i] = &nodes[i];
         }

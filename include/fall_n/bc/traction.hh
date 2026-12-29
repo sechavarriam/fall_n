@@ -18,6 +18,7 @@
 #include <petsc.h>
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/DofMap.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/petsc/vec.hh>
@@ -87,7 +88,7 @@ namespace fall_n::bc {
 ///
 /// \code
 /// fall_n::bc::apply_traction<3>(model.domain().faces("Load"), {0.0, 0.0, -1.0e3},
-///                               model.loads());
+///                               model.dof_map(), model.loads());
 /// // the same through the model:
 /// model.apply_surface_traction("Load", 0.0, 0.0, -1.0e3);
 /// \endcode
@@ -96,16 +97,16 @@ namespace fall_n::bc {
 /// \param surface_elements    the boundary cells, such as Domain::faces(name); only read
 /// \param traction            uniform traction t̄ in global components, [F/L²] on surfaces and
 ///                            [F/L] on lines
+/// \param map                 map of the model, which gives the indices of the surface nodes
 /// \param nodal_forces_local  local vector of the DM of the model, such as
 ///                            Model::loads(); the forces [F] are added, not owned
-/// \pre the nodes of every cell carry their degree-of-freedom indices, so Model::setup has
-///      run (not checked)
-/// \throws fall_n::Error of kind usage if a node of a cell has fewer than dim degrees of freedom;
-///         the forces of the cells before it are then already added and the vector is not
-///         assembled
+/// \throws fall_n::Error of kind usage before Model::setup(), and if a node of a cell has fewer
+///         than dim degrees of freedom; the forces of the cells before it are then already added
+///         and the vector is not assembled
 template <std::size_t dim>
 void apply_traction(std::span<fall_n::mesh::Cell<dim>> surface_elements,
                     const std::array<double, dim>& traction,
+                    const DofMap& map,
                     petsc::DofField nodal_forces_local)
 {
     for (auto& surf_geo : surface_elements) {
@@ -118,14 +119,14 @@ void apply_traction(std::span<fall_n::mesh::Cell<dim>> surface_elements,
         std::vector<PetscInt> dof_indices;
         dof_indices.reserve(dim * n_nodes);
         for (std::size_t I = 0; I < n_nodes; ++I) {
-            const auto node_dofs = surf_geo.node(I).dofs();
+            const auto node_dofs = map.dofs(static_cast<std::size_t>(surf_geo.node_id(I)));
             if (node_dofs.size() < dim) {
                 throw Error{ErrorKind::usage,
                             "fall_n::bc::apply_traction: a surface node has fewer DOFs "
                             "than the traction has components"};
             }
             for (std::size_t d = 0; d < dim; ++d) {
-                dof_indices.push_back(static_cast<PetscInt>(node_dofs[d]));
+                dof_indices.push_back(node_dofs[static_cast<PetscInt>(d)]);
             }
         }
 

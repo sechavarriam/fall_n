@@ -11,7 +11,6 @@
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
 #include <fall_n/mesh/Cell.hh>
-#include <fall_n/mesh/DofStorage.hh>
 #include <fall_n/mesh/FaceSide.hh>
 #include <fall_n/mesh/Field.hh>
 #include <fall_n/mesh/Plex.hh>

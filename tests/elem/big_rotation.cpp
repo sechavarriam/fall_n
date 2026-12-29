@@ -98,7 +98,7 @@ Tip arc_tip(double level)
 template <typename ModelType>
 std::vector<double> nodal_values(const ModelType& model, std::size_t node_id)
 {
-    const auto dofs = model.domain().node(node_id).dofs();
+    const auto dofs = model.node(node_id).dofs();
     const PetscScalar* values = nullptr;
     VecGetArrayRead(model.displacement(), &values);
     std::vector<double> out(dofs.size());

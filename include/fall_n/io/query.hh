@@ -36,17 +36,16 @@ namespace fall_n::io {
 /// vector of the DM, so the local indices of the node apply whatever the layout of the global
 /// vector. A node with fewer than three degrees of freedom has zeros in the missing components.
 ///
-/// \tparam ModelType   model type with domain().node(id) and displacement(), as fall_n::Model
+/// \tparam ModelType   model type with node(id) and displacement(), as fall_n::Model
 /// \param model     the model, read only
-/// \param node_id   user id of the node, the key of Domain::node(id)
+/// \param node_id   user id of the node, the key of Model::node(id)
 /// \return the translation of the node [L]
 /// \pre the node exists and displacement() is not null, that is, the model is set up
 ///      (not checked)
 template <typename ModelType>
 Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
 {
-    const auto& node = model.domain().node(node_id);
-    const auto dofs = node.dofs();
+    const auto dofs = model.node(node_id).dofs();
 
     const PetscScalar* values = nullptr;
     FALL_N_PETSC_CHECK(VecGetArrayRead(model.displacement(), &values));
@@ -76,10 +75,10 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
 /// displacement, from their committed state; after a converged step this is the trial state
 /// that the analysis left. Nothing is committed.
 ///
-/// \tparam ModelType  model type with domain().node(id), dm(), displacement() and elements(),
+/// \tparam ModelType  model type with node(id), dm(), displacement() and elements(),
 ///                    whose elements model FiniteElement, as fall_n::Model
 /// \param model    the model; not const because its elements evaluate their internal force
-/// \param node_id  user id of the node, the key of Domain::node(id)
+/// \param node_id  user id of the node, the key of Model::node(id)
 /// \return one entry per degree of freedom of the node, in the order of Node::dofs(): forces
 ///         [F] at translations and moments [F·L] at rotations
 /// \pre the node exists and displacement() is not null, that is, the model is set up
@@ -87,7 +86,7 @@ Eigen::Vector3d translation(const ModelType& model, std::size_t node_id)
 template <typename ModelType>
 Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
 {
-    const auto dofs = model.domain().node(node_id).dofs();
+    const auto dofs = model.node(node_id).dofs();
     const auto holds_node = [dofs](auto& element) {
         if constexpr (elem::DofIndexed<std::remove_reference_t<decltype(element)>>) {
             const auto& element_dofs = element.dofs();
@@ -122,11 +121,11 @@ Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
 ///
 /// Reads the entry with VecGetValues at the local index of the degree of freedom.
 ///
-/// \tparam ModelType   model type with domain().node(id), as fall_n::Model
+/// \tparam ModelType   model type with node(id), as fall_n::Model
 /// \param model     the model, read only; only its domain is used
 /// \param vec       vector indexed by the local indices of the DM, such as
 ///                  Model::displacement(); borrowed
-/// \param node_id   user id of the node, the key of Domain::node(id)
+/// \param node_id   user id of the node, the key of Model::node(id)
 /// \param dof       local index of the degree of freedom in the node. io::NodalComponent
 ///                  numbers it for a node of a frame, a shell or a solid: translations 0 to
 ///                  2, rotations 3 to 5. On a node that xfem::Continuum enriches the indices
@@ -141,8 +140,7 @@ template <typename ModelType>
 double
 nodal_dof_value(const ModelType& model, petsc::DofField vec, std::size_t node_id, std::size_t dof)
 {
-    const auto& node = model.domain().node(node_id);
-    const auto dofs = node.dofs();
+    const auto dofs = model.node(node_id).dofs();
     if (dof >= dofs.size())
         return 0.0;
 
@@ -160,7 +158,7 @@ nodal_dof_value(const ModelType& model, petsc::DofField vec, std::size_t node_id
 ///
 ///     max over nodes n of ‖u_n‖,  u_n = translation(model, n)
 ///
-/// \tparam ModelType  model type with domain().nodes(), domain().node(id) and displacement(), as
+/// \tparam ModelType  model type with nodes(), node(id) and displacement(), as
 ///                 fall_n::Model
 /// \param model    the model, read only
 /// \return the largest norm, ≥ 0; 0 for a model without nodes
@@ -169,7 +167,7 @@ template <typename ModelType>
 double max_translation(const ModelType& model)
 {
     double max_u = 0.0;
-    for (const auto& node : model.domain().nodes())
+    for (const auto& node : model.nodes())
         max_u = std::max(max_u, translation(model, node.id()).norm());
     return max_u;
 }
@@ -179,7 +177,7 @@ double max_translation(const ModelType& model)
 ///
 ///     max over nodes n of |u_n[comp]|,  u_n = translation(model, n)
 ///
-/// \tparam ModelType  model type with domain().nodes(), domain().node(id) and displacement(), as
+/// \tparam ModelType  model type with nodes(), node(id) and displacement(), as
 ///                 fall_n::Model
 /// \param model    the model, read only
 /// \param comp     component: 0 for x, 1 for y, 2 for z
@@ -189,7 +187,7 @@ template <typename ModelType>
 double max_component(const ModelType& model, std::size_t comp)
 {
     double max_u = 0.0;
-    for (const auto& node : model.domain().nodes()) {
+    for (const auto& node : model.nodes()) {
         max_u = std::max(max_u,
                          std::abs(translation(model, node.id())[static_cast<Eigen::Index>(comp)]));
     }

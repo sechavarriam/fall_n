@@ -82,7 +82,7 @@ static_assert(util::is_complete(labels(NodalComponent{})));
 /// channels `{{42, 0}, {42, 2}, {99, 0}}` with interval 1 record u_x and u_z of node 42 and
 /// u_x of node 99 at every step.
 ///
-/// \tparam ModelType  model type of the analysis with domain().node(id) and displacement(), as
+/// \tparam ModelType  model type of the analysis with node(id) and displacement(), as
 ///                 fall_n::Model
 template <typename ModelType>
 class NodeRecorder : public solve::Observer<ModelType> {
@@ -153,13 +153,11 @@ public:
 
         for (std::size_t i = 0; i < channels_.size(); ++i) {
             const auto& ch = channels_[i];
-            const auto& node = model.domain().node(ch.node);
-            const auto dofs = node.dofs();
+            const auto node = model.node(ch.node);
 
             double val = 0.0;
-            if (ch.dof < dofs.size()) {
-                PetscInt global_idx = dofs[ch.dof];
-                val = static_cast<double>(u_arr[global_idx]);
+            if (ch.dof < node.num_dofs()) {
+                val = static_cast<double>(u_arr[node.dof(ch.dof)]);
             }
             data_[i].push_back(val);
         }

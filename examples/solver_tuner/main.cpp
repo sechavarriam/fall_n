@@ -142,7 +142,7 @@ Path run_path(const PathOptions& options)
         }
     }
 
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : domain.vertices()) {
         const Eigen::Vector3d exact{0.0, 0.0, (stretch - 1.0) * node.coord(2)};
         const double error = (io::translation(model, node.id()) - exact).cwiseAbs().maxCoeff();
         path.error = std::max(path.error, error / ((stretch - 1.0) * a));

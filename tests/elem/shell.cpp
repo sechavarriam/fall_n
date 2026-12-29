@@ -19,7 +19,7 @@
 #include "doctest.h"
 
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/gauss/SimplexRule.hh>
@@ -65,10 +65,10 @@ int count_zero_eigenvalues(ShellType& elem, double tol = 1e-6)
 // =========================================================================
 
 struct MITC4Fixture {
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 1.0, 0.0, 0.0};
-    fall_n::Node<3> n2{2, 0.0, 1.0, 0.0};
-    fall_n::Node<3> n3{3, 1.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 1.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n2{2, 0.0, 1.0, 0.0};
+    fall_n::geom::Vertex<3> n3{3, 1.0, 1.0, 0.0};
 
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
@@ -77,7 +77,8 @@ struct MITC4Fixture {
     fall_n::Material<fall_n::mat::Shell3D> material{relation};
 
     MITC4Fixture()
-        : element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}}, geom{element, integrator}
+        : element{std::array<const fall_n::geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}},
+          geom{element, integrator}
     {
         geom.set_plex_id(0);
     }
@@ -98,15 +99,15 @@ struct MITC9Fixture {
     // 9 nodes for a 1×1 unit square on the z=0 plane
     // geom::LagrangeCell<3, 3> node order: tensor product (-1, 0, +1) × (-1, 0, +1).
     // Mapped to physical: [0,1]×[0,1]
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0}; // (-1,-1) → (0,0)
-    fall_n::Node<3> n1{1, 0.5, 0.0, 0.0}; // ( 0,-1) → (0.5,0)
-    fall_n::Node<3> n2{2, 1.0, 0.0, 0.0}; // (+1,-1) → (1,0)
-    fall_n::Node<3> n3{3, 0.0, 0.5, 0.0}; // (-1, 0) → (0,0.5)
-    fall_n::Node<3> n4{4, 0.5, 0.5, 0.0}; // ( 0, 0) → (0.5,0.5) center
-    fall_n::Node<3> n5{5, 1.0, 0.5, 0.0}; // (+1, 0) → (1,0.5)
-    fall_n::Node<3> n6{6, 0.0, 1.0, 0.0}; // (-1,+1) → (0,1)
-    fall_n::Node<3> n7{7, 0.5, 1.0, 0.0}; // ( 0,+1) → (0.5,1)
-    fall_n::Node<3> n8{8, 1.0, 1.0, 0.0}; // (+1,+1) → (1,1)
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0}; // (-1,-1) → (0,0)
+    fall_n::geom::Vertex<3> n1{1, 0.5, 0.0, 0.0}; // ( 0,-1) → (0.5,0)
+    fall_n::geom::Vertex<3> n2{2, 1.0, 0.0, 0.0}; // (+1,-1) → (1,0)
+    fall_n::geom::Vertex<3> n3{3, 0.0, 0.5, 0.0}; // (-1, 0) → (0,0.5)
+    fall_n::geom::Vertex<3> n4{4, 0.5, 0.5, 0.0}; // ( 0, 0) → (0.5,0.5) center
+    fall_n::geom::Vertex<3> n5{5, 1.0, 0.5, 0.0}; // (+1, 0) → (1,0.5)
+    fall_n::geom::Vertex<3> n6{6, 0.0, 1.0, 0.0}; // (-1,+1) → (0,1)
+    fall_n::geom::Vertex<3> n7{7, 0.5, 1.0, 0.0}; // ( 0,+1) → (0.5,1)
+    fall_n::geom::Vertex<3> n8{8, 1.0, 1.0, 0.0}; // (+1,+1) → (1,1)
 
     fall_n::mesh::Lagrange<3, 3, 3> element;
     fall_n::gauss::Legendre<3, 3> integrator; // 3×3 = 9 Gauss points
@@ -115,7 +116,8 @@ struct MITC9Fixture {
     fall_n::Material<fall_n::mat::Shell3D> material{relation};
 
     MITC9Fixture()
-        : element{std::array<fall_n::Node<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6, &n7, &n8}},
+        : element{std::array<const fall_n::geom::Vertex<3>*, 9>{&n0, &n1, &n2, &n3, &n4, &n5, &n6,
+                                                                &n7, &n8}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -137,22 +139,23 @@ struct MITC16Fixture {
     // 16 nodes for a 1×1 unit square on the z=0 plane
     // geom::LagrangeCell<4,4> ordering: tensor product on {-1,-1/3,+1/3,+1}²
     // Mapped: xi ∈ {-1,-1/3,1/3,1} → x ∈ {0, 1/3, 2/3, 1}
-    std::array<fall_n::Node<3>, 16> nodes{fall_n::Node<3>{0, 0.0, 0.0, 0.0},
-                                          fall_n::Node<3>{1, 1.0 / 3.0, 0.0, 0.0},
-                                          fall_n::Node<3>{2, 2.0 / 3.0, 0.0, 0.0},
-                                          fall_n::Node<3>{3, 1.0, 0.0, 0.0},
-                                          fall_n::Node<3>{4, 0.0, 1.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{5, 1.0 / 3.0, 1.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{6, 2.0 / 3.0, 1.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{7, 1.0, 1.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{8, 0.0, 2.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{9, 1.0 / 3.0, 2.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{10, 2.0 / 3.0, 2.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{11, 1.0, 2.0 / 3.0, 0.0},
-                                          fall_n::Node<3>{12, 0.0, 1.0, 0.0},
-                                          fall_n::Node<3>{13, 1.0 / 3.0, 1.0, 0.0},
-                                          fall_n::Node<3>{14, 2.0 / 3.0, 1.0, 0.0},
-                                          fall_n::Node<3>{15, 1.0, 1.0, 0.0}};
+    std::array<fall_n::geom::Vertex<3>, 16> nodes{
+        fall_n::geom::Vertex<3>{0, 0.0, 0.0, 0.0},
+        fall_n::geom::Vertex<3>{1, 1.0 / 3.0, 0.0, 0.0},
+        fall_n::geom::Vertex<3>{2, 2.0 / 3.0, 0.0, 0.0},
+        fall_n::geom::Vertex<3>{3, 1.0, 0.0, 0.0},
+        fall_n::geom::Vertex<3>{4, 0.0, 1.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{5, 1.0 / 3.0, 1.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{6, 2.0 / 3.0, 1.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{7, 1.0, 1.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{8, 0.0, 2.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{9, 1.0 / 3.0, 2.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{10, 2.0 / 3.0, 2.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{11, 1.0, 2.0 / 3.0, 0.0},
+        fall_n::geom::Vertex<3>{12, 0.0, 1.0, 0.0},
+        fall_n::geom::Vertex<3>{13, 1.0 / 3.0, 1.0, 0.0},
+        fall_n::geom::Vertex<3>{14, 2.0 / 3.0, 1.0, 0.0},
+        fall_n::geom::Vertex<3>{15, 1.0, 1.0, 0.0}};
 
     fall_n::mesh::Lagrange<3, 4, 4> element;
     fall_n::gauss::Legendre<4, 4> integrator; // 4×4 = 16 Gauss points
@@ -161,10 +164,10 @@ struct MITC16Fixture {
     fall_n::Material<fall_n::mat::Shell3D> material{relation};
 
     MITC16Fixture()
-        : element{std::array<fall_n::Node<3>*, 16>{&nodes[0], &nodes[1], &nodes[2], &nodes[3],
-                                                   &nodes[4], &nodes[5], &nodes[6], &nodes[7],
-                                                   &nodes[8], &nodes[9], &nodes[10], &nodes[11],
-                                                   &nodes[12], &nodes[13], &nodes[14], &nodes[15]}},
+        : element{std::array<const fall_n::geom::Vertex<3>*, 16>{
+              &nodes[0], &nodes[1], &nodes[2], &nodes[3], &nodes[4], &nodes[5], &nodes[6],
+              &nodes[7], &nodes[8], &nodes[9], &nodes[10], &nodes[11], &nodes[12], &nodes[13],
+              &nodes[14], &nodes[15]}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -205,10 +208,10 @@ namespace {
 // A flat square MITC4 of side `side` and thickness `thickness` in the xy plane, in a consistent
 // system of units with the modulus E (MPa is MN/m² and N/mm²).
 struct SquareMITC4 {
-    fall_n::Node<3> n0;
-    fall_n::Node<3> n1;
-    fall_n::Node<3> n2;
-    fall_n::Node<3> n3;
+    fall_n::geom::Vertex<3> n0;
+    fall_n::geom::Vertex<3> n1;
+    fall_n::geom::Vertex<3> n2;
+    fall_n::geom::Vertex<3> n3;
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
@@ -220,7 +223,7 @@ struct SquareMITC4 {
           n1{1, side, 0.0, 0.0},
           n2{2, 0.0, side, 0.0},
           n3{3, side, side, 0.0},
-          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}},
           geom{element, integrator},
           relation{{.E = E, .nu = nu, .t = thickness}},
           material{relation}
@@ -260,10 +263,10 @@ TEST_CASE("a shell rejects a cell that is not a surface with its number of nodes
                       fall_n::ErrorKind::usage);
 
     // Four nodes, but a solid.
-    fall_n::Node<3> apex{4, 0.0, 0.0, 1.0};
+    fall_n::geom::Vertex<3> apex{4, 0.0, 0.0, 1.0};
     fall_n::mesh::Cell<3> tetrahedron{
         fall_n::mesh::Simplex<3, 3, 1>{
-            std::array<fall_n::Node<3>*, 4>{&four.n0, &four.n1, &four.n2, &apex}},
+            std::array<const fall_n::geom::Vertex<3>*, 4>{&four.n0, &four.n1, &four.n2, &apex}},
         fall_n::gauss::SimplexRule<3, 1>{}};
     CHECK_THROWS_KIND(static_cast<void>(fall_n::elem::MITC4<>{&tetrahedron, four.material}),
                       fall_n::ErrorKind::usage);
@@ -517,9 +520,9 @@ std::array<double, 3> distorted_tilted_coords(std::size_t k)
 }
 
 template <std::size_t P, std::size_t... K>
-std::array<fall_n::Node<3>, P * P> make_distorted_nodes(std::index_sequence<K...>)
+std::array<fall_n::geom::Vertex<3>, P * P> make_distorted_nodes(std::index_sequence<K...>)
 {
-    return {{fall_n::Node<3>{K, distorted_tilted_coords<P>(K)}...}};
+    return {{fall_n::geom::Vertex<3>{K, distorted_tilted_coords<P>(K)}...}};
 }
 
 template <std::size_t P, typename ShellType>
@@ -527,7 +530,8 @@ struct DistortedFixture {
     static constexpr std::size_t order = P;
     static constexpr std::size_t n = P * P;
 
-    std::array<fall_n::Node<3>, n> nodes = make_distorted_nodes<P>(std::make_index_sequence<n>{});
+    std::array<fall_n::geom::Vertex<3>, n> nodes =
+        make_distorted_nodes<P>(std::make_index_sequence<n>{});
 
     fall_n::mesh::Lagrange<3, P, P> element;
     fall_n::gauss::Legendre<P, P> integrator;
@@ -540,9 +544,9 @@ struct DistortedFixture {
         geom.set_plex_id(0);
     }
 
-    std::array<fall_n::Node<3>*, n> node_pointers()
+    std::array<const fall_n::geom::Vertex<3>*, n> node_pointers()
     {
-        std::array<fall_n::Node<3>*, n> ptrs{};
+        std::array<const fall_n::geom::Vertex<3>*, n> ptrs{};
         for (std::size_t i = 0; i < n; ++i)
             ptrs[i] = &nodes[i];
         return ptrs;
@@ -788,7 +792,7 @@ constexpr bool approx(double a, double b, double tol = 1e-12)
 struct ShellFixture {
     static constexpr std::size_t dim = 3;
 
-    fall_n::Node<dim> n0, n1, n2, n3;
+    fall_n::geom::Vertex<dim> n0, n1, n2, n3;
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<dim> geom;
@@ -802,7 +806,7 @@ struct ShellFixture {
           n1{1, Lx, 0.0, 0.0},
           n2{2, 0.0, Ly, 0.0},
           n3{3, Lx, Ly, 0.0},
-          element{std::array<fall_n::Node<dim>*, 4>{&n0, &n1, &n2, &n3}},
+          element{std::array<const fall_n::geom::Vertex<dim>*, 4>{&n0, &n1, &n2, &n3}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);

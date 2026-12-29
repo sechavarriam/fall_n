@@ -348,13 +348,13 @@ fall_n_test(geom point
 fall_n_test(bc cyclic_displacement
     LIBS NONE  LABEL unit)
 
-fall_n_test(mesh dof_storage
-    LIBS CORE  LABEL unit)
-
 fall_n_test(mesh domain_vertices
     LIBS FULL  LABEL unit)
 
 fall_n_test(mesh dof_map
+    LIBS FULL  LABEL unit)
+
+fall_n_test(mesh node
     LIBS FULL  LABEL unit)
 
 fall_n_test(mesh msh_reader

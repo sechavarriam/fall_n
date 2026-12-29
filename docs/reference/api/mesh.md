@@ -61,15 +61,13 @@ Lengths that describe the size of a cell, from its nodes and its Jacobian. The b
 ```{doxygenfunction} fall_n::mesh::equivalent_side
 ```
 
-## Topology and degree-of-freedom storage
+## Topology and fields of unknowns
 
 `Plex` owns the PETSc DMPlex that stores the incidence graph of the cells and vertices of a
 domain, with labels and without coordinates {cite:p}`KnepleyKarpeev2009_DMPlex`.
 `Domain::build` fills it, and the `fall_n::DofMap` of each model lays its unknowns out on a clone
 of it with a PetscSection. A node carries fields of unknowns, types that model `Field`, and
-`DofRange` is the range of the indices of one of them. A node keeps the PETSc indices of its degrees of freedom in a type that models
-`DofStorage`: `SmallDofs` (inside the object up to a capacity, on the heap beyond it) is the
-default, `InlineDofs` has a fixed capacity and `DynamicDofs` uses a `std::vector`.
+`DofRange` is the range of the indices of one of them.
 
 ```{doxygenconcept} fall_n::mesh::Field
 ```
@@ -82,19 +80,6 @@ default, `InlineDofs` has a fixed capacity and `DynamicDofs` uses a `std::vector
 
 ```{doxygenclass} fall_n::mesh::Plex
 :members:
-```
-
-```{doxygenconcept} fall_n::mesh::DofStorage
-```
-
-```{doxygenclass} fall_n::mesh::SmallDofs
-:members:
-```
-
-```{doxygenclass} fall_n::mesh::InlineDofs
-```
-
-```{doxygenclass} fall_n::mesh::DynamicDofs
 ```
 
 ## Gmsh reader

@@ -428,8 +428,7 @@ TEST_CASE("dynamic analysis state snapshot")
     VecSet(u_local, 0.0);
 
     // Push node 1 in x
-    auto& node1 = f.domain.node(1);
-    auto idx = node1.dofs();
+    const auto idx = f.model->node(1).dofs();
     double val = 0.001;
     VecSetValue(u_local, idx[0], val, INSERT_VALUES);
     VecAssemblyBegin(u_local);

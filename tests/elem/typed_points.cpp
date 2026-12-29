@@ -90,7 +90,7 @@ Eigen::VectorXd displacement(const fall_n::mesh::Cell<3>& cell, const Gradient& 
     const auto num_nodes = static_cast<Eigen::Index>(cell.num_nodes());
     Eigen::VectorXd u(3 * num_nodes);
     for (Eigen::Index i = 0; i < num_nodes; ++i) {
-        const auto& node = cell.node(static_cast<std::size_t>(i));
+        const auto& node = cell.node_point(static_cast<std::size_t>(i));
         const Eigen::Vector3d X{node.coord(0), node.coord(1), node.coord(2)};
         u.segment<3>(3 * i) = s * (1.0 + 0.3 * X[0] * X[2]) * (G * X);
     }

@@ -53,7 +53,7 @@ template <std::size_t dim>
     for (std::size_t a = 0; a < cell.num_nodes(); ++a) {
         double along = 0.0;
         for (std::size_t d = 0; d < dim; ++d) {
-            along += cell.node(a).coord(d) * unit[d];
+            along += cell.node_point(a).coord(d) * unit[d];
         }
         low = std::min(low, along);
         high = std::max(high, along);

@@ -98,7 +98,7 @@ TEST_CASE("displacement threshold director pauses dynamic analysis")
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dofs()[0];
+            PetscInt dof = model->node(id).dof(0);
             VecSetValueLocal(f_local, dof, f_per_node, ADD_VALUES);
         }
 
@@ -148,7 +148,7 @@ TEST_CASE("transition report captures the trigger details")
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dofs()[0];
+            PetscInt dof = model->node(id).dof(0);
             VecSetValueLocal(f_local, dof, 1.0, ADD_VALUES);
         }
 
@@ -208,7 +208,7 @@ TEST_CASE("state transfer between two models")
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain_a.node(id).dofs()[0];
+            PetscInt dof = model_a->node(id).dof(0);
             VecSetValueLocal(f_local, dof, 0.5, ADD_VALUES);
         }
 
@@ -291,7 +291,7 @@ TEST_CASE("analysis director pipeline with a threshold transition")
             VecSet(f_local, 0.0);
 
             for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-                PetscInt dof = domain.node(id).dofs()[0];
+                PetscInt dof = raw->node(id).dof(0);
                 VecSetValueLocal(f_local, dof, 0.5, ADD_VALUES);
             }
 
@@ -359,7 +359,7 @@ TEST_CASE("exceedance report identifies the affected nodes")
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dofs()[0];
+            PetscInt dof = model->node(id).dof(0);
             VecSetValueLocal(f_local, dof, 1.0, ADD_VALUES);
         }
 
@@ -376,7 +376,7 @@ TEST_CASE("exceedance report identifies the affected nodes")
 
     // Set threshold at half the max displacement — only some nodes exceed
     double threshold = max_u * 0.5;
-    auto exc_report = fall_n::solve::find_exceedance(domain, state.displacement, threshold);
+    auto exc_report = fall_n::solve::find_exceedance(*model, state.displacement, threshold);
 
     CHECK(exc_report.threshold == threshold);
 
@@ -513,7 +513,7 @@ TEST_CASE("analysis completes when the threshold is not reached")
         VecSet(f_local, 0.0);
 
         for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-            PetscInt dof = domain.node(id).dofs()[0];
+            PetscInt dof = model->node(id).dof(0);
             VecSetValueLocal(f_local, dof, 1e-6, ADD_VALUES);
         }
 
@@ -552,14 +552,14 @@ TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
         model->set_density(1.0);
         return model;
     };
-    const auto constant_load = [](ModelType& model, fall_n::Domain<dim>& domain) {
-        return [&model, &domain](double /*t*/, fall_n::petsc::Unknowns f_ext) {
+    const auto constant_load = [](ModelType& model) {
+        return [&model](double /*t*/, fall_n::petsc::Unknowns f_ext) {
             DM dm = model.dm();
             Vec f_local;
             DMGetLocalVector(dm, &f_local);
             VecSet(f_local, 0.0);
             for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
-                PetscInt dof = domain.node(id).dofs()[0];
+                PetscInt dof = model.node(id).dof(0);
                 VecSetValueLocal(f_local, dof, 0.5, ADD_VALUES);
             }
             DMLocalToGlobal(dm, f_local, ADD_VALUES, f_ext);
@@ -578,10 +578,10 @@ TEST_CASE("inject_dynamic_state continues a paused run from its time and state")
 
     DynA coarse{*model_a};
     coarse.set_time_step(dt);
-    coarse.model().set_force_function(constant_load(*model_a, domain_a));
+    coarse.model().set_force_function(constant_load(*model_a));
     DynA fine{*model_b};
     fine.set_time_step(dt);
-    fine.model().set_force_function(constant_load(*model_b, domain_b));
+    fine.model().set_force_function(constant_load(*model_b));
 
     auto [director, trigger] = fall_n::solve::pause_on_displacement<ModelType>(u_lim);
     CHECK(coarse.step_until(t_end, director) == fall_n::solve::StepVerdict::pause);

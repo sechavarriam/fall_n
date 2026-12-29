@@ -26,7 +26,7 @@
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Beam.hh>
@@ -74,9 +74,9 @@ const rc::OnsetStrains onset{.cracking = 1.2e-4, .yield = 2.0e-3, .compression =
 /// A column of 3 m along z between two nodes, and a displacement vector for the six degrees of
 /// freedom of each.
 struct Column {
-    fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
-    fall_n::Node<3> n1{1, 0.0, 0.0, 3.0};
-    fall_n::mesh::Lagrange<3, 2> line{std::array<fall_n::Node<3>*, 2>{&n0, &n1}};
+    fall_n::geom::Vertex<3> n0{0, 0.0, 0.0, 0.0};
+    fall_n::geom::Vertex<3> n1{1, 0.0, 0.0, 3.0};
+    fall_n::mesh::Lagrange<3, 2> line{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}};
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
     fall_n::petsc::OwnedDofField u{};

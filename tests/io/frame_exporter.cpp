@@ -28,7 +28,7 @@
 #include "paths.hh"
 
 #include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
+#include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -47,7 +47,7 @@ using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using ShellElement = fall_n::elem::MITC4<>;
 
 struct BeamFixture {
-    fall_n::Node<3> n0, n1;
+    fall_n::geom::Vertex<3> n0, n1;
     fall_n::mesh::Lagrange<3, 2> element;
     fall_n::gauss::Legendre<2> integrator;
     fall_n::mesh::Cell<3> geom;
@@ -64,7 +64,7 @@ struct BeamFixture {
     BeamFixture()
         : n0{0, 0.0, 0.0, 0.0},
           n1{1, 2.0, 0.0, 0.0},
-          element{std::array<fall_n::Node<3>*, 2>{&n0, &n1}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 2>{&n0, &n1}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);
@@ -83,7 +83,7 @@ struct MockBeamModel {
 };
 
 struct ShellFixture {
-    fall_n::Node<3> n0, n1, n2, n3;
+    fall_n::geom::Vertex<3> n0, n1, n2, n3;
     fall_n::mesh::Lagrange<3, 2, 2> element;
     fall_n::gauss::Legendre<2, 2> integrator;
     fall_n::mesh::Cell<3> geom;
@@ -95,7 +95,7 @@ struct ShellFixture {
           n1{1, 1.0, 0.0, 0.0},
           n2{2, 0.0, 1.0, 0.0},
           n3{3, 1.0, 1.0, 0.0},
-          element{std::array<fall_n::Node<3>*, 4>{&n0, &n1, &n2, &n3}},
+          element{std::array<const fall_n::geom::Vertex<3>*, 4>{&n0, &n1, &n2, &n3}},
           geom{element, integrator}
     {
         geom.set_plex_id(0);

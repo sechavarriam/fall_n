@@ -90,7 +90,7 @@ TEST_CASE("DMPlex labels capture the mixed topology")
     PetscInt value = -1;
     DMLabelGetValue(point_role, domain.cell(0).plex_id(), &value);
     CHECK(value == 1);
-    DMLabelGetValue(point_role, domain.node(0).plex_id.value(), &value);
+    DMLabelGetValue(point_role, domain.vertex_plex_id(0), &value);
     CHECK(value == 0);
 
     // Topological dimension of each point
@@ -98,7 +98,7 @@ TEST_CASE("DMPlex labels capture the mixed topology")
     CHECK(value == 1);
     DMLabelGetValue(topo_dim, domain.cell(1).plex_id(), &value);
     CHECK(value == 2);
-    DMLabelGetValue(topo_dim, domain.node(0).plex_id.value(), &value);
+    DMLabelGetValue(topo_dim, domain.vertex_plex_id(0), &value);
     CHECK(value == 0);
 
     const auto beam_group = domain.group_id("beam");
@@ -149,9 +149,9 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices")
     CHECK((vertex_end - vertex_start) == 4);
 
     // Six DOFs on every vertex, none on the cells
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : model.nodes()) {
         PetscInt ndof = -1;
-        PetscSectionGetDof(local_section, node.plex_id.value(), &ndof);
+        PetscSectionGetDof(local_section, node.plex_id(), &ndof);
         CHECK(ndof == 6);
     }
 

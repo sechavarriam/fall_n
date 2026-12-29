@@ -1,37 +1,32 @@
 # fall_n: model, analyses and errors
 
-The root namespace `fall_n` holds the most used nouns of the library: the discretized domain
-and its nodes, the map of the unknowns, the type-erased material and element handles with the element concept, the
-discrete model, the three analyses, the error type and the version. Each root header belongs
-to the layer of the layer table of {doc}`../../dev/style` that matches its role: `Domain.hh`,
-`Node.hh` and `DofMap.hh` to `mesh` (6), `Material.hh` to `mat` (9), `Element.hh` and `FiniteElement.hh`
-to `elem` (11), `Model.hh` to the model layer (13), the three analyses to `solve` (14), and
-`Error.hh` and `version.hh` to `util` (0), so that every layer may include them. A program
+The root namespace `fall_n` holds the most used nouns of the library: the discretized domain,
+the map of the unknowns and the nodes of a model, the type-erased material and element handles
+with the element concept, the discrete model, the three analyses, the error type and the
+version. Each root header belongs to the layer of the layer table of {doc}`../../dev/style` that
+matches its role: `Domain.hh`, `DofMap.hh` and `Node.hh` to `mesh` (6), `Material.hh` to `mat`
+(9), `Element.hh` and `FiniteElement.hh` to `elem` (11), `Model.hh` to the model layer (13), the
+three analyses to `solve` (14), and `Error.hh` and `version.hh` to `util` (0), so that every
+layer may include them. A program
 includes one header per type (`<fall_n/Model.hh>`) or the umbrella `<fall_n/fall_n.hh>`, which
 also includes the umbrellas of `util`, `petsc`, `math`, `gauss`, `geom`, `mesh`, `bc`, `kin`,
 `mat`, `elem`, `solve` and `io`. The namespaces `rc`, `xfem`, `fe2` and `optim` have their own
 umbrellas and are included apart. {doc}`../../explanation/architecture` explains how the
 pieces fit.
 
-## Domain and nodes
+## Domain
 
 `Domain<dim>` is the discretized region Ω_h = ∪_e Ω_e of a body: its geometric vertices, its
-cells with their integration points, named groups of face cells, the analysis nodes made from
-the vertices and the `mesh::Plex` that holds the incidence graph of cells and vertices
-{cite:p}`KnepleyKarpeev2009_DMPlex`. Nodes and cells are added in any order, and `build()`
-binds the cells and assembles the plex. `Node<Dim>` is a point with degrees of freedom: its
-coordinates, a user id, the PETSc indices of its degrees of freedom and the plex id of its
-vertex. The model keeps the constraints, not the node.
+cells with their integration points, named groups of face cells and the `mesh::Plex` that holds
+the incidence graph of cells and vertices {cite:p}`KnepleyKarpeev2009_DMPlex`. Vertices and
+cells are added in any order, and `build()` binds the cells and assembles the plex. A domain has
+no unknowns.
 
 ```{doxygenclass} fall_n::Domain
 :members:
 ```
 
-```{doxygenclass} fall_n::Node
-:members:
-```
-
-## The unknowns
+## The unknowns and the nodes
 
 `DofMap` holds the unknowns of a model on the nodes of its mesh: the fields that each node
 carries, the constrained components and the indices in the vectors of the model. A model owns
@@ -40,7 +35,15 @@ one, `Model::dof_map()`, so several models share a domain
 `mesh::Field` ({doc}`mesh`). `elem::Displacement` and `elem::Rotation` ({doc}`elem`) and
 `xfem::EnrichedDisplacement` ({doc}`xfem`) are those of the library.
 
+`Node<Dim>` is a vertex seen from one model: its position with the unknowns that the model
+carries there. `Model::node(id)` gives one and `Model::nodes()` all of them. It is a view of two
+pointers and stores nothing.
+
 ```{doxygenclass} fall_n::DofMap
+:members:
+```
+
+```{doxygenclass} fall_n::Node
 :members:
 ```
 

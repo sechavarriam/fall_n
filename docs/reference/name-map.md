@@ -211,7 +211,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `src/mesh/gmsh/ReadNumber.hh` | `<fall_n/mesh/msh/detail/read_number.hh>` (internal) |
 | `src/model/BoundaryCondition.hh` | `<fall_n/bc/Pattern.hh>` |
 | `src/model/BuildingDomainBuilder.hh` | `<fall_n/mesh/building.hh>` |
-| `src/model/DoFStorage.hh` | `<fall_n/mesh/DofStorage.hh>` |
+| `src/model/DoFStorage.hh` | merged into `<fall_n/mesh/Field.hh>` |
 | `src/model/GroundMotionRecord.hh` | `<fall_n/bc/Accelerogram.hh>` |
 | `src/model/LoadUtilities.hh` | removed |
 | `src/model/MaterialPoint.hh` | removed |
@@ -412,7 +412,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `DomainError` | `fall_n::util::DomainError` |
 | `DomainKnowledge` | `fall_n::optim::DomainKnowledge` |
 | `DynamicAnalysis` | `fall_n::DynamicAnalysis` |
-| `DynamicDoFStorage` | `fall_n::mesh::DynamicDofs` |
+| `DynamicDoFStorage` | `fall_n::mesh::DofRange` |
 | `DynamicObserverList` | `fall_n::solve::ObserverList` |
 | `ElementDamageInfo` | `fall_n::solve::ElementDemand` |
 | `ElementGeometry` | `fall_n::mesh::Cell` |
@@ -458,7 +458,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `HyperelasticRelation` | `fall_n::mat::Hyperelastic` |
 | `IncrementPredictorSettings` | `fall_n::solve::PredictorOptions` |
 | `Individual` | `fall_n::optim::Individual` |
-| `InlineDoFs` | `fall_n::mesh::InlineDofs` |
+| `InlineDoFs` | `fall_n::mesh::DofRange` |
 | `IntegrationPoint` | `fall_n::geom::IntegrationPoint` |
 | `InternalFieldSnapshot` | `fall_n::mat::FieldSnapshot` |
 | `IsotropicDamageState` | `fall_n::mat::DamageVariables` |
@@ -659,7 +659,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `SimplexIntegrator` | `fall_n::gauss::SimplexRule` |
 | `SiteAdaptiveRelaxationSettings` | `fall_n::fe2::AdaptiveRelaxation` |
 | `SituationalKnowledge` | `fall_n::optim::SituationalKnowledge` |
-| `SmallDoFs` | `fall_n::mesh::SmallDofs` |
+| `SmallDoFs` | `fall_n::mesh::DofRange` |
 | `SmallRotation` | `fall_n::kin::shell::SmallRotation` |
 | `SmallStrain` | `fall_n::kin::SmallStrain` |
 | `SolidMaterial` | `fall_n::mat::ContinuumSpace` |
@@ -793,7 +793,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `DeflationPolicy` | `fall_n::solve::Deflation` |
 | `DifferentiableDamageDrivingForcePolicy` | `fall_n::mat::SmoothDamageDriver` |
 | `DifferentiableDamageEvolutionPolicy` | `fall_n::mat::SmoothEvolution` |
-| `DoFStorageLike` | `fall_n::mesh::DofStorage` |
+| `DoFStorageLike` | `fall_n::mesh::DofRange` |
 | `DrivenSubscaleModel` | `fall_n::fe2::Driven` |
 | `ElasticConstitutiveRelation` | `fall_n::mat::LinearLaw` |
 | `EnergyContinuationBackend` | `fall_n::solve::EnergyBackend` |
@@ -1684,10 +1684,10 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `beam_for` | `beam_at` | `BeamBridge` |
 | `bending_modulus` | `bending_stiffness` | `fall_n::mat::ElasticShellSection` |
 | `best_line_search_trial_growth_tolerance` | `best_growth` | `fall_n::solve::bordered::NewtonOptions` |
-| `bind_all_` | `bind_all` | `fall_n::Domain` |
 | `bind_integration_point` | `bind` | `fall_n::elem::MaterialPoint` |
 | `bind_integration_points` | `bind_points` | `fall_n::elem::Continuum` |
 | `bind_integration_points` | `bind_points` | `fall_n::xfem::Continuum` |
+| `bind_node` | `bind_point` | `Cell` |
 | `BMatrixT` | `strain_matrix_type` | `Beam` |
 | `BMatrixT` | `strain_matrix_type` | `Shell` |
 | `BMatrixT` | `strain_matrix_type` | `TimoshenkoBeam` |
@@ -2425,7 +2425,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ground_motions` | `excitations` | `fall_n::bc::Pattern` |
 | `ground_motions_` | `excitations_` | `fall_n::bc::Pattern` |
 | `grow_arc_length_factor` | `grow_ratio` | `fall_n::solve::AdaptiveOptions` |
-| `grow_to` | `reallocate` | `SmallDofs` |
 | `growth_factor` | `grow_factor` | `fall_n::solve::AdaptiveOptions` |
 | `grtol` | `rtol` | `fall_n::solve::EnergyOptions` |
 | `guard_points` | `breakpoints` | `fall_n::solve::AdaptiveOptions` |
@@ -2763,7 +2762,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `linesearch_max_backtracks` | `max_cuts` | `fall_n::solve::RegularizedOptions` |
 | `linesearch_type_override` | `line_search_type` | `fall_n::solve::Profile` |
 | `link_geometry_to_elements` | `bind_points` | `fall_n::Domain` |
-| `link_nodes_to_elements` | `bind_nodes` | `fall_n::Domain` |
+| `link_nodes_to_elements` | `bind_points` | `fall_n::Domain` |
 | `load_column` | `dr_dlambda` | `fall_n::solve::bordered::System` |
 | `load_column` | `dr_dlambda` | `fall_n::solve::bordered::detail::DenseSystem` |
 | `load_correction_abs` | `dlambda` | `fall_n::solve::bordered::Iteration` |
@@ -2851,7 +2850,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `make_face_geometry` | `make_face` | `Interface` |
 | `make_legacy_crack_planes_` | `make_planes_` | `Continuum` |
 | `make_linearized_section_response_` | `make_linearized_` | `XfemPatch` |
-| `make_node_from_vertex` | `make_node` | `fall_n::Domain` |
 | `make_reaction_section_response_` | `make_reaction_` | `XfemPatch` |
 | `make_reference_kinematics` | `reference_measures` | `fall_n::mat::FiniteStrainDamage` |
 | `make_sample_from_control_` | `make_control_sample_` | `XfemLocal` |
@@ -3037,6 +3035,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `node` | `node_id` | `Prescribed` |
 | `node` | `node_id` | `Serendipity` |
 | `node` | `node_id` | `Simplex` |
+| `node` | `vertex` | `fall_n::Domain` |
 | `node_count` | `num_nodes` | `fall_n::fe2::XfemPatch` |
 | `node_has_any_enrichment_` | `is_enriched_` | `Continuum` |
 | `node_has_plane_enrichment_` | `is_enriched_` | `Continuum` |
@@ -3045,16 +3044,17 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `node_id` | `node` | `fall_n::bc::NodalLoad` |
 | `node_id` | `node` | `fall_n::bc::Prescribed` |
 | `node_id` | `node` | `fall_n::solve::NodeExceedance` |
-| `node_p` | `node` | `Cell` |
+| `node_p` | `node_point` | `Cell` |
 | `node_p` | `node` | `Holder` |
 | `node_p` | `node` | `Interface` |
 | `node_p` | `node` | `Lagrange` |
 | `node_p` | `node` | `Serendipity` |
 | `node_p` | `node` | `Simplex` |
-| `NodeArray` | `nodes_type` | `fall_n::mesh::Lagrange` |
-| `NodeArray` | `nodes_type` | `fall_n::mesh::Serendipity` |
-| `NodeArray` | `nodes_type` | `fall_n::mesh::Simplex` |
+| `NodeArray` | `vertices_type` | `fall_n::mesh::Lagrange` |
+| `NodeArray` | `vertices_type` | `fall_n::mesh::Serendipity` |
+| `NodeArray` | `vertices_type` | `fall_n::mesh::Simplex` |
 | `NodeIdSelector` | `Ids` | `fall_n::bc::Ids` |
+| `nodes` | `vertices` | `fall_n::Domain` |
 | `nodes` | `node_ids` | `fall_n::mesh::Lagrange` |
 | `nodes` | `node_ids` | `fall_n::mesh::Serendipity` |
 | `nodes` | `node_ids` | `fall_n::mesh::Simplex` |
@@ -3063,9 +3063,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `nodes_` | `node_ids_` | `fall_n::mesh::Simplex` |
 | `nodes_info_` | `nodes` | `fall_n::mesh::msh::detail::Reader` |
 | `nodes_on_face` | `face_nodes` | `fall_n::mesh::BoxGrid` |
-| `nodes_p_` | `node_ptrs_` | `fall_n::mesh::Lagrange` |
-| `nodes_p_` | `node_ptrs_` | `fall_n::mesh::Serendipity` |
-| `nodes_p_` | `node_ptrs_` | `fall_n::mesh::Simplex` |
 | `nodes_x` | `num_nodes_x` | `fall_n::mesh::BoxGrid` |
 | `nodes_y` | `num_nodes_y` | `fall_n::mesh::BoxGrid` |
 | `nodes_z` | `num_nodes_z` | `fall_n::mesh::BoxGrid` |
@@ -4070,6 +4067,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `VectorT` | `vector_type` | `fall_n::mat::VoigtVector` |
 | `VectorT` | `vector_type` | `fall_n::math::SymmetricTensor2` |
 | `VectorT` | `vector_type` | `fall_n::math::Tensor2` |
+| `Vertices` | `corners_type` | `fall_n::geom::LagrangeCell` |
 | `vertices_type` | `corners_type` | `LagrangeCell` |
 | `view_keyword_info` | `section_text` | `Reader` |
 | `virtual_work_compatibility` | `compatibility` | `Measures` |

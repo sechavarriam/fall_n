@@ -130,7 +130,7 @@ void on_strained_model(MaterialOf material_of, Body body)
     const Eigen::Matrix3d G = gradient();
     PetscScalar* u = nullptr;
     REQUIRE(VecGetArray(model.displacement(), &u) == 0);
-    for (const auto& node : domain.nodes()) {
+    for (const auto& node : model.nodes()) {
         const Eigen::Vector3d x{node.coord(0), node.coord(1), node.coord(2)};
         const Eigen::Vector3d value = G * x;
         const auto dofs = node.dofs();

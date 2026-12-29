@@ -165,8 +165,7 @@ host_weights(const Domain<3>& domain, const mesh::BoxGrid& grid, const Embedding
                 const int giy = step * emb.host_elem_iy + i1;
                 const int giz = step * emb.host_elem_iz + i2;
                 const PetscInt node_id = grid.node_id(gix, giy, giz);
-                const PetscInt plex_id =
-                    domain.node(static_cast<std::size_t>(node_id)).plex_id.value();
+                const PetscInt plex_id = domain.vertex_plex_id(static_cast<std::size_t>(node_id));
 
                 const double Ni = is_serendipity
                                       ? hex20_shape({i0, i1, i2}, {emb.xi, emb.eta, emb.zeta})
@@ -628,10 +627,10 @@ public:
 
                 const std::size_t embedding_index = bar * nodes_per_bar + iz;
                 const auto& emb = embeddings.at(embedding_index);
-                const auto& rebar_node = domain.node(static_cast<std::size_t>(emb.node));
+                const auto& rebar_node = domain.vertex(static_cast<std::size_t>(emb.node));
 
                 couplings_.push_back(Tie{
-                    .bar_id = rebar_node.plex_id.value(),
+                    .bar_id = domain.vertex_plex_id(rebar_node.id()),
                     .weights = detail::host_weights(domain, grid, emb),
                 });
             }
@@ -658,10 +657,10 @@ public:
         couplings_.reserve(embeddings.size());
 
         for (const auto& emb : embeddings) {
-            const auto& rebar_node = domain.node(static_cast<std::size_t>(emb.node));
+            const auto& rebar_node = domain.vertex(static_cast<std::size_t>(emb.node));
 
             couplings_.push_back(Tie{
-                .bar_id = rebar_node.plex_id.value(),
+                .bar_id = domain.vertex_plex_id(rebar_node.id()),
                 .weights = detail::host_weights(domain, grid, emb),
             });
         }
@@ -922,16 +921,15 @@ public:
         component_ = component;
         anchor_node_id_ = anchor_node_id;
 
-        const auto anchor_id = domain.node(anchor_node_id).plex_id.value();
+        const auto anchor_id = domain.vertex_plex_id(anchor_node_id);
         ties_.reserve(slave_nodes.size());
         for (const auto node_id : slave_nodes) {
             if (node_id == anchor_node_id) {
                 continue;
             }
-            const auto& slave = domain.node(node_id);
             ties_.push_back(DofPair{
                 .anchor_plex_id = anchor_id,
-                .slave_plex_id = slave.plex_id.value(),
+                .slave_plex_id = domain.vertex_plex_id(node_id),
                 .component = component,
             });
         }
