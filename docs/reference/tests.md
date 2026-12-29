@@ -358,7 +358,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.rejects_control_begin` | compile, solve, api | `tests/solve/rejects/control_begin.cpp` |
 | `solve.rejects_control_run` | compile, solve, api | `tests/solve/rejects/control_run.cpp` |
 | `solve.rejects_dynamic_no_mass` | compile, solve, api | `tests/solve/rejects/dynamic_no_mass.cpp` |
-| `solve.rejects_nonlinear_no_tangent` | compile, solve, api | `tests/solve/rejects/nonlinear_no_tangent.cpp` |
+| `solve.rejects_no_tangent` | compile, solve, api | `tests/solve/rejects/no_tangent.cpp` |
 | `solve.rejects_ok` | compile, solve, api | `tests/solve/rejects/ok.cpp` |
 | `solve.rejects_problem_temporary` | compile, solve, api | `tests/solve/rejects/problem_temporary.cpp` |
 | `solve.state_contract` | unit, solve | `tests/solve/state_contract.cpp` |

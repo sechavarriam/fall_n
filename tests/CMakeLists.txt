@@ -736,7 +736,7 @@ fall_n_compile_fail(solve control_begin
 # The analyses ask their problem for capabilities, and solve::Problem borrows its problem.
 fall_n_compile_fail(solve dynamic_no_mass
     MATCH "fall_n/solve/capabilities.hh:[0-9]+:[0-9]+:   required for the satisfaction of .MassAssembling<ModelType>. .with ModelType = .unnamed.::Massless.")
-fall_n_compile_fail(solve nonlinear_no_tangent
+fall_n_compile_fail(solve no_tangent
     MATCH "fall_n/solve/capabilities.hh:[0-9]+:[0-9]+:   required for the satisfaction of .TangentAssembling<ModelType>. .with ModelType = .unnamed.::ResidualOnly.")
 fall_n_compile_fail(solve problem_temporary
     MATCH "use of deleted function .fall_n::solve::Problem::Problem.P&&. .with P = .anonymous.::Small.")
