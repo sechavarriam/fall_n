@@ -13,6 +13,7 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
 #include <format>
 #include <memory>
 #include <string>
@@ -173,6 +174,8 @@ private:
         virtual void set_time(double t) = 0;
         /// Writes the initial state of the actions into u and v (StateInitializing).
         virtual void initial_state(petsc::Unknowns u, petsc::Unknowns v) = 0;
+        /// Writes the unit rigid translation along an axis into g (RigidMoving).
+        virtual void rigid_translation(std::size_t axis, petsc::Unknowns g) const = 0;
     };
 
     /// Implementation of Interface for one problem type P: keeps the address of the problem
@@ -424,6 +427,17 @@ private:
                 FALL_N_PETSC_CHECK(VecSet(v, 0.0));
             }
         }
+        /// Forwards to P::rigid_translation, or refuses.
+        void rigid_translation(std::size_t axis, petsc::Unknowns g) const override
+        {
+            if constexpr (RigidMoving<P>) {
+                std::as_const(*problem_).rigid_translation(axis, g);
+            } else {
+                throw Error{ErrorKind::usage,
+                            "fall_n::solve::Problem::rigid_translation: the problem does not "
+                            "give its rigid translations"};
+            }
+        }
     };
 
     std::unique_ptr<Interface> impl_; ///< the holder of the problem; never null
@@ -591,6 +605,13 @@ public:
     /// Writes the initial state of the actions of the problem into u and v; zero for a problem
     /// without initial conditions.
     void initial_state(petsc::Unknowns u, petsc::Unknowns v) { impl_->initial_state(u, v); }
+    /// Writes the unit rigid translation of the problem along a global axis into g.
+    ///
+    /// \throws fall_n::Error of kind usage when the problem does not give it
+    void rigid_translation(std::size_t axis, petsc::Unknowns g) const
+    {
+        impl_->rigid_translation(axis, g);
+    }
 };
 
 } // namespace fall_n::solve

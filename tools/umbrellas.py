@@ -60,6 +60,9 @@ SUMMARY = {
            "homogenization and relaxation",
 }
 HAND = {"kin", "solve"}
+# Headers that need an optional dependency, with the macro that the build defines when it was
+# found. An umbrella includes them behind it.
+OPTIONAL = {"fall_n/ModalAnalysis.hh": "FALL_N_WITH_SLEPC"}
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"](fall_n/[^>"]+)[>"]', re.M)
 
 
@@ -96,8 +99,14 @@ def dependency_order(headers):
     return order
 
 
+def include_line(header):
+    line = f"#include <{header}>"
+    macro = OPTIONAL.get(header)
+    return line if macro is None else f"#if defined({macro})\n{line}\n#endif"
+
+
 def umbrella_text(path, title, includes):
-    lines = [f"#include <{h}>" for h in includes]
+    lines = [include_line(h) for h in includes]
     if path.exists():
         text = path.read_text(encoding="utf-8")
         first = re.search(r'^[ \t]*#[ \t]*include', text, re.M)
@@ -121,7 +130,7 @@ def wanted():
     core_order = dependency_order(core)
     umbrellas = [f"fall_n/{ns}.hh" for ns in CORE_NAMESPACES]
     title = ("Umbrella header of the core of fall_n: Domain, Node, Material, Element, "
-             "FiniteElement, Model, the three analyses, the error type, the version and the "
+             "FiniteElement, Model, the analyses, the error type, the version and the "
              "umbrellas of util, petsc, math, gauss, geom, mesh, bc, kin, mat, elem, solve and "
              "io. The namespaces rc, xfem, fe2 and optim have their own umbrellas and are "
              "included apart.")

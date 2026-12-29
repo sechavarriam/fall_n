@@ -15,6 +15,7 @@ gives the commands, and {doc}`../guides/cmake` the use of the installed package.
 | `FALL_N_BUILD_PERF` | `ON` when fall_n is the top-level project | the performance probes of `perf/` |
 | `FALL_N_BUILD_BENCH` | `ON` when fall_n is the top-level project | the reference benchmarks of `bench/` and their tests `bench.<name>` ({doc}`benchmarks`) |
 | `FALL_N_BUILD_DOCS` | `OFF` | adds the target `docs`, which runs Doxygen and `sphinx-build -W` and writes the site to `<build>/docs/html`, when both programs are found; otherwise the configure step warns (see {doc}`../guides/install`) |
+| `FALL_N_USE_SLEPC` | `ON` | uses SLEPc when `pkg-config` finds it with the release of PETSc; `fall_n::fall_n` then links it and defines `FALL_N_WITH_SLEPC`, which `fall_n::ModalAnalysis` needs ({doc}`../guides/install`) |
 | `FALL_N_WERROR` | `OFF` | compiler warnings become errors (`-Werror`, `/WX` with MSVC) |
 | `FALL_N_ASSERTS` | `OFF` | removes `-DNDEBUG` from the Release and RelWithDebInfo flags, so that `assert()` stays live |
 | `FALL_N_SANITIZE` | empty | a list passed to `-fsanitize=`, for example `address,undefined` |

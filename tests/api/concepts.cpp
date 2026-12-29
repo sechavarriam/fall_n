@@ -416,6 +416,8 @@ static_assert(solve::detail::CapabilityReporting<InertialProblem>);
 static_assert(!solve::detail::CapabilityReporting<StaticProblem>);
 static_assert(solve::StateInitializing<InertialProblem>);
 static_assert(solve::detail::LoadReporting<SolidModel>);
+static_assert(solve::RigidMoving<SolidModel>);
+static_assert(!solve::RigidMoving<StaticProblem>);
 static_assert(!solve::detail::LoadReporting<StaticProblem>);
 
 static_assert(solve::ResidualAssembling<InertialProblem>);

@@ -16,10 +16,18 @@ copies the headers and the CMake package files that another project reads
 | Eigen | 3.4 | |
 | VTK | 9 | the modules of the writers, from `CommonCore` to `FiltersGeneral` |
 | OpenMP | | used when found |
+| SLEPc | the release of PETSc | optional: `fall_n::ModalAnalysis` needs it. Found through `pkg-config` |
 
 The configure step stops with an error when PETSc is older than 3.22. The tolerance
 setters of older releases read `PETSC_DETERMINE` and `PETSC_UNLIMITED` differently from the
 way the solver profiles use them.
+
+SLEPc {cite:p}`HernandezRomanVidal2005_SLEPc` is optional. Its release must be the one of
+PETSc, 3.24 with 3.24, and the configure step reports the one it found and whether it is used.
+Without it the library builds and installs whole, `<fall_n/fall_n.hh>` leaves the modal analysis
+out, and a program that includes `<fall_n/ModalAnalysis.hh>` stops with an `#error` that says so.
+The packages are `mingw-w64-ucrt-x86_64-slepc` in MSYS2 and `slepc-dev` in Debian. `SLEPC_DIR`
+names an installation in another place, and `-DFALL_N_USE_SLEPC=OFF` leaves SLEPc out.
 
 ## Windows with MSYS2 UCRT64
 

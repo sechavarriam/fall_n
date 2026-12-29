@@ -149,6 +149,7 @@ the settings of the library in the same way. This table follows the calls to
 | SNES of each local model, its KSP and PC | `fe2::ContinuumLocal` | `local_` |
 | SNES of the analyses inside the local models | the regularized engine of `fe2::ContinuumLocal`, `fe2::XfemPatch` | `local_` |
 | KSP | `LinearAnalysis`, `solve::ArcLength`, `solve::bordered::newton` | none |
+| EPS of SLEPc, its ST, KSP and PC | `ModalAnalysis` | `modal_`, then `eps_` or `st_` |
 
 The two prefixes of the library are the constants `solve::local_options_prefix` (`local_`)
 and `solve::predictor_options_prefix` (`predictor_`). The constructor

@@ -1,0 +1,124 @@
+// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-License-Identifier: MPL-2.0
+
+/// \file
+/// The generalized symmetric eigenproblem that the modal analysis solves with SLEPc
+/// [HernandezRomanVidal2005_SLEPc]: solve::detail::Eigenpairs and solve::detail::smallest_eigenpairs.
+#pragma once
+
+#if !defined(FALL_N_WITH_SLEPC)
+#error "This analysis needs SLEPc. Install it and configure fall_n again (docs/guides/install.md)."
+#endif
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <utility>
+#include <vector>
+
+#include <slepceps.h>
+
+#include <fall_n/petsc/OwnedHandle.hh>
+#include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/vec.hh>
+
+namespace fall_n::solve::detail {
+
+/// Eigenpairs of A x = λ B x, in the order that the solver was asked for.
+struct Eigenpairs {
+    std::vector<double> values{};                ///< eigenvalues λ
+    std::vector<petsc::OwnedUnknowns> vectors{}; ///< eigenvectors x, xᵀ B x = 1
+    bool converged{false};                       ///< every pair that was asked for converged
+};
+
+/// Starts SLEPc on the running PETSc, once. SLEPc is finalized with PETSc.
+inline void start_slepc()
+{
+    PetscBool running = PETSC_FALSE;
+    FALL_N_PETSC_CHECK(SlepcInitialized(&running));
+    if (running == PETSC_FALSE) {
+        FALL_N_PETSC_CHECK(SlepcInitialize(nullptr, nullptr, nullptr, nullptr));
+        FALL_N_PETSC_CHECK(PetscRegisterFinalize(SlepcFinalize));
+    }
+}
+
+/// Scales x so that xᵀ B x = 1 and its entry of largest magnitude is positive.
+///
+/// \param B  symmetric positive semidefinite matrix; not owned
+/// \param x  vector, scaled in place; not owned
+/// \return false, with x untouched, when xᵀ B x is not positive
+inline bool normalize(Mat B, Vec x)
+{
+    Vec raw = nullptr;
+    FALL_N_PETSC_CHECK(VecDuplicate(x, &raw));
+    const petsc::OwnedVec image{raw};
+    FALL_N_PETSC_CHECK(MatMult(B, x, image.get()));
+    PetscScalar square = 0.0;
+    FALL_N_PETSC_CHECK(VecDot(image.get(), x, &square));
+    if (!(square > 0.0)) {
+        return false;
+    }
+    PetscReal low = 0.0;
+    PetscReal high = 0.0;
+    FALL_N_PETSC_CHECK(VecMin(x, nullptr, &low));
+    FALL_N_PETSC_CHECK(VecMax(x, nullptr, &high));
+    const double sign = (-low > high) ? -1.0 : 1.0;
+    FALL_N_PETSC_CHECK(VecScale(x, sign / std::sqrt(static_cast<double>(square))));
+    return true;
+}
+
+/// The eigenpairs of A x = λ B x with the eigenvalues closest to zero, in ascending |λ|.
+///
+/// A is symmetric and B symmetric positive semidefinite. The Krylov-Schur method of SLEPc
+/// runs on the shifted and inverted problem (A − σ B)⁻¹ B x = θ x with the shift σ = 0, which
+/// takes one direct factorization of A. The PETSc options with the prefix come last, so
+/// -<prefix>eps_target moves the shift, for an A that is singular, and -<prefix>st_pc_type
+/// or -<prefix>eps_tol replace the factorization or the tolerance. A direction that B does not
+/// see (xᵀ B x = 0) has an infinite eigenvalue and is left out.
+///
+/// \param A       symmetric matrix, assembled; not owned
+/// \param B       symmetric positive semidefinite matrix, assembled; not owned
+/// \param count   number of pairs, positive; the size of A bounds the ones that exist
+/// \param prefix  options prefix of the EPS
+/// \throws petsc::Error when a SLEPc call fails, such as the factorization of a singular A
+[[nodiscard]] inline Eigenpairs smallest_eigenpairs(Mat A, Mat B, int count, const char* prefix)
+{
+    start_slepc();
+    PetscInt rows = 0;
+    FALL_N_PETSC_CHECK(MatGetSize(A, &rows, nullptr));
+    const PetscInt wanted = std::min(static_cast<PetscInt>(count), rows);
+    petsc::OwnedHandle<EPS, EPSDestroy> eps;
+    FALL_N_PETSC_CHECK(EPSCreate(PetscObjectComm(reinterpret_cast<PetscObject>(A)), eps.ptr()));
+    FALL_N_PETSC_CHECK(EPSSetOptionsPrefix(eps.get(), prefix));
+    FALL_N_PETSC_CHECK(EPSSetOperators(eps.get(), A, B));
+    FALL_N_PETSC_CHECK(EPSSetProblemType(eps.get(), EPS_GHEP));
+    FALL_N_PETSC_CHECK(EPSSetDimensions(eps.get(), wanted, PETSC_DETERMINE, PETSC_DETERMINE));
+    FALL_N_PETSC_CHECK(EPSSetTolerances(eps.get(), 1.0e-10, PETSC_DETERMINE));
+    FALL_N_PETSC_CHECK(EPSSetTarget(eps.get(), 0.0));
+    FALL_N_PETSC_CHECK(EPSSetWhichEigenpairs(eps.get(), EPS_TARGET_MAGNITUDE));
+    ST transform = nullptr;
+    FALL_N_PETSC_CHECK(EPSGetST(eps.get(), &transform));
+    FALL_N_PETSC_CHECK(STSetType(transform, STSINVERT));
+    FALL_N_PETSC_CHECK(EPSSetFromOptions(eps.get()));
+    FALL_N_PETSC_CHECK(EPSSolve(eps.get()));
+
+    PetscInt found = 0;
+    FALL_N_PETSC_CHECK(EPSGetConverged(eps.get(), &found));
+    Eigenpairs pairs;
+    for (PetscInt k = 0; k < found && pairs.values.size() < static_cast<std::size_t>(count); ++k) {
+        Vec x = nullptr;
+        FALL_N_PETSC_CHECK(MatCreateVecs(A, &x, nullptr));
+        petsc::OwnedUnknowns vector{x};
+        PetscScalar value = 0.0;
+        FALL_N_PETSC_CHECK(EPSGetEigenpair(eps.get(), k, &value, nullptr, vector, nullptr));
+        if (!normalize(B, vector)) {
+            continue;
+        }
+        pairs.values.push_back(static_cast<double>(value));
+        pairs.vectors.push_back(std::move(vector));
+    }
+    pairs.converged = pairs.values.size() == static_cast<std::size_t>(count);
+    return pairs;
+}
+
+} // namespace fall_n::solve::detail

@@ -30,7 +30,8 @@
 #     <ns> and api. A positive control runs alone among the checks (RESOURCE_LOCK, see
 #     _FALL_N_COMPILE_CHECK_LOCKS below).
 #
-# Library tiers: FULL = MPI, PETSc, Eigen and VTK (with VTK autoinit); CORE = MPI, PETSc
+# Library tiers: FULL = MPI, PETSc, Eigen and VTK (with VTK autoinit), and SLEPc when
+# FALL_N_WITH_SLEPC is true; CORE = MPI, PETSc
 # and Eigen; EIGEN = Eigen; VTK = VTK; NONE = headers only. OpenMP is linked on every tier
 # but NONE when it is available. A doctest test links tests/support/main.cpp, which starts
 # and finalizes PETSc on the FULL and CORE tiers; exit code 77 marks it as skipped.
@@ -65,6 +66,11 @@ function(_fall_n_register_test target name source libs label doctest)
   if(libs STREQUAL "FULL" OR libs STREQUAL "VTK")
     target_link_libraries(${target} PRIVATE ${VTK_LIBRARIES})
     vtk_module_autoinit(TARGETS ${target} MODULES ${VTK_LIBRARIES})
+  endif()
+
+  if(FALL_N_WITH_SLEPC AND libs STREQUAL "FULL")
+    target_link_libraries(${target} PRIVATE PkgConfig::SLEPC)
+    target_compile_definitions(${target} PRIVATE FALL_N_WITH_SLEPC)
   endif()
 
   if(OpenMP_CXX_FOUND AND NOT libs STREQUAL "NONE")

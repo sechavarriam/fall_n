@@ -1965,42 +1965,53 @@ public:
     /// commit or a revert.
     [[nodiscard]] double trial_time() const noexcept { return trial_time_; }
 
+    /// Writes the unit rigid translation ĝ along a global axis into g, a vector of unknowns: 1
+    /// at the degree of freedom `axis` of every node that has more than `axis` degrees of
+    /// freedom, and 0 elsewhere.
+    ///
+    /// \param axis  global axis, 0 to dim − 1
+    /// \param g     vector of unknowns [-], overwritten; borrowed
+    /// \pre setup() has run (not checked)
+    /// \throws fall_n::Error of kind usage when axis is not below dim
+    void rigid_translation(std::size_t axis, fall_n::petsc::Unknowns g) const
+    {
+        if (axis >= dim) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::Model::rigid_translation: axis {} of a model in {} "
+                                    "dimensions",
+                                    axis, dim)};
+        }
+        DM dm = domain_->plex.dm;
+        fall_n::petsc::DMLocalVector lease{dm};
+        const fall_n::petsc::DofField g_local = lease;
+        FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
+        for (const auto& node : domain_->nodes()) {
+            if (node.num_dofs() > axis) {
+                FALL_N_PETSC_CHECK(
+                    VecSetValueLocal(g_local, node.dofs()[axis], 1.0, INSERT_VALUES));
+            }
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(g_local));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
+        FALL_N_PETSC_CHECK(VecSet(g, 0.0));
+        fall_n::petsc::to_unknowns(dm, g_local, INSERT_VALUES, g);
+    }
+
     /// Builds the influence vector M ĝ of every base excitation of the pattern, from the mass
     /// matrix that the caller assembled.
     ///
-    /// ĝ holds 1 at the degree of freedom `axis` of every node that has more than `axis`
-    /// degrees of freedom, and 0 elsewhere. An analysis lends its M once it has assembled it,
+    /// ĝ is the rigid translation along the axis of the excitation (rigid_translation). An
+    /// analysis lends its M once it has assembled it,
     /// and again when the mass changes. Without excitations the call does nothing.
     ///
     /// \param M  assembled mass matrix of the model (assemble_M); borrowed for the call
     void prepare_excitation(Mat M)
     {
-        DM dm = domain_->plex.dm;
         for (auto& excitation : excitations_) {
-            // ĝ: 1 at degree of freedom `axis` of every node that has it
-            fall_n::petsc::OwnedUnknowns g_dir;
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, g_dir.ptr()));
-            FALL_N_PETSC_CHECK(VecSet(g_dir, 0.0));
-
-            fall_n::petsc::DMLocalVector g_lease{dm};
-            const fall_n::petsc::DofField g_local = g_lease;
-            FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
-
-            for (const auto& node : domain_->nodes()) {
-                if (node.num_dofs() > excitation.axis) {
-                    const PetscInt dof_idx = node.dofs()[excitation.axis];
-                    const PetscScalar one = 1.0;
-                    FALL_N_PETSC_CHECK(VecSetValueLocal(g_local, dof_idx, one, INSERT_VALUES));
-                }
-            }
-            FALL_N_PETSC_CHECK(VecAssemblyBegin(g_local));
-            FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
-
-            fall_n::petsc::to_unknowns(dm, g_local, INSERT_VALUES, g_dir);
-
-            excitation.influence.reset();
-            FALL_N_PETSC_CHECK(DMCreateGlobalVector(dm, excitation.influence.ptr()));
-            FALL_N_PETSC_CHECK(MatMult(M, g_dir, excitation.influence));
+            const fall_n::petsc::OwnedUnknowns g = make_vector();
+            rigid_translation(excitation.axis, g);
+            excitation.influence = make_vector();
+            FALL_N_PETSC_CHECK(MatMult(M, g, excitation.influence));
         }
     }
 

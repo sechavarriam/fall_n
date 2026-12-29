@@ -16,6 +16,7 @@
 
 #include <array>
 #include <concepts>
+#include <cstddef>
 #include <format>
 #include <initializer_list>
 #include <string_view>
@@ -278,7 +279,20 @@ concept StateInitializing =
         problem.initial_state(u, v);
     };
 
-/// The optional capabilities of a discrete problem, one per concept of this header.
+/// Problem that knows its rigid translations, for the participation factors of its modes.
+///
+/// - `rigid_translation(axis, g)`, on a const problem, writes the unit translation along a
+///   global axis into g: 1 at the unknowns that are displacements along the axis, 0 at the
+///   others.
+///
+/// \tparam P  problem type, used through a reference
+template <typename P>
+concept RigidMoving = requires(const P& fixed, std::size_t axis, petsc::detail::AsUnknowns g) {
+    fixed.rigid_translation(axis, g);
+};
+
+/// The optional capabilities of a discrete problem, one per concept that an analysis
+/// constrains its problem with.
 ///
 /// A problem of a concrete type shows them in its type, and an analysis rejects at compile
 /// time one that lacks a capability it uses. A problem whose type is erased, solve::Problem,

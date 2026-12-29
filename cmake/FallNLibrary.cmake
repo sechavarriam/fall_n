@@ -16,6 +16,19 @@ configure_file("${PROJECT_SOURCE_DIR}/cmake/version.hh.in"
 file(GLOB _fall_n_include_roots CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*")
 file(GLOB_RECURSE _fall_n_headers CONFIGURE_DEPENDS
      "${PROJECT_SOURCE_DIR}/include/fall_n/*.hh")
+# The headers that need SLEPc stop with an #error without it. They are a header set of their
+# own, installed always and verified (CMAKE_VERIFY_INTERFACE_HEADER_SETS) when SLEPc is there.
+set(_fall_n_slepc_headers
+  "${PROJECT_SOURCE_DIR}/include/fall_n/ModalAnalysis.hh"
+  "${PROJECT_SOURCE_DIR}/include/fall_n/solve/detail/eigenpairs.hh")
+list(REMOVE_ITEM _fall_n_headers ${_fall_n_slepc_headers})
+target_sources(fall_n_library INTERFACE
+  FILE_SET slepc_headers TYPE HEADERS
+  BASE_DIRS "${PROJECT_SOURCE_DIR}/include"
+  FILES ${_fall_n_slepc_headers})
+if(NOT FALL_N_WITH_SLEPC)
+  set_target_properties(fall_n_library PROPERTIES INTERFACE_HEADER_SETS_TO_VERIFY HEADERS)
+endif()
 target_sources(fall_n_library INTERFACE
   FILE_SET HEADERS
   BASE_DIRS "${PROJECT_SOURCE_DIR}/include" "${PROJECT_BINARY_DIR}/include"
@@ -28,6 +41,11 @@ target_link_libraries(fall_n_library INTERFACE
   ${VTK_LIBRARIES})
 if(OpenMP_CXX_FOUND)
   target_link_libraries(fall_n_library INTERFACE OpenMP::OpenMP_CXX)
+endif()
+
+if(FALL_N_WITH_SLEPC)
+  target_link_libraries(fall_n_library INTERFACE PkgConfig::SLEPC)
+  target_compile_definitions(fall_n_library INTERFACE FALL_N_WITH_SLEPC)
 endif()
 
 # The MinGW-w64 GCC requirements of FallNPlatform.cmake, as interface requirements.

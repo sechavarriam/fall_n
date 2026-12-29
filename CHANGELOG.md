@@ -50,6 +50,16 @@ contributions that are not finite elements.
   force f_ref, the loads of the model on its unknowns, and `Model::assemble_residual(u, r)` the
   finished residual f_int(u) − λ f_ref. With them `Model` models `solve::ResidualAssembling`,
   `solve::TangentAssembling` and `solve::LoadScalable`.
+- `fall_n::ModalAnalysis`, in `<fall_n/ModalAnalysis.hh>`: the modes of lowest frequency of a
+  problem with a stiffness and a mass, by the Krylov-Schur method of SLEPc. `angular_frequency`,
+  `frequency`, `period`, `eigenvalue` and `shape` take the number of the mode, and
+  `participation_factor`, `effective_mass` and `total_mass` a global axis too.
+  `set_stiffness(solve::Stiffness::tangent)` finds the modes at the accepted state of the model.
+- SLEPc, an optional dependency of the release of PETSc, which `ModalAnalysis` needs. The option
+  `FALL_N_USE_SLEPC`, `ON` by default, uses it when it is found. Without it
+  `<fall_n/ModalAnalysis.hh>` stops with an `#error` and `<fall_n/fall_n.hh>` leaves it out.
+- `Model::rigid_translation(axis, g)`, the unit rigid translation of the model along a global
+  axis, with the concept `solve::RigidMoving`. The base excitations of a pattern use it.
 - `fall_n::ExplicitAnalysis`, in `<fall_n/ExplicitAnalysis.hh>`: the explicit dynamic analysis
   of a problem by central differences with a lumped mass, with one evaluation of the residual
   per step and no system to solve. It asks its problem for `solve::ResidualAssembling`,

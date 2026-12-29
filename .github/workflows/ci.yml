@@ -212,6 +212,7 @@ jobs:
       options: --shm-size=2g
     env:
       PETSC_DIR: /usr/lib/petsc
+      SLEPC_DIR: /usr/lib/slepc
       OMP_NUM_THREADS: "1"
       OMPI_MCA_rmaps_base_oversubscribe: "1"
       OMPI_ALLOW_RUN_AS_ROOT: "1"
@@ -230,7 +231,7 @@ jobs:
         run: |
           apt-get install -y --no-install-recommends \
             gcc-14 g++-14 cmake ninja-build pkg-config make python3 \
-            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev slepc-dev
 
       # Release with NDEBUG (FALL_N_ASSERTS=OFF): a test that only checks through
       # assert() passes by construction here and fails on the Windows lane.
@@ -337,6 +338,7 @@ jobs:
       options: --shm-size=2g
     env:
       PETSC_DIR: /usr/lib/petsc
+      SLEPC_DIR: /usr/lib/slepc
       OMP_NUM_THREADS: "1"
       OMPI_MCA_rmaps_base_oversubscribe: "1"
       OMPI_ALLOW_RUN_AS_ROOT: "1"
@@ -354,7 +356,7 @@ jobs:
         run: |
           apt-get install -y --no-install-recommends \
             clang libomp-dev g++-14 cmake ninja-build pkg-config make \
-            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev
+            libopenmpi-dev openmpi-bin libeigen3-dev libvtk9-dev petsc-dev slepc-dev
           clang++ --version
 
       - name: Configure
@@ -408,6 +410,7 @@ jobs:
             mingw-w64-ucrt-x86_64-vtk
             mingw-w64-ucrt-x86_64-tbb
             mingw-w64-ucrt-x86_64-petsc
+            mingw-w64-ucrt-x86_64-slepc
 
       - name: Ensure Microsoft MPI runtime
         shell: powershell

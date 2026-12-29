@@ -18,6 +18,26 @@ if(PETSC_VERSION VERSION_LESS 3.22)
   message(FATAL_ERROR "fall_n needs PETSc 3.22 or newer; found ${PETSC_VERSION}")
 endif()
 
+# SLEPc is optional: the modal analysis needs it. Its release must be the one of PETSc,
+# major.minor. SLEPC_DIR, when set, points pkg-config at that installation.
+set(FALL_N_WITH_SLEPC FALSE)
+if(FALL_N_USE_SLEPC)
+  if(DEFINED ENV{SLEPC_DIR} AND NOT "$ENV{SLEPC_DIR}" STREQUAL "")
+    list(APPEND CMAKE_PREFIX_PATH $ENV{SLEPC_DIR}/$ENV{PETSC_ARCH} $ENV{SLEPC_DIR})
+  endif()
+  pkg_search_module(SLEPC IMPORTED_TARGET SLEPc slepc slepc-dmo slepc-dso)
+  if(SLEPC_FOUND)
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+" _petsc_release "${PETSC_VERSION}")
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+" _slepc_release "${SLEPC_VERSION}")
+    if(_petsc_release STREQUAL _slepc_release)
+      set(FALL_N_WITH_SLEPC TRUE)
+    else()
+      message(WARNING "fall_n: SLEPc ${SLEPC_VERSION} does not match PETSc ${PETSC_VERSION}")
+    endif()
+  endif()
+  message(STATUS "fall_n: SLEPc ${SLEPC_VERSION} (FALL_N_WITH_SLEPC=${FALL_N_WITH_SLEPC})")
+endif()
+
 # A PETSc built with PETSC_CLANGUAGE_C, as the MSYS2 one, lacks two C++ macros.
 include(CheckSymbolExists)
 set(CMAKE_REQUIRED_INCLUDES ${PETSC_INCLUDE_DIRS})

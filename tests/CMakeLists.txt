@@ -521,6 +521,12 @@ fall_n_test(solve problem_handle
 fall_n_test(solve explicit_analysis
     LIBS FULL  LABEL unit)
 
+# The modal analysis needs SLEPc, an optional dependency.
+if(FALL_N_WITH_SLEPC)
+  fall_n_test(solve modal_analysis
+    LIBS FULL  LABEL unit)
+endif()
+
 fall_n_test(solve prescribed_motion
     LIBS FULL  LABEL unit)
 

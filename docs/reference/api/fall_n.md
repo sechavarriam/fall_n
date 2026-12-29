@@ -104,7 +104,9 @@ PETSc TS, by default the generalized-α method (TSALPHA2), with viscous damping,
 excitations, observers and step directors {cite:p}`Hughes2000_FEMlinearStaticDynamic`.
 `ExplicitAnalysis` integrates M_L ü + f_int(u) = f_ext(t) by central differences with the
 lumped mass M_L of the problem, without a system to solve and with a step size bounded by
-2/ω_max. Each
+2/ω_max. `ModalAnalysis` finds the modes of K φ = ω² M φ of lowest frequency with SLEPc, with
+their participation factors and effective masses, for the unloaded structure or at its
+accepted state. Each
 analysis is built in place from a model, deduces its template argument from it, and keeps its
 address, so the model must outlive it. The steps, profiles, observers and damping models that
 they take are in {doc}`solve`.
@@ -122,6 +124,10 @@ they take are in {doc}`solve`.
 ```
 
 ```{doxygenclass} fall_n::ExplicitAnalysis
+:members:
+```
+
+```{doxygenclass} fall_n::ModalAnalysis
 :members:
 ```
 

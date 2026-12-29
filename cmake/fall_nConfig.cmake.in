@@ -20,6 +20,13 @@ if(NOT TARGET PkgConfig::PETSC)
   pkg_search_module(PETSC REQUIRED IMPORTED_TARGET PETSc petsc petsc-dmo petsc-dso)
 endif()
 
+if(@FALL_N_WITH_SLEPC@ AND NOT TARGET PkgConfig::SLEPC)
+  if(DEFINED ENV{SLEPC_DIR} AND NOT "$ENV{SLEPC_DIR}" STREQUAL "")
+    list(APPEND CMAKE_PREFIX_PATH $ENV{SLEPC_DIR}/$ENV{PETSC_ARCH} $ENV{SLEPC_DIR})
+  endif()
+  pkg_search_module(SLEPC REQUIRED IMPORTED_TARGET SLEPc slepc slepc-dmo slepc-dso)
+endif()
+
 find_dependency(Eigen3)
 find_dependency(VTK COMPONENTS @FALL_N_VTK_COMPONENTS@)
 if(@FALL_N_WITH_OPENMP@)

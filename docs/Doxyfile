@@ -60,6 +60,7 @@ MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
 PREDEFINED             = __cplusplus=202302L \
                          FALL_N_PETSC_CHECK(x)=x \
+                         FALL_N_WITH_SLEPC \
                          DOXYGEN_SHOULD_SKIP_THIS
 
 # --- Output -----------------------------------------------------------------

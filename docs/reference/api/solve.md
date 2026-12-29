@@ -198,10 +198,10 @@ which adds into an object that its caller zeroes and assembles.
 | `NonlinearAnalysis`, with load or displacement control | `TangentAssembling`, `StateCheckpointing`, `LoadScalable` |
 | `DynamicAnalysis` | `TangentAssembling`, `MassAssembling`, `StateCheckpointing`, `TimeDependent`, optionally `OperatorDamped` or `DampingAssembling` with `StiffnessAssembling`, `MassExcited` and `StateInitializing` |
 | `ExplicitAnalysis` | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent`, optionally `TangentAssembling` for the estimate of its stability bound and `StateInitializing` |
-| modal (planned) | `StiffnessAssembling`, `MassAssembling` |
+| `ModalAnalysis` | `StiffnessAssembling`, `MassAssembling`, optionally `TangentAssembling` with `HistoryCommitting` for the modes at the accepted state and `RigidMoving` for the participation factors |
 | linearized buckling (planned) | `StiffnessAssembling`, `GeometricAssembling` |
 
-The four analyses of the library are constrained by their rows. `TangentAssembling` includes
+The analyses of the library are constrained by their rows. `TangentAssembling` includes
 `ResidualAssembling`, and `StateCheckpointing` includes `HistoryCommitting`, the state in two
 slots. Nothing else is asked of a problem: one with a `setup()` is set up before it is used,
 and one with a `dm()` lends it to the PETSc solver. `Model` offers every capability that its
@@ -248,6 +248,14 @@ the operations of its row. `solve::Backend` below is the forerunner of these con
 ```
 
 ```{doxygenconcept} fall_n::solve::StateInitializing
+```
+
+```{doxygenconcept} fall_n::solve::RigidMoving
+```
+
+`Stiffness` chooses the stiffness of a modal analysis (`ModalAnalysis::set_stiffness`).
+
+```{doxygenenum} fall_n::solve::Stiffness
 ```
 
 ### A problem whose type is erased

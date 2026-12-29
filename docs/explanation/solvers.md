@@ -1,6 +1,6 @@
 # Solvers
 
-fall_n solves a model with one of four analyses and, for problems that plain Newton cannot
+fall_n solves a model with one of its analyses and, for problems that plain Newton cannot
 cross, with continuation kernels that reuse the assembly of the nonlinear analysis. All of them
 run on PETSc {cite:p}`PETScUsersManual2026` and follow the state discipline of {doc}`state`: no
 trial state reaches the committed history until a step is accepted.
@@ -11,6 +11,7 @@ trial state reaches the committed history until a step is accepted.
 | `fall_n::NonlinearAnalysis` | R(u) = f_int(u) − f_ext = 0 | SNES |
 | `fall_n::DynamicAnalysis` | M ü + C u̇ + f_int(u) = f_ext(t) − Σ M ĝ a_g(t) | TS with the second-order interface |
 | `fall_n::ExplicitAnalysis` | M_L ü + f_int(u) = f_ext(t), with the lumped mass M_L | none: vectors only |
+| `fall_n::ModalAnalysis` | K φ = ω² M φ, the modes of lowest frequency | EPS of SLEPc, shifted and inverted at 0 |
 | `fall_n::solve::ArcLength` (experimental) | (u, λ) on the equilibrium path under an arc-length constraint | KSP |
 | `fall_n::solve::bordered::newton` | r(u, λ) = 0 together with a constraint c(u, λ) = 0 | AIJ matrix and KSP |
 | `fall_n::solve::RegularizedNewton` | (K_T + μI) δu = −R at each control value | KSP, direct LU |
@@ -278,6 +279,46 @@ or with an unknown without mass, is rejected in `setup()`. The test `solve.expli
 checks a mode of a chain against the discrete solution of the method, the stability bound,
 and a step load on an elastic bar at the Courant number 1, where the front moves one cell per
 step and the velocity behind it is P/(ρ c A).
+
+## Modal analysis
+
+`ModalAnalysis` finds the n modes of lowest frequency of
+
+$$
+K\,\varphi = \omega^2 M\,\varphi
+$$
+
+with the Krylov-Schur method of SLEPc {cite:p}`HernandezRomanVidal2005_SLEPc` on the shifted and
+inverted problem, which takes one direct factorization of K. Each shape has unit modal mass,
+φᵀ M φ = 1. SLEPc is an optional dependency ({doc}`../guides/install`).
+
+The stiffness is that of the unloaded structure, K. With
+`set_stiffness(solve::Stiffness::tangent)` it is K_T at the accepted state of the model, so the
+periods of a structure are found again after a gravity preload or after an earthquake, and
+their ratio to the first ones measures the damage. A tangent that is not symmetric is
+rejected. A negative ω² shows a state past its limit point, unstable in the shape of that
+mode.
+
+The participation factor of a mode for the motion of the base along an axis is
+Γ = φᵀ M ĝ, with ĝ the unit rigid translation of the model (`Model::rigid_translation`), and
+its effective mass is Γ². The effective masses of all the modes add up to `total_mass(axis)`,
+the mass that the unknowns carry, so the share of the modes that were found says whether
+they are enough, for instance for the 90 % that design codes ask for:
+
+```cpp
+fall_n::ModalAnalysis modal{model};
+modal.solve(12);
+double carried = 0.0;
+for (int k = 0; k < modal.num_modes(); ++k) {
+    carried += modal.effective_mass(k, 0); // motion along x
+}
+const bool enough = carried >= 0.9 * modal.total_mass(0);
+```
+
+The mass of the supports is not in `total_mass`. A structure without supports has a singular
+K, and the option `-modal_eps_target` with a small negative value moves the shift away from
+zero. The test `solve.modal_analysis` compares the modes with a closed form and with a dense
+solver, and checks the sum of the effective masses and the six rigid modes of a free box.
 
 `solve::AnalysisDirector` chains analyses on one model, for instance a static gravity preload
 followed by a dynamic run, and passes the state of each analysis to the next through a

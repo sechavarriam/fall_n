@@ -31,7 +31,8 @@ does the tag `campaigns-2026-09`. Development happens on `main`.
 ## Installation
 
 fall_n is header-only. It needs CMake 3.25 or newer, Ninja, GCC 14 or newer, an MPI
-implementation, PETSc 3.22 or newer, Eigen 3.4 and VTK 9. OpenMP is used when found.
+implementation, PETSc 3.22 or newer, Eigen 3.4 and VTK 9. OpenMP is used when found, and so is
+SLEPc, which the modal analysis needs.
 
 **Windows (MSYS2 UCRT64).** Install the packages from an MSYS2 UCRT64 shell, and the
 Microsoft MPI runtime (`msmpi.dll`), for example with `winget install Microsoft.msmpi`:
@@ -145,5 +146,5 @@ Copyright (C) 2022–2026 Sebastián Echavarría Montaña.
   texts in [LICENSES/](LICENSES/).
 - The versions before this release (the branch `master` and the tag `campaigns-2026-09`)
   remain under the GNU General Public License, version 3 or later.
-- fall_n uses PETSc (BSD-2-Clause), Eigen (MPL-2.0) and VTK (BSD-3-Clause) under their own
-  licenses. They are not distributed with it.
+- fall_n uses PETSc (BSD-2-Clause), Eigen (MPL-2.0), VTK (BSD-3-Clause) and, when it is found,
+  SLEPc (BSD-2-Clause) under their own licenses. They are not distributed with it.
