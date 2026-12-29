@@ -748,13 +748,22 @@ public:
     }
 
     /// Takes the committed history of another bridge (elem::HistoryTaking): the internal
-    /// variables of its material point. The bounded slip law keeps none.
+    /// variables of its material point, or the plastic slip and the back force of the bounded slip
+    /// law.
     ///
     /// \param other  bridge that gives its history, on a cell of any domain
-    /// \return false when only one of the two has internal variables to pass
+    /// \return false when the two bridges have different laws, or when only one of the two
+    ///         materials has internal variables to pass
     /// \throws fall_n::Error of kind usage when the materials keep variables of different types
     [[nodiscard]] bool take_history(const RebarBridge& other)
     {
+        if (law_kind_ != other.law_kind_) {
+            return false;
+        }
+        if (law_kind_ == BridgeLaw::bounded_slip) {
+            bounded_slip_state_ = other.bounded_slip_state_;
+            return true;
+        }
         const bool takes = material_.has_value() && material_->takes_variables();
         const bool gives = other.material_.has_value() && other.material_->takes_variables();
         if (takes && gives) {

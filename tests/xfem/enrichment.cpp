@@ -876,6 +876,42 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge")
     CHECK((gauss.size() == 1 && std::abs(gauss.front().stress[0] - 1.0) < 1.0e-12));
 }
 
+TEST_CASE("a rebar bridge takes the plastic slip of another one")
+{
+    fall_n::Domain<3> domain;
+    make_unit_cube(domain);
+    const std::array<double, 3> center{0.0, 0.0, 0.0};
+    const Eigen::Vector3d axis = Eigen::Vector3d::UnitZ();
+    const SlipParameters bond{.stiffness = 2.0, .yield_force = 1.0e-4, .hardening_ratio = 0.1};
+    RebarBridge slipped{&domain.cell(0), center, axis, 1.0e-4, 0.10, bond};
+    RebarBridge virgin{&domain.cell(0), center, axis, 1.0e-4, 0.10, bond};
+    const auto map = fall_n::test::number_dofs(fall_n::DofMap{domain}, slipped, virgin);
+
+    Vec u = nullptr;
+    VecCreateSeq(PETSC_COMM_SELF, static_cast<PetscInt>(map.num_dofs()), &u);
+    VecSet(u, 1.0e-3);
+    slipped.commit(fall_n::petsc::DofField{u});
+    VecDestroy(&u);
+
+    // Back at rest, the plastic slip leaves a force that a virgin bond does not have.
+    const Eigen::VectorXd rest =
+        Eigen::VectorXd::Zero(static_cast<Eigen::Index>(slipped.dofs().size()));
+    const Eigen::VectorXd locked = slipped.internal_force(rest);
+    CHECK(locked.norm() > 0.0);
+    CHECK(virgin.internal_force(rest).norm() == 0.0);
+
+    CHECK(virgin.take_history(slipped));
+    CHECK((virgin.internal_force(rest) - locked).norm() == 0.0);
+
+    // A bar with a steel law and a bond with a slip law have nothing to give each other.
+    fall_n::Material<fall_n::mat::Uniaxial> steel{
+        fall_n::mat::detail::LinearElastic<fall_n::mat::Uniaxial>{200000.0}};
+    RebarBridge bar{&domain.cell(0), steel, center, axis, 1.0e-4, 0.10};
+    CHECK_FALSE(bar.take_history(slipped));
+    CHECK_FALSE(slipped.take_history(bar));
+    CHECK((slipped.internal_force(rest) - locked).norm() == 0.0);
+}
+
 TEST_CASE("corotational crack-crossing rebar bridge")
 {
     fall_n::Domain<3> domain;
