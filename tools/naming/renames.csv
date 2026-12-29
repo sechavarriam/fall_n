@@ -6772,3 +6772,4 @@ v03:3.12,V03-D03,member,nodes_type,vertices_type,class:SimplexElement,code,"0.3,
 v03:3.13,V03-D03,member,vertices_type,corners_type,class:LagrangianCell,code,"b3c:73 under the class name of the snapshot",yes
 v03:53.1,V03-D53,member,ndof,fall_n::DofMap::num_dofs,class:Model,code,"0.3, decision D53 (2026-12-29): Model has one parameter and each node has the unknowns of its own fields",yes
 v03:56.1,V03-D56,type,StructuralElement,fall_n::Element,fall_n::elem,code,"0.3, decision D56 (2026-12-29): one type-erased handle for any element, with its dimension",yes
+v03:60.1,V03-D60,type,LineQuadratureIntegrator,fall_n::gauss::detail::TensorRule,fall_n::gauss::detail,code,"0.3, decision D60 (2026-12-29): the tensor product of a tabulated line rule, one count per axis",yes

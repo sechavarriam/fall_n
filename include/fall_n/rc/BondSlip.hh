@@ -148,6 +148,10 @@ inline double lagrange_1d(int n, int i, double t) noexcept
 inline std::vector<std::pair<PetscInt, double>>
 host_weights(const Domain<3>& domain, const mesh::BoxGrid& grid, const Embedding& emb)
 {
+    if (!grid.hex)
+        throw Error{ErrorKind::unsupported,
+                    "fall_n::rc::BondSlip: bars are tied to the host cells of mesh::Hex (hex8, "
+                    "hex20 or hex27), and the grid has another cell type."};
     const int step = grid.step;
     const int n_per = (step == 1) ? 2 : 3;
     const bool is_serendipity = (grid.hex == mesh::Hex::hex20);

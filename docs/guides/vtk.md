@@ -26,7 +26,8 @@ analysis. The model must outlive the exporter. A snapshot takes four calls.
    `set_displacement(u)` reads another `petsc::DofField` of the model.
 2. `compute_material_fields()` collects the strain, the stress and the internal fields of every
    material point and projects the main ones to the nodes.
-3. `write_mesh(path)` writes the cells of the domain with the nodal fields.
+3. `write_mesh(path)` writes the cells of the domain with the nodal fields. A cell of degree 3 or
+   above is written as the linear cells between its nodes.
 4. `write_gauss_points(path)` writes one vertex per integration point with its fields.
 
 ### Arrays

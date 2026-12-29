@@ -448,7 +448,8 @@ bool patch_recover(std::span<const detail::PatchSample<dim>> observations,
 /// write_gauss_points(path).
 ///
 /// Mesh file (write_mesh): the domain cells with the VTK type of cell_type and the node order
-/// of ordered_node_ids; point data "displacement" and the nodal_* fields; cell data
+/// of ordered_node_ids, or as the linear cells of split_cell, which repeat the cell data, when
+/// VTK has no type for the nodes of the cell; point data "displacement" and the nodal_* fields; cell data
 /// "local_x", "local_y", "local_z" after set_local_axes; field data "schema" with the value
 /// model_schema_id.
 ///
@@ -519,6 +520,8 @@ private:
     vtkNew<vtkUnstructuredGrid> mesh_grid_;
     /// True once ensure_mesh_loaded built mesh_points_ and mesh_grid_.
     bool mesh_loaded_ = false;
+    /// Number of VTK cells that stand for each domain cell: 1, or more when split_cell cuts it.
+    std::vector<std::size_t> cell_splits_;
 
     /// Points of the cloud, one per integration point, indexed by integration point id.
     vtkNew<vtkPoints> gauss_points_;
@@ -776,10 +779,10 @@ private:
     ///
     /// Vertex X goes to point vertex.id() at x₀ + Q X, plus the exported displacement when
     /// current coordinates are on (coordinates beyond dim are 0). Each cell is inserted with
-    /// cell_type and the VTK node order of ordered_node_ids.
+    /// cell_type and the VTK node order of ordered_node_ids, or as the linear cells of split_cell
+    /// when VTK has no type for it.
     ///
-    /// \pre vertex ids run 0, …, num_nodes − 1 and every cell has at most 64 nodes (not
-    ///      checked)
+    /// \pre vertex ids run 0, …, num_nodes − 1 (not checked)
     void ensure_mesh_loaded()
     {
         if (mesh_loaded_)
@@ -818,14 +821,23 @@ private:
         mesh_grid_->Allocate(static_cast<vtkIdType>(domain.num_cells()));
         mesh_grid_->SetPoints(mesh_points_);
 
-        // Connectivity buffer of one cell; a cell with more nodes overflows it (not checked).
-        constexpr std::size_t MAX_VTK_NODES = 64;
-        vtkIdType ordered_ids[MAX_VTK_NODES];
+        // Connectivity buffer of one whole cell, enough for the 27 nodes of the largest type.
+        std::array<vtkIdType, 64> ordered_ids{};
+        cell_splits_.clear();
+        cell_splits_.reserve(domain.num_cells());
 
-        for (auto& elem : domain.cells()) {
-            auto nn = ordered_node_ids(elem, ordered_ids);
-            auto ct = cell_type(elem.tdim(), elem.num_nodes());
-            mesh_grid_->InsertNextCell(ct, static_cast<vtkIdType>(nn), ordered_ids);
+        for (const auto& cell : domain.cells()) {
+            const auto insert = [this](unsigned int type, std::span<const vtkIdType> ids) {
+                mesh_grid_->InsertNextCell(static_cast<int>(type),
+                                           static_cast<vtkIdType>(ids.size()), ids.data());
+            };
+            std::size_t num_parts = split_cell(cell, insert);
+            if (num_parts == 0) {
+                const std::size_t num_nodes = ordered_node_ids(cell, ordered_ids.data());
+                insert(cell_type(cell.tdim(), num_nodes), std::span{ordered_ids}.first(num_nodes));
+                num_parts = 1;
+            }
+            cell_splits_.push_back(num_parts);
         }
 
         mesh_loaded_ = true;
@@ -1052,10 +1064,21 @@ private:
         grid->GetPointData()->AddArray(make_vtk_array(field));
     }
 
-    /// Adds a copy of `field` to the cell data of `grid`, replacing an array of the same name.
-    static void attach_cell_field(vtkUnstructuredGrid* grid, const FieldBuffer& field)
+    /// Adds a copy of `field` to the cell data of the mesh grid, replacing an array of the same
+    /// name. The value of a domain cell goes to every VTK cell that stands for it.
+    ///
+    /// \pre ensure_mesh_loaded has run
+    void attach_cell_field(const FieldBuffer& field)
     {
-        grid->GetCellData()->AddArray(make_vtk_array(field));
+        FieldBuffer spread{field.name, {}, field.num_components};
+        const auto width = static_cast<std::size_t>(field.num_components);
+        for (std::size_t e = 0; e < cell_splits_.size() && (e + 1) * width <= field.data.size();
+             ++e)
+            for (std::size_t part = 0; part < cell_splits_[e]; ++part)
+                spread.data.insert(
+                    spread.data.end(), field.data.begin() + static_cast<std::ptrdiff_t>(e * width),
+                    field.data.begin() + static_cast<std::ptrdiff_t>((e + 1) * width));
+        mesh_grid_->GetCellData()->AddArray(make_vtk_array(spread));
     }
 
     /// Removes from the mesh grid the cell arrays that the last write_mesh attached.
@@ -1787,7 +1810,7 @@ public:
                         const std::array<double, 3>& e_z)
     {
         ensure_mesh_loaded();
-        const auto num_cells = static_cast<std::size_t>(mesh_grid_->GetNumberOfCells());
+        const std::size_t num_cells = cell_splits_.size();
 
         // Appends a cell field named `name` with the vector v at every cell.
         auto fill = [&](const std::string& name, const std::array<double, 3>& v) {
@@ -2493,7 +2516,7 @@ public:
         }
 
         for (const auto& field : cell_fields_) {
-            attach_cell_field(mesh_grid_, field);
+            attach_cell_field(field);
             cell_array_names_.push_back(field.name);
         }
 

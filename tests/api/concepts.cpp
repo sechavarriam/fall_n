@@ -60,10 +60,17 @@
 #include <fall_n/mat/StrainLimit.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/sample_curve.hh>
+#include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/geom/ReferenceCell.hh>
+#include <fall_n/geom/SerendipityCell.hh>
+#include <fall_n/geom/SimplexCell.hh>
+#include <fall_n/geom/SpectralCell.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
+#include <fall_n/mesh/Spectral.hh>
+#include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
 #include <fall_n/solve/ArcLength.hh>
@@ -151,6 +158,14 @@ using ConjugateLocal = fe2::ConjugateLocal<ContinuumLocal>;
 static_assert(fall_n::kin::NodewiseFormulation<fall_n::kin::SmallStrain>);
 static_assert(!fall_n::kin::NodewiseFormulation<fall_n::kin::TotalLagrangian>);
 
+// ── geom: reference cells ────────────────────────────────────────────────────────────────────────
+
+static_assert(fall_n::geom::ReferenceCell<fall_n::geom::LagrangeCell<2, 3>>);
+static_assert(fall_n::geom::ReferenceCell<fall_n::geom::SerendipityCell<3, 2>>);
+static_assert(fall_n::geom::ReferenceCell<fall_n::geom::SimplexCell<3, 2>>);
+static_assert(fall_n::geom::ReferenceCell<fall_n::geom::SpectralCell<4, 4, 4>>);
+static_assert(!fall_n::geom::ReferenceCell<Bare>);
+
 // ── mesh: bound cells ────────────────────────────────────────────────────────────────────────────
 
 static_assert(mesh::Manifold<mesh::Lagrange<3, 2, 2, 2>>);
@@ -161,9 +176,25 @@ static_assert(mesh::Parametric<mesh::Serendipity<3, 3, 2>>);
 static_assert(!mesh::Parametric<Bare>);
 static_assert(mesh::Faceted<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(!mesh::Faceted<Bare>);
+static_assert(mesh::FaceTyped<mesh::Lagrange<3, 2, 2, 2>>);
+static_assert(mesh::FaceTyped<mesh::Serendipity<3, 3, 2>>);
+static_assert(mesh::FaceTyped<mesh::Simplex<3, 2, 1>>);
+static_assert(mesh::FaceTyped<mesh::Spectral<3, 4, 4>>);
+static_assert(!mesh::FaceTyped<mesh::Lagrange<3, 2>>); // the faces of a line are points
+static_assert(!mesh::FaceTyped<mesh::Spectral<3, 4>>);
+static_assert(mesh::Latticed<mesh::Lagrange<3, 2, 3>>);
+static_assert(mesh::Latticed<mesh::Spectral<3, 4, 4, 4>>);
+static_assert(!mesh::Latticed<mesh::Serendipity<3, 3, 2>>);
+static_assert(!mesh::Latticed<mesh::Simplex<3, 2, 1>>);
+static_assert(mesh::BoxCell<mesh::Lagrange<3, 3, 3, 3>>);
+static_assert(mesh::BoxCell<mesh::Spectral<3, 5, 5, 5>>);
+static_assert(!mesh::BoxCell<mesh::Spectral<3, 5, 5, 4>>);
+static_assert(!mesh::BoxCell<mesh::Serendipity<3, 3, 2>>);
+static_assert(!mesh::BoxCell<mesh::Lagrange<3, 2, 2>>);
 static_assert(mesh::BasisMapped<mesh::Lagrange<3, 2, 2, 2>>);
 static_assert(mesh::BasisMapped<mesh::Serendipity<3, 3, 2>>);
 static_assert(mesh::BasisMapped<mesh::Simplex<3, 2, 1>>);
+static_assert(mesh::BasisMapped<mesh::Spectral<3, 4, 4, 4>>);
 static_assert(!mesh::BasisMapped<Bare>);
 static_assert(mesh::detail::SerendipityFamily<mesh::Serendipity<3, 3, 2>>);
 static_assert(!mesh::detail::SerendipityFamily<mesh::Lagrange<3, 2, 2, 2>>);

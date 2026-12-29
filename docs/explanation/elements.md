@@ -28,20 +28,40 @@ $$
 where $x_a$ are the positions of its nodes and $N_a$ the shape functions of the reference cell.
 `mesh::Cell` erases the type of the bound cell together with its quadrature rule
 {cite:p}`Cleeland1997_ExternalPolymorphism`, so cells of different shape, degree and
-topological dimension share one type. Three families of bound cells exist.
+topological dimension share one type. Four families of bound cells exist.
 
 | Bound cell | Reference cell | Shape functions | Examples |
 |---|---|---|---|
 | `mesh::Lagrange<Dim, N...>` | $[-1, 1]^d$, `geom::LagrangeCell<N...>` | tensor products of one-dimensional Lagrange polynomials on $N_k$ equally spaced nodes per axis | Line2, Quad4, Quad9, Hex8, Hex27 |
+| `mesh::Spectral<Dim, N...>` | $[-1, 1]^d$, `geom::SpectralCell<N...>` | tensor products of the same polynomials on the $N_k$ Gauss–Lobatto points of each axis {cite:p}`Patera1984_SpectralElement` | degree 3 and above |
 | `mesh::Serendipity<Dim, TopDim, Order>` | $[-1, 1]^d$, `geom::SerendipityCell` | the corner nodes (order 1), plus the edge midpoints without face or interior nodes (order 2) {cite:p}`Arnold2011_Serendipity` | Quad8, Hex20 |
 | `mesh::Simplex<Dim, TopDim, Order>` | unit simplex $\{\xi_k \ge 0,\ \sum_k \xi_k \le 1\}$, `geom::SimplexCell` | barycentric coordinates λ_a (order 1), λ_a(2λ_a − 1) and 4λ_aλ_b (order 2) {cite:p}`Ciarlet1978_EllipticFEM` | Tri3, Tri6, Tet4, Tet10 |
 
 The first template argument of each bound cell is the dimension of the physical space, so a
 line or a surface can live in 3D. A beam sits on a `mesh::Lagrange<3, 2>` and a four-node shell
 on a `mesh::Lagrange<3, 2, 2>`. The nodes of a Lagrange cell are equally spaced and numbered
-with the first axis fastest. Their placement is fixed, and no Gauss–Lobatto node family can be
-chosen. The name `Lagrange` refers to the interpolation, not to a Lagrangian description of the
-motion.
+with the first axis fastest. The name `Lagrange` refers to the interpolation, not to a Lagrangian
+description of the motion.
+
+A spectral cell numbers its nodes in the same way and places them at the points of
+`gauss::Lobatto<N...>`, which is its rule. With two or three nodes per axis these points are
+equally spaced and the cell is the Lagrange one. From four nodes on, two properties set it apart.
+The interpolation stays well conditioned as the degree grows, so one cell of high degree
+replaces many of low degree where the solution is smooth. And $N_a(\xi_g) = \delta_{ag}$, so the
+mass matrix of a continuum element,
+
+$$
+M_{ab} = \sum_g \rho\, w_g \lvert\det J(\xi_g)\rvert\, N_a(\xi_g)\, N_b(\xi_g),
+$$
+
+is diagonal with nothing lumped, which is what an explicit analysis of wave propagation needs
+{cite:p}`KomatitschTromp1999_SpectralElement`. The rule is exact to degree $2N_k - 3$ per axis, one
+less than the products of the mass matrix have. `mesh::make_box<mesh::Spectral<3, N, N, N>>`
+meshes a box with these cells.
+
+`mesh::BoundCell<Dim, Reference>` binds any reference cell that models `geom::ReferenceCell`, and
+`mesh::Spectral` is that template over `geom::SpectralCell`. A program adds a family of its own in
+the same way ({doc}`../guides/add-element`).
 
 `mesh::Cell::gradients(g, dN_dX)` gives an element the geometry of integration point g in one
 call: it writes the gradients ∂N_a/∂X in the memory of the caller and returns the volume
@@ -75,7 +95,7 @@ The rules of `fall_n::gauss` are these.
 | Rule | Points | Exact degree ($n \ge 2$) |
 |---|---|---|
 | `gauss::Legendre<n...>` | tensor product, $n_k$ interior points on axis $k$, 1 to 20 per axis | $2n_k - 1$ in each coordinate |
-| `gauss::Lobatto<n>` | line rule with both end points, 1 to 10 points | $2n - 3$ |
+| `gauss::Lobatto<n...>` | tensor product of line rules with both end points, 1 to 10 points per axis | $2n_k - 3$ in each coordinate |
 | `gauss::Radau<n, gauss::Endpoint>` | line rule with the end point −1 (`left`) or +1 (`right`), 1 to 10 points | $2n - 2$ |
 | `gauss::SimplexRule<TopDim, Order>` | fixed table for a simplex cell of order 1 or 2 | 1 to 5, by table |
 | `gauss::ConicalProduct<TopDim, n>` | Stroud conical product, $n^D$ points with positive weights | total degree $2n - 1$ |

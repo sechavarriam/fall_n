@@ -1,7 +1,7 @@
 # fall_n::gauss
 
 `fall_n::gauss` provides the quadrature rules of the elements: tensor-product Gauss–Legendre
-rules on [−1, 1]^d, Gauss–Lobatto and Gauss–Radau line rules, fixed simplex rules and the
+and Gauss–Lobatto rules on [−1, 1]^d, Gauss–Radau line rules, fixed simplex rules and the
 Stroud conical product rule on the unit simplex. It is layer 4 of the layer table of
 {doc}`../../dev/style`. The umbrella header is `<fall_n/gauss.hh>`.
 
@@ -19,8 +19,10 @@ reference cell, 2^d on [−1, 1]^d and 1/D! on the unit D-simplex.
 
 `Legendre<n...>` places n_k Gauss–Legendre points on axis k, with the first axis fastest, and
 integrates exactly every polynomial of degree at most 2 n_k − 1 in that coordinate
-{cite:p}`Hughes2000_FEMlinearStaticDynamic`. `Lobatto<n>` and `Radau<n, endpoint>` are the
-line rules with both end points and with one end point. `Family` names the three families as
+{cite:p}`Hughes2000_FEMlinearStaticDynamic`. `Lobatto<n...>` is the tensor product of the line
+rules with both end points, exact to degree 2 n_k − 3, and the rule of the spectral cells of
+{doc}`mesh`. `Radau<n, endpoint>` is the line rule with one end point. `Family` names the three
+families as
 a run-time or template value, `FamilyRule` maps a family and a point count to the rule type,
 and `FamilyTraits` gives its end points and exact degree. Callers use them to choose a line
 rule, for example along a beam axis.

@@ -2,7 +2,7 @@
 
 `fall_n::geom` describes geometry without degrees of freedom: points of an affine space,
 the vertices of a mesh, the integration points of a cell, the reference cells of the Lagrange,
-serendipity and simplex families with their shape functions, and the shapes of beam
+spectral, serendipity and simplex families with their shape functions, and the shapes of beam
 cross-sections. It is layer 5 of the layer table of {doc}`../../dev/style`. The umbrella
 header is `<fall_n/geom.hh>`.
 
@@ -40,13 +40,22 @@ A reference cell gives the nodes, the shape functions N_i(ξ) and the faces of o
 family on its reference domain. `LagrangeCell<n...>` is the tensor-product cell on
 [−1, 1]^d with n_k equispaced nodes along axis k and the first axis fastest: `Line2`, `Quad4`,
 `Quad9`, `Hex8` and `Hex27` are `LagrangeCell<2>`, `<2, 2>`, `<3, 3>`, `<2, 2, 2>` and
-`<3, 3, 3>`. `SerendipityCell<TopDim, Order>` keeps the corner and mid-edge nodes of the
+`<3, 3, 3>`. `SpectralCell<n...>` has the same shape functions on the Gauss–Lobatto points of each
+axis {cite:p}`Patera1984_SpectralElement`. `SerendipityCell<TopDim, Order>` keeps the corner and mid-edge nodes of the
 quadratic Lagrange cell, which gives `Quad8` and `Hex20` {cite:p}`Arnold2011_Serendipity`.
 `SimplexCell<D, Order>` is the reference simplex of degree 1 (`Tri3`, `Tet4`) or 2 (`Tri6`,
 `Tet10`) {cite:p}`Ciarlet1978_EllipticFEM`. The cells of {doc}`mesh` map these reference cells
-into the physical space through their nodes.
+into the physical space through their nodes. All of them model `ReferenceCell`, the concept that a
+reference cell of a program models to become a mesh cell through `mesh::BoundCell`.
+
+```{doxygenconcept} fall_n::geom::ReferenceCell
+```
 
 ```{doxygenclass} fall_n::geom::LagrangeCell
+:members:
+```
+
+```{doxygenclass} fall_n::geom::SpectralCell
 :members:
 ```
 

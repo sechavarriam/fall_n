@@ -152,6 +152,8 @@ not model them.
 | `add_internal_force(Vec u, Vec f)`, `add_K_T(Vec u, Mat K)`, `commit(Vec u)` of an element | the same members with `petsc::DofField` |
 | `gather(Vec u)`, `fields(Vec u)`, `material_points(Vec u)`, `sections(Vec u)`, `section_snapshots(Vec u)` | the same members with `petsc::DofField`. `Model` rejects with a message an element type that kept a raw `Vec` in one of them |
 | `ElementDemand evaluate(const E& element, std::size_t index, Vec u_local) const` of a criterion | `ElementDemand evaluate(const E& element, std::size_t index, petsc::DofField u_local) const` |
+| `cell_type::faces_type` of a cell type of your own, read by `Domain::add_plane_faces` | `face_type<f>` of the cell type, the bound cell of face f with its `rule_type`. `mesh::BoundCell` gives both from a reference cell |
+| `mesh::BoxGrid::hex`, a `mesh::Hex` | a `std::optional<mesh::Hex>`, always set by `mesh::make_box(spec)` |
 | `add_tangent(...)` of a tie written after `rc::RebarTie` | `add_K_T(petsc::DofField u_local, Mat K)`, with `add_K`, `commit` and `revert` to complete `elem::ResidualTerm` |
 
 ## Behavior to check

@@ -217,7 +217,7 @@ numerics/numerical_integration/GaussLobattoWeights.hh,gauss/detail/lobatto.hh,ga
 numerics/numerical_integration/GaussRadauCellIntegrator.hh,gauss/Radau.hh,gauss,public
 numerics/numerical_integration/GaussRadauNodes.hh,gauss/detail/radau.hh,gauss,merge
 numerics/numerical_integration/GaussRadauWeights.hh,gauss/detail/radau.hh,gauss,merge
-numerics/numerical_integration/LineQuadratureIntegrator.hh,gauss/detail/LineRule.hh,gauss,detail
+numerics/numerical_integration/LineQuadratureIntegrator.hh,gauss/detail/TensorRule.hh,gauss,detail
 numerics/numerical_integration/Quadrature.hh,gauss/detail/PointTable.hh,gauss,merge
 numerics/numerical_integration/QuadratureStrategy.hh,gauss/Rule.hh,gauss,public
 numerics/numerical_integration/SimplexIntegrator.hh,gauss/SimplexRule.hh,gauss,public

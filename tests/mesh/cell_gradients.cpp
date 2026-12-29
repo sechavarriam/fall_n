@@ -17,6 +17,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/gauss/ConicalProduct.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/Lobatto.hh>
 #include <fall_n/gauss/SimplexRule.hh>
 #include <fall_n/geom/Point.hh>
 #include <fall_n/geom/Vertex.hh>
@@ -25,6 +26,7 @@
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
+#include <fall_n/mesh/Spectral.hh>
 
 namespace {
 
@@ -132,6 +134,13 @@ TEST_CASE("gradients of a simplex")
     check_family<mesh::Simplex<2, 2, 2>, gauss::SimplexRule<2, 2>>();
     check_family<mesh::Simplex<3, 3, 1>, gauss::SimplexRule<3, 1>>();
     check_family<mesh::Simplex<3, 3, 2>, gauss::ConicalProduct<3, 3>>();
+}
+
+TEST_CASE("gradients of a spectral cell")
+{
+    check_family<mesh::Spectral<1, 6>, gauss::Lobatto<6>>();
+    check_family<mesh::Spectral<2, 4, 3>, gauss::Lobatto<4, 3>>();
+    check_family<mesh::Spectral<3, 4, 4, 4>, gauss::Lobatto<4, 4, 4>>();
 }
 
 TEST_CASE("one table serves the cells of a type whatever their node ordering")

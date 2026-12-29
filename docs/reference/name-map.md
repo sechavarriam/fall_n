@@ -237,7 +237,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `src/numerics/numerical_integration/GaussRadauCellIntegrator.hh` | `<fall_n/gauss/Radau.hh>` |
 | `src/numerics/numerical_integration/GaussRadauNodes.hh` | `<fall_n/gauss/detail/radau.hh>` (internal) |
 | `src/numerics/numerical_integration/GaussRadauWeights.hh` | `<fall_n/gauss/detail/radau.hh>` (internal) |
-| `src/numerics/numerical_integration/LineQuadratureIntegrator.hh` | `<fall_n/gauss/detail/LineRule.hh>` (internal) |
+| `src/numerics/numerical_integration/LineQuadratureIntegrator.hh` | `<fall_n/gauss/detail/TensorRule.hh>` (internal) |
 | `src/numerics/numerical_integration/Quadrature.hh` | `<fall_n/gauss/detail/PointTable.hh>` (internal) |
 | `src/numerics/numerical_integration/QuadratureStrategy.hh` | `<fall_n/gauss/Rule.hh>` |
 | `src/numerics/numerical_integration/SimplexIntegrator.hh` | `<fall_n/gauss/SimplexRule.hh>` |
@@ -3091,7 +3091,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `num_integration_points` | `num_points` | `fall_n::gauss::ConicalProduct` |
 | `num_integration_points` | `num_points` | `fall_n::gauss::Legendre` |
 | `num_integration_points` | `num_points` | `fall_n::gauss::SimplexRule` |
-| `num_integration_points` | `num_points` | `fall_n::gauss::detail::LineRule` |
+| `num_integration_points` | `num_points` | `fall_n::gauss::detail::TensorRule` |
 | `num_integration_points` | `num_points` | `fall_n::xfem::Continuum` |
 | `num_integration_points` | `num_points` | `fall_n::xfem::RebarBridge` |
 | `num_integration_points_` | `num_gauss_points_` | `fall_n::Domain` |
@@ -3311,7 +3311,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `reference_integration_point` | `xi` | `fall_n::gauss::ConicalProduct` |
 | `reference_integration_point` | `xi` | `fall_n::gauss::Legendre` |
 | `reference_integration_point` | `xi` | `fall_n::gauss::SimplexRule` |
-| `reference_integration_point` | `xi` | `fall_n::gauss::detail::LineRule` |
+| `reference_integration_point` | `xi` | `fall_n::gauss::detail::TensorRule` |
 | `reference_side_volume_by_sampling_` | `sampled_volume_` | `Continuum` |
 | `reference_work_density` | `nominal_work` | `fall_n::xfem::DualWork` |
 | `ReferenceCell` | `cell_type` | `fall_n::mesh::Lagrange` |

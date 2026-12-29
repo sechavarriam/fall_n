@@ -6,14 +6,16 @@
 /// \file
 /// Map from fall_n cells to VTK cells: cell_type gives the VTK cell type from the topological
 /// dimension and the node count, node_ordering_into the permutation from the VTK node order to
-/// the local node order of fall_n, and ordered_node_ids the node ids of a cell in VTK order
-/// [vtkBook]. It is the only header that includes the VTK cell-type constants; the cell and
-/// element classes do not depend on VTK.
+/// the local node order of fall_n, ordered_node_ids the node ids of a cell in VTK order, and
+/// split_cell the linear cells that stand for a cell of high degree [vtkBook]. Only this header
+/// includes the VTK cell-type constants.
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
-#include <span>
 #include <initializer_list>
+#include <span>
+#include <utility>
 
 #include <vtkCellType.h>
 #include <vtkType.h>
@@ -31,9 +33,9 @@ namespace fall_n::io::vtk {
 ///     VTK_LAGRANGE_HEXAHEDRON;
 ///   - any other top_dim: VTK_EMPTY_CELL.
 ///
-/// Known limitation: cells with the same pair are not told apart, so a Lagrange cell with
-/// different node counts per axis (2 × 3 nodes reads as a quadratic triangle) or a simplex of
-/// degree 3 or more gets a wrong type.
+/// Cells with the same pair are not told apart: a cell with different node counts per axis (2 × 3
+/// nodes reads as a quadratic triangle) gets a wrong type. split_cell writes such a cell, and any
+/// other whose nodes form a lattice that no tabulated type has, as linear cells.
 ///
 /// \param top_dim    topological dimension of the cell: 1 line, 2 surface, 3 volume [-]
 /// \param num_nodes  number of nodes of the cell [-]
@@ -93,13 +95,12 @@ inline constexpr unsigned int cell_type(std::size_t top_dim, std::size_t num_nod
 ///     1–3, 2–3);
 ///   - hexahedron of 8 and 27 nodes (tensor order to the VTK corners, mid-edges, face centers
 ///     and body center) and of 20 nodes (identity).
-/// Any other pair gets the identity.
+/// Any other pair gets the identity, which is not the VTK order of VTK_LAGRANGE_CURVE,
+/// VTK_LAGRANGE_QUADRILATERAL and VTK_LAGRANGE_HEXAHEDRON. split_cell writes the cells of those
+/// degrees as linear ones.
 ///
-/// Known limitations: the identity is not the VTK order of VTK_LAGRANGE_CURVE,
-/// VTK_LAGRANGE_QUADRILATERAL and VTK_LAGRANGE_HEXAHEDRON, which list the vertices first and
-/// then the edge, face and interior nodes, so a Lagrange cell of degree 3 or more is written
-/// with a wrong connectivity; and the 4- and 8-node maps assume tensor order, which a degree-1
-/// serendipity cell (corners counterclockwise) does not use.
+/// Known limitation: the 4- and 8-node maps assume tensor order, which a degree-1 serendipity
+/// cell (corners counterclockwise) does not use.
 ///
 /// \param top_dim    topological dimension of the cell, 1 to 3 [-]
 /// \param num_nodes  number of nodes of the cell [-]
@@ -226,6 +227,59 @@ std::size_t ordered_node_ids(const ElementLike& elem, vtkIdType* out)
         out[i] = static_cast<vtkIdType>(elem.node_id(perm[i]));
     }
     return nn;
+}
+
+/// Calls write(type, ids) for each linear cell between neighboring nodes of a cell whose nodes
+/// form a lattice that no tabulated VTK type has, and returns their number.
+///
+/// VTK draws the Lagrange types with equispaced nodes, and the nodes of a spectral cell are not.
+/// The linear cells put every nodal value at its node: ∏ (n_k − 1) cells of type VTK_LINE,
+/// VTK_QUAD or VTK_HEXAHEDRON for a lattice of n_k nodes per axis, the first axis fastest. It
+/// returns 0 and calls nothing for a cell that VTK has a type for, which cell_type and
+/// ordered_node_ids give: one with the same count on every axis, 2 or 3, or one without a
+/// lattice (mesh::Cell::lattice).
+///
+/// \tparam CellLike  a cell with lattice() → std::span<const std::size_t> and node_id(a), as
+///                   mesh::Cell provides
+/// \tparam Write     callable with (unsigned int type, std::span<const vtkIdType> ids)
+/// \param  cell      cell whose node ids are read
+/// \param  write     receives the VTK type and the node ids of one linear cell in VTK order, a
+///                   view valid during the call
+/// \return the number of linear cells, 0 when the cell is not split
+template <typename CellLike, typename Write>
+std::size_t split_cell(const CellLike& cell, Write&& write)
+{
+    const std::span<const std::size_t> lattice = cell.lattice();
+    const auto fits = [&](std::size_t n) { return n == lattice.front() && n <= 3; };
+    if (lattice.empty() || std::ranges::all_of(lattice, fits))
+        return 0;
+
+    // Corners of a linear cell in VTK order, as offsets along the axes.
+    constexpr std::array<std::array<std::size_t, 3>, 8> corners{
+        {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}}};
+    constexpr std::array<unsigned int, 3> types{VTK_LINE, VTK_QUAD, VTK_HEXAHEDRON};
+
+    std::array<std::size_t, 3> nodes{1, 1, 1};
+    std::ranges::copy(lattice, nodes.begin());
+    std::array<std::size_t, 3> cells{1, 1, 1};
+    for (std::size_t k = 0; k < lattice.size(); ++k)
+        cells[k] = nodes[k] - 1;
+
+    const std::size_t num_corners = std::size_t{1} << lattice.size();
+    std::array<vtkIdType, 8> ids{};
+    for (std::size_t iz = 0; iz < cells[2]; ++iz)
+        for (std::size_t iy = 0; iy < cells[1]; ++iy)
+            for (std::size_t ix = 0; ix < cells[0]; ++ix) {
+                for (std::size_t c = 0; c < num_corners; ++c) {
+                    const std::size_t a =
+                        ix + corners[c][0] +
+                        nodes[0] * (iy + corners[c][1] + nodes[1] * (iz + corners[c][2]));
+                    ids[c] = static_cast<vtkIdType>(cell.node_id(a));
+                }
+                write(types[lattice.size() - 1],
+                      std::span<const vtkIdType>{ids}.first(num_corners));
+            }
+    return cells[0] * cells[1] * cells[2];
 }
 
 } // namespace fall_n::io::vtk

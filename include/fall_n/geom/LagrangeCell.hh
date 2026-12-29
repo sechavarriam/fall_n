@@ -22,6 +22,7 @@
 #include <fall_n/geom/Point.hh>
 #include <fall_n/math/Embeddable.hh>
 
+#include <fall_n/gauss/Legendre.hh>
 #include <fall_n/util/index.hh>
 #include <fall_n/geom/LagrangeBasis.hh>
 
@@ -68,8 +69,8 @@ node_xi(std::array<std::size_t, sizeof...(n)> index_ijk)
 /// The Ni equispaced nodes ξ_i = −1 + i Δ, i = 0, …, Ni − 1, of the interval [−1, 1].
 ///
 /// Δ = 2/(Ni − 1), so the first node is −1 and the last +1 (Ni ≥ 2). LagrangeCell builds the
-/// one-dimensional Lagrange basis of each axis on these nodes. Known limitation: the node
-/// placement is fixed. Gauss–Lobatto or other node families cannot be chosen.
+/// one-dimensional Lagrange basis of each axis on these nodes. SpectralCell takes the
+/// Gauss–Lobatto points instead.
 ///
 /// \tparam Ni  number of nodes, Ni ≥ 1 (not checked). For Ni = 1 the single node is ξ = −1.
 /// \return the Ni node coordinates in increasing order [-]
@@ -395,24 +396,28 @@ namespace fall_n::geom {
 template <std::size_t... n>
 class LagrangeCell {
 
-    /// Topological dimension d = sizeof...(n). Private; detail::Subentities carries it as top_dim.
-    static constexpr std::size_t dim{sizeof...(n)};
-    /// Number of nodes ∏ n_k.
-    static constexpr std::size_t num_nodes_{(n * ...)};
-
     /// Point of the reference cell, geom::Point<d>, with natural coordinates in [-].
-    using point_type = Point<dim>;
-    /// Natural coordinates of a point of the reference cell as an array, std::array<double, d>.
-    using coord_type = std::array<double, dim>;
+    using point_type = Point<sizeof...(n)>;
 
     /// Tensor-product Lagrange basis on the node counts n_k of the cell.
     using basis_type = fall_n::geom::LagrangeBasis<n...>;
 
 public:
+    /// Topological dimension d = sizeof...(n).
+    static constexpr std::size_t dim{sizeof...(n)};
+    /// Number of nodes ∏ n_k.
+    static constexpr std::size_t num_nodes{(n * ...)};
+    /// Number of nodes n_k along each axis.
+    static constexpr std::array<std::size_t, dim> extents{n...};
+
+    /// Quadrature rule of the cell when the program names none: one Gauss–Legendre point per node
+    /// and axis.
+    using rule_type = gauss::Legendre<n...>;
+
     /// Natural coordinates ξ̂_I of the nodes, numbered with the first axis fastest (util::unflatten).
-    static constexpr std::array<point_type, num_nodes_> reference_nodes = []() consteval {
-        std::array<point_type, num_nodes_> nodes;
-        for (std::size_t i = 0; i < num_nodes_; ++i)
+    static constexpr std::array<point_type, num_nodes> reference_nodes = []() consteval {
+        std::array<point_type, num_nodes> nodes;
+        for (std::size_t i = 0; i < num_nodes; ++i)
             nodes[i] = detail::lattice_point<n...>(fall_n::util::unflatten<n...>(i));
         return nodes;
     }();

@@ -170,7 +170,7 @@ copying the set copies the internal variables of its points, and the copies shar
 ## Cells and quadrature
 
 An element integrates on a `mesh::Cell<dim>`, a type-erased pair of a bound cell
-(`mesh::Lagrange`, `mesh::Serendipity` or `mesh::Simplex`) and a quadrature rule. The cell maps
+(`mesh::Lagrange`, `mesh::Spectral`, `mesh::Serendipity` or `mesh::Simplex`) and a quadrature rule. The cell maps
 its reference cell isoparametrically {cite:p}`Hughes2000_FEMlinearStaticDynamic`. Its members
 use these names.
 
@@ -191,6 +191,37 @@ exclude the Jacobian of the element map and sum to the measure of the reference 
 families are `gauss::Legendre`, `gauss::Lobatto`, `gauss::Radau`, `gauss::SimplexRule` and
 `gauss::ConicalProduct`. A cell receives its rule when the domain adds it, as in
 `domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, id, nodes)`.
+
+### A family of cells of your own
+
+The library reads a family of cells through its reference cell, a type that models
+`geom::ReferenceCell`: the number of nodes and their natural coordinates, the shape functions with
+their derivatives, and the rule of a cell. `mesh::BoundCell<Dim, Reference>` maps it through the
+positions of the nodes, and the result goes to `Domain::add_cell` like any other cell. The elements
+of the library then work on it without a change, and the natural derivatives at the points of the
+rule are tabulated once for the family.
+
+This triangle has a fourth node at its centroid, whose function is the cubic bubble. The members
+about faces let `Domain::add_plane_faces` and `Domain::face_sides` find its sides, and a family
+without them only lacks those two operations.
+
+```{literalinclude} ../../tests/mesh/spectral.cpp
+:language: cpp
+:start-at: /// Triangle with a node at its centroid
+:end-before: static_assert(geom::ReferenceCell<BubbleTriangle>);
+```
+
+```cpp
+using Cell = fall_n::mesh::BoundCell<2, BubbleTriangle>;
+domain.add_cell<Cell>(Cell::rule_type{}, tag, nodes);
+```
+
+`mesh::Spectral`, the family with its nodes at the Gauss–Lobatto points, is written in this way
+over `geom::SpectralCell`. A reference cell whose nodes form a lattice and that gives its `extents`
+also serves `mesh::make_box`, and the mesh file for ParaView draws it as linear cells between its
+nodes.
+
+### Evaluation at a point
 
 The truss element shows a point evaluation on a line cell. It reads ξ_g, w_g and J_e, takes the
 unit tangent from J and builds the row of B from ∂N/∂ξ. Its kinematic formulation is a template

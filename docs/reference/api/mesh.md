@@ -9,21 +9,28 @@ layer table of {doc}`../../dev/style`, the layer that also holds the root types
 
 ## Cells
 
-`Lagrange`, `Serendipity` and `Simplex` bind a reference cell of {doc}`geom` to the positions
-of its nodes and map it into the physical space as x(ξ) = Σ_a N_a(ξ) x_a
-{cite:p}`Hughes2000_FEMlinearStaticDynamic`. `Cell<dim>` erases the type of a bound cell
+`Lagrange`, `Spectral`, `Serendipity` and `Simplex` bind a reference cell of {doc}`geom` to the
+positions of its nodes and map it into the physical space as x(ξ) = Σ_a N_a(ξ) x_a
+{cite:p}`Hughes2000_FEMlinearStaticDynamic`. `Spectral` is an alias of `BoundCell`, which does so
+for any reference cell, one of a program included. `Cell<dim>` erases the type of a bound cell
 together with its quadrature rule of {doc}`gauss`, and adds its integration points, its plex
 id and its physical group {cite:p}`Cleeland1997_ExternalPolymorphism`. A `fall_n::Domain`
 stores its cells as `Cell` values, so one domain mixes cell families. The concepts
-`Parametric`, `Manifold`, `Faceted` and `BasisMapped` describe what a bound cell type declares. The three
-bound cells have the same members (the serendipity and simplex cells add `degree`), so only
-`Cell` is rendered with its members below.
+`Parametric`, `Manifold`, `Faceted`, `FaceTyped`, `Latticed` and `BasisMapped` describe what a
+bound cell type declares. The bound cells have the same members (the serendipity and simplex
+cells add `degree`), so only `Cell` is rendered with its members below.
 
 ```{doxygenclass} fall_n::mesh::Cell
 :members:
 ```
 
 ```{doxygenclass} fall_n::mesh::Lagrange
+```
+
+```{doxygentypedef} fall_n::mesh::Spectral
+```
+
+```{doxygenclass} fall_n::mesh::BoundCell
 ```
 
 ```{doxygenclass} fall_n::mesh::Serendipity
@@ -45,6 +52,15 @@ bound cells have the same members (the serendipity and simplex cells add `degree
 ```
 
 ```{doxygenconcept} fall_n::mesh::Faceted
+```
+
+```{doxygenconcept} fall_n::mesh::FaceTyped
+```
+
+```{doxygenconcept} fall_n::mesh::Latticed
+```
+
+```{doxygenconcept} fall_n::mesh::BasisMapped
 ```
 
 ### Size of a cell
@@ -101,8 +117,9 @@ codes of the format. The supported files are described in {doc}`../formats`.
 
 `make_box` builds the `Domain<3>` of a structured hexahedral box, such as the volume of a beam
 segment, from a `BoxSpec`, and returns it with the `BoxGrid` that indexes its nodes. `Hex`
-selects the cell kind (Hex8, Hex20, Hex27), `BiasEnd` the end toward which the longitudinal
-levels cluster, and `BoxFace` names its faces. The axis helpers `split_axis`, `bias_axis`,
+selects the cell kind (Hex8, Hex20, Hex27). `make_box<C>` takes instead a cell type that models
+`BoxCell`, such as `Spectral<3, 5, 5, 5>`. `BiasEnd` names the end toward which the longitudinal
+levels cluster, and `BoxFace` the faces of the box. The axis helpers `split_axis`, `bias_axis`,
 `refine_axis`, `check_axis` and `find_interval` build and query the levels of one axis.
 `make_building` builds a frame building from a `BuildingSpec`: column and beam line cells of
 kind `FrameCell`, optional slab quadrilaterals and an optional plan cutout for L-shaped and
@@ -110,7 +127,13 @@ setback plans. `add_self_weight` adds the self-weight of the members as lumped
 nodal loads computed from the grid and the member sizes. `Model::add_self_weight` takes the
 weight from the elements of any model.
 
-```{doxygenfunction} fall_n::mesh::make_box
+```{doxygenfunction} fall_n::mesh::make_box(const BoxSpec &spec)
+```
+
+```{doxygenfunction} fall_n::mesh::make_box<C>(const BoxSpec &spec)
+```
+
+```{doxygenconcept} fall_n::mesh::BoxCell
 ```
 
 ```{doxygenstruct} fall_n::mesh::BoxSpec

@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-209 tests are `unit`, 5 `integration` and 0 `slow`.
+211 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -187,6 +187,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `io.rejects_vtm_outline` | compile, io, api | `tests/io/rejects/vtm_outline.cpp` |
 | `io.rejects_vtm_thickness` | compile, io, api | `tests/io/rejects/vtm_thickness.cpp` |
 | `io.schema` | unit, io | `tests/io/schema.cpp` |
+| `io.split_cell` | unit, io | `tests/io/split_cell.cpp` |
 | `io.vtk_invariants` | unit, io | `tests/io/vtk_invariants.cpp` |
 
 ## kin
@@ -299,6 +300,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.rank_guard_two_ranks` | mpi | `tests/mesh/rank_guard.cpp` |
 | `mesh.serendipity` | unit, mesh | `tests/mesh/serendipity.cpp` |
 | `mesh.simplex` | unit, mesh | `tests/mesh/simplex.cpp` |
+| `mesh.spectral` | unit, mesh | `tests/mesh/spectral.cpp` |
 | `mesh.transfer_state` | unit, mesh | `tests/mesh/transfer_state.cpp` |
 
 ## optim

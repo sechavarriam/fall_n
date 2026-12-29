@@ -62,6 +62,16 @@ public:
     /// Reference cell Ω̂ = [−1, 1]^tdim with its nodes, basis and face table. All its members
     /// are static, so the cell stores no object of this type.
     using cell_type = geom::SerendipityCell<TopDim, Order>;
+    /// Quadrature rule of the cell when the program names none.
+    using rule_type = typename cell_type::rule_type;
+
+    /// Cell of a face, of the same family and order. Every face has the same type, and the end
+    /// points of a line have none.
+    ///
+    /// \tparam f  face index, f < cell_type::num_faces
+    template <std::size_t f>
+        requires(TopDim > 1 && f < cell_type::num_faces)
+    using face_type = Serendipity<Dim, (TopDim > 1 ? TopDim - 1 : 1), Order>;
 
     /// Dimension of the physical space in which the cell lies, Dim.
     static inline constexpr std::size_t dim = Dim;

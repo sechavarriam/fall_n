@@ -72,6 +72,23 @@ public:
     /// Reference cell Ω̂ = [−1, 1]^tdim with its nodes, basis and face topology. All its
     /// members are static, so the cell stores no object of this type.
     using cell_type = geom::LagrangeCell<N...>;
+    /// Quadrature rule of the cell when the program names none, gauss::Legendre<N...>.
+    using rule_type = typename cell_type::rule_type;
+
+private:
+    /// Lagrange cell of face f, from the node counts of its free axes k.
+    template <std::size_t f, std::size_t... k>
+    static auto face_cell(std::index_sequence<k...>)
+        -> Lagrange<Dim, cell_type::face_extents(f).free_extents[k]...>;
+
+public:
+    /// Cell of face f: the Lagrange cell on the axes that stay free. The end points of a line
+    /// have none.
+    ///
+    /// \tparam f  face index, f < cell_type::num_faces
+    template <std::size_t f>
+        requires(sizeof...(N) > 1)
+    using face_type = decltype(face_cell<f>(std::make_index_sequence<sizeof...(N) - 1>{}));
 
     /// Dimension of the physical space in which the cell lies, Dim.
     static inline constexpr std::size_t dim = Dim;

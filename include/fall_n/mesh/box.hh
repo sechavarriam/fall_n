@@ -5,8 +5,9 @@
 
 /// \file
 /// Structured hexahedral mesh of a box, such as the volume of a beam segment: the input
-/// mesh::BoxSpec, the builder mesh::make_box, the grid description mesh::BoxGrid of its
-/// result, the cell kind mesh::Hex (Hex8, Hex20, Hex27), the grading end mesh::BiasEnd, the
+/// mesh::BoxSpec, the builder mesh::make_box, for the cell kinds of mesh::Hex (Hex8, Hex20,
+/// Hex27) and for any cell type with a lattice of nodes, the grid description mesh::BoxGrid of
+/// its result, the grading end mesh::BiasEnd, the
 /// faces mesh::BoxFace, and the axis helpers bias_axis, split_axis, check_axis, refine_axis
 /// and find_interval with its result mesh::AxisLocation.
 
@@ -14,6 +15,8 @@
 #include <array>
 #include <cstddef>
 #include <cmath>
+#include <concepts>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +26,7 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/Domain.hh>
+#include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -73,7 +77,8 @@ enum class BoxFace { x_min, x_max, y_min, y_max, z_min, z_max };
 ///
 /// The nodes sit on a structured grid of num_nodes_x() × num_nodes_y() × num_nodes_z()
 /// positions with indices (ix, iy, iz). For hex8 the grid lines are the cell corners (step 1).
-/// For hex20 and hex27 the grid also has the mid-planes of every cell (step 2), so cell
+/// For hex20 and hex27 the grid also has the mid-planes of every cell (step 2), and for a cell
+/// type with n nodes per axis it has the n − 2 planes of its interior nodes (step n − 1). Cell
 /// (ex, ey, ez) spans the indices step·ex … step·(ex + 1) along x, and likewise along y and z.
 ///
 /// Every grid position is a node of the Domain, hex20 included: there the face-centre and
@@ -88,7 +93,8 @@ struct BoxGrid {
     /// num_nodes_z() count the grid positions.
     int num_cells_x, num_cells_y, num_cells_z;
     ///@}
-    /// Grid index stride between the corners of a cell [-]: 1 for hex8, 2 for hex20 and hex27.
+    /// Grid index stride between the corners of a cell [-]: 1 for hex8, 2 for hex20 and hex27,
+    /// n − 1 for a cell type with n nodes per axis.
     int step;
     ///@{
     /// Nominal cell sizes width/num_cells_x, height/num_cells_y and length/num_cells_z [L]. The
@@ -100,7 +106,9 @@ struct BoxGrid {
     /// Extents of the box along local x, y and z [L].
     double width, height, length;
     ///@}
-    Hex hex;                ///< kind of hexahedral cell of the mesh
+    /// Kind of hexahedral cell of the mesh. Empty for a mesh of another cell type, made by
+    /// make_box<BoxCell>.
+    std::optional<Hex> hex;
     double bias_power{1.0}; ///< exponent p of the grading of the z levels [-]
     /// End of the z axis toward which the z levels cluster.
     BiasEnd bias_end{BiasEnd::z_min};
@@ -176,7 +184,7 @@ struct BoxGrid {
 
     /// Tells whether some cell of the mesh uses the node at grid position (ix, iy, iz).
     ///
-    /// Every position is active for hex8 and hex27. For hex20 a position is active when at
+    /// Every position is active, except for hex20. There a position is active when at
     /// most one of its indices is odd: all even is a cell corner and one odd an edge midpoint,
     /// while two odd is a face centre and three odd a body centre, which hex20 cells lack.
     /// Only the parity is tested; indices outside the grid are not rejected.
@@ -577,6 +585,56 @@ inline AxisLocation find_interval(const std::vector<double>& corner_levels, doub
     };
 }
 
+} // namespace fall_n::mesh
+
+namespace fall_n::mesh::detail {
+
+/// Corner levels of the three axes of a box, the boundaries of its cells [L].
+struct BoxLevels {
+    std::vector<double> x; ///< num_cells_x + 1 levels across the width
+    std::vector<double> y; ///< num_cells_y + 1 levels across the height
+    std::vector<double> z; ///< num_cells_z + 1 levels along the length
+};
+
+/// Corner levels of a box: those of the spec or equal cells across the section, graded by
+/// bias_axis along z.
+///
+/// \throws fall_n::Error of kind input on the conditions of make_box
+inline BoxLevels box_levels(const BoxSpec& spec)
+{
+    BoxLevels levels;
+    levels.x = spec.x_levels.empty()
+                   ? split_axis(-0.5 * spec.width, 0.5 * spec.width, spec.num_cells_x)
+                   : spec.x_levels;
+    check_axis(levels.x, spec.num_cells_x, "x");
+    levels.y = spec.y_levels.empty()
+                   ? split_axis(-0.5 * spec.height, 0.5 * spec.height, spec.num_cells_y)
+                   : spec.y_levels;
+    check_axis(levels.y, spec.num_cells_y, "y");
+    levels.z = bias_axis(spec.length, spec.num_cells_z, spec.bias_power, spec.bias_end);
+    return levels;
+}
+
+/// Adds one node per position of the grid, with id BoxGrid::node_id, at its global position
+/// origin + x e_x + y e_y + z e_z.
+inline void add_box_nodes(Domain<3>& domain, const BoxGrid& grid, const BoxSpec& spec)
+{
+    domain.reserve_nodes(static_cast<std::size_t>(grid.num_nodes()));
+    for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
+        for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
+            for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
+                const std::array<double, 3> x =
+                    spec.to_global({grid.x(ix), grid.y(iy), grid.z(iz)});
+                domain.add_node(grid.node_id(ix, iy, iz), x[0], x[1], x[2]);
+            }
+        }
+    }
+}
+
+} // namespace fall_n::mesh::detail
+
+namespace fall_n::mesh {
+
 /// Builds the Domain<3> of a structured hexahedral box mesh and the grid that indexes its nodes.
 ///
 /// Steps: the corner levels across the section (x_levels and y_levels, or equal cells), the
@@ -608,19 +666,7 @@ inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
     const double dx = spec.width / static_cast<double>(spec.num_cells_x);
     const double dy = spec.height / static_cast<double>(spec.num_cells_y);
     const double dz = spec.length / static_cast<double>(spec.num_cells_z);
-    const auto x_corner_levels =
-        spec.x_levels.empty() ? split_axis(-0.5 * spec.width, 0.5 * spec.width, spec.num_cells_x)
-                              : spec.x_levels;
-    check_axis(x_corner_levels, spec.num_cells_x, "x");
-    const auto y_corner_levels =
-        spec.y_levels.empty() ? split_axis(-0.5 * spec.height, 0.5 * spec.height, spec.num_cells_y)
-                              : spec.y_levels;
-    check_axis(y_corner_levels, spec.num_cells_y, "y");
-    const auto z_corner_levels =
-        bias_axis(spec.length, spec.num_cells_z, spec.bias_power, spec.bias_end);
-    const auto x_coordinates = refine_axis(x_corner_levels, step);
-    const auto y_coordinates = refine_axis(y_corner_levels, step);
-    const auto z_coordinates = refine_axis(z_corner_levels, step);
+    const detail::BoxLevels corners = detail::box_levels(spec);
 
     BoxGrid grid{spec.num_cells_x,
                  spec.num_cells_y,
@@ -635,9 +681,9 @@ inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
                  spec.hex,
                  spec.bias_power,
                  spec.bias_end,
-                 x_coordinates,
-                 y_coordinates,
-                 z_coordinates};
+                 refine_axis(corners.x, step),
+                 refine_axis(corners.y, step),
+                 refine_axis(corners.z, step)};
 
     Domain<3> domain;
 
@@ -645,28 +691,7 @@ inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
     // hex20 and hex27, with n_x = num_cells_x and likewise along y and z.
     // Every grid position becomes a node, also for hex20, whose face-centre and body-centre
     // nodes belong to no cell and get no degrees of freedom.
-    const auto total = static_cast<std::size_t>(grid.num_nodes());
-    domain.reserve_nodes(total);
-
-    // Local (lx, ly, lz) to global (gx, gy, gz): origin + lx e_x + ly e_y + lz e_z.
-    for (int iz = 0; iz < grid.num_nodes_z(); ++iz) {
-        for (int iy = 0; iy < grid.num_nodes_y(); ++iy) {
-            for (int ix = 0; ix < grid.num_nodes_x(); ++ix) {
-                const double lx = grid.x(ix);
-                const double ly = grid.y(iy);
-                const double lz = grid.z(iz);
-
-                const double gx =
-                    spec.origin[0] + lx * spec.e_x[0] + ly * spec.e_y[0] + lz * spec.e_z[0];
-                const double gy =
-                    spec.origin[1] + lx * spec.e_x[1] + ly * spec.e_y[1] + lz * spec.e_z[1];
-                const double gz =
-                    spec.origin[2] + lx * spec.e_x[2] + ly * spec.e_y[2] + lz * spec.e_z[2];
-
-                domain.add_node(grid.node_id(ix, iy, iz), gx, gy, gz);
-            }
-        }
-    }
+    detail::add_box_nodes(domain, grid, spec);
 
     // Cells, x fastest, with ids 0, 1, ...
     std::size_t tag = 0;
@@ -749,6 +774,110 @@ inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
         }
     }
 
+    domain.build();
+
+    return {std::move(domain), std::move(grid)};
+}
+
+/// Hexahedral cell type that make_box<BoxCell> places: a bound cell of three axes in space with
+/// the same number of nodes on each, on a lattice, and with a rule of its own.
+///
+/// mesh::Lagrange<3, n, n, n> and mesh::Spectral<3, n, n, n> model it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept BoxCell = Latticed<C> && C::dim == 3 && C::tdim == 3 && C::cell_type::extents[0] >= 2 &&
+                  C::cell_type::extents[0] == C::cell_type::extents[1] &&
+                  C::cell_type::extents[1] == C::cell_type::extents[2] &&
+                  fall_n::gauss::Rule<typename C::rule_type>;
+
+/// Builds the structured mesh of a box with the cells of a given type, such as mesh::Spectral.
+///
+/// The box, its levels, the numbering of nodes and cells and the group are those of
+/// make_box(spec). Each cell interval holds the nodes of the cell type, at the image of the
+/// coordinates of its reference nodes on that axis, and each cell takes the rule C::rule_type.
+/// The kind of cell is C, so spec.hex keeps its default.
+///
+/// \code
+/// using Cell = fall_n::mesh::Spectral<3, 5, 5, 5>;
+/// auto [domain, grid] = fall_n::mesh::make_box<Cell>({.width = 1.0, .height = 1.0,
+///                                                     .length = 10.0, .num_cells_x = 1,
+///                                                     .num_cells_y = 1, .num_cells_z = 10});
+/// \endcode
+///
+/// \tparam C     bound cell type; models BoxCell
+/// \param  spec  the box; read only
+/// \return the built domain and the grid of its nodes, with step n − 1. The kind BoxGrid::hex is
+///         set for mesh::Lagrange with 2 or 3 nodes per axis, and empty for any other type
+/// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
+/// \throws fall_n::Error of kind input on the conditions of make_box(spec), and of kind usage when
+///         spec.hex names another kind of cell
+template <BoxCell C>
+std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
+{
+    constexpr std::size_t n = C::cell_type::extents[0];
+    constexpr int step = static_cast<int>(n) - 1;
+    constexpr std::optional<Hex> kind =
+        std::same_as<C, Lagrange<3, 2, 2, 2>>   ? std::optional{Hex::hex8}
+        : std::same_as<C, Lagrange<3, 3, 3, 3>> ? std::optional{Hex::hex27}
+                                                : std::nullopt;
+    if (spec.hex != Hex::hex8 && spec.hex != kind)
+        throw Error{ErrorKind::usage,
+                    "fall_n::mesh::make_box: the cell type is a template argument here; leave "
+                    "BoxSpec::hex at its default."};
+
+    // Node levels of one axis: node j of a cell at (1 + ξ_j)/2 of its interval.
+    const auto place_nodes = [](const std::vector<double>& corners) {
+        std::vector<double> levels;
+        levels.reserve((corners.size() - 1) * (n - 1) + 1);
+        for (std::size_t e = 0; e + 1 < corners.size(); ++e) {
+            levels.push_back(corners[e]);
+            for (std::size_t j = 1; j + 1 < n; ++j) {
+                const double xi = C::cell_type::reference_nodes[j].coord(0);
+                levels.push_back(0.5 * ((1.0 - xi) * corners[e] + (1.0 + xi) * corners[e + 1]));
+            }
+        }
+        levels.push_back(corners.back());
+        return levels;
+    };
+
+    const detail::BoxLevels corners = detail::box_levels(spec);
+    BoxGrid grid{spec.num_cells_x,
+                 spec.num_cells_y,
+                 spec.num_cells_z,
+                 step,
+                 spec.width / static_cast<double>(spec.num_cells_x),
+                 spec.height / static_cast<double>(spec.num_cells_y),
+                 spec.length / static_cast<double>(spec.num_cells_z),
+                 spec.width,
+                 spec.height,
+                 spec.length,
+                 kind,
+                 spec.bias_power,
+                 spec.bias_end,
+                 place_nodes(corners.x),
+                 place_nodes(corners.y),
+                 place_nodes(corners.z)};
+
+    Domain<3> domain;
+    detail::add_box_nodes(domain, grid, spec);
+
+    std::size_t tag = 0;
+    std::array<PetscInt, C::num_nodes> conn{};
+    for (int ez = 0; ez < spec.num_cells_z; ++ez) {
+        for (int ey = 0; ey < spec.num_cells_y; ++ey) {
+            for (int ex = 0; ex < spec.num_cells_x; ++ex) {
+                std::size_t a = 0; // Local node, first axis fastest.
+                for (int iz = 0; iz <= step; ++iz)
+                    for (int iy = 0; iy <= step; ++iy)
+                        for (int ix = 0; ix <= step; ++ix)
+                            conn[a++] =
+                                grid.node_id(step * ex + ix, step * ey + iy, step * ez + iz);
+                domain.template add_cell<C>(typename C::rule_type{}, tag++, conn.data())
+                    .set_group(spec.group);
+            }
+        }
+    }
     domain.build();
 
     return {std::move(domain), std::move(grid)};

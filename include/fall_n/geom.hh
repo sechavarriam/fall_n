@@ -11,7 +11,9 @@
 #include <fall_n/geom/LagrangeBasis.hh>
 #include <fall_n/geom/Point.hh>
 #include <fall_n/geom/LagrangeCell.hh>
+#include <fall_n/geom/ReferenceCell.hh>
 #include <fall_n/geom/SectionShape.hh>
 #include <fall_n/geom/SerendipityCell.hh>
 #include <fall_n/geom/SimplexCell.hh>
+#include <fall_n/geom/SpectralCell.hh>
 #include <fall_n/geom/Vertex.hh>

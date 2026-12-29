@@ -218,8 +218,25 @@ contributions that are not finite elements.
   between two bodies. The model adds its share after the elements, commits and reverts it,
   and keeps its state in a checkpoint. `Model::terms` and `Model::num_terms` list them.
 
+- Spectral cells, `mesh::Spectral<Dim, n...>`: tensor-product cells of 2 to 10 nodes per axis at
+  the Gauss–Lobatto points. The rule of the cell has its points at the nodes, so the consistent
+  mass of a continuum element is diagonal, and an explicit analysis of wave propagation takes
+  cells of high degree with nothing lumped. `gauss::Lobatto<n...>` is a tensor-product rule with
+  one count per axis, and `Lobatto<n>` is the line rule that it was.
+- `mesh::make_box<C>(spec)` meshes a box with the cells of type `C`, any that models
+  `mesh::BoxCell`: a hexahedron with the same number of nodes on every axis, such as
+  `mesh::Spectral<3, 5, 5, 5>` or `mesh::Lagrange<3, 4, 4, 4>`.
+- A program adds a family of cells through its reference cell. `geom::ReferenceCell` is the
+  concept, and `mesh::BoundCell<Dim, Reference>` maps it into the space. Each cell type names the
+  cells of its faces (`face_type<f>`, concept `mesh::FaceTyped`) and the rule of a cell when the
+  program names none (`rule_type`), so `Domain::add_plane_faces` works with a family of a program.
+- `mesh::Cell::lattice()`, the number of nodes along each axis of a tensor-product cell.
+
 ### Changed
 
+- `mesh::BoxGrid::hex` is a `std::optional`, empty for a box of another cell type.
+- The faces of a cell come from `face_type<f>` of its type. A cell type written for 0.2 that gave
+  `cell_type::faces_type` declares `face_type<f>` for `Domain::add_plane_faces` to build them.
 - **Changes results.** `elem::Continuum` under small strain assembles its force and its stiffness
   by nodes, without the matrix B (`kin::NodewiseFormulation`). The sums run in another order, so
   the results of a small-strain continuum model change in the last bit. With J2 plasticity the
@@ -462,6 +479,9 @@ contributions that are not finite elements.
 
 ### Fixed
 
+- The mesh file of a model with Lagrange cells of 4 or more nodes per axis, or with unequal counts,
+  joined the wrong nodes. `io::vtk::ModelExporter` writes such a cell as the linear cells between
+  its nodes.
 - **Changes results.** A `DomainError` of a material inside a dynamic step does not change the
   time step of the run. PETSc answered it by itself with a quarter of Δt, up to ten times, and the
   steps after it kept that Δt.

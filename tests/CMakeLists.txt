@@ -35,6 +35,9 @@ fall_n_test(mesh cell
 fall_n_test(mesh cell_gradients
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh spectral
+    LIBS FULL  LABEL unit)
+
 fall_n_test(mesh simplex
     LIBS FULL  LABEL unit)
 
@@ -171,6 +174,9 @@ fall_n_test(io frame_exporter_mixed
     LIBS FULL  LABEL unit)
 
 fall_n_test(io point_fields
+    LIBS FULL  LABEL unit)
+
+fall_n_test(io split_cell
     LIBS FULL  LABEL unit)
 
 fall_n_test(io query

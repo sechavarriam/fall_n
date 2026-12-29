@@ -7,16 +7,16 @@
 /// Gauss–Radau line rule on [−1, 1] with one end point, gauss::Radau, and its table adapter.
 ///
 /// detail::RadauTable hands the tables of detail/radau.hh for one end point to
-/// detail::LineRule, and gauss::Radau<n, endpoint> names the resulting rule.
+/// detail::TensorRule, and gauss::Radau<n, endpoint> names the resulting rule.
 
 #include <fall_n/gauss/detail/radau.hh>
-#include <fall_n/gauss/detail/LineRule.hh>
+#include <fall_n/gauss/detail/TensorRule.hh>
 
 namespace fall_n::gauss {
 
 namespace detail {
 
-/// Source of the Gauss–Radau nodes and weights with a given end point for detail::LineRule.
+/// Source of the Gauss–Radau nodes and weights with a given end point for detail::TensorRule.
 ///
 /// \tparam endpoint  end point of [−1, 1] that belongs to the rule
 template <Endpoint endpoint>
@@ -56,6 +56,6 @@ struct RadauTable {
 /// \tparam n         number of points, 1..10, checked at compile time by the tables
 /// \tparam endpoint  end point that belongs to the rule, Endpoint::left by default
 template <std::size_t n, Endpoint endpoint = Endpoint::left>
-using Radau = detail::LineRule<detail::RadauTable<endpoint>, n>;
+using Radau = detail::TensorRule<detail::RadauTable<endpoint>, n>;
 
 } // namespace fall_n::gauss

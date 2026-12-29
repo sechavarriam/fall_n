@@ -7,7 +7,7 @@
 /// Type-erased mesh cell mesh::Cell<dim>: a reference cell mapped into the physical space
 /// through its nodes, with its quadrature rule, integration points, plex id and group.
 /// detail::Interface is its virtual interface and detail::Holder wraps one bound cell
-/// (mesh::Lagrange, mesh::Serendipity or mesh::Simplex) with one gauss::Rule
+/// (mesh::Lagrange, mesh::Serendipity, mesh::Simplex or mesh::BoundCell) with one gauss::Rule
 /// [Cleeland1997_ExternalPolymorphism], [Iglberger2023_DesignPrinciplesCpp]. The map is
 /// isoparametric [Hughes2000_FEMlinearStaticDynamic]; plex ids follow [KnepleyKarpeev2009_DMPlex].
 /// mesh::surface_area sums the measures of a set of cells.
@@ -36,6 +36,7 @@
 #include <fall_n/gauss/Rule.hh>
 
 // The bound-cell families that Holder wraps.
+#include <fall_n/mesh/BoundCell.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/Serendipity.hh>
 #include <fall_n/mesh/Simplex.hh>
@@ -69,6 +70,31 @@ concept Parametric = requires { typename C::cell_type; };
 /// \tparam C  bound cell type
 template <typename C>
 concept Faceted = Parametric<C> && requires { C::cell_type::num_faces; };
+
+/// Faceted cell type that says the bound cell of each of its faces, C::face_type<f>, whose
+/// rule_type is the quadrature rule of the face.
+///
+/// Cell::make_face builds the cell of a face through it, so Domain::add_plane_faces works with
+/// the cells of any family. The faces of a line are points, and a line cell does not model it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept FaceTyped = Faceted<C> && requires {
+    typename C::template face_type<0>;
+    requires fall_n::gauss::Rule<typename C::template face_type<0>::rule_type>;
+};
+
+/// Parametric cell type whose nodes form a lattice, C::cell_type::extents[k] nodes along axis k
+/// with the first axis fastest, −1 first and +1 last on each axis.
+///
+/// mesh::make_box<C> places such cells, and the VTK writers cut a cell of high degree into the
+/// linear cells between its nodes (Cell::lattice). mesh::Lagrange and mesh::Spectral model it.
+///
+/// \tparam C  bound cell type
+template <typename C>
+concept Latticed = Parametric<C> && requires(std::size_t k) {
+    { C::cell_type::extents[k] } -> std::convertible_to<std::size_t>;
+};
 
 /// Parametric cell type whose shape functions are those of the basis of its reference cell:
 /// local node a takes function reference_node(a) of C::cell_type::basis.
@@ -182,6 +208,8 @@ public:
     virtual std::size_t num_face_nodes(std::size_t f) const = 0;
     /// Local node indices of face f (Cell::face_nodes).
     virtual std::vector<std::size_t> face_nodes(std::size_t f) const = 0;
+    /// Node counts per axis of the lattice of nodes, empty without one (Cell::lattice).
+    virtual std::span<const std::size_t> lattice() const = 0;
 
     /// Cell of face f, with the same dim and topological dimension tdim − 1
     /// (Cell::make_face).
@@ -204,12 +232,13 @@ public:
 /// [Cleeland1997_ExternalPolymorphism]. Faces come from the face tables of the reference
 /// cell ElementType::cell_type.
 ///
-/// \tparam ElementType          bound cell type: mesh::Lagrange, mesh::Serendipity or
-///                              mesh::Simplex. No concept checks it. It must provide dim,
+/// \tparam ElementType          bound cell type: mesh::Lagrange, mesh::Serendipity,
+///                              mesh::Simplex, mesh::BoundCell or one of the program. No
+///                              concept checks it. It must provide dim,
 ///                              num_nodes, id, node_id, node_point, bind_point,
 ///                              position, jacobian, shape and shape_derivative,
-///                              and may provide tdim (Manifold) and cell_type
-///                              (Parametric).
+///                              and may provide tdim (Manifold), cell_type (Parametric)
+///                              and face_type (FaceTyped).
 /// \tparam IntegrationStrategy  quadrature rule; models gauss::Rule. Its reference cell
 ///                              must be that of ElementType (not checked): a rule on
 ///                              [−1, 1]^tdim for Lagrange and serendipity cells, a rule on
@@ -423,17 +452,10 @@ public: // Overrides of the virtual operations of Interface.
         }
     }
 
-    // Face topology.
-    //
-    //  Simplex and serendipity cells give the nodes of each face through
-    //  cell_type::num_face_nodes and cell_type::face_nodes. Lagrange cells give them
-    //  through cell_type::faces_type, the codim-1 subentities of geom::LagrangeCell
-    //  (geom::detail::Subentities): face f fixes reference axis f / 2 (integer division)
-    //  at ξ = −1 when f is even and at ξ = +1 when f is odd, and its nodes run over the
-    //  free axes with the first free axis fastest. The members of faces_type are
-    //  consteval, so the runtime index f selects an entry of a table built at compile
-    //  time. A cell type without cell_type has no faces.
-    //
+    // Face topology, from the reference cell: num_faces, and face_nodes(f) with the local indices
+    // of the nodes of face f and their number. The members of some cells are consteval, so the
+    // run-time index f selects an entry of a table built at compile time. A cell type without
+    // cell_type has no faces.
 
     /// Number of faces of the reference cell, cell_type::num_faces, or 0 without cell_type.
     std::size_t num_faces() const override
@@ -446,190 +468,90 @@ public: // Overrides of the virtual operations of Interface.
         }
     }
 
-    /// Number of nodes on face f, or 0 without cell_type.
+    /// Number of nodes on face f, or 0 without faces.
     ///
     /// \param f  face index, f < num_faces() (not checked)
-    std::size_t num_face_nodes(std::size_t f) const override
+    std::size_t num_face_nodes([[maybe_unused]] std::size_t f) const override
     {
-        if constexpr (SimplexFamily<ElementType> || SerendipityFamily<ElementType>) {
-            return ElementType::cell_type::num_face_nodes(f);
-        } else if constexpr (Parametric<ElementType>) {
-            using Faces = typename ElementType::cell_type::faces_type;
-            auto lookup = [&]<std::size_t... I>(std::index_sequence<I...>) -> std::size_t {
-                static constexpr std::array<std::size_t, sizeof...(I)> table = {
-                    Faces::num_nodes(I)...};
-                return table[f];
-            };
-            return lookup(std::make_index_sequence<ElementType::cell_type::num_faces>{});
+        if constexpr (Faceted<ElementType>) {
+            return face_table()[f].size;
         } else {
-            (void)f;
             return 0;
         }
     }
 
     /// Local node indices of face f, in the node order of the face cell of make_face(f, …).
-    /// Empty without cell_type.
+    /// Empty without faces.
     ///
     /// \param f  face index, f < num_faces() (not checked)
-    std::vector<std::size_t> face_nodes(std::size_t f) const override
+    std::vector<std::size_t> face_nodes([[maybe_unused]] std::size_t f) const override
     {
-        if constexpr (SimplexFamily<ElementType> || SerendipityFamily<ElementType>) {
-            const auto entry = ElementType::cell_type::face_nodes(f);
-            return {entry.indices.begin(), entry.indices.begin() + entry.size};
-        } else if constexpr (Parametric<ElementType>) {
-            using Faces = typename ElementType::cell_type::faces_type;
-            // Faces::node_indices is consteval, so it cannot take the runtime index f.
-            // The lambda evaluates it for every face at compile time into a static table
-            // and returns entry f.
-            auto lookup =
-                [&]<std::size_t... I>(std::index_sequence<I...>) -> std::vector<std::size_t> {
-                using FI = typename Faces::NodeIndices;
-                // Node lists of all faces, padded to a common capacity.
-                static constexpr std::array<FI, sizeof...(I)> table = {Faces::node_indices(I)...};
-                const auto& entry = table[f];
-                return {entry.indices.begin(), entry.indices.begin() + entry.size};
-            };
-            return lookup(std::make_index_sequence<ElementType::cell_type::num_faces>{});
+        if constexpr (Faceted<ElementType>) {
+            const auto& nodes = face_table()[f];
+            return {nodes.indices.begin(), nodes.indices.begin() + nodes.size};
         } else {
-            (void)f;
             return {};
         }
     }
 
-    /// Builds the cell of face f, with topological dimension tdim − 1.
+    /// Returns the extents of a Latticed cell type, and an empty view of any other.
+    std::span<const std::size_t> lattice() const override
+    {
+        if constexpr (Latticed<ElementType>) {
+            return ElementType::cell_type::extents;
+        } else {
+            return {};
+        }
+    }
+
+    /// Builds the cell of face f, with topological dimension tdim − 1: ElementType::face_type<f>
+    /// with its rule_type.
     ///
-    /// The face cell and its rule depend on the family, with p = ElementType::degree:
-    ///
-    ///     Simplex      Simplex<dim, tdim − 1, p> with gauss::SimplexRule<tdim − 1, p>
-    ///     Serendipity  Serendipity<dim, tdim − 1, p> with gauss::Legendre<q, q> or
-    ///                  gauss::Legendre<q>, q = p + 1 points per axis
-    ///     Lagrange     Lagrange<dim, n_0, n_1> or Lagrange<dim, n_0>, where n_k are the node
-    ///                  counts of the axes that stay free on face f, with gauss::Legendre of
-    ///                  the same counts (one Gauss point per node and axis). A table holds
-    ///                  one factory, make_face_factory, per face index.
-    ///
-    /// \param f              face index, f < num_faces() (not checked). Simplex and
-    ///                       serendipity faces all have the same type, so f only selects
-    ///                       the factory of a Lagrange cell.
+    /// \param f              face index, f < num_faces() (not checked)
     /// \param tag            identifier of the face cell
     /// \param face_node_ids  mesh-wide node ids of the face nodes, in the order of
     ///                       face_nodes(f)
-    /// \return an owning pointer, or null when tdim == 1 (the faces are points)
+    /// \return an owning pointer, or null when the cell type is not FaceTyped, as a line is not
     std::unique_ptr<Interface<dim>>
-    make_face(std::size_t f, std::size_t tag, std::span<PetscInt> face_node_ids) const override
+    make_face([[maybe_unused]] std::size_t f,
+              [[maybe_unused]] std::size_t tag,
+              [[maybe_unused]] std::span<PetscInt> face_node_ids) const override
     {
-        if constexpr (SimplexFamily<ElementType>) {
-            // Simplex cell.
-            // All faces of a D-simplex are (D-1)-simplices of the same order.
-            if constexpr (ElementType::tdim > 1) {
-                constexpr std::size_t face_top_dim = ElementType::tdim - 1;
-                constexpr std::size_t face_order = ElementType::degree;
-                using FaceElement = Simplex<dim, face_top_dim, face_order>;
-                using FaceInteg = fall_n::gauss::SimplexRule<face_top_dim, face_order>;
-                using FaceModel = Holder<FaceElement, FaceInteg>;
-                return std::make_unique<FaceModel>(FaceElement(tag, face_node_ids), FaceInteg{});
-            } else {
-                // tdim == 1: the faces are points, and no cell is built.
-                (void)f;
-                (void)tag;
-                (void)face_node_ids;
-                return nullptr;
-            }
-        } else if constexpr (SerendipityFamily<ElementType>) {
-            if constexpr (ElementType::tdim > 1) {
-                constexpr std::size_t face_top_dim = ElementType::tdim - 1;
-                constexpr std::size_t face_order = ElementType::degree;
-                constexpr std::size_t q = face_order + 1;
-                using FaceElement = Serendipity<dim, face_top_dim, face_order>;
-
-                if constexpr (face_top_dim == 2) {
-                    using FaceInteg = fall_n::gauss::Legendre<q, q>;
-                    using FaceModel = Holder<FaceElement, FaceInteg>;
-                    return std::make_unique<FaceModel>(FaceElement(tag, face_node_ids),
-                                                       FaceInteg{});
-                } else if constexpr (face_top_dim == 1) {
-                    using FaceInteg = fall_n::gauss::Legendre<q>;
-                    using FaceModel = Holder<FaceElement, FaceInteg>;
-                    return std::make_unique<FaceModel>(FaceElement(tag, face_node_ids),
-                                                       FaceInteg{});
-                } else {
-                    (void)f;
-                    (void)tag;
-                    (void)face_node_ids;
-                    return nullptr;
-                }
-            } else {
-                (void)f;
-                (void)tag;
-                (void)face_node_ids;
-                return nullptr;
-            }
-        } else if constexpr (Parametric<ElementType>) {
-            using RC = typename ElementType::cell_type;
-
-            // Factory signature: builds the face cell from (tag, face node ids).
-            using FactoryFn = std::unique_ptr<Interface<dim>> (*)(std::size_t, std::span<PetscInt>);
-
-            // Dispatch table: one factory per face index.
-            auto table = [&]<std::size_t... I>(std::index_sequence<I...>)
-                             ->std::array<FactoryFn, sizeof...(I)>
-            {
-                return {&make_face_factory<I>...};
-            }
-            (std::make_index_sequence<RC::num_faces>{});
-
-            return table[f](tag, face_node_ids);
+        if constexpr (FaceTyped<ElementType>) {
+            // One factory per face, since the faces of a cell can differ in type.
+            static constexpr auto factories = []<std::size_t... I>(std::index_sequence<I...>) {
+                return std::array{&make_face_cell<I>...};
+            }(std::make_index_sequence<ElementType::cell_type::num_faces>{});
+            return factories[f](tag, face_node_ids);
         } else {
-            (void)f;
-            (void)tag;
-            (void)face_node_ids;
             return nullptr;
         }
     }
 
 private:
-    /// Builds the Lagrange cell of face FaceIdx, as a function that a table can point to.
-    ///
-    /// Faces::free_extents(FaceIdx) gives the node counts of the axes that stay free on the
-    /// face. They become the template arguments of the face cell mesh::Lagrange and of its
-    /// rule gauss::Legendre. Only tensor-product (Lagrange) cells use it.
-    ///
-    /// \tparam FaceIdx  face index, FaceIdx < cell_type::num_faces
-    /// \param  tag       identifier of the face cell
-    /// \param  node_ids  mesh-wide node ids of the face nodes, in the order of
-    ///                   face_nodes(FaceIdx)
-    /// \return an owning pointer, or null for the faces of a line cell (points)
-    template <std::size_t FaceIdx>
-    static std::unique_ptr<Interface<dim>> make_face_factory(std::size_t tag,
-                                                             std::span<PetscInt> node_ids)
-        requires(Parametric<ElementType> && !SimplexFamily<ElementType>)
+    /// Local nodes of every face, one entry per face with its `indices` and their number `size`.
+    static const auto& face_table()
+        requires Faceted<ElementType>
     {
-        using RC = typename ElementType::cell_type;
-        using Faces = typename RC::faces_type;
-        constexpr auto sd = Faces::free_extents(FaceIdx);
+        static constexpr auto table = []<std::size_t... I>(std::index_sequence<I...>) {
+            return std::array{ElementType::cell_type::face_nodes(I)...};
+        }(std::make_index_sequence<ElementType::cell_type::num_faces>{});
+        return table;
+    }
 
-        // Dispatch on the number of free axes of the face.
-        if constexpr (sd.num_free == 2) {
-            // Face of a volume cell: a surface cell.
-            constexpr auto D0 = sd.free_extents[0];
-            constexpr auto D1 = sd.free_extents[1];
-            using FaceElement = Lagrange<dim, D0, D1>;
-            using FaceInteg = fall_n::gauss::Legendre<D0, D1>;
-            using FaceModel = Holder<FaceElement, FaceInteg>;
-            return std::make_unique<FaceModel>(FaceElement(tag, node_ids), FaceInteg{});
-        } else if constexpr (sd.num_free == 1) {
-            // Face of a surface cell: a line cell.
-            constexpr auto D0 = sd.free_extents[0];
-            using FaceElement = Lagrange<dim, D0>;
-            using FaceInteg = fall_n::gauss::Legendre<D0>;
-            using FaceModel = Holder<FaceElement, FaceInteg>;
-            return std::make_unique<FaceModel>(FaceElement(tag, node_ids), FaceInteg{});
-        } else {
-            // Face of a line cell: a point, and no cell is built.
-            (void)tag;
-            (void)node_ids;
-            return nullptr;
-        }
+    /// Builds the cell of face I, as a function that a table can point to.
+    ///
+    /// \tparam I  face index, I < cell_type::num_faces
+    /// \param  tag       identifier of the face cell
+    /// \param  node_ids  mesh-wide node ids of the face nodes, in the order of face_nodes(I)
+    /// \return an owning pointer to the face cell with its rule
+    template <std::size_t I>
+    static std::unique_ptr<Interface<dim>> make_face_cell(std::size_t tag,
+                                                          std::span<PetscInt> node_ids)
+    {
+        using Face = typename ElementType::template face_type<I>;
+        using Rule = typename Face::rule_type;
+        return std::make_unique<Holder<Face, Rule>>(Face(tag, node_ids), Rule{});
     }
 };
 } // namespace detail
@@ -642,9 +564,10 @@ private:
 ///
 ///     x = Φ_e(ξ) = Σ_a N_a(ξ) x_a,    J(ξ) = ∂x/∂ξ,    dV = J_e(ξ) dV̂.
 ///
-/// Cell stores any bound cell (mesh::Lagrange, mesh::Serendipity or mesh::Simplex) together
-/// with a quadrature rule Q_e = {(ξ_g, w_g)} behind detail::Interface, so cells of different
-/// shape, degree and topological dimension share one type [Iglberger2023_DesignPrinciplesCpp].
+/// Cell stores any bound cell (mesh::Lagrange, mesh::Serendipity, mesh::Simplex, mesh::Spectral
+/// or one of the program) together with a quadrature rule Q_e = {(ξ_g, w_g)} behind
+/// detail::Interface, so cells of different shape, degree and topological dimension share one
+/// type [Iglberger2023_DesignPrinciplesCpp].
 /// Boundary faces are also Cells, of topological dimension tdim − 1 (see make_face). Besides
 /// the geometry, a Cell holds the integration points that setup_integration_points fills, the
 /// DMPlex point of the cell (plex_id) and the name of its physical group (group).
@@ -827,12 +750,12 @@ public:
 
     // Faces (codim-1 subentities of the reference cell).
 
-    /// Number of faces of the reference cell: 2 tdim() for Lagrange and serendipity cells,
-    /// tdim() + 1 for simplices. The faces of a surface cell are its edges, and those of a
+    /// Number of faces of the reference cell: 2 tdim() for Lagrange, spectral and serendipity
+    /// cells, tdim() + 1 for simplices. The faces of a surface cell are its edges, and those of a
     /// line cell are its two end points.
     ///
-    /// The face index f follows the reference cell. On a Lagrange cell face f fixes reference
-    /// axis f / 2 (integer division) at ξ = −1 for even f and at ξ = +1 for odd f. On a
+    /// The face index f follows the reference cell. On a Lagrange or a spectral cell face f fixes
+    /// reference axis f / 2 (integer division) at ξ = −1 for even f and at ξ = +1 for odd f. On a
     /// simplex face f is the face opposite vertex f. A serendipity cell uses the face table of
     /// geom::SerendipityCell.
     std::size_t num_faces() const { return pimpl_->num_faces(); }
@@ -849,9 +772,16 @@ public:
     /// \param f  face index, f < num_faces() (not checked)
     std::vector<std::size_t> face_nodes(std::size_t f) const { return pimpl_->face_nodes(f); }
 
+    /// Number of nodes along each natural axis of a cell whose nodes form a lattice, tdim()
+    /// counts with the first axis fastest in the numbering of the nodes. Empty for a cell type
+    /// that is not Latticed, such as a serendipity cell or a simplex.
+    ///
+    /// \return a view of static storage, valid for the whole program
+    std::span<const std::size_t> lattice() const { return pimpl_->lattice(); }
+
     /// Cell of face f, with the same dim and topological dimension tdim() − 1.
     ///
-    /// The face cell has its own bound-cell type and rule (see detail::Holder). Its nodes are
+    /// The face cell has its own bound-cell type and rule, which its cell type gives (FaceTyped). Its nodes are
     /// unbound, and it has no plex id, no group and no integration points. Its tangent vectors
     /// follow the order of face_nodes(f), so J₁ × J₂ of the face cell does not point out of
     /// this cell for every f.
@@ -881,7 +811,8 @@ public:
         auto face_pimpl = pimpl_->make_face(f, tag, face_node_ids);
         if (!face_pimpl) {
             throw Error{ErrorKind::unsupported,
-                        "fall_n::mesh::Cell::make_face: the cell type builds no face cells."};
+                        "fall_n::mesh::Cell::make_face: the cell type declares no face_type, so "
+                        "it has no face cells."};
         }
         return Cell(std::move(face_pimpl));
     }
@@ -1009,9 +940,9 @@ public:
 
     /// Cell that owns a copy, or a moved value, of element and integrator.
     ///
-    /// \tparam ElementType          bound cell type (mesh::Lagrange, mesh::Serendipity or
-    ///                              mesh::Simplex), any type other than Cell that provides
-    ///                              the members detail::Holder requires
+    /// \tparam ElementType          bound cell type (mesh::Lagrange, mesh::Serendipity,
+    ///                              mesh::Simplex, mesh::Spectral), any type other than Cell
+    ///                              that provides the members detail::Holder requires
     /// \tparam IntegrationStrategy  quadrature rule whose decayed type models gauss::Rule. Its
     ///                              reference cell must be that of ElementType (not checked).
     /// \param  element               cell of type ElementType, with or without bound nodes

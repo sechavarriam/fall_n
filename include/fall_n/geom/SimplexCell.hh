@@ -4,14 +4,17 @@
 #pragma once
 
 /// \file
-/// Reference simplices S_D = {ξ ∈ ℝ^D : ξ_i ≥ 0, ξ_1 + … + ξ_D ≤ 1} of degree 1 and 2: the node
+/// Reference simplices S_D = {ξ ∈ ℝ^D : ξ_i ≥ 0, ξ_1 + … + ξ_D ≤ 1} of degree 1 or 2: the node
 /// table, the Lagrange basis geom::SimplexBasis in barycentric coordinates and the cell
 /// geom::SimplexCell with its faces. Degree 1 gives Line2, Tri3 and Tet4. Degree 2 adds the edge
 /// midpoints and gives Line3, Tri6 and Tet10 [Ciarlet1978_EllipticFEM].
 
 #include <array>
 #include <cstddef>
+#include <type_traits>
 
+#include <fall_n/gauss/ConicalProduct.hh>
+#include <fall_n/gauss/SimplexRule.hh>
 #include <fall_n/geom/Point.hh>
 
 namespace fall_n::geom::detail {
@@ -265,6 +268,13 @@ public:
     static constexpr std::size_t degree = Order;
     /// Number of nodes, num_simplex_nodes(D, p).
     static constexpr std::size_t num_nodes = detail::num_simplex_nodes(D, Order);
+
+    /// Quadrature rule of the cell when the program names none, the one that the Gmsh reader
+    /// gives it: gauss::ConicalProduct<3, 3> for the quadratic tetrahedron, and
+    /// gauss::SimplexRule<D, p> for the others.
+    using rule_type = std::conditional_t<D == 3 && Order == 2,
+                                         gauss::ConicalProduct<3, 3>,
+                                         gauss::SimplexRule<D, Order>>;
 
     /// Natural coordinates ξ̂_i of the nodes, in the order of detail::simplex_nodes.
     static constexpr auto reference_nodes = detail::simplex_nodes<D, Order>();

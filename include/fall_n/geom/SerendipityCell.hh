@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <utility>
 
+#include <fall_n/gauss/Legendre.hh>
 #include <fall_n/geom/Point.hh>
 #include <fall_n/math/Embeddable.hh>
 
@@ -387,6 +388,11 @@ public:
 template <std::size_t TopDim, std::size_t Order>
     requires(fall_n::math::Embeddable<TopDim> && (Order == 1 || Order == 2))
 class SerendipityCell {
+    /// Gauss–Legendre rule with p + 1 points on each of the axes k.
+    template <std::size_t... k>
+    static auto uniform_rule(std::index_sequence<k...>)
+        -> gauss::Legendre<(k < TopDim ? Order + 1 : 0)...>;
+
 public:
     /// Topological dimension d of the reference cell, equal to TopDim.
     static constexpr std::size_t dim = TopDim;
@@ -396,6 +402,10 @@ public:
     static constexpr std::size_t num_nodes = detail::num_serendipity_nodes(TopDim, Order);
     /// Number of faces, 2d.
     static constexpr std::size_t num_faces = 2 * TopDim;
+
+    /// Quadrature rule of the cell when the program names none: p + 1 Gauss–Legendre points per
+    /// axis.
+    using rule_type = decltype(uniform_rule(std::make_index_sequence<TopDim>{}));
 
     /// Natural coordinates ξ̂_i of the nodes, in the order of detail::serendipity_nodes.
     static constexpr auto reference_nodes = detail::serendipity_nodes<TopDim, Order>();
