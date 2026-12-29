@@ -9,6 +9,7 @@
 /// mesh::Plex that holds the incidence graph of cells and vertices with three labels
 /// [KnepleyKarpeev2009_DMPlex].
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -41,6 +42,8 @@
 
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/mesh/FaceSide.hh>
+#include <fall_n/mesh/partition.hh>
+#include <fall_n/petsc/detail/gather.hh>
 
 namespace fall_n {
 
@@ -72,6 +75,21 @@ namespace fall_n {
 /// which add_node keeps up to date. Ids need not be contiguous.
 ///
 /// The Domain owns a DM handle through `plex`, so it is movable and not copyable.
+///
+/// Several ranks. A domain lives on the communicator given to its constructor, PETSC_COMM_SELF by
+/// default. On a communicator of several ranks every rank describes the whole mesh with the same
+/// calls, and build() leaves on each rank the cells that a partition gives it, with their
+/// vertices. The partition is the bisection of mesh::bisect_centers, or the one of
+/// set_partition(). After build(), num_cells(), cells(), num_nodes(), vertices() and faces() are
+/// those of this rank, and the ids of the nodes stay those of the mesh. The lowest rank that uses
+/// a vertex owns it (owns_vertex). The calls that change the mesh come before build(), except
+/// add_plane_faces(), which every rank makes.
+///
+/// \code
+/// fall_n::Domain<3> domain{PETSC_COMM_WORLD};
+/// // add_node and add_cell for the whole mesh, on every rank
+/// domain.build(); // each rank keeps its part
+/// \endcode
 ///
 /// The const accessors change nothing, so any number of threads may read a const Domain, with
 /// one exception: face_sides() finds the sides of a group at its first call for that group.
@@ -110,6 +128,24 @@ class Domain {
     /// True from build() to the next change of the vertices or of the cells.
     bool is_built_{false};
 
+    /// What this rank knows of the whole mesh after build() on several ranks.
+    struct Distribution {
+        std::size_t num_cells{0};             ///< cells of the mesh
+        std::size_t num_nodes{0};             ///< nodes of the mesh
+        std::size_t plex_dim{0};              ///< largest topological dimension of its cells
+        std::vector<bool> has_id;             ///< has_id[id]: the mesh has a node with that id
+        std::vector<std::size_t> cells;       ///< place in the mesh of each cell of this rank
+        std::vector<std::size_t> first_point; ///< integration points before each cell of this rank
+        std::vector<int> owner;               ///< rank that owns each vertex of this rank
+        std::vector<PetscInt> owner_id;       ///< plex id of each vertex on its owner
+        std::vector<bool> is_shared;          ///< vertices that another rank has too
+        /// Faces between a cell of this rank and one of another, by their nodes.
+        std::set<std::vector<PetscInt>> cut_faces;
+    };
+    std::optional<Distribution> distribution_; ///< set by build() on several ranks
+    std::vector<int> partition_;               ///< rank of each cell, or empty for the bisection
+    std::vector<double> cell_weights_;         ///< weights of the bisection, or empty for 1
+
     /// Label value of each physical group of the cells: 1, 2, … in order of first appearance
     /// in cells(). Filled by build(); face groups are not numbered.
     std::map<std::string, PetscInt, std::less<>> physical_group_ids_;
@@ -143,18 +179,42 @@ public:
     /// Vertices and cells without a group have no value in it.
     static constexpr std::string_view group_label{"fall_n.physical_group_id"};
 
+    /// Communicator of the domain, the one given to its constructor.
+    [[nodiscard]] MPI_Comm comm() const noexcept { return plex.comm(); }
+    /// True when build() left on this rank its part of a mesh on several ranks.
+    [[nodiscard]] bool is_distributed() const noexcept { return distribution_.has_value(); }
+    /// Number of nodes of the whole mesh, num_nodes() on one rank [-].
+    [[nodiscard]] std::size_t num_global_nodes() const noexcept
+    {
+        return distribution_ ? distribution_->num_nodes : vertices_.size();
+    }
+    /// Number of cells of the whole mesh, num_cells() on one rank [-].
+    [[nodiscard]] std::size_t num_global_cells() const noexcept
+    {
+        return distribution_ ? distribution_->num_cells : cells_.size();
+    }
+    /// Place of a cell of this rank among the cells of the whole mesh, in the order of add_cell;
+    /// i on one rank.
+    ///
+    /// \pre i < num_cells() (not checked)
+    [[nodiscard]] std::size_t global_cell_index(std::size_t i) const noexcept
+    {
+        return distribution_ ? distribution_->cells[i] : i;
+    }
+
     /// Number of geometric nodes, the size of vertices() [-].
     inline std::size_t num_nodes() const { return vertices_.size(); };
     /// Number of cells, face cells excluded [-].
     inline std::size_t num_cells() const { return cells_.size(); };
-    /// Topological dimension of the plex: the largest tdim() of the cells, 0 without cells [-].
+    /// Topological dimension of the plex: the largest tdim() of the cells of the mesh, 0 without
+    /// cells [-].
     inline std::size_t plex_dim() const
     {
         std::size_t max_dim = 0;
         for (const auto& cell : cells_) {
             max_dim = std::max(max_dim, cell.tdim());
         }
-        return max_dim;
+        return distribution_ ? distribution_->plex_dim : max_dim;
     }
 
     /// Label value of a physical group in group_label.
@@ -177,19 +237,14 @@ public:
     std::size_t num_integration_points() const noexcept { return num_gauss_points_; }
 
 private:
-    /// Throws when PETSC_COMM_WORLD has more than one rank. The plex is never distributed, so
-    /// a run on several ranks would assemble the whole model on every rank.
-    static void require_single_rank()
+    /// Throws on a distributed mesh, where this rank holds only its part.
+    void require_whole(std::string_view member) const
     {
-        int ranks = 1;
-        MPI_Comm_size(PETSC_COMM_WORLD, &ranks);
-        if (ranks != 1) {
-            throw Error{
-                ErrorKind::unsupported,
-                std::format(
-                    "fall_n::Domain::build: PETSC_COMM_WORLD has {} ranks; fall_n assembles and "
-                    "solves on one rank and does not distribute the mesh",
-                    ranks)};
+        if (distribution_) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::Domain::{}: build() has left on this rank its part of "
+                                    "the mesh; call it before build(), on every rank",
+                                    member)};
         }
     }
 
@@ -209,6 +264,12 @@ private:
     [[nodiscard]] std::size_t position_of(std::size_t id) const
     {
         if (!has_vertex(id)) {
+            if (is_mesh_node(id)) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::Domain: the node with id {} is on another rank "
+                                        "(has_vertex tells)",
+                                        id)};
+            }
             throw Error{ErrorKind::usage,
                         std::format("fall_n::Domain: the mesh has no node with id {}", id)};
         }
@@ -239,13 +300,11 @@ private:
     }
 
     /// Writes stratum_label, dim_label and group_label on every cell and vertex entity of the
-    /// plex, after numbering the physical groups.
+    /// plex.
     ///
-    /// \pre every cell has its plex id (not checked)
+    /// \pre every cell has its plex id and the physical groups are numbered (not checked)
     void label_mesh_points()
     {
-        rebuild_group_ids();
-
         for (const auto& cell : cells_) {
             const auto plex_id = cell.plex_id();
             plex.set_label(stratum_label, plex_id, static_cast<PetscInt>(Stratum::cell));
@@ -266,8 +325,324 @@ private:
         }
     }
 
+    /// Ranks that use each vertex of the whole mesh. Nearly every vertex has one, so the others
+    /// are kept apart.
+    struct VertexUsers {
+        std::vector<int> first;                        ///< first rank found, −1 for none
+        std::vector<std::pair<std::size_t, int>> rest; ///< (vertex, another rank)
+
+        /// Notes that a rank uses the vertex at a position of the storage.
+        void add(std::size_t position, int rank)
+        {
+            if (first[position] < 0) {
+                first[position] = rank;
+            } else if (first[position] != rank) {
+                rest.emplace_back(position, rank);
+            }
+        }
+        /// Puts the ranks of each vertex together, once each.
+        void sort()
+        {
+            std::ranges::sort(rest);
+            const auto repeated = std::ranges::unique(rest);
+            rest.erase(repeated.begin(), repeated.end());
+        }
+    };
+
+    /// Rank of every cell: the partition of the program, or the bisection of the centers.
+    [[nodiscard]] std::vector<int> rank_cells(int num_ranks) const
+    {
+        if (partition_.empty()) {
+            std::vector<std::array<double, dim>> centers(cells_.size());
+            for (std::size_t e = 0; e < cells_.size(); ++e) {
+                const auto& cell = cells_[e];
+                for (std::size_t a = 0; a < cell.num_nodes(); ++a) {
+                    const geom::Vertex<dim>& vertex = *vertex_of(cell.node_id(a));
+                    for (std::size_t k = 0; k < dim; ++k) {
+                        centers[e][k] += vertex.coord(k) / static_cast<double>(cell.num_nodes());
+                    }
+                }
+            }
+            return mesh::bisect_centers<dim>(centers, cell_weights_, num_ranks);
+        }
+        if (partition_.size() != cells_.size()) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::Domain::build: the partition has {} ranks for {} cells",
+                            partition_.size(), cells_.size())};
+        }
+        for (const int rank : partition_) {
+            if (rank < 0 || rank >= num_ranks) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::Domain::build: the partition gives a cell to rank "
+                                        "{}, and the communicator has {}",
+                                        rank, num_ranks)};
+            }
+        }
+        return partition_;
+    }
+
+    /// Leaves on this rank its cells and faces, with their vertices.
+    ///
+    /// Every rank holds the whole mesh when it calls it, so all of them find the same owners and
+    /// the same numbering without a message. A face goes to the rank of the first cell that it
+    /// bounds, and one that bounds no cell to the first rank of its first node.
+    void distribute(int num_ranks)
+    {
+        int rank = 0;
+        MPI_Comm_rank(comm(), &rank);
+        const std::vector<int> cell_ranks = rank_cells(num_ranks);
+
+        Distribution whole;
+        whole.num_cells = cells_.size();
+        whole.num_nodes = vertices_.size();
+        whole.plex_dim = plex_dim();
+        whole.has_id.resize(position_by_id_.size());
+        for (const auto& vertex : vertices_) {
+            whole.has_id[vertex.id()] = true;
+        }
+
+        // 1. The ranks that use each vertex, by its cells and by its faces.
+        VertexUsers users{.first = std::vector<int>(vertices_.size(), -1), .rest = {}};
+        const auto use = [&](const mesh::Cell<dim>& cell, int user) {
+            for (std::size_t a = 0; a < cell.num_nodes(); ++a) {
+                users.add(position_of(static_cast<std::size_t>(cell.node_id(a))), user);
+            }
+        };
+        std::vector<PetscInt> cell_counts(static_cast<std::size_t>(num_ranks), 0);
+        for (std::size_t e = 0; e < cells_.size(); ++e) {
+            use(cells_[e], cell_ranks[e]);
+            ++cell_counts[static_cast<std::size_t>(cell_ranks[e])];
+        }
+        for (auto& [name, faces] : faces_) {
+            const SideList list = find_sides(faces);
+            std::vector<mesh::Cell<dim>> own;
+            for (std::size_t i = 0; i < faces.size(); ++i) {
+                const auto sides = std::span{list.sides}.subspan(
+                    list.offsets[i], list.offsets[i + 1] - list.offsets[i]);
+                const std::size_t node = position_of(static_cast<std::size_t>(faces[i].node_id(0)));
+                const int face_rank =
+                    sides.empty() ? std::max(users.first[node], 0) : cell_ranks[sides.front().cell];
+                use(faces[i], face_rank);
+                if (std::ranges::any_of(sides, [&](const mesh::FaceSide& side) {
+                        return cell_ranks[side.cell] != face_rank;
+                    })) {
+                    whole.cut_faces.insert(sorted_nodes(faces[i]));
+                }
+                if (face_rank == rank) {
+                    own.push_back(std::move(faces[i]));
+                }
+            }
+            faces = std::move(own);
+        }
+        users.sort();
+
+        // 2. The vertices of this rank in the order of the storage, with the plex id that each
+        //    has on its owner: every rank numbers its cells first and then its vertices.
+        std::vector<PetscInt> counts(static_cast<std::size_t>(num_ranks), 0);
+        std::vector<geom::Vertex<dim>> own_vertices;
+        auto next = users.rest.cbegin();
+        for (std::size_t k = 0; k < vertices_.size(); ++k) {
+            const auto begin = next;
+            while (next != users.rest.cend() && next->first == k) {
+                ++next;
+            }
+            const std::span<const std::pair<std::size_t, int>> others{begin, next};
+            const int first = std::max(users.first[k], 0); // rank 0 for a node without cells
+            int owner = first;
+            bool is_mine = first == rank;
+            for (const auto& [position, other] : others) {
+                owner = std::min(owner, other);
+                is_mine = is_mine || other == rank;
+            }
+            if (is_mine) {
+                const auto o = static_cast<std::size_t>(owner);
+                own_vertices.push_back(vertices_[k]);
+                whole.owner.push_back(owner);
+                whole.owner_id.push_back(cell_counts[o] + counts[o]);
+                whole.is_shared.push_back(!others.empty());
+            }
+            ++counts[static_cast<std::size_t>(first)];
+            for (const auto& [position, other] : others) {
+                ++counts[static_cast<std::size_t>(other)];
+            }
+        }
+
+        // 3. The cells of this rank.
+        std::vector<mesh::Cell<dim>> own_cells;
+        std::size_t num_points = 0;
+        num_gauss_points_ = 0;
+        for (std::size_t e = 0; e < cells_.size(); ++e) {
+            const std::size_t count = cells_[e].num_points();
+            if (cell_ranks[e] == rank) {
+                whole.cells.push_back(e);
+                whole.first_point.push_back(num_points);
+                num_gauss_points_ += count;
+                own_cells.push_back(std::move(cells_[e]));
+            }
+            num_points += count;
+        }
+
+        cells_ = std::move(own_cells);
+        vertices_ = std::move(own_vertices);
+        std::ranges::fill(position_by_id_, absent);
+        for (std::size_t k = 0; k < vertices_.size(); ++k) {
+            index_vertex(k);
+        }
+        face_sides_.clear();
+        partition_ = {};
+        cell_weights_ = {};
+        distribution_ = std::move(whole);
+    }
+
+    /// Tells the DM which vertices of this rank belong to another one.
+    void share_vertices()
+    {
+        int rank = 0;
+        MPI_Comm_rank(comm(), &rank);
+        std::vector<PetscInt> ghosts;
+        std::vector<PetscSFNode> owners;
+        for (std::size_t k = 0; k < vertices_.size(); ++k) {
+            if (distribution_->owner[k] != rank) {
+                ghosts.push_back(static_cast<PetscInt>(cells_.size() + k));
+                owners.push_back(
+                    {.rank = distribution_->owner[k], .index = distribution_->owner_id[k]});
+            }
+        }
+        plex.share(std::move(ghosts), std::move(owners));
+    }
+
+    /// Leaves once, among the ranks, the faces that add_plane_faces has just added to a group.
+    ///
+    /// Two ranks find the face between their cells. The lowest keeps it, unless another rank had
+    /// it from before. The group exists on every rank when some rank has a face in it.
+    ///
+    /// \param group_name  name of the group
+    /// \param num_before   number of faces that the group had on this rank before the call
+    void settle_faces(const std::string& group_name, std::size_t num_before)
+    {
+        int rank = 0;
+        MPI_Comm_rank(comm(), &rank);
+
+        int has_group = faces_.contains(group_name) ? 1 : 0;
+        MPI_Allreduce(MPI_IN_PLACE, &has_group, 1, MPI_INT, MPI_MAX, comm());
+        if (has_group == 0) {
+            return;
+        }
+        auto& faces = faces_[group_name];
+
+        // The faces that another rank may have, one after the other: 1 for a new face or 0, the
+        // number of nodes and their ids.
+        std::vector<PetscInt> mine;
+        for (std::size_t i = 0; i < faces.size(); ++i) {
+            const auto nodes = sorted_nodes(faces[i]);
+            const bool may_repeat = std::ranges::all_of(nodes, [this](PetscInt id) {
+                return distribution_->is_shared[position_of(static_cast<std::size_t>(id))];
+            });
+            if (may_repeat) {
+                mine.push_back(i >= num_before ? 1 : 0);
+                mine.push_back(static_cast<PetscInt>(nodes.size()));
+                mine.insert(mine.end(), nodes.begin(), nodes.end());
+            }
+        }
+        const auto all = petsc::detail::gather_ranks(comm(), std::span<const PetscInt>{mine});
+
+        // The faces of the other ranks, and whether this rank leaves them its own.
+        std::map<std::vector<PetscInt>, bool> found;
+        for (int other = 0; other < all.num_ranks(); ++other) {
+            if (other == rank) {
+                continue;
+            }
+            const std::span<const PetscInt> theirs = all.of(other);
+            for (std::size_t at = 0; at < theirs.size();) {
+                const bool is_added = theirs[at] == 1;
+                const auto size = static_cast<std::size_t>(theirs[at + 1]);
+                const auto nodes = theirs.subspan(at + 2, size);
+                bool& yields = found[std::vector<PetscInt>(nodes.begin(), nodes.end())];
+                yields = yields || !is_added || other < rank;
+                at += 2 + size;
+            }
+        }
+        std::vector<mesh::Cell<dim>> kept;
+        kept.reserve(faces.size());
+        for (std::size_t i = 0; i < faces.size(); ++i) {
+            const auto match = found.find(sorted_nodes(faces[i]));
+            if (match != found.end()) {
+                distribution_->cut_faces.insert(match->first);
+                if (i >= num_before && match->second) {
+                    continue;
+                }
+            }
+            kept.push_back(std::move(faces[i]));
+        }
+        faces = std::move(kept);
+        face_sides_.erase(group_name);
+    }
+
 public:
-    /// True when a vertex has the id.
+    /// True when the whole mesh has a node with the id, on this rank or on another.
+    ///
+    /// \param id  user id
+    [[nodiscard]] bool is_mesh_node(std::size_t id) const noexcept
+    {
+        return distribution_ ? id < distribution_->has_id.size() && distribution_->has_id[id]
+                             : has_vertex(id);
+    }
+
+    /// One more than the largest id of a node of the whole mesh, 0 without nodes [-].
+    [[nodiscard]] std::size_t id_bound() const noexcept { return position_by_id_.size(); }
+
+    /// True when another rank has the vertex too, so the two meet at its node. False on one rank.
+    ///
+    /// \param id  user id of a vertex of this rank
+    /// \throws fall_n::Error of kind usage when no vertex of this rank has the id
+    [[nodiscard]] bool is_shared_vertex(std::size_t id) const
+    {
+        const std::size_t position = position_of(id);
+        return distribution_ && distribution_->is_shared[position];
+    }
+
+    /// True when this rank owns the vertex, the lowest rank that uses it. On one rank it owns all.
+    ///
+    /// The owner of a vertex adds the load of its node once and numbers its unknowns.
+    ///
+    /// \param id  user id of a vertex of this rank
+    /// \throws fall_n::Error of kind usage when no vertex of this rank has the id
+    [[nodiscard]] bool owns_vertex(std::size_t id) const
+    {
+        const std::size_t position = position_of(id);
+        if (!distribution_) {
+            return true;
+        }
+        int rank = 0;
+        MPI_Comm_rank(comm(), &rank);
+        return distribution_->owner[position] == rank;
+    }
+
+    /// Says which rank keeps each cell, in place of the bisection of build().
+    ///
+    /// It has no effect on a communicator of one rank.
+    ///
+    /// \param ranks  rank of each cell in the order of add_cell, the same list on every rank
+    /// \throws fall_n::Error of kind usage after build() on several ranks. build() checks the list
+    void set_partition(std::vector<int> ranks)
+    {
+        require_whole("set_partition");
+        partition_ = std::move(ranks);
+    }
+
+    /// Weights the cells for the bisection of build(), such as the cost of their materials.
+    ///
+    /// \param weights  weight of each cell in the order of add_cell, not negative; empty for equal
+    ///                 weights
+    /// \throws fall_n::Error of kind usage after build() on several ranks. build() checks the list
+    void set_cell_weights(std::vector<double> weights)
+    {
+        require_whole("set_cell_weights");
+        cell_weights_ = std::move(weights);
+    }
+
+    /// True when a vertex has the id. On several ranks it answers for the vertices of this rank.
     ///
     /// \param id  user id
     [[nodiscard]] bool has_vertex(std::size_t id) const noexcept
@@ -329,6 +704,7 @@ public:
     ///      that hold other vertices after the sort
     void sort_vertices()
     {
+        require_whole("sort_vertices");
         std::ranges::sort(vertices_, {}, &geom::Vertex<dim>::id);
         for (std::size_t k = 0; k < vertices_.size(); ++k) {
             index_vertex(k);
@@ -437,7 +813,8 @@ public:
     /// \param i     index of the face in faces(name)
     /// \return the sides in the order of the cells; the view is invalidated by the next cell,
     ///         or face of the group, that is added
-    /// \throws fall_n::Error of kind usage when the group has no face i
+    /// \throws fall_n::Error of kind usage when the group has no face i, and of kind unsupported
+    ///         when a side of the face is a cell of another rank
     [[nodiscard]] std::span<const mesh::FaceSide> face_sides(const std::string& name, std::size_t i)
     {
         const auto group = faces_.find(name);
@@ -445,6 +822,12 @@ public:
             throw Error{
                 ErrorKind::usage,
                 std::format("fall_n::Domain::face_sides: the group '{}' has no face {}", name, i)};
+        }
+        if (distribution_ && distribution_->cut_faces.contains(sorted_nodes(group->second[i]))) {
+            throw Error{ErrorKind::unsupported,
+                        std::format("fall_n::Domain::face_sides: a side of face {} of the group "
+                                    "'{}' is a cell of another rank",
+                                    i, name)};
         }
         auto known = face_sides_.find(name);
         if (known == face_sides_.end()) {
@@ -485,6 +868,7 @@ public:
                    std::size_t tag,
                    PetscInt node_ids[])
     {
+        require_whole("add_face");
         face_sides_.erase(group_name);
         auto& vec = faces_[group_name];
         vec.emplace_back(
@@ -530,6 +914,10 @@ public:
     /// reinforcement of a solid, adds none. When nothing matches, no group is created and
     /// has_faces(group_name) stays false.
     ///
+    /// On several ranks, after build(), every rank makes the call and searches its own cells. A
+    /// face between cells of two ranks is added on one of them, and the group exists on every
+    /// rank when one has a face in it.
+    ///
     /// \param group_name     physical group name of the faces it adds
     /// \param d              axis normal to the plane, 0 ≤ d < dim (not checked)
     /// \param val            coordinate of the plane along axis d [L]
@@ -555,8 +943,9 @@ public:
                 plane_node_ids.insert(static_cast<PetscInt>(vertex.id()));
             }
         }
-        if (plane_node_ids.empty())
+        if (plane_node_ids.empty() && !distribution_)
             return;
+        const std::size_t num_before = faces(group_name).size();
 
         // 2. Every face of every cell in the range, from the subentity tables of its
         //    reference cell.
@@ -616,12 +1005,15 @@ public:
                 }
             }
         }
+        if (distribution_) {
+            settle_faces(group_name, num_before);
+        }
     }
 
     /// Binds the cells to their vertices and places the integration points of every cell.
     ///
     /// Cell e numbers its points from offset_e = Σ_{k<e} num_points(k), so the integration-point
-    /// ids are global and consecutive in cell order. Each point stores its physical position
+    /// ids are global and consecutive in the cell order of the whole mesh. Each point stores its physical position
     /// x(ξ_g) and the reference weight w_g of the rule, without the Jacobian factor. Face cells
     /// get no points. The loop over cells runs in parallel when OpenMP is enabled.
     ///
@@ -635,7 +1027,7 @@ public:
         std::vector<std::size_t> offsets(ne);
         std::size_t total = 0;
         for (std::size_t i = 0; i < ne; ++i) {
-            offsets[i] = total;
+            offsets[i] = distribution_ ? distribution_->first_point[i] : total;
             total += cells_[i].num_points();
         }
 
@@ -679,28 +1071,37 @@ public:
     /// Binds the cells, places the integration points and assembles the plex.
     ///
     /// Steps:
-    /// 1. every cell and face cell bound to its vertices;
+    /// 1. on a communicator of several ranks, the cells and the faces of this rank with their
+    ///    vertices, and the rest released; then every cell and face cell bound to its vertices;
     /// 2. setup_integration_points();
     /// 3. the plex: dimension plex_dim(), chart [0, num_cells() + num_nodes()), plex id e for
     ///    cell e and num_cells() + k for the k-th vertex in storage order; the cone of a cell is
     ///    the plex ids of its nodes in its local node order; then supports and strata;
-    /// 4. the labels stratum_label, dim_label and group_label, after numbering the groups.
+    /// 4. the labels stratum_label, dim_label and group_label, with the groups numbered over the
+    ///    whole mesh, and the owner of each vertex that several ranks have.
     ///
     /// The plex is non-interpolated: a cell covers its vertices directly and there are no edge
     /// or face entities. Cells of different topological dimension share the depth-1 stratum and
     /// dim_label tells them apart. Face cells stay out of the plex and get no plex id.
     ///
     /// \pre PetscInitialize has run, since the plex creates its DM here (not checked)
-    /// \pre PETSC_COMM_WORLD has one rank (checked): fall_n assembles and solves the whole
-    ///      model on one rank and never distributes the plex
+    /// \pre on several ranks, every rank has described the same mesh and makes the call (not
+    ///      checked)
     /// \pre every node id of every cell is a vertex id (not checked)
     /// \pre called once, after the last add_node and add_cell (not checked)
     /// \post is_built(); every cell and vertex has a plex id; group_id answers for the groups of
     ///       the cells
-    /// \throws fall_n::Error of kind unsupported when PETSC_COMM_WORLD has more than one rank.
+    /// \throws fall_n::Error of kind usage on several ranks: in a second call, and when the list of
+    ///         set_partition or of set_cell_weights does not fit the cells
     void build()
     {
-        require_single_rank();
+        require_whole("build");
+        int num_ranks = 1;
+        MPI_Comm_size(comm(), &num_ranks);
+        rebuild_group_ids();
+        if (num_ranks > 1) {
+            distribute(num_ranks);
+        }
         setup_integration_points();
 
         // A non-interpolated DMPlex: cells cover their vertices directly. Cells of
@@ -732,6 +1133,9 @@ public:
             plex.set_cone(e.plex_id(), cone.data());
         }
         plex.symmetrize();
+        if (distribution_) {
+            share_vertices();
+        }
         label_mesh_points();
         is_built_ = true;
     }
@@ -755,6 +1159,7 @@ public:
     template <typename ElementType, typename IntegrationStrategy>
     auto& add_cell(IntegrationStrategy&& integrator, std::size_t tag, PetscInt node_ids[])
     {
+        require_whole("add_cell");
         cells_.emplace_back(
             mesh::Cell<dim>(ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes)),
                             std::forward<IntegrationStrategy>(integrator)));
@@ -790,6 +1195,7 @@ public:
                    PetscInt node_ids[],
                    PetscInt local_ordering[])
     {
+        require_whole("add_cell");
         cells_.emplace_back(mesh::Cell<dim>(
             ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes),
                         std::span<PetscInt>(local_ordering, ElementType::num_nodes)),
@@ -810,6 +1216,7 @@ public:
     void add_node(std::size_t tag, std::floating_point auto... coords)
         requires(sizeof...(coords) == dim)
     {
+        require_whole("add_node");
         vertices_.emplace_back(geom::Vertex<dim>(tag, coords...));
         index_vertex(vertices_.size() - 1);
         is_built_ = false;
@@ -829,8 +1236,13 @@ public:
         }
     }
 
-    /// Empty domain; the plex has no DM yet.
+    /// Empty domain on PETSC_COMM_SELF, whole on the rank that makes it; the plex has no DM yet.
     Domain() = default;
+    /// Empty domain on a communicator, such as PETSC_COMM_WORLD to share the mesh among the ranks
+    /// of the program.
+    ///
+    /// \param comm  communicator of the domain, its models and their analyses; it must outlive them
+    explicit Domain(MPI_Comm comm) : plex{comm} {}
     /// Destroys the cells and vertices, and the DM through `plex`.
     ~Domain() = default;
 

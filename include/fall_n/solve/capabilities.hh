@@ -396,6 +396,25 @@ template <typename P>
     return nullptr;
 }
 
+/// Problem that names the communicator of its vectors and matrices.
+template <typename P>
+concept CommHosted = requires(const P& fixed) {
+    { fixed.comm() } -> std::convertible_to<MPI_Comm>;
+};
+
+/// Communicator of the solver of a problem: the one that the problem names, or that of its DM.
+/// Without either it is PETSC_COMM_SELF, so a problem on several ranks names it.
+template <typename P>
+[[nodiscard]] MPI_Comm comm_of(const P& problem)
+{
+    if constexpr (CommHosted<P>) {
+        return problem.comm();
+    } else {
+        const DM dm = dm_of(problem);
+        return dm != nullptr ? PetscObjectComm(reinterpret_cast<PetscObject>(dm)) : PETSC_COMM_SELF;
+    }
+}
+
 /// Problem that assembles a damping matrix, in either form.
 template <typename P>
 concept Damped = OperatorDamped<P> || DampingAssembling<P>;

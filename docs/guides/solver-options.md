@@ -25,7 +25,7 @@ them:
 | `max_iter` | 100 | nonlinear iterations per solve |
 | `max_evals` | `PETSC_DEFAULT` | residual evaluations per solve, by default the value that the SNES holds |
 | `ksp_type`, `pc_type` | `preonly`, `lu` | one direct LU solve per iteration |
-| `factor_solver_type` | empty | factorization package of LU or Cholesky, such as `mumps` |
+| `factor_solver_type` | empty | factorization package of LU or Cholesky, such as `mumps`. Empty takes that of PETSc on one rank, and on several MUMPS or, without it, one LU of the whole matrix on every rank ({doc}`ranks`) |
 | `linear_tuning` | | KSP tolerances, ordering and fill of factorizations, ASM, the options prefix of the KSP, the subdomain solvers of ASM, preconditioner reuse and the SNES lags |
 | `acceptance` | off | `solve::ResidualAcceptance`, a rule that accepts a diverged attempt whose ‖R‖₂ is below an absolute limit |
 
@@ -49,7 +49,7 @@ The methods and line searches are enumerations with one PETSc type each.
 
 ## Named profiles
 
-Four static constructors of `fall_n::solve::Profile` return a ready profile. Each takes the
+Five static constructors of `fall_n::solve::Profile` return a ready profile. Each takes the
 label as an optional argument.
 
 | Constructor | Label | Settings |
@@ -58,11 +58,14 @@ label as an optional argument.
 | `Profile::newton_basic` | `newton_basic` | Newton with full steps, direct LU |
 | `Profile::newton_l2` | `newton_l2` | Newton with the secant line search on ‖R‖₂², direct LU |
 | `Profile::newton_gmres_asm` | `newton_l2_gmres_asm` | as `newton_l2`, with FGMRES preconditioned by additive Schwarz |
+| `Profile::newton_gmres_gamg` | `newton_l2_gmres_gamg` | as `newton_l2`, with FGMRES preconditioned by algebraic multigrid |
 
 `newton_gmres_asm` sets the KSP tolerances to 1e-8 relative and 1e-12 absolute, no divergence
 test and at most 1000 iterations, one layer of overlap with the basic ASM variant, the KSP
 options prefix `asm_`, and an exact LU solve on each subdomain. The test `solve.profile`
-checks these values. `Profile::defaults()` is the list that an analysis uses when it is
+checks these values. `newton_gmres_gamg` asks 1e-10 relative of the KSP in at most 1000
+iterations, with the options prefix `gamg_`. It suits a large mesh on several ranks whose tangent
+stays positive definite. `Profile::defaults()` is the list that an analysis uses when it is
 given none, the single profile of `newton_backtracking`.
 
 Any other method is written as an aggregate with designated initializers. The test

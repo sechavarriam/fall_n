@@ -22,3 +22,4 @@
 #include <fall_n/mesh/forward.hh>
 #include <fall_n/mesh/msh/CellType.hh>
 #include <fall_n/mesh/msh/DomainBuilder.hh>
+#include <fall_n/mesh/partition.hh>

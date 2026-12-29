@@ -118,6 +118,8 @@ private:
         virtual void setup() = 0;
         /// The DM of the problem, or null when it has none.
         [[nodiscard]] virtual DM dm() const = 0;
+        /// Communicator of the vectors and the matrices of the problem.
+        [[nodiscard]] virtual MPI_Comm comm() const = 0;
         /// A zero vector of unknowns of the problem.
         [[nodiscard]] virtual petsc::OwnedUnknowns make_vector() const = 0;
         /// A matrix in the layout of the problem.
@@ -229,6 +231,11 @@ private:
         void setup() override { detail::prepare(*problem_); }
         /// The DM of P, or null.
         [[nodiscard]] DM dm() const override { return detail::dm_of(std::as_const(*problem_)); }
+        /// The communicator that P names, that of its DM, or PETSC_COMM_SELF.
+        [[nodiscard]] MPI_Comm comm() const override
+        {
+            return detail::comm_of(std::as_const(*problem_));
+        }
         /// Forwards to P::make_vector.
         [[nodiscard]] petsc::OwnedUnknowns make_vector() const override
         {
@@ -516,6 +523,9 @@ public:
     void setup() { impl_->setup(); }
     /// The DM of the problem, or null when it has none.
     [[nodiscard]] DM dm() const { return impl_->dm(); }
+    /// Communicator of the vectors and the matrices of the problem: the one that its comm()
+    /// names, or that of its DM. Without either it is PETSC_COMM_SELF.
+    [[nodiscard]] MPI_Comm comm() const { return impl_->comm(); }
     /// A zero vector of unknowns of the problem.
     [[nodiscard]] petsc::OwnedUnknowns make_vector() const { return impl_->make_vector(); }
     /// A matrix in the layout of the problem.

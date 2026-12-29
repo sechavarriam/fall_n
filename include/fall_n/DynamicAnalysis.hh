@@ -1420,13 +1420,13 @@ public:
             .displacement = u_, .velocity = v_, .time = time(), .step = num_steps()};
     }
 
-    /// Makes the TS on PETSC_COMM_WORLD with the DM of the model and the type TSALPHA2.
+    /// Makes the TS on the communicator of the model, with its DM and the type TSALPHA2.
     ///
     /// \param model  the model; not owned, it must outlive the analysis. setup() and the
     ///               set_initial_* members set it up (Model::setup) when its caller has not.
     explicit DynamicAnalysis(ModelType& model) : model_{std::addressof(model)}
     {
-        FALL_N_PETSC_CHECK(TSCreate(PETSC_COMM_WORLD, ts_.ptr()));
+        FALL_N_PETSC_CHECK(TSCreate(solve::detail::comm_of(std::as_const(model)), ts_.ptr()));
         if (const DM dm = solve::detail::dm_of(std::as_const(*model_)); dm != nullptr) {
             FALL_N_PETSC_CHECK(TSSetDM(ts_, dm));
         }

@@ -350,7 +350,8 @@ private:
             FALL_N_PETSC_CHECK(VecDuplicate(current_state, du_lin_.ptr()));
         }
         if (!ksp_pred_) {
-            FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, ksp_pred_.ptr()));
+            FALL_N_PETSC_CHECK(KSPCreate(
+                PetscObjectComm(reinterpret_cast<PetscObject>(snes_.get())), ksp_pred_.ptr()));
         }
 
         FALL_N_PETSC_CHECK(VecCopy(current_state, u_));
@@ -1624,14 +1625,15 @@ public:
                               .step = static_cast<PetscInt>(step_)};
     }
 
-    /// Creates the SNES on PETSC_COMM_WORLD, reads the options database and attaches the DM.
+    /// Creates the SNES on the communicator of the model, reads the options database and
+    /// attaches the DM.
     ///
     /// \param model  model to solve; not owned, must outlive the analysis. setup() sets it up
     ///               (Model::setup) when its caller has not.
     explicit NonlinearAnalysis(ModelType& model) : NonlinearAnalysis(model, std::string_view{}) {}
 
-    /// Creates the SNES on PETSC_COMM_WORLD with an options prefix, reads the options database
-    /// and attaches the DM.
+    /// Creates the SNES on the communicator of the model with an options prefix, reads the
+    /// options database and attaches the DM.
     ///
     /// The SNES, its line search, its KSP and PC and the KSP of the tangent predictor read only
     /// the options that start with the prefix (see solve::Profile), so the options meant for
@@ -1644,7 +1646,7 @@ public:
     NonlinearAnalysis(ModelType& model, std::string_view options_prefix)
         : model_{std::addressof(model)}
     {
-        FALL_N_PETSC_CHECK(SNESCreate(PETSC_COMM_WORLD, snes_.ptr()));
+        FALL_N_PETSC_CHECK(SNESCreate(solve::detail::comm_of(std::as_const(model)), snes_.ptr()));
         if (!options_prefix.empty()) {
             FALL_N_PETSC_CHECK(
                 SNESSetOptionsPrefix(snes_.get(), std::string{options_prefix}.c_str()));

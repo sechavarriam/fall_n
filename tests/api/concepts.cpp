@@ -480,6 +480,7 @@ struct InertialProblem {
     void initial_state(fall_n::petsc::Unknowns u, fall_n::petsc::Unknowns v);
     void setup();
     [[nodiscard]] DM dm() const;
+    [[nodiscard]] MPI_Comm comm() const;
     [[nodiscard]] bool has_damping() const;
     [[nodiscard]] bool offers(solve::Capability capability) const;
 };
@@ -509,6 +510,10 @@ static_assert(solve::detail::Preparable<InertialProblem>);
 static_assert(!solve::detail::Preparable<StaticProblem>);
 static_assert(solve::detail::DMHosted<InertialProblem>);
 static_assert(!solve::detail::DMHosted<StaticProblem>);
+static_assert(fall_n::mesh::detail::NodeHosting<SolidModel>);
+static_assert(!fall_n::mesh::detail::NodeHosting<StaticProblem>);
+static_assert(solve::detail::CommHosted<InertialProblem>);
+static_assert(!solve::detail::CommHosted<StaticProblem>);
 static_assert(solve::detail::Damped<InertialProblem>);
 static_assert(!solve::detail::Damped<StaticProblem>);
 static_assert(solve::detail::DampingReporting<InertialProblem>);

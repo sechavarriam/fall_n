@@ -304,13 +304,13 @@ public:
         return true;
     }
 
-    /// Creates the KSP on PETSC_COMM_WORLD and configures it (setup_solver).
+    /// Creates the KSP on the communicator of the model and configures it (setup_solver).
     ///
     /// \param model  model to solve; not owned, must outlive the analysis. solve() sets it up
     ///               (Model::setup) when its caller has not.
     explicit LinearAnalysis(ModelType& model) : model_{std::addressof(model)}
     {
-        FALL_N_PETSC_CHECK(KSPCreate(PETSC_COMM_WORLD, solver_.ptr()));
+        FALL_N_PETSC_CHECK(KSPCreate(solve::detail::comm_of(std::as_const(model)), solver_.ptr()));
         setup_solver();
     }
 

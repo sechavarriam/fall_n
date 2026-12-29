@@ -653,6 +653,8 @@ namespace fall_n::mesh {
 /// \endcode
 ///
 /// \param spec  the box; read only
+/// \param comm  communicator of the domain; each of its ranks keeps a part of the mesh, and the
+///              grid describes the whole of it on every rank
 /// \return the built domain and the grid of its nodes
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \pre spec.e_x, spec.e_y and spec.e_z are orthonormal and right-handed (not checked)
@@ -660,7 +662,7 @@ namespace fall_n::mesh {
 ///         if length or bias_power is not positive, if width or height is not
 ///         positive while its levels are empty, or if x_levels or y_levels does not hold n + 1
 ///         strictly increasing values
-inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
+inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec, MPI_Comm comm = PETSC_COMM_SELF)
 {
     const int step = (spec.hex == Hex::hex8) ? 1 : 2;
     const double dx = spec.width / static_cast<double>(spec.num_cells_x);
@@ -685,7 +687,7 @@ inline std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
                  refine_axis(corners.y, step),
                  refine_axis(corners.z, step)};
 
-    Domain<3> domain;
+    Domain<3> domain{comm};
 
     // Nodes: (n_x + 1)(n_y + 1)(n_z + 1) for hex8 and (2 n_x + 1)(2 n_y + 1)(2 n_z + 1) for
     // hex20 and hex27, with n_x = num_cells_x and likewise along y and z.
@@ -807,13 +809,14 @@ concept BoxCell = Latticed<C> && C::dim == 3 && C::tdim == 3 && C::cell_type::ex
 ///
 /// \tparam C     bound cell type; models BoxCell
 /// \param  spec  the box; read only
+/// \param  comm  communicator of the domain, as in make_box(spec)
 /// \return the built domain and the grid of its nodes, with step n − 1. The kind BoxGrid::hex is
 ///         set for mesh::Lagrange with 2 or 3 nodes per axis, and empty for any other type
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \throws fall_n::Error of kind input on the conditions of make_box(spec), and of kind usage when
 ///         spec.hex names another kind of cell
 template <BoxCell C>
-std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
+std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec, MPI_Comm comm = PETSC_COMM_SELF)
 {
     constexpr std::size_t n = C::cell_type::extents[0];
     constexpr int step = static_cast<int>(n) - 1;
@@ -859,7 +862,7 @@ std::pair<Domain<3>, BoxGrid> make_box(const BoxSpec& spec)
                  place_nodes(corners.y),
                  place_nodes(corners.z)};
 
-    Domain<3> domain;
+    Domain<3> domain{comm};
     detail::add_box_nodes(domain, grid, spec);
 
     std::size_t tag = 0;

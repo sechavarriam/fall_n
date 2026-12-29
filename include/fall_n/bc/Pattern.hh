@@ -23,6 +23,7 @@
 #include <petsc.h>
 
 #include <fall_n/Error.hh>
+#include <fall_n/mesh/detail/node_ranks.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
 
@@ -383,7 +384,7 @@ public:
     /// Writes the nodal loads at time t into a local force vector, f = Σ f_load(t).
     ///
     /// Sets f_local to zero, adds the components of every load at the indices of its node
-    /// (ADD_VALUES) and assembles the vector.
+    /// (ADD_VALUES) and assembles the vector. On several ranks the owner of a node adds its load.
     ///
     /// Each load sets the first min(dim, num_dofs()) degrees of freedom of its node: the
     /// translations, also on a frame or shell node, whose rotations get no load.
@@ -401,8 +402,11 @@ public:
     {
         FALL_N_PETSC_CHECK(VecSet(f_local, 0.0));
 
-        for (const auto& bc : loads_)
-            write_translations(f_local, model.node(bc.node_id), bc.evaluate(t), ADD_VALUES);
+        for (const auto& bc : loads_) {
+            if (mesh::detail::owns_node(model, bc.node_id)) {
+                write_translations(f_local, model.node(bc.node_id), bc.evaluate(t), ADD_VALUES);
+            }
+        }
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(f_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(f_local));
@@ -429,6 +433,9 @@ public:
         FALL_N_PETSC_CHECK(VecSet(u_imposed, 0.0));
 
         for (const auto& bc : prescribed_) {
+            if (!mesh::detail::has_node(model, bc.node_id)) {
+                continue;
+            }
             const PetscInt dof_idx = model.node(bc.node_id).dof(bc.dof);
             PetscScalar val = bc.value ? bc.value(t) : 0.0;
 
@@ -455,6 +462,9 @@ public:
         FALL_N_PETSC_CHECK(VecSet(v, 0.0));
         FALL_N_PETSC_CHECK(VecSet(a, 0.0));
         for (const auto& bc : prescribed_) {
+            if (!mesh::detail::has_node(model, bc.node_id)) {
+                continue;
+            }
             const PetscInt dof = model.node(bc.node_id).dof(bc.dof);
             FALL_N_PETSC_CHECK(VecSetValueLocal(v, dof, bc.velocity_at(t, h), INSERT_VALUES));
             FALL_N_PETSC_CHECK(VecSetValueLocal(a, dof, bc.acceleration_at(t, h), INSERT_VALUES));
@@ -481,14 +491,20 @@ public:
     template <typename ModelType>
     void fill_initial(petsc::DofField u_local, petsc::DofField v_local, ModelType& model) const
     {
-        for (const auto& ic : initial_conditions_)
-            write_translations(u_local, model.node(ic.node_id), ic.displacement, INSERT_VALUES);
+        for (const auto& ic : initial_conditions_) {
+            if (mesh::detail::has_node(model, ic.node_id)) {
+                write_translations(u_local, model.node(ic.node_id), ic.displacement, INSERT_VALUES);
+            }
+        }
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(u_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(u_local));
 
-        for (const auto& ic : initial_conditions_)
-            write_translations(v_local, model.node(ic.node_id), ic.velocity, INSERT_VALUES);
+        for (const auto& ic : initial_conditions_) {
+            if (mesh::detail::has_node(model, ic.node_id)) {
+                write_translations(v_local, model.node(ic.node_id), ic.velocity, INSERT_VALUES);
+            }
+        }
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(v_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(v_local));

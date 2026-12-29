@@ -79,8 +79,8 @@ Each error is a `fall_n::Error` of the given `fall_n::ErrorKind`. The header sta
 limitations. The reader finds each keyword by a plain text search from the start of the file,
 so a keyword inside a physical name that precedes its section misleads it. The domain stores
 nodes in tables sized by the largest id, so sparse node tags cost memory. Point and curve
-entities get no group name. The domain lives on one MPI rank
-({doc}`../explanation/limitations`).
+entities get no group name. Every rank of a distributed domain
+reads the whole file ({doc}`../guides/ranks`).
 
 `tests/data/beam_box.msh` is a mesh of this format, a beam of Hex8 cells written by
 `tests/data/make_meshes.py`.

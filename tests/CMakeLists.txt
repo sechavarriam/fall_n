@@ -59,17 +59,15 @@ fall_n_test(petsc field_pair
 fall_n_test(api version
     LIBS NONE  LABEL unit)
 
-# Domain::build accepts one rank and refuses more. The same program runs on one rank and,
-# when mpiexec is available, on two.
-fall_n_test(mesh rank_guard
-    LIBS FULL  LABEL unit  LEGACY_MAIN)
-if(MPIEXEC_EXECUTABLE)
-  add_test(NAME mesh.rank_guard_two_ranks
-           COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2 ${MPIEXEC_PREFLAGS}
-                   $<TARGET_FILE:test_mesh_rank_guard> ${MPIEXEC_POSTFLAGS}
-           WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
-  set_tests_properties(mesh.rank_guard_two_ranks PROPERTIES LABELS mpi TIMEOUT 120)
-endif()
+# The parts of a mesh on the ranks of a communicator.
+fall_n_test(mesh distribution
+    LIBS FULL  LABEL unit)
+fall_n_mpi_test(mesh distribution RANKS 2 3)
+
+# A model and its analyses on several ranks.
+fall_n_test(solve ranks
+    LIBS FULL  LABEL unit)
+fall_n_mpi_test(solve ranks RANKS 2 3)
 
 fall_n_test(io schema
     LIBS FULL  LABEL unit)

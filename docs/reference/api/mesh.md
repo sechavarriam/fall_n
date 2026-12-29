@@ -113,6 +113,15 @@ codes of the format. The supported files are described in {doc}`../formats`.
 ```{doxygenenum} fall_n::mesh::msh::CellType
 ```
 
+## Partition among ranks
+
+A `fall_n::Domain` on several ranks gives each cell to one of them ({doc}`../../guides/ranks`).
+`bisect_centers` is the partition that it uses when the program gives none, a recursive bisection of
+the centers of the cells {cite:p}`BergerBokhari1987_PartitioningStrategy`.
+
+```{doxygenfunction} fall_n::mesh::bisect_centers
+```
+
 ## Mesh generators
 
 `make_box` builds the `Domain<3>` of a structured hexahedral box, such as the volume of a beam
@@ -127,10 +136,10 @@ setback plans. `add_self_weight` adds the self-weight of the members as lumped
 nodal loads computed from the grid and the member sizes. `Model::add_self_weight` takes the
 weight from the elements of any model.
 
-```{doxygenfunction} fall_n::mesh::make_box(const BoxSpec &spec)
+```{doxygenfunction} fall_n::mesh::make_box(const BoxSpec &spec, MPI_Comm comm)
 ```
 
-```{doxygenfunction} fall_n::mesh::make_box<C>(const BoxSpec &spec)
+```{doxygenfunction} fall_n::mesh::make_box<C>(const BoxSpec &spec, MPI_Comm comm)
 ```
 
 ```{doxygenconcept} fall_n::mesh::BoxCell

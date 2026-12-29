@@ -54,6 +54,14 @@ contributions that are not finite elements.
   vertex of the domain with its unknowns in the model: `coord`, `num_dofs`, `dofs`, `dof(i)`, and
   `has<Field>` and `dofs<Field>` by name.
 - `Domain::has_vertex(id)` and `Domain::vertex_plex_id(id)`.
+- A model on several MPI ranks. `fall_n::Domain<dim> domain{PETSC_COMM_WORLD}` describes the mesh on
+  every rank and `build()` keeps the cells of the rank, divided by `mesh::bisect_centers` or by
+  `Domain::set_partition`. `mesh::make_box` and `mesh::make_building` take the communicator. The
+  model, its matrices and the analyses then work on all the ranks, with ids of the whole mesh and
+  the same calls on each: `Model::has_node(id)` and `Model::owns_node(id)` say which nodes a rank
+  has and which it counts. The guide is `docs/guides/ranks.md`.
+- `petsc::set_factorization`, a direct solver on any number of ranks, MUMPS when PETSc has it, and
+  `solve::Profile::newton_gmres_gamg()`, GMRES with algebraic multigrid.
 - `elem::DofIndexing`, the capability of a term that reads the indices of its unknowns from the
   map of the model (`index_dofs(map)`).
 - `elem::DofCoupling`, the capability of a term that lists the unknowns that it couples
@@ -234,6 +242,8 @@ contributions that are not finite elements.
 
 ### Changed
 
+- A `Domain` lives on one rank by default, on `PETSC_COMM_SELF`, whatever the number of ranks of
+  the program. It lived on `PETSC_COMM_WORLD`, and `build()` threw when that had more than one.
 - `mesh::BoxGrid::hex` is a `std::optional`, empty for a box of another cell type.
 - The faces of a cell come from `face_type<f>` of its type. A cell type written for 0.2 that gave
   `cell_type::faces_type` declares `face_type<f>` for `Domain::add_plane_faces` to build them.

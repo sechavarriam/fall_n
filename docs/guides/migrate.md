@@ -133,7 +133,8 @@ meets most often:
 - **Construction.** Laws are built from their parameter structures, such as
   `mat::KoBatheParameters` from `mat::KoBatheSpec`, and have no default constructors. The
   analyses cannot be moved.
-- **One rank.** `Domain::build()` throws when `PETSC_COMM_WORLD` has more than one rank.
+- **Ranks.** A `Domain` lives on one rank unless it is given a communicator with more
+  ({doc}`ranks`).
 
 | Ko–Bathe switch of the snapshot | Field of `mat::KoBathe3DOptions` |
 |---|---|

@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-211 tests are `unit`, 5 `integration` and 0 `slow`.
+212 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -281,6 +281,9 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.cell` | unit, mesh | `tests/mesh/cell.cpp` |
 | `mesh.cell_gradients` | unit, mesh | `tests/mesh/cell_gradients.cpp` |
 | `mesh.cell_size` | unit, mesh | `tests/mesh/cell_size.cpp` |
+| `mesh.distribution` | unit, mesh | `tests/mesh/distribution.cpp` |
+| `mesh.distribution_np2` | mpi | `tests/mesh/distribution.cpp` |
+| `mesh.distribution_np3` | mpi | `tests/mesh/distribution.cpp` |
 | `mesh.dof_map` | unit, mesh | `tests/mesh/dof_map.cpp` |
 | `mesh.domain_vertices` | unit, mesh | `tests/mesh/domain_vertices.cpp` |
 | `mesh.face_sides` | unit, mesh | `tests/mesh/face_sides.cpp` |
@@ -296,8 +299,6 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mesh.msh_reader` | unit, mesh | `tests/mesh/msh_reader.cpp` |
 | `mesh.node` | unit, mesh | `tests/mesh/node.cpp` |
 | `mesh.plex` | unit, mesh | `tests/mesh/plex.cpp` |
-| `mesh.rank_guard` | unit, mesh | `tests/mesh/rank_guard.cpp` |
-| `mesh.rank_guard_two_ranks` | mpi | `tests/mesh/rank_guard.cpp` |
 | `mesh.serendipity` | unit, mesh | `tests/mesh/serendipity.cpp` |
 | `mesh.simplex` | unit, mesh | `tests/mesh/simplex.cpp` |
 | `mesh.spectral` | unit, mesh | `tests/mesh/spectral.cpp` |
@@ -373,6 +374,9 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.prescribed_motion` | unit, solve | `tests/solve/prescribed_motion.cpp` |
 | `solve.problem_handle` | unit, solve | `tests/solve/problem_handle.cpp` |
 | `solve.profile` | unit, solve | `tests/solve/profile.cpp` |
+| `solve.ranks` | unit, solve | `tests/solve/ranks.cpp` |
+| `solve.ranks_np2` | mpi | `tests/solve/ranks.cpp` |
+| `solve.ranks_np3` | mpi | `tests/solve/ranks.cpp` |
 | `solve.regularized_deflation` | unit, solve | `tests/solve/regularized_deflation.cpp` |
 | `solve.regularized_energy` | unit, solve | `tests/solve/regularized_energy.cpp` |
 | `solve.rejects_control_begin` | compile, solve, api | `tests/solve/rejects/control_begin.cpp` |

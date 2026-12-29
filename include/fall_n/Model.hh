@@ -24,6 +24,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/detail/FieldPair.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/Sparsity.hh>
@@ -250,6 +251,12 @@ struct ElementStore<E> {
 /// The model keeps a pointer to the domain, which must outlive it. The degrees of freedom are
 /// those of the model and not of the domain: dm() is a clone of the DMPlex of the domain with
 /// the section of the model.
+///
+/// Several ranks. On a distributed domain (Domain::is_distributed) every rank makes a model of
+/// its own cells, and all of them make the same calls with the ids of the whole mesh. A call for
+/// a node of another rank has no effect, a node that two ranks share has the same constraints on
+/// both, and its owner alone adds its nodal loads (Domain::owns_vertex). elements(), nodes() and
+/// constraints() are those of this rank. A term is added on one rank, the one that has its nodes.
 ///
 /// \tparam ElementType  element of the model, a FiniteElement stored by value
 /// \tparam OtherTypes   the other element types of a model of several, all of the same dimension
@@ -526,6 +533,22 @@ public:
         return fall_n::Node<dim>{std::as_const(*domain_).vertex(id), map_};
     }
 
+    /// True when this rank has the node, always on one rank.
+    ///
+    /// \param id  user id of the node
+    /// \throws fall_n::Error of kind usage when the mesh has no node with the id
+    [[nodiscard]] bool has_node(std::size_t id) const { return map_.has_node(id); }
+
+    /// True when this rank owns the node: of the ranks that have it, the one that counts it in a
+    /// sum over the model.
+    ///
+    /// \param id  user id of the node
+    /// \throws fall_n::Error of kind usage when the mesh has no node with the id
+    [[nodiscard]] bool owns_node(std::size_t id) const
+    {
+        return map_.has_node(id) && domain_->owns_vertex(id);
+    }
+
     /// The nodes of the model, one per vertex of the domain in the order of Domain::vertices().
     ///
     /// \return a random-access range of Node<dim>, valid while the model stays at its address
@@ -540,6 +563,10 @@ public:
     /// The DM of the degrees of freedom of the model, a clone of the DMPlex of the domain; the
     /// model keeps ownership. It has a local section after setup().
     [[nodiscard]] DM dm() const { return map_.dm(); }
+
+    /// Communicator of the model, that of its domain. The vectors, the matrices and the solvers
+    /// of its analyses live on it.
+    [[nodiscard]] MPI_Comm comm() const noexcept { return domain_->comm(); }
 
     /// The degrees of freedom of the model: which fields each node carries and their indices.
     [[nodiscard]] const DofMap& dof_map() const noexcept { return map_; }
@@ -735,6 +762,108 @@ private:
         for (auto&& element : elements_) {
             element.declare_dofs(map_);
         }
+        map_.synchronize();
+    }
+
+    /// Gives a node of several ranks the constraints that any of them set on it.
+    ///
+    /// A face is on one rank, so a program that constrains the nodes of the faces of a group
+    /// reaches a shared node on one of its ranks alone.
+    ///
+    /// \throws fall_n::Error of kind usage when two ranks prescribe one degree of freedom to
+    ///         different values
+    void merge_constraints()
+    {
+        /// One constrained degree of freedom of a shared node.
+        struct Held {
+            std::size_t node;
+            PetscInt position;
+            PetscScalar value;
+        };
+        std::vector<Held> own;
+        for (const std::size_t node : map_.shared_nodes()) {
+            const auto it = constraints_.find(node);
+            if (it == constraints_.end()) {
+                continue;
+            }
+            const auto& [positions, values] = it->second;
+            for (std::size_t i = 0; i < positions.size(); ++i) {
+                own.push_back(Held{.node = node, .position = positions[i], .value = values[i]});
+            }
+        }
+        const auto all = fall_n::petsc::detail::gather_ranks(comm(), std::span<const Held>{own});
+
+        std::map<std::pair<std::size_t, PetscInt>, PetscScalar> merged;
+        for (const Held& held : all.values) {
+            const auto at = merged.try_emplace({held.node, held.position}, held.value).first;
+            if (at->second != held.value) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::Model::setup: two ranks prescribe the degree of "
+                                        "freedom {} of node {} to {} and to {}",
+                                        held.position, held.node, at->second, held.value)};
+            }
+        }
+        for (const auto& [key, value] : merged) {
+            if (map_.has_node(key.first)) {
+                store_constraint(key.first, key.second, value);
+            }
+        }
+    }
+
+    /// Checks that a nodal load which waits for setup() reached every rank that has its node.
+    ///
+    /// The owner of the node adds it, so a load given on another rank alone would be lost.
+    ///
+    /// \throws fall_n::Error of kind usage, on every rank, when the ranks of a node hold
+    ///         different loads
+    void check_shared_loads() const
+    {
+        /// The loads of one case on a shared node.
+        struct Share {
+            std::size_t node;
+            std::size_t slot;
+            std::size_t count;
+            PetscScalar sum;
+        };
+        const auto shared = map_.shared_nodes();
+        std::map<std::pair<std::size_t, std::size_t>, Share> own;
+        for (const auto& queued : queued_loads_) {
+            const auto* load = std::get_if<QueuedNodalLoad>(&queued);
+            if (load == nullptr || !std::ranges::binary_search(shared, load->node)) {
+                continue;
+            }
+            Share& share =
+                own.try_emplace(
+                       {load->node, load->slot},
+                       Share{.node = load->node, .slot = load->slot, .count = 0, .sum = 0.0})
+                    .first->second;
+            ++share.count;
+            share.sum += std::accumulate(load->force.begin(), load->force.end(), PetscScalar{0.0});
+        }
+        std::vector<Share> list;
+        list.reserve(own.size());
+        for (const auto& [key, share] : own) {
+            list.push_back(share);
+        }
+        const auto all = fall_n::petsc::detail::gather_ranks(comm(), std::span<const Share>{list});
+
+        long long wrong = -1; // a node whose ranks differ
+        for (const Share& share : all.values) {
+            if (!map_.has_node(share.node)) {
+                continue;
+            }
+            const auto it = own.find({share.node, share.slot});
+            if (it == own.end() || it->second.count != share.count || it->second.sum != share.sum) {
+                wrong = static_cast<long long>(share.node);
+            }
+        }
+        MPI_Allreduce(MPI_IN_PLACE, &wrong, 1, MPI_LONG_LONG, MPI_MAX, comm());
+        if (wrong >= 0) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::Model::setup: the ranks that share node {} do not "
+                                    "hold the same nodal loads; call add_load on every rank",
+                                    wrong)};
+        }
     }
 
     /// Adds the block of every element to a nonzero pattern.
@@ -777,6 +906,7 @@ private:
     /// no bandwidth-reducing renumbering (such as Cuthill–McKee) is applied.
     void setup_constraints()
     {
+        map_.synchronize();
         for (auto it = constraints_.begin(); it != constraints_.end();) {
             const auto count = static_cast<PetscInt>(map_.num_dofs(it->first));
 
@@ -801,6 +931,9 @@ private:
             }
         }
 
+        if (domain_->is_distributed()) {
+            merge_constraints();
+        }
         for (const auto& [node, held] : constraints_) {
             map_.constrain(node, held.first);
         }
@@ -853,7 +986,7 @@ private:
     }
 
     /// Adds one load into loads() at the degrees of freedom of its node and assembles the
-    /// vector.
+    /// vector, on the rank that owns the node.
     ///
     /// \param node_idx  user id of the node
     /// \param force     one component per degree of freedom of the node
@@ -866,6 +999,9 @@ private:
         if (force.size() != range.size())
             throw Error{ErrorKind::usage,
                         "fall_n::Model::add_load: Force components size mismatch."};
+        if (!owns_node(node_idx)) {
+            return;
+        }
 
         const std::vector<PetscInt> dofs(range.begin(), range.end());
         FALL_N_PETSC_CHECK(VecSetValuesLocal(target, static_cast<PetscInt>(dofs.size()),
@@ -873,7 +1009,6 @@ private:
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(target));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(target));
-        force_current_ = false;
     }
 
     /// Adds the nodal forces of a uniform force per volume on every element into the loads of
@@ -1227,6 +1362,9 @@ private:
                     "value with prescribe before Model::setup(), or call setup() first",
                     call)};
         }
+        if (!has_node(node_idx)) {
+            return;
+        }
         require_constrained(call, node_idx, local_dof);
 
         store_constraint(node_idx, static_cast<PetscInt>(local_dof), value);
@@ -1300,6 +1438,9 @@ public:
             return;
 
         warn_experimental();
+        if (domain_->is_distributed()) {
+            check_shared_loads();
+        }
         setup_constraints();
         create_vectors();
         fill_prescribed();
@@ -1337,7 +1478,9 @@ public:
     ///         constrained, since setup() lays out the section once
     void prescribe(std::size_t node_idx, std::size_t local_dof, double value = 0.0)
     {
-        static_cast<void>(map_.plex_id(node_idx));
+        if (!has_node(node_idx)) {
+            return;
+        }
         require_constrained("prescribe", node_idx, local_dof);
         store_constraint(node_idx, static_cast<PetscInt>(local_dof), value);
     }
@@ -1364,7 +1507,9 @@ public:
                                     "and the call names component {}",
                                     std::string_view{F::name}, F::num_components, component)};
         }
-        prescribe(node_idx, map_.position<F>(node_idx, tag) + component, value);
+        if (has_node(node_idx)) {
+            prescribe(node_idx, map_.position<F>(node_idx, tag) + component, value);
+        }
     }
 
     /// Changes the value of a constrained degree of freedom, in the constraints and in
@@ -1418,6 +1563,9 @@ public:
     ///         is not constrained; with every one constrained, it sets their values to zero
     void fix(std::size_t node_idx)
     {
+        if (!has_node(node_idx)) {
+            return;
+        }
         const std::size_t num_dofs = map_.num_dofs(node_idx);
 
         auto dofs_idx = std::vector<PetscInt>(num_dofs);
@@ -1461,6 +1609,9 @@ public:
     ///         when there is no value, and as prescribe(node_idx, local_dof, value)
     void prescribe(std::size_t node_idx, std::span<const double> values)
     {
+        if (!has_node(node_idx)) {
+            return;
+        }
         const std::size_t count = map_.num_dofs(node_idx);
         if (values.empty() || values.size() > count) {
             throw Error{
@@ -1672,6 +1823,11 @@ public:
         void add_load(std::size_t node_idx, auto... force_components) const
             requires(std::is_convertible_v<decltype(force_components), PetscScalar> && ...)
         {
+            // The external force is formed again on every rank, whichever one has the node.
+            model_->force_current_ = false;
+            if (!model_->has_node(node_idx)) {
+                return;
+            }
             const PetscScalar force[] = {static_cast<PetscScalar>(force_components)...};
 
             if (!model_->is_set_up_) {
@@ -1699,6 +1855,12 @@ public:
                      (std::is_convertible_v<decltype(traction_components), double> && ...))
         {
             auto surf_elems = model_->domain_->faces(group_name);
+            model_->force_current_ = false;
+            const bool is_elsewhere =
+                model_->domain_->is_distributed() && model_->domain_->has_faces(group_name);
+            if (surf_elems.empty() && is_elsewhere) {
+                return; // the faces of the group are on other ranks
+            }
             if (surf_elems.empty()) {
                 util::warning("Model", "No boundary elements found for group '{}'", group_name);
                 return;
@@ -1711,7 +1873,6 @@ public:
             }
             fall_n::bc::apply_traction<dim>(surf_elems, traction, model_->map_,
                                             model_->load_vector(slot_));
-            model_->force_current_ = false;
         }
 
         /// Adds to the case a uniform force per volume; see Model::add_body_force.
@@ -1924,8 +2085,8 @@ public:
         return state;
     }
 
-    /// Number of constrained degrees of freedom, fixed or prescribed, over all nodes. Before
-    /// setup() it also counts indices that setup() will drop.
+    /// Number of constrained degrees of freedom, fixed or prescribed, over the nodes of this
+    /// rank. Before setup() it also counts indices that setup() will drop.
     [[nodiscard]] std::size_t num_constraints() const noexcept
     {
         std::size_t n = 0;
@@ -2131,7 +2292,11 @@ public:
     [[nodiscard]] fall_n::petsc::OwnedMat make_matrix() const
     {
         fall_n::petsc::Sparsity pattern{map_.dm()};
-        if (!couple_elements(pattern)) {
+        int is_listed = couple_elements(pattern) ? 1 : 0;
+        if (domain_->is_distributed()) { // the ranks create one matrix in one way
+            MPI_Allreduce(MPI_IN_PLACE, &is_listed, 1, MPI_INT, MPI_MIN, comm());
+        }
+        if (is_listed == 0) {
             fall_n::petsc::OwnedMat out;
             FALL_N_PETSC_CHECK(DMCreateMatrix(map_.dm(), out.ptr()));
             FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -2590,11 +2755,15 @@ public:
     [[nodiscard]] bool load_driven() const
     {
         const bool forced_in_time = force_function_ || (pattern_ && !pattern_->loads().empty());
-        if (forced_in_time || !excitations_.empty() || !terms_.empty()) {
+        if (forced_in_time || !excitations_.empty()) {
             return false;
         }
+        // The terms and the prescribed values of this rank may be on no other one.
         PetscReal local_max = 0.0;
         FALL_N_PETSC_CHECK(VecNorm(prescribed_, NORM_INFINITY, &local_max));
+        if (!terms_.empty()) {
+            local_max = 1.0;
+        }
         const PetscReal local_range[2] = {local_max, local_max};
         PetscReal global_range[2] = {0.0, 0.0};
         FALL_N_PETSC_CHECK(PetscGlobalMinMaxReal(

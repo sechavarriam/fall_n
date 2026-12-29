@@ -16,6 +16,10 @@
 #     directory. The test carries two labels, its level and <ns>. LEGACY_MAIN is for a test
 #     that still defines its own main().
 #
+#   fall_n_mpi_test(<ns> <topic> RANKS <n>...)
+#     Runs the program of fall_n_test(<ns> <topic>) again on each number of ranks, as the test
+#     <ns>.<topic>_np<n> with the label mpi, when mpiexec is available.
+#
 #   fall_n_compile_fail(<ns> <case> MATCH <regex> [OPTIONS <flag>...])
 #   fall_n_compile_pass(<ns> <case> [OPTIONS <flag>...])
 #     For tests/<ns>/rejects/<case>.cpp, a source that the library must reject at compile
@@ -132,6 +136,25 @@ function(fall_n_test ns topic)
                         "${ARG_LABEL}" ${_doctest})
   # A second label with the namespace, so that ctest -L <ns> runs the tests of one namespace.
   set_property(TEST ${ARG_NAME} APPEND PROPERTY LABELS ${ns})
+endfunction()
+
+function(fall_n_mpi_test ns topic)
+  cmake_parse_arguments(ARG "" "" "RANKS" ${ARGN})
+  if(NOT MPIEXEC_EXECUTABLE)
+    return()
+  endif()
+  foreach(ranks IN LISTS ARG_RANKS)
+    set(name ${ns}.${topic}_np${ranks})
+    add_test(NAME ${name}
+             COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${ranks} ${MPIEXEC_PREFLAGS}
+                     $<TARGET_FILE:test_${ns}_${topic}> ${MPIEXEC_POSTFLAGS}
+             WORKING_DIRECTORY ${PROJECT_BINARY_DIR})
+    # Open MPI refuses more ranks than cores unless told otherwise: the first variable is that
+    # of version 4 and the second that of version 5.
+    set_tests_properties(${name} PROPERTIES
+      LABELS mpi  TIMEOUT 300  PROCESSORS ${ranks}
+      ENVIRONMENT "OMP_NUM_THREADS=1;OMPI_MCA_rmaps_base_oversubscribe=1;PRTE_MCA_rmaps_default_mapping_policy=:oversubscribe")
+  endforeach()
 endfunction()
 
 # Concurrent `cmake --build` runs in one tree share the dependency log of ninja (.ninja_deps).

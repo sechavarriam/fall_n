@@ -29,6 +29,7 @@
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
+#include <fall_n/petsc/ksp.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/util/Label.hh>
 
@@ -395,7 +396,8 @@ struct Profile {
     int max_evals{PETSC_DEFAULT};
     /// KSP type; KSPPREONLY applies the preconditioner once.
     std::string ksp_type{KSPPREONLY};
-    /// PC type; PCLU is a direct LU factorization.
+    /// PC type; PCLU is a direct LU factorization. On several ranks petsc::set_factorization
+    /// chooses the package of PCLU and PCCHOLESKY when factor_solver_type is empty.
     std::string pc_type{PCLU};
     /// Factorization package (MatSolverType, such as "mumps") for PCLU or PCCHOLESKY; empty
     /// leaves the PETSc choice. Ignored with any other PC.
@@ -503,6 +505,20 @@ struct Profile {
     ///
     /// \param label  name of the profile in the trace and in StepReport
     [[nodiscard]] static Profile newton_gmres_asm(std::string label = "newton_l2_gmres_asm");
+
+    /// Newton with the secant line search and FGMRES preconditioned by algebraic multigrid
+    /// (PCGAMG [PETScUsersManual2026]), for a large mesh on several ranks.
+    ///
+    /// Its cost grows with the number of unknowns, where that of a factorization grows faster.
+    /// It suits a tangent that stays positive definite, that of an elastic or a plastic law. With
+    /// damage or softening it may not converge, and a direct profile after it in the list takes
+    /// the step.
+    ///
+    /// Settings: KSP relative tolerance 1e-10, the default absolute one, no divergence test
+    /// (PETSC_UNLIMITED), at most 1000 iterations; options prefix "gamg_".
+    ///
+    /// \param label  name of the profile in the trace and in StepReport
+    [[nodiscard]] static Profile newton_gmres_gamg(std::string label = "newton_l2_gmres_gamg");
 
     /// Default profile list: the single profile of newton_backtracking().
     ///
@@ -652,6 +668,18 @@ inline Profile Profile::newton_gmres_asm(std::string label)
     profile.linear_tuning.prefix = "asm_";
     profile.linear_tuning.subdomain.ksp_type = KSPPREONLY;
     profile.linear_tuning.subdomain.pc_type = PCLU;
+    return profile;
+}
+
+inline Profile Profile::newton_gmres_gamg(std::string label)
+{
+    auto profile = newton_l2(std::move(label));
+    profile.ksp_type = KSPFGMRES;
+    profile.pc_type = PCGAMG;
+    profile.linear_tuning.rtol = 1.0e-10;
+    profile.linear_tuning.dtol = PETSC_UNLIMITED;
+    profile.linear_tuning.max_iter = 1000;
+    profile.linear_tuning.prefix = "gamg_";
     return profile;
 }
 
@@ -954,7 +982,8 @@ inline PetscErrorCode restore_asm_options(PC pc) noexcept
 /// prefix_head followed by the prefix of the profile.
 ///
 /// In order: the options prefix (cleared when both parts are empty), the KSP type, the four
-/// KSP tolerances, the PC type; for PCLU or PCCHOLESKY the factorization package when given;
+/// KSP tolerances, the PC type; for PCLU or PCCHOLESKY the factorization package when given, or
+/// the one of petsc::set_factorization on several ranks;
 /// for a factorization PC (Profile::has_factorization) the ordering, the fill levels
 /// and the reuse flags when set; for PCASM the overlap and the variant when set and the
 /// subdomain settings; and the reuse of the preconditioner when set. It does not set the
@@ -990,11 +1019,14 @@ inline void write_linear_profile(KSP ksp, const Profile& profile, std::string_vi
 
     PC pc{nullptr};
     FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
-    FALL_N_PETSC_CHECK(PCSetType(pc, profile.pc_type.c_str()));
-
-    if (!profile.factor_solver_type.empty() &&
-        (profile.pc_type == PCLU || profile.pc_type == PCCHOLESKY)) {
-        FALL_N_PETSC_CHECK(PCFactorSetMatSolverType(pc, profile.factor_solver_type.c_str()));
+    const bool is_direct = profile.pc_type == PCLU || profile.pc_type == PCCHOLESKY;
+    if (is_direct && profile.factor_solver_type.empty()) {
+        FALL_N_PETSC_CHECK(petsc::set_factorization(pc, profile.pc_type.c_str()));
+    } else {
+        FALL_N_PETSC_CHECK(PCSetType(pc, profile.pc_type.c_str()));
+        if (is_direct) {
+            FALL_N_PETSC_CHECK(PCFactorSetMatSolverType(pc, profile.factor_solver_type.c_str()));
+        }
     }
 
     if (profile.has_factorization()) {

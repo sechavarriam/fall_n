@@ -37,6 +37,9 @@ namespace fall_n::petsc {
 ///
 /// The pattern costs one index per listed unknown until it is destroyed, and building the rows
 /// costs a time proportional to Σ n², with n the length of each list.
+///
+/// On several ranks each one lists the blocks that it writes, and make_matrix() passes the rows
+/// of another rank to it, as an assembly does (MATPREALLOCATOR [PETScUsersManual2026]).
 class Sparsity {
     DM dm_;                                 ///< DM of the unknowns; not owned
     ISLocalToGlobalMapping ltog_{nullptr};  ///< local-to-global map of the DM; not owned
@@ -80,7 +83,8 @@ public:
     ///
     /// Type, sizes, block size and local-to-global map are those of DMCreateMatrix, options
     /// included. An entry outside the pattern is accepted and costs an allocation when it is
-    /// inserted. A type other than the sequential AIJ family takes the pattern of the DM.
+    /// inserted. A type outside the AIJ family takes the pattern of the DM. Every rank of the DM
+    /// makes the call.
     ///
     /// \return the matrix, owned by the caller
     /// \throws fall_n::Error of kind usage if the entries do not fit in PetscInt
@@ -92,15 +96,20 @@ public:
         FALL_N_PETSC_CHECK(DMSetMatrixPreallocateSkip(dm_, PETSC_FALSE));
         FALL_N_PETSC_CHECK(status);
 
-        PetscBool is_aij = PETSC_FALSE;
-        FALL_N_PETSC_CHECK(PetscObjectBaseTypeCompare(reinterpret_cast<PetscObject>(out.get()),
-                                                      MATSEQAIJ, &is_aij));
-        if (is_aij) {
+        PetscBool is_seq = PETSC_FALSE;
+        PetscBool is_mpi = PETSC_FALSE;
+        const auto object = reinterpret_cast<PetscObject>(out.get());
+        FALL_N_PETSC_CHECK(PetscObjectBaseTypeCompare(object, MATSEQAIJ, &is_seq));
+        FALL_N_PETSC_CHECK(PetscObjectBaseTypeCompare(object, MATMPIAIJ, &is_mpi));
+        if (is_seq) {
             PetscInt num_rows = 0;
             FALL_N_PETSC_CHECK(MatGetLocalSize(out, &num_rows, nullptr));
             const Rows rows = merge_blocks(static_cast<std::size_t>(num_rows));
             FALL_N_PETSC_CHECK(
                 MatSeqAIJSetPreallocationCSR(out, rows.begin.data(), rows.columns.data(), nullptr));
+            FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_LOCATION_ERR, PETSC_FALSE));
+        } else if (is_mpi) {
+            preallocate_ranks(out);
             FALL_N_PETSC_CHECK(MatSetOption(out, MAT_NEW_NONZERO_LOCATION_ERR, PETSC_FALSE));
         } else {
             out.reset();
@@ -111,6 +120,40 @@ public:
     }
 
 private:
+    /// Gives a matrix on several ranks room for the blocks of all of them, filled with zeros.
+    void preallocate_ranks(Mat matrix) const
+    {
+        PetscInt num_rows = 0;
+        PetscInt first = 0;
+        PetscInt last = 0;
+        FALL_N_PETSC_CHECK(MatGetLocalSize(matrix, &num_rows, nullptr));
+        FALL_N_PETSC_CHECK(MatGetOwnershipRange(matrix, &first, &last));
+
+        OwnedMat counter; // counts the entries of each row and holds no value
+        FALL_N_PETSC_CHECK(
+            MatCreate(PetscObjectComm(reinterpret_cast<PetscObject>(matrix)), counter.ptr()));
+        FALL_N_PETSC_CHECK(
+            MatSetSizes(counter, num_rows, num_rows, PETSC_DETERMINE, PETSC_DETERMINE));
+        FALL_N_PETSC_CHECK(MatSetType(counter, MATPREALLOCATOR));
+        FALL_N_PETSC_CHECK(MatSetUp(counter));
+
+        std::vector<PetscScalar> zeros;
+        for (std::size_t b = 0; b + 1 < block_end_.size(); ++b) {
+            const std::size_t size = block_end_[b + 1] - block_end_[b];
+            const auto count = static_cast<PetscInt>(size);
+            const PetscInt* const block = unknowns_.data() + block_end_[b];
+            zeros.resize(std::max(zeros.size(), size * size), 0.0);
+            FALL_N_PETSC_CHECK(
+                MatSetValues(counter, count, block, count, block, zeros.data(), INSERT_VALUES));
+        }
+        for (PetscInt i = first; i < last; ++i) {
+            FALL_N_PETSC_CHECK(MatSetValue(counter, i, i, 0.0, INSERT_VALUES));
+        }
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(counter, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(counter, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatPreallocatorPreallocate(counter, PETSC_TRUE, matrix));
+    }
+
     /// Merges the blocks into rows of distinct sorted columns.
     [[nodiscard]] Rows merge_blocks(std::size_t num_rows) const
     {

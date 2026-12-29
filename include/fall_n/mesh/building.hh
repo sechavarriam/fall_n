@@ -261,10 +261,13 @@ struct BuildingSpec {
 /// interior nodes, b. Finally Domain::build.
 ///
 /// \param spec  the building; read only
+/// \param comm  communicator of the domain; each of its ranks keeps a part of the mesh, and the
+///              grid describes the whole of it on every rank
 /// \return the built domain and the grid of its axis nodes
 /// \pre PetscInitialize has run, since Domain::build creates the DMPlex (not checked)
 /// \pre the fields of spec satisfy their stated conditions (not checked)
-inline std::pair<Domain<3>, BuildingGrid> make_building(const BuildingSpec& spec)
+inline std::pair<Domain<3>, BuildingGrid> make_building(const BuildingSpec& spec,
+                                                        MPI_Comm comm = PETSC_COMM_SELF)
 {
     const int nx = static_cast<int>(spec.x_axes.size());
     const int ny = static_cast<int>(spec.y_axes.size());
@@ -289,7 +292,7 @@ inline std::pair<Domain<3>, BuildingGrid> make_building(const BuildingSpec& spec
                       spec.cutout_y_end,
                       spec.cutout_above_story};
 
-    Domain<3> domain;
+    Domain<3> domain{comm};
 
     // Nodes: the active grid nodes; a line4 member adds two interior nodes.
     const auto frame_aux_nodes =

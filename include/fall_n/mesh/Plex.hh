@@ -12,6 +12,8 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
+
 #include <petsc.h>
 
 #include <fall_n/petsc/check.hh>
@@ -35,18 +37,24 @@ namespace fall_n::mesh {
 /// exist before PetscInitialize. The Plex owns the DM, destroys it in its destructor and is
 /// movable but not copyable.
 ///
-/// Known limitation: the DMPlex is never distributed. It lives on PETSC_COMM_WORLD and a
-/// single rank holds the whole mesh.
+/// The DM lives on the communicator given to the constructor, PETSC_COMM_SELF by default. On a
+/// communicator of several ranks each rank builds the plex of its own cells, and share() says
+/// which of its vertices belong to another rank.
 ///
 /// Every PETSc call is checked with FALL_N_PETSC_CHECK and throws petsc::Error on failure; the
 /// destructor and the move assignment destroy the DM without a check, since they must not throw.
 class Plex {
 
+    MPI_Comm comm_{PETSC_COMM_SELF}; ///< communicator of the DM; not owned
+
 public:
     /// The DMPlex handle, owned by this object; null until the first member call creates it.
     DM dm{nullptr};
 
-    /// Creates the DM, of type DMPLEX on PETSC_COMM_WORLD, if it does not exist yet.
+    /// Communicator on which the DM lives, or will live once it is created.
+    [[nodiscard]] MPI_Comm comm() const noexcept { return comm_; }
+
+    /// Creates the DM, of type DMPLEX on comm(), if it does not exist yet.
     ///
     /// The DM uses the finite-element adjacency of PETSc (DMSetBasicAdjacency with
     /// useCone = false and useClosure = true): entity q is adjacent to p when q lies in the
@@ -58,7 +66,7 @@ public:
     {
         if (dm != nullptr)
             return;
-        FALL_N_PETSC_CHECK(DMCreate(PETSC_COMM_WORLD, &dm));
+        FALL_N_PETSC_CHECK(DMCreate(comm_, &dm));
         FALL_N_PETSC_CHECK(DMSetType(dm, DMPLEX));
         FALL_N_PETSC_CHECK(DMSetBasicAdjacency(dm, PETSC_FALSE, PETSC_TRUE));
     }
@@ -135,6 +143,26 @@ public:
         FALL_N_PETSC_CHECK(DMPlexStratify(dm));
     }
 
+    /// Says which entities of this rank belong to another one (DMGetPointSF, PetscSFSetGraph).
+    ///
+    /// Every rank of comm() calls it, with nothing when it owns all of its entities.
+    ///
+    /// \param ghosts  plex ids on this rank of the entities that another rank owns
+    /// \param owners  owner of each of them: its rank and the plex id of the entity there
+    /// \pre set_chart and symmetrize have run (not checked)
+    void share(std::vector<PetscInt> ghosts, std::vector<PetscSFNode> owners)
+    {
+        ensure_created();
+        PetscInt first = 0;
+        PetscInt last = 0;
+        FALL_N_PETSC_CHECK(DMPlexGetChart(dm, &first, &last));
+        PetscSF shared = nullptr; // owned by the DM
+        FALL_N_PETSC_CHECK(DMGetPointSF(dm, &shared));
+        FALL_N_PETSC_CHECK(PetscSFSetGraph(shared, last, static_cast<PetscInt>(ghosts.size()),
+                                           ghosts.data(), PETSC_COPY_VALUES, owners.data(),
+                                           PETSC_COPY_VALUES));
+    }
+
     /// The DMLabel of the given name, created empty if the DM does not have it.
     ///
     /// \param name  label name; it is copied to a NUL-terminated string before it reaches the
@@ -165,11 +193,16 @@ public:
         FALL_N_PETSC_CHECK(DMLabelSetValue(dm_label, point, value));
     }
 
-    /// Empty plex without a DM.
+    /// Empty plex without a DM, on PETSC_COMM_SELF.
     Plex() = default;
 
+    /// Empty plex without a DM, on a communicator.
+    ///
+    /// \param comm  communicator of the DM; it must outlive the plex
+    explicit Plex(MPI_Comm comm) noexcept : comm_{comm} {}
+
     /// Takes over the DM of other and leaves other without a DM.
-    Plex(Plex&& other) noexcept : dm(other.dm) { other.dm = nullptr; }
+    Plex(Plex&& other) noexcept : comm_{other.comm_}, dm(other.dm) { other.dm = nullptr; }
 
     /// Destroys the DM of this object, then takes over the DM of other and leaves other
     /// without a DM. Self-assignment does nothing. The code of DMDestroy is discarded, because
@@ -179,6 +212,7 @@ public:
         if (this != &other) {
             if (dm != nullptr)
                 static_cast<void>(DMDestroy(&dm));
+            comm_ = other.comm_;
             dm = other.dm;
             other.dm = nullptr;
         }

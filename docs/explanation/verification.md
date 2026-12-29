@@ -258,7 +258,7 @@ on its own in a Release build, an `integration` test 3 to 60 s, and a `slow` tes
 test of 0.1.0 takes longer than 60 s, so the label `slow` and the target `fall_n_slow_tests`
 are empty. The compile checks carry `compile`, the examples `example` and the reference
 benchmarks `bench`.
-The test `mesh.rank_guard_two_ranks` carries `mpi`, and the consumer project of
+The tests that run on two and three ranks with `mpiexec` carry `mpi`, and the consumer project of
 `tests/consumer` carries `consumer`. The aggregate targets `fall_n_unit_tests`,
 `fall_n_integration_tests` and `fall_n_slow_tests` build the executables of their label.
 

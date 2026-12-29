@@ -82,8 +82,8 @@ writes them into its SNES one after the other, one per attempt, until an attempt
   {cite:p}`Armijo1966_Minimization,NocedalWright2006_NumericalOptimization` and one direct LU
   solve per iteration, with rtol = 10⁻⁸, atol = 10⁻¹⁰, a step tolerance of 10⁻¹² and at most 100
   iterations. `solve::Profile::newton_backtracking()` builds it, `newton_basic()`,
-  `newton_l2()` and `newton_gmres_asm()` build three variants, and any other profile is
-  written as a `solve::Profile` aggregate.
+  `newton_l2()`, `newton_gmres_asm()` and `newton_gmres_gamg()` build four variants, and any
+  other profile is written as a `solve::Profile` aggregate.
 - The first profile of the list is the primary. The PETSc options of the user apply on top of
   it, and the later profiles, the fallbacks, are written without them.
 - An attempt is accepted when SNES converges, or when the `solve::ResidualAcceptance` of its

@@ -138,7 +138,8 @@ values of `MatSetValues` row by row, while Eigen stores a matrix column by colum
 declared row-major, so passing the data of a column-major matrix would add its transpose.
 `local_dof` and `global_dof` give the local and global index of one component of the degrees
 of freedom of a DMPlex point. `ignore_dm` keeps a DM attached to a KSP and stops the KSP from
-building its operator, right-hand side and initial guess from it.
+building its operator, right-hand side and initial guess from it. `set_factorization` gives a
+preconditioner a direct solver that works on its number of ranks.
 
 ```{doxygenfunction} fall_n::petsc::add_matrix
 ```
@@ -150,6 +151,9 @@ building its operator, right-hand side and initial guess from it.
 ```
 
 ```{doxygenfunction} fall_n::petsc::ignore_dm
+```
+
+```{doxygenfunction} fall_n::petsc::set_factorization
 ```
 
 `Sparsity`, in `<fall_n/petsc/Sparsity.hh>`, is the nonzero pattern of a matrix. `Model::make_matrix`

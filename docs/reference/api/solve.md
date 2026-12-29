@@ -89,7 +89,7 @@ choose the initial guess of an incremental step.
 ```
 
 The named profiles are static constructors of `Profile`: `Profile::newton_backtracking()`
-(the default), `newton_basic()`, `newton_l2()` and `newton_gmres_asm()`, and
+(the default), `newton_basic()`, `newton_l2()`, `newton_gmres_asm()` and `newton_gmres_gamg()`, and
 `Profile::defaults()` is the list that an analysis uses when it is given none. A profile
 writes itself into a SNES or a KSP with `write`, and `assess` decides whether an attempt is
 accepted, with the limit `residual_limit` and the predicate `has_factorization`. They are

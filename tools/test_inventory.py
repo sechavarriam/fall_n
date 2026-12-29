@@ -4,8 +4,8 @@
 
 r"""Write docs/reference/tests.md, the list of every CTest test of the repository.
 
-The tests are read from their registrations: fall_n_test, fall_n_compile_fail and
-fall_n_compile_pass in tests/CMakeLists.txt, the plain add_test calls there with the labels
+The tests are read from their registrations: fall_n_test, fall_n_mpi_test, fall_n_compile_fail
+and fall_n_compile_pass in tests/CMakeLists.txt, the plain add_test calls there with the labels
 that set_tests_properties gives them, fall_n_example in examples/CMakeLists.txt and
 fall_n_bench in bench/CMakeLists.txt. Each row gives the CTest name, the labels and the source
 file.
@@ -33,8 +33,8 @@ def calls(text: str):
     depth, start, name = 0, None, None
     i = 0
     while i < len(text):
-        m = re.match(r"(fall_n_test|fall_n_compile_fail|fall_n_compile_pass|fall_n_example|"
-                     r"fall_n_bench|add_test|set_tests_properties|set_property)\(", text[i:])
+        m = re.match(r"(fall_n_test|fall_n_mpi_test|fall_n_compile_fail|fall_n_compile_pass|"
+                     r"fall_n_example|fall_n_bench|add_test|set_tests_properties|set_property)\(", text[i:])
         if depth == 0 and m and (i == 0 or text[i - 1] in "\n "):
             name, start, depth = m.group(1), i + m.end(), 1
             i += m.end()
@@ -75,6 +75,10 @@ def inventory(root: pathlib.Path):
             if not source.startswith(("tools/", "tests/")):
                 source = "tests/" + source
             yield name, [option(args, "LABEL", "unit"), ns, *extra_labels.get(name, [])], source
+        elif fn == "fall_n_mpi_test":
+            ns, topic = args[0], args[1]
+            for ranks in args[args.index("RANKS") + 1:]:
+                yield f"{ns}.{topic}_np{ranks}", ["mpi"], f"tests/{ns}/{topic}.cpp"
         elif fn in ("fall_n_compile_fail", "fall_n_compile_pass"):
             ns, case = args[0], args[1]
             yield f"{ns}.rejects_{case}", ["compile", ns, "api"], f"tests/{ns}/rejects/{case}.cpp"
@@ -82,9 +86,6 @@ def inventory(root: pathlib.Path):
             plain.append(option(args, "NAME"))
     for name in plain:
         source = "tests/consumer/main.cpp" if name.startswith("consumer.") else ""
-        if name.endswith("two_ranks"):
-            source = "tests/" + name.split(".")[0] + "/" + \
-                name.split(".")[1].removesuffix("_two_ranks") + ".cpp"
         yield name, extra_labels.get(name, []), source
     examples = root / "examples" / "CMakeLists.txt"
     if examples.is_file():

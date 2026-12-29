@@ -258,7 +258,7 @@ jobs:
       - name: The page of verification results equals the records
         run: python3 tools/verification_table.py --build build-ci --check
 
-      # Tests that need several MPI ranks (label mpi), such as the single-rank guard of Domain.
+      # The tests that run on two and on three MPI ranks (label mpi).
       - name: Run the tests on several MPI ranks
         run: ctest --test-dir build-ci -L "^mpi$" --output-on-failure
 

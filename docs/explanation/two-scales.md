@@ -297,7 +297,7 @@ it, and the local models that build PETSc objects keep it false. The compile che
 executor reproduces the serial coupled steps. One thread at a time reads the macro model, so
 only the local models run concurrently. The seed cache evicts the same seeds as in a serial
 run, which the test `fe2.runtime` checks. Every local model runs on the process that holds
-the macro model, and a model lives on one MPI rank ({doc}`limitations`).
+the macro model, and a two-scale analysis runs on one MPI rank ({doc}`limitations`).
 
 ## History transfer
 

@@ -21,6 +21,7 @@
 
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/ksp.hh>
 #include <fall_n/petsc/vec.hh>
 
 namespace fall_n::solve::detail {
@@ -68,6 +69,25 @@ inline bool normalize(Mat B, Vec x)
     return true;
 }
 
+/// Gives the linear solver of an EPS a direct factorization on several ranks
+/// (petsc::set_factorization). On one rank the choice of SLEPc stays.
+inline void factor_on_ranks(EPS eps)
+{
+    PetscMPIInt num_ranks = 1;
+    MPI_Comm_size(PetscObjectComm(reinterpret_cast<PetscObject>(eps)), &num_ranks);
+    if (num_ranks == 1) {
+        return;
+    }
+    ST transform = nullptr; // the three belong to the EPS
+    KSP ksp = nullptr;
+    PC pc = nullptr;
+    FALL_N_PETSC_CHECK(EPSGetST(eps, &transform));
+    FALL_N_PETSC_CHECK(STGetKSP(transform, &ksp));
+    FALL_N_PETSC_CHECK(KSPSetType(ksp, KSPPREONLY));
+    FALL_N_PETSC_CHECK(KSPGetPC(ksp, &pc));
+    FALL_N_PETSC_CHECK(petsc::set_factorization(pc));
+}
+
 /// The eigenpairs of A x = λ B x with the eigenvalues closest to zero, in ascending |λ|.
 ///
 /// A is symmetric and B symmetric positive semidefinite. The Krylov-Schur method of SLEPc
@@ -100,6 +120,7 @@ inline bool normalize(Mat B, Vec x)
     ST transform = nullptr;
     FALL_N_PETSC_CHECK(EPSGetST(eps.get(), &transform));
     FALL_N_PETSC_CHECK(STSetType(transform, STSINVERT));
+    factor_on_ranks(eps.get());
     FALL_N_PETSC_CHECK(EPSSetFromOptions(eps.get()));
     FALL_N_PETSC_CHECK(EPSSolve(eps.get()));
 
@@ -148,6 +169,7 @@ inline bool normalize(Mat B, Vec x)
     FALL_N_PETSC_CHECK(EPSSetDimensions(eps.get(), wanted, PETSC_DETERMINE, PETSC_DETERMINE));
     FALL_N_PETSC_CHECK(EPSSetTolerances(eps.get(), 1.0e-10, PETSC_DETERMINE));
     FALL_N_PETSC_CHECK(EPSSetWhichEigenpairs(eps.get(), EPS_LARGEST_REAL));
+    factor_on_ranks(eps.get());
     FALL_N_PETSC_CHECK(EPSSetFromOptions(eps.get()));
     FALL_N_PETSC_CHECK(EPSSolve(eps.get()));
 

@@ -24,6 +24,7 @@
 #include <fall_n/bc/LoadCombination.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/ksp.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/StepDirector.hh>
@@ -659,7 +660,7 @@ public:
         FALL_N_PETSC_CHECK(KSPSetType(ksp_, KSPPREONLY));
         PC pc = nullptr;
         FALL_N_PETSC_CHECK(KSPGetPC(ksp_, &pc));
-        FALL_N_PETSC_CHECK(PCSetType(pc, PCLU));
+        FALL_N_PETSC_CHECK(petsc::set_factorization(pc));
         FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp_));
         FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
 

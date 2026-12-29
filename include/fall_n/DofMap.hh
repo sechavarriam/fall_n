@@ -28,6 +28,7 @@
 #include <fall_n/mesh/Field.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/gather.hh>
 
 namespace fall_n {
 
@@ -58,6 +59,12 @@ namespace fall_n {
 /// The nodes are named by the ids of their vertices, the keys of Domain::vertex(id). A map can
 /// also stand on a set of nodes without a mesh, numbered from 0, for a discretization that has
 /// no cells or for one element on its own. That map has a section and no DM.
+///
+/// Several ranks. On a distributed domain every rank makes the same calls with the ids of the
+/// whole mesh, and a call for a node of another rank has no effect there (has_node). The elements
+/// declare on their own rank only, so synchronize() gives every rank the fields that the others
+/// declared on the common nodes, and set_up() calls it again. A local vector holds the unknowns
+/// of the nodes of this rank, and a global one those of the nodes that it owns.
 class DofMap {
     /// One field with one tag, and the nodes that carry it.
     struct Entry {
@@ -68,21 +75,29 @@ class DofMap {
         std::vector<std::uint8_t> present; ///< by node id, 1 when the node carries the field
     };
 
-    petsc::OwnedDM dm_{};            ///< clone of the DM of the domain; null without one
-    petsc::OwnedSection section_{};  ///< section of the unknowns; null before set_up()
-    std::vector<PetscInt> points_{}; ///< plex id of each node by id; −1 without a vertex
-    std::vector<Entry> entries_{};   ///< the fields, in their order on a node
+    petsc::OwnedDM dm_{};           ///< clone of the DM of the domain; null without one
+    petsc::OwnedSection section_{}; ///< section of the unknowns; null before set_up()
+    /// Plex id of each node by id, or one of the two marks below.
+    std::vector<PetscInt> points_{};
+    std::vector<std::size_t> shared_{}; ///< nodes that another rank has too, by increasing id
+    bool is_distributed_{false};        ///< the nodes of the mesh are on several ranks
+    std::vector<Entry> entries_{};      ///< the fields, in their order on a node
     /// Constrained components by node id, as increasing positions among its unknowns.
     std::map<std::size_t, std::vector<PetscInt>> constraints_{};
 
+    static constexpr PetscInt no_node = -1;       ///< mark of an id that no node has
+    static constexpr PetscInt on_other_rank = -2; ///< mark of a node of another rank
+
     /// Plex id of the vertex of a node.
     ///
-    /// \throws fall_n::Error of kind usage when no vertex has the id
+    /// \throws fall_n::Error of kind usage when no vertex of this rank has the id
     [[nodiscard]] PetscInt point_of(std::size_t node) const
     {
-        if (node >= points_.size() || points_[node] < 0) {
+        if (!has_node(node)) {
             throw Error{ErrorKind::usage,
-                        std::format("fall_n::DofMap: the mesh has no node with id {}", node)};
+                        std::format("fall_n::DofMap: the node with id {} is on another rank "
+                                    "(has_node tells)",
+                                    node)};
         }
         return points_[node];
     }
@@ -126,35 +141,100 @@ class DofMap {
         return entries_[f].present[node] != 0;
     }
 
-    /// Makes the node carry a field, and creates the entry of the field at its first use.
+    /// Position in entries_ of a field with a tag, which gets its entry at its first use.
+    std::size_t open_entry(std::string_view name, int tag, std::size_t count, int order)
+    {
+        // A field has one size, whatever its tag.
+        for (const Entry& entry : entries_) {
+            if (entry.name == name && entry.num_components != count) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::DofMap::declare: the field '{}' has {} "
+                                        "components in one declaration and {} in another",
+                                        name, entry.num_components, count)};
+            }
+        }
+        if (const auto f = find(name, tag)) {
+            return *f;
+        }
+        const auto place = std::ranges::upper_bound(entries_, order, {}, &Entry::order);
+        const auto f = static_cast<std::size_t>(place - entries_.begin());
+        entries_.insert(place, Entry{.name = std::string{name},
+                                     .tag = tag,
+                                     .num_components = count,
+                                     .order = order,
+                                     .present = std::vector<std::uint8_t>(points_.size(), 0)});
+        return f;
+    }
+
+    /// Makes the node carry a field, unless the node is on another rank.
     void add(std::size_t node, std::string_view name, int tag, std::size_t count, int order)
     {
         require_open("declare");
-        static_cast<void>(point_of(node));
-        auto f = find(name, tag);
-        if (!f) {
-            for (const Entry& entry : entries_) {
-                if (entry.name == name && entry.num_components != count) {
-                    throw Error{ErrorKind::usage,
-                                std::format("fall_n::DofMap::declare: the field '{}' has {} "
-                                            "components in one declaration and {} in another",
-                                            name, entry.num_components, count)};
+        const bool is_here = has_node(node);
+        const std::size_t f = open_entry(name, tag, count, order);
+        if (is_here) {
+            entries_[f].present[node] = 1;
+        }
+    }
+
+    /// Gives every rank the same list of fields: those of rank 0, then what each rank adds.
+    void merge_fields(MPI_Comm comm)
+    {
+        /// One entry without its name, which travels apart.
+        struct Header {
+            std::size_t name_size;
+            std::size_t num_components;
+            int tag;
+            int order;
+        };
+        std::vector<Header> headers;
+        std::string names;
+        for (const Entry& entry : entries_) {
+            headers.push_back(Header{.name_size = entry.name.size(),
+                                     .num_components = entry.num_components,
+                                     .tag = entry.tag,
+                                     .order = entry.order});
+            names += entry.name;
+        }
+        const auto all_headers =
+            petsc::detail::gather_ranks(comm, std::span<const Header>{headers});
+        const auto all_names = petsc::detail::gather_ranks(comm, std::span<const char>{names});
+
+        std::vector<Entry> own = std::move(entries_);
+        entries_.clear();
+        std::size_t at = 0;
+        for (const Header& header : all_headers.values) {
+            const std::string_view name{all_names.values.data() + at, header.name_size};
+            at += header.name_size;
+            open_entry(name, header.tag, header.num_components, header.order);
+        }
+        for (Entry& entry : own) {
+            entries_[*find(entry.name, entry.tag)].present = std::move(entry.present);
+        }
+    }
+
+    /// Gives the shared nodes the fields that any rank declared on them.
+    void merge_nodes(MPI_Comm comm)
+    {
+        /// A field that a node carries.
+        struct Carried {
+            std::size_t node;
+            std::size_t field;
+        };
+        std::vector<Carried> own;
+        for (const std::size_t node : shared_) {
+            for (std::size_t f = 0; f < entries_.size(); ++f) {
+                if (carries(node, f)) {
+                    own.push_back(Carried{.node = node, .field = f});
                 }
             }
-            const auto place = std::ranges::upper_bound(entries_, order, {}, &Entry::order);
-            f = static_cast<std::size_t>(place - entries_.begin());
-            entries_.insert(place, Entry{.name = std::string{name},
-                                         .tag = tag,
-                                         .num_components = count,
-                                         .order = order,
-                                         .present = std::vector<std::uint8_t>(points_.size(), 0)});
-        } else if (entries_[*f].num_components != count) {
-            throw Error{ErrorKind::usage,
-                        std::format("fall_n::DofMap::declare: the field '{}' has {} components in "
-                                    "one declaration and {} in another",
-                                    name, entries_[*f].num_components, count)};
         }
-        entries_[*f].present[node] = 1;
+        const auto all = petsc::detail::gather_ranks(comm, std::span<const Carried>{own});
+        for (const Carried& carried : all.values) {
+            if (points_[carried.node] >= 0) {
+                entries_[carried.field].present[carried.node] = 1;
+            }
+        }
     }
 
     /// Position of the first component of a field among the unknowns of a node that carries it.
@@ -216,14 +296,20 @@ public:
         // The adjacency of finite elements: two unknowns are coupled when a cell holds both.
         FALL_N_PETSC_CHECK(DMSetBasicAdjacency(dm_.get(), PETSC_FALSE, PETSC_TRUE));
 
-        std::size_t count = 0;
-        for (const auto& vertex : domain.vertices()) {
-            count = std::max(count, vertex.id() + 1);
+        points_.assign(domain.id_bound(), no_node);
+        is_distributed_ = domain.is_distributed();
+        if (is_distributed_) {
+            for (std::size_t id = 0; id < points_.size(); ++id) {
+                points_[id] = domain.is_mesh_node(id) ? on_other_rank : no_node;
+            }
         }
-        points_.assign(count, PetscInt{-1});
         for (const auto& vertex : domain.vertices()) {
             points_[vertex.id()] = domain.vertex_plex_id(vertex.id());
+            if (domain.is_shared_vertex(vertex.id())) {
+                shared_.push_back(vertex.id());
+            }
         }
+        std::ranges::sort(shared_);
     }
 
     /// Map without unknowns on nodes that belong to no mesh, with the ids 0 to num_nodes − 1.
@@ -237,13 +323,47 @@ public:
         std::iota(points_.begin(), points_.end(), PetscInt{0});
     }
 
+    /// True when this rank has the node. It is false for a node of another rank, on which the
+    /// calls that take a node have no effect.
+    ///
+    /// \param node  id of the node
+    /// \throws fall_n::Error of kind usage when the mesh has no node with the id
+    [[nodiscard]] bool has_node(std::size_t node) const
+    {
+        if (node >= points_.size() || points_[node] == no_node) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::DofMap: the mesh has no node with id {}", node)};
+        }
+        return points_[node] != on_other_rank;
+    }
+
+    /// The nodes that another rank has too, by increasing id; empty on one rank.
+    [[nodiscard]] std::span<const std::size_t> shared_nodes() const noexcept { return shared_; }
+
+    /// Gives every rank the fields that the others declared, on the nodes that they share.
+    ///
+    /// Every rank of the domain makes the call. Model makes it when its elements have declared
+    /// their fields, so the position of an unknown on a node is the same on every rank before the
+    /// first constraint. It does nothing on one rank and after set_up().
+    ///
+    /// \throws fall_n::Error of kind usage when two ranks give one field two numbers of components
+    void synchronize()
+    {
+        if (!is_distributed_ || section_) {
+            return;
+        }
+        const MPI_Comm comm = PetscObjectComm(reinterpret_cast<PetscObject>(dm_.get()));
+        merge_fields(comm);
+        merge_nodes(comm);
+    }
+
     /// Makes a node carry the field F. The call has no effect when the node carries it already.
     ///
     /// \tparam F    the field, a model of mesh::Field
     /// \param node  id of the node
     /// \param tag   integer that tells repeated fields apart, such as the id of a crack plane
-    /// \throws fall_n::Error of kind usage after set_up(), for an unknown node, and when another
-    ///         field with the same name has a different number of components
+    /// \throws fall_n::Error of kind usage after set_up(), for an id that no node of the mesh has,
+    ///         and when another field with the same name has a different number of components
     template <mesh::Field F>
     void declare(std::size_t node, int tag = 0)
     {
@@ -258,21 +378,24 @@ public:
     ///
     /// \param node       id of the node; a second call for the same node replaces the first
     /// \param positions  positions in increasing order, without repetitions
-    /// \throws fall_n::Error of kind usage after set_up() and for an unknown node
+    /// \throws fall_n::Error of kind usage after set_up() and for an id that no node of the mesh has
     void constrain(std::size_t node, std::span<const PetscInt> positions)
     {
         require_open("constrain");
-        static_cast<void>(point_of(node));
-        constraints_[node].assign(positions.begin(), positions.end());
+        if (has_node(node)) {
+            constraints_[node].assign(positions.begin(), positions.end());
+        }
     }
 
     /// Numbers the unknowns: lays out the section of the DM from the declared fields and the
-    /// constraints. Model::setup() calls it once; a second call does nothing.
+    /// constraints. Model::setup() calls it once; a second call does nothing. On a distributed
+    /// domain every rank makes the call, with the same constraints on the shared nodes.
     void set_up()
     {
         if (section_) {
             return;
         }
+        synchronize();
         for (auto& [node, positions] : constraints_) {
             const auto count = static_cast<PetscInt>(num_dofs(node));
             std::erase_if(positions, [count](PetscInt p) { return p < 0 || p >= count; });
