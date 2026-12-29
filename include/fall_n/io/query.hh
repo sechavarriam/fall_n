@@ -101,7 +101,7 @@ Eigen::VectorXd reaction(ModelType& model, std::size_t node_id)
 
     petsc::DMLocalVector f_int{model.dm()};
     FALL_N_PETSC_CHECK(VecSet(f_int, 0.0));
-    for (auto& element : model.elements()) {
+    for (auto&& element : model.elements()) {
         if (holds_node(element))
             element.add_internal_force(model.displacement(), f_int);
     }

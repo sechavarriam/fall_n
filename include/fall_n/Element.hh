@@ -5,9 +5,8 @@
 
 /// \file
 /// fall_n::Element, the type-erased handle that holds any fall_n::FiniteElement of one spatial
-/// dimension for models that mix element types, and elem::PointSnapshot, which copies one
-/// integration point. The handle keeps the element by value and models FiniteElement. External
-/// polymorphism [Cleeland1997_ExternalPolymorphism] as value-semantic type erasure
+/// dimension for models that mix element types. The handle keeps the element by value and models
+/// FiniteElement. External polymorphism [Cleeland1997_ExternalPolymorphism] as value-semantic type erasure
 /// [Iglberger2023_DesignPrinciplesCpp].
 
 #include <memory>
@@ -25,68 +24,15 @@
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
-#include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/elem/PointRecord.hh>
+#include <fall_n/elem/PointSnapshot.hh>
+#include <fall_n/elem/detail/element_reads.hh>
 #include <typeinfo>
 #include <array>
 #include <concepts>
 #include <Eigen/Dense>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/petsc/vec.hh>
-
-namespace fall_n::elem {
-
-/// Read-only copy of the state of one integration point, for crack and damage queries.
-///
-/// Element::point_snapshots returns one per material point, so a model of type-erased
-/// elements reports crack and damage data without typed access to its elements. The copy holds
-/// values only and stays valid when the element changes or is destroyed. A field that the
-/// material does not report keeps the default given here. The sizes are those of a
-/// three-dimensional point, six Voigt components and three crack slots, and a point of a one- or
-/// two-dimensional element fills the entries of its own components.
-struct PointSnapshot {
-    /// Position x of the integration point in global coordinates [L], as the cell placed it
-    /// when it set up its integration points; the coordinates that the cell does not have, and
-    /// all three when the element exposes no cell, are zero.
-    Eigen::Vector3d position{Eigen::Vector3d::Zero()};
-    /// Stress in the Voigt order [σ_xx, σ_yy, σ_zz, σ_yz, σ_xz, σ_xy] [F/L²]. A
-    /// three-dimensional point fills all six entries, a plane point (σ_xx, σ_yy, σ_xy) the
-    /// entries 0, 1 and 5, and a uniaxial point σ_xx the entry 0; the other entries are zero.
-    Eigen::Vector<double, 6> stress{Eigen::Vector<double, 6>::Zero()};
-    /// Strain in the Voigt order of stress, with engineering shear [-], filled the same way.
-    Eigen::Vector<double, 6> strain{Eigen::Vector<double, 6>::Zero()};
-
-    /// Scalar damage d of the material [-]; 0 when the material reports none.
-    double damage{0.0};
-    /// True when the material reports a scalar damage, so that damage is meaningful.
-    bool has_damage{false};
-    /// Number of smeared cracks at the point, 0 to 3.
-    int num_cracks{0};
-    /// True when the material reports the fracturing history invariants peak_normal and
-    /// peak_shear (mat::FieldSnapshot::has_fracture_history).
-    bool has_history{false};
-    /// First fracturing history invariant [F/L²], mat::FieldSnapshot::peak_normal; its
-    /// peak_measure says which invariant it is. 0 when absent.
-    double peak_normal{0.0};
-    /// Second fracturing history invariant [F/L²], mat::FieldSnapshot::peak_shear; 0 when absent.
-    double peak_shear{0.0};
-
-    /// Unit normal of each crack, in the frame of the strain components; zero for a crack that
-    /// does not exist.
-    std::array<Eigen::Vector3d, 3> crack_normals{Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero(),
-                                                 Eigen::Vector3d::Zero()};
-    /// Opening strain of each crack, normal to its faces [-]: a strain, not a displacement.
-    /// Zero for a crack that does not exist.
-    std::array<double, 3> crack_openings{0.0, 0.0, 0.0};
-    /// Largest opening strain that each crack has reached [-]; the current opening strain when
-    /// the material does not report it.
-    std::array<double, 3> crack_opening_max{0.0, 0.0, 0.0};
-    /// Closure state of each crack: true when closed, and also when the material reports no
-    /// closure flag.
-    std::array<bool, 3> crack_closed{true, true, true};
-};
-
-} // namespace fall_n::elem
 
 namespace fall_n {
 
@@ -417,164 +363,29 @@ class Element {
                 return elem::Lumping::consistent;
         }
 
-        /// Forwards to T::fields when T has it; empty otherwise.
+        /// See elem::detail::read_fields.
         std::vector<elem::PointRecord> fields(petsc::DofField u_local) const override
         {
-            if constexpr (elem::FieldReporting<const T>)
-                return element_.fields(u_local);
-            else
-                return {};
+            return elem::detail::read_fields(element_, u_local);
         }
 
-        /// The mat::FieldSnapshot of every material point of T, in order; empty when T has no
-        /// material points. It reads the committed variables and recomputes no stress, so
-        /// it needs no displacement.
+        /// See elem::detail::read_field_snapshots.
         std::vector<fall_n::mat::FieldSnapshot> field_snapshots() const override
         {
-            if constexpr (elem::DisplacementPointed<const T>) {
-                std::vector<fall_n::mat::FieldSnapshot> out;
-                const auto& points = element_.points();
-                out.reserve(points.num_points());
-                for (std::size_t i = 0; i < points.num_points(); ++i) {
-                    out.push_back(fall_n::mat::detail::point_named_fields(points, i));
-                }
-                return out;
-            } else if constexpr (elem::MaterialPointed<const T>) {
-                std::vector<fall_n::mat::FieldSnapshot> out;
-                const auto& mps = element_.material_points();
-                out.reserve(mps.size());
-                for (const auto& mp : mps) {
-                    out.push_back(mp.snapshot());
-                }
-                return out;
-            } else {
-                return {};
-            }
+            return elem::detail::read_field_snapshots(element_);
         }
 
-        /// One PointSnapshot per material point of T, in order; empty when T has no
-        /// material points.
-        ///
-        /// The position comes from the integration points of T::cell() when T has it, one
-        /// coordinate per dimension of the cell. The stress is the one T reports through
-        /// reported_stress when T has it (the updated Lagrangian continuum reports σ in the
-        /// current configuration, from u_local); otherwise it is the material response at the
-        /// strain of the point. The strain is the one of the point at u_local when T reads its
-        /// points at a displacement, and the one that the point keeps otherwise. Damage and
-        /// crack data come from the committed variables of the material point. The stress and strain components go to their entries of the
-        /// three-dimensional Voigt order (see PointSnapshot::stress).
-        ///
-        /// \param u_local  local displacement vector of the DM; it may be null only for an
-        ///                 element whose points keep their strain and that has no
-        ///                 reported_stress
-        std::vector<elem::PointSnapshot>
-        point_snapshots([[maybe_unused]] petsc::DofField u_local) const override
+        /// See elem::detail::read_point_snapshots.
+        std::vector<elem::PointSnapshot> point_snapshots(petsc::DofField u_local) const override
         {
-            if constexpr (elem::MaterialPointed<const T>) {
-                std::vector<elem::PointSnapshot> out;
-                const auto& mps = elem::hosted_points(element_, u_local);
-                out.reserve(mps.size());
-
-                constexpr bool reports = elem::StressReporting<const T>;
-                Eigen::VectorXd u_e;
-                if constexpr (reports)
-                    u_e = element_.reported_stress_input(u_local);
-
-                std::size_t gp_idx = 0;
-                for (const auto& mp : mps) {
-                    elem::PointSnapshot snap;
-
-                    // Position x(ξ_g) stored in the integration point g of the cell, one
-                    // coordinate per dimension of the cell.
-                    if constexpr (elem::CellBound<const T>) {
-                        const auto& gpts = element_.cell()->integration_points();
-                        if (gp_idx < gpts.size()) {
-                            const auto& x = gpts[gp_idx].coord();
-                            for (std::size_t k = 0; k < x.size() && k < 3; ++k)
-                                snap.position[static_cast<Eigen::Index>(k)] = x[k];
-                        }
-                    }
-
-                    // Stress and strain of the stored material state (the updated
-                    // Lagrangian continuum reports σ, see reported_stress), each component
-                    // in its entry of the three-dimensional Voigt order: the plane order
-                    // [xx, yy, xy] puts its shear in entry 5.
-                    const auto put = [](Eigen::Vector<double, 6>& target, const auto& values) {
-                        if constexpr (std::is_arithmetic_v<std::remove_cvref_t<decltype(values)>>) {
-                            // A uniaxial point has one component, the axial one.
-                            target[0] = values;
-                        } else {
-                            const auto n = static_cast<Eigen::Index>(values.size());
-                            for (Eigen::Index i = 0; i < n && i < 6; ++i)
-                                target[(n == 3 && i == 2) ? 5 : i] = values[i];
-                        }
-                    };
-                    const auto& state = mp.strain();
-                    if constexpr (reports) {
-                        const auto sigma = element_.reported_stress(gp_idx, u_e);
-                        put(snap.stress, sigma.components());
-                    } else {
-                        const auto sigma = mp.stress(state);
-                        put(snap.stress, sigma.components());
-                    }
-                    put(snap.strain, state.components());
-
-                    // Damage and crack data from the internal fields of the material point;
-                    // an absent closure flag reads as closed.
-                    auto ifs = mp.snapshot();
-                    snap.damage = ifs.damage.value_or(0.0);
-                    snap.has_damage = ifs.has_damage();
-                    snap.num_cracks = ifs.num_cracks.value_or(0);
-                    snap.has_history = ifs.has_fracture_history();
-                    snap.peak_normal = ifs.peak_normal.value_or(0.0);
-                    snap.peak_shear = ifs.peak_shear.value_or(0.0);
-
-                    auto to_vec = [](const auto& opt) -> Eigen::Vector3d {
-                        if (!opt)
-                            return Eigen::Vector3d::Zero();
-                        return Eigen::Vector3d{(*opt)[0], (*opt)[1], (*opt)[2]};
-                    };
-                    snap.crack_normals[0] = to_vec(ifs.cracks[0].normal);
-                    snap.crack_normals[1] = to_vec(ifs.cracks[1].normal);
-                    snap.crack_normals[2] = to_vec(ifs.cracks[2].normal);
-                    snap.crack_openings[0] = ifs.cracks[0].strain.value_or(0.0);
-                    snap.crack_openings[1] = ifs.cracks[1].strain.value_or(0.0);
-                    snap.crack_openings[2] = ifs.cracks[2].strain.value_or(0.0);
-                    snap.crack_opening_max[0] =
-                        ifs.cracks[0].max_strain.value_or(snap.crack_openings[0]);
-                    snap.crack_opening_max[1] =
-                        ifs.cracks[1].max_strain.value_or(snap.crack_openings[1]);
-                    snap.crack_opening_max[2] =
-                        ifs.cracks[2].max_strain.value_or(snap.crack_openings[2]);
-                    snap.crack_closed[0] = ifs.cracks[0].closed.value_or(1.0) > 0.5;
-                    snap.crack_closed[1] = ifs.cracks[1].closed.value_or(1.0) > 0.5;
-                    snap.crack_closed[2] = ifs.cracks[2].closed.value_or(1.0) > 0.5;
-
-                    out.push_back(snap);
-                    ++gp_idx;
-                }
-                return out;
-            } else {
-                return {};
-            }
+            return elem::detail::read_point_snapshots(element_, u_local);
         }
 
-        /// One snapshot() per section of T, in station order, at the displacement u_local; empty
-        /// when T exposes no sections. An element whose sections store their strain does not
-        /// read u_local.
+        /// See elem::detail::read_section_snapshots.
         std::vector<fall_n::mat::SectionSnapshot>
-        section_snapshots([[maybe_unused]] petsc::DofField u_local) const override
+        section_snapshots(petsc::DofField u_local) const override
         {
-            if constexpr (elem::Sectioned<const T>) {
-                const auto& secs = elem::hosted_sections(element_, u_local);
-                std::vector<fall_n::mat::SectionSnapshot> result;
-                result.reserve(secs.size());
-                for (const auto& s : secs)
-                    result.push_back(s.snapshot());
-                return result;
-            } else {
-                return {};
-            }
+            return elem::detail::read_section_snapshots(element_, u_local);
         }
 
         /// typeid(T).
@@ -759,7 +570,7 @@ public:
     }
 
     /// Crack and damage state of every material point; empty for an element without material
-    /// points. See Holder::point_snapshots.
+    /// points. See elem::detail::read_point_snapshots.
     auto point_snapshots(petsc::DofField u_local) const -> std::vector<elem::PointSnapshot>
     {
         return impl_->point_snapshots(u_local);

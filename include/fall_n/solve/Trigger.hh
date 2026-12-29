@@ -180,15 +180,16 @@ auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
 /// \endcode
 ///
 /// \tparam ModelType   model type of the analysis
-/// \tparam C           criterion type, a criterion of ModelType::element_type that is not taken
-///                     through the FailureCriterion interface
+/// \tparam C           criterion type, a criterion of the element type of the model that is not
+///                     taken through the FailureCriterion interface. In a model of several types
+///                     it reads an elem::ElementRef, as solve::PointDemand does
 /// \param criterion    the criterion; the director keeps a copy
 /// \param damage_limit threshold on the demand ratio [-]
 /// \return the director and the shared Trigger it writes, with threshold = damage_limit and
 ///         criterion = criterion.name()
 template <typename ModelType, typename C>
-    requires ElementCriterion<C, typename ModelType::element_type> &&
-             (!detail::InterfaceCriterion<C, typename ModelType::element_type>) &&
+    requires ElementCriterion<C, detail::ReadElement<ModelType>> &&
+             (!detail::InterfaceCriterion<C, detail::ReadElement<ModelType>>) &&
              std::copy_constructible<C>
 auto pause_on_damage(const C& criterion, double damage_limit)
     -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>

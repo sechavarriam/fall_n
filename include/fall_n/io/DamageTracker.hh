@@ -46,12 +46,13 @@ namespace fall_n::io {
 /// solve::PointDemand the tracker serves a model of fiber beams, of continuum elements, of bars
 /// or of shells alike.
 ///
-/// \tparam ModelType  model type; the criterion evaluates ModelType::element_type
+/// \tparam ModelType  model type; the criterion evaluates its elements, read only
 template <typename ModelType>
 class DamageTracker {
 public:
-    /// Element type of the model, the one that the criterion evaluates.
-    using element_type = typename ModelType::element_type;
+    /// What the criterion evaluates: the element type of the model, or the read-only
+    /// elem::ElementRef of a model of several types.
+    using element_type = solve::detail::ReadElement<ModelType>;
 
     /// Tracker of a clone of a criterion of the FailureCriterion interface, evaluated every
     /// interval steps on the elements of a model of the handle Element<3>.

@@ -22,6 +22,7 @@
 
 #include <fall_n/DofMap.hh>
 #include <fall_n/Error.hh>
+#include <fall_n/elem/ElementRef.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
@@ -85,14 +86,27 @@ template <class Cell>
     return gap <= 1.0e-9 * size;
 }
 
-/// Gives an element the history of another one; false when the two types differ, when the
-/// element takes no history (elem::HistoryTaking) or when it refuses this one.
-template <class Target, class Source>
+/// Gives an element the history of another one; false when the two are of different types, when
+/// the type takes no history (elem::HistoryTaking) or when the element refuses this one.
+///
+/// Either element may come in a handle fall_n::Element or in an elem::ElementRef, so the history
+/// passes between two models that keep the same element in different ways.
+template <typename Target, typename Source>
 [[nodiscard]] bool take_history([[maybe_unused]] Target& element,
                                 [[maybe_unused]] const Source& source)
 {
-    if constexpr (std::same_as<Target, Source> && elem::HistoryTaking<Target>) {
+    if constexpr (elem::detail::is_element_ref<Target>) {
+        return element.visit([&source](auto& held) { return take_history(held, source); });
+    } else if constexpr (elem::detail::is_element_ref<Source>) {
+        return source.visit([&element](const auto& held) { return take_history(element, held); });
+    } else if constexpr (std::same_as<Target, Source> && elem::HistoryTaking<Target>) {
         return element.take_history(source);
+    } else if constexpr (elem::detail::Unwrapping<Source, Target>) {
+        const Target* const held = source.template as<Target>();
+        return held != nullptr && take_history(element, *held);
+    } else if constexpr (elem::detail::Unwrapping<Target, Source>) {
+        Source* const held = element.template as<Source>();
+        return held != nullptr && take_history(*held, source);
     } else {
         return false;
     }
@@ -200,7 +214,7 @@ TransferReport transfer_state(const From& from, To& to)
             ++(given[i].first < taken[j].first ? i : j);
             continue;
         }
-        auto& element = to.elements()[taken[j].second];
+        auto&& element = to.elements()[taken[j].second];
         const auto& source = from.elements()[given[i].second];
         const auto& cell = to.domain().cell(static_cast<std::size_t>(element.plex_id()));
         const auto& other = from.domain().cell(static_cast<std::size_t>(source.plex_id()));

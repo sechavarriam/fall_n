@@ -49,6 +49,7 @@
 #include <fall_n/io/vtk/Outline.hh>
 #include <fall_n/io/vtk/Reduction.hh>
 #include <fall_n/Element.hh>
+#include <fall_n/elem/ElementRef.hh>
 #include <fall_n/io/vtk/legend.hh>
 #include <fall_n/petsc/vec.hh>
 
@@ -1439,6 +1440,30 @@ void dispatch(const Element<3>& element, F&& visitor)
             element.concrete_type().name() + "'."};
 }
 
+/// Calls visitor with the element of a model of several types, by its concrete type.
+///
+/// \tparam F  callable with a const reference to each beam or shell type of the list
+/// \throws fall_n::Error of kind unsupported when the element is neither a beam nor a shell
+template <typename... Es, typename F>
+void dispatch(const elem::ElementRef<Es...>& element, F&& visitor)
+{
+    element.visit([&visitor](const auto& concrete) {
+        using E = std::remove_cvref_t<decltype(concrete)>;
+        if constexpr (is_beam<E>::value || is_shell<E>::value) {
+            visitor(concrete);
+        } else {
+            throw Error{ErrorKind::unsupported,
+                        "fall_n::io::vtk::FrameExporter: an element of the model is neither a "
+                        "beam nor a shell."};
+        }
+    });
+}
+
+/// Whether the elements of a model may be of several types: those of the handle Element<3>, and
+/// those of a model that lists its types.
+template <typename E>
+inline constexpr bool is_mixed = std::same_as<E, Element<3>> || elem::detail::is_element_ref<E>;
+
 } // namespace detail
 
 /// VTK multiblock export of a beam or shell model: axis, surface, sections, material sites and
@@ -1513,7 +1538,8 @@ public:
     }
 };
 
-/// FrameExporter for a model of the handle Element<3>, which may mix beam and shell types.
+/// FrameExporter for a model that may mix beam and shell types: one of the handle Element<3>, or
+/// one that lists its element types.
 ///
 /// Every element is visited as its concrete type through detail::dispatch, which throws for a
 /// type outside its list, such as a solid. Each block carries the union of the arrays that the primary template
@@ -1524,13 +1550,13 @@ public:
 /// measures. The fibers block is detail::empty_block() when no element has fibers. write()
 /// checks that every point array has one tuple per point before writing.
 ///
-/// \tparam ModelType      model whose element_type is Element<3>
+/// \tparam ModelType      model whose element_type is Element<3> or an elem::ElementRef
 /// \tparam OutlineType    outline of the beam sections, a model of Outline (checked at
 ///                         compile time)
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelType, typename OutlineType, typename ThicknessType>
-    requires std::same_as<typename ModelType::element_type, Element<3>>
+    requires detail::is_mixed<typename ModelType::element_type>
 class FrameExporter<ModelType, OutlineType, ThicknessType> {
     const ModelType* model_{nullptr};   ///< exported model; not owned
     OutlineType beam_profile_{};        ///< outline drawn when no fit applies

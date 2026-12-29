@@ -194,8 +194,11 @@ points are typed by the law. `mat::AnyRef`, which carries internal variables bet
 is the smallest form of erasure: an address and a `std::type_info`, read back with a checked
 `as<T>()`.
 
-`fe2::LocalVariant` is a closed `std::variant`, which the naming norm marks with the suffix
-`Variant`. The observers of the analyses (`solve::Observer`) are a virtual base class as well,
+Two sets are closed. A `Model<E1, E2>` lists its element types: `elem::ElementBlocks` holds one
+contiguous block per type in a `std::tuple`, and `elem::ElementRef` stands for one element of any
+of them, a `std::variant` of addresses with the members that the readers of a model use
+({doc}`../adr/0028-a-closed-list-of-element-types`). `fe2::LocalVariant` is a closed
+`std::variant` too, which the naming norm marks with the suffix `Variant`. The observers of the analyses (`solve::Observer`) are a virtual base class as well,
 in the observer pattern {cite:p}`Gamma1995_GoFDesignPatterns`.
 
 ## PETSc objects and the session

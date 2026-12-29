@@ -130,6 +130,38 @@ fall_n::Model model{domain, std::move(elements)};
 {doc}`../adr/0005-type-erasure-boundaries` explains why the type erasure stops at these
 containers, and {doc}`../adr/0027-one-handle-for-any-element` why there is one handle.
 
+A program that knows its element types when it is compiled may list them instead. An
+`elem::ElementBlocks` keeps each type in its own contiguous block, and the model calls the elements
+without a virtual function.
+
+```cpp
+fall_n::elem::ElementBlocks<Wall, Beam> elements; // any number of distinct types
+elements.push_back(wall_cell);
+elements.push_back(coupling_beam);
+fall_n::Model model{domain, std::move(elements)}; // Model<Wall, Beam>
+
+for (auto&& element : model.elements()) {          // every element, in the order they came
+    element.section_snapshots(model.displacement()); // empty for a wall
+}
+for (Beam& beam : model.elements().block<Beam>()) {  // the beams, by their own type
+}
+```
+
+The loop variable is an `elem::ElementRef`, a value that refers to the element, so a loop that
+changes the elements binds it with `auto&&`. The list also moves an error to the compiler: an
+analysis that asks for the lumped mass of every element does not compile when one type of the list
+has none.
+
+Both models assemble in the order in which the elements came and give the same bits. A model that
+lists its types can also assemble one type after the other. Its loops then run over elements of
+one type, and the sums agree with those of the first order to rounding.
+
+```cpp
+model.set_assembly_order(fall_n::elem::AssemblyOrder::by_type); // arrival unless it is called
+```
+
+{doc}`../adr/0028-a-closed-list-of-element-types` gives the reasons.
+
 An element must be copyable, and a copy must carry its material state. `Model::checkpoint`
 copies the elements, and the analyses restore that copy when a step fails. An element that keeps
 its points in the set that its material makes, `material.points(n, host)`, gets this for free:

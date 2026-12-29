@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests the multiblock VTM export of a mixed beam and shell model.
+// Tests the multiblock VTM export of a mixed beam and shell model, in the handle that holds an
+// element of any type and in the container of a model that lists its types.
 
 #include <array>
 #include <concepts>
 #include <filesystem>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -31,6 +33,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/geom/Vertex.hh>
 #include <fall_n/elem/Beam.hh>
+#include <fall_n/elem/ElementBlocks.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -97,10 +100,24 @@ struct ShellFixture {
     ShellElement make_element() { return ShellElement{&geom, material}; }
 };
 
-struct MockMixedModel {
-    using element_type = fall_n::Element<3>;
+using Handles = std::vector<fall_n::Element<3>>;
+using Blocks = fall_n::elem::ElementBlocks<BeamElement, ShellElement>;
 
-    std::vector<fall_n::Element<3>> items{};
+template <class Container>
+struct MockMixedModel {
+    using element_type = typename Container::value_type;
+
+    Container items{};
+
+    template <class E>
+    void add(E element)
+    {
+        if constexpr (std::same_as<Container, Handles>) {
+            items.emplace_back(std::move(element));
+        } else {
+            items.push_back(std::move(element));
+        }
+    }
 
     const auto& elements() const noexcept { return items; }
     fall_n::petsc::DofField displacement() const noexcept { return {}; }
@@ -122,14 +139,17 @@ std::vector<std::string> field_strings(vtkDataObject* block, const char* name)
 
 } // namespace
 
-TEST_CASE("structural multiblock writer emits the axis, surface, section and material-site blocks")
+TEST_CASE_TEMPLATE("the exporter writes the axis, surface, section and material-site blocks",
+                   Container,
+                   Handles,
+                   Blocks)
 {
     BeamFixture beam_fixture;
     ShellFixture shell_fixture;
 
-    MockMixedModel model;
-    model.items.emplace_back(beam_fixture.make_element());
-    model.items.emplace_back(shell_fixture.make_element());
+    MockMixedModel<Container> model;
+    model.add(beam_fixture.make_element());
+    model.add(shell_fixture.make_element());
 
     Eigen::Vector<double, 12> beam_u = Eigen::Vector<double, 12>::Zero();
     beam_u[6] = 0.02;

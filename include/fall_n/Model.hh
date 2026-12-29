@@ -50,6 +50,8 @@
 #include <fall_n/bc/Pattern.hh>
 #include <fall_n/bc/traction.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/ElementBlocks.hh>
+#include <fall_n/elem/ElementRef.hh>
 #include <fall_n/elem/Term.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/petsc/element_matrix.hh>
@@ -184,6 +186,22 @@ struct ElementSpace<E> {
     using material_type = fall_n::Material<type>; ///< handle of a material of that space
 };
 
+/// How a model keeps its elements: those of several types in an elem::ElementBlocks.
+///
+/// \tparam Es  element types of the model
+template <typename... Es>
+struct ElementStore {
+    using container_type = elem::ElementBlocks<Es...>; ///< one block per type
+    using element_type = elem::ElementRef<Es...>;      ///< what stands for one element
+};
+
+/// The elements of one type, in a std::vector.
+template <typename E>
+struct ElementStore<E> {
+    using container_type = std::vector<E>; ///< the elements by value
+    using element_type = E;                ///< the element itself
+};
+
 } // namespace detail
 
 /// Discrete model: the elements on a Domain, with their constraints, loads and PETSc storage.
@@ -209,35 +227,58 @@ struct ElementSpace<E> {
 /// The element type fixes the model. It says the dimension, through its member dim or through
 /// that of its space_type, it carries its own kinematic formulation (kinematics_type), and it
 /// declares the fields of its nodes, so that each node of a model has the unknowns that its own
-/// elements use. A model that mixes element types stores the type-erased handle
-/// fall_n::Element<dim>, and FrameModel<dim> is the name of that model for frames and shells.
+/// elements use.
+///
+/// A model mixes element types in one of two ways. Model<E1, E2> lists its types: it keeps each
+/// type in its own block (elem::ElementBlocks), calls the elements directly, and an analysis that
+/// asks for what one type lacks does not compile. Model<Element<dim>> stores the type-erased
+/// handle fall_n::Element<dim> for types that only the run knows, and FrameModel<dim> is the
+/// name of that model for frames and shells. Both assemble the elements in the order in which
+/// they came, so the same elements give the same numbers in both. A model that lists its types may
+/// assemble them one type after the other instead (set_assembly_order).
+///
+/// \code
+/// elem::ElementBlocks<Beam, Solid> elements;
+/// elements.emplace_back<Beam>(&beam_cell, section);
+/// elements.emplace_back<Solid>(&wall_cell, concrete);
+/// Model wall{domain, std::move(elements)};          // Model<Beam, Solid>
+///
+/// for (auto&& element : wall.elements()) { ... }    // elem::ElementRef<Beam, Solid>
+/// wall.elements().block<Beam>();                    // std::span<Beam>
+/// \endcode
 ///
 /// The model keeps a pointer to the domain, which must outlive it. The degrees of freedom are
 /// those of the model and not of the domain: dm() is a clone of the DMPlex of the domain with
 /// the section of the model.
 ///
-/// \tparam ElementType  element of the model, a FiniteElement stored by value in a std::vector
-template <typename ElementType>
+/// \tparam ElementType  element of the model, a FiniteElement stored by value
+/// \tparam OtherTypes   the other element types of a model of several, all of the same dimension
+template <typename ElementType, typename... OtherTypes>
 class Model {
     static_assert(elem::detail::element_dim<ElementType> > 0,
                   "fall_n::Model reads its dimension from the element type, which declares a "
                   "member dim or a space_type with one");
-    static_assert(!elem::detail::RawVecMembered<ElementType>,
+    static_assert(!elem::detail::RawVecMembered<ElementType> &&
+                      (!elem::detail::RawVecMembered<OtherTypes> && ...),
                   "a member of the element takes a raw Vec where fall_n 0.3 passes a "
                   "petsc::DofField: gather, fields, material_points, sections or "
                   "section_snapshots");
 
+    using Store = detail::ElementStore<ElementType, OtherTypes...>; ///< how it keeps the elements
+
 public:
-    /// Constitutive space of the elements, ElementType::space_type; void for an element type that
-    /// names none, such as the handle of a model that mixes spaces.
-    using space_type = typename detail::ElementSpace<ElementType>::type;
+    /// What stands for one element of the model: ElementType, or the elem::ElementRef of the list
+    /// in a model of several types.
+    using element_type = typename Store::element_type;
+    /// Container of the elements: a std::vector of ElementType, or the elem::ElementBlocks of the
+    /// list in a model of several types. Both are random access ranges with size().
+    using container_type = typename Store::container_type;
+    /// Constitutive space of the elements, element_type::space_type; void for an element type that
+    /// names none, such as the handle, and for a model of several types.
+    using space_type = typename detail::ElementSpace<element_type>::type;
     /// Material handle that the generating constructors copy into each element,
     /// Material<space_type>; an empty type when the element type names no space.
-    using material_type = typename detail::ElementSpace<ElementType>::material_type;
-    /// Element type of the model, ElementType.
-    using element_type = ElementType;
-    /// Container of the elements, a std::vector of ElementType.
-    using container_type = std::vector<ElementType>;
+    using material_type = typename detail::ElementSpace<element_type>::material_type;
     /// Constraints by node: id of the node → (positions among the degrees of freedom of the
     /// node in increasing order, prescribed values), the value at place k belonging to the
     /// position at place k.
@@ -265,6 +306,8 @@ private:
     constraints_type constraints_; ///< fixed and prescribed degrees of freedom by node
 
     container_type elements_; ///< the elements; one per cell, in cell order, when generated
+    /// Order in which the contributions of elements of several types are added.
+    elem::AssemblyOrder assembly_order_{elem::AssemblyOrder::arrival};
     /// Residual terms that are not elements, in the order of add_term.
     std::vector<elem::Term> terms_{};
 
@@ -365,6 +408,54 @@ private:
             FALL_N_PETSC_CHECK(VecCopy(src, dst));
         }
     }
+    /// Gathers the displacements of the elements that have the local kernel into kernel_u_, one
+    /// after the other, and then calls evaluate(element, e) for each of them in parallel, with
+    /// e its position among the elements.
+    ///
+    /// It goes block by block (elem::detail::for_each_block), so in a model of several types
+    /// the loop calls the elements of one type side by side. A handle offers the kernel whatever
+    /// it holds, and one that holds an element without it is left out here.
+    ///
+    /// \param u_local   local displacement vector of the DM; borrowed
+    /// \param evaluate  what to compute of an element; it writes only what belongs to e
+    template <typename Evaluate>
+    void evaluate_kernels(fall_n::petsc::DofField u_local, const Evaluate& evaluate)
+    {
+        kernel_u_.resize(elements_.size());
+        elem::detail::for_each_block(elements_, [&](auto block, auto position) {
+            if constexpr (elem::KernelEvaluating<typename decltype(block)::element_type>) {
+                for (std::size_t i = 0; i < block.size(); ++i) {
+                    kernel_u_[position(i)] = elem::evaluates_kernel(block[i])
+                                                 ? block[i].gather(u_local)
+                                                 : Eigen::VectorXd{};
+                }
+                util::parallel_for(block.size(), [&](std::size_t i) {
+                    if (elem::evaluates_kernel(block[i]))
+                        evaluate(block[i], position(i));
+                });
+            }
+        });
+    }
+    /// Calls add(element, e) for every element, with e its position among the elements, in the
+    /// order of assembly_order(). Every sum of the contributions of the elements goes through it.
+    template <typename Add>
+    void for_each_element(const Add& add)
+    {
+        if constexpr (sizeof...(OtherTypes) > 0) {
+            if (assembly_order_ == elem::AssemblyOrder::by_type) {
+                elem::detail::for_each_block(elements_, [&](auto block, auto position) {
+                    for (std::size_t i = 0; i < block.size(); ++i) {
+                        add(block[i], position(i));
+                    }
+                });
+                return;
+            }
+        }
+        for (std::size_t e = 0; e < elements_.size(); ++e) {
+            auto&& element = elements_[e];
+            add(element, e);
+        }
+    }
     /// Copies the values of src into the existing vector dst; no effect when either is null.
     static void copy_into(fall_n::petsc::DofField src, fall_n::petsc::DofField dst)
     {
@@ -374,13 +465,24 @@ private:
     }
 
 public:
-    /// The elements, read only; in cell order for the generating constructors.
+    /// The elements, read only; in cell order for the generating constructors. In a model of
+    /// several types they come in the order in which they were added, each one as an
+    /// elem::ElementRef.
     const container_type& elements() const noexcept { return elements_; }
-    /// The elements; in cell order for the generating constructors.
+    /// The elements; in cell order for the generating constructors. A loop that also serves a
+    /// model of several types binds them with auto&&.
     container_type& elements() noexcept { return elements_; }
 
     /// Number of elements.
     std::size_t num_elements() const noexcept { return elements_.size(); }
+
+    /// Chooses the order in which the contributions of elements of several types are added to a
+    /// global vector or matrix (elem::AssemblyOrder); arrival unless it is called.
+    ///
+    /// It has no effect in a model of one element type. A checkpoint does not carry it.
+    void set_assembly_order(elem::AssemblyOrder order) noexcept { assembly_order_ = order; }
+    /// The order in which the contributions of elements of several types are added.
+    [[nodiscard]] elem::AssemblyOrder assembly_order() const noexcept { return assembly_order_; }
 
     /// The accepted displacement u of the model, constrained entries included: translations [L]
     /// and rotations [rad]. Only commit() and restore() write it, so a step that an analysis
@@ -568,7 +670,7 @@ public:
     ///                 included; borrowed. It may be displacement() or trial_displacement()
     void commit(fall_n::petsc::DofField u_field)
     {
-        for (auto& element : elements_) {
+        for (auto&& element : elements_) {
             element.commit(u_field);
         }
         for (auto& term : terms_) {
@@ -609,7 +711,7 @@ public:
     /// time of the model, which return to their values at the accepted time.
     void revert()
     {
-        for (auto& element : elements_) {
+        for (auto&& element : elements_) {
             element.revert();
         }
         for (auto& term : terms_) {
@@ -630,7 +732,7 @@ private:
     /// Has every element declare the fields of its nodes in the map.
     void declare_dofs()
     {
-        for (auto& element : elements_) {
+        for (auto&& element : elements_) {
             element.declare_dofs(map_);
         }
     }
@@ -659,7 +761,7 @@ private:
     /// \pre the map is set up
     void index_dofs()
     {
-        for (auto& element : elements_) {
+        for (auto&& element : elements_) {
             element.index_dofs(std::as_const(map_));
         }
         for (auto& term : terms_) {
@@ -790,15 +892,15 @@ private:
         const fall_n::petsc::OwnedDofField share = fall_n::petsc::duplicate(target);
         FALL_N_PETSC_CHECK(VecSet(share, 0.0));
         bool loaded = !load.by_density;
-        for (auto& element : elements_) {
+        for_each_element([&](auto& element, std::size_t /*e*/) {
             std::array<double, 3> b = load.b;
             if (load.by_density) {
                 double rho = 0.0;
-                if constexpr (elem::Inertial<element_type>) {
+                if constexpr (elem::Inertial<std::remove_cvref_t<decltype(element)>>) {
                     rho = element.density();
                 }
                 if (!(rho > 0.0)) {
-                    continue;
+                    return;
                 }
                 loaded = true;
                 for (double& component : b) {
@@ -806,7 +908,7 @@ private:
                 }
             }
             element.add_body_force(b, share);
-        }
+        });
         if (!loaded) {
             throw Error{ErrorKind::usage,
                         "fall_n::Model::add_self_weight: no element has a density; call "
@@ -951,25 +1053,22 @@ private:
                 // The damping reads K_0 and M in one pattern, that of K_0.
                 fall_n::petsc::OwnedMat K_0 = make_whole();
                 Mat stiffness = K_0.get();
-                for (auto& element : elements_) {
-                    element.add_K(stiffness);
-                }
+                for_each_element(
+                    [&](auto& element, std::size_t /*e*/) { element.add_K(stiffness); });
                 finish(stiffness);
                 mass.reset();
                 FALL_N_PETSC_CHECK(MatDuplicate(stiffness, MAT_DO_NOT_COPY_VALUES, mass.ptr()));
                 fall_n::petsc::OwnedMat C;
                 FALL_N_PETSC_CHECK(MatDuplicate(stiffness, MAT_DO_NOT_COPY_VALUES, C.ptr()));
-                for (auto& element : elements_) {
-                    element.add_mass(mass.get());
-                }
+                for_each_element(
+                    [&](auto& element, std::size_t /*e*/) { element.add_mass(mass.get()); });
                 finish(mass.get());
                 damping_(mass.get(), stiffness, C.get());
                 FALL_N_PETSC_CHECK(MatCreateSubMatrix(C.get(), every, moving, MAT_INITIAL_MATRIX,
                                                       motion_.damping.ptr()));
             } else {
-                for (auto& element : elements_) {
-                    element.add_mass(mass.get());
-                }
+                for_each_element(
+                    [&](auto& element, std::size_t /*e*/) { element.add_mass(mass.get()); });
                 finish(mass.get());
             }
             FALL_N_PETSC_CHECK(MatCreateSubMatrix(mass.get(), every, moving, MAT_INITIAL_MATRIX,
@@ -1171,7 +1270,7 @@ private:
     void warn_experimental() const
     {
         const bool found = std::ranges::any_of(
-            elements_, [](const element_type& element) { return elem::experimental(element); });
+            elements_, [](const auto& element) { return elem::experimental(element); });
         if (found) {
             util::warning("Model",
                           "the corotational continuum formulation (kin::Corotational) is "
@@ -1887,8 +1986,7 @@ public:
     /// \param K  matrix with the layout of the DM of the model; not owned
     void add_K(Mat K)
     {
-        for (auto& element : elements_)
-            element.add_K(K);
+        for_each_element([&](auto& element, std::size_t /*e*/) { element.add_K(K); });
         for (auto& term : terms_)
             term.add_K(K);
     }
@@ -1899,7 +1997,7 @@ public:
     /// (elem::KernelEvaluating), the elements are evaluated in three passes: their
     /// displacements u_e are gathered one after the other, the forces f_e = internal_force(u_e)
     /// are evaluated in parallel (util::parallel_for), and they are added into f_local one after
-    /// the other, in element order. The sum is the same for any number of threads. An element
+    /// the other, in assembly_order(). The sum is the same for any number of threads. An element
     /// without the kernel, which a type-erased handle may hold, is added through its
     /// add_internal_force in the last pass. The terms follow the elements, in the order of
     /// add_term. The evaluation writes the trial state of the elements and of the terms and
@@ -1916,39 +2014,25 @@ public:
     void add_internal_force(fall_n::petsc::DofField u_local, fall_n::petsc::DofField f_local)
     {
         if constexpr (elem::KernelEvaluating<element_type>) {
-            const auto num_elems = elements_.size();
-            kernel_u_.resize(num_elems);
-            kernel_f_.resize(num_elems);
-
-            // A handle offers the kernel whatever it holds; an element without it is added
-            // through add_internal_force in the last loop.
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = elements_[e];
-                kernel_u_[e] =
-                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
-            }
-
-            util::parallel_for(num_elems, [&](std::size_t e) {
-                auto& element = elements_[e];
-                if (elem::evaluates_kernel(element))
-                    kernel_f_[e] = element.internal_force(kernel_u_[e]);
+            kernel_f_.resize(elements_.size());
+            evaluate_kernels(u_local, [this](auto& element, std::size_t e) {
+                kernel_f_[e] = element.internal_force(kernel_u_[e]);
             });
 
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = elements_[e];
+            for_each_element([&](auto& element, std::size_t e) {
                 if (!elem::evaluates_kernel(element)) {
                     element.add_internal_force(u_local, f_local);
-                    continue;
+                    return;
                 }
                 const auto& dofs = element.dofs();
                 FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dofs.size()),
                                                 dofs.data(), kernel_f_[e].data(), ADD_VALUES));
-            }
+            });
         } else {
             // Element types without the local kernel: one element after the other.
-            for (auto& element : elements_) {
+            for_each_element([&](auto& element, std::size_t /*e*/) {
                 element.add_internal_force(u_local, f_local);
-            }
+            });
         }
 
         for (auto& term : terms_) {
@@ -1959,7 +2043,7 @@ public:
     /// Adds the tangent stiffness of every element and of every term at u_local into K.
     ///
     /// K_T(u) = Σ_e K_T,e(u_e) + Σ_τ ∂f_τ/∂u, in the three passes of add_internal_force: gather
-    /// one after the other, K_T,e = K_T(u_e) in parallel, and the sum into K in element order.
+    /// one after the other, K_T,e = K_T(u_e) in parallel, and the sum into K in assembly_order().
     /// The terms follow the elements. The function does not zero K and does not assemble it:
     /// the caller does, after it has added what else its Jacobian holds.
     ///
@@ -1969,37 +2053,22 @@ public:
     void add_K_T(fall_n::petsc::DofField u_local, Mat K)
     {
         if constexpr (elem::KernelEvaluating<element_type>) {
-            const auto num_elems = elements_.size();
-            kernel_u_.resize(num_elems);
-            kernel_K_.resize(num_elems);
-
-            // A handle offers the kernel whatever it holds; an element without it is added
-            // through add_K_T in the last loop.
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = elements_[e];
-                kernel_u_[e] =
-                    elem::evaluates_kernel(element) ? element.gather(u_local) : Eigen::VectorXd{};
-            }
-
-            util::parallel_for(num_elems, [&](std::size_t e) {
-                auto& element = elements_[e];
-                if (elem::evaluates_kernel(element))
-                    kernel_K_[e] = element.K_T(kernel_u_[e]);
+            kernel_K_.resize(elements_.size());
+            evaluate_kernels(u_local, [this](auto& element, std::size_t e) {
+                kernel_K_[e] = element.K_T(kernel_u_[e]);
             });
 
-            for (std::size_t e = 0; e < num_elems; ++e) {
-                auto& element = elements_[e];
+            for_each_element([&](auto& element, std::size_t e) {
                 if (!elem::evaluates_kernel(element)) {
                     element.add_K_T(u_local, K);
-                    continue;
+                    return;
                 }
                 const auto& dofs = element.dofs();
                 FALL_N_PETSC_CHECK(petsc::add_matrix(K, dofs, kernel_K_[e]));
-            }
+            });
         } else {
-            for (auto& element : elements_) {
-                element.add_K_T(u_local, K);
-            }
+            for_each_element(
+                [&](auto& element, std::size_t /*e*/) { element.add_K_T(u_local, K); });
         }
 
         for (auto& term : terms_) {
@@ -2618,9 +2687,7 @@ public:
         requires elem::MassAssembling<element_type>
     {
         FALL_N_PETSC_CHECK(MatZeroEntries(M));
-        for (auto& element : elements_) {
-            element.add_mass(M);
-        }
+        for_each_element([&](auto& element, std::size_t /*e*/) { element.add_mass(M); });
         FALL_N_PETSC_CHECK(MatAssemblyBegin(M, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(M, MAT_FINAL_ASSEMBLY));
     }
@@ -2642,9 +2709,9 @@ public:
     {
         set_trial(u);
         FALL_N_PETSC_CHECK(MatZeroEntries(K));
-        for (auto& element : elements_) {
+        for_each_element([&](auto& element, std::size_t /*e*/) {
             element.add_K_sigma(trial_displacement(), K);
-        }
+        });
         FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
         FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
     }
@@ -2666,9 +2733,8 @@ public:
         fall_n::petsc::DMLocalVector lease{dm};
         const fall_n::petsc::DofField m_local = lease;
         FALL_N_PETSC_CHECK(VecSet(m_local, 0.0));
-        for (auto& element : elements_) {
-            element.add_lumped_mass(m_local);
-        }
+        for_each_element(
+            [&](auto& element, std::size_t /*e*/) { element.add_lumped_mass(m_local); });
         FALL_N_PETSC_CHECK(VecAssemblyBegin(m_local));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(m_local));
         FALL_N_PETSC_CHECK(VecSet(m, 0.0));
@@ -2678,7 +2744,7 @@ public:
     /// Sets the mass density ρ [M/L³] of every element that has one.
     void set_density(double rho)
     {
-        for (auto& element : elements_) {
+        for (auto&& element : elements_) {
             if constexpr (elem::DensitySettable<element_type>) {
                 element.set_density(rho);
             }
@@ -2707,7 +2773,7 @@ public:
                     "them; set the density of each element with its set_density"};
             }
         }
-        for (auto& element : elements_) {
+        for (auto&& element : elements_) {
             double rho = default_density;
             if constexpr (elem::Grouped<element_type>) {
                 if (element.has_group()) {
@@ -2732,7 +2798,7 @@ public:
     void set_lumping(elem::Lumping policy)
     {
         if constexpr (elem::LumpingSettable<element_type>) {
-            for (auto& element : elements_) {
+            for (auto&& element : elements_) {
                 element.set_lumping(policy);
             }
         } else if (elem::is_lumped(policy)) {
@@ -2986,6 +3052,18 @@ Model(Domain<d>&, L) -> Model<
 template <std::size_t d, typename E>
     requires(elem::detail::element_dim<E> == d)
 Model(Domain<d>&, std::vector<E>) -> Model<E>;
+
+/// Deduces a model of several element types from their blocks.
+///
+/// \code
+/// Model model{domain, std::move(blocks)};  // Model<E1, E2> for elem::ElementBlocks<E1, E2>
+/// \endcode
+///
+/// \tparam d   spatial dimension of the domain
+/// \tparam Es  the element types, two or more; one type goes in a std::vector
+template <std::size_t d, typename... Es>
+    requires(sizeof...(Es) > 1 && elem::ElementBlocks<Es...>::dim == d)
+Model(Domain<d>&, elem::ElementBlocks<Es...>) -> Model<Es...>;
 
 /// Deduces a model of bars from a domain of line cells, a uniaxial material and the area of the
 /// bars.

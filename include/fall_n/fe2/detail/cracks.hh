@@ -110,7 +110,7 @@ public:
         }
 
         std::size_t flat_gp = 0;
-        for (auto& elem : model.elements()) {
+        for (auto&& elem : model.elements()) {
             auto snaps = elem.point_snapshots(u_local);
             if (snaps.empty()) {
                 continue;

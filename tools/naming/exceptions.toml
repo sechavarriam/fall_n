@@ -210,3 +210,15 @@ reason = "Internal variables of MenegottoPinto: the proper name of the law and t
 name = "hardening_variables_type"
 rule = "LEN?"
 reason = "The variables_type of the hardening policy of Plasticity, named after that member."
+
+[[exception]]
+name = "iterator_concept"
+kind = "member_alias"
+rule = "N19"
+reason = "Member that the standard library reads from an iterator to know its category (std::random_access_iterator)."
+
+[[exception]]
+name = "iterator_category"
+kind = "member_alias"
+rule = "N19"
+reason = "Member that std::iterator_traits reads from an iterator."

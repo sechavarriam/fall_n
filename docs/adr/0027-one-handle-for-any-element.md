@@ -62,9 +62,9 @@ and {doc}`0026-the-unknowns-belong-to-the-model` leaves the unknowns to the map.
 
 - **Two handles, each with its dimension.** The smallest change. Rejected by the author: a program
   would change the name of the same thing twice, now for the dimension and later for the fusion.
-- **A closed list of element types, `Model<Beam, Solid>`.** It has no virtual call, and a later
-  release may add it for large models. Rejected as the replacement: a program that learns its
-  element types at run time could not name the model.
+- **A closed list of element types, `Model<Beam, Solid>`.** It has no virtual call. Rejected as
+  the replacement: a program that learns its element types at run time could not name the model.
+  {doc}`0028-a-closed-list-of-element-types` adds it next to the handle.
 - **An implicit constructor.** Shorter to write. Rejected: a function that takes a handle would
   copy an element, with its material state, at every call that passes a concrete one.
 - **`prescribe` by field alone.** The strictest. Rejected by the author: every list of a program

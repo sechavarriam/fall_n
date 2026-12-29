@@ -182,7 +182,8 @@ auto make_damage_criterion(std::string name, Fn&& fn)
 /// pause_on_damage and io::DamageTracker take any criterion of the element type of their model.
 ///
 /// \tparam C  criterion type
-/// \tparam E  element type, Model::element_type
+/// \tparam E  element type, Model::element_type, or the read-only elem::ElementRef in a model of
+///            several types
 template <class C, class E>
 concept ElementCriterion = requires(const C& criterion) {
     { criterion.name() } -> std::convertible_to<std::string>;
@@ -190,6 +191,12 @@ concept ElementCriterion = requires(const C& criterion) {
 };
 
 namespace detail {
+
+/// What a const model gives for one element: its element type, or the read-only elem::ElementRef
+/// of a model of several types.
+template <typename ModelType>
+using ReadElement =
+    std::remove_cvref_t<decltype(std::declval<const ModelType&>().elements()[std::size_t{0}])>;
 
 /// A criterion of the FailureCriterion interface on the element type of that interface.
 /// pause_on_damage and io::DamageTracker keep a clone of it and call it through the interface;

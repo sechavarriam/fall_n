@@ -39,6 +39,13 @@ contributions that are not finite elements.
   continua, bars, beams and shells in the same model. It gives the records of the integration
   points, the snapshots of the sections and the demand of whichever element it holds, and
   `concrete_type()` and `as<T>()` give the held element back.
+- `Model<E1, E2, ...>`, a model that lists its element types. `elem::ElementBlocks`, in
+  `<fall_n/elem/ElementBlocks.hh>`, keeps each type in its own contiguous block and gives all the
+  elements as one range of `elem::ElementRef`, or those of one type with `block<E>()`. The model
+  calls its elements without a virtual function and gives the same bits as a model of
+  `fall_n::Element<dim>`. An analysis that needs what one type of the list lacks does not compile.
+  `Model::set_assembly_order(elem::AssemblyOrder::by_type)` adds the contributions one type after
+  the other, which agrees with the default order to rounding.
 - `Model::prescribe` takes several values of a node, by position,
   `prescribe(node, {0.0, 0.0, 0.01})`, and by field, `prescribe<elem::Displacement<3>>(node,
   {0.0, 0.0, 0.01})`. A list by field with another number of values than the components of the

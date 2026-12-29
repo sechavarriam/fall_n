@@ -25,6 +25,7 @@
 #include <fall_n/elem/Term.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/Continuum.hh>
+#include <fall_n/elem/ElementRef.hh>
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
@@ -283,6 +284,10 @@ static_assert(elem::HistoryTaking<SolidElement>);
 static_assert(elem::HistoryTaking<Beam3>);
 static_assert(elem::HistoryTaking<fall_n::Element<3>>);
 static_assert(!elem::HistoryTaking<Bare>);
+// The handle and a reference of a closed list give an element back by its type.
+static_assert(elem::detail::Unwrapping<fall_n::Element<3>, SolidElement>);
+static_assert(elem::detail::Unwrapping<elem::ElementRef<SolidElement, Beam3>, Beam3>);
+static_assert(!elem::detail::Unwrapping<SolidElement, SolidElement>);
 
 static_assert(elem::Inertial<const SolidElement>);
 static_assert(!elem::Inertial<const Bare>);

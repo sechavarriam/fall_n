@@ -63,8 +63,8 @@ struct BlockSpan {
 ///
 /// \tparam ModelType  model with elements() and displacement() (petsc::DofField of the model):
 ///                      a Model of Beam, built from (domain, material) like any
-///                      other model, or a model of type-erased elements with as<T>(), such
-///                      as FrameModel<3>
+///                      other model, or a model whose elements give as<T>(): one of
+///                      type-erased elements, such as FrameModel<3>, or one of several types
 /// \tparam Beam       beam element that models BeamInterpolable and provides num_points(),
 ///                            xi(gp), local_dofs(Vec), point_resultants, override_tangent,
 ///                            override_forces and clear_overrides; ModelType::element_type by
@@ -85,7 +85,7 @@ class BeamBridge {
     /// \throws fall_n::Error of kind usage when a type-erased element does not hold a Beam
     [[nodiscard]] Beam& beam_at(std::size_t element_id) const
     {
-        auto& element = model_->elements()[element_id];
+        auto&& element = model_->elements()[element_id];
         if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, Beam>) {
             return element;
         } else {

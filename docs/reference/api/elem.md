@@ -106,6 +106,26 @@ experimental.
 ```{doxygenfunction} fall_n::elem::experimental(const E&) noexcept
 ```
 
+## Models that list their element types
+
+`Model<E1, E2>` keeps its elements in an `ElementBlocks`, one contiguous block per type.
+As a range the container gives one `ElementRef` per element, in the order in which the elements
+came, and `block<E>()` gives those of one type. The reference has the members that a model and its
+readers use. Those that a model needs from every element, such as `add_mass`, exist when every type
+of the list has them. `AssemblyOrder` is the order in which the model adds the contributions of
+its elements to a global vector or matrix.
+
+```{doxygenenum} fall_n::elem::AssemblyOrder
+```
+
+```{doxygenclass} fall_n::elem::ElementBlocks
+:members:
+```
+
+```{doxygenclass} fall_n::elem::ElementRef
+:members:
+```
+
 ## Mass and output records
 
 `Lumping` chooses the form of the mass matrix that an element assembles in `add_mass`:

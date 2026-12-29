@@ -54,4 +54,5 @@ to the toctree below.
 0025-an-analysis-asks-its-problem-for-capabilities
 0026-the-unknowns-belong-to-the-model
 0027-one-handle-for-any-element
+0028-a-closed-list-of-element-types
 ```
