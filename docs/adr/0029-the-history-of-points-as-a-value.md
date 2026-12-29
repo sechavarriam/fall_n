@@ -33,6 +33,9 @@ A set of points gives its accepted history as a value, and another set takes it.
 - A typed set gives a typed value. `mat::Block` gives a `mat::History`, which holds any of them
   behind one type, so a host that does not know the law can keep it. `history(out)` fills a value
   again in the memory that it has.
+- `mat::MaterialPoint`, the point outside any host, gives and takes the history of its set of one
+  point. The strain that it keeps for `strain()` is not in it, as it is not in `set_variables`:
+  whoever resumes the point gives it back with `set_strain`.
 - `History::write` and `History::read` are its form as bytes. A hash of the types and of the order
   of the fields goes with them, and `read` throws when it is not the one of the points that read.
 - Variables that are plain numbers have that form without more. A type that holds anything else,

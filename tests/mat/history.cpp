@@ -164,6 +164,10 @@ static_assert(!mat::Archivable<Extremes>);
 static_assert(!mat::Archivable<mat::EnvelopeVariables<Extremes>>);
 static_assert(!mat::Archivable<Eigen::VectorXd> && !mat::Archivable<double*>);
 
+// A point on its own gives a history when its set does.
+static_assert(mat::detail::HistoryKeeping<mat::MaterialPoint<mat::Uniaxial>>);
+static_assert(!mat::detail::HistoryKeeping<mat::MaterialPoint<mat::Uniaxial, ForeignPoints>>);
+
 mat::Strain<1> strain(double value)
 {
     return mat::Strain<1>{value};
@@ -536,6 +540,51 @@ TEST_CASE("bytes of other points are refused")
     CHECK(read_as(mat::History{}, out.bytes()) == ErrorKind::usage);
     // The right points read them: no error, which error_of reports as a kind that nothing throws.
     CHECK(read_as(points.history(), out.bytes()) == ErrorKind::domain);
+}
+
+TEST_CASE("a point on its own gives the history of a set of one point")
+{
+    const mat::Envelope yield{mat::StrainLimit{.tension = 2.0e-3, .compression = 2.0e-3}};
+    const auto path = cyclic_path<mat::Uniaxial>(-0.01, 0.02, 40);
+    const Material material = Material{weak}.with(yield).with(Life{.cycles = 100.0});
+    auto point = material.point();
+    for (std::size_t s = 0; s < 20; ++s) {
+        (void)point.commit(path[s]);
+    }
+    util::ByteWriter out;
+    point.history().write(out);
+
+    // The bytes resume another point, which keeps its strain until it is given one.
+    auto resumed = material.point();
+    mat::History read = resumed.history();
+    util::ByteReader in{out.bytes()};
+    read.read(in);
+    REQUIRE(resumed.can_take_history(read));
+    REQUIRE(resumed.take_history(read));
+    CHECK(resumed.demand() == point.demand());
+    CHECK(same_bits(resumed.strain(), strain(0.0)));
+    resumed.set_strain(point.strain());
+    for (std::size_t s = 20; s < path.size(); ++s) {
+        (void)point.commit(path[s]);
+        (void)resumed.commit(path[s]);
+        CHECK(same_bits(resumed.stress(path[s]), point.stress(path[s])));
+        CHECK(resumed.demand() == point.demand());
+    }
+
+    // A set of one point takes it, and a set of two does not.
+    auto one = material.points(1);
+    REQUIRE(one.take_history(point.history()));
+    CHECK(one.demand(0) == point.demand());
+    CHECK_FALSE(point.take_history(material.points(2).history()));
+    CHECK_FALSE(point.take_history(Material{weak}.point().history()));
+
+    // With the law in the type, the history has the variables by their type.
+    auto typed = mat::LawMaterial{weak}.point();
+    (void)typed.commit(strain(6.0e-3));
+    auto other = mat::LawMaterial{strong}.point();
+    REQUIRE(other.take_history(typed.history()));
+    CHECK(other.variables() == typed.variables());
+    CHECK(typed.history().variables.front() == typed.variables());
 }
 
 TEST_CASE("a set of points without a history gives an empty one")

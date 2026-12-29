@@ -20,6 +20,7 @@ An entry marked **Changes results** can change the numbers that a program comput
   `mat::CriterionPoints` and `mat::SectionPoints`, and `points.take_history(history)` puts it
   in the same points or in others, which keep their own law, limits and host context.
   `history(out)` uses the memory of `out` again, and `can_take_history` tells beforehand.
+  `mat::MaterialPoint` has the same members, without the strain that the point keeps.
 - `History::write(util::ByteWriter&)` and `History::read(util::ByteReader&)`, the history as
   bytes to resume a run with the same bits. `History::unwritable_law()` names a law whose variables
   have no form as bytes, and `read` refuses the bytes of other points.
