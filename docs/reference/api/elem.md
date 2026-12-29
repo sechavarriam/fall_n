@@ -138,6 +138,12 @@ name. It holds all of them by value.
 ```{doxygenenum} fall_n::elem::Lumping
 ```
 
+`RotaryInertia` chooses the inertia of the rotations of a beam or of a shell in the lumped mass of
+an explicit analysis:
+
+```{doxygenenum} fall_n::elem::RotaryInertia
+```
+
 ```{doxygenfunction} fall_n::elem::is_lumped
 ```
 
@@ -240,6 +246,9 @@ of the element type, so a caller that holds a const element passes the const-qua
 ```
 
 ```{doxygenconcept} fall_n::elem::LumpingSettable
+```
+
+```{doxygenconcept} fall_n::elem::InertiaSettable
 ```
 
 ```{doxygenconcept} fall_n::elem::FieldReporting

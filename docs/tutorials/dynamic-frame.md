@@ -165,8 +165,8 @@ $$
 
 per direction, with the area $A$ that its section reports and no rotational inertia. The girder
 moves as a rigid body in the sway mode, so its whole mass $\rho A L = m$ takes part in it.
-`elem::Beam` has no lumped mass ({doc}`../explanation/limitations`), and
-`fall_n::elem::TimoshenkoBeam` is the beam with lumped masses ({doc}`../explanation/elements`).
+`Model::set_lumping` replaces it by the lumped mass, $\rho A L_0 / 2$ on the translations of each
+node ({doc}`../explanation/elements`).
 
 ## Supports
 

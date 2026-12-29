@@ -27,6 +27,8 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/HostedSection.hh>
+#include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/RotaryInertia.hh>
 #include <fall_n/elem/detail/NodeFields.hh>
 #include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/elem/detail/body_force.hh>
@@ -136,6 +138,8 @@ private:
     using transform_type = Eigen::Matrix<double, num_dofs, num_dofs>;
     /// Element force vector, num_dofs entries.
     using vector_type = Eigen::Vector<double, num_dofs>;
+    /// One value per DOF of a node.
+    using node_vector_type = Eigen::Vector<double, ndof>;
     /// Rows of B for the transverse shear strains γ₁₃ and γ₂₃, 2 × num_dofs.
     using shear_matrix_type = Eigen::Matrix<double, 2, num_dofs>;
 
@@ -154,6 +158,10 @@ private:
     /// Mass density ρ of the shell material [F·T²/L⁴]; zero means that the element has no
     /// mass.
     double density_{0.0};
+    /// Form of the matrix of add_mass.
+    Lumping lumping_{Lumping::consistent};
+    /// Inertia of the rotations in add_lumped_mass.
+    RotaryInertia rotary_inertia_{RotaryInertia::physical};
 
     /// Reference frame R₀; its rows are e₁, e₂, e₃ in global components.
     Eigen::Matrix3d R_ref_ = Eigen::Matrix3d::Identity();
@@ -930,6 +938,18 @@ public:
     /// Mass density ρ of the shell material [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
+    /// Selects the form of the matrix of add_mass: the consistent mass, the default, or for
+    /// either lumped form the mass of each node on its displacements, by the rule of
+    /// elem::detail::lump, and no inertia on the rotations.
+    void set_lumping(Lumping policy) noexcept { lumping_ = policy; }
+    /// Form of the matrix of add_mass.
+    [[nodiscard]] Lumping lumping() const noexcept { return lumping_; }
+
+    /// Selects the inertia of the rotations in add_lumped_mass, physical by default.
+    void set_rotary_inertia(RotaryInertia policy) noexcept { rotary_inertia_ = policy; }
+    /// Inertia of the rotations in add_lumped_mass.
+    [[nodiscard]] RotaryInertia rotary_inertia() const noexcept { return rotary_inertia_; }
+
     /// Consistent translational mass matrix of the element in global components.
     ///
     ///     M = Tᵀ (Σ_g ρ t w_g det J_g N_gᵀ N_g) T
@@ -990,7 +1010,8 @@ public:
         detail::add_body_force<dim>(*geometry_, size, b, dofs_.indices(), f);
     }
 
-    /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
+    /// Adds the mass matrix in the form of lumping() into the global mass matrix M; nothing when
+    /// it is zero.
     ///
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
@@ -999,7 +1020,51 @@ public:
         auto M_e = consistent_mass();
         if (M_e.isZero())
             return;
+        if (is_lumped(lumping_)) {
+            node_vector_type factors = node_vector_type::Zero();
+            factors.template head<3>().setOnes();
+            M_e = matrix_type{detail::lump_nodes(M_e, factors).asDiagonal()};
+        }
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
+    }
+
+    /// Adds the lumped mass of the shell into m at its DOFs; nothing when ρ ≤ 0 or the section
+    /// reports no thickness (elem::MassLumping).
+    ///
+    /// The displacements of node a take m_a = ρ t ∫ N_a dA by the rule of elem::detail::lump, and
+    /// each of its three rotations takes m_a t²/12, the inertia of the thickness about an axis of
+    /// the middle surface. The rotation about the normal has no inertia in the theory. It takes
+    /// the same value, which makes the three entries the same in any axes, and its stiffness is
+    /// the small drilling spring of the element. set_rotary_inertia raises t²/12 to h²/8 for a
+    /// longer stable step, with h² the area of the shell over the number of cells that its nodes
+    /// make, 1 for MITC4, 4 for MITC9 and 9 for MITC16.
+    ///
+    /// \param m  field of the degrees of freedom of the model [M], [M·L²]; the element adds
+    ///           into it
+    void add_lumped_mass(petsc::DofField m)
+    {
+        const matrix_type M_e = consistent_mass();
+        if (M_e.isZero()) {
+            return;
+        }
+        const auto snap = fall_n::mat::detail::point_section_snapshot(points_, 0, strain_type{});
+        const double thickness = snap.shell->thickness;
+        const double gyration = thickness * thickness / 12.0;
+        // The mass of the shell in one direction is ρ t A, with A its area. A side of the cells
+        // that its nodes make is then √A over the number of cells per side.
+        node_vector_type factors = node_vector_type::Zero();
+        factors.template head<3>().setOnes();
+        Eigen::VectorXd m_e = detail::lump_nodes(M_e, factors);
+        const double area = m_e.sum() / (3.0 * density_ * thickness);
+        const double size = std::sqrt(area) / (std::sqrt(static_cast<double>(n_nodes)) - 1.0);
+        const double inertia = std::max(gyration, detail::least_gyration(rotary_inertia_, size));
+        for (std::size_t node = 0; node < n_nodes; ++node) {
+            const auto c = static_cast<Eigen::Index>(node * ndof);
+            m_e.template segment<3>(c + 3).setConstant(m_e[c] * inertia);
+        }
+        const auto& indices = dofs_.indices();
+        FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(indices.size()), indices.data(),
+                                        m_e.data(), ADD_VALUES));
     }
 };
 

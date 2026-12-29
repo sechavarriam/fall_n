@@ -67,11 +67,12 @@ concept Unwrapping = requires(const Source& source) {
 /// a list that is only known at run time, with the same members for a model and its readers.
 ///
 /// Capabilities. A member that a model needs from every element exists when every type of the
-/// list has it: add_mass, add_lumped_mass, add_K_sigma, add_body_force, set_lumping and
-/// group. A model of a list with one type that lacks it does not compile with the analysis
-/// that asks for it, where a model of handles stops at run time. The members that report, such as
-/// fields and section_snapshots, are always there and give an empty result for an element
-/// without them, as those of the handle.
+/// list has it: add_mass, add_lumped_mass, add_K_sigma, add_body_force and group. A model of a
+/// list with one type that lacks it does not compile with the analysis that asks for it, where a
+/// model of handles stops at run time. The members that report, such as fields and
+/// section_snapshots, are always there and give an empty result for an element without them, as
+/// those of the handle. The two that choose a form, set_lumping and set_rotary_inertia, are
+/// always there too, and an element with one form keeps it.
 ///
 /// Constness. The members that change the element are not const, and ElementRef<const E1,
 /// const E2>, the reference of a const container, has none of them. A reference converts to that
@@ -357,11 +358,27 @@ public:
     {
         visit([u, K](auto& element) { element.add_K_sigma(u, K); });
     }
-    /// Selects the form of the element mass matrix.
+    /// Selects the form of the element mass matrix. An element with the consistent mass alone
+    /// keeps it, as lumping() then tells.
     void set_lumping(Lumping policy)
-        requires(is_mutable && (LumpingSettable<Es> && ...))
+        requires is_mutable
     {
-        visit([policy](auto& element) { element.set_lumping(policy); });
+        visit([policy](auto& element) {
+            if constexpr (LumpingSettable<decltype(element)>) {
+                element.set_lumping(policy);
+            }
+        });
+    }
+    /// Selects the inertia of the rotations in the lumped mass; no effect on an element without
+    /// rotations.
+    void set_rotary_inertia(RotaryInertia policy)
+        requires is_mutable
+    {
+        visit([policy](auto& element) {
+            if constexpr (InertiaSettable<decltype(element)>) {
+                element.set_rotary_inertia(policy);
+            }
+        });
     }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.
     [[nodiscard]] Lumping lumping() const

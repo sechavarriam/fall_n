@@ -568,6 +568,9 @@ fall_n_test(solve problem_handle
 fall_n_test(solve explicit_analysis
     LIBS FULL  LABEL unit)
 
+fall_n_test(solve explicit_elements
+    LIBS FULL  LABEL unit)
+
 fall_n_test(solve support_motion
     LIBS FULL  LABEL unit)
 

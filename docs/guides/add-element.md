@@ -302,7 +302,9 @@ uses a default.
 | `elem::DofIndexed` | `dofs()`, const | `Model::make_matrix`, which takes the nonzero pattern from the lists of the elements; without them it takes the one of the cells of the mesh |
 | `elem::Inertial`, `elem::DensitySettable` | `density()`, `set_density(ρ)` | `Model::set_density`, the handles |
 | `elem::MassAssembling` | `add_mass(M)` | `Model::assemble_M` |
-| `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles |
+| `elem::LumpingSettable`, `elem::LumpingReadable` | `set_lumping(policy)`, `lumping()` | `Model::set_lumping`, the handles; without them the element keeps its mass and the model logs a warning |
+| `elem::MassLumping` | `add_lumped_mass(m)`, one positive entry per degree of freedom | `Model::lumped_mass`, for `ExplicitAnalysis` |
+| `elem::InertiaSettable` | `set_rotary_inertia(policy)`, for an element with rotations | `Model::set_rotary_inertia`, the handles |
 | `elem::FieldReporting` | `fields(u_local)`, one record per integration point | `fall_n::Element`, the VTK model exporter |
 | `elem::MaterialPointed` | `points()` and `material_points(u_local)`, views of the points at a displacement; or `material_points()` for points that keep their strain | `Model::snapshot`, `fall_n::Element`, the VTK model exporter |
 | `elem::CellBound` | `cell()` | `fall_n::Element`, the VTK model exporter |

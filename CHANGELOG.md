@@ -184,9 +184,17 @@ contributions that are not finite elements.
   of freedom, and `Model::lumped_mass(m)` sums the elements into a vector of unknowns without
   forming a matrix. `elem::Continuum` and `elem::Truss` lump by the row sums of their
   consistent mass where every one is positive, and by its scaled diagonal otherwise, as at
-  the vertices of a serendipity cell and of a quadratic simplex. `elem::TimoshenkoBeam` lumps
-  ρ A L on the translations of each node and the rotary inertia of its section, ρ I L, on the
-  rotations. The handle `fall_n::Element` forwards it.
+  the vertices of a serendipity cell and of a quadratic simplex. `elem::TimoshenkoBeam` and
+  `elem::Beam` lump ρ A L on the translations of each node and the rotary inertia of its section,
+  ρ I L, on the rotations, with the moments of area of the fibers for a section of fibers.
+  `elem::Shell` lumps the mass of a node on its translations and m t²/12 on its rotations.
+  `xfem::Continuum` lumps as `elem::Continuum` on the displacements, and gives each enriched
+  unknown an equal share of the mass of the cut cell. The handle `fall_n::Element` forwards it.
+- `Model::set_rotary_inertia(elem::RotaryInertia::scaled)`: a larger inertia of the bending
+  rotations of beams and shells in the lumped mass, with which the stable step of an explicit
+  analysis does not fall with the thickness. The default is the inertia of the section.
+- `xfem::ContinuumOptions::enriched_mass`, the lumped mass of the enriched unknowns of a crack:
+  `EnrichedMass::nodal_share`, the default, or `kinetic_energy`.
 - `solve::Problem`, in `<fall_n/solve/Problem.hh>`: the type-erased handle of a discrete
   problem, for a program that chooses its problem at run time and for the boundary of an
   interpreter. It borrows the problem, has the operations of every capability with one
@@ -377,10 +385,11 @@ contributions that are not finite elements.
   mass of the elements next to the base, an error of first order in their size, and the same
   motion imposed as a displacement gave another answer. A lumped mass has no such coupling and
   its results do not change.
-- **Changes results.** `Model::set_lumping` is not ignored. `elem::Continuum` and `elem::Truss`
-  give for a lumped form the diagonal mass of `add_lumped_mass`, where they gave the
-  consistent one, and a model with an element that has the consistent mass alone throws a
-  usage error.
+- **Changes results.** `Model::set_lumping` is not ignored. `elem::Continuum`, `elem::Truss` and
+  `xfem::Continuum` give for a lumped form the diagonal mass of `add_lumped_mass`, and
+  `elem::Beam` and `elem::Shell` the lumped mass on the translations, where the five gave the
+  consistent one. An element of a program that has the consistent mass alone keeps it, and the
+  model logs a warning with the number of such elements.
 - **Changes results.** `Domain::add_plane_faces` adds a face once. On a plane inside the mesh
   it added the face of each of the two cells, and a traction on the group acted twice.
 - **Changes results.** `elem::Continuum::lumped_mass()` follows the rule of `add_lumped_mass`:

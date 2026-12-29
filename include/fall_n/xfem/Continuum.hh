@@ -25,6 +25,7 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/elem/HostedPoint.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/mat/Block.hh>
 #include <fall_n/mat/HostPoint.hh>
@@ -69,7 +70,21 @@ enum class SurfaceTangent {
     fd
 };
 
-/// Tolerances and tangent choices of xfem::Continuum.
+/// Lumped mass of the enriched DOFs of a cut cell (xfem::Continuum::lumped_mass). The n nodes that
+/// a plane enriches in the cell take the same mass in both forms, (1/n) ∫ ρ φ² dV with φ a
+/// velocity whose kinetic energy it keeps [Menouillard2006_ExplicitXFEM, Eq. (25)].
+enum class EnrichedMass {
+    /// φ = H, the step enrichment of values ±1, which gives the mass of the cell over n. The
+    /// default. The stable step of an explicit analysis stays of the order of that of the cell
+    /// without a crack, wherever the plane cuts.
+    nodal_share,
+    /// φ = Σ_I N_I (H(x) − H(x_I)), the velocity of the shifted functions of the element with a
+    /// unit value at every enriched node. It adds less mass to a part that the crack separates,
+    /// and gives a shorter stable step.
+    kinetic_energy
+};
+
+/// Tolerances, tangent choices and lumped mass of xfem::Continuum.
 struct ContinuumOptions {
     /// Half-width of the band |φ| ≤ cut_atol taken as the plane [L], an absolute tolerance on φ.
     /// The cut test, the Heaviside values and the side of each Gauss point use it.
@@ -91,6 +106,8 @@ struct ContinuumOptions {
     double min_h{1.0e-9};
     /// Step on the crack normal for ∂t/∂n in the nanson tangent [-], floored at 10⁻¹².
     double h_normal{1.0e-7};
+    /// Lumped mass of the enriched DOFs (default nodal_share).
+    EnrichedMass enriched_mass{EnrichedMass::nodal_share};
 };
 
 /// Text labels of SurfaceTangent, as written to output files.
@@ -304,6 +321,8 @@ private:
     /// Mass density ρ [F·T²/L⁴] for dynamics. Zero means that the element has no mass, as in
     /// elem::Continuum.
     double density_{0.0};
+    /// Form of the matrix of add_mass.
+    elem::Lumping lumping_{elem::Lumping::consistent};
     /// Per plane, 1 once the crack-surface points that the inverse map left out have been
     /// logged; filled on first use.
     mutable std::vector<std::uint8_t> dropped_logged_{};
@@ -2156,12 +2175,18 @@ public:
         FALL_N_PETSC_CHECK(petsc::add_matrix(K, indices, K_e));
     }
 
-    // ── Consistent mass, for dynamics ───────────────────────────────────
+    // ── Mass, for dynamics ──────────────────────────────────────────────
 
     /// Sets the mass density ρ [F·T²/L⁴]; ρ ≤ 0 gives an element without mass.
     void set_density(double rho) noexcept { density_ = rho; }
     /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
+
+    /// Selects the form of the matrix of add_mass: the consistent mass, the default, or for
+    /// either lumped form the diagonal mass of lumped_mass().
+    void set_lumping(elem::Lumping policy) noexcept { lumping_ = policy; }
+    /// Form of the matrix of add_mass.
+    [[nodiscard]] elem::Lumping lumping() const noexcept { return lumping_; }
 
     /// Consistent mass matrix M_e with the cut-cell weights [F·T²/L].
     ///
@@ -2212,10 +2237,79 @@ public:
         return M_e;
     }
 
-    /// Adds M_e to M with local indices; adds nothing when M_e is zero.
+    /// Lumped mass, one diagonal entry per DOF of dofs() [M].
+    ///
+    /// The standard DOFs take the lumped mass of the cell by the rule of elem::detail::lump, as
+    /// in elem::Continuum, so a rigid translation keeps its kinetic energy. The DOFs that a plane
+    /// enriches take the mass of ContinuumOptions::enriched_mass, the same for every node that it
+    /// enriches in the cell: a function N_I (H(x) − H(x_I)) is small where the plane passes near
+    /// its node, and a mass that followed it would make the stable step of an explicit analysis
+    /// vanish. A plane that cuts the cell nowhere adds nothing.
+    ///
+    /// The coupling between the standard and the enriched DOFs is left out, so the kinetic energy
+    /// of an opening crack is approximate, with an error that is local to the cut cells and
+    /// vanishes with their size.
+    [[nodiscard]] Eigen::VectorXd lumped_mass()
+    {
+        const Eigen::MatrixXd M_c = consistent_mass();
+        Eigen::VectorXd mass = Eigen::VectorXd::Zero(M_c.rows());
+        if (M_c.isZero()) {
+            return mass;
+        }
+
+        // The columns of the standard DOFs, and those of each plane.
+        std::vector<Eigen::Index> standard;
+        std::vector<std::vector<Eigen::Index>> enriched(cracks_.size());
+        for (std::size_t col = 0; col < dof_slots_.size(); ++col) {
+            const auto& slot = dof_slots_[col];
+            if (!slot.enriched) {
+                standard.push_back(static_cast<Eigen::Index>(col));
+            } else if (slot.plane < enriched.size()) {
+                enriched[slot.plane].push_back(static_cast<Eigen::Index>(col));
+            }
+        }
+
+        const Eigen::MatrixXd M_s = M_c(standard, standard);
+        mass(standard) = elem::detail::lump(M_s, dim);
+        const double total = mass.sum(); // of the three directions
+        for (const auto& columns : enriched) {
+            const bool cut =
+                std::ranges::any_of(columns, [&](Eigen::Index i) { return M_c(i, i) > 0.0; });
+            if (cut) {
+                // The columns are those of n nodes in three directions, which do not couple.
+                const double shared = options_.enriched_mass == EnrichedMass::kinetic_energy
+                                          ? M_c(columns, columns).sum()
+                                          : total;
+                mass(columns).setConstant(shared / static_cast<double>(columns.size()));
+            }
+        }
+        return mass;
+    }
+
+    /// Adds lumped_mass() into m at the DOFs of the element; nothing when ρ ≤ 0
+    /// (elem::MassLumping).
+    ///
+    /// \param m  field of the degrees of freedom of the model [M]; the element adds into it
+    void add_lumped_mass(petsc::DofField m)
+    {
+        if (!(density_ > 0.0)) {
+            return;
+        }
+        const Eigen::VectorXd m_e = lumped_mass();
+        FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(dof_indices_.size()),
+                                        dof_indices_.data(), m_e.data(), ADD_VALUES));
+    }
+
+    /// Adds the mass matrix in the form of lumping() to M with local indices; adds nothing when
+    /// it is zero.
     void add_mass(Mat M)
     {
-        const auto M_e = consistent_mass();
+        Eigen::MatrixXd M_e;
+        if (elem::is_lumped(lumping_)) {
+            M_e = lumped_mass().asDiagonal();
+        } else {
+            M_e = consistent_mass();
+        }
         if (M_e.size() == 0 || M_e.isZero()) {
             return;
         }

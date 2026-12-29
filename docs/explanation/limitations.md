@@ -50,10 +50,11 @@ These parts compile and run, and the release does not claim them as verified
   center. For a curved cell it takes the strains in that single frame, so the split into
   axial and transverse components is exact only where the axis is parallel to the first axis
   of the frame ({doc}`elements`).
-- **Mass of the two-node beam.** `elem::Beam` has no `set_lumping`: it always assembles the
-  consistent mass, and `Model::set_lumping` with a lumped form is a usage error in a model that
-  holds one. `elem::TimoshenkoBeam` is the beam with row-sum and nodal lumped masses
-  ({doc}`elements`).
+- **Lumped mass of a crack.** The diagonal mass of `xfem::Continuum` leaves out the coupling
+  between the displacements and the enriched degrees of freedom. The inertia of a part that a
+  crack has separated is off by a fraction of the mass of the cut cells, a quarter of it too much
+  when the crack cuts them in half, or a twelfth with `EnrichedMass::kinetic_energy`. The
+  consistent mass, the default of `DynamicAnalysis`, has no such error ({doc}`elements`).
 
 ## Materials
 

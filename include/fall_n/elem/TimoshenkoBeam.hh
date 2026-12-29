@@ -33,8 +33,10 @@
 #include <fall_n/elem/detail/NodeFields.hh>
 #include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/elem/detail/body_force.hh>
+#include <fall_n/elem/detail/rotary_inertia.hh>
 #include <fall_n/elem/fields.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/RotaryInertia.hh>
 #include <fall_n/FiniteElement.hh>
 
 #include <fall_n/Material.hh>
@@ -157,6 +159,8 @@ private:
     double density_{0.0};
     /// Mass representation that mass_matrix() and add_mass() use.
     Lumping lumping_{Lumping::consistent};
+    /// Inertia of the rotations in add_lumped_mass.
+    RotaryInertia rotary_inertia_{RotaryInertia::physical};
 
     // ========================= Local frame ===================================
 
@@ -768,6 +772,11 @@ public:
     /// Mass representation of mass_matrix() and add_mass(); consistent by default.
     [[nodiscard]] Lumping lumping() const noexcept { return lumping_; }
 
+    /// Selects the inertia of the rotations in add_lumped_mass, physical by default.
+    void set_rotary_inertia(RotaryInertia policy) noexcept { rotary_inertia_ = policy; }
+    /// Inertia of the rotations in add_lumped_mass.
+    [[nodiscard]] RotaryInertia rotary_inertia() const noexcept { return rotary_inertia_; }
+
     /// Consistent translational mass matrix of the element in global components.
     ///
     ///     M = Tᵀ (Σ_g ρ A w_g ‖J(ξ_g)‖ N_gᵀ N_g) T
@@ -947,8 +956,10 @@ public:
     /// rotations of the model are in global axes, so the diagonal of the tensor in global axes
     /// is taken: entry k is Σ_j R_jk² D_j with R the rotation of the element. It is exact for a
     /// beam along a global axis and keeps the trace of the tensor for any other. A section
-    /// that reports no second moment of area leaves the rotations without mass, and an
-    /// explicit analysis rejects that model in its setup.
+    /// of fibers takes the moments of its fibers. A section without moments of area and without
+    /// fibers leaves the rotations without mass, and an explicit analysis rejects that model in
+    /// its setup. set_rotary_inertia raises the bending entries for a longer stable step, with h
+    /// the distance between nodes.
     ///
     /// \param m  field of the degrees of freedom of the model [M], [M·L²]; the element adds
     ///           into it
@@ -960,9 +971,11 @@ public:
         }
         const auto snap = first_section_properties();
         const double area = snap.beam->area;
-        const Eigen::Vector3d inertia{snap.beam->inertia_y + snap.beam->inertia_z,
-                                      snap.beam->inertia_y, snap.beam->inertia_z};
-        const Eigen::Vector3d rotary = R_.cwiseAbs2().transpose() * inertia;
+        // The mass of the beam in one direction is ρ A L, and h is its length over N − 1.
+        const double length = M_nodal.trace() / (3.0 * density_ * area);
+        const double least =
+            detail::least_gyration(rotary_inertia_, length / static_cast<double>(N - 1));
+        const Eigen::Vector3d rotary = detail::rotary_inertia(snap, R_, least);
 
         Eigen::Matrix<double, static_cast<int>(num_dofs), 1> m_e;
         for (std::size_t node = 0; node < N; ++node) {

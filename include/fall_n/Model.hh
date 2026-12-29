@@ -2983,20 +2983,43 @@ public:
     /// Selects the form of the mass matrix of every element (elem::Lumping).
     ///
     /// It is the form of assemble_M. lumped_mass(m) gives the diagonal mass of an explicit
-    /// analysis whatever the form.
-    ///
-    /// \throws fall_n::Error of kind usage for a lumped form when an element of the model has
-    ///         the consistent mass alone; the elements before it keep the new form
+    /// analysis whatever the form. An element with the consistent mass alone keeps it, and a
+    /// lumped form then logs one warning through util::warning with the number of such elements,
+    /// since the matrix of the model is then diagonal in a part of its unknowns only. Every
+    /// element of the library takes a lumped form.
     void set_lumping(elem::Lumping policy)
     {
-        if constexpr (elem::LumpingSettable<element_type>) {
-            for (auto&& element : elements_) {
+        std::size_t unchanged = 0;
+        for (auto&& element : elements_) {
+            if constexpr (elem::LumpingSettable<element_type>) {
                 element.set_lumping(policy);
             }
-        } else if (elem::is_lumped(policy)) {
-            throw Error{ErrorKind::usage,
-                        "fall_n::Model::set_lumping: the elements of the model have the "
-                        "consistent mass alone"};
+            if constexpr (elem::LumpingReadable<element_type>) {
+                unchanged += (element.lumping() != policy) ? 1 : 0;
+            } else if constexpr (!elem::LumpingSettable<element_type>) {
+                ++unchanged;
+            }
+        }
+        if (elem::is_lumped(policy) && unchanged > 0) {
+            util::warning("Model",
+                          "set_lumping({}): {} of {} elements have the consistent mass alone and "
+                          "keep it",
+                          elem::to_string(policy), unchanged, elements_.size());
+        }
+    }
+
+    /// Selects the inertia that the rotations of beams and shells have in lumped_mass(m)
+    /// (elem::RotaryInertia): the one of their sections, the default, or a larger one that keeps
+    /// the stable step of an explicit analysis from falling with the thickness.
+    ///
+    /// Elements without rotations have nothing to choose, and the matrix of assemble_M does not
+    /// depend on it. Call it before the setup of the analysis, which reads the mass once.
+    void set_rotary_inertia(elem::RotaryInertia policy)
+    {
+        for (auto&& element : elements_) {
+            if constexpr (elem::InertiaSettable<element_type>) {
+                element.set_rotary_inertia(policy);
+            }
         }
     }
 

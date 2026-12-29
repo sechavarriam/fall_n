@@ -138,6 +138,8 @@ class Element {
         virtual void add_K_sigma(petsc::DofField u, Mat K) = 0;
         /// Selects the form of the element mass matrix.
         virtual void set_lumping(elem::Lumping policy) = 0;
+        /// Selects the inertia of the rotations in the lumped mass.
+        virtual void set_rotary_inertia(elem::RotaryInertia policy) = 0;
         /// Form of the element mass matrix; Lumping::consistent by default.
         virtual elem::Lumping lumping() const { return elem::Lumping::consistent; }
 
@@ -343,15 +345,18 @@ class Element {
                     "fall_n::Element::add_K_sigma: the held element has no geometric stiffness"};
             }
         }
-        /// Forwards to T::set_lumping when T has it, and refuses a lumped form otherwise.
-        void set_lumping(elem::Lumping policy) override
+        /// Forwards to T::set_lumping when T has it; no operation otherwise.
+        void set_lumping([[maybe_unused]] elem::Lumping policy) override
         {
             if constexpr (elem::LumpingSettable<T>) {
                 element_.set_lumping(policy);
-            } else if (elem::is_lumped(policy)) {
-                throw Error{ErrorKind::usage,
-                            "fall_n::Element::set_lumping: the held element has the consistent "
-                            "mass alone"};
+            }
+        }
+        /// Forwards to T::set_rotary_inertia when T has it; no operation otherwise.
+        void set_rotary_inertia([[maybe_unused]] elem::RotaryInertia policy) override
+        {
+            if constexpr (elem::InertiaSettable<T>) {
+                element_.set_rotary_inertia(policy);
             }
         }
         /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
@@ -551,11 +556,12 @@ public:
     /// \throws fall_n::Error of kind usage when the held element has none
     ///         (elem::GeometricAssembling): a share left out would raise the buckling load
     void add_K_sigma(petsc::DofField u, Mat K) { impl_->add_K_sigma(u, K); }
-    /// Selects the form of the element mass matrix.
-    ///
-    /// \throws fall_n::Error of kind usage for a lumped form when the held element has the
-    ///         consistent mass alone
+    /// Selects the form of the element mass matrix. A held element with the consistent mass
+    /// alone keeps it, as lumping() then tells, and Model::set_lumping logs a warning.
     void set_lumping(elem::Lumping policy) { impl_->set_lumping(policy); }
+    /// Selects the inertia of the rotations in the lumped mass; no effect on an element without
+    /// rotations.
+    void set_rotary_inertia(elem::RotaryInertia policy) { impl_->set_rotary_inertia(policy); }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.
     auto lumping() const -> elem::Lumping { return impl_->lumping(); }
 

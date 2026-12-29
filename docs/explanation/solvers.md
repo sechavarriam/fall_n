@@ -311,15 +311,19 @@ The lumped mass M_L has one positive entry per unknown and comes from the elemen
 the row sums of their consistent mass where every one is positive, and by the diagonal of that
 matrix scaled to keep the mass of each direction otherwise, as on a serendipity cell or a
 quadratic simplex. A base excitation acts on that mass, and since it is diagonal an imposed
-motion drives the unknowns with the stiffness alone. A Timoshenko beam lumps ρ A L on the
-translations of each node and the rotary inertia ρ I L of its section on the rotations; its
-step size is governed by its shear stiffness, which makes the bound of a slender beam much
-smaller than the time of a flexural wave across an element. A model of `elem::Beam` or of the
-shell elements does not offer a lumped mass and does not compile with this analysis. A model
-with a damping set, or with an unknown without mass, is rejected in `setup()`. The test
+motion drives the unknowns with the stiffness alone. A beam lumps ρ A L on the
+translations of each node and the rotary inertia ρ I L of its section on the rotations, and a
+shell m_a and m_a t²/12. Their step size is governed by the shear stiffness, which makes the
+bound of a slender beam or of a thin shell much smaller than the time of a wave across an
+element. `Model::set_rotary_inertia(elem::RotaryInertia::scaled)` gives the rotations a larger
+inertia and the step of an axial or a membrane wave. The enriched unknowns of a crack take a share
+of the mass of the cut cells, so the bound does not vanish with the size of a cut
+({doc}`elements`). A model with a damping set, or with an unknown without mass, is rejected in
+`setup()`. The test
 `solve.explicit_analysis` checks a mode of a chain against the discrete solution of the method,
 the stability bound, and a step load on an elastic bar at the Courant number 1, where the front
-moves one cell per step and the velocity behind it is P/(ρ c A).
+moves one cell per step and the velocity behind it is P/(ρ c A). The test
+`solve.explicit_elements` checks the first mode of a plate of shells and a cracked column.
 
 ## Modal analysis
 

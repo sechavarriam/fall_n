@@ -562,21 +562,56 @@ form of the matrix {cite:p}`Hughes2000_FEMlinearStaticDynamic`.
 | `row_sum` | diagonal, M_ii = Σ_j M_ij of the consistent mass | `row_sum_lumped` |
 | `nodal` | the total mass split among the nodes with positive weights, on the translations | `positive_nodal_lumped` |
 
-`Model::set_lumping` sets the form on the elements that accept it, and `elem::TimoshenkoBeam`
-is the one that does. Its nodal weights are those of the trapezoidal rule on equally spaced
-nodes, 1/2 and 1/2 for two nodes, and h/4 at the ends and h/2 inside with h = 2/(N − 1) for
-more. The other elements assemble the consistent mass and ignore the choice.
+`Model::set_lumping` sets the form on every element. `elem::TimoshenkoBeam` has the three. Its
+nodal weights are those of the trapezoidal rule on equally spaced nodes, 1/2 and 1/2 for two
+nodes, and h/4 at the ends and h/2 inside with h = 2/(N − 1) for more. The other elements of the
+library have the consistent mass and one diagonal mass, which `row_sum` and `nodal` both give. An
+element of a program may have the consistent mass alone. It keeps it, and the model logs a warning
+with the number of such elements, because the matrix is then diagonal in a part of the unknowns
+only.
 
-| Element | Mass that `add_mass` assembles |
-|---|---|
-| `elem::Continuum` | consistent, M = ρ Σ_g w_g J_e Nᵀ N. `lumped_mass()` returns the row sums, which can be zero or negative at the corners of serendipity cells. |
-| `xfem::Continuum` | consistent, with the scaled weights of cut cells and the enriched interpolation N_I (H_p(x) − H_p(x_I)) for the enriched DOFs |
-| `elem::Truss` | consistent, M_IJ = ρ A Σ_g w_g ‖J(ξ_g)‖ N_I N_J I |
-| `elem::Beam` | consistent, Tᵀ (Σ_g ρ A w_g det J_g N_gᵀ N_g) T, with A from the first section |
-| `elem::TimoshenkoBeam` | the form of `set_lumping`, consistent by default |
-| `elem::Shell` | consistent, with the thickness t of the first section |
+| Element | Consistent mass of `add_mass` | Lumped mass of a node |
+|---|---|---|
+| `elem::Continuum` | M = ρ Σ_g w_g J_e Nᵀ N | the row sum, or the scaled diagonal where a row sum is not positive, as at the corners of a serendipity cell |
+| `xfem::Continuum` | the same with the scaled weights of cut cells, and the enriched interpolation N_I (H_p(x) − H_p(x_I)) for the enriched DOFs | that of `elem::Continuum` for the displacement, and m/n for an enriched DOF, with m the mass of a cut cell and n its enriched nodes |
+| `elem::Truss` | M_IJ = ρ A Σ_g w_g ‖J(ξ_g)‖ N_I N_J I | the row sum, or the scaled diagonal |
+| `elem::Beam` | Tᵀ (Σ_g ρ A w_g det J_g N_gᵀ N_g) T, with A from the first section | ρ A L₀/2 |
+| `elem::TimoshenkoBeam` | the same on its N − 1 stations | the row sum or the nodal share |
+| `elem::Shell` | the same with the thickness t of the first section | ρ t ∫ N_a dA, or the scaled diagonal |
 
-The rotational DOFs of beams and shells carry no inertia. The consistent masses of `elem::Beam`
+In the matrix of `add_mass` the rotational DOFs of beams and shells carry no inertia. The diagonal
+mass of an explicit analysis (`add_lumped_mass`) divides by every entry, so it gives the rotations
+the rotary inertia of the section: ρ I L_a for a beam, with L_a the length of the node, and
+m_a t²/12 for a shell. A section of fibers takes the moments of area of its fibers.
+
+`Model::set_rotary_inertia(elem::RotaryInertia::scaled)` raises the squared radius of gyration of
+the bending rotations to h²/8 where it is smaller, with h the size of the element
+{cite:p}`Hughes1978_ReducedSelectivePlates`. The stable step
+of an explicit analysis then does not fall with the thickness. On a simply supported plate of
+16 × 16 MITC4 shells with h = 10 t the step grows from 0.11 h/c to 1.31 h/c, with c the speed of a
+membrane wave, and the first frequency falls by 0.5 %. In a slender beam the axial wave then sets
+the step. The default is the inertia of the section (`physical`).
+
+For the enriched DOFs of a crack, m/n is the share that keeps the kinetic energy of a velocity
+equal to the step {cite:p}`Menouillard2006_ExplicitXFEM`. It leaves out the coupling with the
+displacement, so the inertia of a part that a crack separates is off by a fraction of the mass of
+the cut cells, a quarter of it too much when the crack cuts them in half. The error vanishes with
+the size of the cells. The option `enriched_mass` of `xfem::ContinuumOptions` chooses
+`EnrichedMass::kinetic_energy` in its place, the share that keeps the kinetic energy of the shifted
+functions of the element. It has a smaller error, a twelfth of the mass of the cells in that case,
+and a shorter stable step. On a cubic cell cut by 399 random planes the step stays above 0.61 of
+that of the whole cell with m/n, and above 0.29 with the other.
+
+Two rules of the literature are not in the library. Scheidt, Crété and Longère lump the same
+shifted basis with a factor k on the enriched mass, written for a step of ±1/2
+{cite:p}`Scheidt2026_ShiftedBasisLumping`. In their terms m/n is k = 1/4, and the other share is
+k = 1/12 when the crack cuts the cell in half. They also divide the mass of the displacements by the
+volume on each side of the crack. A mass with one 2 × 2 block per node keeps the kinetic energy of
+both parts, and a linear simplex keeps the stable step that it had without the crack
+{cite:p}`Menouillard2008_MassLumpingXFEM`. It is not a diagonal, which is what
+`add_lumped_mass` gives.
+
+The consistent masses of `elem::Beam`
 and `elem::Truss` use the rule of the cell when it has as many points as N_I N_J needs on a
 straight element (two for the beam, the number of nodes for the bar), and the Gauss–Legendre
 rule with that many points otherwise, so a reduced stiffness rule still gives a full-rank mass.

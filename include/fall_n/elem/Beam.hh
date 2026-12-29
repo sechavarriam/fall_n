@@ -10,6 +10,7 @@
 /// and global quantities [Timoshenko1921], [bathe2014_FiniteElementProcedures],
 /// [Crisfield1991_NLFEA_Vol1, Sec. 7.3].
 
+#include <algorithm>
 #include <array>
 #include <concepts>
 #include <cstddef>
@@ -31,9 +32,12 @@
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/elem/HostedSection.hh>
+#include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/RotaryInertia.hh>
 #include <fall_n/elem/detail/NodeFields.hh>
 #include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/elem/detail/body_force.hh>
+#include <fall_n/elem/detail/rotary_inertia.hh>
 #include <fall_n/elem/fields.hh>
 #include <fall_n/geom/SectionShape.hh>
 #include <fall_n/FiniteElement.hh>
@@ -139,6 +143,10 @@ private:
 
     /// Mass density ρ [F·T²/L⁴]; zero means that the element has no mass.
     double density_{0.0};
+    /// Form of the matrix of add_mass.
+    Lumping lumping_{Lumping::consistent};
+    /// Inertia of the rotations in add_lumped_mass.
+    RotaryInertia rotary_inertia_{RotaryInertia::physical};
 
     /// Reference frame: rows of R₀ are the local axes in global components; length is L₀.
     fall_n::kin::beam::Axes<Dim> frame0_{};
@@ -150,6 +158,8 @@ private:
     using evaluation_type = typename KinematicPolicy::template Kinematics<Dim>;
     /// Vector of the num_dofs local or global element DOFs.
     using vector_type = Eigen::Vector<double, num_dofs>;
+    /// One value per DOF of a node.
+    using node_vector_type = Eigen::Vector<double, ndof>;
 
     /// Displacements u_e of the last evaluation of every section, the key of their trials. The
     /// kinematic state enters the strains too and changes only in commit, which discards the key.
@@ -872,6 +882,18 @@ public:
     /// Mass density ρ [F·T²/L⁴].
     [[nodiscard]] double density() const noexcept { return density_; }
 
+    /// Selects the form of the matrix of add_mass: the consistent mass, the default, or for
+    /// either lumped form ρ A L₀/2 on the displacements of each node and no inertia on the
+    /// rotations. For two nodes the row sums and the nodal shares are the same.
+    void set_lumping(Lumping policy) noexcept { lumping_ = policy; }
+    /// Form of the matrix of add_mass.
+    [[nodiscard]] Lumping lumping() const noexcept { return lumping_; }
+
+    /// Selects the inertia of the rotations in add_lumped_mass, physical by default.
+    void set_rotary_inertia(RotaryInertia policy) noexcept { rotary_inertia_ = policy; }
+    /// Inertia of the rotations in add_lumped_mass.
+    [[nodiscard]] RotaryInertia rotary_inertia() const noexcept { return rotary_inertia_; }
+
     /// Consistent translational mass matrix of the element in global components.
     ///
     ///     M = Tᵀ (Σ_g ρ A w_g det J_g N_gᵀ N_g) T,   T = blkdiag(R₀, R₀, ...),
@@ -880,8 +902,7 @@ public:
     /// the section reports no area. NᵀN is quadratic in ξ: the sum uses the rule of the cell
     /// when it has two or more points, and the two-point Gauss–Legendre rule otherwise, so a
     /// one-point stiffness rule still gives the full-rank mass ρ A L₀/6 [2 1; 1 2] per
-    /// direction. It is the only mass of the element: Beam has no set_lumping, so
-    /// Model::set_lumping refuses a lumped form (TimoshenkoBeam offers them).
+    /// direction.
     matrix_type consistent_mass() const
     {
         matrix_type M_e = matrix_type::Zero();
@@ -956,7 +977,8 @@ public:
         detail::add_body_force<Dim>(*geometry_, size, b, dofs_.indices(), f);
     }
 
-    /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
+    /// Adds the mass matrix in the form of lumping() into the global mass matrix M; nothing when
+    /// it is zero.
     ///
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
@@ -965,7 +987,49 @@ public:
         auto M_e = consistent_mass();
         if (M_e.isZero())
             return;
+        if (is_lumped(lumping_)) {
+            node_vector_type factors = node_vector_type::Zero();
+            factors.template head<Dim>().setOnes();
+            M_e = matrix_type{detail::lump_nodes(M_e, factors).asDiagonal()};
+        }
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
+    }
+
+    /// Adds the lumped mass of the beam into m at its DOFs; nothing when ρ ≤ 0 or the section
+    /// reports no area (elem::MassLumping).
+    ///
+    /// The displacements of each node take ρ A L₀/2, and the rotations take the rotary inertia of
+    /// the section over that length. In 2D it is ρ I L₀/2. In 3D it is ρ (I_y + I_z) L₀/2 about
+    /// the axis of the beam and ρ I_y L₀/2 and ρ I_z L₀/2 about its local y and z axes, a tensor
+    /// of which the diagonal in global axes is taken, entry k being Σ_j R_jk² D_j with R the
+    /// reference frame, as in TimoshenkoBeam. It is exact for a beam along a global axis and
+    /// keeps the trace of the tensor for any other. Under a finite rotation the entries stay those
+    /// of the reference frame. A section of fibers takes the moments of its fibers. A section
+    /// without moments of area and without fibers leaves the rotations without mass, and an
+    /// explicit analysis rejects that model in its setup. set_rotary_inertia raises the bending
+    /// entries for a longer stable step, with h the length of the element.
+    ///
+    /// \param m  field of the degrees of freedom of the model [M], [M·L²]; the element adds
+    ///           into it
+    void add_lumped_mass(petsc::DofField m)
+    {
+        const matrix_type M_e = consistent_mass();
+        if (M_e.isZero()) {
+            return;
+        }
+        const auto snap = fall_n::mat::detail::point_section_snapshot(points_, 0, strain_type{});
+        const double area = snap.beam->area;
+        const double least = detail::least_gyration(rotary_inertia_, frame0_.length);
+        node_vector_type factors = node_vector_type::Ones();
+        if constexpr (Dim == 2) {
+            factors[2] = std::max(detail::section_inertia(snap).sum() / area, least);
+        } else {
+            factors.template tail<3>() = detail::rotary_inertia(snap, frame0_.R, least) / area;
+        }
+        const Eigen::VectorXd m_e = detail::lump_nodes(M_e, factors);
+        const auto& indices = dofs_.indices();
+        FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(indices.size()), indices.data(),
+                                        m_e.data(), ADD_VALUES));
     }
 
     // ── Construction ────────────────────────────────────────────────────

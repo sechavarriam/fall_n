@@ -74,6 +74,9 @@ and `CrackCandidate` is the plane proposed by the largest principal strain.
 :members:
 ```
 
+```{doxygenenum} fall_n::xfem::EnrichedMass
+```
+
 ```{doxygenstruct} fall_n::xfem::CutCellReport
 :members:
 ```

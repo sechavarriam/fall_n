@@ -176,9 +176,10 @@ rank. These readings changed.
 - A base excitation of a model with a consistent mass has the mass that couples the unknowns
   with the supports, which 0.2 left out. The results change by the order of the size of the
   elements next to the base.
-- `Model::set_lumping` with a lumped form changes the mass matrix of a model of continuum
-  elements or bars, which 0.2 left consistent, and throws in a model of `elem::Beam` or of
-  shells.
+- `Model::set_lumping` with a lumped form changes the mass matrix of every element of the
+  library. In 0.2 it changed `elem::TimoshenkoBeam` alone and left the others consistent without
+  notice. An element of a program without `set_lumping` stays consistent, and the model logs a
+  warning.
 - `DynamicAnalysis::step()` and `solve()` return false when a step fails, where 0.2 threw
   `petsc::Error`. Check the value, or turn `TSSetErrorIfStepFails(dynamics.ts(), PETSC_TRUE)` on
   after `setup()` to have the exception back. Before that the analysis tries the rest of the

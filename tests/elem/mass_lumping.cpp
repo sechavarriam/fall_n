@@ -6,11 +6,17 @@
 // elem::detail::lump gives the diagonal mass of an element from its consistent mass matrix: the
 // row sums where every one is positive, and the diagonal scaled to keep the mass of each
 // direction otherwise. An element that lumps its mass models elem::MassLumping, and
-// Model::lumped_mass sums the elements into a vector of unknowns without forming a matrix.
+// Model::lumped_mass sums the elements into a vector of unknowns without forming a matrix. A
+// beam and a shell put the mass of a node on its displacements, and its rotary inertia on the
+// rotations for an explicit analysis.
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
@@ -19,25 +25,32 @@
 
 #include <fall_n/Domain.hh>
 #include <fall_n/Element.hh>
-#include <fall_n/Error.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/RotaryInertia.hh>
+#include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/io/query.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/ElasticSection3D.hh>
+#include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/MenegottoPinto.hh>
+#include <fall_n/mat/SectionPoints.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/mesh/box.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/util/log.hh>
+#include <fall_n/xfem/Continuum.hh>
 
 namespace {
 
@@ -47,21 +60,79 @@ namespace solve = fall_n::solve;
 
 using Solid = elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
 using SolidModel = fall_n::Model<Solid>;
+using Beam = elem::Beam<fall_n::mat::Timoshenko3D, 3>;
+using CutSolid = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
 
-// The continuum, the bar and the Timoshenko beam lump their mass, and a model of them offers
-// the lumped mass of an explicit analysis. The type-erased handles forward it. The two-node
-// elem::Beam does not lump its mass.
-static_assert(elem::MassLumping<Solid>);
-static_assert(elem::MassLumping<elem::Truss<3>>);
+// A bar of a program that has the consistent mass alone.
+struct ConsistentBar : elem::Truss<3> {
+    using elem::Truss<3>::Truss;
+    void set_lumping(elem::Lumping) = delete;
+    void add_lumped_mass(petsc::DofField) = delete;
+};
+
+// Every element of the library lumps its mass, and a model of them offers the lumped mass of an
+// explicit analysis. The type-erased handles forward it. A model of an element without it does
+// not offer it.
+static_assert(elem::MassLumping<Solid> && elem::LumpingSettable<Solid>);
+static_assert(elem::MassLumping<elem::Truss<3>> && elem::LumpingSettable<elem::Truss<3>>);
 static_assert(elem::MassLumping<elem::TimoshenkoBeam<2>>);
+static_assert(elem::MassLumping<Beam> && elem::LumpingSettable<Beam>);
+static_assert(elem::MassLumping<elem::MITC4<>> && elem::LumpingSettable<elem::MITC4<>>);
+static_assert(elem::MassLumping<elem::MITC16<>> && elem::LumpingSettable<elem::MITC16<>>);
+static_assert(elem::MassLumping<CutSolid> && elem::LumpingSettable<CutSolid>);
 static_assert(elem::MassLumping<fall_n::Element<3>>);
-static_assert(!elem::MassLumping<elem::Beam<fall_n::mat::Timoshenko3D, 3>>);
+static_assert(!elem::MassLumping<ConsistentBar> && !elem::LumpingSettable<ConsistentBar>);
 static_assert(solve::MassLumping<SolidModel>);
-static_assert(solve::MassLumping<fall_n::Model<elem::Truss<3>>>);
+static_assert(solve::MassLumping<fall_n::Model<Beam>>);
+static_assert(solve::MassLumping<fall_n::Model<elem::MITC4<>>>);
+static_assert(solve::MassLumping<fall_n::Model<CutSolid>>);
 static_assert(solve::MassLumping<fall_n::FrameModel<3>>);
-static_assert(!solve::MassLumping<fall_n::Model<elem::Beam<fall_n::mat::Timoshenko3D, 3>>>);
+static_assert(!solve::MassLumping<fall_n::Model<ConsistentBar>>);
 
-constexpr double rho = 2.5; // mass density of the box [M/L³]
+constexpr double rho = 2.5; // mass density [M/L³]
+
+// Collects the texts of the warnings while it lives, and restores the default sink after.
+struct WarningLog {
+    std::vector<std::string> texts;
+
+    WarningLog()
+    {
+        fall_n::util::set_sink([this](const fall_n::util::Message& message) {
+            if (message.level == fall_n::util::Level::warning) {
+                texts.emplace_back(message.text);
+            }
+        });
+    }
+    ~WarningLog() { fall_n::util::set_sink({}); }
+    WarningLog(const WarningLog&) = delete;
+    WarningLog& operator=(const WarningLog&) = delete;
+};
+
+// Three nodes on a line and two cells between them, for bars and beams.
+void build_line(fall_n::Domain<3>& domain, const std::array<double, 3>& end)
+{
+    for (int i = 0; i < 3; ++i) {
+        domain.add_node(static_cast<std::size_t>(i), 0.5 * i * end[0], 0.5 * i * end[1],
+                        0.5 * i * end[2]);
+    }
+    for (int e = 0; e < 2; ++e) {
+        std::array<PetscInt, 2> conn{e, e + 1};
+        domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{},
+                                                      static_cast<std::size_t>(e), conn.data());
+    }
+    domain.build();
+}
+
+// The lumped mass of a model as a field of its degrees of freedom.
+template <typename ModelType>
+petsc::OwnedDofField lumped_field(ModelType& model)
+{
+    const petsc::OwnedUnknowns m = model.make_vector();
+    model.lumped_mass(m);
+    petsc::OwnedDofField field = petsc::make_dof_field(model.dm());
+    petsc::to_dof_field(model.dm(), m, INSERT_VALUES, field);
+    return field;
+}
 
 } // namespace
 
@@ -82,19 +153,197 @@ TEST_CASE("the row sums are the lumped mass where every one is positive")
     }
 }
 
-TEST_CASE("a model of elements with one mass form refuses a lumped one")
+TEST_CASE("a model warns of the elements that keep the consistent mass")
 {
     fall_n::Domain<3> domain;
+    build_line(domain, {1.0, 0.0, 0.0});
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = 200.0, .fy = 0.4, .b = 0.01}}};
+    const WarningLog log;
+
+    // Two bars with the consistent mass alone keep it, in a list of types and in handles too.
+    std::vector<ConsistentBar> bars;
+    for (auto& cell : domain.cells()) {
+        bars.emplace_back(&cell, steel, 0.1);
+    }
+    fall_n::Model<ConsistentBar> model{domain, std::move(bars)};
+    model.set_lumping(elem::Lumping::consistent);
+    CHECK(log.texts.empty());
+    model.set_lumping(elem::Lumping::row_sum);
+    REQUIRE(log.texts.size() == 1);
+    CHECK(log.texts.front().find("2 of 2 elements") != std::string::npos);
+
+    std::vector<fall_n::Element<3>> mixed;
+    mixed.emplace_back(ConsistentBar{&domain.cell(0), steel, 0.1});
+    mixed.emplace_back(elem::Truss<3>{&domain.cell(1), steel, 0.1});
+    fall_n::FrameModel<3> frame{domain, std::move(mixed)};
+    frame.set_lumping(elem::Lumping::row_sum);
+    REQUIRE(log.texts.size() == 2);
+    CHECK(log.texts.back().find("1 of 2 elements") != std::string::npos);
+    CHECK(frame.elements()[0].lumping() == elem::Lumping::consistent);
+    CHECK(frame.elements()[1].lumping() == elem::Lumping::row_sum);
+}
+
+TEST_CASE("a beam lumps its mass and the rotary inertia of its section")
+{
+    // Two beams on a line that no global axis follows.
+    constexpr double b = 0.2;
+    constexpr double h = 0.4;
+    constexpr double area = b * h;
+    constexpr double I_y = b * h * h * h / 12.0;
+    constexpr double I_z = h * b * b * b / 12.0;
+    const std::array<double, 3> end{2.0, 1.0, 2.0}; // of length 3
+    fall_n::Domain<3> domain;
+    build_line(domain, end);
+    const fall_n::Material section{fall_n::mat::ElasticSection3D{{.E = 200.0,
+                                                                  .G = 80.0,
+                                                                  .A = area,
+                                                                  .Iy = I_y,
+                                                                  .Iz = I_z,
+                                                                  .J = 1.0e-3,
+                                                                  .ky = 5.0 / 6.0,
+                                                                  .kz = 5.0 / 6.0}}};
+    fall_n::Model<Beam> model{domain, section};
+    model.setup();
+    model.set_density(rho);
+    const petsc::OwnedDofField field = lumped_field(model);
+    const auto value = [&](std::size_t node, std::size_t dof) {
+        return fall_n::io::nodal_dof_value(model, field, node, dof);
+    };
+    for (const std::size_t node : {0, 1, 2}) {
+        const double share = (node == 1) ? 1.5 : 0.75; // length of the node
+        double trace = 0.0;
+        for (std::size_t d = 0; d < 3; ++d) {
+            CHECK(value(node, d) == doctest::Approx(rho * area * share).epsilon(1.0e-12));
+            CHECK(value(node, 3 + d) > 0.0);
+            trace += value(node, 3 + d);
+        }
+        // The trace of the inertia tensor does not depend on the axes.
+        CHECK(trace == doctest::Approx(2.0 * rho * (I_y + I_z) * share).epsilon(1.0e-12));
+    }
+
+    // The beam of the library with a reduced shear basis has the same lumped mass, in both
+    // forms of the rotary inertia.
+    fall_n::Model<elem::TimoshenkoBeam<2>> reduced{domain, section};
+    reduced.setup();
+    reduced.set_density(rho);
+    for (const auto policy : {elem::RotaryInertia::physical, elem::RotaryInertia::scaled}) {
+        model.set_rotary_inertia(policy);
+        reduced.set_rotary_inertia(policy);
+        const petsc::OwnedDofField one = lumped_field(model);
+        const petsc::OwnedDofField other = lumped_field(reduced);
+        for (std::size_t dof = 0; dof < 6; ++dof) {
+            CHECK(
+                fall_n::io::nodal_dof_value(reduced, other, 1, dof) ==
+                doctest::Approx(fall_n::io::nodal_dof_value(model, one, 1, dof)).epsilon(1.0e-12));
+        }
+    }
+
+    // The lumped matrix has the same displacements and no inertia on the rotations.
+    model.set_lumping(elem::Lumping::row_sum);
+    const petsc::OwnedMat M = model.make_matrix();
+    model.assemble_M(M);
+    const petsc::OwnedUnknowns diagonal = model.make_vector();
+    REQUIRE(MatGetDiagonal(M, diagonal) == PETSC_SUCCESS);
+    const petsc::OwnedDofField of_matrix = petsc::make_dof_field(model.dm());
+    petsc::to_dof_field(model.dm(), diagonal, INSERT_VALUES, of_matrix);
+    for (std::size_t dof = 0; dof < 6; ++dof) {
+        const double expected = (dof < 3) ? value(1, dof) : 0.0;
+        CHECK(fall_n::io::nodal_dof_value(model, of_matrix, 1, dof) ==
+              doctest::Approx(expected).epsilon(1.0e-12));
+    }
+    PetscReal frobenius = 0.0;
+    PetscReal norm = 0.0;
+    REQUIRE(MatNorm(M, NORM_FROBENIUS, &frobenius) == PETSC_SUCCESS);
+    REQUIRE(VecNorm(diagonal, NORM_2, &norm) == PETSC_SUCCESS);
+    CHECK(frobenius == doctest::Approx(norm).epsilon(1.0e-14)); // nothing off the diagonal
+}
+
+TEST_CASE("a section of fibers gives the rotary inertia of its fibers")
+{
+    // Four fibers of equal area at (±0.1, ±0.2): I_y = A 0.2² and I_z = A 0.1².
+    using AxialFiber = fall_n::mat::SectionFiber<fall_n::mat::AxialFibers>;
+    const fall_n::Material steel{fall_n::mat::MenegottoPinto{{.E = 200.0, .fy = 0.4, .b = 0.01}}};
+    std::vector<AxialFiber> fibers;
+    for (const double y : {-0.1, 0.1}) {
+        for (const double z : {-0.2, 0.2}) {
+            fibers.push_back({.place = {.y = y, .z = z, .area = 0.02}, .material = steel});
+        }
+    }
+    const fall_n::mat::SectionLayout<fall_n::mat::Timoshenko3D, fall_n::mat::ShearTorsion,
+                                     fall_n::mat::AxialFibers>
+        layout{{.G = 80.0, .ky = 1.0, .kz = 1.0, .J = 1.0e-3}, fibers};
+    const fall_n::Material<fall_n::mat::Timoshenko3D> section{layout};
+
+    // A beam along x, whose local axes are global axes.
+    fall_n::Domain<3> domain;
+    build_line(domain, {2.0, 0.0, 0.0});
+    fall_n::Model<Beam> model{domain, section};
+    model.setup();
+    model.set_density(rho);
+    const petsc::OwnedDofField field = lumped_field(model);
+    const auto value = [&](std::size_t dof) {
+        return fall_n::io::nodal_dof_value(model, field, 1, dof);
+    };
+    constexpr double area = 0.08;
+    CHECK(value(0) == doctest::Approx(rho * area).epsilon(1.0e-12));
+    CHECK(value(3) == doctest::Approx(rho * area * 0.05).epsilon(1.0e-12));
+    // The local axes may point along either of the two global axes.
+    const double least = std::min(value(4), value(5));
+    const double largest = std::max(value(4), value(5));
+    CHECK(least == doctest::Approx(rho * area * 0.01).epsilon(1.0e-12));
+    CHECK(largest == doctest::Approx(rho * area * 0.04).epsilon(1.0e-12));
+
+    // The scaled inertia raises the two bending rotations to h²/8, with h = 1, and leaves the
+    // displacements and the torsion as they are.
+    model.set_rotary_inertia(elem::RotaryInertia::scaled);
+    const petsc::OwnedDofField scaled = lumped_field(model);
+    for (std::size_t dof = 0; dof < 6; ++dof) {
+        const double expected = (dof < 4) ? value(dof) : rho * area / 8.0;
+        CHECK(fall_n::io::nodal_dof_value(model, scaled, 1, dof) ==
+              doctest::Approx(expected).epsilon(1.0e-12));
+    }
+}
+
+TEST_CASE("a shell lumps its mass and the rotary inertia of its thickness")
+{
+    // One rectangle of 2 x 1 out of the global planes.
+    constexpr double t = 0.3;
+    const double c = std::cos(0.6);
+    const double s = std::sin(0.6);
+    fall_n::Domain<3> domain;
     domain.add_node(0, 0.0, 0.0, 0.0);
-    domain.add_node(1, 1.0, 0.0, 0.0);
-    std::array<PetscInt, 2> conn{0, 1};
-    domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{}, 0, conn.data());
+    domain.add_node(1, 2.0 * c, 0.0, 2.0 * s);
+    domain.add_node(2, 0.0, 1.0, 0.0);
+    domain.add_node(3, 2.0 * c, 1.0, 2.0 * s);
+    std::array<PetscInt, 4> conn{0, 1, 2, 3};
+    domain.add_cell<fall_n::mesh::Lagrange<3, 2, 2>>(fall_n::gauss::Legendre<2, 2>{}, 0,
+                                                     conn.data());
     domain.build();
-    const fall_n::Material<fall_n::mat::Timoshenko3D> section{fall_n::mat::ElasticSection3D{
-        {.E = 1.0, .G = 1.0, .A = 1.0, .Iy = 1.0, .Iz = 1.0, .J = 1.0, .ky = 1.0, .kz = 1.0}}};
-    fall_n::Model<elem::Beam<fall_n::mat::Timoshenko3D, 3>> model{domain, section};
-    CHECK_THROWS_AS(model.set_lumping(elem::Lumping::row_sum), fall_n::Error);
-    CHECK_NOTHROW(model.set_lumping(elem::Lumping::consistent));
+    const fall_n::Material<fall_n::mat::Shell3D> section{
+        fall_n::mat::ElasticShellSection{{.E = 200.0, .nu = 0.3, .t = t}}};
+    fall_n::Model<elem::MITC4<>> model{domain, section};
+    model.setup();
+    model.set_density(rho);
+    const petsc::OwnedDofField field = lumped_field(model);
+    const double share = rho * t * 2.0 / 4.0;
+    for (std::size_t node = 0; node < 4; ++node) {
+        for (std::size_t d = 0; d < 3; ++d) {
+            CHECK(fall_n::io::nodal_dof_value(model, field, node, d) ==
+                  doctest::Approx(share).epsilon(1.0e-12));
+            CHECK(fall_n::io::nodal_dof_value(model, field, node, 3 + d) ==
+                  doctest::Approx(share * t * t / 12.0).epsilon(1.0e-12));
+        }
+    }
+
+    // The scaled inertia raises t²/12 to an eighth of the area of the cell, 2.
+    model.set_rotary_inertia(elem::RotaryInertia::scaled);
+    const petsc::OwnedDofField scaled = lumped_field(model);
+    for (std::size_t node = 0; node < 4; ++node) {
+        CHECK(fall_n::io::nodal_dof_value(model, scaled, node, 0) ==
+              doctest::Approx(share).epsilon(1.0e-12));
+        CHECK(fall_n::io::nodal_dof_value(model, scaled, node, 4) ==
+              doctest::Approx(share * 2.0 / 8.0).epsilon(1.0e-12));
+    }
 }
 
 TEST_CASE("the scaled diagonal replaces row sums that are not positive")

@@ -6,8 +6,9 @@
 /// \file
 /// elem::Lumping, the form of the mass matrix that an element assembles (consistent, row-sum
 /// lumped or nodal lumped), with its output label to_string and the test is_lumped
-/// [Hughes2000_FEMlinearStaticDynamic], and elem::detail::lump, the rule with which an element
-/// gives the diagonal mass of an explicit analysis.
+/// [Hughes2000_FEMlinearStaticDynamic], and the rules with which an element gives the diagonal
+/// mass of an explicit analysis: elem::detail::lump for an element with displacements, and
+/// elem::detail::lump_nodes for one with rotations.
 
 #include <cstddef>
 #include <string_view>
@@ -21,10 +22,10 @@ namespace fall_n::elem {
 /// The form is chosen apart from the kinematics: the same Timoshenko interpolation can carry a
 /// consistent mass or one of two diagonal masses. This matters when results are compared with
 /// programs whose default mass is nodal rather than consistent. TimoshenkoBeam offers the three
-/// forms. Continuum and Truss offer the consistent mass and one diagonal mass, that of their
-/// add_lumped_mass, which both lumped forms give. The others (Beam, Shell, xfem::Continuum)
-/// assemble the consistent form only. Model::set_lumping sets it on every element, and is a
-/// usage error for a lumped form in a model with an element of one form.
+/// forms. The other elements of the library (Beam, Continuum, Shell, Truss, xfem::Continuum)
+/// offer the consistent mass and one diagonal mass, which both lumped forms give.
+/// Model::set_lumping sets the form on every element. An element of a program may have the
+/// consistent mass alone: it keeps that form, and the model logs a warning.
 enum class Lumping {
     /// Consistent mass M_e = ∫ ρ Nᵀ N dV with the interpolation N of the element
     /// [Hughes2000_FEMlinearStaticDynamic]; for TimoshenkoBeam, ∫ ρ A Nᵀ N ds over the
@@ -108,6 +109,38 @@ template <typename Derived>
         }
     }
     return scaled;
+}
+
+/// Diagonal mass of an element with displacements and rotations at its nodes, from its
+/// consistent mass matrix, one entry per degree of freedom of the element.
+///
+/// The consistent mass matrix has the block m_ab I on the displacements of nodes a and b, and
+/// nothing on the rotations. The mass m_a of node a is the one that lump() gives for the matrix
+/// m_ab, and the degree of freedom k of the node takes m_a · factors[k].
+///
+/// \param consistent  consistent mass matrix of the element, n × n with n = nodes · factors.size()
+/// \param factors     inertia of each degree of freedom of a node per unit of the mass of the
+///                    node: 1 for a displacement [-], the squared radius of gyration for a
+///                    rotation [L²], and 0 for a rotation without inertia
+/// \return the n diagonal entries; all zero for a zero matrix
+template <typename Derived, typename Factors>
+[[nodiscard]] Eigen::VectorXd lump_nodes(const Eigen::MatrixBase<Derived>& consistent,
+                                         const Eigen::MatrixBase<Factors>& factors)
+{
+    const Eigen::Index step = factors.size();
+    const Eigen::Index nodes = consistent.rows() / step;
+    Eigen::MatrixXd nodal(nodes, nodes);
+    for (Eigen::Index a = 0; a < nodes; ++a) {
+        for (Eigen::Index b = 0; b < nodes; ++b) {
+            nodal(a, b) = consistent(a * step, b * step);
+        }
+    }
+    const Eigen::VectorXd masses = lump(nodal, 1);
+    Eigen::VectorXd diagonal(consistent.rows());
+    for (Eigen::Index a = 0; a < nodes; ++a) {
+        diagonal.segment(a * step, step) = masses[a] * factors;
+    }
+    return diagonal;
 }
 
 } // namespace detail

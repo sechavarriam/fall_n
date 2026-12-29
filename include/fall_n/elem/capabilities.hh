@@ -26,6 +26,7 @@
 
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/RotaryInertia.hh>
 #include <fall_n/kin/Corotational.hh>
 #include <fall_n/petsc/vec.hh>
 
@@ -241,12 +242,22 @@ concept BodyLoadable = requires(E& e, const std::array<double, 3>& b, petsc::det
 /// Element whose form of the mass matrix is chosen through set_lumping(policy), an
 /// elem::Lumping.
 ///
-/// Model::set_lumping and the handles set it on the elements that model it, and refuse a
-/// lumped form for the others.
+/// Model::set_lumping and the handles set it on the elements that model it. The others keep
+/// the consistent mass, and Model::set_lumping logs a warning with their number.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>
 concept LumpingSettable = requires(E& e, Lumping policy) { e.set_lumping(policy); };
+
+/// Element whose rotations have an inertia that is chosen through set_rotary_inertia(policy), an
+/// elem::RotaryInertia, in its lumped mass.
+///
+/// Model::set_rotary_inertia and the handles set it on the elements that model it. The others
+/// have no rotations and nothing to choose.
+///
+/// \tparam E  element type, const-qualified for a const element
+template <typename E>
+concept InertiaSettable = requires(E& e, RotaryInertia policy) { e.set_rotary_inertia(policy); };
 
 /// Element that reports the form of its mass matrix through lumping().
 ///

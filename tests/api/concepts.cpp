@@ -335,6 +335,8 @@ static_assert(elem::LumpingSettable<elem::TimoshenkoBeam<3>>);
 static_assert(!elem::LumpingSettable<Bare>);
 static_assert(elem::LumpingReadable<const elem::TimoshenkoBeam<3>>);
 static_assert(!elem::LumpingReadable<const Bare>);
+static_assert(elem::InertiaSettable<elem::TimoshenkoBeam<3>>);
+static_assert(!elem::InertiaSettable<SolidElement>);
 
 static_assert(elem::FieldReporting<const SolidElement>);
 static_assert(!elem::FieldReporting<const Bare>);
