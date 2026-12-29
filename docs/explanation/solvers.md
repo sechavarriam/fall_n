@@ -12,6 +12,7 @@ trial state reaches the committed history until a step is accepted.
 | `fall_n::DynamicAnalysis` | M ü + C u̇ + f_int(u) = f_ext(t) − Σ M ĝ a_g(t) | TS with the second-order interface |
 | `fall_n::ExplicitAnalysis` | M_L ü + f_int(u) = f_ext(t), with the lumped mass M_L | none: vectors only |
 | `fall_n::ModalAnalysis` | K φ = ω² M φ, the modes of lowest frequency | EPS of SLEPc, shifted and inverted at 0 |
+| `fall_n::BucklingAnalysis` | (K + λ K_σ) φ = 0, the smallest load factors | KSP for the reference load, EPS of SLEPc |
 | `fall_n::solve::ArcLength` (experimental) | (u, λ) on the equilibrium path under an arc-length constraint | KSP |
 | `fall_n::solve::bordered::newton` | r(u, λ) = 0 together with a constraint c(u, λ) = 0 | AIJ matrix and KSP |
 | `fall_n::solve::RegularizedNewton` | (K_T + μI) δu = −R at each control value | KSP, direct LU |
@@ -319,6 +320,49 @@ The mass of the supports is not in `total_mass`. A structure without supports ha
 K, and the option `-modal_eps_target` with a small negative value moves the shift away from
 zero. The test `solve.modal_analysis` compares the modes with a closed form and with a dense
 solver, and checks the sum of the effective masses and the six rigid modes of a free box.
+
+## Linearized buckling
+
+`BucklingAnalysis` finds the factors λ that take a combination of loads to the loss of
+stability of the elastic structure,
+
+$$
+(K + \lambda K_\sigma)\,\varphi = 0
+$$
+
+`solve(n, combination)` solves the combination with a `LinearAnalysis`, assembles the geometric
+stiffness K_σ of the stress of that solution and finds the n smallest positive factors with
+SLEPc. The accepted state of the model does not change, so a list of design combinations is
+gone through with one analysis:
+
+```cpp
+fall_n::BucklingAnalysis buckling{model};
+buckling.solve(3, fall_n::bc::LoadCombination{{"dead", 1.2}, {"live", 1.6}});
+const double lambda = buckling.critical_factor(0); // the combination buckles at λ times it
+```
+
+K_σ comes from the elements (capability `elem::GeometricAssembling`), by the linear stress
+σ = D₀ B₀ u on the reference configuration {cite:p}`bathe2014_FiniteElementProcedures`. It is
+proportional to the load, so the factors scale with its inverse, and it does not depend on the
+kinematics of the element: a model of elements with linear kinematics gives its buckling load
+too, although it cannot follow the structure after it. The continuum, the bar, the two-node
+beam and the MITC shells give it. The curved `elem::TimoshenkoBeam` and `xfem::Continuum` do
+not, and a type-erased model that holds one is rejected with a usage error, since a share
+left out would raise the factor.
+
+With `set_geometric_stiffness(solve::GeometricStiffness::difference)` the analysis takes
+K_T(u) − K_T(0) in its place, which any problem with a tangent stiffness gives. That difference
+also holds the stiffness of the initial displacements and the change of the material. With a
+small reference load its factors differ from the ones above by the order of the strain at
+buckling, 0.08 % in the slender column of the test, and a large reference load adds terms of
+higher order. Under `kin::shell::Corotational` it carries the membrane stiffness without a
+sign of that formulation ({doc}`limitations`), and its factors are wrong.
+
+The factors belong to a perfect elastic structure. A real one, with imperfections and with a
+material that yields or cracks, fails below them, and a `NonlinearAnalysis` with nonlinear
+kinematics follows it. The test `solve.buckling_analysis` compares columns of beams and of
+solid cells with the load of Euler, corrected for the shear flexibility, and a simply
+supported plate of shells with 4 π² D/b².
 
 `solve::AnalysisDirector` chains analyses on one model, for instance a static gravity preload
 followed by a dynamic run, and passes the state of each analysis to the next through a

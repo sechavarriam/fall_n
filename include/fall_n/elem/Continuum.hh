@@ -465,6 +465,49 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, indices, K_e));
     };
 
+    /// Geometric stiffness K_σ = Σ_g w_g det J_g G_gᵀ Ŝ_g G_g of the linear stress σ = D₀ B₀ u_e.
+    ///
+    /// It is the initial-stress stiffness of a linearized buckling analysis: the stress is the
+    /// linear one of u, from the tangent D₀ of the virgin material, on the reference
+    /// configuration, so K_σ is proportional to u and no material point is evaluated.
+    /// The formula does not depend on the kinematic policy.
+    ///
+    /// \param u_e  element DOFs, node by node [L]
+    Eigen::MatrixXd K_sigma(const Eigen::VectorXd& u_e)
+    {
+        const auto n = ndof * num_nodes();
+        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(n, n);
+        for (std::size_t gp = 0; gp < num_points(); ++gp) {
+            const auto ref_pt = geometry_->xi(gp);
+            const double w = geometry_->weight(gp);
+            const double Jdet = geometry_->measure_density(ref_pt);
+            coord_type Xi{};
+            for (std::size_t k = 0; k < dim; ++k)
+                Xi[k] = ref_pt[k];
+
+            const Eigen::VectorXd stress =
+                fall_n::mat::detail::point_initial_tangent(points_, gp) * (B(Xi) * u_e);
+            constexpr auto NV = fall_n::math::voigt_size<dim>();
+            const Eigen::Vector<double, static_cast<int>(NV)> S_voigt =
+                stress.template head<static_cast<int>(NV)>();
+            const auto S = fall_n::kin::TotalLagrangian::stress_voigt_to_matrix<dim>(S_voigt);
+            const auto grad = fall_n::kin::material_gradients<dim>(geometry_, num_nodes(), Xi);
+            K_e += w * Jdet * fall_n::kin::TotalLagrangian::geometric_stiffness<dim>(grad, ndof, S);
+        }
+        return K_e;
+    }
+
+    /// Adds K_sigma(u_e) into K at the DOFs of the element (elem::GeometricAssembling).
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param K        assembled PETSc matrix, not owned
+    void add_K_sigma(petsc::DofField u_local, Mat K)
+    {
+        const Eigen::MatrixXd K_e = K_sigma(gather(u_local));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
+    }
+
     // ========================== Nonlinear element operations ================================
 
     // Element vectors and matrices without PETSc writes. They take the element DOFs u_e and

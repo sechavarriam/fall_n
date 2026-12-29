@@ -626,6 +626,71 @@ public:
         return T.transpose() * K_loc * T;
     }
 
+    /// Geometric stiffness K_σ of the membrane forces of the linear solution u_e, in global
+    /// components.
+    ///
+    /// It is the initial-stress stiffness of a linearized buckling analysis: the stress is the
+    /// linear one of u, from the tangent D₀ of the virgin material, on the reference
+    /// configuration, so K_σ is proportional to u and no material point is evaluated.
+    /// With N_αβ the membrane forces of D₀ B u_loc,
+    ///
+    ///     K_σ(u_kI, u_kJ) = ∫ N_αβ ∂N_I/∂x_α ∂N_J/∂x_β dA   for the three translations k,
+    ///
+    /// integrated with the rule of the cell. The share of the rotations, of order (h/L)², is
+    /// left out. It is not the tension_stiffness of kin::shell::Corotational, a heuristic
+    /// without the sign of the forces.
+    ///
+    /// \param u_e  global element DOFs [L], [rad]
+    matrix_type K_sigma(const Eigen::VectorXd& u_e)
+    {
+        const Eigen::Matrix3d current_frame = std::exchange(R_, R_ref_);
+        const matrix_type T = transformation_matrix();
+        const vector_type u_loc = T * vector_type{u_e};
+        matrix_type K_loc = matrix_type::Zero();
+        for (std::size_t gp = 0; gp < geometry_->num_points(); ++gp) {
+            const auto xi_view = geometry_->xi(gp);
+            const double w = geometry_->weight(gp);
+            const double dm = geometry_->measure_density(xi_view);
+            const tangent_type C = fall_n::mat::detail::point_initial_tangent(points_, gp);
+            const auto resultants = (C * (B_local(xi_view[0], xi_view[1]) * u_loc)).eval();
+            Eigen::Matrix2d membrane; // N₁₁, N₂₂ and N₁₂ are the first three resultants
+            membrane << resultants[0], resultants[2], resultants[2], resultants[1];
+
+            // ∂N/∂x = j⁻ᵀ ∂N/∂ξ in the axes of the reference frame.
+            const Eigen::Matrix2d j_inv =
+                fall_n::kin::shell::in_plane_jacobian(geometry_, R_ref_, xi_view[0], xi_view[1])
+                    .inverse();
+            const std::size_t count = geometry_->num_nodes();
+            Eigen::Matrix<double, 2, Eigen::Dynamic> grad(2, static_cast<Eigen::Index>(count));
+            for (std::size_t I = 0; I < count; ++I) {
+                grad.col(static_cast<Eigen::Index>(I)) =
+                    j_inv.transpose() * Eigen::Vector2d{geometry_->shape_derivative(I, 0, xi_view),
+                                                        geometry_->shape_derivative(I, 1, xi_view)};
+            }
+            const Eigen::MatrixXd pair = w * dm * (grad.transpose() * membrane * grad);
+            for (Eigen::Index I = 0; I < pair.rows(); ++I) {
+                for (Eigen::Index J = 0; J < pair.cols(); ++J) {
+                    for (Eigen::Index k = 0; k < 3; ++k) {
+                        K_loc(6 * I + k, 6 * J + k) += pair(I, J);
+                    }
+                }
+            }
+        }
+        R_ = current_frame;
+        return T.transpose() * K_loc * T;
+    }
+
+    /// Adds K_sigma(u_e) into K at the DOFs of the element (elem::GeometricAssembling).
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param K        assembled PETSc matrix, not owned
+    void add_K_sigma(petsc::DofField u_local, Mat K)
+    {
+        const matrix_type K_e = K_sigma(gather(u_local));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
+    }
+
     /// Adds K() into the global matrix model_K at the DOFs of the element.
     ///
     /// \param model_K  assembled PETSc matrix, not owned

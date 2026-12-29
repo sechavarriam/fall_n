@@ -19,6 +19,7 @@ file(GLOB_RECURSE _fall_n_headers CONFIGURE_DEPENDS
 # The headers that need SLEPc stop with an #error without it. They are a header set of their
 # own, installed always and verified (CMAKE_VERIFY_INTERFACE_HEADER_SETS) when SLEPc is there.
 set(_fall_n_slepc_headers
+  "${PROJECT_SOURCE_DIR}/include/fall_n/BucklingAnalysis.hh"
   "${PROJECT_SOURCE_DIR}/include/fall_n/ModalAnalysis.hh"
   "${PROJECT_SOURCE_DIR}/include/fall_n/solve/detail/eigenpairs.hh")
 list(REMOVE_ITEM _fall_n_headers ${_fall_n_slepc_headers})

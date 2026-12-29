@@ -32,7 +32,7 @@ does the tag `campaigns-2026-09`. Development happens on `main`.
 
 fall_n is header-only. It needs CMake 3.25 or newer, Ninja, GCC 14 or newer, an MPI
 implementation, PETSc 3.22 or newer, Eigen 3.4 and VTK 9. OpenMP is used when found, and so is
-SLEPc, which the modal analysis needs.
+SLEPc, which the modal and buckling analyses need.
 
 **Windows (MSYS2 UCRT64).** Install the packages from an MSYS2 UCRT64 shell, and the
 Microsoft MPI runtime (`msmpi.dll`), for example with `winget install Microsoft.msmpi`:

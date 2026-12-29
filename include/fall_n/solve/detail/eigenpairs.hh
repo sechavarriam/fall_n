@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 /// \file
-/// The generalized symmetric eigenproblem that the modal analysis solves with SLEPc
-/// [HernandezRomanVidal2005_SLEPc]: solve::detail::Eigenpairs and solve::detail::smallest_eigenpairs.
+/// The generalized symmetric eigenproblems that the modal and the buckling analysis solve with
+/// SLEPc [HernandezRomanVidal2005_SLEPc]: solve::detail::Eigenpairs,
+/// solve::detail::smallest_eigenpairs and solve::detail::critical_eigenpairs.
 #pragma once
 
 #if !defined(FALL_N_WITH_SLEPC)
@@ -115,6 +116,62 @@ inline bool normalize(Mat B, Vec x)
             continue;
         }
         pairs.values.push_back(static_cast<double>(value));
+        pairs.vectors.push_back(std::move(vector));
+    }
+    pairs.converged = pairs.values.size() == static_cast<std::size_t>(count);
+    return pairs;
+}
+
+/// The smallest positive factors λ of K x = λ A x, in ascending order, for A = −K_σ.
+///
+/// K is symmetric positive definite and A symmetric without a sign, so the problem solved is
+/// A x = μ K x for the largest μ = 1/λ, by the Krylov-Schur method with one direct
+/// factorization of K. A pair with μ ≤ 0 is the buckling under the reversed load and is left
+/// out. Each vector is scaled to a largest entry of 1.
+///
+/// \param A       symmetric matrix −K_σ, assembled; not owned
+/// \param K       symmetric positive definite matrix, assembled; not owned
+/// \param count   number of pairs, positive
+/// \param prefix  options prefix of the EPS
+/// \throws petsc::Error when a SLEPc call fails, such as the factorization of a singular K
+[[nodiscard]] inline Eigenpairs critical_eigenpairs(Mat A, Mat K, int count, const char* prefix)
+{
+    start_slepc();
+    PetscInt rows = 0;
+    FALL_N_PETSC_CHECK(MatGetSize(A, &rows, nullptr));
+    const PetscInt wanted = std::min(static_cast<PetscInt>(count), rows);
+    petsc::OwnedHandle<EPS, EPSDestroy> eps;
+    FALL_N_PETSC_CHECK(EPSCreate(PetscObjectComm(reinterpret_cast<PetscObject>(A)), eps.ptr()));
+    FALL_N_PETSC_CHECK(EPSSetOptionsPrefix(eps.get(), prefix));
+    FALL_N_PETSC_CHECK(EPSSetOperators(eps.get(), A, K));
+    FALL_N_PETSC_CHECK(EPSSetProblemType(eps.get(), EPS_GHEP));
+    FALL_N_PETSC_CHECK(EPSSetDimensions(eps.get(), wanted, PETSC_DETERMINE, PETSC_DETERMINE));
+    FALL_N_PETSC_CHECK(EPSSetTolerances(eps.get(), 1.0e-10, PETSC_DETERMINE));
+    FALL_N_PETSC_CHECK(EPSSetWhichEigenpairs(eps.get(), EPS_LARGEST_REAL));
+    FALL_N_PETSC_CHECK(EPSSetFromOptions(eps.get()));
+    FALL_N_PETSC_CHECK(EPSSolve(eps.get()));
+
+    PetscInt found = 0;
+    FALL_N_PETSC_CHECK(EPSGetConverged(eps.get(), &found));
+    Eigenpairs pairs;
+    double largest = 0.0;
+    for (PetscInt k = 0; k < found && pairs.values.size() < static_cast<std::size_t>(count); ++k) {
+        Vec x = nullptr;
+        FALL_N_PETSC_CHECK(MatCreateVecs(A, &x, nullptr));
+        petsc::OwnedUnknowns vector{x};
+        PetscScalar value = 0.0;
+        FALL_N_PETSC_CHECK(EPSGetEigenpair(eps.get(), k, &value, nullptr, vector, nullptr));
+        const double mu = static_cast<double>(value);
+        largest = std::max(largest, mu);
+        if (!(mu > 1.0e-12 * largest)) {
+            break; // the rest buckle under the reversed load, or not at all
+        }
+        PetscReal low = 0.0;
+        PetscReal high = 0.0;
+        FALL_N_PETSC_CHECK(VecMin(vector, nullptr, &low));
+        FALL_N_PETSC_CHECK(VecMax(vector, nullptr, &high));
+        FALL_N_PETSC_CHECK(VecScale(vector, 1.0 / (-low > high ? low : high)));
+        pairs.values.push_back(1.0 / mu);
         pairs.vectors.push_back(std::move(vector));
     }
     pairs.converged = pairs.values.size() == static_cast<std::size_t>(count);

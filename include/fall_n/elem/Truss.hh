@@ -612,6 +612,43 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
     }
 
+    /// Adds the geometric stiffness K_σ = Σ_g N_g dV_g N′ᵀ H N′ of the bar into K, with the
+    /// axial force N = A E₀ B u_e of the linear solution (elem::GeometricAssembling).
+    ///
+    /// It is the initial-stress stiffness of a linearized buckling analysis: the stress is the
+    /// linear one of u, from the tangent D₀ of the virgin material, on the reference
+    /// configuration, so K_σ is proportional to u and no material point is evaluated.
+    /// H is what the stress multiplies in the tangent of the formulation at u = 0: I for the
+    /// Green-Lagrange strain, and I − t tᵀ, the turn of the axis t, for the engineering strain
+    /// of the corotational formulation and for the linear one.
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param K        assembled PETSc matrix, not owned
+    void add_K_sigma(petsc::DofField u_local, Mat K)
+    {
+        const vector_type u_e = gather_fixed(u_local);
+        matrix_type K_e = matrix_type::Zero();
+        for (std::size_t gp = 0; gp < points_.num_points(); ++gp) {
+            const auto state = evaluate_point(gp, vector_type::Zero());
+            const double E = fall_n::mat::detail::point_initial_tangent(points_, gp)(0, 0);
+            const double force = area_ * E * (state.B * u_e)(0, 0);
+            block_type turn = state.second;
+            if constexpr (KinematicPolicy::is_linear) {
+                const axis_type axis = geometry_->jacobian(geometry_->xi(gp)).col(0).normalized();
+                turn = block_type::Identity() - axis * axis.transpose();
+            }
+            for (std::size_t a = 0; a < num_nodes_; ++a) {
+                for (std::size_t b = 0; b < num_nodes_; ++b) {
+                    K_e.template block<static_cast<int>(Dim), static_cast<int>(Dim)>(
+                        static_cast<Eigen::Index>(a * Dim), static_cast<Eigen::Index>(b * Dim)) +=
+                        (force * state.dV * state.dN_ds[a] * state.dN_ds[b]) * turn;
+                }
+            }
+        }
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
+    }
+
     /// Adds the internal force f = Σ_g A σ_g dV_g Bᵀ of the displacements in u_local into
     /// f_local, with the committed internal variables of the laws. A formulation that is not
     /// linear uses its strain, its row B and the stress conjugate to them.

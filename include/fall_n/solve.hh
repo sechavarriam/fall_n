@@ -39,6 +39,7 @@
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/ExplicitAnalysis.hh>
 #if defined(FALL_N_WITH_SLEPC)
+#include <fall_n/BucklingAnalysis.hh>
 #include <fall_n/ModalAnalysis.hh>
 #endif
 #include <fall_n/solve/ArcLength.hh>

@@ -167,6 +167,19 @@ concept MassAssembling = requires(E& e, Mat M) { e.add_mass(M); };
 template <typename E>
 concept MassLumping = requires(E& e, petsc::detail::AsDofField m) { e.add_lumped_mass(m); };
 
+/// Element that adds its geometric stiffness K_σ into a global matrix through
+/// add_K_sigma(u, K): the initial-stress stiffness of the linear stress of the displacement u,
+/// on the reference configuration [bathe2014_FiniteElementProcedures].
+///
+/// K_σ is proportional to u, and the element evaluates no material point for it, so its
+/// committed and trial states do not change. Model::assemble_K_sigma and the handles call it
+/// on the elements that model it.
+///
+/// \tparam E  element type
+template <typename E>
+concept GeometricAssembling =
+    requires(E& e, petsc::detail::AsDofField u, Mat K) { e.add_K_sigma(u, K); };
+
 /// Element whose form of the mass matrix is chosen through set_lumping(policy), an
 /// elem::Lumping.
 ///

@@ -17,9 +17,12 @@
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
+#include <fall_n/LinearAnalysis.hh>
+#if defined(FALL_N_WITH_SLEPC)
+#include <fall_n/BucklingAnalysis.hh>
+#endif
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/ExplicitAnalysis.hh>
-#include <fall_n/LinearAnalysis.hh>
 #if defined(FALL_N_WITH_SLEPC)
 #include <fall_n/ModalAnalysis.hh>
 #endif

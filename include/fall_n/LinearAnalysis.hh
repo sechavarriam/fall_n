@@ -103,6 +103,9 @@ public:
     /// Model that the analysis solves, read only.
     [[nodiscard]] const ModelType& model() const noexcept { return *model_; }
 
+    /// Solution u of the last solve, a vector of unknowns; null before the first. Valid until the
+    /// next solve; the analysis keeps ownership.
+    [[nodiscard]] petsc::Unknowns solution() const { return u_; }
     /// KSP reason of the last solve; KSP_CONVERGED_ITERATING before the first.
     [[nodiscard]] KSPConvergedReason converged_reason() const noexcept { return reason_; }
 

@@ -702,6 +702,12 @@ public:
         const auto k = KinematicPolicy::template evaluate<Dim>(
             frame0_, typename KinematicPolicy::template State<Dim>{}, x0, x1,
             vector_type::Zero().eval());
+        return KinematicPolicy::template global_tangent<Dim>(k, local_K(), vector_type::Zero());
+    }
+
+    /// K_loc = Σ_g w_g det J_g B_gᵀ D₀ B_g of the virgin sections, in local components.
+    [[nodiscard]] matrix_type local_K()
+    {
         matrix_type K_loc = matrix_type::Zero();
         const auto ngp = geometry_->num_points();
         for (std::size_t gp = 0; gp < ngp; ++gp) {
@@ -712,7 +718,44 @@ public:
             const tangent_type C = fall_n::mat::detail::point_initial_tangent(points_, gp);
             K_loc += w * dm * (B_gp.transpose() * C * B_gp);
         }
-        return KinematicPolicy::template global_tangent<Dim>(k, K_loc, vector_type::Zero());
+        return K_loc;
+    }
+
+    /// Geometric stiffness K_σ of the section forces of the linear solution u_e, in global
+    /// components.
+    ///
+    /// It is the initial-stress stiffness of a linearized buckling analysis: the stress is the
+    /// linear one of u, from the tangent D₀ of the virgin material, on the reference
+    /// configuration, so K_σ is proportional to u and no material point is evaluated.
+    /// With f_loc = K_loc T₀ u_e the local end forces, K_σ is the variation of the corotational
+    /// force map Bᵀ f_loc at fixed f_loc (kin::beam::Corotational) at u = 0, for both kinematic
+    /// policies: the axial force turned by the chord, N/L, and the end moments and torque. In
+    /// 3D the moments give it a skew part, which cancels between the elements of a node in
+    /// equilibrium without an applied moment; the symmetric part is returned.
+    ///
+    /// \param u_e  global element DOFs [L], [rad]
+    matrix_type K_sigma(const Eigen::VectorXd& u_e)
+    {
+        using Turning = fall_n::kin::beam::Corotational;
+        const auto [x0, x1] = node_coords();
+        const matrix_type T = fall_n::kin::beam::SmallRotation::transformation<Dim>(frame0_.R);
+        const vector_type f_loc = local_K() * (T * vector_type{u_e});
+        const auto k = Turning::template evaluate<Dim>(
+            frame0_, typename Turning::template State<Dim>{}, x0, x1, vector_type::Zero().eval());
+        const matrix_type K_g =
+            Turning::template global_tangent<Dim>(k, matrix_type::Zero().eval(), f_loc);
+        return 0.5 * (K_g + K_g.transpose());
+    }
+
+    /// Adds K_sigma(u_e) into K at the DOFs of the element (elem::GeometricAssembling).
+    ///
+    /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \param K        assembled PETSc matrix, not owned
+    void add_K_sigma(petsc::DofField u_local, Mat K)
+    {
+        const matrix_type K_e = K_sigma(gather(u_local));
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
     }
 
     /// Adds K() into the global matrix model_K at the DOFs of the element.

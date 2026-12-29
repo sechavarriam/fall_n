@@ -2140,6 +2140,30 @@ public:
         FALL_N_PETSC_CHECK(MatAssemblyEnd(M, MAT_FINAL_ASSEMBLY));
     }
 
+    /// Writes the finished geometric stiffness K_σ of the model into K: that of the linear
+    /// stress of the displacement u, on the reference configuration.
+    ///
+    /// The member exists for an element type that gives its geometric stiffness
+    /// (elem::GeometricAssembling). It zeroes K first and assembles it at the end. u becomes the
+    /// trial displacement of the model, with the prescribed values added, and no material
+    /// point is evaluated. The terms that are not elements have no share.
+    ///
+    /// \param u  vector of unknowns [L], [rad]; borrowed
+    /// \param K  matrix of make_matrix(); not owned
+    /// \throws fall_n::Error of kind usage when a type-erased element holds one without a
+    ///         geometric stiffness
+    void assemble_K_sigma(fall_n::petsc::Unknowns u, Mat K)
+        requires elem::GeometricAssembling<element_type>
+    {
+        set_trial(u);
+        FALL_N_PETSC_CHECK(MatZeroEntries(K));
+        for (auto& element : elements_) {
+            element.add_K_sigma(trial_displacement(), K);
+        }
+        FALL_N_PETSC_CHECK(MatAssemblyBegin(K, MAT_FINAL_ASSEMBLY));
+        FALL_N_PETSC_CHECK(MatAssemblyEnd(K, MAT_FINAL_ASSEMBLY));
+    }
+
     /// Writes the lumped mass of the model into m, a vector of unknowns: one diagonal mass per
     /// unknown, the sum of the lumped masses of the elements.
     ///

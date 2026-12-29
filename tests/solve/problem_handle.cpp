@@ -386,7 +386,7 @@ TEST_CASE("a model behind the handle gives the numbers of the model")
     CHECK(problem.offers(solve::Capability::load));
     CHECK(problem.offers(solve::Capability::time));
     CHECK(problem.offers(solve::Capability::lumped_mass));
-    CHECK_FALSE(problem.offers(solve::Capability::geometric));
+    CHECK(problem.offers(solve::Capability::geometric));
 
     // The damping is of the state of the model: offered once one is set.
     CHECK_FALSE(problem.offers(solve::Capability::damping));

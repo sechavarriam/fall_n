@@ -18,7 +18,7 @@ if(PETSC_VERSION VERSION_LESS 3.22)
   message(FATAL_ERROR "fall_n needs PETSc 3.22 or newer; found ${PETSC_VERSION}")
 endif()
 
-# SLEPc is optional: the modal analysis needs it. Its release must be the one of PETSc,
+# SLEPc is optional: the modal and buckling analyses need it. Its release must be the one of PETSc,
 # major.minor. SLEPC_DIR, when set, points pkg-config at that installation.
 set(FALL_N_WITH_SLEPC FALSE)
 if(FALL_N_USE_SLEPC)

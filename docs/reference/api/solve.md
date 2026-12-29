@@ -199,7 +199,7 @@ which adds into an object that its caller zeroes and assembles.
 | `DynamicAnalysis` | `TangentAssembling`, `MassAssembling`, `StateCheckpointing`, `TimeDependent`, optionally `OperatorDamped` or `DampingAssembling` with `StiffnessAssembling`, `MassExcited` and `StateInitializing` |
 | `ExplicitAnalysis` | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent`, optionally `TangentAssembling` for the estimate of its stability bound and `StateInitializing` |
 | `ModalAnalysis` | `StiffnessAssembling`, `MassAssembling`, optionally `TangentAssembling` with `HistoryCommitting` for the modes at the accepted state and `RigidMoving` for the participation factors |
-| linearized buckling (planned) | `StiffnessAssembling`, `GeometricAssembling` |
+| `BucklingAnalysis` | `ResidualAssembling`, `StiffnessAssembling`, `HistoryCommitting`, `LoadScalable`, and `GeometricAssembling` or `TangentAssembling` |
 
 The analyses of the library are constrained by their rows. `TangentAssembling` includes
 `ResidualAssembling`, and `StateCheckpointing` includes `HistoryCommitting`, the state in two
@@ -256,6 +256,12 @@ the operations of its row. `solve::Backend` below is the forerunner of these con
 `Stiffness` chooses the stiffness of a modal analysis (`ModalAnalysis::set_stiffness`).
 
 ```{doxygenenum} fall_n::solve::Stiffness
+```
+
+`GeometricStiffness` chooses where a buckling analysis takes K_σ from
+(`BucklingAnalysis::set_geometric_stiffness`).
+
+```{doxygenenum} fall_n::solve::GeometricStiffness
 ```
 
 ### A problem whose type is erased

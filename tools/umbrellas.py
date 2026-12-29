@@ -62,7 +62,8 @@ SUMMARY = {
 HAND = {"kin", "solve"}
 # Headers that need an optional dependency, with the macro that the build defines when it was
 # found. An umbrella includes them behind it.
-OPTIONAL = {"fall_n/ModalAnalysis.hh": "FALL_N_WITH_SLEPC"}
+OPTIONAL = {"fall_n/BucklingAnalysis.hh": "FALL_N_WITH_SLEPC",
+            "fall_n/ModalAnalysis.hh": "FALL_N_WITH_SLEPC"}
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"](fall_n/[^>"]+)[>"]', re.M)
 
 
