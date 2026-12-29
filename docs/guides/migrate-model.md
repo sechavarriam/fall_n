@@ -121,6 +121,15 @@ rank. These readings changed.
   0.2 a linear analysis read `Model::loads()` and the prescribed values alone. A model with a
   base excitation needs its influence vectors (`Model::prepare_excitation`), as a nonlinear
   static analysis of it does.
+- A base excitation of a model with a consistent mass has the mass that couples the unknowns
+  with the supports, which 0.2 left out. The results change by the order of the size of the
+  elements next to the base.
+- A dynamic run with prescribed values that change in time has the inertia and the damping of
+  that motion, which 0.2 left out, so its results change. Give the velocity and the
+  acceleration of a measured record in `bc::Prescribed`: without them the model takes central
+  differences of the displacement, and a history with kinks, such as a piecewise linear one,
+  gives peaks of acceleration. A callable of `set_prescribed_function` is called three times
+  per evaluation, at t − Δt, t + Δt and t, so it must depend on its argument alone.
 - A dynamic analysis starts from the initial conditions of the pattern of its model. In 0.2
   they applied only after `set_initial_conditions(pattern)`. The analysis takes them in its
   `setup()`, which the stepping and solve members call, so `solution()` and `velocity()` hold

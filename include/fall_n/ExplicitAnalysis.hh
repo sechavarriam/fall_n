@@ -246,6 +246,13 @@ public:
         FALL_N_PETSC_CHECK(VecCopy(mass_, inverse_));
         FALL_N_PETSC_CHECK(VecReciprocal(inverse_));
 
+        // The base excitations of the problem act on this mass. A diagonal matrix couples no
+        // unknown with a prescribed value, so an imposed motion adds no inertia of its own.
+        Mat diagonal = nullptr;
+        FALL_N_PETSC_CHECK(MatCreateDiagonal(mass_, &diagonal));
+        const petsc::OwnedMat lent{diagonal};
+        solve::prepare_excitation(*model_, lent);
+
         // The initial state: what the program set, and the one of the problem for the rest.
         if (!u_ || !v_) {
             petsc::OwnedUnknowns u_start = model_->make_vector();

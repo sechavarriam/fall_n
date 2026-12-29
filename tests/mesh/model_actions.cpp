@@ -265,10 +265,11 @@ TEST_CASE("prepare_excitation builds M g and the residual adds the base excitati
     solve::prepare_excitation(model, M);
     model.assemble_residual(u, r);
 
-    // At u = 0 the residual is a_g(t) M g. Its entries add up to a_g times the mass of the free
-    // part along z, ρ (3 + 1/3): the cell at the clamp gives a third of its mass.
+    // At u = 0 the residual is a_g(t) (M g + M_fc g_c). Its entries add up to a_g times the mass
+    // that the unknowns carry, ρ (3 + 1/2): the cell at the clamp gives a third of its mass
+    // through its free nodes and a sixth through their coupling with the clamped ones.
     PetscScalar total = 0.0;
     REQUIRE(VecSum(r, &total) == PETSC_SUCCESS);
-    CHECK(static_cast<double>(total) == doctest::Approx(3.0 * density * (3.0 + 1.0 / 3.0)));
+    CHECK(static_cast<double>(total) == doctest::Approx(3.0 * density * (3.0 + 1.0 / 2.0)));
     model.revert();
 }

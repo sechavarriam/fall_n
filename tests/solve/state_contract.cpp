@@ -10,6 +10,7 @@
 // The body is a block of J2 plasticity under a traction that takes it past yield. The checks
 // compare vectors entry by entry, bit for bit, wherever the contract says "the same state".
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 
@@ -62,6 +63,23 @@ struct Tripwire {
     void revert() const {}
 };
 static_assert(fall_n::elem::ResidualTerm<Tripwire>);
+
+/// A term without a force that records the largest load factor that its model committed.
+template <typename ModelType>
+struct Reached {
+    double* furthest; ///< the record, of the test
+    ModelType* model; ///< the model of the term
+    void add_K(Mat /*K*/) const {}
+    void add_internal_force(petsc::DofField /*u*/, petsc::DofField /*f*/) const {}
+    void add_K_T(petsc::DofField /*u*/, Mat /*K*/) const {}
+    void commit(petsc::DofField /*u*/) const
+    {
+        *furthest = std::max(*furthest, model->trial_load_factor());
+    }
+    void revert() const {}
+};
+template <typename ModelType>
+Reached(double*, ModelType*) -> Reached<ModelType>;
 
 /// A unit block of 2 × 2 × 2 cells of J2 plasticity, clamped at z = 0 and pulled along z on its
 /// top face.
@@ -181,6 +199,39 @@ TEST_CASE("a step that the analysis rejects leaves no trace in the model")
     const double scale = largest(reference.solution());
     CHECK(scale > 0.0);
     CHECK(apart(analysis.solution(), reference.solution()) <= 1.0e-9 * scale);
+}
+
+TEST_CASE("a requested step that fails after accepted sub-increments is undone as a whole")
+{
+    // The evaluation throws for p > 0.6: of the second step, from 0.5 to 1, the bisection
+    // accepts a first part and then fails.
+    Block block;
+    auto& model = block.model;
+    Analysis analysis{model};
+    analysis.set_log(solve::Trace::off);
+    double furthest = 0.0;
+    model.add_term(Reached{&furthest, &model});
+    const auto law = solve::make_control([&block](double p, auto* m) {
+        m->set_load_factor(p);
+        block.armed = p > 0.6;
+    });
+    CHECK_FALSE(analysis.solve_incremental({.count = 2, .max_bisections = 4}, law));
+    block.armed = false;
+    CHECK(furthest > 0.5); // a sub-increment past the first step was accepted
+
+    // The position, the load factor and the state are together those of the first step.
+    CHECK(analysis.time() == 0.5);
+    CHECK(analysis.num_steps() == 1);
+    CHECK(model.load_factor() == 0.5);
+
+    Block clean;
+    Analysis reference{clean.model};
+    reference.set_log(solve::Trace::off);
+    reference.begin_incremental({.count = 2});
+    REQUIRE(reference.step());
+    CHECK(same(model.displacement(), clean.model.displacement()));
+    CHECK(same(block.internal_force(analysis.solution()),
+               clean.internal_force(reference.solution())));
 }
 
 TEST_CASE("the same increment taken twice from a checkpoint gives the same state")

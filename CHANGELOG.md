@@ -69,6 +69,8 @@ contributions that are not finite elements.
 - SLEPc, an optional dependency of the release of PETSc, which the two analyses need. The option
   `FALL_N_USE_SLEPC`, `ON` by default, uses it when it is found. Without it
   their headers stop with an `#error` and `<fall_n/fall_n.hh>` leaves them out.
+- `Model::set_time(t, step)`, which also takes the step of the differences that derive the rates
+  of an imposed motion. The dynamic analysis calls it with its time step.
 - `Model::rigid_translation(axis, g)`, the unit rigid translation of the model along a global
   axis, with the concept `solve::RigidMoving`. The base excitations of a pattern use it.
 - `fall_n::ExplicitAnalysis`, in `<fall_n/ExplicitAnalysis.hh>`: the explicit dynamic analysis
@@ -173,6 +175,17 @@ contributions that are not finite elements.
   of its solve accepted with its solution: 1 in every case, or those of its combination.
 - **Changes behaviour.** A load added to a model after an analysis was set up reaches the next
   control step. The analysis read `Model::loads()` once, in its setup.
+- **Changes results.** The dynamic residual has the inertia and the damping of an imposed
+  motion, M_fc ü_D + C_fc u̇_D. A structure moved by its prescribed degrees of freedom, such as
+  by several supports with their own records, received the elastic force of the motion alone.
+  `bc::Prescribed` takes the optional histories `velocity` and `acceleration`, and the model
+  derives by central differences, with the time step of the analysis, the ones that are not
+  given.
+- **Changes results.** The load of a uniform base excitation has the mass that couples the
+  unknowns with the supports, M_fc ĝ_c, besides M ĝ. A consistent mass left out a sixth of the
+  mass of the elements next to the base, an error of first order in their size, and the same
+  motion imposed as a displacement gave another answer. A lumped mass has no such coupling and
+  its results do not change.
 - **Changes results.** `elem::Continuum::lumped_mass()` follows the rule of `add_lumped_mass`:
   on a cell where a row sum of the consistent mass is not positive it returns the scaled
   diagonal. It returned the row sums, zero or negative entries included. On the Lagrange

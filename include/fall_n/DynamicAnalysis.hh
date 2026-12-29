@@ -232,6 +232,9 @@ private:
 
     /// Assembles F = f_int(u) − f_ext(t) + Σ a_g(t) M ĝ_dir + M ü + C u̇ into F.
     ///
+    /// M ü and C u̇ are those of the unknowns. The inertia and the damping of the prescribed
+    /// values that move, M_fc ü_D + C_fc u̇_D, are in the residual of the model.
+    ///
     /// The model writes its residual at the time t of the evaluation (Model::set_time, then
     /// Model::assemble_residual): its prescribed values u_D(t), its internal force at u + u_D(t)
     /// and its actions, the external force and the base excitations. The inertia and the
@@ -249,7 +252,7 @@ private:
         // 1. The residual of the model at the time of the evaluation: its prescribed values
         //    u_D(t), its internal force at the unknowns and its actions,
         //    F = f_int(u) − f_ext(t) + Σ a_g(t) M ĝ (Model::set_time, Model::assemble_residual).
-        model->set_time(t);
+        solve::detail::set_time(*model, t, self->time_step());
         model->assemble_residual(U, F);
 
         // 2. F += M ü

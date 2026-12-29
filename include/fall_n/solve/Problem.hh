@@ -172,6 +172,8 @@ private:
 
         /// Sets the trial time of the actions (TimeDependent).
         virtual void set_time(double t) = 0;
+        /// Sets the trial time of the actions, with the time step of the analysis.
+        virtual void set_time(double t, double step) = 0;
         /// Writes the initial state of the actions into u and v (StateInitializing).
         virtual void initial_state(petsc::Unknowns u, petsc::Unknowns v) = 0;
         /// Writes the unit rigid translation along an axis into g (RigidMoving).
@@ -417,6 +419,15 @@ private:
                 refuse(Capability::time);
             }
         }
+        /// Forwards the step to a P that takes it, and the time alone to the others.
+        void set_time(double t, double step) override
+        {
+            if constexpr (TimeDependent<P>) {
+                detail::set_time(*problem_, t, step);
+            } else {
+                refuse(Capability::time);
+            }
+        }
         /// Forwards to P::initial_state, or leaves u and v at zero.
         void initial_state(petsc::Unknowns u, petsc::Unknowns v) override
         {
@@ -602,6 +613,10 @@ public:
     ///
     /// \throws fall_n::Error of kind usage when the problem does not offer Capability::time
     void set_time(double t) { impl_->set_time(t); }
+    /// Sets the trial time of the actions of the problem, with the time step of the analysis.
+    ///
+    /// \throws fall_n::Error of kind usage when the problem does not offer Capability::time
+    void set_time(double t, double step) { impl_->set_time(t, step); }
     /// Writes the initial state of the actions of the problem into u and v; zero for a problem
     /// without initial conditions.
     void initial_state(petsc::Unknowns u, petsc::Unknowns v) { impl_->initial_state(u, v); }

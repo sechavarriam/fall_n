@@ -289,6 +289,17 @@ private:
         fall_n::petsc::OwnedUnknowns influence; ///< M ĝ of the axis, see prepare_excitation
     };
     std::vector<Excitation> excitations_{}; ///< base excitations of the pattern, in its order
+    /// What couples the unknowns with the constrained degrees of freedom that move: the columns
+    /// of the mass and of the damping at them, built by prepare_excitation.
+    struct Motion {
+        std::vector<PetscInt> dofs{};           ///< local indices of the constrained DOFs
+        fall_n::petsc::OwnedMat mass{};         ///< columns of M, one row per local DOF
+        fall_n::petsc::OwnedMat damping{};      ///< columns of C; null without a damping
+        fall_n::petsc::OwnedVec velocity{};     ///< u̇_D at dofs [L/T]
+        fall_n::petsc::OwnedVec acceleration{}; ///< ü_D at dofs [L/T²]
+    };
+    Motion motion_{};       ///< imposed motion; empty without prescribed values in time
+    double rate_step_{0.0}; ///< step of the differences of the imposed histories [T]
     /// Work vector of the forces of the pattern at the trial time, in the unknowns [F].
     fall_n::petsc::OwnedUnknowns action_force_{};
 
@@ -816,6 +827,186 @@ private:
                     "setup() has already laid out the degrees of freedom; fix or prescribe it "
                     "before Model::setup(), and after it change only its value (set_prescribed)",
                     call, local_dof, node_idx)};
+        }
+    }
+
+    /// True when the model prescribes a value in time: a pattern with prescribed histories, or
+    /// set_prescribed_function.
+    [[nodiscard]] bool moves_in_time() const noexcept
+    {
+        return prescribed_function_ || (pattern_ && pattern_->has_prescribed());
+    }
+
+    /// Builds motion_ for the mass matrix M of the caller, or leaves it empty: when no value is
+    /// prescribed in time and the pattern has no base excitation, and when M is diagonal, which
+    /// couples no two degrees of freedom. The damping enters with the values in time alone.
+    void build_motion(Mat M)
+    {
+        motion_ = {};
+        PetscBool diagonal = PETSC_FALSE;
+        FALL_N_PETSC_CHECK(
+            PetscObjectTypeCompare(reinterpret_cast<PetscObject>(M), MATDIAGONAL, &diagonal));
+        const bool in_time = moves_in_time();
+        if ((!in_time && excitations_.empty()) || diagonal == PETSC_TRUE) {
+            return;
+        }
+        for (const auto& node : domain_->nodes()) {
+            const auto dofs = node.dofs();
+            for (std::size_t d = 0; d < dofs.size(); ++d) {
+                if (is_constrained(node.id(), d)) {
+                    motion_.dofs.push_back(dofs[d]);
+                }
+            }
+        }
+        if constexpr (elem::MassAssembling<element_type>) {
+            // The matrices of the elements over every local degree of freedom, the constrained
+            // ones included: the local indices of the elements are their rows and columns.
+            PetscInt n = 0;
+            FALL_N_PETSC_CHECK(VecGetSize(prescribed_, &n));
+            IS every = nullptr;
+            FALL_N_PETSC_CHECK(ISCreateStride(PETSC_COMM_SELF, n, 0, 1, &every));
+            const fall_n::petsc::OwnedHandle<IS, ISDestroy> rows{every};
+            ISLocalToGlobalMapping same = nullptr;
+            FALL_N_PETSC_CHECK(ISLocalToGlobalMappingCreateIS(every, &same));
+            const fall_n::petsc::OwnedHandle<ISLocalToGlobalMapping, ISLocalToGlobalMappingDestroy>
+                numbering{same};
+            const auto make_whole = [&] {
+                Mat A = nullptr;
+                FALL_N_PETSC_CHECK(MatCreate(PETSC_COMM_SELF, &A));
+                fall_n::petsc::OwnedMat owner{A};
+                FALL_N_PETSC_CHECK(MatSetSizes(A, n, n, n, n));
+                FALL_N_PETSC_CHECK(MatSetType(A, MATSEQAIJ));
+                FALL_N_PETSC_CHECK(MatSetLocalToGlobalMapping(A, same, same));
+                FALL_N_PETSC_CHECK(MatSetUp(A));
+                return owner;
+            };
+            const auto finish = [](Mat A) {
+                FALL_N_PETSC_CHECK(MatAssemblyBegin(A, MAT_FINAL_ASSEMBLY));
+                FALL_N_PETSC_CHECK(MatAssemblyEnd(A, MAT_FINAL_ASSEMBLY));
+            };
+            IS moving = nullptr;
+            FALL_N_PETSC_CHECK(ISCreateGeneral(PETSC_COMM_SELF,
+                                               static_cast<PetscInt>(motion_.dofs.size()),
+                                               motion_.dofs.data(), PETSC_COPY_VALUES, &moving));
+            const fall_n::petsc::OwnedHandle<IS, ISDestroy> columns{moving};
+
+            fall_n::petsc::OwnedMat mass = make_whole();
+            if (damping_ && in_time) {
+                // The damping reads K_0 and M in one pattern, that of K_0.
+                fall_n::petsc::OwnedMat K_0 = make_whole();
+                Mat stiffness = K_0.get();
+                for (auto& element : elements_) {
+                    element.add_K(stiffness);
+                }
+                finish(stiffness);
+                mass.reset();
+                FALL_N_PETSC_CHECK(MatDuplicate(stiffness, MAT_DO_NOT_COPY_VALUES, mass.ptr()));
+                fall_n::petsc::OwnedMat C;
+                FALL_N_PETSC_CHECK(MatDuplicate(stiffness, MAT_DO_NOT_COPY_VALUES, C.ptr()));
+                for (auto& element : elements_) {
+                    element.add_mass(mass.get());
+                }
+                finish(mass.get());
+                damping_(mass.get(), stiffness, C.get());
+                FALL_N_PETSC_CHECK(MatCreateSubMatrix(C.get(), every, moving, MAT_INITIAL_MATRIX,
+                                                      motion_.damping.ptr()));
+            } else {
+                for (auto& element : elements_) {
+                    element.add_mass(mass.get());
+                }
+                finish(mass.get());
+            }
+            FALL_N_PETSC_CHECK(MatCreateSubMatrix(mass.get(), every, moving, MAT_INITIAL_MATRIX,
+                                                  motion_.mass.ptr()));
+            FALL_N_PETSC_CHECK(
+                MatCreateVecs(motion_.mass.get(), motion_.acceleration.ptr(), nullptr));
+            FALL_N_PETSC_CHECK(VecDuplicate(motion_.acceleration.get(), motion_.velocity.ptr()));
+        }
+    }
+
+    /// Adds M_fc ĝ_c into f, a vector of unknowns: the mass that couples the unknowns with the
+    /// constrained degrees of freedom, times the rigid translation of these along axis.
+    /// \pre motion_.mass is built
+    void add_base_mass(std::size_t axis, fall_n::petsc::Unknowns f) const
+    {
+        DM dm = domain_->plex.dm;
+        fall_n::petsc::DMLocalVector g_lease{dm};
+        const fall_n::petsc::DofField g_local = g_lease;
+        write_translation(axis, g_local);
+        const auto count = static_cast<PetscInt>(motion_.dofs.size());
+        std::vector<PetscScalar> values(motion_.dofs.size(), 0.0);
+        FALL_N_PETSC_CHECK(VecGetValues(g_local, count, motion_.dofs.data(), values.data()));
+        fall_n::petsc::OwnedVec g_c;
+        FALL_N_PETSC_CHECK(VecDuplicate(motion_.acceleration.get(), g_c.ptr()));
+        for (PetscInt i = 0; i < count; ++i) {
+            FALL_N_PETSC_CHECK(
+                VecSetValue(g_c.get(), i, values[static_cast<std::size_t>(i)], INSERT_VALUES));
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(g_c.get()));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(g_c.get()));
+        fall_n::petsc::DMLocalVector lease{dm};
+        const fall_n::petsc::DofField pull = lease;
+        FALL_N_PETSC_CHECK(MatMult(motion_.mass.get(), g_c.get(), pull));
+        fall_n::petsc::to_unknowns(dm, pull, ADD_VALUES, f);
+    }
+
+    /// Writes the unit rigid translation along axis into g, constrained entries included.
+    void write_translation(std::size_t axis, fall_n::petsc::DofField g) const
+    {
+        FALL_N_PETSC_CHECK(VecSet(g, 0.0));
+        for (const auto& node : domain_->nodes()) {
+            if (node.num_dofs() > axis) {
+                FALL_N_PETSC_CHECK(VecSetValueLocal(g, node.dofs()[axis], 1.0, INSERT_VALUES));
+            }
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(g));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(g));
+    }
+
+    /// Writes u̇_D and ü_D of the constrained degrees of freedom at the trial time into motion_.
+    void evaluate_motion()
+    {
+        const auto count = static_cast<PetscInt>(motion_.dofs.size());
+        std::vector<PetscScalar> v(motion_.dofs.size(), 0.0);
+        std::vector<PetscScalar> a(motion_.dofs.size(), 0.0);
+        const auto read = [&](Vec field, std::vector<PetscScalar>& out) {
+            FALL_N_PETSC_CHECK(VecGetValues(field, count, motion_.dofs.data(), out.data()));
+        };
+        const double h = rate_step_;
+        if (!prescribed_function_) {
+            DM dm = domain_->plex.dm;
+            fall_n::petsc::DMLocalVector v_lease{dm};
+            fall_n::petsc::DMLocalVector a_lease{dm};
+            const fall_n::petsc::DofField v_local = v_lease;
+            const fall_n::petsc::DofField a_local = a_lease;
+            pattern_->evaluate_rates(trial_time_, h, v_local, a_local, *this);
+            read(v_local, v);
+            read(a_local, a);
+        } else if (h > 0.0) {
+            // The callable writes values alone: central differences of three calls, the last one
+            // at the trial time, which leaves its values in prescribed().
+            std::vector<PetscScalar> before(motion_.dofs.size());
+            std::vector<PetscScalar> after(motion_.dofs.size());
+            std::vector<PetscScalar> here(motion_.dofs.size());
+            prescribed_function_(trial_time_ - h);
+            read(prescribed_, before);
+            prescribed_function_(trial_time_ + h);
+            read(prescribed_, after);
+            prescribed_function_(trial_time_);
+            read(prescribed_, here);
+            for (std::size_t i = 0; i < here.size(); ++i) {
+                v[i] = (after[i] - before[i]) / (2.0 * h);
+                a[i] = (after[i] - 2.0 * here[i] + before[i]) / (h * h);
+            }
+        }
+        for (PetscInt i = 0; i < count; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            FALL_N_PETSC_CHECK(VecSetValue(motion_.velocity.get(), i, v[k], INSERT_VALUES));
+            FALL_N_PETSC_CHECK(VecSetValue(motion_.acceleration.get(), i, a[k], INSERT_VALUES));
+        }
+        for (Vec rate : {motion_.velocity.get(), motion_.acceleration.get()}) {
+            FALL_N_PETSC_CHECK(VecAssemblyBegin(rate));
+            FALL_N_PETSC_CHECK(VecAssemblyEnd(rate));
         }
     }
 
@@ -1861,6 +2052,20 @@ public:
             const double a_g = excitation.acceleration(trial_time_);
             FALL_N_PETSC_CHECK(VecAXPY(r, a_g, excitation.influence));
         }
+
+        // The imposed motion: M_fc ü_D + C_fc u̇_D, on the left side.
+        if (motion_.mass) {
+            evaluate_motion();
+            DM dm = domain_->plex.dm;
+            fall_n::petsc::DMLocalVector lease{dm};
+            const fall_n::petsc::DofField drag = lease;
+            FALL_N_PETSC_CHECK(MatMult(motion_.mass.get(), motion_.acceleration.get(), drag));
+            if (motion_.damping) {
+                FALL_N_PETSC_CHECK(
+                    MatMultAdd(motion_.damping.get(), motion_.velocity.get(), drag, drag));
+            }
+            fall_n::petsc::to_unknowns(dm, drag, ADD_VALUES, r);
+        }
     }
 
     /// Sets the pattern of the actions in time of the model: loads with a history, prescribed
@@ -1958,6 +2163,17 @@ public:
         }
     }
 
+    /// Sets the trial time t as set_time(t), and the step with which the model derives the
+    /// velocity and the acceleration of a prescribed value that comes without them.
+    ///
+    /// \param t     time [T]
+    /// \param step  step of the central differences [T], the time step of the analysis
+    void set_time(double t, double step)
+    {
+        rate_step_ = step;
+        set_time(t);
+    }
+
     /// Accepted time of the actions [T]: the one of the last commit, 0 for a model without one.
     [[nodiscard]] double time() const noexcept { return time_; }
 
@@ -1984,34 +2200,36 @@ public:
         DM dm = domain_->plex.dm;
         fall_n::petsc::DMLocalVector lease{dm};
         const fall_n::petsc::DofField g_local = lease;
-        FALL_N_PETSC_CHECK(VecSet(g_local, 0.0));
-        for (const auto& node : domain_->nodes()) {
-            if (node.num_dofs() > axis) {
-                FALL_N_PETSC_CHECK(
-                    VecSetValueLocal(g_local, node.dofs()[axis], 1.0, INSERT_VALUES));
-            }
-        }
-        FALL_N_PETSC_CHECK(VecAssemblyBegin(g_local));
-        FALL_N_PETSC_CHECK(VecAssemblyEnd(g_local));
+        write_translation(axis, g_local);
         FALL_N_PETSC_CHECK(VecSet(g, 0.0));
         fall_n::petsc::to_unknowns(dm, g_local, INSERT_VALUES, g);
     }
 
-    /// Builds the influence vector M ĝ of every base excitation of the pattern, from the mass
-    /// matrix that the caller assembled.
+    /// Builds the influence vector of every base excitation of the pattern, and what the
+    /// imposed values in time need, from the mass matrix that the caller assembled.
     ///
-    /// ĝ is the rigid translation along the axis of the excitation (rigid_translation). An
-    /// analysis lends its M once it has assembled it,
-    /// and again when the mass changes. Without excitations the call does nothing.
+    /// The influence vector is M ĝ over the unknowns, with ĝ the rigid translation along the
+    /// axis of the excitation (rigid_translation), plus M_fc ĝ_c: the supports move with the
+    /// base, and a consistent mass couples them with the unknowns next to them. The second part
+    /// comes from the masses of the elements, and a lumped mass has none. An analysis lends its
+    /// M once it has assembled it, and again when the mass changes. Without excitations and
+    /// without values in time the call does nothing.
     ///
     /// \param M  assembled mass matrix of the model (assemble_M); borrowed for the call
     void prepare_excitation(Mat M)
     {
+        build_motion(M);
         for (auto& excitation : excitations_) {
             const fall_n::petsc::OwnedUnknowns g = make_vector();
             rigid_translation(excitation.axis, g);
             excitation.influence = make_vector();
             FALL_N_PETSC_CHECK(MatMult(M, g, excitation.influence));
+            if (motion_.mass) {
+                add_base_mass(excitation.axis, excitation.influence);
+            }
+        }
+        if (!moves_in_time()) {
+            motion_ = {};
         }
     }
 

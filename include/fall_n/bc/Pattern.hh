@@ -206,6 +206,32 @@ struct Prescribed {
     /// Imposed history u_D(t): a displacement [L] or a rotation [rad], as dof is a translation
     /// or a rotation. An empty function imposes zero.
     TimeFunction value;
+    /// Its velocity u̇_D(t) [L/T], [rad/T]. Empty, the default, derives it from value.
+    TimeFunction velocity{};
+    /// Its acceleration ü_D(t) [L/T²], [rad/T²]. Empty, the default, derives it from value. Give
+    /// it for a measured record: the second difference of a history with kinks, such as a
+    /// piecewise linear one, has peaks of the order of 1/h.
+    TimeFunction acceleration{};
+
+    /// Velocity at time t: the one of the history velocity, or without it the central difference
+    /// (u_D(t + h) − u_D(t − h)) / 2h, which is zero when h is not positive.
+    [[nodiscard]] double velocity_at(double t, double h) const
+    {
+        if (velocity) {
+            return velocity(t);
+        }
+        return (value && h > 0.0) ? (value(t + h) - value(t - h)) / (2.0 * h) : 0.0;
+    }
+    /// Acceleration at time t: the one of the history acceleration, or without it the central
+    /// difference (u_D(t + h) − 2 u_D(t) + u_D(t − h)) / h², which is zero when h is not
+    /// positive.
+    [[nodiscard]] double acceleration_at(double t, double h) const
+    {
+        if (acceleration) {
+            return acceleration(t);
+        }
+        return (value && h > 0.0) ? (value(t + h) - 2.0 * value(t) + value(t - h)) / (h * h) : 0.0;
+    }
 };
 
 /// Uniform base excitation: a rigid ground acceleration a_g(t) along one global axis.
@@ -413,6 +439,32 @@ public:
 
         FALL_N_PETSC_CHECK(VecAssemblyBegin(u_imposed));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(u_imposed));
+    }
+
+    /// Writes the velocity and the acceleration of the prescribed values at time t into two
+    /// local vectors, zero at every other degree of freedom (Prescribed::velocity_at,
+    /// Prescribed::acceleration_at).
+    ///
+    /// \param t      time [T]
+    /// \param h      step of the differences for a value without its own histories [T]
+    /// \param v      local vector of the DM of the model, overwritten [L/T]; not owned
+    /// \param a      local vector of the DM of the model, overwritten [L/T²]; not owned
+    /// \param model  the model whose nodes the values name; only read
+    template <typename ModelType>
+    void evaluate_rates(
+        double t, double h, petsc::DofField v, petsc::DofField a, const ModelType& model) const
+    {
+        FALL_N_PETSC_CHECK(VecSet(v, 0.0));
+        FALL_N_PETSC_CHECK(VecSet(a, 0.0));
+        for (const auto& bc : prescribed_) {
+            const PetscInt dof = model.domain().node(bc.node_id).dofs()[bc.dof];
+            FALL_N_PETSC_CHECK(VecSetValueLocal(v, dof, bc.velocity_at(t, h), INSERT_VALUES));
+            FALL_N_PETSC_CHECK(VecSetValueLocal(a, dof, bc.acceleration_at(t, h), INSERT_VALUES));
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(v));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(v));
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(a));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(a));
     }
 
     /// Writes the initial displacements u_0 and velocities u̇_0 of the listed nodes into two

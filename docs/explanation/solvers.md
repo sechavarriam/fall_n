@@ -235,8 +235,18 @@ C = a₀ M + a₁ K_0 {cite:p}`bathe2014_FiniteElementProcedures`. The factories
 stiffness of the virgin material at u = 0, so a gravity preload committed before `setup()`
 changes neither K_0 nor C.
 
+A prescribed degree of freedom that moves drives the others with its stiffness, its inertia and
+its damping: the residual has M_fc ü_D + C_fc u̇_D, with the blocks of the elements that couple
+the unknowns with the prescribed degrees of freedom. `bc::Prescribed` can give u̇_D and ü_D with
+the displacement, and the model derives by central differences, with the time step of the
+analysis, the ones that are missing. This is the way to move each support by its own record.
+The test `solve.support_motion` moves the base of a bar by an imposed displacement and by the
+equivalent base excitation, and the two solutions agree to second order in the time step.
+
 Ground motion enters as uniform base excitations of the `bc::Pattern` of the model, one
-acceleration record `a_g(t)` per direction. The model builds the influence vector M ĝ_dir of
+acceleration record `a_g(t)` per direction. The load takes the whole row of the mass, with the
+coupling M_fc ĝ_c between the unknowns and the supports, which move with the base; a lumped mass
+has none. The model builds the influence vector M ĝ_dir of
 each from the M that the analysis lends it in `setup()`. The readers of
 accelerogram files are in {doc}`../reference/formats`. One profile of the list is active at a
 time and is written into the SNES of the TS. `solve(span)` runs a whole `solve::TimeSpan`, and
@@ -269,17 +279,18 @@ false at the first value that is not finite.
 
 The lumped mass M_L has one positive entry per unknown and comes from the elements
 (`Model::lumped_mass`, capability `elem::MassLumping`). A continuum element and a bar lump by
-the row sums of their consistent mass where every one is positive, and by the diagonal of
-that matrix scaled to keep the mass of each direction otherwise, as on a serendipity cell or
-a quadratic simplex. A Timoshenko beam lumps ρ A L on the translations of each node and the
-rotary inertia ρ I L of its section on the rotations; its step size is governed by its shear
-stiffness, which makes the bound of a slender beam much smaller than the time of a flexural
-wave across an element. A model of the Euler-Bernoulli beam or of the shell elements does
-not offer a lumped mass and does not compile with this analysis. A model with a damping set,
-or with an unknown without mass, is rejected in `setup()`. The test `solve.explicit_analysis`
-checks a mode of a chain against the discrete solution of the method, the stability bound,
-and a step load on an elastic bar at the Courant number 1, where the front moves one cell per
-step and the velocity behind it is P/(ρ c A).
+the row sums of their consistent mass where every one is positive, and by the diagonal of that
+matrix scaled to keep the mass of each direction otherwise, as on a serendipity cell or a
+quadratic simplex. A base excitation acts on that mass, and since it is diagonal an imposed
+motion drives the unknowns with the stiffness alone. A Timoshenko beam lumps ρ A L on the
+translations of each node and the rotary inertia ρ I L of its section on the rotations; its
+step size is governed by its shear stiffness, which makes the bound of a slender beam much
+smaller than the time of a flexural wave across an element. A model of `elem::Beam` or of the
+shell elements does not offer a lumped mass and does not compile with this analysis. A model
+with a damping set, or with an unknown without mass, is rejected in `setup()`. The test
+`solve.explicit_analysis` checks a mode of a chain against the discrete solution of the method,
+the stability bound, and a step load on an elastic bar at the Courant number 1, where the front
+moves one cell per step and the velocity behind it is P/(ρ c A).
 
 ## Modal analysis
 

@@ -349,6 +349,26 @@ void prepare(P& /*problem*/)
 {
 }
 
+/// Problem that takes the time step of the analysis with the time, to derive the rates of an
+/// imposed motion.
+template <typename P>
+concept StepTimed = requires(P& problem, double t, double step) { problem.set_time(t, step); };
+
+/// Sets the time of the problem, with the time step of the analysis.
+template <StepTimed P>
+void set_time(P& problem, double t, double step)
+{
+    problem.set_time(t, step);
+}
+
+/// A problem that has no use for the step takes the time alone.
+template <typename P>
+    requires(!StepTimed<P>)
+void set_time(P& problem, double t, double /*step*/)
+{
+    problem.set_time(t);
+}
+
 /// Problem that lives on a DM, which it lends to the PETSc solver of an analysis.
 template <typename P>
 concept DMHosted = requires(const P& fixed) {
