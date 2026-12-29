@@ -35,6 +35,15 @@ struct KoBatheVariables {
     /// ε_zz that left σ_zz = 0 at the last commit [-].
     double eps_zz{0.0};
 
+    /// Lists the fields, for the bytes of a checkpoint. See mat::Archivable.
+    ///
+    /// \param visit  callable that takes every field
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(solid, eps_zz);
+    }
+
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const KoBatheVariables&) const = default;
 };

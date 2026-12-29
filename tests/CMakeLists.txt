@@ -587,6 +587,12 @@ fall_n_test(mat material_points
 fall_n_test(mat serialize
     LIBS NONE  LABEL unit)
 
+fall_n_test(mat history
+    LIBS EIGEN  LABEL unit)
+
+fall_n_test(util bytes
+    LIBS NONE  LABEL unit)
+
 fall_n_test(fe2 homogenized_response
     LIBS EIGEN  LABEL unit)
 

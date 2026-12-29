@@ -20,6 +20,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
+#include <fall_n/mat/History.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointCriterion.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -90,6 +91,9 @@ public:
     [[nodiscard]] virtual tangent_type initial_tangent() const = 0;
     [[nodiscard]] virtual AnyRef variables(std::size_t i) const = 0;
     virtual void set_variables(std::size_t i, AnyRef alpha) = 0;
+    virtual void history(History& out) const = 0;
+    [[nodiscard]] virtual bool can_take_history(const History& history) const = 0;
+    [[nodiscard]] virtual bool take_history(const History& history) = 0;
     [[nodiscard]] virtual double demand(std::size_t i) const = 0;
     [[nodiscard]] virtual std::string_view demand_name(std::size_t i) const = 0;
     virtual void fields(std::size_t i, FieldSink& out) const = 0;
@@ -188,6 +192,35 @@ public:
         return points_.variables_ref(i);
     }
     void set_variables(std::size_t i, AnyRef alpha) override { points_.set_variables(i, alpha); }
+    void history(History& out) const override
+    {
+        if constexpr (HistoryKeeping<Points>) {
+            auto& kept = out.template hold<HistoryOf<Points>>();
+            points_.history(kept);
+            if (kept) {
+                return;
+            }
+        }
+        out = History{};
+    }
+    [[nodiscard]] bool can_take_history([[maybe_unused]] const History& history) const override
+    {
+        if constexpr (HistoryKeeping<Points>) {
+            const auto* const kept = history.template find<HistoryOf<Points>>();
+            return kept != nullptr && points_.can_take_history(*kept);
+        } else {
+            return false;
+        }
+    }
+    [[nodiscard]] bool take_history([[maybe_unused]] const History& history) override
+    {
+        if constexpr (HistoryKeeping<Points>) {
+            const auto* const kept = history.template find<HistoryOf<Points>>();
+            return kept != nullptr && points_.take_history(*kept);
+        } else {
+            return false;
+        }
+    }
     [[nodiscard]] double demand([[maybe_unused]] std::size_t i) const override
     {
         if constexpr (DemandPoints<Points>) {
@@ -250,6 +283,8 @@ public:
     using stress_type = typename Space::stress_type;
     /// Tangent D.
     using tangent_type = SpaceTangent<Space>;
+    /// Accepted history of the points, as a value.
+    using history_type = History;
 
     /// Holds a set of points, such as a PointBlock.
     ///
@@ -364,6 +399,41 @@ public:
     ///
     /// \throws fall_n::Error of kind usage when alpha is not of the type of the law
     void set_variables(std::size_t i, AnyRef alpha) { holder_->set_variables(i, alpha); }
+
+    /// Accepted history of the points, as a value: their committed variables and what each
+    /// criterion of the material keeps. See mat::History. It is empty when the set that the
+    /// block holds gives none, as a set of another library may do.
+    [[nodiscard]] History history() const
+    {
+        History out;
+        history(out);
+        return out;
+    }
+
+    /// The same into a value whose memory is used again when it came from these points or from
+    /// others of the same type.
+    ///
+    /// \param out  receives the history
+    void history(History& out) const { holder_->history(out); }
+
+    /// Whether take_history takes a history: the one of as many points, with variables and
+    /// criteria of the same types.
+    ///
+    /// \param history  history of these points or of others
+    [[nodiscard]] bool can_take_history(const History& history) const
+    {
+        return holder_->can_take_history(history);
+    }
+
+    /// Replaces the committed state of every point by the one of a history and discards the
+    /// trials. The law, the parameters of the criteria and the host context stay.
+    ///
+    /// \param history  history of these points or of others
+    /// \return  false, and no point changed, when can_take_history(history) is false
+    [[nodiscard]] bool take_history(const History& history)
+    {
+        return holder_->take_history(history);
+    }
 
     /// Demand of the criteria of the material at the last commit of point i, 1 at the limit.
     ///

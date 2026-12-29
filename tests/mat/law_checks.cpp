@@ -4,6 +4,7 @@
 // Tests mat::check_law: laws that keep the contract pass, and a law made to break one rule is
 // reported under that rule. A check that no broken law can fail would protect nothing.
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
@@ -134,6 +135,36 @@ struct Solid {
     }
 };
 
+/// The variables of a law that lists one of its two fields.
+struct HalfListed {
+    double largest{0.0};
+    double smallest{0.0};
+    bool operator==(const HalfListed&) const = default;
+
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(largest);
+    }
+};
+
+/// Elasticity that keeps the extremes of the strain and does not use them.
+struct Forgetful {
+    using space_type = mat::Uniaxial;
+    using variables_type = HalfListed;
+
+    LawStatus respond(const mat::LawInput<Forgetful>& in, mat::LawOutput<Forgetful>& out) const
+    {
+        out.variables = {.largest = std::max(in.variables.largest, in.strain[0]),
+                         .smallest = std::min(in.variables.smallest, in.strain[0])};
+        out.stress.set_components(200.0 * in.strain[0]);
+        if (out.tangent != nullptr) {
+            (*out.tangent)(0, 0) = 200.0;
+        }
+        return LawStatus::solved;
+    }
+};
+
 std::vector<Strain1> cyclic_path()
 {
     std::vector<Strain1> path;
@@ -178,6 +209,17 @@ TEST_CASE("each broken rule is reported under its name")
     breaks(Flaw::needs_tangent, LawRule::on_request);
     breaks(Flaw::wrong_linearize, LawRule::linearized);
     breaks(Flaw::wrong_tangent, LawRule::derivative);
+}
+
+TEST_CASE("a field that each_variable leaves out is reported")
+{
+    const auto path = cyclic_path();
+    const auto report = mat::check_law(Forgetful{}, path);
+    REQUIRE(report.findings.size() == 1);
+    CHECK(report.breaks(LawRule::archived));
+    // The first steps are in tension: the field that is missing changes at the first reversal.
+    CHECK(path[report.findings.front().step][0] < 0.0);
+    CHECK(report.message().find("each_variable") != std::string::npos);
 }
 
 TEST_CASE("a tangent that is not a derivative is accepted when the caller says so")

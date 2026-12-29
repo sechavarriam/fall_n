@@ -24,16 +24,19 @@
 
 #include <fall_n/mat/branches.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/ConjugatePair.hh>
+#include <fall_n/mat/State.hh>
+#include <fall_n/mat/serialize.hh>
+#include <fall_n/mat/archive.hh>
 #include <fall_n/mat/YieldCriterion.hh>
 #include <fall_n/mat/AssociatedFlow.hh>
 #include <fall_n/mat/BandLength.hh>
 #include <fall_n/mat/BeamResultants.hh>
 #include <fall_n/mat/BeamStrain.hh>
-#include <fall_n/mat/ConjugatePair.hh>
-#include <fall_n/mat/State.hh>
 #include <fall_n/mat/make_strain.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
+#include <fall_n/mat/History.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 #include <fall_n/mat/PointCriterion.hh>
@@ -84,5 +87,4 @@
 #include <fall_n/mat/check_law.hh>
 #include <fall_n/mat/moduli.hh>
 #include <fall_n/mat/sample_curve.hh>
-#include <fall_n/mat/serialize.hh>
 #include <fall_n/mat/uniaxial_stress.hh>

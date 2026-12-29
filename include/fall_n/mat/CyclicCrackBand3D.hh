@@ -75,6 +75,16 @@ struct CyclicCrackBandVariables {
     /// Tensile damage d [-].
     [[nodiscard]] double d() const noexcept { return damage; }
 
+    /// Lists the fields, for the bytes of a checkpoint. See mat::Archivable.
+    ///
+    /// \param visit  callable that takes every field
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(kappa, damage, eps_min, eps_committed, sigma_committed, num_cracks, crack_normals,
+              crack_strain, crack_strain_max, crack_closed, max_principal, max_shear);
+    }
+
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const CyclicCrackBandVariables&) const = default;
 };

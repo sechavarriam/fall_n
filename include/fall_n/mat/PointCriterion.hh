@@ -19,6 +19,7 @@
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
+#include <fall_n/mat/History.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/StateStorage.hh>
 #include <fall_n/mat/detail/point_reads.hh>
@@ -156,6 +157,8 @@ public:
     using tangent_type = SpaceTangent<space_type>;
     /// Variables of the criterion.
     using variables_type = VariablesOf<Criterion>;
+    /// Accepted history of the points and of the criterion, as a value. A mat::History holds it.
+    using history_type = detail::CriterionHistory<detail::HistoryOf<Points>, Criterion>;
 
     /// Follows the points with a criterion.
     ///
@@ -252,7 +255,8 @@ public:
     /// Internal variables of the law at point i.
     [[nodiscard]] AnyRef variables_ref(std::size_t i) const { return points_.variables_ref(i); }
 
-    /// Replaces the internal variables of the law at point i. The criterion keeps its own.
+    /// Replaces the internal variables of the law at point i. The criterion keeps its own:
+    /// take_history replaces both.
     void set_variables(std::size_t i, AnyRef alpha)
     {
         records_[i].has_stress = false;
@@ -314,6 +318,66 @@ public:
             }
         }
         return criterion_name(criterion_);
+    }
+
+    /// Accepted history of the points, with the variables and the demand of this criterion and
+    /// of those below it. See mat::History. It converts to false when the points below give none.
+    [[nodiscard]] history_type history() const
+    {
+        history_type out;
+        history(out);
+        return out;
+    }
+
+    /// The same into a value whose memory is used again.
+    ///
+    /// \param out  receives the history
+    void history(history_type& out) const
+    {
+        if constexpr (detail::HistoryKeeping<Points>) {
+            points_.history(out.points);
+        }
+        out.kept.resize(records_.size());
+        for (std::size_t i = 0; i < records_.size(); ++i) {
+            out.kept[i].variables = records_[i].variables;
+            out.kept[i].demand = records_[i].demand;
+        }
+    }
+
+    /// Whether take_history takes a history: the one of as many points that the points below
+    /// take.
+    ///
+    /// \param history  history of points with a criterion of this type
+    [[nodiscard]] bool can_take_history([[maybe_unused]] const history_type& history) const
+    {
+        if constexpr (detail::HistoryKeeping<Points>) {
+            return history.kept.size() == records_.size() &&
+                   points_.can_take_history(history.points);
+        } else {
+            return false;
+        }
+    }
+
+    /// Replaces the committed α of every point, and the variables and the demand of its
+    /// criteria, by those of a history, and discards the trials. The laws and the parameters of
+    /// the criteria stay.
+    ///
+    /// \param history  history of points with a criterion of this type
+    /// \return  false, and no point changed, when can_take_history(history) is false
+    [[nodiscard]] bool take_history(const history_type& history)
+    {
+        if (!can_take_history(history)) {
+            return false;
+        }
+        if constexpr (detail::HistoryKeeping<Points>) {
+            (void)points_.take_history(history.points);
+        }
+        for (std::size_t i = 0; i < records_.size(); ++i) {
+            records_[i].variables = history.kept[i].variables;
+            records_[i].demand = history.kept[i].demand;
+            records_[i].has_stress = false;
+        }
+        return true;
     }
 
     /// Committed variables of the criterion at point i.

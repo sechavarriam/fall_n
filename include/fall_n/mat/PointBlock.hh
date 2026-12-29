@@ -20,9 +20,11 @@
 #include <fall_n/Error.hh>
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/FieldSink.hh>
+#include <fall_n/mat/History.hh>
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/StateStorage.hh>
+#include <fall_n/util/type_name.hh>
 
 namespace fall_n::mat {
 
@@ -137,6 +139,8 @@ public:
     using host_context_type = HostContextOf<LawType>;
     /// State s = (K, α).
     using state_type = StateOf<LawType>;
+    /// Accepted history of the points, as a value. A mat::History holds it.
+    using history_type = detail::VariablesHistory<variables_type>;
 
     /// n virgin points without a source. A law that reads a host context gets its neutral one at
     /// every point.
@@ -397,6 +401,56 @@ public:
         } else {
             set_variables(i, alpha.as<variables_type>());
         }
+    }
+
+    /// Accepted history of the points: the committed α of each one. See mat::History.
+    [[nodiscard]] history_type history() const
+    {
+        history_type out;
+        history(out);
+        return out;
+    }
+
+    /// The same into a value whose memory is used again.
+    ///
+    /// \param out  receives the history
+    void history(history_type& out) const
+    {
+        out.law = util::type_name<LawType>();
+        if constexpr (std::same_as<variables_type, Absent>) {
+            out.count = points_.size();
+        } else {
+            out.variables.resize(points_.size());
+            for (std::size_t i = 0; i < points_.size(); ++i) {
+                out.variables[i] = variables(i);
+            }
+        }
+    }
+
+    /// Whether take_history takes a history: the one of as many points.
+    ///
+    /// \param history  history of points whose law has the same internal variables
+    [[nodiscard]] bool can_take_history(const history_type& history) const noexcept
+    {
+        return history.num_points() == num_points();
+    }
+
+    /// Replaces the committed α of every point by those of a history and discards the trials.
+    /// The law and the host context of the points stay.
+    ///
+    /// \param history  history of points whose law has the same internal variables
+    /// \return  false, and no point changed, when it is of another number of points
+    [[nodiscard]] bool take_history(const history_type& history)
+    {
+        if (!can_take_history(history)) {
+            return false;
+        }
+        if constexpr (!std::same_as<variables_type, Absent>) {
+            for (std::size_t i = 0; i < points_.size(); ++i) {
+                points_[i].storage.set_variables(history.variables[i]);
+            }
+        }
+        return true;
     }
 
     /// State s = (K, α) of point i at the strain that its host gives, by value.

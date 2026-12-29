@@ -12,6 +12,7 @@
 
 #include <concepts>
 #include <fall_n/mat/FieldSnapshot.hh>
+#include <fall_n/mat/archive.hh>
 #include <cstddef>
 #include <cmath>
 
@@ -67,6 +68,16 @@ struct PlasticVariables {
         requires requires(const HardeningState& h) { h.eps_bar_p; }
     {
         return hardening.eps_bar_p;
+    }
+
+    /// Lists the fields, for the bytes of a checkpoint. See mat::Archivable.
+    ///
+    /// \param visit  callable that takes every field
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+        requires Archivable<HardeningState>
+    {
+        visit(plastic_strain, hardening);
     }
 
     /// Memberwise equality, for a hardening state that compares.

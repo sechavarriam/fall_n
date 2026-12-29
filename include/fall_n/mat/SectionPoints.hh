@@ -532,6 +532,8 @@ public:
     using stress_type = typename Space::stress_type;
     /// Section tangent D = ∂s/∂e.
     using tangent_type = SpaceTangent<Space>;
+    /// Accepted history of the sections, that of their fibers. A mat::History holds it.
+    using history_type = detail::BlocksHistory;
 
     /// Virgin sections of a layout.
     ///
@@ -691,6 +693,68 @@ public:
     {
         throw Error{ErrorKind::unsupported,
                     "fall_n::mat::SectionPoints: set the variables of each fiber instead"};
+    }
+
+    /// Accepted history of the sections: that of every fiber. See mat::History.
+    [[nodiscard]] history_type history() const
+    {
+        history_type out;
+        history(out);
+        return out;
+    }
+
+    /// The same into a value whose memory is used again.
+    ///
+    /// \param out  receives the history
+    void history(history_type& out) const
+    {
+        out.count = num_stations_;
+        out.blocks.resize(data_->num_groups);
+        std::size_t at = 0;
+        each_family(*this, [&](const auto&, const auto& points) {
+            for (const auto& block : points.blocks) {
+                block.history(out.blocks[at++]);
+            }
+        });
+    }
+
+    /// Whether take_history takes a history: the one of as many sections, whose fibers are in
+    /// as many groups of the same sizes and materials of the same types. The places of the
+    /// fibers are not compared: fiber f takes the history of fiber f.
+    ///
+    /// \param history  history of sections of fibers
+    [[nodiscard]] bool can_take_history(const history_type& history) const
+    {
+        if (history.count != num_stations_ || history.blocks.size() != data_->num_groups) {
+            return false;
+        }
+        bool all = true;
+        std::size_t at = 0;
+        each_family(*this, [&](const auto&, const auto& points) {
+            for (const auto& block : points.blocks) {
+                all = block.can_take_history(history.blocks[at++]) && all;
+            }
+        });
+        return all;
+    }
+
+    /// Replaces the committed state of every fiber by the one of a history and discards the
+    /// trials. The layout and the materials stay.
+    ///
+    /// \param history  history of sections of fibers
+    /// \return  false, and no fiber changed, when can_take_history(history) is false
+    [[nodiscard]] bool take_history(const history_type& history)
+    {
+        if (!can_take_history(history)) {
+            return false;
+        }
+        std::size_t at = 0;
+        each_family(*this, [&](const auto&, auto& points) {
+            for (auto& block : points.blocks) {
+                (void)block.take_history(history.blocks[at++]);
+            }
+        });
+        return true;
     }
 
     /// A section exports through its fibers.

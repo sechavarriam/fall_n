@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-178 tests are `unit`, 5 `integration` and 0 `slow`.
+180 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -223,6 +223,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `mat.field_sink` | unit, mat | `tests/mat/field_sink.cpp` |
 | `mat.finite_strain_damage` | unit, mat | `tests/mat/finite_strain_damage.cpp` |
 | `mat.fixed_crack_band` | unit, mat | `tests/mat/fixed_crack_band.cpp` |
+| `mat.history` | unit, mat | `tests/mat/history.cpp` |
 | `mat.hyperelastic` | unit, mat | `tests/mat/hyperelastic.cpp` |
 | `mat.initial_tangent` | unit, mat | `tests/mat/initial_tangent.cpp` |
 | `mat.kent_park_tension` | unit, mat | `tests/mat/kent_park_tension.cpp` |
@@ -361,6 +362,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 
 | Test | Labels | Source |
 |---|---|---|
+| `util.bytes` | unit, util | `tests/util/bytes.cpp` |
 | `util.error` | unit, util | `tests/util/error.cpp` |
 | `util.index` | unit, util | `tests/util/index.cpp` |
 | `util.log` | unit, util | `tests/util/log.cpp` |
