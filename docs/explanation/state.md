@@ -292,11 +292,15 @@ the time, and α of the elements on common cells. A field, a node or an element 
 second model has starts at zero. The loads, the prescribed values and the terms are data of each
 model and do not pass.
 
-An element of the second model keeps its own material parameters and takes the internal variables
-of its counterpart, point by point. A fiber section passes whole, and only between sections with
-the same initial tangent. The test `mesh.transfer_state` moves a plastic bar to another model in
-the middle of its load path and compares the end of the path bit by bit with the bar that
-stayed.
+An element of the second model keeps its own material parameters and takes the internal
+variables of its counterpart, point by point. A fiber section passes whole, and only between
+sections with the same initial tangent, and so do the points whose failure criterion has a
+demand, because the variables of a criterion travel with the point alone. What a criterion keeps
+while its demand is zero does not pass. A history passes between two cells with the same nodes at
+the same places, where the band length of a softening law is the same. The report counts the
+common elements that stay virgin, and a warning gives their number. The test
+`mesh.transfer_state` moves a plastic bar to another model in the middle of its load path and
+compares the end of the path bit by bit with the bar that stayed.
 
 ## Local models of a two-scale analysis
 

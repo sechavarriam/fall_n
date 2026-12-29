@@ -9,6 +9,7 @@
 /// the two models share.
 
 #include <algorithm>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <format>
@@ -58,13 +59,39 @@ template <class ModelType>
     return cells;
 }
 
+/// Whether two cells are the same one: they have the same nodes, by id, at the same places within
+/// a billionth of the size of the cell. The host context of a point, such as the length of its
+/// band, comes from the cell, so a history passes between equal cells only.
+template <class Cell>
+[[nodiscard]] bool same_cell(const Cell& a, const Cell& b)
+{
+    if (a.num_nodes() != b.num_nodes()) {
+        return false;
+    }
+    const auto& origin = a.node_point(0).coord();
+    double size = 0.0;
+    double gap = 0.0;
+    for (std::size_t n = 0; n < a.num_nodes(); ++n) {
+        if (a.node_id(n) != b.node_id(n)) {
+            return false;
+        }
+        const auto& x = a.node_point(n).coord();
+        const auto& y = b.node_point(n).coord();
+        for (std::size_t c = 0; c < x.size(); ++c) {
+            size = std::max(size, std::abs(x[c] - origin[c]));
+            gap = std::max(gap, std::abs(x[c] - y[c]));
+        }
+    }
+    return gap <= 1.0e-9 * size;
+}
+
 /// Gives an element the history of another one; false when the two types differ, when the
 /// element takes no history (elem::HistoryTaking) or when it refuses this one.
-template <class Element, class Source>
-[[nodiscard]] bool take_history([[maybe_unused]] Element& element,
+template <class Target, class Source>
+[[nodiscard]] bool take_history([[maybe_unused]] Target& element,
                                 [[maybe_unused]] const Source& source)
 {
-    if constexpr (std::same_as<Element, Source> && elem::HistoryTaking<Element>) {
+    if constexpr (std::same_as<Target, Source> && elem::HistoryTaking<Target>) {
         return element.take_history(source);
     } else {
         return false;
@@ -123,8 +150,10 @@ std::size_t copy_fields(const From& from, const To& to, petsc::DofField values)
 ///   case that only the second model has starts at factor 0;
 /// - the accepted time passes, and the actions of the second model are evaluated at it;
 /// - each element on a cell with the same id takes the history of its counterpart, when it has
-///   the same type and can take it (elem::HistoryTaking). Two elements of one cell are paired in
-///   their order. An element without a counterpart starts virgin.
+///   the same type and can take it (elem::HistoryTaking) and the two cells have the same nodes at
+///   the same places. Two elements of one cell are paired in their order. An element without a
+///   counterpart starts virgin. A failure criterion passes with its point when it has a demand;
+///   what it keeps while its demand is zero does not.
 ///
 /// The loads, the prescribed values, the pattern and the terms are data of each model and do not
 /// pass, nor does the history of a term. The velocity belongs to the dynamic analysis. The first
@@ -171,8 +200,11 @@ TransferReport transfer_state(const From& from, To& to)
             ++(given[i].first < taken[j].first ? i : j);
             continue;
         }
-        const bool passed =
-            detail::take_history(to.elements()[taken[j].second], from.elements()[given[i].second]);
+        auto& element = to.elements()[taken[j].second];
+        const auto& source = from.elements()[given[i].second];
+        const auto& cell = to.domain().cell(static_cast<std::size_t>(element.plex_id()));
+        const auto& other = from.domain().cell(static_cast<std::size_t>(source.plex_id()));
+        const bool passed = detail::same_cell(cell, other) && detail::take_history(element, source);
         ++(passed ? report.num_elements : report.num_virgin);
         ++i;
         ++j;

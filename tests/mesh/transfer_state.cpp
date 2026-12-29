@@ -6,9 +6,11 @@
 // path with the bits of the bar that stayed. A second stage with one more cell starts with the
 // state of the first in the common cells and virgin in the new one. Fields pair by name and tag,
 // load factors by name, and frames of erased elements, with fibers and bars, pass theirs. An
-// element that cannot take a history is counted.
+// element that cannot take a history, or that stands on another cell, is counted. The demand of a
+// failure criterion passes with the history of its point.
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -33,9 +35,11 @@
 #include <fall_n/elem/fields.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
+#include <fall_n/mat/Envelope.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/mat/MenegottoPinto.hh>
 #include <fall_n/mat/Plasticity.hh>
+#include <fall_n/mat/PointCriterion.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
@@ -58,14 +62,14 @@ using Bar = elem::Truss<3>;
 constexpr double pull = 0.01; // end displacement of a bar of three cells
 
 // A row of cubes along x, four nodes per level; node ids grow with x, so the levels that two
-// rows share have the same ids. The ids of the cells start at 10.
-void build_row(fall_n::Domain<3>& domain, std::size_t num_cells)
+// rows share have the same ids. The ids of the cells start at 10. The length is that of a cell.
+void build_row(fall_n::Domain<3>& domain, std::size_t num_cells, double length = 1.0)
 {
     PetscInt id = 0;
     for (std::size_t i = 0; i <= num_cells; ++i) {
         for (int k = 0; k < 2; ++k) {
             for (int j = 0; j < 2; ++j) {
-                domain.add_node(id++, static_cast<double>(i), static_cast<double>(j),
+                domain.add_node(id++, length * static_cast<double>(i), static_cast<double>(j),
                                 static_cast<double>(k));
             }
         }
@@ -145,6 +149,18 @@ std::vector<double> internal_force(ModelType& model)
 struct Opening {
     static constexpr std::string_view name = "opening";
     static constexpr std::size_t num_components = 2;
+};
+
+// Demand of a point: its strain along x against a limit.
+struct StretchLimit {
+    using space_type = mat::Solid3D;
+    double limit{1.0e-3};
+
+    void advance(const mat::CriterionInput<StretchLimit>& in,
+                 mat::CriterionOutput<StretchLimit>& out) const
+    {
+        out.demand = std::abs(in.strain.components()[0]) / limit;
+    }
 };
 
 static_assert(elem::HistoryTaking<Solid> && elem::HistoryTaking<Bar>);
@@ -323,6 +339,39 @@ TEST_CASE("erased elements pass their history to elements of the same type")
     fall_n::util::set_level(level);
     CHECK(internal_force(*elastic)[static_cast<std::size_t>(elastic->node(1).dof(0))] ==
           doctest::Approx(200.0 * 0.02));
+}
+
+TEST_CASE("the demand of a criterion passes with the history of its point")
+{
+    const fall_n::Material<mat::Solid3D> followed =
+        fall_n::Material<mat::Solid3D>{steel()}.with(mat::Envelope{StretchLimit{}});
+    Row first{2, followed};
+    REQUIRE(first.move_end(pull));
+    REQUIRE(first.move_end(0.0));
+    Row second{3, followed};
+    CHECK(fall_n::transfer_state(first.model, second.model).num_elements == 2);
+    const auto demand = [](Row& row, std::size_t e) {
+        return row.model.elements()[e].points().demand(0);
+    };
+    CHECK(demand(first, 0) > 0.0);
+    CHECK(demand(second, 0) == demand(first, 0));
+    CHECK(demand(second, 1) == demand(first, 1));
+    CHECK(demand(second, 2) == 0.0);
+}
+
+TEST_CASE("a history does not pass to a cell of another size")
+{
+    Row first{1};
+    REQUIRE(first.move_end(pull));
+    fall_n::Domain<3> domain;
+    build_row(domain, 1, 0.5);
+    SolidModel second{domain, fall_n::Material<mat::Solid3D>{steel()}};
+    second.setup();
+    const fall_n::util::Level level = fall_n::util::level();
+    fall_n::util::set_level(fall_n::util::Level::error);
+    CHECK(fall_n::transfer_state(first.model, second) ==
+          TransferReport{.num_nodes = 8, .num_elements = 0, .num_virgin = 1});
+    fall_n::util::set_level(level);
 }
 
 TEST_CASE("a transfer needs the unknowns of both models")

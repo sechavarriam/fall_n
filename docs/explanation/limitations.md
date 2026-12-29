@@ -36,9 +36,13 @@ These parts compile and run, and the release does not claim them as verified
   Jacobian.
 - **Deduction of the model type.** Class template argument deduction of `Model` covers a
   domain with a material or a law of a continuum space, and a domain with a vector of
-  elements. No guide takes the degree-of-freedom hook or a map of materials by physical group,
-  so such a model names its type, for example
+  elements. No guide takes a map of materials by physical group, so such a model names its
+  type, for example
   `Model<elem::Continuum<mat::Solid3D, kin::SmallStrain>>`.
+- **History of a failure criterion between two models.** `transfer_state` passes the variables of
+  a failure criterion with its point when the criterion has a demand. A criterion of a program
+  that keeps variables while its demand is zero starts virgin in the second model
+  ({doc}`state`). `mat::StrainLimit` and `mat::Envelope` keep none.
 
 ## Elements
 
