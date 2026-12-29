@@ -18,6 +18,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/ExplicitAnalysis.hh>
 #include <fall_n/LinearAnalysis.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/util.hh>

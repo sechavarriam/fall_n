@@ -44,6 +44,7 @@
 #include <fall_n/mat/detail/point_reads.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mat/Strain.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
@@ -813,6 +814,22 @@ public:
         const auto indices = collect_dof_indices();
         const matrix_type M_e = consistent_mass();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
+    }
+
+    /// Adds the lumped mass of the bar into m at its DOFs: the row sums of consistent_mass(),
+    /// which are positive, so each node takes its share of ρ A L in every direction; nothing
+    /// when ρ ≤ 0 (elem::MassLumping).
+    ///
+    /// \param m  field of the degrees of freedom of the model [M]; the element adds into it
+    void add_lumped_mass(petsc::DofField m)
+    {
+        if (density_ <= 0.0) {
+            return;
+        }
+        const auto indices = collect_dof_indices();
+        const Eigen::VectorXd m_e = detail::lump(consistent_mass(), ndof);
+        FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(indices.size()), indices.data(),
+                                        m_e.data(), ADD_VALUES));
     }
 };
 

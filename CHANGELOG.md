@@ -50,6 +50,21 @@ contributions that are not finite elements.
   force f_ref, the loads of the model on its unknowns, and `Model::assemble_residual(u, r)` the
   finished residual f_int(u) − λ f_ref. With them `Model` models `solve::ResidualAssembling`,
   `solve::TangentAssembling` and `solve::LoadScalable`.
+- `fall_n::ExplicitAnalysis`, in `<fall_n/ExplicitAnalysis.hh>`: the explicit dynamic analysis
+  of a problem by central differences with a lumped mass, with one evaluation of the residual
+  per step and no system to solve. It asks its problem for `solve::ResidualAssembling`,
+  `HistoryCommitting`, `MassLumping` and `TimeDependent`, follows the stepping protocol of the
+  other analyses (`step`, `step_until`, `step_n`, `solve`), and `critical_time_step()`
+  estimates the stability bound 2/ω_max for a problem that assembles its tangent stiffness.
+  A problem with a damping set, or with an unknown without mass, is rejected in its setup.
+- The lumped mass as a capability of the element. `elem::MassLumping` is the concept of an
+  element with `add_lumped_mass(m)`, which adds its diagonal mass into a field of the degrees
+  of freedom, and `Model::lumped_mass(m)` sums the elements into a vector of unknowns without
+  forming a matrix. `elem::Continuum` and `elem::Truss` lump by the row sums of their
+  consistent mass where every one is positive, and by its scaled diagonal otherwise, as at
+  the vertices of a serendipity cell and of a quadratic simplex. `elem::TimoshenkoBeam` lumps
+  ρ A L on the translations of each node and the rotary inertia of its section, ρ I L, on the
+  rotations. The handles `fall_n::Element` and `elem::StructuralElement` forward it.
 - `solve::Problem`, in `<fall_n/solve/Problem.hh>`: the type-erased handle of a discrete
   problem, for a program that chooses its problem at run time and for the boundary of an
   interpreter. It borrows the problem, has the operations of every capability with one
@@ -137,6 +152,10 @@ contributions that are not finite elements.
   of its solve accepted with its solution: 1 in every case, or those of its combination.
 - **Changes behaviour.** A load added to a model after an analysis was set up reaches the next
   control step. The analysis read `Model::loads()` once, in its setup.
+- **Changes results.** `elem::Continuum::lumped_mass()` follows the rule of `add_lumped_mass`:
+  on a cell where a row sum of the consistent mass is not positive it returns the scaled
+  diagonal. It returned the row sums, zero or negative entries included. On the Lagrange
+  cells of order 1 and 2 and on the linear simplex it returns what it did.
 - **Breaking.** The analyses are constrained by the capabilities of their problem.
   `LinearAnalysis` asks for `solve::ResidualAssembling`, `StiffnessAssembling`,
   `HistoryCommitting` and `LoadScalable`; `NonlinearAnalysis` for `TangentAssembling`,

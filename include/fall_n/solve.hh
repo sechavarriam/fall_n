@@ -37,6 +37,7 @@
 #include <fall_n/LinearAnalysis.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/ExplicitAnalysis.hh>
 #include <fall_n/solve/ArcLength.hh>
 #include <fall_n/solve/Problem.hh>
 #include <fall_n/solve/Profile.hh>

@@ -68,6 +68,10 @@ for a program that chooses its problem at run time and for the boundary of an in
   admits.
 - **Easier:** a discretization that is not a finite element mesh needs to offer the
   operations, and no analysis changes.
+- **Easier:** a new analysis states its row of capabilities and is done. `ExplicitAnalysis`,
+  the central difference method, asks for the residual, the state in two slots, the lumped
+  mass and the time, and is solved over a model, over a handle or over a chain of springs
+  with the same code.
 - **Harder:** a new operation of an analysis on its problem has to be a capability, with its
   concept, its entry in `solve::Problem` and its enumerator when it is optional.
 - **Changes behaviour:** `LinearAnalysis` solves with the actions in time of its problem at the

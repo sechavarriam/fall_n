@@ -37,7 +37,8 @@ INCLUDE = re.compile(r'^\s*#\s*include\s+(?:"([^"]+)"|<(fall_n/[^>]+)>)', re.M)
 # namespace.
 ROOT = {"Domain.hh": "mesh", "Node.hh": "mesh", "Material.hh": "mat", "Element.hh": "elem",
         "FiniteElement.hh": "elem", "Model.hh": "model", "LinearAnalysis.hh": "solve",
-        "NonlinearAnalysis.hh": "solve", "DynamicAnalysis.hh": "solve", "fall_n.hh": "all",
+        "NonlinearAnalysis.hh": "solve", "DynamicAnalysis.hh": "solve",
+        "ExplicitAnalysis.hh": "solve", "fall_n.hh": "all",
         "version.hh": "util", "Error.hh": "util"}
 
 

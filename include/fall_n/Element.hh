@@ -166,6 +166,8 @@ class Element {
         virtual void set_density(double /*rho*/) {}
         /// Adds the element mass matrix into M; no operation by default.
         virtual void add_mass(Mat /*M*/) {}
+        /// Adds the lumped mass of the element into m; no operation by default.
+        virtual void add_lumped_mass(petsc::DofField /*m*/) {}
         /// Selects the form of the element mass matrix; no operation by default.
         virtual void set_lumping(elem::Lumping /*policy*/) {}
         /// Form of the element mass matrix; Lumping::consistent by default.
@@ -311,6 +313,12 @@ class Element {
         {
             if constexpr (elem::MassAssembling<T>)
                 element_.add_mass(M);
+        }
+        /// Forwards to T::add_lumped_mass when T has it; no operation otherwise.
+        void add_lumped_mass(petsc::DofField m) override
+        {
+            if constexpr (elem::MassLumping<T>)
+                element_.add_lumped_mass(m);
         }
         /// Forwards to T::set_lumping when T has it; no operation otherwise.
         void set_lumping(elem::Lumping policy) override
@@ -582,6 +590,10 @@ public:
     /// Adds the element mass matrix, in the form lumping() gives, into M (ADD_VALUES); no
     /// effect on an element without mass.
     void add_mass(Mat M) { impl_->add_mass(M); }
+    /// Adds the lumped mass of the element into m, a field of the degrees of freedom; no
+    /// effect on an element that does not lump its mass, whose degrees of freedom stay
+    /// without mass.
+    void add_lumped_mass(petsc::DofField m) { impl_->add_lumped_mass(m); }
     /// Selects the form of the element mass matrix; no effect on an element with one form.
     void set_lumping(elem::Lumping policy) { impl_->set_lumping(policy); }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.
@@ -712,6 +724,8 @@ class StructuralElement {
         virtual void set_density(double /*rho*/) {}
         /// Adds the element mass matrix into M; no operation by default.
         virtual void add_mass(Mat /*M*/) {}
+        /// Adds the lumped mass of the element into m; no operation by default.
+        virtual void add_lumped_mass(petsc::DofField /*m*/) {}
         /// Selects the form of the element mass matrix; no operation by default.
         virtual void set_lumping(Lumping /*policy*/) {}
         /// Form of the element mass matrix; Lumping::consistent by default.
@@ -833,6 +847,12 @@ class StructuralElement {
         {
             if constexpr (MassAssembling<T>)
                 element_.add_mass(M);
+        }
+        /// Forwards to T::add_lumped_mass when T has it; no operation otherwise.
+        void add_lumped_mass(petsc::DofField m) override
+        {
+            if constexpr (MassLumping<T>)
+                element_.add_lumped_mass(m);
         }
         /// Forwards to T::set_lumping when T has it; no operation otherwise.
         void set_lumping(Lumping policy) override
@@ -974,6 +994,10 @@ public:
     /// Adds the element mass matrix, in the form lumping() gives, into M (ADD_VALUES); no
     /// effect on an element without mass.
     void add_mass(Mat M) { impl_->add_mass(M); }
+    /// Adds the lumped mass of the element into m, a field of the degrees of freedom; no
+    /// effect on an element that does not lump its mass, whose degrees of freedom stay
+    /// without mass.
+    void add_lumped_mass(petsc::DofField m) { impl_->add_lumped_mass(m); }
     /// Selects the form of the element mass matrix; no effect on an element with one form.
     void set_lumping(Lumping policy) { impl_->set_lumping(policy); }
     /// Form of the element mass matrix; Lumping::consistent when the element has one form.

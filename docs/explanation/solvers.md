@@ -1,6 +1,6 @@
 # Solvers
 
-fall_n solves a model with one of three analyses and, for problems that plain Newton cannot
+fall_n solves a model with one of four analyses and, for problems that plain Newton cannot
 cross, with continuation kernels that reuse the assembly of the nonlinear analysis. All of them
 run on PETSc {cite:p}`PETScUsersManual2026` and follow the state discipline of {doc}`state`: no
 trial state reaches the committed history until a step is accepted.
@@ -10,6 +10,7 @@ trial state reaches the committed history until a step is accepted.
 | `fall_n::LinearAnalysis` | K u = f once | KSP, direct LU by default |
 | `fall_n::NonlinearAnalysis` | R(u) = f_int(u) − f_ext = 0 | SNES |
 | `fall_n::DynamicAnalysis` | M ü + C u̇ + f_int(u) = f_ext(t) − Σ M ĝ a_g(t) | TS with the second-order interface |
+| `fall_n::ExplicitAnalysis` | M_L ü + f_int(u) = f_ext(t), with the lumped mass M_L | none: vectors only |
 | `fall_n::solve::ArcLength` (experimental) | (u, λ) on the equilibrium path under an arc-length constraint | KSP |
 | `fall_n::solve::bordered::newton` | r(u, λ) = 0 together with a constraint c(u, λ) = 0 | AIJ matrix and KSP |
 | `fall_n::solve::RegularizedNewton` | (K_T + μI) δu = −R at each control value | KSP, direct LU |
@@ -18,7 +19,7 @@ trial state reaches the committed history until a step is accepted.
 The settings of each solver are values, and the options of the user apply on top of the first
 of them. {doc}`../guides/solver-options` lists the PETSc options, the prefixes and the rules.
 
-The three analyses solve a discrete problem, and a `Model` is the one that the library
+The analyses solve a discrete problem, and a `Model` is the one that the library
 provides. Each analysis is a template of its problem, constrained by the capabilities that it
 uses: the operations with which a problem assembles its residual, its tangent stiffness, its
 mass, and keeps its state in two slots ({doc}`../reference/api/solve`). An analysis names no
@@ -241,6 +242,42 @@ time and is written into the SNES of the TS. `solve(span)` runs a whole `solve::
 `petsc::Error` while `TSSetErrorIfStepFails` is on, the PETSc default. The test
 `solve.dynamic_response` checks free vibration, Rayleigh decay, ground-motion pulses in one and
 two directions, forced vibration and plasticity under dynamic loading.
+
+### Explicit integration
+
+`ExplicitAnalysis` integrates the equation of motion without damping by the central
+difference method with a lumped mass {cite:p}`Hughes2000_FEMlinearStaticDynamic`. One step from
+(u_n, u̇_n, ü_n) is
+
+$$
+\dot u_{n+1/2} = \dot u_n + \tfrac{\Delta t}{2}\,\ddot u_n, \qquad
+u_{n+1} = u_n + \Delta t\,\dot u_{n+1/2}, \qquad
+\ddot u_{n+1} = -M_L^{-1}\,r(u_{n+1}, t_{n+1}), \qquad
+\dot u_{n+1} = \dot u_{n+1/2} + \tfrac{\Delta t}{2}\,\ddot u_{n+1} ,
+$$
+
+with r = f_int − f_ext the residual of the model at the time of its actions. A step costs one
+evaluation of the residual and a few vector operations, and no matrix is assembled or
+factorized. The method is second-order accurate and conditionally stable: the step size must
+stay below Δt_cr = 2/ω_max, with ω_max the largest natural frequency of the discrete model,
+which for a wave of speed c on cells of size h is of the order of h/c. The program chooses
+Δt, and `critical_time_step()` estimates the bound by the power iteration on the tangent
+stiffness. A step above the bound makes the solution grow without limit, and `step()` returns
+false at the first value that is not finite.
+
+The lumped mass M_L has one positive entry per unknown and comes from the elements
+(`Model::lumped_mass`, capability `elem::MassLumping`). A continuum element and a bar lump by
+the row sums of their consistent mass where every one is positive, and by the diagonal of
+that matrix scaled to keep the mass of each direction otherwise, as on a serendipity cell or
+a quadratic simplex. A Timoshenko beam lumps ρ A L on the translations of each node and the
+rotary inertia ρ I L of its section on the rotations; its step size is governed by its shear
+stiffness, which makes the bound of a slender beam much smaller than the time of a flexural
+wave across an element. A model of the Euler-Bernoulli beam or of the shell elements does
+not offer a lumped mass and does not compile with this analysis. A model with a damping set,
+or with an unknown without mass, is rejected in `setup()`. The test `solve.explicit_analysis`
+checks a mode of a chain against the discrete solution of the method, the stability bound,
+and a step load on an elastic bar at the Courant number 1, where the front moves one cell per
+step and the velocity behind it is P/(ρ c A).
 
 `solve::AnalysisDirector` chains analyses on one model, for instance a static gravity preload
 followed by a dynamic run, and passes the state of each analysis to the next through a

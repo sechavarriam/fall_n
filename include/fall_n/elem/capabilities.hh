@@ -155,6 +155,18 @@ concept DensitySettable = requires(E& e, double rho) { e.set_density(rho); };
 template <typename E>
 concept MassAssembling = requires(E& e, Mat M) { e.add_mass(M); };
 
+/// Element that adds its lumped mass, one diagonal entry per degree of freedom, into a field
+/// of the degrees of freedom through add_lumped_mass(m).
+///
+/// The mass is the one that an explicit analysis divides by, so every entry that the element
+/// adds is positive for a positive density. It does not depend on set_lumping, which chooses
+/// the form of the matrix of add_mass. Model::lumped_mass and the handles call it on the
+/// elements that model it.
+///
+/// \tparam E  element type
+template <typename E>
+concept MassLumping = requires(E& e, petsc::detail::AsDofField m) { e.add_lumped_mass(m); };
+
 /// Element whose form of the mass matrix is chosen through set_lumping(policy), an
 /// elem::Lumping.
 ///

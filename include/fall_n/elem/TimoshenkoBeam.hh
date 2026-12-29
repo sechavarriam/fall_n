@@ -914,6 +914,47 @@ public:
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(M, indices, M_e));
     }
 
+    /// Adds the lumped mass of the beam into m at its DOFs; nothing when ρ ≤ 0 or the section
+    /// reports no area (elem::MassLumping).
+    ///
+    /// The translations of each node take the nodal mass ρ A L_i of nodal_mass(), with L_i the
+    /// length of the node. The rotations take the rotary inertia of the section over that
+    /// length: ρ (I_y + I_z) L_i about the axis of the beam, and ρ I_y L_i and ρ I_z L_i about
+    /// its local y and z axes. That inertia is a tensor in the frame of the element, and the
+    /// rotations of the model are in global axes, so the diagonal of the tensor in global axes
+    /// is taken: entry k is Σ_j R_jk² D_j with R the rotation of the element. It is exact for a
+    /// beam along a global axis and keeps the trace of the tensor for any other. A section
+    /// that reports no second moment of area leaves the rotations without mass, and an
+    /// explicit analysis rejects that model in its setup.
+    ///
+    /// \param m  field of the degrees of freedom of the model [M], [M·L²]; the element adds
+    ///           into it
+    void add_lumped_mass(petsc::DofField m)
+    {
+        const matrix_type M_nodal = nodal_mass();
+        if (M_nodal.isZero()) {
+            return;
+        }
+        const auto snap = first_section_properties();
+        const double area = snap.beam->area;
+        const Eigen::Vector3d inertia{snap.beam->inertia_y + snap.beam->inertia_z,
+                                      snap.beam->inertia_y, snap.beam->inertia_z};
+        const Eigen::Vector3d rotary = R_.cwiseAbs2().transpose() * inertia;
+
+        Eigen::Matrix<double, static_cast<int>(num_dofs), 1> m_e;
+        for (std::size_t node = 0; node < N; ++node) {
+            const auto c = static_cast<Eigen::Index>(node * ndof);
+            const double nodal = M_nodal(c, c);
+            for (Eigen::Index d = 0; d < 3; ++d) {
+                m_e[c + d] = nodal;
+                m_e[c + 3 + d] = nodal / area * rotary[d];
+            }
+        }
+        const auto indices = collect_dof_indices();
+        FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(indices.size()), indices.data(),
+                                        m_e.data(), ADD_VALUES));
+    }
+
     // ── Construction ────────────────────────────────────────────────────
 
     /// A beam needs a cell and a section law.

@@ -2129,6 +2129,32 @@ public:
         FALL_N_PETSC_CHECK(MatAssemblyEnd(M, MAT_FINAL_ASSEMBLY));
     }
 
+    /// Writes the lumped mass of the model into m, a vector of unknowns: one diagonal mass per
+    /// unknown, the sum of the lumped masses of the elements.
+    ///
+    /// The member exists for an element type that lumps its mass (elem::MassLumping), so a
+    /// model of another element type does not model solve::MassLumping and an explicit
+    /// analysis does not compile with it. Each element adds its diagonal mass into a field of
+    /// the degrees of freedom, which is passed to the unknowns. No matrix is formed.
+    ///
+    /// \param m  vector of unknowns [M], overwritten; borrowed
+    /// \pre setup() has run and the densities are set (not checked)
+    void lumped_mass(fall_n::petsc::Unknowns m)
+        requires elem::MassLumping<element_type>
+    {
+        DM dm = domain_->plex.dm;
+        fall_n::petsc::DMLocalVector lease{dm};
+        const fall_n::petsc::DofField m_local = lease;
+        FALL_N_PETSC_CHECK(VecSet(m_local, 0.0));
+        for (auto& element : elements_) {
+            element.add_lumped_mass(m_local);
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(m_local));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(m_local));
+        FALL_N_PETSC_CHECK(VecSet(m, 0.0));
+        fall_n::petsc::to_unknowns(dm, m_local, ADD_VALUES, m);
+    }
+
     /// Sets the mass density ρ [M/L³] of every element that has one.
     void set_density(double rho)
     {

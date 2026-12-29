@@ -16,7 +16,8 @@ whole words, and type chains that stay short enough to read.
 
 All public code lives in namespace `fall_n`. The root holds the most used nouns, `Domain`,
 `Node`, `Material`, `Element`, `FiniteElement`, `Model` and its alias `FrameModel`, and the
-three analyses, `LinearAnalysis`, `NonlinearAnalysis` and `DynamicAnalysis`. Every other entity
+four analyses, `LinearAnalysis`, `NonlinearAnalysis`, `DynamicAnalysis` and
+`ExplicitAnalysis`. Every other entity
 lives in one namespace of a closed list. Each namespace is a layer, and a header includes
 only headers of its own layer or of a lower one.
 

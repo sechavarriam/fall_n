@@ -291,6 +291,9 @@ fall_n_test(elem truss
 fall_n_test(elem truss_kinematics
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem mass_lumping
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 continuum_local
     LIBS FULL  LABEL unit)
 
@@ -513,6 +516,9 @@ fall_n_test(solve load_cases
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve problem_handle
+    LIBS FULL  LABEL unit)
+
+fall_n_test(solve explicit_analysis
     LIBS FULL  LABEL unit)
 
 fall_n_test(solve prescribed_motion

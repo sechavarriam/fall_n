@@ -197,11 +197,11 @@ which adds into an object that its caller zeroes and assembles.
 | `LinearAnalysis` | `ResidualAssembling`, `StiffnessAssembling`, `HistoryCommitting`, `LoadScalable` |
 | `NonlinearAnalysis`, with load or displacement control | `TangentAssembling`, `StateCheckpointing`, `LoadScalable` |
 | `DynamicAnalysis` | `TangentAssembling`, `MassAssembling`, `StateCheckpointing`, `TimeDependent`, optionally `OperatorDamped` or `DampingAssembling` with `StiffnessAssembling`, `MassExcited` and `StateInitializing` |
-| explicit dynamic (planned) | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent` |
+| `ExplicitAnalysis` | `ResidualAssembling`, `HistoryCommitting`, `MassLumping`, `TimeDependent`, optionally `TangentAssembling` for the estimate of its stability bound and `StateInitializing` |
 | modal (planned) | `StiffnessAssembling`, `MassAssembling` |
 | linearized buckling (planned) | `StiffnessAssembling`, `GeometricAssembling` |
 
-The three analyses of the library are constrained by their rows. `TangentAssembling` includes
+The four analyses of the library are constrained by their rows. `TangentAssembling` includes
 `ResidualAssembling`, and `StateCheckpointing` includes `HistoryCommitting`, the state in two
 slots. Nothing else is asked of a problem: one with a `setup()` is set up before it is used,
 and one with a `dm()` lends it to the PETSc solver. `Model` offers every capability that its

@@ -41,6 +41,7 @@
 #include <fall_n/mat/make_strain.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/elem/PointRecord.hh>
+#include <fall_n/elem/Lumping.hh>
 #include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
@@ -613,15 +614,31 @@ public:
         return M_e;
     }
 
-    /// Row-sum lumped mass: entry i is Σ_j M_ij of consistent_mass(), the diagonal mass of
-    /// DOF i.
+    /// Lumped mass: entry i is the diagonal mass of DOF i, by the rule of elem::detail::lump.
     ///
-    /// Row sums can be zero or negative at the corner nodes of some higher-order elements (for
-    /// example serendipity elements) [Hughes2000_FEMlinearStaticDynamic].
+    /// It is the row sum Σ_j M_ij of consistent_mass() when every row sum of the element is
+    /// positive, and the diagonal of consistent_mass() scaled to keep the mass of each direction
+    /// otherwise, as at the corner nodes of a serendipity cell and of a quadratic simplex
+    /// [Hughes2000_FEMlinearStaticDynamic]. Every entry is positive for a positive density.
     Eigen::VectorXd lumped_mass()
     {
-        auto M_c = consistent_mass();
-        return M_c.rowwise().sum();
+        const Eigen::MatrixXd M_c = consistent_mass();
+        return detail::lump(M_c, ndof);
+    }
+
+    /// Adds lumped_mass() into m at the DOFs of the element; nothing when ρ ≤ 0
+    /// (elem::MassLumping).
+    ///
+    /// \param m  field of the degrees of freedom of the model [M]; the element adds into it
+    void add_lumped_mass(petsc::DofField m)
+    {
+        if (density_ <= 0.0) {
+            return;
+        }
+        const auto indices = collect_dof_indices();
+        const Eigen::VectorXd m_e = lumped_mass();
+        FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(indices.size()), indices.data(),
+                                        m_e.data(), ADD_VALUES));
     }
 
     /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
