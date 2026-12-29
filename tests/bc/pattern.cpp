@@ -124,13 +124,10 @@ struct SixDofNode {
     std::size_t num_dofs() const { return 6; }
     std::span<const PetscInt> dofs() const { return ids; }
 };
-struct SixDofDomain {
+// A model of that node alone.
+struct SixDofModel {
     SixDofNode n;
     const SixDofNode& node(std::size_t) const { return n; }
-};
-struct SixDofModel {
-    SixDofDomain d;
-    SixDofDomain& domain() { return d; }
 };
 
 } // namespace

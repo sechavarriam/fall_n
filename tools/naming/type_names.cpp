@@ -93,9 +93,9 @@ void print_type(std::string_view label)
 int main()
 {
     print_type<SolidModel>("solid continuum model, Model{domain, material}");
-    print_type<fall_n::FrameModel>("frame model, FrameModel");
-    print_type<fall_n::NonlinearAnalysis<fall_n::FrameModel>>(
-        "nonlinear analysis of the frame model, NonlinearAnalysis<FrameModel>");
+    print_type<fall_n::FrameModel<3>>("frame model, FrameModel<3>");
+    print_type<fall_n::NonlinearAnalysis<fall_n::FrameModel<3>>>(
+        "nonlinear analysis of the frame model, NonlinearAnalysis<FrameModel<3>>");
     print_type<CantileverAnalysis>("FE2 analysis of examples/fe2_cantilever");
     print_type<FiberSectionMaterial>(
         "fiber section of a 3D beam, SectionLayout<Timoshenko3D, ShearTorsion, AxialFibers>");
