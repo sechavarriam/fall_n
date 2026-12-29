@@ -45,6 +45,7 @@
 #include <fall_n/elem/detail/NodeFields.hh>
 #include <fall_n/elem/detail/take_history.hh>
 #include <fall_n/elem/detail/body_force.hh>
+#include <fall_n/elem/detail/node_blocks.hh>
 #include <fall_n/elem/fields.hh>
 #include <fall_n/petsc/vec.hh>
 
@@ -63,6 +64,8 @@ namespace fall_n::elem {
 /// (rotated by R under the corotational policy, unchanged otherwise), c_g = det F_g for the
 /// spatial (updated Lagrangian) policy and 1 otherwise, and K_σ is the initial-stress
 /// stiffness of the policies that have one [bathe2014_FiniteElementProcedures], [BonetWood2008].
+/// Under a kin::NodewiseFormulation, such as small strain, the element forms no B: it adds the
+/// force w_g det J_g σ_g ∇N_I of each node and the block w_g det J_g B_Iᵀ D_g B_J of each pair.
 ///
 /// \tparam Space            continuum constitutive space of the material points, a
 ///                          mat::ContinuumSpace such as mat::Solid3D; its dim is the spatial
@@ -148,6 +151,9 @@ private:
                            static_cast<std::size_t>(u_e.size()) * sizeof(double)) == 0;
     }
 
+    /// Whether the element assembles its points node by node, without the matrix B.
+    static constexpr bool is_nodewise = fall_n::kin::NodewiseFormulation<KinematicPolicy, dim>;
+
     /// Natural coordinates ξ of integration point gp [-].
     [[nodiscard]] coord_type natural_point(std::size_t gp) const
     {
@@ -183,6 +189,9 @@ private:
     /// Kinematics of the policy at a point for the element displacements u_e, in the form that
     /// the policy offers.
     ///
+    /// Every reading of the element goes through it, so the strain of a commit has the bits of
+    /// the strain of the residual. It has no B when the element is nodewise.
+    ///
     /// \param dN_dX  gradients ∂N/∂X at the point [1/L]
     /// \param place  index of the integration point, or natural coordinates ξ of the point
     /// \param u_e    displacements of the nodes of the element, in its order [L]
@@ -190,7 +199,9 @@ private:
     [[nodiscard]] fall_n::kin::Evaluation<dim>
     evaluate(const gradient_type& dN_dX, const PlaceType& place, const Eigen::VectorXd& u_e) const
     {
-        if constexpr (fall_n::kin::GradientFormulation<KinematicPolicy, dim>) {
+        if constexpr (is_nodewise) {
+            return KinematicPolicy::template evaluate_strain<dim>(dN_dX, u_e);
+        } else if constexpr (fall_n::kin::GradientFormulation<KinematicPolicy, dim>) {
             return KinematicPolicy::template evaluate<dim>(dN_dX, ndof, u_e);
         } else {
             return KinematicPolicy::template evaluate<dim>(geometry_, num_nodes(), ndof,
@@ -465,10 +476,14 @@ public:
         gradient_type dN_dX;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const double dV = geometry_->gradients(gp, dN_dX);
-            const auto B_0 = initial_b_matrix(dN_dX, gp);
-            const Eigen::MatrixXd K_g =
-                B_0.transpose() * fall_n::mat::detail::point_initial_tangent(points_, gp) * B_0;
-            K_e += dV * K_g;
+            const auto D_0 = fall_n::mat::detail::point_initial_tangent(points_, gp);
+            if constexpr (is_nodewise) {
+                detail::add_node_blocks<dim>(dN_dX, D_0, dV, K_e);
+            } else {
+                const auto B_0 = initial_b_matrix(dN_dX, gp);
+                const Eigen::MatrixXd K_g = B_0.transpose() * D_0 * B_0;
+                K_e += dV * K_g;
+            }
         }
         return K_e;
     };
@@ -541,14 +556,18 @@ public:
         gradient_type dN_dX;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const double dV = geometry_->gradients(gp, dN_dX);
-            auto kin = evaluate(dN_dX, gp, u_e);
+            const auto kin = evaluate(dN_dX, gp, u_e);
             auto constitutive_kin = fall_n::kin::make_measures<KinematicPolicy>(kin);
             typename Space::stress_type sigma;
             require_solution(points_.respond(gp, constitutive_kin, sigma));
             auto sigma_assembly =
                 fall_n::kin::assembly_stress_voigt<KinematicPolicy, dim>(sigma.components(), kin);
             const double volume_factor = KinematicPolicy::is_spatial ? kin.detF : 1.0;
-            f_e += dV * volume_factor * (kin.B.transpose() * sigma_assembly);
+            if constexpr (is_nodewise) {
+                detail::add_node_forces<dim>(dN_dX, sigma_assembly, dV * volume_factor, f_e);
+            } else {
+                f_e += dV * volume_factor * (kin.B.transpose() * sigma_assembly);
+            }
         }
         keep_trial(u_e);
         return f_e;
@@ -567,7 +586,7 @@ public:
         gradient_type dN_dX;
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
             const double dV = geometry_->gradients(gp, dN_dX);
-            auto kin = evaluate(dN_dX, gp, u_e);
+            const auto kin = evaluate(dN_dX, gp, u_e);
             auto constitutive_kin = fall_n::kin::make_measures<KinematicPolicy>(kin);
             // With the initial-stress stiffness the stress is needed too, so one evaluation
             // gives both. Without it the tangent comes from the trial of the residual.
@@ -583,7 +602,11 @@ public:
 
             // Material part Bᵀ D̂ B. noalias() is valid because K_e does not appear on the
             // right-hand side.
-            K_e.noalias() += dV * volume_factor * (kin.B.transpose() * C_frame * kin.B);
+            if constexpr (is_nodewise) {
+                detail::add_node_blocks<dim>(dN_dX, C_frame, dV * volume_factor, K_e);
+            } else {
+                K_e.noalias() += dV * volume_factor * (kin.B.transpose() * C_frame * kin.B);
+            }
 
             // Initial-stress stiffness K_σ of the nonlinear policies.
             if constexpr (KinematicPolicy::has_geometric_stiffness) {

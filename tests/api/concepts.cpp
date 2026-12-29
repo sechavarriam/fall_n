@@ -145,6 +145,11 @@ using ConjugateLocal = fe2::ConjugateLocal<ContinuumLocal>;
 
 } // namespace
 
+// ── kin: continuum formulations ──────────────────────────────────────────────────────────────────
+
+static_assert(fall_n::kin::NodewiseFormulation<fall_n::kin::SmallStrain>);
+static_assert(!fall_n::kin::NodewiseFormulation<fall_n::kin::TotalLagrangian>);
+
 // ── mesh: bound cells ────────────────────────────────────────────────────────────────────────────
 
 static_assert(mesh::Manifold<mesh::Lagrange<3, 2, 2, 2>>);

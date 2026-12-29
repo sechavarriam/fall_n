@@ -210,7 +210,10 @@ $$
 where σ̂ and D̂ are the stress and tangent of the material point in the frame of assembly
 (rotated by R under the corotational formulation, unchanged otherwise), c_g = det F_g for the
 updated Lagrangian formulation and 1 otherwise. K_σ enters only for the formulations that have
-one. The material point evaluates its law with the history it committed. With
+one. The material point evaluates its law with the history it committed. Under small strain two
+thirds of B are zeros, and the element assembles without forming it: it adds the force
+$w_g J_e\, \sigma_g \nabla N_I$ of each node and the block $w_g J_e\, B_I^\mathsf{T} D_g B_J$ of each
+pair of nodes. A formulation asks for this path by modeling `kin::NodewiseFormulation`. With
 `mat::Uniaxial` the element does not compile its internal force, and a one-dimensional model
 uses `elem::Truss`.
 

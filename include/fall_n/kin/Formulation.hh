@@ -6,8 +6,9 @@
 /// \file
 /// Compile-time interface of a continuum kinematic formulation: the primary template
 /// kin::FormulationTraits that records a formulation's measure pair and
-/// configurations, the concept kin::Formulation of the members that elem::Continuum calls, and
-/// its two forms, kin::GradientFormulation and kin::CellFormulation.
+/// configurations, the concept kin::Formulation of the members that elem::Continuum calls, its
+/// two forms, kin::GradientFormulation and kin::CellFormulation, and kin::NodewiseFormulation of
+/// the formulations that the element assembles node by node.
 
 #include <array>
 #include <concepts>
@@ -122,5 +123,27 @@ concept Formulation = fall_n::math::Embeddable<dim> && requires {
     { FormulationTraits<P>::compatibility } -> std::convertible_to<CompatibilityKind>;
     { FormulationTraits<P>::conjugate_pair } -> std::convertible_to<MeasurePair>;
 } && (GradientFormulation<P, dim> || CellFormulation<P, dim>);
+
+/// Continuum formulation whose B is the symmetric gradient operator on ∂N/∂X at every u_e, the
+/// matrix of SmallStrain::b_matrix, so an element contracts it node by node without forming it.
+///
+/// The formulation says so by offering `P::evaluate_strain<dim>(∂N/∂X, u_e)`, the evaluation of the
+/// point with an empty B and the strain of P::evaluate. elem::Continuum then assembles the forces
+/// f_I = ∫ σ ∇N_I dV and the blocks K_IJ = ∫ B_Iᵀ D B_J dV. kin::SmallStrain models it.
+///
+/// `P::nodewise_type` names the formulation that makes the promise, and has to be P. A type that
+/// derives from SmallStrain to change its B inherits the name of its base, so the element forms
+/// the B of that type.
+///
+/// \tparam P    candidate formulation type
+/// \tparam dim  spatial dimension of the element, 1 ≤ dim ≤ 3 (default 3)
+template <typename P, std::size_t dim = 3>
+concept NodewiseFormulation =
+    Formulation<P, dim> &&
+    requires(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& dN_dX,
+             const Eigen::VectorXd& u_e) {
+        requires std::same_as<typename P::nodewise_type, P>;
+        { P::template evaluate_strain<dim>(dN_dX, u_e) } -> std::same_as<Evaluation<dim>>;
+    };
 
 } // namespace fall_n::kin

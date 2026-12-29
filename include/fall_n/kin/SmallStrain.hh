@@ -33,6 +33,9 @@ namespace fall_n::kin {
 ///
 /// \ingroup kinematic_policies
 struct SmallStrain {
+    /// The formulation whose B is the symmetric gradient on ∂N/∂X, itself
+    /// (kin::NodewiseFormulation).
+    using nodewise_type = SmallStrain;
 
     /// True: B₀ does not depend on u_e and the strain is linear in u_e.
     static constexpr bool is_linear = true;
@@ -133,9 +136,39 @@ struct SmallStrain {
              std::size_t ndof,
              const Eigen::VectorXd& u_e)
     {
-        Evaluation<dim> gp;
+        Evaluation<dim> gp = evaluate_strain<dim>(grad, u_e);
         gp.B = b_matrix<dim>(grad, ndof);
-        gp.strain = gp.B * u_e;
+        return gp;
+    }
+
+    /// Small-strain evaluation without B: ε = sym(∇u), F = I, det F = 1.
+    ///
+    /// With H = Σ_I u_I ⊗ ∂N_I/∂X the displacement gradient, ε has the normal components H_ii
+    /// and the engineering shears H_ij + H_ji. evaluate() gives the same strain together with B.
+    ///
+    /// \tparam dim  spatial dimension, 1 ≤ dim ≤ 3
+    /// \param grad  num_nodes × dim matrix of ∂N_I/∂X_j [1/L]
+    /// \param u_e   element displacements [L], node by node, dim · num_nodes entries (not checked)
+    /// \return      the point evaluation with an empty B
+    template <std::size_t dim>
+    static Evaluation<dim>
+    evaluate_strain(const Eigen::Matrix<double, Eigen::Dynamic, static_cast<int>(dim)>& grad,
+                    const Eigen::VectorXd& u_e)
+    {
+        constexpr auto D = static_cast<int>(dim);
+        const Eigen::Map<const Eigen::Matrix<double, D, Eigen::Dynamic>> u{u_e.data(), D,
+                                                                           grad.rows()};
+        const Eigen::Matrix<double, D, D> H = u * grad;
+
+        Evaluation<dim> gp;
+        if constexpr (dim == 1) {
+            gp.strain << H(0, 0);
+        } else if constexpr (dim == 2) {
+            gp.strain << H(0, 0), H(1, 1), H(0, 1) + H(1, 0);
+        } else {
+            gp.strain << H(0, 0), H(1, 1), H(2, 2), H(1, 2) + H(2, 1), H(0, 2) + H(2, 0),
+                H(0, 1) + H(1, 0);
+        }
         gp.F = fall_n::math::Tensor2<dim>::identity();
         gp.detF = 1.0;
         return gp;
@@ -189,5 +222,6 @@ struct FormulationTraits<SmallStrain> {
 };
 
 static_assert(Formulation<SmallStrain>);
+static_assert(NodewiseFormulation<SmallStrain>);
 
 } // namespace fall_n::kin

@@ -71,6 +71,9 @@ endif()
 fall_n_test(io schema
     LIBS FULL  LABEL unit)
 
+fall_n_test(elem node_blocks
+    LIBS FULL  LABEL unit)
+
 fall_n_test(elem patch
     LIBS FULL  LABEL unit)
 

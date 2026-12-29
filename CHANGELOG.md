@@ -213,6 +213,10 @@ contributions that are not finite elements.
 
 ### Changed
 
+- **Changes results.** `elem::Continuum` under small strain assembles its force and its stiffness
+  by nodes, without the matrix B (`kin::NodewiseFormulation`). The sums run in another order, so
+  the results of a small-strain continuum model change in the last bit. With J2 plasticity the
+  force of a Hex27 takes 25 µs in place of 256 µs, and the tangent 203 µs in place of 635 µs.
 - `kin::Formulation` accepts a formulation in one of two forms. `kin::GradientFormulation` is
   new: `b_matrix(dN_dX, ndof)`, `evaluate(dN_dX, ndof, u_e)` and
   `geometric_stiffness(dN_dX, ndof, S)`, on the gradients of the shape functions at the point.

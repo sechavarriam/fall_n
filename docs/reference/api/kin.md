@@ -61,6 +61,9 @@ engineering shear in the Voigt order (11, 22, 33, 23, 13, 12).
 ```{doxygenconcept} fall_n::kin::CellFormulation
 ```
 
+```{doxygenconcept} fall_n::kin::NodewiseFormulation
+```
+
 ```{doxygenstruct} fall_n::kin::FormulationTraits
 :members:
 ```
