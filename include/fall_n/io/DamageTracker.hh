@@ -54,7 +54,7 @@ public:
     using element_type = typename ModelType::element_type;
 
     /// Tracker of a clone of a criterion of the FailureCriterion interface, evaluated every
-    /// interval steps on elements read as elem::StructuralElement.
+    /// interval steps on the elements of a model of the handle Element<3>.
     ///
     /// \param criterion  the criterion; the tracker keeps its own clone
     /// \param interval   steps between evaluations [-]; steps whose number is a multiple of it,
@@ -63,7 +63,7 @@ public:
     explicit DamageTracker(const solve::FailureCriterion& criterion,
                            int interval = 1,
                            std::size_t top_n = 10)
-        requires std::convertible_to<const element_type&, const elem::StructuralElement&>
+        requires std::same_as<element_type, Element<3>>
         : evaluate_{[kept = std::shared_ptr<const solve::FailureCriterion>{criterion.clone()}](
                         const element_type& element, std::size_t index, petsc::DofField u) {
               return kept->evaluate(element, index, u);

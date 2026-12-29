@@ -53,6 +53,16 @@ constexpr double load = 0.01; // MN
 constexpr double bar_area = 1.0e-5;
 constexpr double bar_length = 2.0;
 
+/// True when prescribe<F> of a model takes `count` values for a node and for a predicate.
+template <class ModelType, class F, std::size_t count>
+concept FieldPrescribing = requires(ModelType& model, const double (&values)[count]) {
+    model.template prescribe<F>(std::size_t{0}, values);
+    model.template prescribe<F>(fall_n::bc::OnPlane{.axis = 0, .at = 0.0}, values);
+};
+static_assert(FieldPrescribing<fall_n::FrameModel<3>, Rotation, 3>);
+static_assert(!FieldPrescribing<fall_n::FrameModel<3>, Rotation, 2>);
+static_assert(!FieldPrescribing<fall_n::FrameModel<3>, Rotation, 4>);
+
 // A field of a program, without a place of its own.
 struct Temperature {
     static constexpr std::string_view name = "temperature";
@@ -119,9 +129,9 @@ TEST_CASE("a node shared by a beam and a bar keeps the rotations in either order
     {
         fall_n::Domain<3> domain;
         build_hanger(domain);
-        std::vector<elem::StructuralElement> elements;
+        std::vector<fall_n::Element<3>> elements;
         elements.emplace_back(make_beam(domain));
-        fall_n::FrameModel model{domain, std::move(elements)};
+        fall_n::FrameModel<3> model{domain, std::move(elements)};
         model.fix(0);
         model.add_load(1, 0.0, 0.0, load, 0.0, 0.0, 0.0);
         fall_n::LinearAnalysis analysis{model};
@@ -136,7 +146,7 @@ TEST_CASE("a node shared by a beam and a bar keeps the rotations in either order
         CAPTURE(beam_first);
         fall_n::Domain<3> domain;
         build_hanger(domain);
-        std::vector<elem::StructuralElement> elements;
+        std::vector<fall_n::Element<3>> elements;
         if (beam_first) {
             elements.emplace_back(make_beam(domain));
             elements.emplace_back(make_bar(domain));
@@ -144,7 +154,7 @@ TEST_CASE("a node shared by a beam and a bar keeps the rotations in either order
             elements.emplace_back(make_bar(domain));
             elements.emplace_back(make_beam(domain));
         }
-        fall_n::FrameModel model{domain, std::move(elements)};
+        fall_n::FrameModel<3> model{domain, std::move(elements)};
         model.fix(0);
         model.fix<Displacement>(2);
         model.add_load(1, 0.0, 0.0, load, 0.0, 0.0, 0.0);
@@ -171,7 +181,7 @@ TEST_CASE("two models share one domain, each with its own unknowns")
     fall_n::Domain<3> domain;
     build_hanger(domain);
     const auto beams = [&] {
-        std::vector<elem::StructuralElement> elements;
+        std::vector<fall_n::Element<3>> elements;
         elements.emplace_back(make_beam(domain));
         elements.emplace_back(make_bar(domain));
         return elements;
@@ -181,7 +191,7 @@ TEST_CASE("two models share one domain, each with its own unknowns")
         elements.push_back(make_bar(domain));
         return elements;
     };
-    fall_n::FrameModel frame{domain, beams()};
+    fall_n::FrameModel<3> frame{domain, beams()};
     fall_n::Model truss{domain, bars()};
     frame.fix(0);
     frame.fix(2);
@@ -205,10 +215,10 @@ TEST_CASE("two models share one domain, each with its own unknowns")
 
     fall_n::Domain<3> other;
     build_hanger(other);
-    std::vector<elem::StructuralElement> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.emplace_back(make_beam(other));
     elements.emplace_back(make_bar(other));
-    fall_n::FrameModel alone{other, std::move(elements)};
+    fall_n::FrameModel<3> alone{other, std::move(elements)};
     alone.fix(0);
     alone.fix(2);
     alone.add_load(1, 0.0, 0.0, load, 0.0, 0.0, 0.0);
@@ -221,10 +231,10 @@ TEST_CASE("a constraint may name a field")
 {
     fall_n::Domain<3> domain;
     build_hanger(domain);
-    std::vector<elem::StructuralElement> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.emplace_back(make_beam(domain));
     elements.emplace_back(make_bar(domain));
-    fall_n::FrameModel model{domain, std::move(elements)};
+    fall_n::FrameModel<3> model{domain, std::move(elements)};
 
     model.fix<Displacement>(0);
     CHECK(model.num_constraints() == 3);
@@ -241,6 +251,56 @@ TEST_CASE("a constraint may name a field")
     CHECK_THROWS_KIND(model.prescribe<Rotation>(1, 3, 0.01), ErrorKind::usage);
     CHECK_THROWS_KIND(model.fix<Rotation>(2), ErrorKind::usage);
     CHECK_THROWS_KIND(model.fix(9), ErrorKind::usage);
+}
+
+TEST_CASE("several values of a node are prescribed by position or by field")
+{
+    fall_n::Domain<3> domain;
+    build_hanger(domain);
+    std::vector<fall_n::Element<3>> elements;
+    elements.emplace_back(make_beam(domain));
+    elements.emplace_back(make_bar(domain));
+    fall_n::Model model{domain, std::move(elements)};
+
+    // By position: one value per degree of freedom, from the first, and the others stay free.
+    model.prescribe(1, {0.1, 0.2, 0.3});
+    CHECK(model.num_constraints() == 3);
+    CHECK(model.prescribed_value(1, 2) == 0.3);
+    CHECK(!model.is_constrained(1, 3));
+
+    // By field: the rotations of the same node, with the translations as they were.
+    model.prescribe<Rotation>(1, {0.4, 0.5, 0.6});
+    CHECK(model.num_constraints() == 6);
+    CHECK(model.prescribed_value(1, 0) == 0.1);
+    CHECK(model.prescribed_value(1, 5) == 0.6);
+    model.prescribe<Displacement>(1, std::array{0.7, 0.8, 0.9});
+    CHECK(model.num_constraints() == 6);
+    CHECK(model.prescribed_value(1, 1) == 0.8);
+    CHECK(model.prescribed_value(1, 4) == 0.5);
+
+    // All the unknowns of a frame node at once; a list of a program goes in as a span.
+    const std::vector<double> clamp(6, 0.0);
+    model.prescribe(0, clamp);
+    CHECK(model.num_constraints() == 12);
+
+    // Node 2 belongs to the bar alone. The error names the node and both counts.
+    CHECK_THROWS_WITH_KIND(model.prescribe(2, clamp),
+                           "fall_n::Model::prescribe: node 2 has 3 unknowns and the call gives 6 "
+                           "values; give from 1 to 3",
+                           ErrorKind::usage);
+    CHECK_THROWS_KIND(model.prescribe(2, std::vector<double>{}), ErrorKind::usage);
+    CHECK_THROWS_KIND(model.prescribe<Rotation>(2, {0.0, 0.0, 0.0}), ErrorKind::usage);
+    CHECK(!model.is_constrained(2));
+
+    // On a predicate, a field goes to the nodes that carry it.
+    const auto every = [](const auto&) { return true; };
+    model.prescribe<Rotation>(every, {0.0, 0.0, 0.0});
+    CHECK(model.num_constraints() == 12);
+    CHECK(model.prescribed_value(1, 5) == 0.0);
+    model.prescribe(every, {0.0, 0.0});
+    CHECK(model.num_constraints() == 14);
+    CHECK(model.is_constrained(2, 1));
+    CHECK(!model.is_constrained(2, 2));
 }
 
 TEST_CASE("the fields of a node follow their order, then their first declaration")

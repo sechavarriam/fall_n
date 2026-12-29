@@ -130,15 +130,14 @@ static_assert(!std::constructible_from<TypedSolidModel<mat::LinearElastic3D>,
                                        const fall_n::Material<mat::Solid3D>&>);
 static_assert(
     !std::constructible_from<TypedSolidModel<mat::LinearElastic3D>, fall_n::Domain<3>&, int>);
-// Model(Domain<d>&, std::vector<E>) for pre-built elements that declare their space.
+// Model(Domain<d>&, std::vector<E>) for pre-built elements, concrete or behind the handle.
 static_assert(std::same_as<ModelOf<3, std::vector<TotalContinuum>>, fall_n::Model<TotalContinuum>>);
 static_assert(std::same_as<ModelOf<3, std::vector<Beam>>, BeamModel>);
+static_assert(
+    std::same_as<ModelOf<3, std::vector<fall_n::Element<3>>>, fall_n::Model<fall_n::Element<3>>>);
+static_assert(std::same_as<ModelOf<2, std::vector<fall_n::Element<2>>>, fall_n::FrameModel<2>>);
 static_assert(std::same_as<ModelOf<3, std::vector<elem::TimoshenkoBeam<2>>>,
                            fall_n::Model<elem::TimoshenkoBeam<2>>>);
-
-// The defaults of Model fill the space and the DOF count from the element.
-static_assert(
-    std::same_as<SolidModel, fall_n::Model<elem::Continuum<mat::Solid3D>, mat::Solid3D, 3>>);
 
 /// True when Model{args...} deduces a class template argument and constructs.
 template <typename... Args>
@@ -153,8 +152,9 @@ static_assert(!DeducesModel<fall_n::Domain<3>&, mat::ElasticSection3D>);
 static_assert(!DeducesModel<fall_n::Domain<3>&, mat::MenegottoPinto>);
 // A solid material on a plane domain does not deduce either.
 static_assert(!DeducesModel<fall_n::Domain<2>&, const fall_n::Material<mat::Solid3D>&>);
-// Type-erased elements declare no space: their model is written out (FrameModel).
-static_assert(!DeducesModel<fall_n::Domain<3>&, std::vector<elem::StructuralElement>>);
+// Pre-built elements belong to the dimension of the domain.
+static_assert(DeducesModel<fall_n::Domain<3>&, std::vector<fall_n::Element<3>>>);
+static_assert(!DeducesModel<fall_n::Domain<3>&, std::vector<fall_n::Element<2>>>);
 
 // ── Analyses ─────────────────────────────────────────────────────────────────────
 
@@ -167,8 +167,9 @@ static_assert(std::same_as<decltype(fall_n::DynamicAnalysis{std::declval<SolidMo
                            fall_n::DynamicAnalysis<SolidModel>>);
 static_assert(std::same_as<decltype(fall_n::solve::ArcLength{std::declval<SolidModel&>()}),
                            fall_n::solve::ArcLength<SolidModel>>);
-static_assert(std::same_as<decltype(fall_n::NonlinearAnalysis{std::declval<fall_n::FrameModel&>()}),
-                           fall_n::NonlinearAnalysis<fall_n::FrameModel>>);
+static_assert(
+    std::same_as<decltype(fall_n::NonlinearAnalysis{std::declval<fall_n::FrameModel<3>&>()}),
+                 fall_n::NonlinearAnalysis<fall_n::FrameModel<3>>>);
 static_assert(std::same_as<fall_n::NonlinearAnalysis<BeamModel>::model_type::element_type, Beam>);
 
 /// True when A is built only from a model reference: no default constructor, no pointer

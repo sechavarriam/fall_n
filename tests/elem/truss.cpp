@@ -558,7 +558,7 @@ TEST_CASE("FEM_Element wrapping")
     auto truss = fix.make_truss(make_elastic_steel());
 
     // Wrap in type-erased Element
-    fall_n::Element fem{std::move(truss)};
+    fall_n::Element<3> fem{std::move(truss)};
 
     CHECK(fem.num_nodes() == 2);
     CHECK(fem.num_points() == 2);
@@ -593,12 +593,12 @@ TEST_CASE("a model of handles assembles an element without the local kernel")
     const double F = 1.0e-3;
     TrussTestFixture fix({0, 0, 0}, {L, 0, 0}, A);
 
-    std::vector<fall_n::Element> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.emplace_back(ProtocolOnlyTruss{fix.make_truss(make_elastic_steel())});
     CHECK_FALSE(elements.front().evaluates_kernel());
     CHECK_FALSE(fall_n::elem::evaluates_kernel(elements.front()));
-    CHECK(fall_n::Element{fix.make_truss(make_elastic_steel())}.evaluates_kernel());
-    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3> model{fix.domain, std::move(elements)};
+    CHECK(fall_n::Element<3>{fix.make_truss(make_elastic_steel())}.evaluates_kernel());
+    fall_n::Model<fall_n::Element<3>> model{fix.domain, std::move(elements)};
     model.fix(0);
     model.prescribe(1, 1, 0.0);
     model.prescribe(1, 2, 0.0);

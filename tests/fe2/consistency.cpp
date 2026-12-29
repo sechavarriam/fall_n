@@ -283,7 +283,7 @@ constexpr double span = 2.0;
 constexpr std::size_t coupled_element = 1; // an interior element, x in [0.5, 1.0]
 constexpr int load_steps = 2;
 
-using StructModel = Model<elem::StructuralElement, mat::Timoshenko3D, beam_dofs>;
+using StructModel = Model<Element<3>>;
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using MacroSolver = NonlinearAnalysis<StructModel>;
 using MacroBridge = fe2::BeamBridge<StructModel, BeamElement>;

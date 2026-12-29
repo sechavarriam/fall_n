@@ -137,9 +137,9 @@ using Damage = mat::NeoHookeanDamage<3>;
 using DamageContext = mat::DamageProblem::context_type<Damage>;
 
 using FrameBeam = elem::Beam<mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
-using FrameSolver = fall_n::NonlinearAnalysis<fall_n::FrameModel>;
+using FrameSolver = fall_n::NonlinearAnalysis<fall_n::FrameModel<3>>;
 using DynamicSolver = fall_n::DynamicAnalysis<SolidModel>;
-using FrameBridge = fe2::BeamBridge<fall_n::FrameModel, FrameBeam>;
+using FrameBridge = fe2::BeamBridge<fall_n::FrameModel<3>, FrameBeam>;
 using ContinuumLocal = fe2::ContinuumLocal<fall_n::kin::SmallStrain>;
 using ConjugateLocal = fe2::ConjugateLocal<ContinuumLocal>;
 
@@ -250,6 +250,8 @@ static_assert(!mat::EquivalentPlasticStrain<mat::Strain<6>>);
 
 static_assert(elem::Dimensional<Truss3>);
 static_assert(!elem::Dimensional<Bare>);
+static_assert(elem::detail::SpaceDimensional<SolidElement>);
+static_assert(!elem::detail::SpaceDimensional<Bare>);
 
 static_assert(fall_n::elem::KernelEvaluating<SolidElement>);
 static_assert(!fall_n::elem::KernelEvaluating<Bare>);
@@ -264,7 +266,7 @@ static_assert(elem::DofIndexed<SolidElement>);
 static_assert(!elem::DofIndexed<Bare>);
 static_assert(elem::HistoryTaking<SolidElement>);
 static_assert(elem::HistoryTaking<Beam3>);
-static_assert(elem::HistoryTaking<elem::StructuralElement>);
+static_assert(elem::HistoryTaking<fall_n::Element<3>>);
 static_assert(!elem::HistoryTaking<Bare>);
 
 static_assert(elem::Inertial<const SolidElement>);
@@ -285,15 +287,15 @@ static_assert(!elem::LumpingReadable<const Bare>);
 static_assert(elem::FieldReporting<const SolidElement>);
 static_assert(!elem::FieldReporting<const Bare>);
 static_assert(elem::MaterialPointed<const SolidElement>);
-static_assert(!elem::MaterialPointed<const fall_n::Element>);
+static_assert(!elem::MaterialPointed<const fall_n::Element<3>>);
 static_assert(elem::DisplacementPointed<const SolidElement>);
-static_assert(!elem::DisplacementPointed<const fall_n::Element>);
+static_assert(!elem::DisplacementPointed<const fall_n::Element<3>>);
 static_assert(elem::CellBound<const SolidElement>);
-static_assert(!elem::CellBound<const fall_n::Element>);
+static_assert(!elem::CellBound<const fall_n::Element<3>>);
 static_assert(
     elem::StressReporting<const elem::Continuum<mat::Solid3D, fall_n::kin::UpdatedLagrangian>>);
 static_assert(elem::StressReporting<const SolidElement>);
-static_assert(!elem::StressReporting<const fall_n::Element>);
+static_assert(!elem::StressReporting<const fall_n::Element<3>>);
 static_assert(elem::Sectioned<const Beam3>);
 static_assert(elem::Sectioned<const elem::TimoshenkoBeam<3>>);
 static_assert(elem::HostedSectioned<const elem::TimoshenkoBeam<3>>);
@@ -301,17 +303,16 @@ static_assert(elem::HostedSectioned<const Beam3>);
 static_assert(elem::HostedSectioned<const Shell>);
 static_assert(!elem::HostedSectioned<const SolidElement>);
 static_assert(!elem::Sectioned<const SolidElement>);
-static_assert(elem::SectionReporting<const elem::StructuralElement>);
+static_assert(elem::SectionReporting<const fall_n::Element<3>>);
 static_assert(!elem::SectionReporting<const SolidElement>);
 
-// A finite element is a residual term bound to a cell. The type-erased handles of elements
-// are residual terms too, and the handle of a term is no finite element.
+// A finite element is a residual term bound to a cell. The type-erased handle of an element is
+// a residual term too, and the handle of a term is no finite element.
 static_assert(elem::ResidualTerm<SolidElement>);
 static_assert(elem::ResidualTerm<Truss3>);
 static_assert(elem::ResidualTerm<Beam3>);
 static_assert(elem::ResidualTerm<Shell>);
-static_assert(elem::ResidualTerm<fall_n::Element>);
-static_assert(elem::ResidualTerm<elem::StructuralElement>);
+static_assert(elem::ResidualTerm<fall_n::Element<3>>);
 static_assert(elem::ResidualTerm<elem::Term>);
 static_assert(!elem::ResidualTerm<Bare>);
 // The penalty ties are residual terms without a cell. They model the concept by their members
@@ -350,7 +351,7 @@ static_assert(fall_n::mesh::field_order<elem::Displacement<3>>() <
 static_assert(fall_n::mesh::field_order<elem::Rotation<3>>() <
               fall_n::mesh::field_order<fall_n::xfem::EnrichedDisplacement<3>>());
 static_assert(fall_n::FiniteElement<SolidElement>);
-static_assert(fall_n::FiniteElement<fall_n::Element>);
+static_assert(fall_n::FiniteElement<fall_n::Element<3>>);
 static_assert(!fall_n::FiniteElement<elem::Term>);
 
 // The demand of the points of an element: through its set of points, or forwarded by the
@@ -359,25 +360,25 @@ using TypedSolid =
     elem::Continuum<mat::Solid3D, fall_n::kin::SmallStrain, mat::PointBlock<mat::LinearElastic3D>>;
 static_assert(elem::detail::DemandHosting<const SolidElement>);
 static_assert(!elem::detail::DemandHosting<const TypedSolid>);
-static_assert(!elem::detail::DemandHosting<const fall_n::Element>);
-static_assert(elem::detail::DemandForwarding<const fall_n::Element>);
+static_assert(!elem::detail::DemandHosting<const fall_n::Element<3>>);
+static_assert(elem::detail::DemandForwarding<const fall_n::Element<3>>);
 static_assert(!elem::detail::DemandForwarding<const SolidElement>);
 static_assert(elem::DemandReporting<const SolidElement>);
 static_assert(elem::DemandReporting<const Truss3>);
 static_assert(elem::DemandReporting<const Beam3>);
 static_assert(elem::DemandReporting<const Shell>);
-static_assert(elem::DemandReporting<const fall_n::Element>);
+static_assert(elem::DemandReporting<const fall_n::Element<3>>);
 static_assert(!elem::DemandReporting<const TypedSolid>);
-static_assert(!elem::DemandReporting<const elem::StructuralElement>);
 
 // A criterion of one element type: its evaluate takes that type itself, so a criterion of the
 // FailureCriterion interface is no criterion of a continuum element.
-static_assert(solve::ElementCriterion<solve::FailureCriterion, elem::StructuralElement>);
-static_assert(solve::ElementCriterion<solve::PointDemand, elem::StructuralElement>);
+static_assert(solve::ElementCriterion<solve::FailureCriterion, fall_n::Element<3>>);
+static_assert(solve::ElementCriterion<solve::PointDemand, fall_n::Element<3>>);
 static_assert(solve::ElementCriterion<solve::PointDemand, SolidElement>);
-static_assert(solve::ElementCriterion<solve::PointDemand, fall_n::Element>);
+static_assert(solve::ElementCriterion<solve::PointDemand, fall_n::Element<2>>);
 static_assert(!solve::ElementCriterion<solve::PointDemand, TypedSolid>);
-static_assert(solve::ElementCriterion<solve::CustomCriterion, elem::StructuralElement>);
+static_assert(solve::ElementCriterion<solve::CustomCriterion, fall_n::Element<3>>);
+static_assert(!solve::ElementCriterion<solve::CustomCriterion, fall_n::Element<2>>);
 static_assert(!solve::ElementCriterion<solve::CustomCriterion, SolidElement>);
 static_assert(!solve::ElementCriterion<Bare, SolidElement>);
 
@@ -490,16 +491,16 @@ static_assert(!solve::StateInitializing<Bare>);
 static_assert(solve::ResidualAssembling<SolidModel>);
 static_assert(solve::TangentAssembling<SolidModel>);
 static_assert(solve::LoadScalable<SolidModel>);
-static_assert(solve::ResidualAssembling<fall_n::FrameModel>);
-static_assert(solve::TangentAssembling<fall_n::FrameModel>);
-static_assert(solve::LoadScalable<fall_n::FrameModel>);
+static_assert(solve::ResidualAssembling<fall_n::FrameModel<3>>);
+static_assert(solve::TangentAssembling<fall_n::FrameModel<3>>);
+static_assert(solve::LoadScalable<fall_n::FrameModel<3>>);
 // Its actions in time, its damping in the two forms and its base excitations.
 static_assert(solve::TimeDependent<SolidModel>);
 static_assert(solve::DampingAssembling<SolidModel>);
 static_assert(solve::OperatorDamped<SolidModel>);
 static_assert(solve::MassExcited<SolidModel>);
-static_assert(solve::OperatorDamped<fall_n::FrameModel>);
-static_assert(solve::MassExcited<fall_n::FrameModel>);
+static_assert(solve::OperatorDamped<fall_n::FrameModel<3>>);
+static_assert(solve::MassExcited<fall_n::FrameModel<3>>);
 // A problem that builds its damping by itself offers one form and not the other.
 static_assert(solve::DampingAssembling<InertialProblem>);
 static_assert(!solve::OperatorDamped<InertialProblem>);
@@ -507,7 +508,7 @@ static_assert(!solve::MassExcited<InertialProblem>);
 // A model has load cases with a name, which the default load control moves all together. A
 // problem with one load factor does not.
 static_assert(solve::detail::CaseLoaded<SolidModel>);
-static_assert(solve::detail::CaseLoaded<fall_n::FrameModel>);
+static_assert(solve::detail::CaseLoaded<fall_n::FrameModel<3>>);
 static_assert(!solve::detail::CaseLoaded<StaticProblem>);
 static_assert(!solve::detail::CaseLoaded<Bare>);
 static_assert(!solve::OperatorDamped<Bare>);
@@ -516,21 +517,22 @@ static_assert(solve::StiffnessAssembling<SolidModel>);
 static_assert(solve::MassAssembling<SolidModel>);
 static_assert(solve::HistoryCommitting<SolidModel>);
 static_assert(solve::StateCheckpointing<SolidModel>);
-static_assert(solve::StiffnessAssembling<fall_n::FrameModel>);
-static_assert(solve::MassAssembling<fall_n::FrameModel>);
-static_assert(solve::HistoryCommitting<fall_n::FrameModel>);
-static_assert(solve::StateCheckpointing<fall_n::FrameModel>);
+static_assert(solve::StiffnessAssembling<fall_n::FrameModel<3>>);
+static_assert(solve::MassAssembling<fall_n::FrameModel<3>>);
+static_assert(solve::HistoryCommitting<fall_n::FrameModel<3>>);
+static_assert(solve::StateCheckpointing<fall_n::FrameModel<3>>);
 // An arc-length analysis takes a problem with a tangent, a checkpoint and a load factor.
 template <typename P>
 inline constexpr bool has_path_v = requires { typename solve::ArcLength<P>; };
 static_assert(has_path_v<StaticProblem>);
 static_assert(has_path_v<SolidModel>);
-static_assert(has_path_v<fall_n::FrameModel>);
+static_assert(has_path_v<fall_n::FrameModel<3>>);
 static_assert(!has_path_v<InertialProblem>);
 static_assert(!has_path_v<Bare>);
-static_assert(solve::detail::InterfaceCriterion<solve::PointDemand, elem::StructuralElement>);
+static_assert(solve::detail::InterfaceCriterion<solve::PointDemand, fall_n::Element<3>>);
 static_assert(!solve::detail::InterfaceCriterion<solve::PointDemand, SolidElement>);
-static_assert(!solve::detail::InterfaceCriterion<Bare, elem::StructuralElement>);
+static_assert(!solve::detail::InterfaceCriterion<solve::PointDemand, fall_n::Element<2>>);
+static_assert(!solve::detail::InterfaceCriterion<Bare, fall_n::Element<3>>);
 static_assert(elem::DisplacementSource<const Beam3, double>);
 static_assert(elem::DisplacementSource<const Shell, std::array<double, 2>>);
 static_assert(!elem::DisplacementSource<const Shell, double>);

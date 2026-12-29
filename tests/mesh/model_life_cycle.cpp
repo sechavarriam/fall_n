@@ -264,8 +264,9 @@ TEST_CASE("after setup a call that constrains another degree of freedom throws")
                            not_constrained("prescribe", 1, tip).c_str(), fall_n::ErrorKind::usage);
     CHECK_THROWS_WITH_KIND(model.fix(tip), changes_constraints("fix", tip).c_str(),
                            fall_n::ErrorKind::usage);
-    CHECK_THROWS_WITH_KIND(model.prescribe(tip, std::array{0.1, 0.0, 0.0}),
-                           changes_constraints("prescribe", tip).c_str(), fall_n::ErrorKind::usage);
+    CHECK_THROWS_WITH_KIND(model.prescribe(tip, std::array{0.4, 0.0, 0.0}),
+                           not_constrained("prescribe", 1, tip).c_str(), fall_n::ErrorKind::usage);
+    CHECK(model.prescribed_value(tip, 0) == 0.1);
     CHECK_THROWS_KIND(model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 2.0}),
                       fall_n::ErrorKind::usage);
     CHECK_THROWS_KIND(model.prescribe(fall_n::bc::OnPlane{.axis = 2, .at = 2.0}, 2),

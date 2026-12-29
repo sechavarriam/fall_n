@@ -38,7 +38,7 @@ using SolidModel = fall_n::Model<Solid>;
 
 // The model is itself a residual term, and its type-erased elements make it one too.
 static_assert(elem::ResidualTerm<SolidModel>);
-static_assert(elem::ResidualTerm<fall_n::FrameModel>);
+static_assert(elem::ResidualTerm<fall_n::FrameModel<3>>);
 
 /// Two unit cubes in a row along x: 12 nodes numbered along x, then y, then z, and two hex8 cells.
 void build_bar(fall_n::Domain<3>& domain)

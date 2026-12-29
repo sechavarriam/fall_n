@@ -18,8 +18,8 @@ Use **type-erasure only at those boundaries**, and make each boundary explicit:
 - `Material<Policy>` is the type-erased material; `MaterialConstRef` /
   `MaterialRef` are its non-owning erased views for the assembly hot path
   (`materials/Material.hh`).
-- `StructuralElement` is the type-erased element wrapper
-  (`elements/StructuralElement.hh`).
+- `fall_n::Element<dim>` is the type-erased element (`<fall_n/Element.hh>`). It was two
+  handles until {doc}`0027-one-handle-for-any-element`.
 - The FE² subscale-model boundary is the `LocalModelAdapter` concept
   (`reconstruction/LocalModelAdapter.hh`).
 

@@ -71,7 +71,7 @@ static_assert(elem::GeometricAssembling<Solid<kin::TotalLagrangian>>);
 static_assert(elem::GeometricAssembling<elem::Truss<3>>);
 static_assert(elem::GeometricAssembling<elem::MITC4<>>);
 static_assert(!elem::GeometricAssembling<elem::TimoshenkoBeam<2>>);
-static_assert(solve::GeometricAssembling<fall_n::FrameModel>);
+static_assert(solve::GeometricAssembling<fall_n::FrameModel<3>>);
 static_assert(!solve::GeometricAssembling<fall_n::Model<elem::TimoshenkoBeam<2>>>);
 
 /// The message of the usage error that `call` throws; empty when it throws none.

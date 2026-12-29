@@ -101,12 +101,8 @@ TEST_CASE("FiniteElement concept requires revert")
     CHECK(!fall_n::FiniteElement<IncompleteElement>);
 
     // Concrete elements
-    static_assert(fall_n::FiniteElement<fall_n::Element>, "FEM_Element must satisfy FiniteElement");
-    CHECK(fall_n::FiniteElement<fall_n::Element>);
-
-    static_assert(fall_n::FiniteElement<fall_n::elem::StructuralElement>,
-                  "StructuralElement must satisfy FiniteElement");
-    CHECK(fall_n::FiniteElement<fall_n::elem::StructuralElement>);
+    static_assert(fall_n::FiniteElement<fall_n::Element<3>>, "the handle is a FiniteElement");
+    CHECK(fall_n::FiniteElement<fall_n::Element<3>>);
 }
 
 // =============================================================================
@@ -147,7 +143,7 @@ public:
     std::size_t num_points() const { return 1; }
     PetscInt plex_id() const { return 1; }
 
-    Eigen::VectorXd gather(fall_n::petsc::DofField)
+    Eigen::VectorXd gather(fall_n::petsc::DofField) const
     {
         Eigen::VectorXd u(2);
         u << 1.0, 2.0;
@@ -158,24 +154,19 @@ public:
     const std::vector<PetscInt>& dofs() const { return dofs_; }
 };
 
-TEST_CASE("wrappers forward revert")
+TEST_CASE("the handle forwards revert")
 {
     TrackingElement tracker;
-    fall_n::Element fe(tracker);
+    fall_n::Element<3> fe(tracker);
 
     // Element deep-copies, so only the call itself is checked.
     CHECK_NOTHROW(fe.commit({}));
     CHECK_NOTHROW(fe.revert());
-
-    // Same for StructuralElement
-    fall_n::elem::StructuralElement se(TrackingElement{});
-    CHECK_NOTHROW(se.commit({}));
-    CHECK_NOTHROW(se.revert());
 }
 
 TEST_CASE("Element forwards the local linearization API")
 {
-    fall_n::Element fe(LinearizationElement{});
+    fall_n::Element<3> fe(LinearizationElement{});
 
     const auto u_e = fe.gather({});
     const auto f_e = fe.internal_force(u_e);
@@ -203,9 +194,9 @@ TEST_CASE("Element forwards the local linearization API")
 
 TEST_CASE("a model of Element holds and iterates heterogeneous elements")
 {
-    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
-    static_assert(std::same_as<MixedModel::container_type, std::vector<fall_n::Element>>,
-                  "a model of FEM_Element stores the type-erased handles");
+    using MixedModel = fall_n::Model<fall_n::Element<3>>;
+    static_assert(std::same_as<MixedModel::container_type, std::vector<fall_n::Element<3>>>,
+                  "a model of Element stores the type-erased handles");
 
     // Different element types in the same vector
     MixedModel::container_type heterogeneous;
@@ -243,10 +234,9 @@ TEST_CASE("a model of handles updates the strains and takes the snapshot of the 
 
     fall_n::Domain<dim> erased_domain;
     create_unit_cube(erased_domain);
-    std::vector<fall_n::Element> handles;
+    std::vector<fall_n::Element<3>> handles;
     handles.emplace_back(SolidElement{&erased_domain.cell(0), steel});
-    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof> erased{erased_domain,
-                                                                      std::move(handles)};
+    fall_n::Model<fall_n::Element<3>> erased{erased_domain, std::move(handles)};
 
     // Base z = 0 fixed and one load at the corner (1, 1, 1); the solve recomputes the strains.
     const auto solve = [](auto& model) {
@@ -452,10 +442,10 @@ TEST_CASE("revert after a converged SNES solve")
 }
 
 // =============================================================================
-//  Element type, space and DOF count of a Model
+//  Element type, space and dimension of a Model
 // =============================================================================
 
-TEST_CASE("Model takes its element type, space and DOF count from the element")
+TEST_CASE("Model takes its element type, its space and its dimension from the element")
 {
     using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
     using SolidModel = fall_n::Model<SolidElement>;
@@ -463,13 +453,10 @@ TEST_CASE("Model takes its element type, space and DOF count from the element")
     static_assert(std::same_as<SolidModel::element_type, SolidElement>);
     static_assert(std::same_as<SolidModel::container_type, std::vector<SolidElement>>);
     static_assert(std::same_as<SolidModel::space_type, fall_n::mat::Solid3D>);
-    static_assert(SolidModel::ndof == ndof);
     CHECK(SolidModel::dim == dim);
 
-    // The type-erased handles declare no space and no DOF count, so their models name them.
-    static_assert(std::same_as<fall_n::FrameModel::element_type, fall_n::elem::StructuralElement>);
-    static_assert(fall_n::FrameModel::ndof == 6);
-    using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, ndof>;
-    static_assert(std::same_as<MixedModel::element_type, fall_n::Element>);
+    // The type-erased handle declares its dimension and no space.
+    using MixedModel = fall_n::Model<fall_n::Element<3>>;
+    static_assert(std::same_as<MixedModel::element_type, fall_n::Element<3>>);
     CHECK(MixedModel::dim == dim);
 }

@@ -4,11 +4,10 @@
 #pragma once
 
 /// \file
-/// Type-erased element handles: fall_n::Element holds any fall_n::FiniteElement for meshes
-/// that mix element types, elem::StructuralElement holds frame and shell elements with section
-/// snapshots and typed access, and elem::PointSnapshot copies one integration point. Both
-/// handles keep the element by value and model FiniteElement. External polymorphism
-/// [Cleeland1997_ExternalPolymorphism] as value-semantic type erasure
+/// fall_n::Element, the type-erased handle that holds any fall_n::FiniteElement of one spatial
+/// dimension for models that mix element types, and elem::PointSnapshot, which copies one
+/// integration point. The handle keeps the element by value and models FiniteElement. External
+/// polymorphism [Cleeland1997_ExternalPolymorphism] as value-semantic type erasure
 /// [Iglberger2023_DesignPrinciplesCpp].
 
 #include <memory>
@@ -90,21 +89,35 @@ struct PointSnapshot {
 
 namespace fall_n {
 
-/// Value-semantic handle that holds any FiniteElement behind a virtual interface.
+/// Value-semantic handle that holds any FiniteElement of a spatial dimension behind a virtual
+/// interface.
 ///
-/// Model<Element, Space, ndof> stores a std::vector of Element, so one Model can mix
-/// element types (a continuum with embedded trusses, for example); the handle declares no
-/// space_type and no ndof, so the model names them. The handle owns one Holder<T> on the heap
-/// through impl_ and pays one virtual dispatch per call. Copying deep-copies the element,
-/// material state included, through Interface::clone; moving transfers the holder. The members
-/// of FiniteElement are pure virtual in Interface. The other members (local-vector assembly,
-/// mass, output) forward to the element when it provides them and otherwise return the empty
-/// or zero defaults of Interface; evaluates_kernel() says whether the held element has the
-/// local kernel, so that the analyses add one without it through add_internal_force and
-/// add_K_T. When every element has the same type, a Model of that type stores it directly and
-/// avoids the dispatch.
+/// Model<Element<dim>> stores a std::vector of handles, so one model can mix element types: a
+/// solid wall with coupling beams, or a continuum with embedded bars. The constructor is
+/// explicit, so the code shows where an element enters a handle.
+///
+/// \code
+/// std::vector<Element<3>> elements;
+/// elements.emplace_back(elem::Beam<mat::Timoshenko3D, 3>{&beam_cell, section});
+/// elements.emplace_back(elem::Continuum<mat::Solid3D>{&wall_cell, concrete});
+/// Model model{domain, std::move(elements)};  // Model<Element<3>>
+/// \endcode
+///
+/// The handle owns one Holder<T> on the heap through impl_ and pays one virtual dispatch per
+/// call. Copying deep-copies the element, material state included, through Interface::clone;
+/// moving transfers the holder. The members of FiniteElement are pure virtual in Interface. The
+/// other members (local-vector assembly, mass, output) forward to the element when it provides
+/// them and otherwise return the empty or zero defaults of Interface; evaluates_kernel() says
+/// whether the held element has the local kernel, so that the analyses add one without it
+/// through add_internal_force and add_K_T. as<T>() gives back the held element by its concrete
+/// type, for a reader that needs what the interface leaves out, such as the polylines that
+/// io::vtk::FrameExporter draws or the end states that fe2::BeamBridge reads. When every element
+/// has the same type, a Model of that type stores it directly and avoids the dispatch.
 ///
 /// A moved-from handle holds no element and must not be called (not checked).
+///
+/// \tparam Dim  dimension of the space of the elements, the one of their domain
+template <std::size_t Dim>
 class Element {
 
     /// Virtual interface that every Holder implements: the element protocol in type-erased form.
@@ -150,7 +163,7 @@ class Element {
         virtual bool evaluates_kernel() const noexcept = 0;
 
         /// Element displacement vector u_e read from a local vector; empty by default.
-        virtual Eigen::VectorXd gather(petsc::DofField /*u_local*/) { return {}; }
+        virtual Eigen::VectorXd gather(petsc::DofField /*u_local*/) const { return {}; }
         /// Element internal force for the element displacements u_e; empty by default.
         virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
@@ -196,14 +209,31 @@ class Element {
         {
             return {};
         }
+
+        /// Snapshot of every material section of the element at the displacement u_local;
+        /// empty by default.
+        virtual std::vector<fall_n::mat::SectionSnapshot>
+        section_snapshots(petsc::DofField /*u_local*/) const
+        {
+            return {};
+        }
+
+        /// Dynamic type of the held element, typeid(T). It serves output and reconstruction
+        /// and stays out of the FiniteElement protocol that the solvers use.
+        virtual const std::type_info& concrete_type() const noexcept = 0;
+        /// Address of the held element, read only; Element::as casts it.
+        virtual const void* raw_ptr() const noexcept = 0;
+        /// Address of the held element; Element::as casts it.
+        virtual void* raw_ptr() noexcept = 0;
     };
 
     /// Implementation of Interface for one element type T: holds the element by value and
     /// forwards every call to it.
     ///
     /// For an optional member, the concept of elem/capabilities.hh that names it tests whether
-    /// T provides it, and the default of Interface applies otherwise. field_snapshots and point_snapshots are built
-    /// here from T::material_points() when T has it.
+    /// T provides it, and the default of Interface applies otherwise. field_snapshots and
+    /// point_snapshots are built here from T::material_points() when T has it, and
+    /// section_snapshots from its sections.
     ///
     /// \tparam T  concrete element type, a model of FiniteElement
     template <FiniteElement T>
@@ -270,9 +300,11 @@ class Element {
         bool evaluates_kernel() const noexcept override { return elem::KernelEvaluating<T>; }
 
         /// Forwards to T::gather when T has it; empty otherwise.
-        Eigen::VectorXd gather(petsc::DofField u_local) override
+        Eigen::VectorXd gather(petsc::DofField u_local) const override
         {
-            if constexpr (elem::Gathering<T>)
+            static_assert(elem::Gathering<const T> || !elem::Gathering<T>,
+                          "gather(u_local) of an element must be a const member");
+            if constexpr (elem::Gathering<const T>)
                 return element_.gather(u_local);
             else
                 return {};
@@ -525,21 +557,51 @@ class Element {
                 return {};
             }
         }
+
+        /// One snapshot() per section of T, in station order, at the displacement u_local; empty
+        /// when T exposes no sections. An element whose sections store their strain does not
+        /// read u_local.
+        std::vector<fall_n::mat::SectionSnapshot>
+        section_snapshots([[maybe_unused]] petsc::DofField u_local) const override
+        {
+            if constexpr (elem::Sectioned<const T>) {
+                const auto& secs = elem::hosted_sections(element_, u_local);
+                std::vector<fall_n::mat::SectionSnapshot> result;
+                result.reserve(secs.size());
+                for (const auto& s : secs)
+                    result.push_back(s.snapshot());
+                return result;
+            } else {
+                return {};
+            }
+        }
+
+        /// typeid(T).
+        const std::type_info& concrete_type() const noexcept override { return typeid(T); }
+        /// Address of the held element.
+        const void* raw_ptr() const noexcept override { return &element_; }
+        /// Address of the held element.
+        void* raw_ptr() noexcept override { return &element_; }
     };
 
     std::unique_ptr<Interface> impl_; ///< the held element in its Holder; null only after a move
 
 public:
-    /// Wraps element; the conversion is implicit, so any FiniteElement converts to the handle.
+    /// Dimension of the space of the elements, Dim.
+    static constexpr std::size_t dim = Dim;
+
+    /// Takes any element of the dimension of the handle by value and stores it on the heap in a
+    /// Holder.
     ///
-    /// The constraint excludes Element itself, so a handle argument selects the copy
-    /// constructor and a handle never wraps another handle.
+    /// The constructor is explicit, and it does not take a handle: a copy of one goes through the
+    /// copy constructor. An element says its dimension through its member dim or through
+    /// space_type::dim; one that says neither is taken as it is (not checked).
     ///
-    /// \tparam T       concrete element type, a model of FiniteElement
-    /// \param element  the element, moved into the Holder that the handle allocates
+    /// \param element  the element, moved into the handle
     template <FiniteElement T>
-        requires(!std::same_as<std::remove_cvref_t<T>, Element>)
-    Element(T element) // NOLINT(google-explicit-constructor)
+        requires(!std::same_as<std::remove_cvref_t<T>, Element> &&
+                 (elem::detail::element_dim<T> == Dim || elem::detail::element_dim<T> == 0))
+    explicit Element(T element)
         : impl_(std::make_unique<Holder<std::remove_cvref_t<T>>>(std::move(element)))
     {
     }
@@ -627,7 +689,7 @@ public:
     /// The analyses use gather, internal_force or K_T and dofs to compute the elements whose
     /// evaluates_kernel() is true in parallel and add their contributions afterwards; they add
     /// the other elements through add_internal_force and add_K_T.
-    Eigen::VectorXd gather(petsc::DofField u_local) { return impl_->gather(u_local); }
+    Eigen::VectorXd gather(petsc::DofField u_local) const { return impl_->gather(u_local); }
     /// Element internal force for the element displacements u_e, computed without writing to
     /// PETSc; empty when the element does not provide it.
     Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
@@ -708,477 +770,6 @@ public:
     {
         return impl_->field_snapshots();
     }
-};
-
-} // namespace fall_n
-
-namespace fall_n::elem {
-
-// The handle models FiniteElement, so it stands wherever an element is expected.
-static_assert(FiniteElement<Element>, "fall_n::Element must satisfy the FiniteElement concept");
-
-// The handle offers every optional member it forwards, so callers never probe it.
-static_assert(KernelEvaluating<Element>);
-static_assert(Gathering<Element> && ForceEvaluating<Element> && TangentEvaluating<Element> &&
-              DofIndexed<Element>);
-static_assert(Inertial<const Element> && DensitySettable<Element> && MassAssembling<Element>);
-static_assert(LumpingSettable<Element> && LumpingReadable<const Element>);
-static_assert(FieldReporting<const Element>);
-
-/// Whether the element held by handle uses a kinematic formulation that fall_n 0.1 ships as
-/// experimental, Element::experimental. It takes the place of the template experimental,
-/// which a type-erased handle does not answer.
-[[nodiscard]] inline bool experimental(const Element& handle) noexcept
-{
-    return handle.experimental();
-}
-
-/// Whether the element held by handle has the local kernel of the parallel assembly,
-/// Element::evaluates_kernel. It takes the place of the template evaluates_kernel, which a
-/// handle, a model of KernelEvaluating whatever it holds, does not answer.
-[[nodiscard]] inline bool evaluates_kernel(const Element& handle) noexcept
-{
-    return handle.evaluates_kernel();
-}
-
-} // namespace fall_n::elem
-
-namespace fall_n::elem {
-
-/// Value-semantic handle for frame and shell elements, with typed access to the held element.
-///
-/// FrameModel, Model<StructuralElement, mat::Timoshenko3D, 6>, stores the frame and shell
-/// elements of a structural model in one std::vector, as FrameBuilder builds them. The handle
-/// has the layout and the value semantics of Element (Interface, Holder, impl_) and adds
-/// what structural output and reconstruction need: the section snapshots of the element, its
-/// dynamic type and a downcast to it. It does not forward fields, point_snapshots or
-/// field_snapshots, and it declares no space_type and no ndof. The constructor accepts any
-/// FiniteElement, so nothing keeps a continuum element out of it; a model that mixes continuum
-/// and frame elements stores Element.
-///
-/// A moved-from handle holds no element and must not be called (not checked).
-class StructuralElement {
-
-    /// Virtual interface that every Holder implements, as Element::Interface plus the
-    /// dynamic type, the address of the element and its section snapshots.
-    ///
-    /// It is a virtual base class, not a C++ concept.
-    struct Interface {
-        /// Destroys the held element through the base.
-        virtual ~Interface() = default;
-        /// Polymorphic deep copy: another Holder with a copy of the element.
-        virtual std::unique_ptr<Interface> clone() const = 0;
-
-        /// Sets the number of degrees of freedom of every node of the element (FiniteElement).
-        virtual void declare_dofs(DofMap& map) = 0;
-        /// Reads the indices of the unknowns of the element (FiniteElement).
-        virtual void index_dofs(const DofMap& map) = 0;
-        /// Adds the element stiffness K_e into the global matrix K (FiniteElement).
-        virtual void add_K(Mat K) = 0;
-        /// Adds the element internal force at the displacement u into the vector f (FiniteElement).
-        virtual void add_internal_force(petsc::DofField u, petsc::DofField f) = 0;
-        /// Adds the element tangent stiffness K_T at the displacement u into K (FiniteElement).
-        virtual void add_K_T(petsc::DofField u, Mat K) = 0;
-        /// Commits the material state at the converged displacement u (FiniteElement).
-        virtual void commit(petsc::DofField u) = 0;
-        /// Returns the material state to the last committed state (FiniteElement).
-        virtual void revert() = 0;
-
-        /// Number of nodes of the element.
-        virtual std::size_t num_nodes() const = 0;
-        /// Number of integration points (section stations) of the element.
-        virtual std::size_t num_points() const = 0;
-        /// DMPlex point id of the cell of the element.
-        virtual PetscInt plex_id() const = 0;
-        /// Whether the element models KernelEvaluating.
-        virtual bool evaluates_kernel() const noexcept = 0;
-
-        /// Element displacement vector u_e read from a local vector; empty by default.
-        virtual Eigen::VectorXd gather(petsc::DofField /*u_local*/) const { return {}; }
-        /// Element internal force for the element displacements u_e; empty by default.
-        virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
-        /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
-        virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) { return {}; }
-        /// Takes the history of the element behind another interface; false by default.
-        [[nodiscard]] virtual bool take_history(const Interface& /*other*/) { return false; }
-        /// Local indices of the element degrees of freedom, the rows of u_e; empty by default.
-        [[nodiscard]] virtual const std::vector<PetscInt>& dofs() const
-        {
-            static const std::vector<PetscInt> empty;
-            return empty;
-        }
-
-        /// Mass density ρ [M/L³]; 0 by default, an element without mass.
-        virtual double density() const { return 0.0; }
-        /// Sets the mass density; no operation by default.
-        virtual void set_density(double /*rho*/) {}
-        /// Adds the element mass matrix into M; no operation by default.
-        virtual void add_mass(Mat /*M*/) {}
-        /// Adds the lumped mass of the element into m; no operation by default.
-        virtual void add_lumped_mass(petsc::DofField /*m*/) {}
-        /// Adds the consistent nodal forces of a uniform force per volume b into f.
-        virtual void add_body_force(const std::array<double, 3>& b, petsc::DofField f) = 0;
-        /// Adds the geometric stiffness of the linear stress of u into K.
-        virtual void add_K_sigma(petsc::DofField u, Mat K) = 0;
-        /// Selects the form of the element mass matrix.
-        virtual void set_lumping(Lumping policy) = 0;
-        /// Form of the element mass matrix; Lumping::consistent by default.
-        virtual Lumping lumping() const { return Lumping::consistent; }
-
-        /// Dynamic type of the held element, typeid(T). It serves structural output and
-        /// reconstruction and stays out of the FiniteElement protocol that the solvers use.
-        virtual const std::type_info& concrete_type() const noexcept = 0;
-        /// Address of the held element, read only; StructuralElement::as casts it.
-        virtual const void* raw_ptr() const noexcept = 0;
-        /// Address of the held element; StructuralElement::as casts it.
-        virtual void* raw_ptr() noexcept = 0;
-
-        /// Snapshot of every material section of the element at the displacement u_local;
-        /// empty by default.
-        virtual std::vector<fall_n::mat::SectionSnapshot>
-        section_snapshots(petsc::DofField /*u_local*/) const
-        {
-            return {};
-        }
-    };
-
-    /// Implementation of Interface for one element type T: holds the element by value and
-    /// forwards every call to it, with the defaults of Interface for optional members that T
-    /// lacks.
-    ///
-    /// \tparam T  concrete element type, a model of FiniteElement
-    template <FiniteElement T>
-    struct Holder final : Interface {
-    private:
-        T element_; ///< the held element, owned by value
-
-    public:
-        /// Takes ownership of elem.
-        explicit Holder(T elem) : element_(std::move(elem)) {}
-
-        /// Copies this holder and its element.
-        std::unique_ptr<Interface> clone() const override
-        {
-            return std::make_unique<Holder>(*this);
-        }
-
-        /// Forwards to T::declare_dofs.
-        void declare_dofs(DofMap& map) override { element_.declare_dofs(map); }
-        /// Forwards to T::index_dofs.
-        void index_dofs(const DofMap& map) override { element_.index_dofs(map); }
-        /// Forwards to T::add_K.
-        void add_K(Mat K) override { element_.add_K(K); }
-        /// Forwards to T::add_internal_force.
-        void add_internal_force(petsc::DofField u, petsc::DofField f) override
-        {
-            element_.add_internal_force(u, f);
-        }
-        /// Forwards to T::add_K_T.
-        void add_K_T(petsc::DofField u, Mat K) override { element_.add_K_T(u, K); }
-        /// Forwards to T::commit.
-        void commit(petsc::DofField u) override { element_.commit(u); }
-        /// Forwards to T::revert.
-        void revert() override { element_.revert(); }
-
-        /// Forwards to T::num_nodes.
-        std::size_t num_nodes() const override { return element_.num_nodes(); }
-        /// Forwards to T::num_points.
-        std::size_t num_points() const override { return element_.num_points(); }
-        /// Forwards to T::plex_id.
-        PetscInt plex_id() const override { return element_.plex_id(); }
-        /// KernelEvaluating<T>.
-        bool evaluates_kernel() const noexcept override { return KernelEvaluating<T>; }
-
-        /// Forwards to T::gather when T has it; empty otherwise.
-        Eigen::VectorXd gather(petsc::DofField u_local) const override
-        {
-            if constexpr (Gathering<const T>)
-                return element_.gather(u_local);
-            else
-                return {};
-        }
-        /// Forwards to T::internal_force when T has it; empty otherwise.
-        Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e) override
-        {
-            if constexpr (ForceEvaluating<T>)
-                return element_.internal_force(u_e);
-            else
-                return {};
-        }
-        /// Forwards to T::K_T when T has it; empty otherwise.
-        Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) override
-        {
-            if constexpr (TangentEvaluating<T>)
-                return element_.K_T(u_e);
-            else
-                return {};
-        }
-        /// Forwards to T::take_history when T has it and other holds a T; false otherwise.
-        [[nodiscard]] bool take_history([[maybe_unused]] const Interface& other) override
-        {
-            if constexpr (HistoryTaking<T>) {
-                const auto* const source = dynamic_cast<const Holder*>(&other);
-                return source != nullptr && element_.take_history(source->element_);
-            } else {
-                return false;
-            }
-        }
-        /// Forwards to T::dofs when T has it; a static empty vector otherwise.
-        [[nodiscard]] const std::vector<PetscInt>& dofs() const override
-        {
-            static_assert(
-                DofIndexed<T> || !requires(T& element) { element.dofs(); },
-                "dofs() of an element must be a const member");
-            if constexpr (DofIndexed<T>)
-                return element_.dofs();
-            else {
-                static const std::vector<PetscInt> empty;
-                return empty;
-            }
-        }
-
-        /// Forwards to T::density when T has it; 0 otherwise.
-        double density() const override
-        {
-            if constexpr (Inertial<const T>)
-                return element_.density();
-            else
-                return 0.0;
-        }
-        /// Forwards to T::set_density when T has it; no operation otherwise.
-        void set_density(double rho) override
-        {
-            if constexpr (DensitySettable<T>)
-                element_.set_density(rho);
-        }
-        /// Forwards to T::add_mass when T has it; no operation otherwise.
-        void add_mass(Mat M) override
-        {
-            if constexpr (MassAssembling<T>)
-                element_.add_mass(M);
-        }
-        /// Forwards to T::add_lumped_mass when T has it; no operation otherwise.
-        void add_lumped_mass(petsc::DofField m) override
-        {
-            if constexpr (MassLumping<T>)
-                element_.add_lumped_mass(m);
-        }
-        /// Forwards to T::add_body_force when T has it, and refuses otherwise.
-        void add_body_force(const std::array<double, 3>& b, petsc::DofField f) override
-        {
-            if constexpr (BodyLoadable<T>) {
-                element_.add_body_force(b, f);
-            } else {
-                throw Error{ErrorKind::usage,
-                            "fall_n::elem::StructuralElement::add_body_force: the held element "
-                            "takes no body force"};
-            }
-        }
-        /// Forwards to T::add_K_sigma when T has it, and refuses otherwise.
-        void add_K_sigma(petsc::DofField u, Mat K) override
-        {
-            if constexpr (GeometricAssembling<T>) {
-                element_.add_K_sigma(u, K);
-            } else {
-                throw Error{
-                    ErrorKind::usage,
-                    "fall_n::elem::StructuralElement::add_K_sigma: the held element has no geometric stiffness"};
-            }
-        }
-        /// Forwards to T::set_lumping when T has it, and refuses a lumped form otherwise.
-        void set_lumping(Lumping policy) override
-        {
-            if constexpr (LumpingSettable<T>) {
-                element_.set_lumping(policy);
-            } else if (is_lumped(policy)) {
-                throw Error{
-                    ErrorKind::usage,
-                    "fall_n::elem::StructuralElement::set_lumping: the held element has the consistent "
-                    "mass alone"};
-            }
-        }
-        /// Forwards to T::lumping when T has it; Lumping::consistent otherwise.
-        Lumping lumping() const override
-        {
-            if constexpr (LumpingReadable<const T>)
-                return element_.lumping();
-            else
-                return Lumping::consistent;
-        }
-
-        /// typeid(T).
-        const std::type_info& concrete_type() const noexcept override { return typeid(T); }
-        /// Address of element_, read only.
-        const void* raw_ptr() const noexcept override { return &element_; }
-        /// Address of element_.
-        void* raw_ptr() noexcept override { return &element_; }
-
-        /// The mat::SectionSnapshot of every section of T, in order; empty when T has no
-        /// sections. An element that stores the strain of its sections does not read u_local.
-        std::vector<fall_n::mat::SectionSnapshot>
-        section_snapshots([[maybe_unused]] petsc::DofField u_local) const override
-        {
-            if constexpr (Sectioned<const T>) {
-                const auto& secs = hosted_sections(element_, u_local);
-                std::vector<fall_n::mat::SectionSnapshot> result;
-                result.reserve(secs.size());
-                for (const auto& s : secs)
-                    result.push_back(s.snapshot());
-                return result;
-            } else {
-                return {};
-            }
-        }
-    };
-
-    std::unique_ptr<Interface> impl_; ///< the held element in its Holder; null only after a move
-
-public:
-    /// Wraps element; the conversion is implicit, so any FiniteElement converts to the handle.
-    ///
-    /// The constraint excludes StructuralElement itself, so a handle argument selects the copy
-    /// constructor and a handle never wraps another handle.
-    ///
-    /// \tparam T       concrete element type, a model of FiniteElement
-    /// \param element  the element, moved into the Holder that the handle allocates
-    template <FiniteElement T>
-        requires(!std::same_as<std::remove_cvref_t<T>, StructuralElement>)
-    StructuralElement(T element) // NOLINT(google-explicit-constructor)
-        : impl_(std::make_unique<Holder<std::remove_cvref_t<T>>>(std::move(element)))
-    {
-    }
-
-    /// Deep copy: clones the element of other, section state included.
-    StructuralElement(const StructuralElement& other) : impl_(other.impl_->clone()) {}
-
-    /// Deep copy by copy-and-swap; this handle is unchanged when the copy throws.
-    StructuralElement& operator=(const StructuralElement& other)
-    {
-        StructuralElement tmp(other);
-        impl_.swap(tmp.impl_);
-        return *this;
-    }
-
-    /// Takes the element of the source, which then holds none.
-    StructuralElement(StructuralElement&&) noexcept = default;
-    /// Takes the element of the source, which then holds none.
-    StructuralElement& operator=(StructuralElement&&) noexcept = default;
-    /// Destroys the held element.
-    ~StructuralElement() = default;
-
-    /// Declares the fields that the element uses on its nodes in the map of the model.
-    ///
-    /// Model calls it on every element when it is built.
-    ///
-    /// \param map  map of the model, before DofMap::set_up()
-    void declare_dofs(DofMap& map) { impl_->declare_dofs(map); }
-
-    /// Reads the local indices of the unknowns of the element from the map of the model.
-    ///
-    /// Model::setup() calls it once the unknowns are numbered, before any assembly.
-    ///
-    /// \param map  map of the model, after DofMap::set_up()
-    void index_dofs(const DofMap& map) { impl_->index_dofs(map); }
-    /// Adds the element stiffness K_e into K (ADD_VALUES), without assembling K.
-    ///
-    /// \param K  global matrix with the layout of the DM of the model; not owned
-    void add_K(Mat K) { impl_->add_K(K); }
-    /// Adds the element internal force at the displacement u into f (ADD_VALUES).
-    ///
-    /// \param u  local displacement vector of the DM, prescribed values included; only read
-    /// \param f  local force vector of the DM, which receives the contribution
-    void add_internal_force(petsc::DofField u, petsc::DofField f)
-    {
-        impl_->add_internal_force(u, f);
-    }
-    /// Adds the element tangent stiffness K_T at the displacement u into K (ADD_VALUES).
-    ///
-    /// \param u  local displacement vector of the DM, prescribed values included; only read
-    /// \param K  global matrix with the layout of the DM; not owned
-    void add_K_T(petsc::DofField u, Mat K) { impl_->add_K_T(u, K); }
-    /// Commits the state of every integration point at the converged displacement u, so that
-    /// revert returns to it.
-    void commit(petsc::DofField u) { impl_->commit(u); }
-    /// Returns every integration point to its last committed state.
-    void revert() { impl_->revert(); }
-
-    /// Number of nodes of the element.
-    auto num_nodes() const -> std::size_t { return impl_->num_nodes(); }
-    /// Number of integration points (section stations) of the element.
-    auto num_points() const -> std::size_t { return impl_->num_points(); }
-    /// DMPlex point id of the cell of the element.
-    auto plex_id() const -> PetscInt { return impl_->plex_id(); }
-    /// Whether the held element has the local kernel of the parallel assembly, gather,
-    /// internal_force, K_T and dofs (it models KernelEvaluating). The handle offers the four
-    /// members whatever it holds, so the analyses ask this to choose the path.
-    [[nodiscard]] bool evaluates_kernel() const noexcept { return impl_->evaluates_kernel(); }
-
-    /// Element displacement vector u_e read from a local vector of the DM, in the order of
-    /// dofs(); empty when the element does not provide gather.
-    ///
-    /// The analyses use gather, internal_force or K_T and dofs to compute the elements whose
-    /// evaluates_kernel() is true in parallel and add their contributions afterwards; they add
-    /// the other elements through add_internal_force and add_K_T.
-    Eigen::VectorXd gather(petsc::DofField u_local) const { return impl_->gather(u_local); }
-    /// Element internal force for the element displacements u_e, computed without writing to
-    /// PETSc; empty when the element does not provide it.
-    Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
-    {
-        return impl_->internal_force(u_e);
-    }
-    /// Element tangent stiffness K_T for the element displacements u_e, computed without
-    /// writing to PETSc; empty when the element does not provide it.
-    Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e) { return impl_->K_T(u_e); }
-    /// Local indices of the element degrees of freedom, node by node, the rows of u_e; empty
-    /// when the element does not provide them.
-    [[nodiscard]] const std::vector<PetscInt>& dofs() const { return impl_->dofs(); }
-
-    /// Gives the held element the committed history of the one that other holds, and discards
-    /// its trial.
-    ///
-    /// \return false when the two hold elements of different types or of a type without
-    ///         take_history (elem::HistoryTaking), or when the element refuses the history; the
-    ///         held element has then not changed
-    [[nodiscard]] bool take_history(const StructuralElement& other)
-    {
-        return impl_->take_history(*other.impl_);
-    }
-
-    /// Mass density ρ of the element [M/L³]; 0 for an element without mass.
-    auto density() const -> double { return impl_->density(); }
-    /// Sets the mass density ρ [M/L³]; no effect on an element without mass.
-    void set_density(double rho) { impl_->set_density(rho); }
-    /// Adds the element mass matrix, in the form lumping() gives, into M (ADD_VALUES); no
-    /// effect on an element without mass.
-    void add_mass(Mat M) { impl_->add_mass(M); }
-    /// Adds the lumped mass of the element into m, a field of the degrees of freedom; no
-    /// effect on an element that does not lump its mass, whose degrees of freedom stay
-    /// without mass.
-    void add_lumped_mass(petsc::DofField m) { impl_->add_lumped_mass(m); }
-    /// Adds the consistent nodal forces of a uniform force per volume b, in global axes
-    /// [F/L³], into f, a field of the degrees of freedom.
-    ///
-    /// \throws fall_n::Error of kind usage when the held element takes none
-    ///         (elem::BodyLoadable), since its weight would be missing from the load
-    void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
-    {
-        impl_->add_body_force(b, f);
-    }
-    /// Adds the geometric stiffness of the linear stress of u into K.
-    ///
-    /// \throws fall_n::Error of kind usage when the held element has none
-    ///         (elem::GeometricAssembling): a share left out would raise the buckling load
-    void add_K_sigma(petsc::DofField u, Mat K) { impl_->add_K_sigma(u, K); }
-    /// Selects the form of the element mass matrix.
-    ///
-    /// \throws fall_n::Error of kind usage for a lumped form when the held element has the
-    ///         consistent mass alone
-    void set_lumping(Lumping policy) { impl_->set_lumping(policy); }
-    /// Form of the element mass matrix; Lumping::consistent when the element has one form.
-    auto lumping() const -> Lumping { return impl_->lumping(); }
-
-    /// Dynamic type of the held element, typeid of its concrete type.
-    const std::type_info& concrete_type() const noexcept { return impl_->concrete_type(); }
 
     /// Snapshot of every material section of the element at the displacement u_local, one per
     /// section station; empty when the element has no sections (a continuum element, for
@@ -1191,6 +782,9 @@ public:
     {
         return impl_->section_snapshots(u_local);
     }
+
+    /// Dynamic type of the held element, typeid of its concrete type.
+    const std::type_info& concrete_type() const noexcept { return impl_->concrete_type(); }
 
     /// Read-only access to the held element as its concrete type.
     ///
@@ -1215,22 +809,36 @@ public:
     }
 };
 
+} // namespace fall_n
+
+namespace fall_n::elem {
+
 // The handle models FiniteElement, so Model and the analyses accept it as an element type.
-static_assert(FiniteElement<StructuralElement>,
-              "StructuralElement must satisfy the FiniteElement concept");
+static_assert(FiniteElement<Element<3>> && FiniteElement<Element<2>>);
 
 // The handle offers every optional member it forwards, so callers never probe it.
-static_assert(KernelEvaluating<StructuralElement>);
-static_assert(Gathering<const StructuralElement> && ForceEvaluating<StructuralElement> &&
-              TangentEvaluating<StructuralElement> && DofIndexed<StructuralElement>);
-static_assert(Inertial<const StructuralElement> && DensitySettable<StructuralElement> &&
-              MassAssembling<StructuralElement>);
-static_assert(LumpingSettable<StructuralElement> && LumpingReadable<const StructuralElement>);
-static_assert(SectionReporting<const StructuralElement>);
+static_assert(KernelEvaluating<Element<3>>);
+static_assert(Gathering<const Element<3>> && ForceEvaluating<Element<3>> &&
+              TangentEvaluating<Element<3>> && DofIndexed<Element<3>>);
+static_assert(Inertial<const Element<3>> && DensitySettable<Element<3>> &&
+              MassAssembling<Element<3>>);
+static_assert(LumpingSettable<Element<3>> && LumpingReadable<const Element<3>>);
+static_assert(FieldReporting<const Element<3>> && SectionReporting<const Element<3>>);
+
+/// Whether the element held by handle uses a kinematic formulation that fall_n 0.1 ships as
+/// experimental, Element::experimental. It takes the place of the template experimental,
+/// which a type-erased handle does not answer.
+template <std::size_t dim>
+[[nodiscard]] bool experimental(const Element<dim>& handle) noexcept
+{
+    return handle.experimental();
+}
 
 /// Whether the element held by handle has the local kernel of the parallel assembly,
-/// StructuralElement::evaluates_kernel; see evaluates_kernel(const Element&).
-[[nodiscard]] inline bool evaluates_kernel(const StructuralElement& handle) noexcept
+/// Element::evaluates_kernel. It takes the place of the template evaluates_kernel, which a
+/// handle, a model of KernelEvaluating whatever it holds, does not answer.
+template <std::size_t dim>
+[[nodiscard]] bool evaluates_kernel(const Element<dim>& handle) noexcept
 {
     return handle.evaluates_kernel();
 }

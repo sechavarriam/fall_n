@@ -83,20 +83,14 @@ element, whose law maps generalized strains to stress resultants.
 
 ## Frame models
 
-`StructuralElement` is the value-semantic handle of the frame and shell elements of a
-`fall_n::FrameModel`. It has the layout and value semantics of `fall_n::Element` and adds the
-section snapshots of the element, its dynamic type and a downcast to it. A model that mixes
-continuum and frame elements stores `fall_n::Element` instead. `FrameBuilder` makes the
+A `fall_n::FrameModel<3>` stores its frame and shell elements as `fall_n::Element<3>`, the
+handle that any model of mixed elements uses ({doc}`fall_n`). `FrameBuilder` makes the
 elements of a structural model from the physical groups of a `fall_n::Domain`: each group name
 is registered with a frame or a shell material, and `build_elements` makes one element per cell
 of the group. By default the frame element is `Beam` with corotational kinematics and the shell
 element is `MITC4`. `PointSnapshot` copies the state of one integration point, and
 `experimental` tells whether an element uses a formulation that fall_n 0.1 ships as
 experimental.
-
-```{doxygenclass} fall_n::elem::StructuralElement
-:members:
-```
 
 ```{doxygenclass} fall_n::elem::FrameBuilder
 :members:
@@ -106,7 +100,7 @@ experimental.
 :members:
 ```
 
-```{doxygenfunction} fall_n::elem::experimental(const Element &handle) noexcept
+```{doxygenfunction} fall_n::elem::experimental(const Element<dim> &handle) noexcept
 ```
 
 ```{doxygenfunction} fall_n::elem::experimental(const E&) noexcept
@@ -184,8 +178,8 @@ model.
 ## Capabilities
 
 Beyond the protocol of `fall_n::FiniteElement`, an element type may model optional
-capabilities, each named by a concept. `fall_n::Element` and `StructuralElement` forward a member
-when the held element models the concept that names it, `fall_n::Model` calls it on the elements
+capabilities, each named by a concept. `fall_n::Element` forwards a member when the held
+element models the concept that names it, `fall_n::Model` calls it on the elements
 that have it, and the exporters and step triggers read it. Each concept tests a mutable lvalue
 of the element type, so a caller that holds a const element passes the const-qualified type.
 

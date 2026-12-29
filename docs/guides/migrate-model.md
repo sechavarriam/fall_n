@@ -60,6 +60,24 @@ The unknowns are of the model, in `model.dof_map()`, and a node carries fields w
 | a term that looked for the indices of its nodes when it was built | the term offers `index_dofs(const DofMap& map)`, which the model calls (`elem::DofIndexing`) |
 | an element with a `dofs()` that is not const | the same member, const. The handles reject the other one with a message |
 
+## The type of a model and of a mixed element
+
+{doc}`../adr/0027-one-handle-for-any-element` gives the reasons.
+
+| 0.2 | 0.3 |
+|---|---|
+| `Model<ElementType, Space, Ndof>` | `Model<ElementType>`. The element type gives its space and its dimension |
+| `Model<ElementType, Space, Ndof>::ndof` | removed. `model.node(id).num_dofs()` gives the unknowns of one node |
+| `Model<fall_n::Element, mat::Solid3D, 3>` | `Model<fall_n::Element<3>>` |
+| `fall_n::FrameModel` | `fall_n::FrameModel<3>`, the same type as `Model<fall_n::Element<3>>` |
+| `fall_n::Element` | `fall_n::Element<dim>` |
+| `elem::StructuralElement` | `fall_n::Element<3>`, with the same members |
+| `elements.push_back(beam)` on a vector of handles, or a function that returns `beam` as a handle | `elements.emplace_back(beam)`, `return fall_n::Element<3>{beam};`. The constructor is explicit |
+| an element with a `gather(u_local)` that is not const, behind a handle | the same member, const. The handle rejects the other one with a message |
+| `evaluate(const elem::StructuralElement& element, ...)` of a class that inherits `solve::FailureCriterion` | `evaluate(const fall_n::Element<3>& element, ...)` |
+| a `solve::FailureCriterion` or a `solve::CustomCriterion` given to `pause_on_damage` or `io::DamageTracker` on a model of another element type, such as `Model<elem::Beam<mat::Timoshenko3D, 3>>` | does not compile. In 0.2 each element was copied into a handle at every step, and an element without sections gave nothing. Store the elements as `fall_n::Element<3>`, or write a class with `name()` and `evaluate(element, index, u_local)` for that element type. A plane frame takes the class |
+| `model.prescribe(node, {ux, uy, uz, 0.0, 0.0, 0.0})` on a node with three unknowns | a usage error. Give as many values as the node has unknowns, or fewer, or name the field: `model.prescribe<elem::Displacement<3>>(node, {ux, uy, uz})` |
+
 ## A program that builds and solves models
 
 | 0.2 | 0.3 |

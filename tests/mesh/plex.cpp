@@ -26,7 +26,7 @@ namespace {
 
 using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
 using ShellElement = fall_n::elem::MITC4<>;
-using StructuralModel = fall_n::FrameModel;
+using StructuralModel = fall_n::FrameModel<3>;
 
 // One two-node beam and one four-node shell sharing an edge.
 fall_n::Domain<3> make_mixed_domain()

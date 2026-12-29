@@ -567,7 +567,7 @@ and the warning of the corotational continuum (`kin.rejects_corotational_warns`)
 `fall_n::elem::FrameBuilder` makes the elements of a structural model from the physical groups
 of a `Domain<3>`. Each group name is registered with a frame material (`set_frame_material`)
 or a shell material (`set_shell_material`), and `build_elements` makes one element per cell, in
-cell order, each wrapped in an `elem::StructuralElement`. A group registered in both maps gets
+cell order, each wrapped in a `fall_n::Element<3>`. A group registered in both maps gets
 a frame element, and a cell whose group has no material throws a `fall_n::Error` of kind
 `input`. The template arguments default to these types.
 
@@ -578,5 +578,5 @@ a frame element, and a cell whose group has no material throws a `fall_n::Error`
 | frame space | `mat::Timoshenko3D` |
 | shell space | `mat::Shell3D` |
 
-The resulting container is the one that `fall_n::FrameModel` takes. The frame element uses the
+The resulting container is the one that `fall_n::FrameModel<3>` takes. The frame element uses the
 rule of its cell, so the line cells of the domain decide how `elem::Beam` integrates its shear.

@@ -54,12 +54,11 @@ using SolidModel = fall_n::Model<Solid>;
 static_assert(elem::MassLumping<Solid>);
 static_assert(elem::MassLumping<elem::Truss<3>>);
 static_assert(elem::MassLumping<elem::TimoshenkoBeam<2>>);
-static_assert(elem::MassLumping<fall_n::Element>);
-static_assert(elem::MassLumping<elem::StructuralElement>);
+static_assert(elem::MassLumping<fall_n::Element<3>>);
 static_assert(!elem::MassLumping<elem::Beam<fall_n::mat::Timoshenko3D, 3>>);
 static_assert(solve::MassLumping<SolidModel>);
 static_assert(solve::MassLumping<fall_n::Model<elem::Truss<3>>>);
-static_assert(solve::MassLumping<fall_n::FrameModel>);
+static_assert(solve::MassLumping<fall_n::FrameModel<3>>);
 static_assert(!solve::MassLumping<fall_n::Model<elem::Beam<fall_n::mat::Timoshenko3D, 3>>>);
 
 constexpr double rho = 2.5; // mass density of the box [M/L³]

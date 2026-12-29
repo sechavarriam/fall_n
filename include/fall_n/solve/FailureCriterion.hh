@@ -72,11 +72,12 @@ struct FiberDemand {
 /// Interface of a demand criterion: maps the state of an element to a ratio ≥ 0, with 1 at the
 /// limit of the criterion.
 ///
-/// The interface takes an elem::StructuralElement. solve::PointDemand reads its
-/// section_snapshots(), the fiber states that the element holds at each section station, with
-/// the demand that the criteria of their materials gave at the last accepted step, and
-/// CustomCriterion gives any other measure of the element. A criterion of another element
-/// type needs no interface: see ElementCriterion.
+/// The interface takes the type-erased handle of a three-dimensional element, Element<3>.
+/// solve::PointDemand reads its section_snapshots(), the fiber states that the element holds at
+/// each section station, with the demand that the criteria of their materials gave at the last
+/// accepted step, and the demand of its material points. CustomCriterion gives any other
+/// measure of the element. A criterion of another element type needs no interface: see
+/// ElementCriterion.
 class FailureCriterion {
 public:
     /// Virtual, so that an owner deletes a criterion through the base.
@@ -93,19 +94,16 @@ public:
     ///                    and io::DamageTracker pass the local vector Model::displacement(),
     ///                    with the prescribed values in it.
     /// \return the demand of the element; ratio 0 and indices 0 when no fiber has demand
-    [[nodiscard]] virtual ElementDemand evaluate(const elem::StructuralElement& elem,
-                                                 std::size_t elem_index,
-                                                 petsc::DofField u_local) const = 0;
+    [[nodiscard]] virtual ElementDemand
+    evaluate(const Element<3>& elem, std::size_t elem_index, petsc::DofField u_local) const = 0;
 
     /// Demand of every fiber of every section station of one element.
     ///
     /// The default returns an empty vector, for criteria without a fiber-level measure.
     ///
     /// \return one FiberDemand per fiber, by station and then by fiber
-    [[nodiscard]] virtual std::vector<FiberDemand>
-    evaluate_fibers(const elem::StructuralElement& /*elem*/,
-                    std::size_t /*elem_index*/,
-                    petsc::DofField /*u_local*/) const
+    [[nodiscard]] virtual std::vector<FiberDemand> evaluate_fibers(
+        const Element<3>& /*elem*/, std::size_t /*elem_index*/, petsc::DofField /*u_local*/) const
     {
         return {};
     }
@@ -119,7 +117,7 @@ public:
 /// \code
 /// auto criterion = fall_n::solve::make_damage_criterion(
 ///     "drift_ratio",
-///     [](const fall_n::elem::StructuralElement& elem, std::size_t idx, Vec u) {
+///     [](const fall_n::Element<3>& elem, std::size_t idx, fall_n::petsc::DofField u) {
 ///         return fall_n::solve::ElementDemand{.element = idx, .ratio = 0.0};
 ///     });
 /// \endcode
@@ -127,8 +125,7 @@ public:
 /// evaluate_fibers keeps the default of FailureCriterion (empty).
 class CustomCriterion : public FailureCriterion {
     /// Signature of the callable: (element, index in model.elements(), displacement vector).
-    using EvalFn =
-        std::function<ElementDemand(const elem::StructuralElement&, std::size_t, petsc::DofField)>;
+    using EvalFn = std::function<ElementDemand(const Element<3>&, std::size_t, petsc::DofField)>;
     std::string name_; ///< name returned by name()
     EvalFn fn_;        ///< the callable that evaluate forwards to
 
@@ -144,9 +141,8 @@ public:
     [[nodiscard]] std::string name() const override { return name_; }
 
     /// Forwards the three arguments to the callable and returns its result.
-    [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
-                                         std::size_t elem_index,
-                                         petsc::DofField u_local) const override
+    [[nodiscard]] ElementDemand
+    evaluate(const Element<3>& elem, std::size_t elem_index, petsc::DofField u_local) const override
     {
         return fn_(elem, elem_index, u_local);
     }
@@ -161,7 +157,7 @@ public:
 /// Builds a CustomCriterion from a name and a callable.
 ///
 /// \tparam Fn   callable convertible to
-///              std::function<ElementDemand(const elem::StructuralElement&, std::size_t, Vec)>
+///              std::function<ElementDemand(const Element<3>&, std::size_t, petsc::DofField)>
 /// \param name  name of the criterion
 /// \param fn    the callable, moved or copied into the criterion
 /// \return the criterion, by value
@@ -178,11 +174,11 @@ auto make_damage_criterion(std::string name, Fn&& fn)
 /// ElementDemand evaluate(const E& element, std::size_t index, petsc::DofField u_local) const;
 /// \endcode
 ///
-/// evaluate takes the element type itself. A criterion written for elem::StructuralElement is a
-/// criterion of the models of that element, and an element of another type is not converted to
-/// it. FailureCriterion and the classes derived from it model the concept for
-/// elem::StructuralElement, solve::PointDemand also for every element that models
-/// elem::DemandReporting, and a class of the user for the element type that its evaluate takes.
+/// evaluate takes the element type itself. A criterion written for the handle Element<3> is a
+/// criterion of the models of that handle, and an element of another type is not converted to
+/// it. FailureCriterion and the classes derived from it model the concept for Element<3>,
+/// solve::PointDemand also for every element that models elem::DemandReporting, and a class of
+/// the user for the element type that its evaluate takes.
 /// pause_on_damage and io::DamageTracker take any criterion of the element type of their model.
 ///
 /// \tparam C  criterion type
@@ -199,8 +195,7 @@ namespace detail {
 /// pause_on_damage and io::DamageTracker keep a clone of it and call it through the interface;
 /// they keep a copy of any other criterion and call it by its own type.
 template <class C, class E>
-concept InterfaceCriterion =
-    std::derived_from<C, FailureCriterion> && std::same_as<E, elem::StructuralElement>;
+concept InterfaceCriterion = std::derived_from<C, FailureCriterion> && std::same_as<E, Element<3>>;
 
 } // namespace detail
 

@@ -3,7 +3,7 @@
 
 // Positive control of io::vtk::FrameExporter: models of 3D beams (also with a corotational
 // formulation), of isoparametric Timoshenko beams, of MITC shells
-// and of the mixed handle elem::StructuralElement, with the default profiles and with a
+// and of the mixed handle fall_n::Element<3>, with the default profiles and with a
 // circular outline and five samples through the thickness. The exporter reads only
 // element_type from the model at class scope.
 
@@ -30,7 +30,7 @@ struct CorotationalModel {
 };
 
 struct MixedModel {
-    using element_type = fall_n::elem::StructuralElement;
+    using element_type = fall_n::Element<3>;
 };
 
 struct TimoshenkoModel {

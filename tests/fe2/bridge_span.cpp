@@ -41,7 +41,7 @@ namespace {
 constexpr int beam_elements = 2;
 constexpr double beam_length = 1.2;
 
-using BeamModel = Model<elem::StructuralElement, mat::Timoshenko3D, 6>;
+using BeamModel = Model<Element<3>>;
 using BeamElement = elem::Beam<mat::Timoshenko3D, 3, kin::beam::SmallRotation>;
 using Bridge = fe2::BeamBridge<BeamModel, BeamElement>;
 

@@ -6770,3 +6770,5 @@ v03:3.10,V03-D03,member,nodes_type,vertices_type,class:LagrangeElement,code,"0.3
 v03:3.11,V03-D03,member,nodes_type,vertices_type,class:SerendipityElement,code,"0.3, decision D3 (2026-12-27): the node is a view of a vertex in a model, and the domain has only vertices",yes
 v03:3.12,V03-D03,member,nodes_type,vertices_type,class:SimplexElement,code,"0.3, decision D3 (2026-12-27): the node is a view of a vertex in a model, and the domain has only vertices",yes
 v03:3.13,V03-D03,member,vertices_type,corners_type,class:LagrangianCell,code,"b3c:73 under the class name of the snapshot",yes
+v03:53.1,V03-D53,member,ndof,fall_n::DofMap::num_dofs,class:Model,code,"0.3, decision D53 (2026-12-29): Model has one parameter and each node has the unknowns of its own fields",yes
+v03:56.1,V03-D56,type,StructuralElement,fall_n::Element,fall_n::elem,code,"0.3, decision D56 (2026-12-29): one type-erased handle for any element, with its dimension",yes

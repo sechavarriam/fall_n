@@ -76,9 +76,9 @@ template class Truss<2, 3, fall_n::kin::truss::UpdatedLagrangian>;
 namespace fall_n {
 
 template class Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
-// The type-erased handles declare no element family, so these models leave it out.
-template class Model<Element, fall_n::mat::Solid3D, 3>;
-template class Model<fall_n::elem::StructuralElement, fall_n::mat::Timoshenko3D, 6>;
+// The type-erased handle in both dimensions; FrameModel<3> is the first of these models.
+template class Model<Element<3>>;
+template class Model<Element<2>>;
 
 } // namespace fall_n
 
@@ -106,7 +106,7 @@ template class fall_n::mat::detail::MaterialHolder<
 // its tests (the three-argument DynamicAnalysis::solve, the beam recovery that the frame
 // exporter does not use), so a name a rename leaves stale in them fails here and not at the
 // first user.
-using FrameModel = fall_n::FrameModel;
+using FrameModel = fall_n::FrameModel<3>;
 using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
 using TotalSolidModel =
     fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::TotalLagrangian>>;

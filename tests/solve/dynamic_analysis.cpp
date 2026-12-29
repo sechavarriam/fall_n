@@ -268,10 +268,10 @@ Eigen::MatrixXd stiffness_damping(double P)
 {
     fall_n::Domain<3> domain;
     build_line(domain, 2, 3.2);
-    fall_n::FrameModel::container_type elements;
+    fall_n::FrameModel<3>::container_type elements;
     elements.emplace_back(
         fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>{&domain.cell(0), rc_column()});
-    fall_n::FrameModel model{domain, std::move(elements)};
+    fall_n::FrameModel<3> model{domain, std::move(elements)};
     model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     model.setup();
 

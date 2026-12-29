@@ -35,6 +35,14 @@ contributions that are not finite elements.
   `elem::Rotation<dim>`, `xfem::EnrichedDisplacement<dim>` and those that a program adds. The PETSc
   section of the model names them. `Model::fix<Field>` and `Model::prescribe<Field>` constrain a
   field by name.
+- `fall_n::Element<dim>`, one type-erased handle for the elements of any type in a dimension:
+  continua, bars, beams and shells in the same model. It gives the records of the integration
+  points, the snapshots of the sections and the demand of whichever element it holds, and
+  `concrete_type()` and `as<T>()` give the held element back.
+- `Model::prescribe` takes several values of a node, by position,
+  `prescribe(node, {0.0, 0.0, 0.01})`, and by field, `prescribe<elem::Displacement<3>>(node,
+  {0.0, 0.0, 0.01})`. A list by field with another number of values than the components of the
+  field does not compile. A selector of nodes takes the place of the node in both.
 - `Model::node(id)` and `Model::nodes()`, the nodes of a model. A `fall_n::Node` is a view of a
   vertex of the domain with its unknowns in the model: `coord`, `num_dofs`, `dofs`, `dof(i)`, and
   `has<Field>` and `dofs<Field>` by name.
@@ -142,7 +150,7 @@ contributions that are not finite elements.
   consistent mass where every one is positive, and by its scaled diagonal otherwise, as at
   the vertices of a serendipity cell and of a quadratic simplex. `elem::TimoshenkoBeam` lumps
   ρ A L on the translations of each node and the rotary inertia of its section, ρ I L, on the
-  rotations. The handles `fall_n::Element` and `elem::StructuralElement` forward it.
+  rotations. The handle `fall_n::Element` forwards it.
 - `solve::Problem`, in `<fall_n/solve/Problem.hh>`: the type-erased handle of a discrete
   problem, for a program that chooses its problem at run time and for the boundary of an
   interpreter. It borrows the problem, has the operations of every capability with one
@@ -208,6 +216,22 @@ contributions that are not finite elements.
   domain, which has vertices alone. `Domain::vertex(id)` and `Domain::vertices()` give the
   positions, read-only. The cells bind to vertices: their constructors take
   `const geom::Vertex<dim>*`.
+- **Breaking.** `Model<ElementType>` has one parameter. The spatial dimension and the
+  constitutive space are read from the element type. `fall_n::FrameModel<dim>` is the name of
+  `Model<Element<dim>>`.
+- **Breaking.** `fall_n::Element` takes its dimension as a parameter and holds what
+  `elem::StructuralElement` held. Its constructor is explicit, so `push_back(element)` on a
+  vector of handles becomes `emplace_back(element)`, and it asks for a const `gather`.
+- **Breaking.** `solve::FailureCriterion` evaluates a `fall_n::Element<3>`. A model of another
+  element type takes a criterion of its own type (`solve::ElementCriterion`), and
+  `solve::pause_on_damage` and `io::DamageTracker` do not compile with a `FailureCriterion` on
+  it. In 0.2 they copied each element into a handle at every step, and the pause never fired on
+  elements without sections.
+- **Changes behaviour.** `Model::prescribe(node, values)` by position reports more values than
+  the node has unknowns as a usage error. It ignored the values in excess.
+- **Changes behaviour.** `solve::PointDemand` reads the fibers of the sections and the points of
+  every element. On the handle of a frame element it read the fibers alone. On a beam held by its
+  own type it read the points alone and gave the fiber 0; it gives now the governing fiber.
 - `Model::make_matrix` takes the nonzero pattern from the elements and the terms instead of the
   cells of the mesh. A tie between two bodies that lists its couplings costs no allocation when
   it enters a matrix. A solid keeps its pattern entry by entry. In a model that mixes elements
@@ -378,6 +402,10 @@ contributions that are not finite elements.
 
 ### Removed
 
+- `elem::StructuralElement`. `fall_n::Element<3>` holds the frame and shell elements with the
+  same members.
+- The parameters `Space` and `Ndof` of `Model`, and its member `ndof`. A node has the unknowns
+  that its elements declare (`Model::node(id).num_dofs()`).
 - The hook of the constructors of `Model` that edited the domain before the numbering, and its
   type `dof_hook_type`. A program that needs an unknown that no element declares calls
   `model.dof_map().declare<Field>(node)` before `Model::setup()`.

@@ -59,8 +59,7 @@ static_assert(elem::BodyLoadable<elem::Truss<3>>);
 static_assert(elem::BodyLoadable<Beam>);
 static_assert(elem::BodyLoadable<elem::TimoshenkoBeam<2>>);
 static_assert(elem::BodyLoadable<elem::MITC4<>>);
-static_assert(elem::BodyLoadable<fall_n::Element>);
-static_assert(elem::BodyLoadable<elem::StructuralElement>);
+static_assert(elem::BodyLoadable<fall_n::Element<3>>);
 
 constexpr double rho = 2.5;                                // mass density [M/L³]
 constexpr std::array<double, 3> gravity{0.3, -1.7, -9.81}; // acceleration on no axis [L/T²]
@@ -283,11 +282,11 @@ TEST_CASE("the weight of a frame building is the one of its member sizes")
         {.x_axes = {0.0, 6.0}, .y_axes = {0.0, 5.0}, .num_stories = 2, .story_height = 3.0});
     const fall_n::Material<fall_n::mat::Shell3D> slab{
         fall_n::mat::ElasticShellSection{{.E = 200.0, .nu = 0.2, .t = 0.15}}};
-    fall_n::FrameModel model{domain, elem::FrameBuilder<>{}
-                                         .set_frame_material("Columns", make_section())
-                                         .set_frame_material("Beams", make_section())
-                                         .set_shell_material("Slabs", slab)
-                                         .build_elements(domain)};
+    fall_n::FrameModel<3> model{domain, elem::FrameBuilder<>{}
+                                            .set_frame_material("Columns", make_section())
+                                            .set_frame_material("Beams", make_section())
+                                            .set_shell_material("Slabs", slab)
+                                            .build_elements(domain)};
     model.setup();
     model.set_density(rho);
     const auto own = model.load_case("own");
@@ -323,11 +322,10 @@ TEST_CASE("a weight that would be missing is an error")
     fall_n::Domain<3> mixed;
     make_line(mixed);
     const auto steel = make_steel();
-    std::vector<elem::StructuralElement> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.emplace_back(elem::Truss<3>{&mixed.cell(0), steel, 0.5});
     elements.emplace_back(Weightless{&mixed.cell(1), steel, 0.5});
-    fall_n::Model<elem::StructuralElement, fall_n::mat::Solid3D, 3> model{mixed,
-                                                                          std::move(elements)};
+    fall_n::Model<fall_n::Element<3>> model{mixed, std::move(elements)};
     model.setup();
     CHECK_THROWS_AS(model.add_body_force(0.0, 0.0, -1.0), fall_n::Error);
     CHECK(total(model, model.loads(), 2) == 0.0);

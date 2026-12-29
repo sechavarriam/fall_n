@@ -36,7 +36,7 @@
 namespace {
 
 using BeamElement = fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3>;
-using BeamModel = fall_n::FrameModel;
+using BeamModel = fall_n::FrameModel<3>;
 
 constexpr double nu = 0.20;
 constexpr double fc = 30.0;     // MPa = MN/m²

@@ -41,9 +41,3 @@ path = "examples/dg_interior_penalty/main.cpp"
 rule = "ARGS"
 text = "gauss::Legendre<2, 2, 2>"
 reason = "The 2 x 2 x 2 Gauss-Legendre rule of the same hand-built Hex8 cell, one count of points per direction."
-
-[[exception]]
-path = "tests/elem/patch.cpp"
-rule = "ARGS"
-text = "fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>"
-reason = "The type-erased fall_n::Element declares neither its space nor its DOF count, so a model of such handles names both, as docs/guides/add-element.md teaches with this listing."

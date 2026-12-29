@@ -30,7 +30,7 @@ headers of its own layer or of a lower one.
 | 11 | `elem` | elements and the frame builder (`Element`, `FiniteElement`) |
 | 12 | `xfem` | the cracked continuum and its cohesive laws |
 | 13 | model | `Model` and the other headers at the root of `include/fall_n/` |
-| 14 | `solve` | solver controls, profiles, continuation and the three analyses |
+| 14 | `solve` | solver controls, profiles, continuation and the analyses |
 | 15 | `io` | VTK (`io::vtk`), CSV and recorders |
 | 16 | `fe2` | two-scale analysis (`fe2::history`) |
 
@@ -82,7 +82,7 @@ flowchart TB
 
 The headers at the root of `include/fall_n/` belong to the layer of their noun. `Domain.hh`
 and `Node.hh` are in `mesh`, `Material.hh` in `mat`, `Element.hh` and `FiniteElement.hh` in
-`elem`, `Model.hh` in the model layer, the three analyses in `solve`, and `Error.hh` and
+`elem`, `Model.hh` in the model layer, the analyses in `solve`, and `Error.hh` and
 `version.hh` in `util`, so every layer may include them. `tools/naming/check_layers.py`
 reads the layer of each header from its directory and reports every include that points to a
 higher layer and every cycle between namespaces. The continuous integration runs it with
@@ -93,8 +93,9 @@ higher layer and every cycle between namespaces. The continuous integration runs
 
 The root of the namespace holds the most used nouns: `fall_n::Domain`, `fall_n::Node`,
 `fall_n::Material`, `fall_n::Element`, the concept `fall_n::FiniteElement`, `fall_n::Model`
-with its alias `fall_n::FrameModel`, and the three analyses `fall_n::LinearAnalysis`,
-`fall_n::NonlinearAnalysis` and `fall_n::DynamicAnalysis`.
+with its alias `fall_n::FrameModel<dim>`, and the six analyses `fall_n::LinearAnalysis`,
+`fall_n::NonlinearAnalysis`, `fall_n::DynamicAnalysis`, `fall_n::ExplicitAnalysis`,
+`fall_n::ModalAnalysis` and `fall_n::BucklingAnalysis`.
 
 Every header includes what it uses and compiles on its own
 ({doc}`../adr/0004-header-first-self-contained`). The Linux lane of the continuous
@@ -181,13 +182,12 @@ semantics. `Interface` is a virtual base class, not a C++ concept.
 
 | Handle | Holds | Used by |
 |---|---|---|
-| `fall_n::Element` | any `FiniteElement` | a `Model` that mixes element types, such as a continuum with embedded bars |
-| `elem::StructuralElement` | frame and shell elements, with section snapshots and a downcast to the held type | `FrameModel`, which `elem::FrameBuilder` fills |
+| `fall_n::Element<dim>` | any `FiniteElement` of that dimension, with its fields, its section snapshots and a downcast to the held type | a `Model` that mixes element types, such as a continuum with embedded bars or a wall with coupling beams, and `FrameModel<dim>`, which `elem::FrameBuilder` fills |
 | `fall_n::Material<Space>` | one law, and through `mat::Block<Space>` the points that it makes | the material of an element, a fiber or a local model |
 | `fe2::LocalVariant` | `fe2::XfemLocal` or `fe2::ContinuumLocal` with one of four cell kinematics | a two-scale site whose local model is chosen at run time |
 
-`Element` and `StructuralElement` copy the element deeply, material state included, and pay
-one virtual call per member call. A model whose elements all have one type stores that type
+`Element` copies the element deeply, material state included, and pays one virtual call per
+member call ({doc}`../adr/0027-one-handle-for-any-element`). A model whose elements all have one type stores that type
 directly and pays nothing. `Material` shares its holder, so a copy costs a pointer, and an
 element pays one virtual call per point and per verb through `mat::Block`, or none when its
 points are typed by the law. `mat::AnyRef`, which carries internal variables between points,

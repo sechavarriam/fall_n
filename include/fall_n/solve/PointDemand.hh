@@ -34,8 +34,10 @@ namespace fall_n::solve {
 /// declares one.
 ///
 /// An element without fiber sections is read by its material points. Every element that models
-/// elem::DemandReporting, such as a continuum element, a bar, a shell or a fall_n::Element,
-/// gives the largest demand of its points, and the same call serves a model of any of them.
+/// elem::DemandReporting, such as a continuum element, a bar, a shell or the handle
+/// fall_n::Element, gives the largest demand of its points, and the same call serves a model of
+/// any of them. A handle is read both ways, so in a model that mixes fiber beams with solids the
+/// demand of a beam comes with its fiber and that of a solid with its point.
 ///
 /// \code
 /// const auto bars = steel.with(mat::Envelope{mat::StrainLimit{
@@ -47,33 +49,20 @@ public:
     /// "point_demand".
     [[nodiscard]] std::string name() const override { return "point_demand"; }
 
-    /// Largest demand over the fibers of the element, with its station, its fiber and the name
-    /// of its criterion. u_local gives the strains at which the sections are read.
-    [[nodiscard]] ElementDemand evaluate(const elem::StructuralElement& elem,
+    /// Largest demand of the element: over its fibers, with the station, the fiber and the name
+    /// of its criterion, and over its material points when one exceeds that of every fiber, as
+    /// in an element without fiber sections. u_local gives the strains at which the sections are
+    /// read.
+    [[nodiscard]] ElementDemand evaluate(const Element<3>& element,
                                          std::size_t elem_index,
                                          petsc::DofField u_local) const override
     {
-        ElementDemand info{.element = elem_index};
-
-        const auto snapshots = elem.section_snapshots(u_local);
-        for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
-            const auto& fibers = snapshots[gp].fibers;
-            for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
-                if (fibers[fi].demand > info.ratio) {
-                    info.ratio = fibers[fi].demand;
-                    info.point_id = gp;
-                    info.fiber = fi;
-                    info.trigger = label(fibers[fi].criterion);
-                }
-            }
-        }
-
-        return info;
+        return largest_demand(element, elem_index, u_local);
     }
 
     /// The demand of every fiber, with its position, area, role, strain and stress, and the name
     /// of its criterion as the trigger label.
-    [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const elem::StructuralElement& elem,
+    [[nodiscard]] std::vector<FiberDemand> evaluate_fibers(const Element<3>& elem,
                                                            std::size_t elem_index,
                                                            petsc::DofField u_local) const override
     {
@@ -105,8 +94,9 @@ public:
     /// elem::DemandReporting, with its point and the name of its criterion.
     ///
     /// It serves the elements that the interface above does not take: a continuum element, a
-    /// bar, a shell, a beam held by its own type or a fall_n::Element. The demand is the one of
-    /// the last accepted increment, read from the points without a copy of them.
+    /// bar, a shell or a beam held by its own type, and the handle of a plane model. The demand
+    /// is the one of the last accepted increment, read from the points without a copy of them; a
+    /// handle gives also that of its fibers, as in the interface.
     ///
     /// \tparam E          element type
     /// \param element     the element
@@ -117,23 +107,9 @@ public:
     template <class E>
         requires elem::DemandReporting<const E>
     [[nodiscard]] ElementDemand
-    evaluate(const E& element, std::size_t elem_index, petsc::DofField /*u_local*/) const
+    evaluate(const E& element, std::size_t elem_index, petsc::DofField u_local) const
     {
-        ElementDemand info{.element = elem_index};
-
-        const std::size_t count = element.num_points();
-        for (std::size_t i = 0; i < count; ++i) {
-            const double demand = elem::detail::point_demand(element, i);
-            if (demand > info.ratio) {
-                info.ratio = demand;
-                info.point_id = i;
-            }
-        }
-        if (info.ratio > 0.0) {
-            info.trigger = label(elem::detail::point_demand_name(element, info.point_id));
-        }
-
-        return info;
+        return largest_demand(element, elem_index, u_local);
     }
 
     /// Copy of the criterion.
@@ -143,6 +119,48 @@ public:
     }
 
 private:
+    /// Largest demand of an element: over the fibers of its section snapshots when it reports
+    /// them, and then over its material points, where only a larger one replaces it.
+    template <class E>
+    [[nodiscard]] static ElementDemand largest_demand(const E& element,
+                                                      std::size_t elem_index,
+                                                      [[maybe_unused]] petsc::DofField u_local)
+    {
+        ElementDemand info{.element = elem_index};
+
+        if constexpr (elem::SectionReporting<const E>) {
+            const auto snapshots = element.section_snapshots(u_local);
+            for (std::size_t gp = 0; gp < snapshots.size(); ++gp) {
+                const auto& fibers = snapshots[gp].fibers;
+                for (std::size_t fi = 0; fi < fibers.size(); ++fi) {
+                    if (fibers[fi].demand > info.ratio) {
+                        info.ratio = fibers[fi].demand;
+                        info.point_id = gp;
+                        info.fiber = fi;
+                        info.trigger = label(fibers[fi].criterion);
+                    }
+                }
+            }
+        }
+
+        const std::size_t count = element.num_points();
+        bool from_point = false;
+        for (std::size_t i = 0; i < count; ++i) {
+            const double demand = elem::detail::point_demand(element, i);
+            if (demand > info.ratio) {
+                info.ratio = demand;
+                info.point_id = i;
+                info.fiber = 0;
+                from_point = true;
+            }
+        }
+        if (from_point) {
+            info.trigger = label(elem::detail::point_demand_name(element, info.point_id));
+        }
+
+        return info;
+    }
+
     /// Trigger label of a fiber: the name of its criterion, or "unknown" when it declares none.
     [[nodiscard]] static std::string label(std::string_view criterion)
     {

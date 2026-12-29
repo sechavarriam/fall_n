@@ -35,7 +35,7 @@ The criteria of the fibers belong to their materials, and there is one route.
   without an interface. `solve::pause_on_damage` and `io::DamageTracker` take any criterion
   of the element type of their model (`solve::ElementCriterion`), so the one route serves a
   model of continuum elements, of bars or of shells. The `evaluate` of a criterion takes the
-  element type itself: a criterion of `elem::StructuralElement` is not a criterion of a
+  element type itself: a criterion of the handle `fall_n::Element<3>` is not a criterion of a
   continuum element, which would otherwise be copied into one at every call.
 - `solve::MaxStrain`, `solve::FirstNonlinearity` and `solve::OnsetStrains` are removed, and
   `io::DamageTracker` keeps no envelope of its own. `rc::make_section` takes `rc::OnsetStrains`
@@ -57,8 +57,10 @@ The criteria of the fibers belong to their materials, and there is one route.
 ## Alternatives considered
 
 - **Give `solve::FailureCriterion` a type-erased view of any element.** Rejected: every
-  criterion written for `elem::StructuralElement` would change its parameter, and the demand
-  of a continuum element would cost a virtual call and a new erased type.
+  criterion written for the handle of the frame elements would change its parameter, and the
+  demand of a continuum element would cost a virtual call and a new erased type. Since
+  {doc}`0027-one-handle-for-any-element` the interface reads `fall_n::Element<3>`, which holds
+  any element, and a model of one element type still pays no virtual call.
 - **Add the envelope and the bridge and keep the criteria that read fibers.** Rejected: two
   routes to the same number, one with memory and one without.
 - **Give the element criteria a memory of their own.** Rejected: that state would live outside

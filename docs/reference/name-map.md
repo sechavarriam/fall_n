@@ -677,7 +677,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `StopWatch` | `fall_n::util::Stopwatch` |
 | `Strain` | `fall_n::mat::Strain` |
 | `Stress` | `fall_n::mat::Stress` |
-| `StructuralElement` | `fall_n::elem::StructuralElement` |
+| `StructuralElement` | `fall_n::Element` |
 | `StructuralFamily` | `fall_n::io::vtk::StructuralFamily` |
 | `StructuralMaterialSiteSample3D` | `fall_n::io::vtk::SectionSample` |
 | `StructuralModelBuilder` | `fall_n::elem::FrameBuilder` |
@@ -1805,7 +1805,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `commit_material_state` | `commit` | `fall_n::elem::Beam` |
 | `commit_material_state` | `commit` | `fall_n::elem::Continuum` |
 | `commit_material_state` | `commit` | `fall_n::elem::Shell` |
-| `commit_material_state` | `commit` | `fall_n::elem::StructuralElement` |
 | `commit_material_state` | `commit` | `fall_n::elem::TimoshenkoBeam` |
 | `commit_material_state` | `commit` | `fall_n::elem::Truss` |
 | `commit_material_state` | `commit` | `fall_n::xfem::Continuum` |
@@ -1874,7 +1873,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_internal_force_vector` | `internal_force` | `fall_n::elem::Beam` |
 | `compute_internal_force_vector` | `internal_force` | `fall_n::elem::Continuum` |
 | `compute_internal_force_vector` | `internal_force` | `fall_n::elem::Shell` |
-| `compute_internal_force_vector` | `internal_force` | `fall_n::elem::StructuralElement` |
 | `compute_internal_force_vector` | `internal_force` | `fall_n::elem::TimoshenkoBeam` |
 | `compute_internal_force_vector` | `internal_force` | `fall_n::elem::Truss` |
 | `compute_internal_force_vector` | `internal_force` | `fall_n::xfem::Continuum` |
@@ -1888,7 +1886,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_internal_forces` | `add_internal_force` | `fall_n::elem::Beam` |
 | `compute_internal_forces` | `add_internal_force` | `fall_n::elem::Continuum` |
 | `compute_internal_forces` | `add_internal_force` | `fall_n::elem::Shell` |
-| `compute_internal_forces` | `add_internal_force` | `fall_n::elem::StructuralElement` |
 | `compute_internal_forces` | `add_internal_force` | `fall_n::elem::TimoshenkoBeam` |
 | `compute_internal_forces` | `add_internal_force` | `fall_n::elem::Truss` |
 | `compute_internal_forces` | `add_internal_force` | `fall_n::xfem::Continuum` |
@@ -1928,7 +1925,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::elem::Beam` |
 | `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::elem::Continuum` |
 | `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::elem::Shell` |
-| `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::elem::StructuralElement` |
 | `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::elem::TimoshenkoBeam` |
 | `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::elem::Truss` |
 | `compute_tangent_stiffness_matrix` | `K_T` | `fall_n::xfem::Continuum` |
@@ -1936,7 +1932,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `compute_validated_condensed_tangent_` | `compute_checked_` | `ReactionHomogenizer` |
 | `compute_volume_average_forces` | `average_resultants` | `fall_n::fe2::ContinuumLocal` |
 | `Concept` | `Interface` | `fall_n::Element` |
-| `Concept` | `Interface` | `fall_n::elem::StructuralElement` |
 | `concrete_elastic_modulus_mpa` | `elastic_modulus` | `XfemPatchOptions` |
 | `concrete_poisson_ratio` | `nu` | `fall_n::fe2::XfemPatchOptions` |
 | `CondensationWorkspace` | `Workspace` | `ContinuumLocal` |
@@ -2269,7 +2264,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `extract_element_dofs` | `gather` | `fall_n::elem::Beam` |
 | `extract_element_dofs` | `gather` | `fall_n::elem::Continuum` |
 | `extract_element_dofs` | `gather` | `fall_n::elem::Shell` |
-| `extract_element_dofs` | `gather` | `fall_n::elem::StructuralElement` |
 | `extract_element_dofs` | `gather` | `fall_n::elem::TimoshenkoBeam` |
 | `extract_element_dofs` | `gather` | `fall_n::elem::Truss` |
 | `extract_element_dofs` | `gather` | `fall_n::xfem::Continuum` |
@@ -2387,7 +2381,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `get_dof_indices` | `dofs` | `fall_n::elem::Beam` |
 | `get_dof_indices` | `dofs` | `fall_n::elem::Continuum` |
 | `get_dof_indices` | `dofs` | `fall_n::elem::Shell` |
-| `get_dof_indices` | `dofs` | `fall_n::elem::StructuralElement` |
 | `get_dof_indices` | `dofs` | `fall_n::elem::TimoshenkoBeam` |
 | `get_dof_indices` | `dofs` | `fall_n::elem::Truss` |
 | `get_dof_indices` | `dofs` | `fall_n::xfem::Continuum` |
@@ -2536,7 +2529,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `inject_K` | `add_K` | `fall_n::elem::Beam` |
 | `inject_K` | `add_K` | `fall_n::elem::Continuum` |
 | `inject_K` | `add_K` | `fall_n::elem::Shell` |
-| `inject_K` | `add_K` | `fall_n::elem::StructuralElement` |
 | `inject_K` | `add_K` | `fall_n::elem::TimoshenkoBeam` |
 | `inject_K` | `add_K` | `fall_n::elem::Truss` |
 | `inject_K` | `add_K` | `fall_n::xfem::Continuum` |
@@ -2550,7 +2542,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `inject_mass` | `add_mass` | `fall_n::elem::Beam` |
 | `inject_mass` | `add_mass` | `fall_n::elem::Continuum` |
 | `inject_mass` | `add_mass` | `fall_n::elem::Shell` |
-| `inject_mass` | `add_mass` | `fall_n::elem::StructuralElement` |
 | `inject_mass` | `add_mass` | `fall_n::elem::TimoshenkoBeam` |
 | `inject_mass` | `add_mass` | `fall_n::elem::Truss` |
 | `inject_mass` | `add_mass` | `fall_n::xfem::Continuum` |
@@ -2566,7 +2557,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `inject_tangent_stiffness` | `add_K_T` | `fall_n::elem::Beam` |
 | `inject_tangent_stiffness` | `add_K_T` | `fall_n::elem::Continuum` |
 | `inject_tangent_stiffness` | `add_K_T` | `fall_n::elem::Shell` |
-| `inject_tangent_stiffness` | `add_K_T` | `fall_n::elem::StructuralElement` |
 | `inject_tangent_stiffness` | `add_K_T` | `fall_n::elem::TimoshenkoBeam` |
 | `inject_tangent_stiffness` | `add_K_T` | `fall_n::elem::Truss` |
 | `inject_tangent_stiffness` | `add_K_T` | `fall_n::xfem::Continuum` |
@@ -2972,7 +2962,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `mode` | `downscaling` | `fall_n::fe2::ConjugateOptions` |
 | `mode` | `coupling` | `fall_n::fe2::CouplingReport` |
 | `Model` | `Holder` | `fall_n::Element` |
-| `Model` | `Holder` | `fall_n::elem::StructuralElement` |
 | `model` | `potential` | `fall_n::mat::FiniteStrainDamage` |
 | `model` | `potential` | `fall_n::mat::Hyperelastic` |
 | `model_` | `potential_` | `fall_n::mat::FiniteStrainDamage` |
@@ -3011,6 +3000,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `n_nodes` | `num_nodes` | `fall_n::kin::shell::MITC4Shear` |
 | `NaturalArray` | `xi_type` | `fall_n::geom::SerendipityBasis` |
 | `NDOF` | `ndof` | `ContinuumLocal` |
+| `ndof` | `num_dofs` | `fall_n::DofMap` |
 | `needs_current_volume_factor` | `is_spatial` | `fall_n::kin::SmallStrain` |
 | `needs_current_volume_factor` | `is_spatial` | `fall_n::kin::TotalLagrangian` |
 | `needs_current_volume_factor` | `is_spatial` | `fall_n::kin::UpdatedLagrangian` |
@@ -3096,7 +3086,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `num_integration_points` | `num_points` | `fall_n::elem::Beam` |
 | `num_integration_points` | `num_points` | `fall_n::elem::Continuum` |
 | `num_integration_points` | `num_points` | `fall_n::elem::Shell` |
-| `num_integration_points` | `num_points` | `fall_n::elem::StructuralElement` |
 | `num_integration_points` | `num_points` | `fall_n::elem::TimoshenkoBeam` |
 | `num_integration_points` | `num_points` | `fall_n::elem::Truss` |
 | `num_integration_points` | `num_points` | `fall_n::gauss::ConicalProduct` |
@@ -3217,7 +3206,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `PhysicalEntity` | `PhysicalName` | `NameSection` |
 | `pimpl_` | `impl_` | `fall_n::Element` |
 | `pimpl_` | `holder_` | `fall_n::Material` |
-| `pimpl_` | `impl_` | `fall_n::elem::StructuralElement` |
 | `placement_frame` | `placement` | `fall_n::fe2::detail::VtkWriter` |
 | `plane_has_surface` | `has_surface` | `fall_n::xfem::Continuum` |
 | `plane_id` | `plane` | `fall_n::fe2::PlaneRecord` |
@@ -3418,7 +3406,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `revert_material_state` | `revert` | `fall_n::elem::Beam` |
 | `revert_material_state` | `revert` | `fall_n::elem::Continuum` |
 | `revert_material_state` | `revert` | `fall_n::elem::Shell` |
-| `revert_material_state` | `revert` | `fall_n::elem::StructuralElement` |
 | `revert_material_state` | `revert` | `fall_n::elem::TimoshenkoBeam` |
 | `revert_material_state` | `revert` | `fall_n::elem::Truss` |
 | `revert_material_state` | `revert` | `fall_n::xfem::Continuum` |
@@ -3571,7 +3558,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::elem::Beam` |
 | `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::elem::Continuum` |
 | `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::elem::Shell` |
-| `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::elem::StructuralElement` |
 | `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::elem::TimoshenkoBeam` |
 | `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::elem::Truss` |
 | `set_num_dof_in_nodes` | `declare_dofs` | `fall_n::xfem::Continuum` |
@@ -3594,7 +3580,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_structural_mass_policy` | `set_lumping` | `StructuralElement::Model` |
 | `set_structural_mass_policy` | `set_lumping` | `fall_n::Element` |
 | `set_structural_mass_policy` | `set_lumping` | `fall_n::Model` |
-| `set_structural_mass_policy` | `set_lumping` | `fall_n::elem::StructuralElement` |
 | `set_structural_mass_policy` | `set_lumping` | `fall_n::elem::TimoshenkoBeam` |
 | `set_tangent_computation_mode` | `set_tangent_mode` | `fall_n::fe2::ConjugateLocal` |
 | `set_tangent_computation_mode` | `set_tangent_mode` | `fall_n::fe2::ContinuumLocal` |
@@ -3660,7 +3645,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `sieve_id` | `plex_id` | `fall_n::elem::Beam` |
 | `sieve_id` | `plex_id` | `fall_n::elem::Continuum` |
 | `sieve_id` | `plex_id` | `fall_n::elem::Shell` |
-| `sieve_id` | `plex_id` | `fall_n::elem::StructuralElement` |
 | `sieve_id` | `plex_id` | `fall_n::elem::TimoshenkoBeam` |
 | `sieve_id` | `plex_id` | `fall_n::elem::Truss` |
 | `sieve_id` | `plex_id` | `fall_n::xfem::Continuum` |
@@ -3836,7 +3820,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `structural_mass_policy` | `lumping` | `StructuralElement::Concept` |
 | `structural_mass_policy` | `lumping` | `StructuralElement::Model` |
 | `structural_mass_policy` | `lumping` | `fall_n::Element` |
-| `structural_mass_policy` | `lumping` | `fall_n::elem::StructuralElement` |
 | `structural_mass_policy` | `lumping` | `fall_n::elem::TimoshenkoBeam` |
 | `strut_compression_strain` | `strut_strain` | `fall_n::mat::CrackState` |
 | `strut_shield_max_ratio` | `shield_ratio` | `fall_n::mat::ShearRetention` |

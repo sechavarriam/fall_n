@@ -369,7 +369,7 @@ TEST_CASE("the fields of a law outside the library reach the named record and th
     pull_typed.advance(steps);
 
     // The same elements behind the type-erased handle, which exports through records.
-    using Handles = fall_n::Model<fall_n::Element, Space, 3>;
+    using Handles = fall_n::Model<fall_n::Element<3>>;
     fall_n::Domain<3> handle_domain;
     build_pair(handle_domain);
     Handles::container_type elements;

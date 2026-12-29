@@ -53,4 +53,5 @@ to the toctree below.
 0024-the-state-of-a-model-in-two-slots
 0025-an-analysis-asks-its-problem-for-capabilities
 0026-the-unknowns-belong-to-the-model
+0027-one-handle-for-any-element
 ```

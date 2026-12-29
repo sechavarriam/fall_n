@@ -214,11 +214,11 @@ TEST_CASE("the pattern of a frame leaves out the rotations that a bar does not u
                                                                              .ky = 5.0 / 6.0,
                                                                              .kz = 5.0 / 6.0}}};
     const fall_n::Material<mat::Uniaxial> steel{mat::LinearElastic1D{200.0e3}};
-    std::vector<elem::StructuralElement> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.emplace_back(elem::Beam<mat::Timoshenko3D, 3>{&domain.cell(0), section});
     elements.emplace_back(elem::Truss<3>{&domain.cell(1), steel, 1.0e-4});
     elements.emplace_back(elem::Beam<mat::Timoshenko3D, 3>{&domain.cell(2), section});
-    fall_n::FrameModel model{domain, std::move(elements)};
+    fall_n::FrameModel<3> model{domain, std::move(elements)};
     model.fix(0);
     model.fix(3);
     model.setup();

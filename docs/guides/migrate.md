@@ -67,7 +67,7 @@ The skeleton of a typical program maps as follows. The rows come from `renames.c
 | `TimoshenkoBeamN` | `fall_n::elem::TimoshenkoBeam` |
 | `MITCShellElement` | `fall_n::elem::Shell` |
 | `MITC4Shell` | `fall_n::elem::MITC4` |
-| `FEM_Element` | `fall_n::Element` |
+| `FEM_Element` | `fall_n::Element<dim>` |
 | `commit_material_state`, `revert_material_state` (elements) | `commit`, `revert` |
 | `get_dof_indices` (elements) | `dofs` |
 | `Model::constrain_dof`, `Model::constrain_node` | `Model::prescribe`, or `Model::fix` for a zero value |

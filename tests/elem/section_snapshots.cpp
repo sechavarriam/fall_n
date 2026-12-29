@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests elem::StructuralElement::section_snapshots(): one snapshot per integration point, with
+// Tests fall_n::Element::section_snapshots(): one snapshot per integration point, with
 // fibers for a fiber beam, beam data for an elastic beam and shell data for an elastic shell.
 
 #include <array>
@@ -93,7 +93,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers")
 
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{
         &fix.geom, col_section};
-    fall_n::elem::StructuralElement se{beam};
+    fall_n::Element<3> se{beam};
 
     const auto u = zero_displacement(2, se);
     auto snapshots = se.section_snapshots(u);
@@ -126,7 +126,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
 
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{
         &fix.geom, material};
-    fall_n::elem::StructuralElement se{beam};
+    fall_n::Element<3> se{beam};
 
     const auto u = zero_displacement(2, se);
     auto snapshots = se.section_snapshots(u);
@@ -146,7 +146,7 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
     fall_n::elem::MITC4<fall_n::mat::Shell3D, fall_n::kin::shell::detail::Corotational> shell{
         &fix.geom, slab_material};
 
-    fall_n::elem::StructuralElement se{shell};
+    fall_n::Element<3> se{shell};
 
     const auto u = zero_displacement(4, se);
     auto snapshots = se.section_snapshots(u);

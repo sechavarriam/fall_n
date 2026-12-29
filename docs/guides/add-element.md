@@ -46,17 +46,17 @@ smallest model of the concept is the mock of the test `api.element_concept`.
 Assert the concept in the header of the element, as `include/fall_n/elem/Truss.hh` does for its
 instantiations, so that a missing member fails there.
 
-Besides the concept, a model reads static members of the element type. `space_type` names the
-constitutive space of its material and `ndof` the degrees of freedom per node. They are the
-defaults of the parameters of `Model<ElementType, Space, Ndof>`. An element whose space does not
-give the spatial dimension declares `dim` (concept `elem::Dimensional`). `elem::Truss` does so,
-because its law works in `mat::Uniaxial`. The test `api.element_concept` checks what each
-element of the library declares.
+Besides the concept, a model reads static members of the element type, because `Model<ElementType>`
+has no other parameter. `space_type` names the constitutive space of its material. The spatial
+dimension is the member `dim` of the element (concept `elem::Dimensional`) or, without it, that of
+the space. `elem::Truss` declares `dim`, because its law works in `mat::Uniaxial`. An element that
+gives neither does not compile in a model. The test `api.element_concept` checks what each element
+of the library declares.
 
 ```{literalinclude} ../../tests/api/element_concept.cpp
 :language: cpp
 :start-at: // 4. Every element declares
-:end-before: // 5. Model takes its space
+:end-before: // 5. Model takes its dimension
 ```
 
 ## How a model holds its elements
@@ -113,14 +113,22 @@ a crack plane carry the id of the plane. {doc}`../adr/0026-the-unknowns-belong-t
 gives the reasons.
 
 A model that mixes element types stores a type-erased handle {cite:p}`Cleeland1997_ExternalPolymorphism`.
-`fall_n::Element` accepts any `FiniteElement` and forwards an optional member when the held
-element models the capability that names it. Without the capability it returns a default (an
-empty vector, zero density, consistent mass). `elem::StructuralElement` holds the frame and shell
-elements of a `FrameModel` the same way, without the output records, and adds section snapshots
-and `as<T>()`. The handles declare no space and no
-degree-of-freedom count, so the model names them, as in `Model<fall_n::Element, mat::Solid3D, 3>`
-or `fall_n::FrameModel`. {doc}`../adr/0005-type-erasure-boundaries` explains why the type erasure
-stops at these containers.
+`fall_n::Element<dim>` accepts any `FiniteElement` of that dimension and forwards an optional
+member when the held element models the capability that names it. Without the capability it
+returns a default (an empty vector, zero density, consistent mass). `as<T>()` gives the held
+element when it is a `T`, and a null pointer when it is not. The constructor is explicit, so a
+program wraps an element where it says so.
+
+```cpp
+std::vector<fall_n::Element<3>> elements;
+elements.emplace_back(wall_cell);     // an elem::Continuum<mat::Solid3D>
+elements.emplace_back(coupling_beam); // an elem::Beam<mat::Timoshenko3D, 3>
+fall_n::Model model{domain, std::move(elements)};
+```
+
+`fall_n::FrameModel<dim>` is the name of `Model<Element<dim>>` in a program of frames and shells.
+{doc}`../adr/0005-type-erasure-boundaries` explains why the type erasure stops at these
+containers, and {doc}`../adr/0027-one-handle-for-any-element` why there is one handle.
 
 An element must be copyable, and a copy must carry its material state. `Model::checkpoint`
 copies the elements, and the analyses restore that copy when a step fails. An element that keeps
@@ -236,7 +244,7 @@ uses a default.
 | `elem::MaterialPointed` | `points()` and `material_points(u_local)`, views of the points at a displacement; or `material_points()` for points that keep their strain | `Model::snapshot`, `fall_n::Element`, the VTK model exporter |
 | `elem::CellBound` | `cell()` | `fall_n::Element`, the VTK model exporter |
 | `elem::StressReporting` | `reported_stress(gp, u_e)` | `Model`, `fall_n::Element`, the VTK model exporter |
-| `elem::Sectioned`, `elem::SectionReporting` | `sections()`, `section_snapshots()` | `elem::StructuralElement`, the damage triggers of `solve` |
+| `elem::Sectioned`, `elem::SectionReporting` | `sections()`, `section_snapshots()` | `fall_n::Element`, the damage triggers of `solve` |
 | `elem::DemandReporting` | `num_points()` and `points()`, a set that gives `demand(i)` and `demand_name(i)` | `solve::PointDemand`, and with it `pause_on_damage` and `io::DamageTracker` |
 | `elem::DisplacementSource` | `global_displacement(ξ, u_local)` | the VTK frame exporter |
 | `elem::Grouped` | `group()` | `Model::set_density`, which refuses a density map for an element without it |

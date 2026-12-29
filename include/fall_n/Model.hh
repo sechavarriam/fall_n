@@ -30,6 +30,7 @@
 #include <vector>
 #include <concepts>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <type_traits>
@@ -161,6 +162,29 @@ struct ModelState {
 
 namespace fall_n {
 
+namespace detail {
+
+/// Constitutive space of an element type and the material handle of that space. For an element
+/// type that names no space_type the space is void, and the handle is this empty structure, from
+/// which no element is built. Model takes its space_type and its material_type from it.
+///
+/// \tparam E  element type
+template <typename E>
+struct ElementSpace {
+    using type = void;                  ///< no space
+    using material_type = ElementSpace; ///< no material
+};
+
+/// The space that the element type names, and its material handle.
+template <typename E>
+    requires requires { typename E::space_type; }
+struct ElementSpace<E> {
+    using type = typename E::space_type;          ///< E::space_type
+    using material_type = fall_n::Material<type>; ///< handle of a material of that space
+};
+
+} // namespace detail
+
 /// Discrete model: the elements on a Domain, with their constraints, loads and PETSc storage.
 ///
 /// Life cycle. A constructor takes a built domain (Domain::build), makes one element per cell of
@@ -181,38 +205,34 @@ namespace fall_n {
 /// to a value, add_load adds a nodal force; loads() and prescribed() hold them. The stiffness
 /// operators keep their symbols: K (linear), K_T (tangent).
 ///
-/// The element type fixes the model: a concrete element (elem::Continuum, elem::Beam,
-/// elem::Shell, xfem::Continuum, ...) declares space_type and ndof, from which the model takes
-/// its space and its DOF count, and it carries its own kinematic formulation (kinematics_type).
-/// A model that mixes element types stores a type-erased handle, fall_n::Element or
-/// elem::StructuralElement, which declares neither, so the model names both (FrameModel for
-/// frames).
+/// The element type fixes the model. It says the dimension, through its member dim or through
+/// that of its space_type, it carries its own kinematic formulation (kinematics_type), and it
+/// declares the fields of its nodes, so that each node of a model has the unknowns that its own
+/// elements use. A model that mixes element types stores the type-erased handle
+/// fall_n::Element<dim>, and FrameModel<dim> is the name of that model for frames and shells.
 ///
 /// The model keeps a pointer to the domain, which must outlive it. The degrees of freedom are
 /// those of the model and not of the domain: dm() is a clone of the DMPlex of the domain with
 /// the section of the model.
 ///
 /// \tparam ElementType  element of the model, a FiniteElement stored by value in a std::vector
-/// \tparam Space        constitutive space of the material that the generating constructors copy
-///                      into the elements (material_type); ElementType::space_type by default
-/// \tparam Ndof         degrees of freedom per node taken by the array overloads of prescribe
-///                      (ndof); ElementType::ndof by default. The value parameter is the one
-///                      written in upper case, because the member ndof that it sets takes the
-///                      lower-case name of a count per node.
-template <typename ElementType,
-          typename Space = typename ElementType::space_type,
-          std::size_t Ndof = ElementType::ndof>
+template <typename ElementType>
 class Model {
+    static_assert(elem::detail::element_dim<ElementType> > 0,
+                  "fall_n::Model reads its dimension from the element type, which declares a "
+                  "member dim or a space_type with one");
     static_assert(!elem::detail::RawVecMembered<ElementType>,
                   "a member of the element takes a raw Vec where fall_n 0.3 passes a "
                   "petsc::DofField: gather, fields, material_points, sections or "
                   "section_snapshots");
 
 public:
-    /// Constitutive space of the model, Space.
-    using space_type = Space;
-    /// Material handle that the generating constructors copy into each element.
-    using material_type = fall_n::Material<Space>;
+    /// Constitutive space of the elements, ElementType::space_type; void for an element type that
+    /// names none, such as the handle of a model that mixes spaces.
+    using space_type = typename detail::ElementSpace<ElementType>::type;
+    /// Material handle that the generating constructors copy into each element,
+    /// Material<space_type>; an empty type when the element type names no space.
+    using material_type = typename detail::ElementSpace<ElementType>::material_type;
     /// Element type of the model, ElementType.
     using element_type = ElementType;
     /// Container of the elements, a std::vector of ElementType.
@@ -224,16 +244,8 @@ public:
         std::map<std::size_t, std::pair<std::vector<PetscInt>, std::vector<PetscScalar>>>;
 
     /// Spatial dimension [-]: ElementType::dim when the element declares it publicly (the truss,
-    /// whose law works in the one-dimensional mat::Uniaxial), Space::dim otherwise.
-    static constexpr std::size_t dim = [] {
-        if constexpr (elem::Dimensional<ElementType>) {
-            return static_cast<std::size_t>(ElementType::dim);
-        } else {
-            return static_cast<std::size_t>(Space::dim);
-        }
-    }();
-    /// Degrees of freedom per node taken by the array overloads of prescribe, Ndof.
-    static constexpr std::size_t ndof = Ndof;
+    /// whose law works in the one-dimensional mat::Uniaxial), space_type::dim otherwise.
+    static constexpr std::size_t dim = elem::detail::element_dim<ElementType>;
     /// Copy made by checkpoint() and put back by restore().
     using checkpoint_type = ModelCheckpoint<dim, container_type>;
 
@@ -657,9 +669,8 @@ private:
     /// Numbers the degrees of freedom with the constraints, and gives the elements and the terms
     /// their indices. setup() calls it once.
     ///
-    /// First it drops every constrained position that is not below the DOF count of its node
-    /// (the array overloads of prescribe write ndof positions, which may exceed it), and a node
-    /// left without constrained positions loses its entry. The indices follow the DMPlex chart;
+    /// First it drops every constrained position that is not below the DOF count of its node, and
+    /// a node left without constrained positions loses its entry. The indices follow the DMPlex chart;
     /// no bandwidth-reducing renumbering (such as Cuthill–McKee) is applied.
     void setup_constraints()
     {
@@ -1335,36 +1346,74 @@ public:
         }
     }
 
-    /// Prescribes the first ndof degrees of freedom of a node, replacing any earlier
-    /// constraint on it.
+    /// Prescribes the first degrees of freedom of a node, one per value, in the order of its
+    /// fields. The constraints on the other degrees of freedom of the node stay.
+    ///
+    /// \code
+    /// model.prescribe(12, {0.0, 0.0, 0.01});                 // u_x, u_y, u_z
+    /// model.prescribe(12, {0.0, 0.0, 0.01, 0.0, 0.0, 0.0});  // and the rotations of a frame node
+    /// \endcode
     ///
     /// \param node_idx  user id of the node
-    /// \param values    one value per degree of freedom, [L] for translations and [rad] for
-    ///                  rotations; setup() drops those beyond the DOF count of the node
-    /// \throws fall_n::Error of kind usage when setup() has run and the constrained degrees of
-    ///         freedom of the node are not exactly the first min(ndof, DOF count) ones; with those,
-    ///         it changes their values and drops the values beyond the DOF count
-    void prescribe(std::size_t node_idx, const std::array<double, ndof>& values)
+    /// \param values    from one value to as many as the node has degrees of freedom, [L] for
+    ///                  translations and [rad] for rotations
+    /// \throws fall_n::Error of kind usage when the node has fewer degrees of freedom than values,
+    ///         when there is no value, and as prescribe(node_idx, local_dof, value)
+    void prescribe(std::size_t node_idx, std::span<const double> values)
     {
         const std::size_t count = map_.num_dofs(node_idx);
-
-        if (is_set_up_) {
-            const auto n = std::min<std::size_t>(ndof, count);
-            auto dofs_idx = std::vector<PetscInt>(n);
-            std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
-            require_same_constraints("prescribe", node_idx, dofs_idx);
-
-            auto vals = std::vector<PetscScalar>(values.begin(),
-                                                 values.begin() + static_cast<std::ptrdiff_t>(n));
-            constraints_[node_idx] = {std::move(dofs_idx), std::move(vals)};
-            return;
+        if (values.empty() || values.size() > count) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::Model::prescribe: node {} has {} unknowns and the call "
+                            "gives {} values; give from 1 to {}",
+                            node_idx, count, values.size(), count)};
         }
+        for (std::size_t c = 0; c < values.size(); ++c) {
+            require_constrained("prescribe", node_idx, c);
+        }
+        for (std::size_t c = 0; c < values.size(); ++c) {
+            store_constraint(node_idx, static_cast<PetscInt>(c), values[c]);
+        }
+    }
 
-        auto dofs_idx = std::vector<PetscInt>(ndof);
-        std::iota(dofs_idx.begin(), dofs_idx.end(), 0);
+    /// Prescribes the first degrees of freedom of a node from a braced list; see the overload
+    /// that takes a span.
+    void prescribe(std::size_t node_idx, std::initializer_list<double> values)
+    {
+        prescribe(node_idx, std::span<const double>{values.begin(), values.size()});
+    }
 
-        auto vals = std::vector<PetscScalar>(values.begin(), values.end());
-        constraints_[node_idx] = {std::move(dofs_idx), std::move(vals)};
+    /// Prescribes every component of one field of a node, and leaves its other fields as they
+    /// are. A number of values other than F::num_components does not compile.
+    ///
+    /// \code
+    /// model.prescribe<elem::Displacement<3>>(12, {0.0, 0.0, 0.01});
+    /// \endcode
+    ///
+    /// \tparam F         the field, a model of mesh::Field
+    /// \param node_idx   user id of the node
+    /// \param values     one value per component, in the unit of the field: a braced list or an
+    ///                   array
+    /// \param tag        tag of the field, such as the id of a crack plane
+    /// \throws fall_n::Error of kind usage when the node does not carry the field, and as
+    ///         prescribe(node_idx, local_dof, value)
+    template <mesh::Field F, std::size_t count>
+        requires(count == F::num_components)
+    void prescribe(std::size_t node_idx, const double (&values)[count], int tag = 0)
+    {
+        prescribe<F>(node_idx, std::to_array(values), tag);
+    }
+
+    /// Prescribes every component of one field of a node from a std::array; see the overload
+    /// that takes a braced list.
+    template <mesh::Field F, std::size_t count>
+        requires(count == F::num_components)
+    void prescribe(std::size_t node_idx, const std::array<double, count>& values, int tag = 0)
+    {
+        for (std::size_t c = 0; c < count; ++c) {
+            prescribe<F>(node_idx, c, values[c], tag);
+        }
     }
 
     // Constraints on every node that a predicate accepts: any callable on const Node<dim>&
@@ -1431,18 +1480,59 @@ public:
         }
     }
 
-    /// Prescribes the first ndof degrees of freedom of every node that the predicate
-    /// accepts, with the array overload of prescribe.
+    /// Prescribes the first degrees of freedom of every node that the predicate accepts, one per
+    /// value, as prescribe(node, values) does.
     ///
     /// \param where   predicate on const Node<dim>&, called once per node
-    /// \param values  one value per degree of freedom, as in the array overload
+    /// \param values  from one value to as many as each accepted node has degrees of freedom
     template <typename Predicate>
         requires std::predicate<Predicate&, const fall_n::Node<dim>&>
-    void prescribe(Predicate&& where, const std::array<double, ndof>& values)
+    void prescribe(Predicate&& where, std::span<const double> values)
     {
         for (const auto& node : nodes()) {
             if (where(node)) {
                 prescribe(node.id(), values);
+            }
+        }
+    }
+
+    /// Prescribes the first degrees of freedom of every node that the predicate accepts from a
+    /// braced list; see the overload that takes a span.
+    template <typename Predicate>
+        requires std::predicate<Predicate&, const fall_n::Node<dim>&>
+    void prescribe(Predicate&& where, std::initializer_list<double> values)
+    {
+        prescribe(where, std::span<const double>{values.begin(), values.size()});
+    }
+
+    /// Prescribes every component of one field on every node that the predicate accepts and that
+    /// carries the field. A number of values other than F::num_components does not compile.
+    ///
+    /// \code
+    /// const fall_n::bc::OnPlane top{.axis = 2, .at = 3.0};
+    /// model.prescribe<elem::Displacement<3>>(top, {0.0, 0.0, 0.01});
+    /// \endcode
+    ///
+    /// \tparam F      the field, a model of mesh::Field
+    /// \param where   predicate on const Node<dim>&, called once per node
+    /// \param values  one value per component, in the unit of the field
+    /// \param tag     tag of the field, such as the id of a crack plane
+    template <mesh::Field F, typename Predicate, std::size_t count>
+        requires(count == F::num_components) && std::predicate<Predicate&, const fall_n::Node<dim>&>
+    void prescribe(Predicate&& where, const double (&values)[count], int tag = 0)
+    {
+        prescribe<F>(where, std::to_array(values), tag);
+    }
+
+    /// Prescribes every component of one field on the nodes that the predicate accepts from a
+    /// std::array; see the overload that takes a braced list.
+    template <mesh::Field F, typename Predicate, std::size_t count>
+        requires(count == F::num_components) && std::predicate<Predicate&, const fall_n::Node<dim>&>
+    void prescribe(Predicate&& where, const std::array<double, count>& values, int tag = 0)
+    {
+        for (const auto& node : nodes()) {
+            if (where(node) && node.template has<F>(tag)) {
+                prescribe<F>(node.id(), values, tag);
             }
         }
     }
@@ -1634,7 +1724,7 @@ public:
     /// its strain at displacement() and a stress: the one the element reports through
     /// reported_stress when it has it (the updated Lagrangian continuum reports σ in the
     /// current configuration), otherwise the material response at that strain. A model of
-    /// fall_n::Element reads the same values through Element::point_snapshots, for every
+    /// fall_n::Element<dim> reads the same values through Element::point_snapshots, for every
     /// element whose held type has material points. Between setup() and the first solve the
     /// displacement is zero.
     ///
@@ -2687,7 +2777,7 @@ public:
     /// \endcode
     ///
     /// \tparam L  law type modeling mat::ConstitutiveLaw from which material_type is
-    ///            constructible, a law whose space_type is Space
+    ///            constructible, a law whose space_type is that of the model
     /// \param domain           the domain; the model and the elements keep pointers into it
     /// \param law              law of every element, moved into the material
     /// \throws fall_n::Error of kind usage when the domain is not built (Domain::build)
@@ -2779,8 +2869,8 @@ public:
     /// Takes pre-built elements and lays out the degrees of freedom as the first constructor
     /// does.
     ///
-    /// For element types not built from (cell, material), such as the elements of a FrameModel
-    /// that FrameBuilder makes, or a truss that also takes an area.
+    /// For element types not built from (cell, material), such as the handles that
+    /// elem::FrameBuilder makes for a FrameModel, or a truss that also takes an area.
     ///
     /// \param domain           the domain; the model keeps a pointer to it
     /// \param pre_built        the elements, moved in; their cells belong to domain (not checked)
@@ -2842,13 +2932,15 @@ public:
     ~Model() = default;
 };
 
-/// Model of frame and shell elements behind the type-erased elem::StructuralElement handle, as
-/// elem::FrameBuilder makes them, in the 3D Timoshenko beam space with six DOFs per node.
+/// Model of frame and shell elements behind the type-erased handle, as elem::FrameBuilder makes
+/// them.
 ///
-/// The handle declares no space and no DOF count, so the alias names them: mat::Timoshenko3D
-/// (shell elements, whose space is mat::Shell3D, share its dimension and DOF count) and 6.
-/// fe2::BeamBridge reads its beams through StructuralElement::as.
-using FrameModel = Model<elem::StructuralElement, mat::Timoshenko3D, 6>;
+/// It is Model<Element<dim>>, so it also takes solids and bars, and each node has the unknowns
+/// that its own elements use. fe2::BeamBridge reads its beams through Element::as.
+///
+/// \tparam dim  spatial dimension of the model
+template <std::size_t dim>
+using FrameModel = Model<Element<dim>>;
 
 /// Deduces a model of small-strain continuum elements from a domain and a material of a
 /// continuum space with the dimension of the domain.
@@ -2892,13 +2984,9 @@ Model(Domain<d>&, L) -> Model<
 /// \endcode
 ///
 /// \tparam d  spatial dimension of the domain
-/// \tparam E  element type that declares space_type and ndof; a type-erased handle, which
-///            declares neither, needs the model type written out (FrameModel)
+/// \tparam E  element type of dimension d, a concrete element or the handle fall_n::Element<d>
 template <std::size_t d, typename E>
-    requires requires {
-        typename E::space_type;
-        E::ndof;
-    }
+    requires(elem::detail::element_dim<E> == d)
 Model(Domain<d>&, std::vector<E>) -> Model<E>;
 
 /// Deduces a model of bars from a domain of line cells, a uniaxial material and the area of the

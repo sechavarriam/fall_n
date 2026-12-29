@@ -133,12 +133,12 @@ TEST_CASE("reactions through handles that list no degrees of freedom")
     domain.build();
 
     const fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::LinearElastic1D{200000.0}};
-    std::vector<fall_n::Element> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.emplace_back(HiddenBar{fall_n::elem::Truss<3>{&domain.cell(0), bar, 1.0e-4}});
     elements.emplace_back(HiddenBar{fall_n::elem::Truss<3>{&domain.cell(1), bar, 1.0e-4}});
     REQUIRE(elements.front().dofs().empty());
 
-    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3> model{domain, std::move(elements)};
+    fall_n::Model<fall_n::Element<3>> model{domain, std::move(elements)};
     model.fix(1);
     model.fix(2);
     model.prescribe(0, 1);

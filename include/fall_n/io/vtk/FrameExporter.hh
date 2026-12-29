@@ -7,7 +7,7 @@
 /// FrameExporter, the VTK export of beam and shell models: a .vtm multiblock index with the
 /// five polydata blocks axis, surface, sections, material_sites and fibers, each written as a
 /// .vtp file next to it [vtkBook]. One class serves models of one element type, a partial
-/// specialization serves mixed models of elem::StructuralElement. The point fields come from
+/// specialization serves mixed models of the handle Element<3>. The point fields come from
 /// Reduction.hh and the beam solids from the outlines of Outline.hh.
 
 #include <array>
@@ -1381,7 +1381,7 @@ protected:
 /// \tparam F  callable with a const reference to each accepted type
 /// \throws fall_n::Error of kind unsupported when element has any other type
 template <typename F>
-void dispatch(const elem::StructuralElement& element, F&& visitor)
+void dispatch(const Element<3>& element, F&& visitor)
 {
     if (const auto* beam = element.template as<elem::Beam<mat::Timoshenko3D, 3>>()) {
         visitor(*beam);
@@ -1482,8 +1482,8 @@ void dispatch(const elem::StructuralElement& element, F&& visitor)
 /// Every block also carries the field-data string "schema" = frame_schema_id.
 ///
 /// This primary template serves a model of one beam or shell element type, and each block
-/// holds only the arrays of that family. The specialization for models of
-/// elem::StructuralElement writes every array in every block.
+/// holds only the arrays of that family. The specialization for models of the handle
+/// Element<3> writes every array in every block.
 ///
 /// \tparam ModelType      model whose element_type is one type that Reduction supports
 /// \tparam OutlineType    outline of the beam sections, a model of Outline
@@ -1512,10 +1512,10 @@ public:
     }
 };
 
-/// FrameExporter for a model of elem::StructuralElement, which may mix beam and shell types.
+/// FrameExporter for a model of the handle Element<3>, which may mix beam and shell types.
 ///
 /// Every element is visited as its concrete type through detail::dispatch, which throws for a
-/// type outside its list. Each block carries the union of the arrays that the primary template
+/// type outside its list, such as a solid. Each block carries the union of the arrays that the primary template
 /// writes in it for beams and for shells, and the Int32 code array "structural_family" (beam
 /// or shell, legend structural_family_labels), with NaN where an array does not apply. Shell
 /// points have the station_role none on the axis and the section_role integration_point on
@@ -1523,13 +1523,13 @@ public:
 /// measures. The fibers block is detail::empty_block() when no element has fibers. write()
 /// checks that every point array has one tuple per point before writing.
 ///
-/// \tparam ModelType      model whose element_type is elem::StructuralElement
+/// \tparam ModelType      model whose element_type is Element<3>
 /// \tparam OutlineType    outline of the beam sections, a model of Outline (checked at
 ///                         compile time)
 /// \tparam ThicknessType  samples through the shell thickness, a model of Thickness with a
 ///                            static num_offsets() (the concept is checked at compile time)
 template <typename ModelType, typename OutlineType, typename ThicknessType>
-    requires std::same_as<typename ModelType::element_type, elem::StructuralElement>
+    requires std::same_as<typename ModelType::element_type, Element<3>>
 class FrameExporter<ModelType, OutlineType, ThicknessType> {
     const ModelType* model_{nullptr};   ///< exported model; not owned
     OutlineType beam_profile_{};        ///< outline drawn when no fit applies

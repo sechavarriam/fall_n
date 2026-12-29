@@ -146,7 +146,7 @@ TEST_CASE("the demand of an element is the strain ratio of its fibers, each agai
 {
     Column model;
     Beam beam{&model.cell, limited_section()};
-    fall_n::elem::StructuralElement element{beam};
+    fall_n::Element<3> element{beam};
     fall_n::test::number_dofs(fall_n::DofMap{2}, element);
     const solve::PointDemand criterion;
     CHECK(criterion.name() == "point_demand");
@@ -203,13 +203,13 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
 {
     Column model;
     Beam beam{&model.cell, rc::make_section(column, onset)};
-    fall_n::elem::StructuralElement element{beam};
+    fall_n::Element<3> element{beam};
     fall_n::test::number_dofs(fall_n::DofMap{2}, element);
     const solve::PointDemand criterion;
 
     std::vector<double> peak;
     double largest = 0.0;
-    std::optional<fall_n::elem::StructuralElement> kept;
+    std::optional<fall_n::Element<3>> kept;
     double kept_demand = 0.0;
     for (std::size_t step = 0; step < history.size(); ++step) {
         CAPTURE(step);
@@ -256,11 +256,11 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     // The section responds as the one without criteria.
     Column plain_model;
     Beam plain_beam{&plain_model.cell, rc::make_section(column)};
-    fall_n::elem::StructuralElement plain{plain_beam};
+    fall_n::Element<3> plain{plain_beam};
     fall_n::test::number_dofs(fall_n::DofMap{2}, plain);
     Column limited_model;
     Beam limited_beam{&limited_model.cell, rc::make_section(column, onset)};
-    fall_n::elem::StructuralElement limited{limited_beam};
+    fall_n::Element<3> limited{limited_beam};
     fall_n::test::number_dofs(fall_n::DofMap{2}, limited);
     for (const double factor : history) {
         const fall_n::petsc::DofField a = plain_model.top(factor);
@@ -292,9 +292,9 @@ TEST_CASE("restore brings back the envelope that a checkpoint of the analysis ke
     domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<2>{}, 0, nodes.data());
     domain.build();
 
-    fall_n::FrameModel::container_type elements;
+    fall_n::FrameModel<3>::container_type elements;
     elements.emplace_back(Beam{&domain.cell(0), rc::make_section(column, onset)});
-    fall_n::FrameModel model{domain, std::move(elements)};
+    fall_n::FrameModel<3> model{domain, std::move(elements)};
     model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     model.setup();
     model.add_load(1, 0.012, 0.0, -0.2, 0.0, 0.0, 0.0);

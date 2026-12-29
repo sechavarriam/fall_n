@@ -33,11 +33,11 @@ namespace util = fall_n::util;
 using CorotationalSolid =
     fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::detail::Corotational>;
 using SmallStrainSolid = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
-using MixedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
+using MixedModel = fall_n::Model<fall_n::Element<3>>;
 
 static_assert(fall_n::elem::Experimental<CorotationalSolid>);
 static_assert(!fall_n::elem::Experimental<SmallStrainSolid>);
-static_assert(!fall_n::elem::Experimental<fall_n::Element>);
+static_assert(!fall_n::elem::Experimental<fall_n::Element<3>>);
 
 fall_n::Material<fall_n::mat::Solid3D> steel()
 {
@@ -57,9 +57,9 @@ std::pair<fall_n::Domain<3>, fall_n::mesh::BoxGrid> block()
 
 // One element of type E per cell of the domain, each behind an fall_n::Element.
 template <typename E>
-std::vector<fall_n::Element> handles(fall_n::Domain<3>& domain)
+std::vector<fall_n::Element<3>> handles(fall_n::Domain<3>& domain)
 {
-    std::vector<fall_n::Element> elements;
+    std::vector<fall_n::Element<3>> elements;
     for (auto& cell : domain.cells()) {
         elements.emplace_back(E{&cell, steel()});
     }

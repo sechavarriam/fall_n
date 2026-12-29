@@ -105,8 +105,8 @@ using FiberClassifier = std::function<FiberMaterialClass(std::size_t element_ind
 /// protocol, so it can be a part of solve::Observers or be wrapped by
 /// solve::detail::make_callbacks, but solve::ObserverList does not accept it.
 ///
-/// \tparam ModelType  model type of the analysis whose elements() are elem::StructuralElement,
-///                 with section_snapshots() and accepted by FailureCriterion::evaluate_fibers
+/// \tparam ModelType  model type of the analysis whose elements() are Element<3>, the handle
+///                 with section_snapshots() that FailureCriterion::evaluate_fibers takes
 template <typename ModelType>
 class FiberRecorder {
 

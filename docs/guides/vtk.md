@@ -162,7 +162,7 @@ compared with that one strain ε_y. `set_displacement(u)` selects the `petsc::Do
 reads, and `write(path, accessor)` takes the local degrees of freedom of each element from a
 callable instead.
 
-A model of `elem::StructuralElement` may mix beams and shells. Its exporter writes the union of
+A `fall_n::FrameModel<3>` may mix beams and shells. Its exporter writes the union of
 the arrays in every block, adds the code array `structural_family` with the legend
 `structural_family_labels`, and checks that every array has one tuple per point. It accepts
 `elem::Beam<mat::Timoshenko3D, 3>` with the small-rotation or the corotational formulation,

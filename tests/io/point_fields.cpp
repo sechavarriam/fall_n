@@ -40,7 +40,7 @@
 namespace {
 
 using SolidElement = fall_n::elem::Continuum<fall_n::mat::Solid3D, fall_n::kin::SmallStrain>;
-using ErasedModel = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
+using ErasedModel = fall_n::Model<fall_n::Element<3>>;
 
 // Displacement gradient G of the homogeneous field u = G x.
 Eigen::Matrix3d gradient()

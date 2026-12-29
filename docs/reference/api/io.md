@@ -96,7 +96,7 @@ file without the VTK library.
 
 `vtk::FrameExporter` writes a beam or shell model as a `.vtm` multiblock index with the five
 polydata blocks `axis`, `surface`, `sections`, `material_sites` and `fibers`. A partial
-specialization serves the mixed models of `elem::StructuralElement`. `Reduction` recovers the
+specialization serves the mixed models of `fall_n::Element<3>`. `Reduction` recovers the
 point fields of each element family from its local degrees of freedom. The exporter sweeps an
 `Outline` (`RectangleOutline`, `CircleOutline`) along a beam axis to draw the beam as a solid,
 and draws `Thickness` samples (`ThicknessSamples`) through a shell.

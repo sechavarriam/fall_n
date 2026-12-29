@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// The exporter of a mixed model of elem::StructuralElement checks its thickness profile like
+// The exporter of a mixed model of fall_n::Element<3> checks its thickness profile like
 // the single-type exporter: a profile without offset(i) is rejected.
 
 #include <cstddef>
@@ -13,7 +13,7 @@
 namespace {
 
 struct MixedModel {
-    using element_type = fall_n::elem::StructuralElement;
+    using element_type = fall_n::Element<3>;
 };
 
 struct CountOnly {

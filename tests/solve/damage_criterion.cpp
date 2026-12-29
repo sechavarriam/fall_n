@@ -80,7 +80,7 @@ TEST_CASE("PointDemand reports no demand for a section whose materials carry no 
 
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::Corotational> beam{
         &fix.geom, col_section};
-    fall_n::elem::StructuralElement se{beam};
+    fall_n::Element<3> se{beam};
 
     const fall_n::solve::PointDemand criterion;
 
@@ -105,8 +105,8 @@ TEST_CASE("PointDemand reports no demand for a section whose materials carry no 
 TEST_CASE("CallableDamageCriterion injects a user criterion")
 {
     auto custom = fall_n::solve::make_damage_criterion(
-        "AlwaysHalf", [](const fall_n::elem::StructuralElement& /*elem*/, std::size_t idx,
-                         fall_n::petsc::DofField /*u*/) {
+        "AlwaysHalf",
+        [](const fall_n::Element<3>& /*elem*/, std::size_t idx, fall_n::petsc::DofField /*u*/) {
             return fall_n::solve::ElementDemand{.element = idx, .ratio = 0.5};
         });
 
@@ -124,7 +124,7 @@ TEST_CASE("CallableDamageCriterion injects a user criterion")
     fall_n::Material<fall_n::mat::Timoshenko3D> material{mat_inst};
     fall_n::elem::Beam<fall_n::mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation> beam{
         &fix.geom, material};
-    fall_n::elem::StructuralElement se{beam};
+    fall_n::Element<3> se{beam};
 
     auto info = custom.evaluate(se, 42, {});
     CHECK(std::abs(info.ratio - 0.5) < 1e-10);

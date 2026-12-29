@@ -57,13 +57,13 @@ struct BlockSpan {
 ///
 /// \code
 /// fe2::BeamBridge bridge{model};  // fe2::BeamBridge<decltype(model), element_type>
-/// fe2::BeamBridge<FrameModel, elem::Beam<mat::Timoshenko3D, 3>> frame_bridge{frame};
+/// fe2::BeamBridge<FrameModel<3>, elem::Beam<mat::Timoshenko3D, 3>> frame_bridge{frame};
 /// \endcode
 ///
 /// \tparam ModelType  model with elements() and displacement() (petsc::DofField of the model):
 ///                      a Model of Beam, built from (domain, material) like any
 ///                      other model, or a model of type-erased elements with as<T>(), such
-///                      as FrameModel
+///                      as FrameModel<3>
 /// \tparam Beam       beam element that models BeamInterpolable and provides num_points(),
 ///                            xi(gp), local_dofs(Vec), point_resultants, override_tangent,
 ///                            override_forces and clear_overrides; ModelType::element_type by

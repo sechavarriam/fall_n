@@ -117,7 +117,7 @@ TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep th
     const Eigen::Vector3d sigma = response.components();
     REQUIRE(std::abs(sigma[2]) > 0.0);
 
-    const fall_n::Element handle{quad};
+    const fall_n::Element<2> handle{quad};
     const auto snaps = handle.point_snapshots(fall_n::petsc::DofField{u});
     REQUIRE(snaps.size() == 4);
     const auto& points = domain.cell(0).integration_points();

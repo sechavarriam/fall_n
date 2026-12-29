@@ -164,8 +164,7 @@ struct StretchLimit {
 };
 
 static_assert(elem::HistoryTaking<Solid> && elem::HistoryTaking<Bar>);
-static_assert(elem::HistoryTaking<fall_n::Element>);
-static_assert(elem::HistoryTaking<elem::StructuralElement>);
+static_assert(elem::HistoryTaking<fall_n::Element<3>>);
 
 } // namespace
 
@@ -302,14 +301,14 @@ TEST_CASE("erased elements pass their history to elements of the same type")
         std::array<PetscInt, 2> ends{0, 1};
         domain.add_cell<fall_n::mesh::Lagrange<3, 2>>(fall_n::gauss::Legendre<1>{}, 0, ends.data());
         domain.build();
-        std::vector<elem::StructuralElement> elements;
+        std::vector<fall_n::Element<3>> elements;
         if (is_plastic) {
             elements.emplace_back(Bar{&domain.cell(0), hysteretic, 1.0});
         } else {
             const fall_n::Material<mat::Uniaxial> elastic{mat::LinearElastic1D{200.0}};
             elements.emplace_back(Bar{&domain.cell(0), elastic, 1.0});
         }
-        auto model = std::make_unique<fall_n::FrameModel>(domain, std::move(elements));
+        auto model = std::make_unique<fall_n::FrameModel<3>>(domain, std::move(elements));
         model->setup();
         return model;
     };

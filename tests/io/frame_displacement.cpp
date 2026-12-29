@@ -78,8 +78,8 @@ struct InclinedFixture {
 };
 
 struct SingleBeamModel {
-    using element_type = fall_n::elem::StructuralElement;
-    std::vector<fall_n::elem::StructuralElement> items{};
+    using element_type = fall_n::Element<3>;
+    std::vector<fall_n::Element<3>> items{};
     const auto& elements() const noexcept { return items; }
     fall_n::petsc::DofField displacement() const noexcept { return {}; }
 };

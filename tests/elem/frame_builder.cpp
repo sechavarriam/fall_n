@@ -74,7 +74,7 @@ TEST_CASE("frame builder makes a beam per frame cell and a shell per slab cell")
     CHECK(elements[8].as<Slab>() != nullptr);
 
     // A FrameModel takes the elements through its constructor for pre-built elements.
-    fall_n::FrameModel model{domain, std::move(elements)};
+    fall_n::FrameModel<3> model{domain, std::move(elements)};
     model.fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
     model.setup();
     const auto roof = static_cast<std::size_t>(grid.node_id(1, 1, 1));

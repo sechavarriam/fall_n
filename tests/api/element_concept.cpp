@@ -1,10 +1,14 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Tests for the FiniteElement concept, the Element and StructuralElement wrappers, the space
-// and DOF count that every element declares and the element storage of Model.
+// Tests for the FiniteElement concept, the type-erased handle Element<dim>, the space and DOF
+// count that every element declares and the element storage of Model.
 
 #include <concepts>
+#include <cstddef>
+#include <type_traits>
+#include <typeinfo>
+#include <utility>
 #include <vector>
 
 #include <petsc.h>
@@ -29,6 +33,8 @@
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 struct MockContinuum {
+    static constexpr std::size_t dim = 3;
+
     int nodes = 4;
     int points = 4;
     PetscInt id = 10;
@@ -46,6 +52,7 @@ struct MockContinuum {
     PetscInt plex_id() const { return id; }
 };
 
+// Names neither a dimension nor a space.
 struct MockBeam {
     void declare_dofs(fall_n::DofMap&) {}
     void index_dofs(const fall_n::DofMap&) {}
@@ -77,7 +84,7 @@ static_assert(!fall_n::FiniteElement<int>);
 
 // 2. Element (type-erased wrapper) satisfies FiniteElement
 //    (also asserted inside Element.hh itself)
-static_assert(fall_n::FiniteElement<fall_n::Element>);
+static_assert(fall_n::FiniteElement<fall_n::Element<3>>);
 
 // 3. elem::Continuum satisfies FiniteElement for all solid policies
 static_assert(fall_n::FiniteElement<fall_n::elem::Continuum<fall_n::mat::Solid3D>>);
@@ -103,37 +110,44 @@ static_assert(declares<fall_n::elem::MITC4<>, fall_n::mat::Shell3D>(6));
 static_assert(declares<fall_n::elem::MITC9<>, fall_n::mat::Shell3D>(6));
 static_assert(declares<fall_n::xfem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D>(3));
 
-// 5. Model takes its space and DOF count from the element, and its dimension from the space or
-//    from the element when the element declares it (the truss, whose law is uniaxial). A model
-//    of type-erased handles names the space and the DOF count.
+// 5. Model takes its dimension from the element when it declares one (the truss, whose law is
+//    uniaxial, and the handle) and from its space otherwise, and its space from the element.
+//    The handle holds elements of several spaces and names none.
 using SolidModel = fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>>;
-static_assert(
-    std::same_as<
-        SolidModel,
-        fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>, fall_n::mat::Solid3D, 3>>);
-static_assert(SolidModel::dim == 3 && SolidModel::ndof == 3);
+static_assert(SolidModel::dim == 3);
+static_assert(std::same_as<SolidModel::space_type, fall_n::mat::Solid3D>);
+static_assert(std::same_as<SolidModel::material_type, fall_n::Material<fall_n::mat::Solid3D>>);
 static_assert(fall_n::Model<fall_n::elem::Truss<3>>::dim == 3);
 static_assert(fall_n::Model<fall_n::elem::Beam<fall_n::mat::Timoshenko2D>>::dim == 2);
-static_assert(fall_n::FrameModel::dim == 3 && fall_n::FrameModel::ndof == 6);
-static_assert(std::same_as<fall_n::FrameModel::space_type, fall_n::mat::Timoshenko3D>);
+static_assert(fall_n::Model<fall_n::Element<2>>::dim == 2);
+static_assert(std::same_as<fall_n::Model<fall_n::Element<3>>::space_type, void>);
+static_assert(std::same_as<fall_n::FrameModel<3>, fall_n::Model<fall_n::Element<3>>>);
 
-// 6. Model stores its element type by value: a concrete element, or a type-erased handle for a
-//    model that mixes element types.
-static_assert(std::same_as<fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>::container_type,
-                           std::vector<MockContinuum>>);
-static_assert(std::same_as<fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>::container_type,
-                           std::vector<fall_n::Element>>);
+// 6. Model stores its element type by value: a concrete element, or the type-erased handle for
+//    a model that mixes element types.
 static_assert(
-    std::same_as<fall_n::FrameModel::container_type, std::vector<fall_n::elem::StructuralElement>>);
-static_assert(std::same_as<fall_n::FrameModel::element_type, fall_n::elem::StructuralElement>);
+    std::same_as<fall_n::Model<MockContinuum>::container_type, std::vector<MockContinuum>>);
+static_assert(std::same_as<fall_n::FrameModel<3>::container_type, std::vector<fall_n::Element<3>>>);
+static_assert(std::same_as<fall_n::FrameModel<3>::element_type, fall_n::Element<3>>);
 
-// 7. StructuralElement satisfies FiniteElement
-static_assert(fall_n::FiniteElement<fall_n::elem::StructuralElement>);
+// 7. An element enters a handle through its explicit constructor, never by a conversion, and
+//    only into the handle of its own dimension. The mock beam tells no dimension.
+using Plane = fall_n::elem::Continuum<fall_n::mat::Plane2D>;
+using Solid = fall_n::elem::Continuum<fall_n::mat::Solid3D>;
+static_assert(std::constructible_from<fall_n::Element<3>, Solid>);
+static_assert(!std::convertible_to<Solid, fall_n::Element<3>>);
+static_assert(std::constructible_from<fall_n::Element<2>, Plane>);
+static_assert(!std::constructible_from<fall_n::Element<3>, Plane>);
+static_assert(std::constructible_from<fall_n::Element<3>, fall_n::elem::Truss<3>>);
+static_assert(!std::constructible_from<fall_n::Element<2>, fall_n::elem::Truss<3>>);
+static_assert(!std::constructible_from<fall_n::Element<2>, fall_n::Element<3>>);
+static_assert(std::constructible_from<fall_n::Element<2>, MockBeam>);
+static_assert(std::constructible_from<fall_n::Element<3>, MockBeam>);
 
 // 8. A model offers a mass only when its element type assembles one. The mock has no
 //    add_mass, so its model does not model the capability of a mass, nor the damping that
 //    the model builds from its own mass. The damping from the matrices of the caller stays.
-using MockModel = fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>;
+using MockModel = fall_n::Model<MockContinuum>;
 static_assert(!fall_n::elem::MassAssembling<MockContinuum>);
 static_assert(!fall_n::solve::MassAssembling<MockModel>);
 static_assert(!fall_n::solve::DampingAssembling<MockModel>);
@@ -141,24 +155,24 @@ static_assert(fall_n::solve::OperatorDamped<MockModel>);
 static_assert(fall_n::solve::StiffnessAssembling<MockModel>);
 static_assert(fall_n::solve::MassAssembling<SolidModel>);
 static_assert(fall_n::solve::DampingAssembling<SolidModel>);
-static_assert(fall_n::solve::MassAssembling<fall_n::FrameModel>);
+static_assert(fall_n::solve::MassAssembling<fall_n::FrameModel<3>>);
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //  Runtime tests
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-TEST_CASE("FEM_Element wraps an element and answers topology queries")
+TEST_CASE("Element wraps an element and answers topology queries")
 {
-    fall_n::Element fe(MockContinuum{.nodes = 8, .points = 27, .id = 42});
+    fall_n::Element<3> fe(MockContinuum{.nodes = 8, .points = 27, .id = 42});
 
     CHECK(fe.num_nodes() == 8);
     CHECK(fe.num_points() == 27);
     CHECK(fe.plex_id() == 42);
 }
 
-TEST_CASE("FEM_Element forwards the assembly methods")
+TEST_CASE("Element forwards the assembly methods")
 {
-    fall_n::Element fe(MockContinuum{});
+    fall_n::Element<3> fe(MockContinuum{});
 
     // The mock ignores the PETSc arguments.
     fall_n::DofMap map{2};
@@ -170,10 +184,10 @@ TEST_CASE("FEM_Element forwards the assembly methods")
     CHECK_NOTHROW(fe.commit({}));
 }
 
-TEST_CASE("FEM_Element copy keeps the values")
+TEST_CASE("Element copy keeps the values")
 {
-    fall_n::Element original(MockContinuum{.nodes = 5, .points = 10, .id = 55});
-    fall_n::Element copied(original);
+    fall_n::Element<3> original(MockContinuum{.nodes = 5, .points = 10, .id = 55});
+    fall_n::Element<3> copied(original);
 
     CHECK(copied.num_nodes() == 5);
     CHECK(copied.num_points() == 10);
@@ -183,10 +197,10 @@ TEST_CASE("FEM_Element copy keeps the values")
     CHECK(original.num_nodes() == 5);
 }
 
-TEST_CASE("FEM_Element copy assignment")
+TEST_CASE("Element copy assignment")
 {
-    fall_n::Element a(MockContinuum{.nodes = 3, .points = 1, .id = 33});
-    fall_n::Element b(MockBeam{}); // different type inside
+    fall_n::Element<3> a(MockContinuum{.nodes = 3, .points = 1, .id = 33});
+    fall_n::Element<3> b(MockBeam{}); // different type inside
 
     b = a;
 
@@ -194,19 +208,19 @@ TEST_CASE("FEM_Element copy assignment")
     CHECK(b.plex_id() == 33);
 }
 
-TEST_CASE("FEM_Element move construction")
+TEST_CASE("Element move construction")
 {
-    fall_n::Element original(MockContinuum{.nodes = 7, .points = 14, .id = 77});
-    fall_n::Element moved(std::move(original));
+    fall_n::Element<3> original(MockContinuum{.nodes = 7, .points = 14, .id = 77});
+    fall_n::Element<3> moved(std::move(original));
 
     CHECK(moved.num_nodes() == 7);
     CHECK(moved.plex_id() == 77);
 }
 
-TEST_CASE("FEM_Element move assignment")
+TEST_CASE("Element move assignment")
 {
-    fall_n::Element a(MockContinuum{.nodes = 9, .points = 3, .id = 91});
-    fall_n::Element b(MockBeam{});
+    fall_n::Element<3> a(MockContinuum{.nodes = 9, .points = 3, .id = 91});
+    fall_n::Element<3> b(MockBeam{});
 
     b = std::move(a);
 
@@ -214,18 +228,18 @@ TEST_CASE("FEM_Element move assignment")
     CHECK(b.plex_id() == 91);
 }
 
-TEST_CASE("FEM_Element built from an FEM_Element moves instead of wrapping twice")
+TEST_CASE("Element built from an Element moves instead of wrapping twice")
 {
-    fall_n::Element inner(MockContinuum{.nodes = 6, .points = 12, .id = 66});
-    fall_n::Element outer(std::move(inner));
+    fall_n::Element<3> inner(MockContinuum{.nodes = 6, .points = 12, .id = 66});
+    fall_n::Element<3> outer(std::move(inner));
 
     CHECK(outer.num_nodes() == 6);
     CHECK(outer.plex_id() == 66);
 }
 
-TEST_CASE("the container of a model of FEM_Element holds heterogeneous elements")
+TEST_CASE("the container of a model of Element holds heterogeneous elements")
 {
-    fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>::container_type elements;
+    fall_n::Model<fall_n::Element<3>>::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes = 4, .points = 4, .id = 1});
     elements.emplace_back(MockBeam{}); // 2 nodes, 3 gps, id=99
@@ -253,7 +267,7 @@ TEST_CASE("the container of a model of FEM_Element holds heterogeneous elements"
 
 TEST_CASE("the container of a model of one element type holds that type")
 {
-    fall_n::Model<MockContinuum, fall_n::mat::Solid3D, 3>::container_type elements;
+    fall_n::Model<MockContinuum>::container_type elements;
 
     elements.emplace_back(MockContinuum{.nodes = 4, .points = 4, .id = 10});
     elements.emplace_back(MockContinuum{.nodes = 4, .points = 4, .id = 11});
@@ -284,20 +298,31 @@ TEST_CASE("generic function constrained by the concept")
 {
     MockContinuum mc{.nodes = 4, .points = 4, .id = 1};
     MockBeam mb;
-    fall_n::Element fe(MockContinuum{.nodes = 8, .points = 8, .id = 2});
+    fall_n::Element<3> fe(MockContinuum{.nodes = 8, .points = 8, .id = 2});
 
     CHECK(generic_assembly_check(mc));
     CHECK(generic_assembly_check(mb));
     CHECK(generic_assembly_check(fe));
 }
 
-TEST_CASE("StructuralElement wraps a structural element")
+TEST_CASE("the handle wraps a structural element and gives it back by its type")
 {
-    fall_n::elem::StructuralElement se(MockBeam{});
+    fall_n::Element<3> se(MockBeam{});
 
     CHECK(se.num_nodes() == 2);
     CHECK(se.num_points() == 3);
     CHECK(se.plex_id() == 99);
+
+    // The held element comes back by its exact type, and no other type does.
+    const auto& held = se;
+    CHECK(held.as<MockBeam>() != nullptr);
+    CHECK(held.as<MockContinuum>() == nullptr);
+    CHECK(se.as<MockBeam>() == held.as<MockBeam>());
+    CHECK(se.concrete_type() == typeid(MockBeam));
+
+    // An element without sections or points gives none.
+    CHECK(se.section_snapshots({}).empty());
+    CHECK(se.point_snapshots({}).empty());
 
     // The assembly loop works through type erasure.
     fall_n::DofMap map{2};
@@ -309,21 +334,21 @@ TEST_CASE("StructuralElement wraps a structural element")
     se.commit({});
 }
 
-TEST_CASE("StructuralElement copy and move")
+TEST_CASE("the handle of a structural element copies and moves")
 {
-    fall_n::elem::StructuralElement se1(MockBeam{});
-    fall_n::elem::StructuralElement se2 = se1; // copy
+    fall_n::Element<3> se1(MockBeam{});
+    fall_n::Element<3> se2 = se1; // copy
 
     CHECK(se2.num_nodes() == 2);
     CHECK(se2.plex_id() == 99);
 
-    fall_n::elem::StructuralElement se3 = std::move(se1);
+    fall_n::Element<3> se3 = std::move(se1);
     CHECK(se3.plex_id() == 99);
 }
 
 TEST_CASE("the container of a FrameModel holds mixed element kinds")
 {
-    fall_n::FrameModel::container_type elements;
+    fall_n::FrameModel<3>::container_type elements;
 
     elements.emplace_back(MockBeam{});
     elements.emplace_back(MockContinuum{.nodes = 8, .points = 8, .id = 55});

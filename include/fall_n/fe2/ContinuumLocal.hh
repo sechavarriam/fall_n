@@ -151,7 +151,7 @@ class ContinuumLocal {
     using ConcreteElement = elem::Continuum<Policy, KinematicPolicy>;
     /// Model of the block, holding concrete cells and truss bars in one element list of
     /// type-erased fall_n::Element handles.
-    using MixedModel = Model<Element, Policy, ndof>;
+    using MixedModel = Model<Element<3>>;
     /// Commit, revert and synchronization of the element states at the current solution.
     using StateOps = detail::StateOps<MixedModel>;
     /// Writer of the face (and layer) Dirichlet values into the imposed vector.
@@ -2062,7 +2062,7 @@ private:
         Material<Policy> mat = materials_.concrete;
 
         // Element list: elem::Continuum cells for the concrete, elem::Truss cells for the bars.
-        std::vector<Element> elems;
+        std::vector<Element<3>> elems;
 
         const std::size_t rebar_first =
             sub_->has_rebar() ? sub_->rebar_range.first : sub_->domain.num_cells();

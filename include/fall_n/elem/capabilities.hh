@@ -7,9 +7,9 @@
 /// Optional capabilities of an element type beyond the protocol of fall_n::FiniteElement: the
 /// local kernel of the parallel assembly, mass, output records, material points, sections and
 /// the global displacement of frame elements, and the element types whose formulation is
-/// experimental. fall_n::Element and elem::StructuralElement forward a member when the held
-/// element models the concept that names it, Model calls it on the elements that have it, and
-/// the exporters and step triggers read it.
+/// experimental. The handle fall_n::Element forwards a member when the held element models the
+/// concept that names it, Model calls it on the elements that have it, and the exporters and
+/// step triggers read it.
 ///
 /// Each concept tests a mutable lvalue of E. A caller that holds a const element passes the
 /// const-qualified type, so that the concept sees the overloads the caller can call:
@@ -42,6 +42,35 @@ template <typename E>
 concept Dimensional = requires {
     { E::dim } -> std::convertible_to<std::size_t>;
 };
+
+namespace detail {
+
+/// Element type whose space_type gives the spatial dimension: a public static member dim that
+/// converts to std::size_t.
+///
+/// \tparam E  element type
+template <typename E>
+concept SpaceDimensional = requires {
+    { E::space_type::dim } -> std::convertible_to<std::size_t>;
+};
+
+/// Dimension of the space of an element type [-]: its member dim when it declares it publicly,
+/// the one of its space_type otherwise, and 0 when it declares neither. Model and the handle
+/// fall_n::Element read it.
+///
+/// \tparam E  element type
+template <typename E>
+inline constexpr std::size_t element_dim = [] {
+    if constexpr (Dimensional<E>) {
+        return static_cast<std::size_t>(E::dim);
+    } else if constexpr (SpaceDimensional<E>) {
+        return static_cast<std::size_t>(E::space_type::dim);
+    } else {
+        return std::size_t{0};
+    }
+}();
+
+} // namespace detail
 
 /// Element type whose kinematic formulation fall_n 0.1 ships as experimental: a continuum
 /// element, elem::Continuum or xfem::Continuum, whose kinematics_type is the corotational
@@ -138,8 +167,7 @@ concept KernelEvaluating =
     } && DofIndexed<E>;
 
 /// Whether element has the local kernel of the parallel assembly: KernelEvaluating<E>, the same
-/// for every element of the type. fall_n::Element and elem::StructuralElement have overloads
-/// that ask the element they hold.
+/// for every element of the type. fall_n::Element has an overload that asks the element it holds.
 ///
 /// \tparam E  element type
 template <typename E>
@@ -340,7 +368,7 @@ concept HostedSectioned =
 /// Element that exposes its material sections, through sections() when each section stores its
 /// strain or through sections(u_local) when they are read at a displacement.
 ///
-/// elem::StructuralElement builds its section snapshots from them. A reader asks for them
+/// fall_n::Element builds its section snapshots from them. A reader asks for them
 /// through hosted_sections.
 ///
 /// \tparam E  element type, const-qualified for a const element
@@ -396,8 +424,7 @@ section_snapshot(const E& element, std::size_t gp, [[maybe_unused]] const Dofs& 
 
 /// Element that reports a mat::SectionSnapshot per section through section_snapshots(u_local).
 ///
-/// elem::StructuralElement models it. The damage triggers of solve evaluate only the elements
-/// that model it.
+/// fall_n::Element models it and gives no snapshot for an element without sections.
 ///
 /// \tparam E  element type, const-qualified for a const element
 template <typename E>

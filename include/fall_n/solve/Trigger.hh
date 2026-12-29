@@ -109,19 +109,18 @@ auto pause_on_displacement(double u_max)
 /// at every later step. With solve::PointDemand the ratio is the demand of the criteria that
 /// the materials of the fibers carry, such as a strain ratio, not a damage variable.
 ///
-/// This overload takes a criterion through the FailureCriterion interface and evaluates the
-/// elements that model elem::SectionReporting; with another element type no element is
-/// evaluated and the director never fires. The overload for an ElementCriterion evaluates
-/// the elements of any type, and it is the one that takes solve::PointDemand on a model of
-/// continuum elements, bars or shells.
+/// This overload takes a criterion through the FailureCriterion interface, which reads the
+/// type-erased handle, so it serves a model of Element<3>. The overload for an ElementCriterion
+/// evaluates the elements of any type, and it is the one that takes solve::PointDemand on a
+/// model of continuum elements, bars or shells.
 ///
-/// \tparam ModelType      model type of the analysis; its elements must bind to
-///                     const elem::StructuralElement& when they have section_snapshots()
+/// \tparam ModelType      model type of the analysis, whose element_type is Element<3>
 /// \param criterion    the criterion; the director keeps its own clone
 /// \param damage_limit threshold on the demand ratio [-]
 /// \return the director and the shared Trigger it writes, with threshold = damage_limit and
 ///         criterion = criterion.name()
 template <typename ModelType>
+    requires std::same_as<typename ModelType::element_type, Element<3>>
 auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
     -> std::pair<StepDirector<ModelType>, std::shared_ptr<Trigger>>
 {
@@ -144,15 +143,10 @@ auto pause_on_damage(const FailureCriterion& criterion, double damage_limit)
         ElementDemand worst{};
 
         for (std::size_t e = 0; e < model.elements().size(); ++e) {
-            const auto& elem = model.elements()[e];
-
-            // Only elements with section snapshots (frame elements) are evaluated.
-            if constexpr (fall_n::elem::SectionReporting<decltype(elem)>) {
-                auto info = crit->evaluate(elem, e, u_local);
-                if (info.ratio > max_damage) {
-                    max_damage = info.ratio;
-                    worst = info;
-                }
+            auto info = crit->evaluate(model.elements()[e], e, u_local);
+            if (info.ratio > max_damage) {
+                max_damage = info.ratio;
+                worst = info;
             }
         }
 

@@ -491,7 +491,7 @@ Vec3 line_origin()
 template <std::size_t NN>
 void run_truss_patch(const std::vector<double>& s)
 {
-    using ModelType = fall_n::Model<fall_n::Element, fall_n::mat::Solid3D, 3>;
+    using ModelType = fall_n::Model<fall_n::Element<3>>;
     using Solver = fall_n::NonlinearAnalysis<ModelType>;
 
     REQUIRE((s.size() - 1) % (NN - 1) == 0);
@@ -516,7 +516,7 @@ void run_truss_patch(const std::vector<double>& s)
     D.build();
 
     fall_n::Material<fall_n::mat::Uniaxial> bar{fall_n::mat::LinearElastic1D{E}};
-    std::vector<fall_n::Element> elements;
+    std::vector<fall_n::Element<3>> elements;
     elements.reserve(ne);
     for (std::size_t e = 0; e < ne; ++e) {
         elements.emplace_back(fall_n::elem::Truss<3, NN>{&D.cell(e), bar, truss_area});

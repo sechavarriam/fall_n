@@ -8,6 +8,7 @@
 // for the element type of the model, and a model of fiber columns keeps its fibers in the result.
 // The tracker gives a criterion the displacement of the model, with the prescribed values in it.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -155,8 +156,7 @@ struct ShareOver {
     }
 };
 static_assert(solve::ElementCriterion<ShareOver, Solid>);
-static_assert(!solve::ElementCriterion<ShareOver, elem::StructuralElement>);
-static_assert(!solve::ElementCriterion<ShareOver, fall_n::Element>);
+static_assert(!solve::ElementCriterion<ShareOver, fall_n::Element<3>>);
 
 using Column = elem::Beam<mat::Timoshenko3D, 3, fall_n::kin::beam::SmallRotation>;
 
@@ -178,7 +178,7 @@ const rc::OnsetStrains onset{.cracking = 1.2e-4, .yield = 2.0e-3, .compression =
 /// under an axial load of 0.2 MN and a lateral force of 0.03 MN at the top.
 struct Cantilever {
     fall_n::Domain<3> domain;
-    std::optional<fall_n::FrameModel> model;
+    std::optional<fall_n::FrameModel<3>> model;
 
     Cantilever()
     {
@@ -189,7 +189,7 @@ struct Cantilever {
                                                       nodes.data());
         domain.build();
 
-        fall_n::FrameModel::container_type elements;
+        fall_n::FrameModel<3>::container_type elements;
         elements.emplace_back(Column{&domain.cell(0), rc::make_section(column, onset)});
         model.emplace(domain, std::move(elements));
         model->fix(fall_n::bc::OnPlane{.axis = 2, .at = 0.0});
@@ -238,7 +238,7 @@ TEST_CASE("pause_on_damage pauses a continuum model at the first step over the l
 
     // The demand is the one of the step just accepted: under a growing load the envelope of a
     // point is the ratio of its strain at the displacement of the model.
-    const fall_n::Element held{model.elements()[worst.element]};
+    const fall_n::Element<3> held{model.elements()[worst.element]};
     const auto points = held.point_snapshots(model.displacement());
     REQUIRE(points.size() == model.elements()[worst.element].num_points());
     CHECK(
@@ -290,7 +290,7 @@ TEST_CASE("PointDemand gives the demand of a continuum element and of the Elemen
         CHECK(demand.trigger == "axial_strain");
 
         // A type-erased copy of the element forwards the demand of each point and gives the same.
-        const fall_n::Element held{element};
+        const fall_n::Element<3> held{element};
         REQUIRE(held.num_points() == element.num_points());
         for (std::size_t i = 0; i < element.num_points(); ++i) {
             CHECK(held.demand(i) == element.points().demand(i));
@@ -310,7 +310,7 @@ TEST_CASE("PointDemand gives the demand of a continuum element and of the Elemen
     using Plain = decltype(plain_model)::element_type;
     static_assert(!elem::DemandReporting<const Plain>);
     static_assert(!solve::ElementCriterion<solve::PointDemand, Plain>);
-    const fall_n::Element plain{plain_model.elements()[0]};
+    const fall_n::Element<3> plain{plain_model.elements()[0]};
     CHECK(plain.demand(0) == 0.0);
     CHECK(plain.demand_name(0).empty());
     CHECK(criterion.evaluate(plain, 0, u).ratio == 0.0);
@@ -394,12 +394,12 @@ TEST_CASE("pause_on_damage and DamageTracker read the fibers of a model of fiber
     // The same run with a director that pauses at half of that demand.
     const double limit = 0.5 * full;
     Cantilever frame;
-    fall_n::FrameModel& model = *frame.model;
+    fall_n::FrameModel<3>& model = *frame.model;
     fall_n::NonlinearAnalysis analysis{model};
     analysis.begin_incremental({.count = 8, .max_bisections = 4});
 
-    auto [director, trigger] = solve::pause_on_damage<fall_n::FrameModel>(criterion, limit);
-    io::DamageTracker<fall_n::FrameModel> tracker{criterion};
+    auto [director, trigger] = solve::pause_on_damage<fall_n::FrameModel<3>>(criterion, limit);
+    io::DamageTracker<fall_n::FrameModel<3>> tracker{criterion};
     analysis.set_observer(tracker);
 
     int steps = 0;
@@ -421,6 +421,21 @@ TEST_CASE("pause_on_damage and DamageTracker read the fibers of a model of fiber
     CHECK(trigger->point_id == demand.point_id);
     CHECK(trigger->fiber == demand.fiber);
 
+    // That fiber is the one with the largest demand of the column. The points of the element give
+    // the demand of the same fibers, so they never take its place.
+    const auto fibers = criterion.evaluate_fibers(model.elements()[0], 0, model.displacement());
+    const auto governing = std::ranges::max_element(fibers, {}, &solve::FiberDemand::ratio);
+    REQUIRE(governing != fibers.end());
+    CHECK(demand.ratio == governing->ratio);
+    CHECK(demand.point_id == governing->point_id);
+    CHECK(demand.fiber == governing->fiber);
+    CHECK(demand.trigger == governing->trigger);
+
+    // The beam held by its own type names the same fiber.
+    const auto* held = model.elements()[0].as<Column>();
+    REQUIRE(held != nullptr);
+    CHECK(criterion.evaluate(*held, 0, model.displacement()).fiber == governing->fiber);
+
     // The tracker ranked the column at that step with the same demand and the name of its limit.
     const auto ranking = tracker.ranking();
     REQUIRE(ranking.size() == 1);
@@ -436,7 +451,7 @@ TEST_CASE("DamageTracker gives a criterion the displacement of the model")
     // in another layout does not give the same number.
     const auto criterion = solve::make_damage_criterion(
         "weighted_displacement",
-        [](const elem::StructuralElement& element, std::size_t index, fall_n::petsc::DofField u) {
+        [](const fall_n::Element<3>& element, std::size_t index, fall_n::petsc::DofField u) {
             const Eigen::VectorXd u_e = element.gather(u);
             double sum = 0.0;
             for (Eigen::Index k = 0; k < u_e.size(); ++k) {
@@ -448,9 +463,9 @@ TEST_CASE("DamageTracker gives a criterion the displacement of the model")
     // The base of the column is fixed: the vector of unknowns of the analysis has six entries
     // and the displacement of the model twelve.
     Cantilever frame;
-    fall_n::FrameModel& model = *frame.model;
+    fall_n::FrameModel<3>& model = *frame.model;
     fall_n::NonlinearAnalysis analysis{model};
-    io::DamageTracker<fall_n::FrameModel> tracker{criterion};
+    io::DamageTracker<fall_n::FrameModel<3>> tracker{criterion};
     analysis.set_observer(tracker);
     REQUIRE(analysis.solve_incremental({.count = 4, .max_bisections = 4}));
 

@@ -46,7 +46,6 @@ The unknowns belong to the problem posed on the mesh, and the model owns their m
 - The hook of the constructors of `Model` that edited the domain before the numbering is
   removed. A program that needs an unknown that no element declares calls
   `model.dof_map().declare<Field>(node)` between the constructor and `setup()`.
-
 - `fall_n::transfer_state(from, to)` passes the accepted state between two models whose
   discretizations differ. It pairs nodes by id, fields by name and tag, load cases by name and
   elements by the id of their cell. An element takes the history of its counterpart through the

@@ -5,10 +5,9 @@ solver profiles, the observers and step directors called after each converged st
 concepts of the engines that advance one step at a time, viscous damping, the director that
 chains analyses, the demand criteria of frame elements, adaptive step control and the
 continuation engines (the bordered Newton iteration of `solve::bordered`, a regularized Newton
-continuation, energy minimization and an experimental arc-length solver). It is layer 14 of
+continuation, energy minimization and the arc-length analysis). It is layer 14 of
 the layer table of {doc}`../../dev/style`. The umbrella header `<fall_n/solve.hh>` also includes
-`fall_n::Model` and the three analyses `fall_n::LinearAnalysis`, `fall_n::NonlinearAnalysis`
-and `fall_n::DynamicAnalysis`, which are rendered on {doc}`fall_n`. The solvers are explained
+`fall_n::Model` and the analyses of the root namespace, which are rendered on {doc}`fall_n`. The solvers are explained
 in {doc}`../../explanation/solvers`.
 
 ## Steps and control laws
@@ -350,16 +349,17 @@ a `Trigger`. `find_exceedance` lists the nodes whose displacement exceeds a thre
 A criterion gives the demand ratio of an element, 1 at the limit. The criteria of the fibers
 and of the material points belong to their materials ({doc}`mat`): `PointDemand` gathers the
 demand that those criteria gave at the last accepted step, with the name of the governing one
-as the trigger label. It reads the fibers of an `elem::StructuralElement` and the points of
-every other element that models `elem::DemandReporting`, such as a continuum element, a bar or
-a shell, so the same call serves a model of any of them. `ElementDemand` and `FiberDemand` hold
+as the trigger label. It reads the points of an element that models `elem::DemandReporting`,
+such as a continuum element, a bar or a shell. Behind the handle `fall_n::Element<3>` it reads
+the fibers of the sections and the points, whichever the held element has, so the same call
+serves a model of any of them. `ElementDemand` and `FiberDemand` hold
 the result.
 
 `pause_on_damage` and the observer `io::DamageTracker` ({doc}`io`) take any `ElementCriterion`
 of the element type of their model: an object with `name()` and
 `evaluate(element, index, u_local)`. Both give it `Model::displacement()` as `u_local`, the
 local vector with the prescribed values in it. `FailureCriterion` is the interface of the
-criteria of `elem::StructuralElement`, and `CustomCriterion`, built by `make_damage_criterion`,
+criteria of `fall_n::Element<3>`, and `CustomCriterion`, built by `make_damage_criterion`,
 wraps a callable behind it, for a measure of a frame element that is not of a point. A
 criterion of another element type is a class of the user with those two members, and its
 `evaluate` takes that element type itself.

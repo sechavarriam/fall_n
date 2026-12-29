@@ -7,9 +7,9 @@
 /// Umbrella header of the analyses and of namespace fall_n::solve, in dependency order: the
 /// Model; the step protocols (observers, control laws, step directors, Steppable, bordered
 /// Newton, step adaptation); the damping models; the engines LinearAnalysis,
-/// NonlinearAnalysis, DynamicAnalysis and solve::ArcLength; solve::AnalysisDirector, which
-/// chains analyses, with its triggers; and the failure criteria of elements. It declares
-/// nothing itself.
+/// NonlinearAnalysis, DynamicAnalysis, ExplicitAnalysis, ModalAnalysis, BucklingAnalysis and
+/// solve::ArcLength; solve::AnalysisDirector, which chains analyses, with its triggers; and the
+/// failure criteria of elements. It declares nothing itself.
 
 #include <cstddef>
 #include <petsc.h>

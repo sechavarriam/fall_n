@@ -2,11 +2,11 @@
 
 The root namespace `fall_n` holds the most used nouns of the library: the discretized domain,
 the map of the unknowns and the nodes of a model, the type-erased material and element handles
-with the element concept, the discrete model, the three analyses, the error type and the
+with the element concept, the discrete model, the analyses, the error type and the
 version. Each root header belongs to the layer of the layer table of {doc}`../../dev/style` that
 matches its role: `Domain.hh`, `DofMap.hh` and `Node.hh` to `mesh` (6), `Material.hh` to `mat`
 (9), `Element.hh` and `FiniteElement.hh` to `elem` (11), `Model.hh` to the model layer (13), the
-three analyses to `solve` (14), and `Error.hh` and `version.hh` to `util` (0), so that every
+analyses to `solve` (14), and `Error.hh` and `version.hh` to `util` (0), so that every
 layer may include them. A program
 includes one header per type (`<fall_n/Model.hh>`) or the umbrella `<fall_n/fall_n.hh>`, which
 also includes the umbrellas of `util`, `petsc`, `math`, `gauss`, `geom`, `mesh`, `bc`, `kin`,
@@ -69,9 +69,9 @@ The concept `FiniteElement` states what `Model` and the analyses require of an e
 topology queries, the declaration of the degrees of freedom of its nodes, the assembly of K,
 f_int and K_T into PETSc objects, and the commit and revert of the material state
 {cite:p}`PETScUsersManual2026`. The kinematic operators, the material points and the output
-stay out of the protocol. Optional capabilities are the concepts of {doc}`elem`. `Element`
-holds any `FiniteElement` by value behind a virtual interface, for a model that mixes element
-types. {doc}`../../guides/add-element` shows how to write an element type.
+stay out of the protocol. Optional capabilities are the concepts of {doc}`elem`.
+`Element<dim>` holds any `FiniteElement` of a dimension by value behind a virtual interface, for
+a model that mixes element types, and gives back the held element by its type (`as<T>()`). {doc}`../../guides/add-element` shows how to write an element type.
 
 ```{doxygenconcept} fall_n::FiniteElement
 ```
@@ -82,13 +82,13 @@ types. {doc}`../../guides/add-element` shows how to write an element type.
 
 ## Model
 
-`Model<ElementType, Space, Ndof>` is the discrete model: the elements on a `Domain`, their
-constraints and loads, and the PETSc section, vectors and matrix on the DMPlex of the domain
-{cite:p}`KnepleyKarpeev2009_DMPlex`. A concrete element type fixes the constitutive space and
-the number of degrees of freedom per node. A model that stores a type-erased handle names both,
-and `FrameModel` does so for the frame and shell elements of `elem::StructuralElement`.
-`fix` sets degrees of freedom to zero, `prescribe` sets them to a value and `add_load` adds a
-nodal force, with the node selectors of {doc}`bc`. `add_body_force` adds a force per volume on
+`Model<ElementType>` is the discrete model: the elements on a `Domain`, their constraints and
+loads, and the PETSc section, vectors and matrix on the DMPlex of the domain
+{cite:p}`KnepleyKarpeev2009_DMPlex`. The element type gives the spatial dimension and the
+constitutive space, and each node has the fields that its elements declare. A model of
+`Element<dim>` mixes element types, and `FrameModel<dim>` is its name in a program of frames and
+shells. `fix` sets degrees of freedom to zero, `prescribe` sets them to a value, one by one, by
+position or by field, and `add_load` adds a nodal force, with the node selectors of {doc}`bc`. `add_body_force` adds a force per volume on
 every element and `add_self_weight` the weight of the elements. `load_case` gives the handle
 of a load case with a name, the nested class `Model::LoadCase` listed with the members below,
 which adds loads to that case. `ModelCheckpoint` is a PETSc copy of the state that a failed
