@@ -208,7 +208,7 @@ public:
     /// initial increment Δp₀ or the easy-step streak: restore() leaves those as they are.
     struct Checkpoint {
         /// Model::checkpoint: displacement, prescribed values, loads, elements and materials.
-        typename ModelType::checkpoint_type model{};
+        typename ModelType::checkpoint_type model;
         petsc::OwnedUnknowns displacement{}; ///< copy of u; empty before setup()
         /// Copy of u_prior; empty without secant history.
         petsc::OwnedUnknowns prior_displacement{};
@@ -718,7 +718,7 @@ public:
     /// \return owned copies, independent of the analysis once the call returns
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        checkpoint_type checkpoint;
+        checkpoint_type checkpoint{.model = model_->checkpoint()};
 
         if (u_) {
             FALL_N_PETSC_CHECK(VecDuplicate(u_, checkpoint.displacement.ptr()));
@@ -730,7 +730,6 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(u_prior_, checkpoint.prior_displacement));
         }
 
-        checkpoint.model = model_->checkpoint();
         checkpoint.time = time_;
         checkpoint.prior_time = time_prior_;
         checkpoint.num_steps = step_;

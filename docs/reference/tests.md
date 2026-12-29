@@ -102,6 +102,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `example.fe2_column` | example | `examples/fe2_column/main.cpp` |
 | `example.fiber_section` | example | `examples/fiber_section/main.cpp` |
 | `example.material_point` | example | `examples/material_point/main.cpp` |
+| `example.meshfree_efg` | example | `examples/meshfree_efg/main.cpp` |
 | `example.rc_column_cyclic` | example | `examples/rc_column_cyclic/main.cpp` |
 | `example.solver_tuner` | example | `examples/solver_tuner/main.cpp` |
 | `example.space_truss` | example | `examples/space_truss/main.cpp` |

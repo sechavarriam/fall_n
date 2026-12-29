@@ -204,13 +204,13 @@ private:
 public:
     /// Copy of the state of the analysis, made by checkpoint() and put back by restore().
     struct Checkpoint {
-        typename ModelType::checkpoint_type model{}; ///< copy of the model and its material state
-        petsc::OwnedUnknowns displacement{};         ///< copy of u; empty when u did not exist
-        petsc::OwnedUnknowns velocity{};             ///< copy of u̇; empty when u̇ did not exist
-        petsc::OwnedUnknowns acceleration{};         ///< copy of ü; empty before the first step
-        double time{0.0};                            ///< TS time [T]
-        PetscInt step{0};                            ///< TS step number [-]
-        double time_step{0.0};                       ///< TS time step Δt [T]
+        typename ModelType::checkpoint_type model; ///< copy of the model and its material state
+        petsc::OwnedUnknowns displacement{};       ///< copy of u; empty when u did not exist
+        petsc::OwnedUnknowns velocity{};           ///< copy of u̇; empty when u̇ did not exist
+        petsc::OwnedUnknowns acceleration{};       ///< copy of ü; empty before the first step
+        double time{0.0};                          ///< TS time [T]
+        PetscInt step{0};                          ///< TS step number [-]
+        double time_step{0.0};                     ///< TS time step Δt [T]
     };
 
     using checkpoint_type = Checkpoint; ///< checkpoint type of the Checkpointable concept
@@ -1190,7 +1190,7 @@ public:
     /// \return the checkpoint, which owns its copies; a vector not created yet stays empty
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        checkpoint_type checkpoint;
+        checkpoint_type checkpoint{.model = model_->checkpoint()};
 
         if (u_) {
             FALL_N_PETSC_CHECK(VecDuplicate(u_, checkpoint.displacement.ptr()));
@@ -1207,7 +1207,6 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(a_, checkpoint.acceleration));
         }
 
-        checkpoint.model = model_->checkpoint();
         checkpoint.time = time();
         checkpoint.step = num_steps();
         checkpoint.time_step = time_step();

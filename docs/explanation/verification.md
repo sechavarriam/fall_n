@@ -156,6 +156,8 @@ measure the discretization error of a fixed problem and show how such a study re
 - `elem.big_rotation` bounds its discretization error by analysis. In equilibrium the nodes of
   the discrete arc lie on a circle of radius $(\phi/\sin\phi)/\kappa$ with
   $\phi = \kappa L/(2N)$, so twenty elements stay within 0.08 % of L of the exact tip.
+- The `meshfree_efg` example measures the $L^2$ error of a meshfree discretization on three
+  clouds of nodes, and the observed order.
 - The `cantilever_beam` and `fe2_cantilever` examples give the discretization error of the
   two-node beam in closed form. With one integration point per element it is $1/(4n^2)$ of the
   bending part of the tip deflection for n elements.
@@ -220,6 +222,9 @@ reference values.
 | `solver_tuner` | Best traits and best-fitness history of a second search with the same seed | Those of the first search | bit for bit |
 | `xfem_notched_beam` | Energy balance of a notched beam with one cohesive crack plane (`xfem::Continuum`) at every step | External work $W$ (trapezoidal sum) = stored energy $U$ + energy $\Gamma$ dissipated by the cohesive law | trapezoidal error bound of $W$ plus $10^{-9} W$ |
 | `xfem_notched_beam` | Convergence of every step | Newton converged, not accepted on a small residual | every step |
+| `meshfree_efg` | Displacement and stress of a patch of irregular nodes discretized by the element-free Galerkin method {cite:p}`Belytschko1994_ElementFreeGalerkin`, a problem without a mesh | The linear field on its boundary | relative $10^{-10}$ |
+| `meshfree_efg` | Tip deflection of an elastic cantilever in plane strain, and the order of the $L^2$ error of its displacement | The closed form of the theory of elasticity, order 2 | relative $2 \times 10^{-3}$, order above 1.8 |
+| `meshfree_efg` | Deflection that the tip of an elastoplastic cantilever recovers when it is unloaded | The deflection of the elastic body | relative $10^{-6}$ |
 | `fe2_cantilever` | EA, EI_y and EI_z homogenized from the local prisms | E A, E I_y, E I_z | 1 %, 2 %, 2 % |
 | `fe2_cantilever` | N, M_y and M_z of each local model against the macro section forces | Equilibrium | 1 % |
 | `fe2_cantilever` | Tip deflections of the two-way run | $PL^3/(3EI) + PL/(\kappa G A)$ | 2 % |

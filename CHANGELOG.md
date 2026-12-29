@@ -29,6 +29,10 @@ contributions that are not finite elements.
   last evaluation through the unknowns, or the one that `Model::set_trial(u)` left. The forms of
   `Model::add_internal_force`, `Model::add_K_T` and `Model::commit` that take `petsc::Unknowns`
   evaluate and accept the model from the vector of a solver, and write the trial slot.
+- The example `meshfree_efg`, a plane solid discretized by the element-free Galerkin method. It
+  is a problem written with public interfaces only, without a `Domain` or a `Model`, which
+  `LinearAnalysis` and `NonlinearAnalysis` solve with the laws of `mat`. The guide
+  `docs/guides/add-problem.md` goes through it.
 - `LinearAnalysis::set_commit_rule`, `commit_rule` and `commit`, as in the other two analyses.
 - The actions in time of a model. `Model::set_pattern` keeps a copy of a `bc::Pattern`, and
   `Model::set_force_function` and `Model::set_prescribed_function` take a callable.
@@ -183,6 +187,8 @@ contributions that are not finite elements.
 - **Breaking.** `solve::ArcLength::step()` returns whether the step was accepted, and
   `report()` gives its `solve::ArcReport`. `lambda()` is `load_factor()`, `set_variant` is
   `set_constraint`, and `solve_n_steps(n)`, which returned a vector of reports, is `solve(n)`.
+  `ArcReport::num_iter` counts the corrections of the step. It counted the evaluations, with
+  that of the predictor, one more.
 - **Changes results.** `solve::ArcLength` uses by default the spherical constraint, with the
   root that keeps the smaller angle to the increment, and a load weight ψ = 0. It used the
   normal plane and ψ = 1, with which the length of a step depended on the unit of force. From

@@ -22,7 +22,7 @@ The site has four parts.
 :link: tutorials/index
 :link-type: doc
 
-Ten complete programs from `examples/`, from an elastic block to a two-scale
+Complete programs from `examples/`, from an elastic block to a two-scale
 reinforced-concrete column, each checked against a reference.
 :::
 
@@ -30,8 +30,8 @@ reinforced-concrete column, each checked against a reference.
 :link: guides/index
 :link-type: doc
 
-Installation, use from CMake, results and VTK output, solver options, new materials and
-elements, citation, and porting from the snapshot names.
+Installation, use from CMake, results and VTK output, solver options, new materials, elements
+and discretizations, citation, and porting from the snapshot names.
 :::
 
 :::{grid-item-card} Reference

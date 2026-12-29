@@ -97,10 +97,14 @@ protected:
     double trial_factor_{0.0};         ///< trial load factor [-]
 
 public:
-    /// What a checkpoint of the problem keeps.
+    /// What a checkpoint of the problem keeps. It has no default constructor, which no analysis
+    /// asks for.
     struct Kept {
-        std::array<double, 3> unknowns{}; ///< accepted unknowns [L]
-        double load_factor{0.0};          ///< accepted load factor [-]
+        std::array<double, 3> unknowns; ///< accepted unknowns [L]
+        double load_factor;             ///< accepted load factor [-]
+
+        /// The state with these values.
+        Kept(const std::array<double, 3>& u, double lambda) : unknowns{u}, load_factor{lambda} {}
     };
     /// Type of the checkpoint, as solve::StateCheckpointing asks.
     using checkpoint_type = Kept;
@@ -227,6 +231,7 @@ static_assert(solve::TangentAssembling<StaticSprings>);
 static_assert(solve::StiffnessAssembling<StaticSprings>);
 static_assert(solve::HistoryCommitting<StaticSprings>);
 static_assert(solve::StateCheckpointing<StaticSprings>);
+static_assert(!std::default_initializable<StaticSprings::checkpoint_type>);
 static_assert(solve::LoadScalable<StaticSprings>);
 static_assert(!solve::MassAssembling<StaticSprings>);
 static_assert(!solve::TimeDependent<StaticSprings>);

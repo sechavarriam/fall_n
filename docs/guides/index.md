@@ -11,6 +11,7 @@ Each guide answers one practical question.
 | {doc}`solver-options` | How do I choose a solver profile and pass PETSc options? |
 | {doc}`add-material` | How do I add a constitutive law? |
 | {doc}`add-element` | How do I add an element? |
+| {doc}`add-problem` | How do I solve a discretization of my own with the analyses? |
 | {doc}`cite` | How do I cite fall_n? |
 | {doc}`migrate` | How do I port a program written against the snapshot names? |
 | {doc}`migrate-materials` | How do I port a program or a law from the materials of 0.1 to 0.2? |
@@ -27,6 +28,7 @@ vtk
 solver-options
 add-material
 add-element
+add-problem
 cite
 migrate
 migrate-materials

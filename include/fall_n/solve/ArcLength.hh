@@ -150,7 +150,7 @@ public:
     /// Copy of the state of the analysis and of its problem.
     struct Checkpoint {
         /// State of the problem, its load factors included.
-        typename ModelType::checkpoint_type model{};
+        typename ModelType::checkpoint_type model;
         petsc::OwnedUnknowns increment{}; ///< Δu of the last accepted part; null before one
         double dlambda{0.0};              ///< Δλ of the last accepted part [-]
         double direction{1.0};            ///< sense of λ in the first step, 1 or −1
@@ -771,8 +771,7 @@ public:
     /// Copy of the state of the analysis and of its problem.
     [[nodiscard]] checkpoint_type checkpoint() const
     {
-        checkpoint_type kept;
-        kept.model = std::as_const(*model_).checkpoint();
+        checkpoint_type kept{.model = std::as_const(*model_).checkpoint()};
         if (has_prior_) {
             kept.increment = petsc::duplicate(petsc::Unknowns{du_prior_});
             FALL_N_PETSC_CHECK(VecCopy(du_prior_, kept.increment));

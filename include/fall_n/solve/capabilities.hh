@@ -224,7 +224,7 @@ concept HistoryCommitting = requires(P& problem, const P& fixed, petsc::detail::
 
 /// Problem whose state can be copied and put back, across any number of commits.
 ///
-/// - a nested type `checkpoint_type`, the copy of the state;
+/// - a nested type `checkpoint_type`, the copy of the state, which needs no default constructor;
 /// - `checkpoint()`, on a const problem, returns a `checkpoint_type`;
 /// - `restore(kept)` takes a `const checkpoint_type&` and puts that state back.
 ///

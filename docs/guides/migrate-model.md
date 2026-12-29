@@ -92,7 +92,7 @@ model.add_term(Spring{.dof = 12, .k = 3.0e4});
 ## A problem of your own
 
 A type that an analysis of 0.2 could solve had to look like a `Model`. In 0.3 it offers the
-capabilities that the analysis asks for and nothing else ({doc}`../reference/api/solve`).
+capabilities that the analysis asks for and nothing else ({doc}`add-problem`).
 
 | 0.2 | 0.3 |
 |---|---|
