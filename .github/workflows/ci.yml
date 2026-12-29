@@ -110,6 +110,13 @@ jobs:
           python tools/lint/test_petsc_checks.py
           python tools/lint/petsc_checks.py
 
+      # An example shows what a program outside the tree can write, so examples/ and
+      # tests/consumer/ use neither an internal header nor a detail name, and open no fall_n.
+      - name: The examples use only public names
+        run: |
+          python tools/lint/test_public_names.py
+          python tools/lint/public_names.py
+
       # A concept that selects a branch in an `if constexpr` is asserted in both senses, so a
       # renamed member stops the build of tests/api/concepts.cpp instead of skipping the branch.
       - name: Branch concepts have a positive and a negative case

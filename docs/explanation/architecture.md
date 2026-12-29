@@ -284,6 +284,11 @@ No header ends the process or reads its environment. `tools/lint/no_process_call
 `std::exit`, `std::abort` and their relatives under `include/` in the continuous integration,
 and also `getenv`, `setenv` and `_putenv`.
 
+An example holds for a program outside the tree. `tools/lint/public_names.py` rejects, under
+`examples/` and `tests/consumer/`, the internal headers, the names of a `detail` namespace and
+an opened `namespace fall_n`. The interior penalty and the element-free Galerkin examples add a
+discretization of their own under that rule.
+
 ## Decision records
 
 The records in {doc}`../adr/index` state each decision with its context. Record 0015 adopts
