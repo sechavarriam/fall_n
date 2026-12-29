@@ -27,7 +27,7 @@ A model is the sum of its residual terms, and the analyses ask the model.
   `add_K`, `add_internal_force`, `add_K_T`, `commit` and `revert` on local vectors of the DM. It
   adds and assembles nothing. A term decides by itself which degrees of freedom it touches.
 - `fall_n::FiniteElement` is a residual term bound to a mesh cell: the same five operations,
-  the topology of the cell and `declare_dofs`.
+  the topology of the cell and the declaration of its unknowns.
 - `Model` models `elem::ResidualTerm`. `Model::add_internal_force` and `Model::add_K_T` sum the
   elements, gathered one after the other, evaluated in parallel and added in element order, and
   then the terms. The sum has the same bits for any number of threads.

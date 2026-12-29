@@ -119,7 +119,9 @@ class Element {
         virtual std::unique_ptr<Interface> clone() const = 0;
 
         /// Sets the number of degrees of freedom of every node of the element (FiniteElement).
-        virtual void declare_dofs() = 0;
+        virtual void declare_dofs(DofMap& map) = 0;
+        /// Reads the indices of the unknowns of the element (FiniteElement).
+        virtual void index_dofs(const DofMap& map) = 0;
         /// Adds the element stiffness K_e into the global matrix K (FiniteElement).
         virtual void add_K(Mat K) = 0;
         /// Adds the element internal force at the displacement u into the vector f (FiniteElement).
@@ -218,7 +220,9 @@ class Element {
         }
 
         /// Forwards to T::declare_dofs.
-        void declare_dofs() override { element_.declare_dofs(); }
+        void declare_dofs(DofMap& map) override { element_.declare_dofs(map); }
+        /// Forwards to T::index_dofs.
+        void index_dofs(const DofMap& map) override { element_.index_dofs(map); }
         /// Forwards to T::add_K.
         void add_K(Mat K) override { element_.add_K(K); }
         /// Forwards to T::add_internal_force.
@@ -543,10 +547,19 @@ public:
     /// Destroys the held element.
     ~Element() = default;
 
-    /// Sets the number of degrees of freedom of every node of the element.
+    /// Declares the fields that the element uses on its nodes in the map of the model.
     ///
-    /// Model calls it on every element before it lays out the PETSc section.
-    void declare_dofs() { impl_->declare_dofs(); }
+    /// Model calls it on every element when it is built.
+    ///
+    /// \param map  map of the model, before DofMap::set_up()
+    void declare_dofs(DofMap& map) { impl_->declare_dofs(map); }
+
+    /// Reads the local indices of the unknowns of the element from the map of the model.
+    ///
+    /// Model::setup() calls it once the unknowns are numbered, before any assembly.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    void index_dofs(const DofMap& map) { impl_->index_dofs(map); }
     /// Adds the element stiffness K_e into K (ADD_VALUES), without assembling K.
     ///
     /// \param K  global matrix with the layout of the DM of the model; not owned
@@ -731,7 +744,9 @@ class StructuralElement {
         virtual std::unique_ptr<Interface> clone() const = 0;
 
         /// Sets the number of degrees of freedom of every node of the element (FiniteElement).
-        virtual void declare_dofs() = 0;
+        virtual void declare_dofs(DofMap& map) = 0;
+        /// Reads the indices of the unknowns of the element (FiniteElement).
+        virtual void index_dofs(const DofMap& map) = 0;
         /// Adds the element stiffness K_e into the global matrix K (FiniteElement).
         virtual void add_K(Mat K) = 0;
         /// Adds the element internal force at the displacement u into the vector f (FiniteElement).
@@ -820,7 +835,9 @@ class StructuralElement {
         }
 
         /// Forwards to T::declare_dofs.
-        void declare_dofs() override { element_.declare_dofs(); }
+        void declare_dofs(DofMap& map) override { element_.declare_dofs(map); }
+        /// Forwards to T::index_dofs.
+        void index_dofs(const DofMap& map) override { element_.index_dofs(map); }
         /// Forwards to T::add_K.
         void add_K(Mat K) override { element_.add_K(K); }
         /// Forwards to T::add_internal_force.
@@ -1008,10 +1025,19 @@ public:
     /// Destroys the held element.
     ~StructuralElement() = default;
 
-    /// Sets the number of degrees of freedom of every node of the element.
+    /// Declares the fields that the element uses on its nodes in the map of the model.
     ///
-    /// Model calls it on every element before it lays out the PETSc section.
-    void declare_dofs() { impl_->declare_dofs(); }
+    /// Model calls it on every element when it is built.
+    ///
+    /// \param map  map of the model, before DofMap::set_up()
+    void declare_dofs(DofMap& map) { impl_->declare_dofs(map); }
+
+    /// Reads the local indices of the unknowns of the element from the map of the model.
+    ///
+    /// Model::setup() calls it once the unknowns are numbered, before any assembly.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    void index_dofs(const DofMap& map) { impl_->index_dofs(map); }
     /// Adds the element stiffness K_e into K (ADD_VALUES), without assembling K.
     ///
     /// \param K  global matrix with the layout of the DM of the model; not owned

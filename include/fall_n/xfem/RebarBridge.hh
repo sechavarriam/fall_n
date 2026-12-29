@@ -8,12 +8,15 @@
 /// crack through the enriched jump, with a uniaxial material on the strain s/l_g (a steel law
 /// such as [MenegottoPinto1973_SteelHysteresis]) or a bounded slip law (elastoplastic with
 /// kinematic hardening and a force cap) on the slip s, and a fixed or corotated axis. It acts on
-/// plane 0 only.
+/// one crack plane.
 
 #include <fall_n/petsc/check.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/vec.hh>
-#include <fall_n/xfem/DofLayout.hh>
+#include <fall_n/DofMap.hh>
+#include <fall_n/elem/fields.hh>
+#include <fall_n/petsc/element_matrix.hh>
+#include <fall_n/xfem/EnrichedDisplacement.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
 #include <fall_n/kin.hh>
@@ -30,6 +33,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <optional>
 #include <span>
@@ -144,7 +148,7 @@ evaluate_slip_law(const SlipParameters& p, const SlipVariables& alpha, double sl
 /// Bar force across a shifted-Heaviside crack, carried by the enriched jump at one point.
 ///
 /// The bridge does not replace a truss. The embedded truss bars still carry the compatible
-/// longitudinal strain, and the bridge adds only the transfer through the jump of plane 0 at
+/// longitudinal strain, and the bridge adds only the transfer through the jump of one plane at
 /// the crossing point ξ_c of the bar with the crack,
 ///     ⟦u⟧(ξ_c) = 2 Σ_I N_I(ξ_c) a_I,   s = e_s · ⟦u⟧,
 /// with e_s the bridge axis, fixed or corotated with the host. The force N comes from a
@@ -157,8 +161,8 @@ evaluate_slip_law(const SlipParameters& p, const SlipVariables& alpha, double sl
 /// The surrounding XFEM solid and the truss mesh are not modified.
 ///
 /// The bridge is never the element type of a Model, so it declares neither space_type nor
-/// ndof. Its caller calls declare_dofs() before the degrees of freedom are numbered, and
-/// add_internal_force(), add_K_T(), commit() and revert() itself.
+/// ndof. Its caller calls declare_dofs(map) before the unknowns are numbered, index_dofs(map)
+/// after it, and add_internal_force(), add_K_T(), commit() and revert() itself.
 class RebarBridge {
 public:
     /// Spatial dimension, 3.
@@ -173,6 +177,8 @@ public:
         /// With the corotated frame, adds the finite-difference columns of ∂f/∂u_host for the
         /// rotation of the axis. False keeps the axis frozen in K_T.
         bool axis_tangent{false};
+        /// Id of the crack plane that the bar crosses, whose enriched unknowns the bridge reads.
+        int plane{1};
     };
 
 private:
@@ -180,7 +186,7 @@ private:
     enum class DofSlotKind {
         /// Standard DOF of a host node, read only for the host rotation (corotated frame).
         host_frame,
-        /// Enriched DOF of plane 0 that enters the jump.
+        /// Enriched DOF of the crossed plane that enters the jump.
         enriched_jump
     };
 
@@ -221,11 +227,10 @@ private:
     AxisFrame axis_frame_kind_{AxisFrame::fixed};
 
     /// Column descriptors node by node: host slots first (corotated frame), then enriched slots.
+    /// The constructor fills them; they do not depend on the numbering of the DOFs.
     std::vector<DofSlot> dof_slots_{};
-    /// Local PETSc indices of the columns, in slot order.
+    /// Local PETSc indices of the columns, in slot order; empty before index_dofs().
     std::vector<PetscInt> dof_indices_{};
-    /// True when dof_slots_ and dof_indices_ are filled.
-    bool dofs_cached_{false};
 
     /// N_I(ξ_c), shape function of local node `node` at the crossing point [-].
     [[nodiscard]] double shape_(std::size_t node) const
@@ -234,38 +239,22 @@ private:
             node, std::span<const double>{local_coordinates_.data(), local_coordinates_.size()});
     }
 
-    /// Fills dof_slots_ and dof_indices_ node by node.
+    /// Column descriptors node by node.
     ///
     /// With the corotated frame every node gives its 3 displacement DOFs as host slots. Each
-    /// node with |N_I(ξ_c)| > min_shape gives the enriched DOFs 3 to 5 of plane 0, except, with
-    /// the fixed frame, the components where e_s0 is zero.
-    ///
-    /// \throws fall_n::Error of kind usage when a host node has fewer than 3 DOFs (corotated frame)
-    ///         or a node with |N_I(ξ_c)| > min_shape has fewer than 6
-    void collect_dof_indices_()
+    /// node with |N_I(ξ_c)| > min_shape gives the enriched DOFs of the crossed plane, except,
+    /// with the fixed frame, the components where e_s0 is zero.
+    [[nodiscard]] std::vector<DofSlot> make_dof_slots_() const
     {
-        dof_slots_.clear();
-        dof_indices_.clear();
-        const std::size_t standard_slots =
-            axis_frame_kind_ == AxisFrame::corotated ? num_nodes() * dim : 0;
-        dof_slots_.reserve(standard_slots + num_nodes() * dim);
-        dof_indices_.reserve(standard_slots + num_nodes() * dim);
-
+        std::vector<DofSlot> slots;
+        slots.reserve(2 * num_nodes() * dim);
         for (std::size_t node = 0; node < num_nodes(); ++node) {
-            const auto node_dofs = geometry_->node(node).dofs();
             if (axis_frame_kind_ == AxisFrame::corotated) {
-                if (node_dofs.size() < dim) {
-                    throw Error{
-                        ErrorKind::usage,
-                        "fall_n::xfem::RebarBridge: Corotational crack-crossing bridge requires "
-                        "host displacement DOFs."};
-                }
                 for (std::size_t component = 0; component < dim; ++component) {
-                    dof_slots_.push_back({.node = node,
-                                          .component = component,
-                                          .shape_weight = 0.0,
-                                          .kind = DofSlotKind::host_frame});
-                    dof_indices_.push_back(node_dofs[component]);
+                    slots.push_back({.node = node,
+                                     .component = component,
+                                     .shape_weight = 0.0,
+                                     .kind = DofSlotKind::host_frame});
                 }
             }
 
@@ -273,33 +262,18 @@ private:
             if (std::abs(N) <= options_.min_shape) {
                 continue;
             }
-
-            if (node_dofs.size() < DofLayout<dim>::total_dofs) {
-                throw Error{ErrorKind::usage,
-                            "fall_n::xfem::RebarBridge: requires enriched host-node DOFs."};
-            }
-
             for (std::size_t component = 0; component < dim; ++component) {
                 if (axis_frame_kind_ == AxisFrame::fixed &&
                     std::abs(axis_[static_cast<Eigen::Index>(component)]) <= 1.0e-18) {
                     continue;
                 }
-                dof_slots_.push_back({.node = node,
-                                      .component = component,
-                                      .shape_weight = 2.0 * N,
-                                      .kind = DofSlotKind::enriched_jump});
-                dof_indices_.push_back(node_dofs[enriched_component<dim>(component)]);
+                slots.push_back({.node = node,
+                                 .component = component,
+                                 .shape_weight = 2.0 * N,
+                                 .kind = DofSlotKind::enriched_jump});
             }
         }
-        dofs_cached_ = true;
-    }
-
-    /// Fills the DOF cache when it is not filled yet.
-    void ensure_dof_cache_()
-    {
-        if (!dofs_cached_) {
-            collect_dof_indices_();
-        }
+        return slots;
     }
 
     /// Bridge axis e_s at u_e [-].
@@ -336,7 +310,6 @@ private:
     /// host slots.
     [[nodiscard]] Eigen::VectorXd slip_gradient_(const Eigen::VectorXd& u_e)
     {
-        ensure_dof_cache_();
         const Eigen::Vector3d active_axis = active_axis_(u_e);
         Eigen::VectorXd gradient =
             Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_slots_.size()));
@@ -510,6 +483,7 @@ public:
                         "fall_n::xfem::RebarBridge: requires a non-zero bar axis."};
         }
         axis_ /= norm;
+        dof_slots_ = make_dof_slots_();
     }
 
     /// Bridge with a uniaxial material and default options (fixed axis).
@@ -585,6 +559,7 @@ public:
                         "fall_n::xfem::RebarBridge: requires a non-zero bridge axis."};
         }
         axis_ /= norm;
+        dof_slots_ = make_dof_slots_();
     }
 
     /// Bridge with the bounded slip law and default options (fixed axis).
@@ -625,31 +600,57 @@ public:
     /// e_s0, unit bridge axis in the reference frame [-].
     [[nodiscard]] const Eigen::Vector3d& axis() const noexcept { return axis_; }
 
-    /// Raises to 6 the DOF count of every host node with |N_I(ξ_c)| > min_shape.
-    void declare_dofs() noexcept
+    /// Declares the displacement and the enriched unknowns of the crossed plane on every host node
+    /// with |N_I(ξ_c)| > min_shape, before the model numbers its unknowns.
+    ///
+    /// \param map  map of the model
+    void declare_dofs(DofMap& map) const
     {
-        for (std::size_t node = 0; node < num_nodes(); ++node) {
-            if (std::abs(shape_(node)) <= options_.min_shape) {
+        for (std::size_t i = 0; i < num_nodes(); ++i) {
+            if (std::abs(shape_(i)) <= options_.min_shape) {
                 continue;
             }
-            auto& host = geometry_->node(node);
-            if (host.num_dofs() < DofLayout<dim>::total_dofs) {
-                host.set_num_dof(DofLayout<dim>::total_dofs);
+            const auto node = static_cast<std::size_t>(geometry_->node_id(i));
+            map.declare<elem::Displacement<dim>>(node);
+            map.declare<EnrichedDisplacement<dim>>(node, options_.plane);
+        }
+    }
+
+    /// Reads the indices of the unknowns of the bridge, in slot order. They stay with it.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    /// \throws fall_n::Error of kind usage when a host node lacks the displacement (corotated
+    ///         frame) or the enriched unknowns of the crossed plane
+    void index_dofs(const DofMap& map)
+    {
+        dof_indices_.clear();
+        dof_indices_.reserve(dof_slots_.size());
+        for (const DofSlot& slot : dof_slots_) {
+            const auto node = static_cast<std::size_t>(geometry_->node_id(slot.node));
+            const mesh::DofRange dofs =
+                slot.kind == DofSlotKind::host_frame
+                    ? map.dofs<elem::Displacement<dim>>(node)
+                    : map.dofs<EnrichedDisplacement<dim>>(node, options_.plane);
+            if (dofs.empty()) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::xfem::RebarBridge::index_dofs: node {} lacks the "
+                                        "displacement or the enriched unknowns of plane {}",
+                                        node, options_.plane)};
             }
+            dof_indices_.push_back(dofs[static_cast<PetscInt>(slot.component)]);
         }
     }
 
     /// Element DOFs u_e read from a local PETSc vector, in slot order [L].
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
-    [[nodiscard]] Eigen::VectorXd gather(petsc::DofField u_local)
+    /// \throws fall_n::Error of kind usage before index_dofs(map)
+    [[nodiscard]] Eigen::VectorXd gather(petsc::DofField u_local) const
     {
-        ensure_dof_cache_();
-        Eigen::VectorXd u_e(dof_indices_.size());
-        if (!dof_indices_.empty()) {
-            FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(dof_indices_.size()),
-                                            dof_indices_.data(), u_e.data()));
-        }
+        const auto& indices = dofs();
+        Eigen::VectorXd u_e(indices.size());
+        FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(indices.size()),
+                                        indices.data(), u_e.data()));
         return u_e;
     }
 
@@ -658,8 +659,7 @@ public:
     /// \throws fall_n::Error of kind usage when u_e does not have one entry per slot
     [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
-        ensure_dof_cache_();
-        if (u_e.size() != static_cast<Eigen::Index>(dof_indices_.size())) {
+        if (u_e.size() != static_cast<Eigen::Index>(dof_slots_.size())) {
             throw Error{
                 ErrorKind::usage,
                 "fall_n::xfem::RebarBridge::internal_force: local vector has incompatible size."};
@@ -675,8 +675,7 @@ public:
     /// \throws fall_n::Error of kind usage when u_e does not have one entry per slot
     [[nodiscard]] Eigen::MatrixXd K_T(const Eigen::VectorXd& u_e)
     {
-        ensure_dof_cache_();
-        if (u_e.size() != static_cast<Eigen::Index>(dof_indices_.size())) {
+        if (u_e.size() != static_cast<Eigen::Index>(dof_slots_.size())) {
             throw Error{ErrorKind::usage,
                         "fall_n::xfem::RebarBridge::K_T: local vector has incompatible size."};
         }
@@ -692,13 +691,12 @@ public:
     /// nothing.
     [[nodiscard]] Eigen::MatrixXd initial_stiffness_matrix()
     {
-        ensure_dof_cache_();
         const double stiffness_mn_per_m =
             law_kind_ == BridgeLaw::bounded_slip
                 ? evaluate_slip_law(slip_parameters_, SlipVariables{}, 0.0).tangent
                 : area_ * material_.value().initial_tangent()(0, 0) / gauge_length_;
         const Eigen::VectorXd u_zero =
-            Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
+            Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_slots_.size()));
         const Eigen::VectorXd G = slip_gradient_(u_zero);
         return stiffness_mn_per_m * (G * G.transpose());
     }
@@ -708,10 +706,8 @@ public:
     {
         const auto u_e = gather(u_local);
         const auto f_e = internal_force(u_e);
-        if (!dof_indices_.empty()) {
-            FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
-                                            dof_indices_.data(), f_e.data(), ADD_VALUES));
-        }
+        FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(dof_indices_.size()),
+                                        dof_indices_.data(), f_e.data(), ADD_VALUES));
     }
 
     /// Adds K_T(u_e) to K with local indices (MatSetValuesLocal, ADD_VALUES).
@@ -719,28 +715,15 @@ public:
     {
         const auto u_e = gather(u_local);
         const auto K_e = K_T(u_e);
-        if (!dof_indices_.empty()) {
-            const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row =
-                K_e;
-            FALL_N_PETSC_CHECK(MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()),
-                                                 dof_indices_.data(),
-                                                 static_cast<PetscInt>(dof_indices_.size()),
-                                                 dof_indices_.data(), K_row.data(), ADD_VALUES));
-        }
+        FALL_N_PETSC_CHECK(petsc::add_matrix(K, dofs(), K_e));
     }
 
     /// Adds the initial stiffness to K with local indices (MatSetValuesLocal, ADD_VALUES).
     void add_K(Mat K)
     {
+        const auto& indices = dofs();
         const auto K_e = initial_stiffness_matrix();
-        if (!dof_indices_.empty()) {
-            const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row =
-                K_e;
-            FALL_N_PETSC_CHECK(MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()),
-                                                 dof_indices_.data(),
-                                                 static_cast<PetscInt>(dof_indices_.size()),
-                                                 dof_indices_.data(), K_row.data(), ADD_VALUES));
-        }
+        FALL_N_PETSC_CHECK(petsc::add_matrix(K, indices, K_e));
     }
 
     /// Commits the state at u_local: the bounded-slip state, or the material at ε = s/l_g.
@@ -765,9 +748,15 @@ public:
     }
 
     /// Local PETSc indices of the element DOFs, in slot order.
-    [[nodiscard]] const std::vector<PetscInt>& dofs()
+    ///
+    /// \throws fall_n::Error of kind usage before index_dofs(map)
+    [[nodiscard]] const std::vector<PetscInt>& dofs() const
     {
-        ensure_dof_cache_();
+        if (dof_indices_.empty()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::xfem::RebarBridge: the bridge has no indices of unknowns yet; "
+                        "call index_dofs(map) after DofMap::set_up()"};
+        }
         return dof_indices_;
     }
 

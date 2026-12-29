@@ -20,6 +20,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <fall_n/Material.hh>
@@ -86,7 +87,7 @@ Layout make_layout()
                   rc::make_fibers(spec, cover_concrete, core_concrete, steel)};
 }
 
-// A quadratic beam along z with two Gauss sections, its DOFs numbered node by node.
+// A quadratic beam along z with two Gauss sections.
 struct QuadraticLine {
     static constexpr std::size_t num_nodes = 3;
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
@@ -96,19 +97,10 @@ struct QuadraticLine {
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
 
-    QuadraticLine()
-    {
-        cell.set_plex_id(0);
-        PetscInt next = 0;
-        for (auto* node : {&n0, &n1, &n2}) {
-            node->set_num_dof(6);
-            for (std::size_t i = 0; i < 6; ++i)
-                node->set_dof_index(i, next++);
-        }
-    }
+    QuadraticLine() { cell.set_plex_id(0); }
 };
 
-// A two-node beam along z with two Gauss sections, its DOFs numbered node by node.
+// A two-node beam along z with two Gauss sections.
 struct StraightLine {
     static constexpr std::size_t num_nodes = 2;
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
@@ -117,16 +109,7 @@ struct StraightLine {
     fall_n::gauss::Legendre<2> rule{};
     fall_n::mesh::Cell<3> cell{line, rule};
 
-    StraightLine()
-    {
-        cell.set_plex_id(0);
-        PetscInt next = 0;
-        for (auto* node : {&n0, &n1}) {
-            node->set_num_dof(6);
-            for (std::size_t i = 0; i < 6; ++i)
-                node->set_dof_index(i, next++);
-        }
-    }
+    StraightLine() { cell.set_plex_id(0); }
 };
 
 // Element displacements: the first node at rest, the end node with s times a displacement that
@@ -257,6 +240,7 @@ void follow()
     Line fix;
     Routes<Erased, Typed> r{&fix.cell, make_layout()};
     const std::size_t n = Line::num_nodes;
+    fall_n::test::number_dofs(fall_n::DofMap{n}, r.handle, r.block, r.typed);
 
     const Dofs rest = displacement(n, 0.0);
     const Eigen::MatrixXd virgin = r.typed.K_T(rest);

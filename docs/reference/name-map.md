@@ -311,7 +311,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `src/xfem/ShiftedHeavisideKinematicPolicy.hh` | `<fall_n/xfem/Formulation.hh>` |
 | `src/xfem/ShiftedHeavisideRebarCoupling.hh` | `<fall_n/xfem/EnrichedRebarTie.hh>` |
 | `src/xfem/ShiftedHeavisideSolidElement.hh` | `<fall_n/xfem/Continuum.hh>` |
-| `src/xfem/XFEMDofManager.hh` | `<fall_n/xfem/DofLayout.hh>` |
+| `src/xfem/XFEMDofManager.hh` | `<fall_n/xfem/EnrichedDisplacement.hh>` |
 | `src/xfem/XFEMEnrichedApproximation.hh` | removed |
 | `src/xfem/XFEMEnrichment.hh` | `<fall_n/xfem/PlaneLevelSet.hh>` |
 
@@ -647,7 +647,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ShiftedHeavisideCohesiveSurfaceWorkAudit` | `fall_n::xfem::DualWork` |
 | `ShiftedHeavisideCohesiveTractionMeasure` | `fall_n::xfem::TractionFrame` |
 | `ShiftedHeavisideCrackCrossingRebarElement` | `fall_n::xfem::RebarBridge` |
-| `ShiftedHeavisideDofLayout` | `fall_n::xfem::DofLayout` |
+| `ShiftedHeavisideDofLayout` | `fall_n::xfem::EnrichedDisplacement` |
 | `ShiftedHeavisideEnrichment` | `fall_n::xfem::Enrichment` |
 | `ShiftedHeavisideKinematicSlot` | `fall_n::xfem::DofSlot` |
 | `ShiftedHeavisideRebarCoupling` | `fall_n::xfem::EnrichedRebarTie` |
@@ -1361,7 +1361,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `midspan_station_transport` | `fall_n::fe2::midspan_transport` |
 | `nodal_dof_value` | `fall_n::io::nodal_dof_value` |
 | `nodal_translation` | `fall_n::io::translation` |
-| `node_has_shifted_heaviside_enrichment` | `fall_n::xfem::is_enriched` |
+| `node_has_shifted_heaviside_enrichment` | `fall_n::DofMap::has` |
 | `node_ids` | `fall_n::bc::node_ids` |
 | `node_ordering_into` | `fall_n::io::vtk::node_ordering_into` |
 | `node_recorder_column` | `fall_n::io::node_recorder_column` |
@@ -1436,8 +1436,8 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_fracture_history` | `fall_n::mat::set_fracture_history` |
 | `set_plastic_strain` | `fall_n::mat::set_plastic_strain` |
 | `seth_hill` | `fall_n::math::seth_hill` |
-| `shifted_heaviside_enriched_component` | `fall_n::xfem::enriched_component` |
-| `shifted_heaviside_total_dofs` | `fall_n::xfem::num_node_dofs` |
+| `shifted_heaviside_enriched_component` | `fall_n::DofMap::position` |
+| `shifted_heaviside_total_dofs` | `fall_n::DofMap::num_dofs` |
 | `should_activate_enrichment` | `fall_n::fe2::can_enrich` |
 | `signed_heaviside` | `fall_n::xfem::heaviside` |
 | `skw` | `fall_n::math::skw` |
@@ -1620,7 +1620,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `append_tensor_component_fields` | `append_components` | `ModelExporter` |
 | `apply_active_nonlinear_solve_profile_` | `apply_profile` | `fall_n::DynamicAnalysis` |
 | `apply_boundary_values_to_model_` | `write_boundary` | `fall_n::fe2::XfemPatch` |
-| `apply_dof_layout_hook` | `run_hook` | `fall_n::Model` |
 | `apply_fn` | `function` | `fall_n::solve::CustomControl` |
 | `apply_generalized_perturbation_` | `apply_perturbation_` | `ReactionHomogenizer` |
 | `apply_increment_predictor_` | `predict` | `fall_n::NonlinearAnalysis` |
@@ -2125,7 +2124,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `divergence_tolerance` | `dtol` | `fall_n::solve::Profile` |
 | `dlambda_dxi` | `barycentric_derivative` | `fall_n::geom::SimplexBasis` |
 | `dof_index` | `dofs` | `fall_n::Node` |
-| `DofLayoutHook` | `dof_hook_type` | `fall_n::Model` |
 | `dofs_per_node` | `ndof` | `fall_n::elem::Beam` |
 | `dofs_per_node` | `ndof` | `fall_n::elem::Shell` |
 | `dofs_per_node` | `ndof` | `fall_n::elem::TimoshenkoBeam` |
@@ -3593,7 +3591,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `set_sieve_cone` | `set_cone` | `Plex` |
 | `set_sieve_cone_size` | `set_cone_size` | `fall_n::mesh::Plex` |
 | `set_sieve_id` | `set_plex_id` | `fall_n::Node` |
-| `set_sieve_layout` | `create_dof_section` | `fall_n::Model` |
 | `set_size` | `set_chart` | `fall_n::mesh::Plex` |
 | `set_solution_vector` | `set_solution` | `fall_n::NonlinearAnalysis` |
 | `set_solve_profiles` | `set_profiles` | `fall_n::NonlinearAnalysis` |
@@ -3757,7 +3754,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `stall_generations` | `max_stall` | `fall_n::optim::CmaEsOptions` |
 | `stall_generations` | `max_stall` | `fall_n::optim::CulturalOptions` |
 | `standard_dofs` | `ndof` | `fall_n::xfem::Continuum` |
-| `standard_dofs` | `ndof` | `fall_n::xfem::DofLayout` |
+| `standard_dofs` | `num_components` | `fall_n::xfem::EnrichedDisplacement` |
 | `state` | `handoff` | `fall_n::solve::PhaseResult` |
 | `State` | `NewtonCheckpoint` | `fall_n::solve::RegularizedNewton` |
 | `state_available` | `has_state` | `fall_n::fe2::history::Comparison` |

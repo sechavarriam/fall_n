@@ -125,9 +125,10 @@ These parts compile and run, and the release does not claim them as verified
 
 ## XFEM
 
-- **One plane for the bars.** `xfem::EnrichedRebarTie` and `xfem::RebarBridge` act on the enriched
-  degrees of freedom of plane 0 only. In an element with several crack planes a bar is tied
-  to, or bridges, the first plane and not the others.
+- **One plane for a bar.** An `xfem::EnrichedRebarTie` and an `xfem::RebarBridge` each act on the
+  enriched unknowns of one crack plane, named by its id (1 by default). In an element with
+  several crack planes a bar takes one tie or one bridge per plane, and a tie does not see the
+  jumps of the other planes.
 - **Hexahedral cells.** The sampling of the side volumes of a cut cell of `xfem::Continuum`
   and the inverse map that places the quadrature points of its crack surface work in the
   natural cube [−1, 1]³, so the element supports hexahedral cells only (not checked).

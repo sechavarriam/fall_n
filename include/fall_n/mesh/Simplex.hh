@@ -300,14 +300,15 @@ public:
 
     /// Cell bound to the given analysis nodes, local node a to nodes[a].
     ///
-    /// It binds every node, coordinates for the geometry and pointers for the analysis layer.
-    /// It does not set id_ or node_ids_: node_id(a) returns 0, not the id of nodes[a].
+    /// It binds every node, coordinates for the geometry and pointers for the analysis layer,
+    /// and node_id(a) is the id of nodes[a]. The id of the cell stays 0.
     ///
     /// \param nodes  non-owning pointers to num_nodes nodes. Each must be non-null (not
     ///               checked), outlive the cell and stay at the same address.
     constexpr explicit Simplex(const nodes_type& nodes)
     {
         for (std::size_t i = 0; i < num_nodes; ++i) {
+            node_ids_[i] = static_cast<PetscInt>(nodes[i]->id());
             bind_node(i, nodes[i]);
         }
     }

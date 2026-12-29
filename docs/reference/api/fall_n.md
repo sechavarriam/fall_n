@@ -1,10 +1,10 @@
 # fall_n: model, analyses and errors
 
 The root namespace `fall_n` holds the most used nouns of the library: the discretized domain
-and its nodes, the type-erased material and element handles with the element concept, the
+and its nodes, the map of the unknowns, the type-erased material and element handles with the element concept, the
 discrete model, the three analyses, the error type and the version. Each root header belongs
-to the layer of the layer table of {doc}`../../dev/style` that matches its role: `Domain.hh`
-and `Node.hh` to `mesh` (6), `Material.hh` to `mat` (9), `Element.hh` and `FiniteElement.hh`
+to the layer of the layer table of {doc}`../../dev/style` that matches its role: `Domain.hh`,
+`Node.hh` and `DofMap.hh` to `mesh` (6), `Material.hh` to `mat` (9), `Element.hh` and `FiniteElement.hh`
 to `elem` (11), `Model.hh` to the model layer (13), the three analyses to `solve` (14), and
 `Error.hh` and `version.hh` to `util` (0), so that every layer may include them. A program
 includes one header per type (`<fall_n/Model.hh>`) or the umbrella `<fall_n/fall_n.hh>`, which
@@ -28,6 +28,19 @@ vertex. The model keeps the constraints, not the node.
 ```
 
 ```{doxygenclass} fall_n::Node
+:members:
+```
+
+## The unknowns
+
+`DofMap` holds the unknowns of a model on the nodes of its mesh: the fields that each node
+carries, the constrained components and the indices in the vectors of the model. A model owns
+one, `Model::dof_map()`, so several models share a domain
+({doc}`../../adr/0026-the-unknowns-belong-to-the-model`). A field is a type that models
+`mesh::Field` ({doc}`mesh`). `elem::Displacement` and `elem::Rotation` ({doc}`elem`) and
+`xfem::EnrichedDisplacement` ({doc}`xfem`) are those of the library.
+
+```{doxygenclass} fall_n::DofMap
 :members:
 ```
 

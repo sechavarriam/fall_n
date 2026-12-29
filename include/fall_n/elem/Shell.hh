@@ -26,7 +26,9 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/mesh/Cell.hh>
 #include <fall_n/elem/HostedSection.hh>
+#include <fall_n/elem/detail/NodeFields.hh>
 #include <fall_n/elem/detail/body_force.hh>
+#include <fall_n/elem/fields.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/Material.hh>
@@ -166,23 +168,8 @@ private:
     /// value enters K(), the tangent and the internal force.
     double k_drill_{0.0};
 
-    /// Global DOF indices of the element in node order, as dofs() last read them from the
-    /// nodes.
-    std::vector<PetscInt> dof_indices_;
-
-    /// The DOF indices of every node, in node order.
-    ///
-    /// They are read from the nodes at every call, so they follow the numbering of
-    /// Model::setup() whenever the call comes, and concurrent calls share no state.
-    [[nodiscard]] std::vector<PetscInt> collect_dof_indices() const
-    {
-        std::vector<PetscInt> indices;
-        indices.reserve(ndof * num_nodes());
-        for (std::size_t i = 0; i < num_nodes(); ++i)
-            for (const auto idx : geometry_->node(i).dofs())
-                indices.push_back(idx);
-        return indices;
-    }
+    /// Unknowns of the element: on each node, its displacement and its rotation.
+    detail::NodeFields<Displacement<3>, Rotation<3>> dofs_{};
 
     /// Throws unless the cell is a surface with NNodes nodes. The element evaluates the shape
     /// functions 0 to NNodes − 1 at two natural coordinates, and the cell checks neither.
@@ -418,14 +405,7 @@ public:
     /// Global element DOFs u_e [L, rad] read from a local PETSc vector, in node order.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    Eigen::VectorXd gather(petsc::DofField u_local) const
-    {
-        const auto indices = collect_dof_indices();
-        const auto n = static_cast<PetscInt>(indices.size());
-        Eigen::VectorXd u_e(n);
-        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, indices.data(), u_e.data()));
-        return u_e;
-    }
+    Eigen::VectorXd gather(petsc::DofField u_local) const { return dofs_.gather(u_local); }
 
     // ── Topology queries (FiniteElement interface) ───────────────────────
 
@@ -436,12 +416,16 @@ public:
     /// DMPlex point id of the cell.
     constexpr auto plex_id() const noexcept { return geometry_->plex_id(); }
 
-    /// Declares 6 DOFs at every node of the cell, before the model numbers the DOFs.
-    constexpr void declare_dofs() noexcept
-    {
-        for (std::size_t i = 0; i < num_nodes(); ++i)
-            geometry_->node(i).set_num_dof(ndof);
-    }
+    /// Declares the fields of the element on every node of the cell, before the model numbers
+    /// its unknowns.
+    ///
+    /// \param map  map of the model
+    void declare_dofs(DofMap& map) const { dofs_.declare(map, *geometry_); }
+
+    /// Reads the indices of the unknowns of the element, which stay with it.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    void index_dofs(const DofMap& map) { dofs_.index(map, *geometry_); }
 
     // ── Access ──────────────────────────────────────────────────────────
 
@@ -562,7 +546,7 @@ public:
     Eigen::Vector3d global_displacement(const std::array<double, 2>& xi,
                                         petsc::DofField u_petsc_local) const
     {
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         const auto n = static_cast<PetscInt>(indices.size());
         Eigen::VectorXd u_e(n);
         FALL_N_PETSC_CHECK(VecGetValues(u_petsc_local, n, indices.data(), u_e.data()));
@@ -688,7 +672,7 @@ public:
     void add_K_sigma(petsc::DofField u_local, Mat K)
     {
         const matrix_type K_e = K_sigma(gather(u_local));
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
     }
 
@@ -697,7 +681,7 @@ public:
     /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K)
     {
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, indices, K_e));
     }
@@ -706,11 +690,9 @@ public:
 
     /// Global DOF indices of the element in node order, for callers that assemble the results
     /// of internal_force and K_T themselves.
-    const std::vector<PetscInt>& dofs()
-    {
-        dof_indices_ = collect_dof_indices();
-        return dof_indices_;
-    }
+    ///
+    /// \throws fall_n::Error of kind usage before index_dofs(), which Model::setup() calls
+    [[nodiscard]] const std::vector<PetscInt>& dofs() const { return dofs_.indices(); }
 
     /// Global internal force f = Tᵀ (Σ_g w_g det J_g B_gᵀ s(B_g u_loc) + f_drill) for the
     /// global element DOFs u_e [F, F·L], with the committed internal variables of the
@@ -823,7 +805,7 @@ public:
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_glob = internal_force(u_e);
 
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(indices.size()),
                                         indices.data(), f_glob.data(), ADD_VALUES));
     }
@@ -837,7 +819,7 @@ public:
         Eigen::VectorXd u_e = gather(u_local);
         auto K_glob = K_T(u_e);
 
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, indices, K_glob));
     }
 
@@ -987,7 +969,7 @@ public:
                         "fall_n::elem::Shell::add_body_force: the section reports no "
                         "thickness"};
         }
-        detail::add_body_force<dim>(*geometry_, size, b, collect_dof_indices(), f);
+        detail::add_body_force<dim>(*geometry_, size, b, dofs_.indices(), f);
     }
 
     /// Adds consistent_mass() into the global mass matrix M; nothing when it is zero.
@@ -995,7 +977,7 @@ public:
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
     {
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         auto M_e = consistent_mass();
         if (M_e.isZero())
             return;

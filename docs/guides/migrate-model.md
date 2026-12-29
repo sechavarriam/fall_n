@@ -36,6 +36,21 @@ indices without an error.
 | `Vec u = model.displacement();` | `petsc::DofField u = model.displacement();`. `Model::prescribed()` and `Model::loads()` return one too |
 | `DMCreateMatrix(model.dm(), &K)` and `MatSetOption(K, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE)` | `auto K = model.make_matrix();` |
 
+## The unknowns of the nodes
+
+The unknowns are of the model, in `model.dof_map()`, and a node carries fields with a name
+({doc}`../adr/0026-the-unknowns-belong-to-the-model`).
+
+| 0.2 | 0.3 |
+|---|---|
+| an element with `void declare_dofs()` that calls `node.set_num_dof(n)` | `void declare_dofs(DofMap& map) const` that calls `map.declare<elem::Displacement<3>>(node_id)`, and `void index_dofs(const DofMap& map)` that keeps `map.dofs<elem::Displacement<3>>(node_id)` |
+| `Model model{domain, material, hook}`, with a hook that raised the unknowns of some nodes | `Model model{domain, material};` and `model.dof_map().declare<Field>(node)` before `model.setup()` |
+| `xfem::enrich(domain, mask)` | `xfem::enrich<3>(model.dof_map(), mask, plane)` |
+| `xfem::is_enriched(node, 3)` | `map.has<xfem::EnrichedDisplacement<3>>(node, plane)` |
+| `xfem::enriched_component(...)`, `xfem::num_node_dofs(...)` | `map.position<xfem::EnrichedDisplacement<3>>(node, plane)`, `map.num_dofs(node)` |
+| `element.dofs()` before `model.setup()` | a usage error. The indices exist after it |
+| a term that looked for the indices of its nodes when it was built | the term offers `index_dofs(const DofMap& map)`, which the model calls (`elem::DofIndexing`) |
+
 ## A program that builds and solves models
 
 | 0.2 | 0.3 |
@@ -117,6 +132,9 @@ not model them.
 On the reference toolchain the recorded traces of the library have the bits of 0.2 on one
 rank. These readings changed.
 
+- A node shared by elements with different unknowns has all of them, whatever the order of the
+  elements. A model that mixes beams and bars, and created the bars last, had too few unknowns
+  at the shared nodes in 0.2.
 - The model holds its load factor λ, in two slots as its displacement. `LinearAnalysis` and
   `NonlinearAnalysis::solve()` apply the whole load and leave λ = 1 accepted, and an
   incremental run leaves the λ of its last accepted step. A load added to the model after an

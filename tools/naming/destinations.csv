@@ -290,7 +290,7 @@ xfem/ShiftedHeavisideCrackCrossingRebarElement.hh,xfem/RebarBridge.hh,xfem,publi
 xfem/ShiftedHeavisideKinematicPolicy.hh,xfem/Formulation.hh,xfem,public
 xfem/ShiftedHeavisideRebarCoupling.hh,xfem/EnrichedRebarTie.hh,xfem,public
 xfem/ShiftedHeavisideSolidElement.hh,xfem/Continuum.hh,xfem,public
-xfem/XFEMDofManager.hh,xfem/DofLayout.hh,xfem,public
+xfem/XFEMDofManager.hh,xfem/EnrichedDisplacement.hh,xfem,public
 xfem/XFEMEnrichedApproximation.hh,-,-,delete
 xfem/XFEMEnrichment.hh,xfem/PlaneLevelSet.hh,xfem,public
 petsc/dof.hh,petsc/dof.hh,petsc,public

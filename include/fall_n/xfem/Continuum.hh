@@ -10,12 +10,15 @@
 /// plane proposed by the largest principal strain. Experimental with nonlinear kinematics.
 
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/DofMap.hh>
+#include <fall_n/elem/fields.hh>
 #include <fall_n/xfem/cohesive_law.hh>
 #include <fall_n/xfem/surface.hh>
 #include <fall_n/xfem/Formulation.hh>
-#include <fall_n/xfem/DofLayout.hh>
+#include <fall_n/xfem/EnrichedDisplacement.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 
 #include <fall_n/kin.hh>
@@ -287,10 +290,8 @@ private:
     /// Column descriptors node by node: the 3 standard slots, then 3 per enriching plane. The
     /// constructor fills them; they do not depend on the numbering of the DOFs.
     std::vector<DofSlot> dof_slots_{};
-    /// Local PETSc indices of the columns, in slot order.
+    /// Local PETSc indices of the columns, in slot order; empty before index_dofs().
     std::vector<PetscInt> dof_indices_{};
-    /// True when dof_indices_ is filled.
-    bool dofs_cached_{false};
     /// Weight scales of every Gauss point per plane, filled on first use.
     mutable std::vector<std::vector<double>> plane_scales_cache_{};
     /// Sampled volumes of the two sides of each plane (sampled_volume_), filled on first use.
@@ -494,52 +495,10 @@ private:
         return slots;
     }
 
-    /// Local PETSc indices of the columns in slot order, read from the nodes at every call.
-    ///
-    /// \throws fall_n::Error of kind usage when a node has fewer than 3 DOFs, or an enriched node
-    ///         fewer than 3(1 + number of planes)
-    [[nodiscard]] std::vector<PetscInt> read_dof_indices_() const
+    /// Number of columns of the element vectors, one per slot [-].
+    [[nodiscard]] Eigen::Index num_slots_() const noexcept
     {
-        std::vector<PetscInt> indices;
-        indices.reserve(dof_slots_.size());
-        for (std::size_t node = 0; node < num_nodes(); ++node) {
-            const auto node_dofs = geometry_->node(node).dofs();
-            if (node_dofs.size() < dim) {
-                throw Error{
-                    ErrorKind::usage,
-                    "fall_n::xfem::Continuum: found a node with fewer than three displacement "
-                    "DOFs."};
-            }
-            for (std::size_t c = 0; c < dim; ++c) {
-                indices.push_back(node_dofs[c]);
-            }
-            if (!is_enriched_(node)) {
-                continue;
-            }
-            if (node_dofs.size() < num_node_dofs<dim>(cracks_.size())) {
-                throw Error{
-                    ErrorKind::usage,
-                    "fall_n::xfem::Continuum: enriched node does not expose enriched PETSc DOFs."};
-            }
-            for (std::size_t plane = 0; plane < cracks_.size(); ++plane) {
-                if (!is_enriched_(plane, node)) {
-                    continue;
-                }
-                for (std::size_t c = 0; c < dim; ++c) {
-                    indices.push_back(node_dofs[enriched_component<dim>(plane, c)]);
-                }
-            }
-        }
-        return indices;
-    }
-
-    /// Fills dof_indices_ from the nodes when it is not filled yet.
-    void ensure_dof_cache_()
-    {
-        if (!dofs_cached_) {
-            dof_indices_ = read_dof_indices_();
-            dofs_cached_ = true;
-        }
+        return static_cast<Eigen::Index>(dof_slots_.size());
     }
 
     /// Material gradients ∂N/∂X at ξ, one row per node [1/L].
@@ -1087,7 +1046,7 @@ private:
     /// Cohesive force alone at u_e [F], without advancing the states.
     [[nodiscard]] Eigen::VectorXd cohesive_force_(const Eigen::VectorXd& u_e)
     {
-        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
+        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(num_slots_());
         add_frozen_terms_(u_e, &f_e, nullptr, false);
         return f_e;
     }
@@ -1095,8 +1054,7 @@ private:
     /// Cohesive tangent alone at u_e with a frozen frame [F/L].
     [[nodiscard]] Eigen::MatrixXd frozen_tangent_(const Eigen::VectorXd& u_e)
     {
-        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()),
-                                                    static_cast<Eigen::Index>(dof_indices_.size()));
+        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(num_slots_(), num_slots_());
         add_frozen_terms_(u_e, nullptr, &K_e, false);
         return K_e;
     }
@@ -1319,9 +1277,7 @@ private:
                                                     BulkTangent&& bulk_tangent,
                                                     [[maybe_unused]] bool initial_stress)
     {
-        ensure_dof_cache_();
-        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()),
-                                                    static_cast<Eigen::Index>(dof_indices_.size()));
+        Eigen::MatrixXd K_e = Eigen::MatrixXd::Zero(num_slots_(), num_slots_());
         const auto bulk_scales = bulk_scales_();
 
         for (std::size_t gp = 0; gp < num_points(); ++gp) {
@@ -1619,6 +1575,7 @@ public:
     ///
     /// A descriptor with id ≤ 0 gets id = position + 1, and one with sequence ≤ 0 gets
     /// sequence = id. Every node of the cell is enriched for each active plane that cuts it.
+    /// The id names the enriched unknowns of the plane, so no two planes share one.
     ///
     /// \param geometry      cell of the element, not owned; it must outlive the element
     /// \tparam MaterialType  a mat::TypedMaterial that makes points of PointsType: a
@@ -1628,7 +1585,7 @@ public:
     /// \param cohesive      parameters of the cohesive law, shared by every plane
     /// \param options       tolerances and tangent choices
     /// \throws fall_n::Error of kind usage when geometry is null, when crack_planes is empty or
-    ///         when the cell has not placed its integration points, and of kind
+    ///         repeats an id, or when the cell has not placed its integration points, and of kind
     ///         unsupported when Space::dim ≠ 3
     template <mat::TypedMaterial MaterialType>
         requires std::same_as<mat::PointsOf<MaterialType>, PointsType>
@@ -1651,6 +1608,13 @@ public:
             }
             if (plane.sequence <= 0) {
                 plane.sequence = plane.id;
+            }
+            const auto before = std::span{crack_planes_}.first(cracks_.size());
+            if (std::ranges::contains(before, plane.id, &CrackPlane::id)) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::xfem::Continuum: two crack planes have the id {}; "
+                                        "give each plane its own, which names its unknowns",
+                                        plane.id)};
             }
             cracks_.push_back(plane.level_set);
         }
@@ -1966,29 +1930,58 @@ public:
         return records;
     }
 
-    /// Declares the DOFs of the nodes: 3(1 + number of planes) for a node that some plane
-    /// enriches, 3 for the others. A count is raised, never lowered.
-    void declare_dofs() noexcept
+    /// Declares the displacement on every node of the cell, and on the nodes that some plane
+    /// enriches the enriched unknowns of every plane of the element (EnrichedDisplacement, one
+    /// per plane id), before the model numbers its unknowns.
+    ///
+    /// \param map  map of the model
+    void declare_dofs(DofMap& map) const
     {
         for (std::size_t i = 0; i < num_nodes(); ++i) {
-            auto& node = geometry_->node(i);
-            const std::size_t required =
-                is_enriched_(i) ? num_node_dofs<dim>(cracks_.size()) : DofLayout<dim>::ndof;
-            if (node.num_dofs() < required) {
-                node.set_num_dof(required);
+            const auto node = static_cast<std::size_t>(geometry_->node_id(i));
+            map.declare<elem::Displacement<dim>>(node);
+            if (is_enriched_(i)) {
+                for (const CrackPlane& plane : crack_planes_) {
+                    map.declare<EnrichedDisplacement<dim>>(node, plane.id);
+                }
             }
+        }
+    }
+
+    /// Reads the indices of the unknowns of the element, in slot order. They stay with it.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    /// \throws fall_n::Error of kind usage when a node lacks a field that declare_dofs declares
+    void index_dofs(const DofMap& map)
+    {
+        dof_indices_.clear();
+        dof_indices_.reserve(dof_slots_.size());
+        for (const DofSlot& slot : dof_slots_) {
+            const auto node = static_cast<std::size_t>(geometry_->node_id(slot.node));
+            const mesh::DofRange dofs =
+                slot.enriched
+                    ? map.dofs<EnrichedDisplacement<dim>>(node, crack_planes_[slot.plane].id)
+                    : map.dofs<elem::Displacement<dim>>(node);
+            if (dofs.empty()) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::xfem::Continuum::index_dofs: node {} lacks a "
+                                        "field of the element in the map; call declare_dofs with "
+                                        "the same map first",
+                                        node)};
+            }
+            dof_indices_.push_back(dofs[static_cast<PetscInt>(slot.component)]);
         }
     }
 
     /// Element DOFs u_e read from a local PETSc vector, in slot order [L].
     ///
-    /// The DOF indices are read from the nodes at every call, so they follow the numbering of
-    /// Model::setup() whenever the call comes, and concurrent calls share no state.
+    /// The vector and the element are only read, so concurrent calls on one element are safe.
     ///
     /// \param u_local  local PETSc vector of the model DOFs, not owned
+    /// \throws fall_n::Error of kind usage before index_dofs(), which Model::setup() calls
     [[nodiscard]] Eigen::VectorXd gather(petsc::DofField u_local) const
     {
-        const auto indices = read_dof_indices_();
+        const auto& indices = dofs();
         Eigen::VectorXd u_e(static_cast<Eigen::Index>(indices.size()));
         FALL_N_PETSC_CHECK(VecGetValues(u_local, static_cast<PetscInt>(indices.size()),
                                         indices.data(), u_e.data()));
@@ -2004,8 +1997,7 @@ public:
     /// \param u_e  element DOFs in slot order [L]
     [[nodiscard]] Eigen::VectorXd internal_force(const Eigen::VectorXd& u_e)
     {
-        ensure_dof_cache_();
-        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
+        Eigen::VectorXd f_e = Eigen::VectorXd::Zero(num_slots_());
         const auto bulk_scales = bulk_scales_();
         // Until every point is evaluated at u_e, the points hold no trial of one displacement.
         has_trial_u_ = false;
@@ -2055,7 +2047,6 @@ public:
     /// that have not opened. The committed states are kept.
     [[nodiscard]] Eigen::MatrixXd initial_stiffness_matrix()
     {
-        ensure_dof_cache_();
         // The cohesive states are created at first use, so an empty set stands
         // for planes without history.
         struct RestoreStates {
@@ -2063,8 +2054,7 @@ public:
             std::vector<std::vector<CohesiveCrackVariables>> committed;
             ~RestoreStates() { target = std::move(committed); }
         } restore{cohesive_states_, std::exchange(cohesive_states_, {})};
-        const Eigen::VectorXd u_zero =
-            Eigen::VectorXd::Zero(static_cast<Eigen::Index>(dof_indices_.size()));
+        const Eigen::VectorXd u_zero = Eigen::VectorXd::Zero(num_slots_());
         return assemble_tangent_(
             u_zero,
             [this](std::size_t gp, const strain_type&) {
@@ -2076,14 +2066,12 @@ public:
     /// Cohesive part of the internal force at u_e [F], in slot order; no state advances.
     [[nodiscard]] Eigen::VectorXd cohesive_force(const Eigen::VectorXd& u_e)
     {
-        ensure_dof_cache_();
         return cohesive_force_(u_e);
     }
 
     /// Cohesive part of K_T at u_e for options_.surface_tangent [F/L].
     [[nodiscard]] Eigen::MatrixXd cohesive_K_T(const Eigen::VectorXd& u_e)
     {
-        ensure_dof_cache_();
         if (options_.surface_tangent == SurfaceTangent::nanson) {
             return nanson_tangent_(u_e);
         }
@@ -2113,24 +2101,15 @@ public:
     {
         auto u_e = gather(u_local);
         auto K_e = K_T(u_e);
-        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row_major =
-            K_e;
-        FALL_N_PETSC_CHECK(MatSetValuesLocal(J_mat, static_cast<PetscInt>(dof_indices_.size()),
-                                             dof_indices_.data(),
-                                             static_cast<PetscInt>(dof_indices_.size()),
-                                             dof_indices_.data(), K_row_major.data(), ADD_VALUES));
+        FALL_N_PETSC_CHECK(petsc::add_matrix(J_mat, dofs(), K_e));
     }
 
     /// Adds the initial stiffness to K with local indices (MatSetValuesLocal, ADD_VALUES).
     void add_K(Mat K)
     {
+        const auto& indices = dofs();
         auto K_e = initial_stiffness_matrix();
-        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> K_row_major =
-            K_e;
-        FALL_N_PETSC_CHECK(MatSetValuesLocal(K, static_cast<PetscInt>(dof_indices_.size()),
-                                             dof_indices_.data(),
-                                             static_cast<PetscInt>(dof_indices_.size()),
-                                             dof_indices_.data(), K_row_major.data(), ADD_VALUES));
+        FALL_N_PETSC_CHECK(petsc::add_matrix(K, indices, K_e));
     }
 
     // ── Consistent mass, for dynamics ───────────────────────────────────
@@ -2150,8 +2129,7 @@ public:
     /// a dynamic analysis.
     [[nodiscard]] Eigen::MatrixXd consistent_mass()
     {
-        ensure_dof_cache_();
-        const auto n = static_cast<Eigen::Index>(dof_indices_.size());
+        const auto n = num_slots_();
         Eigen::MatrixXd M_e = Eigen::MatrixXd::Zero(n, n);
         if (!(density_ > 0.0) || n == 0) {
             return M_e;
@@ -2197,12 +2175,7 @@ public:
         if (M_e.size() == 0 || M_e.isZero()) {
             return;
         }
-        const Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> M_row_major =
-            M_e;
-        FALL_N_PETSC_CHECK(MatSetValuesLocal(M, static_cast<PetscInt>(dof_indices_.size()),
-                                             dof_indices_.data(),
-                                             static_cast<PetscInt>(dof_indices_.size()),
-                                             dof_indices_.data(), M_row_major.data(), ADD_VALUES));
+        FALL_N_PETSC_CHECK(petsc::add_matrix(M, dofs(), M_e));
     }
 
     /// Commits the bulk material points at the strains of u_local and advances the cohesive
@@ -2235,9 +2208,16 @@ public:
     }
 
     /// Local PETSc indices of the element DOFs, in slot order.
-    [[nodiscard]] const std::vector<PetscInt>& dofs()
+    ///
+    /// \throws fall_n::Error of kind usage before index_dofs(), which Model::setup() calls
+    [[nodiscard]] const std::vector<PetscInt>& dofs() const
     {
-        ensure_dof_cache_();
+        if (dof_indices_.empty()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::xfem::Continuum: the element has no indices of unknowns yet; "
+                        "Model::setup() gives them, or index_dofs(map) of an element outside a "
+                        "model"};
+        }
         return dof_indices_;
     }
 

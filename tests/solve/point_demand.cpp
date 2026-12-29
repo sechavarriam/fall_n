@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <petsc.h>
@@ -70,8 +71,8 @@ const rc::ColumnSpec column{
 
 const rc::OnsetStrains onset{.cracking = 1.2e-4, .yield = 2.0e-3, .compression = 1.8e-3};
 
-/// A column of 3 m along z between two nodes, with the six degrees of freedom of each numbered
-/// in order and a displacement vector for them.
+/// A column of 3 m along z between two nodes, and a displacement vector for the six degrees of
+/// freedom of each.
 struct Column {
     fall_n::Node<3> n0{0, 0.0, 0.0, 0.0};
     fall_n::Node<3> n1{1, 0.0, 0.0, 3.0};
@@ -83,15 +84,8 @@ struct Column {
     Column()
     {
         cell.set_plex_id(0);
-        PetscInt next = 0;
-        for (auto* node : {&n0, &n1}) {
-            node->set_num_dof(6);
-            for (std::size_t i = 0; i < 6; ++i) {
-                node->set_dof_index(i, next++);
-            }
-        }
         Vec vector = nullptr;
-        REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &vector) == PETSC_SUCCESS);
+        REQUIRE(VecCreateSeq(PETSC_COMM_SELF, 12, &vector) == PETSC_SUCCESS);
         REQUIRE(VecSet(vector, 0.0) == PETSC_SUCCESS);
         u = fall_n::petsc::OwnedDofField{vector};
     }
@@ -153,6 +147,7 @@ TEST_CASE("the demand of an element is the strain ratio of its fibers, each agai
     Column model;
     Beam beam{&model.cell, limited_section()};
     fall_n::elem::StructuralElement element{beam};
+    fall_n::test::number_dofs(fall_n::DofMap{2}, element);
     const solve::PointDemand criterion;
     CHECK(criterion.name() == "point_demand");
 
@@ -209,6 +204,7 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     Column model;
     Beam beam{&model.cell, rc::make_section(column, onset)};
     fall_n::elem::StructuralElement element{beam};
+    fall_n::test::number_dofs(fall_n::DofMap{2}, element);
     const solve::PointDemand criterion;
 
     std::vector<double> peak;
@@ -261,9 +257,11 @@ TEST_CASE("the envelope keeps the largest demand of each fiber and travels with 
     Column plain_model;
     Beam plain_beam{&plain_model.cell, rc::make_section(column)};
     fall_n::elem::StructuralElement plain{plain_beam};
+    fall_n::test::number_dofs(fall_n::DofMap{2}, plain);
     Column limited_model;
     Beam limited_beam{&limited_model.cell, rc::make_section(column, onset)};
     fall_n::elem::StructuralElement limited{limited_beam};
+    fall_n::test::number_dofs(fall_n::DofMap{2}, limited);
     for (const double factor : history) {
         const fall_n::petsc::DofField a = plain_model.top(factor);
         const fall_n::petsc::DofField b = limited_model.top(factor);

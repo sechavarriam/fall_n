@@ -315,7 +315,30 @@ static_assert(!elem::ResidualTerm<Bare>);
 static_assert(elem::ResidualTerm<fall_n::rc::RebarTie>);
 static_assert(elem::ResidualTerm<fall_n::rc::DofTie>);
 static_assert(elem::ResidualTerm<fall_n::xfem::EnrichedRebarTie>);
+// A tie reads the indices of its unknowns from the map of the model. The operation is optional.
+static_assert(elem::DofIndexing<fall_n::rc::RebarTie>);
+static_assert(elem::DofIndexing<fall_n::rc::DofTie>);
+static_assert(elem::DofIndexing<fall_n::xfem::EnrichedRebarTie>);
+static_assert(elem::DofIndexing<elem::Term>);
+static_assert(!elem::DofIndexing<Bare>);
 static_assert(!fall_n::FiniteElement<fall_n::rc::RebarTie>);
+// The fields of unknowns: a type with a name and a positive number of components.
+struct NamelessField {
+    static constexpr std::size_t num_components = 1;
+};
+struct EmptyField {
+    static constexpr std::string_view name = "empty";
+    static constexpr std::size_t num_components = 0;
+};
+static_assert(fall_n::mesh::Field<elem::Displacement<2>>);
+static_assert(fall_n::mesh::Field<elem::Rotation<3>>);
+static_assert(fall_n::mesh::Field<fall_n::xfem::EnrichedDisplacement<3>>);
+static_assert(!fall_n::mesh::Field<NamelessField>);
+static_assert(!fall_n::mesh::Field<EmptyField>);
+static_assert(fall_n::mesh::field_order<elem::Displacement<3>>() <
+              fall_n::mesh::field_order<elem::Rotation<3>>());
+static_assert(fall_n::mesh::field_order<elem::Rotation<3>>() <
+              fall_n::mesh::field_order<fall_n::xfem::EnrichedDisplacement<3>>());
 static_assert(fall_n::FiniteElement<SolidElement>);
 static_assert(fall_n::FiniteElement<fall_n::Element>);
 static_assert(!fall_n::FiniteElement<elem::Term>);

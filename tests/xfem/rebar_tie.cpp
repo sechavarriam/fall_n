@@ -69,13 +69,14 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
         fall_n::rc::LongitudinalBars{
             .bars = {fall_n::rc::Bar{.y = 0.13, .z = -0.21, .area = 1.0e-4, .diameter = 0.01}}});
     const int num_host_nodes = box.grid.num_nodes();
-    // Every host node carries the enriched DOFs of plane 0, every bar node its translations.
-    const auto layout = [num_host_nodes](fall_n::Domain<3>& domain) {
-        for (auto& node : domain.nodes()) {
-            node.set_num_dof(static_cast<int>(node.id()) < num_host_nodes ? 6 : 3);
+    // Every node carries its displacement, and every host node the enriched vector of plane 1.
+    SolidModel model{box.domain, SolidModel::container_type{}};
+    for (const auto& node : box.domain.nodes()) {
+        model.dof_map().declare<fall_n::elem::Displacement<3>>(node.id());
+        if (static_cast<int>(node.id()) < num_host_nodes) {
+            model.dof_map().declare<fall_n::xfem::EnrichedDisplacement<3>>(node.id(), 1);
         }
-    };
-    SolidModel model{box.domain, SolidModel::container_type{}, layout};
+    }
     model.setup();
     DM dm = model.dm();
 
@@ -109,6 +110,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     fall_n::xfem::EnrichedRebarTie tie;
     tie.setup_longitudinal_bars(box.domain, box.grid, box.embeddings, 1, alpha, plane,
                                 fall_n::rc::BarEnds::free, cut_atol);
+    tie.index_dofs(model.dof_map());
     REQUIRE(tie.num_ties() == 1);
     CHECK(largest_force(tie, u, dm) <= 1.0e-10 * alpha * c.norm());
 
@@ -116,6 +118,7 @@ TEST_CASE("a bar node in the band of the plane takes the side the host gives it"
     // pulls on it.
     fall_n::xfem::EnrichedRebarTie narrow;
     narrow.setup_longitudinal_bars(box.domain, box.grid, box.embeddings, 1, alpha, plane);
+    narrow.index_dofs(model.dof_map());
     CHECK(largest_force(narrow, u, dm) > 0.1 * alpha * c.norm());
 
     // The tie is linear: its stiffness times the displacement is its force. No DOF of this

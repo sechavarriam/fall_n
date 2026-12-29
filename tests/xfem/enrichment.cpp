@@ -9,7 +9,7 @@
 #include <fall_n/xfem/RebarBridge.hh>
 #include <fall_n/xfem/Continuum.hh>
 #include <fall_n/petsc/dof.hh>
-#include <fall_n/xfem/DofLayout.hh>
+#include <fall_n/xfem/EnrichedDisplacement.hh>
 #include <fall_n/xfem/PlaneLevelSet.hh>
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
@@ -26,6 +26,7 @@
 #include <petsc.h>
 
 #include "check.hh"
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <algorithm>
@@ -73,10 +74,9 @@ using fall_n::xfem::band_opening;
 using fall_n::xfem::make_crack_band;
 using fall_n::xfem::mark_enriched;
 using fall_n::xfem::enrich;
-using fall_n::xfem::is_enriched;
+using fall_n::xfem::EnrichedDisplacement;
 using fall_n::petsc::global_dof;
 using fall_n::petsc::local_dof;
-using fall_n::xfem::enriched_component;
 using fall_n::xfem::split_jump;
 using fall_n::xfem::RebarBridge;
 using fall_n::xfem::AxisFrame;
@@ -420,22 +420,20 @@ TEST_CASE("shifted Heaviside DOF layout in a model")
     enriched_mask[0] = true;
     enriched_mask[1] = true;
 
-    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> model{
-        domain, material, [&](fall_n::Domain<3>& dof_domain) {
-            const auto count = fall_n::xfem::enrich(dof_domain, enriched_mask);
-            // XFEM DOF hook marks exactly the requested enriched nodes.
-            CHECK(count == 2);
-        }};
+    fall_n::Model<fall_n::elem::Continuum<fall_n::mat::Solid3D>> model{domain, material};
+    // Between the constructor and setup() the map takes the nodes of the mask and no other.
+    CHECK(enrich<3>(model.dof_map(), enriched_mask) == 2);
     model.setup();
+    const fall_n::DofMap& map = model.dof_map();
 
     // Enriched host node carries standard plus Heaviside DOFs.
-    CHECK(domain.node(0).num_dofs() == 6);
+    CHECK(map.num_dofs(0) == 6);
     // Unenriched host node keeps the standard displacement block.
-    CHECK(domain.node(2).num_dofs() == 3);
-    // XFEM layout query detects enriched nodes.
-    CHECK(fall_n::xfem::is_enriched(domain.node(1)));
-    // XFEM layout query rejects standard nodes.
-    CHECK(!fall_n::xfem::is_enriched(domain.node(7)));
+    CHECK(map.num_dofs(2) == 3);
+    // The field of the plane is on the enriched nodes alone.
+    CHECK(map.has<EnrichedDisplacement<3>>(1, 1));
+    CHECK(!map.has<EnrichedDisplacement<3>>(1, 2));
+    CHECK(!map.has<EnrichedDisplacement<3>>(7, 1));
 
     PetscSection section = nullptr;
     ISLocalToGlobalMapping global_map = nullptr;
@@ -451,12 +449,13 @@ TEST_CASE("shifted Heaviside DOF layout in a model")
     // PETSc section stores three DOFs for a standard node.
     CHECK(node2_dof == 3);
 
-    const auto enriched_x = static_cast<PetscInt>(fall_n::xfem::enriched_component<3>(0));
+    const auto enriched_x = static_cast<int>(map.position<EnrichedDisplacement<3>>(0, 1));
+    CHECK(enriched_x == 3);
     const PetscInt local_index = local_dof(section, domain.node(0).plex_id.value(), enriched_x);
     const PetscInt global_index =
         global_dof(section, global_map, domain.node(0).plex_id.value(), enriched_x);
-    // XFEM helper maps enriched component to a PETSc local index.
-    CHECK(local_index >= 0);
+    // The section and the map give the enriched component the same local index.
+    CHECK(local_index == map.dofs<EnrichedDisplacement<3>>(0, 1).front());
     // XFEM helper maps enriched component to a PETSc global index.
     CHECK(global_index >= 0);
 
@@ -823,19 +822,10 @@ TEST_CASE("crack-crossing rebar bridge")
     fall_n::xfem::RebarBridge bridge{
         &domain.cell(0),          steel,  std::array<double, 3>{0.0, 0.0, 0.0},
         Eigen::Vector3d::UnitZ(), 1.0e-4, 0.10};
-    bridge.declare_dofs();
-
-    int next_dof = 0;
-    for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dofs());
-        for (auto& dof : dofs) {
-            dof = next_dof++;
-        }
-        node.set_dof_index(dofs);
-    }
+    const auto map = fall_n::test::number_dofs(fall_n::DofMap{domain}, bridge);
 
     // Crack-crossing rebar bridge declares enriched host DOFs.
-    CHECK(domain.node(0).num_dofs() == 6);
+    CHECK(map.num_dofs(0) == 6);
     // Crack-crossing rebar bridge gathers only axial enriched components.
     CHECK(bridge.dofs().size() == 8);
 
@@ -868,16 +858,7 @@ TEST_CASE("bounded-slip crack-crossing rebar bridge")
         0.10,
         fall_n::xfem::SlipParameters{
             .stiffness = 2.0, .yield_force = 1.0e-4, .hardening_ratio = 0.0, .force_cap = 1.0e-4}};
-    bridge.declare_dofs();
-
-    int next_dof = 0;
-    for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dofs());
-        for (auto& dof : dofs) {
-            dof = next_dof++;
-        }
-        node.set_dof_index(dofs);
-    }
+    const auto map = fall_n::test::number_dofs(fall_n::DofMap{domain}, bridge);
 
     Eigen::VectorXd small_u =
         Eigen::VectorXd::Constant(static_cast<Eigen::Index>(bridge.dofs().size()), 1.0e-5);
@@ -911,16 +892,7 @@ TEST_CASE("corotational crack-crossing rebar bridge")
         bridge_law,
         fall_n::xfem::RebarBridge::BridgeOptions{.axis_frame = fall_n::xfem::AxisFrame::corotated,
                                                  .axis_tangent = true}};
-    bridge.declare_dofs();
-
-    int next_dof = 0;
-    for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dofs());
-        for (auto& dof : dofs) {
-            dof = next_dof++;
-        }
-        node.set_dof_index(dofs);
-    }
+    const auto map = fall_n::test::number_dofs(fall_n::DofMap{domain}, bridge);
 
     // Corotational crack bridge gathers host-frame plus enriched DOFs.
     CHECK(bridge.dofs().size() == 48);

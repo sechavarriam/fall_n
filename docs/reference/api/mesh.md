@@ -65,10 +65,20 @@ Lengths that describe the size of a cell, from its nodes and its Jacobian. The b
 
 `Plex` owns the PETSc DMPlex that stores the incidence graph of the cells and vertices of a
 domain, with labels and without coordinates {cite:p}`KnepleyKarpeev2009_DMPlex`.
-`Domain::build` fills it, and `fall_n::Model` lays the degrees of freedom out on it with a
-PetscSection. A node keeps the PETSc indices of its degrees of freedom in a type that models
+`Domain::build` fills it, and the `fall_n::DofMap` of each model lays its unknowns out on a clone
+of it with a PetscSection. A node carries fields of unknowns, types that model `Field`, and
+`DofRange` is the range of the indices of one of them. A node keeps the PETSc indices of its degrees of freedom in a type that models
 `DofStorage`: `SmallDofs` (inside the object up to a capacity, on the heap beyond it) is the
 default, `InlineDofs` has a fixed capacity and `DynamicDofs` uses a `std::vector`.
+
+```{doxygenconcept} fall_n::mesh::Field
+```
+
+```{doxygenfunction} fall_n::mesh::field_order
+```
+
+```{doxygentypedef} fall_n::mesh::DofRange
+```
 
 ```{doxygenclass} fall_n::mesh::Plex
 :members:

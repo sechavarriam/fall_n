@@ -42,7 +42,9 @@
 #include <fall_n/kin.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Lumping.hh>
+#include <fall_n/elem/detail/NodeFields.hh>
 #include <fall_n/elem/detail/body_force.hh>
+#include <fall_n/elem/fields.hh>
 #include <fall_n/petsc/vec.hh>
 
 namespace fall_n::elem {
@@ -186,40 +188,8 @@ private:
     Lumping lumping_{Lumping::consistent}; ///< form of the matrix of add_mass
     double density_{0.0};
 
-    /// Global indices of the displacement DOFs of the element in node order, as dofs() last
-    /// read them from the nodes.
-    std::vector<PetscInt> dof_indices_;
-
-    /// The first ndof DOF indices of every node, in node order.
-    ///
-    /// They are read from the nodes at every call, so they follow the numbering of
-    /// Model::setup() whenever the call comes, and concurrent calls share no state.
-    ///
-    /// \throws fall_n::Error of kind usage when a node has fewer than ndof DOFs
-    [[nodiscard]] std::vector<PetscInt> collect_dof_indices() const
-    {
-        std::vector<PetscInt> indices;
-        indices.reserve(ndof * num_nodes());
-        for (std::size_t i = 0; i < num_nodes(); ++i) {
-            const auto node_dofs = geometry_->node(i).dofs();
-            if (node_dofs.size() < ndof) {
-                throw Error{
-                    ErrorKind::usage,
-                    "fall_n::elem::Continuum: found a node with fewer standard displacement DOFs "
-                    "than required."};
-            }
-
-            // A node may carry extra family-specific unknowns, e.g. shifted
-            // Heaviside XFEM coefficients appended after the standard
-            // displacement block.  The ordinary continuum kernel must assemble
-            // only its own ndof block; enriched kernels add their contribution
-            // through their own PETSc mappings.
-            for (std::size_t c = 0; c < ndof; ++c) {
-                indices.push_back(node_dofs[c]);
-            }
-        }
-        return indices;
-    }
+    /// Unknowns of the element: on each node, its displacement.
+    detail::NodeFields<Displacement<dim>> dofs_{};
 
 public:
     /// Element displacement DOFs u_e [L] read from a local PETSc vector, in node order.
@@ -227,14 +197,7 @@ public:
     /// The vector and the element are only read, so concurrent calls on one element are safe.
     ///
     /// \param u_local  local (ghosted) PETSc vector of the model DOFs, not owned
-    Eigen::VectorXd gather(petsc::DofField u_local) const
-    {
-        const auto indices = collect_dof_indices();
-        const auto n = static_cast<PetscInt>(indices.size());
-        Eigen::VectorXd u_e(n);
-        FALL_N_PETSC_CHECK(VecGetValues(u_local, n, indices.data(), u_e.data()));
-        return u_e;
-    }
+    Eigen::VectorXd gather(petsc::DofField u_local) const { return dofs_.gather(u_local); }
 
 private:
 public:
@@ -377,12 +340,16 @@ public:
         return records;
     }
 
-    /// Declares dim DOFs at every node of the cell, before the model numbers the DOFs.
-    constexpr void declare_dofs() noexcept
-    {
-        for (std::size_t i = 0; i < num_nodes(); ++i)
-            geometry_->node(i).set_num_dof(dim);
-    };
+    /// Declares the fields of the element on every node of the cell, before the model numbers
+    /// its unknowns.
+    ///
+    /// \param map  map of the model
+    void declare_dofs(DofMap& map) const { dofs_.declare(map, *geometry_); }
+
+    /// Reads the indices of the unknowns of the element, which stay with it.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    void index_dofs(const DofMap& map) { dofs_.index(map, *geometry_); }
 
     /// Number of integration points of the cell's rule.
     constexpr inline auto num_points() const noexcept { return geometry_->num_points(); };
@@ -462,7 +429,7 @@ public:
     /// \param model_K  assembled PETSc matrix, not owned
     void add_K(Mat& model_K)
     {
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         auto K_e = K();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(model_K, indices, K_e));
     };
@@ -506,7 +473,7 @@ public:
     void add_K_sigma(petsc::DofField u_local, Mat K)
     {
         const Eigen::MatrixXd K_e = K_sigma(gather(u_local));
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(K, indices, K_e));
     }
 
@@ -620,11 +587,9 @@ public:
 
     /// Global DOF indices of the element in node order, for callers that assemble the results
     /// of internal_force and K_T themselves.
-    const std::vector<PetscInt>& dofs()
-    {
-        dof_indices_ = collect_dof_indices();
-        return dof_indices_;
-    }
+    ///
+    /// \throws fall_n::Error of kind usage before index_dofs(), which Model::setup() calls
+    [[nodiscard]] const std::vector<PetscInt>& dofs() const { return dofs_.indices(); }
 
     // ========================== Mass matrix (for dynamics) ================================
 
@@ -686,7 +651,7 @@ public:
         if (density_ <= 0.0) {
             return;
         }
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         const Eigen::VectorXd m_e = lumped_mass();
         FALL_N_PETSC_CHECK(VecSetValues(m, static_cast<PetscInt>(indices.size()), indices.data(),
                                         m_e.data(), ADD_VALUES));
@@ -698,7 +663,7 @@ public:
     /// \param M  assembled PETSc mass matrix, not owned
     void add_mass(Mat M)
     {
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         Eigen::MatrixXd M_e = consistent_mass();
         if (is_lumped(lumping_)) {
             M_e = Eigen::MatrixXd{detail::lump(M_e, ndof).asDiagonal()};
@@ -718,7 +683,7 @@ public:
     /// \param f  field of the degrees of freedom of the model [F]; the element adds into it
     void add_body_force(const std::array<double, 3>& b, petsc::DofField f)
     {
-        detail::add_body_force<dim>(*geometry_, 1.0, b, collect_dof_indices(), f);
+        detail::add_body_force<dim>(*geometry_, 1.0, b, dofs_.indices(), f);
     }
 
     // ── Nonlinear element operations (FiniteElement interface) ────────────
@@ -732,7 +697,7 @@ public:
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::VectorXd f_e = internal_force(u_e);
 
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         FALL_N_PETSC_CHECK(VecSetValues(f_local, static_cast<PetscInt>(indices.size()),
                                         indices.data(), f_e.data(), ADD_VALUES));
     }
@@ -751,7 +716,7 @@ public:
         Eigen::VectorXd u_e = gather(u_local);
         Eigen::MatrixXd K_e = K_T(u_e);
 
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         FALL_N_PETSC_CHECK(fall_n::petsc::add_matrix(J_mat, indices, K_e));
     }
 
@@ -844,7 +809,7 @@ public:
     ///               the DOF indices address
     auto dof_values(const auto& model)
     {
-        const auto indices = collect_dof_indices();
+        const auto& indices = dofs_.indices();
         std::vector<PetscScalar> u(indices.size());
         FALL_N_PETSC_CHECK(VecGetValues(model.displacement(), static_cast<PetscInt>(indices.size()),
                                         indices.data(), u.data()));

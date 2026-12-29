@@ -13,7 +13,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -22,6 +24,8 @@
 #include <petscmat.h>
 #include <petscvec.h>
 
+#include <fall_n/DofMap.hh>
+#include <fall_n/Error.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/dof.hh>
 #include <fall_n/petsc/vec.hh>
@@ -108,6 +112,24 @@ inline double lagrange_1d(int n, int i, double t) noexcept
         return 0.25 * (1.0 + xn * xi) * (1.0 - eta * eta) * (1.0 + zn * zeta);
     }
     return 0.25 * (1.0 + xn * xi) * (1.0 + yn * eta) * (1.0 - zeta * zeta);
+}
+
+/// The DM of a tie that index_dofs() has bound to a model.
+///
+/// \param dm    DM of the tie, null before index_dofs()
+/// \param name  class of the tie, for the message
+/// \throws fall_n::Error of kind usage when dm is null
+[[nodiscard]] inline DM require_bound(DM dm, std::string_view name)
+{
+    if (dm == nullptr) {
+        throw Error{
+            ErrorKind::usage,
+            std::format("fall_n::rc::{}: the ties have no unknowns yet; register them with "
+                        "Model::add_term, or call index_dofs(map) with the map of the model "
+                        "after its setup()",
+                        name)};
+    }
+    return dm;
 }
 
 /// Host nodes of an embedded point and the values N_a of their shape functions at it.
@@ -551,13 +573,14 @@ enum class BarEnds {
 
 /// Penalty ties of embedded bar nodes to the displacement interpolated by their hexahedral host.
 ///
-/// setup() builds one Tie per bar node that has DOFs. The class is a residual term of the
-/// model built on the domain given to setup() (elem::ResidualTerm), so Model::add_term makes
-/// the ties part of the problem that every analysis solves: add_internal_force() adds the tie
-/// forces and add_K_T() their tangent, each component of each tie through bond(), the linear
-/// penalty f = α g unless set_bond() changes it [Wriggers2006_ComputationalContactMechanics].
-/// The limit α → ∞ enforces the embedding g = 0. A tie keeps no history, so commit() and
-/// revert() do nothing.
+/// setup() builds one Tie per bar node from the geometry of the mesh. The class is a residual
+/// term of a model on that domain (elem::ResidualTerm), so Model::add_term makes the ties part
+/// of the problem that every analysis solves. The model gives them their unknowns
+/// (index_dofs()), which leaves out the bar nodes that no element of the model uses. Then
+/// add_internal_force() adds the tie forces and add_K_T() their tangent, each component of each
+/// tie through bond(), the linear penalty f = α g unless set_bond() changes it
+/// [Wriggers2006_ComputationalContactMechanics]. The limit α → ∞ enforces the embedding g = 0. A
+/// tie keeps no history, so commit() and revert() do nothing.
 ///
 /// Deviation from [ElwiHrudey1989_CurvedEmbeddedReinforcement]: the bar keeps its own nodes
 /// and DOFs, and a penalty at each bar node replaces the elimination of the bar DOFs by host
@@ -571,10 +594,8 @@ public:
     /// Ties the nodes of the longitudinal bars built by make_reinforced_box.
     ///
     /// embeddings is ReinforcedBox::embeddings, bar by bar, with step · num_cells_z + 1 nodes
-    /// per bar. Nodes without DOFs are skipped. With two-node bar cells on a quadratic grid the
-    /// mid-level bar nodes belong to no cell and have none. With three-node bar cells they have
-    /// DOFs and are tied. The host shape functions are those of the cells of the grid, grid.hex.
-    /// The call replaces any previous ties and logs their number and α at util::Level::info.
+    /// per bar. The host shape functions are those of the cells of the grid, grid.hex. The call
+    /// replaces any previous ties.
     ///
     /// \param domain          domain built by make_reinforced_box
     /// \param grid            grid of that box mesh
@@ -593,7 +614,7 @@ public:
                BarEnds ends = BarEnds::free)
     {
         alpha_ = alpha;
-        dm_ = domain.plex.dm;
+        dm_ = nullptr;
         couplings_.clear();
 
         const int step = grid.step;
@@ -609,29 +630,18 @@ public:
                 const auto& emb = embeddings.at(embedding_index);
                 const auto& rebar_node = domain.node(static_cast<std::size_t>(emb.node));
 
-                // Two-node bar cells on a quadratic grid leave the mid-level
-                // bar nodes outside every cell, without DOFs. Three-node bar
-                // cells give them DOFs, so they are tied.
-                if (rebar_node.num_dofs() == 0) {
-                    continue;
-                }
-
                 couplings_.push_back(Tie{
                     .bar_id = rebar_node.plex_id.value(),
                     .weights = detail::host_weights(domain, grid, emb),
                 });
             }
         }
-
-        util::info("rc::RebarTie", "Penalty coupling: {} active rebar nodes, alpha = {:.1e}",
-                   couplings_.size(), alpha_);
     }
 
     /// Ties arbitrary embedded nodes, such as the nodes in ReinforcedBox::path_embeddings.
     ///
-    /// One tie per entry whose node has DOFs, with the host shape functions of the cells of
-    /// the grid, grid.hex. The call replaces any previous ties and logs their number and α at
-    /// util::Level::info.
+    /// One tie per entry, with the host shape functions of the cells of the grid, grid.hex. The
+    /// call replaces any previous ties.
     ///
     /// \param domain      domain that holds the nodes and their host cells
     /// \param grid        grid of the box mesh of the host cells
@@ -643,25 +653,41 @@ public:
                double alpha)
     {
         alpha_ = alpha;
-        dm_ = domain.plex.dm;
+        dm_ = nullptr;
         couplings_.clear();
         couplings_.reserve(embeddings.size());
 
         for (const auto& emb : embeddings) {
             const auto& rebar_node = domain.node(static_cast<std::size_t>(emb.node));
-            if (rebar_node.num_dofs() == 0) {
-                continue;
-            }
 
             couplings_.push_back(Tie{
                 .bar_id = rebar_node.plex_id.value(),
                 .weights = detail::host_weights(domain, grid, emb),
             });
         }
+    }
 
-        util::info("rc::RebarTie",
-                   "Penalty coupling: {} active arbitrary embedded nodes, alpha = {:.1e}",
-                   couplings_.size(), alpha_);
+    /// Takes the unknowns of the ties from the map of the model (elem::DofIndexing), and leaves
+    /// out the bar nodes that carry none.
+    ///
+    /// Two-node bar cells on a quadratic grid leave the mid-level bar nodes outside every cell,
+    /// without unknowns. Three-node bar cells give them their displacement, so they stay tied.
+    /// The first call logs the number of ties and α at util::Level::info. Model calls it for a
+    /// registered term.
+    ///
+    /// \param map  map of the model, after DofMap::set_up(); its DM must outlive the ties
+    void index_dofs(const DofMap& map)
+    {
+        const PetscSection section = map.section();
+        const bool is_first = dm_ == nullptr;
+        dm_ = map.dm();
+        std::erase_if(couplings_, [section](const Tie& tie) {
+            return petsc::local_dof(section, tie.bar_id, 0) < 0;
+        });
+        if (is_first) {
+            util::info("rc::RebarTie", "Penalty coupling: {} active rebar nodes, alpha = {:.1e}",
+                       couplings_.size(), alpha_);
+        }
     }
 
     /// Adds the linear stiffness of the ties, their tangent at zero gap, into K
@@ -671,10 +697,10 @@ public:
     /// saturating law. The values enter with MatSetValues(ADD_VALUES), so the caller assembles
     /// the matrix afterward.
     ///
-    /// \param K  stiffness matrix of the DM of the domain given to setup() [F/L], added to
+    /// \param K  stiffness matrix of the DM of the model [F/L], added to
     void add_K(Mat K) const
     {
-        detail::add_stiffness(couplings_, law_.evaluate(0.0, alpha_).tangent, K, dm_);
+        detail::add_stiffness(couplings_, law_.evaluate(0.0, alpha_).tangent, K, bound_dm());
     }
 
     /// Adds the tie forces at the displacement u_local into f_local (elem::ResidualTerm).
@@ -682,11 +708,11 @@ public:
     /// A constrained component receives its force in the local vector, as it does from an
     /// element, and the scatter to a global vector leaves it out.
     ///
-    /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
+    /// \param u_local  local displacement vector of the DM of the model [L]
     /// \param f_local  local internal-force vector of that DM [F], added to
     void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const
     {
-        detail::add_force(couplings_, alpha_, law_, u_local, f_local, dm_);
+        detail::add_force(couplings_, alpha_, law_, u_local, f_local, bound_dm());
     }
 
     /// Adds the tie tangent at the displacement u_local into K (elem::ResidualTerm).
@@ -694,11 +720,11 @@ public:
     /// The values enter with MatSetValues(ADD_VALUES), so the caller assembles the matrix
     /// afterward.
     ///
-    /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
+    /// \param u_local  local displacement vector of the DM of the model [L]
     /// \param K        tangent matrix of that DM [F/L], added to
     void add_K_T(petsc::DofField u_local, Mat K) const
     {
-        detail::add_stiffness(couplings_, alpha_, law_, u_local, K, dm_);
+        detail::add_stiffness(couplings_, alpha_, law_, u_local, K, bound_dm());
     }
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
@@ -707,7 +733,8 @@ public:
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}
 
-    /// Number of ties, one per tied node [-].
+    /// Number of ties, one per tied node [-]. Before index_dofs() it counts the bar nodes
+    /// without unknowns too.
     [[nodiscard]] std::size_t num_ties() const noexcept { return couplings_.size(); }
 
     /// Penalty stiffness α per node [F/L].
@@ -724,8 +751,13 @@ public:
 private:
     double alpha_{1.0e6};          ///< penalty stiffness α per node [F/L]
     BondSlip law_{};               ///< bond law of every tie component
-    DM dm_{nullptr};               ///< DM of the domain given to setup(); not owned
+    DM dm_{nullptr};               ///< DM of the model; not owned, null before index_dofs()
     std::vector<Tie> couplings_{}; ///< one tie per tied node
+
+    /// The DM of the model.
+    ///
+    /// \throws fall_n::Error of kind usage before index_dofs()
+    [[nodiscard]] DM bound_dm() const { return detail::require_bound(dm_, "RebarTie"); }
 };
 
 /// Gap g = u_slave − u_anchor of a DOF tie in its component [L].
@@ -859,9 +891,9 @@ namespace fall_n::rc {
 /// setup() pairs every node of a set with the anchor. The force α (u_slave − u_anchor) and the
 /// tangent α act in the chosen component only, so the nodes follow the anchor in that
 /// component, exactly in the limit α → ∞ [Wriggers2006_ComputationalContactMechanics]. The
-/// class is a residual term of the model built on the domain given to setup()
-/// (elem::ResidualTerm), registered with Model::add_term. A tie keeps no history, so commit()
-/// and revert() do nothing.
+/// class is a residual term of a model on that domain (elem::ResidualTerm), registered with
+/// Model::add_term, which gives it its unknowns (index_dofs()). A tie keeps no history, so
+/// commit() and revert() do nothing.
 class DofTie {
 public:
     /// Tie set with no ties, α = 10⁶, component 0 and anchor node 0.
@@ -869,8 +901,7 @@ public:
 
     /// Ties one component of every node of slave_nodes to the same component of the anchor.
     ///
-    /// The anchor itself and nodes without DOFs are skipped. The call replaces any previous ties
-    /// and logs their number, the anchor, the component and α at util::Level::info.
+    /// The anchor itself is skipped. The call replaces any previous ties.
     ///
     /// \param domain          domain that holds the nodes
     /// \param slave_nodes     ids of the nodes to tie
@@ -886,7 +917,7 @@ public:
                double alpha)
     {
         alpha_ = alpha;
-        dm_ = domain.plex.dm;
+        dm_ = nullptr;
         ties_.clear();
         component_ = component;
         anchor_node_id_ = anchor_node_id;
@@ -898,20 +929,35 @@ public:
                 continue;
             }
             const auto& slave = domain.node(node_id);
-            if (slave.num_dofs() == 0) {
-                continue;
-            }
             ties_.push_back(DofPair{
                 .anchor_plex_id = anchor_id,
                 .slave_plex_id = slave.plex_id.value(),
                 .component = component,
             });
         }
+    }
 
-        util::info(
-            "rc::DofTie",
-            "Penalty DOF tie: {} slave nodes tied to anchor {} on component {}, alpha = {:.1e}",
-            ties_.size(), anchor_node_id_, component_, alpha_);
+    /// Takes the unknowns of the ties from the map of the model (elem::DofIndexing), and leaves
+    /// out the slave nodes that carry none.
+    ///
+    /// The first call logs the number of ties, the anchor, the component and α at
+    /// util::Level::info. Model calls it for a registered term.
+    ///
+    /// \param map  map of the model, after DofMap::set_up(); its DM must outlive the ties
+    void index_dofs(const DofMap& map)
+    {
+        const PetscSection section = map.section();
+        const bool is_first = dm_ == nullptr;
+        dm_ = map.dm();
+        std::erase_if(ties_, [section](const DofPair& tie) {
+            return petsc::local_dof(section, tie.slave_plex_id, 0) < 0;
+        });
+        if (is_first) {
+            util::info(
+                "rc::DofTie",
+                "Penalty DOF tie: {} slave nodes tied to anchor {} on component {}, alpha = {:.1e}",
+                ties_.size(), anchor_node_id_, component_, alpha_);
+        }
     }
 
     /// Adds the linear stiffness of the ties, α per tie, into K (elem::ResidualTerm).
@@ -919,25 +965,25 @@ public:
     /// The values enter with MatSetValues(ADD_VALUES), so the caller assembles the matrix
     /// afterward.
     ///
-    /// \param K  stiffness matrix of the DM of the domain given to setup() [F/L], added to
-    void add_K(Mat K) const { detail::add_stiffness(ties_, alpha_, K, dm_); }
+    /// \param K  stiffness matrix of the DM of the model [F/L], added to
+    void add_K(Mat K) const { detail::add_stiffness(ties_, alpha_, K, bound_dm()); }
 
     /// Adds the tie forces at the displacement u_local into f_local (elem::ResidualTerm).
     ///
     /// A constrained DOF receives its force in the local vector, as it does from an element,
     /// and the scatter to a global vector leaves it out.
     ///
-    /// \param u_local  local displacement vector of the DM of the domain given to setup() [L]
+    /// \param u_local  local displacement vector of the DM of the model [L]
     /// \param f_local  local internal-force vector of that DM [F], added to
     void add_internal_force(petsc::DofField u_local, petsc::DofField f_local) const
     {
-        detail::add_force(ties_, alpha_, u_local, f_local, dm_);
+        detail::add_force(ties_, alpha_, u_local, f_local, bound_dm());
     }
 
     /// Adds the tie tangent into K (elem::ResidualTerm). The tie is linear, so the tangent is
     /// the linear stiffness of add_K() and the displacement is not read.
     ///
-    /// \param K  tangent matrix of the DM of the domain given to setup() [F/L], added to
+    /// \param K  tangent matrix of the DM of the model [F/L], added to
     void add_K_T(petsc::DofField /*u_local*/, Mat K) const { add_K(K); }
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
@@ -962,8 +1008,13 @@ private:
     double alpha_{1.0e6};           ///< penalty stiffness α per tie [F/L]
     int component_{0};              ///< tied displacement component [-]
     std::size_t anchor_node_id_{0}; ///< id of the anchor node in the domain
-    DM dm_{nullptr};                ///< DM of the domain given to setup(); not owned
+    DM dm_{nullptr};                ///< DM of the model; not owned, null before index_dofs()
     std::vector<DofPair> ties_{};   ///< one tie per tied node
+
+    /// The DM of the model.
+    ///
+    /// \throws fall_n::Error of kind usage before index_dofs()
+    [[nodiscard]] DM bound_dm() const { return detail::require_bound(dm_, "DofTie"); }
 };
 
 } // namespace fall_n::rc

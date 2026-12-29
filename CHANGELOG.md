@@ -29,6 +29,14 @@ contributions that are not finite elements.
   last evaluation through the unknowns, or the one that `Model::set_trial(u)` left. The forms of
   `Model::add_internal_force`, `Model::add_K_T` and `Model::commit` that take `petsc::Unknowns`
   evaluate and accept the model from the vector of a solver, and write the trial slot.
+- `fall_n::DofMap`, the unknowns of a model on the nodes of its mesh, in `<fall_n/DofMap.hh>`.
+  Each model owns one (`Model::dof_map()`), so any number of models share a domain. A node carries
+  fields, and a field is a type that models `mesh::Field`: `elem::Displacement<dim>`,
+  `elem::Rotation<dim>`, `xfem::EnrichedDisplacement<dim>` and those that a program adds. The PETSc
+  section of the model names them. `Model::fix<Field>` and `Model::prescribe<Field>` constrain a
+  field by name.
+- `elem::DofIndexing`, the capability of a term that reads the indices of its unknowns from the
+  map of the model (`index_dofs(map)`).
 - The example `meshfree_efg`, a plane solid discretized by the element-free Galerkin method. It
   is a problem written with public interfaces only, without a `Domain` or a `Model`, which
   `LinearAnalysis` and `NonlinearAnalysis` solve with the laws of `mat`. The guide
@@ -171,6 +179,18 @@ contributions that are not finite elements.
 
 ### Changed
 
+- **Breaking.** The unknowns of the nodes are of the model and not of the domain.
+  `fall_n::FiniteElement` asks for `declare_dofs(map)` and `index_dofs(map)`, with the
+  `fall_n::DofMap` of the model, in place of `declare_dofs()`. The indices `dofs()` of an element
+  exist after `Model::setup()`, and asking for them before is a usage error.
+- **Changes results.** A node shared by elements with different unknowns carries the union of
+  them. In 0.2 the last element that was created decided the number of unknowns of the node, so a
+  beam that shared a node with a bar created after it read indices that did not exist.
+- **Changes behaviour.** `xfem::EnrichedRebarTie` and `xfem::RebarBridge` act on the crack plane
+  whose id they are given, 1 by default, and `xfem::Continuum` rejects two planes with the same
+  id.
+- **Changes behaviour.** A cell built from nodes that belong to no domain gives their ids in
+  `node_id(a)`. It gave 0 for every node.
 - **Breaking.** The actions of a dynamic analysis are of the model. `set_pattern`,
   `set_force_function`, `set_prescribed_function` and `set_damping` of `DynamicAnalysis` are
   removed: call them on the model. The model keeps a copy of the pattern, where the analysis
@@ -319,6 +339,12 @@ contributions that are not finite elements.
 
 ### Removed
 
+- The hook of the constructors of `Model` that edited the domain before the numbering, and its
+  type `dof_hook_type`. A program that needs an unknown that no element declares calls
+  `model.dof_map().declare<Field>(node)` before `Model::setup()`.
+- The header `<fall_n/xfem/DofLayout.hh>`, with `xfem::DofLayout`, `is_enriched`, `num_node_dofs` and
+  `enriched_component`. `DofMap::has`, `num_dofs` and `position` answer the same questions for any
+  field. `xfem::enrich` takes the map of the model.
 - `rc::RebarTie::add_ghosted_force`. `add_internal_force` adds into a local vector, which is
   what it did through a global work vector.
 - `DynamicAnalysis::set_initial_conditions`, `nodal_displacement` and `set_density`. An analysis

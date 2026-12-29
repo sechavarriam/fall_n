@@ -63,7 +63,8 @@ static void create_unit_cube(fall_n::Domain<dim>& D)
 // =============================================================================
 
 struct MockElement {
-    void declare_dofs() {}
+    void declare_dofs(fall_n::DofMap&) {}
+    void index_dofs(const fall_n::DofMap&) {}
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
     void add_K_T(fall_n::petsc::DofField, Mat) {}
@@ -76,7 +77,8 @@ struct MockElement {
 };
 
 struct IncompleteElement {
-    void declare_dofs() {}
+    void declare_dofs(fall_n::DofMap&) {}
+    void index_dofs(const fall_n::DofMap&) {}
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
     void add_K_T(fall_n::petsc::DofField, Mat) {}
@@ -115,7 +117,8 @@ struct TrackingElement {
     bool committed = false;
     bool reverted = false;
 
-    void declare_dofs() {}
+    void declare_dofs(fall_n::DofMap&) {}
+    void index_dofs(const fall_n::DofMap&) {}
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
     void add_K_T(fall_n::petsc::DofField, Mat) {}
@@ -132,7 +135,8 @@ private:
     std::vector<PetscInt> dofs_{0, 1};
 
 public:
-    void declare_dofs() {}
+    void declare_dofs(fall_n::DofMap&) {}
+    void index_dofs(const fall_n::DofMap&) {}
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
     void add_K_T(fall_n::petsc::DofField, Mat) {}

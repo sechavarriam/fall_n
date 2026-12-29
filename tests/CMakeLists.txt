@@ -354,6 +354,9 @@ fall_n_test(mesh dof_storage
 fall_n_test(mesh domain_vertices
     LIBS FULL  LABEL unit)
 
+fall_n_test(mesh dof_map
+    LIBS FULL  LABEL unit)
+
 fall_n_test(mesh msh_reader
     LIBS FULL  LABEL unit)
 

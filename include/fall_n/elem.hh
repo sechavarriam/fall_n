@@ -8,6 +8,7 @@
 /// material points and sections, and the frame builder. It declares nothing itself.
 
 #include <fall_n/elem/HostedSection.hh>
+#include <fall_n/elem/fields.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/elem/HostedPoint.hh>
 #include <fall_n/elem/Lumping.hh>

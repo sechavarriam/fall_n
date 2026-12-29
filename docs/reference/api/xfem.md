@@ -43,19 +43,16 @@ plane. `is_cut` and `mark_enriched` find the cells that a plane cuts and the nod
 
 ## Enriched degrees of freedom
 
-A node enriched for planes 0, 1, … carries q_I = [u_x, u_y, u_z, a1_x, a1_y, a1_z, a2_x, …], so
-plane p occupies the degrees of freedom Dim·(1 + p) to Dim·(2 + p) − 1. `DofLayout` describes
-this layout, `enrich` raises the masked nodes of a domain to the single-plane layout, and
-`is_enriched`, `num_node_dofs` and `enriched_component` query it.
+An enriched node carries q_I = [u_x, u_y, u_z, a1_x, a1_y, a1_z, a2_x, …], its displacement and
+one enriched vector per plane. The enriched vectors are the field `xfem::EnrichedDisplacement`,
+which repeats on a node under the id of each plane (`CrackPlane::id`), the tag of
+`fall_n::DofMap`. `enrich` declares it on the masked nodes of a map.
 
-```{doxygenstruct} fall_n::xfem::DofLayout
+```{doxygenstruct} fall_n::xfem::EnrichedDisplacement
 :members:
 ```
 
 ```{doxygenfunction} fall_n::xfem::enrich
-```
-
-```{doxygenfunction} fall_n::xfem::is_enriched
 ```
 
 ## The enriched solid

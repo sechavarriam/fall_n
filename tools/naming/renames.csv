@@ -6752,3 +6752,8 @@ v03:27.1,V03-D27,member,external_force,fall_n::Model::external_force,class:Nonli
 v03:50.1,V03-D50,member,set_variant,set_constraint,class:ArcLengthSolver,code,"0.3, decision D50 (2026-12-28): the setter is named after its type, solve::ArcConstraint",yes
 v03:50.2,V03-D50,member,lambda,load_factor,class:ArcLengthSolver,code,"0.3, decision D50 (2026-12-28): the name of the accepted load factor in Model and solve::LoadScalable",yes
 v03:50.3,V03-D50,member,solve_n_steps,solve,class:ArcLengthSolver,code,"0.3, decision D50 (2026-12-28): the run of the analysis, as in the other two",yes
+v03:52.1,V03-D52,type,DofLayout,fall_n::xfem::EnrichedDisplacement,fall_n::xfem,code,"0.3, decision D52 (2026-12-29): the unknowns of a node are fields of fall_n::DofMap",yes
+v03:52.2,V03-D52,function,is_enriched,fall_n::DofMap::has,fall_n::xfem,code,"0.3, decision D52 (2026-12-29): the unknowns of a node are fields of fall_n::DofMap",yes
+v03:52.3,V03-D52,function,num_node_dofs,fall_n::DofMap::num_dofs,fall_n::xfem,code,"0.3, decision D52 (2026-12-29): the unknowns of a node are fields of fall_n::DofMap",yes
+v03:52.4,V03-D52,function,enriched_component,fall_n::DofMap::position,fall_n::xfem,code,"0.3, decision D52 (2026-12-29): the unknowns of a node are fields of fall_n::DofMap",yes
+v03:52.5,V03-D52,member,ndof,num_components,class:ShiftedHeavisideDofLayout,code,"0.3, decision D52 (2026-12-29): the unknowns of a node are fields of fall_n::DofMap",yes

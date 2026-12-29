@@ -11,8 +11,11 @@
 
 #include <concepts>
 #include <cstddef>
+#include <utility>
+
 #include <petsc.h>
 
+#include <fall_n/DofMap.hh>
 #include <fall_n/elem/Term.hh>
 
 namespace fall_n {
@@ -20,8 +23,11 @@ namespace fall_n {
 /// Element protocol of the global assembly and of the nonlinear solution: a residual term
 /// bound to a mesh cell.
 ///
-/// Model calls declare_dofs on every element before it lays out the PETSc section of the
-/// degrees of freedom. The five operations of elem::ResidualTerm do the rest: Model calls
+/// Model calls declare_dofs(map) on every element, where the element declares the fields that it
+/// uses on its nodes (DofMap::declare). A node that several elements share carries the union of
+/// their fields. Model then numbers the unknowns and calls index_dofs(map), where the element
+/// reads the local indices of its own (DofMap::dofs). An element keeps those indices and never
+/// the map. The five operations of elem::ResidualTerm do the rest: Model calls
 /// add_K in linear assembly, add_internal_force and add_K_T when an analysis asks for the
 /// residual and the Jacobian, commit after a converged step and revert after a rejected one
 /// [PETScUsersManual2026]. The vectors are local vectors of the DM of the model, with the
@@ -32,16 +38,19 @@ namespace fall_n {
 /// protocol: each element type defines its own. Optional capabilities (local-vector assembly,
 /// mass, output) are the concepts of elem/capabilities.hh, tested where they are used.
 ///
-/// \tparam E  element type; in the requirements e is a mutable element and ce a const one
+/// \tparam E  element type; in the requirements e is a mutable element, ce a const one and map
+///            the DofMap of the model
 template <typename E>
-concept FiniteElement = elem::ResidualTerm<E> && requires(E e, E const ce) {
+concept FiniteElement = elem::ResidualTerm<E> && requires(E e, E const ce, DofMap& map) {
     // Number of nodes, number of integration points, and the DMPlex point of the cell.
     { ce.num_nodes() } -> std::convertible_to<std::size_t>;
     { ce.num_points() } -> std::convertible_to<std::size_t>;
     { ce.plex_id() } -> std::convertible_to<PetscInt>;
 
-    // Sets the number of degrees of freedom of every node of the element.
-    e.declare_dofs();
+    // Declares the fields of the element on its nodes, and reads the indices of its unknowns
+    // once the model has numbered them.
+    e.declare_dofs(map);
+    e.index_dofs(std::as_const(map));
 };
 
 } // namespace fall_n

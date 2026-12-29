@@ -13,6 +13,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/Node.hh>
 #include <fall_n/Domain.hh>
+#include <fall_n/DofMap.hh>
 #include <fall_n/FiniteElement.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/Material.hh>

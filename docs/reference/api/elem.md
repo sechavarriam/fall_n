@@ -149,6 +149,25 @@ ships are the penalty ties `rc::RebarTie` and `rc::DofTie` ({doc}`rc`) and
 :members:
 ```
 
+A term that touches unknowns by name reads their indices from the map of the model, with one
+more operation, `index_dofs(map)`.
+
+```{doxygenconcept} fall_n::elem::DofIndexing
+```
+
+## Fields
+
+The unknowns of the elements of the library on a node, as fields of the `fall_n::DofMap` of the
+model.
+
+```{doxygenstruct} fall_n::elem::Displacement
+:members:
+```
+
+```{doxygenstruct} fall_n::elem::Rotation
+:members:
+```
+
 ## Capabilities
 
 Beyond the protocol of `fall_n::FiniteElement`, an element type may model optional

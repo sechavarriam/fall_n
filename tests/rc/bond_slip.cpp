@@ -15,6 +15,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "check.hh"
 #include "doctest.h"
 
 #include <fall_n/Domain.hh>
@@ -221,6 +222,8 @@ TEST_CASE("the tangent of a DOF tie with one constrained DOF is the derivative o
         fall_n::rc::DofTie tie;
         const std::array<std::size_t, 1> slaves{slave};
         tie.setup(domain, slaves, anchor, 0, alpha);
+        CHECK_THROWS_KIND(tie_force(tie, model.displacement(), dm), fall_n::ErrorKind::usage);
+        tie.index_dofs(model.dof_map());
         REQUIRE(tie.num_ties() == 1);
 
         fall_n::petsc::OwnedDofField u;
@@ -269,23 +272,23 @@ TEST_CASE("the bar ties of a hex20 host interpolate with the basis of its grid")
         fall_n::rc::LongitudinalBars{
             .bars = {fall_n::rc::Bar{.y = 0.13, .z = -0.21, .area = 1.0e-4, .diameter = 0.01}}});
     const auto& grid = box.grid;
-    const auto layout = [&grid](fall_n::Domain<3>& domain) {
-        const int nx = grid.num_nodes_x();
-        const int ny = grid.num_nodes_y();
-        for (auto& node : domain.nodes()) {
-            const auto id = static_cast<int>(node.id());
-            const bool host = id < grid.num_nodes();
-            const bool active = !host || grid.is_active(id % nx, (id / nx) % ny, id / (nx * ny));
-            node.set_num_dof(active ? 3 : 0);
+    SolidModel model{box.domain, SolidModel::container_type{}};
+    const int nx = grid.num_nodes_x();
+    const int ny = grid.num_nodes_y();
+    for (const auto& node : box.domain.nodes()) {
+        const auto id = static_cast<int>(node.id());
+        const bool host = id < grid.num_nodes();
+        if (!host || grid.is_active(id % nx, (id / nx) % ny, id / (nx * ny))) {
+            model.dof_map().declare<fall_n::elem::Displacement<3>>(node.id());
         }
-    };
-    SolidModel model{box.domain, SolidModel::container_type{}, layout};
+    }
     model.setup();
     DM dm = model.dm();
 
     constexpr double alpha = 1.0e3;
     fall_n::rc::RebarTie tie;
     tie.setup(box.domain, grid, box.embeddings, 1, alpha);
+    tie.index_dofs(model.dof_map());
     // Five nodes along the bar, the two end nodes untied.
     REQUIRE(tie.num_ties() == 3);
 

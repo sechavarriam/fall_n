@@ -10,6 +10,7 @@
 
 #include <petsc.h>
 
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <fall_n/Element.hh>
@@ -57,19 +58,16 @@ struct ShellFixture3D {
     ShellFixture3D() { geom.set_plex_id(0); }
 };
 
-/// A zero displacement vector for some nodes, whose six DOFs each are numbered here in order.
-/// An element that keeps its sections in one set reads them at a displacement.
-fall_n::petsc::OwnedDofField zero_displacement(std::initializer_list<fall_n::Node<3>*> nodes)
+/// A zero displacement vector for an element on num_nodes loose nodes, whose degrees of freedom
+/// are numbered here. An element that keeps its sections in one set reads them at a
+/// displacement.
+template <class ElementType>
+fall_n::petsc::OwnedDofField zero_displacement(std::size_t num_nodes, ElementType& element)
 {
-    PetscInt next = 0;
-    for (auto* node : nodes) {
-        node->set_num_dof(6);
-        for (std::size_t i = 0; i < 6; ++i) {
-            node->set_dof_index(i, next++);
-        }
-    }
+    const auto map = fall_n::test::number_dofs(fall_n::DofMap{num_nodes}, element);
     Vec u = nullptr;
-    REQUIRE(VecCreateSeq(PETSC_COMM_SELF, next, &u) == PETSC_SUCCESS);
+    REQUIRE(VecCreateSeq(PETSC_COMM_SELF, static_cast<PetscInt>(map.num_dofs()), &u) ==
+            PETSC_SUCCESS);
     REQUIRE(VecSet(u, 0.0) == PETSC_SUCCESS);
     return fall_n::petsc::OwnedDofField{u};
 }
@@ -96,7 +94,7 @@ TEST_CASE("section_snapshots of a fiber beam carry fibers")
         &fix.geom, col_section};
     fall_n::elem::StructuralElement se{beam};
 
-    const auto u = zero_displacement({&fix.n0, &fix.n1});
+    const auto u = zero_displacement(2, se);
     auto snapshots = se.section_snapshots(u);
     CHECK(!snapshots.empty());
     auto ngp = fix.geom.num_points();
@@ -129,7 +127,7 @@ TEST_CASE("section_snapshots of an elastic beam carry beam data and no fibers")
         &fix.geom, material};
     fall_n::elem::StructuralElement se{beam};
 
-    const auto u = zero_displacement({&fix.n0, &fix.n1});
+    const auto u = zero_displacement(2, se);
     auto snapshots = se.section_snapshots(u);
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {
@@ -149,7 +147,7 @@ TEST_CASE("section_snapshots of an elastic shell carry shell data and no fibers"
 
     fall_n::elem::StructuralElement se{shell};
 
-    const auto u = zero_displacement({&fix.n0, &fix.n1, &fix.n2, &fix.n3});
+    const auto u = zero_displacement(4, se);
     auto snapshots = se.section_snapshots(u);
     CHECK(!snapshots.empty());
     if (!snapshots.empty()) {

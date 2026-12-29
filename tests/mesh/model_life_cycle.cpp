@@ -155,14 +155,14 @@ fall_n::Material<fall_n::mat::Timoshenko3D> beam_section()
                                        .kz = 5.0 / 6.0}}};
 }
 
-// Queries dofs() of every element before setup(), when the nodes carry their declared DOF
-// count with indices not yet numbered, then checks after setup() that every element lists the
-// indices of the nodes of its cell, element e on cell e.
+// Checks that dofs() of every element is an error of use before setup(), when no degree of
+// freedom has an index, and that after setup() every element lists the indices of the nodes of
+// its cell, element e on cell e.
 template <typename ModelType>
 void check_dof_numbering(ModelType& model, fall_n::Domain<3>& domain)
 {
     for (auto& element : model.elements())
-        static_cast<void>(element.dofs());
+        CHECK_THROWS_KIND(element.dofs(), fall_n::ErrorKind::usage);
     model.setup();
     REQUIRE(model.num_elements() == domain.num_cells());
     for (std::size_t e = 0; e < model.num_elements(); ++e) {
@@ -170,7 +170,7 @@ void check_dof_numbering(ModelType& model, fall_n::Domain<3>& domain)
         std::vector<PetscInt> expected;
         const auto& cell = domain.cell(e);
         for (std::size_t i = 0; i < cell.num_nodes(); ++i)
-            for (const auto idx : cell.node(i).dofs())
+            for (const auto idx : model.dof_map().dofs(cell.node(i).id()))
                 expected.push_back(idx);
         const auto& dofs = model.elements()[e].dofs();
         CHECK(std::vector<PetscInt>(dofs.begin(), dofs.end()) == expected);

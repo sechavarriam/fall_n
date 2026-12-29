@@ -33,7 +33,8 @@ struct MockContinuum {
     int points = 4;
     PetscInt id = 10;
 
-    void declare_dofs() {}
+    void declare_dofs(fall_n::DofMap&) {}
+    void index_dofs(const fall_n::DofMap&) {}
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
     void add_K_T(fall_n::petsc::DofField, Mat) {}
@@ -46,7 +47,8 @@ struct MockContinuum {
 };
 
 struct MockBeam {
-    void declare_dofs() {}
+    void declare_dofs(fall_n::DofMap&) {}
+    void index_dofs(const fall_n::DofMap&) {}
     void add_K(Mat) {}
     void add_internal_force(fall_n::petsc::DofField, fall_n::petsc::DofField) {}
     void add_K_T(fall_n::petsc::DofField, Mat) {}
@@ -159,7 +161,9 @@ TEST_CASE("FEM_Element forwards the assembly methods")
     fall_n::Element fe(MockContinuum{});
 
     // The mock ignores the PETSc arguments.
-    CHECK_NOTHROW(fe.declare_dofs());
+    fall_n::DofMap map{2};
+    CHECK_NOTHROW(fe.declare_dofs(map));
+    CHECK_NOTHROW(fe.index_dofs(map));
     CHECK_NOTHROW(fe.add_K(nullptr));
     CHECK_NOTHROW(fe.add_internal_force({}, {}));
     CHECK_NOTHROW(fe.add_K_T({}, nullptr));
@@ -236,8 +240,10 @@ TEST_CASE("the container of a model of FEM_Element holds heterogeneous elements"
     CHECK(elements[2].plex_id() == 2);
 
     // The assembly loop a model or analysis runs
+    fall_n::DofMap map{2};
     for (auto& e : elements) {
-        e.declare_dofs();
+        e.declare_dofs(map);
+        e.index_dofs(map);
         e.add_K(nullptr);
         e.add_internal_force({}, {});
         e.add_K_T({}, nullptr);
@@ -267,7 +273,9 @@ TEST_CASE("the container of a model of one element type holds that type")
 template <fall_n::FiniteElement E>
 bool generic_assembly_check(E& element)
 {
-    element.declare_dofs();
+    fall_n::DofMap map{2};
+    element.declare_dofs(map);
+    element.index_dofs(map);
     element.add_K(nullptr);
     return element.num_nodes() > 0;
 }
@@ -292,7 +300,9 @@ TEST_CASE("StructuralElement wraps a structural element")
     CHECK(se.plex_id() == 99);
 
     // The assembly loop works through type erasure.
-    se.declare_dofs();
+    fall_n::DofMap map{2};
+    se.declare_dofs(map);
+    se.index_dofs(map);
     se.add_K(nullptr);
     se.add_internal_force({}, {});
     se.add_K_T({}, nullptr);

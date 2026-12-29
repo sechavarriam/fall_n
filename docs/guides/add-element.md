@@ -18,7 +18,8 @@ vector with one entry per degree of freedom of the DM of the model, and `K` a PE
 | Member | Caller | Effect |
 |---|---|---|
 | `num_nodes()`, `num_points()`, `plex_id()`, const | the handles, the exporters | number of nodes, number of integration points, DMPlex point of the cell |
-| `declare_dofs()` | the constructors of `Model` | sets the number of degrees of freedom of each node, before the model lays out its PETSc section |
+| `declare_dofs(map)`, const | the constructors of `Model` | declares in the `fall_n::DofMap` of the model the fields that the element uses on its nodes |
+| `index_dofs(map)` | `Model::setup()`, once the unknowns have a number | reads from the map the local indices of the unknowns of the element, which it keeps |
 | `add_K(K)` | linear assembly | adds the element stiffness K_e |
 | `add_internal_force(u, f)` | residual callback of the nonlinear solver | adds the internal force f_int at u |
 | `add_K_T(u, K)` | Jacobian callback of the nonlinear solver | adds the tangent stiffness K_T at u |
@@ -73,11 +74,43 @@ constructors take a built domain and fill the vector in one of three ways.
   makes.
 - Class template argument deduction gives `Model{domain, material}` the element type
   `elem::Continuum<S, kin::SmallStrain>` for a continuum space S, and `Model{domain, elements}`
-  the type of the elements when it declares `space_type` and `ndof`. No guide takes the
-  degree-of-freedom hook or a map of materials, so a model built with either names its type.
+  the type of the elements when it declares `space_type` and `ndof`. No guide takes a map of
+  materials, so a model built with one names its type.
 
-Each constructor then calls `declare_dofs()` on every element, runs the optional degree-of-freedom
-hook and lays out the PETSc section on the DMPlex {cite:p}`KnepleyKarpeev2009_DMPlex`.
+Each constructor then calls `declare_dofs(map)` on every element. `Model::setup()` numbers the
+unknowns, once the constraints are known, and calls `index_dofs(map)`.
+
+## The unknowns of an element
+
+The unknowns of the nodes belong to the model and not to the domain, so several models can
+stand on one domain. The model keeps them in a `fall_n::DofMap`, on a clone of the DMPlex of the
+domain {cite:p}`KnepleyKarpeev2009_DMPlex`. A node carries fields. A field is a type with a
+name and a number of components, a model of `mesh::Field`, and the library gives
+`elem::Displacement<dim>`, `elem::Rotation<dim>` and `xfem::EnrichedDisplacement<dim>`. An element
+that needs another unknown adds its type.
+
+```cpp
+struct Temperature {
+    static constexpr std::string_view name = "temperature";
+    static constexpr std::size_t num_components = 1;
+};
+
+void declare_dofs(fall_n::DofMap& map) const
+{
+    for (std::size_t a = 0; a < geometry_->num_nodes(); ++a) {
+        map.declare<elem::Displacement<3>>(geometry_->node_id(a));
+        map.declare<Temperature>(geometry_->node_id(a));
+    }
+}
+```
+
+A node carries the union of the fields that its elements declare, whatever the order of the
+elements, so a bar with a displacement and a beam with a displacement and a rotation share a node.
+An element asks the map for its own fields and never counts the unknowns of a node.
+`map.dofs<elem::Rotation<3>>(node)` gives the local indices of the rotation. A field can repeat on a
+node under an integer tag, the second argument of `declare` and `dofs`: the enriched vectors of
+a crack plane carry the id of the plane. {doc}`../adr/0026-the-unknowns-belong-to-the-model`
+gives the reasons.
 
 A model that mixes element types stores a type-erased handle {cite:p}`Cleeland1997_ExternalPolymorphism`.
 `fall_n::Element` accepts any `FiniteElement` and forwards an optional member when the held
@@ -103,7 +136,7 @@ use these names.
 
 | Member | Value |
 |---|---|
-| `node(a)`, `node_id(a)`, `node_point(a)` | analysis node of local node a with its degrees of freedom, its id, its position |
+| `node(a)`, `node_id(a)`, `node_point(a)` | node of the domain of local node a, its id, its position |
 | `num_points()`, `xi(g)`, `weight(g)` | number of integration points, natural coordinates ξ_g and weight w_g of point g |
 | `shape(i, ξ)`, `shape_derivative(i, j, ξ)` | N_i(ξ) and ∂N_i/∂ξ_j, a derivative with respect to the natural coordinate |
 | `jacobian(ξ)`, `measure_density(ξ)` | J = ∂x/∂ξ (dim × tdim) and the density J_e with dV = J_e dV̂ |
@@ -136,7 +169,7 @@ through `MatSetValuesLocal`, whatever the storage order of the Eigen matrix.
 
 ```{literalinclude} ../../include/fall_n/elem/Truss.hh
 :language: cpp
-:start-at: /// Declares Dim DOFs at every node of the cell, before the model numbers the DOFs.
+:start-at: /// Declares the fields of the element on every node of the cell, before the model numbers
 :end-before: /// Internal force f = Σ_g A σ_g dV_g Bᵀ for the element displacements u_e_dyn [F].
 :dedent: 4
 ```

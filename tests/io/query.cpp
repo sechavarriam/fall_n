@@ -50,7 +50,8 @@ public:
     [[nodiscard]] std::size_t num_nodes() const { return bar_.num_nodes(); }
     [[nodiscard]] std::size_t num_points() const { return bar_.num_points(); }
     [[nodiscard]] PetscInt plex_id() const { return bar_.plex_id(); }
-    void declare_dofs() { bar_.declare_dofs(); }
+    void declare_dofs(fall_n::DofMap& map) { bar_.declare_dofs(map); }
+    void index_dofs(const fall_n::DofMap& map) { bar_.index_dofs(map); }
     void add_K(Mat K) { bar_.add_K(K); }
     void add_internal_force(fall_n::petsc::DofField u, fall_n::petsc::DofField f)
     {

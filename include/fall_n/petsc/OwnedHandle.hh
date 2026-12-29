@@ -121,6 +121,13 @@ public:
 
 namespace fall_n::petsc {
 
+/// Owner of a PETSc DM, released with `DMDestroy`.
+using OwnedDM = OwnedHandle<DM, DMDestroy>;
+
+} // namespace fall_n::petsc
+
+namespace fall_n::petsc {
+
 /// Owner of a PETSc KSP linear solver, released with `KSPDestroy`.
 using OwnedKSP = OwnedHandle<KSP, KSPDestroy>;
 

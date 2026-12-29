@@ -14,6 +14,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <fall_n/Domain.hh>
@@ -38,21 +39,6 @@ Material<mat::Uniaxial> steel()
 {
     return Material<mat::Uniaxial>{
         mat::MenegottoPinto{{.E = steel_modulus, .fy = 420.0, .b = 0.01}}};
-}
-
-// Numbers the DOFs that the element declares in its nodes, 0, 1, 2, ... in node order.
-template <typename ElementType>
-PetscInt number_dofs(Domain<3>& domain, ElementType& element)
-{
-    element.declare_dofs();
-    PetscInt next = 0;
-    for (auto& node : domain.nodes()) {
-        std::vector<PetscInt> dofs(node.num_dofs());
-        for (auto& dof : dofs)
-            dof = next++;
-        node.set_dof_index(dofs);
-    }
-    return next;
 }
 
 // Stiffness that the element adds to a linear analysis, over the n nodal DOFs.
@@ -100,7 +86,7 @@ void check_element(std::string_view name,
                    ElementType& element,
                    const std::vector<Eigen::VectorXd>& history)
 {
-    const PetscInt n = number_dofs(domain, element);
+    const auto n = static_cast<PetscInt>(test::number_dofs(DofMap{domain}, element).num_dofs());
     const Eigen::MatrixXd virgin = linear_stiffness(element, n);
     for (const auto& u : history) {
         REQUIRE(u.size() == n);
@@ -157,7 +143,6 @@ TEST_CASE("the linear stiffness of an element does not change with its history")
         xfem::RebarBridge element{
             &domain.cell(0),          steel(), std::array<double, 3>{0.0, 0.0, 0.0},
             Eigen::Vector3d::UnitZ(), 1.0e-4,  0.10};
-        element.declare_dofs();
         const Eigen::VectorXd u = Eigen::VectorXd::Constant(48, 5.0e-4);
         check_element("crack-crossing bar", domain, element, {u});
     }

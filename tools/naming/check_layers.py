@@ -31,12 +31,12 @@ RANK = {ns: r for r, ns in enumerate(
 # Quoted includes and the angle-bracket includes of the library (<fall_n/...>).
 INCLUDE = re.compile(r'^\s*#\s*include\s+(?:"([^"]+)"|<(fall_n/[^>]+)>)', re.M)
 # Layer of the headers at the root of include/fall_n/: the root nouns live in the layer of
-# their namespace (Domain and Node in mesh, Material in mat, Element and FiniteElement in
+# their namespace (Domain, Node and DofMap in mesh, Material in mat, Element and FiniteElement in
 # elem), the analyses in solve, the error type and the version in util (every layer may
 # include them), and fall_n.hh includes every layer. The umbrella <ns>.hh belongs to its
 # namespace.
-ROOT = {"Domain.hh": "mesh", "Node.hh": "mesh", "Material.hh": "mat", "Element.hh": "elem",
-        "FiniteElement.hh": "elem", "Model.hh": "model", "LinearAnalysis.hh": "solve",
+ROOT = {"Domain.hh": "mesh", "Node.hh": "mesh", "DofMap.hh": "mesh", "Material.hh": "mat",
+        "Element.hh": "elem", "FiniteElement.hh": "elem", "Model.hh": "model", "LinearAnalysis.hh": "solve",
         "NonlinearAnalysis.hh": "solve", "DynamicAnalysis.hh": "solve",
         "ExplicitAnalysis.hh": "solve", "ModalAnalysis.hh": "solve",
         "BucklingAnalysis.hh": "solve", "fall_n.hh": "all",

@@ -10,6 +10,7 @@
 /// bodies, a weak boundary condition or a term on the face between two cells is a residual
 /// term without a cell of its own.
 
+#include <fall_n/DofMap.hh>
 #include <fall_n/petsc/vec.hh>
 
 #include <concepts>
@@ -54,6 +55,16 @@ concept ResidualTerm =
         t.revert();
     };
 
+/// A term that reads the indices of its unknowns from the map of the model.
+///
+/// The operation is optional for a term. Model calls it once the unknowns are numbered: in
+/// Model::setup(), or in Model::add_term() for a term registered later. A term without it finds
+/// its indices by its own means.
+///
+/// \tparam T  term type; in the requirement t is a mutable term and map the DofMap of the model
+template <typename T>
+concept DofIndexing = requires(T t, const DofMap& map) { t.index_dofs(map); };
+
 /// Type-erased handle of a residual term, a value that owns the term it holds.
 ///
 /// Model keeps the terms registered with Model::add_term in handles of this type, so that
@@ -64,13 +75,16 @@ concept ResidualTerm =
 /// The constructor is explicit: a function that takes an elem::Term is never called with a
 /// term of another type by an implicit conversion.
 class Term {
-    /// Virtual interface of the held term: the five operations of ResidualTerm and the copy.
+    /// Virtual interface of the held term: the five operations of ResidualTerm, the optional one
+    /// of DofIndexing and the copy.
     class Interface {
     public:
         /// Virtual, so that the handle deletes the term through the interface.
         virtual ~Interface() = default;
         /// A copy of the held term, with its state.
         [[nodiscard]] virtual std::unique_ptr<Interface> clone() const = 0;
+        /// Reads the indices of the unknowns of the term, when it is DofIndexing.
+        virtual void index_dofs(const DofMap& map) = 0;
         /// Adds the linear stiffness of the term into K (ResidualTerm).
         virtual void add_K(Mat K) = 0;
         /// Adds the internal force of the term at u into f (ResidualTerm).
@@ -99,6 +113,13 @@ class Term {
         [[nodiscard]] std::unique_ptr<Interface> clone() const override
         {
             return std::make_unique<Holder>(term_);
+        }
+        /// Forwards to T::index_dofs when T is DofIndexing, and does nothing otherwise.
+        void index_dofs([[maybe_unused]] const DofMap& map) override
+        {
+            if constexpr (DofIndexing<T>) {
+                term_.index_dofs(map);
+            }
         }
         /// Forwards to T::add_K.
         void add_K(Mat K) override { term_.add_K(K); }
@@ -144,6 +165,12 @@ public:
     Term& operator=(Term&&) noexcept = default;
     /// Destroys the held term.
     ~Term() = default;
+
+    /// Reads the indices of the unknowns of the term from the map of the model. It has no effect
+    /// on a term that is not DofIndexing.
+    ///
+    /// \param map  map of the model, after DofMap::set_up()
+    void index_dofs(const DofMap& map) { impl_->index_dofs(map); }
 
     /// Adds the linear stiffness of the term into K.
     ///

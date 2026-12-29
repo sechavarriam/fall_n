@@ -19,6 +19,7 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <fall_n/Domain.hh>
@@ -211,10 +212,7 @@ void follow(const Law& law,
     auto& cell = domain.cell(0);
     Routes<Law, Policy> r{&cell, law};
 
-    r.handle.declare_dofs();
-    for (std::size_t i = 0; i < cell.num_nodes(); ++i)
-        for (std::size_t c = 0; c < 3; ++c)
-            cell.node(i).set_dof_index(c, static_cast<PetscInt>(3 * i + c));
+    fall_n::test::number_dofs(fall_n::DofMap{domain}, r.handle, r.block, r.typed);
 
     std::size_t step = 0;
     for (const double s : scales) {

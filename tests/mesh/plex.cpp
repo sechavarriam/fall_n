@@ -138,13 +138,13 @@ TEST_CASE("structural model layout puts the DOFs on depth-zero vertices")
     model.setup();
 
     PetscSection local_section{nullptr};
-    DMGetLocalSection(domain.plex.dm, &local_section);
+    DMGetLocalSection(model.dm(), &local_section);
     REQUIRE(local_section != nullptr);
 
     PetscInt cell_start = -1, cell_end = -1;
     PetscInt vertex_start = -1, vertex_end = -1;
-    DMPlexGetHeightStratum(domain.plex.dm, 0, &cell_start, &cell_end);
-    DMPlexGetDepthStratum(domain.plex.dm, 0, &vertex_start, &vertex_end);
+    DMPlexGetHeightStratum(model.dm(), 0, &cell_start, &cell_end);
+    DMPlexGetDepthStratum(model.dm(), 0, &vertex_start, &vertex_end);
     CHECK((cell_end - cell_start) == 2);
     CHECK((vertex_end - vertex_start) == 4);
 

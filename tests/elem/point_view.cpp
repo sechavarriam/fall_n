@@ -12,6 +12,7 @@
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include "dofs.hh"
 #include "doctest.h"
 
 #include <fall_n/Domain.hh>
@@ -98,18 +99,15 @@ TEST_CASE("point snapshots of a quadrilateral lie in the plane z = 0 and keep th
     // of the law: u_x = ε_xx x + γ_xy y / 2 and u_y = ε_yy y + γ_xy x / 2. The points keep no
     // strain, so the snapshots read it from the displacement.
     const Eigen::Vector3d eps{1.0e-5, -2.0e-5, 3.0e-5};
-    quad.declare_dofs();
-    PetscInt next = 0;
+    const auto map = fall_n::test::number_dofs(fall_n::DofMap{domain}, quad);
     Vec u = nullptr;
     VecCreateSeq(PETSC_COMM_SELF, 8, &u);
-    for (auto& node : domain.nodes()) {
-        const std::array<PetscInt, 2> dofs{next, next + 1};
-        node.set_dof_index(dofs);
+    for (const auto& node : domain.nodes()) {
+        const PetscInt first = map.dofs(node.id()).front();
         const double x = node.coord(0);
         const double y = node.coord(1);
-        VecSetValue(u, next, eps[0] * x + 0.5 * eps[2] * y, INSERT_VALUES);
-        VecSetValue(u, next + 1, eps[1] * y + 0.5 * eps[2] * x, INSERT_VALUES);
-        next += 2;
+        VecSetValue(u, first, eps[0] * x + 0.5 * eps[2] * y, INSERT_VALUES);
+        VecSetValue(u, first + 1, eps[1] * y + 0.5 * eps[2] * x, INSERT_VALUES);
     }
     VecAssemblyBegin(u);
     VecAssemblyEnd(u);
