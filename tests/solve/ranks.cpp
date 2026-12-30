@@ -318,40 +318,62 @@ TEST_CASE("a run on several ranks goes on from the restart files of its ranks")
 {
     const std::filesystem::path dir = fall_n::test::shared_dir("solve.ranks");
     const std::string path = (dir / "path.ckpt").string();
+    const std::string own =
+        world_size() == 1 ? path : (dir / std::format("path_r{}.ckpt", world_rank())).string();
     const auto apply = [](SolidModel& model) {
         model.fix(bc::OnPlane{.axis = 2, .at = 0.0});
         model.apply_surface_traction("top", 0.004, 0.0, 0.27);
     };
     Box box{PETSC_COMM_WORLD};
-    SolidModel whole{box.domain(), plastic()};
-    apply(whole);
-    fall_n::NonlinearAnalysis straight{whole};
-    straight.begin_incremental({.count = 5});
-    REQUIRE(straight.step_n(5) == solve::StepVerdict::proceed);
-    {
+    // The first four steps of five, with a file at the third.
+    const auto write = [&](const std::vector<solve::Profile>& profiles) {
         SolidModel model{box.domain(), plastic()};
         apply(model);
         fall_n::NonlinearAnalysis analysis{model};
+        analysis.set_profiles(profiles);
         analysis.begin_incremental({.count = 5});
         analysis.set_restart({.path = path, .every = 3});
         REQUIRE(analysis.step_n(4) == solve::StepVerdict::proceed);
-    }
-    const std::string own =
-        world_size() == 1 ? path : (dir / std::format("path_r{}.ckpt", world_rank())).string();
-    CHECK(std::filesystem::exists(own));
+        CHECK(std::filesystem::exists(own));
+    };
+    // How far the run that goes on ends from one without the stop.
+    const auto gap = [&](const std::vector<solve::Profile>& profiles) {
+        SolidModel whole{box.domain(), plastic()};
+        apply(whole);
+        fall_n::NonlinearAnalysis straight{whole};
+        straight.set_profiles(profiles);
+        straight.begin_incremental({.count = 5});
+        REQUIRE(straight.step_n(5) == solve::StepVerdict::proceed);
 
-    SolidModel model{box.domain(), plastic()};
-    apply(model);
-    fall_n::NonlinearAnalysis analysis{model};
-    SUBCASE("with the files of every rank")
-    {
+        write(profiles);
+        SolidModel model{box.domain(), plastic()};
+        apply(model);
+        fall_n::NonlinearAnalysis analysis{model};
+        analysis.set_profiles(profiles);
         analysis.resume(path);
         CHECK(analysis.num_steps() == 3);
         REQUIRE(analysis.step_n(2) == solve::StepVerdict::proceed);
-        CHECK(difference(model, whole) == 0.0);
+        return difference(model, whole);
+    };
+
+    SUBCASE("with a factorization that every rank repeats, to the bit")
+    {
+        auto profile = solve::Profile::newton_backtracking("redundant_lu");
+        profile.pc_type = PCREDUNDANT;
+        CHECK(gap({profile}) == 0.0);
+    }
+    SUBCASE("with the default one, to rounding")
+    {
+        // MUMPS adds the parts of the ranks in the order in which they arrive, so two runs
+        // without a stop differ in the last bits too.
+        CHECK(gap(solve::Profile::defaults()) < 1.0e-10);
     }
     SUBCASE("without the file of the last one")
     {
+        write(solve::Profile::defaults());
+        SolidModel model{box.domain(), plastic()};
+        apply(model);
+        fall_n::NonlinearAnalysis analysis{model};
         if (world_rank() == world_size() - 1) {
             std::filesystem::remove(own);
         }
@@ -359,6 +381,9 @@ TEST_CASE("a run on several ranks goes on from the restart files of its ranks")
     }
     SUBCASE("with a term of one rank that has no form as bytes")
     {
+        SolidModel model{box.domain(), plastic()};
+        apply(model);
+        fall_n::NonlinearAnalysis analysis{model};
         if (model.owns_node(box.node(2, 2, 5))) {
             model.add_term(Fuse{.node = box.node(2, 2, 5), .limit = 1.0});
         }

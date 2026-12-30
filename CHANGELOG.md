@@ -74,8 +74,9 @@ contributions that are not finite elements.
 - A run that was cut goes on from a restart file. `set_restart({.path = "run.ckpt", .every = 10})`
   of `NonlinearAnalysis`, `DynamicAnalysis`, `ExplicitAnalysis`, `solve::ArcLength` and
   `fe2::Analysis` writes the accepted state every few steps, and `resume(path)` in another run of the
-  program goes on from it with the same bits. Nothing is written without the call, and the
-  checkpoints with which an analysis undoes a step stay in memory. Each rank writes its own file.
+  program goes on from it with the same bits, on several ranks when the linear solver repeats its
+  own, which MUMPS does not. Nothing is written without the call, and the checkpoints with which an
+  analysis undoes a step stay in memory. Each rank writes its own file.
   A file that was cut or changed, or that is of another analysis or model, is an error of kind `io`.
   The guide is `docs/guides/resume.md`.
 - `elem::StateListing`, an element or a term that lists its accepted state in a member

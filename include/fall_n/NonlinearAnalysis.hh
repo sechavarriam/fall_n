@@ -874,7 +874,8 @@ public:
     ///
     /// The program builds the same model and analysis as the one that wrote the file, and calls
     /// resume in place of begin_incremental. The path then goes on with step, step_until or
-    /// step_n, and has the same bits as without the stop:
+    /// step_n, and has the same bits as without the stop. On several ranks it differs by rounding,
+    /// as any two runs do, when MUMPS factorizes:
     ///
     /// \code
     /// analysis.resume("pushover.ckpt");

@@ -1320,7 +1320,8 @@ public:
     ///
     /// The program builds the same model and analysis as the one that wrote the file, and calls
     /// resume before the first step. The run then goes on from the time of the file, with solve or
-    /// the single steps, and has the same bits as without the stop:
+    /// the single steps, and has the same bits as without the stop. On several ranks it differs by
+    /// rounding, as any two runs do, when MUMPS factorizes:
     ///
     /// \code
     /// analysis.resume("quake.ckpt");

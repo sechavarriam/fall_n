@@ -153,4 +153,7 @@ weight that they have. An element is named by its place in the whole model.
 
 The displacements of one rank and of several agree to rounding times the conditioning of the
 problem, or to the tolerance of an iterative solver. They are not the same bits, because the sums
-are made in another order. A run on one rank gives the same bits as always.
+are made in another order. A run on one rank gives the same bits as always. Two runs on the same
+ranks may differ by rounding as well, because MUMPS adds the parts of the ranks in the order in
+which they arrive. With `pc_type = PCREDUNDANT` in the profile every rank factorizes the whole matrix
+and the bits repeat, for a comparison on a small mesh.

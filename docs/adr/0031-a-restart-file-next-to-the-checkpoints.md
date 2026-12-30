@@ -32,7 +32,8 @@ a copy of an element has no form as bytes.
 
 ## Consequences
 
-- **Easier:** a run goes on after a power cut, with the same bits.
+- **Easier:** a run goes on after a power cut, with the same bits. On several ranks they are those of
+  two runs without a cut, which differ by rounding when MUMPS factorizes.
 - **Easier:** several combinations start from one state of gravity that was solved once.
 - **Easier:** a checkpoint copies the histories and not the elements.
 - **Harder:** a list can miss a field, which the compiler does not see. For the variables of a law

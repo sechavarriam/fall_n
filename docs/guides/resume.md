@@ -24,7 +24,10 @@ The directory has to exist.
 ## Go on
 
 The program builds the same domain, model and analysis, with the same loads and options, and calls
-`resume` where it began the path. The run has the same bits as one without the stop.
+`resume` where it began the path. The run has the same bits as one without the stop. On several
+ranks that holds when the linear solver repeats its own bits. MUMPS does not, because it adds the
+parts of the ranks in the order in which they arrive, so two runs without a stop already differ by
+rounding.
 
 ```cpp
 fall_n::NonlinearAnalysis analysis{model};
