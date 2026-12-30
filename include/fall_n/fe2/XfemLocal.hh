@@ -890,9 +890,9 @@ public:
     ///
     /// The folder is `<output_root>/site_<site>_element_<element>`, both indices zero-padded to
     /// five digits. Four collections are kept there: managed_xfem_mesh, managed_xfem_gauss,
-    /// managed_xfem_cracks (the files of all and of visible cracks, both listed at each time) and
-    /// managed_xfem_rebar_tubes (the bar lines and tubes, reference and current, all listed at
-    /// each time). Opening the collections again drops the snapshots registered before.
+    /// managed_xfem_cracks (the files of all and of visible cracks, two parts of each time) and
+    /// managed_xfem_rebar_tubes (the bar lines and tubes, reference and current, the parts of each
+    /// time). Opening the collections again drops the snapshots registered before.
     ///
     /// \param output_root  output root directory
     /// \throws std::filesystem::filesystem_error when the folder cannot be created
@@ -940,23 +940,18 @@ public:
             if (pvd_gauss_ && !snapshot.gauss_path.empty()) {
                 pvd_gauss_->add(time, snapshot.gauss_path);
             }
-            if (pvd_cracks_ && !snapshot.cracks_path.empty()) {
-                pvd_cracks_->add(time, snapshot.cracks_path);
+            const auto written = [](std::vector<std::string> files) {
+                std::erase_if(files, [](const std::string& file) { return file.empty(); });
+                return files;
+            };
+            if (pvd_cracks_) {
+                pvd_cracks_->add_parts(
+                    time, written({snapshot.cracks_path, snapshot.cracks_visible_path}));
             }
-            if (pvd_cracks_ && !snapshot.cracks_visible_path.empty()) {
-                pvd_cracks_->add(time, snapshot.cracks_visible_path);
-            }
-            if (pvd_rebar_ && !snapshot.rebar_tubes_path.empty()) {
-                pvd_rebar_->add(time, snapshot.rebar_tubes_path);
-            }
-            if (pvd_rebar_ && !snapshot.rebar_path.empty()) {
-                pvd_rebar_->add(time, snapshot.rebar_path);
-            }
-            if (pvd_rebar_ && !snapshot.current_tubes_path.empty()) {
-                pvd_rebar_->add(time, snapshot.current_tubes_path);
-            }
-            if (pvd_rebar_ && !snapshot.current_rebar_path.empty()) {
-                pvd_rebar_->add(time, snapshot.current_rebar_path);
+            if (pvd_rebar_) {
+                pvd_rebar_->add_parts(
+                    time, written({snapshot.rebar_tubes_path, snapshot.rebar_path,
+                                   snapshot.current_tubes_path, snapshot.current_rebar_path}));
             }
             write_collections_();
         }

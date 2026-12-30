@@ -405,7 +405,9 @@ struct LocalSpec {
     std::vector<Bar> bars{};
 
     /// Yield stress f_y of the bar steel [F/L²], Menegotto–Pinto law
-    /// [MenegottoPinto1973_SteelHysteresis]; the default 420 is in MPa.
+    /// [MenegottoPinto1973_SteelHysteresis]; the default 420 is in MPa. The VTK files of the local
+    /// model divide the bar stress by it, so a program with its own steel law gives here the
+    /// f_y of that law.
     double rebar_fy{420.0};
 
     /// Hardening ratio b = E_h/E_s of the bar steel [-].

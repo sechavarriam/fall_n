@@ -208,7 +208,9 @@ lists their labels.
 with their times, so that ParaView plays them as a time series. A snapshot may be any VTK XML
 file. `snapshot_filename(step)` gives `<base>_<step>.vtu` with the step padded to six
 digits, `add(time, file)` registers a snapshot and `write()` writes `<base>.pvd` with paths
-relative to its directory (`tests/io/pvd_writer.cpp`).
+relative to its directory (`tests/io/pvd_writer.cpp`). A snapshot of several files goes in with
+`add_parts(time, files)`, which numbers them as the parts of one time, so that ParaView shows them
+together.
 
 ```{literalinclude} ../../tests/io/pvd_writer.cpp
 :language: cpp
@@ -266,11 +268,12 @@ the content.
 
 `io::vtk::parse_output_level` reads an `OutputLevel` from the value of a command-line option.
 The files of site s at step n start with `local_<s>_step_<n>`, and four collections
-`local_<s>_{mesh,gauss,cracks,rebar}.pvd` list them. The crack-plane files hold one
+`local_<s>_{mesh,gauss,cracks,rebar}.pvd` list them. The crack-plane files of a time are the
+parts of its entry, and so are the bar lines and tubes. The crack-plane files hold one
 quadrilateral per crack with its opening, its normal, the code `crack_state` (`closed`, `open`) and
 the code `crack_source`. The bar files hold the axial stress and strain of each bar cell and
 its bond-slip fields. {doc}`../explanation/two-scales` describes the local models.
 
-The array `steel_stress_ratio` of the bar files divides |σ| by a fixed 420, because the writer
-does not receive the bar law. It is a yield ratio only for f_y = 420 MPa with stresses in MPa
-({doc}`../explanation/limitations`).
+The array `steel_stress_ratio` of the bar files is |σ|/f_y, with the f_y of
+`fe2::LocalSpec::rebar_fy`, 420 by default. A program that gives the local model its own steel law
+writes the f_y of that law there.

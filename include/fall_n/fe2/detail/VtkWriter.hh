@@ -51,8 +51,8 @@ namespace fall_n::fe2::detail {
 /// - `P_rebar.vtu` and `P_rebar_tubes.vtu` when the block has bars, unless the OutputLevel is
 ///   minimal.
 /// Collections `<output_dir>/local_<site_id>_{mesh,gauss,cracks,rebar}.pvd` list the snapshots;
-/// finalize() writes them. The bar collection registers two files at each time, and so does
-/// the crack collection with CrackFilter::both.
+/// finalize() writes them. The two bar files of a time are parts of one snapshot, and so are the
+/// two crack files with CrackFilter::both.
 class VtkWriter {
     /// Collection of the mesh files; empty in a default-constructed writer.
     std::optional<io::vtk::PvdWriter> pvd_mesh_{};
@@ -290,14 +290,23 @@ class VtkWriter {
         io::vtk::write_grid(grid, filename);
     }
 
+    /// Stress of a bar over the yield stress of the block, |σ|/f_y [-]; 0 without a positive f_y.
+    ///
+    /// \param sigma  axial stress of the bar [F/L²]
+    /// \param sub    block of the bar
+    [[nodiscard]] static double yield_ratio_(double sigma, const LocalDomain& sub) noexcept
+    {
+        return sub.rebar_fy > 0.0 ? std::abs(sigma) / sub.rebar_fy : 0.0;
+    }
+
     /// Writes the bar cells of the block as VTK line cells.
     ///
     /// Point data "displacement": total displacement u_free + u_imposed of each bar node [L].
     /// Cell data, one tuple per bar cell: "axial_stress" [F/L²] and "axial_strain" [-] (first
     /// component at the first field point of the cell, 0 when absent), "bar_area" [L²],
-    /// "tube_radius" (half the bar diameter, 0 when unknown) [L], "steel_stress_ratio" (see the
-    /// deviation below) [-] and "bar_id" [-]. Field data: the schema id. Writes nothing when the
-    /// block has no bars.
+    /// "tube_radius" (half the bar diameter, 0 when unknown) [L], "steel_stress_ratio" |σ|/f_y with
+    /// the f_y of the block (0 when it is not positive) [-] and "bar_id" [-]. Field data: the schema
+    /// id. Writes nothing when the block has no bars.
     ///
     /// \tparam ModelType  model with dm(), prescribed(), domain() and elements(), whose fields(Vec)
     ///                 return stress and strain per field point
@@ -353,7 +362,6 @@ class VtkWriter {
         strain_arr->SetName("axial_strain");
         strain_arr->SetNumberOfComponents(1);
 
-        // |σ| / 420, see the deviation at its computation.
         vtkNew<vtkDoubleArray> stress_ratio_arr;
         stress_ratio_arr->SetName("steel_stress_ratio");
         stress_ratio_arr->SetNumberOfComponents(1);
@@ -409,11 +417,7 @@ class VtkWriter {
             }
             strain_arr->InsertNextValue(axial_eps);
 
-            // Deviation from the yield ratio |σ|/f_y: the writer does not receive the bar law,
-            // so it divides by a fixed 420, the nominal yield stress in MPa of Grade 420 bars.
-            // The ratio is a yield ratio only for f_y = 420 MPa with stresses in MPa.
-            constexpr double fy = 420.0;
-            stress_ratio_arr->InsertNextValue(std::abs(axial_sigma) / std::max(1.0, fy));
+            stress_ratio_arr->InsertNextValue(yield_ratio_(axial_sigma, sub));
             bar_id_arr->InsertNextValue(
                 static_cast<double>(bar_idx / static_cast<std::size_t>(nz)));
         }
@@ -566,7 +570,6 @@ class VtkWriter {
         strain_arr->SetName("axial_strain");
         strain_arr->SetNumberOfComponents(1);
 
-        // |σ| / 420, with the deviation stated in write_rebar_vtu_.
         vtkNew<vtkDoubleArray> stress_ratio_arr;
         stress_ratio_arr->SetName("steel_stress_ratio");
         stress_ratio_arr->SetNumberOfComponents(1);
@@ -682,9 +685,7 @@ class VtkWriter {
                 area_arr->InsertNextValue(area);
                 tube_rad_arr->InsertNextValue(radius);
                 strain_arr->InsertNextValue(axial_eps);
-                // Fixed 420 instead of f_y of the bar law, as in write_rebar_vtu_.
-                constexpr double fy = 420.0;
-                stress_ratio_arr->InsertNextValue(std::abs(axial_sigma) / std::max(1.0, fy));
+                stress_ratio_arr->InsertNextValue(yield_ratio_(axial_sigma, sub));
                 bar_id_arr->InsertNextValue(bar_id);
                 bond_slip_arr->InsertNextValue(slip_norm);
                 axial_slip_arr->InsertNextValue(axial_slip);
@@ -976,12 +977,14 @@ public:
                 write_cracks_(prefix + "_cracks_visible.vtu", sub, cracks, min_crack_opening, true);
             }
             if (pvd_cracks_) {
+                std::vector<std::string> files;
                 if (write_raw) {
-                    pvd_cracks_->add(time, prefix + "_cracks.vtu");
+                    files.push_back(prefix + "_cracks.vtu");
                 }
                 if (write_visible) {
-                    pvd_cracks_->add(time, prefix + "_cracks_visible.vtu");
+                    files.push_back(prefix + "_cracks_visible.vtu");
                 }
+                pvd_cracks_->add_parts(time, std::move(files));
             }
         }
 
@@ -990,8 +993,7 @@ public:
             write_tubes_(prefix + "_rebar_tubes.vtu", model, displacement, sub, penalty_couplings,
                          penalty_alpha, penalty_law);
             if (pvd_rebar_) {
-                pvd_rebar_->add(time, prefix + "_rebar.vtu");
-                pvd_rebar_->add(time, prefix + "_rebar_tubes.vtu");
+                pvd_rebar_->add_parts(time, {prefix + "_rebar.vtu", prefix + "_rebar_tubes.vtu"});
             }
         }
     }

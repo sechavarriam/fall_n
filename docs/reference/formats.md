@@ -174,7 +174,8 @@ default stream precision.
 | local | `fall_n.vtk.local/1` | the local-model writer of `fe2` | crack-plane and bar `.vtu` files |
 
 Each file carries the field-data string array `schema` with its id. A `.pvd` collection of
-`io::vtk::PvdWriter` lists snapshot files with their times and carries no id. The arrays of
+`io::vtk::PvdWriter` lists snapshot files with their times and carries no id. Its entries have a
+`part` when a time has several files, one per rank or one per kind. The arrays of
 each family are listed in {doc}`../guides/vtk`.
 
 An array that classifies points or cells stores, as Int32, the row of a label table. Its legend

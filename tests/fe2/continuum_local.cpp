@@ -3,7 +3,7 @@
 
 // Tests for ContinuumLocal<>: reinforcement, adaptive sub-stepping and first-solve
 // ramps, homogenized responses per load mode, linearization and energy consistency,
-// crack summaries, checkpoints, the Ko-Bathe concrete parameters, and the condensed tangent
+// crack summaries, checkpoints, bar files, the Ko-Bathe concrete parameters, and the condensed tangent
 // operator with its finite-difference validation and norm family.
 
 #include <fall_n/fe2/ContinuumLocal.hh>
@@ -21,13 +21,23 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include <Eigen/Dense>
 #include <petsc.h>
 
+#include <vtkCellData.h>
+#include <vtkDataArray.h>
+#include <vtkNew.h>
+#include <vtkUnstructuredGrid.h>
+#include <vtkXMLUnstructuredGridReader.h>
+
 #include "doctest.h"
+#include "paths.hh"
 
 using namespace fall_n;
 
@@ -163,6 +173,49 @@ TEST_CASE_FIXTURE(QuietSolvers, "reinforced local model is stiffer than plain co
     CHECK(r_rebar.E_eff > r_plain.E_eff);
     // reinforced axial stiffness stays positive
     CHECK(r_rebar.E_eff > 0.0);
+}
+
+TEST_CASE_FIXTURE(QuietSolvers, "the bar files divide the stress by the yield stress of the bars")
+{
+    fe2::LocalSpec spec{0.20, 0.20, 2, 2, 4};
+    spec.bars = {{-0.06, -0.06, 3.14e-4, 0.02}, {0.06, 0.06, 3.14e-4, 0.02}};
+    spec.rebar_fy = 500.0;
+    fe2::Coordinator coord;
+    coord.add(make_ek(0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero()));
+    coord.build(spec);
+
+    const auto directory = fall_n::test::out_dir("fe2.bar_yield");
+    auto options = plain_options();
+    options.vtk = {.directory = directory.string(), .interval = 1};
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
+    REQUIRE(ev.solve_step(0.0).converged);
+    ev.finish_step(0.0);
+    ev.finalize();
+
+    // The lines and the tubes of a time are two parts of the collection.
+    std::ifstream collection(directory / "local_0_rebar.pvd");
+    const std::string listed{std::istreambuf_iterator<char>(collection), {}};
+    CHECK(listed.find("part=\"0\" file=\"local_0_step_000000_rebar.vtu\"") != std::string::npos);
+    CHECK(listed.find("part=\"1\" file=\"local_0_step_000000_rebar_tubes.vtu\"") !=
+          std::string::npos);
+
+    for (const std::string name :
+         {"local_0_step_000000_rebar.vtu", "local_0_step_000000_rebar_tubes.vtu"}) {
+        CAPTURE(name);
+        vtkNew<vtkXMLUnstructuredGridReader> reader;
+        reader->SetFileName((directory / name).string().c_str());
+        reader->Update();
+        auto* cells = reader->GetOutput()->GetCellData();
+        auto* stress = cells->GetArray("axial_stress");
+        auto* ratio = cells->GetArray("steel_stress_ratio");
+        REQUIRE(stress != nullptr);
+        REQUIRE(ratio != nullptr);
+        REQUIRE(ratio->GetNumberOfTuples() > 0);
+        CHECK(std::abs(stress->GetTuple1(0)) > 1.0);
+        for (vtkIdType i = 0; i < ratio->GetNumberOfTuples(); ++i)
+            CHECK(ratio->GetTuple1(i) ==
+                  doctest::Approx(std::abs(stress->GetTuple1(i)) / 500.0).epsilon(1.0e-12));
+    }
 }
 
 TEST_CASE_FIXTURE(QuietSolvers, "both drivers read the tie stiffness that the options hold")

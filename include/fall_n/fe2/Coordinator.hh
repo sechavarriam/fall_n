@@ -97,6 +97,10 @@ struct LocalDomain {
     /// Diameter of every bar [L], in the same order; output files draw the bars as tubes of it.
     std::vector<double> rebar_diameters;
 
+    /// Yield stress f_y of the bars [F/L²], LocalSpec::rebar_fy. The output files divide the bar
+    /// stress by it.
+    double rebar_fy{420.0};
+
     /// Number of nodes of a bar cell [-]: 3 on a hex27 host, 2 otherwise
     /// (rc::make_reinforced_box).
     std::size_t num_bar_nodes{2};
@@ -196,7 +200,8 @@ public:
     /// the domain at hand, and writes only its own LocalDomain.
     ///
     /// \param spec  section size [L], cell counts [-], cell kind, grading and bars (position [L],
-    ///              area [L²], diameter [L]) of the boxes; its bar material fields are not read
+    ///              area [L²], diameter [L]) of the boxes, and rebar_fy, the only one of its bar
+    ///              material fields that is read
     /// \post is_built() and domains().size() == num_critical() (not checked)
     /// \throws fall_n::Error of kind input from mesh::BoxSpec::along when point_a = point_b or
     ///         `up` is parallel to the axis. With OpenMP, an exception in the parallel pass
@@ -235,6 +240,7 @@ public:
                     rebar.bars.push_back(rc::Bar{bar.y, bar.z, bar.area, bar.diameter, "rebar"});
                     sub.rebar_areas.push_back(bar.area);
                 }
+                sub.rebar_fy = spec.rebar_fy;
 
                 auto result = rc::make_reinforced_box(pspec, rebar);
                 sub.domain = std::move(result.domain);

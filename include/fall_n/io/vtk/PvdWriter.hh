@@ -83,7 +83,19 @@ public:
     /// \param vtu_filename  path of the snapshot, any VTK XML file
     void add(double time, const std::string& vtu_filename)
     {
-        entries_.push_back({time, vtu_filename});
+        entries_.push_back({time, {vtu_filename}});
+    }
+
+    /// Registers a snapshot of several files at a time, each a `part` of it, so that a reader shows
+    /// them together. A reader shows one of several files registered at the same time with add.
+    ///
+    /// \param time   time of the snapshot, physical time [T] or load parameter [-]
+    /// \param files  paths of the files, any VTK XML files; without any, nothing is registered
+    void add_parts(double time, std::vector<std::string> files)
+    {
+        if (!files.empty()) {
+            entries_.push_back({time, std::move(files)});
+        }
     }
 
     /// Writes `<base_path>.pvd` with every registered snapshot, in registration order.
@@ -95,7 +107,8 @@ public:
     /// logs an error (util::Level::error) and returns without throwing.
     ///
     /// \param comm  communicator of the model of the snapshots. On several ranks its rank 0 writes
-    ///              the file, with one `part` per rank for each time, and the others return
+    ///              the file, with one `part` per rank and file for each time, and the others
+    ///              return
     /// \throws std::filesystem::filesystem_error when the directory cannot be created or a
     ///         relative path cannot be formed
     void write(MPI_Comm comm = PETSC_COMM_SELF) const
@@ -129,16 +142,19 @@ public:
                                                             : parent)
                 .string();
         };
-        for (const auto& [t, filename] : entries_) {
-            if (num_ranks == 1) {
-                ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t
-                    << "\" file=\"" << relative(filename) << "\"/>\n";
-                continue;
-            }
-            for (int rank = 0; rank < num_ranks; ++rank) {
-                ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t
-                    << "\" part=\"" << rank << "\" file=\""
-                    << relative(part_filename(filename, rank)) << "\"/>\n";
+        for (const auto& [t, files] : entries_) {
+            const bool has_parts = files.size() > 1 || num_ranks > 1;
+            int part = 0;
+            for (const std::string& filename : files) {
+                for (int rank = 0; rank < num_ranks; ++rank) {
+                    ofs << "    <DataSet timestep=\"" << std::fixed << std::setprecision(8) << t;
+                    if (has_parts) {
+                        ofs << "\" part=\"" << part++;
+                    }
+                    ofs << "\" file=\""
+                        << relative(num_ranks > 1 ? part_filename(filename, rank) : filename)
+                        << "\"/>\n";
+                }
             }
         }
 
@@ -156,7 +172,8 @@ public:
 
 private:
     std::string base_path_; ///< path of the collection without extension
-    std::vector<std::pair<double, std::string>> entries_; ///< (time, file) in registration order
+    /// (time, files) of each snapshot, in registration order.
+    std::vector<std::pair<double, std::vector<std::string>>> entries_;
 };
 
 namespace detail {
