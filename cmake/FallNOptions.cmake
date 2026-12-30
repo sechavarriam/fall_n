@@ -79,7 +79,10 @@ if(FALL_N_SANITIZE)
   add_compile_options(-fsanitize=${FALL_N_SANITIZE} -fno-omit-frame-pointer)
   add_link_options(-fsanitize=${FALL_N_SANITIZE})
 endif()
+# The counters are atomic because some tests run several threads. GCC does this by itself only
+# with -pthread or -fopenmp, and a test that is built without them can leave a negative count,
+# which gcovr refuses to read.
 if(FALL_N_COVERAGE)
-  add_compile_options(--coverage)
+  add_compile_options(--coverage -fprofile-update=atomic)
   add_link_options(--coverage)
 endif()

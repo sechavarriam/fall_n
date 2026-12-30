@@ -19,7 +19,7 @@ gives the commands, and {doc}`../guides/cmake` the use of the installed package.
 | `FALL_N_WERROR` | `OFF` | compiler warnings become errors (`-Werror`, `/WX` with MSVC) |
 | `FALL_N_ASSERTS` | `OFF` | removes `-DNDEBUG` from the Release and RelWithDebInfo flags, so that `assert()` stays live |
 | `FALL_N_SANITIZE` | empty | a list passed to `-fsanitize=`, for example `address,undefined` |
-| `FALL_N_COVERAGE` | `OFF` | instruments the build for gcov (`--coverage`) |
+| `FALL_N_COVERAGE` | `OFF` | instruments the build for gcov (`--coverage`), with atomic counters because some tests run several threads |
 | `FALL_N_INSTALL_CMAKEDIR` | `<libdir>/cmake/fall_n` | directory of the package files under the install prefix |
 | `CMAKE_DISABLE_PRECOMPILE_HEADERS` | `OFF` | `ON` turns off the precompiled header of the tests |
 
