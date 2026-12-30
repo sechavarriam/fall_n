@@ -194,7 +194,7 @@ that of iteration k > 0 is the iterate of iteration k − 1. One iteration
 1. solves the macro step from its checkpoint with P injected, with the macro cutback and the
    backtracking of P when they are on and the solve fails;
 2. restores each local model to its checkpoint, drives it with the macro kinematics and solves
-   it;
+   it, starting where `AnalysisOptions::exchange_start` says;
 3. relaxes each fresh response against P and passes it through the optional adaptive
    relaxation, tangent regularization, jump limiter and gap limiter;
 4. measures, per site, the force residual between the macro section forces and the processed
@@ -205,6 +205,20 @@ The iterate is accepted when the largest residuals over the sites are within
 bounds for the largest component and the largest column. The residuals are scaled relative
 gaps whose norm `fe2::Norm` chooses. An accepted step lets the macro solver commit and the local
 models close their step.
+
+Each of these iterations is an exchange between the scales. In every one the material of a local
+model evolves from the start of the step, and `fe2::ExchangeStart` chooses where the Newton
+iterations begin. `step_start`, the default, begins at the solution of the start of the step.
+`last_exchange` begins at the solution that the local model reached in the exchange before, which
+is close when the macro step moved little. A solve that does not converge from there starts over
+from the start of the step, so the choice does not make a step fail, and the first exchange of
+every step begins at the start of the step. The fixed point is the same with both, up to the
+tolerances of the local solves. A tolerance relative to the initial residual asks for more with
+`last_exchange`, because that residual is smaller, and `fe2::NewtonLimits::atol` bounds it. The
+local solves of `examples/fe2_column` add up to 1065 iterations with `step_start` and to 899 with
+`last_exchange`. With an absolute tolerance in its place (`rtol` = 10⁻¹² and `atol` = 10⁻⁴ MN),
+which asks the same of both, they add up to 983 and 607. A local model of the user takes part by
+offering `guess()` and `set_guess(guess)`, the concept `fe2::GuessKeeping`.
 
 The residuals are measured after relaxation. With a relaxation factor ω < 1 the test sees about
 ω times the defect of the unrelaxed fixed point and accepts defects up to the tolerance over ω.

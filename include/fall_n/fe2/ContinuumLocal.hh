@@ -211,6 +211,8 @@ class ContinuumLocal {
     Vec U_saved_{nullptr};
     /// Copy of the imposed vector at the last accepted sub-step of solve_ramp_adaptive_ [L].
     Vec imp_checkpoint_{nullptr};
+    /// Start of the next full step (set_guess) [L]; empty when the step starts from U_.
+    petsc::OwnedUnknowns guess_{};
 
     /// Writer of the mesh, point and crack VTK files.
     detail::VtkWriter output_writer_{};
@@ -1248,6 +1250,7 @@ public:
           imp_work_{std::exchange(o.imp_work_, nullptr)},
           U_saved_{std::exchange(o.U_saved_, nullptr)},
           imp_checkpoint_{std::exchange(o.imp_checkpoint_, nullptr)},
+          guess_{std::move(o.guess_)},
           output_writer_{std::move(o.output_writer_)},
           step_count_{o.step_count_},
           commit_rule_{o.commit_rule_},
@@ -1298,6 +1301,7 @@ public:
             imp_work_ = std::exchange(o.imp_work_, nullptr);
             U_saved_ = std::exchange(o.U_saved_, nullptr);
             imp_checkpoint_ = std::exchange(o.imp_checkpoint_, nullptr);
+            guess_ = std::move(o.guess_);
             output_writer_ = std::move(o.output_writer_);
             step_count_ = o.step_count_;
             commit_rule_ = o.commit_rule_;
@@ -1539,7 +1543,8 @@ public:
     /// rebuilds it from zero.
     /// Otherwise the material state, U_ and the imposed vector are restored (U_ set to zero and
     /// the imposed vector rewritten from the faces when the checkpoint lacks them) and the model's
-    /// displacement is synchronized. The interior planes of the layers mode are not restored.
+    /// displacement is synchronized. The interior planes of the layers mode are not restored. A
+    /// guess given before (set_guess) is dropped.
     ///
     /// \param checkpoint  a checkpoint of this object
     /// \pre if the checkpoint holds a model, this object still has its model (not checked; without
@@ -1548,6 +1553,7 @@ public:
     void restore(const checkpoint_type& checkpoint)
     {
         make_bc_applicator_().update_kinematics(checkpoint.face_a, checkpoint.face_b);
+        guess_.reset();
         reseed_engine_ = true; // U_ will change: restart the regularized driver
         substep_ = checkpoint.substep;
         failure_streak_ = checkpoint.num_failures;
@@ -1585,6 +1591,38 @@ public:
         model_ready_ = true;
     }
 
+    /// The free displacements that the last solve_step() left, as a start for a later solve of the
+    /// same step (GuessKeeping).
+    ///
+    /// \return a copy of the solution [L]; empty before the first solve_step
+    /// \throws petsc::Error when the copy fails
+    [[nodiscard]] petsc::OwnedUnknowns guess() const
+    {
+        petsc::OwnedUnknowns copy;
+        if (model_ready_ && U_) {
+            copy = petsc::duplicate(petsc::Unknowns{U_});
+            FALL_N_PETSC_CHECK(VecCopy(U_, copy));
+        }
+        return copy;
+    }
+
+    /// Gives the displacements from which the next solve_step() starts its full step.
+    ///
+    /// The solution, the imposed values and the material of the start of the step stay what they
+    /// are: they are what a failed solve returns to. When the full step does not converge from the
+    /// guess, it is solved again from the start of the step, as without a guess, and the report is
+    /// that of the second solve. The next solve_step() spends the guess, also when it solves by
+    /// sub-steps, which start from the start of the step, and restore() drops it. Before the first
+    /// solve_step, whose model starts from zero, the call does nothing.
+    ///
+    /// \param guess  a guess() of this object; an empty one leaves the start of the step
+    void set_guess(petsc::OwnedUnknowns guess) noexcept
+    {
+        if (model_ready_) {
+            guess_ = std::move(guess);
+        }
+    }
+
     /// Drives the two end faces with macro section kinematics.
     ///
     /// Stores kin_A as face_a and kin_B as face_b and rebuilds their Dirichlet lists: every face
@@ -1611,8 +1649,8 @@ public:
     /// Solves the block for the face kinematics last given; call it once per staggered iteration.
     ///
     /// The first call builds the model and ramps it from zero to the imposed values (first ramp,
-    /// ContinuumLocalOptions::first). Later calls solve the step from the last solution as
-    /// SubstepOptions::when says: a full step, retried by sub-steps when it fails with
+    /// ContinuumLocalOptions::first). Later calls solve the step from the last solution, or from
+    /// the guess of set_guess, as SubstepOptions::when says: a full step, retried by sub-steps when it fails with
     /// Substep::on_failure, or sub-steps only with Substep::skip_full and Substep::always. The
     /// call does not write VTK nor advance the step count (finish_step does); it stores the
     /// report and the crack summary of the reached state (trial_cracks).
@@ -2330,8 +2368,9 @@ private:
     /// Solves a later step from the current solution: every solve_step after the first.
     ///
     /// With Substep::always or Substep::skip_full it goes to substepped_solve.
-    /// Otherwise it writes the imposed values and solves the whole increment at once from U_. A
-    /// converged full step commits the material (or only synchronizes it with
+    /// Otherwise it writes the imposed values and solves the whole increment at once from U_, or
+    /// from the guess of set_guess, and once more from U_ when it does not converge from the
+    /// guess. A converged full step commits the material (or only synchronizes it with
     /// solve::CommitRule::manual) and clears the failure count. A failed one
     /// restores U_, the imposed vector and the material to the start of the step; then it retries
     /// by sub-steps with Substep::on_failure, or counts the failure and, at
@@ -2341,6 +2380,9 @@ private:
     /// \return report with route full_step, or the report of the sub-stepped solve
     SolveReport subsequent_solve()
     {
+        // This solve spends the guess whatever its route.
+        const petsc::OwnedUnknowns guess = std::exchange(guess_, petsc::OwnedUnknowns{});
+
         if (substep_ == Substep::always)
             return substepped_solve();
 
@@ -2365,7 +2407,10 @@ private:
         // Keep U_ of the start of the step for the rollback.
         FALL_N_PETSC_CHECK(VecCopy(U_, U_work_));
 
-        // The solve starts from the current U_, not from zero.
+        // The solve starts from the guess, or from the current U_, not from zero.
+        if (guess) {
+            FALL_N_PETSC_CHECK(VecCopy(guess, U_));
+        }
         const auto engine_result = solve_imposed_state_(1.0);
         const SNESConvergedReason reason = engine_result.reason;
         const PetscInt nits = engine_result.iterations;
@@ -2391,6 +2436,14 @@ private:
                 imp_work_, model_->prescribed())); // imposed vector of the start of the step
             revert();
             reseed_engine_ = true; // U_ rolled back: restart the regularized driver
+
+            if (guess) {
+                util::debug("fe2::ContinuumLocal",
+                            "[local model {}] No convergence from the guess; solving from the "
+                            "start of the step",
+                            sub_->element_id);
+                return subsequent_solve(); // guess_ is empty: this happens once
+            }
 
             if (substep_ == Substep::on_failure) {
                 util::info("fe2::ContinuumLocal",

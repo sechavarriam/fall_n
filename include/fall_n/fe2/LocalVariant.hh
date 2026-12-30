@@ -26,6 +26,7 @@
 #include <fall_n/Error.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/XfemLocal.hh>
+#include <fall_n/petsc/vec.hh>
 #include <fall_n/mat/archive.hh>
 #include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/util/bytes.hh>
@@ -105,8 +106,8 @@ static_assert(util::is_complete(labels(CellKinematics{})));
 /// XfemLocal or the continuum model ContinuumLocal with one of four cell kinematics.
 ///
 /// The members of the local-model protocol (LocalModel) go to the held model through std::visit.
-/// The optional members (set_macro_state, set_fd_tangent, the plane and VTK members, and the
-/// sample, patch and transition queries) go to the held model when it has them. Otherwise a
+/// The optional members (set_macro_state, set_guess, set_fd_tangent, the plane and VTK members, and
+/// the sample, patch and transition queries) go to the held model when it has them. Otherwise a
 /// setter does nothing and a query returns a neutral value or the state that the variant keeps
 /// itself.
 ///
@@ -317,6 +318,38 @@ public:
             [&](auto& model) {
                 if constexpr (MacroAware<decltype(model)>) {
                     model.set_macro_state(state);
+                }
+            },
+            model_);
+    }
+
+    /// Solution of the last solve of the held model, as a start for a later solve of the same step
+    /// (GuessKeeping).
+    ///
+    /// \return a copy of the solution; empty for a held model that keeps no guess (XfemLocal)
+    [[nodiscard]] petsc::OwnedUnknowns guess() const
+    {
+        return std::visit(
+            [](const auto& model) -> petsc::OwnedUnknowns {
+                if constexpr (GuessKeeping<std::remove_cvref_t<decltype(model)>>) {
+                    return model.guess();
+                } else {
+                    return {};
+                }
+            },
+            model_);
+    }
+
+    /// Gives the held model the start of its next solve when it takes one; XfemLocal ignores the
+    /// call.
+    ///
+    /// \param guess  a guess() of this object
+    void set_guess(petsc::OwnedUnknowns guess)
+    {
+        std::visit(
+            [&](auto& model) {
+                if constexpr (GuessKeeping<decltype(model)>) {
+                    model.set_guess(std::move(guess));
                 }
             },
             model_);

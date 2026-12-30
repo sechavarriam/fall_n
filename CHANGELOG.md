@@ -67,6 +67,11 @@ sections after it are development versions that were tagged and not released.
   director stops the analysis at the same step on every rank. The text files are written once and
   the VTK files in parts, with a `.pvd` that opens them as one (`io::vtk::part_filename`).
 - `Model::global_element_index(i)`, the place of an element in the whole model.
+- `fe2::AnalysisOptions::exchange_start`, an `fe2::ExchangeStart`: with `last_exchange` the local
+  solves of a two-way step begin at the solution of the exchange before, for the local models that
+  model `fe2::GuessKeeping` with `guess()` and `set_guess(guess)`, which are `fe2::ContinuumLocal`,
+  `fe2::ConjugateLocal` and `fe2::LocalVariant`. A solve that does not converge from there starts
+  over from the start of the step. The default, `step_start`, gives the bits of before.
 - `fe2::RankExecutor`, which divides the local models of a two-scale analysis among the ranks of a
   communicator, with the whole macro model on each of them or divided too. A site whose local model
   lives on another rank enters with `fe2::CoupledModel::add(site)`, and `local(i)` gives the local

@@ -36,6 +36,7 @@
 #include <fall_n/io/FiberRecorder.hh>
 #include <fall_n/solve/adapt_steps.hh>
 #include <fall_n/fe2/history/Sample.hh>
+#include <fall_n/fe2/AnalysisOptions.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/io/NodeRecorder.hh>
@@ -98,6 +99,7 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::fe2::Norm>("fe2::Norm");
     visit.template operator()<fall_n::fe2::CheckStatus>("fe2::CheckStatus");
     visit.template operator()<fall_n::fe2::Regularizer>("fe2::Regularizer");
+    visit.template operator()<fall_n::fe2::ExchangeStart>("fe2::ExchangeStart");
 
     // local models
     visit.template operator()<fall_n::fe2::LocalKind>("fe2::LocalKind");

@@ -1552,7 +1552,9 @@ private:
     /// 5. Local solves through the executor: each local model restored to its stored checkpoint,
     ///    driven by the macro kinematics and solved at the macro time (a site that the local
     ///    runtime deactivates gets its inactive response instead); a failure or an exception
-    ///    marks the response solve_failed (without a message).
+    ///    marks the response solve_failed (without a message). With
+    ///    ExchangeStart::last_exchange a GuessKeeping local model starts its iterations from the
+    ///    solution it converged to in iteration k − 1.
     /// 6. Per site, in order: e_ref ← macro strain; relaxation R ← relax(R, P) by the Relaxer of
     ///    the site (against a zero law when there is no predictor); adaptive relaxation; tangent
     ///    regularization (regularize_tangent_); jump limiter
@@ -1650,6 +1652,10 @@ private:
             local_model.set_commit_rule(solve::CommitRule::manual);
         }
         const std::vector<LocalCheckpoint> local_saves = save_locals_();
+        // Solution of each local model in the last exchange of this step, by position in locals().
+        std::vector<std::optional<detail::GuessValue<Local>>> guesses(local_saves.size());
+        [[maybe_unused]] const bool keep_guesses =
+            options_.exchange_start == ExchangeStart::last_exchange;
 
         std::vector<SectionResponse> predictor = feedback_;
         std::vector<SectionResponse> current(model_.num_sites());
@@ -1795,6 +1801,7 @@ private:
                     }
 
                     auto& local_model = *model_.local(i);
+                    [[maybe_unused]] auto& guess = guesses[model_.local_index(i)];
                     local_model.restore(local_saves[model_.local_index(i)]);
                     configure_tangent_(local_model);
 
@@ -1802,20 +1809,31 @@ private:
                     if constexpr (MacroAware<Local>) {
                         local_model.set_macro_state(macro_state);
                     }
+                    if constexpr (GuessKeeping<Local>) {
+                        if (guess) {
+                            local_model.set_guess(std::move(*guess));
+                            guess.reset();
+                        }
+                    }
 
                     const auto solve_t0 = std::chrono::steady_clock::now();
                     auto result = local_model.solve_step(macro_time);
                     const auto solve_t1 = std::chrono::steady_clock::now();
+                    bool converged = true;
+                    if constexpr (mat::ConvergenceReport<decltype(result)>) {
+                        converged = static_cast<bool>(result.converged);
+                    }
+                    if constexpr (GuessKeeping<Local>) {
+                        if (keep_guesses && converged) {
+                            guess.emplace(local_model.guess());
+                        }
+                    }
                     current[i] = local_model.response(options_.section.width,
                                                       options_.section.height, options_.tangent.h);
                     current[i].site = model_.site(i);
                     refresh_spectrum(current[i]);
-                    bool converged = true;
-                    if constexpr (mat::ConvergenceReport<decltype(result)>) {
-                        if (!result.converged) {
-                            current[i].status = ResponseStatus::solve_failed;
-                            converged = false;
-                        }
+                    if (!converged) {
+                        current[i].status = ResponseStatus::solve_failed;
                     }
                     local_runtime_.record_solve_attempt(
                         i, std::chrono::duration<double>(solve_t1 - solve_t0).count(), converged);

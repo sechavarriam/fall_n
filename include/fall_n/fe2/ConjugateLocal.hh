@@ -745,8 +745,9 @@ struct MixedState {
 ///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
 /// Every optional member is constrained on the wrapped type having it, so the analysis compiles
-/// the same branches as with the bare model. The exception is set_macro_state(), which the
-/// wrapper always offers because the dual map needs the macro moment.
+/// the same branches as with the bare model. The exceptions are set_macro_state(), which the
+/// wrapper always offers because the dual map needs the macro moment, and guess() and
+/// set_guess(), because the mixed map has a translation to keep whatever the wrapped model does.
 ///
 /// \tparam Inner  wrapped local model, a model of fe2::LocalModel, owned by value
 template <LocalModel Inner>
@@ -800,6 +801,14 @@ public:
     /// Checkpoint type that the LocalModel concept requires.
     using checkpoint_type = Checkpoint;
 
+    /// What a solve found, as the start of a later solve of the same step (GuessKeeping).
+    struct Guess {
+        /// Guess of the wrapped model; an empty type when it keeps none.
+        detail::GuessValue<Inner> inner{};
+        /// Translation of face B and its secants in Downscaling::mixed; unused in the others.
+        FaceTranslation shift{};
+    };
+
 private:
     /// Wrapped local model.
     Inner inner_;
@@ -824,6 +833,9 @@ private:
     MixedState mixed_{};
     /// Record of the last solve (checkpointed).
     WorkSample work_{};
+    /// Translation of the mixed map that the last set_guess() replaced; empty once a solve or a
+    /// restore has used it. Not part of the checkpoint.
+    std::optional<FaceTranslation> own_shift_{};
 
     /// Whether the operator is Downscaling::dual.
     [[nodiscard]] bool dual_mode_() const noexcept
@@ -1147,8 +1159,12 @@ private:
     /// otherwise each correction is committed as the wrapped model commits any solve.
     ///
     /// The first solve of the step decides whether the step converges: when its result exposes
-    /// `converged` and it is false, that result goes up and nothing is corrected. A
-    /// correction that does not converge does not fail the step. The wrapper takes a
+    /// `converged` and it is false, that result goes up and nothing is corrected. When that solve
+    /// started from the translation of a guess (set_guess), the wrapped model first returns to
+    /// the start of the step and the solve is repeated from the translation that the guess had
+    /// replaced.
+    ///
+    /// A correction that does not converge does not fail the step. The wrapper takes a
     /// checkpoint of the wrapped model before each correction, and when the solve of the
     /// correction does not converge it restores that checkpoint, re-applies the commit rule,
     /// puts back the translation and the secants that the correction started from, and ends
@@ -1161,8 +1177,23 @@ private:
     ///         first solve when it did not converge
     auto solve_balanced_(double time)
     {
+        const auto own_shift = std::exchange(own_shift_, std::nullopt);
+        std::optional<typename Inner::checkpoint_type> step_start;
+        if (own_shift) {
+            step_start.emplace(inner_.checkpoint());
+        }
         auto result = inner_.solve_step(time);
         work_.num_solves = 1;
+        if constexpr (mat::ConvergenceReport<decltype(result)>) {
+            if (own_shift && !result.converged) {
+                inner_.restore(*step_start);
+                inner_.set_commit_rule(commit_rule_);
+                mixed_.trial = *own_shift;
+                impose_offset_();
+                result = inner_.solve_step(time);
+                ++work_.num_solves;
+            }
+        }
 
         const MixedOptions& control = options_.mixed;
         const double length = work_.length;
@@ -1554,6 +1585,40 @@ public:
         }
     }
 
+    /// What the last solve_step() found: the guess of the wrapped model, when it keeps one, and in
+    /// Downscaling::mixed the translation of face B in force with its secants.
+    [[nodiscard]] Guess guess()
+    {
+        Guess found;
+        if constexpr (GuessKeeping<Inner>) {
+            found.inner = inner_.guess();
+        }
+        found.shift = mixed_.trial;
+        return found;
+    }
+
+    /// Gives the start of the next solve_step().
+    ///
+    /// In Downscaling::mixed the next solve starts from the translation of the guess, and its
+    /// corrections from the secants of the guess; the translation of the last commit stays, and
+    /// revert() returns to it. When that solve does not converge it is repeated from the
+    /// translation that the guess replaced. The guess of the wrapped model goes to it. restore()
+    /// drops both.
+    ///
+    /// \param guess  a guess() of this object
+    void set_guess(Guess guess)
+    {
+        if (mixed_mode_()) {
+            if (!own_shift_) {
+                own_shift_ = mixed_.trial;
+            }
+            mixed_.trial = guess.shift;
+        }
+        if constexpr (GuessKeeping<Inner>) {
+            inner_.set_guess(std::move(guess.inner));
+        }
+    }
+
     // ── Optional capabilities, mirrored from the wrapped model ──────────
     //  Declared non-const on purpose: fe2::Analysis probes them on a mutable local model, and
     //  so do these constraints.
@@ -1814,6 +1879,7 @@ public:
         }
         dual_ = checkpoint.dual;
         mixed_ = checkpoint.mixed;
+        own_shift_.reset();
         work_ = checkpoint.work;
         has_macro_faces_ = false;
         has_macro_state_ = false;

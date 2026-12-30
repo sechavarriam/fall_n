@@ -30,6 +30,7 @@
 #include <fall_n/elem/Shell.hh>
 #include <fall_n/elem/TimoshenkoBeam.hh>
 #include <fall_n/elem/Truss.hh>
+#include <fall_n/fe2/AffineLocal.hh>
 #include <fall_n/fe2/Analysis.hh>
 #include <fall_n/fe2/BeamBridge.hh>
 #include <fall_n/fe2/ConjugateLocal.hh>
@@ -660,6 +661,11 @@ static_assert(!fe2::SiteOwning<fe2::OpenMPExecutor>);
 
 static_assert(fe2::MacroAware<ConjugateLocal>);
 static_assert(!fe2::MacroAware<ContinuumLocal>);
+static_assert(fe2::GuessKeeping<ContinuumLocal>);
+static_assert(fe2::GuessKeeping<ConjugateLocal>);
+static_assert(fe2::GuessKeeping<fe2::LocalVariant>);
+static_assert(!fe2::GuessKeeping<fe2::XfemLocal>);
+static_assert(!fe2::GuessKeeping<fe2::AffineLocal>);
 static_assert(fe2::TangentSelectable<ContinuumLocal>);
 static_assert(fe2::TangentSelectable<ConjugateLocal>);
 static_assert(!fe2::TangentSelectable<Bare>);

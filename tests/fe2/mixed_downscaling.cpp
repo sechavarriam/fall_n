@@ -428,6 +428,33 @@ TEST_CASE("a correction that does not converge is undone and the step stands")
     CHECK(model.num_undone() == 0);
 }
 
+TEST_CASE("a guess whose solve does not converge gives way to the translation of the step")
+{
+    const Matrix6 d = section_tangent();
+    const Vector6 strain = macro_strain();
+    const Vector6 kinematic_forces = d * strain;
+    const auto state =
+        macro_state(strain, 0.6 * kinematic_forces[0], 0.05, 1.4 * kinematic_forces[4]);
+
+    auto model = make_refusing(0);
+    model.set_commit_rule(solve::CommitRule::manual);
+    const auto start = model.checkpoint();
+    REQUIRE(run_step(model, strain, state));
+    const int num_solves = model.work().num_solves;
+    const Vector6 forces = model.resultants(width, height);
+    const auto found = model.guess();
+
+    // The solve from the guess is refused, and the step is that of the start without it, which
+    // one solve more reaches.
+    model.restore(start);
+    model.set_guess(found);
+    model.inner().refused_call = model.inner().num_calls + 1;
+    CHECK(run_step(model, strain, state));
+    CHECK(model.work().num_solves == num_solves + 1);
+    CHECK((model.resultants(width, height) - forces).norm() == 0.0);
+    CHECK((model.face_offset() - found.shift.offset).norm() == 0.0);
+}
+
 TEST_CASE("a first solve that does not converge fails the step of the mixed operator")
 {
     const Vector6 strain = macro_strain();

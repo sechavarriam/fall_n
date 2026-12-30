@@ -6,18 +6,22 @@
 /// \file
 /// Options of fe2::Analysis: fe2::AnalysisOptions and its groups, the acceptance test of a
 /// two-way iterate (Tolerances), the section size (SectionSize), the safeguards of a coupled step
-/// (PredictorFilter, Cutback, AdaptiveRelaxation, Regularization, JumpLimit, GapLimit) and the
-/// regime of a failed two-way step (Recovery) [FeyelChaboche2000_FE2,
-/// KuttlerWall2008_FixedPointFSI]. detail::normalize brings out-of-range values into range as the
-/// analysis applies them, and detail::is_converged is the acceptance test.
+/// (PredictorFilter, Cutback, AdaptiveRelaxation, Regularization, JumpLimit, GapLimit), the
+/// regime of a failed two-way step (Recovery) and the start of the local solves of a two-way step
+/// (ExchangeStart) [FeyelChaboche2000_FE2, KuttlerWall2008_FixedPointFSI]. detail::normalize
+/// brings out-of-range values into range as the analysis applies them, and detail::is_converged is
+/// the acceptance test.
 
 #include <algorithm>
+#include <array>
 #include <optional>
+#include <string_view>
 
 #include <fall_n/fe2/Relaxation.hh>
 #include <fall_n/fe2/RuntimeOptions.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/TangentOptions.hh>
+#include <fall_n/util/Label.hh>
 
 namespace fall_n::fe2 {
 
@@ -249,19 +253,49 @@ struct Recovery {
     [[nodiscard]] bool operator==(const Recovery&) const = default;
 };
 
+/// State from which the iterations of a local solve start in each exchange of a two-way step.
+///
+/// An exchange is one staggered iteration: the macro step, then the local solves. Every exchange
+/// puts the local models back to the start of the step, so the history of the material always
+/// evolves from there, and the choice changes only where the iterations begin.
+enum class ExchangeStart {
+    /// The solution at the start of the step.
+    step_start,
+    /// The solution that the same local model converged to in the last exchange of the step, for a
+    /// local model that keeps one (GuessKeeping); the others start as with step_start.
+    last_exchange
+};
+
+/// Label table of ExchangeStart, found by argument-dependent lookup.
+[[nodiscard]] constexpr std::array<util::Label<ExchangeStart>, 2> labels(ExchangeStart) noexcept
+{
+    using enum ExchangeStart;
+    return {{{step_start, "step_start"}, {last_exchange, "last_exchange"}}};
+}
+static_assert(util::is_complete(labels(ExchangeStart{})));
+
+/// Label of an ExchangeStart value from labels(ExchangeStart).
+///
+/// \param start  start of the local solves of an exchange
+/// \return "step_start" or "last_exchange"; "unknown" for a value outside the enumeration
+[[nodiscard]] constexpr std::string_view to_string(ExchangeStart start) noexcept
+{
+    return util::to_string(start);
+}
+
 /// Options of fe2::Analysis, fixed at construction.
 ///
-/// Each group acts in one coupling mode: the two-way options (max_iter, rtol, relaxation,
-/// predictor, macro_cutback, backtrack, adaptive, regularization, jump_limit, gap_limit,
-/// recovery) are inert in the one-way and lagged modes, local_cutback acts only in one-way
-/// steps, and the other fields act in every mode. A group that is off by default is a
+/// Each group acts in one coupling mode: the two-way options (max_iter, exchange_start, rtol,
+/// relaxation, predictor, macro_cutback, backtrack, adaptive, regularization, jump_limit,
+/// gap_limit, recovery) are inert in the one-way and lagged modes, local_cutback acts only in
+/// one-way steps, and the other fields act in every mode. A group that is off by default is a
 /// std::optional; an engaged group is on.
 ///
-/// The fields follow the order of use: the coupling mode, its iteration budget, its acceptance
-/// test and its relaxation; the first coupled step; the section and the tangent that the local
-/// models receive and the norms of the residuals; then the safeguards in the order a two-way
-/// iteration meets them, the regime of a failed two-way step, the retries of a one-way step and
-/// the runtime of the local models. For example
+/// The fields follow the order of use: the coupling mode, its iteration budget, the start of its
+/// local solves, its acceptance test and its relaxation; the first coupled step; the section and
+/// the tangent that the local models receive and the norms of the residuals; then the safeguards
+/// in the order a two-way iteration meets them, the regime of a failed two-way step, the retries
+/// of a one-way step and the runtime of the local models. For example
 ///     AnalysisOptions{.max_iter = 8, .rtol = {.force = 1e-3, .tangent = 1e-3},
 ///                     .relaxation = FixedRelaxation{.omega = 0.5}}.
 struct AnalysisOptions {
@@ -271,6 +305,13 @@ struct AnalysisOptions {
     /// below 2 is raised to 2. A step ends at its first accepted iterate, which can be that of
     /// its first iteration.
     int max_iter{4};
+    /// Where the iterations of the local solves start in each exchange of a two-way step;
+    /// ExchangeStart::step_start by default. With ExchangeStart::last_exchange an exchange whose
+    /// macro kinematics moved little starts next to its solution. The solution kept belongs to
+    /// the step: the first exchange of every step starts from the start of the step, and so does
+    /// the solve of Recovery::evolve_locals. A local tolerance relative to the initial residual
+    /// becomes stricter with it, since that residual is smaller; NewtonLimits::atol bounds it.
+    ExchangeStart exchange_start{ExchangeStart::step_start};
     /// Acceptance test of a two-way iterate; Tolerances{} (0.05 on every residual) by default.
     Tolerances rtol{};
     /// Relaxation of a two-way iterate, one relaxer per site; NoRelaxation by default.

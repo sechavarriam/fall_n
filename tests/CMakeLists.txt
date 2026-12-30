@@ -358,6 +358,10 @@ fall_n_test(fe2 face_restraint
 fall_n_test(fe2 mixed_downscaling
     LIBS FULL  LABEL unit)
 
+# Start of the local solves in each exchange of a two-way step.
+fall_n_test(fe2 exchange_start
+    LIBS FULL  LABEL unit)
+
 # Part of a beam element that a local block takes.
 fall_n_test(fe2 bridge_span
     LIBS FULL  LABEL unit)

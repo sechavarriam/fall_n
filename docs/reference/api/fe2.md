@@ -43,6 +43,9 @@ material point, and the scales are coupled by a staggered fixed point over whole
 ```{doxygenenum} fall_n::fe2::Coupling
 ```
 
+```{doxygenenum} fall_n::fe2::ExchangeStart
+```
+
 ```{doxygenenum} fall_n::fe2::Regime
 ```
 
@@ -110,6 +113,9 @@ The library provides these models:
 - `LocalVariant` is the closed set of models that one site may host, chosen at run time.
 
 ```{doxygenconcept} fall_n::fe2::LocalModel
+```
+
+```{doxygenconcept} fall_n::fe2::GuessKeeping
 ```
 
 ```{doxygenstruct} fall_n::fe2::SectionDrive

@@ -10,11 +10,13 @@
 /// kinematics in, a SectionResponse out) with the adapters apply_driving_state and
 /// effective_operator [FeyelChaboche2000_FE2]; and the optional capabilities of a local model
 /// that fe2::Analysis, fe2::LocalVariant and fe2::ConjugateLocal test (MacroAware,
-/// TangentSelectable, LayerDriven and the others at the end of the file).
+/// GuessKeeping, TangentSelectable, LayerDriven and the others at the end of the file).
 
 #include <concepts>
 #include <cstddef>
 #include <type_traits>
+#include <utility>
+#include <variant>
 
 #include <fall_n/solve/Steppable.hh>
 
@@ -198,6 +200,22 @@ template <typename L>
 concept MacroAware =
     requires(L& model, const SectionState& state) { model.set_macro_state(state); };
 
+/// Local model whose last solution can be the start of a later solve of the same step.
+///
+/// guess() returns the solution of the last solve_step(), of a type that the local model chooses,
+/// and set_guess(guess) takes such a value as the start of the iterations of the next
+/// solve_step(). The next solve_step() uses it once, and a restore() before that drops it. A guess
+/// moves where the iterations start and nothing else: the history of the material still evolves
+/// from the state in force, and a solve that does not converge from the guess is expected to start
+/// over without it, so that a guess never makes a step fail.
+///
+/// fe2::Analysis carries the guess from one exchange of a two-way step to the next with
+/// ExchangeStart::last_exchange. ContinuumLocal, ConjugateLocal and LocalVariant model it.
+///
+/// \tparam L  local model type
+template <typename L>
+concept GuessKeeping = requires(L& model) { model.set_guess(model.guess()); };
+
 /// Local model whose route to the section tangent D is chosen through set_tangent_mode(mode),
 /// a TangentMode.
 ///
@@ -328,3 +346,28 @@ concept OutputSettable =
     requires(L& model, const VtkOptions& options) { model.set_output(options); };
 
 } // namespace fall_n::fe2
+
+namespace fall_n::fe2::detail {
+
+/// Type of the guess of a local model: what guess() returns for a GuessKeeping one, and an empty
+/// type for any other.
+///
+/// \tparam L  local model type
+template <typename L>
+struct GuessOf {
+    /// Stands for a guess that does not exist.
+    using type = std::monostate;
+};
+
+/// The type that guess() returns.
+template <GuessKeeping L>
+struct GuessOf<L> {
+    /// Value type of the guess.
+    using type = std::remove_cvref_t<decltype(std::declval<L&>().guess())>;
+};
+
+/// Shorthand of GuessOf.
+template <typename L>
+using GuessValue = typename GuessOf<L>::type;
+
+} // namespace fall_n::fe2::detail

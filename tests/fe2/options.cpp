@@ -122,6 +122,7 @@ TEST_CASE("AnalysisOptions defaults are a two-way coupling of four iterations wi
     CHECK(defaults ==
           fe2::AnalysisOptions{.coupling = fe2::Coupling::two_way,
                                .max_iter = 4,
+                               .exchange_start = fe2::ExchangeStart::step_start,
                                .rtol = {.force = 0.05, .tangent = 0.05},
                                .relaxation = fe2::NoRelaxation{},
                                .start_step = 0,

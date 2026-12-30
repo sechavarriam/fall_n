@@ -91,6 +91,8 @@ enum	fe2::DualAnchor	macro
 enum	fe2::DualAnchor	applied
 enum	fe2::DualForm	total_secant
 enum	fe2::DualForm	incremental
+enum	fe2::ExchangeStart	step_start
+enum	fe2::ExchangeStart	last_exchange
 enum	fe2::FailureCause	none
 enum	fe2::FailureCause	newton_diverged
 enum	fe2::FailureCause	function_domain
