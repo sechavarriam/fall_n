@@ -759,6 +759,12 @@ public:
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}
 
+    /// Lists nothing: a tie keeps no history (elem::StateListing).
+    template <class Visitor>
+    void each_variable(Visitor&& /*visit*/) const noexcept
+    {
+    }
+
     /// Number of ties, one per tied node [-]. Before index_dofs() it counts the bar nodes
     /// without unknowns too.
     [[nodiscard]] std::size_t num_ties() const noexcept { return couplings_.size(); }
@@ -1033,6 +1039,12 @@ public:
 
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}
+
+    /// Lists nothing: a tie keeps no history (elem::StateListing).
+    template <class Visitor>
+    void each_variable(Visitor&& /*visit*/) const noexcept
+    {
+    }
 
     /// Number of ties, one per tied node [-].
     [[nodiscard]] std::size_t num_ties() const noexcept { return ties_.size(); }

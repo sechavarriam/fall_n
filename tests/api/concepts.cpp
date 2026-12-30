@@ -711,6 +711,30 @@ static_assert(mat::detail::FixedMatrix<Eigen::Vector3d>);
 static_assert(!mat::detail::FixedMatrix<Eigen::VectorXd>);
 static_assert(mat::detail::StdArray<std::array<double, 3>>);
 static_assert(!mat::detail::StdArray<Bare>);
+
+// The state of an element or a term as one value, and the checkpoints that go to a restart file.
+struct ConstListed {
+    double memory{0.0};
+    template <class Visitor>
+    void each_variable(Visitor&& visit) const
+    {
+        visit(memory);
+    }
+};
+static_assert(elem::StateListing<SolidElement>);
+static_assert(!elem::StateListing<Bare>);
+static_assert(elem::StateSaving<fall_n::Element<3>>);
+static_assert(!elem::StateSaving<SolidElement>);
+static_assert(elem::StateLoading<elem::Term>);
+static_assert(!elem::StateLoading<SolidElement>);
+static_assert(elem::detail::ListsConst<ConstListed>);
+static_assert(!elem::detail::ListsConst<SolidElement>);
+static_assert(elem::detail::Reverting<SolidElement>);
+static_assert(!elem::detail::Reverting<Bare>);
+static_assert(solve::ArchivableCheckpoint<SolidModel::checkpoint_type>);
+static_assert(!solve::ArchivableCheckpoint<fe2::XfemLocal::checkpoint_type>);
+static_assert(solve::StateArchiving<SolidModel>);
+static_assert(!solve::StateArchiving<fe2::XfemLocal>);
 static_assert(mat::detail::MakesLoosePoints<mat::LawMaterial<mat::MenegottoPinto>>);
 static_assert(!mat::detail::MakesLoosePoints<Bare>);
 static_assert(mat::detail::GivesVirginTangent<mat::LawMaterial<mat::MenegottoPinto>>);

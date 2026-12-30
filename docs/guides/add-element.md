@@ -162,10 +162,23 @@ model.set_assembly_order(fall_n::elem::AssemblyOrder::by_type); // arrival unles
 
 {doc}`../adr/0028-a-closed-list-of-element-types` gives the reasons.
 
-An element must be copyable, and a copy must carry its material state. `Model::checkpoint`
-copies the elements, and the analyses restore that copy when a step fails. An element that keeps
-its points in the set that its material makes, `material.points(n, host)`, gets this for free:
+An element must be copyable, and a copy must carry its material state. `Model::checkpoint` copies an
+element that says nothing more, and the analyses restore that copy when a step fails. An element that
+keeps its points in the set that its material makes, `material.points(n, host)`, gets this for free:
 copying the set copies the internal variables of its points, and the copies share the law.
+
+An element that lists its state is not copied. The list is a member `each_variable`, with the fields
+that change along an analysis and that a failed step has to put back:
+
+```cpp
+template <class Visitor>
+void each_variable(Visitor&& visit) { visit(points_); }
+```
+
+The checkpoint then keeps the history of the points alone, and the state of the element can go to a
+restart file ({doc}`resume`). `elem::StateListing` says what a field may be. The trial state, the
+cell, the indices of the unknowns and the data of the element stay out of the list. A term with
+memory lists its own in the same way.
 
 ## Cells and quadrature
 

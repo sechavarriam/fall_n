@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <iterator>
 #include <optional>
@@ -25,6 +26,7 @@
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/detail/FieldPair.hh>
 #include <fall_n/petsc/detail/gather.hh>
+#include <fall_n/petsc/detail/vec_bytes.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/Sparsity.hh>
@@ -53,10 +55,12 @@
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/elem/ElementBlocks.hh>
 #include <fall_n/elem/ElementRef.hh>
+#include <fall_n/elem/SavedState.hh>
 #include <fall_n/elem/Term.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/util/bytes.hh>
 #include <fall_n/util/parallel_for.hh>
 #include <fall_n/kin.hh>
 #include <fall_n/bc/selector.hh>
@@ -64,17 +68,17 @@
 
 namespace fall_n {
 
-/// Copy of the vectors and the elements of a Model, made by Model::checkpoint and put back by
-/// Model::restore.
+/// Accepted state of a Model, made by Model::checkpoint and put back by Model::restore.
 ///
 /// The analyses take one before a step and restore it when the step fails. Every member is an
 /// owned copy, independent of the model once checkpoint returns. Each vector member is empty
-/// when the model had not created that vector yet (before Model::setup).
+/// when the model had not created that vector yet (before Model::setup). Of the elements and the
+/// terms it holds the state that they list (elem::StateListing), and a copy of those that list
+/// none.
 ///
-/// \tparam dim                spatial dimension of the model; it ties the type to the model and
-///                            does not change the layout
-/// \tparam Container  element container of the model, Model::container_type
-template <std::size_t dim, typename Container>
+/// \tparam dim  spatial dimension of the model; it ties the type to the model and does not
+///              change the layout
+template <std::size_t dim>
 struct ModelCheckpoint {
     /// Copy of Model::displacement(), the local displacement vector u of the DM.
     fall_n::petsc::OwnedDofField displacement{};
@@ -89,16 +93,75 @@ struct ModelCheckpoint {
     /// Copy of the loads of every named load case with its accepted load factor, in the order
     /// of Model::load_cases().
     std::vector<std::pair<fall_n::petsc::OwnedDofField, double>> load_cases{};
-    /// Copy of the elements with their material state; Model::checkpoint always fills it.
-    std::optional<Container> elements{};
-    /// Copy of the terms registered with Model::add_term, each with its state.
-    std::vector<fall_n::elem::Term> terms{};
+    /// Accepted state of the elements, in the order of Model::elements(). Model::restore leaves
+    /// the elements as they are when it is empty.
+    fall_n::elem::SavedState elements{};
+    /// Accepted state of the terms registered with Model::add_term, in their order.
+    fall_n::elem::SavedState terms{};
 
     /// True when the displacement and prescribed copies exist, that is, when the model had been
     /// set up. The loads copy is not tested.
     [[nodiscard]] bool valid() const noexcept
     {
         return static_cast<bool>(displacement) && static_cast<bool>(prescribed);
+    }
+
+    /// Name of a type of the state that has no form as bytes, so that write would throw; empty
+    /// when there is none (elem::SavedState::unwritable_type).
+    [[nodiscard]] std::string_view unwritable_type() const
+    {
+        const std::string_view name = elements.unwritable_type();
+        return name.empty() ? terms.unwritable_type() : name;
+    }
+
+    /// Appends the bytes of the state, those of this rank in a model on several.
+    ///
+    /// \param out  writer that receives them
+    /// \throws fall_n::Error of kind usage when unwritable_type() is not empty, with its name
+    void write(util::ByteWriter& out) const
+    {
+        petsc::detail::write_vec(out, displacement);
+        petsc::detail::write_vec(out, prescribed);
+        petsc::detail::write_vec(out, loads);
+        out.write(load_factor);
+        out.write(time);
+        out.write(std::uint64_t{load_cases.size()});
+        for (const auto& [case_loads, factor] : load_cases) {
+            petsc::detail::write_vec(out, case_loads);
+            out.write(factor);
+        }
+        elements.write(out);
+        terms.write(out);
+    }
+
+    /// Replaces the state with that of the bytes that write appended.
+    ///
+    /// \param in  reader at the first byte of the state
+    /// \pre this checkpoint was just taken from the model that will take the state, set up with the
+    ///      same mesh, elements, terms and load cases as the one that wrote it
+    /// \throws fall_n::Error of kind io when the bytes are of another model or end early, and of
+    ///         kind usage when unwritable_type() is not empty. The state is then unspecified.
+    void read(util::ByteReader& in)
+    {
+        petsc::detail::read_vec(in, displacement);
+        petsc::detail::read_vec(in, prescribed);
+        petsc::detail::read_vec(in, loads);
+        in.read(load_factor);
+        in.read(time);
+        std::uint64_t num_cases = 0;
+        in.read(num_cases);
+        if (num_cases != std::uint64_t{load_cases.size()}) {
+            throw Error{ErrorKind::io,
+                        std::format("fall_n::ModelCheckpoint: the bytes hold {} load cases and the "
+                                    "model has {}",
+                                    num_cases, load_cases.size())};
+        }
+        for (auto& [case_loads, factor] : load_cases) {
+            petsc::detail::read_vec(in, case_loads);
+            in.read(factor);
+        }
+        elements.read(in);
+        terms.read(in);
     }
 };
 
@@ -296,7 +359,7 @@ public:
     /// whose law works in the one-dimensional mat::Uniaxial), space_type::dim otherwise.
     static constexpr std::size_t dim = elem::detail::element_dim<ElementType>;
     /// Copy made by checkpoint() and put back by restore().
-    using checkpoint_type = ModelCheckpoint<dim, container_type>;
+    using checkpoint_type = ModelCheckpoint<dim>;
 
     /// Not copyable: the model owns PETSc objects and its elements point into the domain.
     Model(const Model&) = delete;
@@ -596,13 +659,14 @@ public:
     /// \endcode
     [[nodiscard]] DofMap& dof_map() noexcept { return map_; }
 
-    /// Copy of the state of the model: the three vectors, the accepted load factor, the
-    /// elements with their material state and the terms with theirs.
+    /// Copy of the accepted state of the model: the three vectors, the load factors, the time and
+    /// the state that the elements and the terms list (elem::StateListing). An element without a
+    /// list is copied whole.
     ///
     /// A vector that does not exist yet (before setup()) stays empty in the copy, and then
     /// checkpoint_type::valid() is false.
     ///
-    /// \return the copy, which owns its vectors and elements
+    /// \return the copy, which owns its values
     [[nodiscard]] checkpoint_type checkpoint() const
     {
         checkpoint_type checkpoint;
@@ -618,27 +682,53 @@ public:
             kept.second = named.factor;
         }
 
-        checkpoint.elements = elements_;
-        checkpoint.terms = terms_;
+        checkpoint.elements.reserve(elements_.size());
+        for (const auto& element : elements_) {
+            checkpoint.elements.save(element);
+        }
+        for (const auto& term : terms_) {
+            checkpoint.terms.save(term);
+        }
 
         return checkpoint;
     }
 
     /// Puts back a state made by checkpoint().
     ///
-    /// It replaces the elements and the terms when the copy holds them, gives them the indices of
-    /// this model, and copies the vectors of the copy into the existing vectors of the model,
-    /// skipping any pair with an empty side. The material
-    /// points keep no strain, so nothing is recomputed: a reader asks for them at displacement().
+    /// It gives the elements and the terms the state of the copy when the copy holds one, discards
+    /// their trial, and copies the vectors of the copy into the existing vectors of the model,
+    /// skipping any pair with an empty side. The laws, the density and the other data of an
+    /// element stay as they are. The material points keep no strain, so nothing is recomputed: a
+    /// reader asks for them at displacement(). A term registered after the copy keeps the state
+    /// that it has.
     ///
-    /// \param checkpoint  copy taken from this model, or from one with the same DM layout and
-    ///                    element order (not checked)
+    /// \param checkpoint  copy taken from this model, or from one with the same DM layout (not
+    ///                    checked) and the same elements and terms in the same order
+    /// \throws fall_n::Error of kind usage when the copy is of other elements or terms; the state
+    ///         of the model is then unspecified, except that a copy with another number of them
+    ///         changes nothing
     void restore(const checkpoint_type& checkpoint)
     {
-        if (checkpoint.elements) {
-            elements_ = *checkpoint.elements;
-            terms_ = checkpoint.terms;
-            if (is_set_up_) {
+        const std::size_t num_terms = checkpoint.terms.num_objects();
+        if (!checkpoint.elements.empty() &&
+            (checkpoint.elements.num_objects() != elements_.size() || num_terms > terms_.size())) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::Model::restore: the checkpoint holds the state of {} "
+                                    "elements and {} terms, and the model has {} and {}",
+                                    checkpoint.elements.num_objects(), num_terms, elements_.size(),
+                                    terms_.size())};
+        }
+        if (!checkpoint.elements.empty()) {
+            elem::StateReader element_reader{checkpoint.elements};
+            for (auto&& element : elements_) {
+                element_reader.load(element);
+            }
+            elem::StateReader term_reader{checkpoint.terms};
+            for (std::size_t t = 0; t < num_terms; ++t) {
+                term_reader.load(terms_[t]);
+            }
+            // A copy of a whole element brings the indices that it had.
+            if (is_set_up_ && (checkpoint.elements.has_copies() || checkpoint.terms.has_copies())) {
                 index_dofs();
             }
         }

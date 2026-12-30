@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <petscts.h>
@@ -28,13 +29,16 @@
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/vec_bytes.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/util/bytes.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Damping.hh>
 #include <fall_n/solve/capabilities.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/Steppable.hh>
@@ -211,6 +215,43 @@ public:
         double time{0.0};                          ///< TS time [T]
         PetscInt step{0};                          ///< TS step number [-]
         double time_step{0.0};                     ///< TS time step Δt [T]
+
+        /// Name of a type of the state without a form as bytes; empty when there is none
+        /// (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            return model.unwritable_type();
+        }
+
+        /// Appends the bytes of the state.
+        void write(util::ByteWriter& out) const
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            model.write(out);
+            petsc::detail::write_vec(out, displacement);
+            petsc::detail::write_vec(out, velocity);
+            petsc::detail::write_vec(out, acceleration);
+            out.write(time);
+            out.write(step);
+            out.write(time_step);
+        }
+
+        /// Replaces the state with that of the bytes that write appended. The checkpoint is one
+        /// just taken from the analysis that will take the state, set up.
+        ///
+        /// \throws fall_n::Error of kind io when the bytes are of another problem or end early
+        void read(util::ByteReader& in)
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            model.read(in);
+            petsc::detail::read_vec(in, displacement);
+            petsc::detail::read_vec(in, velocity);
+            petsc::detail::read_vec(in, acceleration, displacement);
+            in.read(time);
+            in.read(step);
+            in.read(time_step);
+        }
     };
 
     using checkpoint_type = Checkpoint; ///< checkpoint type of the Checkpointable concept
@@ -222,6 +263,11 @@ private:
         ModelType* model;      ///< its model
     };
     Context ctx_{}; ///< context of the TS callbacks; filled by setup()
+
+    solve::detail::RestartWriter restart_{}; ///< restart file; none by default
+
+    /// Name of the analysis in a restart file.
+    static constexpr std::string_view restart_kind = "DynamicAnalysis";
 
     /// Declared profiles, or the default list (Newton with backtracking) when none is declared.
     [[nodiscard]] const std::vector<solve::Profile>& active_profiles() const noexcept
@@ -278,6 +324,16 @@ private:
         }
     }
 
+    /// Makes the vector of the acceleration and those of the start of an attempt, once.
+    void make_acceleration()
+    {
+        if (!a_) {
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, a_.ptr()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, u_start_.ptr()));
+            FALL_N_PETSC_CHECK(VecDuplicate(u_, v_start_.ptr()));
+        }
+    }
+
     /// Gives the first iterate of an attempt, u at its start, which is the guess that PETSc takes
     /// without a predictor, and settles the acceleration at its start.
     ///
@@ -297,11 +353,7 @@ private:
             has_a_ = has_a_ && holds_a_;
             return;
         }
-        if (!a_) {
-            FALL_N_PETSC_CHECK(VecDuplicate(u_, a_.ptr()));
-            FALL_N_PETSC_CHECK(VecDuplicate(u_, u_start_.ptr()));
-            FALL_N_PETSC_CHECK(VecDuplicate(u_, v_start_.ptr()));
-        }
+        make_acceleration();
         if (has_a_) {
             FALL_N_PETSC_CHECK(VecCopy(a_, a_start));
         } else {
@@ -520,9 +572,10 @@ private:
         if (checkpoint.velocity && v_) {
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.velocity, v_));
         }
-        has_a_ = static_cast<bool>(checkpoint.acceleration) && static_cast<bool>(a_);
+        has_a_ = static_cast<bool>(checkpoint.acceleration);
         holds_a_ = has_a_;
         if (has_a_) {
+            make_acceleration(); // an analysis that resumes has taken no step
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.acceleration, a_));
         } else {
             FALL_N_PETSC_CHECK(TSRestartStep(ts_));
@@ -691,7 +744,8 @@ private:
     /// time, so a step reported twice is processed once. Otherwise it evaluates the prescribed
     /// values at t, the time of the step, and hands U to the model,
     /// committed when the commit rule is on and as its trial displacement otherwise, and, when
-    /// notifications are on, calls the on_step of the observer and then the monitor callback.
+    /// notifications are on, calls the on_step of the observer and then the monitor callback. The
+    /// restart file is written last, when the step is one of those to write.
     ///
     /// \param step  TS step number [-]
     /// \param t     TS time [T]
@@ -720,6 +774,13 @@ private:
 
         if (notify_ && monitor_callback_) {
             monitor_callback_(step, t, U, V);
+        }
+
+        if constexpr (solve::StateArchiving<DynamicAnalysis>) {
+            if (commit_rule_ && step > 0) {
+                restart_.write(*this, solve::detail::comm_of(std::as_const(*model_)), restart_kind,
+                               step);
+            }
         }
     }
 
@@ -1234,6 +1295,50 @@ public:
         FALL_N_PETSC_CHECK(TSSetConvergedReason(ts_, TS_CONVERGED_ITERATING));
         last_post_step_ = checkpoint.step - 1;
         last_post_time_ = checkpoint.time - checkpoint.time_step;
+    }
+
+    /// Writes a restart file at the converged steps, from which another run of the program goes on
+    /// with resume().
+    ///
+    /// The checkpoints with which the analysis undoes a step stay in memory, with the file or
+    /// without it. The file takes the place of the one of the write before only when it is
+    /// complete, so a cut during a write leaves that one. It is written after the callbacks of the
+    /// step, and only under solve::CommitRule::automatic.
+    ///
+    /// \param options  path, and steps between two writes
+    /// \throws fall_n::Error of kind usage when the path is empty, or when a law, a criterion, an
+    ///         element or a term of the problem has a state without a form as bytes
+    ///         (mat::Archivable, elem::StateListing), with its name
+    void set_restart(solve::RestartOptions options)
+        requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    {
+        restart_.set(std::move(options), solve::detail::comm_of(std::as_const(*model_)),
+                     std::as_const(*model_).checkpoint().unwritable_type());
+    }
+
+    /// Goes on with the run of a restart file (set_restart).
+    ///
+    /// The program builds the same model and analysis as the one that wrote the file, and calls
+    /// resume before the first step. The run then goes on from the time of the file, with solve or
+    /// the single steps, and has the same bits as without the stop:
+    ///
+    /// \code
+    /// analysis.resume("quake.ckpt");
+    /// analysis.solve({.end = 40.0, .dt = 0.005});
+    /// \endcode
+    ///
+    /// The file holds the state and not the configuration, which is that of this program. The
+    /// first step of solve hands the state of the file to the model and the callbacks again.
+    ///
+    /// \param path  path given to set_restart in the run that wrote the file
+    /// \throws fall_n::Error of kind io when the file cannot be read, was cut, or is of another
+    ///         analysis or problem
+    void resume(const std::string& path)
+        requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    {
+        setup();
+        (void)solve::detail::restore_run(*this, solve::detail::comm_of(std::as_const(*model_)),
+                                         restart_kind, path);
     }
 
     /// Integrates over a time span.

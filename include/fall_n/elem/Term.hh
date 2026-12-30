@@ -11,6 +11,7 @@
 /// term without a cell of its own.
 
 #include <fall_n/DofMap.hh>
+#include <fall_n/elem/SavedState.hh>
 #include <fall_n/petsc/vec.hh>
 
 #include <concepts>
@@ -111,6 +112,8 @@ class Term {
         /// The degrees of freedom of coupling i, when the term is DofCoupling.
         [[nodiscard]] virtual std::vector<PetscInt> dofs(std::size_t i) const = 0;
         /// Adds the linear stiffness of the term into K (ResidualTerm).
+        virtual void save_state(SavedState& out) const = 0;
+        virtual void load_state(StateReader& in) = 0;
         virtual void add_K(Mat K) = 0;
         /// Adds the internal force of the term at u into f (ResidualTerm).
         virtual void add_internal_force(petsc::DofField u, petsc::DofField f) = 0;
@@ -165,6 +168,8 @@ class Term {
             }
         }
         /// Forwards to T::add_K.
+        void save_state(SavedState& out) const override { out.save(term_); }
+        void load_state(StateReader& in) override { in.load(term_); }
         void add_K(Mat K) override { term_.add_K(K); }
         /// Forwards to T::add_internal_force.
         void add_internal_force(petsc::DofField u, petsc::DofField f) override
@@ -222,6 +227,14 @@ public:
     ///
     /// \param i  coupling, i < num_couplings() (not checked)
     [[nodiscard]] std::vector<PetscInt> dofs(std::size_t i) const { return impl_->dofs(i); }
+
+    /// Appends the accepted state of the term to a saved state; see SavedState.
+    void save_state(SavedState& out) const { impl_->save_state(out); }
+
+    /// Gives the term its accepted state from a saved state, and discards its trial.
+    ///
+    /// \throws fall_n::Error of kind usage when the state is of a term of another type
+    void load_state(StateReader& in) { impl_->load_state(in); }
 
     /// Adds the linear stiffness of the term into K.
     ///

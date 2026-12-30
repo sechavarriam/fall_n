@@ -181,6 +181,21 @@ set the size of the next step. `Handoff` is the state that one engine passes to 
 ```{doxygenenum} fall_n::solve::Notification
 ```
 
+## Restart file
+
+`set_restart` of an analysis takes a `RestartOptions`, and `resume` goes on from the file
+({doc}`../../guides/resume`). The state of the problem has to have a form as bytes.
+
+```{doxygenstruct} fall_n::solve::RestartOptions
+:members:
+```
+
+```{doxygenconcept} fall_n::solve::ArchivableCheckpoint
+```
+
+```{doxygenconcept} fall_n::solve::StateArchiving
+```
+
 ## Capabilities of a discrete problem
 
 An analysis solves a discrete problem, the map (u, αₙ) ↦ (r, αₙ₊₁, K_T) with its commit, and

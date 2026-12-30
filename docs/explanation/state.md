@@ -106,8 +106,12 @@ makes a model the sum of its terms ({doc}`../adr/0022-a-model-is-the-sum-of-its-
 Decision record {doc}`../adr/0024-the-state-of-a-model-in-two-slots` states the two slots.
 
 `Model::checkpoint()` returns a `Model::checkpoint_type` with owned copies of the accepted
-displacement, the prescribed values, the nodal loads, the elements with their material state
-and the terms. `Model::restore(checkpoint)` puts them back and leaves no trial state. The
+displacement, the prescribed values, the loads, the load factors, the time and the state of the
+elements and the terms. That state is the one that each element lists in a member
+`each_variable` (`elem::StateListing`): the internal variables of its material points, and what
+else it keeps between steps, such as the frame of a corotational beam. The cell, the law and the
+data of the element are not copied. An element of a program that has no list is copied whole.
+`Model::restore(checkpoint)` puts the state back and leaves no trial state. The
 material points keep no strain, so nothing is recomputed: a reader asks for the points at the
 restored displacement. A vector that did not exist when the copy was taken
 (before `setup()`) stays empty, and then `valid()` of the copy is false. `Model::snapshot()`
@@ -264,8 +268,26 @@ The analyses that advance one step at a time model `solve::Checkpointable`: a ne
   path that it followed after the checkpoint, bit by bit. A checkpoint made before the first
   step has no ü, and the integrator estimates it again as it did then.
 
-A checkpoint copies every element with its material state. `NonlinearAnalysis` takes one
-per requested step, and a program takes others where it wants to come back.
+- `ExplicitAnalysis::Checkpoint` holds the model checkpoint, u, u̇, ü, the time, the step number and
+  Δt, and `solve::ArcLength::Checkpoint` the model checkpoint and what the next step takes from the
+  one before: its increment, its direction and the length of the arc.
+
+`NonlinearAnalysis` takes one checkpoint per requested step, and a program takes others where it
+wants to come back. These copies live in memory.
+
+## The restart file
+
+`set_restart(options)` of an analysis writes its checkpoint to a file every few accepted steps, and
+`resume(path)` puts another run of the program at the state of that file. It serves to go on after a
+cut, and no step reads it. The guide is {doc}`../guides/resume`.
+
+A state goes to a file when it has a form as bytes. The internal variables of a law have one when
+they are plain numbers or list their fields (`mat::Archivable`), and an element or a term when it
+lists its state (`elem::StateListing`). `solve::ArchivableCheckpoint` is the concept of a checkpoint
+with that form, and its member `unwritable_type()` names the first type without it. The test
+`solve.restart` compares the end of a run that was stopped with that of one that was not, bit by
+bit, for each analysis. {doc}`../adr/0031-a-restart-file-next-to-the-checkpoints` gives the
+reasons.
 
 ## State injection between points
 
@@ -327,7 +349,9 @@ vectors.
 `fe2::Analysis::checkpoint()` copies both scales: the macro checkpoint, every local
 checkpoint, the responses of the last local solve and the responses held as accepted
 feedback. It leaves out the report, the counters of the fallback regime, the relaxation
-history and the tangent scales of the sites, and the state of the local runtime. The runtime
+history and the tangent scales of the sites, and the state of the local runtime. The restart file
+of the analysis holds the counters, the tangent scales and the runtime too, because a run that goes
+on does not have them in memory. The runtime
 (`fe2::RuntimeOptions`) keeps its own checkpoint of the last accepted state of each site, a
 seed that a single local pass restores before it solves the site, so that Newton starts from
 the last accepted state.

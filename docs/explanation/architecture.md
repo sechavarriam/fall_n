@@ -92,10 +92,11 @@ higher layer and every cycle between namespaces. The continuous integration runs
 ## Root nouns and umbrella headers
 
 The root of the namespace holds the most used nouns: `fall_n::Domain`, `fall_n::Node`,
-`fall_n::Material`, `fall_n::Element`, the concept `fall_n::FiniteElement`, `fall_n::Model`
-with its alias `fall_n::FrameModel<dim>`, and the six analyses `fall_n::LinearAnalysis`,
+`fall_n::Material`, `fall_n::Element`, the concept `fall_n::FiniteElement`, `fall_n::DofMap`,
+`fall_n::Model` with its alias `fall_n::FrameModel<dim>`, and the six analyses `fall_n::LinearAnalysis`,
 `fall_n::NonlinearAnalysis`, `fall_n::DynamicAnalysis`, `fall_n::ExplicitAnalysis`,
-`fall_n::ModalAnalysis` and `fall_n::BucklingAnalysis`.
+`fall_n::ModalAnalysis` and `fall_n::BucklingAnalysis`. The function `fall_n::transfer_state`
+lives there too, because it joins two models.
 
 Every header includes what it uses and compiles on its own
 ({doc}`../adr/0004-header-first-self-contained`). The Linux lane of the continuous

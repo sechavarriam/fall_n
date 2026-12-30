@@ -25,6 +25,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 #include <petsc.h>
 
@@ -395,6 +396,16 @@ template <typename P>
 {
     return nullptr;
 }
+
+/// Checkpoint type of a problem; std::monostate for one without checkpoints.
+template <typename P>
+struct CheckpointOf {
+    using type = std::monostate; ///< nothing to keep
+};
+template <StateCheckpointing P>
+struct CheckpointOf<P> {
+    using type = typename P::checkpoint_type; ///< that of the problem
+};
 
 /// Problem that names the communicator of its vectors and matrices.
 template <typename P>

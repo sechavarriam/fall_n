@@ -816,6 +816,16 @@ public:
         points_.revert();
     }
 
+    /// Lists the accepted state of the element, for a checkpoint (elem::StateListing): the
+    /// history of its material points.
+    ///
+    /// \param visit  callable that takes the fields
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(points_);
+    }
+
     /// Takes the committed history of another element of this type (elem::HistoryTaking), and
     /// discards the trial. The points keep the law of this element when they take internal
     /// variables, and a set of sections is copied with its laws.

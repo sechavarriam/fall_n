@@ -10,6 +10,7 @@ Each guide answers one practical question.
 | {doc}`vtk` | How do I write VTK files for ParaView? |
 | {doc}`solver-options` | How do I choose a solver profile and pass PETSc options? |
 | {doc}`ranks` | How do I run a model on several MPI ranks? |
+| {doc}`resume` | How do I go on with a run that was cut? |
 | {doc}`add-material` | How do I add a constitutive law? |
 | {doc}`add-element` | How do I add an element? |
 | {doc}`add-term` | How do I add a spring, a tie or another contribution that is not an element? |
@@ -30,6 +31,7 @@ results
 vtk
 solver-options
 ranks
+resume
 add-material
 add-element
 add-term

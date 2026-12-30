@@ -25,6 +25,7 @@
 #include <fall_n/elem/Lumping.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/PointSnapshot.hh>
+#include <fall_n/elem/SavedState.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/detail/element_reads.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
@@ -184,6 +185,17 @@ public:
         requires is_mutable
     {
         visit([&map](auto& element) { element.index_dofs(map); });
+    }
+    /// Appends the accepted state of the element to a saved state; see SavedState.
+    void save_state(SavedState& out) const
+    {
+        visit([&out](const auto& element) { out.save(element); });
+    }
+    /// Gives the element its accepted state from a saved state, and discards its trial.
+    void load_state(StateReader& in)
+        requires is_mutable
+    {
+        visit([&in](auto& element) { in.load(element); });
     }
     /// Adds the element stiffness K_e into K (ADD_VALUES), without assembling K.
     void add_K(Mat K)

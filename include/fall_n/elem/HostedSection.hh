@@ -49,6 +49,13 @@ struct ImposedResponse {
     /// Generalized strain ε₀ at which the resultants were computed.
     std::optional<vector_type> strain_ref{};
 
+    /// Lists the fields, for a checkpoint (StateListing).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(tangent, forces, strain_ref);
+    }
+
     /// Resultants f₀ + D_hom (k − ε₀), or f₀ alone without a tangent. \pre forces is set
     ///
     /// \param k  generalized strain of the section

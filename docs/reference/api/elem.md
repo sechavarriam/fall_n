@@ -188,6 +188,29 @@ moves between two models (`fall_n::transfer_state`).
 ```{doxygenconcept} fall_n::elem::HistoryTaking
 ```
 
+## Accepted state
+
+An element or a term lists the fields that it keeps between steps in a member `each_variable`. A
+`SavedState` holds those of a sequence of them, and `Model::checkpoint` and the restart file of an
+analysis are made of it ({doc}`../../explanation/state`).
+
+```{doxygenconcept} fall_n::elem::StateListing
+```
+
+```{doxygenclass} fall_n::elem::SavedState
+:members:
+```
+
+```{doxygenclass} fall_n::elem::StateReader
+:members:
+```
+
+```{doxygenconcept} fall_n::elem::StateSaving
+```
+
+```{doxygenconcept} fall_n::elem::StateLoading
+```
+
 ## Fields
 
 The unknowns of the elements of the library on a node, as fields of the `fall_n::DofMap` of the

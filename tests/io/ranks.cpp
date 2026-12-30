@@ -32,7 +32,7 @@
 #include <vtkXMLUnstructuredGridReader.h>
 
 #include "doctest.h"
-#include "paths.hh"
+#include "ranks.hh"
 
 #include <fall_n/Domain.hh>
 #include <fall_n/Error.hh>
@@ -64,35 +64,15 @@ namespace mat = fall_n::mat;
 namespace mesh = fall_n::mesh;
 namespace solve = fall_n::solve;
 using fall_n::petsc::Scope;
+using fall_n::test::world_rank;
+using fall_n::test::world_size;
 using Solid = fall_n::elem::Continuum<mat::Solid3D, fall_n::kin::SmallStrain>;
 using SolidModel = fall_n::Model<Solid>;
-
-int world_rank()
-{
-    int rank = 0;
-    MPI_Comm_rank(PETSC_COMM_WORLD, &rank);
-    return rank;
-}
-
-int world_size()
-{
-    int size = 1;
-    MPI_Comm_size(PETSC_COMM_WORLD, &size);
-    return size;
-}
 
 /// Directory of the files, emptied once by rank 0; each number of ranks has its own.
 std::filesystem::path output()
 {
-    static const std::filesystem::path dir = [] {
-        const std::string name = std::format("io.ranks_np{}", world_size());
-        std::filesystem::path out = std::filesystem::path{"test_output"} / name;
-        if (world_rank() == 0) {
-            out = fall_n::test::out_dir(name);
-        }
-        MPI_Barrier(PETSC_COMM_WORLD);
-        return out;
-    }();
+    static const std::filesystem::path dir = fall_n::test::shared_dir("io.ranks");
     return dir;
 }
 

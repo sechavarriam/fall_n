@@ -26,6 +26,7 @@
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/PointSnapshot.hh>
+#include <fall_n/elem/SavedState.hh>
 #include <fall_n/elem/detail/element_reads.hh>
 #include <typeinfo>
 #include <array>
@@ -115,6 +116,10 @@ class Element {
         virtual Eigen::VectorXd internal_force(const Eigen::VectorXd& /*u_e*/) { return {}; }
         /// Element tangent stiffness K_T for the element displacements u_e; empty by default.
         virtual Eigen::MatrixXd K_T(const Eigen::VectorXd& /*u_e*/) { return {}; }
+        /// Appends the accepted state of the element to a saved state.
+        virtual void save_state(elem::SavedState& out) const = 0;
+        /// Takes the accepted state of the element from a saved state.
+        virtual void load_state(elem::StateReader& in) = 0;
         /// Takes the history of the element behind another interface; false by default.
         [[nodiscard]] virtual bool take_history(const Interface& /*other*/) { return false; }
         /// Local indices of the element degrees of freedom, the rows of u_e; empty by default.
@@ -274,6 +279,8 @@ class Element {
             else
                 return {};
         }
+        void save_state(elem::SavedState& out) const override { out.save(element_); }
+        void load_state(elem::StateReader& in) override { in.load(element_); }
         /// Forwards to T::take_history when T has it and other holds a T; false otherwise.
         [[nodiscard]] bool take_history([[maybe_unused]] const Interface& other) override
         {
@@ -518,6 +525,13 @@ public:
     /// Local indices of the element degrees of freedom, node by node, the rows of u_e; empty
     /// when the element does not provide them.
     [[nodiscard]] const std::vector<PetscInt>& dofs() const { return impl_->dofs(); }
+
+    /// Appends the accepted state of the held element to a saved state; see elem::SavedState.
+    void save_state(elem::SavedState& out) const { impl_->save_state(out); }
+    /// Gives the held element its accepted state from a saved state, and discards its trial.
+    ///
+    /// \throws fall_n::Error of kind usage when the state is of an element of another type
+    void load_state(elem::StateReader& in) { impl_->load_state(in); }
 
     /// Gives the held element the committed history of the one that other holds, and discards
     /// its trial.

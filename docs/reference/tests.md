@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-218 tests are `unit`, 5 `integration` and 0 `slow`.
+220 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -82,6 +82,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.rejects_truss_formulation` | compile, elem, api | `tests/elem/rejects/truss_formulation.cpp` |
 | `elem.rejects_truss_linear` | compile, elem, api | `tests/elem/rejects/truss_linear.cpp` |
 | `elem.rejects_truss_nodes` | compile, elem, api | `tests/elem/rejects/truss_nodes.cpp` |
+| `elem.saved_state` | unit, elem | `tests/elem/saved_state.cpp` |
 | `elem.section_snapshots` | unit, elem | `tests/elem/section_snapshots.cpp` |
 | `elem.shell` | unit, elem | `tests/elem/shell.cpp` |
 | `elem.state_revert` | unit, elem | `tests/elem/state_revert.cpp` |
@@ -395,6 +396,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.rejects_no_tangent` | compile, solve, api | `tests/solve/rejects/no_tangent.cpp` |
 | `solve.rejects_ok` | compile, solve, api | `tests/solve/rejects/ok.cpp` |
 | `solve.rejects_problem_temporary` | compile, solve, api | `tests/solve/rejects/problem_temporary.cpp` |
+| `solve.restart` | unit, solve | `tests/solve/restart.cpp` |
 | `solve.state_contract` | unit, solve | `tests/solve/state_contract.cpp` |
 | `solve.steppable` | unit, solve | `tests/solve/steppable.cpp` |
 | `solve.support_motion` | unit, solve | `tests/solve/support_motion.cpp` |

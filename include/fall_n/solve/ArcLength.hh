@@ -14,6 +14,8 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include <petscksp.h>
@@ -24,11 +26,14 @@
 #include <fall_n/bc/LoadCombination.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/vec_bytes.hh>
 #include <fall_n/petsc/ksp.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/util/bytes.hh>
 
 namespace fall_n::solve {
 
@@ -158,6 +163,44 @@ public:
         double path_length{0.0};          ///< length travelled [L]
         double arc_length{0.0};           ///< arc length of a step [L]
         PetscInt num_steps{0};            ///< steps taken
+        /// A vector with the layout of the unknowns, of the analysis and not owned; null before
+        /// setup(). It gives read() the layout of an increment that this checkpoint lacks.
+        petsc::Unknowns layout{};
+
+        /// Name of a type of the state without a form as bytes; empty when there is none
+        /// (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            return model.unwritable_type();
+        }
+
+        /// Appends the bytes of the state.
+        void write(util::ByteWriter& out) const
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            model.write(out);
+            petsc::detail::write_vec(out, increment);
+            for (const double value : {dlambda, direction, path_length, arc_length}) {
+                out.write(value);
+            }
+            out.write(num_steps);
+        }
+
+        /// Replaces the state with that of the bytes that write appended. The checkpoint is one
+        /// just taken from the analysis that will take the state, set up.
+        ///
+        /// \throws fall_n::Error of kind io when the bytes are of another problem or end early
+        void read(util::ByteReader& in)
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            model.read(in);
+            petsc::detail::read_vec(in, increment, layout);
+            for (double* const value : {&dlambda, &direction, &path_length, &arc_length}) {
+                in.read(*value);
+            }
+            in.read(num_steps);
+        }
     };
     /// Type of the checkpoint, as solve::Checkpointable asks.
     using checkpoint_type = Checkpoint;
@@ -198,6 +241,10 @@ private:
     FailureCallback failure_callback_{};      ///< failure callback; empty for none
     detail::Callbacks<ModelType> observer_{}; ///< observer; empty callbacks for none
     StepDirector<ModelType> director_{};      ///< director of step_until, step_n and solve
+    detail::RestartWriter restart_{};         ///< restart file; none by default
+
+    /// Name of the analysis in a restart file.
+    static constexpr std::string_view restart_kind = "solve::ArcLength";
 
     /// Inner product of two vectors of unknowns.
     [[nodiscard]] static double dot(petsc::Unknowns a, petsc::Unknowns b)
@@ -469,6 +516,9 @@ private:
         ++steps_;
         if (observer_.on_step) {
             observer_.on_step(event(), *model_);
+        }
+        if constexpr (StateArchiving<ArcLength>) {
+            restart_.write(*this, detail::comm_of(std::as_const(*model_)), restart_kind, steps_);
         }
         return true;
     }
@@ -782,6 +832,7 @@ public:
         kept.path_length = path_;
         kept.arc_length = length_;
         kept.num_steps = steps_;
+        kept.layout = petsc::Unknowns{du_prior_};
         return kept;
     }
 
@@ -805,6 +856,41 @@ public:
         length_ = kept.arc_length;
         steps_ = kept.num_steps;
         read_state();
+    }
+
+    /// Writes a restart file at the accepted steps, from which another run of the program goes on
+    /// with resume().
+    ///
+    /// The checkpoints with which the analysis undoes a step stay in memory, with the file or
+    /// without it. The file takes the place of the one of the write before only when it is
+    /// complete, so a cut during a write leaves that one.
+    ///
+    /// \param options  path, and steps between two writes
+    /// \throws fall_n::Error of kind usage when the path is empty, or when a law, a criterion, an
+    ///         element or a term of the problem has a state without a form as bytes
+    ///         (mat::Archivable, elem::StateListing), with its name
+    void set_restart(RestartOptions options)
+        requires ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    {
+        restart_.set(std::move(options), detail::comm_of(std::as_const(*model_)),
+                     std::as_const(*model_).checkpoint().unwritable_type());
+    }
+
+    /// Goes on along the path of a restart file (set_restart), with the same bits as without the
+    /// stop.
+    ///
+    /// The program builds the same model and analysis as the one that wrote the file. The file
+    /// holds the state and the arc length, and no other part of the configuration.
+    ///
+    /// \param path  path given to set_restart in the run that wrote the file
+    /// \throws fall_n::Error of kind io when the file cannot be read, was cut, or is of another
+    ///         analysis or problem
+    void resume(const std::string& path)
+        requires ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    {
+        setup();
+        (void)detail::restore_run(*this, detail::comm_of(std::as_const(*model_)), restart_kind,
+                                  path);
     }
 };
 

@@ -56,4 +56,5 @@ to the toctree below.
 0027-one-handle-for-any-element
 0028-a-closed-list-of-element-types
 0029-the-history-of-points-as-a-value
+0031-a-restart-file-next-to-the-checkpoints
 ```

@@ -91,8 +91,8 @@ shells. `fix` sets degrees of freedom to zero, `prescribe` sets them to a value,
 position or by field, and `add_load` adds a nodal force, with the node selectors of {doc}`bc`. `add_body_force` adds a force per volume on
 every element and `add_self_weight` the weight of the elements. `load_case` gives the handle
 of a load case with a name, the nested class `Model::LoadCase` listed with the members below,
-which adds loads to that case. `ModelCheckpoint` is a PETSc copy of the state that a failed
-step rolls back to, and `ModelState` a copy of the solved state without PETSc handles.
+which adds loads to that case. `ModelCheckpoint` is the copy of the state that a failed
+step rolls back to and that a restart file holds, and `ModelState` a copy of the solved state without PETSc handles.
 
 ```{doxygenclass} fall_n::Model
 :members:

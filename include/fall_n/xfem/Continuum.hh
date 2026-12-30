@@ -1870,6 +1870,16 @@ public:
         match_cohesive_(state.planes, state.cohesive);
     }
 
+    /// Lists the accepted state of the element, for a checkpoint (elem::StateListing): the
+    /// history of its bulk points and the cohesive states of its planes.
+    ///
+    /// \param visit  callable that takes the fields
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(points_, cohesive_states_);
+    }
+
     /// Takes the committed history of another element (elem::HistoryTaking): the internal
     /// variables of its bulk points and the cohesive states of the planes with the same id. A
     /// plane that the other element does not have starts without history.

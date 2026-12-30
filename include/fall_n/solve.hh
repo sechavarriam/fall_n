@@ -45,6 +45,7 @@
 #include <fall_n/solve/ArcLength.hh>
 #include <fall_n/solve/Problem.hh>
 #include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/RegularizedNewton.hh>
 #include <fall_n/solve/EnergyMinimizer.hh>

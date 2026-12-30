@@ -25,6 +25,7 @@
 #include <fall_n/Material.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
+#include <fall_n/elem/SavedState.hh>
 #include <fall_n/elem/Term.hh>
 #include <fall_n/elem/Truss.hh>
 #include <fall_n/elem/fields.hh>
@@ -100,8 +101,15 @@ public:
 
     // Nothing to discard: the force is a function of u and of the accepted loss alone.
     void revert() const {}
+
+    // The history of the term, for the file of a run that is resumed.
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(crushed_);
+    }
 };
-static_assert(elem::ResidualTerm<Stop>);
+static_assert(elem::ResidualTerm<Stop> && elem::StateListing<Stop>);
 static_assert(elem::DofIndexing<Stop> && elem::DofCoupling<Stop>);
 
 /// What InitialStiffness asks of its problem.

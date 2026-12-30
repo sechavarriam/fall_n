@@ -863,6 +863,17 @@ public:
         has_trial_u_ = false;
     }
 
+    /// Lists the accepted state of the element, for a checkpoint (elem::StateListing): the
+    /// history of its sections, the responses that the FE² coupling imposed on them, the history of
+    /// the kinematic policy and the accepted frame.
+    ///
+    /// \param visit  callable that takes the fields
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(points_, imposed_, kinematic_state_, accepted_frame_.R, accepted_frame_.length);
+    }
+
     /// Takes the committed history of another element of this type (elem::HistoryTaking), and
     /// discards the trial. The points keep the law of this element when they take internal
     /// variables, and a set of sections is copied with its laws. The history of

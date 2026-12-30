@@ -13,6 +13,8 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include <petsc.h>
@@ -20,12 +22,15 @@
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/vec_bytes.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/solve/Observer.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/util/bytes.hh>
 
 namespace fall_n {
 
@@ -75,6 +80,58 @@ public:
     /// Monitor callback: (number of steps taken, t, u, u̇), after every accepted step.
     using MonitorCallback = std::function<void(PetscInt, double, petsc::Unknowns, petsc::Unknowns)>;
 
+    /// Copy of the state of the analysis and of its problem, made by checkpoint() and put back by
+    /// restore().
+    struct Checkpoint {
+        /// State of the problem; empty for one without checkpoints.
+        typename solve::detail::CheckpointOf<ModelType>::type model;
+        petsc::OwnedUnknowns displacement{}; ///< copy of u; null before setup()
+        petsc::OwnedUnknowns velocity{};     ///< copy of u̇; null before setup()
+        petsc::OwnedUnknowns acceleration{}; ///< copy of ü; null before setup()
+        double time{0.0};                    ///< time reached [T]
+        double time_step{0.0};               ///< step size Δt [T]
+        PetscInt num_steps{0};               ///< steps taken
+
+        /// Name of a type of the state without a form as bytes; empty when there is none
+        /// (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+            requires solve::ArchivableCheckpoint<decltype(model)>
+        {
+            return model.unwritable_type();
+        }
+
+        /// Appends the bytes of the state.
+        void write(util::ByteWriter& out) const
+            requires solve::ArchivableCheckpoint<decltype(model)>
+        {
+            model.write(out);
+            petsc::detail::write_vec(out, displacement);
+            petsc::detail::write_vec(out, velocity);
+            petsc::detail::write_vec(out, acceleration);
+            out.write(time);
+            out.write(time_step);
+            out.write(num_steps);
+        }
+
+        /// Replaces the state with that of the bytes that write appended. The checkpoint is one
+        /// just taken from the analysis that will take the state, set up.
+        ///
+        /// \throws fall_n::Error of kind io when the bytes are of another problem or end early
+        void read(util::ByteReader& in)
+            requires solve::ArchivableCheckpoint<decltype(model)>
+        {
+            model.read(in);
+            petsc::detail::read_vec(in, displacement);
+            petsc::detail::read_vec(in, velocity);
+            petsc::detail::read_vec(in, acceleration);
+            in.read(time);
+            in.read(time_step);
+            in.read(num_steps);
+        }
+    };
+    /// Type of the checkpoint, as solve::Checkpointable asks.
+    using checkpoint_type = Checkpoint;
+
 private:
     ModelType* model_; ///< problem being integrated; not owned, never null
 
@@ -93,6 +150,10 @@ private:
     MonitorCallback monitor_{}; ///< monitor callback; empty for none
     /// Director of step_until and step_n; empty for none.
     solve::StepDirector<ModelType> director_{};
+    solve::detail::RestartWriter restart_{}; ///< restart file; none by default
+
+    /// Name of the analysis in a restart file.
+    static constexpr std::string_view restart_kind = "ExplicitAnalysis";
 
     /// Writes ü = −M_L⁻¹ r(u, t) into a_, with the problem at the time t.
     void accelerate(double t)
@@ -319,6 +380,10 @@ public:
         if (monitor_) {
             monitor_(steps_, time_, u_, v_);
         }
+        if constexpr (solve::StateArchiving<ExplicitAnalysis>) {
+            restart_.write(*this, solve::detail::comm_of(std::as_const(*model_)), restart_kind,
+                           steps_);
+        }
         return true;
     }
 
@@ -405,6 +470,83 @@ public:
         set_time_step(span.dt);
         return step_until(span.end, solve::StepDirector<ModelType>{}) ==
                solve::StepVerdict::proceed;
+    }
+
+    /// Copy of the state: u, u̇, ü, the problem with its history, the time, the step size and the
+    /// steps taken.
+    ///
+    /// \return owned copies, independent of the analysis once the call returns
+    [[nodiscard]] checkpoint_type checkpoint() const
+        requires solve::StateCheckpointing<ModelType>
+    {
+        const auto copy = [](const petsc::OwnedUnknowns& from, petsc::OwnedUnknowns& to) {
+            if (from) {
+                FALL_N_PETSC_CHECK(VecDuplicate(from, to.ptr()));
+                FALL_N_PETSC_CHECK(VecCopy(from, to));
+            }
+        };
+        checkpoint_type kept{.model = std::as_const(*model_).checkpoint()};
+        copy(u_, kept.displacement);
+        copy(v_, kept.velocity);
+        copy(a_, kept.acceleration);
+        kept.time = time_;
+        kept.time_step = dt_;
+        kept.num_steps = steps_;
+        return kept;
+    }
+
+    /// Puts back a state made by checkpoint(). The run then goes on as it did after the
+    /// checkpoint, bit by bit. The monitor and the director are kept.
+    ///
+    /// \param kept  copy taken from this analysis after setup(), or from one on the same layout of
+    ///              unknowns (not checked)
+    void restore(const checkpoint_type& kept)
+        requires solve::StateCheckpointing<ModelType>
+    {
+        setup();
+        model_->revert();
+        model_->restore(kept.model);
+        FALL_N_PETSC_CHECK(VecCopy(kept.displacement, u_));
+        FALL_N_PETSC_CHECK(VecCopy(kept.velocity, v_));
+        FALL_N_PETSC_CHECK(VecCopy(kept.acceleration, a_));
+        time_ = kept.time;
+        dt_ = kept.time_step;
+        steps_ = kept.num_steps;
+    }
+
+    /// Writes a restart file at the accepted steps, from which another run of the program goes on
+    /// with resume().
+    ///
+    /// The file takes the place of the one of the write before only when it is complete, so a cut
+    /// during a write leaves that one. It is written after the monitor. An explicit run takes many
+    /// steps, so leave many between two writes.
+    ///
+    /// \param options  path, and steps between two writes
+    /// \throws fall_n::Error of kind usage when the path is empty, or when a law, a criterion, an
+    ///         element or a term of the problem has a state without a form as bytes
+    ///         (mat::Archivable, elem::StateListing), with its name
+    void set_restart(solve::RestartOptions options)
+        requires solve::ArchivableCheckpoint<typename solve::detail::CheckpointOf<ModelType>::type>
+    {
+        restart_.set(std::move(options), solve::detail::comm_of(std::as_const(*model_)),
+                     std::as_const(*model_).checkpoint().unwritable_type());
+    }
+
+    /// Goes on with the run of a restart file (set_restart), with the same bits as without the
+    /// stop.
+    ///
+    /// The program builds the same model and analysis as the one that wrote the file. The file
+    /// holds the state and the step size.
+    ///
+    /// \param path  path given to set_restart in the run that wrote the file
+    /// \throws fall_n::Error of kind io when the file cannot be read, was cut, or is of another
+    ///         analysis or problem
+    void resume(const std::string& path)
+        requires solve::ArchivableCheckpoint<typename solve::detail::CheckpointOf<ModelType>::type>
+    {
+        setup();
+        (void)solve::detail::restore_run(*this, solve::detail::comm_of(std::as_const(*model_)),
+                                         restart_kind, path);
     }
 
     /// Estimates the stability bound Δt_cr = 2/ω_max of the central difference method at the

@@ -743,6 +743,16 @@ public:
         has_trial_u_ = false;
     }
 
+    /// Lists the accepted state of the element, for a checkpoint (elem::StateListing): the
+    /// history of its sections and the responses that the FE² coupling imposed on them.
+    ///
+    /// \param visit  callable that takes the fields
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(points_, imposed_);
+    }
+
     /// Takes the committed history of another element of this type (elem::HistoryTaking), and
     /// discards the trial. The points keep the law of this element when they take internal
     /// variables, and a set of sections is copied with its laws.

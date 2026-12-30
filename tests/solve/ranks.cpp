@@ -5,7 +5,7 @@
 // domain of its own, and with the mesh spread over all of them. The displacements agree at every
 // node. The constraints, the loads and the fields of a node that two ranks share are those of the
 // whole model, and a call that only one of them makes is an error on all. A term that throws on one
-// rank stops the step on every rank.
+// rank stops the step on every rank. A run goes on from the restart files that the ranks wrote.
 //
 // CTest runs the program on one rank and, when mpiexec is available, on two and on three.
 
@@ -13,7 +13,10 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
+#include <format>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -21,6 +24,7 @@
 
 #include "check.hh"
 #include "doctest.h"
+#include "ranks.hh"
 
 #include <fall_n/DofMap.hh>
 #include <fall_n/Domain.hh>
@@ -58,22 +62,10 @@ namespace solve = fall_n::solve;
 using Solid = elem::Continuum<mat::Solid3D, fall_n::kin::SmallStrain>;
 using SolidModel = fall_n::Model<Solid>;
 using Handle = fall_n::Element<3>;
+using fall_n::test::world_rank;
+using fall_n::test::world_size;
 
 constexpr double height = 5.0; // length of the box along z [L]
-
-int world_rank()
-{
-    int rank = 0;
-    MPI_Comm_rank(PETSC_COMM_WORLD, &rank);
-    return rank;
-}
-
-int world_size()
-{
-    int size = 1;
-    MPI_Comm_size(PETSC_COMM_WORLD, &size);
-    return size;
-}
 
 /// Largest value over the ranks.
 double largest(double value)
@@ -319,6 +311,58 @@ TEST_CASE("a plastic path on several ranks follows that of the whole model")
         SolidModel part{box.domain(), plastic()};
         run(part, box, {solve::Profile::newton_gmres_gamg()});
         CHECK(difference(part, whole) < 1.0e-6);
+    }
+}
+
+TEST_CASE("a run on several ranks goes on from the restart files of its ranks")
+{
+    const std::filesystem::path dir = fall_n::test::shared_dir("solve.ranks");
+    const std::string path = (dir / "path.ckpt").string();
+    const auto apply = [](SolidModel& model) {
+        model.fix(bc::OnPlane{.axis = 2, .at = 0.0});
+        model.apply_surface_traction("top", 0.004, 0.0, 0.27);
+    };
+    Box box{PETSC_COMM_WORLD};
+    SolidModel whole{box.domain(), plastic()};
+    apply(whole);
+    fall_n::NonlinearAnalysis straight{whole};
+    straight.begin_incremental({.count = 5});
+    REQUIRE(straight.step_n(5) == solve::StepVerdict::proceed);
+    {
+        SolidModel model{box.domain(), plastic()};
+        apply(model);
+        fall_n::NonlinearAnalysis analysis{model};
+        analysis.begin_incremental({.count = 5});
+        analysis.set_restart({.path = path, .every = 3});
+        REQUIRE(analysis.step_n(4) == solve::StepVerdict::proceed);
+    }
+    const std::string own =
+        world_size() == 1 ? path : (dir / std::format("path_r{}.ckpt", world_rank())).string();
+    CHECK(std::filesystem::exists(own));
+
+    SolidModel model{box.domain(), plastic()};
+    apply(model);
+    fall_n::NonlinearAnalysis analysis{model};
+    SUBCASE("with the files of every rank")
+    {
+        analysis.resume(path);
+        CHECK(analysis.num_steps() == 3);
+        REQUIRE(analysis.step_n(2) == solve::StepVerdict::proceed);
+        CHECK(difference(model, whole) == 0.0);
+    }
+    SUBCASE("without the file of the last one")
+    {
+        if (world_rank() == world_size() - 1) {
+            std::filesystem::remove(own);
+        }
+        CHECK_THROWS_AS(analysis.resume(path), fall_n::Error);
+    }
+    SUBCASE("with a term of one rank that has no form as bytes")
+    {
+        if (model.owns_node(box.node(2, 2, 5))) {
+            model.add_term(Fuse{.node = box.node(2, 2, 5), .limit = 1.0});
+        }
+        CHECK_THROWS_AS(analysis.set_restart({.path = path}), fall_n::Error);
     }
 }
 

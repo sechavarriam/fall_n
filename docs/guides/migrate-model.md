@@ -131,6 +131,13 @@ struct Spring {
 model.add_term(Spring{.dof = 12, .k = 3.0e4});
 ```
 
+## A checkpoint
+
+| 0.2 | 0.3 |
+|---|---|
+| `ModelCheckpoint<dim, Container>` | `ModelCheckpoint<dim>`, or `Model::checkpoint_type` |
+| `checkpoint.elements`, an optional container with copies of the elements | an `elem::SavedState`, the state that the elements list. `elem::StateReader` gives it back to elements of the same types. An element read from a checkpoint is a copy that the program makes of its own |
+
 ## A problem of your own
 
 A type that an analysis of 0.2 could solve had to look like a `Model`. In 0.3 it offers the

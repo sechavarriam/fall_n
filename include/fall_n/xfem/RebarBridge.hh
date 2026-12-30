@@ -747,14 +747,23 @@ public:
         }
     }
 
-    /// Takes the committed history of another bridge (elem::HistoryTaking): the internal
-    /// variables of its material point, or the plastic slip and the back force of the bounded slip
-    /// law.
+    /// Lists the accepted state of the element, for a checkpoint (elem::StateListing): its
+    /// material point and the bounded slip.
+    ///
+    /// \param visit  callable that takes the fields
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(material_, bounded_slip_state_);
+    }
+
+    /// Takes the committed history of another bridge (elem::HistoryTaking): that of its material
+    /// point, or the plastic slip and the back force of the bounded slip law. The bridge keeps
+    /// its own law.
     ///
     /// \param other  bridge that gives its history, on a cell of any domain
-    /// \return false when the two bridges have different laws, or when only one of the two
-    ///         materials has internal variables to pass
-    /// \throws fall_n::Error of kind usage when the materials keep variables of different types
+    /// \return false when the two bridges have different laws, or when their materials keep
+    ///         variables of different types; nothing has then changed
     [[nodiscard]] bool take_history(const RebarBridge& other)
     {
         if (law_kind_ != other.law_kind_) {
@@ -764,12 +773,7 @@ public:
             bounded_slip_state_ = other.bounded_slip_state_;
             return true;
         }
-        const bool takes = material_.has_value() && material_->takes_variables();
-        const bool gives = other.material_.has_value() && other.material_->takes_variables();
-        if (takes && gives) {
-            material_->set_variables(other.material_->variables_ref());
-        }
-        return takes == gives;
+        return material_->take_history(other.material_->history());
     }
 
     /// Local PETSc indices of the element DOFs, in slot order.

@@ -65,6 +65,17 @@ The model keeps a copy. It evaluates the terms after the elements, in the order 
 one at a time. A checkpoint of the model holds the terms with their history, and the restore gives
 it back.
 
+A term that lists its history can also go to the file of a run that is resumed ({doc}`resume`). The
+list is a member with the fields that `commit` writes, and it serves to write and to read. For the
+stop it is the crushed length.
+
+```{literalinclude} ../../tests/api/own_analysis.cpp
+:language: cpp
+:start-at: // The history of the term
+:end-before: "};"
+:dedent: 4
+```
+
 On several ranks a term belongs to one rank, that which has all its nodes ({doc}`ranks`).
 
 ## Tests

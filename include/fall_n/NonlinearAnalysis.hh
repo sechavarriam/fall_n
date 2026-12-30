@@ -29,12 +29,15 @@
 #include <fall_n/Model.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/vec_bytes.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/util/bytes.hh>
 #include <fall_n/util/log.hh>
 #include <fall_n/util/Timer.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/detail/record_attempt.hh>
@@ -204,8 +207,9 @@ public:
     /// Copy of the state of the analysis and its model, for checkpoint() and restore().
     ///
     /// Every member is an owned copy. It does not hold the configuration (profiles,
-    /// predictor, step options, commit rule, callbacks, director), the control law, the
-    /// initial increment Δp₀ or the easy-step streak: restore() leaves those as they are.
+    /// predictor, step options, commit rule, callbacks, director) or the control law. The
+    /// initial increment Δp₀ and the easy-step streak are for resume(): restore() leaves those
+    /// of the analysis as they are.
     struct Checkpoint {
         /// Model::checkpoint: displacement, prescribed values, loads, elements and materials.
         typename ModelType::checkpoint_type model;
@@ -221,13 +225,68 @@ public:
         /// prior_displacement holds an accepted state.
         bool has_prior{false};
         solve::StepReport prior_report{}; ///< report of the previous requested step
+        double first_step{0.0};           ///< initial increment Δp₀ of the run [-]
+        int easy_streak{0};               ///< easy steps in a row
+
+        /// Name of a type of the state without a form as bytes; empty when there is none
+        /// (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            return model.unwritable_type();
+        }
+
+        /// Appends the bytes of the state.
+        void write(util::ByteWriter& out) const
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            model.write(out);
+            petsc::detail::write_vec(out, displacement);
+            petsc::detail::write_vec(out, prior_displacement);
+            for (const double value : {time, prior_time, time_step, first_step}) {
+                out.write(value);
+            }
+            for (const int value :
+                 {num_steps, max_bisections, easy_streak, prior_report.num_substeps,
+                  prior_report.bisection_depth, prior_report.num_iter, prior_report.num_failures}) {
+                out.write(value);
+            }
+            out.write(active);
+            out.write(has_prior);
+        }
+
+        /// Replaces the state with that of the bytes that write appended. The checkpoint is one
+        /// just taken from the analysis that will take the state, set up.
+        ///
+        /// \throws fall_n::Error of kind io when the bytes are of another problem or end early
+        void read(util::ByteReader& in)
+            requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+        {
+            model.read(in);
+            petsc::detail::read_vec(in, displacement);
+            petsc::detail::read_vec(in, prior_displacement, displacement);
+            for (double* const value : {&time, &prior_time, &time_step, &first_step}) {
+                in.read(*value);
+            }
+            for (int* const value : {&num_steps, &max_bisections, &easy_streak,
+                                     &prior_report.num_substeps, &prior_report.bisection_depth,
+                                     &prior_report.num_iter, &prior_report.num_failures}) {
+                in.read(*value);
+            }
+            in.read(active);
+            in.read(has_prior);
+        }
     };
 
     /// Checkpoint type of the solve::Checkpointable concept.
     using checkpoint_type = Checkpoint;
 
 private:
-    solve::StepReport report_{}; ///< report of the current or last step
+    solve::StepReport report_{};             ///< report of the current or last step
+    solve::detail::RestartWriter restart_{}; ///< restart file; none by default
+
+    /// Name of the analysis in a restart file.
+    static constexpr std::string_view restart_kind = "NonlinearAnalysis";
 
     /// Logs a message of the step trace under the source "NonlinearAnalysis".
     ///
@@ -739,6 +798,8 @@ public:
         checkpoint.active = active_;
         checkpoint.has_prior = has_prior_;
         checkpoint.prior_report = prior_report_;
+        checkpoint.first_step = dt0_;
+        checkpoint.easy_streak = easy_streak_;
         return checkpoint;
     }
 
@@ -774,6 +835,69 @@ public:
             FALL_N_PETSC_CHECK(VecCopy(checkpoint.prior_displacement, u_prior_));
         }
         model_->restore(checkpoint.model);
+    }
+
+    /// Writes a restart file at the accepted steps of the incremental path, from which another run
+    /// of the program goes on with resume().
+    ///
+    /// The checkpoints with which the analysis undoes a step stay in memory, with the file or
+    /// without it. The file takes the place of the one of the write before only when it is
+    /// complete, so a cut during a write leaves that one. It is written after the callbacks of the
+    /// step, and only under solve::CommitRule::automatic.
+    ///
+    /// \code
+    /// analysis.set_restart({.path = "pushover.ckpt", .every = 10});
+    /// analysis.solve_incremental({.count = 200});
+    /// \endcode
+    ///
+    /// \param options  path, and steps between two writes
+    /// \throws fall_n::Error of kind usage when the path is empty, or when a law, a criterion, an
+    ///         element or a term of the problem has a state without a form as bytes
+    ///         (mat::Archivable, elem::StateListing), with its name
+    void set_restart(solve::RestartOptions options)
+        requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    {
+        restart_.set(std::move(options), solve::detail::comm_of(std::as_const(*model_)),
+                     std::as_const(*model_).checkpoint().unwritable_type());
+    }
+
+    /// Goes on with the run of a restart file under load control, with solve::LoadControl.
+    ///
+    /// \param path  path given to set_restart in the run that wrote the file
+    void resume(const std::string& path)
+        requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    {
+        resume(path, solve::LoadControl{});
+    }
+
+    /// Goes on with the run of a restart file (set_restart).
+    ///
+    /// The program builds the same model and analysis as the one that wrote the file, and calls
+    /// resume in place of begin_incremental. The path then goes on with step, step_until or
+    /// step_n, and has the same bits as without the stop:
+    ///
+    /// \code
+    /// analysis.resume("pushover.ckpt");
+    /// analysis.step_until(1.0);
+    /// \endcode
+    ///
+    /// The file holds the state and not the configuration, nor the control law, which are those of
+    /// this program.
+    ///
+    /// \tparam CS    control law modeling solve::Control<CS, ModelType> (checked)
+    /// \param path    path given to set_restart in the run that wrote the file
+    /// \param scheme  control law of that run, moved into the analysis
+    /// \throws fall_n::Error of kind io when the file cannot be read, was cut, or is of another
+    ///         analysis or problem
+    template <typename CS>
+        requires solve::ArchivableCheckpoint<typename ModelType::checkpoint_type>
+    void resume(const std::string& path, CS scheme)
+    {
+        begin_incremental({.count = 1, .max_bisections = max_bisections_}, std::move(scheme));
+        const Checkpoint kept = solve::detail::restore_run(
+            *this, solve::detail::comm_of(std::as_const(*model_)), restart_kind, path);
+        dt0_ = kept.first_step;
+        easy_streak_ = kept.easy_streak;
     }
 
     /// Sets the step callback; an empty function removes it.
@@ -1308,7 +1432,8 @@ private:
         return true;
     }
 
-    /// Calls the step callback and the observer's on_step, when the notifications are on.
+    /// Calls the step callback and the observer's on_step, when the notifications are on, and
+    /// writes the restart file when the step is one of those to write.
     ///
     /// They receive the step count, p and u.
     void notify_step()
@@ -1319,6 +1444,12 @@ private:
         if (notify_ && observer_.on_step) {
             solve::StepEvent ev{static_cast<PetscInt>(step_), time_, u_, {}};
             observer_.on_step(ev, *model_);
+        }
+        if constexpr (solve::StateArchiving<NonlinearAnalysis>) {
+            if (commit_rule_) {
+                restart_.write(*this, solve::detail::comm_of(std::as_const(*model_)), restart_kind,
+                               step_);
+            }
         }
     }
 

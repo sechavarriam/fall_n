@@ -16,6 +16,7 @@
 #include <fall_n/elem/PointRecord.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/elem/PointSnapshot.hh>
+#include <fall_n/elem/SavedState.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/ElementRef.hh>
 #include <fall_n/elem/ElementBlocks.hh>

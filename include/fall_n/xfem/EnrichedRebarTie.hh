@@ -366,6 +366,12 @@ public:
     /// Does nothing: a tie keeps no history (elem::ResidualTerm).
     void revert() const noexcept {}
 
+    /// Lists nothing: a tie keeps no history (elem::StateListing).
+    template <class Visitor>
+    void each_variable(Visitor&& /*visit*/) const noexcept
+    {
+    }
+
     /// Number of tied rebar nodes. Before index_dofs() it counts the nodes without
     /// displacement too.
     [[nodiscard]] std::size_t num_ties() const noexcept { return entries_.size(); }

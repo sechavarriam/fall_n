@@ -30,7 +30,10 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/util/bytes.hh>
+#include <fall_n/util/type_name.hh>
 
 namespace fall_n::solve {
 
@@ -60,6 +63,12 @@ class Problem {
     public:
         /// Virtual, so that the checkpoint of the handle deletes it through this base.
         virtual ~Kept() = default;
+        /// Name of a type without a form as bytes; empty when there is none.
+        [[nodiscard]] virtual std::string_view unwritable_type() const = 0;
+        /// Appends the bytes of the state.
+        virtual void write(util::ByteWriter& out) const = 0;
+        /// Replaces the state with that of the bytes.
+        virtual void read(util::ByteReader& in) = 0;
     };
 
     /// The checkpoint of a problem of type P, kept as P made it.
@@ -72,6 +81,20 @@ class Problem {
 
         /// Takes the checkpoint by value.
         explicit KeptAs(typename P::checkpoint_type kept) : state{std::move(kept)} {}
+
+        /// Forwards to the checkpoint, or names its type when it has no form as bytes.
+        [[nodiscard]] std::string_view unwritable_type() const override
+        {
+            return detail::unwritable_type_of(state);
+        }
+        /// Forwards to the checkpoint.
+        ///
+        /// \throws fall_n::Error of kind usage when it has no form as bytes
+        void write(util::ByteWriter& out) const override { detail::write_kept(out, state); }
+        /// Forwards to the checkpoint.
+        ///
+        /// \throws fall_n::Error of kind usage when it has no form as bytes
+        void read(util::ByteReader& in) override { detail::read_kept(in, state); }
     };
 
 public:
@@ -87,6 +110,35 @@ public:
     public:
         /// An empty checkpoint, which no restore accepts.
         Checkpoint() noexcept = default;
+
+        /// Name of a type of the state without a form as bytes; empty when there is none, also
+        /// for an empty checkpoint (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+        {
+            return kept_ ? kept_->unwritable_type() : std::string_view{};
+        }
+        /// Appends the bytes of the state.
+        ///
+        /// \throws fall_n::Error of kind usage when the checkpoint is empty or its state has no
+        ///         form as bytes
+        void write(util::ByteWriter& out) const
+        {
+            if (!kept_) {
+                detail::refuse_bytes("an empty checkpoint");
+            }
+            kept_->write(out);
+        }
+        /// Replaces the state with that of the bytes that write appended.
+        ///
+        /// \throws fall_n::Error of kind usage when the checkpoint is empty or its state has no
+        ///         form as bytes, and of kind io when the bytes are of another problem
+        void read(util::ByteReader& in)
+        {
+            if (!kept_) {
+                detail::refuse_bytes("an empty checkpoint");
+            }
+            kept_->read(in);
+        }
     };
 
     /// Type of the checkpoint of the handle, as solve::StateCheckpointing asks.

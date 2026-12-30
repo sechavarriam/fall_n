@@ -66,6 +66,20 @@ contributions that are not finite elements.
   director stops the analysis at the same step on every rank. The text files are written once and
   the VTK files in parts, with a `.pvd` that opens them as one (`io::vtk::part_filename`).
 - `Model::global_element_index(i)`, the place of an element in the whole model.
+- A run that was cut goes on from a restart file. `set_restart({.path = "run.ckpt", .every = 10})`
+  of `NonlinearAnalysis`, `DynamicAnalysis`, `ExplicitAnalysis`, `solve::ArcLength` and
+  `fe2::Analysis` writes the accepted state every few steps, and `resume(path)` in another run of the
+  program goes on from it with the same bits. Nothing is written without the call, and the
+  checkpoints with which an analysis undoes a step stay in memory. Each rank writes its own file.
+  A file that was cut or changed, or that is of another analysis or model, is an error of kind `io`.
+  The guide is `docs/guides/resume.md`.
+- `elem::StateListing`, an element or a term that lists its accepted state in a member
+  `each_variable(visit)`. The elements and the ties of the library do. `elem::SavedState` holds the
+  state of a sequence of them as a value, in memory or as bytes, and `elem::StateReader` gives it
+  back. One without the list is copied whole, as before, and cannot go to a restart file.
+- `solve::ArchivableCheckpoint`, a checkpoint with a form as bytes (`unwritable_type`, `write`,
+  `read`), and `solve::StateArchiving`, a problem or an analysis that makes one.
+- `ExplicitAnalysis::checkpoint` and `restore`.
 - `util::set_floor(level)` and `util::floor()`, a level below which no message passes whatever
   `util::set_level` asks for. `petsc::Session` leaves the progress messages to rank 0 with it.
 - `petsc::set_factorization`, a direct solver on any number of ranks, MUMPS when PETSc has it, and
@@ -283,6 +297,12 @@ contributions that are not finite elements.
 
 ### Changed
 
+- `Model::checkpoint` keeps the state that each element and term lists, the internal variables of
+  its points and what else it keeps between steps, in place of a copy of the elements. It is
+  `ModelCheckpoint<dim>`, and `elements` is an `elem::SavedState`. `Model::restore` puts back the
+  state and leaves the law and the data of the elements, such as a density set after the copy.
+- `fe2::ContinuumLocal::restore` puts back the number of steps, which names the VTK files, so the
+  file of a step that was undone is written again in its place.
 - `fe2::ContinuumLocal` repeats a step that does not converge in sub-steps from its start,
   `fe2::Substep::on_failure`. The default was `fe2::Substep::never`, with which the step failed. A run
   whose local steps converge does not change.

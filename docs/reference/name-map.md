@@ -2058,6 +2058,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `current_state` | `strain` | `fall_n::Material` |
 | `current_state` | `strain` | `fall_n::elem::MaterialPoint` |
 | `current_state` | `strain` | `fall_n::mat::detail::Holder` |
+| `current_state_` | `state_` | `fall_n::Model` |
 | `current_step` | `num_steps` | `fall_n::DynamicAnalysis` |
 | `current_step` | `num_steps` | `fall_n::NonlinearAnalysis` |
 | `current_time` | `time` | `fall_n::DynamicAnalysis` |
@@ -2185,6 +2186,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `embedded_rebar_elements` | `segments` | `fall_n::rc::ReinforcedBox` |
 | `embedded_rebar_embeddings` | `path_embeddings` | `fall_n::rc::ReinforcedBox` |
 | `embedded_rebar_range` | `path_range` | `fall_n::rc::ReinforcedBox` |
+| `embedded_state_` | `state_` | `fall_n::mat::FiniteStrainDamage` |
 | `emit_requested_step_callbacks_` | `notify_step` | `fall_n::NonlinearAnalysis` |
 | `emit_volume_fields` | `volume_fields` | `fall_n::fe2::detail::VtkWriter` |
 | `empty` | `is_empty` | `fall_n::solve::ObserverList` |

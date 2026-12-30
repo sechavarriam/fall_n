@@ -438,6 +438,13 @@ struct Corotational::State<3> {
     std::array<Eigen::Matrix3d, 2> R{Eigen::Matrix3d::Identity(), Eigen::Matrix3d::Identity()};
     /// θ_c,I: rotational DOF values of node I at the last commit [rad]; zero at the start.
     std::array<Eigen::Vector3d, 2> theta{Eigen::Vector3d::Zero(), Eigen::Vector3d::Zero()};
+
+    /// Lists the fields, for a checkpoint (elem::StateListing).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(R, theta);
+    }
 };
 
 /// Kinematics of the 2D corotational beam.
