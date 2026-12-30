@@ -90,6 +90,10 @@ contributions that are not finite elements.
   `util::set_level` asks for. `petsc::Session` leaves the progress messages to rank 0 with it.
 - `petsc::set_factorization`, a direct solver on any number of ranks, MUMPS when PETSc has it, and
   `solve::Profile::newton_gmres_gamg()`, GMRES with algebraic multigrid.
+- `Model::rigid_motions()`, the rigid translations and rotations of the model as vectors of
+  unknowns, with the concept `solve::RigidMotionListing`. An analysis whose preconditioner is
+  `PCGAMG`, by a profile or by the PETSc options, gives them to it, so its number of iterations
+  depends little on the mesh and on the number of ranks.
 - `elem::DofIndexing`, the capability of a term that reads the indices of its unknowns from the
   map of the model (`index_dofs(map)`).
 - `elem::DofCoupling`, the capability of a term that lists the unknowns that it couples

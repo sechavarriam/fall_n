@@ -536,6 +536,8 @@ static_assert(solve::RigidMoving<SolidModel>);
 static_assert(solve::detail::StepTimed<SolidModel>);
 static_assert(!solve::detail::StepTimed<InertialProblem>);
 static_assert(!solve::RigidMoving<StaticProblem>);
+static_assert(solve::RigidMotionListing<SolidModel>);
+static_assert(!solve::RigidMotionListing<StaticProblem>);
 static_assert(!solve::detail::LoadReporting<StaticProblem>);
 
 static_assert(solve::ResidualAssembling<InertialProblem>);

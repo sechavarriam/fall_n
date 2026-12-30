@@ -24,6 +24,7 @@
 #include <fall_n/solve/Control.hh>
 #include <fall_n/solve/Profile.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/multigrid.hh>
 #include <fall_n/solve/Steppable.hh>
 
 namespace fall_n {
@@ -125,7 +126,11 @@ public:
     ///
     /// A stage of solve(); the matrix of the previous solve is released as this one replaces
     /// it. The matrix accepts nonzeros outside its preallocation.
-    void create_matrix() { K_ = model_->make_matrix(); }
+    void create_matrix()
+    {
+        K_ = model_->make_matrix();
+        solve::detail::prepare_multigrid(std::as_const(*model_), solver_.get(), K_.get());
+    }
 
     /// Writes the right-hand side into f: minus the residual of the problem at zero unknowns.
     ///

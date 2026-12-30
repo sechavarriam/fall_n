@@ -31,6 +31,7 @@
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/Sparsity.hh>
 #include <array>
+#include <limits>
 #include <vector>
 #include <concepts>
 #include <functional>
@@ -58,6 +59,7 @@
 #include <fall_n/elem/SavedState.hh>
 #include <fall_n/elem/Term.hh>
 #include <fall_n/elem/capabilities.hh>
+#include <fall_n/elem/fields.hh>
 #include <fall_n/petsc/element_matrix.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/util/bytes.hh>
@@ -1359,6 +1361,81 @@ private:
         }
         FALL_N_PETSC_CHECK(VecAssemblyBegin(g));
         FALL_N_PETSC_CHECK(VecAssemblyEnd(g));
+    }
+
+    /// Mean of the coordinates of the nodes [L], the same on every rank. It is the center of the
+    /// rotations of rigid_motions, which keeps their entries of the size of the mesh.
+    [[nodiscard]] std::array<double, dim> center() const
+    {
+        std::array<double, dim + 1> sum{};
+        for (const auto& node : nodes()) {
+            for (std::size_t i = 0; i < dim; ++i) {
+                sum[i] += node.coord(i);
+            }
+            sum[dim] += 1.0;
+        }
+        FALL_N_PETSC_CHECK(MPI_Allreduce(MPI_IN_PLACE, sum.data(), static_cast<int>(dim + 1),
+                                         MPI_DOUBLE, MPI_SUM, comm()));
+        std::array<double, dim> out{};
+        for (std::size_t i = 0; i < dim; ++i) {
+            out[i] = sum[i] / std::max(sum[dim], 1.0);
+        }
+        return out;
+    }
+
+    /// Writes the unit rotation that takes the axis i to the axis j into g: u_i = −(x_j − c_j) and
+    /// u_j = x_i − c_i at every node, and 1 at the component `about` of its rotation if it has one.
+    void write_rotation(std::size_t i,
+                        std::size_t j,
+                        std::size_t about,
+                        const std::array<double, dim>& c,
+                        fall_n::petsc::DofField g) const
+        requires(dim == 2 || dim == 3)
+    {
+        FALL_N_PETSC_CHECK(VecSet(g, 0.0));
+        const auto write = [&](PetscInt dof, double value) {
+            FALL_N_PETSC_CHECK(VecSetValueLocal(g, dof, value, INSERT_VALUES));
+        };
+        for (const auto& node : nodes()) {
+            const mesh::DofRange dofs = node.dofs();
+            if (dofs.size() >= dim) {
+                write(dofs[static_cast<PetscInt>(i)], -(node.coord(j) - c[j]));
+                write(dofs[static_cast<PetscInt>(j)], node.coord(i) - c[i]);
+            }
+            const mesh::DofRange spins = node.template dofs<elem::Rotation<dim>>();
+            if (spins.size() > about) {
+                write(spins[static_cast<PetscInt>(about)], 1.0);
+            }
+        }
+        FALL_N_PETSC_CHECK(VecAssemblyBegin(g));
+        FALL_N_PETSC_CHECK(VecAssemblyEnd(g));
+    }
+
+    /// Number of unknowns of a node when it is the same for every node, with the unknowns of a
+    /// node all free or all constrained; 1 otherwise. The same on every rank.
+    [[nodiscard]] PetscInt node_block() const
+    {
+        PetscSection section = nullptr;
+        FALL_N_PETSC_CHECK(DMGetGlobalSection(map_.dm(), &section));
+        PetscInt first = 0;
+        PetscInt last = 0;
+        FALL_N_PETSC_CHECK(PetscSectionGetChart(section, &first, &last));
+        // The largest number of unknowns of a node, and minus the smallest.
+        std::array<PetscInt, 2> bounds{0, -std::numeric_limits<PetscInt>::max()};
+        for (PetscInt point = first; point < last; ++point) {
+            PetscInt count = 0;
+            PetscInt fixed = 0;
+            FALL_N_PETSC_CHECK(PetscSectionGetDof(section, point, &count));
+            FALL_N_PETSC_CHECK(PetscSectionGetConstraintDof(section, point, &fixed));
+            if (count <= 0 || fixed == count) {
+                continue; // of another rank, without unknowns, or constrained whole
+            }
+            const PetscInt size = fixed == 0 ? count : 1;
+            bounds = {std::max(bounds[0], size), std::max(bounds[1], -size)};
+        }
+        FALL_N_PETSC_CHECK(
+            MPI_Allreduce(MPI_IN_PLACE, bounds.data(), 2, MPIU_INT, MPI_MAX, comm()));
+        return bounds[0] == -bounds[1] ? bounds[0] : 1;
     }
 
     /// Writes u̇_D and ü_D of the constrained degrees of freedom at the trial time into motion_.
@@ -2805,6 +2882,47 @@ public:
         write_translation(axis, g_local);
         FALL_N_PETSC_CHECK(VecSet(g, 0.0));
         fall_n::petsc::to_unknowns(dm, g_local, INSERT_VALUES, g);
+    }
+
+    /// The rigid motions of the model as vectors of unknowns: a unit translation per axis, then
+    /// the unit rotations about the center of the nodes, one in the plane and three in space.
+    ///
+    /// A motion moves every node as if nothing held it, so the supports show only in the
+    /// unknowns that they take away. The rotations of the nodes of a frame or a shell turn with
+    /// it. The motions of a structure with a single straight line of nodes are not independent.
+    /// An analysis with algebraic multigrid asks for them (solve::RigidMotionListing).
+    ///
+    /// \return dim translations and the rotations, each a new vector [-], [L] in the
+    ///         displacements of a rotation. Their block size is the number of unknowns of a node
+    ///         when every node has the same number, and 1 otherwise
+    /// \pre setup() has run (not checked). Every rank calls it
+    [[nodiscard]] std::vector<fall_n::petsc::OwnedUnknowns> rigid_motions() const
+    {
+        std::vector<fall_n::petsc::OwnedUnknowns> out;
+        for (std::size_t axis = 0; axis < dim; ++axis) {
+            rigid_translation(axis, out.emplace_back(make_vector()));
+        }
+        if constexpr (dim == 2 || dim == 3) {
+            DM dm = map_.dm();
+            const std::array<double, dim> c = center();
+            constexpr std::size_t num_turns = dim == 2 ? 1 : 3;
+            for (std::size_t turn = 0; turn < num_turns; ++turn) {
+                const std::size_t i = dim == 2 ? 0 : (turn + 1) % 3;
+                const std::size_t j = dim == 2 ? 1 : (turn + 2) % 3;
+                fall_n::petsc::DMLocalVector lease{dm};
+                const fall_n::petsc::DofField g_local = lease;
+                write_rotation(i, j, turn, c, g_local);
+                fall_n::petsc::to_unknowns(dm, g_local, INSERT_VALUES,
+                                           out.emplace_back(make_vector()));
+            }
+        }
+        const PetscInt block = node_block();
+        if (block > 1) {
+            for (const auto& motion : out) {
+                FALL_N_PETSC_CHECK(VecSetBlockSize(motion, block));
+            }
+        }
+        return out;
     }
 
     /// Builds the influence vector of every base excitation of the pattern, and what the

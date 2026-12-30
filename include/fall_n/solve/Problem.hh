@@ -235,6 +235,8 @@ private:
         virtual void initial_state(petsc::Unknowns u, petsc::Unknowns v) = 0;
         /// Writes the unit rigid translation along an axis into g (RigidMoving).
         virtual void rigid_translation(std::size_t axis, petsc::Unknowns g) const = 0;
+        /// The rigid motions of the problem (RigidMotionListing).
+        [[nodiscard]] virtual std::vector<petsc::OwnedUnknowns> rigid_motions() const = 0;
     };
 
     /// Implementation of Interface for one problem type P: keeps the address of the problem
@@ -526,6 +528,15 @@ private:
                             "give its rigid translations"};
             }
         }
+        /// Forwards to P::rigid_motions, or returns none.
+        [[nodiscard]] std::vector<petsc::OwnedUnknowns> rigid_motions() const override
+        {
+            if constexpr (RigidMotionListing<P>) {
+                return std::as_const(*problem_).rigid_motions();
+            } else {
+                return {};
+            }
+        }
     };
 
     std::unique_ptr<Interface> impl_; ///< the holder of the problem; never null
@@ -713,6 +724,12 @@ public:
     void rigid_translation(std::size_t axis, petsc::Unknowns g) const
     {
         impl_->rigid_translation(axis, g);
+    }
+    /// The rigid motions of the problem as vectors of unknowns; none for a problem that does not
+    /// list them (RigidMotionListing).
+    [[nodiscard]] std::vector<petsc::OwnedUnknowns> rigid_motions() const
+    {
+        return impl_->rigid_motions();
     }
 };
 

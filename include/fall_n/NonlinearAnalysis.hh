@@ -40,6 +40,7 @@
 #include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/StepReport.hh>
+#include <fall_n/solve/detail/multigrid.hh>
 #include <fall_n/solve/detail/record_attempt.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/Steps.hh>
@@ -610,7 +611,8 @@ private:
     }
 
     /// Writes a profile into the SNES (solve::Profile::write) and, when it is
-    /// the primary, the PETSc options on top of it (solve::detail::apply_user_options).
+    /// the primary, the PETSc options on top of it (solve::detail::apply_user_options). An
+    /// algebraic multigrid gets the rigid motions of the model (solve::detail::prepare_multigrid).
     ///
     /// \param profile  profile of the attempt
     /// \param primary  profile is the first of the list; a fallback gets no options on top
@@ -620,6 +622,9 @@ private:
         if (primary) {
             solve::detail::apply_user_options(snes_.get());
         }
+        KSP ksp{nullptr};
+        FALL_N_PETSC_CHECK(SNESGetKSP(snes_.get(), &ksp));
+        solve::detail::prepare_multigrid(std::as_const(*model_), ksp, K_.get());
     }
 
     /// Records one attempt in report_ (solve::detail::record_attempt).

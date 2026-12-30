@@ -70,6 +70,11 @@ fall_n_test(solve ranks
     LIBS FULL  LABEL unit)
 fall_n_mpi_test(solve ranks RANKS 2 3)
 
+# The rigid motions of a model and the algebraic multigrid that uses them.
+fall_n_test(solve multigrid
+    LIBS FULL  LABEL unit)
+fall_n_mpi_test(solve multigrid RANKS 2 3)
+
 fall_n_test(io schema
     LIBS FULL  LABEL unit)
 

@@ -65,7 +65,10 @@ test and at most 1000 iterations, one layer of overlap with the basic ASM varian
 options prefix `asm_`, and an exact LU solve on each subdomain. The test `solve.profile`
 checks these values. `newton_gmres_gamg` asks 1e-10 relative of the KSP in at most 1000
 iterations, with the options prefix `gamg_`. It suits a large mesh on several ranks whose tangent
-stays positive definite. `Profile::defaults()` is the list that an analysis uses when it is
+stays positive definite. The analysis gives the multigrid the rigid motions of the model
+(`Model::rigid_motions`), also when `-pc_type gamg` chooses it. A problem written outside the
+library gives its own with `rigid_motions()` (`solve::RigidMotionListing`).
+`Profile::defaults()` is the list that an analysis uses when it is
 given none, the single profile of `newton_backtracking`.
 
 Any other method is written as an aggregate with designated initializers. The test

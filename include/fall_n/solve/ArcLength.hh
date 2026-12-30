@@ -33,6 +33,7 @@
 #include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/StepDirector.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/multigrid.hh>
 #include <fall_n/util/bytes.hh>
 
 namespace fall_n::solve {
@@ -713,6 +714,7 @@ public:
         FALL_N_PETSC_CHECK(petsc::set_factorization(pc));
         FALL_N_PETSC_CHECK(KSPSetFromOptions(ksp_));
         FALL_N_PETSC_CHECK(KSPSetOperators(ksp_, K_, K_));
+        detail::prepare_multigrid(fixed, ksp_, K_);
 
         read_state();
         is_setup_ = true;

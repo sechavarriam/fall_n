@@ -267,6 +267,12 @@ the operations of its row. `solve::Backend` below is the forerunner of these con
 ```{doxygenconcept} fall_n::solve::RigidMoving
 ```
 
+An analysis whose preconditioner is the algebraic multigrid of PETSc asks its problem for one
+more, which no analysis requires.
+
+```{doxygenconcept} fall_n::solve::RigidMotionListing
+```
+
 `Stiffness` chooses the stiffness of a modal analysis (`ModalAnalysis::set_stiffness`).
 
 ```{doxygenenum} fall_n::solve::Stiffness

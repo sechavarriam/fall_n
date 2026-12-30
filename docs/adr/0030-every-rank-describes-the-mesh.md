@@ -30,7 +30,9 @@ not interpolated, and it lists all the nodes of a cell as its cone.
   `petsc::Scope::this_rank` it covers the part of the calling rank and does not communicate.
 - **The linear solver.** The default profile factorizes: with MUMPS when PETSc has it, and with a
   whole factorization on every rank when it does not. `solve::Profile::newton_gmres_gamg` is the
-  iterative choice.
+  iterative choice. The multigrid needs the rigid motions of the problem
+  (`solve::RigidMotionListing`): without them it reaches 1000 iterations on two ranks with 1200
+  unknowns.
 - **Two scales.** `fe2::RankExecutor` divides the local models. Every rank holds the whole macro
   model and solves it, and the ranks exchange the section laws after each pass. The macro model may
   be divided too, with each local model on the rank of its element.

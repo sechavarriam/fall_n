@@ -69,6 +69,10 @@ with GMRES and algebraic multigrid:
 analysis.set_profiles({solve::Profile::newton_gmres_gamg()});
 ```
 
+The analysis gives the multigrid the rigid motions of the model, and the number of iterations then
+depends little on the mesh and on the number of ranks. In a box of quadratic hexahedra with
+105 840 unknowns the linear system takes about 45 iterations on one, three and six ranks.
+
 {doc}`solver-options` lists the profiles, and
 {doc}`../adr/0030-every-rank-describes-the-mesh` gives the reasons of this page.
 

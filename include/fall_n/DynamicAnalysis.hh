@@ -43,6 +43,7 @@
 #include <fall_n/solve/StepReport.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/solve/TimeSpan.hh>
+#include <fall_n/solve/detail/multigrid.hh>
 #include <fall_n/solve/detail/record_attempt.hh>
 
 namespace fall_n {
@@ -299,6 +300,9 @@ private:
             if (index == 0) {
                 solve::detail::apply_user_options(snes);
             }
+            KSP ksp{nullptr};
+            FALL_N_PETSC_CHECK(SNESGetKSP(snes, &ksp));
+            solve::detail::prepare_multigrid(std::as_const(*model_), ksp, K_eff_.get());
         }
         written_profile_ = index;
     }

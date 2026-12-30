@@ -26,6 +26,7 @@
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include <petsc.h>
 
@@ -295,6 +296,22 @@ concept StateInitializing =
 template <typename P>
 concept RigidMoving = requires(const P& fixed, std::size_t axis, petsc::detail::AsUnknowns g) {
     fixed.rigid_translation(axis, g);
+};
+
+/// Problem that lists its rigid motions, for the algebraic multigrid of its linear solver.
+///
+/// - `rigid_motions()`, on a const problem, returns the motions that deform nothing as vectors of
+///   unknowns: the rigid translations and rotations of a structure, or the constant of a
+///   diffusion problem. It may return none. The block size of the first vector is the number of
+///   unknowns of a node when every node with unknowns has the same number, and 1 otherwise.
+///
+/// An analysis whose preconditioner is PCGAMG attaches them to its matrix. Without them the
+/// multigrid of an elastic solid takes many iterations, and on several ranks it may not converge.
+///
+/// \tparam P  problem type, used through a reference
+template <typename P>
+concept RigidMotionListing = requires(const P& fixed) {
+    { fixed.rigid_motions() } -> std::same_as<std::vector<petsc::OwnedUnknowns>>;
 };
 
 /// The optional capabilities of a discrete problem, one per concept that an analysis
