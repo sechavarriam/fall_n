@@ -640,7 +640,7 @@ The page "Known limitations" of the documentation has all those of this version.
 
 These are new:
 
-- A two-scale analysis runs on one rank.
+- A two-scale analysis with an `fe2::XfemLocal` writes no restart file.
 - The diagonal mass of a cut `xfem::Continuum` moves a separated part with an inertia that is off by
   a fraction of the mass of the cut cells.
 - `transfer_state` does not pass the variables that a failure criterion of a program keeps while its
