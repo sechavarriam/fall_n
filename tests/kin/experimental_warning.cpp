@@ -111,7 +111,7 @@ TEST_CASE("a model of corotational continuum elements warns once, at setup")
     CHECK(message.source == "Model");
     CHECK(message.text.find("experimental") != std::string::npos);
     CHECK(message.text.find("experimental and not verified") != std::string::npos);
-    CHECK(message.text.find("Known limitations in CHANGELOG.md") != std::string::npos);
+    CHECK(message.text.find("Known limitations in the documentation") != std::string::npos);
 }
 
 TEST_CASE("corotational continuum elements behind FEM_Element warn as well")
@@ -124,7 +124,7 @@ TEST_CASE("corotational continuum elements behind FEM_Element warn as well")
     model.setup();
     REQUIRE(capture.messages.size() == 1);
     CHECK(capture.messages.front().source == "Model");
-    CHECK(capture.messages.front().text.find("Known limitations in CHANGELOG.md") !=
+    CHECK(capture.messages.front().text.find("Known limitations in the documentation") !=
           std::string::npos);
 }
 
