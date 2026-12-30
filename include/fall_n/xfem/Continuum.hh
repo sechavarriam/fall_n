@@ -367,8 +367,8 @@ private:
 
     /// The cell of the element, checked.
     ///
-    /// \throws fall_n::Error of kind usage when geometry is null, and of kind unsupported when
-    ///         Space::dim ≠ 3
+    /// \throws fall_n::Error of kind usage when geometry is null or not a hexahedron, and of kind
+    ///         unsupported when Space::dim ≠ 3
     [[nodiscard]] static mesh::Cell<dim>* require_cell_(mesh::Cell<dim>* geometry)
     {
         if (geometry == nullptr) {
@@ -377,6 +377,12 @@ private:
         if constexpr (Space::dim != dim) {
             throw Error{ErrorKind::unsupported,
                         "fall_n::xfem::Continuum: currently supports 3D materials."};
+        }
+        if (geometry->num_faces() != 6) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::xfem::Continuum: the crack is sampled in the natural "
+                                    "cube of a hexahedron, and cell {} has {} nodes and {} faces.",
+                                    geometry->id(), geometry->num_nodes(), geometry->num_faces())};
         }
         return geometry;
     }
@@ -1409,8 +1415,8 @@ private:
     /// The natural cube [−1, 1]³ is split into samples_per_axis³ cells, and each midpoint on the
     /// requested side adds h³ det J. A midpoint with φ > cut_atol is on the positive side, one
     /// with φ < −cut_atol on the negative side, and one in the band |φ| ≤ cut_atol adds half to
-    /// each, as the Gauss points do. The cube is the natural cell of a hexahedron, so the result
-    /// is meaningful for hexahedra only.
+    /// each, as the Gauss points do. The cube is the natural cell of a hexahedron, the only
+    /// cell that the constructor takes.
     ///
     /// \return 0 when the plane position is out of range or samples_per_axis ≤ 0
     [[nodiscard]] double
@@ -1646,8 +1652,9 @@ public:
     /// \param crack_planes  plane descriptors, at least one
     /// \param cohesive      parameters of the cohesive law, shared by every plane
     /// \param options       tolerances and tangent choices
-    /// \throws fall_n::Error of kind usage when geometry is null, when crack_planes is empty or
-    ///         repeats an id, or when the cell has not placed its integration points, and of kind
+    /// \throws fall_n::Error of kind usage when geometry is null or not a hexahedron, when
+    ///         crack_planes is empty or repeats an id, or when the cell has not placed its
+    ///         integration points, and of kind
     ///         unsupported when Space::dim ≠ 3
     template <mat::TypedMaterial MaterialType>
         requires std::same_as<mat::PointsOf<MaterialType>, PointsType>

@@ -14,6 +14,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/elem/Continuum.hh>
 #include <fall_n/mesh/Lagrange.hh>
+#include <fall_n/mesh/Simplex.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
 #include <fall_n/Material.hh>
 #include <fall_n/mat/spaces.hh>
@@ -21,6 +22,7 @@
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/gauss/Legendre.hh>
+#include <fall_n/gauss/SimplexRule.hh>
 
 #include <Eigen/Dense>
 #include <petsc.h>
@@ -1378,6 +1380,31 @@ TEST_CASE("an XFEM solid needs the integration points of its cell")
     domain.setup_integration_points();
     XFEMElement element{&domain.cell(0), material, mid_height, CohesiveParameters{}};
     CHECK(element.points().num_points() == 8);
+}
+
+TEST_CASE("an XFEM solid takes hexahedral cells only")
+{
+    fall_n::Domain<3> domain;
+    domain.reserve_nodes(4);
+    domain.add_node(0, 0.0, 0.0, 0.0);
+    domain.add_node(1, 1.0, 0.0, 0.0);
+    domain.add_node(2, 0.0, 1.0, 0.0);
+    domain.add_node(3, 0.0, 0.0, 1.0);
+    std::array<PetscInt, 4> conn{0, 1, 2, 3};
+    domain.add_cell<fall_n::mesh::Simplex<3, 3, 1>>(fall_n::gauss::SimplexRule<3, 1>{}, 5,
+                                                    conn.data());
+    domain.build();
+
+    fall_n::mat::LinearElastic3D site{30000.0, 0.2};
+    const fall_n::Material<fall_n::mat::Solid3D> material{site};
+    const PlaneLevelSet mid_height{Eigen::Vector3d{0.0, 0.0, 0.5}, Eigen::Vector3d::UnitZ()};
+    using XFEMElement = fall_n::xfem::Continuum<fall_n::mat::Solid3D>;
+
+    CHECK_THROWS_WITH_KIND(
+        (XFEMElement{&domain.cell(0), material, mid_height, CohesiveParameters{}}),
+        "fall_n::xfem::Continuum: the crack is sampled in the natural cube of a hexahedron, and "
+        "cell 5 has 4 nodes and 4 faces.",
+        fall_n::ErrorKind::usage);
 }
 
 TEST_CASE("an XFEM solid restores only a checkpoint with its number of bulk points")
