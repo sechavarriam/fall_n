@@ -464,6 +464,10 @@ fall_n_test(api element_concept
 fall_n_test(api own_analysis
     LIBS FULL  LABEL unit)
 
+# A quadrature rule of a program, which the guide add-element shows.
+fall_n_test(api own_rule
+    LIBS FULL  LABEL unit)
+
 fall_n_test(api deduction
     LIBS FULL  LABEL unit)
 

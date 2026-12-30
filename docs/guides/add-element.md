@@ -205,6 +205,18 @@ families are `gauss::Legendre`, `gauss::Lobatto`, `gauss::Radau`, `gauss::Simple
 `gauss::ConicalProduct`. A cell receives its rule when the domain adds it, as in
 `domain.add_cell<mesh::Lagrange<3, 2>>(gauss::Legendre<2>{}, id, nodes)`.
 
+A rule of your own is a type with those three members. This one has 14 points on the cube and is
+exact to degree 5, where a product of Gauss rules needs 27 points:
+
+```{literalinclude} ../../tests/api/own_rule.cpp
+:language: cpp
+:start-at: /// The 14-point rule
+:end-before: using Hex20
+```
+
+A cell takes it like the rules of the library, `domain.add_cell<mesh::Serendipity<3, 3, 2>>(
+FourteenPoints{}, id, nodes)`, and the elements work on that cell without a change.
+
 ### A family of cells of your own
 
 The library reads a family of cells through its reference cell, a type that models
