@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests mesh::Cell::gradients: the gradients and the volume of a point have the bits of
-// kin::material_gradients and of weight · measure_density, for every family of the library, for a
-// cell with a node ordering and for a cell type of the program.
+// kin::material_gradients and of weight · measure_density, for every family of the library and for a
+// cell type of the program. Tests the node ordering of Domain::add_cell.
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -14,6 +15,7 @@
 #include "check.hh"
 #include "doctest.h"
 
+#include <fall_n/Domain.hh>
 #include <fall_n/Error.hh>
 #include <fall_n/gauss/ConicalProduct.hh>
 #include <fall_n/gauss/Legendre.hh>
@@ -143,21 +145,72 @@ TEST_CASE("gradients of a spectral cell")
     check_family<mesh::Spectral<3, 4, 4, 4>, gauss::Lobatto<4, 4, 4>>();
 }
 
-TEST_CASE("one table serves the cells of a type whatever their node ordering")
+TEST_CASE("a cell added with a node ordering keeps its nodes in the reference order")
 {
     using Hex = mesh::Lagrange<3, 2, 2, 2>;
     // The order of a hexahedron in Gmsh and in VTK.
-    constexpr std::array<PetscInt, 8> order{0, 1, 3, 2, 4, 5, 7, 6};
-    constexpr std::array<PetscInt, 8> ids{0, 1, 2, 3, 4, 5, 6, 7};
-    const Hex ordered{0, ids, order};
+    std::array<PetscInt, 8> order{0, 1, 3, 2, 4, 5, 7, 6};
+    std::array<PetscInt, 8> ids{10, 11, 12, 13, 14, 15, 16, 17};
 
-    std::vector<geom::Vertex<3>> nodes;
-    for (std::size_t a = 0; a < 8; ++a) {
-        CHECK(ordered.reference_node(a) == static_cast<std::size_t>(order[a]));
-        nodes.emplace_back(a, bent(Hex::cell_type::reference_nodes[ordered.reference_node(a)]));
+    fall_n::Domain<3> domain;
+    domain.reserve_nodes(8);
+    for (std::size_t i = 0; i < 8; ++i) {
+        const auto x = bent(Hex::cell_type::reference_nodes[static_cast<std::size_t>(order[i])]);
+        domain.add_node(static_cast<std::size_t>(ids[i]), x[0], x[1], x[2]);
     }
-    check_bits<Hex, gauss::Legendre<2, 2, 2>>(ordered, nodes);
-    check_family<Hex, gauss::Legendre<2, 2, 2>>();
+    domain.add_cell<Hex>(gauss::Legendre<2, 2, 2>{}, 0, ids.data(), order.data());
+    domain.build();
+
+    const auto& cell = domain.cell(0);
+    for (std::size_t i = 0; i < 8; ++i)
+        CHECK(cell.node_id(static_cast<std::size_t>(order[i])) == ids[i]);
+
+    // The position is the interpolation of the nodes with the shape functions, and the Jacobian is
+    // its derivative.
+    const std::array<double, 3> xi{0.3, -0.2, 0.45};
+    const auto x = cell.position(xi);
+    const auto J = cell.jacobian(xi);
+    constexpr double h = 1.0e-3;
+    for (std::size_t j = 0; j < 3; ++j) {
+        double interpolated = 0.0;
+        for (std::size_t a = 0; a < 8; ++a)
+            interpolated += cell.shape(a, xi) * cell.node_point(a).coord(j);
+        CHECK(x[j] == doctest::Approx(interpolated));
+
+        auto ahead = xi;
+        auto behind = xi;
+        ahead[j] += h;
+        behind[j] -= h;
+        const auto x_ahead = cell.position(ahead);
+        const auto x_behind = cell.position(behind);
+        for (std::size_t i = 0; i < 3; ++i) {
+            const double slope = (x_ahead[i] - x_behind[i]) / (2.0 * h);
+            CHECK(J(static_cast<Eigen::Index>(i), static_cast<Eigen::Index>(j)) ==
+                  doctest::Approx(slope).epsilon(1.0e-8));
+        }
+    }
+}
+
+TEST_CASE("a node ordering that is not a permutation is an error of use")
+{
+    using Hex = mesh::Lagrange<3, 2, 2, 2>;
+    std::array<PetscInt, 8> ids{0, 1, 2, 3, 4, 5, 6, 7};
+    fall_n::Domain<3> domain;
+    const char* text =
+        "fall_n::Domain::add_cell: the node ordering of cell 3 is not a permutation of 0 to 7";
+
+    std::array<PetscInt, 8> repeated{0, 1, 3, 3, 4, 5, 7, 6};
+    CHECK_THROWS_WITH_KIND(
+        domain.add_cell<Hex>(gauss::Legendre<2, 2, 2>{}, 3, ids.data(), repeated.data()), text,
+        ErrorKind::usage);
+    std::array<PetscInt, 8> beyond{0, 1, 3, 2, 4, 5, 7, 8};
+    CHECK_THROWS_WITH_KIND(
+        domain.add_cell<Hex>(gauss::Legendre<2, 2, 2>{}, 3, ids.data(), beyond.data()), text,
+        ErrorKind::usage);
+    std::array<PetscInt, 8> negative{0, 1, 3, 2, 4, 5, 7, -1};
+    CHECK_THROWS_WITH_KIND(
+        domain.add_cell<Hex>(gauss::Legendre<2, 2, 2>{}, 3, ids.data(), negative.data()), text,
+        ErrorKind::usage);
 }
 
 TEST_CASE("a cell type without a reference basis evaluates its own derivatives")

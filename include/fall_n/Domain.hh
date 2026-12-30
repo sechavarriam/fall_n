@@ -1172,14 +1172,9 @@ public:
 
     /// Adds a cell whose input node order differs from the reference-cell order of ElementType.
     ///
-    /// Node i of node_ids sits on reference-cell node local_ordering[i] and uses its shape
-    /// function, which lets a reader keep the node order of its file format.
-    ///
-    /// Known limitation: nothing in the library calls this overload; the mesh readers permute
-    /// their node ids instead. position() and coords() of mesh::Lagrange, mesh::Serendipity and
-    /// mesh::Simplex ignore the ordering, which shape(), shape_derivative() and jacobian()
-    /// apply, so a cell added with a non-identity local_ordering has a position() that
-    /// disagrees with its shape functions and its Jacobian.
+    /// Node i of node_ids sits on reference-cell node local_ordering[i], which lets a reader pass
+    /// the node order of its file format. The cell keeps its nodes in the reference order: its
+    /// local node local_ordering[i] is node_ids[i].
     ///
     /// \tparam ElementType          concrete cell type
     /// \tparam IntegrationStrategy  quadrature rule type, a model of gauss::Rule
@@ -1187,23 +1182,31 @@ public:
     /// \param tag             id of the cell
     /// \param node_ids        ElementType::num_nodes user node ids; read and copied
     /// \param local_ordering  ElementType::num_nodes reference-cell node indices, a permutation
-    ///                        of 0 … num_nodes − 1 (not checked); read and copied
+    ///                        of 0 … num_nodes − 1; only read
     /// \return the added cell, valid until the next add_cell
+    /// \throws fall_n::Error of kind usage when local_ordering is not a permutation
     template <typename ElementType, typename IntegrationStrategy>
     auto& add_cell(IntegrationStrategy&& integrator,
                    std::size_t tag,
                    PetscInt node_ids[],
                    PetscInt local_ordering[])
     {
-        require_whole("add_cell");
-        cells_.emplace_back(mesh::Cell<dim>(
-            ElementType(tag, std::span<PetscInt>(node_ids, ElementType::num_nodes),
-                        std::span<PetscInt>(local_ordering, ElementType::num_nodes)),
-            std::forward<IntegrationStrategy>(integrator)));
-        num_gauss_points_ += cells_.back().num_points();
-        is_built_ = false;
-        face_sides_.clear();
-        return cells_.back();
+        constexpr std::size_t num_nodes = ElementType::num_nodes;
+        std::array<PetscInt, num_nodes> ordered{};
+        std::array<bool, num_nodes> is_set{};
+        for (std::size_t i = 0; i < num_nodes; ++i) {
+            const auto place = static_cast<std::size_t>(local_ordering[i]); // negative: too large
+            if (place >= num_nodes || is_set[place]) {
+                throw Error{ErrorKind::usage,
+                            std::format("fall_n::Domain::add_cell: the node ordering of cell {} is "
+                                        "not a permutation of 0 to {}",
+                                        tag, num_nodes - 1)};
+            }
+            is_set[place] = true;
+            ordered[place] = node_ids[i];
+        }
+        return add_cell<ElementType>(std::forward<IntegrationStrategy>(integrator), tag,
+                                     ordered.data());
     }
 
     /// Adds a geometric node with a user id and dim coordinates.

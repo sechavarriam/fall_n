@@ -39,9 +39,9 @@ namespace fall_n::mesh {
 /// Order 1 has the 2^tdim corner nodes of the reference cell. Order 2 adds one node at the
 /// midpoint of each edge and no interior node: 3 nodes on a line, 8 on a quadrilateral,
 /// 20 on a hexahedron. Local node a (0 ≤ a < num_nodes) is entry a of node_ids_ and of the
-/// bound pointers. With the default ordering_ it sits at reference node a of cell_type: in
-/// two and three dimensions the corners come first and the edge midpoints follow, and on a
-/// line of order 2 the nodes are at ξ = −1, 0, +1.
+/// bound pointers. It sits at reference node a of cell_type: in two and three dimensions the
+/// corners come first and the edge midpoints follow, and on a line of order 2 the nodes are at
+/// ξ = −1, 0, +1.
 ///
 /// bind_point binds a node to its position, a geom::Vertex of the domain or any other point. The
 /// cell stores a non-owning pointer, so the point must outlive the cell and stay at the same
@@ -105,25 +105,12 @@ private:
     /// the cell. It is neither a DMPlex point nor a degree-of-freedom index.
     std::array<PetscInt, num_nodes> node_ids_{};
 
-    /// Reference node of each local node: local node a uses the basis function and the
-    /// reference node ordering_[a] of cell_type. It is the identity 0, 1, …, num_nodes − 1
-    /// unless the ordering constructor sets it, and it must be a permutation (not checked).
-    /// shape(), shape_derivative() and jacobian() apply it.
-    /// Known limitation: position() and coords() ignore it, so a non-identity ordering makes
-    /// position() disagree with shape() and jacobian().
-    std::array<PetscInt, num_nodes> ordering_{[]<std::size_t... I>(std::index_sequence<I...>) {
-        return std::array{static_cast<PetscInt>(I)...};
-    }(std::make_index_sequence<num_nodes>{})};
-
 public:
-    /// Reference node of local node a: the index in cell_type of the node and of the shape
-    /// function that it takes. It is a unless the cell was built with a node ordering.
+    /// Reference node of local node a, the index in cell_type of the node and of its shape
+    /// function, which is a. With it the type models mesh::BasisMapped.
     ///
     /// \param a  local node index, a < num_nodes (assumed, not checked)
-    constexpr std::size_t reference_node(std::size_t a) const noexcept
-    {
-        return static_cast<std::size_t>(ordering_[a]);
-    }
+    constexpr std::size_t reference_node(std::size_t a) const noexcept { return a; }
 
     /// Identifier of the cell given at construction, id_.
     auto id() const noexcept { return id_; }
@@ -164,7 +151,7 @@ public:
 
     /// Value N_i(ξ) of the shape function of local node i at the natural point ξ.
     ///
-    /// It evaluates basis function ordering_[i] of cell_type. The functions satisfy
+    /// It evaluates basis function i of cell_type. The functions satisfy
     /// Σ_i N_i(ξ) = 1 and take the value δ_ib at the reference node of local node b.
     ///
     /// \param i   local node index, i < num_nodes (assumed, not checked)
@@ -172,7 +159,7 @@ public:
     /// \return N_i(ξ) [-]
     constexpr double shape(std::size_t i, const NaturalArray& xi) const noexcept
     {
-        return cell_type::basis.shape_function(ordering_[i], xi);
+        return cell_type::basis.shape_function(i, xi);
     }
 
     /// Derivative ∂N_i/∂ξ_j of the shape function of local node i along natural axis j.
@@ -187,12 +174,10 @@ public:
     constexpr double
     shape_derivative(std::size_t i, std::size_t j, const NaturalArray& xi) const noexcept
     {
-        return cell_type::basis.shape_derivative(ordering_[i], j, xi);
+        return cell_type::basis.shape_derivative(i, j, xi);
     }
 
     /// Node coordinates grouped by physical axis, coords()[k][a] = x_{a,k}.
-    ///
-    /// The nodes are in local order and ordering_ is not applied.
     ///
     /// \pre   every node is bound (not checked)
     /// \return dim arrays of num_nodes coordinates [L], by value
@@ -211,7 +196,7 @@ public:
     /// Physical position x(ξ) = Σ_a N_a(ξ) x_a of the natural point ξ.
     ///
     /// Each coordinate is interpolated with cell_type::basis from coords(), node a paired with
-    /// reference basis function a. Known limitation: ordering_ is not applied (see there).
+    /// reference basis function a.
     ///
     /// \param xi  natural coordinates ξ ∈ Ω̂ [-], tdim entries
     /// \pre   every node is bound (not checked)
@@ -261,7 +246,7 @@ public:
         return jacobian(xi).determinant();
     }
 
-    /// Unbound cell with id 0, every node id 0 and the identity ordering.
+    /// Unbound cell with id 0 and every node id 0.
     constexpr Serendipity() = default;
 
     /// Cell bound to the given vertices, local node a to vertices[a].
@@ -291,25 +276,7 @@ public:
         std::ranges::copy(node_ids, node_ids_.begin());
     }
 
-    /// Unbound cell with identifier tag, the given node ids and the given ordering.
-    ///
-    /// \param tag             identifier of the cell, stored in id_
-    /// \param node_ids        input range of exactly num_nodes PetscInt node ids (not checked)
-    /// \param local_ordering  input range of exactly num_nodes reference node indices, stored
-    ///                        in ordering_. It must be a permutation of 0, …, num_nodes − 1
-    ///                        (not checked). Known limitation: position() ignores it (see
-    ///                        ordering_).
-    constexpr Serendipity(std::size_t tag,
-                          std::ranges::input_range auto&& node_ids,
-                          std::ranges::input_range auto&& local_ordering)
-        requires(std::same_as<std::ranges::range_value_t<decltype(node_ids)>, PetscInt>)
-        : id_{tag}
-    {
-        std::ranges::copy(node_ids, node_ids_.begin());
-        std::ranges::copy(local_ordering, ordering_.begin());
-    }
-
-    /// Copies the identifier, node ids, ordering and pointers. The copy refers to the same
+    /// Copies the identifier, node ids and pointers. The copy refers to the same
     /// bound points and nodes.
     constexpr Serendipity(const Serendipity&) = default;
     /// Moves the cell. The pointers are copied, so both cells refer to the same bound nodes.

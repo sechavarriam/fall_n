@@ -2761,9 +2761,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `local_dof` | `dof` | `fall_n::bc::Prescribed` |
 | `local_failure_messages` | `failure_messages` | `fall_n::fe2::CouplingReport` |
 | `local_frame` | `frame` | `fall_n::fe2::Site` |
-| `local_index_` | `ordering_` | `fall_n::mesh::Lagrange` |
-| `local_index_` | `ordering_` | `fall_n::mesh::Serendipity` |
-| `local_index_` | `ordering_` | `fall_n::mesh::Simplex` |
 | `local_max_bisections` | `max_cuts` | `fall_n::fe2::XfemPatchOptions` |
 | `local_model_type` | `local_type` | `fall_n::fe2::CoupledModel` |
 | `local_models` | `locals` | `fall_n::fe2::CoupledModel` |
