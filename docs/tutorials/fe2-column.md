@@ -167,13 +167,13 @@ the defaults of `fall_n::fe2::ContinuumLocalOptions`:
   `atol` $= 10^{-10}$ MN, against 50, $10^{-2}$ and $10^{-6}$ by default.
 - `first` takes the first ramp from zero in one increment without bisection, against 15
   increments and up to 6 bisections by default. The first solve happens at rest.
-- `substep` with `fall_n::fe2::Substep::on_failure` retries a failed step in sub-steps from its
-  start. By default every later step is one full step, and the local model switches to sub-steps
-  for good after three consecutive failed steps.
 - `tangent` turns off the correction of the condensed tangent, so $\mathbf D$ reaches the macro
   scale as the condensation gives it.
 - `min_opening` $= 0$ makes every crack count in the crack summary, whatever its opening.
 - `vtk` with `interval = 0` writes no snapshot.
+
+A step that does not converge whole is repeated in sub-steps from its start, the default of
+`fall_n::fe2::SubstepOptions`.
 
 `BeamBridge::find_site(0)` returns the section point of the base element, and the option
 `fall_n::fe2::Station::midspan` of `ConjugateLocal` carries the forces and the tangent of face B to

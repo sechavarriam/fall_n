@@ -120,8 +120,12 @@ struct NewtonLimits {
 /// accepted sub-steps or max_cuts halvings of its first sub-step. The fields follow that order
 /// of use.
 struct SubstepOptions {
-    /// When the steps after the first are sub-stepped; Substep::never by default.
-    Substep when{Substep::never};
+    /// When the steps after the first are sub-stepped; Substep::on_failure by default. A face
+    /// displacement enters whole at the start of a step, next to an interior that has not moved,
+    /// and with a law that yields or cracks the Newton iteration of the full step can stall in the
+    /// cells next to the face although the state at its end is mild. A step that converges at once
+    /// is the same with Substep::never.
+    Substep when{Substep::on_failure};
     /// With Substep::never, consecutive failed full steps that switch the local model to
     /// Substep::always for good [-]; 3 by default.
     int auto_after{3};

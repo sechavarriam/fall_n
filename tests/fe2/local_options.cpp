@@ -46,7 +46,7 @@ fe2::BeamEnds rest_ends()
 
 } // namespace
 
-TEST_CASE("the option groups of ContinuumLocal default to the values the local model used")
+TEST_CASE("the option groups of ContinuumLocal have their documented defaults")
 {
     const fe2::NewtonLimits newton{};
     CHECK(newton.max_iter == 50);
@@ -54,7 +54,7 @@ TEST_CASE("the option groups of ContinuumLocal default to the values the local m
     CHECK(newton.rtol == 1.0e-2);
 
     const fe2::SubstepOptions substep{};
-    CHECK(substep.when == fe2::Substep::never);
+    CHECK(substep.when == fe2::Substep::on_failure);
     CHECK(substep.auto_after == 3);
     CHECK(substep.first_fraction == 1.0);
     CHECK(substep.grow_factor == 2.0);

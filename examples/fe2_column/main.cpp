@@ -160,7 +160,6 @@ std::pair<std::vector<Step>, fe2::SectionTangent> run_two_scale(const rc::Column
                 specimen.concrete_fpc_mpa,
                 {.newton = {.max_iter = 100, .atol = 1.0e-10, .rtol = local_tolerance},
                  .first = {.count = 1, .max_bisections = 0},
-                 .substep = {.when = fe2::Substep::on_failure},
                  .tangent = {.correction = fe2::Correction::none, .floor = 0.0},
                  .min_opening = 0.0,
                  .vtk = {.interval = 0}}};

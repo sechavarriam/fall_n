@@ -354,6 +354,45 @@ TEST_CASE_FIXTURE(QuietSolvers, "adaptive sub-stepping accepts completion exactl
     CHECK(std::abs(r1.progress - 1.0) < 1.0e-12);
 }
 
+TEST_CASE_FIXTURE(QuietSolvers, "a step that does not converge whole is repeated in sub-steps")
+{
+    // Shortens the block by the given amount [m] in one step after a small first one.
+    const auto shortened = [](double amount, const fe2::ContinuumLocalOptions& options) {
+        fe2::Coordinator coord;
+        coord.add(make_ek(0, Eigen::Vector3d{-1.0e-5, 0.0, 0.0}, Eigen::Vector3d::Zero()));
+        coord.build(fe2::LocalSpec{0.20, 0.20, 2, 2, 4});
+        fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
+        REQUIRE(ev.solve_step(0.0).converged);
+
+        fe2::SectionKinematics kin_B = coord.domains()[0].face_b;
+        kin_B.u_local[0] = -amount;
+        ev.drive(coord.domains()[0].face_a, kin_B);
+        return ev.solve_step(0.02);
+    };
+
+    auto options = plain_options();
+    options.newton.max_iter = 12;
+    options.newton.rtol = 1.0e-6;
+    auto whole = options;
+    whole.substep.when = fe2::Substep::never;
+
+    // The whole step exhausts its iterations.
+    CHECK_FALSE(shortened(2.0e-3, whole).converged);
+    const auto retried = shortened(2.0e-3, options);
+    CHECK(retried.converged);
+    CHECK(retried.substepped);
+    CHECK(retried.num_substeps > 1);
+    CHECK(retried.progress == doctest::Approx(1.0));
+
+    // A step that converges whole is the same with both.
+    const auto direct = shortened(5.0e-4, options);
+    const auto reference = shortened(5.0e-4, whole);
+    CHECK(direct.converged);
+    CHECK_FALSE(direct.substepped);
+    CHECK(direct.max_displacement == reference.max_displacement);
+    CHECK(direct.max_von_mises == reference.max_von_mises);
+}
+
 TEST_CASE_FIXTURE(QuietSolvers, "first solve honours the initial bisection contract")
 {
     const double W = 0.20;
