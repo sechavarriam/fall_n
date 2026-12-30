@@ -1,6 +1,6 @@
 # ADR 0020 — A material without a source gives its points the neutral host context
 
-**Status:** proposed
+**Status:** accepted
 
 Amends [ADR 0018](0018-host-context-from-a-source.md).
 

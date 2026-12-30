@@ -1,6 +1,6 @@
 # ADR 0029 — The accepted history of a set of points is a value
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 

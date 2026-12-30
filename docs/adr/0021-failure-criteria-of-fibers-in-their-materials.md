@@ -1,6 +1,6 @@
 # ADR 0021 — The failure criteria of fibers belong to their materials
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 
