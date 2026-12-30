@@ -72,6 +72,16 @@ struct FixedCrackBandVariables {
     /// Largest damage of the three crack-basis axes [-].
     [[nodiscard]] double d() const noexcept { return std::max({damage[0], damage[1], damage[2]}); }
 
+    /// Lists the fields, for the bytes of a checkpoint. See mat::Archivable.
+    ///
+    /// \param visit  callable that takes every field
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(kappa, damage, eps_committed, sigma_committed, num_cracks, crack_normals,
+              crack_strain, crack_strain_max, crack_closed, max_principal, max_shear);
+    }
+
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const FixedCrackBandVariables&) const = default;
 };

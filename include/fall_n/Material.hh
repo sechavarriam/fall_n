@@ -237,6 +237,7 @@ public:
     using strain_type = typename Space::strain_type;
     using stress_type = typename Space::stress_type;
     using tangent_type = SpaceTangent<Space>;
+    using history_type = BlocksHistory;
 
     /// \throws fall_n::Error of kind usage without any material
     explicit MixedPoints(std::span<const Material<Space>> per_point)
@@ -305,6 +306,39 @@ public:
     [[nodiscard]] AnyRef variables_ref(std::size_t i) const { return points_[i].variables_ref(0); }
 
     void set_variables(std::size_t i, AnyRef alpha) { points_[i].set_variables(0, alpha); }
+
+    void history(history_type& out) const
+    {
+        out.count = points_.size();
+        out.blocks.resize(points_.size());
+        for (std::size_t i = 0; i < points_.size(); ++i) {
+            points_[i].history(out.blocks[i]);
+        }
+    }
+
+    [[nodiscard]] bool can_take_history(const history_type& history) const
+    {
+        if (history.blocks.size() != points_.size()) {
+            return false;
+        }
+        for (std::size_t i = 0; i < points_.size(); ++i) {
+            if (!points_[i].can_take_history(history.blocks[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    [[nodiscard]] bool take_history(const history_type& history)
+    {
+        if (!can_take_history(history)) {
+            return false;
+        }
+        for (std::size_t i = 0; i < points_.size(); ++i) {
+            (void)points_[i].take_history(history.blocks[i]);
+        }
+        return true;
+    }
 
     [[nodiscard]] double demand(std::size_t i) const { return points_[i].demand(0); }
 

@@ -29,6 +29,8 @@
 #include <fall_n/mat/HostPoint.hh>
 #include <fall_n/mat/PointBlock.hh>
 #include <fall_n/mat/StateStorage.hh>
+#include <fall_n/mat/archive.hh>
+#include <fall_n/util/bytes.hh>
 
 namespace fall_n::mat {
 
@@ -43,6 +45,7 @@ enum class LawRule : unsigned char {
     derivative, ///< the tangent is the derivative of the stress
     committed,  ///< a commit gives one state, whatever was evaluated before it
     shareable,  ///< one law object gives the serial bits when several threads use it
+    archived,   ///< α read from the bytes written from it is the same (mat::Archivable)
 };
 
 /// Name of a rule.
@@ -67,6 +70,8 @@ enum class LawRule : unsigned char {
         return "committed";
     case LawRule::shareable:
         return "shareable";
+    case LawRule::archived:
+        return "archived";
     }
     return "unknown";
 }
@@ -160,6 +165,7 @@ public:
             if (r.status == LawStatus::solved) {
                 ++report_.num_solved;
                 check_response(k, alpha, r);
+                check_archive(r.variables);
                 check_derivative(k, alpha, r);
             }
             alpha = r.variables;
@@ -292,6 +298,23 @@ private:
                 add(LawRule::linearized,
                     std::format("differs from the tangent of respond by {:.3g}",
                                 (D - r.tangent).cwiseAbs().maxCoeff()));
+            }
+        }
+    }
+
+    /// A law whose variables have no form as bytes has nothing to check.
+    void check_archive([[maybe_unused]] const Variables& alpha)
+    {
+        if constexpr (Archivable<Variables>) {
+            util::ByteWriter out;
+            write_value(out, alpha);
+            util::ByteReader in{out.bytes()};
+            Variables read{};
+            read_value(in, read);
+            if (in.remaining() != 0 || !same_variables(alpha, read)) {
+                add(LawRule::archived,
+                    "the variables read from their bytes are not the ones written: "
+                    "each_variable may miss a field");
             }
         }
     }

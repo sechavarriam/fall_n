@@ -245,6 +245,17 @@ struct KoBatheVariables3D {
         return std::sqrt(ep1 * ep1 + ep2 * ep2 + ep3 * ep3);
     }
 
+    /// Lists the fields, for the bytes of a checkpoint. See mat::Archivable.
+    ///
+    /// \param visit  callable that takes every field
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(sigma_o_peak, tau_o_peak, eps_plastic, ep1, ep2, ep3, num_cracks, crack_normals,
+              crack_strain, crack_strain_max, crack_closed, anchor_stress, anchor_strain,
+              last_branch, last_sigma_o, last_tau_o);
+    }
+
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const KoBatheVariables3D&) const = default;
 };

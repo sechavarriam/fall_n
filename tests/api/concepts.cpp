@@ -10,6 +10,7 @@
 // here and a positive one here or in a header.
 
 #include <array>
+#include <string>
 
 #include <petsc.h>
 
@@ -46,6 +47,7 @@
 #include <fall_n/mat/ElasticShellSection.hh>
 #include <fall_n/mat/FieldSnapshot.hh>
 #include <fall_n/mat/FiniteStrainDamage.hh>
+#include <fall_n/mat/History.hh>
 #include <fall_n/mat/LawMaterial.hh>
 #include <fall_n/mat/ConjugatePair.hh>
 #include <fall_n/mat/LinearIsotropicHardening.hh>
@@ -59,6 +61,7 @@
 #include <fall_n/mat/SectionSnapshot.hh>
 #include <fall_n/mat/StrainLimit.hh>
 #include <fall_n/mat/YieldCriterion.hh>
+#include <fall_n/mat/archive.hh>
 #include <fall_n/mat/sample_curve.hh>
 #include <fall_n/geom/LagrangeCell.hh>
 #include <fall_n/geom/ReferenceCell.hh>
@@ -695,6 +698,19 @@ static_assert(mat::detail::ShowsVariables<TypedPoints>);
 static_assert(!mat::detail::ShowsVariables<ErasedPoints>);
 static_assert(mat::detail::PromotingStorage<TypedPoints::storage_type>);
 static_assert(!mat::detail::PromotingStorage<Bare>);
+static_assert(mat::detail::HistoryKeeping<TypedPoints>);
+static_assert(mat::detail::HistoryKeeping<ErasedPoints>);
+static_assert(!mat::detail::HistoryKeeping<Bare>);
+static_assert(mat::Archivable<mat::MenegottoPintoVariables>);
+static_assert(!mat::Archivable<std::string>);
+static_assert(mat::Serializable<mat::MenegottoPintoVariables>);
+static_assert(!mat::Serializable<std::string>);
+static_assert(mat::detail::ListsVariables<mat::PlasticVariables<6, double>>);
+static_assert(!mat::detail::ListsVariables<Bare>);
+static_assert(mat::detail::FixedMatrix<Eigen::Vector3d>);
+static_assert(!mat::detail::FixedMatrix<Eigen::VectorXd>);
+static_assert(mat::detail::StdArray<std::array<double, 3>>);
+static_assert(!mat::detail::StdArray<Bare>);
 static_assert(mat::detail::MakesLoosePoints<mat::LawMaterial<mat::MenegottoPinto>>);
 static_assert(!mat::detail::MakesLoosePoints<Bare>);
 static_assert(mat::detail::GivesVirginTangent<mat::LawMaterial<mat::MenegottoPinto>>);

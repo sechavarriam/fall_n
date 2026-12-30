@@ -25,7 +25,9 @@ Two members change the state.
 - `revert()` discards a trial that was not committed.
 
 `revert()` does not undo a commit. A committed step is rolled back with a copy of the
-points, which is what the checkpoints below hold. One meaning of commit and revert holds
+points, which is what the checkpoints below hold. The accepted state alone, without the law
+and the trial, is a `mat::History`, which `history()` gives and `take_history` puts back, in
+the same points or in others with a law of their own. One meaning of commit and revert holds
 across points, elements and models. `initial_tangent()` returns the tangent D₀ of the
 virgin point, which no commit changes. The elements build their initial stiffness K_0 from
 it.

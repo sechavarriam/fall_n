@@ -14,6 +14,7 @@
 
 #include <fall_n/mat/ConstitutiveLaw.hh>
 #include <fall_n/mat/PointCriterion.hh>
+#include <fall_n/mat/archive.hh>
 
 namespace fall_n::mat {
 
@@ -27,6 +28,16 @@ struct EnvelopeVariables {
     double peak{0.0};
     /// Variables of the followed criterion.
     [[no_unique_address]] InnerVariables inner{};
+
+    /// Lists the fields, for the bytes of a checkpoint. See mat::Archivable.
+    ///
+    /// \param visit  callable that takes every field
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+        requires Archivable<InnerVariables>
+    {
+        visit(peak, inner);
+    }
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const EnvelopeVariables&) const = default;

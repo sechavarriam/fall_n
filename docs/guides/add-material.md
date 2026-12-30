@@ -162,13 +162,35 @@ from it. A value-initialized `variables_type` is therefore the virgin state of t
 `set_variables(mat::AnyRef::from(α))`. `takes_variables()` tells whether the point keeps
 variables, and without them `set_variables` throws `fall_n::Error` of kind `unsupported`.
 `AnyRef::as<T>()` accepts only the exact type it was built from and throws `fall_n::Error`
-of kind `usage` on any other. The test `mat.state_injection` drives this path.
+of kind `usage` on any other. The test `mat.state_injection` drives this path. `set_variables`
+leaves out what a failure criterion keeps: `take_history` passes both, for all the points of a
+set at once.
 
 ```{literalinclude} ../../tests/mat/state_injection.cpp
 :language: cpp
 :start-at: TEST_CASE("a copy of the variables of a point is injected into another point")
 :end-before: TEST_CASE("a point refuses variables that are not those of its law")
 ```
+
+**Checkpoints.** The points of any law keep their accepted history in memory without more, as a
+`mat::History`. To write it in a file, the variables need a form as bytes. Plain numbers have
+one. A type that holds anything else, such as a matrix of Eigen of fixed size, lists every field
+once in a member that serves to write and to read:
+
+```cpp
+struct MyVariables {
+    double kappa{0.0};
+    Eigen::Vector<double, 6> eps_p = Eigen::Vector<double, 6>::Zero();
+
+    template <class Visitor>
+    void each_variable(Visitor&& visit) { visit(kappa, eps_p); }
+};
+static_assert(mat::Archivable<MyVariables>);
+```
+
+`mat::check_law` writes the variables along its path and reads them back, and reports a field
+that the list leaves out as `mat::LawRule::archived`. Without the list, `History::unwritable_law()`
+gives the name of the law and `History::write` throws `fall_n::Error` of kind `usage` with it.
 
 **Output.** The variables of a law write the fields that they export through a free function
 next to their definition, found by argument-dependent lookup. `fields(const Variables&,
