@@ -18,14 +18,14 @@ formulation and constitutive space, so an unsupported combination does not compi
 
 ## Status
 
-Version 0.1.0. The API is unstable: any 0.y release may change it, and
+Version 0.3.0. The API is unstable: any 0.y release may change it, and
 [CHANGELOG.md](CHANGELOG.md) lists the changes, the experimental parts and the known
 limitations of each release.
 
 The history of this repository was rewritten on 2026-12-11; [docs/history.md](docs/history.md)
 says what changed and maps the old commit identifiers to the new ones.
 
-The branch `master` is frozen. It keeps the research code as it was before this release, as
+The branch `master` is frozen. It keeps the research code as it was before version 0.1, as
 does the tag `campaigns-2026-09`. Development happens on `main`.
 
 ## Installation
@@ -65,7 +65,7 @@ ctest --test-dir build-release -L unit --output-on-failure
 in `CMAKE_PREFIX_PATH` and link `fall_n::fall_n`:
 
 ```cmake
-find_package(fall_n 0.1 REQUIRED)
+find_package(fall_n 0.3 REQUIRED)
 target_link_libraries(app PRIVATE fall_n::fall_n)
 vtk_module_autoinit(TARGETS app MODULES ${VTK_LIBRARIES})
 ```

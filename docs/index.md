@@ -6,7 +6,7 @@ sections, constitutive laws for concrete and steel, static, dynamic and continua
 on PETSc, VTK output, and two-scale (FE²) analysis that couples a frame model with continuum
 models of its critical regions.
 
-:::{admonition} Version 0.1.0
+:::{admonition} Version 0.3.0
 :class: note
 
 The API is unstable: any 0.y release may change it. The {doc}`reference/changelog` lists the

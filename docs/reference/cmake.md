@@ -61,7 +61,7 @@ configuration, and `ci-linux` runs the unit and integration tests of the Linux l
 
 `cmake --install` installs the headers and the package files `fall_nConfig.cmake` and
 `fall_nConfigVersion.cmake`. The version file declares `SameMinorVersion` compatibility, so
-`find_package(fall_n 0.1)` accepts any 0.1.z and no other minor version.
+`find_package(fall_n 0.3)` accepts any 0.3.z and no other minor version.
 
 ## Tests
 

@@ -7,7 +7,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(fall_n_consumer LANGUAGES C CXX)
 
-find_package(fall_n 0.1 REQUIRED)
+find_package(fall_n 0.3 REQUIRED)
 
 add_executable(consumer main.cpp)
 target_link_libraries(consumer PRIVATE fall_n::fall_n)

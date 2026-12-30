@@ -8,13 +8,13 @@ problem.
 
 The version numbers follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
 In the 0.y series any minor release may change the public interface, and a program written
-against 0.1 may need changes to build against 0.2. Under Semantic Versioning a patch release
-(0.1.x) fixes defects and keeps the interface.
+against 0.3 may need changes to build against 0.4. Under Semantic Versioning a patch release
+(0.3.x) fixes defects and keeps the interface.
 
 The build writes the version into `fall_n/version.hh`: the macros `FALL_N_VERSION_MAJOR`,
 `FALL_N_VERSION_MINOR`, `FALL_N_VERSION_PATCH` and `FALL_N_VERSION`, and the function
 `fall_n::version()`. The installed CMake package accepts a request for the same minor version
-only, so `find_package(fall_n 0.1)` finds any 0.1.x and no other.
+only, so `find_package(fall_n 0.3)` finds any 0.3.x and no other.
 
 ## The changelog
 
@@ -31,7 +31,10 @@ Removed, Fixed and Known limitations.
   experimental parts. After 0.1.0 it lists the ones that came or went with the release.
   {doc}`limitations` has all those of this version.
 
-The section of 0.1.0 compares the release with the snapshot that precedes it, described below.
+0.3.0 is the first version made for release. The changelog keeps the sections of the two before
+it, which were development versions: 0.1.0 had the release candidates `v0.1.0-rc.1` to
+`v0.1.0-rc.3`, and 0.2.0 is the internal tag `v0.2.0`. The section of 0.1.0 compares that
+version with the snapshot that precedes it, described below.
 
 ## Output schemas
 
@@ -43,8 +46,9 @@ labels that feeds `to_string`, `from_string` and the documentation, and no outpu
 carries a C++ type name or a file name.
 
 Each output family carries its schema identifier, `"schema": "fall_n.<family>/1"`. The
-families of 0.1.0 are `fall_n.vtk.model/1`, `fall_n.vtk.frame/1`, `fall_n.vtk.local/1`,
-`fall_n.vtk.curve/1`, `fall_n.csv.recorder/1`, `fall_n.csv.fiber/1` and `fall_n.csv.curve/1`.
+families are `fall_n.vtk.model/1`, `fall_n.vtk.frame/1`, `fall_n.vtk.local/1`,
+`fall_n.vtk.curve/1`, `fall_n.csv.recorder/1`, `fall_n.csv.fiber/1`, `fall_n.csv.curve/1`,
+`fall_n.csv.xfem_cells/1` and `fall_n.csv.xfem_planes/1`.
 {doc}`../reference/formats` describes them.
 
 The test `io.schema` prints every label table, VTK legend, CSV column list, option prefix and
@@ -97,14 +101,14 @@ warnings. {doc}`../reference/cmake` lists the options.
 
 ## The snapshot that precedes 0.1.0
 
-The branch `master` is frozen. It keeps the code as it was before this release, and so does
+The branch `master` is frozen. It keeps the code as it was before version 0.1, and so does
 the tag `campaigns-2026-09`. Development happens on `main`. Results computed with that snapshot
 are reproduced by building the tag, not this release, whose numbers differ where the
 changelog marks **Changes results**. This release has no compatibility aliases for the names
 of the snapshot, so a program written against it is ported by hand
 ({doc}`../guides/migrate`). It receives no fixes, and the maintainers give no support for
-building it. The versions before this release remain under the GNU General Public License,
-version 3 or later. This release is under the Mozilla Public License 2.0.
+building it. The versions before 0.1 remain under the GNU General Public License,
+version 3 or later. This version is under the Mozilla Public License 2.0.
 
 The public history of the repository was rewritten before the first release.
 {doc}`../history` says what changed, what did not, and how each commit identifier from before

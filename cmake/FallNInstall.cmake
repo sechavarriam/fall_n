@@ -4,7 +4,7 @@
 # Installation of fall_n: the headers of include/fall_n/, the exported target fall_n::fall_n
 # and the package files that find_package(fall_n) reads. A project outside this tree then
 # writes
-#   find_package(fall_n 0.1 REQUIRED)
+#   find_package(fall_n 0.3 REQUIRED)
 #   target_link_libraries(app PRIVATE fall_n::fall_n)
 #   vtk_module_autoinit(TARGETS app MODULES ${VTK_LIBRARIES})
 # The last line registers the VTK object factories that the VTK writers need.

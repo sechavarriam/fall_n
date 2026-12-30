@@ -113,12 +113,12 @@ The CMake target `fall_n::fall_n` is an interface library. It carries the includ
 directories, the C++23 requirement and the MPI, PETSc, Eigen and VTK dependencies, plus
 OpenMP when CMake finds it. A program links it and compiles the headers it includes. The
 build generates `fall_n/version.hh` with the macros `FALL_N_VERSION*` and
-`fall_n::version()`. An installed fall_n is found with `find_package(fall_n 0.1)`, as the
+`fall_n::version()`. An installed fall_n is found with `find_package(fall_n 0.3)`, as the
 consumer project of the test suite does:
 
 ```{literalinclude} ../../tests/consumer/CMakeLists.txt
 :language: cmake
-:start-at: find_package(fall_n 0.1 REQUIRED)
+:start-at: find_package(fall_n 0.3 REQUIRED)
 ```
 
 {doc}`../guides/cmake` explains the use from CMake, and {doc}`../reference/cmake` lists the

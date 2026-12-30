@@ -13,7 +13,8 @@ An entry marked **Changes results** can change the numbers that a program comput
 ## [0.3.0] - Unreleased
 
 The model becomes the discrete problem that the analyses solve, and the library opens to
-contributions that are not finite elements.
+contributions that are not finite elements. This is the first version made for release. The two
+sections after it are development versions that were tagged and not released.
 
 ### Added
 
@@ -651,7 +652,9 @@ These are new:
 - `transfer_state` does not pass the variables that a failure criterion of a program keeps while its
   demand is zero.
 
-## [0.2.0] - Unreleased
+## [0.2.0] - 2026-12-28
+
+An internal version, the tag `v0.2.0`, with no release page.
 
 The materials are rebuilt around the state of a material point: the pair of its strain and its
 internal variables α. A law keeps no state, a `Material` is its law, and the points that a
@@ -862,9 +865,10 @@ the bits of 0.1.
 
 ## [0.1.0] - Unreleased
 
-The first release. This section compares it with the research snapshot tagged
-`campaigns-2026-09`, which the frozen branch `master` also holds. Results computed with the
-snapshot are reproduced by building that tag, not this release.
+The version of the release candidates `v0.1.0-rc.1` to `v0.1.0-rc.3`, which was not released.
+This section compares it with the research snapshot tagged `campaigns-2026-09`, which the
+frozen branch `master` also holds. Results computed with the snapshot are reproduced by building
+that tag, not this version.
 
 ### Added
 
@@ -1643,4 +1647,5 @@ snapshot are reproduced by building that tag, not this release.
   against K_T until the stall rule stops the step. Choose `start` from the stiffness of the
   model.
 
-[0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0
+[0.1.0]: https://github.com/sechavarriam/fall_n/compare/campaigns-2026-09...v0.1.0-rc.3
+[0.2.0]: https://github.com/sechavarriam/fall_n/compare/v0.1.0-rc.3...v0.2.0

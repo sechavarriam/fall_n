@@ -22,7 +22,7 @@
 
 namespace fall_n {
 
-/// The version of the library as "major.minor.patch", for example "0.1.0".
+/// The version of the library as "major.minor.patch", for example "0.3.0".
 [[nodiscard]] constexpr std::string_view version() noexcept
 {
     return "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@";

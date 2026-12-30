@@ -869,7 +869,7 @@ fall_n_compile_fail(mat newton_iterations
 fall_n_compile_pass(mat ok)
 
 # Consumer project.
-# A project outside this tree finds the installed package with find_package(fall_n 0.1),
+# A project outside this tree finds the installed package with find_package(fall_n 0.3),
 # builds and runs (tests/consumer). consumer.install installs into the build tree and
 # consumer.build configures, builds and runs the project against that installation.
 set(_fall_n_consumer_prefix "${PROJECT_BINARY_DIR}/consumer-prefix")

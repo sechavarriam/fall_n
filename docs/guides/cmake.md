@@ -34,7 +34,7 @@ object factories. This is the project of the test `consumer.build`:
 :start-at: cmake_minimum_required
 ```
 
-`find_package(fall_n 0.1)` accepts any 0.1.z release and no other. Within the 0.y series a
+`find_package(fall_n 0.3)` accepts any 0.3.z release and no other. Within the 0.y series a
 minor release may change the public interface, so the version file of the package declares
 compatibility within one minor version only.
 

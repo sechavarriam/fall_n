@@ -1,10 +1,11 @@
 # Migrate from the snapshot names
 
 The research snapshot is the tag `campaigns-2026-09`, which the frozen branch `master` also
-holds. A program written against it is ported to fall_n 0.1.0, not kept compiling. The
-release has no compatibility aliases for the snapshot names, as decision record
-{doc}`../adr/0015-conventions-of-v0-1-0` explains. Numbers computed with the snapshot are
-reproduced by building that tag, because several fixes of 0.1.0 change results.
+holds. A program written against it is ported to the names of 0.1.0 with this guide, not kept
+compiling, and from there to this version with {doc}`migrate-materials` (0.2) and
+{doc}`migrate-model` (0.3). No version has compatibility aliases for the snapshot names, as
+decision record {doc}`../adr/0015-conventions-of-v0-1-0` explains. Numbers computed with the
+snapshot are reproduced by building that tag, because several fixes of 0.1.0 change results.
 
 Porting a program takes four passes: the includes and the CMake target, the names, the
 behavior changes that the compiler does not catch, and the output that other programs read.
@@ -28,7 +29,7 @@ program includes them as `<fall_n/...>`. `header_files.hh` and every include pat
 | `src/analysis/MultiscaleAnalysis.hh` | `<fall_n/fe2/Analysis.hh>` |
 
 The CMake target `fall_n::multiscale_api` is gone. A project links `fall_n::fall_n`, from the
-build tree or from an installed package found with `find_package(fall_n 0.1)`.
+build tree or from an installed package found with `find_package(fall_n 0.3)`.
 
 ## Names
 

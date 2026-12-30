@@ -28,8 +28,8 @@ DOXYGEN_HTML = DOCS_DIR / "_doxygen" / "html"
 project = "fall_n"
 author = "Sebastián Echavarría Montaña"
 copyright = f"2022–2026, {author}"  # noqa: A001 - Sphinx expects this name
-release = "0.1.0"
-version = "0.1"
+release = "0.3.0"
+version = "0.3"
 
 # -- General configuration ---------------------------------------------------
 
