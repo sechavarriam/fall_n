@@ -230,6 +230,46 @@ TEST_CASE("the profiles are tried in order before the step is split")
     }
 }
 
+TEST_CASE("a stage that stops by the size of its step fails unless its residual is admitted")
+{
+    // Any step is small next to 10³ times the solution, so the SNES stops at its first one.
+    solve::Profile stalled = make_hopeless();
+    stalled.label = "stalled";
+    stalled.max_iter = 50;
+    stalled.step_rtol = 1.0e3;
+
+    // The next profile takes every step, the first one included, where the integrator solves a
+    // stage of its own to estimate the acceleration.
+    Launch retried;
+    retried.dynamics.set_profiles({stalled, solve::Profile{}});
+    Launch direct;
+    for (int i = 0; i < 3; ++i) {
+        REQUIRE(retried.dynamics.step());
+        CHECK(retried.dynamics.report().num_attempts == 2);
+        REQUIRE(direct.dynamics.step());
+        CHECK(agree(retried, direct));
+    }
+
+    // Alone it does not close a step, which is undone.
+    Launch stopped;
+    stopped.dynamics.set_profiles({stalled});
+    stopped.dynamics.set_max_bisections(0);
+    CHECK_FALSE(stopped.dynamics.step());
+    CHECK_FALSE(stopped.dynamics.report().converged);
+    CHECK(stopped.dynamics.report().last.reason == static_cast<int>(SNES_CONVERGED_SNORM_RELATIVE));
+    CHECK(stopped.dynamics.time() == 0.0);
+    CHECK(largest(stopped.model.displacement()) == 0.0);
+
+    // A limit that the residual meets accepts it.
+    stalled.acceptance = {.atol = 1.0e3, .admitted = {.step_size = true}};
+    Launch admitted;
+    admitted.dynamics.set_profiles({stalled});
+    admitted.dynamics.set_max_bisections(0);
+    CHECK(admitted.dynamics.step());
+    CHECK(admitted.dynamics.report().by_residual);
+    CHECK(admitted.dynamics.report().residual_limit == 1.0e3);
+}
+
 TEST_CASE("a step that still fails is undone as a whole")
 {
     Launch stopped;

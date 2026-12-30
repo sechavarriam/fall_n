@@ -87,9 +87,14 @@ writes them into its SNES one after the other, one per attempt, until an attempt
   other profile is written as a `solve::Profile` aggregate.
 - The first profile of the list is the primary. The PETSc options of the user apply on top of
   it, and the later profiles, the fallbacks, are written without them.
-- An attempt is accepted when SNES converges, or when the `solve::ResidualAcceptance` of its
-  profile admits it. That rule is off by default. A step that it accepts is committed like a
-  converged one and reported with `solve::StepReport::by_residual`.
+- An attempt is accepted when its residual meets rtol or atol, or when the
+  `solve::ResidualAcceptance` of its profile admits it. That rule is off by default. A step that
+  it accepts is committed like a converged one and reported with `solve::StepReport::by_residual`.
+- SNES also stops, with a positive reason, when a step is small next to the solution. A trust
+  region that shrinks until nothing moves ends that way far from equilibrium, so the attempt
+  counts as failed unless the rule admits `step_size` and the residual is within its limit.
+  `DynamicAnalysis` and the local models of `fe2` read that stop in the same way. The local
+  models have no such rule, and a solve that ends so fails.
 
 `NonlinearAnalysis::solve()` takes the whole load in one step from u = 0.
 

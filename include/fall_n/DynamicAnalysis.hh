@@ -106,6 +106,12 @@ namespace fall_n {
 /// the model, the time, the step number and Δt are those of its start, and the call returns
 /// false. Δt keeps its value after a step that was split.
 ///
+/// A SNES that stops by the size of its step has not converged, unless the
+/// solve::ResidualAcceptance rule of the profile admits that reason and the residual is within
+/// its limit. The other reasons of the rule are for NonlinearAnalysis alone. setup() puts this
+/// test in the TSAdapt of the TS (TSAdaptSetCheckStage), in place of one that the program had put
+/// there.
+///
 /// The integrator keeps no state between two steps but u, u̇ and ü. The analysis holds ü too and
 /// hands it to TSALPHA2 through its predictor (TSAlpha2SetPredictor), whose own copy is the one of
 /// the last iterate after a failed attempt. A step tried again therefore starts from the state of
@@ -307,6 +313,39 @@ private:
         written_profile_ = index;
     }
 
+    /// Makes the TS fail when the SNES of a stage stopped by the size of its step and the profile in
+    /// force does not accept its residual (solve::Profile::assess). PETSc takes that stop as
+    /// converged.
+    void install_stage_check()
+    {
+        const auto check = [](TSAdapt, TS ts, PetscReal, Vec, PetscBool* accept) -> PetscErrorCode {
+            PetscFunctionBeginUser;
+            const PetscErrorCode status = petsc::guard([&] {
+                SNES snes{nullptr};
+                FALL_N_PETSC_CHECK(TSGetSNES(ts, &snes));
+                SNESConvergedReason reason{SNES_CONVERGED_ITERATING};
+                FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes, &reason));
+                if (reason != SNES_CONVERGED_SNORM_RELATIVE) {
+                    return;
+                }
+                PetscReal norm{0.0};
+                FALL_N_PETSC_CHECK(SNESGetFunctionNorm(snes, &norm));
+                void* ctx_ptr{nullptr};
+                FALL_N_PETSC_CHECK(TSGetI2Function(ts, nullptr, nullptr, &ctx_ptr));
+                const DynamicAnalysis& self = *static_cast<Context*>(ctx_ptr)->self;
+                const solve::Profile& profile = self.active_profiles()[self.written_profile_];
+                if (!profile.assess(reason, static_cast<double>(norm)).accepted) {
+                    *accept = PETSC_FALSE;
+                    FALL_N_PETSC_CHECK(TSSetConvergedReason(ts, TS_DIVERGED_NONLINEAR_SOLVE));
+                }
+            });
+            PetscFunctionReturn(status);
+        };
+        TSAdapt adapt{nullptr};
+        FALL_N_PETSC_CHECK(TSGetAdapt(ts_, &adapt));
+        FALL_N_PETSC_CHECK(TSAdaptSetCheckStage(adapt, check));
+    }
+
     /// Hands the acceleration of the state to TSALPHA2 through its predictor, when the TS has that
     /// type; TSSetType drops it.
     void install_predictor()
@@ -425,8 +464,14 @@ private:
         FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes, &reason));
         FALL_N_PETSC_CHECK(SNESGetIterationNumber(snes, &its));
         FALL_N_PETSC_CHECK(SNESGetFunctionNorm(snes, &norm));
-        solve::detail::record_attempt(snes, report_, active_profiles()[written_profile_], reason,
-                                      static_cast<double>(norm), {.accepted = accepted});
+        const solve::Profile& profile = active_profiles()[written_profile_];
+        const auto residual = static_cast<double>(norm);
+        solve::Acceptance verdict{};
+        if (accepted) {
+            verdict = profile.assess(reason, residual);
+            verdict.accepted = true;
+        }
+        solve::detail::record_attempt(snes, report_, profile, reason, residual, verdict);
         return static_cast<int>(its);
     }
 
@@ -1022,6 +1067,7 @@ public:
         FALL_N_PETSC_CHECK(TSSetErrorIfStepFails(ts_, PETSC_FALSE));
         FALL_N_PETSC_CHECK(TSSetFromOptions(ts_));
         limit_rejections();
+        install_stage_check();
         install_predictor();
         apply_profile();
 

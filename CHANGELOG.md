@@ -575,6 +575,13 @@ sections after it are development versions that were tagged and not released.
 
 ### Fixed
 
+- **Changes results.** A Newton solve that stops because its step is small next to the solution
+  (`SNES_CONVERGED_SNORM_RELATIVE`) no longer counts as converged. A trust region that shrinks its
+  step without reducing the residual ended that way, and `NonlinearAnalysis`, `DynamicAnalysis`
+  and `fe2::ContinuumLocal` accepted a state far from equilibrium. Now the attempt fails and the next
+  profile, the bisection or the sub-steps follow. `solve::ResidualAcceptance` admits such a stop
+  below a limit of the residual with its new flag `step_size`. `fe2::NewtonLimits::step_rtol` is
+  new, 10⁻¹² as in `solve::Profile`, where the local models had the 10⁻⁸ of PETSc.
 - `Domain::add_cell` with a local node ordering takes the nodes to the order of the reference cell, so
   the position, the Jacobian and the output files of the cell agree. An ordering that is not a
   permutation is a usage error. The constructor of `mesh::Lagrange`, `mesh::Serendipity` and

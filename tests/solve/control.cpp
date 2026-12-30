@@ -24,6 +24,7 @@
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/kin/SmallStrain.hh>
 #include <fall_n/mat/LinearElastic3D.hh>
+#include <fall_n/mat/Plasticity.hh>
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/mesh/Lagrange.hh>
 #include <fall_n/petsc/vec.hh>
@@ -365,6 +366,64 @@ TEST_CASE("small-residual acceptance policy")
     // Large residuals are still rejected.
     const auto rejected_large = profile.assess(SNES_DIVERGED_LINE_SEARCH, 1.0e-4);
     CHECK(!rejected_large.accepted);
+
+    // A stop by the size of the step is a positive reason that says nothing of the residual: it
+    // needs its flag and a small residual.
+    CHECK(!fall_n::solve::Profile{}.assess(SNES_CONVERGED_SNORM_RELATIVE, 0.0).accepted);
+    CHECK(!profile.assess(SNES_CONVERGED_SNORM_RELATIVE, 4.0e-9).accepted);
+    profile.acceptance.admitted.step_size = true;
+    const auto small_step = profile.assess(SNES_CONVERGED_SNORM_RELATIVE, 4.0e-9);
+    CHECK(small_step.accepted);
+    CHECK(small_step.by_residual);
+    CHECK(!profile.assess(SNES_CONVERGED_SNORM_RELATIVE, 1.0e-4).accepted);
+
+    // The other positive reasons are those of a residual within its tolerances.
+    const auto converged = profile.assess(SNES_CONVERGED_FNORM_RELATIVE, 1.0);
+    CHECK(converged.accepted);
+    CHECK(!converged.by_residual);
+}
+
+TEST_CASE("a solve that stops by the size of its step is not accepted by itself")
+{
+    fall_n::Domain<dim> D;
+    create_unit_cube(D);
+    using Solid = fall_n::elem::Continuum<Space, fall_n::kin::SmallStrain>;
+    fall_n::Model<Solid> M{
+        D, fall_n::mat::J2Plasticity<Space>{{.E = 200.0, .nu = 0.3, .sigma_y = 0.25, .H = 10.0}}};
+    M.fix(fall_n::bc::OnPlane{.axis = 0, .at = 0.0});
+    M.setup();
+    for (std::size_t id : {1ul, 3ul, 5ul, 7ul}) {
+        M.add_load(id, 0.1, 0.0, 0.0); // a traction of 0.4, past the yield stress
+    }
+
+    // Any step is small next to 10³ times the solution, so the solve stops at its first one.
+    fall_n::solve::Profile stalled;
+    stalled.label = "stalled";
+    stalled.atol = 1.0e-30;
+    stalled.rtol = 1.0e-30;
+    stalled.step_rtol = 1.0e3;
+
+    fall_n::NonlinearAnalysis nl{M};
+    nl.set_profiles({stalled});
+    CHECK_FALSE(nl.solve());
+    CHECK(nl.report().last.reason == static_cast<int>(SNES_CONVERGED_SNORM_RELATIVE));
+    CHECK(nl.report().last.residual_norm > 1.0e-6);
+    PetscReal norm = 1.0;
+    REQUIRE(VecNorm(M.displacement(), NORM_2, &norm) == PETSC_SUCCESS);
+    CHECK(norm == 0.0); // nothing was committed
+
+    // The next profile of the list takes the step.
+    nl.set_profiles({stalled, fall_n::solve::Profile{}});
+    CHECK(nl.solve_incremental({.count = 2, .max_bisections = 0}));
+    CHECK(nl.report().num_attempts == 2);
+    CHECK(nl.report().num_failures == 0);
+
+    // A limit that the residual meets accepts the stop.
+    stalled.acceptance = {.atol = 1.0e3, .admitted = {.step_size = true}};
+    nl.set_profiles({stalled});
+    CHECK(nl.solve());
+    CHECK(nl.report().by_residual);
+    CHECK(nl.report().residual_limit == 1.0e3);
 }
 
 // =============================================================================

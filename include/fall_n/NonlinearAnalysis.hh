@@ -64,9 +64,10 @@ namespace fall_n {
 ///
 /// Solver profiles. Before each SNES attempt the analysis writes a solve::Profile into its
 /// SNES; the default is Newton with backtracking line search and a direct LU solve. An
-/// attempt is accepted when SNES converges, or when the solve::ResidualAcceptance rule of the
-/// profile admits it; otherwise the next profile of the list is tried, in the incremental
-/// path from the same start.
+/// attempt is accepted when the residual meets the tolerances of the profile, or when the
+/// solve::ResidualAcceptance rule of the profile admits it; otherwise the next profile of the
+/// list is tried, in the incremental path from the same start. A SNES that stops by the size of
+/// its step has not met them (solve::Profile::assess).
 ///
 /// PETSc options. The constructor reads the PETSc options database once (SNESSetFromOptions).
 /// The first profile of the list is the primary: before each of its attempts the analysis

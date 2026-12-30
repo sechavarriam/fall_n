@@ -104,7 +104,8 @@ struct SolveReport {
     /// Cause of the failure; none when converged.
     FailureCause failure{FailureCause::none};
     /// Converged reason of the last Newton solve as PETSc SNES reports it (positive converged,
-    /// negative diverged); a value set by the local model under the regularized engine [-].
+    /// negative diverged, and SNES_CONVERGED_SNORM_RELATIVE a stop by the size of the step, which
+    /// did not converge); a value set by the local model under the regularized engine [-].
     int reason{0};
     /// Newton iterations of the last Newton solve [-].
     PetscInt num_iter{0};

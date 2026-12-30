@@ -52,6 +52,7 @@ TEST_CASE("the option groups of ContinuumLocal have their documented defaults")
     CHECK(newton.max_iter == 50);
     CHECK(newton.atol == 1.0e-6);
     CHECK(newton.rtol == 1.0e-2);
+    CHECK(newton.step_rtol == 1.0e-12);
 
     const fe2::SubstepOptions substep{};
     CHECK(substep.when == fe2::Substep::on_failure);

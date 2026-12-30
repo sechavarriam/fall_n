@@ -27,9 +27,18 @@ them:
 | `ksp_type`, `pc_type` | `preonly`, `lu` | one direct LU solve per iteration |
 | `factor_solver_type` | empty | factorization package of LU or Cholesky, such as `mumps`. Empty takes that of PETSc on one rank, and on several MUMPS or, without it, one LU of the whole matrix on every rank ({doc}`ranks`) |
 | `linear_tuning` | | KSP tolerances, ordering and fill of factorizations, ASM, the options prefix of the KSP, the subdomain solvers of ASM, preconditioner reuse and the SNES lags |
-| `acceptance` | off | `solve::ResidualAcceptance`, a rule that accepts a diverged attempt whose ‖R‖₂ is below an absolute limit |
+| `acceptance` | off | `solve::ResidualAcceptance`, a rule that accepts an attempt that did not converge and whose ‖R‖₂ is below an absolute limit |
 
-SNES converges when ‖R‖₂ ≤ `atol`, ‖R‖₂ ≤ `rtol` ‖R₀‖₂ or ‖Δu‖₂ ≤ `step_rtol` ‖u‖₂. A field of
+An attempt converges when ‖R‖₂ ≤ `atol` or ‖R‖₂ ≤ `rtol` ‖R₀‖₂. SNES stops too when ‖Δu‖₂ ≤
+`step_rtol` ‖u‖₂, a test of the step alone. An attempt that ends there has failed, and the
+analysis goes on to the next profile or to a shorter step. To accept it when the residual is
+small enough, give the limit and admit the reason:
+
+```cpp
+profile.acceptance = {.atol = 1.0e-4, .admitted = {.step_size = true}};
+```
+
+`step_rtol` = 0 turns the test off. A field of
 `linear_tuning` at its "leave" value (an empty string, −1, `false` or 0) writes nothing, so it
 keeps what an earlier profile wrote into the same solver. The four KSP tolerances are always
 written.

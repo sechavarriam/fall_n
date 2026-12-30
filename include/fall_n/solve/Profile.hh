@@ -247,11 +247,29 @@ struct PredictorOptions {
     bool skip_cutback{true};
 };
 
-/// Rule that accepts a diverged SNES attempt whose final residual is already small.
+namespace detail {
+
+/// True when a SNES stopped because the residual met its tolerances.
 ///
-/// PETSc stops some solves with a negative reason (a line-search or trust-region safeguard,
-/// residual growth, the iteration cap) although ‖R‖ is below what the problem needs. The rule
-/// accepts such an attempt when its reason is one of the four admitted below and
+/// SNES_CONVERGED_SNORM_RELATIVE is positive too, and says only that the last step was small next
+/// to the solution. A trust region or a line search that shrinks its step without reducing the
+/// residual ends that way, at a state that can be far from equilibrium.
+///
+/// \param reason  SNES reason at the end of a solve
+/// \return true for a positive reason other than SNES_CONVERGED_SNORM_RELATIVE
+[[nodiscard]] constexpr bool met_tolerance(SNESConvergedReason reason) noexcept
+{
+    return reason > 0 && reason != SNES_CONVERGED_SNORM_RELATIVE;
+}
+
+} // namespace detail
+
+/// Rule that accepts a SNES attempt that did not meet its tolerances and whose final residual is
+/// already small.
+///
+/// PETSc stops some solves (a line-search or trust-region safeguard, residual growth, the
+/// iteration cap, a step that became small) although ‖R‖ is below what the problem needs. The
+/// rule accepts such an attempt when its reason is one of the five admitted below and
 /// ‖R‖₂ ≤ limit, with
 ///
 ///     limit = max(atol, atol_factor · Profile::atol)   when atol_factor > 0 and
@@ -269,7 +287,7 @@ struct ResidualAcceptance {
     double atol{0.0};
     /// Multiplier of Profile::atol in the limit [-]; 0 removes this part of the limit.
     double atol_factor{0.0};
-    /// Divergence reasons that the rule admits; each flag admits one SNESConvergedReason.
+    /// Reasons that the rule admits; each flag admits one SNESConvergedReason.
     struct Reasons {
         bool line_search{false}; ///< admit SNES_DIVERGED_LINE_SEARCH
         /// Admit SNES_DIVERGED_TR_DELTA, a trust-region radius below its minimum.
@@ -277,12 +295,14 @@ struct ResidualAcceptance {
         /// Admit SNES_DIVERGED_DTOL, ‖R‖ grown above Profile::dtol times its initial value.
         bool dtol{false};
         bool max_iter{false}; ///< admit SNES_DIVERGED_MAX_IT, the iteration cap
-    } admitted{};             ///< divergence reasons admitted; none by default
+        /// Admit SNES_CONVERGED_SNORM_RELATIVE, a step within Profile::step_rtol of the solution.
+        bool step_size{false};
+    } admitted{}; ///< reasons admitted; none by default
 
     /// True when the rule can accept anything: atol > 0 or atol_factor > 0.
     [[nodiscard]] bool is_enabled() const noexcept { return atol > 0.0 || atol_factor > 0.0; }
 
-    /// True when reason is one of the four divergence reasons that admitted admits.
+    /// True when reason is one of the five reasons that admitted admits.
     ///
     /// Every other reason, among them a domain error, a failed linear solve or a residual
     /// that is not a number, is never admitted.
@@ -297,6 +317,8 @@ struct ResidualAcceptance {
             return admitted.dtol;
         case SNES_DIVERGED_MAX_IT:
             return admitted.max_iter;
+        case SNES_CONVERGED_SNORM_RELATIVE:
+            return admitted.step_size;
         default:
             return false;
         }
@@ -314,7 +336,7 @@ inline constexpr std::string_view local_options_prefix{"local_"};
 /// Verdict on one SNES attempt, as Profile::assess gives it.
 struct Acceptance {
     bool accepted{false}; ///< the attempt may be committed
-    /// Accepted by the ResidualAcceptance rule, with a negative SNES reason.
+    /// Accepted by the ResidualAcceptance rule: the SNES did not meet its tolerances.
     bool by_residual{false};
     /// Limit on ‖R‖₂ that accepted it, in the units of the residual; 0 unless by_residual.
     double residual_limit{0.0};
@@ -368,8 +390,9 @@ struct Acceptance {
 /// solve. The ASM subdomain solvers read them when PCSetUp creates them.
 /// solve::RegularizedNewton and solve::EnergyMinimizer do not read the options database.
 ///
-/// SNES convergence, as PETSc tests it: ‖R‖₂ ≤ atol, or ‖R‖₂ ≤ rtol ‖R_0‖₂, or
-/// ‖Δu‖₂ ≤ step_rtol ‖u‖₂.
+/// SNES convergence: ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol ‖R_0‖₂. SNES also stops, with a positive reason,
+/// when ‖Δu‖₂ ≤ step_rtol ‖u‖₂. That stop says nothing of the residual, so assess() takes it as an
+/// attempt that failed unless the ResidualAcceptance rule admits it.
 struct Profile {
     /// Name of the profile in the trace and in the last attempt of StepReport (Attempt::profile).
     std::string label{"newton_backtracking"};
@@ -382,9 +405,11 @@ struct Profile {
     /// PETSc SNESLineSearchType name that replaces the one of line_search; empty to use
     /// line_search.
     std::string line_search_type{};
-    double rtol{1.0e-8};       ///< relative residual tolerance [-]
-    double atol{1.0e-10};      ///< absolute residual tolerance, in the units of the residual
-    double step_rtol{1.0e-12}; ///< relative step tolerance on ‖Δu‖₂ / ‖u‖₂ (SNES stol) [-]
+    double rtol{1.0e-8};  ///< relative residual tolerance [-]
+    double atol{1.0e-10}; ///< absolute residual tolerance, in the units of the residual
+    /// Relative step tolerance on ‖Δu‖₂ / ‖u‖₂ (SNES stol) [-]: a solve whose step falls below it
+    /// stops without converging. 0 turns the test off, and the solve goes on to max_iter.
+    double step_rtol{1.0e-12};
     /// Divergence tolerance [-]: SNES stops with SNES_DIVERGED_DTOL when ‖R_n‖ grows above
     /// dtol · ‖R_0‖. PETSC_DETERMINE keeps the PETSc default and PETSC_UNLIMITED turns the
     /// test off. Keeping it in the profile makes continuations with tiny loads reproducible
@@ -542,11 +567,11 @@ struct Profile {
 
     /// Decides whether a finished SNES attempt of this profile is accepted.
     ///
-    /// A positive reason (converged) is accepted. A negative reason is accepted only when the
-    /// ResidualAcceptance rule of the profile is on, its limit is positive, it admits that
-    /// reason, and function_norm is finite and at most the limit; the verdict then has
-    /// by_residual true (see the known limitation of ResidualAcceptance). Reason 0 (still
-    /// iterating) is never accepted.
+    /// A positive reason is accepted, except SNES_CONVERGED_SNORM_RELATIVE, the stop by the size
+    /// of the step. That one and a negative reason are accepted only when the ResidualAcceptance
+    /// rule of the profile is on, its limit is positive, it admits that reason, and function_norm
+    /// is finite and at most the limit; the verdict then has by_residual true (see the known
+    /// limitation of ResidualAcceptance). Reason 0 (still iterating) is never accepted.
     ///
     /// \param reason         SNES reason at the end of the attempt
     /// \param function_norm  ‖R‖₂ at the end of the attempt, in the units of the residual
@@ -610,7 +635,7 @@ inline double Profile::residual_limit() const noexcept
 
 inline Acceptance Profile::assess(SNESConvergedReason reason, double function_norm) const noexcept
 {
-    if (reason > 0) {
+    if (detail::met_tolerance(reason)) {
         return {.accepted = true, .by_residual = false, .residual_limit = 0.0};
     }
 

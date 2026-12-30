@@ -90,10 +90,9 @@ enum class FaceRestraint {
 
 /// Iteration cap and residual tolerances of one local solve, for both drivers.
 ///
-/// A solve converges when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol·‖R₀‖₂; SNES also accepts a step that meets
-/// its default step-size test. The SNES driver receives the values when the model is built; the
-/// regularized driver reads them again at every restart. The fields follow the order of
-/// solve::RegularizedOptions.
+/// A solve converges when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol·‖R₀‖₂. The SNES driver receives the values
+/// when the model is built; the regularized driver reads them again at every restart, without
+/// step_rtol. The fields follow the order of solve::RegularizedOptions.
 ///
 /// The Ko–Bathe concrete that ContinuumLocal builds from f'c has the secant material tangent,
 /// with which a local solve converges only linearly once a point cracks. The example
@@ -107,6 +106,10 @@ struct NewtonLimits {
     double atol{1.0e-6};
     /// Relative residual tolerance [-]; 10⁻² by default.
     double rtol{1.0e-2};
+    /// Relative step tolerance of the SNES engine on ‖Δu‖₂ / ‖u‖₂ [-], that of solve::Profile by
+    /// default, 10⁻¹². A solve whose step falls below it with the residual above its tolerances
+    /// stops and fails. 0 turns the test off.
+    double step_rtol{1.0e-12};
 
     /// Memberwise equality.
     [[nodiscard]] constexpr bool operator==(const NewtonLimits&) const = default;

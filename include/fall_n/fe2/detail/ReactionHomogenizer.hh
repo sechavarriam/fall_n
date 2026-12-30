@@ -29,6 +29,7 @@
 #include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/petsc/vec.hh>
 #include <fall_n/rc/BondSlip.hh>
+#include <fall_n/solve/Profile.hh>
 #include <fall_n/fe2/ContinuumLocalOptions.hh>
 #include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/fe2/SectionResponse.hh>
@@ -893,7 +894,7 @@ private:
                 SNESConvergedReason reason;
                 FALL_N_PETSC_CHECK(SNESGetConvergedReason(snes_, &reason));
 
-                if (reason > 0) {
+                if (solve::detail::met_tolerance(reason)) {
                     if (sign > 0) {
                         s_plus = resultants();
                         plus_ok = true;

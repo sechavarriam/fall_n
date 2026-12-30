@@ -632,7 +632,7 @@ class ContinuumLocal {
 
     /// Outcome of one local solve, in SNES terms for both drivers.
     struct EngineResult {
-        /// SNES reason; positive means converged. The regularized driver maps to
+        /// SNES reason, read with solve::detail::met_tolerance. The regularized driver maps to
         /// SNES_CONVERGED_FNORM_ABS, SNES_DIVERGED_FUNCTION_DOMAIN or SNES_DIVERGED_MAX_IT.
         SNESConvergedReason reason{SNES_DIVERGED_MAX_IT};
         PetscInt iterations{0};       ///< Newton iterations of the solve
@@ -712,11 +712,11 @@ class ContinuumLocal {
         FailureCause failure_cause{FailureCause::none}; ///< why the ramp stopped short
     };
 
-    /// Failure cause of a negative SNES reason.
+    /// Failure cause of a SNES reason that did not meet the tolerances.
     ///
     /// A domain error gives function_domain, a failed linear or inner solve gives linear_solve,
-    /// and every other reason, the iteration cap SNES_DIVERGED_MAX_IT included, gives
-    /// newton_diverged.
+    /// and every other reason, the iteration cap SNES_DIVERGED_MAX_IT and the stop by the size of
+    /// the step SNES_CONVERGED_SNORM_RELATIVE included, gives newton_diverged.
     [[nodiscard]] static FailureCause classify_failure_(SNESConvergedReason reason) noexcept
     {
         switch (reason) {
@@ -870,7 +870,7 @@ class ContinuumLocal {
             stats.last_step = global_step_frac;
             stats.failed_substep = stats.total_substeps + 1;
 
-            if (reason > 0) {
+            if (solve::detail::met_tolerance(reason)) {
                 commit();
                 FALL_N_PETSC_CHECK(VecCopy(U_, U_saved));
                 FALL_N_PETSC_CHECK(VecCopy(model_->prescribed(), imp_checkpoint));
@@ -1655,9 +1655,10 @@ public:
     /// call does not write VTK nor advance the step count (finish_step does); it stores the
     /// report and the crack summary of the reached state (trial_cracks).
     ///
-    /// A local solve converges when the driver returns a positive SNES reason (‖R‖₂ ≤ atol,
-    /// ‖R‖₂ ≤ rtol·‖R₀‖₂, or the SNES step-size test). A solve that reaches the iteration cap
-    /// fails (SNES_DIVERGED_MAX_IT, cause newton_diverged) and is never committed as converged:
+    /// A local solve converges when ‖R‖₂ ≤ atol or ‖R‖₂ ≤ rtol·‖R₀‖₂. A solve that reaches the
+    /// iteration cap (SNES_DIVERGED_MAX_IT) or whose step falls below NewtonLimits::step_rtol
+    /// before that (SNES_CONVERGED_SNORM_RELATIVE) fails, cause newton_diverged, and is never
+    /// committed as converged:
     ///  - a failed full step is rolled back: U_, the imposed vector and the material return to
     ///    the start of the step, while the faces keep the target kinematics for the next attempt;
     ///  - a sub-stepped solve keeps its accepted sub-steps committed and rolls back only the
@@ -2126,13 +2127,13 @@ private:
         // Newton with a line search. The L2 line search minimizes ‖F(x + λΔx)‖₂² along the
         // Newton direction. Backtracking (bt) rejects many steps when the material tangent is
         // secant, and the full step (basic) can overshoot into states outside the material
-        // domain (SNES_DIVERGED_FUNCTION_DOMAIN). The step-size tolerance and the
-        // function-evaluation cap keep the PETSc defaults.
+        // domain (SNES_DIVERGED_FUNCTION_DOMAIN). The function-evaluation cap keeps the PETSc
+        // default.
         {
             SNESSetType(snes_, SNESNEWTONLS);
             FALL_N_PETSC_CHECK(SNESSetTolerances(snes_, options_.newton.atol, options_.newton.rtol,
-                                                 PETSC_DEFAULT, options_.newton.max_iter,
-                                                 PETSC_DEFAULT));
+                                                 options_.newton.step_rtol,
+                                                 options_.newton.max_iter, PETSC_DEFAULT));
             SNESLineSearch linesearch;
             FALL_N_PETSC_CHECK(SNESGetLineSearch(snes_, &linesearch));
             SNESLineSearchSetType(linesearch, SNESLINESEARCHL2);
@@ -2321,7 +2322,7 @@ private:
                             "[first_solve] k={}/{} p={:.4f} reason={} iters={} ||F||={:.4e}", k, N,
                             p, static_cast<int>(reason), nits, fnorm);
 
-                if (reason > 0) {
+                if (solve::detail::met_tolerance(reason)) {
                     commit();
                     substeps_done = k;
                 } else {
@@ -2423,7 +2424,7 @@ private:
                        static_cast<int>(reason));
         }
 
-        bool converged = (reason > 0);
+        bool converged = solve::detail::met_tolerance(reason);
         if (converged) {
             if (commit_rule_ == solve::CommitRule::automatic)
                 commit();

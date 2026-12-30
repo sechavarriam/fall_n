@@ -393,6 +393,22 @@ TEST_CASE_FIXTURE(QuietSolvers, "a step that does not converge whole is repeated
     CHECK(direct.max_von_mises == reference.max_von_mises);
 }
 
+TEST_CASE_FIXTURE(QuietSolvers, "a local solve that stops by the size of its step fails")
+{
+    fe2::Coordinator coord;
+    coord.add(make_ek(0, Eigen::Vector3d{-1.0e-3, 0.0, 0.0}, Eigen::Vector3d::Zero()));
+    coord.build(fe2::LocalSpec{0.20, 0.20, 2, 2, 4});
+    auto options = plain_options();
+    options.first = {.count = 1, .max_bisections = 0};
+    options.newton = {.max_iter = 50, .atol = 1.0e-30, .rtol = 1.0e-30, .step_rtol = 1.0e3};
+    fe2::ContinuumLocal<> ev(coord.domains()[0], 30.0, options);
+
+    const auto stopped = ev.solve_step(0.0);
+    CHECK_FALSE(stopped.converged);
+    CHECK(stopped.reason == static_cast<int>(SNES_CONVERGED_SNORM_RELATIVE));
+    CHECK(stopped.failure == fe2::FailureCause::newton_diverged);
+}
+
 TEST_CASE_FIXTURE(QuietSolvers, "first solve honours the initial bisection contract")
 {
     const double W = 0.20;
