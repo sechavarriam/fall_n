@@ -192,6 +192,12 @@ rank. These readings changed.
   Crisfield. In 0.2 it had ψ = 1 and the normal plane, which `set_psi(1.0)` and
   `set_constraint(solve::ArcConstraint::normal_plane)` give. A step that fails is split in
   halves of its length, and one that still fails is undone.
+- `fe2::ContinuumLocal` repeats a step that does not converge in sub-steps from its start. In
+  0.2 it failed, unless the program asked for the sub-steps. `fe2::Substep::never` in
+  `fe2::SubstepOptions::when` gives that back.
+- A cell added with a local node ordering has its nodes in the order of the reference cell. Its
+  node i is not the i-th id that the program gave, and `mesh::Lagrange`, `mesh::Serendipity` and
+  `mesh::Simplex` have no constructor with an ordering.
 - `Domain::add_plane_faces` on a plane inside the mesh adds each face once, so a traction on
   that group is half of what 0.2 applied. Remove a factor that made up for it.
 - A dynamic run with prescribed values that change in time has the inertia and the damping of

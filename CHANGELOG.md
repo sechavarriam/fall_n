@@ -267,6 +267,9 @@ contributions that are not finite elements.
 
 ### Changed
 
+- `fe2::ContinuumLocal` repeats a step that does not converge in sub-steps from its start,
+  `fe2::Substep::on_failure`. The default was `fe2::Substep::never`, with which the step failed. A run
+  whose local steps converge does not change.
 - A `Domain` lives on one rank by default, on `PETSC_COMM_SELF`, whatever the number of ranks of
   the program. It lived on `PETSC_COMM_WORLD`, and `build()` threw when that had more than one.
 - `mesh::BoxGrid::hex` is a `std::optional`, empty for a box of another cell type.
@@ -515,6 +518,16 @@ contributions that are not finite elements.
 
 ### Fixed
 
+- `Domain::add_cell` with a local node ordering takes the nodes to the order of the reference cell, so
+  the position, the Jacobian and the output files of the cell agree. An ordering that is not a
+  permutation is a usage error. The constructor of `mesh::Lagrange`, `mesh::Serendipity` and
+  `mesh::Simplex` with an ordering is gone.
+- `xfem::Continuum` rejects a cell that is not a hexahedron. It computed with the natural cube of one.
+- The array `steel_stress_ratio` of the bar files of `fe2::ContinuumLocal` divides by
+  `fe2::LocalSpec::rebar_fy`, which nothing read. It divided by 420, the default of that field.
+- The `.pvd` collections of the cracks and the bars of `fe2::ContinuumLocal` and `fe2::XfemLocal` list
+  the files of each time as its parts, with `io::vtk::PvdWriter::add_parts`. A reader showed one of
+  them.
 - The mesh file of a model with Lagrange cells of 4 or more nodes per axis, or with unequal counts,
   joined the wrong nodes. `io::vtk::ModelExporter` writes such a cell as the linear cells between
   its nodes.
@@ -576,6 +589,11 @@ The page "Known limitations" of the documentation has all those of this version.
 - `Domain` stores each coordinate twice.
 - `solve::ArcLength` is experimental.
 - `xfem::EnrichedRebarTie` and `xfem::RebarBridge` act on the crack plane 0 only.
+- A cell added with a local node ordering has a position that disagrees with its Jacobian.
+- `xfem::Continuum` does not check that its cell is a hexahedron.
+- The yield ratio of the bars in the VTK files of the local models divides by a fixed 420.
+- The `.pvd` collections of the cracks and the bars of a local model show one of the files of each
+  time.
 
 These are new:
 

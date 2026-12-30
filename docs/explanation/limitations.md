@@ -27,12 +27,6 @@ These parts compile and run, and the release does not claim them as verified
 
 ## Building a model
 
-- **Cell node ordering.** The overload of `Domain::add_cell` with a local node ordering has no
-  caller in the library, and the mesh readers permute their node ids instead. `position()`
-  and `coords()` of `mesh::Lagrange`, `mesh::Serendipity` and `mesh::Simplex` ignore that
-  ordering, which `shape()`, `shape_derivative()` and `jacobian()` apply. A cell added with a
-  non-identity ordering has a position that disagrees with its shape functions and its
-  Jacobian.
 - **Deduction of the model type.** Class template argument deduction of `Model` covers a
   domain with a material or a law of a continuum space, with a uniaxial material and the area of
   its bars, with a vector of elements, and with `elem::ElementBlocks`. No guide takes a map of
@@ -134,19 +128,13 @@ These parts compile and run, and the release does not claim them as verified
   jumps of the other planes.
 - **Hexahedral cells.** The sampling of the side volumes of a cut cell of `xfem::Continuum`
   and the inverse map that places the quadrature points of its crack surface work in the
-  natural cube [−1, 1]³, so the element supports hexahedral cells only (not checked).
+  natural cube [−1, 1]³, so the element takes hexahedral cells only and rejects any other.
 
 ## Output
 
-- **Yield ratio of the bars.** The yield ratio of the reinforcement in the VTK output of the
-  continuum local models divides |σ| by a fixed 420. It is a yield ratio only for
-  f_y = 420 MPa with stresses in MPa ({doc}`../reference/units`).
 - **Crack files of the XFEM patch.** In the crack files of the VTK output of
   `fe2::XfemPatch`, the point array `displacement` holds the jump ⟦u⟧ across the crack, plus
   the offset of the global placement, not the displacement of the point. `crack_opening_max`
   holds the magnitude of the current normal opening, because the XFEM crack records carry no
   largest normal opening (`mat::CrackRecord::max_separation` is the largest effective
   separation of the cohesive law).
-- **Collections of the XFEM local model.** The `.pvd` collections `managed_xfem_cracks` and
-  `managed_xfem_rebar_tubes` of `fe2::XfemLocal` list two to four files at the same time
-  without a part attribute, so a reader shows one of them at each time.
