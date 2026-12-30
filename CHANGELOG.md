@@ -575,6 +575,14 @@ sections after it are development versions that were tagged and not released.
 
 ### Fixed
 
+- **Changes results.** A local model under a corotational beam receives the deformation of the beam
+  along its own axes. `fe2::sample_section` gave it on the current axes of the beam, turned by the
+  rotation of the chord θ with respect to the block, so the shortening under an axial force N
+  entered in part as shear, and the section forces carried a shear force near 0.7 N θ in a short
+  prism that the beam did not have. With θ above 4·10⁻⁵ rad a `fe2::FaceRestraint` other than rigid
+  was refused too. A beam with `kin::beam::SmallRotation` and `elem::TimoshenkoBeam` give the same
+  bits. The two beams gain `reference_rotation()`, which `fe2::BeamInterpolable` now asks for in
+  place of `rotation()`.
 - **Changes results.** A Newton solve that stops because its step is small next to the solution
   (`SNES_CONVERGED_SNORM_RELATIVE`) no longer counts as converged. A trust region that shrinks its
   step without reducing the residual ended that way, and `NonlinearAnalysis`, `DynamicAnalysis`

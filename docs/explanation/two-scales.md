@@ -97,6 +97,12 @@ displacement of a rigid plane section that moves with the macro section kinemati
 end. The interior of the prism is free. An option clamps every element level of the prism to
 the macro section sampled there as well, which removes free interior modes and makes D stiffer.
 
+The prism keeps the axes with which it was built, those of the beam in the reference
+configuration. A corotational beam measures its local displacements in a frame that follows its
+chord, without the rigid rotation, and `fe2::sample_section` gives them to the prism on its own
+axes. The prism then works as one that turns with the beam: a rigid rotation leaves its section
+forces as they are, and they are components on the current axes of the beam.
+
 A rigid face holds the lateral expansion of the concrete next to it, and a short prism between
 two rigid faces is confined over much of its length. `fe2::FaceRestraint` releases the
 transverse components of the concrete face nodes along one section axis or along both. The

@@ -366,6 +366,10 @@ fall_n_test(fe2 exchange_start
 fall_n_test(fe2 bridge_span
     LIBS FULL  LABEL unit)
 
+# A local block under a beam that rotates as a rigid body.
+fall_n_test(fe2 corotational_site
+    LIBS FULL  LABEL unit)
+
 fall_n_test(fe2 gap_norms
     LIBS FULL  LABEL unit)
 

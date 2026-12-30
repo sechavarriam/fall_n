@@ -529,6 +529,9 @@ public:
     const auto& rotation() const noexcept { return frame_n_.R; }
     /// Reference frame (R₀, L₀).
     const auto& reference_frame() const noexcept { return frame0_; }
+    /// Rotation R₀ of the reference configuration, whatever the kinematics; row i is the local axis
+    /// e_i⁰ in global components [-].
+    const auto& reference_rotation() const noexcept { return frame0_.R; }
     /// Frame of the last evaluated configuration (R, length), the accepted one after revert.
     const auto& current_frame() const noexcept { return frame_n_; }
 

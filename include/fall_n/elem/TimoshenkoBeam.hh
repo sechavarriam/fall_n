@@ -443,6 +443,8 @@ public:
 
     /// Element frame R; row i is the local axis e_i in global components [-].
     const auto& rotation() const noexcept { return R_; }
+    /// Rotation of the reference configuration, which is rotation() at every state [-].
+    const auto& reference_rotation() const noexcept { return R_; }
     /// Reduced basis h̄_j of the transverse shear on the stations.
     const auto& shear_basis() const noexcept { return shear_basis_; }
 

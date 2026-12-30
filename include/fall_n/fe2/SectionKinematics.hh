@@ -33,7 +33,8 @@ namespace fall_n::fe2 {
 /// Beam element from which sample_section can read the state of a section at a station ξ.
 ///
 /// B must provide, for local DOFs u of type U and ξ ∈ [−1, 1]: geometry().position({ξ}), the
-/// reference position of the axis; rotation(), the matrix R with R v_global = v_local;
+/// reference position of the axis; reference_rotation(), the matrix R₀ whose rows are the local
+/// axes of the reference configuration in global components;
 /// local_translation(ξ, u) and local_rotation(ξ, u), the axis translation and rotation vector
 /// in local components; strain_at(ξ, u), the generalized strain; and sections(), the section
 /// laws. elem::Beam with the space mat::Timoshenko3D models it.
@@ -46,7 +47,7 @@ concept BeamInterpolable =
         // Geometry: map parametric coordinate to physical space
         beam.geometry().position(xi_arr);
         // Frame: local-to-global rotation matrix
-        { beam.rotation() };
+        { beam.reference_rotation() };
         // Kinematic sampling at ξ ∈ [−1, 1]
         beam.local_translation(xi, u_loc);
         beam.local_rotation(xi, u_loc);
@@ -86,6 +87,7 @@ struct SectionKinematics {
     /// Rotation vector θ of the section, local components [rad].
     Eigen::Vector3d theta_local = Eigen::Vector3d::Zero();
     /// Rotation with R v_global = v_local; its rows are the local axes in global components [-].
+    /// sample_section gives the axes of the reference configuration, which are those of the block.
     Eigen::Matrix3d R = Eigen::Matrix3d::Identity();
 
     double eps_0{0};   ///< axial strain ε₀ = u_x′ [-]
@@ -110,9 +112,12 @@ struct SectionKinematics {
 
 /// State of the section of a beam element at the natural coordinate ξ.
 ///
-/// The centroid is the reference position of the axis, R the rotation of the last evaluated
+/// The centroid is the reference position of the axis, R the rotation of the reference
 /// configuration of the element, u_c and θ the interpolated local nodal translations and
-/// rotations, and the strains B(ξ) u_loc. E and G come from the first section of the element,
+/// rotations, and the strains B(ξ) u_loc. A corotational beam gives its local DOFs without the
+/// rigid rotation of its frame, so the block, which keeps its reference axes, receives the
+/// deformation alone and works as a block that follows the frame: its section forces are the
+/// components on the current axes of the beam. E and G come from the first section of the element,
 /// whatever ξ, when its snapshot has beam data, and ν = E/(2G) − 1 when the section is not a
 /// fiber section and E, G > 0; otherwise they stay zero.
 ///
@@ -134,8 +139,8 @@ SectionKinematics sample_section(const Beam& element, const Dofs& u_loc, double 
     auto x_ref = element.geometry().position(xi_arr);
     kin.centroid = Eigen::Map<const Eigen::Vector3d>(x_ref.data());
 
-    // Rotation matrix
-    kin.R = element.rotation();
+    // Axes of the block, which does not follow a corotational frame.
+    kin.R = element.reference_rotation();
 
     // Centerline displacement and rotation in local frame
     kin.u_local = element.local_translation(xi, u_loc);

@@ -258,8 +258,9 @@ public:
     ///
     /// face_a is the state at the station span().xi_a and face_b at span().xi_b
     /// (sample_section), ξ = −1 and ξ = +1 by default; point_a and point_b are the reference
-    /// positions of those stations [L]; up is the local y axis in global components, row 1 of R,
-    /// the reference direction with which mesh::BoxSpec::along places the block.
+    /// positions of those stations [L]; up is the local y axis of the reference configuration in
+    /// global components, row 1 of its R, the direction with which mesh::BoxSpec::along places the
+    /// block.
     /// local_site_index and z_over_l keep their defaults.
     ///
     /// \param element_id  index of the beam element
@@ -277,7 +278,7 @@ public:
         ek.point_a = beam.geometry().position(std::array{span_.xi_a});
         ek.point_b = beam.geometry().position(std::array{span_.xi_b});
 
-        const auto up = beam.rotation().transpose().col(1);
+        const auto up = beam.reference_rotation().transpose().col(1);
         ek.up = {up[0], up[1], up[2]};
         return ek;
     }
