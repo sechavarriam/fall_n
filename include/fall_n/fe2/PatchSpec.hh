@@ -261,6 +261,15 @@ struct SiteSample {
     /// Translation of the loaded face relative to the clamped face, patch frame [L]: x and y
     /// lateral, z axial.
     Eigen::Vector3d top_translation{Eigen::Vector3d::Zero()};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(site, index, time, physical_time, z_over_l, tip_drift, curvature_y, curvature_z,
+              axial_strain, moment_y, moment_z, base_shear, steel_stress, damage_indicator,
+              work_increment, top_translation);
+    }
 };
 
 /// Report of one solve of a patch for one boundary sample.

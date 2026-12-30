@@ -256,6 +256,11 @@ set_target_properties(test_fe2_affine_local PROPERTIES
 fall_n_test(fe2 executor
     LIBS FULL  LABEL unit)
 
+# The local models of a two-scale analysis on several ranks.
+fall_n_test(fe2 ranks
+    LIBS FULL  LABEL unit)
+fall_n_mpi_test(fe2 ranks RANKS 2 3)
+
 fall_n_test(fe2 runtime
     LIBS FULL  LABEL unit)
 

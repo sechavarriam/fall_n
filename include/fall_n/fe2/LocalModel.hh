@@ -103,6 +103,13 @@ struct SectionDrive {
     SectionKinematics face_a{};
     /// Section kinematics at the element end ξ = +1, imposed on face B of the local model.
     SectionKinematics face_b{};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(face_a, face_b);
+    }
 };
 
 /// Request for the section response of a local model.

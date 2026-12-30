@@ -14,16 +14,24 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <type_traits>
+#include <unordered_map>
 #include <vector>
+
+#include <mpi.h>
 
 #include <fall_n/Error.hh>
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/petsc/detail/gather.hh>
+#include <fall_n/solve/capabilities.hh>
+#include <fall_n/solve/detail/demand_ranks.hh>
 
 namespace fall_n::fe2 {
 
@@ -53,6 +61,10 @@ struct BlockSpan {
 /// generalized strain e and its resultants s pair as the power sᵀė, in the component order
 /// [ε₀, κ_y, κ_z, γ_y, γ_z, θ_x′] and [N, M_y, M_z, V_y, V_z, T].
 ///
+/// On a model divided among several ranks an element is named by its place in the whole model
+/// (Model::global_element_index). find_site and owners are then called on every rank, the
+/// extractions on the rank that has the element, and inject and clear do nothing on the others.
+///
 /// On a model that stores its beams by value both template arguments deduce from the model,
 /// and on a model of type-erased elements the beam type is written out:
 ///
@@ -75,17 +87,33 @@ class BeamBridge {
     ModelType* model_{nullptr};
     /// Stations of the faces that extract_ends samples; the ends of the element by default.
     BlockSpan span_{};
+    /// Index in model().elements() of the elements of this rank by their place in the whole model.
+    /// Empty on a model that is not divided.
+    std::optional<std::unordered_map<std::size_t, std::size_t>> positions_{};
+
+    /// True when this rank has the element.
+    [[nodiscard]] bool has_(std::size_t element_id) const
+    {
+        return !positions_ || positions_->contains(element_id);
+    }
 
     /// Element element_id of the model as a Beam: the element itself when the model
     /// stores Beam, its downcast through as<Beam>() otherwise.
     ///
-    /// \param element_id  index of the element in model().elements()
+    /// \param element_id  index of the element in model().elements(), or its place in the whole
+    ///                    model when it is divided among ranks
     /// \return the beam element
-    /// \pre element_id < number of elements (not checked)
-    /// \throws fall_n::Error of kind usage when a type-erased element does not hold a Beam
+    /// \pre element_id < number of elements (not checked on a model that is not divided)
+    /// \throws fall_n::Error of kind usage when a type-erased element does not hold a Beam, or
+    ///         when the element is on another rank
     [[nodiscard]] Beam& beam_at(std::size_t element_id) const
     {
-        auto&& element = model_->elements()[element_id];
+        if (!has_(element_id)) {
+            throw Error{ErrorKind::usage,
+                        std::format("fall_n::fe2::BeamBridge: this rank does not have element {}",
+                                    element_id)};
+        }
+        auto&& element = model_->elements()[positions_ ? positions_->at(element_id) : element_id];
         if constexpr (std::same_as<std::remove_cvref_t<decltype(element)>, Beam>) {
             return element;
         } else {
@@ -102,7 +130,17 @@ public:
     /// Bridge on a macro model.
     ///
     /// \param model  macro model, not owned; must outlive the bridge
-    explicit BeamBridge(ModelType& model) : model_{&model} {}
+    explicit BeamBridge(ModelType& model) : model_{&model}
+    {
+        if constexpr (solve::detail::ElementNumbering<ModelType>) {
+            if (petsc::detail::num_ranks(solve::detail::comm_of(model)) > 1) {
+                positions_.emplace();
+                for (std::size_t i = 0; i < model.elements().size(); ++i) {
+                    positions_->emplace(model.global_element_index(i), i);
+                }
+            }
+        }
+    }
 
     /// Macro model of the bridge.
     [[nodiscard]] ModelType& model() const noexcept { return *model_; }
@@ -132,9 +170,66 @@ public:
     ///
     /// \param element_id    index of the beam element
     /// \param preferred_xi  station ξ [-], in [−1, 1]; the element midpoint by default
-    /// \return the site
-    /// \throws fall_n::Error of kind usage as beam_at
+    /// \return the site; on a model divided among ranks, the same on all of them
+    /// \throws fall_n::Error of kind usage as beam_at, and when no rank has the element
     [[nodiscard]] Site find_site(std::size_t element_id, double preferred_xi = 0.0) const
+    {
+        if (!positions_) {
+            return site_at_(element_id, preferred_xi);
+        }
+        const MPI_Comm comm = solve::detail::comm_of(*model_);
+        Site site;
+        petsc::detail::run_on_ranks(comm, [&] {
+            if (has_(element_id)) {
+                site = site_at_(element_id, preferred_xi);
+            }
+        });
+        const int rank = owner_of_(element_id);
+        MPI_Bcast(&site.section_point, 1, MPI_UNSIGNED_LONG_LONG, rank, comm);
+        MPI_Bcast(&site.xi, 1, MPI_DOUBLE, rank, comm);
+        MPI_Bcast(site.frame.data(), 9, MPI_DOUBLE, rank, comm);
+        site.element_id = element_id;
+        return site;
+    }
+
+    /// Rank that has the beam of each site, for RankExecutor{comm, owners}. Every rank of the
+    /// communicator of the model makes the call, with the same sites.
+    ///
+    /// \param sites  coupling sites (find_site)
+    /// \return one rank per site; 0 for all on a model that is not divided
+    /// \throws fall_n::Error of kind usage when no rank has the element of a site
+    [[nodiscard]] std::vector<int> owners(std::span<const Site> sites) const
+    {
+        std::vector<int> ranks(sites.size(), 0);
+        if (positions_) {
+            for (std::size_t i = 0; i < sites.size(); ++i) {
+                ranks[i] = owner_of_(sites[i].element_id);
+            }
+        }
+        return ranks;
+    }
+
+private:
+    /// Rank that has an element, on every rank of the model.
+    ///
+    /// \throws fall_n::Error of kind usage when none has it
+    [[nodiscard]] int owner_of_(std::size_t element_id) const
+    {
+        const MPI_Comm comm = solve::detail::comm_of(*model_);
+        int rank = 0;
+        MPI_Comm_rank(comm, &rank);
+        int owner = has_(element_id) ? rank : -1;
+        MPI_Allreduce(MPI_IN_PLACE, &owner, 1, MPI_INT, MPI_MAX, comm);
+        if (owner < 0) {
+            throw Error{
+                ErrorKind::usage,
+                std::format("fall_n::fe2::BeamBridge: the model has no element {}", element_id)};
+        }
+        return owner;
+    }
+
+    /// find_site for an element of this rank.
+    [[nodiscard]] Site site_at_(std::size_t element_id, double preferred_xi) const
     {
         auto& beam = beam_at(element_id);
         std::size_t best_gp = 0;
@@ -157,6 +252,7 @@ public:
         return site;
     }
 
+public:
     /// Section states of the two faces of the block of an element at the current macro
     /// displacement.
     ///
@@ -238,24 +334,32 @@ public:
     /// Replaces the law of the section of response.site by the affine law of the response.
     ///
     /// The section returns D = response.tangent as its tangent and
-    /// response.forces + D (e − response.strain_ref) as its resultants until clear.
+    /// response.forces + D (e − response.strain_ref) as its resultants until clear. Nothing on a
+    /// rank that does not have the element.
     ///
     /// \param response  homogenized section law of a local model
     /// \throws fall_n::Error of kind usage as beam_at
     /// \throws std::out_of_range   when the section point does not exist
     void inject(const SectionResponse& response)
     {
+        if (!has_(response.site.element_id)) {
+            return;
+        }
         auto& beam = beam_at(response.site.element_id);
         beam.override_tangent(response.site.section_point, response.tangent);
         beam.override_forces(response.site.section_point, response.forces, response.strain_ref);
     }
 
-    /// Restores the own law of the section of a site, removing an injected law.
+    /// Restores the own law of the section of a site, removing an injected law. Nothing on a rank
+    /// that does not have the element.
     ///
     /// \param site  coupling site
     /// \throws fall_n::Error of kind usage as beam_at
     void clear(const Site& site)
     {
+        if (!has_(site.element_id)) {
+            return;
+        }
         auto& beam = beam_at(site.element_id);
         beam.clear_overrides(site.section_point);
     }

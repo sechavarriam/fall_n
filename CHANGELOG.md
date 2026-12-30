@@ -66,6 +66,11 @@ contributions that are not finite elements.
   director stops the analysis at the same step on every rank. The text files are written once and
   the VTK files in parts, with a `.pvd` that opens them as one (`io::vtk::part_filename`).
 - `Model::global_element_index(i)`, the place of an element in the whole model.
+- `fe2::RankExecutor`, which divides the local models of a two-scale analysis among the ranks of a
+  communicator, with the whole macro model on each of them or divided too. A site whose local model
+  lives on another rank enters with `fe2::CoupledModel::add(site)`, and `local(i)` gives the local
+  model of a site or null. The ranks exchange the section laws after each pass. The guide is
+  `docs/guides/ranks.md`.
 - A run that was cut goes on from a restart file. `set_restart({.path = "run.ckpt", .every = 10})`
   of `NonlinearAnalysis`, `DynamicAnalysis`, `ExplicitAnalysis`, `solve::ArcLength` and
   `fe2::Analysis` writes the accepted state every few steps, and `resume(path)` in another run of the
@@ -515,6 +520,8 @@ contributions that are not finite elements.
 
 ### Removed
 
+- `fe2::Communicators`, which nothing read. `fe2::RankExecutor` takes the communicator that divides
+  the local models.
 - `elem::StructuralElement`. `fall_n::Element<3>` holds the frame and shell elements with the
   same members.
 - The parameters `Space` and `Ndof` of `Model`, and its member `ndof`. A node has the unknowns

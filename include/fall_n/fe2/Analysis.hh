@@ -15,29 +15,39 @@
 #include <chrono>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <cmath>
 #include <exception>
+#include <format>
 #include <limits>
 #include <memory>
 #include <mutex>
 #include <span>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/AnalysisOptions.hh>
 #include <fall_n/fe2/Relaxation.hh>
 #include <fall_n/fe2/TangentOptions.hh>
 #include <fall_n/fe2/RuntimeOptions.hh>
 #include <fall_n/fe2/Executor.hh>
+#include <fall_n/fe2/RankExecutor.hh>
+#include <fall_n/fe2/detail/share_sites.hh>
+#include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/fe2/CoupledModel.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/GapScales.hh>
+#include <fall_n/mat/archive.hh>
 #include <fall_n/mat/Newton.hh>
+#include <fall_n/util/bytes.hh>
 
 namespace fall_n::fe2 {
 
@@ -134,6 +144,13 @@ enum class Seed {
 /// checked. One thread at a time reads the bridge, whose macro model may call PETSc, so only the
 /// local models run concurrently. The responses do not depend on the number of threads.
 ///
+/// Several ranks: RankExecutor solves each local model on one rank. Every rank builds the analysis
+/// with all the sites and the local models of its own, and makes the same calls. After each pass
+/// the ranks exchange the responses, the messages of the failures and the counters of the runtime,
+/// so report() and responses() are the same on all of them. The seconds of the report are those of
+/// the calling rank, except the ones of each site. The macro solver of each rank is a copy of the
+/// whole macro model, or the part of a model divided among the same ranks.
+///
 /// Failed macro steps: the cutback, backtracking and fallback branches react to a macro step
 /// that returns false. NonlinearAnalysis and DynamicAnalysis return it after they have tried their
 /// own profiles and halves of the step, with the macro model back at the start of the step.
@@ -181,10 +198,11 @@ public:
     ///
     /// It does not hold the CouplingReport, the step counters of the fallback regime, the
     /// relaxation history and tangent scales of the sites, or the state of the local runtime
-    /// (activation and seed checkpoints); restore() leaves those as they are.
+    /// (activation and seed checkpoints); restore() leaves those as they are. A restart file holds
+    /// them too, except the report and the relaxation history, which start with each step.
     struct Checkpoint {
         MacroCheckpoint macro{};                  ///< checkpoint of the macro solver
-        std::vector<LocalCheckpoint> locals{};    ///< checkpoint of every local model, site order
+        std::vector<LocalCheckpoint> locals{};    ///< checkpoints of CoupledModel::locals()
         std::vector<SectionResponse> responses{}; ///< responses of the last local solve
         /// Responses held as the last accepted feedback: the predictor of the next two-way step,
         /// the reference of the jump limiter and the laws that restore() injects.
@@ -244,6 +262,20 @@ private:
     std::vector<std::optional<StrainScale>> tangent_scales_{};
     /// Per-site runtime services: adaptive activation, seed checkpoints, solve counts and timings.
     detail::Runtime<Local> local_runtime_{};
+    solve::detail::RestartWriter restart_{}; ///< restart file; none by default
+
+    /// Name of the analysis in its restart file.
+    static constexpr std::string_view restart_kind = "fe2::Analysis";
+
+    /// Communicator of the ranks that share the sites; PETSC_COMM_SELF when this one solves all.
+    [[nodiscard]] MPI_Comm comm_() const noexcept
+    {
+        if constexpr (SiteOwning<ExecutionPolicy>) {
+            return executor_.comm();
+        } else {
+            return PETSC_COMM_SELF;
+        }
+    }
 
     /// Relative force jump between two responses, ‖f_a − f_b‖ / max(1, ‖f_a‖, ‖f_b‖) [-].
     ///
@@ -841,8 +873,159 @@ private:
                static_cast<int>(analysis_steps_) + 1 >= options_.start_step;
     }
 
-    /// Copies the counters and timings of the local runtime into the report.
-    void sync_runtime_() { local_runtime_.populate_report(last_report_); }
+    /// Copies the counters and timings of the local runtime into the report, those of the sites of
+    /// every rank.
+    void sync_runtime_()
+    {
+        detail::share_sites(executor_, local_runtime_.records());
+        local_runtime_.populate_report(last_report_);
+    }
+
+    /// Calls fn(i, local) for every site i that has its local model on this rank. An exception on
+    /// one rank is thrown on all of them.
+    template <typename Fn>
+    void visit_locals_(Fn&& fn)
+    {
+        const auto visit = [&] {
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                if (Local* const local_model = model_.local(i)) {
+                    fn(i, *local_model);
+                }
+            }
+        };
+        if constexpr (SiteOwning<ExecutionPolicy>) {
+            petsc::detail::run_on_ranks(executor_.comm(), visit);
+        } else {
+            visit();
+        }
+    }
+
+    /// Checkpoints of the local models of this rank, in the order of CoupledModel::locals().
+    [[nodiscard]] std::vector<LocalCheckpoint> save_locals_() const
+    {
+        std::vector<LocalCheckpoint> saves;
+        saves.reserve(model_.locals().size());
+        for (const auto& local_model : model_.locals()) {
+            saves.push_back(local_model.checkpoint());
+        }
+        return saves;
+    }
+
+    /// Appends the bytes of a list of responses.
+    static void write_responses_(util::ByteWriter& out,
+                                 const std::vector<SectionResponse>& responses)
+    {
+        out.write(std::uint64_t{responses.size()});
+        for (const auto& response : responses) {
+            mat::detail::write_value(out, response);
+        }
+    }
+
+    /// The list of responses that write_responses_ appended.
+    [[nodiscard]] std::vector<SectionResponse> read_responses_(util::ByteReader& in) const
+    {
+        std::uint64_t count = 0;
+        in.read(count);
+        if (count > std::uint64_t{model_.num_sites()}) {
+            throw Error{ErrorKind::io, "fall_n::fe2::Analysis: the bytes are of another analysis"};
+        }
+        std::vector<SectionResponse> responses(static_cast<std::size_t>(count));
+        for (auto& response : responses) {
+            mat::detail::read_value(in, response);
+        }
+        return responses;
+    }
+
+    /// Writes the restart file after an accepted step, when there is one and the step is one of
+    /// those to write.
+    void write_restart_() const
+    {
+        if constexpr (solve::ArchivableCheckpoint<MacroCheckpoint> &&
+                      solve::ArchivableCheckpoint<LocalCheckpoint>) {
+            restart_.write(comm_(), restart_kind, static_cast<std::int64_t>(analysis_steps_),
+                           [this](util::ByteWriter& out) {
+                               const Checkpoint kept = checkpoint();
+                               out.write(std::uint64_t{model_.num_sites()});
+                               out.write(std::uint64_t{kept.locals.size()});
+                               kept.macro.write(out);
+                               for (const auto& local : kept.locals) {
+                                   local.write(out);
+                               }
+                               write_responses_(out, kept.responses);
+                               write_responses_(out, kept.accepted);
+                               out.write(std::uint64_t{kept.num_steps});
+                               out.write(hybrid_window_steps_);
+                               out.write(strict_streak_);
+                               out.write(std::uint64_t{tangent_scales_.size()});
+                               for (const auto& scale : tangent_scales_) {
+                                   out.write(scale.has_value());
+                                   mat::detail::write_value(out,
+                                                            scale.value_or(StrainScale::Zero()));
+                               }
+                               local_runtime_.write(out);
+                           });
+        }
+    }
+
+    /// Puts back the checkpoints of save_locals_ and the automatic commit rule.
+    void restore_locals_(const std::vector<LocalCheckpoint>& saves)
+    {
+        auto& local_models = model_.locals();
+        for (std::size_t k = 0; k < local_models.size() && k < saves.size(); ++k) {
+            local_models[k].restore(saves[k]);
+            local_models[k].set_commit_rule(solve::CommitRule::automatic);
+        }
+    }
+
+    /// Macro state of every site at the current macro displacement, each read on the rank of its
+    /// site.
+    [[nodiscard]] std::vector<SectionState> read_sites_()
+    {
+        std::vector<SectionState> states(model_.num_sites());
+        const auto read = [&](std::size_t i) {
+            states[i] = model_.bridge().extract(model_.site(i));
+        };
+        if constexpr (SiteOwning<ExecutionPolicy>) {
+            petsc::detail::run_on_ranks(executor_.comm(),
+                                        [&] { executor_.for_each(model_.num_sites(), read); });
+            detail::share_sites(executor_, std::span{states});
+        } else {
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                read(i);
+            }
+        }
+        return states;
+    }
+
+    /// Checks that every site has its local model on the rank that solves it, and on no other.
+    ///
+    /// \throws fall_n::Error of kind usage, on every rank, when one does not
+    void check_sites_() const
+    {
+        const auto check = [&] {
+            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
+                bool is_here = true;
+                if constexpr (SiteOwning<ExecutionPolicy>) {
+                    int rank = 0;
+                    MPI_Comm_rank(executor_.comm(), &rank);
+                    is_here = executor_.owner(i) == rank;
+                }
+                if (is_here != (model_.local(i) != nullptr)) {
+                    throw Error{ErrorKind::usage,
+                                std::format("fall_n::fe2::Analysis: site {} {}", i,
+                                            is_here
+                                                ? "has no local model on the rank that solves it"
+                                                : "has a local model on a rank that does not "
+                                                  "solve it")};
+                }
+            }
+        };
+        if constexpr (SiteOwning<ExecutionPolicy>) {
+            petsc::detail::run_on_ranks(executor_.comm(), check);
+        } else {
+            check();
+        }
+    }
 
     /// Closes the step of every local model: commits its trial state, sets the automatic commit
     /// rule and calls finish_step(time).
@@ -855,8 +1038,7 @@ private:
                                 const std::vector<SectionResponse>* accepted_responses = nullptr)
     {
         local_runtime_.resize(model_.num_sites());
-        for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-            auto& local_model = model_.locals()[i];
+        visit_locals_([&](std::size_t i, Local& local_model) {
             local_model.commit();
             local_model.set_commit_rule(solve::CommitRule::automatic);
             local_model.finish_step(time);
@@ -864,7 +1046,7 @@ private:
                 auto macro_state = model_.bridge().extract(model_.site(i));
                 local_runtime_.save_accepted(i, local_model, (*accepted_responses)[i], macro_state);
             }
-        }
+        });
     }
 
     /// Injects `responses` when there is one per site; otherwise clears the law of every site.
@@ -1020,7 +1202,7 @@ private:
             auto response = SectionResponse{};
             response.site = model_.site(i);
             try {
-                auto& local_model = model_.locals()[i];
+                auto& local_model = *model_.local(i);
                 const auto macro_state = extract_site_(i, bridge_access);
                 if (!local_runtime_.should_solve(i, macro_state)) {
                     responses[i] = local_runtime_.inactive_response(i, model_.site(i), macro_state);
@@ -1068,6 +1250,8 @@ private:
             }
             responses[i] = response;
         });
+        detail::share_sites(executor_, std::span{responses});
+        detail::share_sites(executor_, std::span{last_report_.failure_messages});
 
         last_report_.failed_sites.clear();
         last_report_.num_regularized = 0;
@@ -1149,11 +1333,7 @@ private:
 
         set_trial_mode_(false);
         const auto macro_checkpoint = macro_solver_->checkpoint();
-        std::vector<LocalCheckpoint> local_saves;
-        local_saves.reserve(model_.num_sites());
-        for (auto& local_model : model_.locals()) {
-            local_saves.push_back(local_model.checkpoint());
-        }
+        const std::vector<LocalCheckpoint> local_saves = save_locals_();
 
         const double base_increment = macro_increment_();
         const bool can_cut = can_cut_back_() && base_increment > 0.0;
@@ -1162,10 +1342,7 @@ private:
         const double min_increment = options_.local_cutback.min_dt.value_or(0.0);
         const auto restore_step_start = [&]() {
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_sites() && i < local_saves.size(); ++i) {
-                model_.locals()[i].restore(local_saves[i]);
-                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-            }
+            restore_locals_(local_saves);
             set_trial_mode_(false);
             inject_or_clear_({});
         };
@@ -1236,10 +1413,7 @@ private:
 
             had_failure = true;
             failed_locals = std::max(failed_locals, last_report_.num_failed);
-            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore(local_saves[i]);
-                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-            }
+            restore_locals_(local_saves);
             sync_runtime_();
             auto t1 = std::chrono::steady_clock::now();
             last_report_.local_seconds += std::chrono::duration<double>(t1 - t0).count();
@@ -1310,8 +1484,9 @@ private:
         last_report_.column_scales.assign(model_.num_sites(),
                                           std::array<double, 6>{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}});
 
+        const std::vector<SectionState> macro_states = read_sites_();
         for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-            auto macro_state = model_.bridge().extract(model_.site(i));
+            const SectionState& macro_state = macro_states[i];
             responses[i].strain_ref = macro_state.strain;
             model_.bridge().inject(responses[i]);
             last_report_.residuals[i].force =
@@ -1469,14 +1644,12 @@ private:
         }
         const double base_increment = trial_increment;
         const double target_time = start_time + (has_increment ? trial_increment : 0.0);
-        std::vector<LocalCheckpoint> local_saves;
         local_runtime_.resize(model_.num_sites());
         local_runtime_.reset_records();
-        local_saves.reserve(model_.num_sites());
         for (auto& local_model : model_.locals()) {
             local_model.set_commit_rule(solve::CommitRule::manual);
-            local_saves.push_back(local_model.checkpoint());
         }
+        const std::vector<LocalCheckpoint> local_saves = save_locals_();
 
         std::vector<SectionResponse> predictor = feedback_;
         std::vector<SectionResponse> current(model_.num_sites());
@@ -1621,8 +1794,8 @@ private:
                         return;
                     }
 
-                    auto& local_model = model_.locals()[i];
-                    local_model.restore(local_saves[i]);
+                    auto& local_model = *model_.local(i);
+                    local_model.restore(local_saves[model_.local_index(i)]);
                     configure_tangent_(local_model);
 
                     drive_local_(local_model, i, bridge_access);
@@ -1651,6 +1824,7 @@ private:
                     local_runtime_.record_solve_attempt(i, 0.0, false);
                 }
             });
+            detail::share_sites(executor_, std::span{current});
             last_responses_ = current;
             const auto micro_t1 = std::chrono::steady_clock::now();
             last_report_.local_seconds +=
@@ -1676,8 +1850,9 @@ private:
             std::vector<double> next_iteration_force_residuals(
                 model_.num_sites(), std::numeric_limits<double>::quiet_NaN());
 
+            const std::vector<SectionState> macro_states = read_sites_();
             for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                auto macro_state = model_.bridge().extract(model_.site(i));
+                const SectionState& macro_state = macro_states[i];
                 current[i].strain_ref = macro_state.strain;
                 current[i].site.frame = macro_state.site.frame;
                 int adaptive_tries = 0;
@@ -1843,10 +2018,7 @@ private:
             }
 
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore(local_saves[i]);
-                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-            }
+            restore_locals_(local_saves);
 
             const bool has_feedback = feedback_.size() == model_.num_sites();
             if (has_feedback) {
@@ -1926,8 +2098,9 @@ private:
                 last_responses_ = hybrid_responses;
                 if (hybrid_failed == 0) {
                     finalize_local_models_(macro_solver_->time(), &hybrid_responses);
+                    const std::vector<SectionState> macro_states = read_sites_();
                     for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                        const auto macro_state = model_.bridge().extract(model_.site(i));
+                        const SectionState& macro_state = macro_states[i];
                         hybrid_responses[i].strain_ref = macro_state.strain;
                         hybrid_responses[i].site.frame = macro_state.site.frame;
                         regularize_tangent_(i, hybrid_responses[i], nullptr);
@@ -1937,10 +2110,7 @@ private:
                 } else {
                     // A local model failed: no local history is committed, every local model
                     // returns to the step start, and the feedback keeps its last value.
-                    for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                        model_.locals()[i].restore(local_saves[i]);
-                        model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-                    }
+                    restore_locals_(local_saves);
                 }
             }
 
@@ -1983,10 +2153,7 @@ private:
             // Rejection: both scales back to the step start, the last accepted feedback
             // injected again.
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore(local_saves[i]);
-                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-            }
+            restore_locals_(local_saves);
             restore_injection_();
             set_trial_mode_(false);
             last_report_.converged = false;
@@ -2009,10 +2176,7 @@ private:
         if (strict_work_gate &&
             (!std::isfinite(work_gap) || work_gap > options_.recovery.jump_rtol)) {
             macro_solver_->restore(macro_checkpoint);
-            for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-                model_.locals()[i].restore(local_saves[i]);
-                model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-            }
+            restore_locals_(local_saves);
             restore_injection_();
             set_trial_mode_(false);
             last_report_.converged = false;
@@ -2069,18 +2233,40 @@ private:
         return true;
     }
 
+    /// The step of the coupling mode in force, or of the macro solver alone.
+    bool take_step_()
+    {
+        if (!can_couple_()) {
+            return step_uncoupled_();
+        }
+
+        switch (options_.coupling) {
+        case Coupling::one_way:
+            return step_one_way_();
+        case Coupling::lagged:
+            return perform_lagged_feedback_();
+        case Coupling::two_way:
+            return step_two_way_();
+        }
+
+        return false;
+    }
+
 public:
     /// Analysis of `model` driven by `macro_solver`, with `options`.
     ///
     /// The options are brought into range once by detail::normalize, and options() returns them
-    /// as the analysis runs them. Nothing is checked or rejected. Every site relaxes with its own
-    /// copy of the relaxation of the options.
+    /// as the analysis runs them. Every site relaxes with its own copy of the relaxation of the
+    /// options.
     ///
     /// \param macro_solver  macro analysis engine, not owned; it must outlive the analysis
     ///                      (not checked)
     /// \param model         bridge, sites and local models, moved in
     /// \param options       options of the coupling; AnalysisOptions{} by default
-    /// \param executor      executor of the local solves
+    /// \param executor      executor of the local solves. With a RankExecutor every rank makes the
+    ///                      same calls, with the local models of its sites in the model
+    /// \throws fall_n::Error of kind usage when a site has no local model on the rank that solves
+    ///         it, or has one on another
     Analysis(Solver& macro_solver,
              model_type model,
              const AnalysisOptions& options = {},
@@ -2091,6 +2277,7 @@ public:
           options_{detail::normalize(options)},
           relaxation_{detail::make_relaxer(options_.relaxation)}
     {
+        check_sites_();
         local_runtime_.resize(model_.num_sites());
         local_runtime_.set_options(options_.runtime);
         local_runtime_.resize(model_.num_sites());
@@ -2143,10 +2330,7 @@ public:
     {
         Checkpoint bundle;
         bundle.macro = macro_solver_->checkpoint();
-        bundle.locals.reserve(model_.num_sites());
-        for (const auto& local_model : model_.locals()) {
-            bundle.locals.push_back(local_model.checkpoint());
-        }
+        bundle.locals = save_locals_();
         bundle.responses = last_responses_;
         bundle.accepted = feedback_;
         bundle.num_steps = analysis_steps_;
@@ -2169,10 +2353,7 @@ public:
         }
 
         macro_solver_->restore(bundle.macro);
-        for (std::size_t i = 0; i < model_.num_sites() && i < bundle.locals.size(); ++i) {
-            model_.locals()[i].restore(bundle.locals[i]);
-            model_.locals()[i].set_commit_rule(solve::CommitRule::automatic);
-        }
+        restore_locals_(bundle.locals);
 
         last_responses_ = bundle.responses;
         feedback_ = bundle.accepted;
@@ -2181,6 +2362,113 @@ public:
         set_trial_mode_(false);
         last_report_ = CouplingReport{};
         initialize_report_norms_(last_report_, options_.force_norm, options_.tangent_norm);
+    }
+
+    /// Writes a restart file at the accepted steps, from which another run of the program goes on
+    /// with resume().
+    ///
+    /// The checkpoints with which a step is undone stay in memory, with the file or without it. The
+    /// file holds the state of both scales, the responses held and the state of every site: its
+    /// activation, its counters and the scale of its tangent. With a SiteOwning executor each rank
+    /// writes the local models of its sites. Set it here and not on the macro solver.
+    ///
+    /// \code
+    /// analysis.initialize();
+    /// analysis.set_restart({.path = "frame.ckpt", .every = 5});
+    /// \endcode
+    ///
+    /// \param options  path, and steps between two writes
+    /// \throws fall_n::Error of kind usage, on every rank, when the path is empty, or when part of
+    ///         the state has no form as bytes, with the name of its type. An XfemLocal has none. The
+    ///         laws of a local model that is not built yet, before initialize(), are checked at the
+    ///         first write.
+    void set_restart(solve::RestartOptions options)
+        requires solve::ArchivableCheckpoint<MacroCheckpoint> &&
+                 solve::ArchivableCheckpoint<LocalCheckpoint>
+    {
+        const Checkpoint kept = checkpoint();
+        std::string_view unwritable = kept.macro.unwritable_type();
+        for (const auto& local : kept.locals) {
+            if (unwritable.empty()) {
+                unwritable = local.unwritable_type();
+            }
+        }
+        restart_.set(std::move(options), comm_(), unwritable);
+    }
+
+    /// Goes on with the run of a restart file (set_restart).
+    ///
+    /// The program builds the same two models and this analysis, begins the macro solver as in the
+    /// run that wrote the file, calls initialize(), which builds the local models, and then resume.
+    /// It goes on with step():
+    ///
+    /// \code
+    /// macro.begin_incremental({.count = 200});
+    /// analysis.initialize();
+    /// analysis.resume("frame.ckpt");
+    /// while (analysis.num_steps() < 200 && analysis.step()) {}
+    /// \endcode
+    ///
+    /// The file holds the state and not the options, which are those of this program. The VTK
+    /// series of the local models start again, so give the run another directory for them.
+    ///
+    /// \param path  path given to set_restart in the run that wrote the file
+    /// \throws fall_n::Error of kind io, on every rank, when the file cannot be read, was cut, or is
+    ///         of another analysis or model, and of kind usage when a local model has not been
+    ///         initialized. The state of the analysis is then unspecified.
+    void resume(const std::string& path)
+        requires solve::ArchivableCheckpoint<MacroCheckpoint> &&
+                 solve::ArchivableCheckpoint<LocalCheckpoint>
+    {
+        Checkpoint kept = checkpoint();
+        int num_hybrid = 0;
+        int strict_streak = 0;
+        std::vector<std::optional<StrainScale>> scales;
+        std::vector<bool> has_seed;
+        solve::detail::take_restart(path, comm_(), restart_kind, [&](util::ByteReader& in) {
+            std::uint64_t num_sites = 0;
+            std::uint64_t num_locals = 0;
+            in.read(num_sites);
+            in.read(num_locals);
+            if (num_sites != std::uint64_t{model_.num_sites()} ||
+                num_locals != std::uint64_t{kept.locals.size()}) {
+                throw Error{ErrorKind::io,
+                            std::format("fall_n::fe2::Analysis::resume: the file is of {} sites, "
+                                        "{} of them on this rank, and the analysis has {} and {}",
+                                        num_sites, num_locals, model_.num_sites(),
+                                        kept.locals.size())};
+            }
+            kept.macro.read(in);
+            for (auto& local : kept.locals) {
+                local.read(in);
+            }
+            kept.responses = read_responses_(in);
+            kept.accepted = read_responses_(in);
+            std::uint64_t num_steps = 0;
+            in.read(num_steps);
+            kept.num_steps = static_cast<std::size_t>(num_steps);
+            in.read(num_hybrid);
+            in.read(strict_streak);
+            std::uint64_t num_scales = 0;
+            in.read(num_scales);
+            for (std::uint64_t i = 0; i < num_scales; ++i) {
+                bool has_scale = false;
+                StrainScale scale;
+                in.read(has_scale);
+                mat::detail::read_value(in, scale);
+                scales.push_back(has_scale ? std::optional{scale} : std::nullopt);
+            }
+            has_seed = local_runtime_.read(in);
+        });
+        restore(kept);
+        hybrid_window_steps_ = num_hybrid;
+        strict_streak_ = strict_streak;
+        tangent_scales_ = std::move(scales);
+        visit_locals_([&](std::size_t i, Local& local_model) {
+            if (has_seed[i]) {
+                local_runtime_.take_seed(i, local_model);
+            }
+        });
     }
 
     /// Solves every local model once at the current macro state, before the first coupled
@@ -2209,16 +2497,16 @@ public:
         std::vector<SectionResponse> responses;
         solve_locals_once_(macro_solver_->time(), responses, last_report_.num_failed);
 
+        const std::vector<SectionState> macro_states = read_sites_();
         for (std::size_t i = 0; i < model_.num_sites(); ++i) {
-            auto macro_state = model_.bridge().extract(model_.site(i));
-            responses[i].strain_ref = macro_state.strain;
-            responses[i].site.frame = macro_state.site.frame;
-
-            auto& local_model = model_.locals()[i];
+            responses[i].strain_ref = macro_states[i].strain;
+            responses[i].site.frame = macro_states[i].site.frame;
+        }
+        visit_locals_([&](std::size_t i, Local& local_model) {
             local_model.commit();
             local_model.set_commit_rule(solve::CommitRule::automatic);
-            local_runtime_.save_accepted(i, local_model, responses[i], macro_state);
-        }
+            local_runtime_.save_accepted(i, local_model, responses[i], macro_states[i]);
+        });
 
         last_report_.converged = (last_report_.num_failed == 0);
         if (!last_report_.converged) {
@@ -2242,24 +2530,16 @@ public:
     ///
     /// \return true when the step was accepted; num_steps() then grows by one. In the two-way
     ///         mode an acceptance in the hybrid regime also returns true.
+    /// \throws fall_n::Error of kind io when the restart file of set_restart cannot be written
     /// \throws whatever the macro solver or the bridge throws outside the local solves; exceptions
     ///         of the local solves are caught and reported as failed sites
     bool step()
     {
-        if (!can_couple_()) {
-            return step_uncoupled_();
+        const bool accepted = take_step_();
+        if (accepted) {
+            write_restart_();
         }
-
-        switch (options_.coupling) {
-        case Coupling::one_way:
-            return step_one_way_();
-        case Coupling::lagged:
-            return perform_lagged_feedback_();
-        case Coupling::two_way:
-            return step_two_way_();
-        }
-
-        return false;
+        return accepted;
     }
 };
 

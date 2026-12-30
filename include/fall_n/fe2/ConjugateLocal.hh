@@ -30,7 +30,10 @@
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/LocalModel.hh>
+#include <fall_n/mat/archive.hh>
+#include <fall_n/solve/RestartOptions.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/util/bytes.hh>
 #include <fall_n/mat/Newton.hh>
 #include <fall_n/util/Label.hh>
 
@@ -578,6 +581,16 @@ struct WorkSample {
     /// did not converge [-]: 0 or 1, since an undone correction ends the corrections of the
     /// step.
     int num_undone{0};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(solve_serial, has_faces, has_macro_state, has_local_forces, length,
+              kinematic_curvature, applied_curvature, secant_stiffness, macro_strain, macro_forces,
+              face_a_dofs, face_b_dofs, local_forces, station_forces, returned_forces, num_solves,
+              moment_defect, force_defect, num_undone);
+    }
 };
 
 /// State a work recorder keeps per coupling site between two accepted steps.
@@ -662,6 +675,13 @@ struct FaceTranslation {
     Eigen::Vector3d stiffness{Eigen::Vector3d::Zero()};
     /// Whether the secant of each translation has been measured and admitted.
     std::array<bool, 3> measured{};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(offset, stiffness, measured);
+    }
 };
 
 /// Bookkeeping of the mixed map.
@@ -677,6 +697,13 @@ struct MixedState {
     double force_scale{0.0};
     /// Corrections undone so far because their solve did not converge [-].
     int num_undone{0};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(trial, committed, force_scale, num_undone);
+    }
 };
 
 // =============================================================================
@@ -740,6 +767,34 @@ public:
         WorkSample work{};                       ///< what went through the last solve
         /// Commit rule of the wrapper, applied to the wrapped model on restore.
         solve::CommitRule commit_rule{solve::CommitRule::automatic};
+
+        /// The name that the checkpoint of the wrapped model gives (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+            requires solve::ArchivableCheckpoint<typename Inner::checkpoint_type>
+        {
+            return inner.unwritable_type();
+        }
+        /// Appends the bytes of the state.
+        void write(util::ByteWriter& out) const
+            requires solve::ArchivableCheckpoint<typename Inner::checkpoint_type>
+        {
+            inner.write(out);
+            out.write(dual);
+            mat::detail::write_value(out, mixed);
+            mat::detail::write_value(out, work);
+            out.write(commit_rule);
+        }
+        /// Replaces the state with that of the bytes that write appended, as the checkpoint of the
+        /// wrapped model does.
+        void read(util::ByteReader& in)
+            requires solve::ArchivableCheckpoint<typename Inner::checkpoint_type>
+        {
+            inner.read(in);
+            in.read(dual);
+            mat::detail::read_value(in, mixed);
+            mat::detail::read_value(in, work);
+            in.read(commit_rule);
+        }
     };
 
     /// Checkpoint type that the LocalModel concept requires.

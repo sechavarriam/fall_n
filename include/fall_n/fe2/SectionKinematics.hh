@@ -98,6 +98,14 @@ struct SectionKinematics {
     double E{0};  ///< Young's modulus of the section law [F/L²]; area average for a fiber section
     double nu{0}; ///< Poisson's ratio; zero from a fiber section, which does not define one
     double G{0};  ///< shear modulus of the section law [F/L²]
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(centroid, u_local, theta_local, R, eps_0, kappa_y, kappa_z, gamma_y, gamma_z, twist,
+              E, nu, G);
+    }
 };
 
 /// State of the section of a beam element at the natural coordinate ξ.

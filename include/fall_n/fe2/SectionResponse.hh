@@ -265,6 +265,13 @@ struct Site {
     double xi{0.0};
     /// Rotation R of the element local frame, R v_global = v_local [-].
     Eigen::Matrix3d frame{Eigen::Matrix3d::Identity()};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(element_id, section_point, xi, frame);
+    }
 };
 
 /// Macro state at a coupling site: generalized strain and work-conjugate section resultants.
@@ -280,6 +287,13 @@ struct SectionState {
     Eigen::Vector<double, 6> strain{Eigen::Vector<double, 6>::Zero()};
     /// Section resultants s of the macro beam at the section point.
     Eigen::Vector<double, 6> forces{Eigen::Vector<double, 6>::Zero()};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(site, strain, forces);
+    }
 };
 
 /// Outcome of the static condensation of the section tangent of a local model, with the field
@@ -514,6 +528,16 @@ struct SectionResponse {
     Spectrum spectrum{};
     /// Change of D made by the two-way regularization.
     TangentChange change{};
+
+    /// Lists the fields to be written as bytes (mat::Archivable).
+    template <class Visitor>
+    void each_variable(Visitor&& visit)
+    {
+        visit(site, forces, tangent, strain_ref, status, homogenization, correction, asymmetry,
+              diagonal_floor, regularized, consistent, scheme, requested, condensation, check,
+              perturbation_sizes, tangent_column_valid, column_central, failed_perturbations,
+              spectrum, change);
+    }
 };
 
 /// Record of one site in one staggered iteration of a two-way step (one row of the site log).

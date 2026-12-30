@@ -34,8 +34,10 @@
 #include <fall_n/fe2/BeamBridge.hh>
 #include <fall_n/fe2/ConjugateLocal.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>
+#include <fall_n/fe2/LocalVariant.hh>
 #include <fall_n/fe2/CoupledModel.hh>
 #include <fall_n/fe2/LocalModel.hh>
+#include <fall_n/fe2/RankExecutor.hh>
 #include <fall_n/fe2/XfemLocal.hh>
 #include <fall_n/mat/ConsistencyProblem.hh>
 #include <fall_n/mat/Block.hh>
@@ -649,6 +651,11 @@ static_assert(!fe2::Silenceable<Bare>);
 static_assert(fe2::ProfileBridge<FrameBridge>);
 static_assert(!fe2::ProfileBridge<Bare>);
 
+// The executor that divides the sites among ranks says which rank has each one.
+static_assert(fe2::SiteOwning<fe2::RankExecutor>);
+static_assert(!fe2::SiteOwning<fe2::SerialExecutor>);
+static_assert(!fe2::SiteOwning<fe2::OpenMPExecutor>);
+
 static_assert(fe2::MacroAware<ConjugateLocal>);
 static_assert(!fe2::MacroAware<ContinuumLocal>);
 static_assert(fe2::TangentSelectable<ContinuumLocal>);
@@ -734,6 +741,9 @@ static_assert(!elem::detail::Reverting<Bare>);
 static_assert(solve::ArchivableCheckpoint<SolidModel::checkpoint_type>);
 static_assert(!solve::ArchivableCheckpoint<fe2::XfemLocal::checkpoint_type>);
 static_assert(solve::StateArchiving<SolidModel>);
+static_assert(solve::StateArchiving<ContinuumLocal>);
+static_assert(solve::StateArchiving<ConjugateLocal>);
+static_assert(solve::StateArchiving<fe2::LocalVariant>);
 static_assert(!solve::StateArchiving<fe2::XfemLocal>);
 static_assert(mat::detail::MakesLoosePoints<mat::LawMaterial<mat::MenegottoPinto>>);
 static_assert(!mat::detail::MakesLoosePoints<Bare>);

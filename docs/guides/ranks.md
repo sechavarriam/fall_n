@@ -69,7 +69,8 @@ with GMRES and algebraic multigrid:
 analysis.set_profiles({solve::Profile::newton_gmres_gamg()});
 ```
 
-{doc}`solver-options` lists the profiles.
+{doc}`solver-options` lists the profiles, and
+{doc}`../adr/0030-every-rank-describes-the-mesh` gives the reasons of this page.
 
 ## Read the results
 
@@ -114,6 +115,39 @@ only when the program ends.
 
 An observer attached to a model that every rank repeats on `PETSC_COMM_SELF` writes the same file
 from all of them. Attach it on one rank.
+
+## Divide the local models of a two-scale analysis
+
+Most of the time of a two-scale analysis goes to its local models, and the frame above them is
+small. By default every rank holds the whole macro model, on `PETSC_COMM_SELF`, and repeats its
+solution, while `fe2::RankExecutor` gives each site to one rank. A rank builds the local models of
+its sites and adds the other sites without one:
+
+```cpp
+fe2::RankExecutor ranks{PETSC_COMM_WORLD};
+fe2::CoupledModel<fe2::BeamBridge<Frame>, Local> sites{bridge};
+for (std::size_t i = 0; i < elements.size(); ++i) {
+    const fe2::Site site = bridge.find_site(elements[i]);
+    if (ranks.owns(i)) {
+        sites.add(site, make_local(site));
+    } else {
+        sites.add(site); // its local model lives on another rank
+    }
+}
+fe2::Analysis analysis{solver, std::move(sites), options, ranks};
+```
+
+After each pass the ranks exchange the section laws, so every rank injects the same ones and takes
+the same decisions. The result has the bits of a run on one rank when the ranks run on processors
+of the same kind. The test `fe2.ranks` compares the two.
+
+The sites alternate between the ranks. `fe2::RankExecutor::by_cost(comm, costs)` balances sites of
+unequal cost, and `fe2::RankExecutor{comm, owners}` takes the rank of each one.
+
+A macro model that is itself large can be divided too, with the domain on the same communicator.
+Each site then belongs to the rank that has its beam, `fe2::RankExecutor{comm,
+bridge.owners(sites)}`, and `Domain::set_cell_weights` gives the beams with a local model the
+weight that they have. An element is named by its place in the whole model.
 
 ## What to expect of the numbers
 

@@ -383,7 +383,7 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `ContinuumIsotropicRelation` | `fall_n::mat::LinearElastic3D` |
 | `ContinuumLocalIntegrationAlgorithm` | `fall_n::mat::ProblemIntegrator` |
 | `Corotational` | `fall_n::kin::shell::Corotational` |
-| `CouplingCommunicators` | `fall_n::fe2::Communicators` |
+| `CouplingCommunicators` | `fall_n::fe2::RankExecutor` |
 | `CouplingIterationReport` | `fall_n::fe2::CouplingReport` |
 | `CouplingSite` | `fall_n::fe2::Site` |
 | `CouplingSiteIterationRecord` | `fall_n::fe2::SiteRecord` |
@@ -3613,7 +3613,6 @@ declarations. An internal header lives in a `detail` directory and is not public
 | `shape` | `shape_function` | `fall_n::geom::SerendipityBasis` |
 | `shape_function_derivative` | `shape_derivative` | `fall_n::geom::LagrangeBasis` |
 | `shape_function_derivative` | `shape_derivative` | `fall_n::geom::SimplexBasis` |
-| `shared_memory_execution` | `shared_memory` | `fall_n::fe2::Communicators` |
 | `shear_correction` | `shear_factor` | `fall_n::mat::ElasticSection2D` |
 | `shear_correction` | `shear_factor` | `fall_n::mat::ElasticShellSection` |
 | `shear_correction` | `shear_factor` | `fall_n::mat::ShellSnapshot` |

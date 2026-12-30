@@ -21,6 +21,7 @@
 #include <fall_n/fe2/AnalysisOptions.hh>
 #include <fall_n/fe2/CoupledModel.hh>
 #include <fall_n/fe2/GapScales.hh>
+#include <fall_n/fe2/RankExecutor.hh>
 #include <fall_n/fe2/tangent_floor.hh>
 #include <fall_n/fe2/Analysis.hh>
 #include <fall_n/fe2/Coordinator.hh>

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
-// Unit tests for the micro-problem executors and the coupling communicator defaults.
+// Unit tests for the executors of the local models.
 
 #include <atomic>
 #include <vector>
@@ -53,12 +53,4 @@ TEST_CASE("OpenMP executor matches the serial schedule")
     CHECK(omp_counts == serial_counts);
     // The configured thread count is kept.
     CHECK(fe2::OpenMPExecutor{4}.num_threads() == 4);
-}
-
-TEST_CASE("coupling communicators have explicit defaults")
-{
-    fall_n::fe2::Communicators comms;
-    CHECK(comms.macro_comm == MPI_COMM_WORLD);
-    CHECK(comms.micro_comm == MPI_COMM_WORLD);
-    CHECK(comms.shared_memory);
 }

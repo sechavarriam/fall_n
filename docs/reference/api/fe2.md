@@ -160,7 +160,8 @@ tangent. `symmetric_part`, `strain_scale` and `floor_spectrum` operate on the 6 
 tangent D before it reaches the macro beam. An `Executor` runs the per-site work:
 `SerialExecutor` in index order on the calling thread, `OpenMPExecutor` across an OpenMP team,
 which the analysis accepts only when `thread_safe_local` is true for the local model type,
-because PETSc is not thread safe.
+because PETSc is not thread safe, and `RankExecutor` across the ranks of a communicator
+({doc}`../../guides/ranks`).
 
 ```{doxygentypedef} fall_n::fe2::Relaxation
 ```
@@ -189,6 +190,13 @@ because PETSc is not thread safe.
 
 ```{doxygenclass} fall_n::fe2::OpenMPExecutor
 :members:
+```
+
+```{doxygenclass} fall_n::fe2::RankExecutor
+:members:
+```
+
+```{doxygenconcept} fall_n::fe2::SiteOwning
 ```
 
 ```{doxygenvariable} fall_n::fe2::thread_safe_local

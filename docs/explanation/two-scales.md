@@ -296,8 +296,13 @@ it, and the local models that build PETSc objects keep it false. The compile che
 `fe2.openmp_local` covers the rejection, and the test `fe2.affine_local` checks that the OpenMP
 executor reproduces the serial coupled steps. One thread at a time reads the macro model, so
 only the local models run concurrently. The seed cache evicts the same seeds as in a serial
-run, which the test `fe2.runtime` checks. Every local model runs on the process that holds
-the macro model, and a two-scale analysis runs on one MPI rank ({doc}`limitations`).
+run, which the test `fe2.runtime` checks.
+
+`fe2::RankExecutor` divides the sites among the MPI ranks of a communicator
+({doc}`../guides/ranks`). A rank solves the local models of its sites, and after each pass the
+ranks exchange the section laws. By default every rank repeats the whole macro model, so the run
+gives the bits of one rank, which the test `fe2.ranks` checks. The macro model may be divided
+too. A seed cache with a capacity counts the seeds of each rank.
 
 ## History transfer
 

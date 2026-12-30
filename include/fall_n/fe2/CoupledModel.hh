@@ -36,9 +36,11 @@ concept ProfileBridge = requires(B& bridge, std::span<const double> stations) {
 
 /// Bridge to the macro model, coupling sites and local models of a two-scale FE² problem.
 ///
-/// Site i (sites()[i]) is the section integration point of a macro beam that local model i
-/// (locals()[i]) represents. add() keeps both sequences of equal length; the non-const
-/// accessors let a caller change one without the other (not checked).
+/// Site i (sites()[i]) is the section integration point of a macro beam that the local model
+/// local(i) represents. add(site, model) keeps the model of the site, and add(site) is for a site
+/// whose model lives on another rank (fe2::RankExecutor). locals() are the models of this rank,
+/// all of them unless some site was added without one; the non-const accessors let a caller
+/// change one sequence without the other (not checked).
 ///
 /// fe2::Analysis calls four members of the bridge: extract(site), which returns the
 /// fe2::SectionState (generalized strain and resultants) of a site; inject(response) and
@@ -52,8 +54,12 @@ concept ProfileBridge = requires(B& bridge, std::span<const double> stations) {
 template <typename Bridge, LocalModel Local>
 class CoupledModel {
     Bridge macro_bridge_;               ///< bridge to the macro model, owned
-    std::vector<Site> sites_{};         ///< coupling site of every local model
-    std::vector<Local> local_models_{}; ///< local models, owned, in site order
+    std::vector<Site> sites_{};         ///< coupling sites, those of every rank
+    std::vector<Local> local_models_{}; ///< local models of this rank, owned, in site order
+    /// Index into local_models_ of the model of each site, or npos_ when this rank has none.
+    std::vector<std::size_t> local_index_{};
+
+    static constexpr std::size_t npos_ = static_cast<std::size_t>(-1); ///< site without a model
 
 public:
     using bridge_type = Bridge; ///< type of the bridge to the macro model
@@ -95,25 +101,59 @@ public:
     void add(Site site, Local model)
     {
         sites_.push_back(std::move(site));
+        local_index_.push_back(local_models_.size());
         local_models_.push_back(std::move(model));
     }
 
-    /// Number of local models [-]; equal to the number of sites while add() is the only writer.
-    [[nodiscard]] std::size_t num_sites() const noexcept { return local_models_.size(); }
+    /// Appends a coupling site whose local model lives on another rank.
+    ///
+    /// \param site  section integration point of the macro beam, moved in
+    void add(Site site)
+    {
+        sites_.push_back(std::move(site));
+        local_index_.push_back(npos_);
+    }
+
+    /// Number of sites [-], those of every rank.
+    [[nodiscard]] std::size_t num_sites() const noexcept { return sites_.size(); }
+
+    /// Local model of a site, or null when it lives on another rank.
+    ///
+    /// \param site  index of the site [-]
+    /// \pre site < num_sites() (not checked)
+    [[nodiscard]] Local* local(std::size_t site) noexcept
+    {
+        const std::size_t i = local_index_[site];
+        return i == npos_ ? nullptr : &local_models_[i];
+    }
+    /// The same, read-only.
+    [[nodiscard]] const Local* local(std::size_t site) const noexcept
+    {
+        const std::size_t i = local_index_[site];
+        return i == npos_ ? nullptr : &local_models_[i];
+    }
+
+    /// Position in locals() of the local model of a site.
+    ///
+    /// \param site  index of a site whose local model is on this rank (not checked)
+    [[nodiscard]] std::size_t local_index(std::size_t site) const noexcept
+    {
+        return local_index_[site];
+    }
 
     /// Bridge to the macro model.
     [[nodiscard]] auto& bridge() noexcept { return macro_bridge_; }
     /// Bridge to the macro model, read-only.
     [[nodiscard]] const auto& bridge() const noexcept { return macro_bridge_; }
 
-    /// Local models, one per site, in site order.
+    /// Local models of this rank, in site order.
     [[nodiscard]] auto& locals() noexcept { return local_models_; }
-    /// Local models, one per site, in site order, read-only.
+    /// Local models of this rank, in site order, read-only.
     [[nodiscard]] const auto& locals() const noexcept { return local_models_; }
 
-    /// Coupling sites, in the order of locals().
+    /// Coupling sites, those of every rank.
     [[nodiscard]] auto& sites() noexcept { return sites_; }
-    /// Coupling sites, in the order of locals(), read-only.
+    /// Coupling sites, those of every rank, read-only.
     [[nodiscard]] const auto& sites() const noexcept { return sites_; }
 
     /// Coupling site i.

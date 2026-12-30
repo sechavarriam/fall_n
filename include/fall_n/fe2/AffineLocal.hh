@@ -11,12 +11,15 @@
 /// [FeyelChaboche2000_FE2].
 
 #include <cstddef>
+#include <string_view>
 
 #include <Eigen/Dense>
 
 #include <fall_n/fe2/LocalModel.hh>
 #include <fall_n/solve/Steppable.hh>
 #include <fall_n/fe2/Executor.hh>
+#include <fall_n/mat/archive.hh>
+#include <fall_n/util/bytes.hh>
 
 namespace fall_n::fe2 {
 
@@ -52,6 +55,21 @@ public:
         int num_solves{0};   ///< solve_step calls [-]
         int num_commits{0};  ///< commit calls [-]
         int num_finishes{0}; ///< finish_step calls [-]
+
+        /// Empty: every field has a form as bytes (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const noexcept { return {}; }
+        /// Appends the bytes of the state.
+        void write(util::ByteWriter& out) const { mat::detail::write_value(out, *this); }
+        /// Replaces the state with that of the bytes that write appended.
+        void read(util::ByteReader& in) { mat::detail::read_value(in, *this); }
+
+        /// Lists the fields to be written as bytes (mat::Archivable).
+        template <class Visitor>
+        void each_variable(Visitor&& visit)
+        {
+            visit(applied_driving, committed_driving, trial_response, committed_response, has_trial,
+                  commit_rule, num_solves, num_commits, num_finishes);
+        }
     };
 
     /// Checkpoint type that the LocalModel concept requires.

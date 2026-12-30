@@ -14,14 +14,20 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <type_traits>
 #include <vector>
 
 #include <Eigen/Dense>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/SectionResponse.hh>
+#include <fall_n/mat/archive.hh>
+#include <fall_n/util/bytes.hh>
 
 namespace fall_n::fe2 {
 
@@ -429,6 +435,9 @@ public:
     /// Counters of every site, indexed by site.
     [[nodiscard]] const std::vector<SiteCounters>& counters() const noexcept { return records_; }
 
+    /// Counters of every site, to write those of the sites that other ranks solve.
+    [[nodiscard]] std::span<SiteCounters> records() noexcept { return records_; }
+
     /// Decides whether site i is solved under macro_state and records the decision.
     ///
     /// Without adaptive activation, or with every trigger off, every site is solved with
@@ -601,6 +610,76 @@ public:
         } else {
             erase_cached_seed_(i);
         }
+    }
+
+    /// Appends the accepted responses, the activation and the counters of every site as bytes. Of a
+    /// seed it writes only that there is one: right after an accepted step the seed is the state of
+    /// the local model.
+    ///
+    /// \param out  writer that receives them
+    void write(util::ByteWriter& out) const
+    {
+        out.write(std::uint64_t{cache_.size()});
+        out.write(seed_touch_epoch_);
+        for (std::size_t i = 0; i < cache_.size(); ++i) {
+            const auto& site = cache_[i];
+            out.write(site.accepted_checkpoint.has_value());
+            mat::detail::write_value(out, site.accepted_response);
+            mat::detail::write_value(out, site.accepted_strain);
+            out.write(site.seed_epoch);
+            out.write(site.restore_pending);
+            out.write(site.has_response);
+            out.write(site.has_accepted_strain);
+            out.write(site.active);
+            out.write(records_[i]);
+        }
+    }
+
+    /// Replaces the state with that of the bytes that write appended. The seeds are dropped, and
+    /// take_seed brings back each one of the list that it returns.
+    ///
+    /// \param in  reader at the first byte of the state
+    /// \return whether each site had a seed
+    /// \throws fall_n::Error of kind io when the bytes are of another number of sites
+    [[nodiscard]] std::vector<bool> read(util::ByteReader& in)
+    {
+        std::uint64_t num_sites = 0;
+        in.read(num_sites);
+        if (num_sites != std::uint64_t{cache_.size()}) {
+            throw Error{ErrorKind::io,
+                        std::format("fall_n::fe2::Analysis: the bytes are of {} sites and the "
+                                    "analysis has {}",
+                                    num_sites, cache_.size())};
+        }
+        in.read(seed_touch_epoch_);
+        std::vector<bool> has_seed(cache_.size(), false);
+        for (std::size_t i = 0; i < cache_.size(); ++i) {
+            auto& site = cache_[i];
+            bool had_seed = false;
+            in.read(had_seed);
+            has_seed[i] = had_seed;
+            site.accepted_checkpoint.reset();
+            mat::detail::read_value(in, site.accepted_response);
+            mat::detail::read_value(in, site.accepted_strain);
+            in.read(site.seed_epoch);
+            in.read(site.restore_pending);
+            in.read(site.has_response);
+            in.read(site.has_accepted_strain);
+            in.read(site.active);
+            in.read(records_[i]);
+        }
+        recount_seeds_();
+        return has_seed;
+    }
+
+    /// Takes the state of a local model as the seed of its site and keeps the rest of the site.
+    ///
+    /// \param i      index of the site [-]
+    /// \param model  local model of the site, in its accepted state
+    void take_seed(std::size_t i, const Local& model)
+    {
+        cache_.at(i).accepted_checkpoint = model.checkpoint();
+        recount_seeds_();
     }
 
     /// Summary of the counters and of the seed cache.

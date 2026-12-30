@@ -14,15 +14,21 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include <fall_n/Error.hh>
 #include <fall_n/fe2/ContinuumLocal.hh>
 #include <fall_n/fe2/XfemLocal.hh>
+#include <fall_n/mat/archive.hh>
+#include <fall_n/solve/RestartOptions.hh>
+#include <fall_n/util/bytes.hh>
 #include <fall_n/util/Label.hh>
 
 namespace fall_n::fe2 {
@@ -140,6 +146,45 @@ public:
         bool has_last_response{false};
         /// sample holds a recorded sample.
         bool has_sample{false};
+
+        /// Name of a type of the held model whose state has no form as bytes, which is the case of
+        /// XfemLocal; empty when there is none (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+        {
+            return std::visit(
+                [](const auto& kept) { return solve::detail::unwritable_type_of(kept); }, local);
+        }
+        /// Appends the bytes of the state.
+        ///
+        /// \throws fall_n::Error of kind usage when unwritable_type() is not empty, with its name
+        void write(util::ByteWriter& out) const
+        {
+            out.write(std::uint64_t{local.index()});
+            mat::detail::write_value(out, last_response);
+            mat::detail::write_value(out, sample);
+            out.write(has_last_response);
+            out.write(has_sample);
+            std::visit([&out](const auto& kept) { solve::detail::write_kept(out, kept); }, local);
+        }
+        /// Replaces the state with that of the bytes that write appended.
+        ///
+        /// \param in  reader at the first byte of the state
+        /// \pre this checkpoint was just taken from the variant that will take the state
+        /// \throws fall_n::Error of kind io when the bytes are of another alternative
+        void read(util::ByteReader& in)
+        {
+            std::uint64_t index = 0;
+            in.read(index);
+            if (index != std::uint64_t{local.index()}) {
+                throw Error{ErrorKind::io, "fall_n::fe2::LocalVariant: the bytes are of a local "
+                                           "model of another kind"};
+            }
+            mat::detail::read_value(in, last_response);
+            mat::detail::read_value(in, sample);
+            in.read(has_last_response);
+            in.read(has_sample);
+            std::visit([&in](auto& kept) { solve::detail::read_kept(in, kept); }, local);
+        }
     };
 
     /// Checkpoint type that the LocalModel concept requires.

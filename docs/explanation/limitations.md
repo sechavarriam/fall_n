@@ -93,8 +93,8 @@ These parts compile and run, and the release does not claim them as verified
 
 - **Several MPI ranks.** A mesh is divided among the ranks of its communicator
   ({doc}`../guides/ranks`). Every rank reads the description of the whole mesh before it keeps its
-  part. A two-scale analysis runs on one rank. Threads work inside one rank, for example the local
-  models of a two-scale analysis with `fe2::OpenMPExecutor` ({doc}`two-scales`).
+  part. Threads work inside one rank, for example the local models of a two-scale analysis with
+  `fe2::OpenMPExecutor` ({doc}`two-scales`).
 - **Degree-of-freedom section.** The section of the degrees of freedom spans the whole DMPlex
   chart, cells included. This works around a defect of `PetscSectionSetConstraintIndices` in
   PETSc up to 3.24, which indexes its storage with the point instead of its offset from the
@@ -111,7 +111,8 @@ These parts compile and run, and the release does not claim them as verified
   `fe2::XfemLocal` is restored only into the patch it was taken from and in the same build. A
   crack-plane activation rebuilds the patch domain and numbers its degrees of freedom again,
   so restoring a checkpoint taken before an activation throws, and so does restoring a
-  checkpoint into another or a new patch.
+  checkpoint into another or a new patch. For the same reason it has no form as bytes, and a
+  two-scale analysis with an `fe2::XfemLocal` writes no restart file ({doc}`../guides/resume`).
 - **Moment control of the XFEM patch.** In the `resultant_dual` mode of `fe2::XfemPatch`, κ_z
   follows M_z through the elastic stiffness E I_z of the gross section, while κ_y follows M_y
   through the bounded secant of the last response.

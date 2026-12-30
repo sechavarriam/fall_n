@@ -22,6 +22,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -40,7 +41,10 @@
 #include <fall_n/solve/EnergyMinimizer.hh>
 #include <fall_n/petsc/DMLocalVector.hh>
 #include <fall_n/petsc/check.hh>
+#include <fall_n/petsc/detail/vec_bytes.hh>
 #include <fall_n/petsc/vec.hh>
+#include <fall_n/mat/archive.hh>
+#include <fall_n/util/bytes.hh>
 #include <fall_n/util/log.hh>
 
 #include <fall_n/mat/spaces.hh>
@@ -583,6 +587,11 @@ class ContinuumLocal {
         void commit(petsc::DofField /*u_local*/) const noexcept {}
         /// The ties keep no history.
         void revert() const noexcept {}
+        /// The ties keep no history, so the list is empty (elem::StateListing).
+        template <class Visitor>
+        void each_variable(Visitor&& /*visit*/) const noexcept
+        {
+        }
     };
 
     /// Builds the regularized driver once, when it is selected and the model exists.
@@ -1318,7 +1327,7 @@ public:
     ///
     /// It holds the face kinematics, the state of the sub-step path and, once the model exists,
     /// the material state and copies of the solution and imposed vectors. It does not hold the
-    /// options, the interior planes of the layers mode, the step count or the crack data.
+    /// options, the interior planes of the layers mode or the crack data.
     struct Checkpoint {
         petsc::OwnedVec u{}; ///< copy of the free-DOF solution U_ [L]; empty before the model
         petsc::OwnedVec prescribed{}; ///< copy of the imposed vector [L]; empty before the model
@@ -1329,6 +1338,70 @@ public:
         Substep substep{Substep::never};        ///< current sub-step rule of the later steps
         int num_failures{0};                    ///< consecutive full-step failures
         double next_fraction{1.0}; ///< first sub-step fraction of the next sub-stepped solve [-]
+        int num_steps{0};          ///< finish_step calls, which number the VTK files [-]
+
+        /// Name of a type of the model whose state has no form as bytes; empty when there is none,
+        /// and before the model exists (solve::ArchivableCheckpoint).
+        [[nodiscard]] std::string_view unwritable_type() const
+        {
+            return model ? model->unwritable_type() : std::string_view{};
+        }
+
+        /// Appends the bytes of the state.
+        ///
+        /// \throws fall_n::Error of kind usage when unwritable_type() is not empty, with its name
+        void write(util::ByteWriter& out) const
+        {
+            out.write(model.has_value());
+            mat::detail::write_value(out, face_a);
+            mat::detail::write_value(out, face_b);
+            out.write(has_model);
+            out.write(substep);
+            out.write(num_failures);
+            out.write(next_fraction);
+            out.write(num_steps);
+            if (model) {
+                petsc::detail::write_vec(out, u);
+                petsc::detail::write_vec(out, prescribed);
+                model->write(out);
+            }
+        }
+
+        /// Replaces the state with that of the bytes that write appended.
+        ///
+        /// \param in  reader at the first byte of the state
+        /// \pre this checkpoint was just taken from the local model that will take the state
+        /// \throws fall_n::Error of kind usage when the bytes hold a model and this checkpoint does
+        ///         not, because its local model has not been solved, and of kind io when the bytes
+        ///         are of another model
+        void read(util::ByteReader& in)
+        {
+            bool with_model = false;
+            in.read(with_model);
+            if (with_model && !model) {
+                throw Error{
+                    ErrorKind::usage,
+                    "fall_n::fe2::ContinuumLocal: the bytes hold the state of a local model "
+                    "that had been solved, and this one has no model before its first "
+                    "solve. Call fe2::Analysis::initialize before resume."};
+            }
+            mat::detail::read_value(in, face_a);
+            mat::detail::read_value(in, face_b);
+            in.read(has_model);
+            in.read(substep);
+            in.read(num_failures);
+            in.read(next_fraction);
+            in.read(num_steps);
+            if (with_model) {
+                petsc::detail::read_vec(in, u);
+                petsc::detail::read_vec(in, prescribed);
+                model->read(in);
+            } else {
+                u = petsc::OwnedVec{};
+                prescribed = petsc::OwnedVec{};
+                model.reset();
+            }
+        }
     };
 
     /// Checkpoint type that the LocalModel concept requires.
@@ -1446,6 +1519,7 @@ public:
         checkpoint.substep = substep_;
         checkpoint.num_failures = failure_streak_;
         checkpoint.next_fraction = last_good_frac_;
+        checkpoint.num_steps = step_count_;
 
         if (model_ready_ && U_ && model_) {
             checkpoint.model.emplace(model_->checkpoint());
@@ -1460,8 +1534,9 @@ public:
 
     /// Returns the local model to a checkpoint.
     ///
-    /// The face kinematics and the state of the sub-step path always come back. A checkpoint taken
-    /// before the model existed discards the model, so the next solve_step rebuilds it from zero.
+    /// The face kinematics, the state of the sub-step path and the step count always come back. A
+    /// checkpoint taken before the model existed discards the model, so the next solve_step
+    /// rebuilds it from zero.
     /// Otherwise the material state, U_ and the imposed vector are restored (U_ set to zero and
     /// the imposed vector rewritten from the faces when the checkpoint lacks them) and the model's
     /// displacement is synchronized. The interior planes of the layers mode are not restored.
@@ -1477,6 +1552,7 @@ public:
         substep_ = checkpoint.substep;
         failure_streak_ = checkpoint.num_failures;
         last_good_frac_ = checkpoint.next_fraction;
+        step_count_ = checkpoint.num_steps;
 
         if (!checkpoint.has_model) {
             reset_transient_model_();

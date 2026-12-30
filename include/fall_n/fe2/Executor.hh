@@ -6,26 +6,13 @@
 /// \file
 /// Executors of the per-site work of a two-scale FE² step: the concept Executor, SerialExecutor,
 /// which runs the sites in index order on the calling thread, and OpenMPExecutor, which runs them
-/// across an OpenMP team. Also thread_safe_local, the opt-in trait that fe2::Analysis requires before it runs
-/// local models with OpenMPExecutor, and Communicators, the MPI communicators of the
-/// two scales.
+/// across an OpenMP team. Also thread_safe_local, the opt-in trait that fe2::Analysis requires
+/// before it runs local models with OpenMPExecutor. fe2::RankExecutor divides the sites among the
+/// ranks of a communicator.
 
 #include <cstddef>
 
-#include <mpi.h>
-
 namespace fall_n::fe2 {
-
-/// MPI communicators of the macro scale and of the local scale of a coupled run.
-///
-/// Plain data. fe2::Analysis and the executors of this file do not read it: every local model
-/// runs on the process that holds the macro model.
-struct Communicators {
-    MPI_Comm macro_comm{MPI_COMM_WORLD}; ///< communicator of the macro model
-    MPI_Comm micro_comm{MPI_COMM_WORLD}; ///< communicator of the local models
-    /// True when the local models run in the memory of the process of the macro model.
-    bool shared_memory{true};
-};
 
 /// Opt-in trait: true when several instances of local model type L may solve concurrently.
 ///
