@@ -183,6 +183,37 @@ TEST_CASE_TEMPLATE("a cantilever of beams buckles at the load of Euler",
     CHECK(buckling.num_modes() == 0);
 }
 
+TEST_CASE("a direction that the load does not see has no factor")
+{
+    // −K_σ of a pull has negative eigenvalues and zeros, and rounding gives a zero either sign,
+    // by the processor. The matrices are A = S diag(−1, μ) S and K = S S, where S changes the
+    // unit of the second unknown.
+    const auto diagonal = [](double first, double second) {
+        petsc::OwnedMat matrix;
+        REQUIRE(MatCreateSeqAIJ(PETSC_COMM_SELF, 2, 2, 1, nullptr, matrix.ptr()) == PETSC_SUCCESS);
+        REQUIRE(MatSetValue(matrix.get(), 0, 0, first, INSERT_VALUES) == PETSC_SUCCESS);
+        REQUIRE(MatSetValue(matrix.get(), 1, 1, second, INSERT_VALUES) == PETSC_SUCCESS);
+        REQUIRE(MatAssemblyBegin(matrix.get(), MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
+        REQUIRE(MatAssemblyEnd(matrix.get(), MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
+        return matrix;
+    };
+    for (const double unit : {1.0, 1.0e4, 1.0e-4}) {
+        CAPTURE(unit);
+        const petsc::OwnedMat K = diagonal(1.0, unit * unit);
+        for (const double rounding : {1.0e-20, 1.0e-16, 0.0, -1.0e-16}) {
+            CAPTURE(rounding);
+            const petsc::OwnedMat A = diagonal(-1.0, rounding * unit * unit);
+            const auto none = solve::detail::critical_eigenpairs(A.get(), K.get(), 1, "none_");
+            CHECK(none.values.empty());
+            CHECK_FALSE(none.converged);
+        }
+        const petsc::OwnedMat A = diagonal(-1.0, 1.0e-6 * unit * unit);
+        const auto one = solve::detail::critical_eigenpairs(A.get(), K.get(), 1, "one_");
+        REQUIRE(one.values.size() == 1);
+        CHECK(one.values[0] == doctest::Approx(1.0e6).epsilon(1.0e-9));
+    }
+}
+
 TEST_CASE("the difference of tangents adds the stiffness of the initial displacements")
 {
     // K_T(u) − K_T(0) holds, in the same order as K_σ, the stiffness of the initial

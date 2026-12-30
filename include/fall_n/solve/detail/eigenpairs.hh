@@ -4,7 +4,8 @@
 /// \file
 /// The generalized symmetric eigenproblems that the modal and the buckling analysis solve with
 /// SLEPc [HernandezRomanVidal2005_SLEPc]: solve::detail::Eigenpairs,
-/// solve::detail::smallest_eigenpairs and solve::detail::critical_eigenpairs.
+/// solve::detail::smallest_eigenpairs, solve::detail::PositiveForm and
+/// solve::detail::critical_eigenpairs.
 #pragma once
 
 #if !defined(FALL_N_WITH_SLEPC)
@@ -143,12 +144,57 @@ inline void factor_on_ranks(EPS eps)
     return pairs;
 }
 
+/// Tells whether xᵀ A x is positive beyond the rounding of its products.
+///
+/// The level is 1e-12 ‖D A D‖_∞ ‖D⁻¹ x‖² with D = diag(K)^(−1/2), a bound of the sum of the
+/// magnitudes that xᵀ A x adds up. The scaling by D takes the units of the unknowns out, so a
+/// rotation and a displacement count the same. A smooth mode over n elements is above the
+/// level by a factor of the order of 1e12 / n².
+class PositiveForm {
+public:
+    /// \param A  symmetric matrix, assembled; not owned, and it must outlive the object
+    /// \param K  symmetric positive definite matrix, assembled; not owned
+    PositiveForm(Mat A, Mat K) : A_{A}
+    {
+        FALL_N_PETSC_CHECK(MatCreateVecs(K, root_.ptr(), work_.ptr()));
+        FALL_N_PETSC_CHECK(MatGetDiagonal(K, root_.get()));
+        FALL_N_PETSC_CHECK(VecSqrtAbs(root_.get()));
+        petsc::OwnedMat scaled;
+        FALL_N_PETSC_CHECK(MatDuplicate(A, MAT_COPY_VALUES, scaled.ptr()));
+        FALL_N_PETSC_CHECK(VecCopy(root_.get(), work_.get()));
+        FALL_N_PETSC_CHECK(VecReciprocal(work_.get()));
+        FALL_N_PETSC_CHECK(MatDiagonalScale(scaled.get(), work_.get(), work_.get()));
+        PetscReal norm = 0.0;
+        FALL_N_PETSC_CHECK(MatNorm(scaled.get(), NORM_INFINITY, &norm));
+        level_ = 1.0e-12 * static_cast<double>(norm);
+    }
+
+    /// True when xᵀ A x is above the level.
+    [[nodiscard]] bool operator()(Vec x) const
+    {
+        PetscReal length = 0.0;
+        FALL_N_PETSC_CHECK(VecPointwiseMult(work_.get(), root_.get(), x));
+        FALL_N_PETSC_CHECK(VecNorm(work_.get(), NORM_2, &length));
+        PetscScalar form = 0.0;
+        FALL_N_PETSC_CHECK(MatMult(A_, x, work_.get()));
+        FALL_N_PETSC_CHECK(VecDot(work_.get(), x, &form));
+        return static_cast<double>(form) > level_ * static_cast<double>(length * length);
+    }
+
+private:
+    Mat A_{nullptr};
+    petsc::OwnedVec root_{}; // diag(K)^(1/2)
+    petsc::OwnedVec work_{};
+    double level_{0.0};
+};
+
 /// The smallest positive factors λ of K x = λ A x, in ascending order, for A = −K_σ.
 ///
 /// K is symmetric positive definite and A symmetric without a sign, so the problem solved is
 /// A x = μ K x for the largest μ = 1/λ, by the Krylov-Schur method with one direct
 /// factorization of K. A pair with μ ≤ 0 is the buckling under the reversed load and is left
-/// out. Each vector is scaled to a largest entry of 1.
+/// out, and so is a direction that A does not see, whose μ is zero up to rounding
+/// (solve::detail::PositiveForm). Each vector is scaled to a largest entry of 1.
 ///
 /// \param A       symmetric matrix −K_σ, assembled; not owned
 /// \param K       symmetric positive definite matrix, assembled; not owned
@@ -176,7 +222,7 @@ inline void factor_on_ranks(EPS eps)
     PetscInt found = 0;
     FALL_N_PETSC_CHECK(EPSGetConverged(eps.get(), &found));
     Eigenpairs pairs;
-    double largest = 0.0;
+    const PositiveForm is_positive{A, K};
     for (PetscInt k = 0; k < found && pairs.values.size() < static_cast<std::size_t>(count); ++k) {
         Vec x = nullptr;
         FALL_N_PETSC_CHECK(MatCreateVecs(A, &x, nullptr));
@@ -184,8 +230,7 @@ inline void factor_on_ranks(EPS eps)
         PetscScalar value = 0.0;
         FALL_N_PETSC_CHECK(EPSGetEigenpair(eps.get(), k, &value, nullptr, vector, nullptr));
         const double mu = static_cast<double>(value);
-        largest = std::max(largest, mu);
-        if (!(mu > 1.0e-12 * largest)) {
+        if (!(mu > 0.0) || !is_positive(vector)) {
             break; // the rest buckle under the reversed load, or not at all
         }
         PetscReal low = 0.0;
