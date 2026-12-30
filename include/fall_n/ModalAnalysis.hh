@@ -196,6 +196,10 @@ public:
 
     /// Finds the count modes of lowest frequency and replaces the ones of the last solve.
     ///
+    /// A direction without mass has no mode, so there are no more modes than masses. When a
+    /// mass matrix that is not diagonal has fewer, as that of a rule with one point by cell,
+    /// asking for more may end in a petsc::Error.
+    ///
     /// \param count  number of modes, positive
     /// \return true when all of them converged; num_modes() says how many did
     /// \throws fall_n::Error of kind usage when count is not positive, when the problem has no

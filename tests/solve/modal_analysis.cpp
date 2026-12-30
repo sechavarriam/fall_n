@@ -379,6 +379,44 @@ TEST_CASE("the tangent stiffness gives the modes at the accepted state")
     CHECK(negative == 1);
 }
 
+TEST_CASE("a direction without mass has no mode")
+{
+    // Three springs in a row with masses at the first and the last joint: two modes, however
+    // many are asked for. The unit of the middle joint is its own.
+    for (const double unit : {1.0, 1.0e4, 1.0e-4}) {
+        CAPTURE(unit);
+        const auto matrix = [](const std::array<double, 9>& entries) {
+            petsc::OwnedMat made;
+            REQUIRE(MatCreateSeqAIJ(PETSC_COMM_SELF, 3, 3, 3, nullptr, made.ptr()) ==
+                    PETSC_SUCCESS);
+            const std::array<PetscInt, 3> rows{0, 1, 2};
+            REQUIRE(MatSetValues(made.get(), 3, rows.data(), 3, rows.data(), entries.data(),
+                                 INSERT_VALUES) == PETSC_SUCCESS);
+            REQUIRE(MatAssemblyBegin(made.get(), MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
+            REQUIRE(MatAssemblyEnd(made.get(), MAT_FINAL_ASSEMBLY) == PETSC_SUCCESS);
+            return made;
+        };
+        const petsc::OwnedMat K =
+            matrix({2.0, -unit, 0.0, -unit, 2.0 * unit * unit, -unit, 0.0, -unit, 1.0});
+        const petsc::OwnedMat M = matrix({1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0});
+        const auto modes = solve::detail::smallest_eigenpairs(K.get(), M.get(), 3, "bare_");
+        REQUIRE(modes.values.size() == 2);
+        CHECK_FALSE(modes.converged);
+        // The middle joint condensed: K = [3/2 −1/2; −1/2 1/2], with λ² − 2 λ + 1/2 = 0.
+        CHECK(modes.values[0] == doctest::Approx(1.0 - std::sqrt(0.5)).epsilon(1.0e-9));
+        CHECK(modes.values[1] == doctest::Approx(1.0 + std::sqrt(0.5)).epsilon(1.0e-9));
+
+        // The size of the mass over the stiffness is that of the last joint, in any unit. A
+        // mass so small that its mode is beyond 1e12 over that size does not make a mode.
+        const petsc::OwnedVec scale = solve::detail::unknown_scale(K.get());
+        CHECK(solve::detail::scaled_norm(M.get(), scale.get()) == doctest::Approx(1.0));
+        const petsc::OwnedMat speck =
+            matrix({1.0, 0.0, 0.0, 0.0, 1.0e-16 * unit * unit, 0.0, 0.0, 0.0, 1.0});
+        CHECK(solve::detail::smallest_eigenpairs(K.get(), speck.get(), 3, "speck_").values.size() ==
+              2);
+    }
+}
+
 TEST_CASE("the modal analysis rejects what it cannot solve")
 {
     Chain chain{400.0, 2.0};

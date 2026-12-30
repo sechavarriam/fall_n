@@ -193,6 +193,9 @@ public:
     /// Finds the count smallest load factors of a load combination, taken alone, and replaces
     /// the modes of the last solve.
     ///
+    /// Under a load that only pulls there is no mode to converge to, and SLEPc iterates to its
+    /// limit before it gives up, which grows with the model. `-buckling_eps_max_it` lowers it.
+    ///
     /// \param count        number of modes, positive
     /// \param combination  load cases with their coefficients: the reference load
     /// \return true when all of them were found; num_modes() says how many were, and there may
