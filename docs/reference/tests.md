@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-221 tests are `unit`, 5 `integration` and 0 `slow`.
+222 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -371,6 +371,9 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `solve.dynamic_failure` | unit, solve | `tests/solve/dynamic_failure.cpp` |
 | `solve.dynamic_response` | unit, solve | `tests/solve/dynamic_response.cpp` |
 | `solve.dynamic_stepping` | unit, solve | `tests/solve/dynamic_stepping.cpp` |
+| `solve.eigen_ranks` | unit, solve | `tests/solve/eigen_ranks.cpp` |
+| `solve.eigen_ranks_np2` | mpi | `tests/solve/eigen_ranks.cpp` |
+| `solve.eigen_ranks_np3` | mpi | `tests/solve/eigen_ranks.cpp` |
 | `solve.element_demand` | unit, solve | `tests/solve/element_demand.cpp` |
 | `solve.energy_minimizer` | unit, solve | `tests/solve/energy_minimizer.cpp` |
 | `solve.explicit_analysis` | unit, solve | `tests/solve/explicit_analysis.cpp` |

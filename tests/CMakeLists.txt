@@ -592,6 +592,10 @@ if(FALL_N_WITH_SLEPC)
     LIBS FULL  LABEL unit)
   fall_n_test(solve modal_analysis
     LIBS FULL  LABEL unit)
+  # Both on several ranks.
+  fall_n_test(solve eigen_ranks
+    LIBS FULL  LABEL unit)
+  fall_n_mpi_test(solve eigen_ranks RANKS 2 3)
 endif()
 
 fall_n_test(solve prescribed_motion
