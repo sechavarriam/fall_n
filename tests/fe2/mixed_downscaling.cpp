@@ -31,6 +31,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <span>
 #include <utility>
 
@@ -238,6 +239,12 @@ TEST_CASE("the constructor checks the controls of the mixed operator")
     options = mixed_options();
     options.mixed.max_solves = 0;
     CHECK(throws_kind(ErrorKind::input, build(options)));
+    for (const double floor : {-0.1, std::numeric_limits<double>::quiet_NaN(),
+                               std::numeric_limits<double>::infinity()}) {
+        options = mixed_options();
+        options.mixed.scale_floor = floor;
+        CHECK(throws_kind(ErrorKind::input, build(options)));
+    }
     options = mixed_options();
     options.height = 0.0;
     CHECK(throws_kind(ErrorKind::usage, build(options)));
@@ -317,6 +324,36 @@ TEST_CASE("the forces of the wrapped model reach the macro ones and the rotation
     const auto response = model.response(width, height);
     CHECK((response.forces - forces).norm() == 0.0);
     CHECK((response.tangent - d).norm() == 0.0);
+}
+
+TEST_CASE("the scale floor gives a small shear force a tolerance of its own")
+{
+    // An axial force twenty times the shear forces, of which V_y is zero.
+    const Vector6 strain = macro_strain();
+    const auto state = macro_state(strain, -0.60, 0.0, 0.03);
+    const auto solve = [&](double scale_floor) {
+        auto options = mixed_options();
+        options.mixed.force_rtol = 1.0e-2;
+        options.mixed.scale_floor = scale_floor;
+        auto model = make_mixed(options);
+        REQUIRE(run_step(model, strain, state));
+        REQUIRE(model.work().num_solves < options.mixed.max_solves);
+        return model.work();
+    };
+
+    // By default the axial force is the scale of the three.
+    CHECK(fe2::MixedOptions{}.scale_floor == 1.0);
+    const auto common = solve(1.0);
+    CHECK(common.force_defect.cwiseAbs().maxCoeff() <= 1.0e-2 * 0.60);
+
+    // Each force to its own scale: V_z is above the floor of 0.01 · 0.60 and V_y is on it.
+    const auto own = solve(0.01);
+    CHECK(std::abs(own.force_defect[0]) <= 1.0e-2 * 0.60);
+    CHECK(std::abs(own.force_defect[1]) <= 1.0e-2 * 0.01 * 0.60);
+    CHECK(std::abs(own.force_defect[2]) <= 1.0e-2 * 0.03);
+    MESSAGE("V_z defect " << common.force_defect[2] << " after " << common.num_solves << " solves, "
+                          << own.force_defect[2] << " after " << own.num_solves);
+    CHECK(own.num_solves >= common.num_solves);
 }
 
 TEST_CASE("the offset is kept across steps, committed and restored")

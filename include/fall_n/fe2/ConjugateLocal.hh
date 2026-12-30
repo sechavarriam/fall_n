@@ -202,9 +202,16 @@ struct MixedOptions {
     /// (checked by the constructor).
     int max_solves{13};
     /// The corrections stop when each of N, V_y and V_z of the wrapped model is within
-    /// force_rtol · F of its macro value, with F the largest |N|, |V_y| or |V_z| handed down
-    /// so far [-]; 10⁻² by default.
+    /// force_rtol · max(|f|, scale_floor · F) of its macro value f, with F the largest |N|,
+    /// |V_y| or |V_z| handed down so far [-]; 10⁻² by default.
     double force_rtol{1.0e-2};
+    /// Smallest scale of a controlled force, as a fraction of F [-], at least 0 and finite in
+    /// Downscaling::mixed (checked by the constructor). With 1, the default, F is the scale of
+    /// the three forces, and a shear force small next to the axial force is left with a defect
+    /// that is large for it. A smaller fraction gives each force the tolerance of its own value,
+    /// and the fraction bounds it from below where the force passes through zero. With 0 a macro
+    /// force equal to zero is never reached.
+    double scale_floor{1.0};
     /// A measured secant is admitted when its magnitude is above secant_floor times its
     /// reference stiffness [-]; 2·10⁻³ by default.
     double secant_floor{2.0e-3};
@@ -1141,13 +1148,14 @@ private:
     ///
     /// After each converged solve it reads f = [N, V_y, V_z] from resultants(width, height) of
     /// the wrapped model, at face B, and the defect δ = f − f_macro, kept in work(). It stops
-    /// when δ is not finite, when every |δ_i| is within force_rtol · max(force_scale, 10⁻³⁰⁰),
-    /// or when MixedOptions::max_solves solves were spent. Otherwise, for each translation u_i:
+    /// when δ is not finite, when every |δ_i| is within its tolerance
+    /// force_rtol · max(|f_macro,i|, scale_floor · force_scale, 10⁻³⁰⁰), or when
+    /// MixedOptions::max_solves solves were spent. Otherwise, for each translation u_i:
     ///
     ///  - when the last correction moved it by more than 10⁻⁹ L, the secant k_i = Δf_i / Δu_i
     ///    replaces the one in force if its magnitude lies between secant_floor and
     ///    secant_ceiling times the reference EA / L (u_x) or GA_s / L (u_y, u_z);
-    ///  - when |δ_i| is above the tolerance, u_i moves by −δ_i / k_i, bounded in magnitude by
+    ///  - when |δ_i| is above its tolerance, u_i moves by −δ_i / k_i, bounded in magnitude by
     ///    max_move · L, or by max_first_move · L while k_i is still the reference.
     ///
     /// The wrapped model is then driven with the new translation and solved again from the
@@ -1204,7 +1212,9 @@ private:
         for (std::size_t i = 0; i < 3; ++i) {
             target[static_cast<Eigen::Index>(i)] = macro_state_.forces[controlled_forces_[i]];
         }
-        const double tolerance = control.force_rtol * std::max(mixed_.force_scale, 1.0e-300);
+        const double smallest_scale = std::max(control.scale_floor * mixed_.force_scale, 1.0e-300);
+        const Eigen::Vector3d tolerance =
+            control.force_rtol * target.cwiseAbs().cwiseMax(smallest_scale);
 
         FaceTranslation& shift = mixed_.trial;
         Eigen::Vector3d prior_offset = shift.offset;
@@ -1225,8 +1235,8 @@ private:
             }
             const Eigen::Vector3d defect = force - target;
             work_.force_defect = defect;
-            if (!defect.allFinite() || defect.cwiseAbs().maxCoeff() <= tolerance ||
-                solve >= control.max_solves) {
+            const bool balanced = (defect.array().abs() <= tolerance.array()).all();
+            if (!defect.allFinite() || balanced || solve >= control.max_solves) {
                 break;
             }
 
@@ -1252,7 +1262,7 @@ private:
             const auto converged_state = inner_.checkpoint();
 
             for (Eigen::Index i = 0; i < 3; ++i) {
-                if (std::abs(defect[i]) <= tolerance) {
+                if (std::abs(defect[i]) <= tolerance[i]) {
                     continue;
                 }
                 const bool measured = shift.measured[static_cast<std::size_t>(i)];
@@ -1441,8 +1451,8 @@ public:
     /// \param options  options of the wrapper
     /// \throws fall_n::Error of kind input in Downscaling::dual if bending_stiffness is not
     ///         positive and finite, in every mode if max_solves < 1, and in Downscaling::mixed if
-    ///         MixedOptions::axial_stiffness or shear_stiffness is not positive and finite or
-    ///         MixedOptions::max_solves < 1
+    ///         MixedOptions::axial_stiffness or shear_stiffness is not positive and finite,
+    ///         MixedOptions::max_solves < 1 or MixedOptions::scale_floor is negative or not finite
     /// \throws fall_n::Error of kind usage in DualForm::incremental with max_solves > 1 and in
     ///         Downscaling::mixed if width or height is not positive and finite, since the
     ///         corrections read the local resultants with them
@@ -1461,6 +1471,12 @@ public:
                 throw Error{ErrorKind::input,
                             "fall_n::fe2::ConjugateLocal: MixedOptions::max_solves must be at "
                             "least 1."};
+            }
+            if (!(options_.mixed.scale_floor >= 0.0) ||
+                !std::isfinite(options_.mixed.scale_floor)) {
+                throw Error{ErrorKind::input,
+                            "fall_n::fe2::ConjugateLocal: MixedOptions::scale_floor must be at "
+                            "least 0 and finite."};
             }
             if (!has_section_size_()) {
                 throw Error{ErrorKind::usage,

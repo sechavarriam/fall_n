@@ -72,6 +72,9 @@ sections after it are development versions that were tagged and not released.
   model `fe2::GuessKeeping` with `guess()` and `set_guess(guess)`, which are `fe2::ContinuumLocal`,
   `fe2::ConjugateLocal` and `fe2::LocalVariant`. A solve that does not converge from there starts
   over from the start of the step. The default, `step_start`, gives the bits of before.
+- `fe2::MixedOptions::scale_floor`: a value below 1 gives each force that `fe2::Downscaling::mixed`
+  controls a tolerance relative to its own value, bounded from below by that fraction of the
+  largest one. The default, 1, is the test of before, relative to the largest force.
 - `fe2::RankExecutor`, which divides the local models of a two-scale analysis among the ranks of a
   communicator, with the whole macro model on each of them or divided too. A site whose local model
   lives on another rank enters with `fe2::CoupledModel::add(site)`, and `local(i)` gives the local

@@ -113,7 +113,10 @@ The kinematic transfer imposes the axial and shear deformation of the beam on th
 with its rotations. `fe2::Downscaling::mixed` of `fe2::ConjugateLocal` imposes the rotations
 only: after each solve it compares the axial force and the two shear forces of face B with
 those of the macro section and moves the three translations of face B, each by a secant on
-its own force, until they agree within `fe2::MixedOptions::force_rtol`. The translation found
+its own force, until they agree within `fe2::MixedOptions::force_rtol`. By default that fraction
+is taken of the largest of the three forces, which in a column under axial load leaves a loose
+shear force. With `fe2::MixedOptions::scale_floor` below 1 it is taken of each force, or of
+`scale_floor` times the largest one where the force is smaller than that. The translation found
 is the start of the next step. A correction whose solve does not converge is undone and
 counted, and the step keeps the last converged state with the defect it has. The response of
 this operator belongs to the translated faces, so it is meant for one-way coupling, where the
