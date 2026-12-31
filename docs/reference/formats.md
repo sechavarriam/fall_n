@@ -244,7 +244,7 @@ reports.
 | `rc` | `Zone`, `BarDegree` |
 | `xfem` | `PlaneSource`, `SurfaceMeasure`, `TractionMeasure`, `SurfaceTangent` |
 | `solve` | `Method`, `LineSearch`, `AdaptiveStatus`, `bordered::NewtonStatus` |
-| `fe2` | `Coupling`, `Regime`, `Feedback`, `StopReason`, `Homogenization`, `Correction`, `Regularizer`, `ExchangeStart`, `ResponseStatus`, `TangentMode`, `TangentScheme`, `Norm`, `CheckStatus`, `CondensationStatus`, `LocalKind`, `FailureCause`, `SolveRoute`, `Downscaling`, `Station`, `DualForm`, `DualAnchor`, `LocalFamily`, `CellKinematics` |
+| `fe2` | `Coupling`, `Regime`, `Feedback`, `StopReason`, `Homogenization`, `Correction`, `Regularizer`, `ExchangeStart`, `ResponseStatus`, `TangentMode`, `TangentScheme`, `Norm`, `CheckStatus`, `CondensationStatus`, `LocalKind`, `FailureCause`, `SolveRoute`, `Downscaling`, `Upscaling`, `Station`, `DualForm`, `DualAnchor`, `LocalFamily`, `CellKinematics` |
 | `fe2::history` | `Measure`, `Seeding`, `Role`, `Direction` |
 
 ## The listing `tests/data/schema.txt`

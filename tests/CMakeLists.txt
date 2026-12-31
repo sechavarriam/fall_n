@@ -362,6 +362,10 @@ fall_n_test(fe2 mixed_downscaling
 fall_n_test(fe2 exchange_start
     LIBS FULL  LABEL unit)
 
+# Macro section that takes its moments alone from a local model.
+fall_n_test(fe2 moment_feedback
+    LIBS FULL  LABEL unit)
+
 # Scales below which the gap between the two scales is absolute.
 fall_n_test(fe2 force_scale
     LIBS FULL  LABEL unit)
@@ -453,6 +457,10 @@ fall_n_test(elem typed_points
     LIBS FULL  LABEL unit)
 
 fall_n_test(elem typed_sections
+    LIBS FULL  LABEL unit)
+
+# Imposed response in which a section answers in part with its own law.
+fall_n_test(elem law_share
     LIBS FULL  LABEL unit)
 
 fall_n_test(elem typed_hosts

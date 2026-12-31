@@ -152,6 +152,8 @@ enum	fe2::TangentMode	force_adaptive_finite_difference
 enum	fe2::TangentScheme	unknown
 enum	fe2::TangentScheme	linearized_condensation
 enum	fe2::TangentScheme	adaptive_finite_difference
+enum	fe2::Upscaling	section
+enum	fe2::Upscaling	moments
 enum	fe2::history::Direction	macro_to_local
 enum	fe2::history::Direction	local_to_macro
 enum	fe2::history::Direction	bidirectional

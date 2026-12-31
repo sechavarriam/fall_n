@@ -100,6 +100,7 @@ void for_each_table(Visit&& visit)
     visit.template operator()<fall_n::fe2::CheckStatus>("fe2::CheckStatus");
     visit.template operator()<fall_n::fe2::Regularizer>("fe2::Regularizer");
     visit.template operator()<fall_n::fe2::ExchangeStart>("fe2::ExchangeStart");
+    visit.template operator()<fall_n::fe2::Upscaling>("fe2::Upscaling");
 
     // local models
     visit.template operator()<fall_n::fe2::LocalKind>("fe2::LocalKind");

@@ -226,11 +226,18 @@ struct MixedOptions {
     double max_move{1.6e-3};
 };
 
-/// Options of ConjugateLocal: transfer operator, anchor, station, dual form, secant bounds and
-/// the controls of the mixed operator.
+/// Options of ConjugateLocal: transfer operator, resultants handed up, anchor, station, dual form,
+/// secant bounds and the controls of the mixed operator.
 struct ConjugateOptions {
     /// Transfer operator; Downscaling::kinematic passes the macro kinematics through.
     Downscaling downscaling{Downscaling::kinematic};
+    /// Resultants that the macro section takes from the response. Upscaling::section, the default,
+    /// leaves the choice of the wrapped model, which is the six resultants for the models of the
+    /// library. Upscaling::moments hands up the moments and leaves the forces to the law of the
+    /// macro section. It needs Downscaling::mixed (checked by the constructor): with the other
+    /// operators the forces of the two scales differ at the solution, and the moment handed up
+    /// would depend on the tangent.
+    Upscaling upscaling{Upscaling::section};
 
     /// Downscaling::dual: strain at which the law handed up is anchored.
     DualAnchor anchor{DualAnchor::macro_strain};
@@ -747,8 +754,11 @@ struct MixedState {
 /// model at the translated faces: N, V_y and V_z equal the macro ones within the tolerance,
 /// the moments are those of the block, and the tangent is the one of the wrapped model with
 /// respect to all six face DOFs. No anchor shift is applied, so the law handed up belongs to
-/// a strain that differs from the macro one by offset / L in ε₀, γ_y and γ_z; the operator is
-/// meant for one-way coupling, where the response is recorded and not injected.
+/// a strain that differs from the macro one by offset / L in ε₀, γ_y and γ_z. With one-way
+/// coupling the response is recorded and that difference does not matter. With two-way coupling
+/// Upscaling::moments hands up the moments and leaves the forces to the macro section, and the
+/// axial and shear strains of the block do not enter; Upscaling::section injects the six
+/// resultants at the macro strain, as if the block had been solved there.
 ///
 /// fe2::Analysis detects optional capabilities of a local model with requires-expressions.
 /// Every optional member is constrained on the wrapped type having it, so the analysis compiles
@@ -1455,10 +1465,18 @@ public:
     ///         MixedOptions::max_solves < 1 or MixedOptions::scale_floor is negative or not finite
     /// \throws fall_n::Error of kind usage in DualForm::incremental with max_solves > 1 and in
     ///         Downscaling::mixed if width or height is not positive and finite, since the
-    ///         corrections read the local resultants with them
+    ///         corrections read the local resultants with them, and with Upscaling::moments in
+    ///         another mode than Downscaling::mixed
     explicit ConjugateLocal(Inner inner, options_type options = {})
         : inner_{std::move(inner)}, options_{options}
     {
+        if (options_.upscaling == Upscaling::moments && !mixed_mode_()) {
+            throw Error{ErrorKind::usage,
+                        "fall_n::fe2::ConjugateLocal: Upscaling::moments leaves the axial and "
+                        "shear forces to the macro section, so the local model has to be solved "
+                        "at those forces: set ConjugateOptions::downscaling to "
+                        "Downscaling::mixed."};
+        }
         if (mixed_mode_()) {
             const auto positive = [](double value) { return value > 0.0 && std::isfinite(value); };
             if (!positive(options_.mixed.axial_stiffness) ||
@@ -1802,6 +1820,9 @@ public:
     /// (L/2) g; at mid-span it changes only κ_y. The shift is not added when g is zero or not
     /// finite, or when it is not finite. strain_ref is not changed.
     ///
+    /// With ConjugateOptions::upscaling = Upscaling::moments the response says so; otherwise it
+    /// keeps what the wrapped model declares.
+    ///
     /// \param width   section width [L]
     /// \param height  section height [L]
     /// \param h_pert  finite-difference step forwarded to the wrapped model
@@ -1809,15 +1830,20 @@ public:
     /// \throws fall_n::Error of kind usage at Station::midspan before the first drive()
     [[nodiscard]] SectionResponse response(double width, double height, double h_pert = 1.0e-6)
     {
+        SectionResponse response;
         if (!midspan_station_() && !applied_anchor_()) {
-            SectionResponse response = inner_.response(width, height, h_pert);
+            response = inner_.response(width, height, h_pert);
             record_local_forces_(response.forces, response.forces, response.forces);
-            return response;
+        } else {
+            auto station = station_response_(width, height, h_pert);
+            record_local_forces_(station.face_b_forces, station.station_forces,
+                                 station.response.forces);
+            response = std::move(station.response);
         }
-        auto station = station_response_(width, height, h_pert);
-        record_local_forces_(station.face_b_forces, station.station_forces,
-                             station.response.forces);
-        return std::move(station.response);
+        if (options_.upscaling == Upscaling::moments) {
+            response.upscaling = Upscaling::moments;
+        }
+        return response;
     }
 
     // ── Commit / rollback ────────────────────────────────────────────────

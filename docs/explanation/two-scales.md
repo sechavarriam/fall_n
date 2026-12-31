@@ -46,7 +46,9 @@ s(e) = s_\text{ref} + D\,(e - e_\text{ref}),
 $$
 
 which replaces the law of that section until the bridge clears it. The relaxation and the
-safeguards described below act on this affine law, not on loose force and tangent arrays.
+safeguards described below act on this affine law, not on loose force and tangent arrays. A local
+model can also hand up its moments alone, and then the macro section keeps its own law for the
+axial and shear forces ({ref}`moments-alone`).
 
 ## Local models
 
@@ -124,9 +126,11 @@ is taken of the largest of the three forces, which in a column under axial load 
 shear force. With `fe2::MixedOptions::scale_floor` below 1 it is taken of each force, or of
 `scale_floor` times the largest one where the force is smaller than that. The translation found
 is the start of the next step. A correction whose solve does not converge is undone and
-counted, and the step keeps the last converged state with the defect it has. The response of
-this operator belongs to the translated faces, so it is meant for one-way coupling, where the
-response is recorded and not injected.
+counted, and the step keeps the last converged state with the defect it has. The axial and shear
+strains of the prism are then those that its own material needs for the macro forces, and they
+differ from the strains of the macro section. One-way coupling records that response and nothing
+else depends on the difference. In a two-way step the macro section should take the moments of
+such a prism and not its six resultants, as {ref}`moments-alone` explains.
 
 ## Homogenization
 
@@ -171,6 +175,57 @@ the mesh contains.
 
 The test `fe2.tangent_length_scaling` compares the condensed tangent with finite differences
 for several span lengths.
+
+(moments-alone)=
+## Moments alone
+
+A prism that is solved at the macro axial and shear forces answers the question of which moment
+goes with a curvature under those forces. `fe2::Upscaling` chooses what the macro section does with
+that answer. With `section`, the default, the six resultants and the whole tangent replace the law
+of the section, as written above. With `moments` the section keeps its own law for
+F = (N, V_y, V_z) and takes M = (M_y, M_z, T) from the prism:
+
+$$
+\begin{aligned}
+F(e) &= F_\text{law}(e), \\
+M(e) &= M_\text{ref} + S\,(e_M - e_{M,\text{ref}}) + C\,\bigl(F_\text{law}(e) - F_\text{ref}\bigr),
+\end{aligned}
+\qquad
+S = D_{MM} - D_{MF}\,D_{FF}^{-1}\,D_{FM}, \quad C = D_{MF}\,D_{FF}^{-1} .
+$$
+
+This is the affine law of the prism with its axial and shear strains solved for the forces that the
+macro section carries. Those strains do not enter, so the two scales may disagree on them. S and C
+are also the same whether the prism measures them along the chord or on the section. The beam
+assembles the exact derivative of this response, which is not symmetric in general.
+
+```cpp
+fe2::ConjugateLocal local{std::move(prism),
+                          {.downscaling = fe2::Downscaling::mixed,
+                           .upscaling = fe2::Upscaling::moments,
+                           .station = fe2::Station::midspan,
+                           .width = 0.30,
+                           .height = 0.50,
+                           .mixed = {.axial_stiffness = EA, .shear_stiffness = GA}}};
+```
+
+- `moments` needs `Downscaling::mixed`, and the constructor refuses it with the other operators.
+  They impose the axial and shear strains, so the forces of the two scales differ at the solution
+  and the moment handed up would depend on the tangent.
+- When the prism carries the macro forces exactly, F_law(e) = F_ref at the solution and the term in
+  C vanishes. What the prism leaves of them, up to `fe2::MixedOptions::force_rtol`, reaches the
+  moments through C.
+- The axial and shear response of the macro section stays that of its own law. A softening of the
+  prism in shear or a loss of its axial stiffness does not reach the frame.
+- A prism that has cracked through can lose the stiffness in D_FF. The library takes its symmetric
+  part, scales it by the stiffnesses of the undamaged section and raises its eigenvalues to 10⁻³
+  before it inverts it, which bounds C.
+- A local model of the user hands up its moments by setting `SectionResponse::upscaling`. A beam of
+  the user takes them when it models `fe2::LawSharing`, as the beams of the library do.
+
+The test `fe2.moment_feedback` puts a local law with coupled forces and moments under a cantilever,
+whose section forces are known from statics. The station takes the curvature that the local law
+needs for its moment, and the axial and shear strains of the macro section.
 
 ## Coupling modes
 

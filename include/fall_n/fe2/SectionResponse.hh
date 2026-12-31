@@ -51,6 +51,17 @@ enum class Homogenization {
     volume_average
 };
 
+/// Which resultants of a local model take the place of those of the macro section.
+enum class Upscaling {
+    /// The six of them: the macro section answers with the affine law of the response.
+    section,
+    /// The moments M_y and M_z and the torsion T. The macro section answers N, V_y and V_z with its
+    /// own law, and its moments follow the affine law of the response at the forces that the macro
+    /// section has (BeamBridge::inject). It is meant for a local model that is solved at the macro
+    /// forces, such as ConjugateLocal with Downscaling::mixed.
+    moments
+};
+
 /// Classification of a SectionResponse.
 ///
 /// The coupling analysis counts not_ready, solve_failed and invalid_operator as failed sites.
@@ -475,7 +486,8 @@ struct RuntimeReport {
 ///
 /// The triple (strain_ref, forces, tangent) defines s(ε̄) = s₀ + D (ε̄ − ε̄₀), with
 /// ε̄₀ = strain_ref, s₀ = forces and D = ∂s/∂ε̄ the 6 × 6 section tangent; the component order is
-/// that of SectionState. The macro section at the site uses this law once the response is injected.
+/// that of SectionState. The macro section at the site uses this law once the response is injected,
+/// for its six resultants or, with Upscaling::moments, for its moments alone.
 /// When `consistent` is true, s₀ and D describe the same local state, and relaxation and limiters
 /// may move s₀ along D to another reference strain.
 struct SectionResponse {
@@ -488,6 +500,9 @@ struct SectionResponse {
     /// Reference generalized strain ε̄₀, the linearization point of the affine law. The coupling
     /// analysis sets it to the macro strain of the site.
     Eigen::Vector<double, 6> strain_ref{Eigen::Vector<double, 6>::Zero()};
+    /// Resultants that the macro section takes from the response. A local model declares it here;
+    /// ConjugateOptions::upscaling does for the model that it wraps.
+    Upscaling upscaling{Upscaling::section};
 
     /// Classification of the response.
     ResponseStatus status{ResponseStatus::not_ready};
@@ -535,9 +550,9 @@ struct SectionResponse {
     template <class Visitor>
     void each_variable(Visitor&& visit)
     {
-        visit(site, forces, tangent, strain_ref, status, homogenization, correction, asymmetry,
-              diagonal_floor, regularized, consistent, scheme, requested, condensation, check,
-              perturbation_sizes, tangent_column_valid, column_central, failed_perturbations,
+        visit(site, forces, tangent, strain_ref, upscaling, status, homogenization, correction,
+              asymmetry, diagonal_floor, regularized, consistent, scheme, requested, condensation,
+              check, perturbation_sizes, tangent_column_valid, column_central, failed_perturbations,
               spectrum, change);
     }
 };
@@ -833,6 +848,20 @@ static_assert(util::is_complete(labels(Homogenization{})));
 
 /// Label of `op` from labels(Homogenization).
 [[nodiscard]] constexpr std::string_view to_string(Homogenization op) noexcept
+{
+    return util::to_string(op);
+}
+
+/// Label table of Upscaling, found by argument-dependent lookup.
+[[nodiscard]] constexpr std::array<util::Label<Upscaling>, 2> labels(Upscaling) noexcept
+{
+    using enum Upscaling;
+    return {{{section, "section"}, {moments, "moments"}}};
+}
+static_assert(util::is_complete(labels(Upscaling{})));
+
+/// Label of `op` from labels(Upscaling).
+[[nodiscard]] constexpr std::string_view to_string(Upscaling op) noexcept
 {
     return util::to_string(op);
 }

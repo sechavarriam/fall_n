@@ -216,3 +216,17 @@ name = "iterator_category"
 kind = "member_alias"
 rule = "N19"
 reason = "Member that std::iterator_traits reads from an iterator."
+
+[[exception]]
+name = "Upscaling"
+kind = "enum"
+scope = "fall_n::fe2"
+rule = "VOCAB"
+reason = "Which resultants a local model hands up, the counterpart of fe2::Downscaling; fe2::Homogenization names how they were averaged."
+
+[[exception]]
+name = "upscaling"
+kind = "field"
+scope = "fall_n::fe2"
+rule = "VOCAB"
+reason = "Field of type fe2::Upscaling, named after it like the field downscaling."

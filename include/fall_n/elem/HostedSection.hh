@@ -32,6 +32,12 @@ namespace fall_n::elem {
 /// which keeps the resultants of the macro Newton iteration consistent with the tangent. The
 /// resultants alone give the constant f₀, and the tangent alone leaves the resultants to the law.
 ///
+/// With a share G of the law, whose response at ε is s_law(ε) with the tangent D_law(ε),
+///     s(ε) = f₀ + G (s_law(ε) − f₀) + D_hom (ε − ε₀),   ∂s/∂ε = G D_law(ε) + D_hom,
+/// so a row of G equal to that of the identity, with a zero row of D_hom, leaves its resultant to
+/// the law. The FE² coupling imposes the moments and leaves the forces to the law with it
+/// (fe2::Upscaling::moments).
+///
 /// \tparam Space  constitutive space of the section
 template <fall_n::mat::ConstitutiveSpace Space>
 struct ImposedResponse {
@@ -48,12 +54,21 @@ struct ImposedResponse {
     std::optional<vector_type> forces{};
     /// Generalized strain ε₀ at which the resultants were computed.
     std::optional<vector_type> strain_ref{};
+    /// Share G of the law of the section in the response. It acts when the three other fields are
+    /// set; empty, the default, for a response without the law.
+    std::optional<tangent_type> law_share{};
 
     /// Lists the fields, for a checkpoint (StateListing).
     template <class Visitor>
     void each_variable(Visitor&& visit)
     {
-        visit(tangent, forces, strain_ref);
+        visit(tangent, forces, strain_ref, law_share);
+    }
+
+    /// Whether the law of the section takes part in the response.
+    [[nodiscard]] bool uses_law() const noexcept
+    {
+        return law_share && tangent && forces && strain_ref;
     }
 
     /// Resultants f₀ + D_hom (k − ε₀), or f₀ alone without a tangent. \pre forces is set
@@ -71,12 +86,39 @@ struct ImposedResponse {
         return sigma;
     }
 
-    /// Removes the tangent, the resultants and the reference strain.
+    /// Resultants G s_law + (f₀ − G f₀) + D_hom (k − ε₀). A resultant that is left to the law has
+    /// the bits of the law. \pre uses_law()
+    ///
+    /// \param k           generalized strain of the section
+    /// \param law_stress  resultants s_law of the law of the section at k
+    [[nodiscard]] typename Space::stress_type
+    stress(const typename Space::strain_type& k,
+           const typename Space::stress_type& law_stress) const
+    {
+        const vector_type eps = k.components();
+        const vector_type law_part = *law_share * law_stress.components();
+        const vector_type offset = *forces - *law_share * *forces;
+        const vector_type total = law_part + offset + *tangent * (eps - *strain_ref);
+        typename Space::stress_type sigma;
+        sigma.set_components(total);
+        return sigma;
+    }
+
+    /// Tangent G D_law + D_hom. \pre uses_law()
+    ///
+    /// \param law_tangent  tangent D_law of the law of the section
+    [[nodiscard]] tangent_type total_tangent(const tangent_type& law_tangent) const
+    {
+        return *law_share * law_tangent + *tangent;
+    }
+
+    /// Removes the tangent, the resultants, the reference strain and the share of the law.
     void clear() noexcept
     {
         tangent.reset();
         forces.reset();
         strain_ref.reset();
+        law_share.reset();
     }
 };
 
@@ -125,20 +167,26 @@ public:
     /// Generalized strain of the section, the one of the displacement it was asked at.
     [[nodiscard]] const strain_type& strain() const noexcept { return strain_; }
 
-    /// Resultants at k: those of the imposed response when it has some, and otherwise those of
-    /// the law from the committed state. Nothing changes.
+    /// Resultants at k: those of the imposed response when it has some, with the share of the law
+    /// that it takes, and otherwise those of the law from the committed state. Nothing changes.
     [[nodiscard]] stress_type stress(const strain_type& k) const
     {
+        if (imposed_->uses_law()) {
+            return imposed_->stress(k, points_->stress(index_, k));
+        }
         if (imposed_->forces) {
             return imposed_->stress(k);
         }
         return points_->stress(index_, k);
     }
 
-    /// Tangent at k: the imposed one when there is one, and otherwise that of the law from the
-    /// committed state. Nothing changes.
+    /// Tangent at k: the imposed one when there is one, with the share of the law that it takes,
+    /// and otherwise that of the law from the committed state. Nothing changes.
     [[nodiscard]] tangent_type tangent(const strain_type& k) const
     {
+        if (imposed_->uses_law()) {
+            return tangent_type{imposed_->total_tangent(points_->tangent(index_, k))};
+        }
         if (imposed_->tangent) {
             return tangent_type{*imposed_->tangent};
         }

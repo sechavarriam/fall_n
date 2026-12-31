@@ -451,14 +451,16 @@ public:
     // ── FE² coupling: homogenized section response ──────────────────
 
     /// Sets the homogenized tangent D_hom of the section at station gp, see
-    /// ImposedResponse::tangent.
+    /// ImposedResponse::tangent, and removes the share of the law.
     ///
     /// \throws fall_n::Error of kind usage when gp ≥ N − 1
     void override_tangent(std::size_t gp,
                           const Eigen::Matrix<double, num_components, num_components>& D_hom)
     {
         check_point("override_tangent", gp);
-        imposed_slot(gp).tangent = D_hom;
+        auto& imposed = imposed_slot(gp);
+        imposed.tangent = D_hom;
+        imposed.law_share.reset();
     }
 
     /// Sets the homogenized resultants f_hom of the section at station gp and the generalized
@@ -473,6 +475,18 @@ public:
         auto& imposed = imposed_slot(gp);
         imposed.forces = f_hom;
         imposed.strain_ref = strain_ref;
+    }
+
+    /// Gives the law of the section at station gp the share G in its imposed response, see
+    /// ImposedResponse::law_share. It takes effect with the homogenized tangent and resultants;
+    /// override_tangent removes it, so it is set after them.
+    ///
+    /// \throws fall_n::Error of kind usage when gp ≥ N − 1
+    void override_law_share(std::size_t gp,
+                            const Eigen::Matrix<double, num_components, num_components>& G)
+    {
+        check_point("override_law_share", gp);
+        imposed_slot(gp).law_share = G;
     }
 
     /// Removes the homogenized overrides of the section at station gp.
@@ -621,7 +635,10 @@ public:
             strain.set_components(B_gp * u_loc);
 
             stress_type sigma;
-            if (const auto& imposed = imposed_at(gp); imposed.forces) {
+            if (const auto& imposed = imposed_at(gp); imposed.uses_law()) {
+                require_solution(points_.respond(gp, strain, sigma));
+                sigma = imposed.stress(strain, sigma);
+            } else if (imposed.forces) {
                 sigma = imposed.stress(strain);
             } else {
                 require_solution(points_.respond(gp, strain, sigma));
@@ -659,7 +676,10 @@ public:
             strain.set_components(B_gp * u_loc);
 
             tangent_type C_t;
-            if (const auto& imposed = imposed_at(gp); imposed.tangent) {
+            if (const auto& imposed = imposed_at(gp); imposed.uses_law()) {
+                require_solution(points_.linearize(gp, strain, C_t));
+                C_t = imposed.total_tangent(C_t);
+            } else if (imposed.tangent) {
                 C_t = *imposed.tangent;
             } else {
                 require_solution(points_.linearize(gp, strain, C_t));

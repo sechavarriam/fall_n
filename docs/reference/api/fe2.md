@@ -118,6 +118,12 @@ The library provides these models:
 ```{doxygenconcept} fall_n::fe2::GuessKeeping
 ```
 
+```{doxygenenum} fall_n::fe2::Upscaling
+```
+
+```{doxygenconcept} fall_n::fe2::LawSharing
+```
+
 ```{doxygenstruct} fall_n::fe2::SectionDrive
 :members:
 ```

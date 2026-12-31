@@ -654,6 +654,11 @@ static_assert(!fe2::Silenceable<Bare>);
 static_assert(fe2::ProfileBridge<FrameBridge>);
 static_assert(!fe2::ProfileBridge<Bare>);
 
+// A beam whose section keeps its own law for part of an imposed response.
+static_assert(fe2::LawSharing<Beam3>);
+static_assert(fe2::LawSharing<elem::TimoshenkoBeam<3>>);
+static_assert(!fe2::LawSharing<Truss3>);
+
 // The executor that divides the sites among ranks says which rank has each one.
 static_assert(fe2::SiteOwning<fe2::RankExecutor>);
 static_assert(!fe2::SiteOwning<fe2::SerialExecutor>);

@@ -75,6 +75,13 @@ sections after it are development versions that were tagged and not released.
 - `fe2::MixedOptions::scale_floor`: a value below 1 gives each force that `fe2::Downscaling::mixed`
   controls a tolerance relative to its own value, bounded from below by that fraction of the
   largest one. The default, 1, is the test of before, relative to the largest force.
+- `fe2::ConjugateOptions::upscaling`, an `fe2::Upscaling`: with `moments` the macro section takes
+  its two bending moments and its torsion from a local model that `fe2::Downscaling::mixed` solves at
+  the macro forces, and keeps its own law for the axial and shear forces. A local model of the user
+  asks for it with `fe2::SectionResponse::upscaling`. The beams that can do it model
+  `fe2::LawSharing`, with `override_law_share(gp, G)`, which gives the law of the section a share G
+  of an imposed response (`elem::ImposedResponse::law_share`). The default, `section`, gives the
+  bits of before.
 - `fe2::Tolerances::force_scale` and `fe2::Tolerances::tangent_scale`, the force and the stiffness
   below which a gap between the two scales is measured in absolute terms, and
   `fe2::GapScales::floor` with the same meaning in `fe2::measure_gap`. The default, 1 in the units of

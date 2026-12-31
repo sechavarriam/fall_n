@@ -7,7 +7,8 @@
 /// fe2::BeamBridge, the macro side of a two-scale (FE²) coupling on a beam model: it reads the
 /// section kinematics that drive the local models (downscaling) and injects their homogenized
 /// section law into the beam sections (homogenization); fe2::BlockSpan is the part of an element
-/// that a local block takes. Generalized strains in the convention of fe2::SectionKinematics,
+/// that a local block takes, and fe2::LawSharing a beam whose section can answer in part with its
+/// own law. Generalized strains in the convention of fe2::SectionKinematics,
 /// Timoshenko kinematics [Timoshenko1921], FE² [FeyelChaboche2000_FE2].
 
 #include <array>
@@ -29,6 +30,8 @@
 #include <fall_n/fe2/Coordinator.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SectionKinematics.hh>
+#include <fall_n/fe2/detail/moment_feedback.hh>
+#include <fall_n/mat/spaces.hh>
 #include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/solve/capabilities.hh>
 #include <fall_n/solve/detail/demand_ranks.hh>
@@ -48,6 +51,23 @@ struct BlockSpan {
 
     /// Memberwise equality.
     [[nodiscard]] constexpr bool operator==(const BlockSpan&) const = default;
+};
+
+/// Beam whose section can answer in part with its own law while a homogenized response is imposed
+/// on it, which Upscaling::moments needs.
+///
+/// override_law_share(gp, G) sets the share G of the law (elem::ImposedResponse::law_share), and
+/// section_at(gp, e).tangent() gives the tangent of the virgin section. elem::Beam and
+/// elem::TimoshenkoBeam with the space mat::Timoshenko3D model it.
+///
+/// \tparam Beam  beam element type
+template <typename Beam>
+concept LawSharing = requires(Beam& beam,
+                              std::size_t gp,
+                              const mat::Timoshenko3D::strain_type& strain,
+                              const Eigen::Matrix<double, 6, 6>& share) {
+    beam.override_law_share(gp, share);
+    { beam.section_at(gp, strain).tangent() } -> std::convertible_to<Eigen::Matrix<double, 6, 6>>;
 };
 
 /// Bridge between a macro beam model and the local models of its sites.
@@ -338,8 +358,22 @@ public:
     /// response.forces + D (e − response.strain_ref) as its resultants until clear. Nothing on a
     /// rank that does not have the element.
     ///
+    /// With Upscaling::moments the law of the section keeps the forces. Split the resultants into
+    /// F = (N, V_y, V_z) and M = (M_y, M_z, T), the strain into e_F and e_M, and D into blocks.
+    /// With (F₀, M₀) the resultants and e_M⁰ the curvatures and the twist of the response, the
+    /// section returns
+    ///     F(e) = F_law(e),   M(e) = M₀ + S (e_M − e_M⁰) + C (F_law(e) − F₀),
+    ///     S = D_MM − D_MF D_FF⁻¹ D_FM,   C = D_MF D_FF⁻¹,
+    /// the moments of the affine law of the response at the forces F_law(e). The axial and shear
+    /// strains of the response do not enter, so a local model solved at the macro forces may have
+    /// others. When it carries those forces exactly the term in C vanishes at the solution, and
+    /// what its solve leaves of them reaches the moments through C. D_FF is symmetrized, scaled by
+    /// the stiffnesses EA, GA_y and GA_z of the virgin section, and its eigenvalues are raised to
+    /// 10⁻³ before it is inverted.
+    ///
     /// \param response  homogenized section law of a local model
-    /// \throws fall_n::Error of kind usage as beam_at
+    /// \throws fall_n::Error of kind usage as beam_at, and with Upscaling::moments when the beam
+    ///         does not model LawSharing
     /// \throws std::out_of_range   when the section point does not exist
     void inject(const SectionResponse& response)
     {
@@ -347,8 +381,25 @@ public:
             return;
         }
         auto& beam = beam_at(response.site.element_id);
-        beam.override_tangent(response.site.section_point, response.tangent);
-        beam.override_forces(response.site.section_point, response.forces, response.strain_ref);
+        const std::size_t gp = response.site.section_point;
+        if (response.upscaling == Upscaling::moments) {
+            if constexpr (LawSharing<Beam>) {
+                const Eigen::Matrix<double, 6, 6> virgin =
+                    beam.section_at(gp, mat::Timoshenko3D::strain_type{}).tangent();
+                const auto feedback = detail::moment_feedback(response.tangent, virgin);
+                beam.override_tangent(gp, feedback.tangent);
+                beam.override_forces(gp, response.forces, response.strain_ref);
+                beam.override_law_share(gp, feedback.law_share);
+                return;
+            } else {
+                throw Error{ErrorKind::usage,
+                            "fall_n::fe2::BeamBridge: the response hands up its moments alone "
+                            "(Upscaling::moments), and the section of this beam cannot keep its "
+                            "own law for the forces (fe2::LawSharing)"};
+            }
+        }
+        beam.override_tangent(gp, response.tangent);
+        beam.override_forces(gp, response.forces, response.strain_ref);
     }
 
     /// Restores the own law of the section of a site, removing an injected law. Nothing on a rank

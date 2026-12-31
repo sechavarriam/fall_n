@@ -17,7 +17,7 @@ ctest --test-dir <build> -R "^mat\."         # one namespace
 
 The cost label is the time a test takes on its own in a Release build: `unit` under
 3 s, `integration` from 3 to 60 s and `slow` over 60 s.
-227 tests are `unit`, 5 `integration` and 0 `slow`.
+229 tests are `unit`, 5 `integration` and 0 `slow`.
 No test takes over 60 s, so no test carries the label `slow`.
 
 ## api
@@ -69,6 +69,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `elem.body_force` | unit, elem | `tests/elem/body_force.cpp` |
 | `elem.fiber_beam` | unit, elem | `tests/elem/fiber_beam.cpp` |
 | `elem.frame_builder` | unit, elem | `tests/elem/frame_builder.cpp` |
+| `elem.law_share` | unit, elem | `tests/elem/law_share.cpp` |
 | `elem.linear_stiffness` | unit, elem | `tests/elem/linear_stiffness.cpp` |
 | `elem.mass` | unit, elem | `tests/elem/mass.cpp` |
 | `elem.mass_lumping` | unit, elem | `tests/elem/mass_lumping.cpp` |
@@ -139,6 +140,7 @@ No test takes over 60 s, so no test carries the label `slow`.
 | `fe2.kinematic_variants` | unit, fe2 | `tests/fe2/kinematic_variants.cpp` |
 | `fe2.local_options` | unit, fe2 | `tests/fe2/local_options.cpp` |
 | `fe2.mixed_downscaling` | unit, fe2 | `tests/fe2/mixed_downscaling.cpp` |
+| `fe2.moment_feedback` | unit, fe2 | `tests/fe2/moment_feedback.cpp` |
 | `fe2.options` | unit, fe2 | `tests/fe2/options.cpp` |
 | `fe2.ranks` | unit, fe2 | `tests/fe2/ranks.cpp` |
 | `fe2.ranks_np2` | mpi | `tests/fe2/ranks.cpp` |
