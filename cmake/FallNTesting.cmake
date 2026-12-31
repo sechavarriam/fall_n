@@ -9,12 +9,14 @@
 #     SOURCE is relative to the project root, as it was when the tests were registered in
 #     the root CMakeLists.txt.
 #
-#   fall_n_test(<ns> <topic> [LIBS <tier>] [LABEL <label>] [LEGACY_MAIN]
+#   fall_n_test(<ns> <topic> [LIBS <tier>] [LABEL <label>] [LEGACY_MAIN] [HEAVY]
 #               [TARGET <target>] [NAME <test>] [SOURCE <file>])
 #     For tests/<ns>/<topic>.cpp. Defaults: LIBS FULL, LABEL unit, the common doctest
 #     main, TARGET test_<ns>_<topic>, NAME <ns>.<topic>; SOURCE is relative to the calling
 #     directory. The test carries two labels, its level and <ns>. LEGACY_MAIN is for a test
-#     that still defines its own main().
+#     that still defines its own main(). HEAVY is for a test that compiles a continuum local
+#     model: with FALL_N_SANITIZE those tests are compiled one at a time (see fall_n_heavy
+#     below).
 #
 #   fall_n_mpi_test(<ns> <topic> RANKS <n>...)
 #     Runs the program of fall_n_test(<ns> <topic>) again on each number of ranks, as the test
@@ -44,6 +46,14 @@
 # so CI builds exactly what `ctest -L <label>` runs. Tests run in the top build directory and
 # write under test_output/<test name>/ there (tests/support/paths.hh). FALL_N_TEST_DATA holds
 # the path of tests/data, the shipped inputs.
+
+# With the address and undefined sanitizers one compiler process needs up to 10 GB for a test of
+# a continuum local model, and two of them do not fit in the 16 GB of a CI runner. Ninja gives
+# the heavy tests a pool with one job, and the other jobs go on with the light tests. The other
+# generators ignore the pool.
+if(FALL_N_SANITIZE)
+  set_property(GLOBAL APPEND PROPERTY JOB_POOLS fall_n_heavy=1)
+endif()
 
 function(_fall_n_register_test target name source libs label doctest)
   add_executable(${target} ${source})
@@ -108,7 +118,7 @@ function(fall_n_add_test)
 endfunction()
 
 function(fall_n_test ns topic)
-  cmake_parse_arguments(ARG "LEGACY_MAIN" "TARGET;NAME;SOURCE;LIBS;LABEL" "" ${ARGN})
+  cmake_parse_arguments(ARG "LEGACY_MAIN;HEAVY" "TARGET;NAME;SOURCE;LIBS;LABEL" "" ${ARGN})
   if(NOT ARG_TARGET)
     set(ARG_TARGET test_${ns}_${topic})
   endif()
@@ -134,6 +144,9 @@ function(fall_n_test ns topic)
   endif()
   _fall_n_register_test("${ARG_TARGET}" "${ARG_NAME}" "${ARG_SOURCE}" "${ARG_LIBS}"
                         "${ARG_LABEL}" ${_doctest})
+  if(ARG_HEAVY AND FALL_N_SANITIZE)
+    set_target_properties(${ARG_TARGET} PROPERTIES JOB_POOL_COMPILE fall_n_heavy)
+  endif()
   # A second label with the namespace, so that ctest -L <ns> runs the tests of one namespace.
   set_property(TEST ${ARG_NAME} APPEND PROPERTY LABELS ${ns})
 endfunction()

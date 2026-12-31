@@ -67,10 +67,12 @@ configuration, and `ci-linux` runs the unit and integration tests of the Linux l
 
 `cmake/FallNTesting.cmake` registers the tests.
 
-- `fall_n_test(<ns> <topic> [LIBS FULL|CORE|EIGEN|VTK|NONE] [LABEL unit|integration|slow])`
+- `fall_n_test(<ns> <topic> [LIBS FULL|CORE|EIGEN|VTK|NONE] [LABEL unit|integration|slow] [HEAVY])`
   builds `tests/<ns>/<topic>.cpp` as `test_<ns>_<topic>` and registers the CTest name
   `<ns>.<topic>` with two labels, its level and its namespace. The library tier selects the
-  dependencies it links (FULL is MPI, PETSc, Eigen and VTK).
+  dependencies it links (FULL is MPI, PETSc, Eigen and VTK). `HEAVY` marks a test that compiles
+  a continuum local model of `fe2`: with `FALL_N_SANITIZE` one compiler process takes up to
+  10 GB there, and Ninja compiles those tests one at a time.
 - `fall_n_compile_fail(<ns> <case> MATCH <regex>)` registers a source that the library must
   reject at compile time. The test passes only when the build fails with output that matches
   the expected diagnostic. `fall_n_compile_pass(<ns> <case>)` registers the positive control

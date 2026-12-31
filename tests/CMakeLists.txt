@@ -76,7 +76,7 @@ fall_n_test(solve multigrid
 fall_n_mpi_test(solve multigrid RANKS 2 3)
 
 fall_n_test(io schema
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(elem node_blocks
     LIBS FULL  LABEL unit)
@@ -103,7 +103,7 @@ fall_n_test(fe2 tangent_floor
     LIBS EIGEN  LABEL unit)
 
 fall_n_test(fe2 consistency
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(petsc element_matrix
     LIBS FULL  LABEL unit)
@@ -236,7 +236,7 @@ fall_n_test(mat uniaxial_stress
     LIBS FULL  LABEL unit)
 
 fall_n_test(api instantiation
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(mesh building
     LIBS FULL  LABEL unit)
@@ -263,7 +263,7 @@ fall_n_test(fe2 executor
 
 # The local models of a two-scale analysis on several ranks.
 fall_n_test(fe2 ranks
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 fall_n_mpi_test(fe2 ranks RANKS 2 3)
 
 fall_n_test(fe2 runtime
@@ -273,7 +273,7 @@ fall_n_test(fe2 options
     LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 local_options
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(mat type_erasure
     LIBS FULL  LABEL unit)
@@ -327,13 +327,13 @@ fall_n_test(elem body_force
     LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 continuum_local
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(fe2 tangent_norms
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(fe2 tangent_length_scaling
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Downscaling wrapper of the local model. No precompiled header: the first include of the
 # test is the header under test.
@@ -344,27 +344,27 @@ set_target_properties(test_fe2_conjugate_local PROPERTIES
 
 # The same wrapper on the continuum local model.
 fall_n_test(fe2 conjugate_continuum
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # The same wrapper on a boundary-reaction local model whose tangent couples bending with shear.
 fall_n_test(fe2 conjugate_reaction
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Transverse restraint of the end faces of the continuum local model.
 fall_n_test(fe2 face_restraint
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Force-controlled translations of face B in the downscaling wrapper.
 fall_n_test(fe2 mixed_downscaling
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Start of the local solves in each exchange of a two-way step.
 fall_n_test(fe2 exchange_start
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Macro section that takes its moments alone from a local model.
 fall_n_test(fe2 moment_feedback
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Scales below which the gap between the two scales is absolute.
 fall_n_test(fe2 force_scale
@@ -376,10 +376,10 @@ fall_n_test(fe2 bridge_span
 
 # A local block under a beam that rotates as a rigid body.
 fall_n_test(fe2 corotational_site
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(fe2 gap_norms
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(rc bond_slip
     LIBS FULL  LABEL unit)
@@ -485,7 +485,7 @@ fall_n_test(api deduction
 
 # Positive and negative cases of the capability concepts that the library tests.
 fall_n_test(api concepts
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 # Full names of six composite types (tools/naming/type_names.cpp). The program only prints
 # them, for the naming record; it checks nothing.
@@ -631,10 +631,10 @@ fall_n_test(solve prescribed_motion
     LIBS FULL  LABEL unit)
 
 fall_n_test(fe2 xfem_patch
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(fe2 xfem_local
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(fe2 history_transfer
     LIBS FULL  LABEL unit)
@@ -643,7 +643,7 @@ fall_n_test(solve profile
     LIBS CORE  LABEL unit)
 
 fall_n_test(solve user_options
-    LIBS FULL  LABEL unit)
+    LIBS FULL  LABEL unit  HEAVY)
 
 fall_n_test(solve adapt_steps
     LIBS FULL  LABEL unit)
