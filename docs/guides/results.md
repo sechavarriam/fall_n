@@ -96,10 +96,13 @@ pauses the run at the first step whose largest demand exceeds the limit.
 The recorders log one line at `on_start` and one at `on_end` through `util::log`, which shows
 them with `util::set_level(util::Level::info)`. `io::Progress` writes to its stream directly.
 
+Every function that a program calls to write a file creates its folder, and throws `fall_n::Error`
+of kind `io` with the name of the file when it cannot be written. What the library writes along a
+run, the snapshots of `io::vtk::Recorder` and of the local models of `fe2`, logs a warning instead
+and the run goes on.
+
 The comments of the headers state these limitations.
 
-- `write_csv` and `write_hysteresis_csv` return without writing and without an error when the
-  file cannot be opened.
 - The peak of `io::FiberRecorder` is the ratio at the final state, not the envelope over the
   run. The recorder keeps every fiber of every target element in memory.
 - `io::PeakTracker` does nothing at `on_start`, so a tracker reused for a second run keeps the

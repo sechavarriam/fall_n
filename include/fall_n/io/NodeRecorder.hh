@@ -32,6 +32,7 @@
 #include <fall_n/petsc/detail/gather.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/io/detail/output_file.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -226,20 +227,19 @@ public:
     /// Writes the samples as CSV in the layout recorder_schema.
     ///
     /// The header is `time` followed by node_recorder_column of every channel; each row holds
-    /// the time and the channel values of one sample, in the format {:.8e}. Known limitation:
-    /// when the file cannot be opened the function returns without writing and without an
-    /// error. In the scope all_ranks only rank 0 of the model writes, and the call returns on the
-    /// others without waiting for it.
+    /// the time and the channel values of one sample, in the format {:.8e}. In the scope
+    /// all_ranks only rank 0 of the model writes, and the call returns on the others without
+    /// waiting for it.
     ///
-    /// \param filename  path of the file; its directory must exist
+    /// \param filename  path of the file; its directory is created when missing
+    /// \throws fall_n::Error of kind io when the file cannot be written
     void write_csv(const std::string& filename) const
     {
         if (!is_writer_) {
             return;
         }
-        std::ofstream ofs(filename);
-        if (!ofs)
-            return;
+        constexpr std::string_view caller{"fall_n::io::NodeRecorder::write_csv"};
+        std::ofstream ofs = detail::open_text(filename, caller);
 
         // Header
         ofs << "time";
@@ -254,6 +254,7 @@ public:
                 ofs << std::format(",{:.8e}", data_[c][s]);
             ofs << '\n';
         }
+        detail::close_text(ofs, filename, caller);
     }
 };
 

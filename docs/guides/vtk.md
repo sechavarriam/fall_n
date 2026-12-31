@@ -113,14 +113,16 @@ The header states these limitations. The mesh and the cloud are built by the fir
 needs them and keep their point positions afterwards, so with current coordinates an exporter
 serves one state only. `clear_fields()` drops every field and keeps the grids, which suits
 another state at reference positions. An optional field present at some points only is
-appended in point order without gaps, so its values do not stay on their points. A failed
-write is not reported.
+appended in point order without gaps, so its values do not stay on their points.
 
 `io::vtk::write_point_fields(path, model)` writes the stress and strain in Voigt order, the
 extreme principal stresses and strains, the damage and the first crack of every material
 point of a model, without the VTK library. A field that a law writes under a name of its own
-goes to the array `qp_` and that name, as in the cloud of `ModelExporter`. It returns `false`
-when the file cannot be written.
+goes to the array `qp_` and that name, as in the cloud of `ModelExporter`.
+
+Every writer creates the folder of its file and throws `fall_n::Error` of kind `io`, with the name
+of the file, when it cannot be written. `io::vtk::Recorder` and the local models of `fe2`, which
+write along a run, log a warning instead, and the run goes on (`tests/io/unwritable.cpp`).
 
 ## Beam and shell models
 

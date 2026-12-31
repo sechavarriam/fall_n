@@ -51,6 +51,7 @@
 #include <fall_n/Element.hh>
 #include <fall_n/elem/ElementRef.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
+#include <fall_n/io/vtk/detail/write_data.hh>
 #include <fall_n/io/vtk/legend.hh>
 #include <fall_n/petsc/Scope.hh>
 #include <fall_n/petsc/vec.hh>
@@ -313,25 +314,21 @@ rank_file(const std::string& filename, const ModelType& model, petsc::Scope scop
 /// index refers to it by that relative file name, with index k and name n.
 /// Before writing, each block loses the information keys of its point and cell arrays and
 /// gains the field-data string "schema" = frame_schema_id (legend.hh), so the blocks are
-/// modified in place. The parent directory is created when missing. The VTK writer reports a
-/// failed .vtp through its own error output; this function does not detect it.
+/// modified in place. The parent directory is created when missing.
 ///
 /// \param filename  path of the .vtm index
 /// \param blocks    (name, polydata) pairs in index order; the pointers are not owned
 /// \pre every pointer in blocks is non-null (not checked)
-/// \throws fall_n::Error of kind io when the index file cannot be opened
-/// \throws std::filesystem::filesystem_error  when the directory cannot be created
+/// \throws fall_n::Error of kind io when the directory cannot be created or a file cannot be
+///         written
 inline void
 write_index(const std::string& filename,
             std::span<const std::pair<std::string, vtkSmartPointer<vtkPolyData>>> blocks)
 {
     namespace fs = std::filesystem;
 
+    constexpr std::string_view caller{"fall_n::io::vtk::FrameExporter"};
     const fs::path vtm_path{filename};
-    if (!vtm_path.parent_path().empty()) {
-        fs::create_directories(vtm_path.parent_path());
-    }
-
     const std::string stem = vtm_path.stem().string();
 
     for (const auto& [name, poly] : blocks) {
@@ -349,17 +346,10 @@ write_index(const std::string& filename,
         }
         add_schema(poly->GetFieldData(), frame_schema_id);
         vtkNew<vtkXMLPolyDataWriter> writer;
-        writer->SetFileName(sidecar.string().c_str());
-        writer->SetInputData(poly);
-        writer->SetDataModeToAscii();
-        writer->Write();
+        write_data(*writer, poly, sidecar.string(), caller);
     }
 
-    std::ofstream vtm(filename);
-    if (!vtm) {
-        throw Error{ErrorKind::io, "fall_n::io::vtk::FrameExporter: failed to open '" + filename +
-                                       "' for writing."};
-    }
+    std::ofstream vtm = io::detail::open_text(vtm_path, caller);
 
     vtm << "<?xml version=\"1.0\"?>\n";
     vtm << "<VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" "
@@ -373,6 +363,7 @@ write_index(const std::string& filename,
     }
     vtm << "  </vtkMultiBlockDataSet>\n";
     vtm << "</VTKFile>\n";
+    io::detail::close_text(vtm, vtm_path, caller);
 }
 
 /// Fields at the point (y, z) of the cross-section of a beam at the natural coordinate ξ, for

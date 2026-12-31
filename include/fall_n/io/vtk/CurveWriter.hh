@@ -32,6 +32,8 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/mat/sample_curve.hh>
+#include <fall_n/io/detail/output_file.hh>
+#include <fall_n/io/vtk/detail/write_data.hh>
 #include <fall_n/io/vtk/legend.hh>
 
 namespace fall_n::io::vtk {
@@ -225,9 +227,6 @@ write_curve_blocks(const std::string& filename,
     namespace fs = std::filesystem;
 
     const fs::path vtm_path{filename};
-    if (!vtm_path.parent_path().empty()) {
-        fs::create_directories(vtm_path.parent_path());
-    }
 
     const std::string stem = vtm_path.stem().string();
 
@@ -235,17 +234,10 @@ write_curve_blocks(const std::string& filename,
         const fs::path sidecar =
             vtm_path.parent_path() / (stem + "_" + sanitize_curve_name(name) + ".vtp");
         vtkNew<vtkXMLPolyDataWriter> writer;
-        writer->SetFileName(sidecar.string().c_str());
-        writer->SetInputData(poly);
-        writer->SetDataModeToAscii();
-        writer->Write();
+        write_data(*writer, poly, sidecar.string(), "fall_n::io::vtk::CurveWriter");
     }
 
-    std::ofstream vtm(filename);
-    if (!vtm) {
-        throw Error{ErrorKind::io,
-                    "fall_n::io::vtk::CurveWriter: failed to open '" + filename + "' for writing."};
-    }
+    std::ofstream vtm = io::detail::open_text(vtm_path, "fall_n::io::vtk::CurveWriter");
 
     vtm << "<?xml version=\"1.0\"?>\n";
     vtm << "<VTKFile type=\"vtkMultiBlockDataSet\" version=\"1.0\" "
@@ -259,6 +251,7 @@ write_curve_blocks(const std::string& filename,
     }
     vtm << "  </vtkMultiBlockDataSet>\n";
     vtm << "</VTKFile>\n";
+    io::detail::close_text(vtm, vtm_path, "fall_n::io::vtk::CurveWriter");
 }
 
 /// Writes a series as CSV with the header `<x_name>,<y_name>,step,path_parameter` and one row
@@ -270,21 +263,14 @@ write_curve_blocks(const std::string& filename,
 /// \throws fall_n::Error of kind io when the file cannot be opened
 inline void write_table(const Curve& series, const std::filesystem::path& filename)
 {
-    if (!filename.parent_path().empty()) {
-        std::filesystem::create_directories(filename.parent_path());
-    }
-
-    std::ofstream out(filename);
-    if (!out) {
-        throw Error{ErrorKind::io, "fall_n::io::vtk::CurveWriter: failed to open '" +
-                                       filename.string() + "' for writing."};
-    }
+    std::ofstream out = io::detail::open_text(filename, "fall_n::io::vtk::CurveWriter");
 
     out << series.x_name << "," << series.y_name << ",step,path_parameter\n";
     for (const auto& sample : series.samples) {
         out << sample.abscissa << "," << sample.ordinate << "," << sample.step << ","
             << sample.path_parameter << "\n";
     }
+    io::detail::close_text(out, filename, "fall_n::io::vtk::CurveWriter");
 }
 
 /// Writes the index of a bundle: the header `name,file,abscissa,ordinate,num_samples` and one
@@ -299,15 +285,7 @@ inline void write_curve_index(std::span<const Curve> series,
                               const std::filesystem::path& filename,
                               std::string_view stem)
 {
-    if (!filename.parent_path().empty()) {
-        std::filesystem::create_directories(filename.parent_path());
-    }
-
-    std::ofstream out(filename);
-    if (!out) {
-        throw Error{ErrorKind::io, "fall_n::io::vtk::CurveWriter: failed to open '" +
-                                       filename.string() + "' for writing."};
-    }
+    std::ofstream out = io::detail::open_text(filename, "fall_n::io::vtk::CurveWriter");
 
     out << "name,file,abscissa,ordinate,num_samples\n";
     for (const auto& entry : series) {
@@ -315,6 +293,7 @@ inline void write_curve_index(std::span<const Curve> series,
         out << entry.name << "," << sidecar << "," << entry.x_name << "," << entry.y_name << ","
             << entry.samples.size() << "\n";
     }
+    io::detail::close_text(out, filename, "fall_n::io::vtk::CurveWriter");
 }
 
 /// Writes a ParaView Python script that opens the table `<stem>_<name>.vtt` of every series,
@@ -330,15 +309,7 @@ inline void write_chart(std::span<const Curve> series,
                         const std::filesystem::path& filename,
                         std::string_view stem)
 {
-    if (!filename.parent_path().empty()) {
-        std::filesystem::create_directories(filename.parent_path());
-    }
-
-    std::ofstream out(filename);
-    if (!out) {
-        throw Error{ErrorKind::io, "fall_n::io::vtk::CurveWriter: failed to open '" +
-                                       filename.string() + "' for writing."};
-    }
+    std::ofstream out = io::detail::open_text(filename, "fall_n::io::vtk::CurveWriter");
 
     out << "# Auto-generated ParaView helper for constitutive curves.\n";
     out << "# Run from ParaView with Tools -> Python Shell -> Run Script,\n";
@@ -377,6 +348,7 @@ inline void write_chart(std::span<const Curve> series,
     out << "    if hasattr(display, 'SeriesLabel'):\n";
     out << "        display.SeriesLabel = [curve['y'], curve['name']]\n\n";
     out << "RenderAllViews()\n";
+    io::detail::close_text(out, filename, "fall_n::io::vtk::CurveWriter");
 }
 
 } // namespace detail
@@ -393,34 +365,25 @@ public:
     ///
     /// \param series    the series to write
     /// \param filename  path of the file, with one of the three extensions
-    /// \throws fall_n::Error of kind input for another extension, and of kind io when the CSV
-    ///         cannot be opened
+    /// \throws fall_n::Error of kind input for another extension, and of kind io when the file
+    ///         cannot be written
     void write(const Curve& series, const std::string& filename) const
     {
-        namespace fs = std::filesystem;
-        const fs::path path{filename};
-        if (!path.parent_path().empty()) {
-            fs::create_directories(path.parent_path());
-        }
+        constexpr std::string_view caller{"fall_n::io::vtk::CurveWriter::write"};
+        const std::filesystem::path path{filename};
         const auto ext = path.extension().string();
 
         if (ext == ".vtp") {
             auto poly = detail::curve_line(series);
             vtkNew<vtkXMLPolyDataWriter> writer;
-            writer->SetFileName(filename.c_str());
-            writer->SetInputData(poly);
-            writer->SetDataModeToAscii();
-            writer->Write();
+            detail::write_data(*writer, poly, filename, caller);
             return;
         }
 
         if (ext == ".vtt") {
             auto table = detail::curve_table(series);
             vtkNew<vtkXMLTableWriter> writer;
-            writer->SetFileName(filename.c_str());
-            writer->SetInputData(table);
-            writer->SetDataModeToAscii();
-            writer->Write();
+            detail::write_data(*writer, table, filename, caller);
             return;
         }
 
@@ -472,10 +435,6 @@ public:
         const fs::path directory = prefix.parent_path();
         const std::string stem =
             prefix.has_extension() ? prefix.stem().string() : prefix.filename().string();
-
-        if (!directory.empty()) {
-            fs::create_directories(directory);
-        }
 
         for (const auto& entry : series) {
             const fs::path sidecar =

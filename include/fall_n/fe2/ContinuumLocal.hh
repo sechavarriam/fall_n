@@ -1707,7 +1707,7 @@ public:
     ///
     /// VTK is written, and the detailed crack records kept, when the VTK interval of the options
     /// (VtkOptions::interval) is > 0 and the step count is a multiple of it. The crack summary is
-    /// refreshed every call.
+    /// refreshed every call. A file that cannot be written logs a warning, and the run goes on.
     ///
     /// \param time  time of the macro step, as the analysis counts it, written in the VTK series
     void finish_step(double time)
@@ -1716,8 +1716,9 @@ public:
             options_.vtk.interval > 0 && step_count_ % options_.vtk.interval == 0;
         collect_crack_data(scheduled_vtk);
 
-        if (scheduled_vtk)
-            write_files_(time, step_count_);
+        if (scheduled_vtk) {
+            static_cast<void>(try_write_(time, step_count_));
+        }
 
         ++step_count_;
     }
@@ -1729,8 +1730,9 @@ public:
     ///
     /// \param time  time written in the VTK series
     /// \param step  index that names the files
-    /// \return status "written" with the paths of the files and the number of crack records, or
-    ///         status "not_initialized" before the first solve_step
+    /// \return status "written" with the paths of the files and the number of crack records,
+    ///         status "not_initialized" before the first solve_step, or the message of the failure
+    ///         when a file cannot be written, which is also logged as a warning
     [[nodiscard]] fe2::VtkReport write_output(double time, int step, double /*visual_scale*/ = 0.0)
     {
         fe2::VtkReport snapshot{};
@@ -1740,7 +1742,10 @@ public:
         }
 
         collect_crack_data(/*retain_detail=*/true);
-        write_files_(time, step);
+        if (std::string failure = try_write_(time, step); !failure.empty()) {
+            snapshot.status = std::move(failure);
+            return snapshot;
+        }
         snapshot.written = true;
         snapshot.mesh_path = output_writer_.mesh_path(step);
         snapshot.gauss_path = output_writer_.profile() != io::vtk::OutputLevel::minimal
@@ -1760,8 +1765,11 @@ public:
         return snapshot;
     }
 
-    /// Closes the VTK series files of the writer.
-    void finalize() { output_writer_.finalize(); }
+    /// Writes the VTK series files of the writer. A file that cannot be written logs a warning.
+    void finalize()
+    {
+        static_cast<void>(logged_write_([this] { output_writer_.finalize(); }));
+    }
 
     /// Id of the macro element this block belongs to.
     [[nodiscard]] std::size_t element_id() const noexcept { return sub_->element_id; }
@@ -2659,6 +2667,33 @@ private:
             time, step, *model_, petsc::Unknowns{U_}, *sub_, options_.vtk.axes[0],
             options_.vtk.axes[1], options_.vtk.axes[2], latest_cracks_, options_.min_opening,
             &penalty_couplings_, options_.bond.penalty, options_.bond.law);
+    }
+
+    /// Runs a write and logs a file that cannot be written as a warning, so that the output of a
+    /// site never stops the run.
+    ///
+    /// \param write  callable without arguments
+    /// \return the message of the failure; empty when every file was written
+    template <typename Write>
+    [[nodiscard]] std::string logged_write_(Write&& write) const
+    {
+        try {
+            std::forward<Write>(write)();
+        } catch (const Error& error) {
+            if (error.kind() != ErrorKind::io) {
+                throw;
+            }
+            util::warning("fe2::ContinuumLocal", "output of the local model of element {}: {}",
+                          sub_->element_id, error.what());
+            return error.what();
+        }
+        return {};
+    }
+
+    /// write_files_ through logged_write_.
+    [[nodiscard]] std::string try_write_(double time, int step)
+    {
+        return logged_write_([this, time, step] { write_files_(time, step); });
     }
 
 public:

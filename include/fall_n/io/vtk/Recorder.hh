@@ -25,8 +25,10 @@
 #include <petsc.h>
 #include <Eigen/Dense>
 
+#include <fall_n/Error.hh>
 #include <fall_n/solve/Observer.hh>
 #include <fall_n/solve/capabilities.hh>
+#include <fall_n/io/detail/output_file.hh>
 #include <fall_n/io/query.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/mat/SectionSnapshot.hh>
@@ -45,6 +47,10 @@ namespace fall_n::io::vtk {
 /// `<output_dir>/<base_name>.pvd`. Known limitation: the final snapshot is not listed in the
 /// collection.
 ///
+/// A folder that cannot be created stops the run before its first step. A file that cannot be
+/// written during the run does not stop it: the recorder logs a warning that names the file and
+/// leaves the snapshot out of the collection.
+///
 /// \tparam ModelType           model type of the analysis
 /// \tparam ExporterFactory  callable with factory(const ModelType&) returning an exporter that has
 ///                          write(const std::string&), such as a lambda that returns an
@@ -56,6 +62,23 @@ class Recorder : public solve::Observer<ModelType> {
     int interval_;            ///< writing period in steps [-]
     PvdWriter pvd_;           ///< collection of the written snapshots
     ExporterFactory factory_; ///< builds the exporter of each snapshot
+
+    /// Runs a write and logs a file that cannot be written as a warning.
+    /// \return true when the write ended without an error of kind io
+    template <typename Write>
+    static bool attempt_(Write&& write)
+    {
+        try {
+            std::forward<Write>(write)();
+            return true;
+        } catch (const Error& error) {
+            if (error.kind() != ErrorKind::io) {
+                throw;
+            }
+            util::warning("io::vtk::Recorder", "{}", error.what());
+            return false;
+        }
+    }
 
 public:
     /// Recorder that writes into output_dir every interval steps.
@@ -77,10 +100,11 @@ public:
     /// Creates the output directory and logs a header line at util::Level::info. The batch
     /// entry points of the analyses call it once before the first step.
     ///
-    /// \throws std::filesystem::filesystem_error when the directory cannot be created
+    /// \throws fall_n::Error of kind io when the directory cannot be created
     void on_start([[maybe_unused]] const ModelType& model) override
     {
-        std::filesystem::create_directories(output_dir_);
+        io::detail::make_folder(std::filesystem::path{output_dir_} / base_name_,
+                                "fall_n::io::vtk::Recorder");
         util::info("io::vtk::Recorder", "Observer: vtk::Recorder → {} (every {} steps)",
                    output_dir_, interval_);
     }
@@ -101,8 +125,9 @@ public:
             std::format("{}/{}_{:06d}.vtm", output_dir_, base_name_, static_cast<int>(ev.step));
 
         auto exporter = factory_(model);
-        exporter.write(filename);
-        pvd_.add(ev.time, filename);
+        if (attempt_([&] { exporter.write(filename); })) {
+            pvd_.add(ev.time, filename);
+        }
     }
 
     /// Writes the final snapshot `<base_name>_final.vtm`, which the collection does not list,
@@ -115,9 +140,11 @@ public:
         // Final snapshot, then the collection of the step snapshots
         auto filename = std::format("{}/{}_final.vtm", output_dir_, base_name_);
         auto exporter = factory_(model);
-        exporter.write(filename);
+        attempt_([&] { exporter.write(filename); });
 
-        pvd_.write(solve::detail::comm_of(model));
+        if (!attempt_([&] { pvd_.write(solve::detail::comm_of(model)); })) {
+            return;
+        }
         util::info("io::vtk::Recorder", "vtk::Recorder: {} snapshots written, PVD at {}/{}.pvd",
                    pvd_.num_steps(), output_dir_, base_name_);
     }

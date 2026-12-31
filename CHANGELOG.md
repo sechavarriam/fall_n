@@ -662,6 +662,14 @@ sections after it are development versions that were tagged and not released.
   other entries, some of them past its end. The ranking of `solve::PointDemand` does not
   change: its demand is part of the state of the points. `solve::pause_on_damage` already
   gave the displacement of the model. The two vector types do not let the mix compile.
+- An output file that cannot be written is no longer lost in silence. Every writer of `io` creates
+  the folder of its file and throws `fall_n::Error` of kind `io`, with the name of the file.
+  `NodeRecorder::write_csv` and `FiberRecorder::write_hysteresis_csv` returned as if they had
+  written, `io::vtk::write_grid` and the `.vtp` blocks did not look at the outcome, and
+  `io::vtk::PvdWriter` logged an error. `io::vtk::write_point_fields` returned `false` and now
+  returns nothing. What is written along a run logs a warning and does not stop it: the snapshots
+  of `io::vtk::Recorder` and those of `fe2::ContinuumLocal`, whose `write_output` gives the reason
+  in `fe2::VtkReport::status` with `written` false.
 
 ### Known limitations
 

@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <utility>
 #include <fstream>
@@ -20,8 +21,8 @@
 
 #include <petscsys.h>
 
+#include <fall_n/io/detail/output_file.hh>
 #include <fall_n/petsc/detail/gather.hh>
-#include <fall_n/util/log.hh>
 
 namespace fall_n::io::vtk {
 
@@ -103,33 +104,24 @@ public:
     /// Creates the parent directory. Each file is written relative to the directory of the
     /// .pvd, or to the current directory when base_path has no directory part, and each time
     /// in fixed notation with eight decimals. Call it after the last snapshot is registered; a
-    /// later call rewrites the file. Known limitation: when the file cannot be opened it
-    /// logs an error (util::Level::error) and returns without throwing.
+    /// later call rewrites the file.
     ///
     /// \param comm  communicator of the model of the snapshots. On several ranks its rank 0 writes
     ///              the file, with one `part` per rank and file for each time, and the others
     ///              return
-    /// \throws std::filesystem::filesystem_error when the directory cannot be created or a
-    ///         relative path cannot be formed
+    /// \throws fall_n::Error of kind io when the directory cannot be created or the file cannot be
+    ///         written
+    /// \throws std::filesystem::filesystem_error when a relative path cannot be formed
     void write(MPI_Comm comm = PETSC_COMM_SELF) const
     {
         const int num_ranks = petsc::detail::num_ranks(comm);
         if (!petsc::detail::is_first_rank(comm)) {
             return;
         }
-        std::string pvd_path = base_path_ + ".pvd";
-
-        // Create parent directory if needed
-        auto parent = std::filesystem::path(pvd_path).parent_path();
-        if (!parent.empty()) {
-            std::filesystem::create_directories(parent);
-        }
-
-        std::ofstream ofs(pvd_path);
-        if (!ofs) {
-            util::error("io::vtk::PvdWriter", "cannot open {} for writing", pvd_path);
-            return;
-        }
+        constexpr std::string_view caller{"fall_n::io::vtk::PvdWriter::write"};
+        const std::filesystem::path pvd_path{base_path_ + ".pvd"};
+        const std::filesystem::path parent = pvd_path.parent_path();
+        std::ofstream ofs = io::detail::open_text(pvd_path, caller);
 
         ofs << "<?xml version=\"1.0\"?>\n"
             << "<VTKFile type=\"Collection\" version=\"0.1\">\n"
@@ -161,7 +153,7 @@ public:
         ofs << "  </Collection>\n"
             << "</VTKFile>\n";
 
-        ofs.close();
+        io::detail::close_text(ofs, pvd_path, caller);
     }
 
     /// Number of registered snapshots [-].

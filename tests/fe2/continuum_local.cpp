@@ -12,15 +12,18 @@
 #include <fall_n/fe2/SectionKinematics.hh>
 #include <fall_n/fe2/SectionResponse.hh>
 #include <fall_n/fe2/SolveReport.hh>
+#include <fall_n/fe2/VtkReport.hh>
 #include <fall_n/mat/KoBathe3D.hh>
 #include <fall_n/mat/KoBatheParameters.hh>
 #include <fall_n/rc/detail/KoBatheConcrete.hh>
 #include <fall_n/solve/Steppable.hh>
+#include <fall_n/util/log.hh>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -215,6 +218,53 @@ TEST_CASE_FIXTURE(QuietSolvers, "the bar files divide the stress by the yield st
         for (vtkIdType i = 0; i < ratio->GetNumberOfTuples(); ++i)
             CHECK(ratio->GetTuple1(i) ==
                   doctest::Approx(std::abs(stress->GetTuple1(i)) / 500.0).epsilon(1.0e-12));
+    }
+}
+
+TEST_CASE_FIXTURE(QuietSolvers,
+                  "the output of a local model creates its folder and never stops a run")
+{
+    fe2::Coordinator coord;
+    coord.add(make_ek(0, Eigen::Vector3d{-2.0e-4, 0.0, 0.0}, Eigen::Vector3d::Zero()));
+    coord.build(fe2::LocalSpec{0.20, 0.20, 2, 2, 4});
+    const auto root = fall_n::test::out_dir("fe2.local_output");
+    auto options = plain_options();
+
+    SUBCASE("a folder that does not exist")
+    {
+        const auto folder = root / "site" / "vtk";
+        options.vtk = {.directory = folder.string(), .interval = 1};
+        fe2::ContinuumLocal<> local(coord.domains()[0], 30.0, options);
+        REQUIRE(local.solve_step(0.0).converged);
+        local.finish_step(0.0);
+        CHECK(std::filesystem::is_regular_file(folder / "local_0_step_000000_mesh.vtu"));
+        const fe2::VtkReport report = local.write_output(1.0, 7);
+        CHECK(report.written);
+        CHECK(std::filesystem::is_regular_file(report.mesh_path));
+    }
+    SUBCASE("a folder that cannot exist")
+    {
+        std::ofstream{root / "taken"} << "a file, not a folder";
+        options.vtk = {.directory = (root / "taken").string(), .interval = 1};
+        fe2::ContinuumLocal<> local(coord.domains()[0], 30.0, options);
+        REQUIRE(local.solve_step(0.0).converged);
+
+        std::vector<std::string> warnings;
+        util::set_sink([&warnings](const util::Message& message) {
+            if (message.source == "fe2::ContinuumLocal") {
+                warnings.emplace_back(message.text);
+            }
+        });
+        local.finish_step(0.0);
+        const fe2::VtkReport report = local.write_output(1.0, 7);
+        local.finalize();
+        util::set_sink({});
+
+        CHECK_FALSE(report.written);
+        CHECK(report.status.find("taken") != std::string::npos);
+        REQUIRE(warnings.size() == 3);
+        CHECK(warnings.front().find("taken") != std::string::npos);
+        CHECK(local.solve_step(1.0).converged);
     }
 }
 

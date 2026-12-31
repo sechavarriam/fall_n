@@ -44,6 +44,7 @@
 #include <fall_n/mat/spaces.hh>
 #include <fall_n/Model.hh>
 #include <fall_n/mesh/box.hh>
+#include <fall_n/io/detail/output_file.hh>
 #include <fall_n/io/vtk/ModelExporter.hh>
 #include <fall_n/mat/CrackRecord.hh>
 #include <fall_n/fe2/CrackSnapshot.hh>
@@ -915,13 +916,11 @@ public:
     /// directory is created when missing.
     ///
     /// \param path  output file
-    /// \throws std::filesystem::filesystem_error when the parent directory cannot be created
+    /// \throws fall_n::Error of kind io when the file cannot be written
     void write_cell_volumes(const std::filesystem::path& path) const
     {
-        if (!path.parent_path().empty()) {
-            std::filesystem::create_directories(path.parent_path());
-        }
-        std::ofstream out(path);
+        std::ofstream out =
+            io::detail::open_text(path, "fall_n::fe2::XfemPatch::write_cell_volumes");
         write_header(out, cell_volume_columns);
         if (!model_) {
             return;
@@ -939,6 +938,7 @@ public:
                     << cut.gauss_points.negative << "," << cut.gauss_points.band << "\n";
             }
         }
+        io::detail::close_text(out, path, "fall_n::fe2::XfemPatch::write_cell_volumes");
     }
 
     /// Writes plane_records() as CSV.
@@ -949,13 +949,11 @@ public:
     /// The parent directory is created when missing.
     ///
     /// \param path  output file
-    /// \throws std::filesystem::filesystem_error when the parent directory cannot be created
+    /// \throws fall_n::Error of kind io when the file cannot be written
     void write_plane_records(const std::filesystem::path& path) const
     {
-        if (!path.parent_path().empty()) {
-            std::filesystem::create_directories(path.parent_path());
-        }
-        std::ofstream out(path);
+        std::ofstream out =
+            io::detail::open_text(path, "fall_n::fe2::XfemPatch::write_plane_records");
         write_header(out, plane_record_columns);
         for (const auto& record : plane_records_) {
             out << record.site << "," << record.plane << "," << record.sequence << ","
@@ -964,6 +962,7 @@ public:
                 << record.point[2] << "," << record.normal[0] << "," << record.normal[1] << ","
                 << record.normal[2] << "," << record.criterion << "," << record.status << "\n";
         }
+        io::detail::close_text(out, path, "fall_n::fe2::XfemPatch::write_plane_records");
     }
 
     /// Number of active crack planes of the patch [-].

@@ -32,6 +32,7 @@
 #include <fall_n/solve/FailureCriterion.hh>
 #include <fall_n/solve/capabilities.hh>
 #include <fall_n/solve/detail/demand_ranks.hh>
+#include <fall_n/io/detail/output_file.hh>
 #include <fall_n/Element.hh>
 #include <fall_n/util/Label.hh>
 #include <fall_n/util/log.hh>
@@ -284,10 +285,10 @@ public:
     /// Each file has the header fiber_csv_columns and one row per recorded step and fiber,
     /// steps outer and fibers in ranking order; time, strain and stress in the format {:.8e},
     /// y, z and area in {:.6e}. A class without fibers writes no file, and Unknown
-    /// fibers are never written. Known limitation: a file that cannot be opened is skipped
-    /// without an error.
+    /// fibers are never written.
     ///
-    /// \param basename  path prefix of the two files; its directory must exist
+    /// \param basename  path prefix of the two files; its directory is created when missing
+    /// \throws fall_n::Error of kind io when a file cannot be written
     void write_hysteresis_csv(const std::string& basename) const
     {
         if (!is_writer_) {
@@ -500,9 +501,8 @@ private:
         if (fibers.empty())
             return;
 
-        std::ofstream ofs(filename);
-        if (!ofs)
-            return;
+        constexpr std::string_view caller{"fall_n::io::FiberRecorder::write_hysteresis_csv"};
+        std::ofstream ofs = detail::open_text(filename, caller);
 
         // One row per (time, fiber).
         for (std::size_t c = 0; c < fiber_csv_columns.size(); ++c) {
@@ -518,6 +518,7 @@ private:
                                    t->stresses[s]);
             }
         }
+        detail::close_text(ofs, filename, caller);
     }
 };
 

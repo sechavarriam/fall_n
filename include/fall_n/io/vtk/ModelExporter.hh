@@ -48,6 +48,7 @@
 #include <fall_n/mat/branches.hh>
 #include <fall_n/io/vtk/legend.hh>
 #include <fall_n/io/vtk/detail/invariants.hh>
+#include <fall_n/io/vtk/detail/write_data.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/io/vtk/output_options.hh>
 #include <fall_n/petsc/Scope.hh>
@@ -84,21 +85,18 @@ namespace fall_n::io::vtk {
 
 /// Writes `grid` as a VTK XML unstructured grid (.vtu) in ASCII data mode.
 ///
-/// The information objects of the point and cell arrays are cleared first (strip_info). The
-/// return value of the VTK writer is not read, so a failed write is not reported.
+/// The information objects of the point and cell arrays are cleared first (strip_info).
 ///
 /// \param grid      grid to write (not owned)
-/// \param filename  path of the .vtu file; an existing file is replaced
+/// \param filename  path of the .vtu file; its folder is created, and an existing file replaced
 /// \pre grid is not null (not checked)
+/// \throws fall_n::Error of kind io when the file cannot be written
 inline void write_grid(vtkUnstructuredGrid* grid, const std::string& filename)
 {
     detail::strip_info(grid->GetPointData());
     detail::strip_info(grid->GetCellData());
     vtkNew<vtkXMLUnstructuredGridWriter> writer;
-    writer->SetFileName(filename.c_str());
-    writer->SetInputData(grid);
-    writer->SetDataModeToAscii();
-    writer->Write();
+    detail::write_data(*writer, grid, filename, "fall_n::io::vtk::write_grid");
 }
 
 /// Method that transfers integration-point fields to the mesh nodes.

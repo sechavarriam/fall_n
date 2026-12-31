@@ -28,6 +28,7 @@
 #include <fall_n/elem/PointSnapshot.hh>
 #include <fall_n/elem/capabilities.hh>
 #include <fall_n/elem/detail/element_reads.hh>
+#include <fall_n/io/detail/output_file.hh>
 #include <fall_n/io/vtk/PvdWriter.hh>
 #include <fall_n/petsc/Scope.hh>
 #include <fall_n/petsc/vec.hh>
@@ -88,17 +89,16 @@ inline constexpr std::string_view point_schema_id{"fall_n.vtk.model/1"};
 /// (elem::PointSnapshot).
 ///
 /// \tparam ModelType  model type with elements() and displacement(), as fall_n::Model
-/// \param path     path of the .vtu file; its directory must exist
+/// \param path     path of the .vtu file; its directory is created when missing
 /// \param model    the model, read only
 /// \param scope    on several ranks, all_ranks makes each rank write its points beside `path`
 ///                 (part_filename) and rank 0 the .pvd of the same stem that lists the files;
 ///                 this_rank writes the points of the calling rank at `path`
-/// \return true when the file was opened and every write succeeded, false otherwise
 /// \throws fall_n::Error of kind usage when a field that a law names has no components, has
 ///         another number of them at another point, or would take the name of an array of
-///         the list above
+///         the list above, and of kind io when the file cannot be written
 template <typename ModelType>
-bool write_point_fields(const std::string& path,
+void write_point_fields(const std::string& path,
                         const ModelType& model,
                         petsc::Scope scope = petsc::Scope::all_ranks)
 {
@@ -231,12 +231,11 @@ bool write_point_fields(const std::string& path,
         }
     }
 
-    std::ofstream out(scope == petsc::Scope::this_rank
-                          ? path
-                          : detail::open_part(path, solve::detail::comm_of(model)));
-    if (!out) {
-        return false;
-    }
+    constexpr std::string_view caller{"fall_n::io::vtk::write_point_fields"};
+    const std::string own_path = scope == petsc::Scope::this_rank
+                                     ? path
+                                     : detail::open_part(path, solve::detail::comm_of(model));
+    std::ofstream out = io::detail::open_text(own_path, caller);
     out << std::setprecision(9);
     const std::size_t n = rows.size();
     for (OpenArray& array : open_arrays) {
@@ -346,7 +345,7 @@ bool write_point_fields(const std::string& path,
         << "    </Piece>\n"
         << "  </UnstructuredGrid>\n"
         << "</VTKFile>\n";
-    return static_cast<bool>(out);
+    io::detail::close_text(out, own_path, caller);
 }
 
 } // namespace fall_n::io::vtk

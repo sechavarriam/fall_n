@@ -161,7 +161,7 @@ void check_snapshots(const ErasedModel& model)
     REQUIRE(snapshots.size() == 16);
 
     const auto path = fall_n::test::out_dir("io.point_fields") / "points.vtu";
-    REQUIRE(fall_n::io::vtk::write_point_fields(path.string(), model));
+    fall_n::io::vtk::write_point_fields(path.string(), model);
 
     vtkNew<vtkXMLUnstructuredGridReader> reader;
     reader->SetFileName(path.string().c_str());
@@ -243,7 +243,7 @@ TEST_CASE("write_point_fields writes the fields that a law names itself")
     const auto material_of = [&](std::size_t position) { return position == 0 ? concrete : wet; };
     on_strained_model(material_of, [](const ErasedModel& model) {
         const auto path = fall_n::test::out_dir("io.point_fields") / "open_fields.vtu";
-        REQUIRE(fall_n::io::vtk::write_point_fields(path.string(), model));
+        fall_n::io::vtk::write_point_fields(path.string(), model);
 
         vtkNew<vtkXMLUnstructuredGridReader> reader;
         reader->SetFileName(path.string().c_str());

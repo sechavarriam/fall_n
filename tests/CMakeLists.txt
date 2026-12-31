@@ -183,6 +183,9 @@ fall_n_test(io point_fields
 fall_n_test(io model_exporter
     LIBS FULL  LABEL unit)
 
+fall_n_test(io unwritable
+    LIBS FULL  LABEL unit)
+
 # The readings and the files of a model on several ranks.
 fall_n_test(io ranks
     LIBS FULL  LABEL unit)
