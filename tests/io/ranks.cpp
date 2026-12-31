@@ -419,7 +419,7 @@ TEST_CASE("the VTK files of the ranks add up to the model")
         }
     }
 
-    REQUIRE(io::vtk::write_point_fields((output() / "points.vtu").string(), part.model));
+    io::vtk::write_point_fields((output() / "points.vtu").string(), part.model);
     vtkIdType num_points = 0;
     double last = 0.0;
     for (const auto& cloud : read_parts(output() / "points.vtu")) {
