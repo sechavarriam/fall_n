@@ -215,6 +215,20 @@ bounds for the largest component and the largest column. The residuals are scale
 gaps whose norm `fe2::Norm` chooses. An accepted step lets the macro solver commit and the local
 models close their step.
 
+A gap is divided by the larger of the two quantities that it compares, and by no less than
+`Tolerances::force_scale` for the forces or `Tolerances::tangent_scale` for the tangents. Both are 1
+by default, in the units of the program, which means 1 kN in a model in kN and 1000 kN in a model
+in MN. In MN a section with a shear force of 0.030 against 0.025 in its local model has a residual
+of 0.005, which a tolerance of 0.05 accepts although the two differ by a sixth. The same model in kN
+has a residual of 0.17 and does not close. Give `force_scale` a force that is small for the section,
+such as one hundredth of its axial load, and the verdict no longer depends on the units:
+
+```cpp
+.rtol = {.force = 0.05, .tangent = 0.05, .force_scale = 0.006}   // MN, a column under 0.6 MN
+```
+
+The jump limiter, the gap limiter and the recovery measure with the same scales.
+
 Each of these iterations is an exchange between the scales. In every one the material of a local
 model evolves from the start of the step, and `fe2::ExchangeStart` chooses where the Newton
 iterations begin. `step_start`, the default, begins at the solution of the start of the step.

@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <optional>
 #include <string_view>
 
@@ -27,7 +28,8 @@ namespace fall_n::fe2 {
 
 /// Acceptance test of a two-way iterate (the rtol group of AnalysisOptions).
 ///
-/// With the gap g of Norm (scaled, relative with a floor of 1) the analysis computes, per site:
+/// With the gap g of Norm (scaled, relative with the floor force_scale or tangent_scale) the
+/// analysis computes, per site:
 /// the force residual g(s_M, s̃) between the macro section forces s_M and the forces s̃ of the
 /// processed response, Euclidean, and its largest component gap; the tangent residual g(D̃,
 /// D_pred) between the processed tangent and the tangent of the predictor injected for the macro
@@ -49,7 +51,8 @@ namespace fall_n::fe2 {
 ///     zero and only the force residuals are tested.
 ///   - With a GapLimit the component force residual is at most its limit by construction.
 ///
-/// The fields follow the order of use: the two residuals, then their largest components.
+/// The fields follow the order of use: the two residuals, their largest components, and the
+/// quantities below which a residual is absolute.
 struct Tolerances {
     /// Tolerance on the force residual [-]; 0.05 by default.
     double force{0.05};
@@ -61,6 +64,18 @@ struct Tolerances {
     /// Tolerance on the largest column tangent residual [-]; empty, the default, takes
     /// `tangent`. A negative value counts as empty.
     std::optional<double> column{};
+    /// Force q₀ below which a force residual is measured in absolute terms, in the units of the
+    /// model: a residual is ‖Δs‖ / max(q₀, ‖s_M‖, ‖s̃‖), so forces smaller than q₀ are accepted
+    /// with an error of up to force · q₀. The default is 1, whatever the units. In kN it is a small
+    /// force; in MN it is 1000 kN, and `force` = 0.05 then accepts 50 kN. Give a small fraction of
+    /// the section forces expected at the site. It is the floor of every relative force gap of the
+    /// analysis, those of GapLimit, JumpLimit and Recovery included, and with a weighted Norm it
+    /// applies to the weighted forces. A value that is not positive and finite counts as 1.
+    double force_scale{1.0};
+    /// Tangent below which a tangent residual is measured in absolute terms, in the units of the
+    /// model, as force_scale is for the forces; 1 by default. A value that is not positive and
+    /// finite counts as 1.
+    double tangent_scale{1.0};
 
     /// Memberwise equality.
     [[nodiscard]] bool operator==(const Tolerances&) const = default;
@@ -165,7 +180,8 @@ struct Regularization {
 
 /// Limit on the relative force jump of a response against the last accepted response.
 ///
-/// With J = ‖s − s_acc‖ / max(1, ‖s‖, ‖s_acc‖) (Euclidean, unscaled) above `limit`, the response
+/// With J = ‖s − s_acc‖ / max(q₀, ‖s‖, ‖s_acc‖) (Euclidean, unscaled, with q₀ =
+/// Tolerances::force_scale) above `limit`, the response
 /// is blended toward the accepted one with α = clamp(limit / J, min_alpha, 1); there is no limit
 /// before the first accepted response. Forces s ← α s + (1 − α) s_acc (both evaluated at the
 /// current reference strain when both responses are consistent) and D ← α D + (1 − α) D_acc.
@@ -187,7 +203,8 @@ struct JumpLimit {
 /// The gap is the larger of the Euclidean and the largest component gap between the macro forces
 /// s_M and the response forces s, in the force-residual norm of the analysis. Above `limit` the
 /// forces move to s ← s_M + α (s − s_M), α = clamp(limit / gap, min_alpha, 1), and then each
-/// scaled component is clipped to |W_i (s_i − s_M,i)| ≤ limit · max(1, |W_i s_M,i|). The response
+/// scaled component is clipped to |W_i (s_i − s_M,i)| ≤ limit · max(q₀, |W_i s_M,i|), with q₀ =
+/// Tolerances::force_scale. The response
 /// gets Correction::gap_limiter, regularized = true and consistent = false; the tangent is kept.
 /// The force residual of the analysis is measured after this limiter, so its component residual
 /// is at most `limit` by construction: with limit ≤ the component force tolerance of Tolerances,
@@ -206,7 +223,8 @@ struct GapLimit {
 
 /// Settings of the recovery from a failed two-way step.
 ///
-/// The force jump is J = max over sites of ‖s − s_acc‖ / max(1, ‖s‖, ‖s_acc‖), Euclidean and
+/// The force jump is J = max over sites of ‖s − s_acc‖ / max(q₀, ‖s‖, ‖s_acc‖), with q₀ =
+/// Tolerances::force_scale, Euclidean and
 /// unscaled, between the step's section forces s and those of the last accepted step s_acc. The
 /// fields follow the order of use: the mode, the bound of the hybrid regime, the return gate,
 /// the strict gate and the two switches of the hybrid regime.
@@ -404,6 +422,11 @@ namespace fall_n::fe2::detail {
     }
     if (rtol.column && !(*rtol.column >= 0.0)) {
         rtol.column.reset();
+    }
+    for (double* scale : {&rtol.force_scale, &rtol.tangent_scale}) {
+        if (!(*scale > 0.0) || !std::isfinite(*scale)) {
+            *scale = 1.0;
+        }
     }
 
     if (options.predictor) {

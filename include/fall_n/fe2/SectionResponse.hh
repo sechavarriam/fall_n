@@ -128,9 +128,11 @@ enum class CheckStatus {
 
 /// Scaled norm in which force and tangent gaps are measured (make_scales, measure_gap).
 ///
-/// Every gap is g = ‖W a − W b‖ / max(1, ‖W a‖, ‖W b‖), Frobenius for tangents and Euclidean for
-/// force vectors, with W a diagonal weighting of rows and columns. The floor 1 makes g an
-/// absolute measure when both scaled norms are below 1, so g then depends on the unit system.
+/// Every gap is g = ‖W a − W b‖ / max(q₀, ‖W a‖, ‖W b‖), Frobenius for tangents and Euclidean for
+/// force vectors, with W a diagonal weighting of rows and columns. The floor q₀ makes g an
+/// absolute measure when both scaled norms are below it. It is 1 in the units of the model by
+/// default, so g then depends on the unit system; Tolerances::force_scale and
+/// Tolerances::tangent_scale give it in an analysis.
 /// Without a positive section width and height every kind falls back to `relative`. With the
 /// lever arms r = (1, h/2, b/2, 1, 1, √(b² + h²)/2) (b width, h height), the reference
 /// generalized strain ε̄ and the scaled strain q_j = r_j |ε̄_j|, the column weight of strain

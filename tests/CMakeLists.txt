@@ -362,6 +362,10 @@ fall_n_test(fe2 mixed_downscaling
 fall_n_test(fe2 exchange_start
     LIBS FULL  LABEL unit)
 
+# Scales below which the gap between the two scales is absolute.
+fall_n_test(fe2 force_scale
+    LIBS FULL  LABEL unit)
+
 # Part of a beam element that a local block takes.
 fall_n_test(fe2 bridge_span
     LIBS FULL  LABEL unit)

@@ -66,9 +66,12 @@ Model one_site()
 
 TEST_CASE("the option groups default to the values the analysis used")
 {
-    CHECK(fe2::Tolerances{} ==
-          fe2::Tolerances{
-              .force = 0.05, .tangent = 0.05, .component = std::nullopt, .column = std::nullopt});
+    CHECK(fe2::Tolerances{} == fe2::Tolerances{.force = 0.05,
+                                               .tangent = 0.05,
+                                               .component = std::nullopt,
+                                               .column = std::nullopt,
+                                               .force_scale = 1.0,
+                                               .tangent_scale = 1.0});
     CHECK(fe2::SectionSize{} == fe2::SectionSize{.width = 0.30, .height = 0.30});
     CHECK(fe2::FdTangentOptions{} == fe2::FdTangentOptions{.scheme = fe2::FdScheme::central,
                                                            .h_rel = 1.0e-5,

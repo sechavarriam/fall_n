@@ -277,12 +277,14 @@ private:
         }
     }
 
-    /// Relative force jump between two responses, ‖f_a − f_b‖ / max(1, ‖f_a‖, ‖f_b‖) [-].
+    /// Relative force jump between two responses, ‖f_a − f_b‖ / max(q₀, ‖f_a‖, ‖f_b‖) [-], with
+    /// q₀ = Tolerances::force_scale.
     ///
     /// The Euclidean norm runs unscaled over components of mixed units (forces and moments).
-    [[nodiscard]] static double force_gap_(const SectionResponse& a, const SectionResponse& b)
+    [[nodiscard]] double force_gap_(const SectionResponse& a, const SectionResponse& b) const
     {
-        const double denom = std::max({1.0, a.forces.norm(), b.forces.norm()});
+        const double denom =
+            std::max({options_.rtol.force_scale, a.forces.norm(), b.forces.norm()});
         return (a.forces - b.forces).norm() / denom;
     }
 
@@ -480,10 +482,11 @@ private:
     /// With a GapLimit and limit > 0, g is the larger of the force residual and the
     /// largest component residual (force_residual_metric_ with the scales W of the force norm).
     /// If g > limit: f ← f_mac + α (f − f_mac) with α = clamp(limit / g, min_alpha, 1), then every
-    /// component with |W_i (f_i − f_mac,i)| > limit · max(1, |W_i f_mac,i|) is clipped to that
-    /// bound. Every component residual is then at most the limit, whatever the local model
-    /// returned (unless min_alpha = 1, which leaves f as it is). The response is marked
-    /// regularized and not consistent, with the correction gap_limiter.
+    /// component with |W_i (f_i − f_mac,i)| > limit · max(q₀, |W_i f_mac,i|), with q₀ =
+    /// Tolerances::force_scale, is clipped to that bound. Every component residual is then at most
+    /// the limit, whatever the local model returned (unless min_alpha = 1, which leaves f as it
+    /// is). The response is marked regularized and not consistent, with the correction
+    /// gap_limiter.
     ///
     /// \param response     iterate, changed in place
     /// \param macro_state  macro state of the site, solved with the predictor injected
@@ -498,7 +501,7 @@ private:
             return;
         }
 
-        const auto scales = residual_scales_(options_.force_norm, macro_state);
+        const auto scales = force_weights_(macro_state);
         const auto metrics = measure_gap(macro_state.forces, response.forces, scales);
         const double gap = std::max(metrics.gap, metrics.max_gap);
         if (!std::isfinite(gap) || gap <= limit) {
@@ -521,7 +524,7 @@ private:
             }
             const double lhs = macro_state.forces[i] * scale;
             const double rhs = response.forces[i] * scale;
-            const double denom = std::max(1.0, std::abs(lhs));
+            const double denom = std::max(scales.floor, std::abs(lhs));
             const double max_delta = limit * denom;
             const double delta = rhs - lhs;
             if (std::abs(delta) <= max_delta) {
@@ -538,11 +541,26 @@ private:
     }
 
     /// Scales of `norm` for the section of this analysis at a macro state: make_scales with the
-    /// section width and height, the macro strain and the macro forces.
-    [[nodiscard]] GapScales residual_scales_(Norm norm, const SectionState& macro_state) const
+    /// section width and height, the macro strain and the macro forces, and the floor of the gaps.
+    [[nodiscard]] GapScales
+    residual_scales_(Norm norm, const SectionState& macro_state, double floor) const
     {
-        return make_scales(norm, options_.section.width, options_.section.height,
-                           macro_state.strain, macro_state.forces);
+        auto scales = make_scales(norm, options_.section.width, options_.section.height,
+                                  macro_state.strain, macro_state.forces);
+        scales.floor = floor;
+        return scales;
+    }
+
+    /// Scales of a force residual at a macro state (residual_scales_).
+    [[nodiscard]] GapScales force_weights_(const SectionState& macro_state) const
+    {
+        return residual_scales_(options_.force_norm, macro_state, options_.rtol.force_scale);
+    }
+
+    /// Scales of a tangent residual at a macro state (residual_scales_).
+    [[nodiscard]] GapScales tangent_weights_(const SectionState& macro_state) const
+    {
+        return residual_scales_(options_.tangent_norm, macro_state, options_.rtol.tangent_scale);
     }
 
     /// Writes the two residual norms into `report` and sets its per-step fields of the attempted
@@ -610,13 +628,14 @@ private:
     }
 
     /// Force residual between the macro section forces f_mac and the local resultants f,
-    ///     r_f = ‖W (f_mac − f)‖ / max(1, ‖W f_mac‖, ‖W f‖)   [-],
-    /// with W the diagonal scales of the force norm at the macro state (residual_scales_).
+    ///     r_f = ‖W (f_mac − f)‖ / max(q₀, ‖W f_mac‖, ‖W f‖)   [-],
+    /// with W the diagonal scales of the force norm at the macro state and q₀ the force scale of
+    /// the tolerances (force_weights_).
     ///
     /// \param macro_state        macro state of the site
     /// \param response           local response of the site
     /// \param component_scales   receives the diagonal of W when not null
-    /// \param max_component_gap  receives max_i |W_i (f_mac,i − f_i)| / max(1, |W_i f_mac,i|,
+    /// \param max_component_gap  receives max_i |W_i (f_mac,i − f_i)| / max(q₀, |W_i f_mac,i|,
     ///                           |W_i f_i|) [-] when not null
     /// \return r_f
     [[nodiscard]] double force_residual_metric_(const SectionState& macro_state,
@@ -624,7 +643,7 @@ private:
                                                 std::array<double, 6>* component_scales = nullptr,
                                                 double* max_component_gap = nullptr) const
     {
-        const auto scales = residual_scales_(options_.force_norm, macro_state);
+        const auto scales = force_weights_(macro_state);
         const auto metrics = measure_gap(macro_state.forces, response.forces, scales);
         if (component_scales) {
             *component_scales = metrics.component_scales;
@@ -636,9 +655,9 @@ private:
     }
 
     /// Tangent residual between two section tangents,
-    ///     r_D = ‖D̃ − D̃_prev‖_F / max(1, ‖D̃‖_F, ‖D̃_prev‖_F)   [-],
-    /// with D̃_ij = r_i D_ij c_j and r, c the row and column scales of the tangent norm at the
-    /// macro state (residual_scales_).
+    ///     r_D = ‖D̃ − D̃_prev‖_F / max(D₀, ‖D̃‖_F, ‖D̃_prev‖_F)   [-],
+    /// with D̃_ij = r_i D_ij c_j, r, c the row and column scales of the tangent norm at the
+    /// macro state and D₀ the tangent scale of the tolerances (tangent_weights_).
     ///
     /// \param macro_state     macro state of the site
     /// \param current         response with the tangent D
@@ -655,7 +674,7 @@ private:
                                                   std::array<double, 6>* column_scales = nullptr,
                                                   double* max_column_gap = nullptr) const
     {
-        const auto scales = residual_scales_(options_.tangent_norm, macro_state);
+        const auto scales = tangent_weights_(macro_state);
         const auto metrics = measure_gap(current.tangent, previous.tangent, scales);
         if (row_scales) {
             *row_scales = metrics.row_scales;
@@ -693,8 +712,8 @@ private:
 
     /// Largest relative force jump force_gap_ over the sites of two response sets [-]; +∞ when
     /// the sets differ in length. CouplingReport::force_jump and Recovery::jump_rtol use it.
-    [[nodiscard]] static double max_force_gap_(const std::vector<SectionResponse>& a,
-                                               const std::vector<SectionResponse>& b)
+    [[nodiscard]] double max_force_gap_(const std::vector<SectionResponse>& a,
+                                        const std::vector<SectionResponse>& b) const
     {
         if (a.size() != b.size()) {
             return std::numeric_limits<double>::infinity();
@@ -702,8 +721,7 @@ private:
 
         double gap = 0.0;
         for (std::size_t i = 0; i < a.size(); ++i) {
-            const double denom = std::max({1.0, a[i].forces.norm(), b[i].forces.norm()});
-            gap = std::max(gap, (a[i].forces - b[i].forces).norm() / denom);
+            gap = std::max(gap, force_gap_(a[i], b[i]));
         }
         return gap;
     }
@@ -1564,8 +1582,8 @@ private:
     ///    and the iterate is accepted when it meets AnalysisOptions::rtol (detail::is_converged).
     ///
     /// The residuals of step 6 compare the final iterate R with the macro state solved with P:
-    ///     r_f = ‖W (f_mac − f_R)‖ / max(1, ‖W f_mac‖, ‖W f_R‖),
-    ///     r_D = ‖D̃_R − D̃_P‖_F / max(1, ‖D̃_R‖_F, ‖D̃_P‖_F)
+    ///     r_f = ‖W (f_mac − f_R)‖ / max(q₀, ‖W f_mac‖, ‖W f_R‖),
+    ///     r_D = ‖D̃_R − D̃_P‖_F / max(D₀, ‖D̃_R‖_F, ‖D̃_P‖_F)
     /// (force_residual_metric_, tangent_residual_metric_). They are measured after relaxation and
     /// limiters. With a relaxation factor ω < 1, R − P is ω times the update of the local models,
     /// so r_f measures about ω times the defect of the unrelaxed fixed point. The gap limiter

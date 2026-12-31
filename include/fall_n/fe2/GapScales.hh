@@ -38,6 +38,8 @@ struct GapScales {
     double radius_t{1.0}; ///< half diagonal ½√(b² + h²) paired with θ_x′ and T [L]; 1 by default
     /// True when width and height are finite and positive.
     bool has_geometry{false};
+    /// Floor q₀ of the denominators of a gap, in the units of the scaled quantities; positive.
+    double floor{1.0};
     /// Weights of the rows (resultant components) of a matrix gap.
     std::array<double, 6> row{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     /// Weights of the columns (strain components) of a matrix gap [-], in [10⁻³, 1].
@@ -50,11 +52,11 @@ struct GapScales {
 struct MatrixGap {
     /// Norm of the weights used.
     Norm norm{Norm::state_weighted};
-    /// Relative Frobenius gap ‖L̃ − R̃‖_F / max(1, ‖L̃‖_F, ‖R̃‖_F) of the scaled operators [-].
+    /// Relative Frobenius gap ‖L̃ − R̃‖_F / max(q₀, ‖L̃‖_F, ‖R̃‖_F) of the scaled operators [-].
     double gap{0.0};
     /// Largest of column_gaps [-].
     double max_gap{0.0};
-    /// Relative gap of each scaled column j, ‖L̃_j − R̃_j‖ / max(1, ‖L̃_j‖, ‖R̃_j‖) [-].
+    /// Relative gap of each scaled column j, ‖L̃_j − R̃_j‖ / max(q₀, ‖L̃_j‖, ‖R̃_j‖) [-].
     std::array<double, 6> column_gaps{};
     /// Row weights used (GapScales::row).
     std::array<double, 6> row_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
@@ -66,11 +68,11 @@ struct MatrixGap {
 struct VectorGap {
     /// Norm of the weights used.
     Norm norm{Norm::state_weighted};
-    /// Relative gap ‖l̃ − r̃‖ / max(1, ‖l̃‖, ‖r̃‖) of the scaled vectors [-].
+    /// Relative gap ‖l̃ − r̃‖ / max(q₀, ‖l̃‖, ‖r̃‖) of the scaled vectors [-].
     double gap{0.0};
     /// Largest of component_gaps [-].
     double max_gap{0.0};
-    /// Relative gap of each scaled component, |l̃_i − r̃_i| / max(1, |l̃_i|, |r̃_i|) [-].
+    /// Relative gap of each scaled component, |l̃_i − r̃_i| / max(q₀, |l̃_i|, |r̃_i|) [-].
     std::array<double, 6> component_gaps{};
     /// Component weights used (GapScales::vector).
     std::array<double, 6> component_scales{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
@@ -239,10 +241,10 @@ make_scales(Norm norm,
 
 /// Scaled relative gap between two section operators, overall and by column.
 ///
-///   gap = ‖L̃ − R̃‖_F / max(1, ‖L̃‖_F, ‖R̃‖_F),  L̃ = rescale(lhs), R̃ = rescale(rhs)
+///   gap = ‖L̃ − R̃‖_F / max(q₀, ‖L̃‖_F, ‖R̃‖_F),  L̃ = rescale(lhs), R̃ = rescale(rhs)
 ///
-/// The floor 1 of the denominators is absolute, in the units of the scaled entries, so gaps of
-/// operators with entries well below 1 are measured in absolute terms.
+/// The floor q₀ = GapScales::floor of the denominators is absolute, in the units of the scaled
+/// entries, so gaps of operators with entries well below it are measured in absolute terms.
 ///
 /// \param lhs     first operator
 /// \param rhs     second operator
@@ -260,12 +262,12 @@ make_scales(Norm norm,
     const auto lhs_scaled = rescale(lhs, scales);
     const auto rhs_scaled = rescale(rhs, scales);
 
-    const double denom = std::max({1.0, lhs_scaled.norm(), rhs_scaled.norm()});
+    const double denom = std::max({scales.floor, lhs_scaled.norm(), rhs_scaled.norm()});
     metrics.gap = (lhs_scaled - rhs_scaled).norm() / denom;
 
     for (int j = 0; j < 6; ++j) {
         const double column_denom =
-            std::max({1.0, lhs_scaled.col(j).norm(), rhs_scaled.col(j).norm()});
+            std::max({scales.floor, lhs_scaled.col(j).norm(), rhs_scaled.col(j).norm()});
         metrics.column_gaps[static_cast<std::size_t>(j)] =
             (lhs_scaled.col(j) - rhs_scaled.col(j)).norm() / column_denom;
     }
@@ -276,9 +278,9 @@ make_scales(Norm norm,
 
 /// Scaled relative gap between two section vectors, overall and by component.
 ///
-///   gap = ‖l̃ − r̃‖ / max(1, ‖l̃‖, ‖r̃‖),  l̃ = rescale(lhs), r̃ = rescale(rhs)
+///   gap = ‖l̃ − r̃‖ / max(q₀, ‖l̃‖, ‖r̃‖),  l̃ = rescale(lhs), r̃ = rescale(rhs)
 ///
-/// The floor 1 of the denominators is absolute, as in the matrix overload.
+/// The floor q₀ = GapScales::floor of the denominators is absolute, as in the matrix overload.
 ///
 /// \param lhs     first vector
 /// \param rhs     second vector
@@ -300,12 +302,12 @@ make_scales(Norm norm,
     const auto lhs_scaled = rescale(lhs, scales);
     const auto rhs_scaled = rescale(rhs, scales);
 
-    const double denom = std::max({1.0, lhs_scaled.norm(), rhs_scaled.norm()});
+    const double denom = std::max({scales.floor, lhs_scaled.norm(), rhs_scaled.norm()});
     metrics.gap = (lhs_scaled - rhs_scaled).norm() / denom;
 
     for (std::size_t i = 0; i < metrics.component_gaps.size(); ++i) {
         const double component_denom =
-            std::max({1.0, std::abs(lhs_scaled[static_cast<Eigen::Index>(i)]),
+            std::max({scales.floor, std::abs(lhs_scaled[static_cast<Eigen::Index>(i)]),
                       std::abs(rhs_scaled[static_cast<Eigen::Index>(i)])});
         metrics.component_gaps[i] = std::abs(lhs_scaled[static_cast<Eigen::Index>(i)] -
                                              rhs_scaled[static_cast<Eigen::Index>(i)]) /

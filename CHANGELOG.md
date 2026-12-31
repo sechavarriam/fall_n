@@ -75,6 +75,10 @@ sections after it are development versions that were tagged and not released.
 - `fe2::MixedOptions::scale_floor`: a value below 1 gives each force that `fe2::Downscaling::mixed`
   controls a tolerance relative to its own value, bounded from below by that fraction of the
   largest one. The default, 1, is the test of before, relative to the largest force.
+- `fe2::Tolerances::force_scale` and `fe2::Tolerances::tangent_scale`, the force and the stiffness
+  below which a gap between the two scales is measured in absolute terms, and
+  `fe2::GapScales::floor` with the same meaning in `fe2::measure_gap`. The default, 1 in the units of
+  the program, is the test of before.
 - `fe2::RankExecutor`, which divides the local models of a two-scale analysis among the ranks of a
   communicator, with the whole macro model on each of them or divided too. A site whose local model
   lives on another rank enters with `fe2::CoupledModel::add(site)`, and `local(i)` gives the local
