@@ -14,7 +14,6 @@
 #include <utility>
 #include <petscksp.h>
 
-#include <fall_n/Model.hh>
 #include <fall_n/petsc/ksp.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/OwnedHandle.hh>

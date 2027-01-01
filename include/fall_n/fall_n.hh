@@ -11,22 +11,22 @@
 
 #include <fall_n/version.hh>
 #include <fall_n/Error.hh>
-#include <fall_n/Domain.hh>
-#include <fall_n/DofMap.hh>
-#include <fall_n/FiniteElement.hh>
-#include <fall_n/Element.hh>
-#include <fall_n/Material.hh>
-#include <fall_n/Node.hh>
-#include <fall_n/Model.hh>
 #include <fall_n/LinearAnalysis.hh>
 #if defined(FALL_N_WITH_SLEPC)
 #include <fall_n/BucklingAnalysis.hh>
 #endif
+#include <fall_n/Domain.hh>
+#include <fall_n/DofMap.hh>
 #include <fall_n/DynamicAnalysis.hh>
+#include <fall_n/FiniteElement.hh>
+#include <fall_n/Element.hh>
 #include <fall_n/ExplicitAnalysis.hh>
+#include <fall_n/Material.hh>
 #if defined(FALL_N_WITH_SLEPC)
 #include <fall_n/ModalAnalysis.hh>
 #endif
+#include <fall_n/Node.hh>
+#include <fall_n/Model.hh>
 #include <fall_n/NonlinearAnalysis.hh>
 #include <fall_n/transfer_state.hh>
 #include <fall_n/util.hh>

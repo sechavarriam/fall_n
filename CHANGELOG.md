@@ -542,6 +542,10 @@ sections after it are development versions that were tagged and not released.
   one of the domain given to its `setup`. A constrained degree of freedom now receives its tie
   force in the local vector, as it does from an element, and the scatter to a global vector
   leaves it out as before.
+- `<fall_n/LinearAnalysis.hh>`, `<fall_n/NonlinearAnalysis.hh>` and `<fall_n/DynamicAnalysis.hh>`
+  no longer include `<fall_n/Model.hh>`, which they did not use: an analysis sees its problem
+  through the capabilities of `<fall_n/solve/capabilities.hh>`. A program that names
+  `fall_n::Model` after including only one of them now includes `<fall_n/Model.hh>`.
 
 ### Removed
 

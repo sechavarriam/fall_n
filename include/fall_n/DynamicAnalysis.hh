@@ -26,7 +26,6 @@
 
 #include <fall_n/Error.hh>
 #include <fall_n/petsc/element_matrix.hh>
-#include <fall_n/Model.hh>
 #include <fall_n/petsc/OwnedHandle.hh>
 #include <fall_n/petsc/check.hh>
 #include <fall_n/petsc/detail/vec_bytes.hh>

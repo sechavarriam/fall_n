@@ -33,6 +33,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/LinearAnalysis.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
 #include <fall_n/elem/Beam.hh>
 #include <fall_n/gauss/Legendre.hh>
 #include <fall_n/io/query.hh>

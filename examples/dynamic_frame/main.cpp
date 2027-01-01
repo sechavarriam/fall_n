@@ -37,6 +37,7 @@
 #include <fall_n/Domain.hh>
 #include <fall_n/DynamicAnalysis.hh>
 #include <fall_n/Material.hh>
+#include <fall_n/Model.hh>
 #include <fall_n/bc/Pattern.hh>
 #include <fall_n/bc/selector.hh>
 #include <fall_n/elem/Beam.hh>
