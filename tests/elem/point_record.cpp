@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests that an elem::PointRecord holds its data by value: a copy does not depend on its source

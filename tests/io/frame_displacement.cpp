@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
 // Displacement that io::vtk::FrameExporter writes on the surface and the section rings of an

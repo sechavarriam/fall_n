@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
 // xfem::EnrichedRebarTie on a cut host: a bar node in the band of the plane takes the side that the host

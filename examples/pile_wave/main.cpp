@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
 // Stress wave of a hammer blow in a pile on rock, checked against the solution of d'Alembert.

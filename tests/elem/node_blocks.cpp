@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
 // Tests the assembly of a continuum point by nodes: the forces and the blocks are Bᵀσ and BᵀCB of

@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 # Documentation build helper for fall_n (POSIX), with the commands of the docs job of CI.

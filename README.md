@@ -134,7 +134,7 @@ If you use fall_n in your work, please cite it with the metadata in
 
 ## License
 
-Copyright (C) 2022–2026 Sebastián Echavarría Montaña.
+Copyright (C) 2022–2027 Sebastián Echavarría Montaña.
 
 - The code is distributed under the Mozilla Public License 2.0 ([LICENSE](LICENSE)),
   WITHOUT ANY WARRANTY.

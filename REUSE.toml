@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 # Licensing of the files that carry no SPDX header of their own (REUSE Specification 3.3).
@@ -27,7 +27,7 @@ path = [
     "tools/naming/*.csv",
     "tools/naming/positions/**",
 ]
-SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
+SPDX-FileCopyrightText = "2022-2027 Sebastián Echavarría Montaña"
 SPDX-License-Identifier = "MPL-2.0"
 
 # Tables and summaries of the validation evidence, written by the programs of this repository.
@@ -35,7 +35,7 @@ SPDX-License-Identifier = "MPL-2.0"
 # repository under CC-BY-4.0.
 [[annotations]]
 path = "doc/figures/validation_reboot/**"
-SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
+SPDX-FileCopyrightText = "2022-2027 Sebastián Echavarría Montaña"
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # These files carry the SPDX header. reuse guesses the encoding of a file from its first
@@ -43,7 +43,7 @@ SPDX-License-Identifier = "CC-BY-4.0"
 # that reuse uses on Windows, then gives up on the file.
 [[annotations]]
 path = ["tests/api/element_concept.cpp", "tests/mesh/building.cpp"]
-SPDX-FileCopyrightText = "2022-2026 Sebastián Echavarría Montaña"
+SPDX-FileCopyrightText = "2022-2027 Sebastián Echavarría Montaña"
 SPDX-License-Identifier = "MPL-2.0"
 
 # doctest 2.5.3, vendored unchanged (tests/support/README.md).

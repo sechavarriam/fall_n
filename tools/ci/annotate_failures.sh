@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 # Writes one GitHub error annotation per test that failed in the last ctest run of a build

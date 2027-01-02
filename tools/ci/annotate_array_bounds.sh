@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 # Writes one GitHub notice annotation with the number of -Warray-bounds warnings of a Ninja

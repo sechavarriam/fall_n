@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 # A project outside the fall_n tree that uses an installed fall_n. The test consumer.build

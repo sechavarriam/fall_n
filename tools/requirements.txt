@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 # Tools of the lint job of .github/workflows/ci.yml, at the versions it runs.

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+// SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 // SPDX-License-Identifier: MPL-2.0
 
 // Validation of the nonlinear analysis pipeline on a small hex27 cube: kinematics, hyperelasticity, J2 plasticity and bisection.

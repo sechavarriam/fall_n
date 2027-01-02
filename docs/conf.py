@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña
+# SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña
 # SPDX-License-Identifier: MPL-2.0
 
 """Sphinx configuration of the fall_n documentation site.
@@ -27,7 +27,7 @@ DOXYGEN_HTML = DOCS_DIR / "_doxygen" / "html"
 
 project = "fall_n"
 author = "Sebastián Echavarría Montaña"
-copyright = f"2022–2026, {author}"  # noqa: A001 - Sphinx expects this name
+copyright = f"2022–2027, {author}"  # noqa: A001 - Sphinx expects this name
 release = "0.3.0"
 version = "0.3"
 

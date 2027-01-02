@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: 2014-2021 Coraline Ada Ehmke and the Contributor Covenant contributors -->
-<!-- SPDX-FileCopyrightText: 2022-2026 Sebastián Echavarría Montaña -->
+<!-- SPDX-FileCopyrightText: 2022-2027 Sebastián Echavarría Montaña -->
 <!-- SPDX-License-Identifier: CC-BY-4.0 -->
 
 # Contributor Covenant Code of Conduct
