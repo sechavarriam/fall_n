@@ -128,3 +128,7 @@ b335f8e3242499b95818c8c7ff11c38d7ee43fed
 a1f4640a8d0a210151efa142f9cc38f3040b3576
 # refactor: move the src headers the library still needs into detail
 89e8c8a585a356a0162b084031519c0e4d3a4a3a
+
+# Notices
+# chore: the copyright notices run through 2027
+70f20a08b7789bb39a2603165897dbdd3cc0821b
