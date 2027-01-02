@@ -59,13 +59,16 @@ jobs:
       - name: README example equals its source
         run: python tools/lint/readme_example.py
 
-      # A pull request that changes .clang-format may change only whitespace in the C++ files,
-      # apart from SPDX headers and clang-format off/on markers.
+      # A pull request that changes the rules of .clang-format may change only whitespace in the
+      # C++ files, apart from SPDX headers and clang-format off/on markers. The comment lines of
+      # .clang-format are not rules: a change in them alone, such as the year of its notice,
+      # does not start the comparison.
       - name: A change of .clang-format moves only whitespace
         if: github.event_name == 'pull_request'
         run: |
-          if git diff --quiet HEAD^1 HEAD -- .clang-format; then
-            echo ".clang-format is unchanged."
+          rules() { git show "$1:.clang-format" | grep -v '^[[:space:]]*#'; }
+          if [ "$(rules HEAD^1)" = "$(rules HEAD)" ]; then
+            echo "The rules of .clang-format are unchanged."
           else
             python tools/lint/format_equivalence.py HEAD^1 HEAD
           fi
